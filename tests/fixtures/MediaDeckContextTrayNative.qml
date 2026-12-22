@@ -50,7 +50,15 @@ ShellRoot {
    const video=witness.n("mediaDeckTinyVideo");
    if(openers.some(item=>!item)) return;
    if (witness.phase===0) {
-    witness.require(openers[0].y>tray.y+tray.height/2, "opener rail not in lower half");
+    const mast=witness.n("mediaDeckTrayWifiAntenna");
+    const bypass=witness.n("mediaDeckTrayPictureBypassRocker");
+    witness.require(openers[0].y<tray.y+tray.height/2, "Tray opener not in upper half");
+    witness.require(bypass && openers.slice(1).every(item=>item.y+item.height<bypass.y),
+       "rocker not below three module buttons");
+    if (mast && mast.visible)
+       witness.require(openers[0].y+openers[0].height<=mast.y
+          && mast.y+mast.height<=Math.min(...openers.slice(1).map(item=>item.y)),
+           "mast collides with opener bank");
     witness.require(openers.every(item=>item.y>=tray.y+13&&item.y+item.height<=tray.y+tray.height-13), "opener ran into bevel");
     witness.click(openers[0]);
    } else if (witness.phase>=1 && witness.phase<=6) {

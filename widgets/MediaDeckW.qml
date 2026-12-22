@@ -3125,19 +3125,22 @@ PanelWindow {
     readonly property bool contextTrayOpticalOnly: contextTraySource === "OPTICAL"
     property vector3d contextTraySoloGrade: Qt.vector3d(0,0,0)
     property vector3d contextTrayLinkedGrade: Qt.vector3d(0,0,0)
-    property bool contextTrayPictureSettingsOpen: false
+    property int contextTrayDisplayPosition: 0 // 0: Linked, 1: Tray. Detent 2 is physically present, inactive.
+    readonly property bool contextTrayHasPictureInput: contextTraySource === "HI-FI"
+        || contextTrayOpticalOnly || contextTrayHdmiLinked
+    readonly property bool contextTrayDisplaySolo: contextTrayHasPictureInput && contextTrayDisplayPosition === 1
     property bool contextTrayGradeBypass: false
     readonly property vector3d contextTrayActiveGrade: contextTrayGradeBypass ? Qt.vector3d(0,0,0)
-        : contextTrayOpticalOnly ? contextTraySoloGrade
-        : contextTraySource === "HI-FI" ? contextTrayLinkedGrade : Qt.vector3d(0,0,0)
+        : contextTrayHasPictureInput ? (contextTrayDisplaySolo ? contextTraySoloGrade : contextTrayLinkedGrade)
+        : Qt.vector3d(0,0,0)
     function setTrayPictureGrade(channel,value) {
         if (!trayPictureFaders.canAdjust
                 || channel<0 || channel>2 || !Number.isFinite(value)) return;
         const old = contextTrayActiveGrade;
         const level = Math.max(-100,Math.min(100,value));
         const next = Qt.vector3d(channel===0 ? level : old.x,channel===1 ? level : old.y,channel===2 ? level : old.z);
-        if (contextTrayOpticalOnly) contextTraySoloGrade = next;
-        else if (contextTraySource === "HI-FI") contextTrayLinkedGrade = next;
+        if (contextTrayDisplaySolo) contextTraySoloGrade = next;
+        else if (contextTrayHasPictureInput) contextTrayLinkedGrade = next;
     }
     readonly property bool contextTrayCanPresentVideo: contextTrayOutside && contextTrayMotion.ready
         && !contextTrayDetached && !contextTrayDetachQueued && !contextTrayCompassOpen
@@ -3187,7 +3190,6 @@ PanelWindow {
         const chrome = deckFrame.managedChrome.item;
         if (!menuOpen || !contextTrayMotion.ready || !chrome || index < 0 || index >= contextTraySources.length)
             return;
-        contextTrayPictureSettingsOpen = false;
         contextTrayManualOpen = true;
         chrome.closeContextMenus();
         contextTraySourceIndex = index;
@@ -3210,26 +3212,33 @@ PanelWindow {
         && (contextTrayManualOpen || (deckFrame.managedChrome.item?.contextualMenuOpen ?? false))
     readonly property bool contextTrayDetachAvailable: menuOpen && pxNativeDetachAvailable
         && contextTrayOutside && !!nativeDockGuideFit(sideMixerGap,contextTray.height)
-    // Four physical caps, one rail carved into the tray's left edge.
-    // Keep the same origin under the two bevels even while the crop
-    // slides, the Receiver folds, or the real tray gets reparented.
+    // One left-edge lane: tray opener, mast, three sidecar openers, picture bypass.
     readonly property int contextTrayCornerCut: 9
     readonly property int contextSwitchInset: contextTrayCornerCut + 4
     readonly property int contextSwitchGap: 5
+    readonly property int contextSwitchBypassHeight: 24
+    // Prefer more mast travel at compact sizes without dropping the
+    // four physical caps below their original 22 px interaction floor.
+    readonly property int contextSwitchAntennaMinimum: Math.max(38,
+        Math.min(76, Math.floor(contextTrayShellHeight) - 2 * contextSwitchInset
+            - 5 * contextSwitchGap - contextSwitchBypassHeight - 4 * 22))
     readonly property int moduleOpenerHeight: 42
     readonly property real contextSwitchScale: Math.max(0, Math.min(1,
-        (contextTrayShellHeight - 2 * contextSwitchInset - 3 * contextSwitchGap) / (moduleOpenerHeight + 3 * 42)))
+        (contextTrayShellHeight - 2 * contextSwitchInset - 5 * contextSwitchGap
+          - contextSwitchBypassHeight - contextSwitchAntennaMinimum) / (moduleOpenerHeight + 3 * 42)))
     readonly property int contextSwitchCtlHeight: Math.floor(moduleOpenerHeight * contextSwitchScale)
     readonly property int contextSwitchCapHeight: Math.floor(42 * contextSwitchScale)
     readonly property bool contextSwitchRailFits: contextSwitchCtlHeight >= 16 && contextSwitchCapHeight >= 22
-    readonly property int contextSwitchRailHeight: contextSwitchCtlHeight + 3 * (contextSwitchGap + contextSwitchCapHeight)
-    readonly property int contextSwitchRailTop: Math.max(contextSwitchInset,
-        Math.floor(contextTrayShellHeight - contextSwitchInset - contextSwitchRailHeight))
+    readonly property real contextSwitchHostTop: contextNativeOwner ? contextNativeOwner.faceTop : contextTray.y
+    readonly property int contextSwitchBayBottom: Math.floor(contextTrayShellHeight - contextSwitchInset)
+    readonly property int contextSwitchBypassTop: contextSwitchBayBottom - contextSwitchBypassHeight
+    readonly property int contextSwitchModulesHeight: 3 * contextSwitchCapHeight + 2 * contextSwitchGap
+    readonly property int contextSwitchModulesTop: contextSwitchBypassTop - contextSwitchGap - contextSwitchModulesHeight
+    readonly property int contextSwitchAntennaTop: contextSwitchInset + contextSwitchCtlHeight + contextSwitchGap
+    readonly property int contextSwitchAntennaRoom: Math.max(0, contextSwitchModulesTop - contextSwitchGap - contextSwitchAntennaTop)
     function contextSwitchY(index) {
-        const trayY = contextNativeOwner ? contextNativeOwner.faceTop : contextTray.y;
-        const offset = index < 0 ? 0
-            : contextSwitchCtlHeight + contextSwitchGap + index * (contextSwitchCapHeight + contextSwitchGap);
-        return trayY + contextSwitchRailTop + offset;
+        return contextSwitchHostTop + contextSwitchModulesTop
+            + index * (contextSwitchCapHeight + contextSwitchGap);
     }
     readonly property bool pairDockedModuleOpeners: !contextTrayDetached && !opticalDetached
         && opticalCanOpen && contextSwitchRailFits && sideKeyOverhang >= 5
@@ -3239,19 +3248,11 @@ PanelWindow {
     readonly property int opticalOpenerOutset: pairDockedModuleOpeners
         ? pairedModuleOpenerOutset : mixerKeyOverhang
     readonly property int opticalOpenerHeight: pairDockedModuleOpeners ? contextSwitchCtlHeight : moduleOpenerHeight
-    readonly property int contextTrayOpenerY: {
-        const railY = contextSwitchY(-1);
-        if (!pairDockedModuleOpeners) return railY;
-        const bevelY = Math.ceil(contextTray.y + contextSwitchInset);
-        const nextCapY = Math.floor(contextSwitchY(0) - contextSwitchGap - contextSwitchCtlHeight);
-        const alignedY = Math.round(opticalDockOpenerCenterY - contextSwitchCtlHeight / 2);
-        return Math.min(nextCapY, Math.max(bevelY, alignedY));
-    }
-    readonly property bool contextTrayCanBack: trayAudio.choosing || contextTrayPictureSettingsOpen || !!deckFrame.managedChrome.item?.contextualMenuOpen
+    readonly property int contextTrayOpenerY: contextSwitchHostTop + contextSwitchInset
+    readonly property bool contextTrayCanBack: trayAudio.choosing || !!deckFrame.managedChrome.item?.contextualMenuOpen
     function contextTrayBack() {
         if (!menuOpen || !contextTrayMotion.ready) return;
         if (trayAudio.choosing) { trayAudio.choosing = false; return; }
-        if (contextTrayPictureSettingsOpen) { contextTrayPictureSettingsOpen = false; return; }
         if (contextTrayCompassOpen) { contextTrayCompassOpen = false; return; }
         if (!contextTrayCanBack) return;
         const chrome = deckFrame.managedChrome.item;
@@ -3270,7 +3271,6 @@ PanelWindow {
     }
     function toggleContextTray() {
         if (!menuOpen) return;
-        contextTrayPictureSettingsOpen = false;
         if (contextTrayDetached) {
             contextTrayDetached = false;
             return;
@@ -3282,7 +3282,6 @@ PanelWindow {
         else contextTrayManualOpen = true;
     }
     function toggleNativeContextTray() {
-        contextTrayPictureSettingsOpen = false;
         if (contextTrayDetached) { contextTrayDetached = false; return; }
         if (!contextTrayDetachAvailable || plugDragLayer.owner) return;
         contextTrayManualOpen = true;
@@ -3298,7 +3297,6 @@ PanelWindow {
     }
     onContextTrayMenuOpenChanged: {
         if (contextTrayMenuOpen) return;
-        contextTrayPictureSettingsOpen = false;
         contextTrayCompassOpen = false;
         if (pendingNativeDockMap === "tray") pendingNativeDockMap = "";
     }
@@ -3595,6 +3593,12 @@ PanelWindow {
             x: contextTrayOpener.x; y: contextTrayOpener.y
             width: !deck.contextTrayDetached && contextTrayOpener.enabled ? deck.contextTrayOpenerOutset : 0
             height: contextTrayOpener.height
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: trayPictureBypass.x; y: trayPictureBypass.y
+            width: !deck.contextTrayDetached && trayPictureBypass.enabled ? deck.sideKeyOverhang : 0
+            height: trayPictureBypass.height
             intersection: Intersection.Combine
         }
         Region {
@@ -6596,7 +6600,7 @@ PanelWindow {
             moveGrip: Qt.rect(leftBand + contextTrayTitle.x, faceTop + contextTrayTitle.y,
                 contextTrayTitle.width, contextTrayTitle.height)
             initialPlacementRegion: moveGrip
-            extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey,contextWifiAntenna].map(
+            extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey,contextWifiAntenna,trayPictureBypass].map(
                 item => item.enabled && item.parent === shadowHost
                     && (item !== contextWifiAntenna || item.controlsReady)
                     ? Qt.rect(item.x,item.y,item === contextWifiAntenna ? item.width
@@ -14448,11 +14452,154 @@ PanelWindow {
                     ? VisualLanguage.textHashOpacity : .42
             }
         }
+        Item {
+            id: trayDisplaySelector
+            objectName: "mediaDeckTrayDisplaySelector"
+            parent: contextTrayChassis
+            width: 46
+            height: 20
+            x: deck.contextTrayCornerCut + 4
+            y: 3
+            visible: deck.menuOpen && parent.width >= x + width + 66
+            enabled: visible && contextTrayMotion.ready
+            z: 1
+            readonly property int thumbWidth: 9
+            readonly property int firstStop: 8
+            readonly property int stopSpacing: 15
+            readonly property int thumbLeft: firstStop + stopSpacing * deck.contextTrayDisplayPosition - Math.floor(thumbWidth / 2)
+            activeFocusOnTab: enabled
+            Accessible.role: Accessible.Button
+            Accessible.name: "PX-3 picture display: " + (deck.contextTrayDisplayPosition === 0 ? "Linked" : "Tray")
+            Accessible.description: "Linked or Tray. Third notch reserved."
+            Accessible.onPressAction: cycle()
+
+            function pick(position) {
+                if (!enabled) return;
+                if (position === 0 || position === 1) deck.contextTrayDisplayPosition = position;
+            }
+            function pickAt(x) { pick(Math.round((x - firstStop) / stopSpacing)); }
+            // The tab has no in-between position. Require a small extra push
+            // across the midpoint when dragging, so a detent does not chatter.
+            function dragAt(x) {
+                const current = deck.contextTrayDisplayPosition;
+                const stop = firstStop + current * stopSpacing;
+                const offset = x - stop;
+                if (Math.abs(offset) >= stopSpacing / 2 + 2)
+                    pickAt(x);
+            }
+            function cycle() { pick(1 - deck.contextTrayDisplayPosition); }
+            Keys.onPressed: event => {
+                switch (event.key) {
+                case Qt.Key_Left: pick(deck.contextTrayDisplayPosition - 1); break;
+                case Qt.Key_Right: pick(deck.contextTrayDisplayPosition + 1); break;
+                case Qt.Key_Home: pick(0); break;
+                case Qt.Key_End: pick(1); break;
+                case Qt.Key_Space:
+                case Qt.Key_Enter:
+                case Qt.Key_Return: if (!event.isAutoRepeat) cycle(); break;
+                default: return;
+                }
+                event.accepted = true;
+            }
+
+            Repeater {
+                model: 3
+                delegate: Item {
+                    required property int index
+                    objectName: "mediaDeckTrayDisplayDetent" + index
+                    x: trayDisplaySelector.firstStop + index * trayDisplaySelector.stopSpacing - 1.5
+                    y: trayDisplaySelector.height - 1
+                    width: 3
+                    height: 2
+                    Rectangle {
+                        width: parent.width
+                        height: 1
+                        color: "#3b2f43"
+                    }
+                    Rectangle {
+                        y: 1
+                        width: parent.width
+                        height: 1
+                        color: index === 2 ? "#433647" : "#85758f"
+                        opacity: 0.58
+                    }
+                }
+            }
+            Shape {
+                id: trayDisplaySelectorThumb
+                objectName: "mediaDeckTrayDisplaySelectorThumb"
+                ExternalContactShadow {
+                    objectName: "mediaDeckPx3SelectorContactShadow"
+                    corner: 2.5
+                    offsetX: 0.85
+                    offsetY: 1.55
+                    opacity: 0.56
+                }
+                x: trayDisplaySelector.thumbLeft
+                y: trayDisplayThumbPointer.pressed ? 2 : 0
+                width: trayDisplaySelector.thumbWidth
+                height: parent.height - y
+                readonly property real rightChamfer: 2.5
+                readonly property bool hoverAccent: trayDisplaySelector.enabled && trayDisplayThumbPointer.containsMouse && !trayDisplayThumbPointer.pressed
+                readonly property string frontShapePath: "M 1 .5 H " + (width - rightChamfer - .5)
+                    + " L " + (width - .5) + " 3 V " + (height - .5) + " H .5 V 1 Z"
+                preferredRendererType: Shape.CurveRenderer
+                ExternalHoverBleed {
+                    objectName: "mediaDeckTrayDisplayHoverBleed"
+                    corner: trayDisplaySelectorThumb.rightChamfer
+                    topRightChamfer: true
+                    pressedPaint: trayDisplayThumbPointer.pressed
+                    visible: trayDisplaySelector.enabled && (trayDisplaySelectorThumb.hoverAccent || pressedPaint)
+                }
+                ShapePath {
+                    strokeWidth: 0.7
+                    strokeColor: trayDisplaySelector.activeFocus ? "#b0a4bd" : "#82748d"
+                    fillGradient: LinearGradient {
+                        x1: 0; y1: 0; x2: 0; y2: trayDisplaySelectorThumb.height
+                        GradientStop { position: 0; color: "#aaa1b3" }
+                        GradientStop { position: 0.31; color: "#71677d" }
+                        GradientStop { position: 0.8; color: "#4a4058" }
+                        GradientStop { position: 1; color: "#2a1f32" }
+                    }
+                    PathSvg { path: trayDisplaySelectorThumb.frontShapePath }
+                }
+                ShapePath {
+                    strokeWidth: 0
+                    fillColor: "#605469"
+                    PathSvg {
+                        path: "M " + (trayDisplaySelectorThumb.width - trayDisplaySelectorThumb.rightChamfer - .5)
+                            + " .8 L " + (trayDisplaySelectorThumb.width - .85) + " 3.1 V " + (trayDisplaySelectorThumb.height - .85)
+                            + " H " + (trayDisplaySelectorThumb.width - trayDisplaySelectorThumb.rightChamfer - .5) + " Z"
+                    }
+                }
+                Rectangle {
+                    x: 2
+                    y: 2
+                    width: 1
+                    height: parent.height - 5
+                    color: "#a08eab"
+                }
+            }
+            MouseArea {
+                id: trayDisplayThumbPointer
+                anchors.fill: parent
+                hoverEnabled: true
+                preventStealing: true
+                onPressed: mouse => {
+                    trayDisplaySelector.forceActiveFocus();
+                    trayDisplaySelector.pickAt(mouse.x);
+                }
+                onPositionChanged: mouse => {
+                    if (pressed) trayDisplaySelector.dragAt(mouse.x);
+                }
+            }
+        }
+
         GohuText {
             id: contextTrayTitle
             objectName: "mediaDeckContextTrayGrip"
             parent: contextTrayChassis
-            x: 8; y: 4
+            x: trayDisplaySelector.visible ? trayDisplaySelector.x + trayDisplaySelector.width + 6 : 8; y: 4
             width: Math.max(0, Math.min(120, parent.width - x - 8)); height: 19
             text: "PX//3  CONTROL TRAY"
             color: Colors.cyan
@@ -14580,7 +14727,7 @@ PanelWindow {
             acceptedButtons: Qt.LeftButton
             Accessible.role: Accessible.Button
             Accessible.name: "Control Tray source: " + (deck.contextTraySource === "HI-FI"
-                ? "Hi-Fi linked display." : deck.contextTrayOpticalOnly ? "Optical video on the tray only."
+                ? "Hi-Fi linked display." : deck.contextTrayOpticalOnly ? "Optical video input."
                 : deck.contextTrayVisualizer ? "Saved PX-7 WAV visualizer."
                 : deck.contextTrayUsbStatusReady ? "USB-C, PX-9 status: " + deck.contextTrayUsbStatus
                 : deck.contextTrayNoSignal ? deck.contextTraySource + " input, no signal."
@@ -14654,6 +14801,24 @@ PanelWindow {
             y: contextSourceKey.bandTop + 2
             width: contextSourceKey.faderSpan; height: 30
             visible: width >= 16
+            MouseArea {
+                id: trayVolumeOutput
+                objectName: "mediaDeckTrayVolumeOutputPicker"
+                x: 0; y: 0
+                width: 14; height: 8
+                z: 2
+                enabled: !!trayAudio.eligibleSource && !deck.contextTrayCompassOpen
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                activeFocusOnTab: enabled
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                Accessible.role: Accessible.Button
+                Accessible.name: "Tray volume: choose separate audio output"
+                Accessible.description: trayAudio.status
+                Accessible.onPressAction: if (enabled) trayAudio.togglePicker()
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) trayAudio.togglePicker(); }
+                Keys.onSpacePressed: event => { if (!event.isAutoRepeat) trayAudio.togglePicker(); }
+                onClicked: trayAudio.togglePicker()
+            }
             GohuText {
                 x: 1; width: 12; height: 7
                 verticalAlignment: Text.AlignVCenter
@@ -14704,27 +14869,6 @@ PanelWindow {
                 Accessible.description: trayAudio.status
             }
         }
-        ActionButton {
-            id: contextPictureSettings
-            objectName: "mediaDeckTrayPictureSettings"
-            parent: contextTrayChassis
-            x: contextSourceKey.x - width - contextSourceKey.buttonGap
-            y: contextSourceKey.y
-            width: contextSourceKey.width; height: contextSourceKey.height
-            capsuleMoldedFace: true
-            shadeRoundMoldedFace: true
-            plasticMaterial: deck.plasticMaterial
-            accentColor: Colors.cyan
-            label: "SET"
-            labelPixelSize: 8
-            contentPadding: 2
-            interactive: deck.menuOpen && contextTrayMotion.ready && !deck.contextTrayDetached
-                && !deck.contextTrayCompassOpen && (!!trayAudio.eligibleSource
-                    || (tinyVideo.pictureGradeSupported && (deck.contextTraySource === "HI-FI" || deck.contextTrayOpticalOnly)))
-            Accessible.name: "Tray picture and audio settings"
-            Accessible.onPressAction: if (interactive) deck.contextTrayPictureSettingsOpen = !deck.contextTrayPictureSettingsOpen
-            onTriggered: deck.contextTrayPictureSettingsOpen = !deck.contextTrayPictureSettingsOpen
-        }
         MediaDeckTrayPictureFaders {
             id: trayPictureFaders
             parent: contextTrayChassis
@@ -14734,12 +14878,12 @@ PanelWindow {
             width: contextSourceKey.footerBankWidth
             height: contextSourceKey.bandHeight
             // Keep the molded H/S/B hardware in place when the signal is
-            // absent, bypassed, or behind a settings screen.
+            // absent, bypassed, or behind the audio picker.
             visible: width >= 31
-            adjustmentAvailable: !deck.contextTrayPictureSettingsOpen && !deck.contextTrayGradeBypass
+            adjustmentAvailable: !deck.contextTrayGradeBypass && !trayAudio.choosing
                 && contextTrayCanPresentVideo && width >= 31 && tinyVideo.pictureGradeSupported
-                && (tinyVideo.trayOnlyPresenting || (contextTraySource === "HI-FI" && tinyVideo.traySpanning))
-            solo: deck.contextTrayOpticalOnly
+                && (tinyVideo.trayOnlyPresenting || tinyVideo.traySpanning)
+            solo: deck.contextTrayDisplaySolo
             grade: deck.contextTrayActiveGrade
             material: deck.sliderPlastic
             onAdjust: (channel,value) => deck.setTrayPictureGrade(channel,value)
@@ -14810,7 +14954,7 @@ PanelWindow {
                     : deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL"
                     : deck.contextTrayHdmiLinked ? (tinyVideo.feedback
                         || (tinyVideo.selected ? "HDMI / PX-9 READY" : "HDMI / PX-9 HAS NO VIDEO"))
-                    : "HI-FI / LINKED DISPLAY"
+                    : deck.contextTrayDisplaySolo ? "HI-FI / TRAY DISPLAY" : "HI-FI / LINKED DISPLAY"
                 color: deck.contextTrayNoSignal ? Colors.orange : Colors.cyan
                 font.pixelSize: 11
             }
@@ -14923,56 +15067,6 @@ PanelWindow {
                         width: parent.width; height: 18
                         interactive: !!trayAudio.outputSerial
                         onTriggered: { trayAudio.disconnect(); trayAudio.choosing = false; }
-                    }
-                }
-            }
-            Rectangle {
-                objectName: "mediaDeckTrayPictureSettingsPage"
-                z: 5
-                anchors.fill: parent
-                visible: deck.contextTrayPictureSettingsOpen && deck.contextTrayOutside
-                color: "#100b19"
-                MouseArea { anchors.fill: parent }
-                Column {
-                    anchors.centerIn: parent
-                    spacing: 3
-                    HiFiScreenText {
-                        text: "TRAY SETTINGS"; color: Colors.cyan; font.pixelSize: 9
-                    }
-                    ActionButton {
-                        objectName: "mediaDeckTrayAudioOutput"
-                        width: 95; height: 19
-                        plasticMaterial: deck.plasticMaterial
-                        accentColor: Colors.cyan
-                        label: "OUTPUT"
-                        interactive: !!trayAudio.eligibleSource
-                        Accessible.name: "Choose separate Tray audio output"
-                        Accessible.description: trayAudio.status
-                        function openOutput() {
-                            trayAudio.togglePicker();
-                            if (trayAudio.choosing) deck.contextTrayPictureSettingsOpen = false;
-                        }
-                        Accessible.onPressAction: if (interactive) openOutput()
-                        onTriggered: openOutput()
-                    }
-                    Repeater {
-                        model: tinyVideo.pictureGradeSupported ? ["LINKED","BYPASS","TRAY"] : []
-                        ActionButton {
-                            required property string modelData
-                            objectName: "mediaDeckTrayGrade" + modelData
-                            width: 95; height: 19
-                            plasticMaterial: deck.plasticMaterial
-                            accentColor: (deck.contextTrayGradeBypass ? modelData === "BYPASS"
-                                : modelData === (deck.contextTrayOpticalOnly ? "TRAY" : "LINKED"))
-                                ? Colors.magenta : Colors.cyan
-                            label: modelData
-                            Accessible.name: modelData === "BYPASS" ? "Bypass picture adjustments" : modelData + " picture output"
-                            onTriggered: {
-                                deck.contextTrayGradeBypass = modelData === "BYPASS";
-                                if (modelData !== "BYPASS") deck.setContextTraySource(modelData === "TRAY" ? 6 : 0);
-                                deck.contextTrayPictureSettingsOpen = false;
-                            }
-                        }
                     }
                 }
             }
@@ -15136,11 +15230,10 @@ PanelWindow {
         // small support on the fixed left tray pocket instead of clipping.
         readonly property real wall: parked && physicalWall < 32 ? 32 : physicalWall
         readonly property real hostTop: nativeOwner ? nativeOwner.faceTop : contextTray.y
-        readonly property real openerY: deck.contextTrayOpenerY - hostTop
-        // Seat the fixed connector down near the first opener. The mast
-        // extends upwards into the clear exterior lane, never over a key.
-        readonly property real railRoom: Math.max(0, openerY - 18)
-        readonly property real station: openerY - height - 6
+        // End the mast lane above the first module cap. The collar and
+        // artwork keep their common station and retain their hit mapping.
+        readonly property real railRoom: deck.contextSwitchAntennaRoom
+        readonly property real station: deck.contextSwitchModulesTop - deck.contextSwitchGap - height
         parent: nativeOwner?.shadowHost ?? deck.contentItem
         x: wall - width
         y: hostTop + station
@@ -15157,6 +15250,45 @@ PanelWindow {
         controlsReady: visible && (parked || contextTrayMotion.ready)
             && (nativeOwner || !deck.contextTrayDetached)
         z: nativeOwner ? -.1 : deckFrame.z + .1
+    }
+    MouseArea {
+        id: trayPictureBypass
+        objectName: "mediaDeckTrayPictureBypassRocker"
+        parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
+        x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
+            : deck.contextTraySwitchEdge - deck.sideKeyOverhang
+        y: deck.contextSwitchHostTop + deck.contextSwitchBypassTop
+        width: deck.sideKeyOverhang + 3
+        height: deck.contextSwitchBypassHeight
+        visible: deck.menuOpen && deck.contextSwitchRailFits && deck.sideKeyOverhang >= 6
+        enabled: visible && contextTrayMotion.ready
+        z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
+        containmentMask: Item { width: deck.sideKeyOverhang; height: trayPictureBypass.height }
+        acceptedButtons: Qt.LeftButton
+        activeFocusOnTab: enabled
+        hoverEnabled: enabled
+        cursorShape: Qt.PointingHandCursor
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: "Bypass PX-3 picture adjustments"
+        Accessible.description: "Keeps the input, display output and picture settings."
+        Accessible.checked: deck.contextTrayGradeBypass
+        Accessible.onPressAction: if (enabled) toggle()
+        function toggle() { deck.contextTrayGradeBypass = !deck.contextTrayGradeBypass; }
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) toggle(); }
+        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) toggle(); }
+        onClicked: toggle()
+        Rectangle {
+            x: 1; y: 1; width: parent.width - 1; height: parent.height - 2
+            radius: 2
+            border.width: 1
+            border.color: trayPictureBypass.containsMouse ? Colors.orange : "#807188"
+            transform: MediaDeckSideLeverProjection { down: deck.contextTrayGradeBypass }
+            gradient: Gradient {
+                GradientStop { position: 0; color: trayPictureBypass.pressed ? "#a45b91" : "#a295aa" }
+                GradientStop { position: .48; color: "#5a4d65" }
+                GradientStop { position: 1; color: "#2a1f32" }
+            }
+        }
     }
     MouseArea {
         id: contextTrayOpener
@@ -16052,10 +16184,10 @@ PanelWindow {
                     anchors.fill: parent
                     visible: !trayOnly && !modeRow.discovering && tinyVideo.showing && deckOpen
                     deckOpen: deck.menuOpen && width >= 72 && height >= 65
-                    trayOnly: deck.contextTrayOpticalOnly || deck.contextTrayHdmiLinked
+                    trayOnly: deck.contextTrayDisplaySolo
                     displayGrade: deck.contextTrayActiveGrade
                     trayOnlyAperture: trayOnly && deck.contextTrayCanPresentVideo ? contextVideoAperture : null
-                    adjacentAperture: deck.contextTraySource === "HI-FI" && deck.contextTrayCanPresentVideo
+                    adjacentAperture: deck.contextTrayHasPictureInput && !trayOnly && deck.contextTrayCanPresentVideo
                         ? contextVideoAperture : null
                     lowerAperture: !deck.pendingLoadController && !deck.pendingLoadRef
                         ? loadedMp3Cassette.item?.closedPaneDisplay ?? null : null

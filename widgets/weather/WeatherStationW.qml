@@ -244,7 +244,7 @@ PanelWindow {
     // chassis or adding anything to its Wayland input region.
     readonly property int socketLeftGutter: 8
     readonly property int frameWidth: Math.max(1,
-        Math.min(chassisFrame.width, viewportWidth - chassisRightMargin - socketLeftGutter))
+        Math.min(chassisFrame.width, viewportWidth - chassisRightMargin - socketLeftGutter - rcaRightGutter))
     readonly property int frameHeight: chassisFrame.height
     property bool patchPlugUnseated: false
     property real jackVisualScale: JackDimensions.normalScale
@@ -636,7 +636,34 @@ PanelWindow {
         onTriggered: weatherStation.sourceStatusClock++
     }
 
-    implicitWidth: menuOpen ? frameWidth + socketLeftGutter : 0
+    readonly property int rcaRightGutter: Math.max(8,50 - chassisRightMargin)
+    readonly property var rcaPatchPorts: weatherRcaIn.patchPorts.concat(weatherRcaOut.patchPorts)
+    DeckHardware.MediaDeckExternalRcaBank {
+        id: weatherRcaIn
+        hostId: "weather:in"
+        portRole: "in"
+        outputScreen: weatherStation.screen
+        exposed: weatherStation.menuOpen && stationBackground.visible && stationBackground.height >= 2 * height + 48
+        wall: stationBackground.x + stationBackground.width
+        railTop: stationBackground.y + Math.round(stationBackground.height / 2 - height - 12)
+        windowOrigin: Qt.point(weatherStation.viewportWidth - weatherStation.width - weatherStation.margins.right,
+            weatherStation.margins.top + weatherStation.usbCPatchTopReservation)
+        z: 3
+    }
+
+    DeckHardware.MediaDeckExternalRcaBank {
+        id: weatherRcaOut
+        hostId: "weather:out"
+        portRole: "out"
+        outputScreen: weatherStation.screen
+        exposed: weatherRcaIn.exposed
+        wall: weatherRcaIn.wall
+        railTop: Math.round(stationBackground.y + stationBackground.height / 2 + 12)
+        windowOrigin: weatherRcaIn.windowOrigin
+        z: 3
+    }
+
+    implicitWidth: menuOpen ? frameWidth + socketLeftGutter + rcaRightGutter : 0
 
     implicitHeight: menuOpen ? frameHeight : 0
 
@@ -1067,6 +1094,7 @@ PanelWindow {
         height: weatherStation.frameHeight
 
         anchors.right: parent.right
+        anchors.rightMargin: weatherStation.rcaRightGutter
         anchors.bottom: parent.bottom
 
         visible: weatherStation.menuOpen

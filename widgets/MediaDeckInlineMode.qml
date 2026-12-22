@@ -9,26 +9,58 @@ Item {
     required property var route
     required property string channelMode
     property bool exposed: false
+    property bool dragging: false
+    property bool interactive: true
+    property string leadingMode: "stereo"
+    property string trailingMode: "mono"
+    property string leadingLabel: "ST"
+    property string trailingLabel: "MONO"
+    property string switchLabel: "Cord mono"
     property rect occluder: Qt.rect(0, 0, 0, 0)
+    property var heads: []
     property size outputSize: Qt.size(0, 0)
     signal switchRequested(string mode)
-    readonly property var mount: exposed ? Cord.inlineMount(route, 32, 40) : null
-    readonly property real reach: Math.ceil(Math.hypot(width, height) / 2)
-    readonly property bool inside: !!mount && mount.x >= reach && mount.y >= reach
-        && mount.x <= outputSize.width - reach && mount.y <= outputSize.height - reach
-    visible: inside && !(mount.x >= occluder.x - reach && mount.x <= occluder.x + occluder.width + reach
-        && mount.y >= occluder.y - reach && mount.y <= occluder.y + occluder.height + reach)
+    readonly property bool trailingSelected: channelMode === trailingMode
+    readonly property var normalMount: exposed ? Cord.inlineMount(route,44,40,24) : null
+    readonly property var shortMount: exposed ? Cord.inlineMount(route,44,1,18) : null
+    readonly property var fullBox: switchBox(normalMount,1)
+    readonly property var smallBox: switchBox(shortMount,.73)
+    readonly property bool fullFits: fits(fullBox)
+    readonly property bool smallFits: fits(smallBox)
+    readonly property bool shortInOutput: inOutput(smallBox)
+    // Compression keeps the switch welded to the same strand near the
+    // opposing head. On very tight active folds, paint behind the heads
+    // rather than dropping the physical switch on the floor mid-drag.
+    readonly property bool compressed: !fullFits
+    readonly property var mount: fullFits ? normalMount : shortMount
+    readonly property real visualScale: compressed ? .73 : 1
+    readonly property bool canPick: visible && interactive && !dragging && (fullFits || smallFits)
+    function switchBox(point,scale) {
+        if (!point) return Qt.rect(0,0,0,0);
+        const r=(point.angle%180)*Math.PI/180;
+        const w=scale*(Math.abs(width*Math.cos(r))+Math.abs(height*Math.sin(r)));
+        const h=scale*(Math.abs(width*Math.sin(r))+Math.abs(height*Math.cos(r)));
+        return Qt.rect(point.x-w/2,point.y-h/2,w,h);
+    }
+    function inOutput(box) {
+        return box.width>0 && box.height>0 && box.x>=0 && box.y>=0
+            && box.x+box.width<=outputSize.width && box.y+box.height<=outputSize.height;
+    }
+    function collides(a,b,gap=0) {
+        return b.width>0 && b.height>0 && a.x<b.x+b.width+gap && a.x+a.width+gap>b.x
+            && a.y<b.y+b.height+gap && a.y+a.height+gap>b.y;
+    }
+    function fits(box) {
+        return inOutput(box) && !collides(box,occluder,2)
+            && !heads.some(head=>collides(box,head,2));
+    }
+    visible: fullFits || smallFits || (shortInOutput && !collides(smallBox,occluder))
     x: (mount?.x ?? 0) - width / 2
     y: (mount?.y ?? 0) - height / 2
+    z: dragging || (!fullFits && !smallFits) ? -.25 : 0
     width: 40
     height: 17
-    readonly property rect pointerBounds: {
-        if (!visible) return Qt.rect(0, 0, 0, 0);
-        const r = (mount.angle % 180) * Math.PI / 180;
-        const w = Math.abs(width * Math.cos(r)) + Math.abs(height * Math.sin(r));
-        const h = Math.abs(width * Math.sin(r)) + Math.abs(height * Math.cos(r));
-        return Qt.rect(mount.x - w / 2, mount.y - h / 2, w, h);
-    }
+    readonly property rect pointerBounds: canPick ? (compressed ? smallBox : fullBox) : Qt.rect(0,0,0,0)
     Rectangle {
         anchors.fill: parent
         rotation: {
@@ -36,6 +68,7 @@ Item {
             return a > 90 ? a - 180 : a < -90 ? a + 180 : a;
         }
         objectName: "mediaDeckInlineModeBarrel"
+        scale: control.visualScale
         radius: 4
         color: "#30153e"
         border.color: switchHit.pressed ? Colors.magenta : switchHit.containsMouse ? Colors.orange : "#79637f"
@@ -56,9 +89,9 @@ Item {
             border.color: "#493653"
             Rectangle {
                 objectName: "mediaDeckInlineModeSlide"
-                width: control.channelMode === "mono" ? parent.width - 14 : 14
+                width: control.trailingSelected ? parent.width - 14 : 14
                 height: parent.height - 2
-                x: control.channelMode === "mono" ? parent.width - width - 1 : 1
+                x: control.trailingSelected ? parent.width - width - 1 : 1
                 y: 1
                 radius: 2
                 border.color: "#79637f"
@@ -83,28 +116,29 @@ Item {
             objectName: "mediaDeckInlineStereoEtch"
             x: 2
             width: 14
-            mark: "ST"
-            selected: control.channelMode === "stereo"
+            mark: control.leadingLabel
+            selected: !control.trailingSelected
         }
         Engraving {
             objectName: "mediaDeckInlineMonoEtch"
             x: 16
             width: parent.width - x - 2
-            mark: "MONO"
-            selected: control.channelMode === "mono"
+            mark: control.trailingLabel
+            selected: control.trailingSelected
         }
         MouseArea {
             id: switchHit
             objectName: "mediaDeckInlineModeGrip"
             anchors.fill: parent
             hoverEnabled: true
+            enabled: control.canPick
             acceptedButtons: Qt.LeftButton
             cursorShape: Qt.PointingHandCursor
-            onClicked: control.switchRequested(control.channelMode === "mono" ? "stereo" : "mono")
+            onClicked: control.switchRequested(control.trailingSelected ? control.leadingMode : control.trailingMode)
             Accessible.role: Accessible.CheckBox
-            Accessible.name: "Cord mono"
-            Accessible.checked: control.channelMode === "mono"
-            Accessible.onPressAction: control.switchRequested(control.channelMode === "mono" ? "stereo" : "mono")
+            Accessible.name: control.switchLabel
+            Accessible.checked: control.trailingSelected
+            Accessible.onPressAction: if (enabled) control.switchRequested(control.trailingSelected ? control.leadingMode : control.trailingMode)
         }
     }
 

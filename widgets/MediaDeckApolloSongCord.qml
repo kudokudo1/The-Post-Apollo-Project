@@ -21,6 +21,7 @@ PanelWindow {
     property string ropeName: "apolloSongCord"
     property color rubberEdge: "#16051F"
     property color rubberLight: "#432354"
+    property var rubberRoundJacket: null
     property string endpointLabel: "ApolloSong plug"
     property string firstAccessibilityLabel: ""
     property string secondAccessibilityLabel: ""
@@ -447,6 +448,7 @@ PanelWindow {
         objectName: lead.ropeName
         cordRubberEdge: lead.rubberEdge
         cordRubberLight: lead.rubberLight
+        cordRoundJacket: lead.rubberRoundJacket
         cordsVisible: lead.cordsVisible
         z: -1
         readonly property var rope: lead.nativeWeld?.rest ?? lead.selectorPaintRoute
@@ -1061,6 +1063,7 @@ PanelWindow {
                 objectName: plug.objectName ? plug.objectName + "NativeTail" : ""
                 cordRubberEdge: lead.rubberEdge
                 cordRubberLight: lead.rubberLight
+                cordRoundJacket: lead.rubberRoundJacket
                 readonly property var rope: lead.nativeWeld?.local ?? null
                 readonly property var crop: Cord.bounds(rope, 5)
                 readonly property var worldJoint: plug.isFirst ? rope?.a : rope?.b

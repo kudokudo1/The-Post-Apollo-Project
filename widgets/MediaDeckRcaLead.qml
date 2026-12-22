@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "MediaDeckRubberProfile.js" as RubberProfile
 import "MediaDeckJackDimensions.js" as Jack
 import "MediaDeckRcaGeometry.js" as Rca
 import "MediaDeckTypedCordPolicy.js" as Typed
@@ -32,7 +33,9 @@ MediaDeckApolloSongCord {
     layoutConnector: fittingKind
     // Only the jacket and its short exit neck use this material.
     rubberEdge: Colors.dark
-    rubberLight: Qt.lighter(rubberEdge, 1.35)
+    // Keep Post Apollo Dark at the edge; only the crown catches light.
+    rubberLight: Qt.tint(rubberEdge, Qt.rgba(.57,.46,.68,.25))
+    rubberRoundJacket: RubberProfile.rounded(rubberEdge,rubberLight)
     endpointLabel: spec ? spec.label + " RCA (visual only)" : "RCA (visual only)"
     firstLooseAngle: 0
     secondLooseAngle: 0
@@ -118,7 +121,7 @@ MediaDeckApolloSongCord {
                 plugFace: true
                 seated: assembly.parent.pinSeated
                 cordJacket: lead.rubberEdge
-                cordJacketLight: lead.rubberLight
+                cordRoundJacket: lead.rubberRoundJacket
                 width: Jack.barrelSpan
                 height: lead.headLength
                 transform: Scale {

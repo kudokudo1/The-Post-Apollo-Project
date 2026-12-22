@@ -1,5 +1,4 @@
 import QtQuick
-import "../MediaDeckCordGeometry.js" as CordGeometry
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io

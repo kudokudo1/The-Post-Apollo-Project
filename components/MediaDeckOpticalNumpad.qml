@@ -34,6 +34,7 @@ Item {
         cueRequested(index);
     }
     component Cap: ActionButton {
+        id: keyCap
         required property string legend
         required property real footprint
         width: 18
@@ -53,19 +54,41 @@ Item {
         idleBorderColor: pad.capMaterial.edge
         idleForegroundColor: Colors.cyan
         hoverForegroundColor: Colors.yellow
-        hoverBorderColor: Colors.yellow
+        hoverBorderColor: pad.capMaterial.edge
         hoverContentGlowColor: Colors.yellow
-        hoverSoftGlowColor: Colors.yellow
         keyboardSelectedForegroundColor: Colors.yellow
-        keyboardSelectedBorderColor: Colors.yellow
+        keyboardSelectedBorderColor: pad.capMaterial.edge
         keyboardSelectedContentGlowColor: Colors.yellow
-        keyboardSelectedSoftGlowColor: Colors.yellow
+        pressedBorderColor: pad.capMaterial.edge
         pressedForegroundColor: Colors.magenta
         selectedForegroundColor: Colors.magenta
-        contentGlowEnabled: false
+        contentGlowEnabled: true
+        contentGlowRadius: 2
+        contentGlowSamples: 5
+        trackLabelGlowLocally: true
+
         Accessible.role: available ? Accessible.Button : Accessible.StaticText
         Accessible.name: spokenLegend
         Accessible.onPressAction: if (interactive) triggered(null)
+    }
+    // Separate from the cap's clipped artwork: only the socket below it
+    // catches light, and the color follows the etched legend.
+    component SocketLight: Rectangle {
+        required property ActionButton keyCap
+        objectName: "opticalKeyUnderglow"
+        z: 1
+        x: keyCap.x + (keyCap.width - width) / 2
+        y: keyCap.y + keyCap.height / 2
+            + (keyCap.plasticFaceTop + keyCap.artworkFaceHeight - keyCap.height / 2) * keyCap.scale
+        width: Math.max(0, (keyCap.artworkFaceWidth - 2) * keyCap.scale)
+        height: 3
+        radius: 1
+        visible: keyCap.available
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.alpha(keyCap.contentGlowColor, keyCap.hovered || keyCap.pressed ? .8 : .58) }
+            GradientStop { position: 0.5; color: Qt.alpha(keyCap.contentGlowColor, keyCap.hovered || keyCap.pressed ? .39 : .26) }
+            GradientStop { position: 1.0; color: Qt.alpha(keyCap.contentGlowColor, 0) }
+        }
     }
     Text {
         id: display
@@ -90,6 +113,7 @@ Item {
                 width: grid.capWidth
                 height: grid.capHeight
                 Cap {
+                    id: gridCap
                     objectName: "mediaDeckOpticalNumpadKey" + legend
                     anchors.centerIn: parent
                     footprint: Math.min(cell.width,cell.height)
@@ -98,6 +122,7 @@ Item {
                         : cell.modelData === "0" ? "Zero" : cell.modelData === "C" ? "Clear number" : legend
                     onTriggered: pad.input(cell.modelData)
                 }
+                SocketLight { keyCap: gridCap }
             }
         }
     }
@@ -107,6 +132,7 @@ Item {
         width: pad.width-2*x
         height: pad.mounted ? 11 : 20
         Cap {
+            id: enterCap
             objectName: "mediaDeckOpticalNumpadEnter"
             anchors.verticalCenter: parent.verticalCenter
             x: parent.width - (footprint + width)/2
@@ -115,6 +141,7 @@ Item {
             spokenLegend: "Enter number"
             onTriggered: pad.submit()
         }
+        SocketLight { keyCap: enterCap }
         Text {
             anchors { left: parent.left; right: parent.right; rightMargin: Math.min(grid.capWidth,enterRow.height)+2 }
             height: parent.height

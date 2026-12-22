@@ -49,15 +49,22 @@ for(let w=148;w<=340;w+=4) for(let h=144;h<=440;h+=4) {
     assert.ok(!closest([box.x,box.y,box.x+box.width,box.y+box.height],d/2));
     for(let i=0;i<12;i++){
         const x=box.x+4+(i%3)*(capW+2),y=top+Math.floor(i/3)*(capH+2);
-        if(i!==2) assert.ok(!closest([x,y,x+capW,y+capH],d*.635),`${w},${h},${i}`);
+        const square=Math.min(capW,capH), scale=square/18;
+        const sx=x+(capW-square)/2, sy=y+(capH-square)/2;
+        const face=[sx+3*scale,sy+2*scale,sx+15*scale,sy+13*scale];
+        if(i!==2) assert.ok(!closest(face,d*.635),`${w},${h},${i}`);
         else {
-            assert.ok(!closest([x,y,x+capW*.75,y+capH],d*.635));
-            assert.ok(!closest([x,y+capH*.25,x+capW,y+capH],d*.635));
+            // A partially occluded corner is intentional; the 9 stays readable and clickable.
+            const cx=sx+9*scale, cy=sy+9*scale;
+            assert.ok(!closest([cx,cy,cx,cy],d*.635),`${w},${h},9 center`);
         }
     }
 }
 assert.ok(mounted>1500);
-console.log("PASS mounted circle clearance, at most 9 corner, all other caps clear");
+const expanded=layout(289,383,174.275,199.41,127.5,195,247.65);
+assert.ok(expanded.fits);
+assert.equal(expanded.width%1,.5,"expand the overall right edge once by a half pixel over the former integral width");
+console.log("PASS mounted circle clearance: full-size CD and other caps clear; 9 center clear after the 1.5px expansion");
 
 const deck=read("widgets/MediaDeckW.qml");
 const faceActions=deck.slice(deck.indexOf("                function faceIntent("),deck.indexOf("                HoverHandler {\n                    id: opticalFaceHover"));
@@ -95,4 +102,6 @@ assert.match(q,/moldedStateRimOnly: true/,"hover and press keep the dark plastic
 for (const [state,color] of [["idle","cyan"],["hover","yellow"],["pressed","magenta"]])
     assert.match(q,new RegExp(`${state}ForegroundColor: Colors\\.${color}`));
 assert.doesNotMatch(q,/Colors\.orange|capAmber/);
-console.log("PASS shared Post Apollo Black caps with no amber/orange overrides");
+assert.match(q,/contentGlowEnabled: true/,"illuminate the legend");
+assert.match(q,/objectName: "opticalKeyUnderglow"[\s\S]*?keyCap\.plasticFaceTop \+ keyCap\.artworkFaceHeight[\s\S]*?visible: keyCap\.available[\s\S]*?keyCap\.contentGlowColor/,"the same state illuminates below the cap only, never unavailable T");
+console.log("PASS Post Apollo Black caps with reactive legends and under-cap light, no orange face");

@@ -37,6 +37,7 @@ function mountedLane(caseWidth, bottom, top, spindleX, spindleY, diameter, large
     // Width/height formulas match the compact cap grid.
     const fullRight=Math.min(regular,partial+4,lower+4,
         (first-x-2)*12/11+x+5,caseWidth-6);
-    const width=Math.min(88,Math.floor(fullRight-x));
-    return {x,y,width,height,fits:width>=41};
+    const originalWidth=Math.min(88,Math.floor(fullRight-x));
+    const width=originalWidth+1.5;
+    return {x,y,width,height,fits:originalWidth>=41};
 }

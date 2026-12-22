@@ -339,11 +339,13 @@ Item {
                 width: traySoulSeat ? 29 : root.roundTrayActions ? 33 : root.enlargedPlasticKeys ? 42 : 32
                 height: root.roundTrayActions ? width : root.enlargedPlasticKeys ? 40 : width
                 contextId: root.widgetName
-                available: root.useLocalTrayTools ? root.trayToolAvailable("soul") : root.contextActive
+                readonly property bool rhythmCap: !!traySoulSeat && root.contextualControlsHost?.rhythmActive === true
+                available: rhythmCap || (root.useLocalTrayTools ? root.trayToolAvailable("soul") : root.contextActive)
                 informationEnabled: !root.useLocalTrayTools && !root.tesseractOpen && !root.prismOpen
                 keyboardSelected: available && root.useLocalTrayTools
                     && root.contextualNavigationPage?.traySelectedAction?.kind === "soul"
-                onLeftClicked: if (root.useLocalTrayTools) root.activateTrayTool("soul")
+                onLeftClicked: if (rhythmCap) root.contextualControlsHost.rhythmHit("Soul");
+                    else if (root.useLocalTrayTools) root.activateTrayTool("soul")
                 onBeforeInformationToggle: if (root.contextualControlsHost && !root.useLocalTrayTools) {
                     root.tesseractOpen = false;
                     root.prismOpen = false;

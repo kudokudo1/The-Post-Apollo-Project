@@ -12,6 +12,8 @@ Item {
     required property var material
     property color selectCapBase: material.base
     property Item page: null
+    property bool rhythmActive: false
+    signal rhythmHit(string key)
     signal back()
     property bool beamContextTools: false
     property bool beamPrismAvailable: false
@@ -118,11 +120,11 @@ Item {
             cap: selectKey
             symbol: "four-point-star"
         }
-        available: pad.canConfirm
-        Accessible.name: available ? (pad.compassOpen ? "A: open selected tray shortcut" : "A: " + pad.page.traySelectedAction.label) : "A: select a tray action with the stick"
-        onClicked: pad.confirm()
-        Accessible.onPressAction: if (available) pad.confirm()
-        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) pad.confirm(); }
+        available: pad.rhythmActive || pad.canConfirm
+        Accessible.name: available ? (pad.rhythmActive ? "A: click practice" : pad.compassOpen ? "A: open selected tray shortcut" : "A: " + pad.page.traySelectedAction.label) : "A: select a tray action with the stick"
+        onClicked: if (pad.rhythmActive) pad.rhythmHit("A"); else pad.confirm()
+        Accessible.onPressAction: if (available && !pad.rhythmActive) pad.confirm()
+        Keys.onReturnPressed: event => { if (!pad.rhythmActive && !event.isAutoRepeat) pad.confirm(); }
     }
     TrayFace {
         id: backKey; objectName: "mediaDeckContextB"
@@ -136,22 +138,22 @@ Item {
         labelPixelSize: BackLegend.pixelSize(width)
         labelCenterOffsetX: BackLegend.opticalInsetX()
         labelCenterOffsetY: BackLegend.opticalInsetY()
-        available: pad.enabled && pad.backAvailable
+        available: pad.enabled && (pad.rhythmActive || pad.backAvailable)
         Accessible.name: available ? "B: Back one level in the control tray" : "B: No deeper tray page to leave"
-        onClicked: pad.back()
-        Accessible.onPressAction: if (available) pad.back()
-        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) pad.back(); }
+        onClicked: if (pad.rhythmActive) pad.rhythmHit("B"); else pad.back()
+        Accessible.onPressAction: if (available && !pad.rhythmActive) pad.back()
+        Keys.onReturnPressed: event => { if (!pad.rhythmActive && !event.isAutoRepeat) pad.back(); }
     }
     TrayFace {
         id: beamX
         objectName: "mediaDeckContextX"
         keyName:"X"; x: pad.buttonLeft + 5; y: 3; width: 43; height: 27
         showLabel: !pad.beamContextTools
-        available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamPrismAvailable
+        available: pad.enabled && pad.beamContextTools && !pad.compassOpen && (pad.rhythmActive || pad.beamPrismAvailable)
         keyboardSelected: available && pad.focusedActionKind === "prism"
         Accessible.name: pad.beamContextTools ? "X: contextual Prism" : "X: unassigned in the control tray"
-        onClicked: pad.invokeBeamTool("prism")
-        Accessible.onPressAction: pad.invokeBeamTool("prism")
+        onClicked: if (pad.rhythmActive) pad.rhythmHit("Prism"); else pad.invokeBeamTool("prism")
+        Accessible.onPressAction: if (!pad.rhythmActive) pad.invokeBeamTool("prism")
         Canvas {
             objectName: "mediaDeckBeamPrismArtwork"
             anchors.centerIn: parent
@@ -172,11 +174,11 @@ Item {
         objectName: "mediaDeckContextY"
         keyName:"Y"; x: pad.buttonLeft + 54; y: 9 + pad.viewDrop; width: 30; height: 40
         showLabel: !pad.beamContextTools
-        available: pad.enabled && pad.beamContextTools && !pad.compassOpen && pad.beamTesseractAvailable
+        available: pad.enabled && pad.beamContextTools && !pad.compassOpen && (pad.rhythmActive || pad.beamTesseractAvailable)
         keyboardSelected: available && pad.focusedActionKind === "tesseract"
         Accessible.name: pad.beamContextTools ? "Y: contextual Tesseract" : "Y: unassigned in the control tray"
-        onClicked: pad.invokeBeamTool("tesseract")
-        Accessible.onPressAction: pad.invokeBeamTool("tesseract")
+        onClicked: if (pad.rhythmActive) pad.rhythmHit("Tesseract"); else pad.invokeBeamTool("tesseract")
+        Accessible.onPressAction: if (!pad.rhythmActive) pad.invokeBeamTool("tesseract")
         Canvas {
             objectName: "mediaDeckBeamTesseractArtwork"
             anchors.centerIn: parent

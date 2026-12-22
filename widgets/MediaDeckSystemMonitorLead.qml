@@ -62,7 +62,8 @@ Scope {
     }
     readonly property var destinationRow: ({
         id:destinationSocket, home:destinationHead, point:destinationPoint, jointPoint:destinationLip,
-        angle:90, role:weatherLink ? "out" : "control",
+        angle:(weatherLink ? mixerWindow?.weatherRadioPatchJackPointAngle
+            : mixerWindow?.systemMonitorJackPointAngle) ?? 90, role:weatherLink ? "out" : "control",
         previewOutset: JackDimensions.mountedPreviewOutset,
         visible:destinationOpen && (weatherLink || mixerWindow?.systemMonitorRemovablePlug === true)
             && pointOnScreen(destinationPoint) && pointOnScreen(destinationLip),

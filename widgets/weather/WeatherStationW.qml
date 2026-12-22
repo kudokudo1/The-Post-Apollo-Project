@@ -9,6 +9,7 @@ import Qt5Compat.GraphicalEffects
 import "../../components"
 import ".." as DeckHardware
 import "../MediaDeckJackDimensions.js" as JackDimensions
+import "../MediaDeckCordGeometry.js" as CordGeometry
 import "../MediaDeckHdmiGeometry.js" as HdmiGeometry
 import "../../services/weather" as WeatherServices
 import "../../services/media" as MediaServices
@@ -255,15 +256,18 @@ PanelWindow {
     readonly property int frameHeight: chassisFrame.height
     property bool patchPlugUnseated: false
     property real jackVisualScale: JackDimensions.normalScale
+    function projectAnalogPort(socket,x,y) {
+        const p=CordGeometry.mountedPoint(socket,stationBackground.parent,x,y);
+        return p ? Qt.point(viewportWidth - width - margins.right + p.x,margins.top + p.y) : null;
+    }
+    readonly property var weatherRadioPatchJackPointFrame: weatherRadioPatchSocket.visible
+        ? CordGeometry.mountedSocketFrame(weatherRadioPatchSocket,weatherRadioPatchSocket.contactCenter,
+            (socket,x,y) => weatherStation.projectAnalogPort(socket,x,y)) : null
+    readonly property real weatherRadioPatchJackPointAngle: weatherRadioPatchJackPointFrame?.angle ?? 90
     readonly property point weatherRadioPatchJackPoint: weatherRadioPatchSocket.visible
-        ? Qt.point(viewportWidth - width - margins.right + stationBackground.x + weatherRadioPatchSocket.x + weatherRadioPatchSocket.seatGuideOffset,
-            margins.top + stationBackground.y + weatherRadioPatchSocket.y + weatherRadioPatchSocket.height / 2)
-        : Qt.point(-1, -1)
-
-    readonly property point weatherRadioPatchJackLipPoint: weatherRadioPatchSocket.visible
-        ? Qt.point(weatherRadioPatchJackPoint.x - weatherRadioPatchSocket.seatGuideOffset + weatherRadioPatchSocket.paintedLeftLip,
-            weatherRadioPatchJackPoint.y)
-        : Qt.point(-1, -1)
+        ? projectAnalogPort(weatherRadioPatchSocket,weatherRadioPatchSocket.acquisitionPoint.x,weatherRadioPatchSocket.acquisitionPoint.y) ?? Qt.point(-1,-1)
+        : Qt.point(-1,-1)
+    readonly property point weatherRadioPatchJackLipPoint: weatherRadioPatchJackPointFrame?.point ?? Qt.point(-1,-1)
 
     function requestChassisSize(level) {
         if (!menuOpen || ChassisSize.levels.indexOf(level) < 0
@@ -1193,6 +1197,7 @@ PanelWindow {
             x: leftMountX
             y: modeRail.y + toolsBottom + 8
             portScale: weatherStation.jackVisualScale
+                acquisitionPoint: Qt.point(seatGuideOffset,height/2)
             z: 101
             visible: weatherStation.menuOpen && toolsBottom >= 0 && y + height <= stationBackground.height
             enabled: false

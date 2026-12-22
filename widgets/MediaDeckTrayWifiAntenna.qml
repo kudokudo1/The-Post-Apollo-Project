@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Networking
 import "../components"
+import "MediaDeckCordGeometry.js" as CordGeometry
 
 Item {
     id: antenna
@@ -45,7 +46,12 @@ Item {
         }
     }
     property var workScreen: null
-    property var workMouth: null
+    property var projectSocketPoint: null
+    readonly property var workFrame: projectSocketPoint
+        ? CordGeometry.mountedSocketFrame(fixedSocket,fixedSocket.contactCenter,projectSocketPoint) : null
+    readonly property var workMouth: workFrame?.point ?? null
+    readonly property var workSeatedContact: workMouth
+        ? projectSocketPoint(fixedSocket,fixedSocket.seatedContact.x,fixedSocket.seatedContact.y) : null
     property rect workOpener: Qt.rect(0,0,0,0)
     property Component workOpenerArt
     // Static physical ruler; rotating or dragging cannot resize the mast.
@@ -54,23 +60,9 @@ Item {
     readonly property point referenceGripTop: Qt.point(
         width + (25 - 40) * pocket.scale,
         height / 2 + (56 + (29.93 - 56) * shaftLengthRatio - 32) * pocket.scale)
-    readonly property point localMouth: {
-        // The workspace grip and the drawn collar use exactly the same
-        // point; explicitly witness the transform while the side rail moves.
-        if (!Number.isFinite(pocket.x + pocket.y + pocket.scale
-                + fixedSocket.x + fixedSocket.y)) return Qt.point(-1,-1);
-        return fixedSocket.mapToItem(antenna,fixedSocket.mouthX,fixedSocket.mouthY);
-    }
-    // The stock chrome planes are nominally tangent at x=34, y=56.
-    // Present the fitted coupler inside the dark collar, slightly lower,
-    // without moving the real socket point used for hit tests or custody.
-    readonly property real seatedInsertionX: .85
-    readonly property real seatedTrimY: .70
-    function mountedPaintNose(nose, fitted, scale) {
-        return fitted ? Qt.point(nose.x+seatedInsertionX*scale,nose.y+seatedTrimY*scale) : nose;
-    }
-    readonly property real mouthLocalX: localMouth.x
-    readonly property real mouthLocalY: localMouth.y
+    readonly property point seatedTrim: Qt.point(
+        fixedSocket.seatedContact.x-fixedSocket.contactCenter.x,
+        fixedSocket.seatedContact.y-fixedSocket.contactCenter.y)
     readonly property bool workspaceArt: desktopParked || desktopMastWork || !!workScreen && !!workMouth && attachedToHiFi
     property var looseNose: null
     property var looseScreen: null
@@ -241,7 +233,8 @@ Item {
         readonly property point nose: antenna.antennaSeated || dockPreview || antenna.looseScreen !== screen
             ? (antenna.workMouth ?? Qt.point(-100,-100)) : (antenna.looseNose ?? antenna.workMouth)
         readonly property real artScale: antenna.desktopParked || antenna.desktopMastWork ? .84 : pocket.scale
-        readonly property point paintNose: antenna.mountedPaintNose(nose,antenna.antennaSeated || dockPreview,artScale)
+        readonly property point paintNose: (antenna.antennaSeated || dockPreview)
+            ? antenna.workSeatedContact ?? nose : nose
         readonly property point hinge: Qt.point(paintNose.x + (25-radioSwitch.mouth.x)*artScale,
                                                paintNose.y + (56-radioSwitch.mouth.y)*artScale)
         readonly property real radians: antenna.elbowSweep*Math.PI/180
@@ -445,7 +438,7 @@ Item {
         readonly property real threshold: 5
         readonly property real localScale: Math.max(.001, pocket.scale)
         // Mouth coordinates reference the fixed art, never the moving plug.
-        readonly property point mouth: Qt.point(fixedSocket.mouthX,fixedSocket.mouthY)
+        readonly property point mouth: fixedSocket.contactCenter
         function overSocket(x,y) {
             const p = pocket.mapFromItem(radioSwitch,x,y);
             return p.x >= mouth.x + 1 && p.x <= 40 && Math.abs(p.y-mouth.y) <= 5;
@@ -623,8 +616,8 @@ Item {
                 x: antenna.workspaceArt ? workspace.paintNose.x-radioSwitch.mouth.x*scale : 0
                 y: antenna.workspaceArt ? workspace.paintNose.y-radioSwitch.mouth.y*scale : 0
                 transform: Translate {
-                    x: antenna.workspaceArt ? 0 : radioSwitch.grab === 4 ? radioSwitch.looseDrag.x : antenna.antennaSeated ? antenna.seatedInsertionX : -4
-                    y: antenna.workspaceArt ? 0 : radioSwitch.grab === 4 ? radioSwitch.looseDrag.y : antenna.antennaSeated ? antenna.seatedTrimY : 0
+                    x: antenna.workspaceArt ? 0 : radioSwitch.grab === 4 ? radioSwitch.looseDrag.x : antenna.antennaSeated ? antenna.seatedTrim.x : -4
+                    y: antenna.workspaceArt ? 0 : radioSwitch.grab === 4 ? radioSwitch.looseDrag.y : antenna.antennaSeated ? antenna.seatedTrim.y : 0
                     Behavior on x {
                         enabled: radioSwitch.grab !== 4
                         NumberAnimation { duration: 120; easing.type: Easing.OutCubic }

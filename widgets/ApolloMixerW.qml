@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import "../components"
 import "MediaDeckJackDimensions.js" as JackDimensions
+import "MediaDeckCordGeometry.js" as CordGeometry
 import "weather/StationChassisSizePolicy.js" as ChassisSize
 import "ApolloMixerSizePolicy.js" as CustomSize
 import "ApolloSongGearCatalog.js" as Gear
@@ -23,14 +24,19 @@ PanelWindow {
         frame.y, frame.width, frame.height)
     readonly property bool systemMonitorRemovablePlug: true
     property real jackVisualScale: JackDimensions.normalScale
+    function projectAnalogPort(socket,x,y) {
+        const p=CordGeometry.mountedPoint(socket,frame.parent,x,y);
+        return p ? Qt.point(viewportWidth - width + p.x,0 + p.y) : null;
+    }
+    readonly property var systemMonitorJackPointFrame: menuOpen
+        ? CordGeometry.mountedSocketFrame(systemMonitorJack,systemMonitorJack.contactCenter,
+            (socket,x,y) => mixer.projectAnalogPort(socket,x,y)) : null
+    readonly property real systemMonitorJackPointAngle: systemMonitorJackPointFrame?.angle ?? 90
     readonly property point systemMonitorJackPoint: menuOpen
-        ? Qt.point(viewportWidth - width + frame.x + systemMonitorJack.x + systemMonitorJack.seatGuideOffset,
-            frame.y + systemMonitorJack.y + systemMonitorJack.height / 2)
-        : Qt.point(-1, -1)
-    readonly property point systemMonitorJackLipPoint: menuOpen
-        ? Qt.point(systemMonitorJackPoint.x - systemMonitorJack.seatGuideOffset + systemMonitorJack.paintedLeftLip,
-            systemMonitorJackPoint.y)
-        : Qt.point(-1, -1)
+        ? projectAnalogPort(systemMonitorJack,systemMonitorJack.acquisitionPoint.x,systemMonitorJack.acquisitionPoint.y) ?? Qt.point(-1,-1)
+        : Qt.point(-1,-1)
+    readonly property point systemMonitorJackLipPoint: systemMonitorJackPointFrame?.point ?? Qt.point(-1,-1)
+
     // Observe the monitor's actual sink and running playback links, not the
     // decorative SYS cable. No meter capture or routing is started here.
     readonly property var systemMonitorNode: {
@@ -248,6 +254,7 @@ PanelWindow {
                 y: Math.max(0, Math.min(frame.height - height,
                     mixer.managedSocketOffset + 5 - height / 2))
                 portScale: mixer.jackVisualScale
+                acquisitionPoint: Qt.point(seatGuideOffset,height/2)
                 enabled: false
                 Accessible.name: "System monitor control link"
             }

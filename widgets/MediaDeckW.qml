@@ -7696,9 +7696,11 @@ PanelWindow {
                 || !recorderTakeBrowserOpen || px7TapeRackView || !menu
                 || !menu.visible || menu.lidRaised || !menu.glassSettled || menu.closeStackPending
                 || menu.tapeReelBusy() || !menu.canBrowse || menu.slide < 1
-                || recorderInputPickerOpen || recorderOutputPickerOpen || px7TopEmpty
+                || recorderInputPickerOpen || recorderOutputPickerOpen
                 || px7TopHover || px7TopLanding || px7MiniDisc.hasCart || !px7TopIdle()) return null;
         const seated=px7TopSeat;
+        if (!seated && menu.canSetOutCartridge(menu.frontCartridge))
+            return {mode:"cartridge-stock",receipt:menu.frontCartridge,menu,entry:menu.frontEntry};
         const receipt=seated ?? menu.visibleTopReceipt;
         if (!receipt || !["take","mini-cdr","data-cdr"].includes(receipt.kind)
                 || !px7TopFits(receipt)) return null;
@@ -7711,6 +7713,7 @@ PanelWindow {
                 || pressed.entry!==current.entry) return false;
         if (current.mode==="cassette") return ejectPx7MagazineCassette();
         if (current.mode==="seated") return current.menu.ejectSeatedExact(current.receipt);
+        if (current.mode==="cartridge-stock") return current.menu.setOutCartridge(current.entry);
         return current.menu.ejectFront(current.entry,current.receipt);
     }
     function ejectPx7MagazineCassette() {
@@ -11376,6 +11379,34 @@ PanelWindow {
                 readonly property string dataStock: "stock:data-cdr"
                 readonly property string voiceStock: "stock:voice-o-graph"
                 readonly property var exampleStock: Px7DiscStack.exampleKeys()
+                readonly property var cartridgeStock: ["stock:blank-minidisc","stock:blank-dataplay"]
+                readonly property string frontCartridge: cartridgeStock.includes(frontEntry) ? frontEntry : ""
+                function cartridgeArtwork(entry) {
+                    return Qt.resolvedUrl(entry === cartridgeStock[0] ? "../assets/media/atrac1-apollo-minidisc.svg"
+                        : "../assets/media/dataplay-blank.svg");
+                }
+                function cartridgeSize(entry) {
+                    const data = entry === cartridgeStock[1];
+                    const w = data ? 42.5 : 68;
+                    const h = data ? 33.5 : 72;
+                    const scale = Math.min(deck.physicalDiscFullDiameter/120,fullDiameter/Math.hypot(w,h));
+                    return Qt.size(w*scale,h*scale);
+                }
+                // Put the smaller cartridge below the hub, on the same
+                // recessed shelf. Keep its corners inside the circular well.
+                function cartridgeShelfOffset(size) {
+                    const r = fullDiameter/2;
+                    return Math.max(0,Math.min(fullDiameter*.21,
+                        Math.sqrt(Math.max(0,r*r-size.width*size.width/4))-size.height/2-2));
+                }
+                function canSetOutCartridge(entry) {
+                    return !!entry && entry === frontCartridge && !deck.px7TopSeat && canBrowse && slide >= 1
+                        && !deck.px7TapeRackView && !lidRaised && glassSettled
+                        && px7MiniDisc.canSetOutGlassStock(entry);
+                }
+                function setOutCartridge(entry) {
+                    return canSetOutCartridge(entry) && px7MiniDisc.setOutGlassStock(entry);
+                }
                 function exampleAt(entry) {
                     return typeof entry === "string" && entry.startsWith("stock:")
                         ? Px7DiscStack.exampleFor(entry.slice(6)) : null;
@@ -11391,7 +11422,7 @@ PanelWindow {
                     const identity=takePort?.recordPort?.savedTakeIdentities?.[ref];
                     return !ejectedTakeDisc.outOfStack.concat(deck.px7SeatedDiscs)
                         .some(disc => ejectedTakeDisc.matches(disc,"take",ref,identity));
-                }).concat(availableStock)
+                }).concat(availableStock,cartridgeStock.filter(entry => px7MiniDisc.glassStockAvailable(entry)))
                 property string focusedEntry: ""
                 readonly property int frontIndex: {
                     const intended = entries.indexOf(focusedEntry || String(takePort?.take || ""));
@@ -11399,7 +11430,9 @@ PanelWindow {
                 }
                 readonly property string frontEntry: entries[frontIndex] || ""
                 readonly property string frontTake: newestFirst.includes(frontEntry) ? frontEntry : ""
-                readonly property string stockLabel: frontEntry === miniStock ? "BLANK MINI CD-R"
+                readonly property string stockLabel: frontCartridge === cartridgeStock[0] ? "BLANK MINIDISC / STORAGE"
+                    : frontCartridge === cartridgeStock[1] ? "BLANK DATAPLAY / STORAGE"
+                    : frontEntry === miniStock ? "BLANK MINI CD-R"
                     : frontEntry === dataStock ? "BLANK DATA CD-R"
                     : frontEntry === voiceStock ? "BLANK VOICE-O-GRAPH" : (exampleAt(frontEntry)?.caption ?? "NO DISCS IN THE STACK")
                 function discNumber(uri) {
@@ -11571,6 +11604,8 @@ PanelWindow {
                         loadImage(dataBlank, Qt.size(360,360));
                         loadImage(miniBlank, Qt.size(300,300));
                         loadImage(voiceBlank, Qt.size(360,360));
+                        for (const key of takeMenu.cartridgeStock)
+                            loadImage(takeMenu.cartridgeArtwork(key),Qt.size(270,270));
                         for (const key of takeMenu.exampleStock)
                             loadImage(takeMenu.exampleArt(takeMenu.exampleAt(key)),Qt.size(360,360));
                         loadPhysicalArt(deck.px7TopSeat);
@@ -11621,6 +11656,14 @@ PanelWindow {
                     }
                     function disc(ctx, entry, x, y, tilt, brightness, rearLip) {
                         if (!entry || (entry===takeMenu.voiceStock && !takeMenu.voiceFits)) return;
+                        if (takeMenu.cartridgeStock.includes(entry)) {
+                            const image = takeMenu.cartridgeArtwork(entry);
+                            if (isImageLoaded(image)) {
+                                const size = takeMenu.cartridgeSize(entry);
+                                ctx.drawImage(image,x-size.width/2,y+takeMenu.cartridgeShelfOffset(size)-size.height/2,size.width,size.height);
+                            }
+                            return; // A stored cartridge never spins on the round hub.
+                        }
                         const example=takeMenu.exampleAt(entry);
                         const art=example ? takeMenu.exampleArt(example)
                             : entry===takeMenu.dataStock ? dataBlank : entry===takeMenu.miniStock ? miniBlank
@@ -11796,7 +11839,7 @@ PanelWindow {
                                 }
                                 ctx.restore();
                             }
-                        } else if (!deck.px7TopEmpty) {
+                        } else if (!deck.px7TopEmpty || takeMenu.frontCartridge) {
                             const cy=takeMenu.discCenterY, entry=takeMenu.frontEntry;
                             const prior=takeMenu.departingEntry;
                             const travel=takeMenu.fullDiameter*.82, t=takeMenu.slide;
@@ -12312,11 +12355,18 @@ PanelWindow {
                     property string pressedEntry: ""
                     property var pressedReceipt: null
                     property var pressedBrowseReceipt: null
+                    property string pressedCartridge: ""
                     property bool startedOnDisc: false
                     property bool moved: false
                     function radial(point) { return Math.hypot(point.x-width/2, point.y-height/2); }
                     function onDisc() {
-                        if (deck.px7TapeRackView || deck.px7TopEmpty) return false;
+                        if (deck.px7TapeRackView) return false;
+                        if (takeMenu.frontCartridge && !deck.px7TopSeat) {
+                            const size=takeMenu.cartridgeSize(takeMenu.frontCartridge);
+                            return Math.abs(start.x-width/2) <= size.width/2
+                                && Math.abs(start.y-height/2-takeMenu.cartridgeShelfOffset(size)) <= size.height/2;
+                        }
+                        if (deck.px7TopEmpty) return false;
                         const disc=deck.px7TopSeat ?? takeMenu.visibleTopReceipt;
                         return !!disc && radial(start) <= disc.diameter/2;
                     }
@@ -12330,6 +12380,7 @@ PanelWindow {
                         start=Qt.point(mouse.x,mouse.y);
                         moved=false;
                         startedOnDisc=onDisc();
+                        pressedCartridge=startedOnDisc && !deck.px7TopSeat ? takeMenu.frontCartridge : "";
                         pressedReceipt=deck.px7TopSeat;
                         pressedBrowseReceipt=takeMenu.visibleTopReceipt;
                         pressedEntry=takeMenu.frontEntry;
@@ -12341,6 +12392,7 @@ PanelWindow {
                         if (moved || !takeMenu.glassSettled || takeMenu.lidRaised || takeMenu.tapeReelBusy()) return;
                         if (mouse.button===Qt.MiddleButton) takeMenu.toggleLidFromCap();
                         else if (!startedOnDisc) takeMenu.rollCarrier();
+                        else if (pressedCartridge) takeMenu.setOutCartridge(pressedCartridge);
                         else if (pressedReceipt) takeMenu.ejectSeatedExact(pressedReceipt);
                         else if (!deck.px7TopSeat) takeMenu.ejectFront(pressedEntry,pressedBrowseReceipt);
                     }
@@ -12562,6 +12614,8 @@ PanelWindow {
                                 ? (takeMenu.frontIndex+1) + "/" + takeMenu.newestFirst.length
                                     + (takeMenu.frontTake === String(takeMenu.takePort?.take || "") ? " LOADED" : " LOAD")
                                 : takeMenu.frontEntry === takeMenu.voiceStock && !takeMenu.voiceFits ? "SIX-INCH DISC DOES NOT FIT THIS BAY"
+                                : takeMenu.frontCartridge ? (takeMenu.canSetOutCartridge(takeMenu.frontCartridge)
+                                    ? "RIGHT-CLICK TO SET OUT" : "CLEAR LOWER SLOT TO SET OUT")
                                 : takeMenu.frontEntry ? "RIGHT-CLICK TO EJECT" : "NO DISCS IN THE STACK"))
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight

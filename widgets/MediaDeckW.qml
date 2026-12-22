@@ -2496,6 +2496,10 @@ PanelWindow {
     // One original collar viewBox, rotated onto the side wall at its native size.
     readonly property int receiverSocketCount: 7
     readonly property int receiverInputSocketCount: receiverSocketCount - 3
+    // Chassis identities are presentation only: receiver IDs and all
+    // HI-FI source tokens stay stable across layouts and older patches.
+    readonly property string deckModelName: "PX-0"
+    readonly property string receiverModelName: "PX-10"
     readonly property int receiverSocketNativeWidth: JackDimensions.collarDepth
     readonly property int receiverSocketNativeHeight: JackDimensions.collarSpan
     readonly property int receiverSocketEndClearance: 4
@@ -3679,6 +3683,15 @@ PanelWindow {
         y: deck.castTop
         width: deck.menuOpen ? deckFrame.width : 0
         height: deck.menuOpen ? deckFrame.height : 0
+
+        // The gap is actual open space. Passive rail paint is not a handle.
+        Region {
+            x: deck.framePaintLeft
+            y: deckFrame.y + housing.apertureTop
+            width: housing.width
+            height: housing.apertureDepth
+            intersection: Intersection.Subtract
+        }
 
         Region {
             x: mixerConnectedRail.x; y: mixerConnectedRail.y
@@ -6707,7 +6720,7 @@ PanelWindow {
             if (deck.pendingNativeDockMap === "receiver") deck.pendingNativeDockMap = "";
         }
         sourceComponent: MediaDeckPxNativePortWindow {
-            moduleName: "Hi-Fi Receiver"
+            moduleName: deck.receiverModelName + " Receiver"
             bareChassis: true
             leftBand: Math.ceil(deck.receiverSocketNativeWidth * deck.receiverNativeSocketScale) + 3
             rightBand: Math.ceil(6 + 40 * deck.receiverNativeSocketScale) + 3
@@ -8841,7 +8854,7 @@ PanelWindow {
             firstName: "mediaDeckReceiverSendDrag_" + modelData.source
             secondName: "mediaDeckPx6SourceJackDrag_" + (4 - modelData.slot)
             ropeName: "mediaDeckReceiverProgramCable_" + modelData.source
-            firstAccessibilityLabel: modelData.label + " Receiver send plug"
+            firstAccessibilityLabel: modelData.label + " " + deck.receiverModelName + " receiver send plug"
             secondAccessibilityLabel: modelData.label + " PX-6 plug"
             readonly property var mixerMount: deck.mixerSourcePlugItems[4 - modelData.slot] ?? null
             // This stock descriptor bypasses the published row, so the
@@ -14721,7 +14734,7 @@ PanelWindow {
         Accessible.role: Accessible.Button
         Accessible.checkable: true
         Accessible.checked: deck.receiverBayOpen
-        Accessible.name: deck.receiverBayOpen ? "Close Hi-Fi receiver bay" : "Open Hi-Fi receiver bay"
+        Accessible.name: (deck.receiverBayOpen ? "Close " : "Open ") + deck.receiverModelName + " receiver bay"
         Accessible.onPressAction: if (enabled) deck.toggleReceiverBay()
         Keys.onReturnPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
         Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
@@ -14955,7 +14968,7 @@ PanelWindow {
                 x: receiverLeftSocketBank.width - width
                 y: receiverSocketBank.bankTop + index * receiverSocketBank.socketPitch
                 Accessible.role: index === deck.receiverEmpressInputIndex ? Accessible.Graphic : Accessible.NoRole
-                Accessible.name: index === deck.receiverEmpressInputIndex ? "Receiver EMP IN, visual audio patch" : ""
+                Accessible.name: index === deck.receiverEmpressInputIndex ? deck.receiverModelName + " EMP IN, visual audio patch" : ""
                 // Reflect the artwork as well as its placement: the
                 // chamfered opening still points away from the chassis.
                 transform: Scale { origin.x: width / 2; xScale: -1 }
@@ -16407,7 +16420,7 @@ PanelWindow {
         managedHeaderPlasticStateRimOnly: true
         managedCloseBlackBacking: true
         widgetName: "Media Deck"
-        widgetHeading: "HI-FI // MEDIA DECK"
+        widgetHeading: deck.deckModelName + " // HI-FI"
         managedHeadingColor: Colors.cyan
         managedHeaderTitle: ShelfEngravedText {
             objectName: "mediaDeckEngravedTitle"
@@ -16476,13 +16489,81 @@ PanelWindow {
             protectedItems: [browserControls.searchFocusRegion]
         }
 
-        // One continuous molded housing. The engraved seams separate the
-        // cassette bay, receiver bay and controls without breaking the side rails.
-        PlasticTopDeck {
+        // Keep the original molded paint above and below the exposed joint.
+        // The section spacers still own layout; only the upper Receiver seam
+        // becomes a real transparent opening.
+        Item {
             id: housing
             objectName: "mediaDeckPlasticHousing"
             parent: deckFrame.contentItem
             anchors.fill: parent
+            z: -1
+            readonly property real cut: topHousing.item?.cut ?? 0
+            readonly property real straightCornerCut: topHousing.item?.straightCornerCut ?? deck.housingCornerCut
+            readonly property real topRise: topHousing.item?.topRise ?? 0
+            readonly property real apertureDepth: deck.menuOpen
+                ? Math.max(0, Math.min(deck.sectionSpacing, deck.receiverBayHeight)) : 0
+            readonly property real apertureBottom: deckSections.y + receiverSection.y
+            readonly property real apertureTop: apertureBottom - apertureDepth
+
+            Item {
+                width: housing.width
+                height: housing.apertureDepth > 0 ? housing.apertureTop : housing.height
+                clip: housing.apertureDepth > 0
+                Loader {
+                    id: topHousing
+                    width: housing.width
+                    height: housing.height
+                    sourceComponent: receiverSplitHousingPaint
+                }
+            }
+            Item {
+                y: housing.apertureBottom
+                width: housing.width
+                height: Math.max(0, housing.height - y)
+                visible: housing.apertureDepth > 0
+                clip: true
+                Loader {
+                    active: parent.visible
+                    y: -parent.y
+                    width: housing.width
+                    height: housing.height
+                    sourceComponent: receiverSplitHousingPaint
+                }
+            }
+            Item {
+                id: receiverJoint
+                objectName: "mediaDeckReceiverOpenRailJoint"
+                anchors.fill: parent
+                z: -1
+                visible: housing.apertureDepth > 0
+                readonly property real inset: 18
+                Repeater {
+                    model: 2
+                    MediaDeckDockArm {
+                        id: guide
+                        required property int index
+                        objectName: index ? "mediaDeckReceiverRightRailPair" : "mediaDeckReceiverLeftRailPair"
+                        readonly property real axisX: index
+                            ? receiverJoint.width - receiverJoint.inset - groupWidth / 2
+                            : receiverJoint.inset + groupWidth / 2
+                        dockPoint: Qt.point(axisX, housing.apertureTop - seatOverlap)
+                        modulePoint: Qt.point(axisX, housing.apertureBottom + seatOverlap)
+                        extension: housing.apertureDepth
+                        // The broad pair is outside, thin pair is inside.
+                        transform: Scale {
+                            origin.x: guide.groupWidth / 2
+                            xScale: guide.index ? -1 : 1
+                        }
+                    }
+                }
+            }
+        }
+
+        Component {
+            id: receiverSplitHousingPaint
+        PlasticTopDeck {
+            id: paintedHousing
             stableGrainHeight: deck.fullyOpenReceiverChassisHeight
             sceneLight: deck.plasticSceneLight
             straightCornerCut: deck.housingCornerCut
@@ -16491,12 +16572,11 @@ PanelWindow {
             plasticEdge: deck.housingMaterial.edge
             plasticHighlight: deck.housingMaterial.highlight
             recessShadow: deck.housingMaterial.recess
-            z: -1
 
             // Only the hull rim reacts; the screens and individual controls keep their own ink.
             Loader {
                 anchors.fill: parent
-                active: deck.menuOpen && housing.cut > 0
+                active: deck.menuOpen && paintedHousing.cut > 0
                 sourceComponent: Item {
                     component HiFiRimCut: Shape {
                         id: cutEdge
@@ -16504,15 +16584,15 @@ PanelWindow {
                         required property color ink
                         required property real inset
                         required property real lineWeight
-                        readonly property real lipCorner: Math.max(inset, housing.cut - (2 - Math.SQRT2) * inset)
+                        readonly property real lipCorner: Math.max(inset, paintedHousing.cut - (2 - Math.SQRT2) * inset)
                         function intercept(run, rise) {
                             if (rise <= 0) return inset;
                             const slope = run / rise;
                             return Math.max(inset, run + inset * (1 - 1 / Math.SQRT2)
                                 * Math.sqrt(1 + slope * slope) - inset * slope);
                         }
-                        readonly property real capX: intercept(housing.cut, housing.topRise)
-                        readonly property real capY: intercept(housing.topRise, housing.cut)
+                        readonly property real capX: intercept(paintedHousing.cut, paintedHousing.topRise)
+                        readonly property real capY: intercept(paintedHousing.topRise, paintedHousing.cut)
                         ShapePath {
                             fillColor: "transparent"
                             strokeColor: cutEdge.ink
@@ -16561,11 +16641,11 @@ PanelWindow {
                 }
             }
 
-            // Both engraved seams cross the rails, not just the content area.
+            // Closed shells retain the original engraved cassette crease.
             component BayCrease: EngravedPlasticDivider {
-                width: housing.width
+                width: paintedHousing.width
                 height: 4
-                visible: y >= housing.topRise && y + height <= housing.height - housing.cut
+                visible: y >= paintedHousing.topRise && y + height <= paintedHousing.height - paintedHousing.cut
                 enabled: false
                 material: deck.housingMaterial
                 ink: deckFrame.chassisRimInk
@@ -16573,14 +16653,12 @@ PanelWindow {
             }
             BayCrease {
                 objectName: "mediaDeckCassetteCrease"
+                visible: housing.apertureDepth === 0
+                    && y >= paintedHousing.topRise && y + height <= paintedHousing.height - paintedHousing.cut
                 y: deckSections.y + cassetteSection.y + cassetteSection.height + deck.sectionSpacing
             }
-            BayCrease {
-                objectName: "mediaDeckReceiverCrease"
-                visible: deck.receiverBayHeight > 0
-                    && y >= housing.topRise && y + height <= housing.height - housing.cut
-                y: deckSections.y + receiverSection.y + receiverSection.height + deck.receiverBayGap
-            }
+
+        }
         }
 
         Column {
@@ -17120,27 +17198,6 @@ PanelWindow {
                 borderVisible: false
                 clip: true
 
-                Item {
-                    anchors.fill: parent
-                    visible: deck.receiverDetached && deck.menuOpen
-                    Rectangle { anchors.fill: parent; color: deck.housingMaterial.recess }
-                    Repeater {
-                        model: 2
-                        Rectangle {
-                            required property int index
-                            x: 9; width: parent.width-18
-                            y: index ? parent.height-height-6 : 6
-                            height: 3; radius: 1
-                            color: deck.housingMaterial.highlight
-                            opacity: .66
-                        }
-                    }
-                    GohuText {
-                        anchors.centerIn: parent
-                        text: "RECEIVER DOCK"
-                        color: deck.housingMaterial.highlight; font.pixelSize: 10
-                    }
-                }
                 NativeSidecarDockReturn { nativeHost: receiverNativeHost.item }
                 Item {
                     id: receiverDeviceFace
@@ -17166,7 +17223,7 @@ PanelWindow {
                     ShelfEngravedText {
                         objectName: "mediaDeckReceiverBayLabel"
                         anchors { left: parent.left; top: parent.top }
-                        text: "RECEIVER"
+                        text: deck.receiverModelName
                         ink: Colors.cyan
                         recess: deck.housingMaterial.recess
                         highlight: deck.housingMaterial.highlight
@@ -17182,7 +17239,7 @@ PanelWindow {
                         available: visible
                         label: "×"
                         plasticMaterial: deck.plasticMaterial
-                        Accessible.name: "Close and tuck Receiver into Hi-Fi"
+                        Accessible.name: "Close and tuck " + deck.receiverModelName + " into " + deck.deckModelName
                         onTriggered: deck.closeDetachedModule("receiver")
                     }
 

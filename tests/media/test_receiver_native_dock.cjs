@@ -6,6 +6,8 @@ const c={menuOpen:true,receiverBayOpen:true,receiverDetached:false,receiverPrefe
     receiverMotion:{ready:true}, receiverSection:{width:412,height:73},
     receiverNativeHost:{status:1},Loader:{Error:3},sharedJackScale:.78,
     begun:null, screen:{width:1500,height:900}};
+const geometry = fs.readFileSync(p.join(__dirname,"../../widgets/MediaDeckCordGeometry.js"),"utf8").replace(/^\.pragma library/m,"");
+c.CordGeometry = vm.runInNewContext(geometry + "\n({mountedPoint})");
 c.beginNativeDetach=id=>{c.begun=id;};
 vm.runInNewContext(part("    function receiverOutputPoint(","    readonly property int receiverBaseOpenHeight"),c);
 assert.equal(c.toggleNativeReceiver(),true);
@@ -24,8 +26,9 @@ c.receiverMotion.ready=true;
 assert.equal(c.toggleNativeReceiver(),true);
 assert.equal(c.receiverDetached,false);
 c.receiverDetached=true;
-const item={mapToItem:(host,x,y)=>({x:x+3,y:y+4})};
-c.receiverNativeOwner={hasExactOriginOn:()=>true,pointOnOutput:(at)=>({x:at.x+200,y:at.y+300})};
+const accessoryHost={};
+const item={parent:accessoryHost,x:0,y:0,width:10,height:10,rotation:0,scale:1,transformOrigin:0,mapToItem:(host,x,y)=>({x:x+3,y:y+4})};
+c.receiverNativeOwner={accessoryHost,hasExactOriginOn:()=>true,pointOnOutput:(at)=>({x:at.x+200,y:at.y+300})};
 const real=c.receiverOutputPoint(item,15,20);
 assert.equal(real.x,218); assert.equal(real.y,324);
 c.receiverNativeOwner.hasExactOriginOn=()=>false;
@@ -34,9 +37,13 @@ const mouse=part("        id: receiverBayKey","        id: sideMixerKey");
 assert.match(mouse,/acceptedButtons: Qt.LeftButton \| Qt.MiddleButton/);
 assert.match(mouse,/event.button===Qt.RightButton\) deck.toggleNativeReceiver\(\);\s+else deck.toggleReceiverBay\(\)/);
 assert.match(q,/px2NativeHost.item, receiverNativeHost.item\]/);
-assert.match(q,/text: "RECEIVER DOCK"/);
+assert.doesNotMatch(q,/text: "RECEIVER DOCK"/);
+assert.match(q,/objectName: "mediaDeckReceiverOpenRailJoint"[\s\S]*?inset: 18[\s\S]*?model: 2[\s\S]*?MediaDeckDockArm \{/);
+assert.match(q,/xScale: guide\.index \? -1 : 1/);
+assert.match(q,/height: housing\.apertureDepth\s*intersection: Intersection\.Subtract/);
+assert.match(q,/Math\.min\(deck\.sectionSpacing, deck\.receiverBayHeight\)/);
 assert.match(q,/id: receiverDeviceFace[\s\S]*?parent: deck.receiverNativeOwner\?\.faceHost/);
-assert.match(q,/const p=item.mapToItem\(deck.contentItem,x,y\);/);
+assert.match(q,/const p=CordGeometry\.mountedPoint\(item,deck\.contentItem,x,y\);/);
 console.log("PASS independent receiver/bay ownership, native socket verification, forward and reverse gestures");
 
 const closeCtx={deckFrame:{managedChrome:{item:{closeContextMenus(){}}}}};

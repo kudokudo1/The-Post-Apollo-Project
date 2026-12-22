@@ -16,15 +16,26 @@ Item {
     property bool statusOpen: false
     property var workScreen: null
     property var workMouth: null
-    readonly property real mouthLocalX: width + (radioSwitch.mouth.x - 40) * pocket.scale
-    readonly property real mouthLocalY: height / 2 + (radioSwitch.mouth.y - 32) * pocket.scale
+    readonly property point localMouth: {
+        // The workspace grip and the drawn collar use exactly the same
+        // point; explicitly witness the transform while the side rail moves.
+        if (!Number.isFinite(pocket.x + pocket.y + pocket.scale
+                + fixedSocket.x + fixedSocket.y)) return Qt.point(-1,-1);
+        return fixedSocket.mapToItem(antenna,fixedSocket.mouthX,fixedSocket.mouthY);
+    }
+    readonly property real mouthLocalX: localMouth.x
+    readonly property real mouthLocalY: localMouth.y
     readonly property bool workspaceArt: !!workScreen && !!workMouth && attachedToHiFi
     property var looseNose: null
     property var looseScreen: null
     function parkOnOutput(x, y) {
-        const room = 4 + 58 * pocket.scale;
-        return Qt.point(Math.max(room, Math.min(workScreen.width - room, x)),
-                        Math.max(room, Math.min(workScreen.height - room, y)));
+        // Keep the rigid coupler grabbable, not a square the size of a
+        // fully extended mast. At the left wall that old square excluded
+        // the entire approach lane to the real socket.
+        const left = 2 + 14 * pocket.scale;
+        const vertical = 2 + 6 * pocket.scale;
+        return Qt.point(Math.max(left, Math.min(workScreen.width - 2, x)),
+            Math.max(vertical, Math.min(workScreen.height - vertical, y)));
     }
     function pointNearMouth(p) {
         return !!p && !!workMouth && Math.hypot(p.x-workMouth.x,p.y-workMouth.y)
@@ -204,8 +215,11 @@ Item {
             }
             onPressed: mouse => {
                 const hand = Qt.point(mouse.x,mouse.y);
-                socketPress = workspace.overSocket(hand);
-                const part = socketPress ? 0 : overAssembly(hand);
+                const assemblyPart = overAssembly(hand);
+                // A loose head parked across the socket remains grabbable;
+                // the fixed ring retains precedence when the mast is seated.
+                socketPress = workspace.overSocket(hand) && (antenna.antennaSeated || !assemblyPart);
+                const part = socketPress ? 0 : assemblyPart;
                 if (!part && !socketPress) { mouse.accepted=false; return; }
                 pickup=Qt.point(mouse.x,mouse.y); pickupNose=workspace.nose;
                 pickupSweep=antenna.elbowSweep; pickupRaised=antenna.shaftRaised;

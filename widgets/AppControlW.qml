@@ -12238,9 +12238,8 @@ AppControlPanel {
     }
 
     // Physical Empress output bank only. Keep the existing 3.5 mm
-    // audio lease independent; yellow is not an admitted video route.
-    readonly property var rcaPatchPorts: empressRcaOut.patchPorts.filter(p =>
-        p.connector === "rca:right" || p.connector === "rca:left")
+    // audio lease independent; no RCA channel carries media.
+    readonly property var rcaPatchPorts: empressRcaOut.patchPorts
     MediaDeckExternalRcaBank {
         id: empressRcaOut
         objectName: "appControlEmpressRcaOut"

@@ -340,6 +340,10 @@ PanelWindow {
     property string chassisLevel: "compact"
     property real dockCenterX: 0
     readonly property int glowGutter: 12
+    // The fixed right-wall RCA bank needs room for a seated plug even when
+    // the camera fills the output. Its existing left input gutter stays put.
+    readonly property int rcaRightGutter: 50
+    readonly property int accessoryWidth: rcaRightGutter - glowGutter
     readonly property int frameTopInset: 9
     readonly property int bottomScreenGap: 8
     readonly property int viewportWidth:
@@ -347,11 +351,11 @@ PanelWindow {
     readonly property int viewportHeight:
         camera.screen && camera.screen.height > 0 ? camera.screen.height : 1440
     readonly property var financeSize: FinanceChassisPolicy.frame(
-        chassisLevel, viewportWidth, viewportHeight,
+        chassisLevel, Math.max(1,viewportWidth - accessoryWidth), viewportHeight,
         glowGutter, frameTopInset, bottomScreenGap)
     readonly property int frameWidth:
         chassisLevel === "compact"
-        ? Math.max(1, Math.min(784, viewportWidth - 2 * glowGutter))
+        ? Math.max(1, Math.min(784, viewportWidth - glowGutter - rcaRightGutter))
         : financeSize.width
     // Finance supplies the expanded/fullscreen *content* height. Camera's
     // Zoom mode also contains a header, divider and four-button deck; it
@@ -1810,7 +1814,21 @@ PanelWindow {
         Accessible.name: "Camera USB-C receptacle (visual only)"
     }
 
-    implicitWidth: frameWidth + 2 * glowGutter
+    readonly property var rcaPatchPorts: cameraRcaBank.patchPorts
+    MediaDeckExternalRcaBank {
+        id: cameraRcaBank
+        hostId: "camera"
+        portRole: "out"
+        outputScreen: camera.screen
+        exposed: camera.menuOpen && !camera.nativeRegionSelecting && frame.visible
+            && frame.height >= height + 24
+        wall: frame.x + frame.width
+        railTop: frame.y + Math.round((frame.height - height) / 2)
+        windowOrigin: Qt.point(camera.margins.left,camera.margins.top + camera.usbCPatchTopReservation)
+        z: 3
+    }
+
+    implicitWidth: frameWidth + glowGutter + rcaRightGutter
     implicitHeight: frameHeight + frameTopInset + bottomScreenGap
     anchors { top: true; bottom: false; left: true; right: false }
     // All three modes' visible frames begin at y=9, matching Finance and
@@ -2002,7 +2020,7 @@ PanelWindow {
         id: frame
         anchors.fill: parent
         anchors.leftMargin: camera.glowGutter
-        anchors.rightMargin: camera.glowGutter
+        anchors.rightMargin: camera.rcaRightGutter
         anchors.topMargin: camera.frameTopInset
         anchors.bottomMargin: camera.bottomScreenGap
         visible: camera.menuOpen

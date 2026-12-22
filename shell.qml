@@ -2322,6 +2322,56 @@ PanelWindow {
             when: !!target
             value: externalUsbCLeads.ports
         }
+        function rcaOwner(window, launcher) {
+            return (window.rcaPatchPorts ?? []).map(port =>
+                modulePort(port,shellRoot.screen,shellRoot.widgetLauncherFace(launcher,shellRoot,false)));
+        }
+        Binding {
+            target: cpuPlusWindow
+            property: "rcaTopReservation"
+            value: systemMonitorLead.topReservationFor(cpuPlusWindow)
+        }
+        readonly property var rcaPorts: rcaOwner(cameraWindow,cameraDock)
+            .concat(rcaOwner(cpuPlusWindow,cpuButton),rcaOwner(weatherStationWindow,weatherButton))
+        Binding {
+            target: externalUsbCLeads.deck
+            property: "externalRcaPorts"
+            when: !!target
+            value: externalUsbCLeads.rcaPorts
+        }
+        Variants {
+            model: ["camera:rca:right","camera:rca:video","camera:rca:left",
+                "weather:out:rca:right","weather:out:rca:video","weather:out:rca:left",
+                "cpu-plus:rca:right","cpu-plus:rca:video","cpu-plus:rca:left"]
+            MediaDeckRcaLead {
+                required property string modelData
+                readonly property var port: externalUsbCLeads.rcaPorts.find(p => p.id === initialSocket)
+                channel: modelData.split(":").pop()
+                initialSocket: modelData
+                cordId: "factory-" + initialSocket
+                sourceScreen: externalUsbCLeads.supportsScreen(port) ? externalUsbCLeads.deck.screen : null
+                registry: sourceScreen ? externalUsbCLeads.deck.digitalCordRegistry : null
+                hardwareScale: externalUsbCLeads.deck?.sharedJackScale ?? .8
+                cordsVisible: shellRoot.cordsVisible
+            }
+        }
+        readonly property var weatherHdmiPort: modulePort(weatherStationWindow.hdmiPatchPort,
+            shellRoot.screen,shellRoot.widgetLauncherFace(weatherButton,shellRoot,false))
+        Binding {
+            target: externalUsbCLeads.deck
+            property: "externalHdmiPorts"
+            when: !!target
+            value: externalUsbCLeads.weatherHdmiPort ? [externalUsbCLeads.weatherHdmiPort] : []
+        }
+        MediaDeckHdmiLead {
+            cordId: "factory-weather:hdmi-out"
+            initialSocket: "weather:hdmi-out"
+            sourceScreen: externalUsbCLeads.supportsScreen(externalUsbCLeads.weatherHdmiPort)
+                ? externalUsbCLeads.deck.screen : null
+            registry: sourceScreen ? externalUsbCLeads.deck.digitalCordRegistry : null
+            hardwareScale: externalUsbCLeads.deck?.baseJackScale ?? .8
+            cordsVisible: shellRoot.cordsVisible
+        }
         // Fixed delegates keyed by ID: toggling a host never duplicates or recreates its lead.
         Variants {
             model: ["camera:usb-c","shelf:usb-c","app-control:usb-c","cpu-plus:usb-c",

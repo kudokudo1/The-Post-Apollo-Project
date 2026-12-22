@@ -44,6 +44,13 @@ MediaDeckApolloSongCord {
         // exact seated frame tells the artwork to hide the metal contact.
         return row ? Object.assign({}, row, {insertionLip: row.seat}) : null;
     }
+    function directionAdmits(row, head) {
+        if (!row) return false;
+        const mate = head === firstId ? endpointB : head === secondId ? endpointA : null;
+        const other = mate?.hasClaim ? policyRows.find(port => port.key === mate.socketKey) : null;
+        const known = port => port?.role === "in" || port?.role === "out";
+        return !known(row) || !known(other) || row.role !== other.role;
+    }
     portPolicy: ({
         row: key => hdmi.policyRows.find(row => row.key === key && row.visible),
         firstOpen: key => hdmi.policyRows.find(row => row.visible && (!key || row.key === key)),
@@ -53,8 +60,12 @@ MediaDeckApolloSongCord {
         },
         owns: (key, head) => hdmi.registry?.claims?.[key] === head,
         seated: (key, head) => hdmi.contact(hdmi.registry?.seated(key, hdmi.connectorKind, head)),
-        nearest: (point, head, limit) => hdmi.contact(hdmi.registry?.nearest(point, hdmi.connectorKind, head, limit)),
-        commit: (key, head) => hdmi.registry?.commit(key, hdmi.connectorKind, head),
+        nearest: (point, head, limit) => hdmi.registry ? hdmi.contact(TypedPolicy.nearest(
+            hdmi.policyRows.filter(row => hdmi.directionAdmits(row,head)),
+            hdmi.registry.claims,point,hdmi.connectorKind,head,limit)) : null,
+        commit: (key, head) => hdmi.registry?.commit(
+            hdmi.directionAdmits(hdmi.policyRows.find(row => row.key === key),head) ? key : "",
+            hdmi.connectorKind,head),
         retreated: head => null,
         busy: () => !!hdmi.registry?.activeHead,
         setActive: (head, active) => {

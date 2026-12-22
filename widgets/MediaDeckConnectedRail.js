@@ -20,11 +20,15 @@ function frame(dx, dy) {
     return {length, angle:-Math.atan2(dx,dy)*180/Math.PI, addedLength:length-dy};
 }
 
-// Fit two mirrored, lever-inclusive bodies around the existing fixed gap.
-// Reserve this size whether one or both are open, so the first doesn't jump.
+// Reserve two lever-inclusive seats even when only one instrument is open.
+// The preferred width and center are preferences, not an admission gate.
 function pairBedWidth(preferred, minimum, center, outputWidth, gap, padding, paintRatio, direct) {
-    if (!direct) return preferred;
-    const usable=Math.min(center-padding,outputWidth-padding-center)-gap/2;
-    const fitted=Math.floor(usable/paintRatio);
-    return fitted >= minimum ? Math.min(preferred,fitted) : preferred;
+    if (![preferred,minimum,outputWidth,gap,padding,paintRatio].every(Number.isFinite)
+            || outputWidth <= 0 || paintRatio <= 0) return 1;
+    const fitted = Math.floor((outputWidth - 2 * padding - gap) / (2 * paintRatio));
+    return Math.max(1, Math.min(Math.max(1, preferred), fitted));
+}
+function pairCenter(preferred, outputWidth, gap, padding, paintedWidth) {
+    const half = gap / 2 + paintedWidth + padding;
+    return Math.max(half, Math.min(preferred, outputWidth - half));
 }

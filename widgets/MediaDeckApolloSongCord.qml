@@ -679,6 +679,7 @@ PanelWindow {
                                    seat.y + tangent.y * (offset - inset));
             return {
                 front, axis: tangent, angle: angle + lead.artAngleOffset, seated: !pulled && !!fitted, scale, depth,
+                mouthDepth: !pulled && fitted ? Math.max(0,fitted.seatedMouthDepth ?? 0) : 0,
                 // A guide aligns the head without visually inserting it.
                 // Only an accepted release hides the metal in the socket.
                 insertionPreview: pulled && !!insertionGuide,

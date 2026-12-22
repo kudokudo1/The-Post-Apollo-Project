@@ -100,6 +100,9 @@ MediaDeckApolloSongCord {
         release: head => hdmi.registry?.release(head)
     })
     plugArt: Component {
-        MediaDeckHdmiPlugArt { seated: parent.pinSeated }
+        MediaDeckHdmiPlugArt {
+            seated: parent.pinSeated
+            mouthDepth: parent.frame?.mouthDepth ?? 0
+        }
     }
 }

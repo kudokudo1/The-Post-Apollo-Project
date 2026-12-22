@@ -17,3 +17,14 @@ function mouthDepth(paintedHeight) {
 function insertedTravel(scale, socketDepth) {
     return exposedMetal + (socketDepth || 0) / scale;
 }
+
+// Distances are in head-local screen pixels. The head points inwards;
+// turning this lip 180° relative to that head restores the jack's own
+// orientation on bottom, top, left and right mounts without world axes.
+function seatedFrontLip(headLength, scale, depth) {
+    if (!(scale>0 && depth>0)) return null;
+    const pixel = depth / (outerSkirt - mouthEntry);
+    const roof = headLength + mouthEntry * pixel - exposedMetal * scale;
+    return {width:38*pixel,height:socketArtHeight*pixel,
+        y:roof-socketArtHeight*pixel,pinLimit:roof-pixel};
+}

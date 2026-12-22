@@ -117,10 +117,15 @@ Item {
             shape(ctx,c-half+.28,lineY+.44,2*half-.56,.24,.11,"#79637F");
         }
         // Distinct rear band, almost flush with the sleeve it meets.
+        const gripBand = ctx.createLinearGradient(c-2.57,0,c+2.57,0);
+        gripBand.addColorStop(0,"#16051F");
+        gripBand.addColorStop(.28,"#30153E");
+        gripBand.addColorStop(.77,"#472B56");
+        gripBand.addColorStop(1,"#16051F");
         ctx.beginPath();
         ctx.moveTo(c-2.22,40.6); ctx.lineTo(c+2.22,40.6);
         ctx.lineTo(c+2.57,44.4); ctx.lineTo(c-2.57,44.4);
-        ctx.closePath(); ctx.fillStyle = "#241d2c"; ctx.fill();
+        ctx.closePath(); ctx.fillStyle = gripBand; ctx.fill();
         shape(ctx,c-2.03,40.8,4.06,.41,.15,"#55495f");
         shape(ctx,c-2.11,43.62,4.22,.34,.13,"#393143");
     }

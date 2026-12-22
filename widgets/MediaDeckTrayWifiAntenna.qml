@@ -142,7 +142,11 @@ Item {
         // the deck's input pocket, whose local mast handler is disabled.
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        readonly property point nose: antenna.antennaSeated || antenna.looseScreen !== screen
+        // Paint the magnet's destination while an eligible drop is held.
+        // Keep looseNose raw so pointer eligibility does not stick to the mount.
+        readonly property bool dockPreview: workspaceGrip.gesture === 1 && workspaceGrip.moved
+            && antenna.looseScreen === screen && antenna.pointNearMouth(antenna.looseNose)
+        readonly property point nose: antenna.antennaSeated || dockPreview || antenna.looseScreen !== screen
             ? (antenna.workMouth ?? Qt.point(-100,-100)) : (antenna.looseNose ?? antenna.workMouth)
         readonly property real artScale: pocket.scale
         readonly property point hinge: Qt.point(nose.x + (25-radioSwitch.mouth.x)*artScale,

@@ -2,13 +2,14 @@ import QtQuick
 import "MediaDeckRcaGeometry.js" as Rca
 import "MediaDeckJackDimensions.js" as Jack
 
-// A visual-only right-wall bank. Window/capture ownership stays with the host.
+// A shared exterior-wall bank; right remains the default. Window/capture ownership stays with the host.
 Item {
     id: bank
     required property string hostId
     required property string portRole
     required property var outputScreen
     required property bool exposed
+    property bool leftMounted: false
     required property real wall
     required property real railTop
     required property point windowOrigin
@@ -22,10 +23,10 @@ Item {
         if (socketRevision < Rca.channels.length) return [];
         return Rca.channels.map((channel,index) => {
             const socket = sockets.itemAt(index);
-            const point = socket ? Qt.point(windowOrigin.x + bank.x + socket.paintedBottomLip - 1,
+            const point = socket ? Qt.point(windowOrigin.x + bank.x + (leftMounted ? 1 - socket.paintedBottomLip : socket.paintedBottomLip - 1),
                 windowOrigin.y + bank.y + (index + .5) * Rca.pitch) : Qt.point(-1,-1);
             return {id:hostId + ":rca:" + channel.key, connector:Rca.fittingKind(channel.key),
-                point, angle:-90, role:portRole, screen:outputScreen,
+                point, angle:leftMounted ? 90 : -90, role:portRole, screen:outputScreen,
                 visible:exposed && !!socket && !!outputScreen && point.x >= 0 && point.y >= 0
                     && point.x < outputScreen.width && point.y < outputScreen.height};
         });
@@ -42,9 +43,9 @@ Item {
             objectName: bank.hostId + "Rca-" + channel
             width: Jack.collarSpan * Jack.normalScale
             height: Jack.collarDepth * Jack.normalScale
-            x: height/2 - width/2 - 1
+            x: (bank.leftMounted ? 1-height/2 : height/2-1) - width/2
             y: (index + .5) * Rca.pitch - height/2
-            rotation: -90
+            rotation: bank.leftMounted ? 90 : -90
             Accessible.description: bank.portRole === "out" ? "RCA output, visual only" : "RCA input, visual only"
         }
     }

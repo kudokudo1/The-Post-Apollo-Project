@@ -32,3 +32,15 @@ function frame(level, screenWidth, screenHeight, topInset, bottomGap, rightMargi
         height: Math.max(1, Math.min(availableHeight, h))
     };
 }
+
+// The output rail centers on MEDIA; if the display is short, shift the
+// complete pair up before the footer. The Radio/TOOLS lane below is fixed.
+function leftRcaRails(height, header, footer, bankHeight) {
+    const gap=12, padding=8;
+    const first=header+padding;
+    const low=height-footer-padding-bankHeight;
+    const media=header+14+4*(48+6)+48/2;
+    const out=Math.min(Math.round(media-bankHeight/2),low);
+    const input=out-bankHeight-gap;
+    return input>=first ? {input,output:out} : null;
+}

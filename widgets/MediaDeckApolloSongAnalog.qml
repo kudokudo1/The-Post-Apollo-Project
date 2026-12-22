@@ -102,8 +102,11 @@ MediaDeckApolloSongCord {
             previewOutset: Math.max(row.previewOutset ?? 0, previewOutset),
             // One thin bevel overlap, along the real insertion axis and
             // only after the typed socket accepts the plug.
-            extraSeatedOverlap: row.jointPoint
-                ? 1.25 + (verticalDeckSocket ? row.seatedBodyDepth ?? 0 : 0) : 0,
+            extraSeatedOverlap: !row.jointPoint ? 0 : row.flushPaintedShoulder
+                // Keep the actual molded stop just outside these downward
+                // collars; keep the pin/capture station and held preview.
+                ? Math.max(0, JackDimensions.barrelPaintedShoulder - lipOffset - seatedArtInset - .15)
+                : 1.25 + (verticalDeckSocket ? row.seatedBodyDepth ?? 0 : 0),
             launcherFace:row.closedLauncherRect, launcherOwner:row.launcherOwner ?? row.closedLauncherOwner,
             coverProvider:row.coverProvider, coveredContact:row.coveredContact};
     }

@@ -16548,6 +16548,16 @@ PanelWindow {
                     height: housing.height
                     sourceComponent: receiverSplitHousingPaint
                 }
+                EngravedPlasticDivider {
+                    objectName: "mediaDeckReceiverLowerDeckRim"
+                    x: 2
+                    y: 0
+                    width: Math.max(0,parent.width - 4)
+                    height: 4
+                    enabled: false
+                    material: deck.housingMaterial
+                    ink: deckFrame.chassisRimInk
+                }
             }
             Item {
                 id: receiverJoint
@@ -16565,6 +16575,12 @@ PanelWindow {
                         readonly property real axisX: index
                             ? receiverJoint.width - receiverJoint.inset - groupWidth / 2
                             : receiverJoint.inset + groupWidth / 2
+                        // The outside tube now has the width of the old
+                        // complete pair; its partner sits further inward.
+                        mainSpan: 13
+                        smallSpan: 5
+                        rodGap: 4
+                        smallInnerSpan: 3
                         dockPoint: Qt.point(axisX, housing.apertureTop - seatOverlap)
                         modulePoint: Qt.point(axisX, housing.apertureBottom + seatOverlap)
                         extension: housing.receiverSeamDepth

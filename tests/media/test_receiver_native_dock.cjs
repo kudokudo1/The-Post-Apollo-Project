@@ -105,3 +105,9 @@ run(onClick,2);
 assert.deepEqual(calls,[]);
 assert.match(q,/objectName: "mediaDeckReceiverNativeTuck"[\s\S]*?onTriggered: deck.closeDetachedModule\("receiver"\)/);
 console.log("PASS detached nameplate right-click tucks without starting native drag, without parent access, and preserves Receiver X");
+
+assert.match(q,/objectName: "mediaDeckReceiverLowerDeckRim"[\s\S]*?material: deck.housingMaterial/);
+assert.match(q,/id: receiverJoint[\s\S]*?mainSpan: 13\s+smallSpan: 5\s+rodGap: 4\s+smallInnerSpan: 3/);
+const arm=fs.readFileSync(p.join(__dirname,"../../widgets/MediaDeckDockArm.qml"),"utf8");
+assert.match(arm,/property int smallInnerSpan: 1/);
+assert.match(arm,/width: Math.max\(1,Math.min\(arm.smallSpan - 1,arm.smallInnerSpan\)\)/);

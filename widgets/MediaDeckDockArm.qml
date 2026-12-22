@@ -14,6 +14,7 @@ Item {
     property int seatOverlap: 4
     property int mainSpan: 7
     property int smallSpan: 3
+    property int smallInnerSpan: 1
     property int rodGap: 3
     property real extension: 0
     readonly property real groupWidth: mainSpan + rodGap + smallSpan
@@ -71,7 +72,7 @@ Item {
             companion: true
             x: arm.mainSpan + arm.rodGap + 1
             y: Math.max(0,arm.height-arm.armExtension-5)
-            width: 1
+            width: Math.max(1,Math.min(arm.smallSpan - 1,arm.smallInnerSpan))
             height: arm.height-y
         }
             Rectangle {

@@ -30,6 +30,63 @@ Item {
     readonly property bool starting: worker.running
     readonly property alias videoSurface: surface
     readonly property alias videoAperture: aperture
+    // This is the existing DVD player's audio, not a desktop monitor or
+    // a second decoder. No sound device is attached without an exact HDMI
+    // seat, a separate output choice, and the verified Play operation.
+    property bool hdmiMonitorAvailable: false
+    property bool hdmiMonitorChoosing: false
+    property string hdmiMonitorDeviceId: ""
+    property int hdmiMonitorGain: 65
+    property bool hdmiMonitorMuted: false
+    readonly property var hdmiMonitorOutputs: Array.from(hdmiDevices.audioOutputs)
+        .filter(device => !!device.id)
+    readonly property string hdmiMonitorTicket: hdmiMonitorDeviceId ? ticket : ""
+    readonly property bool hdmiMonitorCanChoose: deckOpen && hdmiMonitorAvailable && selected
+    readonly property var hdmiMonitorDevice: exactHdmiDevice(hdmiMonitorDeviceId)
+    readonly property bool hdmiMonitorAttached: hdmiMonitorCanChoose && !!hdmiMonitorDevice
+        && !!media?.uri && String(player.source) === media.uri
+    readonly property string hdmiMonitorStatus: !hdmiMonitorCanChoose ? "SEAT AN HDMI VIDEO DISC"
+        : hdmiMonitorDevice ? (playing ? hdmiMonitorDevice.description : "HDMI / PRESS PLAY")
+        : "HDMI / CHOOSE AUDIO OUTPUT"
+
+    function exactHdmiDevice(id) {
+        if (!id) return null;
+        const match=hdmiMonitorOutputs.filter(device=>device.id===id);
+        return match.length===1 ? match[0] : null;
+    }
+    function toggleHdmiMonitorPicker() {
+        if (!hdmiMonitorCanChoose) return false;
+        hdmiMonitorChoosing=!hdmiMonitorChoosing;
+        return true;
+    }
+    function disconnectHdmiMonitor() {
+        // Mute before removing the AudioOutput; never pass a null device
+        // to AudioOutput, because Qt treats it as an instruction to use default.
+        hdmiMonitorDeviceId="";
+        hdmiMonitorChoosing=false;
+        hdmiMonitorMuted=false;
+        hdmiMonitorGain=65;
+    }
+    function chooseHdmiMonitor(id) {
+        const device=exactHdmiDevice(id);
+        if (!hdmiMonitorChoosing || !hdmiMonitorCanChoose || !device) return false;
+        hdmiAudio.device=device;
+        if (hdmiAudio.device.id !== id) return false;
+        hdmiMonitorDeviceId=id;
+        hdmiMonitorChoosing=false;
+        return true;
+    }
+    onHdmiMonitorCanChooseChanged: if (!hdmiMonitorCanChoose) disconnectHdmiMonitor()
+    onTicketChanged: if (hdmiMonitorDeviceId) disconnectHdmiMonitor()
+    onHdmiMonitorDeviceChanged: if (hdmiMonitorDeviceId && !hdmiMonitorDevice) disconnectHdmiMonitor()
+
+    MediaDevices { id: hdmiDevices }
+    AudioOutput {
+        id: hdmiAudio
+        objectName: "mediaDeckDvdHdmiAudio"
+        muted: !preview.hdmiMonitorAttached || !preview.playing || preview.hdmiMonitorMuted
+        volume: preview.hdmiMonitorGain / 100
+    }
     property Item adjacentAperture: null
     property bool trayOnly: false
     property Item trayOnlyAperture: null
@@ -206,7 +263,8 @@ Item {
         id: player
         autoPlay: false
         videoOutput: surface
-        // Deliberately unbound: preview never creates an audio output.
+        audioOutput: preview.hdmiMonitorAttached && hdmiAudio.device.id === preview.hdmiMonitorDeviceId
+            ? hdmiAudio : null
         onPlaybackStateChanged: {
             if (playbackState === MediaPlayer.PlayingState) preview.showing = true;
         }
@@ -298,7 +356,8 @@ Item {
     }
     Text {
         x: 2; width: parent.width - 4; height: 18; y: 2
-        visible: preview.selected; text: preview.feedback || (preview.media?.name ?? "LOCAL MP4") + " / SILENT"
+        visible: preview.selected; text: preview.feedback || (preview.media?.name ?? "LOCAL MP4")
+            + (preview.hdmiMonitorAttached ? " / HDMI AUDIO" : " / SILENT")
         elide: Text.ElideRight; font.pixelSize: 9; color: Colors.cyan
     }
 }

@@ -3198,6 +3198,7 @@ PanelWindow {
         return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2,"0");
     }
     readonly property bool contextTrayHdmiSelected: contextTraySource === "HDMI"
+    onContextTrayHdmiSelectedChanged: if (contextTrayHdmiSelected) trayAudio.choosing = false
     readonly property bool contextTrayHdmiLinked: contextTrayHdmiSelected && digitalCordBank.opticalHdmiLinked
     readonly property bool contextTrayNoSignal: (contextTraySource === "USB-C" && !contextTrayUsbStatusReady)
         || (contextTrayHdmiSelected && !contextTrayHdmiLinked)
@@ -3272,9 +3273,11 @@ PanelWindow {
         return contextWifiAntenna.visible ? Math.max(0,Math.min(original,
             Math.round(contextWifiAntenna.x + contextWifiAntenna.referenceGripTop.x - contextTrayOpenerOutset/2))) : original;
     }
-    readonly property bool contextTrayCanBack: trayAudio.choosing || !!deckFrame.managedChrome.item?.contextualMenuOpen
+    readonly property bool contextTrayAudioPickerOpen: trayAudio.choosing || tinyVideo.hdmiMonitorChoosing
+    readonly property bool contextTrayCanBack: contextTrayAudioPickerOpen || !!deckFrame.managedChrome.item?.contextualMenuOpen
     function contextTrayBack() {
         if (!menuOpen || !contextTrayMotion.ready) return;
+        if (tinyVideo.hdmiMonitorChoosing) { tinyVideo.hdmiMonitorChoosing = false; return; }
         if (trayAudio.choosing) { trayAudio.choosing = false; return; }
         if (contextTrayCompassOpen) { contextTrayCompassOpen = false; return; }
         if (!contextTrayCanBack) return;
@@ -15056,28 +15059,43 @@ PanelWindow {
             y: contextSourceKey.bandTop + 2
             width: contextSourceKey.faderSpan; height: 30
             visible: width >= 16
+            readonly property bool hdmi: deck.contextTrayHdmiSelected
+            readonly property bool monitorActive: hdmi ? !!tinyVideo.hdmiMonitorDeviceId : trayAudio.active
+            readonly property bool monitorMuted: hdmi ? tinyVideo.hdmiMonitorMuted : trayAudio.muted
+            readonly property string monitorRequest: hdmi ? tinyVideo.hdmiMonitorTicket : trayAudio.request
+            readonly property string monitorStatus: hdmi ? tinyVideo.hdmiMonitorStatus : trayAudio.status
+            function togglePicker() {
+                if (hdmi) {
+                    trayAudio.choosing=false;
+                    tinyVideo.toggleHdmiMonitorPicker();
+                } else trayAudio.togglePicker();
+            }
+            function setMonitorMuted(mute) {
+                if (hdmi) tinyVideo.hdmiMonitorMuted=mute;
+                else trayAudio.setMuted(mute);
+            }
             MouseArea {
                 id: trayVolumeOutput
                 objectName: "mediaDeckTrayVolumeOutputPicker"
                 x: 0; y: 0
                 width: 14; height: 8
                 z: 2
-                enabled: !!trayAudio.eligibleSource && !deck.contextTrayCompassOpen
+                enabled: (trayVolume.hdmi ? tinyVideo.hdmiMonitorCanChoose : !!trayAudio.eligibleSource) && !deck.contextTrayCompassOpen
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 activeFocusOnTab: enabled
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                 Accessible.role: Accessible.Button
                 Accessible.name: "Tray volume: choose separate audio output"
-                Accessible.description: trayAudio.status
-                Accessible.onPressAction: if (enabled) trayAudio.togglePicker()
-                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) trayAudio.togglePicker(); }
-                Keys.onSpacePressed: event => { if (!event.isAutoRepeat) trayAudio.togglePicker(); }
-                onClicked: trayAudio.togglePicker()
+                Accessible.description: trayVolume.monitorStatus
+                Accessible.onPressAction: if (enabled) trayVolume.togglePicker()
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) trayVolume.togglePicker(); }
+                Keys.onSpacePressed: event => { if (!event.isAutoRepeat) trayVolume.togglePicker(); }
+                onClicked: trayVolume.togglePicker()
             }
             GohuText {
                 x: 1; width: 12; height: 7
                 verticalAlignment: Text.AlignVCenter
-                text: "VOL"; font.pixelSize: 6; color: trayAudio.active ? Colors.cyan : "#93869c"
+                text: "VOL"; font.pixelSize: 6; color: trayVolume.monitorActive ? Colors.cyan : "#93869c"
             }
             MediaDeckHushMuteKey {
                 objectName: "mediaDeckTrayMute"
@@ -15087,21 +15105,21 @@ PanelWindow {
                 mediaRoundHardware: true
                 muteKeyPlastic: deck.plasticMaterial.base
                 volumeActionPlastic: deck.plasticMaterial
-                target: trayAudio.active ? trayAudio.request : null
+                target: trayVolume.monitorActive ? trayVolume.monitorRequest : null
                 targetLabel: "Tray audio"
-                muted: trayAudio.muted
-                canMute: trayAudio.active
+                muted: trayVolume.monitorMuted
+                canMute: trayVolume.monitorActive
                 acceptedButtons: Qt.LeftButton
                 function activateCurrent() {
-                    if (interactive && target && target === trayAudio.request) trayAudio.setMuted(!trayAudio.muted);
+                    if (interactive && target && target === trayVolume.monitorRequest) trayVolume.setMonitorMuted(!trayVolume.monitorMuted);
                 }
                 Accessible.description: "Changes only the Control Tray monitor"
                 Accessible.onPressAction: activateCurrent()
                 Keys.onSpacePressed: event => { if (!event.isAutoRepeat) activateCurrent(); }
                 Keys.onReturnPressed: event => { if (!event.isAutoRepeat) activateCurrent(); }
                 onToggleRequested: (request, previousMuted) => {
-                    if (canMute && request === trayAudio.request && previousMuted === trayAudio.muted)
-                        trayAudio.setMuted(!previousMuted);
+                    if (canMute && request === trayVolume.monitorRequest && previousMuted === trayVolume.monitorMuted)
+                        trayVolume.setMonitorMuted(!previousMuted);
                 }
             }
             SelectorSlider {
@@ -15116,12 +15134,15 @@ PanelWindow {
                 handleGlowColor: Colors.magenta
                 horizontalHandleHoverGlowColor: Colors.orange
                 handlePressedGlowColor: Colors.magenta
-                enabledSlider: trayAudio.active; currentValue: trayAudio.gain
-                onValueRequested: level => trayAudio.setGain(level)
+                enabledSlider: trayVolume.monitorActive; currentValue: trayVolume.hdmi ? tinyVideo.hdmiMonitorGain : trayAudio.gain
+                onValueRequested: level => {
+                    if (trayVolume.hdmi) tinyVideo.hdmiMonitorGain=level;
+                    else trayAudio.setGain(level);
+                }
                 minimumValue: 0; maximumValue: 100; valueStep: 5
                 showIndexReadout: false
                 Accessible.name: "Tray volume"
-                Accessible.description: trayAudio.status
+                Accessible.description: trayVolume.monitorStatus
             }
         }
         MediaDeckTrayPictureFaders {
@@ -15135,7 +15156,7 @@ PanelWindow {
             // Keep the molded H/S/B hardware in place when the signal is
             // absent, bypassed, or behind the audio picker.
             visible: width >= 31
-            adjustmentAvailable: !deck.contextTrayGradeBypass && !trayAudio.choosing
+            adjustmentAvailable: !deck.contextTrayGradeBypass && !deck.contextTrayAudioPickerOpen
                 && contextTrayCanPresentVideo && width >= 31 && tinyVideo.pictureGradeSupported
                 && (tinyVideo.trayOnlyPresenting || tinyVideo.traySpanning)
             solo: deck.contextTrayDisplaySolo
@@ -15284,9 +15305,12 @@ PanelWindow {
                 }
             }
             Rectangle {
+                id: trayOutputPage
                 objectName: "mediaDeckTrayAudioOutputPage"
                 anchors.fill: parent
-                visible: trayAudio.choosing
+                readonly property bool hdmi: tinyVideo.hdmiMonitorChoosing
+                readonly property var outputs: hdmi ? tinyVideo.hdmiMonitorOutputs : trayAudio.outputs
+                visible: deck.contextTrayAudioPickerOpen
                 z: 9
                 color: "#100b19"
                 MouseArea { anchors.fill: parent }
@@ -15296,23 +15320,23 @@ PanelWindow {
                     spacing: 4
                     HiFiScreenText {
                         width: parent.width
-                        text: "TRAY AUDIO / SEPARATE OUTPUT"
+                        text: trayOutputPage.hdmi ? "HDMI AUDIO / CHOOSE OUTPUT" : "TRAY AUDIO / SEPARATE OUTPUT"
                         color: Colors.cyan; font.pixelSize: 8
                     }
                     ListView {
                         width: parent.width
                         height: Math.max(0,parent.height - 43)
                         clip: true
-                        model: trayAudio.outputs
+                        model: trayOutputPage.outputs
                         delegate: ActionButton {
                             required property var modelData
-                            label: modelData.name
+                            label: trayOutputPage.hdmi ? modelData.description : modelData.name
                             width: ListView.view.width
                             height: 20
-                            onTriggered: trayAudio.choose(modelData)
+                            onTriggered: trayOutputPage.hdmi ? tinyVideo.chooseHdmiMonitor(modelData.id) : trayAudio.choose(modelData)
                         }
                         HiFiScreenText {
-                            visible: !trayAudio.outputs.length
+                            visible: !trayOutputPage.outputs.length
                             text: "NO SEPARATE OUTPUT AVAILABLE"
                             font.pixelSize: 8; color: Colors.orange
                         }
@@ -15320,8 +15344,11 @@ PanelWindow {
                     ActionButton {
                         label: "DISCONNECT"
                         width: parent.width; height: 18
-                        interactive: !!trayAudio.outputSerial
-                        onTriggered: { trayAudio.disconnect(); trayAudio.choosing = false; }
+                        interactive: trayOutputPage.hdmi ? !!tinyVideo.hdmiMonitorDeviceId : !!trayAudio.outputSerial
+                        onTriggered: {
+                            if (trayOutputPage.hdmi) tinyVideo.disconnectHdmiMonitor();
+                            else { trayAudio.disconnect(); trayAudio.choosing = false; }
+                        }
                     }
                 }
             }
@@ -15468,7 +15495,7 @@ PanelWindow {
         useLabel: "bottom output connector"
     }
 
-    // HDMI has physical cord custody only, independent of USB/audio routing.
+    // HDMI proof is independent of USB and the analog Tray monitor.
     Image {
         id: contextTrayHdmiBottom
         objectName: "mediaDeckContextTrayHdmiBottom"
@@ -16509,6 +16536,7 @@ PanelWindow {
                     deckOpen: deck.menuOpen && width >= 72 && height >= 65
                     trayOnly: deck.contextTrayDisplaySolo
                     displayGrade: deck.contextTrayActiveGrade
+                    hdmiMonitorAvailable: deck.contextTrayHdmiLinked && deck.contextTrayCanPresentVideo
                     trayOnlyAperture: trayOnly && deck.contextTrayCanPresentVideo ? contextVideoAperture : null
                     adjacentAperture: deck.contextTrayHasPictureInput && !trayOnly && deck.contextTrayCanPresentVideo
                         ? contextVideoAperture : null

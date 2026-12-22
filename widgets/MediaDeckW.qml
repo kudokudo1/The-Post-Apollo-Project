@@ -3233,7 +3233,7 @@ PanelWindow {
     readonly property bool contextTrayOpticalOnly: contextTraySource === "OPTICAL"
     property vector3d contextTraySoloGrade: Qt.vector3d(0,0,0)
     property vector3d contextTrayLinkedGrade: Qt.vector3d(0,0,0)
-    property int contextTrayDisplayPosition: 0 // 0: Linked, 1: Tray. Detent 2 is physically present, inactive.
+    property int contextTrayDisplayPosition: 0 // 0: Linked, 1: Solo. Detent 2 is physically present, inactive.
     readonly property bool contextTrayHasPictureInput: contextTraySource === "HI-FI"
         || contextTrayOpticalOnly || contextTrayHdmiLinked
     readonly property bool contextTrayDisplaySolo: contextTrayHasPictureInput && contextTrayDisplayPosition === 1
@@ -3500,13 +3500,13 @@ PanelWindow {
                 + Math.max(opticalLineOut.height,opticalUsbC.height)+1) : 0,
         recorderFullTapeRoom ? Math.ceil(px7Cassette.y + px7Cassette.height) : 0,
         px7MiniDisc.ready ? Math.ceil(px7MiniDisc.y+px7MiniDisc.height+1) : 0)
-    // Fit the measured 2.8:1 instrument without distorting key travel.
-    // The open instrument may cover occasional underbody hardware, but
-    // starts below the main transport. Keep a short centered fit right
-    // of PX-7's docked media exits; full width starts below both exits.
+    // Hold the historic closed-Receiver instrument scale through the slide.
+    // Only its physical seam, not its reserved animation surface, moves the seat.
     readonly property real keyboardAspect: InstrumentShape.deckWidth / InstrumentShape.caseDepth
     readonly property real keyboardSpan: keyboardPlanRight - keyboardPlanLeft
-    readonly property real keyboardNormalTop: reservedReceiverChassisHeight + castTop + 1
+    readonly property real keyboardNormalTop: chassisHeight + castTop + 1
+    readonly property real keyboardClosedTop: baseChassisHeight + castTop + 1
+    readonly property real keyboardFullyOpenTop: fullyOpenReceiverChassisHeight + castTop + 1
     readonly property real keyboardUsableBottom: shadowOutputHeight - dragScreenTop - 4
     // Keep the lower instrument dock fixed while a cartridge is prepared,
     // seated, moved into the magazine, or ejected. The legal exit envelope
@@ -3552,22 +3552,32 @@ PanelWindow {
     readonly property real keyboardLegacyLane: Math.max(0, keyboardDeckSeat + panelWidth - 30
         - keyboardPlanLeft - 13) * InstrumentShape.deckWidth / (InstrumentShape.caseWidth + 8)
     readonly property real keyboardFitSpan: keyboardLegacyLane >= 400 ? keyboardLegacyLane : keyboardSpan
+    readonly property real keyboardClosedEjectTop: rightSidePanelCanOpen ? Math.max(
+        keyboardClosedTop + Math.ceil(speakerModuleHeight) + 12,
+        recorderCassetteExitWidth > 0 ? Math.ceil(px7Cassette.y - receiverOuterGrowth + 20
+            + recorderCassetteExitWidth * px7Cassette.sourceBounds.height
+                / Math.max(1, px7Cassette.sourceBounds.width)) + 8 : 0)
+        : keyboardClosedTop
     readonly property real keyboardSeatWidth: Math.min(keyboardFitSpan,
-        Math.max(0, (keyboardUsableBottom - keyboardEjectClearTop - keyboardTab.height) * keyboardAspect))
-    readonly property real keyboardMinimumBedWidth: 360
-    readonly property bool keyboardDirectSeat: keyboardSeatWidth >= keyboardMinimumBedWidth / 2
-    readonly property real keyboardTop: keyboardDirectSeat ? keyboardEjectClearTop : keyboardNormalTop
+        Math.max(0, (keyboardUsableBottom - keyboardClosedEjectTop - keyboardTab.height) * keyboardAspect))
+    // 400 px is the original direct-seat threshold. Smaller closed layouts
+    // historically fit alongside the cartridge lane, not below it.
+    readonly property bool keyboardDirectSeat: keyboardSeatWidth >= 400
     readonly property real keyboardReservedExitWidth: rightSidePanelCanOpen
         ? Math.ceil(Math.max(rightSidePanelWidth * .9, recorderCassetteExitRight)) + 6 : 0
     readonly property real keyboardPreferredBedWidth: keyboardDirectSeat ? keyboardSeatWidth : Math.min(
         Math.max(0, keyboardFitSpan - keyboardReservedExitWidth),
-        Math.max(0, (keyboardUsableBottom - keyboardTop - keyboardTab.height) * keyboardAspect))
+        Math.max(0, (keyboardUsableBottom - keyboardClosedTop - keyboardTab.height) * keyboardAspect))
+    // Apply the unavoidable screen/chassis limit once. Do not charge the
+    // full disc-eject envelope a second time just because Receiver opens.
     readonly property real keyboardInstrumentWidth: ConnectedRail.pairBedWidth(
-        Math.max(1, Math.min(keyboardDirectSeat ? keyboardPreferredBedWidth
-            : Math.max(keyboardMinimumBedWidth, keyboardPreferredBedWidth),
-            Math.max(1, (keyboardUsableBottom - keyboardTop - keyboardTab.height) * keyboardAspect))),
-        keyboardMinimumBedWidth,preferredInstrumentCenter,shadowOutputWidth,
+        Math.max(1, Math.min(keyboardPreferredBedWidth,
+            Math.max(1, (keyboardUsableBottom - keyboardFullyOpenTop - keyboardTab.height) * keyboardAspect))),
+        400,preferredInstrumentCenter,shadowOutputWidth,
         instrumentGap,instrumentOutputPadding,InstrumentShape.leverWidth/InstrumentShape.deckWidth,keyboardDirectSeat)
+    readonly property real keyboardLastSeatTop: keyboardUsableBottom - keyboardTab.height - keyboardInstrumentHeight
+    readonly property real keyboardTop: Math.max(keyboardNormalTop, Math.min(
+        keyboardDirectSeat ? keyboardEjectClearTop : keyboardNormalTop, keyboardLastSeatTop))
     readonly property real keyboardInstrumentHeight: keyboardInstrumentWidth / keyboardAspect
     readonly property real keyboardPaintedCaseWidth: keyboardInstrumentWidth * InstrumentShape.caseWidth / InstrumentShape.deckWidth
     readonly property real keyboardPaintedWithLever: keyboardInstrumentWidth * InstrumentShape.leverWidth / InstrumentShape.deckWidth
@@ -3576,7 +3586,7 @@ PanelWindow {
     readonly property real px2PaintedWithLever: keyboardPaintedWithLever
     readonly property real px2Top: keyboardTop
     readonly property real instrumentGap: 16
-    readonly property real preferredInstrumentCenter: visualChassisLeft + panelWidth / 2
+    readonly property real preferredInstrumentCenter: (keyboardPlanLeft + keyboardPlanRight) / 2
     readonly property real instrumentCenter: ConnectedRail.pairCenter(preferredInstrumentCenter,
         shadowOutputWidth,instrumentGap,instrumentOutputPadding,keyboardPaintedWithLever)
     readonly property real idealPx1Left: instrumentCenter - instrumentGap / 2 - keyboardPaintedWithLever
@@ -15009,8 +15019,8 @@ PanelWindow {
             readonly property int thumbLeft: firstStop + stopSpacing * deck.contextTrayDisplayPosition - Math.floor(thumbWidth / 2)
             activeFocusOnTab: enabled
             Accessible.role: Accessible.Button
-            Accessible.name: "PX-3 picture display: " + (deck.contextTrayDisplayPosition === 0 ? "Linked" : "Tray")
-            Accessible.description: "Linked or Tray. Third notch reserved."
+            Accessible.name: "PX-3 picture display: " + (deck.contextTrayDisplayPosition === 0 ? "Linked" : "Solo")
+            Accessible.description: "Linked or Solo. Third notch reserved."
             Accessible.onPressAction: cycle()
 
             function pick(position) {
@@ -15558,7 +15568,7 @@ PanelWindow {
                     : deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL"
                     : deck.contextTrayHdmiLinked ? (tinyVideo.feedback
                         || (tinyVideo.selected ? "HDMI / PX-9 READY" : "HDMI / PX-9 HAS NO VIDEO"))
-                    : deck.contextTrayDisplaySolo ? "HI-FI / TRAY DISPLAY" : "HI-FI / LINKED DISPLAY"
+                    : deck.contextTrayDisplaySolo ? "HI-FI / SOLO DISPLAY" : "HI-FI / LINKED DISPLAY"
                 color: deck.contextTrayNoSignal ? Colors.orange : Colors.cyan
                 font.pixelSize: 11
             }
@@ -16184,10 +16194,12 @@ PanelWindow {
         objectName: "mediaDeckPx1TelescopingGrip"
         moduleName: "PX-1"
         readonly property rect nameplate: keyboardPreview.item?.nativeMoveGrip ?? Qt.rect(0,0,0,0)
+        // Extend only along the blank nameplate rail, not onto the keys or lever.
         x: keyboardPreview.x + nameplate.x
-        y: keyboardPreview.y + nameplate.y
+        y: (keyboardPreview.y + nameplate.y) - 4
         width: nameplate.width
-        height: nameplate.height
+        height: nameplate.height + 8
+        activationDistance: 2
         z: keyboardPreview.z + .2
         showGripArt: false
         sideDirection: -1
@@ -16203,10 +16215,12 @@ PanelWindow {
         objectName: "mediaDeckPx2TelescopingGrip"
         moduleName: "PX-2"
         readonly property rect nameplate: px2Panel.nativeMoveGrip
+        // Extend only along the blank nameplate rail, not onto the keys or lever.
         x: px2Panel.x + nameplate.x
-        y: px2Panel.y + nameplate.y
+        y: (px2Panel.y + nameplate.y) - 4
         width: nameplate.width
-        height: nameplate.height
+        height: nameplate.height + 8
+        activationDistance: 2
         z: px2Panel.z + .2
         showGripArt: false
         sideLimit: deck.px2ConnectedSideLimit

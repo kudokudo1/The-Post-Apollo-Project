@@ -102,6 +102,7 @@ Scope {
         cordsVisible: adapter.deckWindow?.cordsVisible !== false
         traceRequested: adapter.launcherRevealRequested
         allowCoveredPickup: true
+        routeAperture: adapter.deckWindow?.externalCordAperture ?? Qt.rect(0,0,0,0)
         routeOccluder: adapter.deckWindow?.externalCordChassis ?? Qt.rect(0,0,0,0)
         routeOccluderCorner: adapter.deckWindow?.externalCordChassisCorner ?? 0
     }

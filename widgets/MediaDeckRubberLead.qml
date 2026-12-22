@@ -37,8 +37,10 @@ Canvas {
     onContactShadowClipChanged: requestPaint()
     property rect hiddenByCase: Qt.rect(0, 0, 0, 0)
     property real hiddenCaseCorner: 0
+    property rect hiddenCaseAperture: Qt.rect(0, 0, 0, 0)
     onHiddenByCaseChanged: requestPaint()
     onHiddenCaseCornerChanged: requestPaint()
+    onHiddenCaseApertureChanged: requestPaint()
     onStartScaleChanged: requestPaint()
     visible: !!run
 
@@ -240,6 +242,22 @@ Canvas {
             // Punch out the physical chamfered hull, not its transparent bounds.
             const l = cut.x, t = cut.y, r = l + cut.width, b = t + cut.height;
             const c = Math.min(hiddenCaseCorner, cut.width / 2, cut.height / 2);
+            const aperture = hiddenCaseAperture;
+            const hl = Math.max(l, aperture.x), ht = Math.max(t, aperture.y);
+            const hr = Math.min(r, aperture.x + aperture.width);
+            const hb = Math.min(b, aperture.y + aperture.height);
+            ctx.save();
+            if (hr > hl && hb > ht) {
+                // Clip the eraser to the parts of the hull around the void.
+                // The four non-overlapping rects also work when the aperture
+                // spans the complete width of the deck.
+                ctx.beginPath();
+                if (ht > t) ctx.rect(l,t,r-l,ht-t);
+                if (hb < b) ctx.rect(l,hb,r-l,b-hb);
+                if (hl > l) ctx.rect(l,ht,hl-l,hb-ht);
+                if (hr < r) ctx.rect(hr,ht,r-hr,hb-ht);
+                ctx.clip();
+            }
             ctx.globalCompositeOperation = "destination-out";
             ctx.fillStyle = "white";
             ctx.beginPath();
@@ -247,6 +265,7 @@ Canvas {
             ctx.lineTo(r,b-c); ctx.lineTo(r-c,b); ctx.lineTo(l+c,b);
             ctx.lineTo(l,b-c); ctx.lineTo(l,t+c); ctx.closePath();
             ctx.fill();
+            ctx.restore();
         }
     }
 }

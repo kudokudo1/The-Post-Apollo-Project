@@ -349,6 +349,15 @@ PanelWindow {
         ? Qt.rect(margins.left + deckFrame.x, dragScreenTop + deckFrame.y,
             deckFrame.width, deckFrame.height) : Qt.rect(0, 0, 0, 0)
     readonly property real externalCordChassisCorner: housingCornerCut
+    // Match the molded paint split exactly; a clear bay is not a wall.
+    // Actual receiver/rail paint remains on the higher deck surface.
+    readonly property rect externalCordAperture: {
+        if (!menuOpen || housing.apertureDepth <= 0) return Qt.rect(0,0,0,0);
+        const top = outputSocketPoint(housing,0,housing.apertureTop);
+        const bottom = outputSocketPoint(housing,housing.width,housing.apertureBottom);
+        return top && bottom ? Qt.rect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
+            : Qt.rect(0,0,0,0);
+    }
     // Docked PX-6 hardware retracts under the real right-hand deck seam.
     // This is a paint-only host declaration; it creates no closed socket.
     function cordCoverFor(socketId) {
@@ -2725,6 +2734,7 @@ PanelWindow {
         firstAccessibilityLabel: "PX-6 CUE Out plug"
         secondAccessibilityLabel: "CUE Monitor In plug"
         cordsVisible: deck.cordsVisible
+        routeAperture: deck.externalCordAperture
         routeOccluder: deck.externalCordChassis
         routeOccluderCorner: deck.externalCordChassisCorner
         acceptsTarget: (head, key) => head === firstId ? key === cueMonitorRoute.sourcePort
@@ -6299,6 +6309,7 @@ PanelWindow {
         })
         initialB: deck.hifiTailFits ? Qt.point(deck.margins.left + hifiFreePlug.x + hifiFreePlug.width / 2,
             deck.dragScreenTop + hifiFreePlug.y + hifiFreePlug.height) : null
+        routeAperture: deck.externalCordAperture
         routeOccluder: deck.externalCordChassis
         routeOccluderCorner: deck.externalCordChassisCorner
     }
@@ -8817,6 +8828,7 @@ PanelWindow {
         firstOutputPicker: deck.recorderControlsReady && !!rightSidePanel.item?.transport
         onPickFirstOutput: deck.toggleRecorderOutputPicker()
         cordsVisible: deck.cordsVisible
+        routeAperture: deck.externalCordAperture
         routeOccluder: deck.externalCordChassis
         routeOccluderCorner: deck.externalCordChassisCorner
     }
@@ -8875,6 +8887,7 @@ PanelWindow {
             }
             allowCoveredPickup: true
             cordsVisible: deck.cordsVisible
+            routeAperture: deck.externalCordAperture
             routeOccluder: deck.externalCordChassis
             routeOccluderCorner: deck.externalCordChassisCorner
         }
@@ -14123,9 +14136,8 @@ PanelWindow {
                     return Math.floor(elapsed/60) + ":" + String(elapsed%60).padStart(2,"0");
                 }
                 readonly property bool chassisPressed: opticalKey.pressed
-                    || opticalFacePress.active || opticalDvdKey.pressed
+                    || opticalFacePress.active
                 readonly property bool chassisHovered: opticalFaceHover.hovered || opticalKey.containsMouse
-                    || opticalDvdKey.hovered
                 readonly property bool chassisLit: chassisPressed || chassisHovered
                 readonly property color chassisInk: chassisPressed ? Colors.magenta
                     : chassisHovered ? deck.externalHoverOrange : Colors.cyan
@@ -14353,8 +14365,8 @@ PanelWindow {
                         : deck.opticalCartridgePacket && !opticalTransport.seat
                             ? deck.opticalCartridgePacket.label + (deck.opticalCartridgePacket.blank
                                 ? " / BLANK SOURCE" : " / SOURCE ONLY")
-                        : opticalTransport.notice || (deck.opticalLibraryDisc && !opticalTransport.seat && !opticalTransport.pending
-                            ? "SELECT TO SET OUT LIBRARY DISC" : opticalTransport.status))
+                        : opticalTransport.notice || (opticalTransport.seat || opticalTransport.pending
+                            ? opticalTransport.status : ""))
                     font.pixelSize: 9
                     color: Colors.cyan
                     elide: Text.ElideRight
@@ -14365,23 +14377,10 @@ PanelWindow {
                     // Four permanent square transport caps, even on compact
                     // hardware. Source/receipt tools do not own this bank.
                     readonly property real keyGap: 4
-                    readonly property real dvdWidth: 38
                     readonly property real keySize: Math.max(1, Math.min(30,
-                        Math.floor((width-dvdWidth-6-3*keyGap)/4)))
+                        Math.floor((width-3*keyGap)/4)))
                     height: keySize
                     readonly property var capMaterial: Object.assign(Colors.forestPlastic("post-apollo-black"), {deepIconCut:true})
-                    ActionButton {
-                        id: opticalDvdKey
-                        objectName: "mediaDeckOpticalSeatDvd"
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: opticalFaceKeys.dvdWidth; height: parent.height
-                        label: "DVD"; labelPixelSize: 9; contentPadding: 2
-                        Accessible.name: "Choose a local MP4 to drag onto the Optical spindle"
-                        interactive: !deck.opticalBlankDisc && !opticalTakePort.media && !opticalTakePort.busy && tinyVideo.deckOpen && !tinyVideo.selected && !tinyVideo.starting
-                            && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting && !deck.opticalAudioIntent
-                        onTriggered: if (interactive) tinyVideo.choose()
-                    }
                     Row {
                         id: opticalTransportBank
                         anchors.right: parent.right
@@ -14445,8 +14444,8 @@ PanelWindow {
                         }
                     }
                     GohuText {
-                        anchors { left: opticalDvdKey.right; leftMargin: 4 }
-                        width: Math.max(0,opticalTransportBank.x-opticalDvdKey.width-8)
+                        anchors.left: parent.left
+                        width: Math.max(0,opticalTransportBank.x-4)
                         height: parent.height
                         text: opticalUsbInbox.notice
                         textFormat: Text.PlainText

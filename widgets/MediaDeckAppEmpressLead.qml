@@ -171,6 +171,7 @@ Scope {
         allowCoveredPickup: true
         cordsVisible: lead.deckWindow?.cordsVisible !== false
         traceRequested: lead.launcherRevealRequested
+        routeAperture: lead.deckWindow?.externalCordAperture ?? Qt.rect(0,0,0,0)
         routeOccluder: lead.deckWindow?.externalCordChassis ?? Qt.rect(0,0,0,0)
         routeOccluderCorner: lead.deckWindow?.externalCordChassisCorner ?? 0
         onCableHeadMoved: _head => {

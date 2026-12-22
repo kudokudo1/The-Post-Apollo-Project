@@ -1,4 +1,5 @@
 import QtQuick
+import "../MediaDeckCordGeometry.js" as CordGeometry
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -30,12 +31,14 @@ PanelWindow {
 
     MediaServices.WeatherRadioOwner { id: ownedWeatherRadio }
     property real usbCPatchTopReservation: 0
-    readonly property var usbCPatchPort: ({
-        id:"weather:usb-c", connector:"usb-c", screen:weatherStation.screen,
-        point:Qt.point(viewportWidth - width - margins.right + stationBackground.x + weatherUsbC.x + weatherUsbC.width/2,
-            margins.top + usbCPatchTopReservation + stationBackground.y + weatherUsbC.y + weatherUsbC.height*.4),
-        outward:Qt.point(0,-1), visible:weatherUsbC.visible && weatherUsbC.status===Image.Ready
-    })
+    readonly property var usbCPatchPort: {
+        const pose = weatherUsbC.poseIn(weatherStation.contentItem,Qt.point(viewportWidth-width-margins.right,margins.top+usbCPatchTopReservation));
+        return {
+            id:"weather:usb-c", connector:"usb-c", screen:weatherStation.screen,
+            point: pose?.point ?? Qt.point(-1,-1),
+            outward: pose?.outward ?? Qt.point(0,-1), visible: !!pose && weatherUsbC.visible && weatherUsbC.status===Image.Ready
+        };
+    }
     readonly property var weatherRadioStatus: ownedWeatherRadio.deckObservation
     readonly property QtObject weatherRadioTransport: ownedWeatherRadio.deckControlPort
     function attachVerifiedWeatherWx() { return ownedWeatherRadio.attachWxPatch(); }
@@ -679,16 +682,19 @@ PanelWindow {
 
     readonly property var hdmiPatchPort: {
         // Same 38x11 artwork and exact painted lip as the Control Tray.
-        const lip = HdmiGeometry.outerLip(weatherHdmiOut.height,weatherHdmiOut.paintedHeight);
-        const point = Qt.point(weatherRcaIn.windowOrigin.x + stationBackground.x - lip + .65,
-            weatherRcaIn.windowOrigin.y + weatherHdmiOut.y + weatherHdmiOut.height / 2);
+        const mouth = CordGeometry.mountedSocketFrame(weatherHdmiOut,weatherHdmiOut.contactCenter,
+            (item,x,y) => CordGeometry.mountedPoint(item,weatherHdmiOut.parent,x,y));
+        const point = mouth ? Qt.point(weatherRcaIn.windowOrigin.x + mouth.point.x,
+            weatherRcaIn.windowOrigin.y + mouth.point.y) : Qt.point(-1,-1);
         const fitted = weatherHdmiOut.visible && weatherHdmiOut.status === Image.Ready && !!screen
             && point.x >= 0 && point.y >= 0 && point.x < screen.width && point.y < screen.height;
         return {id:"weather:hdmi-out",connector:"hdmi",role:"out",screen,point,
-            visible:fitted,angle:90,seatedMouthDepth:HdmiGeometry.mouthDepth(weatherHdmiOut.paintedHeight)};
+            visible:fitted,angle:mouth?.angle ?? 0,seatedMouthDepth:HdmiGeometry.mouthDepth(weatherHdmiOut.paintedHeight)};
     }
     Image {
         id: weatherHdmiOut
+        readonly property point contactCenter: Qt.point(width/2,
+            HdmiGeometry.outerLip(height,paintedHeight))
         objectName: "weatherStationHdmiOut"
         width: 30.36
         height: 7.776
@@ -1161,8 +1167,9 @@ PanelWindow {
         wideGlowOpacity: relationshipFocusModeActive
                          ? (relationshipFocused ? 0.20 : 0.02) : 0.10
 
-        Image {
+        DeckHardware.MediaDeckUsbCSocket {
             id: weatherUsbC
+            contactInset: height*.4
             objectName: "weatherStationUsbCSocket"
             width: 33
             height: width * 8 / 34

@@ -447,28 +447,28 @@ PanelWindow {
     // exposes no file actions or pointer region. Desktop coordinates here
     // are local to this output, like the other deck cable surfaces.
     readonly property var usbCPatchPort: {
-        const local = usbCSocket.paintedMouth;
+        const pose = usbCSocket.poseIn(root.contentItem,Qt.point(viewportWidth-margins.right-width,
+            viewportHeight-margins.bottom-height));
         const shown = !!root.screen && root.visible && root.menuOpen
             && usbCSocket.visible && usbCSocket.status === Image.Ready;
         return {
             id: "shelf:usb-c", connector: "usb-c", screen: root.screen,
-            point: shown ? Qt.point(viewportWidth - margins.right - width + local.x,
-                viewportHeight - margins.bottom - height + local.y) : Qt.point(-1, -1),
-            outward: Qt.point(0, -1), visible: shown,
+            point: shown && pose ? pose.point : Qt.point(-1,-1),
+            outward: pose?.outward ?? Qt.point(0,-1), visible: shown && !!pose,
             dataRole: "tx", dataEpoch: usbSourceVisible ? usbEpoch : 0
         };
     }
 
     // The rotated art mounts over the chassis edge, in the transparent
     // gutter. It does not occupy the Explorer or widen Shelf's hit region.
-    Image {
+    MediaDeckUsbCSocket {
         id: usbCSocket
+        contactInset: height*.4
         objectName: "shelfUsbCPatchSocket"
         width: 33
         height: width * 8 / 34
         x: panel.x + panel.width - 66 - width
         y: panel.y - height + .15
-        readonly property point paintedMouth: Qt.point(x + width / 2, y + .4 * height)
         z: 1
         source: "../assets/icons/hifi-usbc-receptacle.svg"
         sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))

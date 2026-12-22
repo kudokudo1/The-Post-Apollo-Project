@@ -22,13 +22,22 @@ for (const kind of ["analog","usb-c","speaker","mic","",null]) {
     assert.equal(box.physicalMatch(kind,"rca"),false);
 }
 const art=fs.readFileSync(path.join(root,"widgets/MediaDeckRcaConnector.qml"),"utf8");
-assert.match(art,/const center=silver\(5\.8,8\.2\)/); // pin stays silver for every channel
-assert.match(art,/ctx\.fillRect\(5\.8,1\.5,2\.4,4\.7\)/); // continuous center pin
-assert.match(art,/ctx\.fillRect\(1\.9,8\.3,10\.2,3\.2\)/); // base of grounded crown
-assert.match(art,/const prongs = \[/); // the exposed shield is segmented
-const metal=art.slice(art.indexOf("if (!connector.seated)"),art.indexOf("sourceComponent: MediaDeckJackBarrel"));
-assert.match(metal,/const prongs/);
-assert.match(metal,/ctx\.fillRect\(5\.8,1\.5,2\.4,4\.7\)/);
+// Crown is segmented, grounded and painted only before insertion.
+const crown=art.slice(art.indexOf("if (!connector.seated)"),art.indexOf("        Connections {"));
+assert.match(crown,/const metal=silver\(1\.9,12\.1\)/);
+assert.match(crown,/ctx\.fillRect\(1\.9,8\.3,10\.2,3\.2\)/);
+assert.match(crown,/const prongs = \[/);
+assert.match(crown,/for \(const part of prongs\)[\s\S]+ctx\.fillStyle=silver\(part\.x,part\.x\+part\.w\)/);
+// The independent, continuous center pin matches the exposed TRS pin.
+const contact=art.slice(art.indexOf('objectName: "rcaCenterContact"'),art.indexOf("id: socketMount"));
+assert.match(contact,/width: 2\.4/);
+assert.match(contact,/height: Jack\.trsPinLength - Jack\.barrelPaintedShoulder/);
+assert.match(contact,/x: \(connector.width - width\) \/ 2/);
+assert.match(contact,/y: bushingY - height/);
+assert.match(contact,/visible: connector\.plugFace && !!connector\.spec && !connector\.seated/);
+assert.match(contact,/orientation: Gradient.Horizontal/);
+assert.deepEqual(Array.from(contact.matchAll(/GradientStop \{ position: [\d.]+; color: "(#[a-f0-9]{6})" \}/g), m=>m[1]),
+    ["#4f505a","#dadbe0","#9296a2","#e9e9e9","#464754"]); // no channel tint on metal
 assert.match(art,/readonly property real plugShoulder: 10/);
 assert.match(art,/width: Jack.barrelSpan/);
 const icons=path.join(root,"assets/icons");

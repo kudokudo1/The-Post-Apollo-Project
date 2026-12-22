@@ -13,8 +13,9 @@ assert.equal(q.admitted(rows,{"cpu-plus:ethernet":"other"},"cpu-plus:ethernet","
 assert.equal(q.admitted(rows,{},"cpu-plus:ethernet","ethernet","RJ-A"),cpu);
 assert.equal(q.admitted(rows,{},"optical:ethernet","ethernet","RJ-B"),px9);
 const cp=read("widgets/CpuPlusW.qml");
-assert.match(cp,/id:"cpu-plus:ethernet",connector:"ethernet",screen:output,point,angle:-90/);
+assert.match(cp,/id:"cpu-plus:ethernet",connector:"ethernet",screen:output,point,angle:mouth\?\.angle \?\? 0/);
 assert.match(cp,/MediaDeckEthernetSocket \{\s+id: cpuEthernetJack/);
+assert.match(cp,/mountedSocketFrame\(cpuEthernetJack,cpuEthernetJack.contactCenter/);
 assert.match(cp,/cpuRcaBank.wall - width\/2/);
 assert.match(read("shell.qml"),/property: "externalEthernetPorts"[\s\S]{0,170}cpuPlusWindow.ethernetPatchPort/);
 const lead=read("widgets/MediaDeckEthernetLead.qml");

@@ -33,8 +33,8 @@ assert.match(station,/id: weatherRcaOut[\s\S]*?hostId: "weather:out"[\s\S]*?left
 assert.match(station,/audioSourceSerial:serial,audioSourcePeer:peer/);
 assert.match(station,/id:"weather:hdmi-out",connector:"hdmi"/);
 assert.match(station,/socketLeftGutter: rcaLeftRails \|\| hdmiLeftFits \? 48 : 8/);
-assert.match(station,/stationBackground\.x - lip \+ \.65/);
+assert.match(station,/mountedSocketFrame\(weatherHdmiOut,weatherHdmiOut.contactCenter/);
 assert.match(station,/stationBackground\.x - width \/ 2 - height \/ 2 \+ \.65/);
-assert.match(station,/visible:fitted,angle:90,seatedMouthDepth/);
+assert.match(station,/visible:fitted,angle:mouth\?\.angle \?\? 0,seatedMouthDepth/);
 assert.match(station,/rotation: 90\s+visible: weatherStation\.menuOpen && stationBackground\.visible\s+&& weatherStation\.hdmiLeftFits/);
 console.log('PASS 16 Weather sizes, matching left-facing RCA and HDMI seats, retained Weather audio proof');

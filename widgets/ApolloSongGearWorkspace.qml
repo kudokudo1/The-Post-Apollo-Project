@@ -196,6 +196,22 @@ Scope {
         }
     }
     Variants {
+        model: workspace.units.filter(unit => unit.type === "usb-c-storage")
+        MediaDeckUsbCStorageLead {
+            required property var modelData
+            cordId: modelData.id
+            sourceScreen: modelData.screen
+            hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
+            registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
+            cordsVisible: workspace.deck?.cordsVisible !== false
+            layoutRosterFrozen: workspace.layoutRosterBusy
+            firstLooseAngle: 0
+            secondLooseAngle: 180
+            initialA: Qt.point(modelData.position.x + 21, modelData.position.y + 8)
+            initialB: Qt.point(modelData.position.x + 65, modelData.position.y + 56)
+        }
+    }
+    Variants {
         model: workspace.units.filter(unit => unit.type === "hdmi")
         MediaDeckHdmiLead {
             required property var modelData

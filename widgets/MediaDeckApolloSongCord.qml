@@ -17,6 +17,7 @@ PanelWindow {
     required property var portPolicy
     required property var policyRows
     property Component plugArt
+    property Component firstPlugArt: null
     property string ropeName: "apolloSongCord"
     property color rubberEdge: "#16051F"
     property color rubberLight: "#432354"
@@ -921,7 +922,7 @@ PanelWindow {
                 gripPressed: plug.pressed
                 gripHovered: plug.containsMouse
                 mateInHand: cordArt.mateInHand
-                sourceComponent: lead.plugArt
+                sourceComponent: plug.isFirst && lead.firstPlugArt ? lead.firstPlugArt : lead.plugArt
             }
         }
         Loader {
@@ -964,7 +965,7 @@ PanelWindow {
             gripHovered: plug.containsMouse
             mateInHand: plug.hasClaim && !plug.pulled && (plug.isFirst ? b.pulled : a.pulled)
                 || lead.traceLight
-            sourceComponent: lead.plugArt
+            sourceComponent: plug.isFirst && lead.firstPlugArt ? lead.firstPlugArt : lead.plugArt
         }
     }
 }

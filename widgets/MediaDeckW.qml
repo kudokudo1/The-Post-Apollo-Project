@@ -4972,18 +4972,17 @@ PanelWindow {
     }
     function offerOpticalCartridgeCd(source,disc,pointer,release) {
         const candidate=opticalCartridgeCdCandidate(source,disc,pointer);
-        const held=opticalCartridgeCdHover?.source===source && opticalCartridgeCdHover?.packet.media===disc;
         opticalCartridgeCdHover=candidate && !release ? {source,packet:candidate} : null;
-        if (!candidate || (release && !held)) return false;
+        if (!candidate) return false;
+        // The exact release geometry is authoritative; a tight throat can
+        // be reached between motion samples. Never trust a stale hover.
+        if (release && !source.retireExact(disc)) return false;
         // Lower intake is an independent read-only source. It never
         // prepares, cues, seats, plays, or changes the top spindle/player.
         if (opticalTransferOrigin===source && opticalDiscPickup.externalHover
                 && !opticalDiscPickup.landing && !opticalDiscPickup.awaitingSeat && !opticalAudioIntent)
             resetOpticalDiscPreview();
-        if (release) {
-            opticalCartridgePacket=Object.freeze(candidate);
-            source.retireExact(disc);
-        }
+        if (release) opticalCartridgePacket=Object.freeze(candidate);
         return true;
     }
     function ejectOpticalCartridge(exact) {

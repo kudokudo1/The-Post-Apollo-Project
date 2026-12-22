@@ -8945,6 +8945,7 @@ PanelWindow {
         const visible=!!p && p.x>=0 && p.y>=0 && p.x<screen.width && p.y<screen.height;
         return {key,kind:"ethernet",angle,visible,accepting,
             seat:visible ? p : Qt.point(-1,-1),
+            nativeHeadSeat: visible ? digitalMountedPaintSeat(socket,local.y,p) : null,
             coverProvider: deck, launcherFace:nativeOwner ? null : deck.closedCordLauncherFace,
             launcherOwner:nativeOwner ? null : deck.internalCordLauncherOwner};
     }
@@ -9055,7 +9056,7 @@ PanelWindow {
         return {key:"tray:usb-c-out-bottom",kind:"usb-c",visible:!!point,
             seat:point ?? Qt.point(-1,-1),angle:0, accepting:contextTrayMotion.ready, dataRole:"tx", dataEpoch:trayUsbBottomExposed ? trayUsbBottomEpoch : 0};
     }
-    function hdmiMountedPaintSeat(socket, lip, outputSeat) {
+    function digitalMountedPaintSeat(socket, lip, outputSeat) {
         if (!outputSeat) return null;
         // The global cord lives below the Hi-Fi Optical/Tray compositor
         // surface. Keep its input and exact claim there, but paint the
@@ -9080,7 +9081,7 @@ PanelWindow {
         return {key, kind: "hdmi", role, visible: !!point, coverProvider,
             accepting: !key.startsWith("tray:") || contextTrayMotion.ready,
             seat: point ?? Qt.point(-1,-1), angle, seatedMouthDepth,
-            nativeHeadSeat: hdmiMountedPaintSeat(socket,lip,point)};
+            nativeHeadSeat: digitalMountedPaintSeat(socket,lip,point)};
     }
     function digitalCordPort(socket, key) {
         const actual = outputSocketPoint(socket, socket.width / 2, .7);

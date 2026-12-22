@@ -30,6 +30,7 @@ PanelWindow {
     property bool galleryHasMore: false
     property bool galleryScanTruncated: false
     property bool galleryShotsOnly: false
+    property string pendingCaptureGalleryPath: ""
     property string galleryMediaFilter: "all"
     property string galleryRequestedMediaFilter: "all"
     property bool recording: false
@@ -1711,7 +1712,12 @@ PanelWindow {
             feedback = "CAPTURE SAVED // " + payload.name;
             menuOpen = true;
             activeView = "gallery";
-            Qt.callLater(function() { camera.loadGallery(); });
+            galleryMediaFilter = "screenshots";
+            galleryShotsOnly = false;
+            gallerySearch.text = "";
+            gallerySearchDebounce.stop();
+            pendingCaptureGalleryPath = String(payload.path || "");
+            Qt.callLater(function() { camera.loadGallery(false, "gallery"); });
         } else if (action === "gallery") {
             const page = Number(payload.page || 0);
             galleryFiles = page > 0
@@ -1721,6 +1727,14 @@ PanelWindow {
             galleryTotal = Number(payload.total || 0);
             galleryHasMore = payload.hasMore === true;
             galleryScanTruncated = payload.truncated === true;
+            if (galleryRequestedView === "gallery" && page === 0 && pendingCaptureGalleryPath) {
+                const captureIndex = galleryFiles.findIndex(row => row.path === pendingCaptureGalleryPath);
+                pendingCaptureGalleryPath = "";
+                if (captureIndex >= 0 && activeView === "gallery") {
+                    selectImage(galleryFiles[captureIndex]);
+                    Qt.callLater(function() { photoList.positionViewAtIndex(captureIndex, ListView.Contain); });
+                }
+            }
             feedback = "GALLERY // " + galleryFiles.length + "/" + galleryTotal
                        + (galleryScanTruncated ? " // SCAN LIMIT REACHED" : "");
             // If the user typed while scanning, run the newest query next.

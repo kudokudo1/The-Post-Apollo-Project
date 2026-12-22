@@ -74,7 +74,9 @@ class CameraWidgetContracts(unittest.TestCase):
         self.assertIn('if mode not in ("region", "focused", "all"):', BACKEND)
         self.assertIn('args.extend(["-o", focused])', BACKEND)
         self.assertIn('args.extend(["-g", geometry])', BACKEND)
-        self.assertIn("subprocess.run(args + [str(target)]", BACKEND)
+        self.assertIn("subprocess.run(args + [str(staging)]", BACKEND)
+        self.assertIn("os.link(staging, target, follow_symlinks=False)", BACKEND)
+        self.assertIn("staging.unlink(missing_ok=True)", BACKEND)
         self.assertIn('"Post-Apollo"', BACKEND)
         self.assertNotIn("shell=True", BACKEND)
 

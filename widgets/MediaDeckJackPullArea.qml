@@ -5,6 +5,8 @@ MouseArea {
     id: area
     property Item pointerSpace: parent
     property bool pickerAvailable: false
+    property bool desktopSaveAvailable: false
+    signal desktopSave()
     property bool cordMiddleAvailable: false
     property bool cordMiddleDoubleAvailable: false
     property bool pickupAllowed: true
@@ -28,7 +30,7 @@ MouseArea {
         property int modifiers: Qt.NoModifier
     }
     hoverEnabled: enabled
-    acceptedButtons: Qt.LeftButton | (pickerAvailable ? Qt.RightButton : Qt.NoButton)
+    acceptedButtons: Qt.LeftButton | (pickerAvailable || desktopSaveAvailable ? Qt.RightButton : Qt.NoButton)
         | (cordMiddleAvailable ? Qt.MiddleButton : Qt.NoButton)
     preventStealing: true
     cursorShape: pulled ? Qt.ClosedHandCursor : Qt.OpenHandCursor
@@ -71,7 +73,8 @@ MouseArea {
         if (mouse.accepted) cordMiddleDoubleClicked();
     }
     onClicked: mouse => {
-        if (mouse.button === Qt.RightButton && pickerAvailable) pickOutput();
+        if (mouse.button === Qt.RightButton && desktopSaveAvailable && (mouse.modifiers & Qt.ShiftModifier)) desktopSave();
+        else if (mouse.button === Qt.RightButton && pickerAvailable) pickOutput();
         else if (mouse.button === Qt.MiddleButton && cordMiddleAvailable) cordMiddleClicked();
     }
 }

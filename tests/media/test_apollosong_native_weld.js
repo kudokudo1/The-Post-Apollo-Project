@@ -37,3 +37,24 @@ test("short native welds fall back without inventing a path", () => {
     assert.ok(context.cutNativeWeld(short,6));
     assert.equal(context.cutNativeWeld(null,24),null);
 });
+
+test("moving visible and covered contacts share an immediate welded tangent", () => {
+    const a={x:100,y:90},b={x:620,y:200};
+    const axisA={x:0,y:1},axisB={x:1,y:0};
+    const original=context.solve(a,axisA,b,axisB);
+    for(let i=1;i<=40;i++){
+        const nowA={x:a.x+i*1.3,y:a.y-i*.8},nowB={x:b.x-i*.5,y:b.y+i*1.5};
+        const route=context.weldMovingEnds(original,nowA,nowB,axisA,axisB);
+        assert.ok(pointEquals(route.a,nowA));assert.ok(pointEquals(route.b,nowB));
+        assert.equal(route.c0.x,nowA.x);assert.ok(route.c0.y>nowA.y);
+        assert.equal(route.c3.y,nowB.y);assert.ok(route.c3.x>nowB.x);
+        const cut=context.cutNativeWeld(route,24,false);
+        assert.ok(pointEquals(cut.local.b,cut.rest.a));
+        assert.ok(pointEquals(cut.local.a,nowA));
+    }
+    const source=fs.readFileSync(path.join(__dirname,"../../widgets/MediaDeckApolloSongCord.qml"),"utf8");
+    assert.match(source,/cordEnd: endForFrame\(livePaintHeadFrame\)/);
+    assert.match(source,/const first = a.livePaintHeadFrame, second = b.livePaintHeadFrame/);
+    assert.match(source,/a.hasClaim \? a.cordEnd : null/);
+    assert.match(source,/b.hasClaim \? b.cordEnd : null/);
+});

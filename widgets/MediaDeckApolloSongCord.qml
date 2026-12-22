@@ -73,18 +73,19 @@ PanelWindow {
         property string boundHead: ""
     }
     // Render budget in screen pixels survives ordinary unlatching and drop.
-    // Layout files still own coordinates; covered/unknown mouths are never
-    // mistaken for either end's physical length or a real grab anchor.
+    // Layout files own coordinates. A witnessed covered mouth can bound
+    // visible cable reach, but does not grant fitting or socket authority.
     property real retainedLeadLength: 0
-    // Shift+drag explicitly pays out an ordinary lead. Captive leads opt out.
+    // A deliberate pull beyond the material budget pays out an ordinary lead.
+    // Captive leads opt out. The reference is fixed at pickup.
     property bool allowManualPayout: true
     property int freeSlackSide: 0
     onRetainedLeadLengthChanged: if (!retainedLeadLength) freeSlackSide = 0
     // Default stock is established once from the unheld cable. Merely
     // grabbing, towing, or plugging either end does not change its size.
     property real defaultLeadLength: 0
-    readonly property real shownLeadLength: a.paintHead && b.paintHead
-        ? captured?.manualPayoutLength || retainedLeadLength || defaultLeadLength || captured?.preGrabPaintLength || 0 : 0
+    readonly property real shownLeadLength: captured?.manualPayoutLength
+        || retainedLeadLength || defaultLeadLength || captured?.preGrabPaintLength || 0
     function traceHeadAt(socket) {
         if (!cordsVisible || !route || captured || !a.hasClaim || !b.hasClaim || !socket) return "";
         if (a.socketKey === socket && b.socketKey !== socket) return a.headId;
@@ -162,7 +163,7 @@ PanelWindow {
     }
     Component.onCompleted: {
         reserveInitialSocket();
-        LayoutInventory.register(lead);
+        if (!desktopParked) LayoutInventory.register(lead);
     }
     onPortPolicyChanged: Qt.callLater(reserveInitialSocket)
     onPolicyRowsChanged: Qt.callLater(reserveInitialSocket)
@@ -297,6 +298,15 @@ PanelWindow {
     }
     property Item captured: null
     property bool cordsVisible: true
+    property bool desktopParked: false
+    property bool desktopWorkLayer: false
+    property var desktopPark: null
+    property var desktopDrop: null
+    function desktopPose() {
+        if (captured || layoutRosterFrozen || a.socketKey || b.socketKey || a.hasClaim || b.hasClaim
+                || !a.paintHead || !b.paintHead) return null;
+        return [a,b].map(end=>({x:end.restSeat.x,y:end.restSeat.y,angle:end.restAngle}));
+    }
     readonly property bool paintHeads: cordsVisible || !!captured
     // An exact stock claim and its provider's real same-output launcher
     // may seed paint before the socket has ever been exposed. No grip or fit.
@@ -318,7 +328,8 @@ PanelWindow {
     focusable: false
     color: "transparent"
     // Let the compositor put true fullscreen above cord paint and input.
-    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.layer: desktopParked ? WlrLayer.Bottom
+        : desktopWorkLayer && !a.hasClaim && !b.hasClaim ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {
         HeadRegion { head: a }
@@ -345,10 +356,10 @@ PanelWindow {
         && a.closedLauncherOwner === b.closedLauncherOwner
     // The render commit is disposable; it never grants capture or a socket.
     function paintLayLength(first, second) {
-        const fixedA = !!a.fitted && a.paintHead;
-        const fixedB = !!b.fitted && b.paintHead;
+        const fixedA = a.hasClaim && !a.pulled && known(first);
+        const fixedB = b.hasClaim && !b.pulled && known(second);
         const lay = Cord.visibleLeadLength(first?.point, second?.point, shownLeadLength,
-            fixedA !== fixedB, a.paintHead && b.paintHead, lead.scaleFactor);
+            fixedA !== fixedB, known(first) && known(second), lead.scaleFactor);
         return inlineSwitchEnabled && a.paintHead && b.paintHead
             ? Math.max(Cord.inlineBerthLength,lay) : lay;
     }
@@ -362,31 +373,22 @@ PanelWindow {
     readonly property string paintPoseKey: routeKey(a.cordEnd,b.cordEnd,Math.min(a.tension,b.tension))
     property var presentedFrame: null
     onPaintPoseKeyChanged: Qt.callLater(rebuildPaintRoute)
-    function paintDrape(aEnd,bEnd,tension,continuousLay) {
-        const length = paintLayLength(aEnd,bEnd);
-        const r = Cord.drape(Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
-            Cord.cordTension(aEnd.point,bEnd.point,tension)), length,
-            outputWidth, outputHeight, continuousLay ? freeSlackSide : 0);
-        if (!continuousLay) return r;
-        const spread = Cord.spreadElbow(r,length,outputWidth,outputHeight);
-        const rounded = Cord.roundMiddleCrest(Cord.softenMiddleJoin(spread,length),
-                                             outputWidth,outputHeight);
-        return Cord.layMiddleInflection(rounded,length,outputWidth,outputHeight);
+    function paintDrape(aEnd,bEnd,tension) {
+        return Cord.sharedLay(aEnd,bEnd,tension,paintLayLength(aEnd,bEnd),
+            outputWidth,outputHeight,freeSlackSide);
     }
     function rebuildPaintRoute() {
         // Sample each art frame once, and build the rope from those same
         // samples (or the real case retreat for an unpainted head).
-        const first = a.headFrame, second = b.headFrame;
+        const first = a.livePaintHeadFrame, second = b.livePaintHeadFrame;
         const aEnd = a.endForFrame(first), bEnd = b.endForFrame(second);
         const tension = Math.min(a.tension,b.tension);
         const key = routeKey(aEnd,bEnd,tension);
-        // A cord keeps its lay as long as both plug ends are painted, even
-        // while the seated mate anchors a pull or as the loose plug reseats.
-        // Covered ends still use their independent chassis retreat geometry.
-        const continuousLay = a.paintHead && b.paintHead;
+        // Use the same lay for visible plugs and witnessed case retreats.
+        // An invisible head changes its endpoint, not the curve solver.
         const path = !key ? null : key === presentedFrame?.key ? presentedFrame.route
-            : paintDrape(aEnd,bEnd,tension,continuousLay);
-        if (!continuousLay) freeSlackSide = 0;
+            : paintDrape(aEnd,bEnd,tension);
+        if (!key) freeSlackSide = 0;
         else if (path?.slackSide) freeSlackSide = path.slackSide;
         presentedFrame = {key, first, second, route: path};
     }
@@ -401,8 +403,14 @@ PanelWindow {
             : captured && a.paintHead ? a.headFrame : null;
         const lastFrame = b.fitted && !b.pulled && b.paintHead ? b.seatedPaintFrame
             : captured && b.paintHead ? b.headFrame : null;
-        const first = firstFrame?.junction ?? null;
-        let last = lastFrame?.junction ?? null;
+        // A covered moving port also contributes a current physical contact.
+        // Do not let a deferred route detach from a visible sleeve or retreat.
+        const firstContact=firstFrame ? {point:firstFrame.junction,axis:firstFrame.axis}
+            : a.hasClaim ? a.cordEnd : null;
+        const lastContact=lastFrame ? {point:lastFrame.junction,axis:lastFrame.axis}
+            : b.hasClaim ? b.cordEnd : null;
+        const first = firstContact?.point ?? null;
+        let last = lastContact?.point ?? null;
         if (!first && !last) return r;
         if (first && !last && !captured && factoryHangsStraight && b.floatingEnd
                 && !b.parked && !b.looseHome && a.lipPaintDelta) {
@@ -410,7 +418,7 @@ PanelWindow {
             const start = Cord.routeEndpoint(r, false), end = Cord.routeEndpoint(r, true);
             last = {x:end.x+first.x-start.x, y:end.y+first.y-start.y};
         }
-        return Cord.weldMovingEnds(r,first,last,firstFrame?.axis,lastFrame?.axis);
+        return Cord.weldMovingEnds(r,first,last,firstContact?.axis,lastContact?.axis);
     }
     // Paint the same reserved curve under the rocker, including while
     // the remote head or its host is in motion. Do not change either seat.
@@ -560,7 +568,7 @@ PanelWindow {
                 {point: frame.junction, axis: frame.axis},
                 witnessedHostContact ?? lead.portPolicy?.retreated(headId) ?? closedCordEnd);
         }
-        readonly property var cordEnd: endForFrame(headFrame)
+        readonly property var cordEnd: endForFrame(livePaintHeadFrame)
         property point reelFrom
         property point reelTo
         property real reelProgress: 0
@@ -728,8 +736,10 @@ PanelWindow {
         }
         readonly property var seatedPaintFrame: lipPaintDelta
             ? rebaseWeld(headFrame,lipPaintDelta.x,lipPaintDelta.y) : headFrame
+        // Exactly the same frame feeds the mounted plug and the rope key.
+        readonly property var livePaintHeadFrame: !pulled && fitted ? seatedPaintFrame : headFrame
         readonly property var presentedHeadFrame: {
-            if (!pulled && fitted) return seatedPaintFrame;
+            if (!pulled && fitted) return livePaintHeadFrame;
             if (lead.captured) return headFrame;
             const frame=(isFirst ? lead.presentedFrame?.first : lead.presentedFrame?.second) ?? headFrame;
             const adjusted=!isFirst && lead.factoryHangsStraight && floatingEnd && !parked && !looseHome
@@ -773,6 +783,17 @@ PanelWindow {
         pickerAvailable: isFirst && lead.firstOutputPicker && fitted?.key === lead.initialSocket
         cordMiddleAvailable: lead.middleAvailable(plug, isFirst ? b : a)
         cordMiddleDoubleAvailable: true
+        desktopSaveAvailable: !!lead.desktopPark && !lead.desktopParked && !!lead.desktopPose()
+        onDesktopSave: lead.desktopPark(lead.desktopPose())
+        HoverHandler { id: desktopGearHover }
+        MediaDeckDesktopSaveKey {
+            anchors.horizontalCenter:parent.horizontalCenter
+            anchors.bottom:parent.bottom
+            width:Math.min(parent.width,52)
+            height:Math.min(parent.height,19)
+            visible:plug.desktopSaveAvailable && desktopGearHover.hovered && !plug.pressed
+            onRequested:plug.desktopSave()
+        }
         onPickOutput: lead.pickFirstOutput()
         onCordMiddleClicked: lead.middleTrace(plug, isFirst ? b : a)
         onCordMiddleDoubleClicked: lead.middleReel(plug, isFirst ? b : a)
@@ -785,8 +806,8 @@ PanelWindow {
         Keys.onSpacePressed: if (pickerAvailable && enabled) lead.pickFirstOutput()
         Accessible.name: (isFirst ? lead.firstAccessibilityLabel : lead.secondAccessibilityLabel)
             || lead.endpointLabel + " " + (isFirst ? "one" : "two")
-        Accessible.description: lead.allowManualPayout && mate.hasClaim && !!mate.fitted
-            ? "Hold Shift while dragging to extend this cable." : ""
+        Accessible.description: lead.allowManualPayout && mate.hasClaim && lead.known(mate.cordEnd)
+            ? "Pull beyond the available slack to extend this cable." : ""
         property point grabNeckOffset
         property var lastRawHand: null
         readonly property var mate: isFirst ? b : a
@@ -798,6 +819,34 @@ PanelWindow {
         property var towStart: null
         property point pullStartJunction
         property bool towMoved: false
+        property var towState: null
+        property var towTarget: null
+        property var towPull: null
+        property bool towMotionActive:false
+        Timer {
+            interval:16; repeat:true
+            running:plug.towMotionActive && lead.captured===plug && mate.floatingEnd
+            onTriggered:plug.stepTow()
+        }
+        function stepTow() {
+            if (!towStart || !towTarget || !towPull || !mate.floatingEnd || lead.captured!==plug) {
+                towMotionActive=false;return;
+            }
+            const previous=towState ?? {x:towStart.junction.x,y:towStart.junction.y,vx:0,vy:0};
+            const next=Cord.towSpringStep(previous,towTarget,towPull,dragLeadLength);
+            if (!next) {towMotionActive=false;return;}
+            towState=next;
+            towMoved=mate.towJunction(Qt.point(next.x,next.y),towPull,towStart,next.wobble) || towMoved;
+            if (next.done) towMotionActive=false;
+        }
+        function aimTow(target,pull) {
+            towTarget={x:target.x,y:target.y};
+            towPull={x:pull.x,y:pull.y};
+            if (!towMotionActive) {towMotionActive=true;stepTow();}
+        }
+        function stopTow() {
+            towMotionActive=false;towState=null;towTarget=null;towPull=null;
+        }
         readonly property bool floatingEnd: !hasClaim && !socketKey && paintHead
         function captureTow() {
             reelMotion.stop();
@@ -807,7 +856,7 @@ PanelWindow {
             return {parking: grip.parkedOn(headId,lead.sourceScreen),
                 junction:{x:joint.x,y:joint.y}, angle:restAngle};
         }
-        function towJunction(junction, pull, initial) {
+        function towJunction(junction, pull, initial, wobble=0) {
             if (!floatingEnd || grip.active) return false;
             const travel = Math.hypot(junction.x-initial.junction.x,junction.y-initial.junction.y);
             // Follow the taut strand, not the mate's grip rotation. Turning
@@ -816,7 +865,7 @@ PanelWindow {
             const difference = ((bearing-initial.angle+540) % 360 + 360) % 360-180;
             const response = 1-Math.exp(-travel / Math.max(4,sleeveLength * 1.2));
             const turn = Math.max(-48,Math.min(48,difference*response));
-            let angle = ((initial.angle+turn+540) % 360 + 360) % 360-180;
+            let angle = ((initial.angle+turn+wobble+540) % 360 + 360) % 360-180;
             let desired = steering.tipForNeck(junction,angle,paintedCordJoin);
             let tip = grip.constrainFreeTip(desired,angle);
             if (Math.hypot(tip.x-desired.x,tip.y-desired.y) > .2) {
@@ -842,8 +891,9 @@ PanelWindow {
             evidenceAtPickup = lead.pickupEvidence?.(headId) ?? null;
             // Sample the two paint witnesses before the hand owns their poses.
             const junction = presentedHeadFrame.junction;
-            const farJunction = mate.presentedHeadFrame.junction;
-            const both = paintHead && mate.paintHead;
+            const farEnd = mate.cordEnd;
+            const farJunction = mate.paintHead ? mate.presentedHeadFrame.junction : farEnd?.point;
+            const both = paintHead && lead.known({point:farJunction});
             const unheldStock = both ? Cord.routeLength(lead.route) : 0;
             if (!grip.begin({key:headId, screen:lead.sourceScreen, origin:pullOrigin,
                     tip:restSeat, angle:drawAngle}, steering)) return;
@@ -854,8 +904,7 @@ PanelWindow {
             lastProbe = null;
             lastHand = null;
             sweptContact = false;
-            manualPayout = lead.allowManualPayout && (pullModifiers & Qt.ShiftModifier) !== 0
-                && mate.hasClaim && !!mate.fitted && mate.paintHead;
+            manualPayout = lead.allowManualPayout && mate.hasClaim && lead.known(farEnd);
             manualPayoutLength = 0;
             preGrabPaintLength = unheldStock;
             const existingStock = lead.retainedLeadLength || lead.defaultLeadLength;
@@ -864,6 +913,7 @@ PanelWindow {
             dragInitialReach = dragLeadLength;
             towStart = floatingEnd && mate.floatingEnd && dragLeadLength > 0 ? mate.captureTow() : null;
             towMoved = false;
+            stopTow();
             lead.captured = plug;
             lead.portPolicy?.setActive(headId, true);
         }
@@ -872,10 +922,11 @@ PanelWindow {
             lead.cableHeadMoved(headId, evidenceAtPickup);
             const rawHand = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);
             let point = Qt.point(rawHand.x+grabNeckOffset.x, rawHand.y+grabNeckOffset.y);
-            const anchored = dragLeadLength > .1 && mate.hasClaim && !!mate.fitted && mate.paintHead;
+            const remoteEnd = mate.cordEnd;
+            const anchored = dragLeadLength > .1 && mate.hasClaim && lead.known(remoteEnd);
             const inOutput = pointerOnOutput(rawHand);
             if (anchored) {
-                const fixed = mate.seatedPaintFrame.junction;
+                const fixed = mate.fitted && mate.paintHead ? mate.seatedPaintFrame.junction : remoteEnd.point;
                 if (manualPayout && inOutput) {
                     const distance = Math.hypot(fixed.x-point.x,fixed.y-point.y);
                     dragLeadLength = Cord.manualPayoutReach(dragInitialReach,dragLeadLength,distance,
@@ -899,8 +950,9 @@ PanelWindow {
             if (magnet && anchored) {
                 const axis = steering.normal(socketAngle(magnet));
                 const neck = reliefJoin + Math.max(0, (magnet.previewOutset ?? 0)-lead.seatedArtInset)*lead.scaleFactor;
-                const reach = Math.hypot(magnet.seat.x+axis.x*neck-mate.tail.x,
-                    magnet.seat.y+axis.y*neck-mate.tail.y);
+                const fixed = mate.fitted && mate.paintHead ? mate.seatedPaintFrame.junction : remoteEnd.point;
+                const reach = Math.hypot(magnet.seat.x+axis.x*neck-fixed.x,
+                    magnet.seat.y+axis.y*neck-fixed.y);
                 if (reach > dragLeadLength + 1) magnet = null;
             }
             const candidate = magnet ? {id:magnet.key, angle:socketAngle(magnet)} : null;
@@ -929,8 +981,8 @@ PanelWindow {
                 const pull = Qt.point(grip.tip.x+bearing.x*depth,grip.tip.y+bearing.y*depth);
                 const junction = Cord.followLooseEnd(towStart.junction,pullStartJunction,
                     pull,dragLeadLength,lead.scaleFactor);
-                towMoved = mate.towJunction(junction,pull,towStart) || towMoved;
-            }
+                aimTow(junction,pull);
+            } else stopTow();
         }
         onPullEnded: (_position,dropped) => {
             const rejectedPose = pointerOnOutput(_position) ? clearRejectedInsertion(insertionGuide) : null;
@@ -961,6 +1013,7 @@ PanelWindow {
                 lead.retainedLeadLength = manualPayoutLength;
             else if (commitDrop && !lead.retainedLeadLength && !lead.defaultLeadLength && dragInitialReach > .1)
                 lead.defaultLeadLength = dragInitialReach;
+            stopTow();
             if (!commitDrop && towMoved && towStart) mate.restoreTow(towStart);
             towStart = null;
             towMoved = false;
@@ -975,6 +1028,8 @@ PanelWindow {
                 lead.captured=null;
             }
             lead.portPolicy?.setActive(headId, false);
+            if (commitDrop && lead.desktopParked && release.insideOutput)
+                lead.desktopDrop?.(lead.desktopPose(),_position);
             if (commitDrop) lead.cableHeadReleased(headId, socketKey, false, pickup);
         }
         readonly property color headSeamInk: cordArt.seamInk

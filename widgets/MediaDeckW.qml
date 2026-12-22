@@ -53,6 +53,18 @@ PanelWindow {
     }
     readonly property alias opticalSpindleSeat: opticalSpindle
     readonly property var opticalPlaybackLease: opticalTransport.seat
+    property var desktopGearWorkspace: null
+    function desktopGearWorkOn(output) {
+        if (!output?.name) return false;
+        if (menuOpen && (screen === output || screen?.name === output.name)) return true;
+        // A real detached native face remains a work surface after the
+        // main deck closes. Hidden/prestage or wrong-output owners do not.
+        return [[px1Detached, px1NativeHost.item], [px2Detached, px2NativeHost.item],
+            [px6Detached, px6NativeHost.item], [px7Detached, px7NativeHost.item],
+            [opticalDetached, opticalNativeHost.item], [contextTrayDetached, contextNativeHost.item]]
+            .some(([detached,face])=>detached && face?.visible === true
+                && face.hasExactOriginOn?.(output) === true);
+    }
     readonly property bool hifiInternetIntent: contextWifiAntenna.internetIntentEnabled
     readonly property bool hifiInternetReady: deckInternetLease.ready
     MediaDeckInternetLease {
@@ -15708,6 +15720,7 @@ PanelWindow {
 
     MediaDeckTrayWifiAntenna {
         id: contextWifiAntenna
+        desktopGear: deck.desktopGearWorkspace
         workScreen: deck.screen
         workMouth: deck.outputSocketPoint(contextWifiAntenna,mouthLocalX,mouthLocalY)
         workOpener: {

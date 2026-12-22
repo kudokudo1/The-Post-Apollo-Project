@@ -154,7 +154,7 @@ function grabReach(stock, unheld, a, b, width, height, scale) {
     return Math.min(limit,Math.max(span,initial));
 }
 
-// Explicit Shift-drag only; ordinary pickup never calls this helper.
+// Bounded intentional payout from the immutable pickup budget and hand distance.
 function manualPayoutReach(start,current,distance,width,height,scale) {
     if (!Number.isFinite(distance)) return current;
     const extension=Math.min(distance,outputLeadLimit(width,height,scale))-start;
@@ -885,4 +885,39 @@ function layMiddleInflection(route,length,width,height) {
                 && middleCurvaturePeak(candidate,.12,16)<=peakLimit) return candidate;
     }
     return route;
+}
+
+
+// Uniform geometry for an exposed plug, or the last known physical mouth of
+// a covered widget. If no material budget exists, use the unmodified base
+// route once for the paint sample; never feed decorated length into it.
+function sharedLay(aEnd,bEnd,tension,available,width,height,preferredSide=0) {
+    const base=solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
+        cordTension(aEnd.point,bEnd.point,tension));
+    const length=available>0 ? available : routeLength(base);
+    const r=drape(base,length,width,height,preferredSide);
+    const spread=spreadElbow(r,length,width,height);
+    const rounded=roundMiddleCrest(softenMiddleJoin(spread,length),width,height);
+    return layMiddleInflection(rounded,length,width,height);
+}
+
+// One damped follower tick, from the last physical pose toward the target
+// derived from the immutable pickup. Velocity is never a length budget.
+function towSpringStep(state,target,pull,budget) {
+    if (!state || !target || !pull || !(budget > 0)) return null;
+    let vx=(state.vx+(target.x-state.x)*.20)*.74;
+    let vy=(state.vy+(target.y-state.y)*.20)*.74;
+    const desired={x:state.x+vx,y:state.y+vy};
+    const at=restrictReach(pull,desired,budget);
+    if (Math.hypot(desired.x-at.x,desired.y-at.y)>.01) {
+        vx=at.x-state.x; vy=at.y-state.y;
+        const dx=at.x-pull.x,dy=at.y-pull.y,d=Math.max(.001,Math.hypot(dx,dy));
+        const outward=(vx*dx+vy*dy)/d;
+        if(outward>0){vx-=outward*dx/d;vy-=outward*dy/d;}
+    }
+    const done=Math.hypot(at.x-target.x,at.y-target.y)<.22 && Math.hypot(vx,vy)<.18;
+    if(done) {const final=restrictReach(pull,target,budget);return {x:final.x,y:final.y,vx:0,vy:0,done:true,wobble:0};}
+    const dx=pull.x-at.x,dy=pull.y-at.y,d=Math.max(1,Math.hypot(dx,dy));
+    const wobble=Math.max(-12,Math.min(12,(vx*dy-vy*dx)/d*2.1));
+    return {x:at.x,y:at.y,vx,vy,done:false,wobble};
 }

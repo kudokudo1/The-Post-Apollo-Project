@@ -2037,6 +2037,12 @@ PanelWindow {
             && !Pipewire.nodes.values.some(node => node?.isStream === true)
             && !deck?.deckOutLeaseOwner?.socket && !deck?.empressCableKeepsSelection
     }
+    Binding {
+        target: sharedMediaDock.systemMonitorDeck
+        property: "desktopGearWorkspace"
+        when: !!target
+        value: apolloSongGear
+    }
     ApolloSongCordLayouts {
         id: apolloSongLayouts
         gearWorkspace: apolloSongGear

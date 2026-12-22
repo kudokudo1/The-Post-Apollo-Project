@@ -14,6 +14,36 @@ Item {
     property real supportDepth: 0
     property var material: null
     property bool statusOpen: false
+    property var desktopGear: null
+    readonly property var desktopRow: desktopGear?.parkedAntenna ?? null
+    readonly property bool desktopParked: !!desktopRow
+    property bool desktopReleased: false
+    // A loose antenna picked up beside an independent detached panel
+    // remains usable, without borrowing the dock's mounted hit mask.
+    readonly property bool desktopMastWork: desktopReleased && !antennaSeated && !desktopParked
+        && !!looseScreen && desktopGear?.workOn(looseScreen) === true
+        && (!visible || looseScreen !== workScreen || (!attachedToHiFi && controlsReady))
+    readonly property bool workspaceInputReady: desktopParked || desktopMastWork || controlsReady
+    readonly property var parkedOutput: desktopRow
+        ? Quickshell.screens.find(screen=>screen.name===desktopRow.output) ?? null : null
+    function useDesktopPose(pose,screen) {
+        if (!pose || !screen) return;
+        antennaSeated=false;
+        looseScreen=screen;
+        looseNose=Qt.point(Math.max(14,Math.min(screen.width-3,pose.x)),
+            Math.max(8,Math.min(screen.height-8,pose.y)));
+        elbowSweep=pose.angle;
+        closeStatus();
+    }
+    onDesktopRowChanged: if (desktopRow) useDesktopPose(desktopRow.ends[0],parkedOutput)
+    onParkedOutputChanged: if (desktopRow) useDesktopPose(desktopRow.ends[0],parkedOutput)
+    Connections {
+        target: antenna.desktopGear
+        function onAntennaResume(pose,screen) {
+            antenna.useDesktopPose(pose,screen);
+            antenna.desktopReleased = true;
+        }
+    }
     property var workScreen: null
     property var workMouth: null
     property rect workOpener: Qt.rect(0,0,0,0)
@@ -41,20 +71,26 @@ Item {
     }
     readonly property real mouthLocalX: localMouth.x
     readonly property real mouthLocalY: localMouth.y
-    readonly property bool workspaceArt: !!workScreen && !!workMouth && attachedToHiFi
+    readonly property bool workspaceArt: desktopParked || desktopMastWork || !!workScreen && !!workMouth && attachedToHiFi
     property var looseNose: null
     property var looseScreen: null
+    function saveToDesktop() {
+        if (antennaSeated || desktopParked || !looseNose || !desktopGear) return false;
+        return desktopGear.parkAntenna(looseScreen ?? workScreen,{x:looseNose.x,y:looseNose.y,angle:elbowSweep});
+    }
     function parkOnOutput(x, y) {
         // Keep the rigid coupler grabbable, not a square the size of a
         // fully extended mast. At the left wall that old square excluded
         // the entire approach lane to the real socket.
         const left = 2 + 14 * pocket.scale;
         const vertical = 2 + 6 * pocket.scale;
-        return Qt.point(Math.max(left, Math.min(workScreen.width - 2, x)),
-            Math.max(vertical, Math.min(workScreen.height - vertical, y)));
+        const screen=desktopParked ? parkedOutput : desktopMastWork ? looseScreen : workScreen;
+        if (!screen) return Qt.point(0,0);
+        return Qt.point(Math.max(left, Math.min(screen.width - 2, x)),
+            Math.max(vertical, Math.min(screen.height - vertical, y)));
     }
     function pointNearMouth(p) {
-        return !!p && !!workMouth && Math.hypot(p.x-workMouth.x,p.y-workMouth.y)
+        return !desktopParked && !desktopMastWork && controlsReady && !!p && !!workMouth && Math.hypot(p.x-workMouth.x,p.y-workMouth.y)
             <= Math.max(5, 8*pocket.scale);
     }
     // Wired only once the actual Hi-Fi request owners enforce this state.
@@ -76,7 +112,7 @@ Item {
         elbowSweep = Math.max(-23, Math.min(12, sweep));
     }
     property bool antennaSeated: true
-    readonly property bool internetIntentEnabled: enforcementReady && attachedToHiFi
+    readonly property bool internetIntentEnabled: !desktopParked && enforcementReady && attachedToHiFi
         && antennaSeated && shaftRaised
     property var radio: Networking
     readonly property bool managed: radio?.backend === NetworkBackendType.NetworkManager
@@ -104,7 +140,7 @@ Item {
         if (statusOpen) setShaftRaised(!shaftRaised);
     }
     function changeAntennaSeat() {
-        if (!statusOpen || !controlsReady) return;
+        if (desktopParked || !statusOpen || !controlsReady) return;
         if (antennaSeated) unplugAntenna();
         else if (!radioSwitch.pressed) radioSwitch.seatAt(radioSwitch.mouth);
     }
@@ -140,15 +176,17 @@ Item {
     // socket pocket. Only the mast/coupler silhouette accepts input.
     PanelWindow {
         id: workspace
-        screen: antenna.workScreen
-        visible: antenna.workspaceArt && antenna.visible
+        screen: antenna.desktopParked ? antenna.parkedOutput
+            : antenna.desktopMastWork ? antenna.looseScreen : antenna.workScreen
+        visible: antenna.desktopParked ? !!screen
+            : antenna.desktopMastWork || (antenna.workspaceArt && antenna.visible)
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         focusable: false
         // Hi-Fi itself is Overlay. Top would put this live grip beneath
         // the deck's input pocket, whose local mast handler is disabled.
-        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.layer: antenna.desktopParked ? WlrLayer.Bottom : WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         // Paint the magnet's destination while an eligible drop is held.
         // Keep looseNose raw so pointer eligibility does not stick to the mount.
@@ -156,7 +194,7 @@ Item {
             && antenna.looseScreen === screen && antenna.pointNearMouth(antenna.looseNose)
         readonly property point nose: antenna.antennaSeated || dockPreview || antenna.looseScreen !== screen
             ? (antenna.workMouth ?? Qt.point(-100,-100)) : (antenna.looseNose ?? antenna.workMouth)
-        readonly property real artScale: pocket.scale
+        readonly property real artScale: antenna.desktopParked || antenna.desktopMastWork ? .84 : pocket.scale
         readonly property point paintNose: antenna.mountedPaintNose(nose,antenna.antennaSeated || dockPreview,artScale)
         readonly property point hinge: Qt.point(paintNose.x + (25-radioSwitch.mouth.x)*artScale,
                                                paintNose.y + (56-radioSwitch.mouth.y)*artScale)
@@ -165,7 +203,7 @@ Item {
             hinge.x + Math.sin(radians)*(mastForm.height-mastForm.headY)*antenna.shaftLengthRatio*artScale,
             hinge.y - Math.cos(radians)*(mastForm.height-mastForm.headY)*antenna.shaftLengthRatio*artScale)
         readonly property real gripRadius: Math.max(3, (mastForm.width/2 + 3)*artScale)
-        readonly property rect socketHit: antenna.workMouth
+        readonly property rect socketHit: !antenna.desktopParked && !antenna.desktopMastWork && antenna.workMouth
             ? Qt.rect(antenna.workMouth.x + artScale, antenna.workMouth.y - 5*artScale,
                 (40-radioSwitch.mouth.x-1)*artScale, 10*artScale)
             : Qt.rect(0,0,0,0)
@@ -184,7 +222,7 @@ Item {
             height: width
             intersection: Intersection.Combine
         }
-        mask: antenna.controlsReady ? liveMask : emptyMask
+        mask: antenna.workspaceInputReady ? liveMask : emptyMask
         Region { id: emptyMask }
         Region {
             id: liveMask
@@ -200,8 +238,8 @@ Item {
             Region {
                 x: Math.floor(workspace.socketHit.x)
                 y: Math.floor(workspace.socketHit.y)
-                width: Math.ceil(workspace.socketHit.width + 1)
-                height: Math.ceil(workspace.socketHit.height + 1)
+                width: Math.ceil(workspace.socketHit.width > 0 ? workspace.socketHit.width + 1 : 0)
+                height: Math.ceil(workspace.socketHit.height > 0 ? workspace.socketHit.height + 1 : 0)
                 intersection: Intersection.Combine
             }
             Region {
@@ -214,14 +252,14 @@ Item {
             Region {
                 x: Math.floor(antenna.workOpener.x)
                 y: Math.floor(antenna.workOpener.y)
-                width: Math.ceil(antenna.workOpener.width)
-                height: Math.ceil(antenna.workOpener.height)
+                width: antenna.desktopParked || antenna.desktopMastWork ? 0 : Math.ceil(antenna.workOpener.width)
+                height: antenna.desktopParked || antenna.desktopMastWork ? 0 : Math.ceil(antenna.workOpener.height)
                 intersection: Intersection.Subtract
             }
         }
         Loader {
             // Same cap paint, no second hitbox; the antenna can pass below it.
-            active: antenna.workOpener.width > 0
+            active: !antenna.desktopParked && !antenna.desktopMastWork && antenna.workOpener.width > 0
             sourceComponent: antenna.workOpenerArt
             x: antenna.workOpener.x; y: antenna.workOpener.y
             width: antenna.workOpener.width + 4; height: antenna.workOpener.height
@@ -230,7 +268,7 @@ Item {
         MouseArea {
             id: workspaceGrip
             anchors.fill: parent
-            enabled: antenna.controlsReady
+            enabled: antenna.workspaceInputReady
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
             hoverEnabled: true
             preventStealing: true
@@ -295,7 +333,11 @@ Item {
             onPositionChanged: mouse => { if (pressed) update(mouse); }
             onReleased: mouse => {
                 update(mouse);
-                if (gesture===1 && moved && antenna.pointNearMouth(antenna.looseNose))
+                if (gesture===1 && moved && antenna.desktopParked && antenna.looseNose)
+                    antenna.desktopGear?.dropAntenna(workspace.screen,
+                        {x:antenna.looseNose.x,y:antenna.looseNose.y,angle:antenna.elbowSweep},
+                        Qt.point(mouse.x,mouse.y));
+                else if (gesture===1 && moved && antenna.pointNearMouth(antenna.looseNose))
                     radioSwitch.seatAt(radioSwitch.mouth);
                 if (gesture===4 && preview>=0 && Math.abs(preview-(pickupRaised?1:0))>=.38)
                     antenna.setShaftRaised(!pickupRaised);
@@ -311,6 +353,8 @@ Item {
                     return;
                 }
                 if (mouse.button===Qt.MiddleButton) antenna.setShaftRaised(false);
+                else if (mouse.button===Qt.RightButton && (mouse.modifiers & Qt.ShiftModifier)
+                        && !antenna.antennaSeated) antenna.saveToDesktop();
                 else if (mouse.button===Qt.RightButton) antenna.unplugAntenna();
             }
             onWheel: wheel => {
@@ -411,12 +455,13 @@ Item {
         // Both the direct drop and deliberate socket-menu fallback fit
         // through this single visible socket; neither operates host Wi-Fi.
         function seatAt(nose) {
-            if (antenna.antennaSeated || !antenna.controlsReady || !antenna.attachedToHiFi
+            if (antenna.desktopParked || antenna.antennaSeated || !antenna.controlsReady || !antenna.attachedToHiFi
                     || !fixedSocket.visible || !pocket.visible || !nose
                     || nose.x < 0 || nose.x > pocket.width || nose.y < 0 || nose.y > pocket.height
                     || Math.abs(nose.x-mouth.x) > 1.3 || Math.abs(nose.y-mouth.y) > 1.45)
                 return false;
             antenna.antennaSeated=true;
+            antenna.desktopReleased=false;
             antenna.closeStatus();
             return true;
         }
@@ -636,7 +681,7 @@ Item {
         x: antenna.controlsLeft >= 0 ? antenna.controlsLeft : Math.round((parent.width-width)/2)
         y: antenna.controlsTop
         width: Math.min(254, parent.width - 16)
-        height: 119
+        height: desktopKey.visible ? 144 : 119
         z: 50
         visible: antenna.statusOpen && antenna.controlsReady && !!antenna.controlsHost
         onVisibleChanged: if (visible) statusSheet.forceActiveFocus()
@@ -705,6 +750,13 @@ Item {
             Keys.onReturnPressed: event => { if (!event.isAutoRepeat) antenna.changeAntennaSeat(); }
             Keys.onSpacePressed: event => { if (!event.isAutoRepeat) antenna.changeAntennaSeat(); }
             onTriggered: antenna.changeAntennaSeat()
+        }
+        MediaDeckDesktopSaveKey {
+            id: desktopKey
+            x: 7; y: 118
+            width: parent.width - 14
+            visible: !antenna.antennaSeated && !antenna.desktopParked && !!antenna.looseNose && !!antenna.desktopGear
+            onRequested: antenna.saveToDesktop()
         }
         ActionButton {
             objectName: "mediaDeckWifiHiFiAccess"

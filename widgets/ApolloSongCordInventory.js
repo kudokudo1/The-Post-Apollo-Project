@@ -24,6 +24,18 @@ function traceConnectedPort(screen, id) {
     receiverTrace = found;
     return true;
 }
+// Read-only native-frame pilot: never borrow another cord's head or let a
+// second cable be stranded in its old output buffer after moving a module.
+function prepareOpticalEthernetFrame(output, proposal) {
+    if (!output) return null;
+    let found = null;
+    for (const cord of live) {
+        if (!cord.ownsOpticalSocketForPaint()) continue;
+        if (found || cord.sourceScreen !== output || cord.layoutConnector !== "ethernet") return null;
+        found = cord;
+    }
+    return found?.prepareOpticalEthernetFrame(proposal) ?? null;
+}
 function outputKey(screen) {
     const n = screen?.name;
     return typeof n === "string" && /^[A-Za-z0-9][A-Za-z0-9_.:/@+\-]{0,116}$/.test(n) ? "output:" + n : "";

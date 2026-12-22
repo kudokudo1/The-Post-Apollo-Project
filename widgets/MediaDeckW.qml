@@ -8613,6 +8613,7 @@ PanelWindow {
     }
 
     property var externalUsbCPorts: []
+    property var externalRcaPorts: []
     readonly property alias digitalCordRegistry: digitalCordBank
     readonly property string shelfOpticalUsbLink: digitalCordBank.shelfOpticalLink
     readonly property string trayOpticalUsbLink: digitalCordBank.trayOpticalLink
@@ -8639,7 +8640,12 @@ PanelWindow {
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
             .concat(deck.opticalCanOpen ? [deck.opticalUsbPort()] : [])
             .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(), deck.trayHdmiPort()])
-            .concat(deck.trayRcaPorts(), deck.opticalRcaPorts())
+            .concat(deck.trayRcaPorts(), deck.opticalRcaPorts(), deck.externalRcaPorts
+                .filter(port => /^rca:(right|video|left)$/.test(port?.connector ?? "")
+                    && port.id && (port.role === "out" || port.role === "in") && !!port.screen
+                    && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
+                .map(port => ({key:port.id, kind:port.connector, role:port.role,
+                    seat:port.point, visible:port.visible, angle:port.angle, launcherFace:port.launcherFace})))
             .concat(deck.externalUsbCPorts
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))

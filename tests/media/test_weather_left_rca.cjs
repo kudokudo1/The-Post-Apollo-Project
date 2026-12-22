@@ -12,8 +12,23 @@ for(const [w,h] of [[1024,480],[1366,768],[1920,1080],[2560,1440]]) for(const le
     assert.ok(hdmi.seat>=40 && hdmi.top>=0 && hdmi.bottom<rails.input);
 }
 assert.equal(policy.leftRcaRails(310,62,62,84),null);
-assert.match(bank,/leftMounted \? 1 - socket.paintedBottomLip/);
-assert.match(bank,/leftMounted \? 90 : -90, role/);
+assert.match(bank,/mountedSocketFrame\(socket,socket\?\.contactCenter/);
+assert.match(bank,/rotation: bank.leftMounted \? 90 : -90/);
+const {mountedSocketFrame}=vm.runInNewContext(read('widgets/MediaDeckCordGeometry.js')
+    .replace(/^\.pragma library/,'')+'\n({mountedSocketFrame})');
+for (const scale of [.66,.8,1,1.35]) for (const left of [true,false]) for (let i=0;i<3;i++) {
+    const width=22*scale, height=6*scale, wall=145, top=72, pitch=28;
+    const lip=height*6.4/6, rotation=left ? 90 : -90;
+    const x=wall+(left ? 1-height/2 : height/2-1)-width/2;
+    const y=top+(i+.5)*pitch-height/2;
+    const mouth=mountedSocketFrame({}, {x:width/2,y:lip}, (_item,px,py)=>({
+        x:x+width/2+(left ? -(py-height/2) : py-height/2),
+        y:y+height/2+(left ? px-width/2 : -(px-width/2)),
+    }));
+    assert.equal(mouth.angle,rotation);
+    assert.ok(Math.abs(mouth.point.x-(wall+(left ? 1-lip : lip-1)))<1e-9);
+    assert.ok(Math.abs(mouth.point.y-(top+(i+.5)*pitch))<1e-9);
+}
 assert.match(station,/id: weatherRcaOut[\s\S]*?hostId: "weather:out"[\s\S]*?leftMounted: true/);
 assert.match(station,/audioSourceSerial:serial,audioSourcePeer:peer/);
 assert.match(station,/id:"weather:hdmi-out",connector:"hdmi"/);

@@ -834,7 +834,10 @@ PanelWindow {
             if (!towStart || !towTarget || !towPull || !mate.floatingEnd || lead.captured!==plug) {
                 towMotionActive=false;return;
             }
-            const previous=towState ?? {x:towStart.junction.x,y:towStart.junction.y,vx:0,vy:0};
+            // A paused/restarted spring must resume from what is on-screen,
+            // not from the original pickup pose used only to derive targets.
+            const current=mate.tail;
+            const previous=towState ?? {x:current.x,y:current.y,vx:0,vy:0};
             const next=Cord.towSpringStep(previous,towTarget,towPull,dragLeadLength);
             if (!next) {towMotionActive=false;return;}
             towState=next;
@@ -863,11 +866,8 @@ PanelWindow {
             const travel = Math.hypot(junction.x-initial.junction.x,junction.y-initial.junction.y);
             // Follow the taut strand, not the mate's grip rotation. Turning
             // about the rear joint keeps that joint on the same length budget.
-            const bearing = Math.atan2(junction.x-pull.x,pull.y-junction.y) * 180 / Math.PI;
-            const difference = ((bearing-initial.angle+540) % 360 + 360) % 360-180;
             const response = 1-Math.exp(-travel / Math.max(4,sleeveLength * 1.2));
-            const turn = Math.max(-48,Math.min(48,difference*response));
-            let angle = ((initial.angle+turn+wobble+540) % 360 + 360) % 360-180;
+            let angle = Cord.towardYaw(junction,pull,initial.angle,response,wobble);
             let desired = steering.tipForNeck(junction,angle,paintedCordJoin);
             let tip = grip.constrainFreeTip(desired,angle);
             if (Math.hypot(tip.x-desired.x,tip.y-desired.y) > .2) {

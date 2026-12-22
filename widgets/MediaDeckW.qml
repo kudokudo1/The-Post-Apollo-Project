@@ -7608,6 +7608,12 @@ PanelWindow {
     }
     function projectPx7LooseTape() {
         const object = px7LooseTape.token;
+        if (px7LooseTape.turned) {
+            bayCassettePreview = null;
+            px7LooseTape.acceptsSeat = px7LooseTape.mountedProjection = false;
+            px7Cassette.projectionAtMouth = px7Cassette.projectionActive = false;
+            return;
+        }
         if (px7MagazineStage?.fromLoose && px7MagazineStage.object===object) return;
         if (shelfMediaPortOwner?.offerTopTape(px7LooseTape,object,false)) {
             bayCassettePreview=null;
@@ -7634,6 +7640,7 @@ PanelWindow {
     }
     function finishPx7LooseTape(commit) {
         const object = px7LooseTape.token;
+        if (px7LooseTape.turned) return;
         if (px7MagazineStage?.fromLoose && px7MagazineStage.object===object) return;
         if (shelfMediaPortOwner?.offerTopTape(px7LooseTape,commit?object:null,true)) return;
         if (commit && object && beginHiFiCassetteSeat(object)) return;
@@ -7656,7 +7663,8 @@ PanelWindow {
     MediaDeckLooseCassette {
         id: px7LooseTape
         output: deck.screen
-        desktopSaveEnabled:desktopMedia.canSave("cassette",px7LooseTape,token)
+        wheelRotationEnabled: true
+        desktopSaveEnabled:!turned && desktopMedia.canSave("cassette",px7LooseTape,token)
         onDesktopSaveRequested: exact=>desktopMedia.request("cassette",px7LooseTape,exact)
         warm: deck.recorderFullTapeRoom
         mountedMiddleClick: !deck.px7MagazineStage

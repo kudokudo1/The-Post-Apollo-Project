@@ -318,10 +318,13 @@ test("DW6r shared Media Deck chrome keeps dock authority and all section heights
     assert.doesNotMatch(deck, /onManagedReloadRequested\s*:/);
 });
 
-test("media plastic is one full housing behind opaque screen pockets and controls", () => {
+test("media plastic retains one molded paint recipe around an open Receiver joint", () => {
     assert.match(deck, /plasticPreset: "post-apollo-black"/);
     assert.match(deck, /Colors\.forestPlastic\(plasticPreset\)/);
-    assert.match(deck, /PlasticTopDeck\s*\{\s*id: housing\s*objectName: "mediaDeckPlasticHousing"\s*parent: deckFrame.contentItem\s*anchors.fill: parent/);
+    assert.match(deck, /Item\s*\{\s*id: housing\s*objectName: "mediaDeckPlasticHousing"\s*parent: deckFrame.contentItem\s*anchors.fill: parent/);
+    assert.match(deck, /Component\s*\{\s*id: receiverSplitHousingPaint\s*PlasticTopDeck\s*\{/);
+    assert.equal((deck.match(/sourceComponent: receiverSplitHousingPaint/g) || []).length, 2);
+    assert.match(deck, /straightCornerCut: topHousing\.item\?\.straightCornerCut/);
     assert.equal((deck.match(/PlasticTopDeck\s*\{/g) || []).length, 1);
     assert.match(deck, /plasticEdge: deck\.housingMaterial\.edge/);
     assert.match(deck, /\? Colors\.shelfPlastic : plasticMaterial/);

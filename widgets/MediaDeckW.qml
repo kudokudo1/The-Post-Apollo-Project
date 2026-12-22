@@ -1591,6 +1591,7 @@ PanelWindow {
         id: libraryDeckOut
         librarySpeaker: managedLibrary.librarySpeakerReady
         libraryProgram: deck.libraryProgramCord
+        libraryDeckOutCord: hifiLibraryCord
         open: deck.menuOpen && deck.splitHifiPlayers
         libraryPeer: managedLibrary.ready ? managedLibrary.peer : ""
         mayAttach: open && deck.splitLibraryView && deck.transportMode === "mpd"

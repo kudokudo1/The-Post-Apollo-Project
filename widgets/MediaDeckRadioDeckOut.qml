@@ -23,19 +23,8 @@ MediaDeckLibraryDeckOut {
     // The steady-state bindings above may only revoke a lease. Only a
     // deliberate drop onto this paired cord's original jacks may restore it.
     function requestFromProgramDrop(head, acceptedSocket, launcherPickup) {
-        if (launcherPickup || !mayAttach || socket || !program || !deckOutCord) return false;
-        if (!((head === program.firstId && acceptedSocket === program.initialSocket)
-                || (head === program.secondId && acceptedSocket === program.secondInitialSocket))) return false;
-        const first = deckOutCord.endpointA, last = deckOutCord.endpointB;
-        const receiver = last?.socketKey ?? "";
-        const registry = deckOutCord.registry;
-        if (!/^receiver:in-[1-4]$/.test(receiver)
-                || first?.pulled || last?.pulled || !first?.fitted || !last?.fitted
-                || !first.hasClaim || !last.hasClaim
-                || registry?.reservations?.[deckOutCord.secondId] !== receiver
-                || registry?.reservedBy(receiver) !== deckOutCord.secondId
-                || registry?.current(receiver)?.visible !== true) return false;
-        return request(receiver);
+        return route.requestExactProgramDrop(route.program, route.deckOutCord,
+            head, acceptedSocket, launcherPickup);
     }
     Connections {
         target: route.program

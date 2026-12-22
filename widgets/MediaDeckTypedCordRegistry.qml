@@ -106,10 +106,10 @@ QtObject {
     }
     // This is only seat evidence. It cannot select an app, start audio,
     // change an output, or authorize an arbitrary patch across the deck.
-    readonly property var empressOpticalRcaChannels: {
+    function opticalRcaChannels(prefix) {
         const result={};
         for (const channel of ["left","right"]) {
-            const kind="rca:"+channel, source="app-control:empress-out:"+kind, target="optical:"+kind;
+            const kind="rca:"+channel, source=prefix+kind, target="optical:"+kind;
             const valid=[];
             for (const [id,pair] of Object.entries(compositeCables)) {
                 const tx=pair.first.socket===source ? pair.first : pair.last;
@@ -122,6 +122,21 @@ QtObject {
             if (valid.length===1) result[channel]=valid[0];
         }
         return result;
+    }
+    readonly property var empressOpticalRcaChannels: opticalRcaChannels("app-control:empress-out:")
+    readonly property var weatherOpticalRcaChannels: opticalRcaChannels("weather:out:")
+    readonly property var opticalRcaAudioProgram: {
+        const empress=empressOpticalRcaChannels, weather=weatherOpticalRcaChannels;
+        const seats=Object.values(weather);
+        // Never make an automatic priority choice or combine unrelated sources.
+        if (!seats.length) return {kind:"empress",pairs:empress,serial:"",peer:""};
+        if (Object.keys(empress).length) return null;
+        const receipts=seats.map(seat=>rows.find(row=>row.key===seat.source));
+        const serial=receipts[0]?.audioSourceSerial || "";
+        const peer=receipts[0]?.audioSourcePeer || "";
+        if (!serial || !peer || !receipts.every(row=>row?.audioSourceSerial===serial
+                && row?.audioSourcePeer===peer)) return null;
+        return {kind:"weather",pairs:weather,serial,peer};
     }
     property var dataCables: ({})
     property int dataSequence: 0

@@ -8893,8 +8893,11 @@ PanelWindow {
     MediaDeckPx9RcaAudio {
         id: px9RcaAudio
         presented: (deck.menuOpen || deck.opticalDetached) && deck.opticalOpen && opticalMotion.ready
-        pairs: digitalCordBank.empressOpticalRcaChannels
-        sourceSerial: deck.empressPatchSourceId
+        readonly property var program: digitalCordBank.opticalRcaAudioProgram
+        pairs: program?.pairs ?? ({})
+        sourceKind: program?.kind ?? ""
+        sourcePeer: program?.peer ?? ""
+        sourceSerial: sourceKind==="empress" ? deck.empressPatchSourceId : program?.serial ?? ""
     }
     function ethernetPort(socket,key,angle,nativeOwner,accepting) {
         const local=socket.seatPoint;
@@ -8927,7 +8930,8 @@ PanelWindow {
                     && port.id && (port.role === "out" || port.role === "in") && !!port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
                 .map(port => ({key:port.id, kind:port.connector, role:port.role,
-                    seat:port.point, visible:port.visible, angle:port.angle, launcherFace:port.launcherFace})))
+                    seat:port.point, visible:port.visible, angle:port.angle, launcherFace:port.launcherFace,
+                    audioSourceSerial:port.audioSourceSerial, audioSourcePeer:port.audioSourcePeer})))
             .concat(deck.externalHdmiPorts
                 .filter(port => port?.connector === "hdmi" && port.id && !!port.screen
                     && (port.role === "out" || port.role === "in")
@@ -16623,7 +16627,8 @@ PanelWindow {
                     anchors { top: parent.top; topMargin: 27; right: parent.right }
                     width: Math.min(118, Math.floor(parent.width * 0.40))
                     spacing: 4
-                    visible: deck.transportMode === "mpris"
+                    visible: deck.transportMode === "mpris" || (deck.weatherBrowserVisible
+                        && px9RcaAudio.eligible && px9RcaAudio.sourceKind==="weather")
                     enabled: visible
 
                     HiFiScreenText {
@@ -16631,7 +16636,7 @@ PanelWindow {
                         font.pixelSize: 9
                         color: Colors.cyan
                         horizontalAlignment: Text.AlignHCenter
-                        text: "EMPRESS STREAM"
+                        text: px9RcaAudio.sourceKind==="weather" ? "WEATHER RADIO" : "EMPRESS STREAM"
                     }
                     ActionButton {
                         objectName: "mediaDeckPx9RcaListen"
@@ -16678,7 +16683,8 @@ PanelWindow {
                     id: weatherTuner
                     anchors {
                         top: parent.top; topMargin: 22
-                        left: parent.left; right: parent.right
+                        left: parent.left; right: empressAudioRail.visible ? empressAudioRail.left : parent.right
+                        rightMargin: empressAudioRail.visible ? 8 : 0
                         bottom: parent.bottom; bottomMargin: 1
                     }
                     visible: deck.weatherBrowserVisible

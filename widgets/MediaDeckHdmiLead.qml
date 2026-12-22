@@ -35,14 +35,17 @@ MediaDeckApolloSongCord {
     ropeName: "mediaDeckHdmiRubberLead"
     endpointLabel: "HDMI plug"
     headWidth: 33
-    headLength: 45
+    // The extra molded length belongs to the fixed silhouette in every
+    // state; the common cord joins the same live rear of the longer grip.
+    headLength: 48
     drawDepth: headLength - 1
     firstLooseAngle: 0
 
     function contact(row) {
         // The settled housing meets the actual receptacle lip. Only the
         // exact seated frame tells the artwork to hide the metal contact.
-        return row ? Object.assign({}, row, {insertionLip: row.seat}) : null;
+        return row ? Object.assign({}, row, {insertionLip: row.seat,
+            extraSeatedOverlap: (row.seatedMouthDepth ?? 0) / scaleFactor}) : null;
     }
     function directionAdmits(row, head) {
         if (!row) return false;

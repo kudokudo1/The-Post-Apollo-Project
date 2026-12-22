@@ -5,7 +5,7 @@ const vm=require("node:vm");
 const repo=path.join(__dirname,"../..");
 const js=fs.readFileSync(path.join(repo,"widgets/MediaDeckOpticalPortLayout.js"),"utf8");
 const qml=fs.readFileSync(path.join(repo,"widgets/MediaDeckW.qml"),"utf8");
-const model=vm.runInNewContext(js.replace(/^\.pragma library/,"")+"\n({fit,coordinates,hdmiLeft,hdmiOverhead,dockGap,flatBottom})");
+const model=vm.runInNewContext(js.replace(/^\.pragma library/,"")+"\n({fit,coordinates,hdmiLeft,hdmiOverhead,dockGap,flatBottom,responsiveWidth})");
 function envelopes(w,h,openerHeight,scale) {
     const usbWidth=Math.max(15,33*scale), halfPlug=30*scale/2;
     const cut=model.coordinates(w,h,openerHeight,usbWidth);
@@ -45,18 +45,24 @@ assert.match(qml,/opticalPortPlan: opticalPortPose === false \? null\s*: optical
 assert.match(qml,/onOpticalPortCandidateChanged:[\s\S]*if \(!opticalOpen \|\| !opticalPortPose\) return;[\s\S]*else opticalOpen = false/);
 assert.match(qml,/onProgressChanged: if \(progress === 0 && !deck.opticalOpen\) deck.opticalPortPose = null/);
 assert.match(qml,/opticalRevealGap: Math.round\(opticalDockGap \* opticalMotion.progress\)/);
-assert.match(qml,/hdmiPort\(opticalHdmiOut, "optical:hdmi", "out", deck.opticalFixedPorts \? 180 : -90, deck\)/);
-assert.match(qml,/key:"optical:usb-c"[\s\S]*angle:opticalFixedPorts \? 0 : 180, dataRole:"rx", dataEpoch:opticalUsbEpoch/);
+assert.match(qml,/hdmiPort\(opticalHdmiOut, "optical:hdmi", "out", 180, deck\)/);
+assert.match(qml,/key:"optical:usb-c"[\s\S]*angle:0, dataRole:"rx", dataEpoch:opticalUsbEpoch/);
 assert.match(qml,/id:"optical:line-out",role:"out",angle:0/);
 assert.match(qml,/id: opticalSpeakerOut[\s\S]*Physical speaker connector only; no signal route/);
 assert.doesNotMatch(qml,/key:\s*"optical:speaker|id:\s*"optical:speaker/);
 assert.match(qml,/height: deck.opticalHeight\b/);
-assert.match(qml,/opticalFlatBottom\?\.openingWidth \?\? opticalWidth-20/);
+assert.match(qml,/opticalMouthWidthLimit: opticalFlatBottom\.openingWidth/);
 assert.match(qml,/Math.min\(deck.opticalMouthWidthLimit,Math.max\(/);
-assert.equal(model.flatBottom(148),null);
-assert.equal(model.flatBottom(279),null);
+const roomyCompact=model.responsiveWidth(148,205,26.4,24);
+assert.equal(roomyCompact,184);
+assert.ok(model.flatBottom(roomyCompact,26.4,24).openingWidth-8>=99);
+assert.equal(model.responsiveWidth(148,148,26.4,24),148);
+assert.equal(model.flatBottom(148,26.4,24).openingWidth-8,63);
+assert.ok(model.flatBottom(148,15,7.2).openingWidth-8>=85);
+const shallow=model.coordinates(148,144,42,26.4,false);
+assert.ok(shallow.openerTop>=10 && shallow.openerTop+42+2<=shallow.white-12);
 for(const w of [280,289]) {
-    const flat=model.flatBottom(w), edge=(w-flat.openingWidth)/2;
+    const flat=model.flatBottom(w,26.4,24), edge=(w-flat.openingWidth)/2;
     assert.ok(flat.openingWidth>=195+8);
     assert.ok(flat.openingWidth>=132.5+8); // reference sideways cassette
     assert.ok(flat.usbCenter-13.2>=10-1e-8);
@@ -64,7 +70,10 @@ for(const w of [280,289]) {
     assert.ok(flat.lineCenter-12-2>=w-edge-1e-8);
     assert.ok(flat.lineCenter+12<=w-10);
 }
-assert.match(qml,/id: opticalLowerEdge[\s\S]*?visible: deck.opticalFixedPorts && !deck.opticalFlatBottom/);
+assert.doesNotMatch(qml,/id: opticalLowerEdge/);
+assert.match(qml,/id: opticalUsbC[\s\S]*?x: deck.opticalFlatBottom.usbCenter/);
+assert.match(qml,/id: opticalLineOut[\s\S]*?x: deck.opticalFlatBottom.lineCenter/);
+assert.match(qml,/id: opticalSpindle[\s\S]*?nominalRulerWidth: deck.opticalCoreWidth/);
 assert.match(qml,/id: px7LooseTape[\s\S]*?wheelRotationEnabled: true/);
 assert.match(qml,/!\[1,3\].includes\(turn\)[\s\S]*?opticalCanStageCartridge\(object.height,object.width\)/);
 assert.match(fs.readFileSync(path.join(repo,"widgets/MediaDeckLooseCassette.qml"),"utf8"),
@@ -77,7 +86,7 @@ const loose={token:tape,quarterTurns:0,parkedOutput:screen};
 const target=vm.runInNewContext("(function(which,object){"+targetSource+"})",{
     opticalCartridgeMouth:()=>({x:144.5,y:260}),px7LooseTape:loose,screen,
     opticalCartridgeCdHover:false,PhysicalCassette:{valid:item=>item===tape},
-    opticalCanStageCartridge:w=>w<=model.flatBottom(289).openingWidth-8,
+    opticalCanStageCartridge:w=>w<=model.flatBottom(289,26.4,24).openingWidth-8,
     opticalCassetteMagazine:[],opticalCassetteLimit:4,Qt:{rect:(x,y,width,height)=>({x,y,width,height})}
 });
 assert.equal(target("OPTICAL",tape),null);

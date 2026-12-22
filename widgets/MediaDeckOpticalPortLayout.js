@@ -10,9 +10,9 @@ var throatSide = 10;
 
 function minimumHeight(width) { return width >= 270 ? 260 : 168; }
 
-function fit(width, bottom, legacyTop, topLimit, outputRoom, cableClearance, openerHeight) {
+function fit(width, bottom, legacyTop, topLimit, outputRoom, cableClearance, openerHeight, coreWidth = width) {
     if (![width,bottom,legacyTop,topLimit,outputRoom,cableClearance,openerHeight].every(Number.isFinite)) return null;
-    const target = Math.max(minimumHeight(width), Math.floor(bottom-legacyTop));
+    const target = Math.max(minimumHeight(coreWidth), Math.floor(bottom-legacyTop));
     const top = bottom-target;
     if (width < 148 || target < 168 || top < topLimit
             || outputRoom < dockGap+width+cableClearance
@@ -21,22 +21,27 @@ function fit(width, bottom, legacyTop, topLimit, outputRoom, cableClearance, ope
     return { top, height:target };
 }
 
-function coordinates(width,height,openerHeight,usbWidth) {
+function coordinates(width,height,openerHeight,usbWidth,speakerPresent=true) {
     // Pitch and the shoulder envelopes at full shared connector scale.
     const pitch=26, half=12;
     const red=height-22, white=red-2*pitch, speaker=white-pitch;
     const openerTop=Math.floor(Math.min((height-openerHeight)/2,
-        speaker-half-casingClearance-openerHeight));
+        (speakerPresent ? speaker : white)-half-casingClearance-openerHeight));
     return { usbCenter:throatSide-casingClearance-usbWidth/2,
         lineCenter:width+3, red, yellow:red-pitch, white, speaker, openerTop };
 }
 
-// Centered mouth; reserve both fully fitted heads on the straight case edge.
-// Fixed maximum envelopes prevent a visual/audio mode from moving any port.
-function flatBottom(width) {
-    const usbHead=33*.8, trsHead=30*.8, bevel=10;
-    const openingWidth=Math.floor(width-2*(bevel+casingClearance+Math.max(usbHead,trsHead)));
-    // 195 is the production full-size disc ruler; the rail has 4px per side.
-    if (openingWidth < 195+8) return null;
-    return {openingWidth,usbCenter:bevel+usbHead/2,lineCenter:width-bevel-trsHead/2};
+// Geometry only: use the mounted plug and collar envelopes, never the
+// current disc, to decide where the two bottom connectors sit.
+function flatBottom(width, usbHead, trsHead) {
+    const bevel=10;
+    const shoulder=bevel+casingClearance+Math.max(usbHead,trsHead);
+    return {openingWidth:Math.max(0,Math.floor(width-2*shoulder)),
+        usbCenter:bevel+usbHead/2,lineCenter:width-bevel-trsHead/2};
+}
+
+function responsiveWidth(core, available, usbHead, trsHead) {
+    const needed = Math.ceil(Math.min(195,Math.floor(core*.675))+8
+        + 2*(10+casingClearance+Math.max(usbHead,trsHead)));
+    return Math.max(core,Math.min(Math.floor(available),needed));
 }

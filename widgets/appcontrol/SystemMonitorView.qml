@@ -36,6 +36,20 @@ required property var controller
             spacing: pinnedInstrument ? 5 : 12
             // CPU++ owns a finite viewport; legacy hosts retain full-height flow.
             property bool pinnedInstrument: false
+            property bool detailSubscriptionControl: false
+            property bool detailSubscribed: true
+            property bool detailSettled: true
+            signal detailSubscriptionRequested()
+            readonly property bool detailControllable: detailSubscriptionControl
+                && ["CPU","MEMORY","SWAP","STORAGE","GPU"].includes(categoryName)
+            readonly property bool detailAvailable: !detailSubscriptionControl
+                || (detailSubscribed && detailSettled)
+            onDetailAvailableChanged: if (!detailAvailable) {
+                closeContributorReview();
+                expandedMemoryFolder = "";
+                memoryGotoFeedback = "";
+                if (memoryWindowPicker) memoryWindowPicker.close();
+            }
             // Optional CPU++ structure. The button mount must be a direct
             // child of the overlay host so both share one coordinate space.
             property Item soulButtonMount: null
@@ -1097,7 +1111,9 @@ required property var controller
 
                 Item {
                     width: systemMonitorBody.pinnedInstrument ? parent.width : systemContributorHeader.implicitWidth + 32
-                    height: systemContributorHeader.implicitHeight + (systemMonitorBody.pinnedInstrument ? 8 : 16)
+                    height: systemMonitorBody.detailControllable
+                        ? Math.max(26, systemContributorHeader.implicitHeight + 8)
+                        : systemContributorHeader.implicitHeight + (systemMonitorBody.pinnedInstrument ? 8 : 16)
 
                     SystemSlashText {
                         id: systemContributorHeader
@@ -1105,9 +1121,24 @@ required property var controller
                         anchors.leftMargin: systemMonitorBody.pinnedInstrument ? 0 : 16
                         anchors.verticalCenter: parent.verticalCenter
                         plainValue: systemMonitorBody.pinnedPsuInstrument
-                            ? "POWER DETAILS // QUICK CAL" : "PROCESS / APP CONTRIBUTORS"
+                            ? "POWER DETAILS // QUICK CAL" : systemMonitorBody.detailControllable
+                                ? "CONTRIBUTORS" : "PROCESS / APP CONTRIBUTORS"
                         font.pixelSize: 13
                         color: systemMonitorBody.accent
+                    }
+
+                    ActionButton {
+                        objectName: "cpuPlusSystemDetailSubscription"
+                        visible: systemMonitorBody.detailControllable
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 112
+                        height: 24
+                        label: !systemMonitorBody.detailSubscribed ? "DETAIL PAUSED"
+                            : !systemMonitorBody.detailSettled || systemMonitorBody.safeComponent.contributorsObserved !== true
+                                ? "DETAIL WAITING" : "DETAIL LIVE"
+                        selected: systemMonitorBody.detailSubscribed
+                        onTriggered: systemMonitorBody.detailSubscriptionRequested()
                     }
 
                     DropShadow {
@@ -1176,7 +1207,8 @@ required property var controller
                         (headerItem ? headerItem.height : 0)
                         + count * 38 + Math.max(0, count - 1) * systemMonitorBody.spacing
                         + (footerItem ? footerItem.height : 0)
-                    readonly property var rawRows: controller.contributorRows(systemMonitorBody.currentComponent)
+                    readonly property var rawRows: systemMonitorBody.detailAvailable
+                        ? controller.contributorRows(systemMonitorBody.currentComponent) : []
                     readonly property var memoryFolders: systemMonitorBody.compactMemoryReading
                         ? MemoryLabel.displayFolders(rawRows, controller.memoryProcessGraph, Date.now()) : []
                     model: systemMonitorBody.compactMemoryReading
@@ -1193,7 +1225,9 @@ required property var controller
                         GohuText {
                             id: noteText
                             width: parent.width
-                            text: systemMonitorBody.memoryGotoFeedback || (systemMonitorBody.currentComponent
+                            text: !systemMonitorBody.detailAvailable
+                                ? systemMonitorBody.detailSubscribed ? "WAITING FOR A FRESH SAMPLE" : "DETAIL SUBSCRIPTION PAUSED"
+                                : systemMonitorBody.memoryGotoFeedback || (systemMonitorBody.currentComponent
                                 ? String(systemMonitorBody.safeComponent.contributorNote || "") : "")
                             font.pixelSize: 9
                             color: Colors.white

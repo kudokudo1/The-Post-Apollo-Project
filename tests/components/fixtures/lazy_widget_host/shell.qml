@@ -39,6 +39,15 @@ ShellRoot {
             function open() { opens++; menuOpen = true }
         } }
     }
+    LazyWidgetHost {
+        id: coldNamedHost
+        widgetId: "shelved"
+        component: Component { QtObject {
+            property bool menuOpen: false
+            function open() { menuOpen = true }
+            function close() { menuOpen = false }
+        } }
+    }
     Timer {
         id: settle
         interval: 50; repeat: true
@@ -58,6 +67,13 @@ ShellRoot {
     function runChecks() {
         check("still unbuilt before first open", host.window === null && rootShell.built === 0 && !host.everOpened)
         check("prewarm env builds", prewarmHost.window !== null)
+        check("named startup cold wins over prewarm", coldNamedHost.startupCold && !coldNamedHost.prewarmed && coldNamedHost.window === null)
+        check("partial ID does not override prewarm", !prewarmHost.startupCold)
+        coldNamedHost.toggle()
+        const previouslyColdWindow = coldNamedHost.window
+        check("normal dock toggle opens prewarm-suppressed host", previouslyColdWindow !== null && previouslyColdWindow.menuOpen)
+        coldNamedHost.close()
+        check("cold override never unloads an opened window", !coldNamedHost.menuOpen && coldNamedHost.window === previouslyColdWindow)
         host.menuOpen = true
         check("open by menuOpen builds synchronously", host.window !== null && rootShell.built === 1)
         check("host->window sync", host.window.menuOpen === true)

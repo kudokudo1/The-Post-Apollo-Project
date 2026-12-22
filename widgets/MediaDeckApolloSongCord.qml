@@ -40,6 +40,7 @@ PanelWindow {
     property real artAngleOffset: -180
     // Optional material overlap behind the metal collar; not a seat offset.
     property real seatedArtInset: 0
+    property var previewRubberShield: null // Optional transparent plug art, in model pixels.
     property real firstLooseAngle: 180
     property real secondLooseAngle: 180
     property real minimumScale: .6
@@ -451,7 +452,14 @@ PanelWindow {
             const start = Cord.routeEndpoint(r, false), end = Cord.routeEndpoint(r, true);
             last = {x:end.x+first.x-start.x, y:end.y+first.y-start.y};
         }
-        return Cord.weldMovingEnds(r,first,last,firstContact?.axis,lastContact?.axis);
+        const welded=Cord.weldMovingEnds(r,first,last,firstContact?.axis,lastContact?.axis);
+        // Give the cable room to roll around a held reversal, after the
+        // coalesced route has been joined to this exact visible plug frame.
+        // A pending or native-window weld still owns its original seats.
+        const oneFixed=(a.hasClaim && !a.pulled) !== (b.hasClaim && !b.pulled);
+        return captured && oneFixed && firstContact?.axis && lastContact?.axis
+            ? Cord.softenReversedShoulder(welded,firstContact,lastContact,outputWidth,outputHeight)
+            : welded;
     }
     // Paint the same reserved curve under the rocker, including while
     // the remote head or its host is in motion. Do not change either seat.
@@ -757,6 +765,7 @@ PanelWindow {
                 // A guide aligns the head without visually inserting it.
                 // Only an accepted release hides the metal in the socket.
                 insertionPreview: pulled && !!insertionGuide,
+                previewRubberShield: pulled && insertionGuide ? lead.previewRubberShield : null,
                 span: sleeveWidth, length: sleeveLength, pivot: sleeveLength * lead.artPivot,
                 junction: Qt.point(front.x + tangent.x * depth,
                                    front.y + tangent.y * depth)

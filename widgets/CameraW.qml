@@ -636,7 +636,25 @@ PanelWindow {
         ].concat(galleryRequestedShotsOnly ? ["--shots-only"] : []));
     }
 
+    // Explicit Gallery output only: no screen/device capture, video
+    // playback, mirroring of the app window, or automatically sent files.
+    property string compositeStillIntent: ""
+    readonly property bool compositeStillEligible: menuOpen && activeView==="gallery" && !nativeRegionSelecting
+        && !!selectedRecord && typeof selectedRecord.mediaType==="string"
+        && !selectedRecord.mediaType.includes("video") && /^\/.+\.(png|jpe?g|webp)$/i.test(selectedPath)
+        && selectedRecord.path===selectedPath && galleryFiles.some(row=>row?.path===selectedPath && row.mediaType===selectedRecord.mediaType
+            && row.modifiedMs===selectedRecord.modifiedMs)
+    readonly property string compositeStillSource: compositeStillEligible && compositeStillIntent===selectedPath
+        ? fileUrl(selectedPath) : ""
+    onCompositeStillEligibleChanged: if (!compositeStillEligible) compositeStillIntent = ""
+    function toggleCompositeStill() {
+        if (!compositeStillEligible) return false;
+        compositeStillIntent = compositeStillIntent===selectedPath ? "" : selectedPath;
+        return true;
+    }
+
     function selectImage(record) {
+        compositeStillIntent = "";
         selectedRecord = record;
         selectedPath = String(record && record.path || "");
         selectedTrashPreview = null;
@@ -3263,15 +3281,31 @@ PanelWindow {
                                 : "SELECT A PICTURE // ALL ORIGINAL FILES STAY ON DISK"
                         }
 
-                        ActionButton {
+                        Row {
                             width: parent.width
                             height: 36
-                            label: "MOVE SELECTED TO TRASH"
-                            labelPixelSize: 11
-                            accentColor: Colors.red
-                            destructive: true
-                            available: !camera.busy && !!camera.selectedPath
-                            onLeftClicked: camera.previewSelectedTrash()
+                            spacing: 7
+                            ActionButton {
+                                width: (parent.width-parent.spacing)/2
+                                height: parent.height
+                                label: camera.compositeStillSource ? "STOP RCA" : "SEND STILL TO RCA"
+                                labelPixelSize: 10
+                                accentColor: Colors.omnitrix
+                                available: camera.compositeStillEligible
+                                Accessible.name: camera.compositeStillSource
+                                    ? "Stop Camera RCA still output" : "Send selected picture on Camera yellow RCA"
+                                onLeftClicked: camera.toggleCompositeStill()
+                            }
+                            ActionButton {
+                                width: (parent.width-parent.spacing)/2
+                                height: parent.height
+                                label: "MOVE SELECTED TO TRASH"
+                                labelPixelSize: 10
+                                accentColor: Colors.red
+                                destructive: true
+                                available: !camera.busy && !!camera.selectedPath
+                                onLeftClicked: camera.previewSelectedTrash()
+                            }
                         }
 
                         Row {

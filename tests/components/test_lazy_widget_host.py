@@ -24,6 +24,9 @@ assert "everOpened = false" not in host
 assert "loader.active ? loader.item : null" in host
 assert "loader.loading = true" in host
 assert 'Quickshell.env("POST_APOLLO_PREWARM_WIDGETS")' in host
+assert 'Quickshell.env("POST_APOLLO_STARTUP_COLD_WIDGETS")' in host
+assert 'readonly property bool prewarmed: !host.startupCold && host.listed' in host
+assert 'value.trim() === id' in host
 assert "LazyLoader {" in host and "Loader {" not in host.replace("LazyLoader {", "")
 assert "LazyWidgetHost 1.0 LazyWidgetHost.qml" in (ROOT / "components/qmldir").read_text()
 
@@ -84,16 +87,17 @@ if quickshell:
         shutil.copy(ROOT / "components/LazyWidgetHost.qml", tmp)
         shutil.copy(ROOT / "tests/components/fixtures/lazy_widget_host/shell.qml", tmp)
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen",
-                   POST_APOLLO_PREWARM_WIDGETS="other, warm")
+                   POST_APOLLO_PREWARM_WIDGETS="other, warm, shelved",
+                   POST_APOLLO_STARTUP_COLD_WIDGETS="warming, shelved")
         run = subprocess.run([quickshell, "-p", str(Path(tmp) / "shell.qml")],
                              capture_output=True, text=True, timeout=60, env=env)
         out = run.stdout + run.stderr
         passed = re.findall(r"PASS ([^\n\x1b]+)", out)
         failed = re.findall(r"FAIL ([^\n\x1b]+)", out)
         assert not failed, failed
-        assert len(passed) == 14, (passed, out[-2000:])
+        assert len(passed) == 18, (passed, out[-2000:])
         assert "TypeError" not in out, out[-2000:]
-    print("LazyWidgetHost native fixture: PASS (14 checks)")
+    print("LazyWidgetHost native fixture: PASS (18 checks)")
     with tempfile.TemporaryDirectory() as tmp:
         fixture = ROOT / "tests/components/fixtures/appcontrol_cold_host"
         for source in fixture.glob("*.qml"):

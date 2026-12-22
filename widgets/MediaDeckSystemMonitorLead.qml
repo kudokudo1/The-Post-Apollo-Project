@@ -28,7 +28,10 @@ Scope {
         && mixerWindow?.menuOpen === true
     readonly property bool sourceHome: cord.endpointA.socketKey === sourceSocket && cord.endpointA.hasClaim
     readonly property bool destinationHome: cord.endpointB.socketKey === destinationSocket && cord.endpointB.hasClaim
+    // Keep valid hidden seats leased, but a real pull is a physical unplug
+    // even before drop settles the socket key. Only re-seat may arm again.
     readonly property bool exactWxPair: weatherLink && sourceHome && destinationHome
+        && !cord.endpointA.pulled && !cord.endpointB.pulled
     onExactWxPairChanged: if (weatherLink && !exactWxPair) mixerWindow?.detachVerifiedWeatherWx?.()
 
 

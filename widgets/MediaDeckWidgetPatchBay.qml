@@ -23,6 +23,11 @@ PanelWindow {
     required property rect face
     property bool speakerOutput: false
     property bool separateSpeaker: false
+    // Exact stock capsule in its own MIC IN jack. Visibility, hover and a
+    // foreign microphone's reservations are not capture authorization.
+    readonly property bool stockMicrophoneSeated: !detachedHardware
+        && microphone.homeRow?.id === widgetId + ":mic-in"
+        && microphone.attached && !microphone.pulled
     readonly property real speakerY: micY - 46
     readonly property bool separateSpeakerShown: separateSpeaker && shown && speakerY - speakerWidth / 2 >= chassis.y
     property bool usbCSideMount: false
@@ -218,6 +223,7 @@ PanelWindow {
         socketId: bay.widgetId + ":speaker-out"
         anchor: bay.portFrame(speakerCollar,speakerCollar.acquisitionPoint)?.point ?? Qt.point(-1,-1)
         paintedLip: bay.separateSpeakerLip
+        paintedCollar: !!bay.speakerFrame && speakerCollar.visible
         angle: bay.speakerFrame?.angle ?? 0
         role: "out"
         available: bay.separateSpeakerShown && !!bay.registry
@@ -242,6 +248,7 @@ PanelWindow {
         socketId: bay.widgetId + ":mic-in"
         anchor: bay.portFrame(micCollar,micCollar.acquisitionPoint)?.point ?? Qt.point(-1,-1)
         paintedLip: bay.micFrame?.point ?? Qt.point(-1,-1)
+        paintedCollar: !!bay.micFrame && micCollar.visible
         angle: bay.micFrame?.angle ?? 0; role: "in"; available: bay.shown && !!bay.registry
         homePlug: microphone.plugId; occupant: microphone.parked ? "" : homePlug
     }
@@ -249,6 +256,7 @@ PanelWindow {
         id: outSocket
         socketId: bay.widgetId + ":out"
         anchor: bay.outAnchor; paintedLip: bay.outLip
+        paintedCollar: !!bay.outFrame && outCollar.visible
         angle: bay.outAngle; role: "out"; available: bay.shown && !!bay.registry
         homePlug: bay.widgetId + (bay.speakerOutput ? ":speaker" : ":out-plug")
         occupant: bay.speakerOutput ? localSpeaker.parked ? "" : homePlug
@@ -348,12 +356,18 @@ PanelWindow {
                     row.jointPoint.y - direction(row.angle).y * (speaker ? 0 : 6 * bay.componentScale));
         }
         readonly property real baseAngle: seated?.angle ?? (parkedHere ? parkedAngle : fallbackAngle)
-        width: Math.abs(baseAngle) === 90 ? length : diameter
-        height: Math.abs(baseAngle) === 90 ? diameter : length
-        x: base.x - (baseAngle === 90 ? length : baseAngle === -90 ? 0 : diameter / 2)
-        y: base.y - (Math.abs(baseAngle) === 90 ? diameter / 2 : Math.abs(baseAngle) === 180 ? length : 0)
-        visible: available && bay.shown && (pulled || (hasForeignSeat ? !!foreign?.visible
-            : (bay.detachedHardware && !parked) || attached || parkedHere))
+        // Keep the input island on the original press frame. A live
+        // destination may change position or disappear while the art moves.
+        readonly property var pickupFrame: lifecycle.context?.screen === bay.paintScreen
+            ? lifecycle.context : null
+        readonly property point inputBase: pickupFrame?.tip ?? base
+        readonly property real inputAngle: pickupFrame?.angle ?? baseAngle
+        width: Math.abs(inputAngle) === 90 ? length : diameter
+        height: Math.abs(inputAngle) === 90 ? diameter : length
+        x: inputBase.x - (inputAngle === 90 ? length : inputAngle === -90 ? 0 : diameter / 2)
+        y: inputBase.y - (Math.abs(inputAngle) === 90 ? diameter / 2 : Math.abs(inputAngle) === 180 ? length : 0)
+        visible: available && (!!pickupFrame || bay.shown && (pulled || (hasForeignSeat ? !!foreign?.visible
+            : (bay.detachedHardware && !parked) || attached || parkedHere)))
         enabled: visible
         pickupAllowed: !bay.capturedHead && !stockCord.captured
         pointerSpace: bay.contentItem
@@ -389,7 +403,7 @@ PanelWindow {
             const candidate = bay.registry?.grabCandidate(plugId, state.contact, 13, fitKind,
                 Math.hypot(delta.x, delta.y) > 11 && !returning) ?? null;
             lifecycle.aim({point: pulledSeat, rigidTip: pulledSeat, depth: neckDepth,
-                angle: baseAngle, candidate, seatedAngle: candidate?.angle,
+                angle: lifecycle.context.angle, candidate, seatedAngle: candidate?.angle,
                 seatTip: candidate ? contact(candidate) : null});
         }
         onPullEnded: (position,dropped) => {
@@ -418,8 +432,13 @@ PanelWindow {
             objectName: visible ? head.objectName + "Art" : ""
             width: head.speaker ? bay.speakerWidth : head.microphone ? bay.speakerWidth / bay.componentScale : JackDimensions.barrelSpan
             height: head.speaker ? bay.speakerHeight : head.microphone ? bay.speakerHeight / bay.componentScale : JackDimensions.barrelLength
-            x: head.tip.x - head.x - width / 2
-            y: head.tip.y - head.y
+            readonly property real shoulderTravel: !head.pulled && head.seated && visible
+                && JackDimensions.hasPaintedShoulder(head.seated)
+                ? JackDimensions.shoulderClearance(JackDimensions.lipAlongAxis(head.tip,
+                    (head.speaker ? head.seated.speakerLip : null) ?? head.seated.jointPoint,
+                    head.axis), JackDimensions.fittedCapsuleShoulder) : 0
+            x: head.tip.x - head.x - width / 2 + head.axis.x * shoulderTravel
+            y: head.tip.y - head.y + head.axis.y * shoulderTravel
             transform: [
                 Scale { origin.x: headArt.width / 2; origin.y: 0; xScale: head.speaker ? 1 : bay.componentScale; yScale: xScale },
                 Rotation { origin.x: headArt.width / 2; origin.y: 0; angle: head.angle }
@@ -442,7 +461,7 @@ PanelWindow {
                 height: bay.speakerHeight
                 transformOrigin: Item.Top
                 scale: 1 / bay.componentScale
-                collarShoulder: head.tipVisible ? 5.8 * bay.componentScale : 1.1
+                collarShoulder: head.tipVisible ? 5.8 * bay.componentScale : JackDimensions.fittedCapsuleShoulder
                 visible: head.microphone
                 held: head.pressed
                 hovered: head.containsMouse

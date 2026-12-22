@@ -9,16 +9,43 @@ Scope {
     property bool weather: false
     property bool librarySpeaker: false
     property var libraryProgram: null
+    property var libraryDeckOutCord: null
     readonly property bool libraryProgramSeated: libraryProgram?.initialSocket === "receiver:send-1"
         && libraryProgram?.secondInitialSocket === "px6:lib-in"
         && libraryProgram.endpointA?.socketKey === libraryProgram.initialSocket && libraryProgram.endpointA?.hasClaim
         && libraryProgram.endpointB?.socketKey === libraryProgram.secondInitialSocket && libraryProgram.endpointB?.hasClaim
+        && !libraryProgram.endpointA?.pulled && !libraryProgram.endpointB?.pulled
         && (!!libraryProgram.endpointA?.fitted || !!libraryProgram.endpointA?.coveredEvidence)
         && (!!libraryProgram.endpointB?.fitted || !!libraryProgram.endpointB?.coveredEvidence)
     readonly property string label: weather ? "WEATHER → PX-6 WX" : radio ? "RADIO → PX-6 RAD"
         : librarySpeaker ? "LIBRARY → PX-6 LIB" : "DECK OUT"
     onLibraryProgramSeatedChanged: if (librarySpeaker && !libraryProgramSeated && socket) clear()
     onLibrarySpeakerChanged: if (socket) clear()
+
+    // Having a valid shape or still owning an old claim during a drag does
+    // not authorize audio. Only explicit release into the exact pair can.
+    function requestExactProgramDrop(program, upstream, head, acceptedSocket, launcherPickup) {
+        if (launcherPickup || !mayAttach || socket || !program || !upstream) return false;
+        if (!((head === program.firstId && acceptedSocket === program.initialSocket)
+                || (head === program.secondId && acceptedSocket === program.secondInitialSocket))) return false;
+        const first = upstream.endpointA, last = upstream.endpointB;
+        const receiver = last?.socketKey ?? "";
+        const registry = upstream.registry;
+        if (!/^receiver:in-[1-4]$/.test(receiver)
+                || first?.pulled || last?.pulled || !first?.fitted || !last?.fitted
+                || !first.hasClaim || !last.hasClaim
+                || registry?.reservations?.[upstream.secondId] !== receiver
+                || registry?.reservedBy(receiver) !== upstream.secondId
+                || registry?.current(receiver)?.visible !== true) return false;
+        return request(receiver);
+    }
+    Connections {
+        target: patch.librarySpeaker ? patch.libraryProgram : null
+        function onCableHeadReleased(head, acceptedSocket, launcherPickup) {
+            patch.requestExactProgramDrop(patch.libraryProgram, patch.libraryDeckOutCord,
+                head, acceptedSocket, launcherPickup);
+        }
+    }
     required property bool open
     required property bool mayAttach
     property string socket: ""

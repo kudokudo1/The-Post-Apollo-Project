@@ -56,6 +56,17 @@ PanelWindow {
     property var appControlWindow
     property var dockClockAngles: null
     required property var systemTelemetry
+    property bool systemDetailSubscribed: true
+    property double systemDetailMinimumAttempt: 0
+    readonly property bool systemDetailSettled: !!systemTelemetry
+        && systemTelemetry.detailPublishedAttempt >= systemDetailMinimumAttempt
+    function toggleSystemDetail() {
+        if (!systemDetailSubscribed && systemTelemetry)
+            systemDetailMinimumAttempt = systemTelemetry.acquisitionAccounting.attempts + 1;
+        systemDetailSubscribed = !systemDetailSubscribed;
+        if (systemDetailSubscribed)
+            refreshSharedMonitors();
+    }
     property var hardwareNameplates: null
     required property var fanControl
     // Shell owns display preference and persistence; CPU++ only presents it.
@@ -2071,6 +2082,10 @@ PanelWindow {
         SystemMonitorView {
             id: systemMonitorBody
             pinnedInstrument: true
+            detailSubscriptionControl: true
+            detailSubscribed: cpuPlusWindow.systemDetailSubscribed
+            detailSettled: cpuPlusWindow.systemDetailSettled
+            onDetailSubscriptionRequested: cpuPlusWindow.toggleSystemDetail()
             soulButtonMount: systemSoulCrevice
             soulOverlayHost: sharedInstrumentPane
             psuTelemetry: cpuPlusWindow.systemTelemetry

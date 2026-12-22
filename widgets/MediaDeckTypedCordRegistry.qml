@@ -94,12 +94,12 @@ QtObject {
         if (old?.token === token && old.first.socket === first.socket && old.last.socket === last.socket) return;
         compositeCables = Object.assign({},compositeCables,{[id]:{token,first,last}});
     }
-    readonly property bool weatherOpticalCompositeLinked: {
+    function exactCompositeLinked(source,target) {
         let found = 0;
         for (const pair of Object.values(compositeCables)) {
-            const tx = pair.first.socket === "weather:out:rca:video" ? pair.first : pair.last;
+            const tx = pair.first.socket === source ? pair.first : pair.last;
             const rx = tx === pair.first ? pair.last : pair.first;
-            if (tx.socket !== "weather:out:rca:video" || rx.socket !== "optical:rca:video"
+            if (tx.socket !== source || rx.socket !== target
                     || !tx.head || !rx.head || tx.head === rx.head
                     || activeHead === tx.head || activeHead === rx.head) continue;
             if (seated(tx.socket,"rca:video",tx.head)?.role === "out"
@@ -107,6 +107,10 @@ QtObject {
         }
         return found === 1;
     }
+    readonly property bool weatherOpticalCompositeLinked:
+        exactCompositeLinked("weather:out:rca:video","optical:rca:video")
+    readonly property bool cameraTrayCompositeLinked:
+        exactCompositeLinked("camera:rca:video","tray:rca:video")
     // This is only seat evidence. It cannot select an app, start audio,
     // change an output, or authorize an arbitrary patch across the deck.
     function opticalRcaChannels(prefix) {

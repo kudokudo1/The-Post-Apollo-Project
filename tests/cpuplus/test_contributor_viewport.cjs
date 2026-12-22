@@ -9,7 +9,20 @@ const z=qml.indexOf("                NeonScrollBar {",a);
 const list=qml.slice(a,z);
 test("one contributor model uses a native finite viewport in the pinned host",()=>{
     assert.ok(a>=0&&z>a);
-    assert.match(list,/rawRows: controller\.contributorRows\(systemMonitorBody.currentComponent\)/);
+    assert.match(qml,/detailAvailable: !detailSubscriptionControl\s*\|\| \(detailSubscribed && detailSettled\)/);
+    const readRows=list.match(/rawRows: (systemMonitorBody\.detailAvailable\s*\? controller\.contributorRows\(systemMonitorBody\.currentComponent\) : \[\])/)[1];
+    const runtime={systemMonitorBody:{detailAvailable:false,currentComponent:"owned-memory"}};
+    let reads=0;
+    runtime.controller={contributorRows(component) {
+        assert.equal(component,"owned-memory");
+        reads++;
+        return ["current"];
+    }};
+    assert.deepEqual(Array.from(vm.runInNewContext(readRows,runtime)),[]);
+    assert.equal(reads,0,"paused or waiting must not call the contributor reader");
+    runtime.systemMonitorBody.detailAvailable=true;
+    assert.deepEqual(Array.from(vm.runInNewContext(readRows,runtime)),["current"]);
+    assert.equal(reads,1);
     assert.match(list,/model: systemMonitorBody\.compactMemoryReading[\s\S]*?visibleProcesses\([\s\S]*?: rawRows/);
     assert.doesNotMatch(list,/\bRepeater\s*\{/);
     assert.match(list,/cacheBuffer: 80/);

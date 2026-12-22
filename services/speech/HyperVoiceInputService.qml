@@ -10,6 +10,15 @@ import Quickshell
 Scope {
     id: root
     property var microphoneHost: null
+    // This additional physical interlock can only deny/retire an existing
+    // broker lease; plugging in is never a listen gesture or a grant.
+    property bool capturePathSeated: true
+    readonly property string idleStatus: !capturePathSeated ? "MIC CAPSULE // UNPLUGGED"
+        : microphoneHost?.ready === true ? "MICROPHONE READY" : "MICROPHONE // HOST NOT CONNECTED"
+    onCapturePathSeatedChanged: {
+        if (!capturePathSeated && owner) cancel();
+        else if (!custodyPending) statusText = idleStatus;
+    }
     property var owner: null
     property int epoch: 0
     property string state: "IDLE"
@@ -18,7 +27,7 @@ Scope {
     property bool completed: false
     property bool custodyPending: false
     readonly property bool busy: custodyPending
-    readonly property bool available: !busy && microphoneHost !== null
+    readonly property bool available: capturePathSeated && !busy && microphoneHost !== null
         && microphoneHost.ready === true
     readonly property int maximumTranscript: 4096
     signal transcriptReady(string text)
@@ -116,7 +125,8 @@ Scope {
         custodyPending = false;
         owner = null;
         state = "IDLE";
-        statusText = text ? "TRANSCRIPT READY // REVIEW" : "MICROPHONE RELEASED";
+        statusText = text ? "TRANSCRIPT READY // REVIEW"
+            : capturePathSeated ? "MICROPHONE RELEASED" : idleStatus;
         if (text)
             transcriptReady(text);
         inputRetired();
@@ -134,8 +144,8 @@ Scope {
     onMicrophoneHostChanged: {
         if (owner && owner !== microphoneHost)
             cancel();
-        else if (!owner)
-            statusText = available ? "MICROPHONE READY" : "MICROPHONE // HOST NOT CONNECTED";
+        else if (!owner && !custodyPending)
+            statusText = idleStatus;
     }
 
     Connections {

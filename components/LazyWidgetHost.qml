@@ -12,8 +12,10 @@ import Quickshell
 // (QQuickShaderEffectSource::itemChange), so a later unload must only be
 // added for widgets whose effects are all window-guarded (Safe* wrappers).
 //
-// POST_APOLLO_PREWARM_WIDGETS=appcontrol,git builds the listed widgets at
-// startup, which restores the previous eager behavior for them.
+// Only hosts already using this component participate. An explicit startup
+// shelf/off selection may put their exact IDs in POST_APOLLO_STARTUP_COLD_WIDGETS;
+// this overrides POST_APOLLO_PREWARM_WIDGETS for that launch only. It does not
+// disable normal opens, change saved widget state, or unload active windows.
 Scope {
     id: host
 
@@ -29,10 +31,14 @@ Scope {
     // Latches true on the first open (or the first withWindow/build call).
     // Never resets: the window is never unloaded.
     property bool everOpened: false
-    readonly property bool prewarmed: host.widgetId !== ""
-        && String(Quickshell.env("POST_APOLLO_PREWARM_WIDGETS") || "")
-            .split(",").map(function(value) { return value.trim(); })
-            .indexOf(host.widgetId) !== -1
+    function listed(id, setting) {
+        return id !== "" && String(setting || "")
+            .split(",").some(function(value) { return value.trim() === id; });
+    }
+    readonly property bool startupCold: host.listed(host.widgetId,
+        Quickshell.env("POST_APOLLO_STARTUP_COLD_WIDGETS"))
+    readonly property bool prewarmed: !host.startupCold && host.listed(host.widgetId,
+        Quickshell.env("POST_APOLLO_PREWARM_WIDGETS"))
 
     readonly property var window: loader.active ? loader.item : null
     readonly property bool built: loader.active

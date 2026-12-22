@@ -45,6 +45,7 @@ MediaDeckApolloSongCord {
     portPolicy: ({
         row: key => ethernet.contact(ethernet.policyRows.find(row => row.key === key)),
         firstOpen: key => ethernet.policyRows.find(row => row.visible && row.key === key) ?? null,
+        retreated: head => null,
         reserve: (key,head) => ethernet.registry?.reserveStock(key,head,ethernet.connectorKind),
         owns: (key,head) => ethernet.registry?.claims?.[key] === head,
         seated: (key,head) => ethernet.contact(ethernet.registry?.seated(key,ethernet.connectorKind,head)),

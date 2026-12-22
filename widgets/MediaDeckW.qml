@@ -23,6 +23,7 @@ import "../components/MediaFormatArtwork.js" as MediaFormats
 import "../components"
 import "MediaDeckPx6PatchIntent.js" as PatchIntent
 import "MediaDeckJackDimensions.js" as JackDimensions
+import "MediaDeckOpticalPortLayout.js" as OpticalPorts
 import "MediaDeckCordGeometry.js" as CordGeometry
 
 // Initial Hi-Fi deck chassis. Adapted from MenuTemplate.qml.template:
@@ -2759,9 +2760,14 @@ PanelWindow {
         px1Detached = false;
         px2Detached = false;
     }
-    onOpticalOpenChanged: if (!opticalOpen) {
-        opticalDetached = false;
-        if (pendingNativeDockMap === "optical") pendingNativeDockMap = "";
+    onOpticalOpenChanged: {
+        if (opticalOpen) {
+            if (opticalPortPose === null) opticalPortPose = opticalPortCandidate ?? false;
+        } else {
+            opticalDetached = false;
+            if (pendingNativeDockMap === "optical") pendingNativeDockMap = "";
+            if (opticalMotion.progress === 0) opticalPortPose = null;
+        }
     }
     onSideMixerOpenChanged: if (!sideMixerOpen) {
         px6Detached = false;
@@ -2925,11 +2931,32 @@ PanelWindow {
     // Match the shared sidecar case without pushing its lower edge into
     // the PX-6 patch space. On short displays use only safe upper room,
     // keeping the protruding USB hardware inside the output.
-    readonly property real opticalTop: opticalRestTop - Math.min(
+    readonly property real opticalLegacyTop: opticalRestTop - Math.min(
         Math.max(0, opticalRestTop - usbReceptacleHeight - 1),
         Math.max(0, sidecarChassisHeight - (opticalBottom - opticalRestTop)))
-    readonly property int opticalHeight: Math.max(0,Math.floor(Math.min(sidecarChassisHeight,
-        opticalBottom - opticalTop)))
+    // Keep the existing working device usable when an output cannot carry
+    // the expanded dock. Media never participates in the layout decision.
+    readonly property var opticalPortCandidate: OpticalPorts.fit(opticalWidth,opticalBottom,
+        opticalLegacyTop,Math.max(usbReceptacleHeight+1,OpticalPorts.hdmiOverhead-dragScreenTop),
+        receiverRightRoom,opticalCableClearance,opticalOpenerHeight)
+    // Null is tucked/unselected; false locks the small-output face until
+    // tucked. If expanded clearance is lost, retract on the last pose
+    // rather than moving live connectors to another wall mid-gesture.
+    property var opticalPortPose: null
+    readonly property var opticalPortPlan: opticalPortPose === false ? null
+        : opticalPortPose ?? opticalPortCandidate
+    readonly property bool opticalFixedPorts: opticalPortPlan !== null
+    onOpticalPortCandidateChanged: {
+        if (!opticalOpen || !opticalPortPose) return;
+        if (opticalPortCandidate) opticalPortPose = opticalPortCandidate;
+        else opticalOpen = false;
+    }
+    readonly property int opticalDockGap: opticalFixedPorts ? OpticalPorts.dockGap : sideMixerGap
+    readonly property real opticalTop: opticalPortPlan?.top ?? opticalLegacyTop
+    readonly property int opticalHeight: opticalPortPlan?.height
+        ?? Math.max(0,Math.floor(Math.min(sidecarChassisHeight,opticalBottom-opticalTop)))
+    readonly property var opticalPortCoordinates: OpticalPorts.coordinates(
+        opticalWidth,opticalHeight,opticalOpenerHeight,opticalUsbC.width)
     readonly property real opticalDockOpenerCenterY: opticalTop + opticalHeight / 2
     readonly property bool opticalCanOpen: menuOpen && mixerKeyOverhang >= 5
         && opticalWidth >= 148 && opticalHeight >= 144
@@ -2938,10 +2965,10 @@ PanelWindow {
     readonly property real physicalDiscFullDiameter: opticalWidth >= 148 && opticalHeight >= 144
         ? opticalSpindle.fullDiameter : opticalSpindle.referenceFullDiameter
     readonly property int opticalTuckedEdge: mixerTuckedEdge
-    readonly property int opticalRevealGap: Math.round(sideMixerGap * opticalMotion.progress)
+    readonly property int opticalRevealGap: Math.round(opticalDockGap * opticalMotion.progress)
     readonly property int opticalRevealCableRoom: Math.round(opticalCableClearance * opticalMotion.progress)
     readonly property int opticalSurfaceRoom: !opticalCanOpen ? 0 : opticalOpen || opticalMotion.progress > 0
-        ? sideMixerGap + opticalWidth + opticalCableClearance : opticalTuckedEdge + mixerKeyOverhang
+        ? opticalDockGap + opticalWidth + opticalCableClearance : opticalTuckedEdge + mixerKeyOverhang
     onOpticalCanOpenChanged: if (!opticalCanOpen) opticalOpen = false
     function toggleOpticalBay() {
         if (!opticalCanOpen) return false;
@@ -2952,6 +2979,7 @@ PanelWindow {
         id: opticalMotion
         open: deck.opticalOpen
         animate: deck.opticalCanOpen
+        onProgressChanged: if (progress === 0 && !deck.opticalOpen) deck.opticalPortPose = null
     }
     readonly property int surfaceRight: Math.max(opticalSurfaceRoom, castRight, mixerKeyOverhang, receiverSocketOverhang, receiverSendOverhang, sideMixerCanOpen
         ? (mixerSurfaceReserved ? sideMixerWidth + sidecarPad : mixerTuckedEdge + sideMixerShadowLeft)
@@ -3347,7 +3375,8 @@ PanelWindow {
     // Keep main's real loose tape reservation, even when KEYS is tucked.
     readonly property real normalSurfaceHeight: Math.max(baselineSurfaceHeight,
         opticalSignalMount.visible && !opticalDetached
-            ? Math.ceil(opticalSignalMount.y+opticalSignalMount.height+opticalLineOut.height+1) : 0,
+            ? Math.ceil(opticalSignalMount.y+opticalSignalMount.height
+                + Math.max(opticalLineOut.height,opticalFixedPorts ? opticalUsbC.height : 0)+1) : 0,
         recorderFullTapeRoom ? Math.ceil(px7Cassette.y + px7Cassette.height) : 0,
         px7MiniDisc.ready ? Math.ceil(px7MiniDisc.y+px7MiniDisc.height+1) : 0)
     // Fit the measured 2.8:1 instrument without distorting key travel.
@@ -6704,10 +6733,11 @@ PanelWindow {
             bareChassis: true
             dockGuideCapture: deck.nativeDockGuideFit(deck.opticalRevealGap, deck.opticalHeight)
             dockOccluders: deck.sidecarDockOccluders
-            upperBand: Math.ceil(deck.usbReceptacleHeight) + 2
-            lowerBand: Math.ceil(JackDimensions.collarDepth * deck.sharedJackScale) + 2
-            leftBand: Math.max(deck.sideMixerGap + 4, Math.ceil(JackDimensions.collarSpan * deck.sharedJackScale / 2) + 4)
+            upperBand: deck.opticalFixedPorts ? OpticalPorts.hdmiOverhead : Math.ceil(deck.usbReceptacleHeight) + 2
+            lowerBand: Math.ceil(Math.max(JackDimensions.collarDepth * deck.sharedJackScale,deck.usbReceptacleHeight)) + 2
+            leftBand: Math.max(deck.opticalDockGap + 4, Math.ceil(JackDimensions.collarSpan * deck.sharedJackScale / 2) + 4)
             rightBand: Math.max(deck.mixerKeyOverhang, Math.ceil(6 * deck.sharedJackScale) + 2,
+                deck.opticalFixedPorts ? Math.ceil(3 + JackDimensions.collarSpan*deck.sharedJackScale/2) + 2 : 0,
                 Math.ceil(opticalSpindle.x + opticalSpindle.spindleCenter.x
                     + opticalSpindle.fullDiameter * .635 - deck.opticalWidth) + 2)
             extraInput: [deck.accessoryRect(opticalKey,shadowHost,opticalKey.carried && opticalKey.enabled)]
@@ -8680,7 +8710,7 @@ PanelWindow {
             .concat(deck.opticalCanOpen ? [deck.opticalUsbPort()] : [])
             .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(),
                      deck.hdmiPort(contextTrayHdmiBottom, "tray:hdmi", "in", 0, deck),
-                     deck.hdmiPort(opticalHdmiOut, "optical:hdmi", "out", -90, deck)])
+                     deck.hdmiPort(opticalHdmiOut, "optical:hdmi", "out", deck.opticalFixedPorts ? 180 : -90, deck)])
             .concat(deck.trayRcaPorts(), deck.opticalRcaPorts(), deck.externalRcaPorts
                 .filter(port => /^rca:(right|video|left)$/.test(port?.connector ?? "")
                     && port.id && (port.role === "out" || port.role === "in") && !!port.screen
@@ -8746,7 +8776,7 @@ PanelWindow {
     function opticalUsbPort() {
         const point = outputSocketPoint(opticalUsbC,opticalUsbC.width / 2,.7);
         return {key:"optical:usb-c",kind:"usb-c",visible:!!point && opticalUsbExposed,
-            seat:point ?? Qt.point(-1,-1),angle:180, dataRole:"rx", dataEpoch:opticalUsbEpoch};
+            seat:point ?? Qt.point(-1,-1),angle:opticalFixedPorts ? 0 : 180, dataRole:"rx", dataEpoch:opticalUsbEpoch};
     }
     function trayUsbPort() {
         const point = trayUsbExposed ? outputSocketPoint(contextTrayUsbC,contextTrayUsbC.width / 2,.7) : null;
@@ -13837,11 +13867,14 @@ PanelWindow {
             }
             MediaDeckUsbCReceptacle {
                 id: opticalUsbC
-                parent: opticalAccessoryMount
+                parent: deck.opticalFixedPorts ? opticalSignalMount : opticalAccessoryMount
                 objectName: "mediaDeckOpticalUsbC"
                 visible: opticalMotion.ready
                 deviceLabel: "Optical sidecar"
-                x: 15; y: .15
+                x: deck.opticalFixedPorts ? deck.opticalPortCoordinates.usbCenter - width/2 : 15
+                y: deck.opticalFixedPorts ? opticalSignalMount.height - .15 : .15
+                rotation: deck.opticalFixedPorts ? 180 : 0
+                useLabel: "data input connector"
             }
 
         }
@@ -13871,7 +13904,7 @@ PanelWindow {
             objectName: "mediaDeckOpticalLineOut"
             horizontal: true
             portScale: deck.sharedJackScale
-            x: opticalSignalMount.bottomInset - width/2
+            x: (deck.opticalFixedPorts ? deck.opticalPortCoordinates.lineCenter : opticalSignalMount.bottomInset) - width/2
             y: opticalSignalMount.height - .25
         }
         Image {
@@ -13879,17 +13912,46 @@ PanelWindow {
             objectName: "mediaDeckOpticalHdmiOut"
             width: contextTrayHdmiBottom.width
             height: contextTrayHdmiBottom.height
-            // Paint on the outer right wall, above the centered opener;
-            // the bottom rail and existing RCA/Line Out mounts stay fixed.
-            x: opticalSignalMount.width - width/2 + height/2 - .65
-            y: opticalSignalMount.height * .24 - height/2
-            rotation: -90
+            x: deck.opticalFixedPorts ? OpticalPorts.hdmiLeft
+                : opticalSignalMount.width - width/2 + height/2 - .65
+            y: deck.opticalFixedPorts ? -height + .15 : opticalSignalMount.height * .24 - height/2
+            rotation: deck.opticalFixedPorts ? 180 : -90
             visible: opticalSignalMount.visible
             fillMode: Image.PreserveAspectFit
             source: contextTrayHdmiBottom.source
             sourceSize: contextTrayHdmiBottom.sourceSize
             Accessible.role: Accessible.Graphic
             Accessible.name: "PX-9 HDMI video output"
+        }
+        // Mounting feet are fixed chassis paint; their edges stop before
+        // the widest cartridge lane. Speaker is a collar, not a route.
+        Repeater {
+            model: deck.opticalFixedPorts ? 2 : 0
+            delegate: Rectangle {
+                required property int index
+                x: index === 0 ? opticalUsbC.x : opticalLineOut.x
+                y: opticalSignalMount.height - 10
+                width: index === 0 ? OpticalPorts.throatSide-OpticalPorts.casingClearance-x
+                    : Math.max(opticalLineOut.width,opticalSignalMount.width-x)
+                height: 10
+                radius: 2
+                color: deck.housingMaterial.base
+                border.color: deck.housingMaterial.edge
+                z: -0.1
+            }
+        }
+        MediaDeckJackSocket {
+            id: opticalSpeakerOut
+            objectName: "mediaDeckOpticalSpeakerOut"
+            horizontal: true
+            portScale: deck.sharedJackScale
+            x: opticalSignalMount.width + height/2 - 1 - width/2
+            y: deck.opticalPortCoordinates.speaker - height/2
+            rotation: -90
+            visible: deck.opticalFixedPorts && opticalSignalMount.visible
+            Accessible.role: Accessible.Graphic
+            Accessible.name: "PX-9 Speaker Out"
+            Accessible.description: "Physical speaker connector only; no signal route"
         }
         Repeater {
             id: opticalRcaSockets
@@ -13901,10 +13963,12 @@ PanelWindow {
                 objectName: "mediaDeckOpticalRca-" + channel
                 width: JackDimensions.collarSpan * deck.sharedJackScale
                 height: JackDimensions.collarDepth * deck.sharedJackScale
-                readonly property bool bottomFacing: channel === "right"
+                readonly property bool bottomFacing: !deck.opticalFixedPorts && channel === "right"
                 readonly property int fittingAngle: bottomFacing ? 0 : -90
-                readonly property real sideCenterY: opticalSignalMount.height
-                    - opticalSignalMount.pitch * (channel === "video" ? .72 : 1.72)
+                readonly property real sideCenterY: deck.opticalFixedPorts
+                    ? (channel === "right" ? deck.opticalPortCoordinates.red
+                        : channel === "video" ? deck.opticalPortCoordinates.yellow : deck.opticalPortCoordinates.white)
+                    : opticalSignalMount.height - opticalSignalMount.pitch * (channel === "video" ? .72 : 1.72)
                 x: (bottomFacing ? opticalSignalMount.width - opticalSignalMount.bottomInset
                                  : opticalSignalMount.width + height/2 - 1) - width/2
                 y: bottomFacing ? opticalSignalMount.height - .25 : sideCenterY - height/2
@@ -13972,6 +14036,7 @@ PanelWindow {
         Accessible.checkable: true
         Accessible.checked: deck.opticalOpen
         Accessible.name: deck.opticalOpen ? "Close optical sidecar" : "Open optical sidecar"
+        Accessible.description: deck.opticalFixedPorts ? "" : "Compact port layout; not enough room for expanded PX-9 dock"
         Accessible.onPressAction: if (enabled) deck.toggleOpticalBay()
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) deck.toggleOpticalBay() }
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) deck.toggleOpticalBay() }

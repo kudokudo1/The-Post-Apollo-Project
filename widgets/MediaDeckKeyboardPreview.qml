@@ -11,21 +11,25 @@ Item {
     property var material
     property var lighting
     property color cyan: Colors.cyan
+    property bool mirroredLayout: false
     property string modelMark: "PX//1"
     property string heldNote: ""
     property bool sideLeverDown: false
-    readonly property rect sideTabInput: Qt.rect(sideTab.x * face.scale, sideTab.y * face.scale,
+    readonly property rect sideTabInput: Qt.rect(face.x + sideTab.x * face.scale, sideTab.y * face.scale,
         sideTab.width * face.scale, sideTab.height * face.scale)
-    readonly property rect nativeMoveGrip: Qt.rect(readout.x * face.scale, readout.y * face.scale,
+    readonly property rect nativeMoveGrip: Qt.rect(face.x + readout.x * face.scale, readout.y * face.scale,
         readout.width * face.scale, readout.height * face.scale)
     readonly property int whiteCount: 14
-    readonly property real chassisExtension: (InstrumentShape.caseWidth - InstrumentShape.deckWidth) * face.scale
-    readonly property real sideTabOverhang: (sideTab.x + sideTab.width - face.width) * face.scale
+    readonly property real leverEnvelope: InstrumentShape.leverWidth - InstrumentShape.caseWidth
+    readonly property real chassisExtension: (InstrumentShape.caseWidth - InstrumentShape.deckWidth
+        + (mirroredLayout ? leverEnvelope : 0)) * face.scale
+    readonly property real sideTabOverhang: (InstrumentShape.leverWidth - InstrumentShape.deckWidth) * face.scale
     readonly property var shell: material || Colors.shelfPlastic
 
     Item {
         id: face
         width: InstrumentShape.deckWidth; height: bed.height / Math.max(.001,scale)
+        x: bed.mirroredLayout ? bed.leverEnvelope * scale : 0
         scale: bed.width / width
         transformOrigin: Item.TopLeft
 
@@ -35,6 +39,7 @@ Item {
         readonly property real cellWidth: 802/17
         readonly property real cellHeight: 46
         function gx(column) { return gridLeft + cellWidth*column; }
+        function place(left, span) { return bed.mirroredLayout ? extendedWidth - left - span : left; }
         function gy(row) { return gridTop + cellHeight*row; }
 
         // One uninterrupted chamfered, brushed casting surrounds every tile.
@@ -46,7 +51,7 @@ Item {
         }
         Canvas {
             objectName: "mediaDeckKeyboardTileGrid"
-            x: face.gridLeft; y: face.gridTop
+            x: face.place(face.gridLeft,width); y: face.gridTop
             width: face.cellWidth*17; height: face.cellHeight*6
             readonly property color tilePigment: bed.shell.base
             readonly property color seamPigment: bed.shell.recess
@@ -102,7 +107,7 @@ Item {
             }
         }
         Item {
-            x: face.gx(0)+12; y: face.gy(0)+8; width: face.cellWidth*2-24; height: face.cellHeight*2-16
+            x: face.place(face.gx(0)+12,width); y: face.gy(0)+8; width: face.cellWidth*2-24; height: face.cellHeight*2-16
             MoldedShoulder {
                 objectName: "mediaDeckKeyboardSpeakerMold"
                 anchors.centerIn: parent
@@ -148,7 +153,7 @@ Item {
         }
         Item {
             objectName: "mediaDeckKeyboardSpeakerCaps"
-            x: face.gx(2); y: face.gy(0); width: face.cellWidth*2; height: face.cellHeight*2
+            x: face.place(face.gx(2),width); y: face.gy(0); width: face.cellWidth*2; height: face.cellHeight*2
             // Four physical preview caps share the speaker segment.
             Repeater {
                 model: 4
@@ -168,7 +173,7 @@ Item {
                 required property int index
                 required property color modelData
                 objectName: "mediaDeckKeyboardDial" + index
-                x: face.gx(8+2*index); y: face.gy(0)+1
+                x: face.place(face.gx(8+2*index),width); y: face.gy(0)+1
                 width: face.cellWidth*2; height: face.cellHeight*2-2
                 modeInk: modelData
             }
@@ -176,7 +181,7 @@ Item {
         Item {
             id: readout
             objectName: "mediaDeckKeyboardScreen"
-            x: face.gx(4)+1; y: face.gy(0)+1; width: face.cellWidth*4-2; height: face.cellHeight*2-2
+            x: face.place(face.gx(4)+1,width); y: face.gy(0)+1; width: face.cellWidth*4-2; height: face.cellHeight*2-2
             PlasticEngravedInset {
                 anchors.fill: parent
                 material: bed.shell
@@ -205,15 +210,15 @@ Item {
             delegate: AuxiliaryCap {
                 required property int index
                 objectName: "mediaDeckKeyboardRightColumn" + index
-                x: face.gx(16)+(face.cellWidth-width)/2
+                x: face.place(face.gx(16)+(face.cellWidth-width)/2,width)
                 y: face.gy(index)+(face.cellHeight-height)/2
                 width: 33; height: 33
             }
         }
 
         Item {
-            x: 825; y: 207
-            width: face.extendedWidth - x - 9
+            x: face.place(825,width); y: 207
+            width: face.extendedWidth - 825 - 9
             height: 73
             ShelfEngravedText {
                 objectName: "mediaDeckKeyboardTitle"
@@ -234,7 +239,7 @@ Item {
             delegate: AuxiliaryCap {
                 required property int index
                 objectName: index === 16 ? "mediaDeckKeyboardRightColumn2" : ""
-                x: face.gx(index)+(face.cellWidth-width)/2; y: face.gy(2)+(face.cellHeight-height)/2
+                x: face.place(face.gx(index)+(face.cellWidth-width)/2,width); y: face.gy(2)+(face.cellHeight-height)/2
                 width: 34; height: 34
                 round: index < 4
             }
@@ -243,7 +248,7 @@ Item {
             model: 9
             delegate: AuxiliaryCap {
                 required property int index
-                x: face.gx(index % 3)+(face.cellWidth-width)/2
+                x: face.place(face.gx(index % 3)+(face.cellWidth-width)/2,width)
                 y: face.gy(3+Math.floor(index/3))+(face.cellHeight-height)/2
                 width: 34; height: 34
                 round: index % 3 === 0
@@ -252,7 +257,7 @@ Item {
 
         Item {
             id: tiles
-            x: face.gx(3); y: face.gy(3); width: 14*face.cellWidth; height: 3*face.cellHeight
+            x: face.place(face.gx(3),width); y: face.gy(3); width: 14*face.cellWidth; height: 3*face.cellHeight
             readonly property real pitch: width / bed.whiteCount
             // Starting on F gives a real 3–2–3–2 pattern across 14 white keys.
             readonly property var notes: ["F","G","A","B","C","D","E"]
@@ -289,8 +294,9 @@ Item {
             id: sideTab
             objectName: "mediaDeckKeyboardLowerSideTab"
             // Match PX-6: bury the mounting edge in the wall, not the cap.
-            x: face.extendedWidth - 2; y: 236
-            width: InstrumentShape.leverWidth - x; height: 39
+            x: face.place(face.extendedWidth - 2,width); y: 236
+            width: bed.leverEnvelope + 2; height: 39
+            transform: Scale { origin.x: sideTab.width/2; xScale: bed.mirroredLayout ? -1 : 1 }
             Shape {
                 anchors.fill: parent
                 ShapePath {

@@ -15,7 +15,7 @@ for (const property of Object.keys(studio))
     Object.defineProperty(scope, property, {get:()=>studio[property], set:value=>{studio[property]=value;}});
 const spawn = vm.runInNewContext("(" + spawnSource.trim() + ")", scope);
 const screen = {width:1366,height:980,name:"isolated"};
-const newKinds = ["hdmi","rca:right","rca:video","rca:left"];
+const newKinds = ["hdmi","rca:right","rca:video","rca:left","ethernet"];
 const oldTypes = ["usb-c","speaker","microphone","analog","analog-mode","usb-c-storage"];
 for (const [index, type] of [...oldTypes, ...newKinds].entries()) {
     assert.ok(spawn(type, screen, null), type);
@@ -26,7 +26,10 @@ for (const [index, type] of [...oldTypes, ...newKinds].entries()) {
     assert.equal(unit.layoutEnds,undefined,"spawn never restores or claims a seat");
 }
 assert.equal(catalog.get("hdmi").connector,"hdmi");
-for (const type of newKinds.slice(1)) {
+assert.equal(catalog.get("ethernet").connector,"ethernet");
+assert.equal(catalog.get("ethernet").length,2);
+assert.match(workspace,/unit\.type === "ethernet"\)\s*MediaDeckEthernetLead\s*\{/);
+for (const type of newKinds.filter(type => type.startsWith("rca:"))) {
     assert.equal(catalog.get(type).connector,type);
     assert.equal(catalog.get(type).channel,type.split(":")[1]);
 }
@@ -74,4 +77,17 @@ assert.equal(canFit("drive:plug"),true);
 assert.match(drive,/head === secondId/);
 assert.doesNotMatch(drive,/publishDataPair|Process\s*\{|dataRole/);
 assert.match(workspace,/unit\.type === "usb-c-storage"\)\s*MediaDeckUsbCStorageLead\s*\{/);
+const policy = vm.createContext({});
+vm.runInContext(read("MediaDeckTypedCordPolicy.js").replace(/^\.pragma library\n/, ""), policy);
+const jack = (key,kind,x) => ({key,kind,visible:true,seat:{x,y:44}});
+const rows = [jack("a","ethernet",20),jack("b","ethernet",80),jack("usb","usb-c",40),
+    jack("hdmi","hdmi",50),jack("rca","rca:video",60),jack("trs","analog",70)];
+const claims = {};
+for (const key of ["usb","hdmi","rca","trs"]) assert.equal(policy.admitted(rows,claims,key,"ethernet","left"),null);
+assert.equal(policy.nearest(rows,claims,{x:20,y:44},"ethernet","left").key,"a");
+claims.a="left"; claims.b="right";
+assert.equal(policy.admitted(rows,claims,"a","ethernet","right"),null);
+assert.equal(policy.admitted(rows,claims,"b","ethernet","right").key,"b");
+assert.equal(policy.unseat(claims,"left").a,undefined);
+assert.equal(policy.unseat(claims,"left").b,"right");
 console.log("PASS real Gear spawn, separate output budget, no implicit seats and unchanged preset admission.");

@@ -79,7 +79,11 @@ QtObject {
         return !!socket?.visible && canOccupy(socket, plug, kind);
     }
     function canOccupy(socket, plug, kind) {
-        if (!socket?.id || socket.home === plug) return false;
+        // This registry owns analog 3.5 mm sockets only. Existing callers
+        // without a family tag are its legacy analog producers; a typed port
+        // from any other registry can never become a candidate here.
+        if (!socket?.id || socket.home === plug
+                || (socket.connector && socket.connector !== "analog")) return false;
         if (socket.acceptedCable && (kind !== "cable" || plug !== socket.acceptedCable)) return false;
         if (kind === "speaker" && (socket.role !== "out" || socket.speakerClear === false)) return false;
         if (kind === "mic" && socket.role !== "in") return false;

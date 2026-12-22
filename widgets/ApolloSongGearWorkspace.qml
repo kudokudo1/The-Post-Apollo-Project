@@ -126,9 +126,14 @@ Scope {
     }
     Variants {
         model: workspace.units.filter(unit => unit.type === "speaker")
-        ApolloSongLooseGear {
+        MediaDeckWidgetPatchBay {
             required property var modelData
-            unit: modelData
+            widgetId: modelData.id
+            sourceScreen: modelData.screen
+            hostVisible: true
+            face: Qt.rect(0, 0, 0, 0)
+            detachedSpeaker: true
+            detachedA: Qt.point(modelData.position.x + speakerWidth / 2, modelData.position.y + 7)
             deckWindow: workspace.deck
         }
     }
@@ -219,6 +224,20 @@ Scope {
             initialA: Qt.point(modelData.position.x + 17, modelData.position.y + 50)
             initialB: Qt.point(modelData.position.x + 73, modelData.position.y + 50)
             firstLooseAngle: 180
+        }
+    }
+    Variants {
+        model: workspace.units.filter(unit => unit.type === "ethernet")
+        MediaDeckEthernetLead {
+            required property var modelData
+            cordId: modelData.id
+            sourceScreen: modelData.screen
+            hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
+            registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
+            cordsVisible: workspace.deck?.cordsVisible !== false
+            layoutRosterFrozen: workspace.layoutRosterBusy
+            initialA: Qt.point(modelData.position.x + 17, modelData.position.y + 8)
+            initialB: Qt.point(modelData.position.x + 73, modelData.position.y + 8)
         }
     }
     Variants {

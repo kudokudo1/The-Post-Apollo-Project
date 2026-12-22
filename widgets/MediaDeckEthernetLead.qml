@@ -1,0 +1,71 @@
+import QtQuick
+
+// RJ45-shaped geometry only. The common conductor still owns both ends,
+// gestures, occupancy and parking. No interface or network capability.
+MediaDeckApolloSongCord {
+    id: ethernet
+    required property var registry
+    readonly property string connectorKind: "ethernet"
+    layoutConnector: connectorKind
+    layoutCatalogued: false
+    policyRows: (registry?.rows ?? []).filter(row => row.kind === connectorKind)
+    endpointLabel: "Ethernet RJ45 plug (visual only)"
+    rubberEdge: "#153f43"
+    rubberLight: "#54d3d5"
+    headWidth: 30
+    headLength: 45
+    drawDepth: 43
+    artPivot: 0
+    artAngleOffset: 0
+    minimumScale: .24
+
+    function contact(row) {
+        if (!row || row.kind !== connectorKind) return null;
+        const r = row.angle * Math.PI / 180;
+        const depth = 12 * scaleFactor;
+        return Object.assign({},row,{insertionLip:row.seat,
+            seat:Qt.point(row.seat.x + Math.sin(r)*depth, row.seat.y - Math.cos(r)*depth)});
+    }
+    portPolicy: ({
+        row: key => ethernet.contact(ethernet.policyRows.find(row => row.key === key)),
+        firstOpen: key => ethernet.policyRows.find(row => row.visible && row.key === key) ?? null,
+        reserve: (key,head) => ethernet.registry?.reserveStock(key,head,ethernet.connectorKind),
+        owns: (key,head) => ethernet.registry?.claims?.[key] === head,
+        seated: (key,head) => ethernet.contact(ethernet.registry?.seated(key,ethernet.connectorKind,head)),
+        nearest: (point,head,limit) => ethernet.contact(ethernet.registry?.nearest(point,ethernet.connectorKind,head,limit)),
+        commit: (key,head) => ethernet.registry?.commit(key,ethernet.connectorKind,head),
+        busy: () => !!ethernet.registry?.activeHead,
+        setActive: (head,active) => {
+            const r = ethernet.registry;
+            if (r && (active || r.activeHead === head)) r.activeHead = active ? head : "";
+        },
+        release: head => ethernet.registry?.release(head)
+    })
+    plugArt: Component {
+        Item {
+            id: assembly
+            width: 30; height: 45
+            transform: Scale { xScale: assembly.parent.connectorScale; yScale: xScale }
+            Rectangle {
+                x: 4; y: .6; width: 22; height: 13
+                radius: 1.5; color: "#88b9e7f5"; border.color: "#bcebf7"
+                visible: !assembly.parent.pinSeated
+                Rectangle { x: 2; y: 1; width: 18; height: 4; radius: .6; color: "#5b41777b" }
+                Repeater {
+                    model: 8
+                    Rectangle {
+                        required property int index
+                        x: 3 + 2.1 * index; y: 1.2; width: 1.05; height: 4.4
+                        radius: .25; color: "#d8aa46"
+                    }
+                }
+                Rectangle { x: 8; y: 7; width: 6; height: 4; radius: .8; color: "#a8ddf7fb"; border.color: "#cfedf8" }
+            }
+            Image {
+                anchors.fill: parent
+                source: "../assets/icons/apollosong-rj45-plug.svg"
+                sourceSize: Qt.size(90,135)
+            }
+        }
+    }
+}

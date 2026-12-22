@@ -15,7 +15,7 @@ Canvas {
         if (r<5) return;
         c.translate(width/2,height/2);
         c.beginPath(); c.arc(0,0,r,0,Math.PI*2); c.clip();
-        const extent=r*.96, rows=17, columns=32, camera=Orb.viewFrame(q,r);
+        const extent=r*.96, rows=24, columns=32, camera=Orb.viewFrame(q,r);
         function vertex(lat,lon) {
             const p=Orb.skin(lat,lon);
             return Orb.viewVertex(camera,p.x*extent,p.y*extent,p.z*extent);
@@ -28,10 +28,8 @@ Canvas {
             const pts=[vertex(l0,a),vertex(l0,b),vertex(l1,b),vertex(l1,a)];
             const scale=Orb.sphereFactor/(1-n.z/camera.focal);
             const light=Math.max(0,-.23*n.x/scale-.58*n.y/scale+.72*n.z);
-            const shine=Math.pow(light,6), band=Math.abs(p.z)<.14;
-            const ink=band ? Qt.rgba(.37,.30,.44,.32+.25*light)
-                : p.z>0 ? Qt.rgba(.30,.62,.76,.04+.30*shine)
-                : Qt.rgba(.58,.35,.52,.05+.25*shine);
+            const finish=Orb.skinFinish(p,light);
+            const ink=Qt.rgba(finish[0],finish[1],finish[2],finish[3]);
             c.beginPath(); c.moveTo(pts[0].x,pts[0].y);
             for(const k of pts)c.lineTo(k.x,k.y);
             c.closePath();c.fillStyle=ink;c.fill();

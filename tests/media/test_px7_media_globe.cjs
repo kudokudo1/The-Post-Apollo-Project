@@ -3,7 +3,7 @@ const fs=require("node:fs"), vm=require("node:vm"), path=require("node:path");
 const widgets=path.resolve(__dirname,"../../widgets");
 const code=fs.readFileSync(path.join(widgets,"MediaDeckPx7OrbGeometry.js"),"utf8");
 const orb=vm.runInNewContext(code.replace(/^\.pragma library/,"")
-    +"\n({identity,reverseHome,rollMedia,mediaPlane,interpolate,point,viewFrame,viewVertex,viewPoint,shelfCamera,containsGlobePoint});");
+    +"\n({identity,reverseHome,rollMedia,mediaPlane,interpolate,point,viewFrame,viewVertex,viewPoint,shelfCamera,containsGlobePoint,skin,skinFinish,glassInkPoint});");
 const r=100,steps=180,dx=Math.PI*r/1.75/steps;
 for(const [axisX,axisY] of [[1,0],[0,1],[.6,.8]]) {
     let q=orb.identity(), prev=null;
@@ -34,11 +34,48 @@ const shell=fs.readFileSync(path.join(widgets,"MediaDeckPx7OrbGlass.qml"),"utf8"
 assert.match(body,/maskEnabled:true; maskSource:apertureMask/);
 assert.match(body,/c\.arc\(0,0,r,0,Math\.PI\*2\); c\.clip/);
 assert.match(shell,/Orb\.viewVertex\(camera/);
+assert.match(shell,/Orb\.skinFinish\(p,light\)/);
+for(const lon of [0,1,2,Math.PI,Math.PI*2]) {
+    const a=orb.skinFinish(orb.skin(-.00001,lon),.4);
+    const b=orb.skinFinish(orb.skin(.00001,lon),.4);
+    assert.ok(a.every((x,i)=>Math.abs(x-b[i])<.0001),"no material seam at equator");
+}
+for(const lat of [-Math.PI/2,-.7,0,.7,Math.PI/2]) {
+    const a=orb.skinFinish(orb.skin(lat,0),.6);
+    const b=orb.skinFinish(orb.skin(lat,Math.PI*2),.6);
+    assert.ok(a.every((x,i)=>Math.abs(x-b[i])<1e-9),"wrap closes at the meridian");
+}
+for(const [x,y] of [[1,0],[0,1],[.6,.8]]) {
+    for(const pose of [0,Math.PI/2,Math.PI]) {
+        const q=orb.rollMedia(orb.identity(),x*pose*r/1.75,y*pose*r/1.75,r);
+        const cam=orb.viewFrame(q,r), ink=[];
+        for(let j=0;j<24;j++) for(let i=0;i<32;i++) {
+            const p=orb.skin(((j+.5)/24-.5)*Math.PI,(i+.5)/32*Math.PI*2);
+            if(orb.viewVertex(cam,p.x,p.y,p.z).z<=.18) continue;
+            ink.push(orb.skinFinish(p,.45)); // isolate texture from moving specular
+        }
+        assert.ok(ink.length>180);
+        assert.ok(Math.min(...ink.map(a=>a[3]))>.14,"no unpainted flank");
+        assert.ok(Math.max(...ink.map(a=>a[3]))-Math.min(...ink.map(a=>a[3]))>.1);
+        assert.ok(Math.max(...ink.map(a=>a[0]))-Math.min(...ink.map(a=>a[0]))>.12);
+    }
+}
 const deck=fs.readFileSync(path.join(widgets,"MediaDeckW.qml"),"utf8");
 assert.match(deck,/!deck\.px7TapeRackView && !reelTakeScreen\.item\.orbShowing/);
 assert.match(deck,/rackItemHit\(tapeTrackList,point\)/);
 assert.match(deck,/rackItemHit\(prepareLibraryCassette,point\)/);
 assert.match(deck,/rackItemHit\(tapeSpineRow,point\)/);
+assert.match(body,/TextHashGlow[\s\S]*?safeSource: ink/);
+assert.match(body,/Orb\.glassInkPoint\(ribbon.camera,r,ribbon.sign,u,v\)/);
+assert.match(body,/id: glyph[\s\S]*?Matrix4x4[\s\S]*?TextHashGlow[\s\S]*?safeSource: ink/);
+assert.match(deck,/discTitle: takeCaptionInk.text[\s\S]*?tapeTitle: tapeRackTitle.caption/);
+for(const sign of [1,-1]) {
+    const cam=orb.viewFrame(sign===1?orb.identity():orb.reverseHome(),r);
+    const p=orb.glassInkPoint(cam,r,sign,20,-62);
+    const q=orb.glassInkPoint(cam,r,sign,21,-62);
+    assert.ok(p && q && p.y<0 && q.x>p.x,"each settled label reads left-to-right");
+    assert.equal(orb.glassInkPoint(cam,r,-sign,20,-62),null);
+}
 const polesAngles=40;
 for(const [axisX,axisY] of [[1,0],[0,1],[.6,.8]]) {
     let q=orb.identity(), previous=null;

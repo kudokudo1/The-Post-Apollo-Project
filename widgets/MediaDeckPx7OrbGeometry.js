@@ -93,6 +93,35 @@ function shelfCamera(q,sign,radius,depth) {
         focal:Math.max(1,radius*focalRatio), factor:sphereFactor});
 }
 
+// The same blue, purple and rose finish already used by the transparent
+// dome, sampled on the rotating shell rather than selected per flat face.
+// Object-space grain follows the same surface through the equator/meridian.
+function skinFinish(normal, light) {
+    const z=normal.z, q=Math.abs(z);
+    const polar=q*q*(3-2*q);
+    const eq=[.37,.30,.44];
+    const pole=z<0 ? [.58,.35,.52] : [.30,.62,.76];
+    // Fine, shallow turned lines; use Cartesian phase so there is no
+    // longitude discontinuity, even when looking directly at either pole.
+    const grain=(.65*Math.cos(39*z+3.5*normal.x)
+        +.35*Math.cos(56*z-2.8*normal.y))*(1-.70*polar);
+    const response=.87+.22*light+.19*grain;
+    const shine=Math.pow(light,6);
+    return [Math.min(1,(eq[0]+(pole[0]-eq[0])*polar)*response),
+            Math.min(1,(eq[1]+(pole[1]-eq[1])*polar)*response),
+            Math.min(1,(eq[2]+(pole[2]-eq[2])*polar)*response),
+            .21+.11*(1-polar)+.16*shine+.065*grain];
+}
+
+// Project names right on the front/back glass, not the flat media inside.
+function glassInkPoint(camera,r,sign,x,y) {
+    const shell=r*.96, sx=x/shell, sy=y/shell;
+    const zz=1-sx*sx-sy*sy;
+    if (zz<=0) return null;
+    const p=viewVertex(camera,x,y*sign,sign*shell*Math.sqrt(zz));
+    return p.z>shell*shell/camera.focal ? p : null;
+}
+
 function containsGlobePoint(x,y,r) {
     return Number.isFinite(x) && Number.isFinite(y) && r>0 && x*x+y*y<r*r;
 }

@@ -14082,21 +14082,46 @@ PanelWindow {
             Accessible.role: Accessible.Graphic
             Accessible.name: "PX-9 HDMI video output"
         }
-        // Mounting feet are fixed chassis paint; their edges stop before
-        // the widest cartridge lane. Speaker is a collar, not a route.
-        Repeater {
-            model: deck.opticalFixedPorts ? 2 : 0
-            delegate: Rectangle {
-                required property int index
-                x: index === 0 ? opticalUsbC.x : opticalLineOut.x
-                y: opticalSignalMount.height - 10
-                width: index === 0 ? OpticalPorts.throatSide-OpticalPorts.casingClearance-x
-                    : Math.max(opticalLineOut.width,opticalSignalMount.width-x)
-                height: 10
-                radius: 2
-                color: deck.housingMaterial.base
-                border.color: deck.housingMaterial.edge
-                z: -0.1
+        // Blend the corner reliefs into one flat metal edge. Only the
+        // outer shoulders grow; the center stays behind the existing mouth.
+        Shape {
+            id: opticalLowerEdge
+            objectName: "mediaDeckOpticalIntegralLowerEdge"
+            visible: deck.opticalFixedPorts
+            width: opticalSignalMount.width
+            height: 22
+            y: opticalSignalMount.height - height
+            z: -0.1
+            readonly property real left: opticalUsbC.x - 0.5
+            readonly property real right: opticalLineOut.x + opticalLineOut.width + 0.5
+            ShapePath {
+                strokeWidth: -1
+                fillGradient: LinearGradient {
+                    x1: 0; y1: 0; x2: 0; y2: opticalLowerEdge.height
+                    GradientStop { position: 0; color: Qt.alpha(Qt.darker(opticalMetal.alloy,1.20),0) }
+                    GradientStop { position: 0.48; color: Qt.darker(opticalMetal.alloy,1.14) }
+                    GradientStop { position: 0.84; color: Qt.darker(opticalMetal.alloy,1.20) }
+                    GradientStop { position: 0.95; color: Qt.lighter(opticalMetal.alloy,1.20) }
+                    GradientStop { position: 1; color: Qt.darker(opticalMetal.alloy,1.42) }
+                }
+                PathSvg {
+                    path: "M 0 0 Q " + opticalLowerEdge.left + " 7 "
+                        + opticalLowerEdge.left + " 20 L " + opticalLowerEdge.left + " 22 L "
+                        + opticalLowerEdge.right + " 22 L " + opticalLowerEdge.right + " 20 Q "
+                        + opticalLowerEdge.right + " 7 " + opticalLowerEdge.width + " 0 L "
+                        + (opticalLowerEdge.width-10) + " 19 L 10 19 Z"
+                }
+            }
+            // Small inset contact shadows meet the actual socket seams.
+            Repeater {
+                model: [opticalUsbC,opticalLineOut]
+                delegate: Rectangle {
+                    required property Item modelData
+                    x: modelData.x; width: modelData.width
+                    y: opticalLowerEdge.height-1.4; height: 1.4
+                    radius: .7
+                    color: Qt.alpha("#09070C",.72)
+                }
             }
         }
         MediaDeckJackSocket {

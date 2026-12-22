@@ -64,8 +64,8 @@ Item {
                 const metal=silver(1.9,12.1);
                 ctx.fillStyle=metal; ctx.fillRect(1.9,8.3,10.2,3.2);
                 oval(2.15,3.5,9.7,3.2,"#24242e","#555864");
-                const prongs = [{x:1.9,top:4.3,w:2.65},{x:5.4,top:5.0,w:3.2},
-                                {x:9.45,top:4.3,w:2.65}];
+                const prongs = [{x:1.9,top:4.3,w:2.4},{x:5.53,top:5.0,w:2.94},
+                                {x:9.7,top:4.3,w:2.4}];
                 for (const part of prongs) {
                     ctx.beginPath();
                     ctx.moveTo(part.x,9.9);ctx.lineTo(part.x,part.top+.5);
@@ -75,9 +75,6 @@ Item {
                     ctx.lineTo(part.x+part.w,9.9);ctx.closePath();
                     ctx.fillStyle=silver(part.x,part.x+part.w);ctx.fill();
                 }
-                const center=silver(5.8,8.2); // center contact is neutral metal, never channel-colored
-                ctx.fillStyle=center; ctx.fillRect(5.8,1.5,2.4,4.7);
-                oval(5.8,.8,2.4,1.6,center);
             }
 
         }
@@ -86,6 +83,27 @@ Item {
             function onSpecChanged() { ink.requestPaint(); }
             function onPlugFaceChanged() { ink.requestPaint(); }
             function onSeatedChanged() { ink.requestPaint(); }
+        }
+    }
+    // Match the exposed normal 3.5 mm pin, excluding its embedded
+    // shoulder. This only changes paint; the crown and seat stay put.
+    Rectangle {
+        objectName: "rcaCenterContact"
+        readonly property real bushingY: 6.2
+        width: 2.4
+        height: Jack.trsPinLength - Jack.barrelPaintedShoulder
+        x: (connector.width - width) / 2
+        y: bushingY - height
+        radius: .75
+        z: 1
+        visible: connector.plugFace && !!connector.spec && !connector.seated
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "#4f505a" }
+            GradientStop { position: .42; color: "#dadbe0" }
+            GradientStop { position: .69; color: "#9296a2" }
+            GradientStop { position: .89; color: "#e9e9e9" }
+            GradientStop { position: 1; color: "#464754" }
         }
     }
     Loader {

@@ -6692,7 +6692,8 @@ PanelWindow {
             moduleName: "Hi-Fi Context Tray"
             bareChassis: true
             upperBand: trayDisplaySelector.height
-            lowerBand: Math.ceil(Math.max(trayPatchIn.height,contextTrayHdmiBottom.height,contextTrayUsbCBottom.height)) + 3
+            lowerBand: Math.ceil(Math.max(trayPatchIn.height,contextTrayHdmiBottom.height,
+                contextTrayUsbCBottom.height,trayEthernet.height)) + 3
             leftBand: Math.max(deck.sideKeyOverhang + 4, deck.contextTrayAntennaWidth + 2)
             rightBand: deck.sideMixerGap + 4
             dockGuideCapture: deck.nativeDockGuideFit(deck.contextTrayGuideGap, deck.contextDetachedHeight)
@@ -6846,7 +6847,8 @@ PanelWindow {
             bareChassis: true
             dockGuideCapture: deck.nativeDockGuideFit(deck.opticalRevealGap, deck.opticalHeight)
             dockOccluders: deck.sidecarDockOccluders
-            upperBand: deck.opticalFixedPorts ? OpticalPorts.hdmiOverhead : Math.ceil(deck.usbReceptacleHeight) + 2
+            upperBand: Math.max(Math.ceil(opticalEthernet.height)+2,
+                deck.opticalFixedPorts ? OpticalPorts.hdmiOverhead : Math.ceil(deck.usbReceptacleHeight) + 2)
             lowerBand: Math.ceil(Math.max(JackDimensions.collarDepth * deck.sharedJackScale,deck.usbReceptacleHeight)) + 2
             leftBand: Math.max(deck.opticalDockGap + 4, Math.ceil(JackDimensions.collarSpan * deck.sharedJackScale / 2) + 4)
             rightBand: Math.max(deck.mixerKeyOverhang, Math.ceil(6 * deck.sharedJackScale) + 2,
@@ -8854,6 +8856,7 @@ PanelWindow {
     }
 
     property var externalUsbCPorts: []
+    property var externalEthernetPorts: []
     property var externalRcaPorts: []
     property var externalHdmiPorts: []
     readonly property alias digitalCordRegistry: digitalCordBank
@@ -8893,6 +8896,21 @@ PanelWindow {
         pairs: digitalCordBank.empressOpticalRcaChannels
         sourceSerial: deck.empressPatchSourceId
     }
+    function ethernetPort(socket,key,angle,nativeOwner,accepting) {
+        const local=socket.seatPoint;
+        const p=socket.visible && screen ? outputSocketPoint(socket,local.x,local.y) : null;
+        const visible=!!p && p.x>=0 && p.y>=0 && p.x<screen.width && p.y<screen.height;
+        return {key,kind:"ethernet",angle,visible,accepting,
+            seat:visible ? p : Qt.point(-1,-1),
+            coverProvider: deck, launcherFace:nativeOwner ? null : deck.closedCordLauncherFace,
+            launcherOwner:nativeOwner ? null : deck.internalCordLauncherOwner};
+    }
+    function externalEthernetRows(ports) {
+        return ports.filter(port => port?.connector === "ethernet" && port.id && !!port.screen
+                && (port.screen === screen || (!!port.screen.name && port.screen.name === screen?.name)))
+            .map(port => ({key:port.id,kind:"ethernet",seat:port.point,angle:port.angle,
+                visible:port.visible,accepting:port.accepting,launcherFace:port.launcherFace}));
+    }
     MediaDeckTypedCordRegistry {
         id: digitalCordBank
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
@@ -8900,7 +8918,10 @@ PanelWindow {
             .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(), deck.trayUsbMicInputPort(),
                      deck.hdmiPort(contextTrayHdmiBottom, "tray:hdmi", "in", 0, deck),
                      deck.hdmiPort(contextTrayHdmiTop, "tray:hdmi-top", "", 180, deck),
-                     deck.hdmiPort(opticalHdmiOut, "optical:hdmi", "out", 180, deck)])
+                     deck.hdmiPort(opticalHdmiOut, "optical:hdmi", "out", 180, deck),
+                     deck.ethernetPort(trayEthernet,"tray:ethernet",0,deck.contextNativeOwner,contextTrayMotion.ready),
+                     deck.ethernetPort(opticalEthernet,"optical:ethernet",180,deck.opticalNativeHardware,opticalMotion.ready)])
+            .concat(deck.externalEthernetRows(deck.externalEthernetPorts))
             .concat(deck.trayRcaPorts(), deck.opticalRcaPorts(), deck.externalRcaPorts
                 .filter(port => /^rca:(right|video|left)$/.test(port?.connector ?? "")
                     && port.id && (port.role === "out" || port.role === "in") && !!port.screen
@@ -14420,6 +14441,17 @@ PanelWindow {
             Accessible.role: Accessible.Graphic
             Accessible.name: "PX-9 HDMI video output"
         }
+        MediaDeckEthernetSocket {
+            id: opticalEthernet
+            objectName: "mediaDeckPx9Ethernet"
+            portScale: deck.baseJackScale
+            x: parent.width - 13 - width
+            y: -height + .15
+            rotation: 180
+            visible: opticalSignalMount.visible && x >= opticalHdmiOut.x + opticalHdmiOut.width + 5
+                && (!!deck.opticalNativeHardware || opticalSignalMount.y + y + deck.dragScreenTop >= 0)
+            Accessible.name: "PX-9 Ethernet connector (physical fit only)"
+        }
         // One narrow turned wall behind the socket bank; leave the
         // contact faces and their existing seat points on the outside.
         Rectangle {
@@ -15815,6 +15847,26 @@ PanelWindow {
                 || y + Math.max(height, contextTrayHdmiBottom.height) + deck.dragScreenTop <= deck.screen.height)
         deviceLabel: "Control Tray"
         useLabel: "bottom output connector"
+    }
+
+    function trayEthernetPosition(whiteRight,usbLeft,socketWidth) {
+        const available=usbLeft-whiteRight;
+        return [whiteRight,usbLeft,socketWidth].every(Number.isFinite)
+            && socketWidth>0 && available>=socketWidth+8 ? whiteRight+(available-socketWidth)/2 : -1;
+    }
+    MediaDeckEthernetSocket {
+        id: trayEthernet
+        objectName: "mediaDeckPx3Ethernet"
+        parent: deck.trayFittingParent
+        portScale: deck.baseJackScale
+        readonly property real fittingX: rcaBank.placement
+            ? deck.trayEthernetPosition(rcaBank.paintedRight,contextTrayUsbCBottom.x-deck.trayFittingLeft,width) : -1
+        x: deck.trayFittingLeft + fittingX
+        y: deck.trayFittingTop + deck.trayFittingHeight - .15
+        z: contextTray.z + .01
+        visible: fittingX>=0 && deck.trayPortRevealed(fittingX,width) && !!deck.screen
+            && (!!deck.contextNativeOwner || y+height+deck.dragScreenTop<=deck.screen.height)
+        Accessible.name: "PX-3 Ethernet connector (physical fit only)"
     }
 
     // HDMI proof is independent of USB and the analog Tray monitor.

@@ -3,6 +3,41 @@ import "MediaDeckTypedCordPolicy.js" as Policy
 
 QtObject {
     id: bank
+    // Physical custody only. An exact lead with two fitted ends supplies
+    // structural evidence for a future route owner, not network authority.
+    property var ethernetCables: ({})
+    property int ethernetReceiptSerial: 0
+    function publishEthernetPair(id,token,first,last) {
+        if (!id || !token) return;
+        const previous=ethernetCables[id];
+        if (previous && previous.token!==token) return;
+        if (!first || !last) {
+            if (!previous) return;
+            const next=Object.assign({},ethernetCables);
+            delete next[id];
+            ethernetCables=next;
+            return;
+        }
+        if (previous?.first.socket===first.socket && previous?.first.head===first.head
+                && previous?.last.socket===last.socket && previous?.last.head===last.head) return;
+        ethernetCables=Object.assign({},ethernetCables,{
+            [id]:Object.freeze({token,generation:++ethernetReceiptSerial,
+                first:Object.freeze({socket:first.socket,head:first.head}),
+                last:Object.freeze({socket:last.socket,head:last.head})})});
+    }
+    readonly property var committedEthernetPairs: {
+        const result=[];
+        for (const [id,pair] of Object.entries(ethernetCables)) {
+            const a=pair.first,b=pair.last;
+            if (!a.head || !b.head || a.head===b.head || a.socket===b.socket
+                    || activeHead===a.head || activeHead===b.head) continue;
+            const first=seated(a.socket,"ethernet",a.head);
+            const last=seated(b.socket,"ethernet",b.head);
+            if (first?.accepting===false || last?.accepting===false || !first || !last) continue;
+            result.push(Object.freeze({id,generation:pair.generation,first:a,last:b}));
+        }
+        return Object.freeze(result);
+    }
     // Physical HDMI signal proof is independent of USB file-transfer tickets.
     property var hdmiCables: ({})
     function publishHdmiPair(id, token, first, last) {

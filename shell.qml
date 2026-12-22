@@ -2328,6 +2328,13 @@ PanelWindow {
             when: !!target
             value: externalUsbCLeads.ports
         }
+        Binding {
+            target: externalUsbCLeads.deck
+            property: "externalEthernetPorts"
+            when: !!target
+            value: [externalUsbCLeads.modulePort(cpuPlusWindow.ethernetPatchPort,shellRoot.screen,
+                shellRoot.widgetLauncherFace(cpuButton,shellRoot,false))].filter(port=>!!port)
+        }
         function rcaOwner(window, launcher) {
             return (window?.rcaPatchPorts ?? []).map(port =>
                 modulePort(port,shellRoot.screen,shellRoot.widgetLauncherFace(launcher,shellRoot,false)));

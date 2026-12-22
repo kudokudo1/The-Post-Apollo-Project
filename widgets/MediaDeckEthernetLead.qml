@@ -6,6 +6,21 @@ MediaDeckApolloSongCord {
     id: ethernet
     required property var registry
     readonly property string connectorKind: "ethernet"
+    property var previousEthernetBank: null
+    readonly property string fittedEthernetEnds: endpointA?.hasClaim && endpointB?.hasClaim
+        && !endpointA.pulled && !endpointB.pulled
+        ? JSON.stringify([endpointA.socketKey,endpointB.socketKey,firstId,secondId]) : ""
+    function publishEthernetFittings() {
+        if (previousEthernetBank !== registry) previousEthernetBank?.publishEthernetPair(cordId,ethernet,null,null);
+        previousEthernetBank=registry;
+        const path=fittedEthernetEnds ? JSON.parse(fittedEthernetEnds) : null;
+        registry?.publishEthernetPair(cordId,ethernet,
+            path ? {socket:path[0],head:path[2]} : null, path ? {socket:path[1],head:path[3]} : null);
+    }
+    onFittedEthernetEndsChanged: publishEthernetFittings()
+    onRegistryChanged: publishEthernetFittings()
+    Component.onCompleted: publishEthernetFittings()
+    Component.onDestruction: previousEthernetBank?.publishEthernetPair(cordId,ethernet,null,null)
     layoutConnector: connectorKind
     layoutCatalogued: false
     policyRows: (registry?.rows ?? []).filter(row => row.kind === connectorKind)

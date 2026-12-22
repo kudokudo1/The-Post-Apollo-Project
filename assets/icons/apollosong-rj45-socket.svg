@@ -1,1 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 12"><defs><linearGradient id="metal" x2="0" y2="1"><stop stop-color="#655d68"/><stop offset=".38" stop-color="#cbc3cd"/><stop offset="1" stop-color="#7a6e80"/></linearGradient></defs><path d="M1 .8h28V11H1z" fill="url(#metal)" stroke="#28222a"/><path d="M4 2.5h22v5.2h-6V9h-10V7.7H4z" fill="#201a23" stroke="#342d38"/><path d="M6 3v2m2.5-2v2M11 3v2m2.5-2v2M16 3v2m2.5-2v2M21 3v2m2.5-2v2" stroke="#b89554" stroke-width=".8"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+  <defs>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#5192cf"/>
+      <stop offset=".37" stop-color="#235685"/>
+      <stop offset="1" stop-color="#132c46"/>
+    </linearGradient>
+    <linearGradient id="mouth" x2="0" y2="1">
+      <stop stop-color="#060e19"/>
+      <stop offset="1" stop-color="#122840"/>
+    </linearGradient>
+  </defs>
+  <path d="M4 1h20l3 3v19l-3 4H4l-3-4V4Z" fill="url(#rim)" stroke="#0d2236" stroke-width="1.1"/>
+  <path d="M4.3 3.5h19.4l1.5 1.3v15.9l-2.1 2.1h-5.6L16 25.4h-4l-1.5-2.6H4.9l-2.1-2.1V4.8Z" fill="#0b1e32" stroke="#0a1828"/>
+  <path d="M4.5 5h19v15h-6.2l-1.4 2.5h-3.8L10.7 20H4.5Z" fill="url(#mouth)" stroke="#104568" stroke-width=".8"/>
+  <path d="M4.7 4h18.6M4.5 5.1v14.4M23.5 5.1v14.4" stroke="#6eb0de" stroke-opacity=".61" fill="none" stroke-linecap="round" stroke-width=".66"/>
+  <path d="M6.8 6.4V9.8m2-3.4v3.4m2.1-3.4v3.4m2.1-3.4v3.4m2-3.4v3.4m2.1-3.4v3.4m2.1-3.4v3.4m2-3.4v3.4" fill="none" stroke="#d4b570" stroke-width=".85" stroke-linecap="round"/>
+  <path d="M5 22.4h5.8l1.4 2.3h3.6l1.4-2.3H23" fill="none" stroke="#577a9b" stroke-width=".63"/>
+</svg>

@@ -2357,6 +2357,11 @@ PanelWindow {
                 cordsVisible: shellRoot.cordsVisible
             }
         }
+        Binding {
+            target: weatherStationWindow
+            property: "opticalCompositeReceiver"
+            value: externalUsbCLeads.deck?.opticalCompositeReceiver ?? null
+        }
         readonly property var weatherHdmiPort: modulePort(weatherStationWindow.hdmiPatchPort,
             shellRoot.screen,shellRoot.widgetLauncherFace(weatherButton,shellRoot,false))
         Binding {

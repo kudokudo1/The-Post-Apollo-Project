@@ -16,6 +16,7 @@ import "StationMapProjectionPolicy.js" as MapProjection
 // HOME is the original running StationHome. No extra providers or writers.
 Rectangle {
     id: browser
+    property var opticalCompositeReceiver: null
     property var weatherRadioOwner: null
     color: Colors.black
 
@@ -317,6 +318,7 @@ Rectangle {
         visible: browser.visible && !browser.indexOpen
         sourceComponent: Component {
             StationWorkspaceSurface {
+                opticalCompositeReceiver: browser.opticalCompositeReceiver
                 weatherRadioOwner: browser.weatherRadioOwner
                 currentPath: browser.currentPath
                 subjectWorkspaceActive: !browser.indexOpen
@@ -631,6 +633,7 @@ Rectangle {
 
     StationCosmosSubjectPane {
         id: cosmosLivePane
+        opticalCompositeReceiver: browser.opticalCompositeReceiver
         onRouteRequested: function(path) { browser.chooseRoute(path); }
         anchors.left: parent.left
         anchors.right: parent.right

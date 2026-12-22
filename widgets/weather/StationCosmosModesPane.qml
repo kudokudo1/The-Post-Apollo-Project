@@ -8,6 +8,7 @@ import "StationSubjectHeaderGeometry.js" as HeaderGeometry
 // The IAU shower catalogue alone scrolls inside a bounded middle panel.
 Rectangle {
     id: cosmosModePane
+    property var opticalCompositeReceiver: null
     color: Colors.black
     clip: true
     property string subjectRoute: ""
@@ -414,6 +415,7 @@ Rectangle {
     Component {
         id: sunTerminalBoard
         StationCosmosSunTerminalPane {
+            opticalCompositeReceiver: cosmosModePane.opticalCompositeReceiver
             terminalMode: cosmosModePane.kind === "sun-observation" ? "observation"
                 : cosmosModePane.kind === "sun-position" ? "position"
                 : cosmosModePane.kind === "sun-activity" ? "activity" : "live"

@@ -7,6 +7,7 @@ import "StationCosmosSolarDetailPolicy.js" as SolarDetails
 // The old specialist instruments and complete INDEX reference remain intact.
 Rectangle {
     id: sunTerminal
+    property var opticalCompositeReceiver: null
     objectName: "cosmos-c12-sun-terminal"
     color: Colors.black
     clip: true
@@ -795,6 +796,7 @@ Rectangle {
             // No secondary media instance when expanded; NOAA remains under it.
             StationCosmosSolarMoviePane {
                 id: solarMovie
+                opticalCompositeReceiver: sunTerminal.opticalCompositeReceiver
                 objectName: "cosmos-c36-observation-solar-movie"
                 visible: observation.movieOpen
                 expanded: observation.movieFull

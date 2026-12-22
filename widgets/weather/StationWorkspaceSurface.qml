@@ -9,6 +9,7 @@ import "StationMediaViewportPolicy.js" as ViewportPolicy
 // Existing subject panes remain the only data-panel implementations.
 Rectangle {
     id: surface
+    property var opticalCompositeReceiver: null
     property var weatherRadioOwner: null
     color: Colors.black
     property string currentPath: "home/overview"
@@ -156,6 +157,7 @@ Rectangle {
         }
 
         StationCosmosSubjectPane {
+            opticalCompositeReceiver: surface.opticalCompositeReceiver
             anchors.fill: parent
             visible: surface.activeFamily === "cosmos"
             subjectRoute: surface.currentPath

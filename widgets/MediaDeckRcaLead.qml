@@ -11,6 +11,21 @@ MediaDeckApolloSongCord {
     required property var registry
     readonly property var spec: Rca.itemFor(channel)
     readonly property string fittingKind: Rca.fittingKind(channel)
+    property var previousCompositeBank: null
+    readonly property string compositeFittings: channel === "video" && endpointA?.hasClaim && endpointB?.hasClaim
+        && !endpointA.pulled && !endpointB.pulled
+        ? JSON.stringify([endpointA.socketKey,endpointB.socketKey,firstId,secondId]) : ""
+    function publishCompositeFittings() {
+        if (previousCompositeBank !== registry) previousCompositeBank?.publishCompositePair(cordId,lead,null,null);
+        previousCompositeBank = channel === "video" ? registry : null;
+        const pair = compositeFittings ? JSON.parse(compositeFittings) : null;
+        previousCompositeBank?.publishCompositePair(cordId,lead,pair ? {socket:pair[0],head:pair[2]} : null,
+            pair ? {socket:pair[1],head:pair[3]} : null);
+    }
+    onCompositeFittingsChanged: publishCompositeFittings()
+    onRegistryChanged: publishCompositeFittings()
+    Component.onCompleted: publishCompositeFittings()
+    Component.onDestruction: previousCompositeBank?.publishCompositePair(cordId,lead,null,null)
     policyRows: registry?.rows ?? []
     layoutCatalogued: false // No persisted layout contract yet for RCA.
     layoutConnector: fittingKind

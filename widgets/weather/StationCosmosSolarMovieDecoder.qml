@@ -12,6 +12,18 @@ Item {
     clip: true
 
     property string mediaUrl: ""
+    property var compositePictureOutput: null
+    property var previousCompositeReceiver: null
+    readonly property bool sendingComposite: active && playIntent && playing && !stalled
+        && hasVideo && !!compositePictureOutput
+    function publishCompositePresence() {
+        if (previousCompositeReceiver !== compositePictureOutput)
+            previousCompositeReceiver?.presentFrom(decoder,false);
+        previousCompositeReceiver = compositePictureOutput;
+        previousCompositeReceiver?.presentFrom(decoder,sendingComposite);
+    }
+    onCompositePictureOutputChanged: publishCompositePresence()
+    onSendingCompositeChanged: publishCompositePresence()
     property bool active: true
     property string lastError: ""
     property bool playIntent: false
@@ -168,7 +180,9 @@ Item {
     MediaPlayer {
         id: player
         objectName: "cosmos-c36-native-media-player"
-        videoOutput: videoOutput
+        // Switch sinks on the same already-playing decoder; no duplicated
+        // source, auto-play, remote controls, or change to local audio.
+        videoOutput: decoder.sendingComposite ? decoder.compositePictureOutput.output : videoOutput
         source: decoder.active && decoder.mediaUrl !== "" ? decoder.mediaUrl : ""
         loops: MediaPlayer.Infinite
         // No audio routing changes to shared Post-Apollo devices.
@@ -180,5 +194,8 @@ Item {
             seekResume.stop();
         }
     }
-    Component.onDestruction: player.stop()
+    Component.onDestruction: {
+        previousCompositeReceiver?.presentFrom(decoder,false);
+        player.stop();
+    }
 }

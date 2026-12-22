@@ -6,6 +6,9 @@ import "StationCosmosSolarMoviePolicy.js" as SolarMovies
 // explicit PLAY, so a host missing QtMultimedia retains every other screen.
 Rectangle {
     id: movie
+    property var opticalCompositeReceiver: null
+    property bool compositeSendArmed: false
+    onOpticalCompositeReceiverChanged: compositeSendArmed = false
     objectName: "cosmos-c36-solar-movie-pane"
     color: Colors.black
     border.width: 1
@@ -16,6 +19,7 @@ Rectangle {
     property bool playbackRequested: false
     property string channelId: "171"
     readonly property string mediaUrl: SolarMovies.url(channelId)
+    onMediaUrlChanged: compositeSendArmed = false
     readonly property bool decoderReady: decoderLoader.status === Loader.Ready
         && decoderLoader.item !== null
     readonly property bool decoderFailed: playbackRequested
@@ -66,6 +70,7 @@ Rectangle {
         if (decoderReady) decoderLoader.item.resetView();
     }
     onVisibleChanged: {
+        if (!visible) compositeSendArmed = false
         if (!visible) playbackRequested = false;
     }
 
@@ -91,13 +96,25 @@ Rectangle {
                 onClicked: movie.closeRequested()
             }
             GohuText {
-                width: Math.max(1,header.width-94)
+                width: Math.max(1,header.width-(sendComposite.visible ? 144 : 94))
                 height: parent.height
                 text: "SDO // SOLAR MOVIE"
                 color: Colors.white
                 font.pixelSize: 9
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
+            }
+            ActionButton {
+                id: sendComposite
+                objectName: "cosmos-sun-composite-send"
+                visible: header.width >= 180 && !!movie.opticalCompositeReceiver
+                width: 46; height: parent.height
+                label: movie.compositeSendArmed ? "LOCAL" : "RCA OUT"
+                labelPixelSize: 7
+                contentPadding: 0
+                accentColor: Colors.yellow
+                interactive: visible && (movie.compositeSendArmed || movie.playbackRunning)
+                onTriggered: movie.compositeSendArmed = !movie.compositeSendArmed
             }
             ActionButton {
                 objectName: "cosmos-c36-solar-movie-expand"
@@ -203,6 +220,12 @@ Rectangle {
                 // This path isolates the QtMultimedia import from all
                 // ordinary Weather components and offline native CI.
                 source: "StationCosmosSolarMovieDecoder.qml"
+                Binding {
+                    target: decoderLoader.item
+                    property: "compositePictureOutput"
+                    when: !!target
+                    value: movie.visible && movie.compositeSendArmed ? movie.opticalCompositeReceiver : null
+                }
                 onLoaded: {
                     if (!item) return;
                     item.active = true;

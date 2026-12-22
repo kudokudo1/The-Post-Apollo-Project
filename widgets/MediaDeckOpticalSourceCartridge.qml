@@ -89,7 +89,11 @@ Item {
         TurnedTapeFace {
             exact: bay.packet
             visible: exact?.kind === "tape"
-            x: (parent.width-width)/2; y: bay.outwardUp ? 0 : parent.height-height
+            // Only the already-loaded sideways tape settles deeper. Keep
+            // a thin seated cue at the lip; staged and ejected poses stay put.
+            readonly property real settle: !bay.outwardUp && bay.feedTurns(exact)%2 === 1 ? 1.5 : 0
+            x: (parent.width-width)/2
+            y: bay.outwardUp ? 0 : parent.height-height-settle
         }
         MediaDeckCartridgeFace {
             cartridge: bay.packet?.kind==="dataplay" ? bay.packet.media : null

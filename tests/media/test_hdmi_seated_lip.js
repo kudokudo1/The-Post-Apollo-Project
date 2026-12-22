@@ -13,10 +13,15 @@ for (const depth of [1.4,2.1,3.2,4.6]) {
         assert.ok(Math.abs(lip.pinLimit-(lip.y+lip.height-pixel))<1e-9);
         const tip=10.25*pixel-g.insertedTravel(scale,depth)*scale;
         assert.ok(Math.abs(tip+(L-lip.pinLimit)-pixel)<1e-9,"hide the pin behind the roof in socket space");
-        assert.ok(Math.abs(tip+g.exposedMetal*scale-7.25*pixel)<1e-9,"fixed shoulder still reaches the mouth");
+        const extra=g.shoulderInset(scale,depth);
+        assert.ok(extra>0 && extra<=2.5*scale && extra<depth);
+        assert.ok(Math.abs(tip+g.exposedMetal*scale+extra-7.25*pixel)<1e-9,
+            "fixed shoulder sits slightly deeper than the mouth");
     }
 }
 assert.equal(g.seatedFrontLip(40,.8,0),null);
+assert.equal(g.shoulderInset(.8,0),0);
+assert.equal(g.insertedTravel(.8,0),g.exposedMetal);
 const artwork=get("widgets/MediaDeckHdmiPlugArt.qml");
 assert.match(artwork,/objectName: "hdmiSeatedFrontLip"[\s\S]*rotation: 180/);
 assert.match(artwork,/height: art\.frontLip \? art\.frontLip\.pinLimit : art\.height \+ 1[\s\S]*clip: !!art\.frontLip/);

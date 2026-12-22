@@ -234,17 +234,15 @@ FloatingWindow {
             anchors.topMargin: detached.nameplateHeight
             clip: true
         }
-        MouseArea {
+        MediaDeckNameplateGrip {
             objectName: "px6DetachedNameplateGrip"
+            moduleName: detached.moduleName
+            attached: false
             visible: detached.bareChassis && width > 0 && height > 0
             x: detached.moveGrip.x
             y: detached.moveGrip.y
             width: detached.moveGrip.width
             height: detached.moveGrip.height
-            acceptedButtons: Qt.LeftButton
-            hoverEnabled: true
-            cursorShape: Qt.SizeAllCursor
-            Accessible.name: "Move detached " + detached.moduleName
             onPressed: detached.beginNativeMove()
             onExited: if (detached.moveTicket) detached.lostPointer = true
             onEntered: detached.notifyDockPointerReturn()

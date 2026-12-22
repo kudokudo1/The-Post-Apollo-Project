@@ -17,8 +17,12 @@ Item {
     property bool sideLeverDown: false
     readonly property rect sideTabInput: Qt.rect(face.x + sideTab.x * face.scale, sideTab.y * face.scale,
         sideTab.width * face.scale, sideTab.height * face.scale)
-    readonly property rect nativeMoveGrip: Qt.rect(face.x + readout.x * face.scale, readout.y * face.scale,
-        readout.width * face.scale, readout.height * face.scale)
+    // The engraving is rotated -90°. Use its painted 22x60 rectangle,
+    // not the nearby display or the entire utility-column width.
+    readonly property rect nativeMoveGrip: Qt.rect(
+        face.x + (instrumentNameplate.x + (instrumentNameplate.width - modelEtch.height) / 2) * face.scale,
+        face.y + (instrumentNameplate.y + (instrumentNameplate.height - modelEtch.width) / 2) * face.scale,
+        modelEtch.height * face.scale, modelEtch.width * face.scale)
     readonly property int whiteCount: 14
     readonly property real leverEnvelope: InstrumentShape.leverWidth - InstrumentShape.caseWidth
     readonly property real chassisExtension: (InstrumentShape.caseWidth - InstrumentShape.deckWidth
@@ -217,10 +221,12 @@ Item {
         }
 
         Item {
+            id: instrumentNameplate
             x: face.place(825,width); y: 207
             width: face.extendedWidth - 825 - 9
             height: 73
             ShelfEngravedText {
+                id: modelEtch
                 objectName: "mediaDeckKeyboardTitle"
                 anchors.centerIn: parent
                 width: 60; height: 22

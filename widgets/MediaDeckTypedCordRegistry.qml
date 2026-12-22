@@ -33,6 +33,35 @@ QtObject {
         return found === 1;
     }
 
+    // Composite picture authority is deliberately distinct from HDMI and
+    // USB-C file transport, and never grants audio or starts playback.
+    property var compositeCables: ({})
+    function publishCompositePair(id, token, first, last) {
+        if (!id) return;
+        const old = compositeCables[id];
+        if (!first || !last) {
+            if (old?.token !== token) return;
+            const next = Object.assign({},compositeCables);
+            delete next[id];
+            compositeCables = next;
+            return;
+        }
+        if (old?.token === token && old.first.socket === first.socket && old.last.socket === last.socket) return;
+        compositeCables = Object.assign({},compositeCables,{[id]:{token,first,last}});
+    }
+    readonly property bool weatherOpticalCompositeLinked: {
+        let found = 0;
+        for (const pair of Object.values(compositeCables)) {
+            const tx = pair.first.socket === "weather:out:rca:video" ? pair.first : pair.last;
+            const rx = tx === pair.first ? pair.last : pair.first;
+            if (tx.socket !== "weather:out:rca:video" || rx.socket !== "optical:rca:video"
+                    || !tx.head || !rx.head || tx.head === rx.head
+                    || activeHead === tx.head || activeHead === rx.head) continue;
+            if (seated(tx.socket,"rca:video",tx.head)?.role === "out"
+                    && seated(rx.socket,"rca:video",rx.head)?.role === "in") found++;
+        }
+        return found === 1;
+    }
     property var dataCables: ({})
     property int dataSequence: 0
     function publishDataPair(id, token, a, b, headA, headB) {

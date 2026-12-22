@@ -790,6 +790,34 @@ PanelWindow {
         property var towStart: null
         property point pullStartJunction
         property bool towMoved: false
+        property var towState: null
+        property var towTarget: null
+        property var towPull: null
+        property bool towMotionActive:false
+        Timer {
+            interval:16; repeat:true
+            running:plug.towMotionActive && lead.captured===plug && mate.floatingEnd
+            onTriggered:plug.stepTow()
+        }
+        function stepTow() {
+            if (!towStart || !towTarget || !towPull || !mate.floatingEnd || lead.captured!==plug) {
+                towMotionActive=false;return;
+            }
+            const previous=towState ?? {x:towStart.junction.x,y:towStart.junction.y,vx:0,vy:0};
+            const next=Cord.towSpringStep(previous,towTarget,towPull,dragLeadLength);
+            if (!next) {towMotionActive=false;return;}
+            towState=next;
+            towMoved=mate.towJunction(Qt.point(next.x,next.y),towPull,towStart,next.wobble) || towMoved;
+            if (next.done) towMotionActive=false;
+        }
+        function aimTow(target,pull) {
+            towTarget={x:target.x,y:target.y};
+            towPull={x:pull.x,y:pull.y};
+            if (!towMotionActive) {towMotionActive=true;stepTow();}
+        }
+        function stopTow() {
+            towMotionActive=false;towState=null;towTarget=null;towPull=null;
+        }
         readonly property bool floatingEnd: !hasClaim && !socketKey && paintHead
         function captureTow() {
             reelMotion.stop();
@@ -799,7 +827,7 @@ PanelWindow {
             return {parking: grip.parkedOn(headId,lead.sourceScreen),
                 junction:{x:joint.x,y:joint.y}, angle:restAngle};
         }
-        function towJunction(junction, pull, initial) {
+        function towJunction(junction, pull, initial, wobble=0) {
             if (!floatingEnd || grip.active) return false;
             const travel = Math.hypot(junction.x-initial.junction.x,junction.y-initial.junction.y);
             // Follow the taut strand, not the mate's grip rotation. Turning
@@ -808,7 +836,7 @@ PanelWindow {
             const difference = ((bearing-initial.angle+540) % 360 + 360) % 360-180;
             const response = 1-Math.exp(-travel / Math.max(4,sleeveLength * 1.2));
             const turn = Math.max(-48,Math.min(48,difference*response));
-            let angle = ((initial.angle+turn+540) % 360 + 360) % 360-180;
+            let angle = ((initial.angle+turn+wobble+540) % 360 + 360) % 360-180;
             let desired = steering.tipForNeck(junction,angle,paintedCordJoin);
             let tip = grip.constrainFreeTip(desired,angle);
             if (Math.hypot(tip.x-desired.x,tip.y-desired.y) > .2) {
@@ -856,6 +884,7 @@ PanelWindow {
             dragInitialReach = dragLeadLength;
             towStart = floatingEnd && mate.floatingEnd && dragLeadLength > 0 ? mate.captureTow() : null;
             towMoved = false;
+            stopTow();
             lead.captured = plug;
             lead.portPolicy?.setActive(headId, true);
         }
@@ -923,8 +952,8 @@ PanelWindow {
                 const pull = Qt.point(grip.tip.x+bearing.x*depth,grip.tip.y+bearing.y*depth);
                 const junction = Cord.followLooseEnd(towStart.junction,pullStartJunction,
                     pull,dragLeadLength,lead.scaleFactor);
-                towMoved = mate.towJunction(junction,pull,towStart) || towMoved;
-            }
+                aimTow(junction,pull);
+            } else stopTow();
         }
         onPullEnded: (_position,dropped) => {
             const rejectedPose = pointerOnOutput(_position) ? clearRejectedInsertion(insertionGuide) : null;
@@ -955,6 +984,7 @@ PanelWindow {
                 lead.retainedLeadLength = manualPayoutLength;
             else if (commitDrop && !lead.retainedLeadLength && !lead.defaultLeadLength && dragInitialReach > .1)
                 lead.defaultLeadLength = dragInitialReach;
+            stopTow();
             if (!commitDrop && towMoved && towStart) mate.restoreTow(towStart);
             towStart = null;
             towMoved = false;

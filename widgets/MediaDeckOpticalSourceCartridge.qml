@@ -11,8 +11,28 @@ Item {
     property bool cycleAvailable: false
     property string mediaStandbyLabel: ""
     readonly property var actionablePacket: stagedPacket ?? packet
-    readonly property real stagedWidth: stagedPacket?.media?.width ?? 0
-    readonly property real stagedHeight: Math.max(0,Math.floor((stagedPacket?.media?.height ?? 0)*.78))
+    function feedTurns(exact) { return exact?.kind === "tape" ? exact.feedTurns ?? 0 : 0; }
+    function feedWidth(exact) {
+        return feedTurns(exact)%2 ? exact?.media?.height ?? 0
+            : exact?.media?.width ?? exact?.diameter ?? 0;
+    }
+    function feedHeight(exact) {
+        return feedTurns(exact)%2 ? exact?.media?.width ?? 0
+            : exact?.media?.height ?? exact?.diameter ?? 0;
+    }
+    readonly property real stagedWidth: feedWidth(stagedPacket)
+    readonly property real stagedHeight: Math.max(0,Math.floor(feedHeight(stagedPacket)*.78))
+    component TurnedTapeFace: Item {
+        required property var exact
+        width: bay.feedWidth(exact)
+        height: bay.feedHeight(exact)
+        MediaCassettePhysicalFace {
+            physicalCassette: parent.exact?.kind === "tape" ? parent.exact.media : null
+            visible: !!physicalCassette
+            x: (parent.width-width)/2; y: (parent.height-height)/2
+            rotation: bay.feedTurns(parent.exact)*90
+        }
+    }
     signal insertRequested(var exact)
     signal cycleRequested(var exact)
     property bool preview: false
@@ -66,9 +86,9 @@ Item {
         x: bay.sideClearance; y: bay.openingTop; width: bay.openingWidth; height: 4
         clip: true
         visible: !!bay.packet
-        MediaCassettePhysicalFace {
-            physicalCassette: bay.packet?.kind === "tape" ? bay.packet.media : null
-            visible: !!physicalCassette
+        TurnedTapeFace {
+            exact: bay.packet
+            visible: exact?.kind === "tape"
             x: (parent.width-width)/2; y: bay.outwardUp ? 0 : parent.height-height
         }
         MediaDeckCartridgeFace {
@@ -94,9 +114,9 @@ Item {
         clip: true
         property real depth: bay.inserting ? 1 : 0
         Behavior on depth { NumberAnimation {duration:165; easing.type:Easing.OutCubic} }
-        MediaCassettePhysicalFace {
-            physicalCassette: bay.stagedPacket?.kind==="tape" ? bay.stagedPacket.media : null
-            visible: !!physicalCassette
+        TurnedTapeFace {
+            exact: bay.stagedPacket
+            visible: exact?.kind === "tape"
             y:parent.height-height-parent.depth*parent.height
         }
         MediaDeckCartridgeFace {

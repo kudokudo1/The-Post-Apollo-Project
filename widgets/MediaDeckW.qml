@@ -3116,7 +3116,42 @@ PanelWindow {
     property int contextTraySourceIndex: 0
     property int contextTrayLastSignalIndex: 0
     readonly property string contextTraySource: contextTraySources[contextTraySourceIndex]
-    readonly property bool contextTrayNoSignal: contextTraySource === "USB-C" || contextTraySource === "HDMI"
+    readonly property bool contextTrayUsbStatusReady: contextTraySource === "USB-C"
+        && !!trayOpticalUsbLink && opticalUsbExposed && (trayUsbExposed || trayUsbBottomExposed)
+    readonly property bool contextTrayNoSignal: contextTraySource === "HDMI"
+        || (contextTraySource === "USB-C" && !contextTrayUsbStatusReady)
+    readonly property string contextTrayUsbStatus: contextTrayUsbStatusReady ? opticalUsbTransportStatus() : ""
+    function opticalUsbTransportStatus() {
+        if (opticalEjectStage || opticalTransport.ejecting) return "EJECTING";
+        if (opticalBlankDisc) return "BLANK DISC";
+        if (tinyVideo.selected) {
+            const status = tinyVideo.playing ? "PLAYING" : tinyVideo.paused ? "PAUSED" : "SEATED";
+            const duration = tinyVideo.scrubDuration;
+            const position = tinyVideo.scrubPosition;
+            const clock = tinyVideo.scrubTicket && Number.isFinite(duration) && duration > 0
+                && Number.isFinite(position)
+                ? "\n" + opticalUsbTime(Math.max(0,Math.min(position,duration))) + " / " + opticalUsbTime(duration) : "";
+            return "DVD / " + status + clock;
+        }
+        const media = opticalTakePort.media;
+        const ticket = opticalTakePort.ticket;
+        if (media && ticket?.[1] === (media.shelfSource?.uri ?? media.ref) && ticket?.[2] === media.identity)
+            return (media.shelfSource ? "CD" : "MINI CD") + " / " + opticalUsbState(opticalTakePort.state);
+        const seat = opticalTransport.seat;
+        if (seat && opticalMpd.opticalLoadedMatches(seat))
+            return "LIBRARY DISC / " + opticalUsbState(opticalTransport.activeSeat ? opticalMpd.playbackState : "stop");
+        if (seat) return "DISC / NOT AVAILABLE";
+        if (opticalTransport.pending || opticalTakePort.busy || opticalAudioIntent) return "CHECKING DISC";
+        if (opticalCartridgePacket) return opticalCartridgePacket.blank ? "BLANK SOURCE" : "CARTRIDGE SOURCE";
+        return "NO DISC";
+    }
+    function opticalUsbState(state) {
+        return state === "play" ? "PLAYING" : state === "pause" ? "PAUSED" : "SEATED";
+    }
+    function opticalUsbTime(milliseconds) {
+        const seconds = Math.floor(milliseconds / 1000);
+        return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2,"0");
+    }
     function setContextTraySource(index) {
         const chrome = deckFrame.managedChrome.item;
         if (!menuOpen || !contextTrayMotion.ready || !chrome || index < 0 || index >= contextTraySources.length)
@@ -14402,6 +14437,7 @@ PanelWindow {
             Accessible.name: "Control Tray source: " + (deck.contextTraySource === "HI-FI"
                 ? "Hi-Fi linked display." : deck.contextTrayOpticalOnly ? "Optical video on the tray only."
                 : deck.contextTrayVisualizer ? "Saved PX-7 WAV visualizer."
+                : deck.contextTrayUsbStatusReady ? "USB-C, PX-9 status: " + deck.contextTrayUsbStatus
                 : deck.contextTrayNoSignal ? deck.contextTraySource + " input, no signal." : deck.contextTraySource + " tool.")
             Accessible.description: "Switch to the next source"
             Accessible.onPressAction: if (interactive) deck.cycleContextTraySource()
@@ -14624,6 +14660,7 @@ PanelWindow {
                 text: deck.contextTrayOpticalOnly
                     ? (deck.contextTrayDetached ? "OPTICAL / DOCK TRAY" : tinyVideo.feedback
                         || (tinyVideo.selected ? "OPTICAL / PRESS PLAY" : "OPTICAL / NO DISC"))
+                    : deck.contextTrayUsbStatusReady ? "USB-C / PX//9\n" + deck.contextTrayUsbStatus
                     : deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL" : "HI-FI / LINKED DISPLAY"
                 color: deck.contextTrayNoSignal ? Colors.orange : Colors.cyan
                 font.pixelSize: 11

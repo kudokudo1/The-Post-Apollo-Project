@@ -33,5 +33,5 @@ assert.equal(evaluator("interactionInk",ctx),"cyan");
 ctx.mastForm.headY=14;
 update();
 assert.equal(evaluator("interactionInk",ctx),"red","mechanical retract takes precedence");
-assert.match(source,/internetIntentEnabled: enforcementReady && attachedToHiFi\s*&& antennaSeated && shaftRaised/);
+assert.match(source,/internetIntentEnabled: !desktopParked && enforcementReady && attachedToHiFi\s*&& antennaSeated && shaftRaised/);
 console.log("PX-3 antenna at complete retraction lights red; extension/interaction and read-only network behavior retained");

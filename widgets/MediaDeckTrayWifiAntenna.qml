@@ -99,12 +99,57 @@ Item {
     property bool attachedToHiFi: false
     property bool ownedAccessReady: false
     property bool shaftRaised: false
-    // Mechanical pose only. These angles deliberately never participate in
-    // internetIntentEnabled or in the network read-back.
+    // A seated antenna begins mechanically locked. Unlocking changes no
+    // access state; eject and tuning are separate deliberate operations.
+    property bool collarLocked: true
+    readonly property bool tuningAllowed: controlsReady && antennaSeated && !collarLocked && !desktopParked
+    readonly property var bands: ["AUTO","2.4 GHz","5 GHz","6 GHz"]
+    property int bandIndex: 0
+    readonly property string preferredBand: bands[bandIndex]
+    readonly property var bandKeys: ["auto","2.4","5","6"]
+    MediaDeckWifiSurvey {
+        id:wifiSurvey
+        preferredBand:antenna.bandKeys[antenna.bandIndex]
+    }
+    // Survey rows are observations, not account or connection authority.
+    readonly property var eligibleYawRows: wifiSurvey.rows.filter(row=>!row.hidden
+        && (bandIndex===0 || row.band===bandKeys[bandIndex])).slice(0,6)
+    readonly property int yawIndex: Math.abs(elbowSweep)<16 || !eligibleYawRows.length ? -1
+        : Math.min(eligibleYawRows.length-1,Math.max(0,Math.round((Math.abs(elbowSweep)-16)/27)))
+    readonly property var requestedCandidate: yawIndex<0 ? wifiSurvey.candidate
+        : eligibleYawRows[elbowSweep<0 ? eligibleYawRows.length-1-yawIndex : yawIndex]
+    readonly property var activeNetwork: wifiSurvey.activeRows[0] ?? null
+    onStatusOpenChanged: if (statusOpen) wifiSurvey.request(false); else wifiSurvey.clear()
+    readonly property var pitchStops: [0,-24,24,48]
+    signal tuningRequested(string band, real bearing)
+    function lockCollar() {
+        if (!controlsReady || !antennaSeated) return false;
+        collarLocked=true;
+        return true;
+    }
+    function releaseStep() {
+        if (!controlsReady || !antennaSeated || desktopParked) return false;
+        if (collarLocked) { collarLocked=false; return true; }
+        return unplugAntenna();
+    }
+    function chooseBand(index) {
+        if (!tuningAllowed || !Number.isInteger(index) || index<0 || index>=bands.length) return false;
+        bandIndex=index;
+        elbowPitch=pitchStops[index];
+        tuningRequested(preferredBand,elbowSweep);
+        return true;
+    }
+    function tiltStep(delta) {
+        return delta!==0 && chooseBand(Math.max(0,Math.min(bands.length-1,bandIndex+(delta>0?1:-1))));
+    }
+    // Tuning is an explicit request for the future Signals route owner.
+    // The pose alone never changes the computer Wi-Fi or grants access.
     property real elbowSweep: -9
     property real elbowPitch: 0
     function aimElbow(sweep, pitch) {
-        elbowPitch = Math.max(-180, Math.min(180, pitch));
+        if (antennaSeated && !tuningAllowed) return false;
+        // Pitch has discrete band stops, so lateral aim cannot change it.
+        if (!antennaSeated) elbowPitch = Math.max(-48, Math.min(48, pitch));
         if (workspaceArt) {
             elbowSweep = Math.max(-180, Math.min(180, sweep));
             return;
@@ -134,24 +179,25 @@ Item {
     }
     function closeStatus() { statusOpen = false; }
     function setShaftRaised(raised) {
-        if (controlsReady && attachedToHiFi) shaftRaised = raised;
+        if (tuningAllowed && attachedToHiFi) shaftRaised = raised;
     }
     function requestHiFiAccess() {
         if (statusOpen) setShaftRaised(!shaftRaised);
     }
     function changeAntennaSeat() {
         if (desktopParked || !statusOpen || !controlsReady) return;
-        if (antennaSeated) unplugAntenna();
+        if (antennaSeated) releaseStep();
         else if (!radioSwitch.pressed) radioSwitch.seatAt(radioSwitch.mouth);
     }
     function unplugAntenna() {
-        if (!controlsReady || !antennaSeated) return;
+        if (!controlsReady || !antennaSeated || collarLocked) return false;
         if (workspaceArt) {
             looseScreen = workScreen;
             looseNose = parkOnOutput(workMouth.x - 16 * pocket.scale, workMouth.y);
         }
         antennaSeated = false;
         closeStatus();
+        return true;
     }
     onControlsReadyChanged: if (!controlsReady) closeStatus()
     onControlsHostChanged: closeStatus()
@@ -199,9 +245,12 @@ Item {
         readonly property point hinge: Qt.point(paintNose.x + (25-radioSwitch.mouth.x)*artScale,
                                                paintNose.y + (56-radioSwitch.mouth.y)*artScale)
         readonly property real radians: antenna.elbowSweep*Math.PI/180
-        readonly property point mastTip: Qt.point(
-            hinge.x + Math.sin(radians)*(mastForm.height-mastForm.headY)*antenna.shaftLengthRatio*artScale,
-            hinge.y - Math.cos(radians)*(mastForm.height-mastForm.headY)*antenna.shaftLengthRatio*artScale)
+        readonly property point mastTip: {
+            // Witness pose changes explicitly before mapping the projected tip.
+            const pose=antenna.elbowSweep+antenna.elbowPitch+mastForm.headY+artScale+hinge.x+hinge.y;
+            return Number.isFinite(pose) ? mastForm.mapToItem(workspaceGrip,mastForm.width/2,mastForm.headY)
+                : hinge;
+        }
         readonly property real gripRadius: Math.max(3, (mastForm.width/2 + 3)*artScale)
         readonly property rect socketHit: !antenna.desktopParked && !antenna.desktopMastWork && antenna.workMouth
             ? Qt.rect(antenna.workMouth.x + artScale, antenna.workMouth.y - 5*artScale,
@@ -280,6 +329,11 @@ Item {
             property int gesture: 0 // 1 loose, 2 decide, 3 hinge, 4 telescope
             property real preview: -1
             property bool socketPress: false
+            function overCollar(p) {
+                if (!antenna.antennaSeated) return false;
+                const n=movingAssembly.mapFromItem(workspaceGrip,p.x,p.y);
+                return n.x>=28 && n.x<=35 && Math.abs(n.y-56)<=6;
+            }
             readonly property bool onHardware: containsMouse
                 && (workspace.overSocket(Qt.point(mouseX,mouseY)) || overAssembly(Qt.point(mouseX,mouseY)) !== 0)
             cursorShape: pressed && gesture ? Qt.ClosedHandCursor
@@ -302,7 +356,8 @@ Item {
                 pickup=Qt.point(mouse.x,mouse.y); pickupNose=workspace.nose;
                 pickupSweep=antenna.elbowSweep; pickupRaised=antenna.shaftRaised;
                 moved=false; preview=-1;
-                gesture=mouse.button !== Qt.LeftButton ? 0 : antenna.antennaSeated ? part : 1;
+                gesture=mouse.button !== Qt.LeftButton || (antenna.antennaSeated
+                    && (!antenna.tuningAllowed || overCollar(hand))) ? 0 : antenna.antennaSeated ? part : 1;
             }
             function update(mouse) {
                 const dx=mouse.x-pickup.x, dy=mouse.y-pickup.y;
@@ -339,6 +394,8 @@ Item {
                         Qt.point(mouse.x,mouse.y));
                 else if (gesture===1 && moved && antenna.pointNearMouth(antenna.looseNose))
                     radioSwitch.seatAt(radioSwitch.mouth);
+                if (gesture===3 && moved && antenna.tuningAllowed)
+                    antenna.tuningRequested(antenna.preferredBand,antenna.elbowSweep);
                 if (gesture===4 && preview>=0 && Math.abs(preview-(pickupRaised?1:0))>=.38)
                     antenna.setShaftRaised(!pickupRaised);
                 gesture=0; preview=-1;
@@ -346,21 +403,19 @@ Item {
             onCanceled: { gesture=0; preview=-1; moved=true; }
             onClicked: mouse => {
                 if (moved) return;
-                if (socketPress) {
-                    if (workspace.overSocket(Qt.point(mouse.x,mouse.y))
-                            && (mouse.button===Qt.LeftButton || mouse.button===Qt.MiddleButton))
-                        antenna.toggleStatus();
-                    return;
-                }
-                if (mouse.button===Qt.MiddleButton) antenna.setShaftRaised(false);
+                const hand=Qt.point(mouse.x,mouse.y);
+                if (mouse.button===Qt.MiddleButton) antenna.toggleStatus();
                 else if (mouse.button===Qt.RightButton && (mouse.modifiers & Qt.ShiftModifier)
                         && !antenna.antennaSeated) antenna.saveToDesktop();
-                else if (mouse.button===Qt.RightButton) antenna.unplugAntenna();
+                else if (mouse.button===Qt.RightButton) antenna.releaseStep();
+                else if (mouse.button===Qt.LeftButton && (socketPress || overCollar(hand))
+                        && antenna.antennaSeated) antenna.lockCollar();
             }
+            onDoubleClicked: mouse => { if (mouse.button===Qt.RightButton) mouse.accepted=true; }
             onWheel: wheel => {
-                wheel.accepted=antenna.antennaSeated && wheel.angleDelta.y!==0
+                wheel.accepted=antenna.tuningAllowed && wheel.angleDelta.y!==0
                     && !!overAssembly(Qt.point(wheel.x,wheel.y));
-                if (wheel.accepted) antenna.setShaftRaised(wheel.angleDelta.y>0);
+                if (wheel.accepted) antenna.tiltStep(wheel.angleDelta.y);
             }
         }
     }
@@ -395,6 +450,11 @@ Item {
             const p = pocket.mapFromItem(radioSwitch,x,y);
             return p.x >= mouth.x + 1 && p.x <= 40 && Math.abs(p.y-mouth.y) <= 5;
         }
+        function overCollar(x,y) {
+            if (!antenna.antennaSeated || antenna.workspaceArt) return false;
+            const n=movingAssembly.mapFromItem(radioSwitch,x,y);
+            return n.x>=28 && n.x<=35 && Math.abs(n.y-56)<=6;
+        }
         function gripAt(x,y) {
             if (antenna.workspaceArt) return 0;
             const mast = mastForm.mapFromItem(radioSwitch,x,y);
@@ -420,14 +480,14 @@ Item {
         Accessible.role: Accessible.Button
         Accessible.name: "Hi-Fi antenna socket status"
         Accessible.description: antenna.label
-            + ". Select the socket for status. Drag the antenna sideways to aim or along its shaft to telescope. Scroll to adjust length, middle-click the antenna to retract, or right-click it to unplug. Computer Wi-Fi is read-only."
+            + ". Middle-click for connection manager. Left-click the collar to lock. Right-click once to loosen, again to eject. While unlocked, drag to aim or telescope, scroll to tune band. Computer Wi-Fi is read-only."
         Accessible.onPressAction: antenna.toggleStatus()
         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) antenna.toggleStatus(); }
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) antenna.toggleStatus(); }
         Keys.onLeftPressed: event => { antenna.aimElbow(antenna.elbowSweep-3,antenna.elbowPitch); }
         Keys.onRightPressed: event => { antenna.aimElbow(antenna.elbowSweep+3,antenna.elbowPitch); }
-        Keys.onUpPressed: event => { antenna.aimElbow(antenna.elbowSweep,antenna.elbowPitch-4); }
-        Keys.onDownPressed: event => { antenna.aimElbow(antenna.elbowSweep,antenna.elbowPitch+4); }
+        Keys.onUpPressed: event => { antenna.tiltStep(1); }
+        Keys.onDownPressed: event => { antenna.tiltStep(-1); }
         function updateGesture(mouse) {
             const dx = mouse.x-pickup.x, dy = mouse.y-pickup.y;
             const distance = Math.hypot(dx,dy);
@@ -461,6 +521,7 @@ Item {
                     || Math.abs(nose.x-mouth.x) > 1.3 || Math.abs(nose.y-mouth.y) > 1.45)
                 return false;
             antenna.antennaSeated=true;
+            antenna.collarLocked=true;
             antenna.desktopReleased=false;
             antenna.closeStatus();
             return true;
@@ -472,7 +533,8 @@ Item {
             const part = gripAt(mouse.x,mouse.y);
             const socket = overSocket(mouse.x,mouse.y);
             if (!part && !socket) { mouse.accepted=false; return; }
-            if (pressKind !== Qt.LeftButton || socket) return;
+            if (pressKind !== Qt.LeftButton || socket || (antenna.antennaSeated
+                    && (!antenna.tuningAllowed || overCollar(mouse.x,mouse.y)))) return;
             grab = antenna.antennaSeated ? part : 4;
             if (grab === 4) looseDrag=Qt.point(-4,0);
             pickupSweep = antenna.elbowSweep;
@@ -486,6 +548,8 @@ Item {
         onPositionChanged: mouse => { if (pressed) updateGesture(mouse); }
         onReleased: mouse => {
             updateGesture(mouse);
+            if (grab === 2 && moved && antenna.tuningAllowed)
+                antenna.tuningRequested(antenna.preferredBand,antenna.elbowSweep);
             if (grab === 3 && shaftPreview >= 0
                     && Math.abs(shaftPreview-(pickupRaised ? 1 : 0)) >= .38)
                 antenna.setShaftRaised(!pickupRaised);
@@ -499,18 +563,17 @@ Item {
         onCanceled: { grab=0; shaftPreview=-1; moved=true; pressKind=Qt.NoButton; }
         onClicked: mouse => {
             if (moved) return;
-            if (overSocket(mouse.x,mouse.y)) {
-                if (mouse.button===Qt.LeftButton || mouse.button===Qt.MiddleButton) antenna.toggleStatus();
-                return;
-            }
-            if (!gripAt(mouse.x,mouse.y)) return;
-            if (mouse.button===Qt.MiddleButton) antenna.setShaftRaised(false);
-            else if (mouse.button===Qt.RightButton) antenna.unplugAntenna();
+            if (!overSocket(mouse.x,mouse.y) && !gripAt(mouse.x,mouse.y)) return;
+            if (mouse.button===Qt.MiddleButton) antenna.toggleStatus();
+            else if (mouse.button===Qt.RightButton) antenna.releaseStep();
+            else if (mouse.button===Qt.LeftButton && (overSocket(mouse.x,mouse.y) || overCollar(mouse.x,mouse.y)))
+                antenna.lockCollar();
         }
+        onDoubleClicked: mouse => { if (mouse.button===Qt.RightButton) mouse.accepted=true; }
         onWheel: wheel => {
-            wheel.accepted = !pressed && antenna.antennaSeated
+            wheel.accepted = !pressed && antenna.tuningAllowed
                 && !overSocket(wheel.x,wheel.y) && gripAt(wheel.x,wheel.y) !== 0 && wheel.angleDelta.y !== 0;
-            if (wheel.accepted) antenna.setShaftRaised(wheel.angleDelta.y > 0);
+            if (wheel.accepted) antenna.tiltStep(wheel.angleDelta.y);
         }
 
         Item {
@@ -575,6 +638,8 @@ Item {
                     objectName: "mediaDeckWifiMovingPlug"
                     anchors.fill: parent
                     part: "plug"
+                    collarPhase: antenna.collarLocked && antenna.antennaSeated ? 1 : 0
+                    Behavior on collarPhase { NumberAnimation { duration:140 } }
                 }
                 Item {
                     x: 21.25; y: 1; width: 7.5; height: 55
@@ -584,11 +649,10 @@ Item {
                         id: mastForm
                         objectName: "mediaDeckWifiTelescopingShaft"
                         anchors.fill: parent
-                        transform: Scale {
-                            origin.x: mastForm.width / 2
-                            origin.y: mastForm.height
-                            yScale: antenna.shaftLengthRatio
-                        }
+                        transform: [
+                            Scale { origin.x: mastForm.width/2; origin.y: mastForm.height; yScale: antenna.shaftLengthRatio },
+                            Rotation { origin.x:mastForm.width/2; origin.y:mastForm.height; axis.x:1; axis.y:0; axis.z:0; angle:antenna.elbowPitch }
+                        ]
                         // The two nested silver tubes share one centerline. A drag
                         // moves the upper tube and disk, not the fixed L joint.
                         readonly property real shaftPreview: antenna.workspaceArt ? workspaceGrip.preview : radioSwitch.shaftPreview
@@ -681,7 +745,7 @@ Item {
         x: antenna.controlsLeft >= 0 ? antenna.controlsLeft : Math.round((parent.width-width)/2)
         y: antenna.controlsTop
         width: Math.min(254, parent.width - 16)
-        height: desktopKey.visible ? 144 : 119
+        height: desktopKey.visible ? 240 : 216
         z: 50
         visible: antenna.statusOpen && antenna.controlsReady && !!antenna.controlsHost
         onVisibleChanged: if (visible) statusSheet.forceActiveFocus()
@@ -718,14 +782,67 @@ Item {
         }
         GohuText {
             x: 9; y: 64; width: parent.width - 18
-            text: "Computer Wi-Fi and other apps are unchanged."
+            text: "BAND REQUEST // "+antenna.preferredBand+" / NOT APPLIED"
             color: "#b8afbf"; font.pixelSize: 8
             wrapMode: Text.Wrap
+        }
+        GohuText {
+            x: 9; y: 78; width: parent.width - 18
+            text: antenna.collarLocked ? "COLLAR LOCKED // RIGHT CLICK TO LOOSEN" : "COLLAR LOOSE // LEFT CLICK TO LOCK"
+            color: Colors.white; font.pixelSize: 8; elide: Text.ElideRight
+        }
+        Row {
+            x:7; y:94; spacing:3
+            Repeater {
+                model: antenna.bands
+                delegate: ActionButton {
+                    required property string modelData
+                    required property int index
+                    width: Math.floor((statusSheet.width-23)/4); height: 28
+                    label: modelData; labelPixelSize: 8; contentPadding: 1
+                    plasticMaterial: antenna.material
+                    available: antenna.tuningAllowed
+                    selected: antenna.bandIndex===index
+                    onTriggered: antenna.chooseBand(index)
+                }
+            }
+        }
+        GohuText {
+            x:9; y:125; width:parent.width-18
+            textFormat: Text.PlainText
+            text: wifiSurvey.busy ? "READING NETWORK OBSERVATIONS"
+                : antenna.requestedCandidate ? ("OBSERVED TARGET // "+(antenna.requestedCandidate.ssid || "HIDDEN")
+                    +" // "+(antenna.requestedCandidate.band==="unknown" ? "UNKNOWN" : antenna.requestedCandidate.band+" GHz")+(wifiSurvey.candidateFallback ? " / FALLBACK" : ""))
+                : "NO OBSERVED CANDIDATE"
+            color: Colors.white; font.pixelSize: 8; elide:Text.ElideRight
+        }
+        GohuText {
+            x:9; y:138; width:parent.width-18
+            textFormat: Text.PlainText
+            text: antenna.activeNetwork ? "HOST // "+(antenna.activeNetwork.ssid || "HIDDEN")
+                +" // "+(antenna.activeNetwork.band==="unknown" ? "UNKNOWN" : antenna.activeNetwork.band+" GHz") : "HOST BAND UNKNOWN"
+            color:"#b8afbf"; font.pixelSize:8; elide:Text.ElideRight
+        }
+        ActionButton {
+            id: scanKey
+            x:7; y:151; width:Math.floor((parent.width-20)/2); height:26
+            available:!wifiSurvey.busy
+            label:"SCAN"; labelPixelSize:9; contentPadding:2
+            plasticMaterial:antenna.material
+            Accessible.name:"Scan nearby Wi-Fi networks without changing the connection"
+            onTriggered:wifiSurvey.request(true)
+        }
+        ActionButton {
+            x:scanKey.x+scanKey.width+6; y:scanKey.y; width:scanKey.width; height:scanKey.height
+            available:antenna.antennaSeated && antenna.controlsReady
+            label:antenna.collarLocked ? "UNLOCK" : "LOCK"
+            labelPixelSize:9; contentPadding:2; plasticMaterial:antenna.material
+            onTriggered: if(antenna.collarLocked) antenna.releaseStep(); else antenna.lockCollar()
         }
         ActionButton {
             id: closeKey
             objectName: "mediaDeckWifiStatusClose"
-            x: 7; y: 87; width: Math.floor((parent.width-26)/3); height: 26
+            x: 7; y: 184; width: Math.floor((parent.width-26)/3); height: 26
             label: "CLOSE"
             labelPixelSize: 9; contentPadding: 2
             plasticMaterial: antenna.material
@@ -741,19 +858,19 @@ Item {
             x: closeKey.x + closeKey.width + 6; y: closeKey.y
             width: closeKey.width; height: closeKey.height
             available: antenna.controlsReady && antenna.statusOpen
-                && (antenna.antennaSeated || antenna.attachedToHiFi)
-            label: antenna.antennaSeated ? "UNPLUG" : "PLUG IN"
+                && (antenna.antennaSeated ? !antenna.collarLocked : antenna.attachedToHiFi)
+            label: antenna.antennaSeated ? "EJECT" : "PLUG IN"
             labelPixelSize: 9; contentPadding: 1
             plasticMaterial: antenna.material
             activeFocusOnTab: visible && available
-            Accessible.name: antenna.antennaSeated ? "Unplug the Hi-Fi antenna" : "Plug the Hi-Fi antenna into this socket"
+            Accessible.name: antenna.antennaSeated ? "Eject unlocked antenna" : "Plug the Hi-Fi antenna into this socket"
             Keys.onReturnPressed: event => { if (!event.isAutoRepeat) antenna.changeAntennaSeat(); }
             Keys.onSpacePressed: event => { if (!event.isAutoRepeat) antenna.changeAntennaSeat(); }
             onTriggered: antenna.changeAntennaSeat()
         }
         MediaDeckDesktopSaveKey {
             id: desktopKey
-            x: 7; y: 118
+            x: 7; y: 214
             width: parent.width - 14
             visible: !antenna.antennaSeated && !antenna.desktopParked && !!antenna.looseNose && !!antenna.desktopGear
             onRequested: antenna.saveToDesktop()
@@ -762,7 +879,7 @@ Item {
             objectName: "mediaDeckWifiHiFiAccess"
             x: seatKey.x + seatKey.width + 6; y: closeKey.y
             width: parent.width-x-7; height: closeKey.height
-            available: antenna.controlsReady && antenna.statusOpen && antenna.attachedToHiFi
+            available: antenna.statusOpen && antenna.tuningAllowed && antenna.attachedToHiFi
             label: antenna.shaftRaised ? "LOWER" : "RAISE"
             labelPixelSize: 9; contentPadding: 2
             plasticMaterial: antenna.material

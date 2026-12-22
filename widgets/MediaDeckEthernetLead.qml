@@ -33,6 +33,8 @@ MediaDeckApolloSongCord {
     headLength: 45
     // Start inside the opaque boot, not at its antialiased last row.
     drawDepth: 39
+    // Keep a return bend from showing through the clear tongue at preview.
+    previewRubberShield: ({near: 2.5, far: 15, half: 11})
     artPivot: 0
     artAngleOffset: 0
     minimumScale: .24

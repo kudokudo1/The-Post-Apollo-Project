@@ -30,6 +30,7 @@ PanelWindow {
     property string secondName: secondId
     property string switchName: cordId + "PatchCordChannelMode"
     property real headWidth: 27
+    property real firstHeadWidth: headWidth
     property real headLength: 62
     readonly property real pointerDepth: drawDepth
     property real drawDepth: headLength - 5
@@ -638,7 +639,7 @@ PanelWindow {
         }
         // Join a few painted pixels inside the overmold; rotating head and
         // rope use one transformed tip/axis instead of disconnected offsets.
-        readonly property real sleeveWidth: lead.headWidth * lead.scaleFactor
+        readonly property real sleeveWidth: (isFirst ? lead.firstHeadWidth : lead.headWidth) * lead.scaleFactor
         readonly property real sleeveLength: lead.headLength * lead.scaleFactor
         readonly property real reliefJoin: lead.pointerDepth * lead.scaleFactor
         // Same five-unit painted overlap as the analog barrel, independently

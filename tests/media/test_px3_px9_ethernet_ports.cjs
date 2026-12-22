@@ -64,7 +64,7 @@ for (const opticalWidth of [260,289]) {
     assert.ok(mounted,"standard optical chassis admits its actual top lip");
     const left=opticalWidth-13-eth, hdmiWidth=Math.max(18,33*scale*1.15);
     assert.ok(left>=opticalLayout.hdmiLeft+hdmiWidth+5);
-    assert.ok(mounted.top-16*scale+.15>=0);
+    assert.ok(mounted.top-9.2*scale+.15>=0);
     assert.ok(left+eth<=opticalWidth-13);
 }
 assert.match(deck,/id: opticalSignalMount\s+parent: deck.opticalNativeHardware \?\? deck.contentItem[\s\S]*?visible: opticalMotion.ready && \(opticalReveal.visible \|\| deck.opticalDetached\)/);
@@ -117,8 +117,12 @@ for (const [row,host,dx,dy,axis] of [
 assert.equal(c.ethernetPort({...socket,visible:false},"tray:ethernet",null,true).nativeHeadSeat,null);
 assert.equal(adapter.contact(external[0]).nativeHeadSeat,null);
 const svg=read("assets/icons/apollosong-rj45-socket.svg");
-assert.match(svg,/viewBox="0 0 28 16"/);
-assert.match(read("widgets/MediaDeckEthernetSocket.qml"),/height\*7\.7\/16/);
+assert.match(svg,/viewBox="0 0 28 9\.2"/);
+const socketArt=read("widgets/MediaDeckEthernetSocket.qml");
+assert.match(socketArt,/artworkHeight: 9\.2/);
+assert.match(socketArt,/artworkSeatY: 7\.7/);
+assert.ok(9.2 < 8.1*1.20,"Ethernet housing should be shallower than the adjacent HDMI family");
+assert.match(socketArt,/socketPaintHeight \* artworkSeatY \/ artworkHeight/);
 console.log("PASS centered RJ45 and mount-local plug plane for docked PX-3 and detached PX-9");
 assert.match(lead,/endpointA\?\.hasClaim && endpointB\?\.hasClaim\s*&& !endpointA\.pulled && !endpointB\.pulled/);
 assert.match(lead,/onDestruction: previousEthernetBank\?\.publishEthernetPair\(cordId,ethernet,null,null\)/);

@@ -1,0 +1,22 @@
+const fs=require("node:fs");
+const vm=require("node:vm");
+const assert=require("node:assert/strict");
+const context=vm.createContext({});
+vm.runInContext(fs.readFileSync("widgets/MediaDeckTrayRhythm.js","utf8").replace(/^\.pragma library/m,""),context);
+const keys=["A","B","Tesseract","Prism","A","B","Tesseract","Prism","Tesseract","A","Soul","Prism"];
+let state=context.start();
+for(let i=0;i<keys.length;i++) state=context.click(state,keys[i],context.when(i));
+assert.equal(state.score,12);
+assert.equal(context.click(context.start(),"A",10).index,0);
+assert.equal(context.click(context.start(),"B",context.when(0)).score,0);
+assert.equal(context.advance(context.start(),context.when(2)).index,2);
+const tray=fs.readFileSync("widgets/MediaDeckContextTrayNavigation.qml","utf8");
+for(const [key,normal] of [["A","pad.confirm()"],["B","pad.back()"],["Prism",'pad.invokeBeamTool("prism")'],["Tesseract",'pad.invokeBeamTool("tesseract")']])
+    assert.ok(tray.includes('onClicked: if (pad.rhythmActive) pad.rhythmHit("'+key+'"); else '+normal));
+const chrome=fs.readFileSync("components/WidgetChrome.qml","utf8");
+assert.ok(chrome.includes('if (rhythmCap) root.contextualControlsHost.rhythmHit("Soul")'));
+const deck=fs.readFileSync("widgets/MediaDeckW.qml","utf8");
+assert.ok(deck.includes("onRightClicked: trayRhythm.toggle()"));
+assert.ok(deck.includes("onAllowedChanged: if (!allowed) active=false"));
+assert.ok(deck.includes("onTriggered: if (!trayRhythm.active) deck.cycleContextTraySource()"));
+console.log("PX3_TRAY_CLICK_PRACTICE_PASS");

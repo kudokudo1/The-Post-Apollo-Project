@@ -1,3 +1,4 @@
+import "MediaDeckTrayRhythm.js" as TrayRhythm
 import "../components/Px7FormatExamples.js" as Px7Examples
 import "MediaDeckOpticalDropGeometry.js" as OpticalDropGeometry
 import QtQuick
@@ -14821,6 +14822,70 @@ PanelWindow {
                 socketHeight: trayPatchIn.height
             }
         }
+        Item {
+            id: trayRhythm
+            parent: contextTrayChassis
+            x:contextTrayGlass.x; y:contextTrayGlass.y
+            width:contextTrayGlass.width; height:contextTrayGlass.height
+            z:100
+            clip:true
+            visible:active
+            readonly property bool allowed: deck.menuOpen && deck.contextTrayOutside && contextTrayMotion.ready
+                && !deck.contextTrayCompassOpen && !(deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
+                && contextTrayNav.visible && contextSelectorRow.beamContextTools && contextSoulActionDock.visible
+                && width>=135 && height>=70
+            property bool active:false
+            property double started:0
+            property int elapsed:0
+            property var game:TrayRhythm.start()
+            onAllowedChanged: if (!allowed) active=false
+            function toggle() {
+                if (active) { active=false; return; }
+                if (!allowed) return;
+                game=TrayRhythm.start();
+                elapsed=0;
+                started=Date.now();
+                active=true;
+            }
+            function press(key) {
+                if (!active || !allowed) return;
+                game=TrayRhythm.click(game,key,Math.max(elapsed,Date.now()-started));
+            }
+            Timer {
+                interval:20; repeat:true
+                running:trayRhythm.active && trayRhythm.game.index<TrayRhythm.beats.length
+                onTriggered: {
+                    trayRhythm.elapsed=Math.max(trayRhythm.elapsed,Date.now()-trayRhythm.started);
+                    trayRhythm.game=TrayRhythm.advance(trayRhythm.game,trayRhythm.elapsed);
+                }
+            }
+            Rectangle { anchors.fill:parent; color:"#100d21" }
+            Text {
+                anchors.horizontalCenter:parent.horizontalCenter; y:5
+                text:"CLICK PRACTICE / "+trayRhythm.game.score+" OF "+TrayRhythm.beats.length
+                color:"white"; font.pixelSize:10
+            }
+            Rectangle { id:rhythmLine; x:8; width:parent.width-16; y:parent.height-29; height:2; color:"#ec94e8" }
+            Repeater {
+                model:TrayRhythm.beats
+                delegate:Text {
+                    required property string modelData
+                    required property int index
+                    readonly property real lead:TrayRhythm.when(index)-trayRhythm.elapsed
+                    visible:index>=trayRhythm.game.index && lead>=-TrayRhythm.windowMs && lead<=850
+                    x:(trayRhythm.width-width)/2
+                    y:rhythmLine.y-height/2-lead*Math.max(0,rhythmLine.y-23)/850
+                    text:modelData; color:"#e1f1ff"; font.pixelSize:14; font.bold:true
+                }
+            }
+            Text {
+                anchors.horizontalCenter:parent.horizontalCenter; anchors.bottom:parent.bottom
+                anchors.bottomMargin:4
+                text:(trayRhythm.game.index>=TrayRhythm.beats.length ? "Done" : trayRhythm.game.notice)
+                    +" / Right-click SOURCE to exit"
+                font.pixelSize:10; color:"white"
+            }
+        }
         ActionButton {
             id: contextSourceKey
             objectName: "mediaDeckContextTraySource"
@@ -14865,7 +14930,7 @@ PanelWindow {
             accentColor: Colors.cyan
             interactive: deck.menuOpen && contextTrayMotion.ready
             activeFocusOnTab: interactive
-            acceptedButtons: Qt.LeftButton
+            acceptedButtons: Qt.LeftButton | (trayRhythm.allowed || trayRhythm.active ? Qt.RightButton : Qt.NoButton)
             Accessible.role: Accessible.Button
             Accessible.name: "Control Tray source: " + (deck.contextTraySource === "HI-FI"
                 ? "Hi-Fi linked display." : deck.contextTrayOpticalOnly ? "Optical video input."
@@ -14873,11 +14938,12 @@ PanelWindow {
                 : deck.contextTrayUsbStatusReady ? "USB-C, PX-9 status: " + deck.contextTrayUsbStatus
                 : deck.contextTrayNoSignal ? deck.contextTraySource + " input, no signal."
                 : deck.contextTrayHdmiLinked ? "HDMI input from PX-9." : deck.contextTraySource + " tool.")
-            Accessible.description: "Switch to the next source"
-            Accessible.onPressAction: if (interactive) deck.cycleContextTraySource()
-            Keys.onReturnPressed: event => { if (interactive && !event.isAutoRepeat) deck.cycleContextTraySource(); }
-            Keys.onSpacePressed: event => { if (interactive && !event.isAutoRepeat) deck.cycleContextTraySource(); }
-            onTriggered: deck.cycleContextTraySource()
+            Accessible.description: "Switch to the next source; right-click for click practice"
+            Accessible.onPressAction: if (interactive && !trayRhythm.active) deck.cycleContextTraySource()
+            Keys.onReturnPressed: event => { if (interactive && !trayRhythm.active && !event.isAutoRepeat) deck.cycleContextTraySource(); }
+            Keys.onSpacePressed: event => { if (interactive && !trayRhythm.active && !event.isAutoRepeat) deck.cycleContextTraySource(); }
+            onTriggered: if (!trayRhythm.active) deck.cycleContextTraySource()
+            onRightClicked: trayRhythm.toggle()
             Image {
                 objectName: "mediaDeckContextSourceRootIcon"
                 width: 21; height: 21
@@ -15244,6 +15310,8 @@ PanelWindow {
         }
         MediaDeckContextTrayNavigation {
             id: contextTrayNav
+            rhythmActive: trayRhythm.active
+            onRhythmHit: key => trayRhythm.press(key)
             parent: contextTrayChassis
             x: Math.round((contextTrayChassis.width - width) / 2)
             y: contextTrayGlass.y + contextTrayGlass.height + 5
@@ -15303,6 +15371,8 @@ PanelWindow {
             width: beamContextTools ? 113 : implicitWidth
             height: beamContextTools ? contextSoulActionDock.height : implicitHeight
             readonly property Item soulActionHost: contextSoulActionDock
+            readonly property bool rhythmActive: trayRhythm.active
+            function rhythmHit(key) { trayRhythm.press(key); }
             // Reserve Soul's old slot without adding artwork or input.
             leftPadding: contextSoulActionDock.width + spacing
             readonly property bool scopeCovered: deck.contextTrayCompassOpen

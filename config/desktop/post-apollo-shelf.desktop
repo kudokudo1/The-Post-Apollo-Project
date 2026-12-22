@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Post Apollo Shelf
+Comment=Browse local files in the running Post Apollo shell
+Exec=shelf-open %u
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;

@@ -58,7 +58,7 @@ Item {
     function issueBlank() {
         if (!ready || !mechanismClear || occupied) return false;
         const token=Disc.blank(pixelsPerMm);
-        const place=parkPoint(token,20);
+        const place=exitPoint(token);
         if (!place || !portable.park(token,place)) return false;
         status=encoderAvailable ? "SLIDE BLANK UP TO LOAD" : "ATRAC1 ENCODER UNAVAILABLE";
         return true;
@@ -77,7 +77,7 @@ Item {
             return true;
         }
         const token=Disc.blankDataPlay(pixelsPerMm);
-        const place=parkPoint(token,20);
+        const place=exitPoint(token);
         if (!place || !portable.park(token,place)) return false;
         status="SLIDE BLANK DATAPLAY UP / NO AUDIO";
         return true;
@@ -136,7 +136,7 @@ Item {
     function eject() {
         const exact=loaded;
         const origin=parkPoint(exact,0);
-        const destination=parkPoint(exact,20);
+        const destination=exitPoint(exact);
         if (!exact || recording || pending || !destination || !portable.park(exact,destination,origin)) return false;
         stop();
         loaded=null;
@@ -147,6 +147,17 @@ Item {
         if (!cart || !output || portOnOutput.width < cart.width) return null;
         const p=Qt.point(portOnOutput.x+(portOnOutput.width-cart.width)/2,portOnOutput.y+offset);
         return p.x>=0 && p.y>=0 && p.x+cart.width<=output.width && p.y+cart.height<=output.height ? p : null;
+    }
+    // Prefer the normal downward exit. Near the output edge, keep the
+    // whole cartridge visible rather than silently refusing to dispense.
+    // If there is not even room for a short exit, present it above the
+    // mouth, away from the slot lip and available to grab.
+    function exitPoint(cart) {
+        const normal=parkPoint(cart,20);
+        if (normal || !cart || !output || portOnOutput.width < cart.width) return normal;
+        const shortOffset=Math.floor(output.height-cart.height-portOnOutput.y);
+        if (shortOffset >= 4) return parkPoint(cart,shortOffset);
+        return parkPoint(cart,-cart.height-12);
     }
     function canSeatOptical() {
         return opticalIntakeReady && !pending && portable.parkedOutput===output

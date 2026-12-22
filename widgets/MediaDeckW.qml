@@ -11387,6 +11387,20 @@ PanelWindow {
                     return Math.max(0,Math.min(fullDiameter*.21,
                         Math.sqrt(Math.max(0,r*r-size.width*size.width/4))-size.height/2-2));
                 }
+                // Match the hit rectangle to the exact carrier transform used
+                // to paint it; a residual tilt must not move the art away
+                // from its right-click action.
+                function cartridgeFaceHit(entry,point) {
+                    const m=discProjection, r=width/2;
+                    const dx=point.x-r-m.x, dy=point.y-r-m.y;
+                    const det=m.a*m.d-m.b*m.c;
+                    if (Math.abs(det)<.0001) return false;
+                    const x=(m.d*dx-m.c*dy)/det;
+                    const y=(m.a*dy-m.b*dx)/det;
+                    const size=cartridgeSize(entry);
+                    return Math.abs(x)<=size.width/2+1.5
+                        && Math.abs(y-(discCenterY-r)-cartridgeShelfOffset(size))<=size.height/2+1.5;
+                }
                 function canSetOutCartridge(entry) {
                     return !!entry && entry === frontCartridge && !deck.px7TopSeat && canBrowse && slide >= 1
                         && !deck.px7TapeRackView && !lidRaised && glassSettled
@@ -12379,11 +12393,8 @@ PanelWindow {
                     function radial(point) { return Math.hypot(point.x-width/2, point.y-height/2); }
                     function onDisc() {
                         if (deck.px7TapeRackView) return false;
-                        if (takeMenu.frontCartridge && !deck.px7TopSeat) {
-                            const size=takeMenu.cartridgeSize(takeMenu.frontCartridge);
-                            return Math.abs(start.x-width/2) <= size.width/2
-                                && Math.abs(start.y-height/2-takeMenu.cartridgeShelfOffset(size)) <= size.height/2;
-                        }
+                        if (takeMenu.frontCartridge && !deck.px7TopSeat)
+                            return takeMenu.cartridgeFaceHit(takeMenu.frontCartridge,start);
                         if (deck.px7TopEmpty) return false;
                         const disc=deck.px7TopSeat ?? takeMenu.visibleTopReceipt;
                         return !!disc && radial(start) <= disc.diameter/2;

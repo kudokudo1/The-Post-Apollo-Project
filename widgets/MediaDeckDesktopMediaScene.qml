@@ -11,6 +11,10 @@ Scope {
     id: scene
     property var output: null
     property var records: []
+    property bool workingMode:false
+    property var raisedIds: []
+    onWorkingModeChanged: if (!workingMode) { capture=null; raisedIds=[]; }
+    function raised(item) { return workingMode && raisedIds.includes(item.row.id); }
     readonly property var readyItems: Geometry.items(records,output?.name ?? "",
         output?.width ?? 0,output?.height ?? 0)
     signal dropRequested(var exactRow, point pointer, rect fullPose, rect desktopPose)
@@ -60,9 +64,15 @@ Scope {
         const parked=Geometry.dragRect(c.item,p,c.pick,Geometry.parkedScale);
         dropRequested(c.item.row,p,Qt.rect(b.x,b.y,b.width,b.height),
             Qt.rect(parked.x,parked.y,parked.width,parked.height));
+        // Change layers after release; keep the existing pointer capture intact.
+        if (workingMode && !raisedIds.includes(c.item.row.id))
+            raisedIds=raisedIds.concat([c.item.row.id]);
     }
-    onOutputChanged: capture=null
-    onReadyItemsChanged: if (capture && !hasRecord(capture)) capture=null
+    onOutputChanged: { capture=null; raisedIds=[]; }
+    onReadyItemsChanged: {
+        if (capture && !hasRecord(capture)) capture=null;
+        raisedIds=raisedIds.filter(id=>readyItems.some(item=>item.row.id===id));
+    }
 
     component Carrier: Item {
         id: carrier
@@ -97,19 +107,21 @@ Scope {
         }
     }
 
-    PanelWindow {
+    component MediaLayer: PanelWindow {
         id: parked
+        required property bool upper
+        readonly property var items: scene.readyItems.filter(item=>scene.raised(item)===upper)
         screen: scene.output
-        visible: !!scene.output && scene.readyItems.length>0
+        visible: !!scene.output && items.length>0
         anchors { top:true; bottom:true; left:true; right:true }
         color:"transparent"
         focusable:false
         exclusionMode:ExclusionMode.Ignore
-        WlrLayershell.layer:WlrLayer.Bottom
+        WlrLayershell.layer:upper ? WlrLayer.Overlay : WlrLayer.Bottom
         WlrLayershell.keyboardFocus:WlrKeyboardFocus.None
         mask:Region {id:parkedMask}
         Instantiator {
-            model: Geometry.masks(scene.readyItems)
+            model: Geometry.masks(parked.items)
             delegate: Region {
                 required property var modelData
                 x:modelData.x; y:modelData.y; width:modelData.width; height:modelData.height
@@ -121,7 +133,7 @@ Scope {
             }
         }
         Repeater {
-            model:scene.readyItems
+            model:parked.items
             delegate: Item {
                 id: parkedToken
                 required property var modelData
@@ -151,6 +163,9 @@ Scope {
             }
         }
     }
+
+    MediaLayer { upper:false }
+    MediaLayer { upper:true }
 
     // Warm only on a display with saved media, entirely click-through:
     // even while painting above apps it never becomes an input surface.

@@ -8,6 +8,7 @@ PanelWindow {
     id: window
     objectName: "mediaDeckLooseCassette"
     property var token: null
+    onTokenChanged: if (token) raisedForWork=workingMode
     property bool desktopSaveEnabled: false
     property bool desktopSaveHeld: false
     readonly property bool desktopSaveIdle: !!token && !transferring && !mountedProjection
@@ -93,9 +94,15 @@ PanelWindow {
     focusable: false
     exclusionMode: ExclusionMode.Ignore
     property bool portableOrderPulse: false
+    property bool workingMode:true
+    property bool raisedForWork:true
+    onWorkingModeChanged: if (!workingMode) raisedForWork=false
     readonly property bool portableGrabActive: grip.pressed || mountedPointer.pressed || transferring
     readonly property bool portableOrderEligible: visible && !!token && !mountedProjection && !receiving
-    WlrLayershell.layer: portableOrderPulse ? WlrLayer.Top : WlrLayer.Overlay
+        && workingMode && raisedForWork
+    WlrLayershell.layer: !token || portableGrabActive || (workingMode && raisedForWork)
+        ? (portableOrderPulse && !portableGrabActive ? WlrLayer.Top : WlrLayer.Overlay)
+        : WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     signal poseDragged()
     signal poseReleased(bool commit)
@@ -305,6 +312,7 @@ PanelWindow {
             property point down
             property bool dragged: false
             onPressed: mouse => {
+                if (window.workingMode) window.raisedForWork=true;
                 cassetteDepart.stop();
                 window.offset = Qt.point(mouse.x,mouse.y);
                 down = mapToItem(window.contentItem,mouse.x,mouse.y);

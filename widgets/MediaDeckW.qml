@@ -847,6 +847,7 @@ PanelWindow {
 
     property bool menuOpen: false
     property bool cordsVisible: false
+    readonly property bool mediaWorkingMode: menuOpen || cordsVisible
     property rect closedCordLauncherFace: Qt.rect(0,0,0,0)
     // All local sockets tuck under the same physical launcher, even when
     // their paint mouths use separately allocated sub-lanes.
@@ -5541,6 +5542,7 @@ PanelWindow {
     MediaDeckDesktopMediaOwner {
         id: desktopMedia
         store:desktopMediaStore
+        workingMode:deck.mediaWorkingMode
         looseTakes:ejectedTakeDisc.liveLoose
         looseTape:px7LooseTape.token
         prepareResume:(row,output,pointer,pose)=>ejectedTakeDisc.prepareDesktopResume(row,output,pointer,pose)
@@ -5823,6 +5825,7 @@ PanelWindow {
         MediaDeckEjectedTakeDisc {
             id: portable
             output: deck.screen
+            workingMode:deck.mediaWorkingMode
             desktopSaveEnabled:desktopMedia.canSave("take",portable,disc)
             onDesktopSaveRequested: exact=>desktopMedia.request("take",portable,exact)
             property bool opticalAutoEject: false
@@ -5866,6 +5869,7 @@ PanelWindow {
     }
     MediaDeckEjectedTakeDisc {
         id: ejectedOpticalDisc
+        workingMode:deck.mediaWorkingMode
         objectName: "mediaDeckEjectedOpticalDisc"
         output: deck.screen
         desktopSaveEnabled:desktopMedia.canSave("take",ejectedOpticalDisc,disc)
@@ -7796,6 +7800,7 @@ PanelWindow {
 
     MediaDeckLooseCassette {
         id: px7LooseTape
+        workingMode:deck.mediaWorkingMode
         output: deck.screen
         wheelRotationEnabled: true
         desktopSaveEnabled:!turned && desktopMedia.canSave("cassette",px7LooseTape,token)
@@ -7876,6 +7881,7 @@ PanelWindow {
 
     MediaDeckPx7MiniDisc {
         id:px7MiniDisc
+        workingMode:deck.mediaWorkingMode
         objectName:"mediaDeckPx7MiniDisc"
         x:px7Cassette.x
         y:px7Cassette.y+3

@@ -7,6 +7,7 @@ import "../components/MediaDeckCartridgeGestures.js" as Cartridge
 
 Item {
     id: reader
+    property bool workingMode:true
     required property var output
     required property bool ready
     required property bool mechanismClear
@@ -328,6 +329,7 @@ Item {
         id: portable
         objectName:"mediaDeckPx7LooseMiniDisc"
         output:reader.output
+        workingMode:reader.workingMode
         warm:reader.ready
         receiptValid:Disc.valid
         payloadArtwork:portableArt

@@ -15,7 +15,7 @@ QtObject {
     property bool speakerClear: true
     property bool layoutPassive: false
     readonly property var row: ({
-        id: socketId, home: homePlug, point: anchor, jointPoint: paintedLip,
+        id: socketId, connector: "analog", home: homePlug, point: anchor, jointPoint: paintedLip,
         angle, role, previewOutset: JackDimensions.mountedPreviewOutset, speakerClear, layoutPassive, visible: available, occupant
     })
 }

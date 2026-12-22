@@ -921,8 +921,9 @@ PanelWindow {
                                   + notificationsReference.height
                                   - notificationsReference.frameInset))
         : Math.max(1, (screen ? screen.height : 1440) - visualBottomGap)
+    readonly property int rcaFullscreenGutter: 38
     readonly property int chassisRightMargin:
-        resizeLevel === resizeSteps.length - 1 ? 1 : 220
+        resizeLevel === resizeSteps.length - 1 ? 1 + rcaFullscreenGutter : 220
     readonly property int chassisBottomInset:
         resizeLevel === resizeSteps.length - 1
         ? Math.max(0, visualBottomGap - 3) : 12
@@ -930,7 +931,8 @@ PanelWindow {
         Math.max(1, visualBottomY + chassisBottomInset + 3)
     readonly property int normalWidthBudget: Math.max(1, (screen ? screen.width : 2560) - 220)
     readonly property int heightBudget: Math.max(1, (screen ? screen.height : 1440) - 12)
-    readonly property int fullWidthBudget: Math.max(1, (screen ? screen.width : 2560) - 2)
+    readonly property int fullWidthBudget: Math.max(1,
+        (screen ? screen.width : 2560) - 2 - rcaFullscreenGutter)
     implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width
     implicitHeight: sizeTick === 100
         ? Math.min(Math.max(1, screen ? screen.height : 1440), fullscreenHeightBudget)
@@ -963,6 +965,22 @@ PanelWindow {
         const next = delta > 0 ? sizeTicks.find(tick => tick > sizeTick)
             : sizeTicks.slice().reverse().find(tick => tick < sizeTick);
         return requestSizeTick(next);
+    }
+
+    property real rcaTopReservation: 0
+    readonly property var rcaPatchPorts: cpuRcaBank.patchPorts
+    MediaDeckExternalRcaBank {
+        id: cpuRcaBank
+        hostId: "cpu-plus"
+        portRole: "out"
+        outputScreen: cpuPlusWindow.screen
+        exposed: cpuPlusWindow.menuOpen && background.visible && background.height >= height + 24
+        wall: background.x + background.width
+        // Keep this bank above the shared MIC / SPEAKER / audio-out rail.
+        railTop: background.y + 26
+        windowOrigin: Qt.point((cpuPlusWindow.screen?.width ?? 0) - cpuPlusWindow.margins.right - cpuPlusWindow.width,
+            cpuPlusWindow.margins.top + cpuPlusWindow.rcaTopReservation)
+        z: 3
     }
 
     readonly property rect audioPatchFace: menuOpen && screen

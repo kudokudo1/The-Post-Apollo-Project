@@ -3116,7 +3116,10 @@ PanelWindow {
     property int contextTraySourceIndex: 0
     property int contextTrayLastSignalIndex: 0
     readonly property string contextTraySource: contextTraySources[contextTraySourceIndex]
-    readonly property bool contextTrayNoSignal: contextTraySource === "USB-C" || contextTraySource === "HDMI"
+    readonly property bool contextTrayHdmiSelected: contextTraySource === "HDMI"
+    readonly property bool contextTrayHdmiLinked: contextTrayHdmiSelected && digitalCordBank.opticalHdmiLinked
+    readonly property bool contextTrayNoSignal: contextTraySource === "USB-C"
+        || (contextTrayHdmiSelected && !contextTrayHdmiLinked)
     function setContextTraySource(index) {
         const chrome = deckFrame.managedChrome.item;
         if (!menuOpen || !contextTrayMotion.ready || !chrome || index < 0 || index >= contextTraySources.length)
@@ -8614,6 +8617,7 @@ PanelWindow {
 
     property var externalUsbCPorts: []
     property var externalRcaPorts: []
+    property var externalHdmiPorts: []
     readonly property alias digitalCordRegistry: digitalCordBank
     readonly property string shelfOpticalUsbLink: digitalCordBank.shelfOpticalLink
     readonly property string trayOpticalUsbLink: digitalCordBank.trayOpticalLink
@@ -8639,13 +8643,21 @@ PanelWindow {
         id: digitalCordBank
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
             .concat(deck.opticalCanOpen ? [deck.opticalUsbPort()] : [])
-            .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(), deck.trayHdmiPort()])
+            .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(),
+                     deck.hdmiPort(contextTrayHdmiBottom, "tray:hdmi", "in", 0, deck),
+                     deck.hdmiPort(opticalHdmiOut, "optical:hdmi", "out", -90, deck)])
             .concat(deck.trayRcaPorts(), deck.opticalRcaPorts(), deck.externalRcaPorts
                 .filter(port => /^rca:(right|video|left)$/.test(port?.connector ?? "")
                     && port.id && (port.role === "out" || port.role === "in") && !!port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
                 .map(port => ({key:port.id, kind:port.connector, role:port.role,
                     seat:port.point, visible:port.visible, angle:port.angle, launcherFace:port.launcherFace})))
+            .concat(deck.externalHdmiPorts
+                .filter(port => port?.connector === "hdmi" && port.id && !!port.screen
+                    && (port.role === "out" || port.role === "in")
+                    && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
+                .map(port => ({key:port.id, kind:"hdmi", role:port.role, seat:port.point,
+                    visible:port.visible, angle:port.angle, launcherFace:port.launcherFace})))
             .concat(deck.externalUsbCPorts
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
@@ -8712,19 +8724,20 @@ PanelWindow {
         return {key:"tray:usb-c-out-bottom",kind:"usb-c",visible:!!point,
             seat:point ?? Qt.point(-1,-1),angle:0, dataRole:"tx", dataEpoch:trayUsbBottomEpoch};
     }
-    function trayHdmiPort() {
-        const socket = contextTrayHdmiBottom;
+    function hdmiPort(socket, key, role, angle, coverProvider) {
         const first = socket.visible ? outputSocketPoint(socket, 0, 0) : null;
         const last = first ? outputSocketPoint(socket, socket.width, socket.height) : null;
-        const whole = first && last && screen && first.x >= 0 && first.y >= 0
-            && last.x <= screen.width && last.y <= screen.height;
+        // Validate rotated as well as horizontal sockets against the output.
+        const whole = first && last && screen
+            && Math.min(first.x,last.x) >= 0 && Math.min(first.y,last.y) >= 0
+            && Math.max(first.x,last.x) <= screen.width && Math.max(first.y,last.y) <= screen.height;
         // The outgoing lip is the outermost shield edge in the 38x11 SVG,
         // positioned inside the Image's preserved-aspect content.
         const lip = (socket.height - socket.paintedHeight) / 2 + socket.paintedHeight * (10.25 / 11);
         const point = whole && socket.status === Image.Ready
             ? outputSocketPoint(socket, socket.width / 2, lip) : null;
-        return {key: "tray:hdmi", kind: "hdmi", visible: !!point, coverProvider: deck,
-            seat: point ?? Qt.point(-1,-1), angle: 0};
+        return {key, kind: "hdmi", role, visible: !!point, coverProvider,
+            seat: point ?? Qt.point(-1,-1), angle};
     }
     function digitalCordPort(socket, key) {
         const actual = outputSocketPoint(socket, socket.width / 2, .7);
@@ -13782,6 +13795,23 @@ PanelWindow {
             x: opticalSignalMount.bottomInset - width/2
             y: opticalSignalMount.height - .25
         }
+        Image {
+            id: opticalHdmiOut
+            objectName: "mediaDeckOpticalHdmiOut"
+            width: contextTrayHdmiBottom.width
+            height: contextTrayHdmiBottom.height
+            // Paint on the outer right wall, above the centered opener;
+            // the bottom rail and existing RCA/Line Out mounts stay fixed.
+            x: opticalSignalMount.width - width/2 + height/2 - .65
+            y: opticalSignalMount.height * .24 - height/2
+            rotation: -90
+            visible: opticalSignalMount.visible
+            fillMode: Image.PreserveAspectFit
+            source: contextTrayHdmiBottom.source
+            sourceSize: contextTrayHdmiBottom.sourceSize
+            Accessible.role: Accessible.Graphic
+            Accessible.name: "PX-9 HDMI video output"
+        }
         Repeater {
             id: opticalRcaSockets
             model: deck.opticalRcaChannels
@@ -14408,7 +14438,8 @@ PanelWindow {
             Accessible.name: "Control Tray source: " + (deck.contextTraySource === "HI-FI"
                 ? "Hi-Fi linked display." : deck.contextTrayOpticalOnly ? "Optical video on the tray only."
                 : deck.contextTrayVisualizer ? "Saved PX-7 WAV visualizer."
-                : deck.contextTrayNoSignal ? deck.contextTraySource + " input, no signal." : deck.contextTraySource + " tool.")
+                : deck.contextTrayNoSignal ? deck.contextTraySource + " input, no signal."
+                : deck.contextTrayHdmiLinked ? "HDMI input from PX-9." : deck.contextTraySource + " tool.")
             Accessible.description: "Switch to the next source"
             Accessible.onPressAction: if (interactive) deck.cycleContextTraySource()
             Keys.onReturnPressed: event => { if (interactive && !event.isAutoRepeat) deck.cycleContextTraySource(); }
@@ -14630,7 +14661,10 @@ PanelWindow {
                 text: deck.contextTrayOpticalOnly
                     ? (deck.contextTrayDetached ? "OPTICAL / DOCK TRAY" : tinyVideo.feedback
                         || (tinyVideo.selected ? "OPTICAL / PRESS PLAY" : "OPTICAL / NO DISC"))
-                    : deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL" : "HI-FI / LINKED DISPLAY"
+                    : deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL"
+                    : deck.contextTrayHdmiLinked ? (tinyVideo.feedback
+                        || (tinyVideo.selected ? "HDMI / PX-9 READY" : "HDMI / PX-9 HAS NO VIDEO"))
+                    : "HI-FI / LINKED DISPLAY"
                 color: deck.contextTrayNoSignal ? Colors.orange : Colors.cyan
                 font.pixelSize: 11
             }
@@ -14939,7 +14973,7 @@ PanelWindow {
         source: "../assets/icons/hifi-hdmi-receptacle.svg"
         sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
         Accessible.role: Accessible.Graphic
-        Accessible.name: "Control Tray HDMI receptacle (physical fit only, no signal)"
+        Accessible.name: "Control Tray HDMI video input"
     }
 
     MediaDeckTrayWifiAntenna {
@@ -15871,7 +15905,7 @@ PanelWindow {
                     anchors.fill: parent
                     visible: !trayOnly && !modeRow.discovering && tinyVideo.showing && deckOpen
                     deckOpen: deck.menuOpen && width >= 72 && height >= 65
-                    trayOnly: deck.contextTrayOpticalOnly
+                    trayOnly: deck.contextTrayOpticalOnly || deck.contextTrayHdmiLinked
                     displayGrade: deck.contextTrayActiveGrade
                     trayOnlyAperture: trayOnly && deck.contextTrayCanPresentVideo ? contextVideoAperture : null
                     adjacentAperture: deck.contextTraySource === "HI-FI" && deck.contextTrayCanPresentVideo

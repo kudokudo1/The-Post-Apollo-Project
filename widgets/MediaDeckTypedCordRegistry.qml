@@ -3,6 +3,36 @@ import "MediaDeckTypedCordPolicy.js" as Policy
 
 QtObject {
     id: bank
+    // Physical HDMI signal proof is independent of USB file-transfer tickets.
+    property var hdmiCables: ({})
+    function publishHdmiPair(id, token, first, last) {
+        if (!id) return;
+        const previous = hdmiCables[id];
+        if (!first || !last) {
+            if (previous?.token !== token) return;
+            const next = Object.assign({},hdmiCables);
+            delete next[id];
+            hdmiCables = next;
+            return;
+        }
+        if (previous?.token === token && previous.first.socket === first.socket
+                && previous.last.socket === last.socket) return;
+        hdmiCables = Object.assign({},hdmiCables,{[id]:{token,first,last}});
+    }
+    readonly property bool opticalHdmiLinked: {
+        let found = 0;
+        for (const pair of Object.values(hdmiCables)) {
+            const source = pair.first.socket === "optical:hdmi" ? pair.first : pair.last;
+            const target = source === pair.first ? pair.last : pair.first;
+            if (source.socket !== "optical:hdmi" || target.socket !== "tray:hdmi"
+                    || !source.head || !target.head || source.head === target.head
+                    || activeHead === source.head || activeHead === target.head) continue;
+            if (seated(source.socket,"hdmi",source.head)?.role === "out"
+                    && seated(target.socket,"hdmi",target.head)?.role === "in") found++;
+        }
+        return found === 1;
+    }
+
     property var dataCables: ({})
     property int dataSequence: 0
     function publishDataPair(id, token, a, b, headA, headB) {

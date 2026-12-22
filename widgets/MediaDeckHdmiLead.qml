@@ -1,12 +1,27 @@
 import QtQuick
 import "MediaDeckTypedCordPolicy.js" as TypedPolicy
 
-// Physical-only adapter. ApolloSong owns both grips, parking and the rope.
-// No HDMI signal, playback state, USB data pair or default route is granted.
+// ApolloSong owns both grips, parking and the rope. Publish the two
+// committed fittings for display only; there is no player or audio route.
 MediaDeckApolloSongCord {
     id: hdmi
     required property var registry
     readonly property string connectorKind: "hdmi"
+    property var previousVideoBank: null
+    readonly property string videoFittings: endpointA?.hasClaim && endpointB?.hasClaim
+        && !endpointA.pulled && !endpointB.pulled
+        ? JSON.stringify([endpointA.socketKey,endpointB.socketKey,firstId,secondId]) : ""
+    function publishVideoFittings() {
+        if (previousVideoBank !== registry) previousVideoBank?.publishHdmiPair(cordId,hdmi,null,null);
+        previousVideoBank = registry;
+        const path = videoFittings ? JSON.parse(videoFittings) : null;
+        registry?.publishHdmiPair(cordId,hdmi,path ? {socket:path[0],head:path[2]} : null,
+            path ? {socket:path[1],head:path[3]} : null);
+    }
+    onVideoFittingsChanged: publishVideoFittings()
+    onRegistryChanged: publishVideoFittings()
+    Component.onCompleted: publishVideoFittings()
+    Component.onDestruction: previousVideoBank?.publishHdmiPair(cordId,hdmi,null,null)
     // Preset v1 has no HDMI schema; do not corrupt its saved USB/analog roster.
     layoutConnector: connectorKind
     layoutCatalogued: false
@@ -18,7 +33,7 @@ MediaDeckApolloSongCord {
     layoutRestoreClaims: claims => { if (registry) registry.claims = claims; }
 
     ropeName: "mediaDeckHdmiRubberLead"
-    endpointLabel: "HDMI plug (physical only)"
+    endpointLabel: "HDMI plug"
     headWidth: 33
     headLength: 45
     drawDepth: headLength - 1
@@ -29,6 +44,13 @@ MediaDeckApolloSongCord {
         // exact seated frame tells the artwork to hide the metal contact.
         return row ? Object.assign({}, row, {insertionLip: row.seat}) : null;
     }
+    function directionAdmits(row, head) {
+        if (!row) return false;
+        const mate = head === firstId ? endpointB : head === secondId ? endpointA : null;
+        const other = mate?.hasClaim ? policyRows.find(port => port.key === mate.socketKey) : null;
+        const known = port => port?.role === "in" || port?.role === "out";
+        return !known(row) || !known(other) || row.role !== other.role;
+    }
     portPolicy: ({
         row: key => hdmi.policyRows.find(row => row.key === key && row.visible),
         firstOpen: key => hdmi.policyRows.find(row => row.visible && (!key || row.key === key)),
@@ -38,8 +60,12 @@ MediaDeckApolloSongCord {
         },
         owns: (key, head) => hdmi.registry?.claims?.[key] === head,
         seated: (key, head) => hdmi.contact(hdmi.registry?.seated(key, hdmi.connectorKind, head)),
-        nearest: (point, head, limit) => hdmi.contact(hdmi.registry?.nearest(point, hdmi.connectorKind, head, limit)),
-        commit: (key, head) => hdmi.registry?.commit(key, hdmi.connectorKind, head),
+        nearest: (point, head, limit) => hdmi.registry ? hdmi.contact(TypedPolicy.nearest(
+            hdmi.policyRows.filter(row => hdmi.directionAdmits(row,head)),
+            hdmi.registry.claims,point,hdmi.connectorKind,head,limit)) : null,
+        commit: (key, head) => hdmi.registry?.commit(
+            hdmi.directionAdmits(hdmi.policyRows.find(row => row.key === key),head) ? key : "",
+            hdmi.connectorKind,head),
         retreated: head => null,
         busy: () => !!hdmi.registry?.activeHead,
         setActive: (head, active) => {

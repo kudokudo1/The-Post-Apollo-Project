@@ -54,3 +54,33 @@ assert.match(deck,/objectName: "mediaDeckPx7BlankDataPlayStock"[\s\S]*?onTrigger
 assert.match(read("components/Px7FormatExamples.js"),/id:"blank-dataplay".*PHYSICAL STOCK \/ NO AUDIO/);
 assert.match(read("assets/media/dataplay-blank.svg"),/>BLANK DATAPLAY<.*>NO AUDIO</s);
 console.log("DataPlay exact blank set-out, physical seat/eject/return, zero playback or import entitlement");
+
+// The last stock comes out even if less than the original 20px
+// clearance is left; both paths preserve the same cartridge identity.
+const height=Disc.blankDataPlay(c.pixelsPerMm).height;
+c.portOnOutput.y=screen.height-height-9;
+c.portable.token=null;
+assert.equal(c.setOutGlassStock("stock:blank-dataplay"),true);
+assert.equal(c.portable.pose.y+height,screen.height);
+const last=c.portable.token;
+assert.equal(c.setOutGlassStock("stock:blank-dataplay"),false);
+c.portable.retire(last);
+c.loaded=last;
+c.portOnOutput.y=screen.height-8;
+assert.equal(c.eject(),true);
+assert.equal(c.portable.token,last);
+assert.equal(c.loaded,null);
+assert.equal(c.portable.pose.y+height,c.portOnOutput.y-12);
+
+const a=deck.indexOf("                function cartridgeFaceHit(");
+const b=deck.indexOf("                function canSetOutCartridge(",a);
+const projection={a:.89,b:.3,c:-.28,d:.74,x:13,y:-10};
+const hit={width:160,discCenterY:80,discProjection:projection,
+    cartridgeSize:()=>({width:33,height:25}),cartridgeShelfOffset:()=>25};
+vm.runInNewContext(deck.slice(a,b),hit);
+const project=(x,y)=>({x:80+projection.x+projection.a*x+projection.c*y,
+    y:80+projection.y+projection.b*x+projection.d*y});
+assert.equal(hit.cartridgeFaceHit("stock:blank-dataplay",project(15,36)),true);
+assert.equal(hit.cartridgeFaceHit("stock:blank-dataplay",project(32,36)),false);
+assert.match(deck,/return takeMenu\.cartridgeFaceHit\(takeMenu\.frontCartridge,start\)/);
+console.log("PX-7 last cartridge: exact stock/eject near edge; right-click follows visible tilted face");

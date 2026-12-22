@@ -88,12 +88,34 @@ Item {
         return false;
     }
     function canSetOutGlassStock(key) {
-        return glassStockAvailable(key) && ready && mechanismClear && transportIdle && !occupied
+        // Unloading visible stock isn't a feed, a capture or a playback
+        // command. The loose layer alone must be free, and a loaded
+        // cartridge must remain accessible to the original slot holder.
+        return glassStockAvailable(key) && !!output && !loaded && !portable.token
             && !portable.portableGrabActive;
     }
-    function setOutGlassStock(key) {
+    function setOutGlassStock(key, visibleExit) {
         if (!canSetOutGlassStock(key)) return false;
-        return key === "stock:blank-minidisc" ? issueBlank() : useDataPlayStock();
+        const mini=key==="stock:blank-minidisc";
+        const token=mini ? Disc.blank(pixelsPerMm) : Disc.blankDataPlay(pixelsPerMm);
+        const mouth=portOnOutput;
+        const normal=ready && mechanismClear && !pending ? exitPoint(token) : null;
+        if (normal && normal.y>=mouth.y+4) {
+            const origin=Qt.point(normal.x,mouth.y-token.height);
+            if (!portable.park(token,normal,origin,-1,0,mouth.y)) return false;
+        } else {
+            // The mouth may be covered or offscreen. Present the exact
+            // blank beside the visible module without interfering with it.
+            const anchor=visibleExit;
+            if (!anchor || ![anchor.x,anchor.y].every(Number.isFinite)
+                    || token.width>output.width || token.height>output.height) return false;
+            const at=Qt.point(Math.max(0,Math.min(output.width-token.width,anchor.x-token.width/2)),
+                Math.max(0,Math.min(output.height-token.height,anchor.y+12)));
+            if (!portable.park(token,at)) return false;
+        }
+        status=mini ? (encoderAvailable ? "SLIDE BLANK UP TO LOAD" : "ATRAC1 ENCODER UNAVAILABLE")
+            : "SLIDE BLANK DATAPLAY UP / NO AUDIO";
+        return true;
     }
     function canRecord() {
         return !formatBlocked && ready && mechanismClear && transportIdle && !!blank && !pending && encoderAvailable

@@ -18,7 +18,7 @@ const c={Disc,ready:true,mechanismClear:true,transportIdle:true,pending:null,loa
     stop:()=>{}, command(){throw new Error("Blank must not open audio or Optical imports");},
     Qt:{point:(x,y)=>({x,y})},
     portable:{token:null,parkedOutput:null,acceptsSeat:false,portableGrabActive:false,
-        park(token,p){ if (!token || this.token)return false; this.token=token;this.pose={...p,width:token.width,height:token.height};this.parkedOutput=screen;return true;},
+        park(token,p,origin,up,turns,cut){ if (!token || this.token)return false; this.token=token;this.pose={...p,width:token.width,height:token.height};this.parkedOutput=screen;this.departure={origin,cut};return true;},
         retire(token){if (this.token!==token)return false;this.token=null;return true;}}
 };
 Object.defineProperties(c,{
@@ -84,3 +84,27 @@ assert.equal(hit.cartridgeFaceHit("stock:blank-dataplay",project(15,36)),true);
 assert.equal(hit.cartridgeFaceHit("stock:blank-dataplay",project(32,36)),false);
 assert.match(deck,/return takeMenu\.cartridgeFaceHit\(takeMenu\.frontCartridge,start\)/);
 console.log("PX-7 last cartridge: exact stock/eject near edge; right-click follows visible tilted face");
+
+// With a usable mouth this really emerges from below the face, not a
+// teleport out of the glass. A covered mouth does not trap stock.
+c.portable.retire(last);
+c.portOnOutput.y=480;
+assert.equal(c.setOutGlassStock("stock:blank-dataplay",{x:327,y:480}),true);
+const out=c.portable.token;
+assert.equal(c.portable.departure.cut,480);
+assert.equal(c.portable.departure.origin.y+out.height,480);
+assert.equal(c.portable.pose.y,500);
+c.portable.retire(out);
+c.transportIdle=false;
+c.mechanismClear=false;
+c.pending={op:"play"};
+assert.equal(c.setOutGlassStock("stock:blank-dataplay",{x:327,y:480}),true);
+assert.equal(c.portable.token.id,"px7-stock:blank-dataplay");
+assert.equal(c.portable.departure.cut,undefined);
+assert.equal(c.setOutGlassStock("stock:blank-dataplay",{x:327,y:480}),false);
+c.portable.retire(c.portable.token);
+c.loaded=Disc.blank(c.pixelsPerMm);
+assert.equal(c.setOutGlassStock("stock:blank-dataplay",{x:327,y:480}),false);
+assert.equal(c.portable.token,null);
+assert.match(deck,/px7MiniDisc\.setOutGlassStock\(entry,deck\.recorderDiscExit\(moduleFace\)\)/);
+console.log("DataPlay glass stock exits from the socket, and does not inherit transport/feed guards or duplicate custody");

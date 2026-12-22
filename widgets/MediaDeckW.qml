@@ -11419,7 +11419,8 @@ PanelWindow {
                         && px7MiniDisc.canSetOutGlassStock(entry);
                 }
                 function setOutCartridge(entry) {
-                    return canSetOutCartridge(entry) && px7MiniDisc.setOutGlassStock(entry);
+                    return canSetOutCartridge(entry)
+                        && px7MiniDisc.setOutGlassStock(entry,deck.recorderDiscExit(moduleFace));
                 }
                 function exampleAt(entry) {
                     return typeof entry === "string" && entry.startsWith("stock:")

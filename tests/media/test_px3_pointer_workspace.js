@@ -1,0 +1,30 @@
+const fs=require("node:fs"), assert=require("node:assert/strict"), vm=require("node:vm");
+const path=require("node:path");
+const read=name=>fs.readFileSync(path.join(__dirname,"../../widgets",name),"utf8");
+const antenna=read("MediaDeckTrayWifiAntenna.qml");
+const deck=read("MediaDeckW.qml");
+const workspace=antenna.slice(antenna.indexOf("id: workspace"), antenna.indexOf("id: radioSwitch"));
+const layer=source=>source.match(/WlrLayershell.layer: WlrLayer\.(\w+)/)?.[1];
+assert.equal(layer(workspace),"Overlay");
+assert.equal(layer(deck),"Overlay");
+assert.match(workspace,/function overAssembly\(p\)/);
+assert.match(workspace,/socketPress = workspace.overSocket\(hand\)/);
+assert.match(workspace,/antenna\.toggleStatus\(\)/);
+assert.match(workspace,/gesture===1 && moved && antenna\.pointNearMouth/);
+assert.match(workspace,/gesture===3\) antenna\.aimElbow/);
+assert.match(workspace,/gesture===4 && preview>=0/);
+assert.match(workspace,/Qt\.MiddleButton\) antenna\.setShaftRaised\(false\)/);
+assert.match(workspace,/Qt\.RightButton\) antenna\.unplugAntenna\(\)/);
+assert.match(workspace,/onWheel: wheel =>/);
+assert.match(workspace,/mastForm\.height-mastForm\.headY/);
+assert.match(antenna,/workspaceGrip\.onHardware \|\| workspaceGrip\.pressed/);
+const hit=workspace.match(/function overSocket\(p\)\s*\{[^}]+\}/)[0];
+for(const scale of [.35,.66,1]) {
+    const x=734,y=412;
+    const socketHit={x:x+scale,y:y-5*scale,width:5*scale,height:10*scale};
+    const accepts=vm.runInNewContext("("+hit+")",{socketHit});
+    assert.equal(accepts({x:x+3*scale,y}),true);
+    assert.equal(accepts({x:x-scale,y}),false,"loose plug lane does not toggle status");
+    assert.equal(accepts({x:x+3*scale,y:y+6*scale}),false,"adjacent desktop remains click-through");
+}
+console.log("PASS antenna workspace overlay, exposed socket bounds and retained mast dispatch");

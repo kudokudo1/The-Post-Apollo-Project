@@ -3,7 +3,7 @@ const fs=require("node:fs"), vm=require("node:vm"), path=require("node:path");
 const widgets=path.resolve(__dirname,"../../widgets");
 const code=fs.readFileSync(path.join(widgets,"MediaDeckPx7OrbGeometry.js"),"utf8");
 const orb=vm.runInNewContext(code.replace(/^\.pragma library/,"")
-    +"\n({identity,reverseHome,rollMedia,mediaPlane,interpolate,point,viewFrame,viewVertex,viewPoint,shelfCamera,containsGlobePoint,skin,skinFinish,glassInkPoint,fitGlassInk,faceHome,microphonePose,outputPose,nearestFace,viewTwistDelta,advanceCapTwist});");
+    +"\n({identity,reverseHome,rollMedia,mediaPlane,interpolate,point,viewFrame,viewVertex,viewPoint,shelfCamera,containsGlobePoint,skin,skinFinish,glassInkPoint,fitGlassInk,faceHome,microphonePose,outputPose,nearestFace,viewTwistDelta,advanceCapTwist,nearestFaceDetent,multiply,axis});");
 const r=100,steps=180,dx=Math.PI*r/1.75/steps;
 for(const [axisX,axisY] of [[1,0],[0,1],[.6,.8]]) {
     let q=orb.identity(), prev=null;
@@ -173,3 +173,19 @@ assert.deepEqual(operations,[]);
 assert.equal(choose("choice"),true);
 assert.equal(ctx.recorderOutputDeviceId,"choice");
 assert.deepEqual(operations,["route","tape"]);
+
+for(const face of ["disc","tape","mic","output"]) {
+    const home=orb.faceHome(face);
+    for (const roll of [0,Math.PI/2,Math.PI,3*Math.PI/2]) {
+        const orientation=orb.multiply(orb.axis(0,0,1,roll),home);
+        const slightlyMoved=orb.rollMedia(orientation,.4,-.7,r);
+        const chosen=orb.nearestFaceDetent(slightlyMoved,face);
+        assert.ok(Math.abs(chosen.reduce((sum,k,i)=>sum+k*orientation[i],0))>.99999);
+        assert.equal(orb.nearestFace(chosen,"disc",true,true),face);
+    }
+}
+assert.match(deck,/readonly property bool orbShowing: orbPreviewEnabled && !lidRaised && glassSettled/);
+assert.match(deck,/orbGrabStart=orbGrab \? takeMenu.orbRotation : null/);
+assert.match(deck,/cassetteDropTarget \?\? null/);
+assert.match(body,/settledFace===faceName/);
+console.log("PX-7 closed glass stays mounted, exact roll detents preserve upside down and upright controls");

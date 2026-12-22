@@ -4,6 +4,7 @@ import "../components/Px9NumericEntry.js" as Px9Numeric
 import "MediaDeckOpticalDropGeometry.js" as OpticalDropGeometry
 import QtQuick
 import "MediaDeckConnectedRail.js" as ConnectedRail
+import "MediaDeckElevationLighting.js" as ElevationLighting
 import "MediaDeckInstrumentShape.js" as InstrumentShape
 import "ShelfMediaSlotPolicy.js" as ShelfTop
 import "../components/MediaDeckCelestialStar.js" as CelestialStar
@@ -4158,7 +4159,8 @@ PanelWindow {
             id: cast
             objectName: "mediaDeckContinuousCast"
             anchors.fill: parent
-            readonly property color ink: deck.housingMaterial.recess
+            readonly property color ink: Colors.dark
+            readonly property var lightProfile: ElevationLighting.profile(0, 0, false)
             // The cast moves with the deck. Use its stable local offset so
             // the surface translation cannot invalidate this expensive paint.
             readonly property rect frame: Qt.rect(castShadow.stableLeft, deckFrame.y,
@@ -4181,13 +4183,14 @@ PanelWindow {
                 const left = f.x, right = left + f.width, top = f.y, bottom = top + f.height;
                 const c = corner, rise = cornerRise;
                 const upperFeather = Math.min(12, Math.max(2, top - 1));
+                const peak = lightProfile.alpha / .58;
                 // x, y, contact alpha, feather radius. Clockwise from the top
                 // left shoulder; the right side is narrower, the base heavier.
                 const hull = [
-                    [left+c, top, .24, upperFeather], [right-c, top, .24, upperFeather],
-                    [right, top+rise, .39, 9], [right, bottom-c, .55, 9],
-                    [right-c, bottom, .67, castShadow.featherReach], [left+c, bottom, .71, castShadow.featherReach],
-                    [left, bottom-c, .61, 17], [left, top+rise, .43, 15]
+                    [left+c, top, .24*peak, upperFeather], [right-c, top, .24*peak, upperFeather],
+                    [right, top+rise, .39*peak, 9], [right, bottom-c, .55*peak, 9],
+                    [right-c, bottom, .67*peak, castShadow.featherReach], [left+c, bottom, .71*peak, castShadow.featherReach],
+                    [left, bottom-c, .61*peak, 17], [left, top+rise, .43*peak, 15]
                 ];
                 const edges = hull.map((a, i) => {
                     const b = hull[(i + 1) % hull.length];
@@ -6423,6 +6426,7 @@ PanelWindow {
         modulePanel: sideMixerReveal
         movingHost: deck.px6Detached ? px6NativeHost.item : null
         mixerRail: true
+        seamGap: deck.mixerRevealGap
         active: deck.sideMixerCanOpen || deck.px6Detached
     }
     DeckSideCast {
@@ -6430,6 +6434,7 @@ PanelWindow {
         modulePanel: rightSidePanel
         movingHost: deck.px7Detached ? px7NativeHost.item : null
         recorderRail: true
+        seamGap: deck.recorderRevealGap
         active: deck.rightSidePanelCanOpen || deck.px7Detached
     }
     component DeckSideCast: Loader {
@@ -6453,56 +6458,146 @@ PanelWindow {
         height: (carried ? movingHost.panelHeight : modulePanel.height) + topLift + 10
         clip: !carried && (recorderRail || mixerRail)
 
-        sourceComponent: Item {
-            Canvas {
-                objectName: "mediaDeckSideMixerCastInk"
-                anchors { top: parent.top; bottom: parent.bottom }
-                x: sideCast.mixerRail && !sideCast.carried ? sideCast.width - width : 0
-                width: sideCast.paintWidth
-                readonly property color ink: deck.housingMaterial.recess
-                onInkChanged: requestPaint()
-                onWidthChanged: requestPaint()
-                onHeightChanged: requestPaint()
-                onAvailableChanged: if (available) requestPaint()
-
-                NumberAnimation on opacity {
-                    from: 0; to: 1
-                    duration: 170
-                    easing.type: Easing.OutCubic
-                }
-
-                onPaint: {
-                    const ctx = getContext("2d");
-                    ctx.clearRect(0, 0, width, height);
-                    if (width <= 20 || height <= 20) return;
-                    const left = deck.sideMixerShadowLeft, right = width - left;
-                    for (let band = 4; band > 0; --band) {
-                        const x0 = left - band, x1 = right + band;
-                        const y0 = 4 - band, y1 = height - 4 + band;
-                        const cut = 10 + band * 0.4;
-                        ctx.beginPath();
-                        ctx.moveTo(x0 + cut, y0);
-                        ctx.lineTo(x1 - cut, y0);
-                        ctx.lineTo(x1, y0 + cut);
-                        ctx.lineTo(x1, y1 - cut);
-                        ctx.lineTo(x1 - cut, y1);
-                        ctx.lineTo(x0 + cut, y1);
-                        ctx.lineTo(x0, y1 - cut);
-                        ctx.lineTo(x0, y0 + cut);
-                        ctx.closePath();
-                        const falloff = ctx.createLinearGradient(0, y0, 0, y1);
-                        // Close contact shadow at the shoulder, without a wide halo.
-                        falloff.addColorStop(0, Qt.alpha(ink, .024 + (4-band)*.032));
-                        falloff.addColorStop(.025, Qt.alpha(ink, .085 + (4-band)*.055));
-                        falloff.addColorStop(.14, Qt.alpha(ink, .027));
-                        falloff.addColorStop(.68, Qt.alpha(ink, .05 + (4-band)*.026));
-                        falloff.addColorStop(1, Qt.alpha(ink, .085 + (4-band)*.065));
-                        ctx.fillStyle = falloff;
-                        ctx.fill();
-                    }
-                }
+        property real seamGap: 0
+        sourceComponent: MediaDeckElevationShadow {
+            objectName: "mediaDeckSideMixerCastInk"
+            ink: Colors.dark
+            elevation: ElevationLighting.elevation(sideCast.seamGap, sideCast.carried)
+            body: {
+                const left = sideCast.mixerRail && !sideCast.carried
+                    ? width - sideCast.paintWidth + deck.sideMixerShadowLeft
+                    : deck.sideMixerShadowLeft;
+                return Qt.rect(left, sideCast.topLift,
+                    sideCast.paintWidth - deck.sideMixerShadowLeft * 2,
+                    height - sideCast.topLift - 10);
             }
         }
+    }
+
+    // New casts reuse the passive sidecar layer and native shadow host.
+    // Never enlarge a Wayland surface or its input mask for paint.
+    component DeckModuleCast: MediaDeckElevationShadow {
+        required property Item seat
+        property var nativeOwner: null
+        property real deckBodyOffset: 0
+        property real moduleWidth: seat.width
+        property real moduleHeight: seat.height - deckBodyOffset
+        property real travel: 0
+        property bool lifted: false
+        readonly property int paintPad: 10
+        parent: nativeOwner?.shadowHost ?? dockedSidecarCasts
+        x: (nativeOwner?.leftBand ?? seat.x) - paintPad
+        y: (nativeOwner?.faceTop ?? (seat.y + deckBodyOffset)) - paintPad
+        width: (nativeOwner?.panelWidth ?? moduleWidth) + paintPad * 2
+        height: (nativeOwner?.panelHeight ?? moduleHeight) + paintPad * 2
+        body: Qt.rect(paintPad, paintPad, width - paintPad * 2, height - paintPad * 2)
+        ink: Colors.dark
+        elevation: ElevationLighting.elevation(travel, lifted || !!nativeOwner)
+        visible: seat.visible && width > paintPad * 2 && height > paintPad * 2
+    }
+    DeckModuleCast {
+        objectName: "mediaDeckPx1ElevationCast"
+        seat: keyboardPreview
+        nativeOwner: deck.px1NativeOwner
+        travel: Math.hypot(px1RailGrip.side, px1RailGrip.travel)
+        visible: deck.keyboardShowing
+    }
+    DeckModuleCast {
+        objectName: "mediaDeckPx2ElevationCast"
+        seat: px2Panel
+        nativeOwner: deck.px2NativeOwner
+        travel: Math.hypot(px2RailGrip.side, px2RailGrip.travel)
+        visible: deck.px2Showing
+    }
+    DeckModuleCast {
+        objectName: "mediaDeckPx3ElevationCast"
+        seat: contextTray
+        nativeOwner: deck.contextNativeOwner
+        travel: deck.contextTrayGuideGap
+        lifted: contextTray.z > deckFrame.z
+        visible: deck.contextTrayDetached || (contextTray.visible && contextTrayMotion.progress > 0)
+    }
+    DeckModuleCast {
+        objectName: "mediaDeckPx9ElevationCast"
+        seat: opticalReveal
+        nativeOwner: deck.opticalDetached ? opticalNativeHost.item : null
+        deckBodyOffset: deck.usbReceptacleHeight
+        travel: deck.opticalRevealGap
+        visible: deck.opticalDetached || (opticalReveal.visible && opticalMotion.progress > 0)
+    }
+
+    component DeckSeamShade: MediaDeckElevationShadow {
+        required property Item seat
+        property real apertureOffset: 0
+        property real travel: 0
+        property bool underDeck: true
+        occlusionOnly: true
+        ink: Colors.dark
+        x: seat.x
+        y: seat.y + apertureOffset
+        width: seat.width
+        height: seat.height - apertureOffset
+        // A stationary local viewport; none of these paintings enter input.
+        z: seat.z + .03
+        opacity: .72
+        body: {
+            // Only the actual projection of PX-0 can occlude this neighbor.
+            // A wide keyboard keeps the outboard keys beyond that projection lit.
+            if (occludedEdge === "top") {
+                const from = Math.max(0, deckFrame.x - x);
+                const to = Math.min(width, deckFrame.x + deckFrame.width - x);
+                return Qt.rect(from, 0, Math.max(0, to - from), height);
+            }
+            const from = Math.max(0, deckFrame.y - y);
+            const to = Math.min(height, deckFrame.y + deckFrame.height - y);
+            return Qt.rect(0, from, width, Math.max(0, to - from));
+        }
+        visible: seat.visible && underDeck && width > 0 && height > 0
+        receivesDeckShade: underDeck
+        elevation: ElevationLighting.elevation(travel, !underDeck)
+    }
+    DeckSeamShade {
+        seat: sideMixerReveal
+        gap: deck.mixerRevealGap
+        travel: gap
+        occludedEdge: "left"
+        underDeck: deck.menuOpen && !deck.px6Detached
+    }
+    DeckSeamShade {
+        seat: rightSidePanel
+        gap: deck.recorderRevealGap
+        travel: gap
+        occludedEdge: "right"
+        underDeck: deck.menuOpen && !deck.px7Detached
+    }
+    DeckSeamShade {
+        seat: opticalReveal
+        gap: deck.opticalRevealGap
+        travel: gap
+        apertureOffset: deck.usbReceptacleHeight
+        occludedEdge: "left"
+        underDeck: deck.menuOpen && !deck.opticalDetached
+    }
+    DeckSeamShade {
+        seat: contextTray
+        gap: deck.contextTrayGuideGap
+        travel: gap
+        occludedEdge: "right"
+        underDeck: deck.menuOpen && !deck.contextTrayDetached && contextTray.z < deckFrame.z
+    }
+    DeckSeamShade {
+        seat: keyboardPreview
+        gap: Math.max(0, keyboardPreview.y - deckFrame.y - deckFrame.height)
+        travel: Math.hypot(px1RailGrip.side, px1RailGrip.travel)
+        occludedEdge: "top"
+        underDeck: deck.menuOpen && deck.keyboardShowing && !deck.px1Detached
+    }
+    DeckSeamShade {
+        seat: px2Panel
+        gap: Math.max(0, px2Panel.y - deckFrame.y - deckFrame.height)
+        travel: Math.hypot(px2RailGrip.side, px2RailGrip.travel)
+        occludedEdge: "top"
+        underDeck: deck.menuOpen && deck.px2Showing && !deck.px2Detached
     }
 
     // Optical rails stay in the Hi-Fi under-face dock slot. The opener,
@@ -11500,7 +11595,8 @@ PanelWindow {
                     when: reelTakeScreen.active && moduleFace.showsTransport
                 }
                 readonly property Item topLidCap: mirrorLatch.visible ? mirrorLatch : menuHub
-                readonly property Item tapePlaylistTarget: selectedRackCassette
+                readonly property Item tapePlaylistTarget: orbShowing
+                    ? recorderMediaGlobe.item?.cassetteDropTarget ?? null : selectedRackCassette
                 readonly property bool topHardwareReady: lidRaised && glassSettled && !takeReel.presentationBusy
                     && !deck.px7TapeRackView
                 readonly property var visibleTopReceipt: {
@@ -11570,7 +11666,15 @@ PanelWindow {
                 Behavior on lidAngle {
                     NumberAnimation { duration: 245; easing.type: Easing.OutCubic }
                 }
-                onLidRaisedChanged: if (lidRaised) deck.px7TapeRackView=false
+                onLidRaisedChanged: if (lidRaised) {
+                    deck.px7TapeRackView=false;
+                    if (orbPreviewEnabled) {
+                        orbReturn.stop();
+                        orbRotation=Px7Orb.nearestFaceDetent(orbRotation,"disc");
+                        orbRestFace="disc";
+                        orbTargetFace="disc";
+                    }
+                }
                 onLidAngleChanged: {
                     takeAnnulus.requestPaint();
                     domeProfile.requestPaint();
@@ -11593,7 +11697,8 @@ PanelWindow {
                 property var orbRotation: Px7Orb.identity()
                 property var orbReturnFrom: Px7Orb.identity()
                 property var orbReturnTo: Px7Orb.identity()
-                property bool orbShowing: false
+                readonly property bool orbShowing: orbPreviewEnabled && !lidRaised && glassSettled
+                readonly property bool orbInMotion: orbReturn.running || domeTrackball.rolling
                 property string orbTargetFace: "disc"
                 property string orbRestFace: "disc"
                 property bool liftAfterOrbInput: false
@@ -11601,13 +11706,12 @@ PanelWindow {
                 readonly property bool orbOutputMode: orbRestFace==="output"
                 readonly property bool orbSettingsMode: orbMicMode || orbOutputMode
                 readonly property string orbMediaFace: deck.px7TapeRackView ? "tape" : "disc"
-                function targetOrbFace(face) {
-                    const livePose=orbShowing ? orbDisplayedRotation : Px7Orb.faceHome(orbMediaFace);
+                function targetOrbFace(face, keepRoll=false, exact=null) {
+                    const livePose=orbDisplayedRotation;
                     orbReturn.stop();
                     orbTargetFace=face;
                     orbReturnFrom=livePose;
-                    orbReturnTo=Px7Orb.faceHome(face);
-                    orbShowing=true;
+                    orbReturnTo=exact ?? (keepRoll ? Px7Orb.nearestFaceDetent(livePose,face) : Px7Orb.faceHome(face));
                     orbReturn.restart();
                 }
                 readonly property bool orbInputReady: deck.recorderOrbInputRequested
@@ -11647,7 +11751,6 @@ PanelWindow {
                         takeMenu.orbRestFace=takeMenu.orbTargetFace;
                         if (!takeMenu.orbSettingsMode)
                             deck.px7TapeRackView=takeMenu.orbRestFace==="tape";
-                        takeMenu.orbShowing=takeMenu.orbSettingsMode;
                         if (takeMenu.liftAfterOrbInput) {
                             takeMenu.liftAfterOrbInput=false;
                             takeMenu.toggleLidFromCap();
@@ -11853,7 +11956,7 @@ PanelWindow {
                 }
                 property real tapeRackAngle: 0
                 onTapeRackAngleChanged: glassSheet?.requestPaint()
-                readonly property bool tapeRackTurning: carrierRoll.running
+                readonly property bool tapeRackTurning: carrierRoll.running || (orbShowing && orbInMotion)
                 readonly property real carrierProjection: Math.max(.02,Math.abs(Math.cos(tapeRackAngle*Math.PI/180)))
                 function rollCarrier() {
                     if (orbSettingsMode) {
@@ -11862,7 +11965,8 @@ PanelWindow {
                     }
                     if (!glassSettled || lidRaised || closeStackPending || tapeReelBusy()
                             || sideRecorderCapture.capturedVoiceOGraphBlank) return;
-                    carrierRoll.start();
+                    if (orbShowing) targetOrbFace(deck.px7TapeRackView ? "disc" : "tape",true);
+                    else carrierRoll.start();
                 }
                 function tapeReelBusy() { return takeReel.presentationBusy || carrierRoll.running; }
                 SequentialAnimation {
@@ -12571,6 +12675,10 @@ PanelWindow {
                         sourceComponent: MediaDeckPx7MediaGlobe {
                             apertureRadius: takeReel.wellRadius
                             orientation: takeMenu.orbDisplayedRotation
+                            settledFace: takeMenu.orbInMotion ? "" : takeMenu.orbRestFace
+                            discAngle: takeMenu.lensAngle*180/Math.PI
+                            cassetteTargetReady: deck.px7TapeRackView && !takeMenu.orbInMotion && !takeMenu.orbSettingsMode
+                            cassetteTargetHover: !!deck.px7PlaylistHover
                             outputMenu: outputPickerGeometry
                             outputMounted: recorderMediaGlobe.enabled && takeMenu.orbOutputMode
                                 && !domeTrackball.rolling && !takeMenu.lidRaised
@@ -12621,7 +12729,8 @@ PanelWindow {
                     Item {
                         id: tapeRackAperture
                         anchors.fill: parent
-                        visible: deck.px7TapeRackView && !takeMenu.orbShowing
+                        visible: deck.px7TapeRackView && (!takeMenu.orbShowing
+                            || (!takeMenu.orbInMotion && !takeMenu.orbSettingsMode))
                         layer.enabled: visible
                         layer.effect: DomeEffects.MultiEffect {
                             maskEnabled: true
@@ -12661,7 +12770,7 @@ PanelWindow {
                             id: selectedRackCassette
                             objectName: "mediaDeckPx7RackSelectedCassette"
                             physicalCassette: tapeRack.selected
-                            visible: !!physicalCassette
+                            visible: !!physicalCassette && !takeMenu.orbShowing
                             transformOrigin: Item.TopLeft
                             x: (parent.width-width*scale)/2
                             y: parent.height*.185
@@ -12673,7 +12782,7 @@ PanelWindow {
                             // Selected cassette scales from its top-left, not its center.
                             x: selectedRackCassette.x-3
                             y: selectedRackCassette.y-3
-                            visible: !!deck.px7PlaylistHover
+                            visible: !!deck.px7PlaylistHover && !takeMenu.orbShowing
                             color: "transparent"
                             border.color: Colors.cyan
                             radius: 3
@@ -12682,6 +12791,7 @@ PanelWindow {
                             id: reverseCap
                             objectName: "mediaDeckPx7TapeCarrierCap"
                             anchors.fill: parent
+                            visible: !takeMenu.orbShowing
                             readonly property real phase: takeMenu.lensAngle
                             readonly property real rise: reelHubFeedback.hubFaceOffset
                             readonly property bool down: takeMenu.menuHubPressed
@@ -12817,7 +12927,8 @@ PanelWindow {
                     parent: hingedCover
                     anchors.fill: parent
                     z: 1
-                    enabled: (!takeMenu.orbShowing && !takeMenu.lidRaised && takeMenu.glassSettled
+                    enabled: ((!takeMenu.orbShowing || (!takeMenu.orbInMotion && !takeMenu.orbSettingsMode))
+                        && !takeMenu.lidRaised && takeMenu.glassSettled
                         && !takeMenu.closeStackPending && !takeMenu.tapeReelBusy()) || pressed
                     acceptedButtons: Qt.RightButton | Qt.MiddleButton
                     property point start
@@ -12877,6 +12988,8 @@ PanelWindow {
                     property point previous
                     property bool rolling: false
                     property bool orbGrab: false
+                    property var orbGrabStart: null
+                    property bool ownsRollGesture: false
                     function withinGlass(point) {
                         return Px7Orb.containsGlobePoint(point.x-width/2,point.y-height/2,
                             takeReel.wellRadius-.5);
@@ -12921,8 +13034,8 @@ PanelWindow {
                         }
                         orbGrab=takeMenu.orbPreviewEnabled && !takeMenu.lidRaised
                             && !takeMenu.tapeRackTurning;
-                        if (orbGrab) takeMenu.orbRotation=Px7Orb.faceHome(
-                            takeMenu.orbSettingsMode ? takeMenu.orbRestFace : takeMenu.orbMediaFace);
+                        orbGrabStart=orbGrab ? takeMenu.orbRotation : null;
+                        ownsRollGesture=true;
                         takeMenu.beginSurfaceGrab();
                         origin=previous=at;
                         rolling=false;
@@ -12935,21 +13048,27 @@ PanelWindow {
                         if (orbGrab) {
                             takeMenu.orbRotation=Px7Orb.rollMedia(takeMenu.orbRotation,
                                 at.x-previous.x,at.y-previous.y,takeReel.wellRadius);
-                            takeMenu.orbShowing=true;
                         } else takeMenu.rollSurface(previous,at);
                         previous=at;
                     }
                     function finishRoll(permitDetent) {
+                        if (!ownsRollGesture) return;
+                        ownsRollGesture=false;
                         const maySwitch=permitDetent && rolling;
-                        if (orbGrab && rolling) {
+                        const hadOrb=orbGrab, didRoll=rolling, startPose=orbGrabStart;
+                        // Starting the detent disables this MouseArea. Clear
+                        // the gesture before Qt can send a re-entrant cancel.
+                        orbGrab=false;
+                        rolling=false;
+                        orbGrabStart=null;
+                        if (hadOrb && didRoll) {
                             const allowed=maySwitch && !sideRecorderCapture.busy && !sideRecorderCapture.recording
                                 && !sideRecorderCapture.capturedVoiceOGraphBlank;
                             const here=takeMenu.orbSettingsMode ? takeMenu.orbRestFace : takeMenu.orbMediaFace;
                             takeMenu.targetOrbFace(allowed
-                                ? Px7Orb.nearestFace(takeMenu.orbRotation,here,true,true) : here);
-                        } else if (!orbGrab) takeMenu.settleSurface(maySwitch);
-                        orbGrab=false;
-                        rolling=false;
+                                ? Px7Orb.nearestFace(takeMenu.orbRotation,here,true,true) : here,
+                                true,allowed ? null : startPose);
+                        } else if (!hadOrb) takeMenu.settleSurface(maySwitch);
                     }
                     onReleased: finishRoll(true)
                     onCanceled: finishRoll(false)
@@ -13013,7 +13132,8 @@ PanelWindow {
                     id: frontDisc
                     objectName: "mediaDeckRecorderFrontDisc"
                     anchors.fill: parent
-                    enabled: !takeMenu.tapeRackTurning && !deck.px7TapeRackView && !takeMenu.lidRaised && takeMenu.glassSettled
+                    enabled: !takeMenu.tapeRackTurning && !takeMenu.orbSettingsMode
+                        && !deck.px7TapeRackView && !takeMenu.lidRaised && takeMenu.glassSettled
                         && !takeMenu.closeStackPending && !takeReel.presentationBusy && !deck.px7TopEmpty && !deck.px7TopSeat
                     hoverEnabled: true
                     preventStealing: true
@@ -13135,7 +13255,7 @@ PanelWindow {
                     objectName: "mediaDeckRecorderBackToReel"
                     parent: hingedCover
                     z: 2
-                    enabled: ((!takeMenu.orbShowing || (takeMenu.orbSettingsMode && !orbReturn.running && !domeTrackball.rolling))
+                    enabled: ((!takeMenu.orbShowing || !takeMenu.orbInMotion)
                         && !takeMenu.tapeRackTurning && !takeMenu.insideGlassFacesViewer && takeMenu.glassSettled
                         && !takeMenu.closeStackPending && !takeReel.presentationBusy) || pressed
                     width: takeMenu.width*.27

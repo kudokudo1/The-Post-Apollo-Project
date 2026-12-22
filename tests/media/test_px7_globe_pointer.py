@@ -16,6 +16,8 @@ source=(repo/"widgets/MediaDeckW.qml").read_text()
 a=source.index("                MouseArea {\n                    id: domeTrackball")
 b=source.index("                // Opening the lid",a)
 handler=source[a:b]
+target=source[source.index("                function targetOrbFace("):source.index("                readonly property bool orbInputReady:")]
+settle=source[source.index("                NumberAnimation {\n                    id: orbReturn"):source.index("                property var surfacePose: DomeTrackball.home()")]
 binding=re.search(r"readonly property bool recorderOrbFeature: (.+)",source).group(1)
 assert 'Quickshell.env("POST_APOLLO_PX7_ORB_PREVIEW")' in binding
 binding=binding.replace('Quickshell.env("POST_APOLLO_PX7_ORB_PREVIEW")','witness.previewValue')
@@ -29,10 +31,15 @@ import "file://REPO/widgets/MediaDeckPx7OrbGeometry.js" as Px7Orb
 import "file://REPO/components/Px7DomeTrackball.js" as DomeTrackball
 Rectangle { id: witness; color:"#100b13"; width:540; height:330
     property alias pose: takeMenu.orbRotation
+    readonly property bool visibleSphere: sphere.visible
     readonly property real discDepth: sphere.front.depth
     readonly property real tapeDepth: sphere.reverse.depth
     readonly property bool isBack: deck.px7TapeRackView
     property int clicks: 0
+    function tapeHitY() {
+        const hit=sphere.cassetteDropTarget;
+        return hit ? hit.mapToItem(witness,hit.width/2,hit.height/2).y : -1;
+    }
     property string previewValue: PREVIEW_VALUE
     readonly property bool orbEnabled: PRODUCTION_BINDING
     property int legacyRollSteps: 0
@@ -51,27 +58,24 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
         property string orbMediaFace:deck.px7TapeRackView ? "tape" : "disc"
         function rollSurface(previous, now) { ++witness.legacyRollSteps; }
         function settleSurface() {}
-        function targetOrbFace(face) {
-            orbRestFace=face;
-            if (!orbSettingsMode) deck.px7TapeRackView=face==="tape";
-            orbRotation=Px7Orb.faceHome(face);
-        }
+        TARGET
+        property string orbTargetFace:"disc"
+        property bool liftAfterOrbInput:false
+        readonly property var orbDisplayedRotation: orbReturn.running
+            ? Px7Orb.interpolate(orbReturnFrom,orbReturnTo,orbReturnProgress) : orbRotation
+        property real orbReturnProgress:1
         property bool lidRaised:false
         property bool glassSettled:true
         property bool closeStackPending:false
         property bool tapeRackTurning:false
-        property bool orbShowing:false
+        readonly property bool orbShowing: orbPreviewEnabled && !lidRaised && glassSettled
         property var orbRotation:Px7Orb.identity()
         property var orbReturnFrom:Px7Orb.identity()
         property var orbReturnTo:Px7Orb.identity()
         function beginSurfaceGrab() {}
         function tapeReelBusy() { return false; }
     }
-    QtObject {
-        id:orbReturn
-        property bool running:false
-
-    }
+    SETTLE
     QtObject { id:sideRecorderCapture; property bool busy:false; property bool recording:false
         property bool capturedVoiceOGraphBlank:false }
     QtObject { id:takeReel; property real wellRadius:116 }
@@ -82,7 +86,9 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
         Deck.MediaDeckPx7MediaGlobe {
             id:sphere
             anchors.fill:parent
-            apertureRadius:takeReel.wellRadius;orientation:takeMenu.orbRotation
+            visible: takeMenu.orbShowing
+            cassetteTargetReady: deck.px7TapeRackView
+            apertureRadius:takeReel.wellRadius;orientation:takeMenu.orbDisplayedRotation
             disc: ({diameter:147,artwork:"file://REPO/assets/media/wav-apollo-disc.svg"})
             backingDiscs: [
                 {diameter:189,artwork:"file://REPO/assets/media/data-cdr-blank.svg"},
@@ -100,12 +106,18 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
         QtObject { id:domeGestures; function radial(at) {return Math.hypot(at.x-144.5,at.y-144.5)} }
         HANDLER
     }
-}""".replace("REPO",str(repo)).replace("HANDLER",handler).replace("PRODUCTION_BINDING",binding).replace("PREVIEW_VALUE",json.dumps("0" if legacy else "")))
+}""".replace("REPO",str(repo)).replace("HANDLER",handler).replace("TARGET",target).replace("SETTLE",settle).replace("PRODUCTION_BINDING",binding).replace("PREVIEW_VALUE",json.dumps("0" if legacy else "")))
 v=QQuickView()
 v.setSource(QUrl.fromLocalFile(str(f)))
 assert not v.errors(),v.errors()
 v.show();QTest.qWait(150)
 root=v.rootObject()
+def wait_for_face(back):
+    for _ in range(35):
+        if root.property("isBack") == back and root.property("visibleSphere"):
+            return
+        QTest.qWait(25)
+    assert root.property("isBack") == back and root.property("visibleSphere")
 assert root.property("orbEnabled") is not legacy
 if legacy:
     QTest.mousePress(v,Qt.LeftButton,Qt.NoModifier,QPoint(165,118))
@@ -115,13 +127,30 @@ if legacy:
     assert root.property("discDepth")==1
     print("Explicit 0 preserves the old reel pointer path.")
     sys.exit(0)
+# The globe paints front at rest and begins the next drag without
+# rewriting an already upside-down pose.
+assert root.property("visibleSphere")
+root.setProperty("pose",[0.0,0.0,0.0,1.0])
+QTest.mousePress(v,Qt.LeftButton,Qt.NoModifier,QPoint(165,118))
+assert abs(root.property("pose")[3])>.999
+QTest.mouseRelease(v,Qt.LeftButton,Qt.NoModifier,QPoint(165,118))
+QTest.qWait(20)
+assert abs(root.property("pose")[3])>.999
+root.setProperty("pose",[1.0,0.0,0.0,0.0])
 # Drag across the entire projected circle, with the native front owner.
 QTest.mousePress(v,Qt.LeftButton,Qt.NoModifier,QPoint(165,118))
 for x in range(169,374,8):
     QTest.mouseMove(v,QPoint(x,118),3)
 assert root.property("tapeDepth")>.98,root.property("tapeDepth")
 QTest.mouseRelease(v,Qt.LeftButton,Qt.NoModifier,QPoint(373,118))
-assert root.property("isBack")
+wait_for_face(True)
+flip_center=root.tapeHitY()
+rolled=root.property("pose")
+root.setProperty("pose",[0.0,1.0,0.0,0.0])
+QTest.qWait(32)
+normal_center=root.tapeHitY()
+assert 120 < normal_center < 162 and abs(normal_center-flip_center)>35,(normal_center,flip_center)
+root.setProperty("pose",rolled)
 # Click an actual tape-list hit: the higher-z trackball must pass through.
 QTest.mouseClick(v,Qt.LeftButton,Qt.NoModifier,QPoint(260,187))
 assert root.property("clicks")==1,root.property("clicks")
@@ -145,7 +174,7 @@ for x in range(221,423,8):
         assert not outside,outside[:8]
 assert max(values)>.98 and min(values)<-.9,values
 QTest.mouseRelease(v,Qt.LeftButton,Qt.NoModifier,QPoint(421,110))
-assert not root.property("isBack")
+wait_for_face(False)
 errors=[m for m in msgs if any(x in m for x in ("TypeError","ReferenceError","Unable to assign","not available"))]
 assert not errors,errors
 print("Exact QML trackball: continuous front and reverse holds, rack click preserved, painted frames clipped to the fixed circle.")

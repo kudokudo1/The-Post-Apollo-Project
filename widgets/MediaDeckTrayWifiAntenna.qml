@@ -19,11 +19,13 @@ Item {
     readonly property var desktopRow: desktopGear?.parkedAntenna ?? null
     readonly property bool desktopParked: !!desktopRow
     property bool desktopReleased: false
-    // A loose antenna picked up beside an independent detached panel
-    // remains usable, without borrowing the dock's mounted hit mask.
+    readonly property bool socketWorkspaceReady: !!workScreen && !!workMouth
+        && attachedToHiFi && visible && controlsReady
+    // An ejected or resumed antenna keeps its output and input even if
+    // the mounted socket workspace tucks, moves, or leaves that output.
     readonly property bool desktopMastWork: desktopReleased && !antennaSeated && !desktopParked
         && !!looseScreen && desktopGear?.workOn(looseScreen) === true
-        && (!visible || looseScreen !== workScreen || (!attachedToHiFi && controlsReady))
+        && (!socketWorkspaceReady || looseScreen !== workScreen)
     readonly property bool workspaceInputReady: desktopParked || desktopMastWork || controlsReady
     readonly property var parkedOutput: desktopRow
         ? Quickshell.screens.find(screen=>screen.name===desktopRow.output) ?? null : null
@@ -183,9 +185,10 @@ Item {
     }
     function unplugAntenna() {
         if (!controlsReady || !antennaSeated || collarLocked) return false;
-        if (workspaceArt) {
+        if (socketWorkspaceReady) {
             looseScreen = workScreen;
             looseNose = parkOnOutput(workMouth.x - 16 * pocket.scale, workMouth.y);
+            desktopReleased = true;
         }
         antennaSeated = false;
         closeStatus();

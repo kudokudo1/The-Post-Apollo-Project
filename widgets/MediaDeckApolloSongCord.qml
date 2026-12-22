@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 import "MediaDeckCordGeometry.js" as Cord
+import "MediaDeckElevationLighting.js" as Lighting
 import "MediaDeckCordOutputProjection.js" as OutputProjection
 import "MediaDeckCordNativeFrame.js" as NativeFrame
 
@@ -328,6 +329,23 @@ PanelWindow {
             heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
         }
     }
+    // A held RJ45 guide needs to be in front of the socket's panel, not
+    // behind its entire housing. Move only paint; keep the grab here.
+    readonly property bool overlayInsertionPreview: layoutConnector === "ethernet"
+        && !desktopParked && cordsVisible && !!sourceScreen
+        && !!captured?.pulled && captured.presentedHeadFrame?.insertionPreview === true
+    MediaDeckCordOutputPreview {
+        id: ethernetInsertionPreview
+        sourceOutput: lead.sourceScreen
+        targetOutput: lead.sourceScreen
+        sameOutputHeadOverlay: true
+        held: lead.overlayInsertionPreview ? lead.captured : null
+        route: null  // One welded cable is still painted by the grab owner.
+        art: lead.plugArt
+        connectorScale: lead.scaleFactor
+        cordsVisible: lead.cordsVisible
+        heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
+    }
     property Item captured: null
     property bool cordsVisible: true
     property bool desktopParked: false
@@ -360,6 +378,8 @@ PanelWindow {
     focusable: false
     color: "transparent"
     // Let the compositor put true fullscreen above cord paint and input.
+    // Match the compositor's existing work tier without changing its order.
+    readonly property bool higherWorkPaint: !desktopParked && desktopWorkLayer && !a.hasClaim && !b.hasClaim
     WlrLayershell.layer: desktopParked ? WlrLayer.Bottom
         : desktopWorkLayer && !a.hasClaim && !b.hasClaim ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -409,7 +429,8 @@ PanelWindow {
         return Cord.sharedLay(aEnd,bEnd,tension,paintLayLength(aEnd,bEnd),
             outputWidth,outputHeight,freeSlackSide,
             known(aEnd) && known(bEnd)
-            && (a.hasClaim && !a.pulled) !== (b.hasClaim && !b.pulled));
+            && (a.hasClaim && !a.pulled) !== (b.hasClaim && !b.pulled),
+            a.hasClaim && !a.pulled ? 1 : b.hasClaim && !b.pulled ? -1 : 0);
     }
     function rebuildPaintRoute() {
         // Sample each art frame once, and build the rope from those same
@@ -489,10 +510,12 @@ PanelWindow {
         cordRubberEdge: lead.rubberEdge
         cordRubberLight: lead.rubberLight
         cordRoundJacket: lead.rubberRoundJacket
+        castUnderShadow: true
+        shadowElevation: Lighting.elevation(0, lead.higherWorkPaint)
         cordsVisible: lead.cordsVisible
         z: -1
         readonly property var rope: lead.nativeWeld?.rest ?? lead.selectorPaintRoute
-        readonly property var crop: Cord.bounds(rope, 5)
+        readonly property var crop: Cord.bounds(rope, 9)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(rope,x,y)
         startScale: lead.presentedFrame?.first.scale ?? lead.scaleFactor; endScale: startScale
@@ -1112,8 +1135,10 @@ PanelWindow {
                 cordRubberEdge: lead.rubberEdge
                 cordRubberLight: lead.rubberLight
                 cordRoundJacket: lead.rubberRoundJacket
+                castUnderShadow: true
+                shadowElevation: Lighting.elevation(0, lead.higherWorkPaint)
                 readonly property var rope: lead.nativeWeld?.local ?? null
-                readonly property var crop: Cord.bounds(rope, 5)
+                readonly property var crop: Cord.bounds(rope, 9)
                 readonly property var worldJoint: plug.isFirst ? rope?.a : rope?.b
                 readonly property var frame: plug.nativeHeadFrame
                 readonly property real dx: frame && worldJoint
@@ -1134,7 +1159,8 @@ PanelWindow {
         }
         MediaDeckApolloSongHead {
             id: cordArt
-            visible: !mountedArt.visible
+            visible: !mountedArt.visible && !(lead.overlayInsertionPreview
+                && lead.captured === plug && ethernetInsertionPreview.visible && ethernetInsertionPreview.headInFrame)
             readonly property var endpoint: plug
             frame: plug.presentedHeadFrame
             localOrigin: Qt.point(plug.x, plug.y)

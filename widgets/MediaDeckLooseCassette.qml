@@ -274,6 +274,14 @@ PanelWindow {
             height: (window.upwardDepartureCut>=0
                 ? Math.max(0,Math.min(article.height,window.upwardDepartureCut-article.y)) : article.height)-lowerInset
             clip:window.departureClipped
+            MediaDeckLooseMediaShadow {
+                width: article.width
+                height: article.height
+                y: -parent.lowerInset
+                round: false
+                visible: !!window.token && !window.payloadArtwork
+                elevation: window.transferring || grip.dragged || cassetteDepart.running ? .55 : 0
+            }
             Item {
                 x: (article.width-width)/2
                 // Keep the immutable receipt in its canonical orientation;

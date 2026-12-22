@@ -122,15 +122,18 @@ PanelWindow {
         transferring = false;
         poseReleased(commit);
     }
-    function park(payload, at, from = null, upwardCut = -1) {
+    function park(payload, at, from = null, upwardCut = -1, turns = 0) {
         if (token || !output || !receiptValid(payload) || ![at.x,at.y].every(Number.isFinite)
-                || at.x < 0 || at.y < 0 || at.x+payload.width > output.width
-                || at.y+payload.height > output.height) return false;
+                || ![0,1,3].includes(turns) || (turns && !wheelRotationEnabled)) return false;
+        const w=turns ? payload.height : payload.width, h=turns ? payload.width : payload.height;
+        if (at.x<0 || at.y<0 || at.x+w>output.width || at.y+h>output.height
+                || (turns && from && (from.x<0 || from.y<0 || from.x+w>output.width || from.y+h>output.height)))
+            return false;
         cassetteDepart.stop();
         upwardDepartureCut = Number.isFinite(upwardCut) && upwardCut>=0 && from ? upwardCut : -1;
         parkedOutput = output;
         position = at;
-        quarterTurns = 0;
+        quarterTurns = turns;
         token = payload;
         if (from) {
             departureFrom = from;

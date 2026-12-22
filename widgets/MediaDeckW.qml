@@ -4875,7 +4875,9 @@ PanelWindow {
             && p.y+opticalSourceCartridge.height+7+height<=screen.height;
     }
     function stageOpticalCartridge(packet) {
-        if (!packet?.media || !opticalCanStageCartridge(packet.media.width,packet.media.height)) return false;
+        if (!packet?.media || (packet.kind === "tape" && ![1,3].includes(packet.feedTurns))
+                || !opticalCanStageCartridge(opticalSourceCartridge.feedWidth(packet),
+                                             opticalSourceCartridge.feedHeight(packet))) return false;
         if (packet.kind==="tape" && (opticalCassetteMagazine.length>=opticalCassetteLimit
                 || opticalCassetteMagazine.some(t=>t.media.id===packet.media.id || t.media.folder===packet.media.folder))) return false;
         opticalCartridgeStaged=Object.freeze(packet);
@@ -4992,9 +4994,12 @@ PanelWindow {
             if (!ejectedTakeDisc.returnCartridge(exact,opticalDiscPileMouth())) return false;
         } else if (exact.kind==="tape") {
             const tape=exact.media;
-            const from=Qt.point(out.x-tape.width/2, staged ? mouth.y+opticalSourceCartridge.height-tape.height*.22 : mouth.y-tape.height+5);
+            const turn=opticalSourceCartridge.feedTurns(exact);
+            const w=opticalSourceCartridge.feedWidth(exact);
+            const from=Qt.point(out.x-w/2, turn ? out.y-7
+                : staged ? mouth.y+opticalSourceCartridge.height-tape.height*.22 : mouth.y-tape.height+5);
             const to=Qt.point(from.x,out.y);
-            if (!px7LooseTape.park(tape,to,from)) return false;
+            if (!px7LooseTape.park(tape,to,from,-1,turn)) return false;
         } else if (exact.kind==="dataplay") {
             if (!px7MiniDisc.returnOptical(exact.media,mouth,out.y,staged ? mouth.y+opticalSourceCartridge.height-exact.media.height*.22 : undefined)) return false;
         } else return false;
@@ -6879,13 +6884,15 @@ PanelWindow {
     function cassetteBayTarget(which, object) {
         if (which==="OPTICAL") {
             const mouth=opticalCartridgeMouth();
-            if (!mouth || opticalCartridgeCdHover || !PhysicalCassette.valid(object)
-                    || px7LooseTape.parkedOutput!==screen || !opticalCanStageCartridge(object.width,object.height)
+            const turn=px7LooseTape.token === object ? px7LooseTape.quarterTurns : 0;
+            if (!mouth || ![1,3].includes(turn) || opticalCartridgeCdHover || !PhysicalCassette.valid(object)
+                    || px7LooseTape.parkedOutput!==screen || !opticalCanStageCartridge(object.height,object.width)
                     || opticalCassetteMagazine.length>=opticalCassetteLimit
                     || opticalCassetteMagazine.some(t=>t.media.id===object.id || t.media.folder===object.folder))
                 return null;
-            return {which,rect:Qt.rect(mouth.x-object.width/2,mouth.y,object.width,object.height),epoch:""};
+            return {which,turn,rect:Qt.rect(mouth.x-object.height/2,mouth.y,object.height,object.width),epoch:""};
         }
+        if (px7LooseTape.turned) return null;
         const bay = which === "A" ? loadedMp3Cassette.item : tapeB.bay;
         if (!PhysicalCassette.valid(object) || !menuOpen || px7LooseTape.parkedOutput !== screen
                 || !bay?.visible || !bay.lidOpen || bay.lidAngle < 105
@@ -6949,7 +6956,7 @@ PanelWindow {
             && Math.abs(pose.y-target.rect.y) <= Math.max(10,target.rect.height*.26);
     }
     function sameCassetteBayPose(a,b) {
-        return a && b && a.which === b.which && a.epoch === b.epoch && a.route === b.route
+        return a && b && a.which === b.which && a.turn === b.turn && a.epoch === b.epoch && a.route === b.route
             && Math.abs(a.rect.x-b.rect.x) <= 2 && Math.abs(a.rect.y-b.rect.y) <= 2
             && Math.abs(a.rect.width-b.rect.width) <= 1 && Math.abs(a.rect.height-b.rect.height) <= 1;
     }
@@ -7009,7 +7016,8 @@ PanelWindow {
             return;
         }
         const placed = target.which === "B" ? tapeB.seatPhysicalCassette(exact.object)
-            : target.which === "OPTICAL" ? stageOpticalCartridge({kind:"tape",media:exact.object,label:exact.object.label,folderIdentity:exact.folderIdentity}) : true;
+            : target.which === "OPTICAL" ? stageOpticalCartridge({kind:"tape",media:exact.object,feedTurns:target.turn,
+                label:exact.object.label,folderIdentity:exact.folderIdentity}) : true;
         if (placed) {
             if (target.which === "A") {
                 physicalTapeA = exact.object;
@@ -7609,6 +7617,7 @@ PanelWindow {
     function projectPx7LooseTape() {
         const object = px7LooseTape.token;
         if (px7LooseTape.turned) {
+            if (px7LooseTape.sideways && projectHiFiLooseTape(object)) return;
             bayCassettePreview = null;
             px7LooseTape.acceptsSeat = px7LooseTape.mountedProjection = false;
             px7Cassette.projectionAtMouth = px7Cassette.projectionActive = false;
@@ -7640,7 +7649,11 @@ PanelWindow {
     }
     function finishPx7LooseTape(commit) {
         const object = px7LooseTape.token;
-        if (px7LooseTape.turned) return;
+        if (px7LooseTape.turned) {
+            if (commit && object && px7LooseTape.sideways && beginHiFiCassetteSeat(object)) return;
+            retireCassettePreview();
+            return;
+        }
         if (px7MagazineStage?.fromLoose && px7MagazineStage.object===object) return;
         if (shelfMediaPortOwner?.offerTopTape(px7LooseTape,commit?object:null,true)) return;
         if (commit && object && beginHiFiCassetteSeat(object)) return;
@@ -13735,11 +13748,14 @@ PanelWindow {
         y: opticalReveal.y+opticalHousing.y+opticalHousing.height-chassisInset
         sideClearance: deck.recorderMouthSideClearance
         bedHeight: px7CassetteMouth.bedHeight
-        // Preserve the disc aperture, but give the shared rail room for
-        // the same cassette face that PX-7 accepts. Never resize a receipt.
+        // The current full disc sets the nominal throat; wider existing
+        // physical receipts on this output and fed pieces retain their fit.
         width: Math.max(0,Math.min(opticalHousing.width-20,Math.max(
-            138,deck.physicalDiscFullDiameter+8,
-            deck.recorderCassetteMouthWidth+2*sideClearance)))
+            32,deck.physicalDiscFullDiameter,
+            ejectedTakeDisc.parkedOutput === deck.screen && deck.opticalCartridgeCdLabel(ejectedTakeDisc.disc)
+                ? ejectedTakeDisc.disc.diameter : 0,
+            px7LooseTape.parkedOutput === deck.screen ? px7LooseTape.token?.height ?? 0 : 0,
+            feedWidth(packet),feedWidth(stagedPacket)) + 2*sideClearance))
         z: 3
         visible: deck.opticalCartridgeReady
         packet: deck.opticalCartridgeDisplayed

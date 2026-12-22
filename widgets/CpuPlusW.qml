@@ -983,6 +983,30 @@ PanelWindow {
         z: 3
     }
 
+    // Physical observer jack only. Signals will own any real network path.
+    readonly property var ethernetPatchPort: {
+        const output = cpuPlusWindow.screen;
+        const local = cpuEthernetJack.mapToItem(cpuPlusWindow.contentItem,
+            cpuEthernetJack.seatPoint.x,cpuEthernetJack.seatPoint.y);
+        const point = Qt.point((output?.width ?? 0) - cpuPlusWindow.margins.right - cpuPlusWindow.width + local.x,
+            cpuPlusWindow.margins.top + cpuPlusWindow.rcaTopReservation + local.y);
+        return {id:"cpu-plus:ethernet",connector:"ethernet",screen:output,point,angle:-90,
+            visible:cpuEthernetJack.visible && !!output && point.x>=0 && point.y>=0
+                && point.x<output.width && point.y<output.height};
+    }
+    MediaDeckEthernetSocket {
+        id: cpuEthernetJack
+        objectName: "cpuPlusEthernetObserverSocket"
+        portScale: .8
+        // Same right rail as RCA, a little below it, inside the existing gutter.
+        x: cpuRcaBank.wall - width/2
+        y: cpuRcaBank.y + cpuRcaBank.height + 9
+        rotation: -90
+        visible: cpuRcaBank.visible && y + height <= background.y + background.height
+        z: 3
+        Accessible.name: "CPU++ Ethernet observer socket (physical patch only)"
+    }
+
     readonly property rect audioPatchFace: menuOpen && screen
         ? Qt.rect(screen.width - chassisRightMargin - width + background.x,
                   -3 + background.y, background.width, background.height)

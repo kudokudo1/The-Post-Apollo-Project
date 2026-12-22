@@ -639,7 +639,15 @@ PanelWindow {
     }
 
     readonly property int rcaRightGutter: Math.max(8,50 - chassisRightMargin)
-    readonly property var rcaPatchPorts: weatherRcaIn.patchPorts.concat(weatherRcaOut.patchPorts)
+    readonly property var rcaPatchPorts: weatherRcaIn.patchPorts.concat(weatherRcaOut.patchPorts.map(port=>{
+        if (port.connector!=="rca:left" && port.connector!=="rca:right") return port;
+        // Video remains a distinct product. Only an already playing,
+        // proven Weather-owned radio stream may feed the RCA audio pair.
+        const proof=weatherPatchProvenRequest;
+        if (!proof || proof!==weatherPatchProofRequest) return port;
+        const [peer,,serial]=JSON.parse(proof);
+        return Object.assign({},port,{audioSourceSerial:serial,audioSourcePeer:peer});
+    }))
     DeckHardware.MediaDeckExternalRcaBank {
         id: weatherRcaIn
         hostId: "weather:in"

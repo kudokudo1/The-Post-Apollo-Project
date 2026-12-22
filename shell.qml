@@ -2037,6 +2037,12 @@ PanelWindow {
             && !Pipewire.nodes.values.some(node => node?.isStream === true)
             && !deck?.deckOutLeaseOwner?.socket && !deck?.empressCableKeepsSelection
     }
+    Binding {
+        target: sharedMediaDock.systemMonitorDeck
+        property: "desktopGearWorkspace"
+        when: !!target
+        value: apolloSongGear
+    }
     ApolloSongCordLayouts {
         id: apolloSongLayouts
         gearWorkspace: apolloSongGear
@@ -2321,6 +2327,13 @@ PanelWindow {
             property: "externalUsbCPorts"
             when: !!target
             value: externalUsbCLeads.ports
+        }
+        Binding {
+            target: externalUsbCLeads.deck
+            property: "externalEthernetPorts"
+            when: !!target
+            value: [externalUsbCLeads.modulePort(cpuPlusWindow.ethernetPatchPort,shellRoot.screen,
+                shellRoot.widgetLauncherFace(cpuButton,shellRoot,false))].filter(port=>!!port)
         }
         function rcaOwner(window, launcher) {
             return (window?.rcaPatchPorts ?? []).map(port =>

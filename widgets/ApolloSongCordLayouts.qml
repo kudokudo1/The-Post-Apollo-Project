@@ -52,6 +52,9 @@ Scope {
 
     function applyPreview() {
         if (loading || !preview) return false;
+        // Named/default layouts must not pull explicit desktop gear back in.
+        preview=Object.assign({},preview,{cords:preview.cords
+            .filter(cord=>!gearWorkspace?.ownsDesktop?.(cord.id))});
         try {
             const roster = Inventory.planRoster(preview, screens);
             if (roster) {
@@ -95,11 +98,12 @@ Scope {
         repeat: true
         onTriggered: {
             if (layouts.startupCancelled || !layouts.startupCandidate) { stop(); return; }
-            const target = {visualOnly:true, cords:layouts.startupCandidate.cords.map(c => Object.assign({},c,{
+            const target = {visualOnly:true, cords:layouts.startupCandidate.cords
+                .filter(c=>!layouts.gearWorkspace?.ownsDesktop?.(c.id)).map(c => Object.assign({},c,{
                 ends:c.ends.map(e => Object.assign({},e,{status:"ready"}))
             }))};
             try {
-                if (layouts.gearWorkspace?.units?.length)
+                if (layouts.gearWorkspace?.activeGearPlaced)
                     throw Error("Gear was already placed");
                 const roster=Inventory.planRoster(target,layouts.screens);
                 if (!roster) {

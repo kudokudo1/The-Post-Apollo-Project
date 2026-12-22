@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import "../components"
 import "MediaDeckHdmiGeometry.js" as HdmiGeometry
 
 // HDMI cable-end artwork for previews only. No input handler or socket claim.
@@ -28,14 +29,14 @@ Item {
             y: art.gripEnd - 1.824 * art.width / 33
             height: art.height - y
             ShapePath {
-                strokeColor: "#584227"
+                strokeColor: "#46515e"
                 strokeWidth: Math.max(.6, art.width * .023)
                 fillGradient: LinearGradient {
                     x1: 0; y1: 0; x2: contact.width; y2: contact.height
-                    GradientStop { position: 0; color: "#806037" }
-                    GradientStop { position: .44; color: "#fff0ad" }
-                    GradientStop { position: .70; color: "#c19753" }
-                    GradientStop { position: 1; color: "#674725" }
+                    GradientStop { position: 0; color: "#687381" }
+                    GradientStop { position: .44; color: "#e8eaf0" }
+                    GradientStop { position: .70; color: "#aeb9c7" }
+                    GradientStop { position: 1; color: "#56616f" }
                 }
                 startX: 0; startY: 0
                 PathLine { x: contact.width; y: 0 }
@@ -58,6 +59,7 @@ Item {
     // either the USB-C contact or the USB-C cord policy.
     MediaDeckUsbCPlugHousing {
         objectName: "hdmiMoldedHousing"
+        moldingInk: Colors.omnitrix
         anchors.fill: parent
         // Seat by moving the fixed head into the opening, not by growing
         // the molded housing to replace the hidden metal nose.

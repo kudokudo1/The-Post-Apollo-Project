@@ -6,6 +6,21 @@ MediaDeckApolloSongCord {
     id: ethernet
     required property var registry
     readonly property string connectorKind: "ethernet"
+    property var previousEthernetBank: null
+    readonly property string fittedEthernetEnds: endpointA?.hasClaim && endpointB?.hasClaim
+        && !endpointA.pulled && !endpointB.pulled
+        ? JSON.stringify([endpointA.socketKey,endpointB.socketKey,firstId,secondId]) : ""
+    function publishEthernetFittings() {
+        if (previousEthernetBank !== registry) previousEthernetBank?.publishEthernetPair(cordId,ethernet,null,null);
+        previousEthernetBank=registry;
+        const path=fittedEthernetEnds ? JSON.parse(fittedEthernetEnds) : null;
+        registry?.publishEthernetPair(cordId,ethernet,
+            path ? {socket:path[0],head:path[2]} : null, path ? {socket:path[1],head:path[3]} : null);
+    }
+    onFittedEthernetEndsChanged: publishEthernetFittings()
+    onRegistryChanged: publishEthernetFittings()
+    Component.onCompleted: publishEthernetFittings()
+    Component.onDestruction: previousEthernetBank?.publishEthernetPair(cordId,ethernet,null,null)
     layoutConnector: connectorKind
     layoutCatalogued: false
     policyRows: (registry?.rows ?? []).filter(row => row.kind === connectorKind)
@@ -30,6 +45,7 @@ MediaDeckApolloSongCord {
     portPolicy: ({
         row: key => ethernet.contact(ethernet.policyRows.find(row => row.key === key)),
         firstOpen: key => ethernet.policyRows.find(row => row.visible && row.key === key) ?? null,
+        retreated: head => null,
         reserve: (key,head) => ethernet.registry?.reserveStock(key,head,ethernet.connectorKind),
         owns: (key,head) => ethernet.registry?.claims?.[key] === head,
         seated: (key,head) => ethernet.contact(ethernet.registry?.seated(key,ethernet.connectorKind,head)),

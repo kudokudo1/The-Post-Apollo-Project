@@ -3,6 +3,41 @@ import "MediaDeckTypedCordPolicy.js" as Policy
 
 QtObject {
     id: bank
+    // Physical custody only. An exact lead with two fitted ends supplies
+    // structural evidence for a future route owner, not network authority.
+    property var ethernetCables: ({})
+    property int ethernetReceiptSerial: 0
+    function publishEthernetPair(id,token,first,last) {
+        if (!id || !token) return;
+        const previous=ethernetCables[id];
+        if (previous && previous.token!==token) return;
+        if (!first || !last) {
+            if (!previous) return;
+            const next=Object.assign({},ethernetCables);
+            delete next[id];
+            ethernetCables=next;
+            return;
+        }
+        if (previous?.first.socket===first.socket && previous?.first.head===first.head
+                && previous?.last.socket===last.socket && previous?.last.head===last.head) return;
+        ethernetCables=Object.assign({},ethernetCables,{
+            [id]:Object.freeze({token,generation:++ethernetReceiptSerial,
+                first:Object.freeze({socket:first.socket,head:first.head}),
+                last:Object.freeze({socket:last.socket,head:last.head})})});
+    }
+    readonly property var committedEthernetPairs: {
+        const result=[];
+        for (const [id,pair] of Object.entries(ethernetCables)) {
+            const a=pair.first,b=pair.last;
+            if (!a.head || !b.head || a.head===b.head || a.socket===b.socket
+                    || activeHead===a.head || activeHead===b.head) continue;
+            const first=seated(a.socket,"ethernet",a.head);
+            const last=seated(b.socket,"ethernet",b.head);
+            if (first?.accepting===false || last?.accepting===false || !first || !last) continue;
+            result.push(Object.freeze({id,generation:pair.generation,first:a,last:b}));
+        }
+        return Object.freeze(result);
+    }
     // Physical HDMI signal proof is independent of USB file-transfer tickets.
     property var hdmiCables: ({})
     function publishHdmiPair(id, token, first, last) {
@@ -24,12 +59,18 @@ QtObject {
         for (const pair of Object.values(hdmiCables)) {
             const source = pair.first.socket === "optical:hdmi" ? pair.first : pair.last;
             const target = source === pair.first ? pair.last : pair.first;
-            if (source.socket !== "optical:hdmi" || target.socket !== "tray:hdmi"
+            const bottomInput=target.socket === "tray:hdmi";
+            const topInput=target.socket === "tray:hdmi-top";
+            if (source.socket !== "optical:hdmi" || (!bottomInput && !topInput)
                     || !source.head || !target.head || source.head === target.head
                     || activeHead === source.head || activeHead === target.head) continue;
             const tx = seated(source.socket,"hdmi",source.head);
             const rx = seated(target.socket,"hdmi",target.head);
-            if (tx?.role === "out" && rx?.role === "in" && rx.accepting !== false) found++;
+            // The shared lead's direction guard already committed the fixed
+            // PX-9 OUT. A neutral top fitting on the same two-ended lead is
+            // therefore receiving; a top explicitly observed as OUT may not.
+            if (tx?.role === "out" && !!rx && rx.accepting !== false
+                    && (rx.role === "in" || (topInput && rx.role === ""))) found++;
         }
         return found === 1;
     }
@@ -65,10 +106,10 @@ QtObject {
     }
     // This is only seat evidence. It cannot select an app, start audio,
     // change an output, or authorize an arbitrary patch across the deck.
-    readonly property var empressOpticalRcaChannels: {
+    function opticalRcaChannels(prefix) {
         const result={};
         for (const channel of ["left","right"]) {
-            const kind="rca:"+channel, source="app-control:empress-out:"+kind, target="optical:"+kind;
+            const kind="rca:"+channel, source=prefix+kind, target="optical:"+kind;
             const valid=[];
             for (const [id,pair] of Object.entries(compositeCables)) {
                 const tx=pair.first.socket===source ? pair.first : pair.last;
@@ -81,6 +122,21 @@ QtObject {
             if (valid.length===1) result[channel]=valid[0];
         }
         return result;
+    }
+    readonly property var empressOpticalRcaChannels: opticalRcaChannels("app-control:empress-out:")
+    readonly property var weatherOpticalRcaChannels: opticalRcaChannels("weather:out:")
+    readonly property var opticalRcaAudioProgram: {
+        const empress=empressOpticalRcaChannels, weather=weatherOpticalRcaChannels;
+        const seats=Object.values(weather);
+        // Never make an automatic priority choice or combine unrelated sources.
+        if (!seats.length) return {kind:"empress",pairs:empress,serial:"",peer:""};
+        if (Object.keys(empress).length) return null;
+        const receipts=seats.map(seat=>rows.find(row=>row.key===seat.source));
+        const serial=receipts[0]?.audioSourceSerial || "";
+        const peer=receipts[0]?.audioSourcePeer || "";
+        if (!serial || !peer || !receipts.every(row=>row?.audioSourceSerial===serial
+                && row?.audioSourcePeer===peer)) return null;
+        return {kind:"weather",pairs:weather,serial,peer};
     }
     property var dataCables: ({})
     property int dataSequence: 0

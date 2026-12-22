@@ -10,6 +10,12 @@ Item {
     property bool contacting: false
     property bool showMetalNose: true
     property bool waistedGrip: false
+    // Optional molded-material hue. Keep USB-C defaults, contacts and
+    // pressed/hover meanings independent of the selected connector material.
+    property color moldingInk: "transparent"
+    function moldedTone(fallback, value) {
+        return moldingInk.a > 0 ? Qt.rgba(moldingInk.r*value,moldingInk.g*value,moldingInk.b*value,1) : fallback;
+    }
     property real shoulderOverride: -1
     property real freeFaceOverride: -1
     readonly property real shoulder: shoulderOverride >= 0 ? shoulderOverride : height * .33
@@ -46,13 +52,13 @@ Item {
         Shape {
             anchors.fill: parent
             ShapePath {
-                strokeColor: "#16051F"
+                strokeColor: art.moldedTone("#16051F",.18)
                 strokeWidth: .65 * art.scaleFactor
                 fillGradient: LinearGradient {
                     x1: 0; x2: 0; y1: 0; y2: relief.height
-                    GradientStop { position: 0; color: "#16051F" }
-                    GradientStop { position: .42; color: "#30153E" }
-                    GradientStop { position: 1; color: "#472B56" }
+                    GradientStop { position: 0; color: art.moldedTone("#16051F",.21) }
+                    GradientStop { position: .42; color: art.moldedTone("#30153E",.43) }
+                    GradientStop { position: 1; color: art.moldedTone("#472B56",.64) }
                 }
                 startX: (relief.width-relief.mouthWidth)/2
                 startY: .65 * art.scaleFactor
@@ -75,8 +81,8 @@ Item {
                 width: relief.mouthWidth*.74 + (relief.width-relief.mouthWidth)*index*.17
                 height: 1.5 * art.scaleFactor
                 y: parent.height * (.18 + index * .16)
-                Rectangle { width: parent.width; height: parent.height * .58; color: "#16051F"; radius: height / 2 }
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: parent.height * .42; color: "#6B5474"; opacity: .58; radius: height / 2 }
+                Rectangle { width: parent.width; height: parent.height * .58; color: art.moldedTone("#16051F",.18); radius: height / 2 }
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: parent.height * .42; color: art.moldedTone("#6B5474",.88); opacity: .58; radius: height / 2 }
             }
         }
     }
@@ -87,12 +93,12 @@ Item {
         width: art.width
         height: art.face - y
         radius: 2.8 * art.scaleFactor
-        border.color: art.pressed ? Colors.magenta : art.hovered ? Colors.orange : "#16051F"
+        border.color: art.pressed ? Colors.magenta : art.hovered ? Colors.orange : art.moldedTone("#16051F",.18)
         gradient: Gradient {
-            GradientStop { position: 0; color: "#16051F" }
-            GradientStop { position: .28; color: "#30153E" }
-            GradientStop { position: .77; color: "#472B56" }
-            GradientStop { position: 1; color: "#16051F" }
+            GradientStop { position: 0; color: art.moldedTone("#16051F",.21) }
+            GradientStop { position: .28; color: art.moldedTone("#30153E",.63) }
+            GradientStop { position: .77; color: art.moldedTone("#472B56",.89) }
+            GradientStop { position: 1; color: art.moldedTone("#16051F",.38) }
         }
         Rectangle {
             x: parent.width * .13
@@ -100,7 +106,7 @@ Item {
             width: Math.max(.55, art.scaleFactor * .7)
             height: parent.height * .61
             radius: width / 2
-            color: "#79637F"
+            color: art.moldedTone("#79637F",.9)
             opacity: .62
         }
         Rectangle {
@@ -109,7 +115,7 @@ Item {
             width: parent.width * .68
             height: Math.max(.55, art.scaleFactor * .7)
             radius: height / 2
-            color: "#79637F"
+            color: art.moldedTone("#79637F",.9)
             opacity: .62
         }
     }
@@ -122,15 +128,15 @@ Item {
         Shape {
             anchors.fill: parent
             ShapePath {
-                strokeColor: art.pressed ? Colors.magenta : art.hovered ? Colors.orange : "#16051f"
+                strokeColor: art.pressed ? Colors.magenta : art.hovered ? Colors.orange : art.moldedTone("#16051f",.18)
                 strokeWidth: .75 * art.scaleFactor
                 joinStyle: ShapePath.RoundJoin
                 fillGradient: LinearGradient {
                     x1: 0; y1: 0; x2: 0; y2: waist.height
-                    GradientStop { position: 0; color: "#16051F" }
-                    GradientStop { position: .28; color: "#30153E" }
-                    GradientStop { position: .77; color: "#472B56" }
-                    GradientStop { position: 1; color: "#16051F" }
+                    GradientStop { position: 0; color: art.moldedTone("#16051F",.21) }
+                    GradientStop { position: .28; color: art.moldedTone("#30153E",.63) }
+                    GradientStop { position: .77; color: art.moldedTone("#472B56",.89) }
+                    GradientStop { position: 1; color: art.moldedTone("#16051F",.38) }
                 }
                 startX: waist.width*.18; startY: 0
                 PathLine { x: waist.width*.82; y: 0 }
@@ -164,9 +170,9 @@ Item {
                 width: Math.max(.75, art.scaleFactor * 1.25)
                 height: waist.height * .27
                 radius: width / 2
-                color: "#7c6385"
+                color: art.moldedTone("#7c6385",1)
                 border.width: width * .23
-                border.color: "#30153e"
+                border.color: art.moldedTone("#30153e",.45)
             }
         }
     }

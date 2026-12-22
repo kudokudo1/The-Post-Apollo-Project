@@ -342,8 +342,9 @@ test("one fixed lead takes up visual slack during a backward side or bottom pull
     assert.ok(context.returnLayLength(a,p(740,841),available)<35);
     assert.equal(context.returnLayLength(a,p(1120,860),available),available);
     const source=fs.readFileSync(path.join(__dirname,"../../widgets/MediaDeckApolloSongCord.qml"),"utf8");
-    assert.match(source,/fixedA !== fixedB && a.paintHead && b.paintHead/);
-    assert.match(source,/\? Cord.returnLayLength\(first\?\.point, second\?\.point, shownLeadLength\) : shownLeadLength/);
+    assert.match(source,/fixedA !== fixedB, a.paintHead && b.paintHead/);
+    assert.match(source,/Cord.visibleLeadLength\(first\?\.point, second\?\.point, shownLeadLength/);
+    assert.equal(context.visibleLeadLength(a,p(740,841),available,true,true,1),context.returnLayLength(a,p(740,841),available));
     assert.match(source,/if \(commitDrop && dragLeadLength > .1\) lead.retainedLeadLength = dragLeadLength/);
 });
 

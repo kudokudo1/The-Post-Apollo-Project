@@ -13959,83 +13959,6 @@ PanelWindow {
     }
 
     MouseArea {
-        id: sideMixerKey
-        objectName: "mediaDeckSideMixerKey"
-        parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
-        x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
-            : deck.contextTraySwitchEdge - deck.sideKeyOverhang
-        y: deck.contextSwitchY(1)
-        width: deck.sideKeyOverhang + 4
-        height: deck.contextSwitchCapHeight
-        z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
-        containmentMask: Item { width: deck.sideKeyOverhang; height: sideMixerKey.height }
-        visible: deck.menuOpen && deck.sideKeyOverhang > 0 && deck.contextSwitchRailFits
-        enabled: visible && deck.sideMixerCanOpen
-        activeFocusOnTab: enabled
-        hoverEnabled: enabled
-        acceptedButtons: Qt.LeftButton | (deck.pxNativeDetachAvailable ? Qt.RightButton : Qt.NoButton)
-        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        readonly property bool capInset: pressed || deck.sideMixerOpen
-        Accessible.role: Accessible.Button
-        Accessible.checkable: true
-        Accessible.checked: deck.sideMixerOpen
-        Accessible.name: deck.sideMixerOpen ? "Close Hi-Fi mixer panel" : "Open Hi-Fi mixer panel"
-        Accessible.onPressAction: if (enabled) deck.toggleSideMixer()
-        Keys.onReturnPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleSideMixer() }
-        Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleSideMixer() }
-        Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleSideMixer() }
-        onClicked: mouse => {
-            if (mouse.button === Qt.RightButton) deck.toggleNativeSidecarDetach(false);
-            else deck.toggleSideMixer();
-        }
-
-        SidecarOpenerCap {
-            objectName: "mediaDeckSideMixerKeyCap"
-            opener: sideMixerKey
-            faceId: "mediaDeckPx6SideKey"
-            overhang: deck.sideKeyOverhang
-            latched: deck.sideMixerOpen
-        }
-    }
-
-    MouseArea {
-        id: receiverBayKey
-        objectName: "mediaDeckReceiverBayKey"
-        parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
-        x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
-            : deck.contextTraySwitchEdge - deck.sideKeyOverhang
-        y: deck.contextSwitchY(2)
-        width: deck.sideKeyOverhang + 4
-        height: deck.contextSwitchCapHeight
-        z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
-        containmentMask: Item { width: deck.sideKeyOverhang; height: receiverBayKey.height }
-        visible: deck.menuOpen && deck.sideKeyOverhang > 0 && deck.contextSwitchRailFits
-        enabled: visible && deck.receiverPreferredHeight > 0
-        activeFocusOnTab: enabled
-        hoverEnabled: enabled
-        acceptedButtons: Qt.LeftButton
-        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        readonly property bool capInset: pressed || deck.receiverBayOpen
-        Accessible.role: Accessible.Button
-        Accessible.checkable: true
-        Accessible.checked: deck.receiverBayOpen
-        Accessible.name: deck.receiverBayOpen ? "Close Hi-Fi receiver bay" : "Open Hi-Fi receiver bay"
-        Accessible.onPressAction: if (enabled) deck.toggleReceiverBay()
-        Keys.onReturnPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
-        Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
-        Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
-        onClicked: deck.toggleReceiverBay()
-
-        SidecarOpenerCap {
-            objectName: "mediaDeckReceiverBayKeyCap"
-            opener: receiverBayKey
-            faceId: "mediaDeckReceiverBayKey"
-            overhang: deck.sideKeyOverhang
-            latched: deck.receiverBayOpen
-        }
-    }
-
-    MouseArea {
         id: rightSidePanelKey
         objectName: "mediaDeckRightPanelKey"
         parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
@@ -14072,6 +13995,83 @@ PanelWindow {
             faceId: "mediaDeckPx7SideKey"
             overhang: deck.sideKeyOverhang
             latched: deck.rightSidePanelOpen
+        }
+    }
+
+    MouseArea {
+        id: receiverBayKey
+        objectName: "mediaDeckReceiverBayKey"
+        parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
+        x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
+            : deck.contextTraySwitchEdge - deck.sideKeyOverhang
+        y: deck.contextSwitchY(1)
+        width: deck.sideKeyOverhang + 4
+        height: deck.contextSwitchCapHeight
+        z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
+        containmentMask: Item { width: deck.sideKeyOverhang; height: receiverBayKey.height }
+        visible: deck.menuOpen && deck.sideKeyOverhang > 0 && deck.contextSwitchRailFits
+        enabled: visible && deck.receiverPreferredHeight > 0
+        activeFocusOnTab: enabled
+        hoverEnabled: enabled
+        acceptedButtons: Qt.LeftButton
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        readonly property bool capInset: pressed || deck.receiverBayOpen
+        Accessible.role: Accessible.Button
+        Accessible.checkable: true
+        Accessible.checked: deck.receiverBayOpen
+        Accessible.name: deck.receiverBayOpen ? "Close Hi-Fi receiver bay" : "Open Hi-Fi receiver bay"
+        Accessible.onPressAction: if (enabled) deck.toggleReceiverBay()
+        Keys.onReturnPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
+        Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
+        Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
+        onClicked: deck.toggleReceiverBay()
+
+        SidecarOpenerCap {
+            objectName: "mediaDeckReceiverBayKeyCap"
+            opener: receiverBayKey
+            faceId: "mediaDeckReceiverBayKey"
+            overhang: deck.sideKeyOverhang
+            latched: deck.receiverBayOpen
+        }
+    }
+
+    MouseArea {
+        id: sideMixerKey
+        objectName: "mediaDeckSideMixerKey"
+        parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
+        x: deck.contextNativeOwner ? deck.contextNativeOwner.leftBand - deck.sideKeyOverhang
+            : deck.contextTraySwitchEdge - deck.sideKeyOverhang
+        y: deck.contextSwitchY(2)
+        width: deck.sideKeyOverhang + 4
+        height: deck.contextSwitchCapHeight
+        z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
+        containmentMask: Item { width: deck.sideKeyOverhang; height: sideMixerKey.height }
+        visible: deck.menuOpen && deck.sideKeyOverhang > 0 && deck.contextSwitchRailFits
+        enabled: visible && deck.sideMixerCanOpen
+        activeFocusOnTab: enabled
+        hoverEnabled: enabled
+        acceptedButtons: Qt.LeftButton | (deck.pxNativeDetachAvailable ? Qt.RightButton : Qt.NoButton)
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        readonly property bool capInset: pressed || deck.sideMixerOpen
+        Accessible.role: Accessible.Button
+        Accessible.checkable: true
+        Accessible.checked: deck.sideMixerOpen
+        Accessible.name: deck.sideMixerOpen ? "Close Hi-Fi mixer panel" : "Open Hi-Fi mixer panel"
+        Accessible.onPressAction: if (enabled) deck.toggleSideMixer()
+        Keys.onReturnPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleSideMixer() }
+        Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleSideMixer() }
+        Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleSideMixer() }
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton) deck.toggleNativeSidecarDetach(false);
+            else deck.toggleSideMixer();
+        }
+
+        SidecarOpenerCap {
+            objectName: "mediaDeckSideMixerKeyCap"
+            opener: sideMixerKey
+            faceId: "mediaDeckPx6SideKey"
+            overhang: deck.sideKeyOverhang
+            latched: deck.sideMixerOpen
         }
     }
 

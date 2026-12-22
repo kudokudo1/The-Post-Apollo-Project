@@ -48,4 +48,22 @@ const finish=read("MediaDeckPx3AntennaHardware.qml");
 for (const tint of ["#16051F","#30153E","#472B56"]) {
     assert.ok(finish.match(/const gripBand[\s\S]+?ctx\.fillStyle = gripBand/)[0].includes(tint));
 }
+// Actual fitted draw transform, independent of the fixed gesture datum.
+const paint=antenna.match(/function mountedPaintNose\([^]+?\n    \}/)[0];
+const draw=vm.runInNewContext("("+paint+")",{
+    seatedInsertionX:.85,seatedTrimY:.70,Qt:{point:(x,y)=>({x,y})}
+});
+for(const scale of [.35,.66,1,1.8]) {
+    const mouth={x:100,y:200}, moved=draw(mouth,true,scale);
+    assert.ok(Math.abs(moved.x-mouth.x-.85*scale)<1e-9);
+    assert.ok(Math.abs(moved.y-mouth.y-.70*scale)<1e-9);
+    assert.equal(draw(mouth,false,scale),mouth);
+    // Chrome y=51.54..60.46 remains inside the socket's 50.7..61.3 rim.
+    assert.ok(moved.y+(51.54-56)*scale>=mouth.y+(50.7-56)*scale);
+    assert.ok(moved.y+(60.46-56)*scale<=mouth.y+(61.3-56)*scale);
+    // Chrome enters the actual dark inner wall instead of touching x=34.
+    assert.ok(moved.x>=mouth.x+.45*scale && moved.x<=mouth.x+1.53*scale);
+}
+assert.match(workspace,/mountedPaintNose\(nose,antenna.antennaSeated \|\| dockPreview,artScale\)/);
+assert.match(antenna,/workspace.paintNose.y-radioSwitch.mouth.y\*scale/);
 console.log("PASS antenna workspace overlay, exposed socket bounds and retained mast dispatch");

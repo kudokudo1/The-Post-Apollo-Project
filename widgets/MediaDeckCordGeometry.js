@@ -140,8 +140,21 @@ function followLooseEnd(start, pullStart, pull, budget, scale) {
 
 // Keep slack on ordinary unplug. A sustained pull through the old reach
 // pays out continuously; reversing the hand never reels the cord back in.
-function extendUnderPull(initial, current, reach) {
-    const beyond = reach-initial;
+function outputLeadLimit(width,height,scale) {
+    return Math.hypot(Math.max(0,width),Math.max(0,height)) + 24 * Math.max(0,scale);
+}
+
+function pickupLeadLength(retained,a,b,width,height,scale) {
+    const limit=outputLeadLimit(width,height,scale);
+    if (Number.isFinite(retained) && retained > 0) return Math.min(limit,retained);
+    if (!a || !b) return 0;
+    const span=Math.hypot(b.x-a.x,b.y-a.y);
+    return Number.isFinite(span) ? Math.min(limit,span + Math.min(9*scale,span*.12)) : 0;
+}
+
+function extendUnderPull(initial, current, reach, limit=Infinity) {
+    if (!Number.isFinite(reach)) return current;
+    const beyond = Math.min(reach,limit)-initial;
     return beyond>8 ? Math.max(current,initial+beyond*smoothUnit((beyond-8)/16)) : current;
 }
 
@@ -153,6 +166,15 @@ function returnLayLength(a, b, available) {
     const reach = Math.hypot(b.x-a.x,b.y-a.y);
     if (!Number.isFinite(reach) || reach >= available) return available;
     return Math.min(available, reach + Math.max(3, reach * .25));
+}
+
+function visibleLeadLength(a,b,available,oneSeat,bothVisible,scale) {
+    if (!bothVisible || !(available > 0) || !a || !b) return available;
+    if (oneSeat) return returnLayLength(a,b,available);
+    // Close loose necks can still have an S or loop. Keep excess off the
+    // display rather than opening a viewport-long bight on pickup/release.
+    const span=Math.hypot(b.x-a.x,b.y-a.y);
+    return Number.isFinite(span) ? Math.min(available, span*2.2 + 48*scale) : available;
 }
 
 // Re-drape the same slack between the unmodified outlets. Preserve both

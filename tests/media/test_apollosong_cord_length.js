@@ -171,6 +171,27 @@ test("an asymmetric outlet sweeps broadly while positive slack stays fixed", () 
 });
 
 
+test("a lifted occupied head and repeated stationary pulls do not inflate the paid-out cord", () => {
+    const a=p(320,310), b=p(360,310);
+    let retained=760;
+    const oneSeat = () => ctx.visibleLeadLength(a,b,retained,true,true,1);
+    assert.equal(oneSeat(), 50);
+    const baseline=ctx.pickupLeadLength(0,a,b,1366,980,1);
+    for(let i=0;i<80;i++) {
+        const pickup=ctx.pickupLeadLength(retained,a,b,1366,980,1);
+        retained=ctx.extendUnderPull(pickup,pickup,40,ctx.outputLeadLimit(1366,980,1));
+        assert.equal(retained,760);
+        assert.equal(oneSeat(),50);
+        assert.equal(ctx.pickupLeadLength(0,a,b,1366,980,1),baseline);
+    }
+    assert.equal(ctx.visibleLeadLength(a,b,retained,false,true,1),136);
+    const max=ctx.outputLeadLimit(640,480,1);
+    const budget=ctx.pickupLeadLength(0,a,b,640,480,1);
+    assert.equal(ctx.extendUnderPull(budget,budget,1e12,max),max);
+    assert.equal(ctx.extendUnderPull(budget,budget,Infinity,max),budget);
+});
+
+
 test("retained lay survives a near-taut reversal without a mid-line jump", () => {
     const a=p(1100,900), span=650, length=680;
     let last;

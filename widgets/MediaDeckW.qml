@@ -3653,7 +3653,8 @@ PanelWindow {
         RecorderRockerMask { lower: true }
         Region {
             x: px7CassetteMouth.x; y: px7CassetteMouth.y
-            width: px7CassetteMouth.visible && (deck.px7MouthCanFeed || deck.px7MouthCanEject) ? px7CassetteMouth.width : 0
+            width: deck.recorderControlsReady && !deck.px7Detached
+                && px7CassetteMouth.visible && (deck.px7MouthCanFeed || deck.px7MouthCanEject) ? px7CassetteMouth.width : 0
             height: px7CassetteMouth.height
             intersection: Intersection.Combine
         }
@@ -7815,32 +7816,47 @@ PanelWindow {
         muted:deck.recorderMixerMuted
     }
 
-    // The cassette is sandwiched between the lower loading bed and
-    // the upper rail. Only the rail crosses in front of its painted face.
+    // Clip just the docked mouth planes at Hi-Fi's left edge. Keep the
+    // bed and rail on opposite sides of the cassette in both real hosts.
+    component RecorderMouthPlane: Item {
+        parent: px7Cassette.parent
+        width: Math.max(0, deckFrame.x)
+        height: deck.height
+        clip: !deck.px7NativeHardware
+    }
+    RecorderMouthPlane {
+        id: recorderMouthBed
+        z: px7Cassette.z - .05
+    }
+    RecorderMouthPlane {
+        id: recorderMouthRail
+        z: 1.2
+    }
     MediaDeckCartridgeMouth {
         id: px7CassetteMouth
         objectName: "mediaDeckPx7CassetteMouth"
-        visible: deck.recorderControlsReady && !deck.px7Detached && deck.recorderCassetteMouthWidth > 0
+        parent: recorderMouthRail
+        visible: deck.recorderCassetteMouthWidth > 0 && (deck.px7Detached
+            ? !!deck.px7NativeHardware : deck.menuOpen && deck.recorderSurfaceReserved)
         x: px7Cassette.x - deck.recorderMouthSideClearance
         y: px7Cassette.y - 5
         width: deck.recorderCassetteMouthWidth + 2 * deck.recorderMouthSideClearance
-        bedParent: px7CassetteMouth.parent
+        bedParent: recorderMouthBed
         bedName: "mediaDeckPx7CassetteLoadingBed"
         bedHeight: Math.max(5, Math.min(9, px7Cassette.looseGap + 1))
-        bedZ: px7Cassette.z - .05
+        bedZ: 0
         sideClearance: deck.recorderMouthSideClearance
-        z: 1.2
         preview: px7Cassette.snapPreview || px7Cassette.projectionAtMouth || !!deck.px7MagazineStage
         actionReceipt: deck.px7MouthActionReceipt
         insertButton: deck.px7MagazineStage ? Qt.LeftButton : Qt.MiddleButton
-        insertEnabled: deck.px7MouthCanFeed
-        ejectEnabled: deck.px7MouthCanEject
+        insertEnabled: deck.recorderControlsReady && !deck.px7Detached && deck.px7MouthCanFeed
+        ejectEnabled: deck.recorderControlsReady && !deck.px7Detached && deck.px7MouthCanEject
         actionLabel: insertEnabled ? "Feed PX-7 folder cassette" : "Eject cassette from PX-7"
         onActionRequested: (exact,button) => deck.finishPx7MouthAction(exact,button)
     }
 
     Text {
-        visible: px7CassetteMouth.visible && !!deck.px7MouthNotice
+        visible: deck.recorderControlsReady && !deck.px7Detached && px7CassetteMouth.visible && !!deck.px7MouthNotice
         x: px7CassetteMouth.x; y: px7CassetteMouth.y-29
         width: Math.max(px7CassetteMouth.width,speakerModuleWidth+px7CassetteMouth.width)
         height: 28; z: px7CassetteMouth.z+.1

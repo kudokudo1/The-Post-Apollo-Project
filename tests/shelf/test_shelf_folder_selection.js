@@ -21,8 +21,15 @@ function get(source,name) {
     do{const ch=source[j++];if(ch==="{")depth++;if(ch==="}")depth--;}while(depth);
     return source.slice(a,j);
 }
-for(const name of ["selectRow","openFolder","folderDetailText"]) vm.runInContext(get(src,name),c);
-assert.equal(c.selectRow(folder,true,15),true);
+for(const name of ["listedRow","selectRow","openFolder","folderDetailText"]) vm.runInContext(get(src,name),c);
+const modelDataCopy={...folder};
+assert.equal(c.selectRow(modelDataCopy,true),false);
+assert.equal(c.listedRow(0,modelDataCopy.path,modelDataCopy.kind),folder);
+assert.equal(c.listedRow(1,modelDataCopy.path,modelDataCopy.kind),null);
+assert.equal(c.selectRow(c.listedRow(0,modelDataCopy.path,modelDataCopy.kind),true),true);
+assert.match(src,/onRightClicked: root.selectRow\(currentRow\(\)\)/);
+assert.match(src,/onLeftClicked: root.selectRow\(currentRow\(\),true\)/);
+assert.match(src,/onLeftDoubleClicked: root.openFolder\(currentRow\(\),true\)/);
 assert.equal(c.selectedEntry,folder);
 assert.deepEqual(moved,[]);
 assert.equal(c.openFolder(other,true,15),false);

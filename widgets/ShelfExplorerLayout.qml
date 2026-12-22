@@ -153,6 +153,12 @@ Item {
         compactPane = "explorer";
         return fileProvider.enterDirectory({isDir:true,path:path});
     }
+    // QML item-model delegates receive a value copy of a JS row. Resolve
+    // it back to the current listing, while rejecting a recycled index.
+    function listedRow(index, path, kind) {
+        const row = rows[index];
+        return row && row.path === path && row.kind === kind ? row : null;
+    }
     function selectRow(row, armFolder=false) {
         if (scanning || !row || !rows.includes(row) || row.isParent) return false;
         const folder=row.kind==="d" && row.isDir;
@@ -722,17 +728,20 @@ Item {
                                 objectName: (root.filesView ? "shelfFile_" : "shelfMedia_") + index
                                 accentColor: Colors.cyan
                                 idleFillColor: root.screenColor
-                                selected: root.selectedEntry === modelData
+                                function currentRow() {
+                                    return root.listedRow(index,modelData.path,modelData.kind);
+                                }
+                                selected: !!root.selectedEntry && root.selectedEntry === currentRow()
                                 contentGlowEnabled: false
                                 softGlowEnabled: false
                                 wideGlowEnabled: false
                                 acceptedButtons: root.filesView ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
                                 leftDoubleClickEnabled: modelData.kind==="d" && modelData.isDir && !modelData.isParent
-                                onRightClicked: root.selectRow(modelData)
+                                onRightClicked: root.selectRow(currentRow())
                                 Accessible.name: (modelData.isDir ? "Select folder. Double-click to open: "
                                     : root.filesView ? "Inspect file " : "Inspect media ") + modelData.name
-                                onLeftClicked: root.selectRow(modelData,true)
-                                onLeftDoubleClicked: root.openFolder(modelData,true)
+                                onLeftClicked: root.selectRow(currentRow(),true)
+                                onLeftDoubleClicked: root.openFolder(currentRow(),true)
                                 // The ActionButton owns its MouseArea's wheel event:
                                 // forward it rather than swallowing a wheel over a tile.
                                 onWheel: event => { root.folderClick=null; listingRail.handleWheel(event); }

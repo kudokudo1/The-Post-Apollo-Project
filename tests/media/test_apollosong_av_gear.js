@@ -16,7 +16,7 @@ for (const property of Object.keys(studio))
 const spawn = vm.runInNewContext("(" + spawnSource.trim() + ")", scope);
 const screen = {width:1366,height:980,name:"isolated"};
 const newKinds = ["hdmi","rca:right","rca:video","rca:left"];
-const oldTypes = ["usb-c","speaker","microphone","analog","analog-mode"];
+const oldTypes = ["usb-c","speaker","microphone","analog","analog-mode","usb-c-storage"];
 for (const [index, type] of [...oldTypes, ...newKinds].entries()) {
     assert.ok(spawn(type, screen, null), type);
     const unit = studio.units[index];
@@ -64,4 +64,14 @@ assert.equal(new Set(studio.units.map(x=>x.position.x+","+x.position.y)).size,12
 assert.ok(spawn("usb-c",{name:"second",width:360,height:340},null),"separate output retains capacity");
 studio.layoutRosterBusy=true;
 assert.equal(spawn("hdmi",screen,null),false,"do not mutate an in-flight restore");
+const drive = read("MediaDeckUsbCStorageLead.qml");
+const start = drive.indexOf("    function canFit(");
+const end = drive.indexOf("    firstPlugArt:");
+const canFit = vm.runInNewContext("(" + drive.slice(start,drive.indexOf("\n",start)).trim()
+    + ")",{secondId:"drive:plug"});
+assert.equal(canFit("drive:body"),false);
+assert.equal(canFit("drive:plug"),true);
+assert.match(drive,/head === secondId/);
+assert.doesNotMatch(drive,/publishDataPair|Process\s*\{|dataRole/);
+assert.match(workspace,/unit\.type === "usb-c-storage"\)\s*MediaDeckUsbCStorageLead\s*\{/);
 console.log("PASS real Gear spawn, separate output budget, no implicit seats and unchanged preset admission.");

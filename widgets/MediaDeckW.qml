@@ -16435,6 +16435,7 @@ PanelWindow {
         widgetHeading: deck.deckModelName + " // HI-FI"
         managedHeadingColor: Colors.cyan
         managedHeaderTitle: ShelfEngravedText {
+            id: engravedDeckTitle
             objectName: "mediaDeckEngravedTitle"
             sharpDeepCut: true
             text: deckFrame.widgetHeading
@@ -16443,6 +16444,35 @@ PanelWindow {
             highlight: deck.housingMaterial.highlight
             pixelSize: 16
             luminousCut: true
+            MediaDeckNameplateGrip {
+                id: deckTitleGrip
+                objectName: "mediaDeckPx0NameplateGrip"
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(engravedDeckTitle.width, engravedDeckTitle.implicitWidth)
+                height: Math.min(engravedDeckTitle.height, engravedDeckTitle.implicitHeight + 4)
+                z: 3
+                moduleName: deck.deckModelName
+                attached: false
+                enabled: deck.layoutCanMove && deckFrame.managedTitleInteractionAvailable && width > 0
+                property var pickup: null
+                onPressed: mouse => {
+                    const p = mapToItem(null, mouse.x, mouse.y);
+                    pickup = {point:p, screen:deck.screen, left:deck.margins.left, top:deck.dragScreenTop};
+                }
+                onCanceled: pickup = null
+                onEnabledChanged: if (!enabled) pickup = null
+                onReleased: mouse => {
+                    const start = pickup;
+                    pickup = null;
+                    if (!enabled || !start || start.screen !== deck.screen
+                            || start.left !== deck.margins.left || start.top !== deck.dragScreenTop) return;
+                    const point = mapToItem(null, mouse.x, mouse.y);
+                    const dx = point.x - start.point.x, dy = point.y - start.point.y;
+                    if (Math.hypot(dx, dy) >= 5)
+                        deck.requestLayoutPosition(start.screen.name, start.left + dx, start.top + dy);
+                }
+            }
         }
         managedDividerColor: "transparent"
         managedDividerDecoration: EngravedPlasticDivider {

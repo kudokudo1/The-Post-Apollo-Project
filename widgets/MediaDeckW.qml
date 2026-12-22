@@ -8770,8 +8770,13 @@ PanelWindow {
         const lip = (socket.height - socket.paintedHeight) / 2 + socket.paintedHeight * (10.25 / 11);
         const point = whole && socket.status === Image.Ready
             ? outputSocketPoint(socket, socket.width / 2, lip) : null;
+        // The outside bevel is the magnetic datum. For Optical only, let
+        // the settled sleeve reach the inner opening (SVG y=8.1) rather
+        // than stopping beside its silver/black lower edge (SVG y=10.25).
+        const seatedMouthDepth = key === "optical:hdmi"
+            ? socket.paintedHeight * ((10.25 - 8.1) / 11) : 0;
         return {key, kind: "hdmi", role, visible: !!point, coverProvider,
-            seat: point ?? Qt.point(-1,-1), angle};
+            seat: point ?? Qt.point(-1,-1), angle, seatedMouthDepth};
     }
     function digitalCordPort(socket, key) {
         const actual = outputSocketPoint(socket, socket.width / 2, .7);

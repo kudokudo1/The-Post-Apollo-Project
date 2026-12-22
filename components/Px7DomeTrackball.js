@@ -27,14 +27,22 @@ function wheel(pose,amount) {
     if (!Number.isFinite(amount) || amount===0) return pose;
     return bound(pose.pitch+clamp(amount,-180,180)/780,pose.yaw,pose.twist);
 }
-function projection(pose,radius) {
+function projection(pose,radius,plane=.32) {
     const p=pose.pitch, y=pose.yaw, t=pose.twist;
     const sx=Math.sin(y), sy=Math.sin(p), cx=Math.cos(y), cy=Math.cos(p);
     const ct=Math.cos(t), st=Math.sin(t);
     // Rotated crown basis, orthographic under a fixed circular socket.
-    const skew=-sx*sy, depth=Math.max(0,finite(radius))*.32;
+    const skew=-sx*sy, depth=Math.max(0,finite(radius))*plane;
     return {a:cx*ct+skew*st,b:cy*st,c:-cx*st+skew*ct,d:cy*ct,
         x:depth*sx*cy,y:depth*sy};
+}
+// Sample the same rotor on a curved glass crown rather than on its
+// tangent plane. The disc and the physical cap have their own seat depths.
+function glassPoint(pose,radius,u,v) {
+    const sag=Math.sqrt(Math.max(0,1-u*u-v*v));
+    const m=projection(pose,radius,.42+.32*(sag-1));
+    return {x:radius*(m.a*u+m.c*v)+m.x,
+        y:radius*(m.b*u+m.d*v)+m.y};
 }
 function nearestDegreeOffset(from,to) { return wrap((from-to)*Math.PI/180)*180/Math.PI; }
 

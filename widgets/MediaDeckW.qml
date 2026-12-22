@@ -11272,8 +11272,9 @@ PanelWindow {
                 }
                 property var surfacePose: DomeTrackball.home()
                 readonly property var surfaceProjection: DomeTrackball.projection(surfacePose,takeReel.wellRadius)
-                function applySurfacePose(ctx,c) {
-                    const m=surfaceProjection;
+                readonly property var discProjection: DomeTrackball.projection(surfacePose,takeReel.wellRadius,.13)
+                readonly property var glassProjection: DomeTrackball.projection(surfacePose,takeReel.wellRadius,.42)
+                function applySurfacePose(ctx,c,m=surfaceProjection) {
                     ctx.translate(c+m.x,c+m.y);
                     ctx.transform(m.a,m.b,m.c,m.d,0,0);
                     ctx.translate(-c,-c);
@@ -11795,7 +11796,7 @@ PanelWindow {
                         if (takeMenu.insideGlassFacesViewer) ctx.scale(1,-1);
                         ctx.scale(1,takeMenu.carrierProjection);
                         ctx.translate(-center,-center);
-                        takeMenu.applySurfacePose(ctx,center);
+                        takeMenu.applySurfacePose(ctx,center,takeMenu.glassProjection);
                         ctx.translate(center,center);
                         if (!reverse) ctx.rotate(takeMenu.lensAngle);
                         ctx.translate(-center,-center);
@@ -11815,7 +11816,7 @@ PanelWindow {
                         ctx.beginPath();
                         ctx.arc(center,center,radius,0,Math.PI*2);
                         ctx.clip();
-                        takeMenu.applySurfacePose(ctx,center);
+                        takeMenu.applySurfacePose(ctx,center,takeMenu.discProjection);
                         // At rest all layers share the spindle center.
                         // Equal Mini discs disappear behind their neighbor;
                         // the wider Data disc can show its real outer rim.
@@ -11948,9 +11949,11 @@ PanelWindow {
                         // Two reflected softboxes on the same curved surface.
                         // Feather in both directions, rather than drawing an
                         // opaque edge stripe that makes the cap read as metal.
+                        ctx.restore();
                         function glassReflection(x,y,angle,longAxis,shortAxis,opacity) {
                             ctx.save();
-                            ctx.translate(center+radius*x,center+radius*y*glassView);
+                            const point=DomeTrackball.glassPoint(takeMenu.surfacePose,radius,x,y*glassView);
+                            ctx.translate(center+point.x,center+point.y);
                             ctx.rotate(angle*glassView);
                             ctx.scale(radius*longAxis,radius*shortAxis);
                             const light=ctx.createRadialGradient(0,0,0,0,0,1);
@@ -11965,7 +11968,6 @@ PanelWindow {
                         glassReflection(-.20,-.56,-.34,.75,.27,.48);
                         glassReflection(.30,-.65,.23,.39,.17,.25);
                         glassReflection(.53,.55,-.54,.42,.17,.36);
-                        ctx.restore();
 
                         // The molded rim sits above a stepped inner wall.
                         // Let the existing top light cast into the well; the

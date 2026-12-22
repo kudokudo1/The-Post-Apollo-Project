@@ -2941,7 +2941,8 @@ PanelWindow {
     property bool recorderLiveMode: false
     property bool recorderTakeBrowserOpen: false
     property bool recorderInputPickerOpen: false
-    readonly property bool recorderOrbFeature: Quickshell.env("POST_APOLLO_PX7_ORB_PREVIEW") === "1"
+    // The four-face orb is standard; an explicit 0 retains the legacy reel.
+    readonly property bool recorderOrbFeature: Quickshell.env("POST_APOLLO_PX7_ORB_PREVIEW") !== "0"
     property bool recorderOrbOutputRequested: false
     property bool recorderOrbInputRequested: false
     property bool recorderOrbInputForce: false
@@ -11568,8 +11569,8 @@ PanelWindow {
                 readonly property bool menuHubHovered: (menuHub.containsMouse || mirrorLatch.containsMouse) && !menuHubPressed
                 readonly property real playbackAngle: reelPointer.phase * Math.PI / 180
                 readonly property real lensAngle: playbackAngle + lensHandOffset
-                // Private mounted test opt-in. The production media
-                // controls and their exact hit/custody logic remain owners.
+                // The orb presents the shared media and settings faces.
+                // The existing transport keeps input and custody authority.
                 readonly property bool orbPreviewEnabled: deck.recorderOrbFeature
                 readonly property var activeMicrophoneMenu: orbMicMode && !orbReturn.running
                     && !domeTrackball.rolling ? recorderMediaGlobe.item?.microphoneMenuItem ?? null : null

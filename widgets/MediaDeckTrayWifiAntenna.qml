@@ -358,8 +358,14 @@ Item {
         }
         readonly property bool litHardware: (containsMouse && (overSocket(mouseX,mouseY) || gripAt(mouseX,mouseY)))
             || (pressed && grab !== 0) || (antenna.workspaceArt && (workspaceGrip.onHardware || workspaceGrip.pressed))
-        readonly property color interactionInk: pressed || (antenna.workspaceArt && workspaceGrip.pressed)
-            ? Colors.magenta : Colors.orange
+        // Reuse the illuminated seams/tip as the mechanical state cue;
+        // do not change the mast pigment or the actual network read-back.
+        readonly property bool fullyRetracted: mastForm.headY >= 13.95
+        readonly property bool accessObserved: antenna.internetIntentEnabled
+            && antenna.ownedAccessReady && antenna.connected
+        readonly property bool showingStateLight: fullyRetracted || accessObserved || litHardware
+        readonly property color interactionInk: fullyRetracted ? Colors.red : accessObserved ? Colors.cyan
+            : pressed || (antenna.workspaceArt && workspaceGrip.pressed) ? Colors.magenta : Colors.orange
         cursorShape: pressed && grab ? Qt.ClosedHandCursor
             : overSocket(mouseX,mouseY) ? Qt.PointingHandCursor
             : gripAt(mouseX,mouseY) ? Qt.OpenHandCursor : Qt.ArrowCursor
@@ -469,7 +475,7 @@ Item {
             Canvas {
                 objectName: "mediaDeckWifiSocketSpill"
                 x: 20; y: 46; width: 20; height: 18
-                visible: radioSwitch.litHardware && antenna.antennaSeated
+                visible: radioSwitch.showingStateLight && antenna.antennaSeated
                 readonly property color lightInk: radioSwitch.interactionInk
                 onLightInkChanged: requestPaint()
                 onVisibleChanged: if (visible) requestPaint()
@@ -547,7 +553,7 @@ Item {
                             objectName: "mediaDeckWifiTipHalo"
                             x: -2.25; y: mastForm.headY - 3.95
                             width: 12; height: 10
-                            visible: radioSwitch.litHardware
+                            visible: radioSwitch.showingStateLight
                             readonly property color lightInk: radioSwitch.interactionInk
                             onLightInkChanged: requestPaint()
                             onVisibleChanged: if (visible) requestPaint()
@@ -583,7 +589,7 @@ Item {
                                 y: modelData.center - height/2
                                 width: modelData.span + .6
                                 height: 2.3
-                                visible: radioSwitch.litHardware
+                                visible: radioSwitch.showingStateLight
                                 z: 2
                                 Rectangle {
                                     anchors.fill: parent

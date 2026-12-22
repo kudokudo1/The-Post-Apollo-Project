@@ -99,8 +99,8 @@ function shelfCamera(q,sign,radius,depth) {
 function skinFinish(normal, light) {
     const z=normal.z, q=Math.abs(z);
     const polar=q*q*(3-2*q);
-    const eq=[.37,.30,.44];
-    const pole=z<0 ? [.58,.35,.52] : [.30,.62,.76];
+    const eq=[.23,.48,.71];
+    const pole=z<0 ? [.34,.49,.72] : [.26,.62,.79];
     // Fine, shallow turned lines; use Cartesian phase so there is no
     // longitude discontinuity, even when looking directly at either pole.
     const grain=(.65*Math.cos(39*z+3.5*normal.x)
@@ -124,4 +124,19 @@ function glassInkPoint(camera,r,sign,x,y) {
 
 function containsGlobePoint(x,y,r) {
     return Number.isFinite(x) && Number.isFinite(y) && r>0 && x*x+y*y<r*r;
+}
+
+
+// In software Qt leaves MultiEffect inactive. Bound the actual transformed
+// glyph and its finite hash texture; fade only where it grazes the edge.
+function fitGlassInk(radius,origin,dx,dy,halfWidth,halfHeight,padding) {
+    if (!origin || !dx || !dy || radius<=0) return 0;
+    const u=(halfWidth+padding)/.6,v=(halfHeight+padding)/.6;
+    let maxR=0;
+    for (const sx of [-u,u]) for (const sy of [-v,v]) {
+        const x=origin.x+(dx.x-origin.x)*sx+(dy.x-origin.x)*sy;
+        const y=origin.y+(dx.y-origin.y)*sx+(dy.y-origin.y)*sy;
+        maxR=Math.max(maxR,Math.hypot(x,y));
+    }
+    return Math.max(0,Math.min(1,(radius-.75-maxR)/2));
 }

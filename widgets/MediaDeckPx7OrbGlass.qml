@@ -16,6 +16,15 @@ Canvas {
         c.translate(width/2,height/2);
         c.beginPath(); c.arc(0,0,r,0,Math.PI*2); c.clip();
         const extent=r*.96, rows=24, columns=32, camera=Orb.viewFrame(q,r);
+        // One continuous transmission coat bridges mesh seams and the
+        // silhouette at grazing angles. The rotating grain is painted
+        // above it; neither medium's artwork supplies the glass color.
+        const tint=c.createRadialGradient(-r*.23,-r*.30,0,0,0,extent);
+        tint.addColorStop(0,"rgba(58,150,224,0.20)");
+        tint.addColorStop(.72,"rgba(48,116,191,0.23)");
+        tint.addColorStop(1,"rgba(29,70,138,0.31)");
+        c.beginPath(); c.arc(0,0,extent,0,Math.PI*2);
+        c.fillStyle=tint; c.fill();
         function vertex(lat,lon) {
             const p=Orb.skin(lat,lon);
             return Orb.viewVertex(camera,p.x*extent,p.y*extent,p.z*extent);

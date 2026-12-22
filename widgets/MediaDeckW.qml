@@ -12619,7 +12619,18 @@ PanelWindow {
                         }
                         WheelHandler {
                             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                            onWheel: event => event.accepted=deck.px7MagazineNext(event.angleDelta.y>0?-1:1)
+                            // The orb owns wheel motion over its free glass
+                            // on either face. Only the rack controls keep
+                            // the old tape-selection wheel action.
+                            blocking: !takeMenu.orbPreviewEnabled
+                            onWheel: event => {
+                                const at=domeTrackball.mapFromItem(tapeRack,point.position.x,point.position.y);
+                                if (takeMenu.orbPreviewEnabled && !domeTrackball.rackControls(at)) {
+                                    event.accepted=false;
+                                    return;
+                                }
+                                event.accepted=deck.px7MagazineNext(event.angleDelta.y>0?-1:1);
+                            }
                         }
                     }
                 }
@@ -12723,7 +12734,8 @@ PanelWindow {
                         // The cassette art and empty rack are valid grab
                         // surfaces. Protect only actual interactive targets.
                         return (tapeTrackList.count>0 && rackItemHit(tapeTrackList,point))
-                            || (tapeRack.sideSpines.length>0 && rackItemHit(tapeSpineRow,point))
+                            || (rackItemHit(tapeSpineRow,point)
+                                && Array.from(tapeSpineRow.children).some(item=>rackItemHit(item,point)))
                             || rackItemHit(prepareLibraryCassette,point);
                     }
                     containmentMask: QtObject {

@@ -3,7 +3,7 @@ const fs=require("node:fs"), vm=require("node:vm"), path=require("node:path");
 const widgets=path.resolve(__dirname,"../../widgets");
 const code=fs.readFileSync(path.join(widgets,"MediaDeckPx7OrbGeometry.js"),"utf8");
 const orb=vm.runInNewContext(code.replace(/^\.pragma library/,"")
-    +"\n({identity,reverseHome,rollMedia,mediaPlane,interpolate,point,viewFrame,viewVertex,viewPoint,shelfCamera,containsGlobePoint,skin,skinFinish,glassInkPoint});");
+    +"\n({identity,reverseHome,rollMedia,mediaPlane,interpolate,point,viewFrame,viewVertex,viewPoint,shelfCamera,containsGlobePoint,skin,skinFinish,glassInkPoint,fitGlassInk});");
 const r=100,steps=180,dx=Math.PI*r/1.75/steps;
 for(const [axisX,axisY] of [[1,0],[0,1],[.6,.8]]) {
     let q=orb.identity(), prev=null;
@@ -35,6 +35,7 @@ assert.match(body,/maskEnabled:true; maskSource:apertureMask/);
 assert.match(body,/c\.arc\(0,0,r,0,Math\.PI\*2\); c\.clip/);
 assert.match(shell,/Orb\.viewVertex\(camera/);
 assert.match(shell,/Orb\.skinFinish\(p,light\)/);
+assert.match(shell,/createRadialGradient[\s\S]*?arc\(0,0,extent[\s\S]*?c.fillStyle=tint/);
 for(const lon of [0,1,2,Math.PI,Math.PI*2]) {
     const a=orb.skinFinish(orb.skin(-.00001,lon),.4);
     const b=orb.skinFinish(orb.skin(.00001,lon),.4);
@@ -57,14 +58,17 @@ for(const [x,y] of [[1,0],[0,1],[.6,.8]]) {
         assert.ok(ink.length>180);
         assert.ok(Math.min(...ink.map(a=>a[3]))>.14,"no unpainted flank");
         assert.ok(Math.max(...ink.map(a=>a[3]))-Math.min(...ink.map(a=>a[3]))>.1);
-        assert.ok(Math.max(...ink.map(a=>a[0]))-Math.min(...ink.map(a=>a[0]))>.12);
+        assert.ok(Math.max(...ink.map(a=>a[0]))-Math.min(...ink.map(a=>a[0]))>.05);
+        assert.ok(ink.every(a=>a[2]>a[1] && a[1]>a[0]),"every visible facet stays blue");
+        assert.ok(Math.max(...ink.map(a=>a[3]))<.57,"media remain visible through the glass");
     }
 }
 const deck=fs.readFileSync(path.join(widgets,"MediaDeckW.qml"),"utf8");
 assert.match(deck,/!deck\.px7TapeRackView && !reelTakeScreen\.item\.orbShowing/);
 assert.match(deck,/rackItemHit\(tapeTrackList,point\)/);
 assert.match(deck,/rackItemHit\(prepareLibraryCassette,point\)/);
-assert.match(deck,/rackItemHit\(tapeSpineRow,point\)/);
+assert.match(deck,/rackItemHit\(tapeSpineRow,point\)[\s\S]*?tapeSpineRow.children\).some/);
+assert.match(deck,/blocking: !takeMenu.orbPreviewEnabled[\s\S]*?!domeTrackball.rackControls\(at\)[\s\S]*?event.accepted=false/);
 assert.match(body,/TextHashGlow[\s\S]*?safeSource: ink/);
 assert.match(body,/Orb\.glassInkPoint\(ribbon.camera,r,ribbon.sign,u,v\)/);
 assert.match(body,/id: glyph[\s\S]*?Matrix4x4[\s\S]*?TextHashGlow[\s\S]*?safeSource: ink/);
@@ -108,3 +112,8 @@ for(const [axisX,axisY] of [[1,0],[0,1],[.6,.8]]) {
 assert.equal(orb.containsGlobePoint(15,18,30),true);
 assert.equal(orb.containsGlobePoint(30,1,30),false);
 console.log("PX-7 globe: both raised poles, curved glass, beveled media, and rack hits stay within the fixed aperture");
+
+assert.match(body,/Orb\.fitGlassInk[\s\S]*?VisualLanguage\.textHashRadius\+2/);
+assert.equal(orb.fitGlassInk(80,{x:0,y:0},{x:.6,y:0},{x:0,y:.6},5,9,12),1);
+assert.equal(orb.fitGlassInk(80,{x:75,y:0},{x:75.6,y:0},{x:75,y:.6},5,9,12),0);
+assert.equal(orb.fitGlassInk(80,{x:52,y:52},{x:52.6,y:52},{x:52,y:52.6},5,9,12),0);

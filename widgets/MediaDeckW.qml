@@ -3268,12 +3268,11 @@ PanelWindow {
     readonly property int contextTrayOpenerY: Math.max(contextSwitchHostTop + contextSwitchInset,
         Math.min(contextSwitchHostTop + contextSwitchModulesTop - contextSwitchCtlHeight - contextSwitchGap,
             Math.floor(contextWifiAntenna.y + contextWifiAntenna.referenceGripTop.y - contextSwitchCtlHeight - 3)))
-    readonly property real contextTrayOpenerWall: contextNativeOwner ? contextNativeOwner.leftBand : contextTraySwitchEdge
-    readonly property real contextTrayOpenerAlignedX: {
-        const original = contextTrayOpenerWall - contextTrayOpenerOutset;
-        return contextWifiAntenna.visible ? Math.max(0,Math.min(original,
-            Math.round(contextWifiAntenna.x + contextWifiAntenna.referenceGripTop.x - contextTrayOpenerOutset/2))) : original;
-    }
+    readonly property int contextTrayOpenerFaceWidth: 7
+    readonly property real contextTrayOpenerAlignedX: contextNativeOwner
+        ? contextNativeOwner.leftBand + 1
+        : contextTray.width >= contextTrayOpenerFaceWidth + 2
+            ? contextTray.x + 1 : deckFrame.x + 1
     readonly property bool contextTrayAudioPickerOpen: trayAudio.choosing || tinyVideo.hdmiMonitorChoosing
     readonly property bool contextTrayCanBack: contextTrayAudioPickerOpen || !!deckFrame.managedChrome.item?.contextualMenuOpen
     function contextTrayBack() {
@@ -3436,14 +3435,14 @@ PanelWindow {
     function toggleLowerNativeDetach(which) {
         if (!pxNativeDetachAvailable || !menuOpen || plugDragLayer.owner || pendingNativeDockMap) return;
         if (which === "px1") {
-            if (px1Detached) { if (!px1NeedsRoom) px1Detached = false; return; }
+            if (px1Detached) { px1Detached = false; return; }
             if (!keyboardShowing || !keyboardPreview.item || keyboardPreview.item.heldNote) return;
             px1NativeWidth = keyboardInstrumentWidth;
             px1NativeHeight = keyboardInstrumentHeight;
             px1NativeRequested = true;
             if (px1NativeHost.status !== Loader.Error) beginNativeDetach(which);
         } else if (which === "px2") {
-            if (px2Detached) { if (!px2NeedsRoom) px2Detached = false; return; }
+            if (px2Detached) { px2Detached = false; return; }
             if (!px2Showing) return;
             px2NativeWidth = px2PanelWidth;
             px2NativeHeight = px2PanelHeight;
@@ -3459,7 +3458,7 @@ PanelWindow {
     readonly property real keyboardSeatWidth: Math.min(keyboardFitSpan,
         Math.max(0, (keyboardUsableBottom - keyboardEjectClearTop - keyboardTab.height) * keyboardAspect))
     readonly property real keyboardMinimumBedWidth: 360
-    readonly property bool keyboardDirectSeat: keyboardSeatWidth >= keyboardMinimumBedWidth
+    readonly property bool keyboardDirectSeat: keyboardSeatWidth >= keyboardMinimumBedWidth / 2
     readonly property real keyboardTop: keyboardDirectSeat ? keyboardEjectClearTop : keyboardNormalTop
     readonly property real keyboardReservedExitWidth: rightSidePanelCanOpen
         ? Math.ceil(Math.max(rightSidePanelWidth * .9, recorderCassetteExitRight)) + 6 : 0
@@ -3467,7 +3466,10 @@ PanelWindow {
         Math.max(0, keyboardFitSpan - keyboardReservedExitWidth),
         Math.max(0, (keyboardUsableBottom - keyboardTop - keyboardTab.height) * keyboardAspect))
     readonly property real keyboardInstrumentWidth: ConnectedRail.pairBedWidth(
-        keyboardPreferredBedWidth,keyboardMinimumBedWidth,instrumentCenter,shadowOutputWidth,
+        Math.max(1, Math.min(keyboardDirectSeat ? keyboardPreferredBedWidth
+            : Math.max(keyboardMinimumBedWidth, keyboardPreferredBedWidth),
+            Math.max(1, (keyboardUsableBottom - keyboardTop - keyboardTab.height) * keyboardAspect))),
+        keyboardMinimumBedWidth,preferredInstrumentCenter,shadowOutputWidth,
         instrumentGap,instrumentOutputPadding,InstrumentShape.leverWidth/InstrumentShape.deckWidth,keyboardDirectSeat)
     readonly property real keyboardInstrumentHeight: keyboardInstrumentWidth / keyboardAspect
     readonly property real keyboardPaintedCaseWidth: keyboardInstrumentWidth * InstrumentShape.caseWidth / InstrumentShape.deckWidth
@@ -3477,19 +3479,14 @@ PanelWindow {
     readonly property real px2PaintedWithLever: keyboardPaintedWithLever
     readonly property real px2Top: keyboardTop
     readonly property real instrumentGap: 16
-    readonly property real instrumentCenter: visualChassisLeft + panelWidth / 2
+    readonly property real preferredInstrumentCenter: visualChassisLeft + panelWidth / 2
+    readonly property real instrumentCenter: ConnectedRail.pairCenter(preferredInstrumentCenter,
+        shadowOutputWidth,instrumentGap,instrumentOutputPadding,keyboardPaintedWithLever)
     readonly property real idealPx1Left: instrumentCenter - instrumentGap / 2 - keyboardPaintedWithLever
     readonly property real idealPx2Left: instrumentCenter + instrumentGap / 2
     readonly property real instrumentOutputPadding: 4
-    readonly property bool instrumentPairFits: keyboardDirectSeat && idealPx1Left >= instrumentOutputPadding
-        && idealPx2Left + px2PaintedWithLever <= shadowOutputWidth - instrumentOutputPadding
-    readonly property real keyboardLeftOnOutput: instrumentPairFits ? idealPx1Left
-        : Math.max(instrumentOutputPadding, Math.min(keyboardDirectSeat ? keyboardPlanLeft
-            : keyboardPlanLeft + keyboardReservedExitWidth,
-            shadowOutputWidth - keyboardPaintedWithLever - instrumentOutputPadding))
-    readonly property real px2LeftOnOutput: instrumentPairFits ? idealPx2Left
-        : Math.max(instrumentOutputPadding, Math.min(idealPx2Left,
-            shadowOutputWidth - px2PaintedWithLever - instrumentOutputPadding))
+    readonly property real keyboardLeftOnOutput: idealPx1Left
+    readonly property real px2LeftOnOutput: idealPx2Left
     readonly property real keyboardHomeInstrumentLeft: keyboardLeftOnOutput - deckSurfaceOrigin
     readonly property real keyboardInstrumentLeft: keyboardHomeInstrumentLeft
         - (!px1Detached && keyboardShowing ? px1RailGrip.side : 0)
@@ -3503,29 +3500,16 @@ PanelWindow {
     readonly property real px2ConnectedSideLimit: ConnectedRail.outwardLimit(px2LeftOnOutput,
         px2HomePanelLeft, px2PaintedWithLever, shadowOutputWidth, instrumentOutputPadding, 1, 112)
 
-    readonly property bool keyboardPreviewFits: menuOpen && keyboardInstrumentWidth >= keyboardMinimumBedWidth
-        && keyboardPaintedWithLever + 2 * instrumentOutputPadding <= shadowOutputWidth
-    readonly property bool px2BodyFits: keyboardPreviewFits
-    readonly property bool px1NeedsRoom: px2Open && !px2Detached && !instrumentPairFits
-    readonly property bool px2NeedsRoom: keyboardPreviewOpen && !px1Detached && !instrumentPairFits
-    readonly property bool keyboardShowing: (keyboardPreviewFits || px1Detached) && keyboardPreviewOpen
-    readonly property bool px2Showing: (px2BodyFits || px2Detached) && px2Open
+    // A tight preferred seat no longer tucks either instrument or disables its opener.
+    readonly property bool keyboardPreviewFits: menuOpen
+    readonly property bool px2BodyFits: menuOpen
+    readonly property bool keyboardShowing: menuOpen && keyboardPreviewOpen
+    readonly property bool px2Showing: menuOpen && px2Open
     function toggleLowerInstrument(which) {
-        if (which === "px1") {
-            if (!keyboardPreviewOpen && (!keyboardPreviewFits || px1NeedsRoom)) return;
-            keyboardPreviewOpen = !keyboardPreviewOpen;
-        } else {
-            if (!px2Open && (!px2BodyFits || px2NeedsRoom)) return;
-            px2Open = !px2Open;
-        }
+        if (!menuOpen) return;
+        if (which === "px1") keyboardPreviewOpen = !keyboardPreviewOpen;
+        else if (which === "px2") px2Open = !px2Open;
     }
-    function keepLowerInstrumentFit() {
-        if (!instrumentPairFits && keyboardPreviewOpen && !px1Detached && px2Open && !px2Detached)
-            px2Open = false;
-    }
-    onInstrumentPairFitsChanged: keepLowerInstrumentFit()
-    onPx1DetachedChanged: keepLowerInstrumentFit()
-    onPx2DetachedChanged: keepLowerInstrumentFit()
     onPx2OpenChanged: if (!px2Open) {
         px2Detached = false;
         if (pendingNativeDockMap === "px2") pendingNativeDockMap = "";
@@ -3637,7 +3621,7 @@ PanelWindow {
         }
         Region {
             x: contextTrayOpener.x; y: contextTrayOpener.y
-            width: !deck.contextTrayDetached && contextTrayOpener.enabled ? deck.contextTrayOpenerOutset : 0
+            width: !deck.contextTrayDetached && contextTrayOpener.enabled ? contextTrayOpener.width : 0
             height: contextTrayOpener.height
             intersection: Intersection.Combine
         }
@@ -6519,7 +6503,7 @@ PanelWindow {
             dockId: "px1"
             owned: deck.px1Detached
             lowerShowing: deck.keyboardShowing
-            lowerFits: deck.keyboardPreviewFits && !deck.px1NeedsRoom
+            lowerFits: deck.keyboardPreviewFits
             panelWidth: Math.ceil(deck.px1NativeWidth + (keyboardPreview.item?.chassisExtension ?? 0))
             panelHeight: Math.ceil(deck.px1NativeHeight)
             rightBand: Math.max(0, Math.ceil((keyboardPreview.item?.sideTabOverhang ?? 0)
@@ -6546,7 +6530,7 @@ PanelWindow {
             dockId: "px2"
             owned: deck.px2Detached
             lowerShowing: deck.px2Showing
-            lowerFits: deck.px2BodyFits && !deck.px2NeedsRoom
+            lowerFits: deck.px2BodyFits
             panelWidth: Math.ceil(deck.px2NativeWidth)
             panelHeight: Math.ceil(deck.px2NativeHeight)
             dockLocal: Qt.rect(deck.px2PanelLeft, deck.px2DockY,
@@ -15589,14 +15573,17 @@ PanelWindow {
         workMouth: deck.outputSocketPoint(contextWifiAntenna,mouthLocalX,mouthLocalY)
         workOpener: {
             const p = contextTrayOpener.visible && contextTrayOpener.enabled
-                ? deck.outputSocketPoint(contextTrayOpener,0,0) : null;
-            return p ? Qt.rect(p.x,p.y,deck.contextTrayOpenerOutset,contextTrayOpener.height) : Qt.rect(0,0,0,0);
+                ? (deck.contextNativeOwner
+                    ? deck.contextNativeOwner.pointOnOutput(Qt.point(contextTrayOpener.x,contextTrayOpener.y),deck.screen)
+                    : deck.outputSocketPoint(contextTrayOpener,0,0)) : null;
+            return p ? Qt.rect(p.x,p.y,contextTrayOpener.width,contextTrayOpener.height) : Qt.rect(0,0,0,0);
         }
         workOpenerArt: Component {
             SidecarOpenerCap {
                 opener: contextTrayOpener
                 faceId: "mediaDeckContextTrayOpenerOverlayCap"
-                overhang: deck.contextTrayOpenerOutset
+                overhang: deck.contextTrayOpenerFaceWidth
+                travelInset: 0
                 latched: deck.contextTrayMenuOpen
             }
         }
@@ -15656,14 +15643,13 @@ PanelWindow {
     MouseArea {
         id: contextTrayOpener
         objectName: "mediaDeckContextTrayOpener"
-        parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
-        width: deck.contextTrayOpenerOutset + opticalKey.underlap
+        parent: deck.contextNativeOwner?.accessoryHost ?? deck.contentItem
+        width: deck.contextTrayOpenerFaceWidth
         height: deck.contextSwitchCtlHeight
         x: deck.contextTrayOpenerAlignedX
         y: deck.contextTrayOpenerY
-        z: deck.contextNativeOwner ? -.1 : deckFrame.z - .2
-        containmentMask: Item { width: deck.contextTrayOpenerOutset; height: contextTrayOpener.height }
-        visible: deck.menuOpen && deck.sideKeyOverhang > 0 && deck.contextSwitchRailFits
+        z: deck.contextNativeOwner ? 5 : Math.max(deckFrame.z, contextTray.z) + .2
+        visible: deck.menuOpen && deck.contextSwitchRailFits
         hoverEnabled: enabled
         acceptedButtons: Qt.LeftButton | (deck.contextTrayDetachAvailable || deck.contextTrayDetached ? Qt.RightButton : Qt.NoButton)
         cursorShape: Qt.PointingHandCursor
@@ -15679,22 +15665,12 @@ PanelWindow {
             if (mouse.button === Qt.RightButton) deck.toggleNativeContextTray();
             else deck.toggleContextTray();
         }
-        Rectangle {
-            // Fixed underlay bridges the unchanged moving cap back to the
-            // wall. It is not part of the opener's pointer mask.
-            x: deck.contextTrayOpenerOutset - 1
-            y: 3
-            width: Math.max(0,deck.contextTrayOpenerWall - contextTrayOpener.x - x + 1)
-            height: Math.max(0,contextTrayOpener.height - 6)
-            radius: 2
-            color: deck.plasticMaterial.recess ?? deck.housingMaterial.recess
-            visible: width > opticalKey.underlap
-        }
         SidecarOpenerCap {
             objectName: "mediaDeckContextTrayOpenerCap"
             opener: contextTrayOpener
             faceId: "mediaDeckContextTrayOpenerCap"
-            overhang: deck.contextTrayOpenerOutset
+            overhang: deck.contextTrayOpenerFaceWidth
+            travelInset: 0
             latched: deck.contextTrayMenuOpen
         }
     }
@@ -15708,7 +15684,7 @@ PanelWindow {
         width: 73
         height: 17
         visible: deck.keyboardPreviewFits || deck.px1Detached
-        enabled: visible && !plugDragLayer.owner && (!deck.px1NeedsRoom || deck.keyboardShowing)
+        enabled: visible && !plugDragLayer.owner
         hoverEnabled: enabled
         readonly property bool capInset: pressed || deck.keyboardShowing
         acceptedButtons: Qt.LeftButton | (deck.pxNativeDetachAvailable && deck.keyboardShowing ? Qt.RightButton : Qt.NoButton)
@@ -15716,9 +15692,7 @@ PanelWindow {
         activeFocusOnTab: enabled
         Accessible.role: Accessible.Button
         Accessible.name: deck.keyboardShowing ? "Tuck keyboard preview" : "Open keyboard preview"
-        Accessible.description: deck.px1NeedsRoom
-            ? "Needs room. Tuck PX-2 or move Hi-Fi toward the center of the output."
-            : deck.pxNativeDetachAvailable && deck.keyboardShowing
+        Accessible.description: deck.pxNativeDetachAvailable && deck.keyboardShowing
             ? "Right click to detach or restore PX-1 and its two mounts." : ""
         Accessible.onPressAction: if (enabled) deck.toggleLowerInstrument("px1")
         Keys.onReturnPressed: if (enabled) deck.toggleLowerInstrument("px1")
@@ -15726,14 +15700,6 @@ PanelWindow {
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) deck.toggleLowerNativeDetach("px1");
             else deck.toggleLowerInstrument("px1");
-        }
-        GohuText {
-            anchors.centerIn: parent
-            z: 1
-            visible: deck.px1NeedsRoom
-            text: "NO ROOM"
-            color: Colors.orange
-            font.pixelSize: 8
         }
         Item {
             width: keyboardTab.height + 4
@@ -15759,7 +15725,7 @@ PanelWindow {
         y: deckFrame.y + deckFrame.height
         width: 60; height: 17
         visible: deck.px2BodyFits || deck.px2Detached
-        enabled: visible && !plugDragLayer.owner && (!deck.px2NeedsRoom || deck.px2Showing)
+        enabled: visible && !plugDragLayer.owner
         hoverEnabled: enabled
         readonly property bool capInset: pressed || deck.px2Showing
         acceptedButtons: Qt.LeftButton | (deck.pxNativeDetachAvailable && deck.px2Showing ? Qt.RightButton : Qt.NoButton)
@@ -15767,9 +15733,7 @@ PanelWindow {
         activeFocusOnTab: enabled
         Accessible.role: Accessible.Button
         Accessible.name: deck.px2Showing ? "Tuck PX-2 sequencer controls" : "Open PX-2 sequencer controls"
-        Accessible.description: deck.px2NeedsRoom
-            ? "Needs room. Tuck PX-1 or move Hi-Fi toward the center of the output."
-            : deck.pxNativeDetachAvailable && deck.px2Showing
+        Accessible.description: deck.pxNativeDetachAvailable && deck.px2Showing
             ? "Right click to detach or restore PX-2 and its two mounts." : ""
         function toggle() { if (enabled) deck.toggleLowerInstrument("px2"); }
         Accessible.onPressAction: toggle()
@@ -15778,14 +15742,6 @@ PanelWindow {
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) deck.toggleLowerNativeDetach("px2");
             else toggle();
-        }
-        GohuText {
-            anchors.centerIn: parent
-            z: 1
-            visible: deck.px2NeedsRoom
-            text: "NO ROOM"
-            font.pixelSize: 8
-            color: Colors.orange
         }
         Item {
             width: px2Tab.height + 4
@@ -15830,17 +15786,22 @@ PanelWindow {
         property real side: 0
         readonly property real socketBottom: controller.y + 4
         property real receivingWidth: controller.width
+        property bool followSeat: false
+        readonly property real targetPinX: followSeat
+            ? Math.max(controller.x + width/2 + 3, Math.min(pinX + side, controllerRight - width/2 - 3))
+            : pinX + side
         readonly property real controllerRight: controller.x + receivingWidth
-        readonly property bool seats: x + side >= controller.x + 3
-            && x + side + width <= controllerRight - 3
+        readonly property bool seats: targetPinX - width/2 >= controller.x + 3
+            && targetPinX + width/2 <= controllerRight - 3
         z: deckFrame.z - .2
         readonly property real pinX: Math.round(rootCenter - groupWidth / 2) + groupWidth / 2
         dockPoint: Qt.point(pinX, entrance - deck.nativeDockGuideProfile.contact)
-        modulePoint: Qt.point(pinX + side, socketBottom)
+        modulePoint: Qt.point(targetPinX, socketBottom)
         visible: dockedOpen && seats && socketBottom > entrance
     }
     LowerInstrumentDock {
         id: px1PrimaryDock
+        followSeat: true
         objectName: "mediaDeckPx1PrimaryHiFiDock"
         extension: px1RailGrip.travel
         side: -px1RailGrip.side
@@ -15852,6 +15813,7 @@ PanelWindow {
     }
     LowerInstrumentDock {
         id: px2PrimaryDock
+        followSeat: true
         objectName: "mediaDeckPx2PrimaryHiFiDock"
         extension: px2RailGrip.travel
         side: px2RailGrip.side

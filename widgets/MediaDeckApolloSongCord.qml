@@ -364,8 +364,9 @@ PanelWindow {
             outputWidth, outputHeight, continuousLay ? freeSlackSide : 0);
         if (!continuousLay) return r;
         const spread = Cord.spreadElbow(r,length,outputWidth,outputHeight);
-        return Cord.roundMiddleCrest(Cord.softenMiddleJoin(spread,length),
-                                     outputWidth,outputHeight);
+        const rounded = Cord.roundMiddleCrest(Cord.softenMiddleJoin(spread,length),
+                                             outputWidth,outputHeight);
+        return Cord.layMiddleInflection(rounded,length,outputWidth,outputHeight);
     }
     function rebuildPaintRoute() {
         // Sample each art frame once, and build the rope from those same

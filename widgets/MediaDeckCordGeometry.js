@@ -812,3 +812,65 @@ function roundMiddleCrest(route, width, height, expanded = true) {
     return scaled && middleCurvaturePeak(scaled,.4,28)<=priorPeak
         && middleCurvaturePeak(scaled,.45,24)<=priorCore ? scaled : original;
 }
+// The slack may turn in both directions between the grip throats. Tilt the
+// shared middle tangent, then repay that sideways travel from the existing
+// bow. Never move the four endpoint/tangent witnesses or mint extra length.
+function layMiddleInflection(route,length,width,height) {
+    if (!route || Array.isArray(route) || !(length>0)) return route;
+    const {a,b,mid,c1,c2}=route;
+    const dx=b.x-a.x,dy=b.y-a.y,span=Math.hypot(dx,dy),slack=length-span;
+    if (span<42 || slack<4 || slack>span*.95) return route;
+    const nx=-dy/span,ny=dx/span,cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
+    const bow=(mid.x-cx)*nx+(mid.y-cy)*ny;
+    const tangent=Math.hypot(mid.x-c1.x,mid.y-c1.y);
+    if (tangent<3 || Math.abs(bow)<2) return route;
+    const sign=route.slackSide || Math.sign(bow);
+    const exitA=(route.c0.x-a.x)*nx+(route.c0.y-a.y)*ny;
+    const exitB=(route.c3.x-b.x)*nx+(route.c3.y-b.y)*ny;
+    const heading=Math.tanh((exitB-exitA)/Math.max(3,span*.035));
+    const weight=smoothUnit((slack-4)/9)*smoothUnit((span-42)/33)
+        *smoothUnit((span*.95-slack)/Math.max(7,span*.28));
+    const shearSign=sign*(1-heading*sign*.25);
+    const shift=(p,by)=>({x:p.x+nx*by,y:p.y+ny*by});
+    const ok=p=>p.x>=2 && p.x<=width-2 && p.y>=2 && p.y<=height-2;
+    const target=routeLength(route);
+    const originalPeak=middleCurvaturePeak(route,.12,16);
+    const build=(depth,amount)=>Object.assign({},route,{
+        mid:shift(mid,depth),c1:shift(c1,depth-amount),c2:shift(c2,depth+amount)
+    });
+    const peakLimit=Math.max(.20,originalPeak*1.12);
+    // Find an S centred on the chord first, then fade to it as slack
+    // becomes available. Its two halves can pass to opposite sides.
+    let n=0,m=Math.min(span*.75,Math.sqrt(slack*span)*1.65);
+    if(routeLength(build(-bow,m*shearSign))<target) return route;
+    for(let i=0;i<14;i++){
+        const mid=(n+m)/2;
+        if(routeLength(build(-bow,mid*shearSign))<target) n=mid; else m=mid;
+    }
+    const shear=n*shearSign*weight;
+    if (Math.abs(shear)<.6) return route;
+    for(const fraction of [1,.72,.48,.25]) {
+        const amount=Math.max(-22,Math.min(22,shear*fraction));
+        // Restrict the search to the original side of the cable. A drop in
+        // bow must not pop the whole cable to the other side of either head.
+        let lo=-Math.sign(bow)*Math.min(Math.abs(bow),9),hi=Math.sign(bow)*Math.min(Math.abs(bow)*.28,4);
+        if(lo>hi) [lo,hi]=[hi,lo];
+        const start=lo,end=hi,measure=d=>routeLength(build(d,amount));
+        for(let i=0;i<9;i++){
+            const q=lo+(hi-lo)/3,r=hi-(hi-lo)/3;
+            if(measure(q)<measure(r)) hi=r; else lo=q;
+        }
+        const low=(lo+hi)/2;
+        if(measure(low)>target+.06) continue;
+        lo=low; hi=bow>0 ? end : start;
+        if(measure(hi)<target) continue;
+        for(let i=0;i<13;i++){
+            const probe=(lo+hi)/2;
+            if(measure(probe)<target) lo=probe; else hi=probe;
+        }
+        const candidate=build((lo+hi)/2,amount);
+        if(ok(candidate.mid) && ok(candidate.c1) && ok(candidate.c2)
+                && middleCurvaturePeak(candidate,.12,16)<=peakLimit) return candidate;
+    }
+    return route;
+}

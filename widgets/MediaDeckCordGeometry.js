@@ -901,23 +901,33 @@ function sharedLay(aEnd,bEnd,tension,available,width,height,preferredSide=0) {
     return layMiddleInflection(rounded,length,width,height);
 }
 
-// One damped follower tick, from the last physical pose toward the target
-// derived from the immutable pickup. Velocity is never a length budget.
+// One damped follower tick toward the immutable-pickup target. Stored
+// velocity is only carried in the direction of current travel. An old
+// velocity or a hard leash correction may never throw the free head away.
 function towSpringStep(state,target,pull,budget) {
-    if (!state || !target || !pull || !(budget > 0)) return null;
-    let vx=(state.vx+(target.x-state.x)*.20)*.74;
-    let vy=(state.vy+(target.y-state.y)*.20)*.74;
-    const desired={x:state.x+vx,y:state.y+vy};
-    const at=restrictReach(pull,desired,budget);
-    if (Math.hypot(desired.x-at.x,desired.y-at.y)>.01) {
-        vx=at.x-state.x; vy=at.y-state.y;
-        const dx=at.x-pull.x,dy=at.y-pull.y,d=Math.max(.001,Math.hypot(dx,dy));
-        const outward=(vx*dx+vy*dy)/d;
-        if(outward>0){vx-=outward*dx/d;vy-=outward*dy/d;}
-    }
-    const done=Math.hypot(at.x-target.x,at.y-target.y)<.22 && Math.hypot(vx,vy)<.18;
-    if(done) {const final=restrictReach(pull,target,budget);return {x:final.x,y:final.y,vx:0,vy:0,done:true,wobble:0};}
-    const dx=pull.x-at.x,dy=pull.y-at.y,d=Math.max(1,Math.hypot(dx,dy));
-    const wobble=Math.max(-12,Math.min(12,(vx*dy-vy*dx)/d*2.1));
-    return {x:at.x,y:at.y,vx,vy,done:false,wobble};
+    if (!state || !target || !pull || !Number.isFinite(budget) || !(budget > 0)
+            || ![state.x,state.y,state.vx,state.vy,target.x,target.y,pull.x,pull.y].every(Number.isFinite))
+        return null;
+    const start=restrictReach(pull,state,budget);
+    const goal=restrictReach(pull,target,budget);
+    const dx=goal.x-start.x,dy=goal.y-start.y,d=Math.hypot(dx,dy);
+    if (d<.22) return {x:goal.x,y:goal.y,vx:0,vy:0,done:true,wobble:0};
+    const ux=dx/d,uy=dy/d;
+    const corrected=Math.hypot(state.x-start.x,state.y-start.y)>.01;
+    const carry=corrected ? 0 : Math.max(0,state.vx*ux+state.vy*uy);
+    const speed=Math.min(d*.55,d*.24+carry*.42);
+    const vx=ux*speed,vy=uy*speed;
+    // Both ends of this interpolation are already inside the leash's disk.
+    const x=start.x+vx,y=start.y+vy;
+    const span=Math.max(1,Math.hypot(pull.x-x,pull.y-y));
+    const wobble=Math.max(-6,Math.min(6,(vx*(pull.y-y)-vy*(pull.x-x))/span*.9));
+    return {x,y,vx,vy,done:false,wobble};
+}
+
+// Rotate the rigid grip around its unchanged cable joint. A smooth sine
+// keeps an almost-opposite bearing from switching abruptly across ±180°.
+function towardYaw(junction,pull,initialAngle,response,wobble=0) {
+    const bearing=Math.atan2(junction.x-pull.x,pull.y-junction.y)*180/Math.PI;
+    const turn=48*Math.sin((bearing-initialAngle)*Math.PI/180)*response;
+    return ((initialAngle+turn+wobble+540)%360+360)%360-180;
 }

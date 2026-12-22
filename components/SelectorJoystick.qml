@@ -4,6 +4,8 @@ import QtQuick.Window
 
 Item {
     id: stick
+    property string legend: "TUNE"
+    property int legendPixelSize: 10
     property bool exposedGrabOutline: false
     property bool standardInteractionInk: true
     property color interactionHoverColor: Colors.yellow
@@ -470,9 +472,10 @@ Item {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 8
         anchors.horizontalCenter: parent.horizontalCenter
-        text:"TUNE"
+        objectName: "selectorJoystickLegend"
+        text: stick.legend
         color:stick.interactive?stick.hoverColor:Qt.darker(stick.hoverColor,2.5)
-        font.pixelSize:10
+        font.pixelSize: stick.legendPixelSize
     }
     Keys.onPressed: function(event) {
         if (!interactive) return

@@ -15119,8 +15119,7 @@ PanelWindow {
                 parent.width - footerMarginX - volumeMuteLane - (x + width) - volumeGap))
             readonly property real footerBankWidth: volumeMuteLane + faderSpan
             readonly property real faderLead: parent.width - footerMarginX - footerBankWidth
-            // Center the resting molded face on the Volume track itself,
-            // not on the combined VOL label and slider group.
+            // Center the resting molded face on the Volume track itself.
             y: trayVolume.y + trayVolumeFader.y + (trayVolumeFader.height - artworkFaceHeight) / 2 - 2
             width: Math.min(42, Math.max(32, Math.floor((parent.width - 127) / 2)))
             height: trayVolumeFader.height + 10 // 3 px taller visible molded face.
@@ -15228,13 +15227,11 @@ PanelWindow {
             MouseArea {
                 id: trayVolumeOutput
                 objectName: "mediaDeckTrayVolumeOutputPicker"
-                x: 0; y: 0
-                width: 14; height: 8
+                anchors.fill: trayVolumeFader
                 z: 2
                 enabled: (trayVolume.hdmi ? tinyVideo.hdmiMonitorCanChoose : !!trayAudio.eligibleSource) && !deck.contextTrayCompassOpen
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                acceptedButtons: Qt.RightButton
                 activeFocusOnTab: enabled
-                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                 Accessible.role: Accessible.Button
                 Accessible.name: "Tray volume: choose separate audio output"
                 Accessible.description: trayVolume.monitorStatus
@@ -15242,11 +15239,6 @@ PanelWindow {
                 Keys.onReturnPressed: event => { if (!event.isAutoRepeat) trayVolume.togglePicker(); }
                 Keys.onSpacePressed: event => { if (!event.isAutoRepeat) trayVolume.togglePicker(); }
                 onClicked: trayVolume.togglePicker()
-            }
-            GohuText {
-                x: 1; width: 12; height: 7
-                verticalAlignment: Text.AlignVCenter
-                text: "VOL"; font.pixelSize: 6; color: trayVolume.monitorActive ? Colors.cyan : "#93869c"
             }
             MediaDeckHushMuteKey {
                 objectName: "mediaDeckTrayMute"
@@ -15301,7 +15293,6 @@ PanelWindow {
             parent: contextTrayChassis
             x: contextSourceKey.faderLead
             y: contextSourceKey.bandTop
-            labelGutter: contextSourceKey.volumeMuteLane
             width: contextSourceKey.footerBankWidth
             height: contextSourceKey.bandHeight
             // Keep the molded H/S/B hardware in place when the signal is
@@ -15319,9 +15310,13 @@ PanelWindow {
             id: contextTrayGlass
             objectName: "mediaDeckContextTrayScreen"
             parent: contextTrayChassis
-            x: deck.contextTrayGlassSideMargin
+            // Let the real molded chassis show through two extra pixels
+            // on each horizontal side; leave the top/bottom geometry alone.
+            readonly property int sidePlastic: 2
+            x: Math.round((contextTrayChassis.width - width) / 2)
             y: 25
-            width: Math.max(0, Math.min(displaySection.width, contextTrayChassis.width - 2 * x))
+            width: Math.max(0, Math.min(displaySection.width, contextTrayChassis.width - 2 * deck.contextTrayGlassSideMargin)
+                - 2 * sidePlastic)
             height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - (5 + 113 + contextTrayNav.addedSizeTrackDepth) - contextSourceKey.reservedDepth))
             housingPalette: deck.housingMaterial
             inset: 14

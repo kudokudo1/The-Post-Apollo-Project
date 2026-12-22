@@ -57,7 +57,11 @@ Item {
                     compare(cut.width,5);
                     compare(cut.height,track.travel);
                     compare(cut.rotation,90);
-                    compare(fader.x,panel.labelGutter);
+                    compare(fader.x,0);
+                    compare(panel.labelGutter,13);
+                    compare(label.pixelSize,9);
+                    verify(label.sharpDeepCut);
+                    compare(fader.width,span);
                     compare(label.x,fader.x+fader.width);
                     compare(named(original,"selectorHorizontalTrack").travel,track.travel);
                     verify(!named(fader,"selectorHorizontalTick"));

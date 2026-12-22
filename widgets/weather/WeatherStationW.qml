@@ -8,6 +8,7 @@ import Qt5Compat.GraphicalEffects
 import "../../components"
 import ".." as DeckHardware
 import "../MediaDeckJackDimensions.js" as JackDimensions
+import "../MediaDeckHdmiGeometry.js" as HdmiGeometry
 import "../../services/weather" as WeatherServices
 import "../../services/media" as MediaServices
 import "../../services/tesseract/ResizeCurve.js" as ResizeCurve
@@ -666,14 +667,13 @@ PanelWindow {
 
     readonly property var hdmiPatchPort: {
         // Same 38x11 artwork and exact painted lip as the Control Tray.
-        const lip = (weatherHdmiOut.height - weatherHdmiOut.paintedHeight) / 2
-            + weatherHdmiOut.paintedHeight * (10.25 / 11);
+        const lip = HdmiGeometry.outerLip(weatherHdmiOut.height,weatherHdmiOut.paintedHeight);
         const point = Qt.point(weatherRcaIn.windowOrigin.x + stationBackground.x + stationBackground.width + lip - .65,
             weatherRcaIn.windowOrigin.y + weatherHdmiOut.y + weatherHdmiOut.height / 2);
         const fitted = weatherHdmiOut.visible && weatherHdmiOut.status === Image.Ready && !!screen
             && point.x >= 0 && point.y >= 0 && point.x < screen.width && point.y < screen.height;
         return {id:"weather:hdmi-out",connector:"hdmi",role:"out",screen,point,
-            visible:fitted,angle:-90};
+            visible:fitted,angle:-90,seatedMouthDepth:HdmiGeometry.mouthDepth(weatherHdmiOut.paintedHeight)};
     }
     Image {
         id: weatherHdmiOut

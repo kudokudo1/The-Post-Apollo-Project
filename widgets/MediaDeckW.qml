@@ -3282,11 +3282,13 @@ PanelWindow {
     readonly property int contextTrayOpenerY: Math.max(contextSwitchHostTop + contextSwitchInset,
         Math.min(contextSwitchHostTop + contextSwitchModulesTop - contextSwitchCtlHeight - contextSwitchGap,
             Math.floor(contextWifiAntenna.y + contextWifiAntenna.referenceGripTop.y - contextSwitchCtlHeight - 3)))
-    readonly property int contextTrayOpenerFaceWidth: 7
-    readonly property real contextTrayOpenerAlignedX: contextNativeOwner
-        ? contextNativeOwner.leftBand + 1
-        : contextTray.width >= contextTrayOpenerFaceWidth + 2
-            ? contextTray.x + 1 : deckFrame.x + 1
+    // Mount directly against the case, not against the antenna grip.
+    // The same four-pixel underlap as the other side keys is hidden by the face.
+    readonly property real contextTrayOpenerWall: contextNativeOwner
+        ? contextNativeOwner.leftBand : contextTray.width > 0 ? contextTray.x : deckFrame.x
+    readonly property int contextTrayOpenerExposed: Math.max(0,Math.min(
+        Math.max(7,contextTrayOpenerOutset),Math.floor(contextTrayOpenerWall)))
+    readonly property real contextTrayOpenerAlignedX: contextTrayOpenerWall - contextTrayOpenerExposed
     readonly property bool contextTrayAudioPickerOpen: trayAudio.choosing || tinyVideo.hdmiMonitorChoosing
     readonly property bool contextTrayCanBack: contextTrayAudioPickerOpen || !!deckFrame.managedChrome.item?.contextualMenuOpen
     function contextTrayBack() {
@@ -3635,7 +3637,7 @@ PanelWindow {
         }
         Region {
             x: contextTrayOpener.x; y: contextTrayOpener.y
-            width: !deck.contextTrayDetached && contextTrayOpener.enabled ? contextTrayOpener.width : 0
+            width: !deck.contextTrayDetached && contextTrayOpener.enabled ? deck.contextTrayOpenerExposed : 0
             height: contextTrayOpener.height
             intersection: Intersection.Combine
         }
@@ -6581,7 +6583,7 @@ PanelWindow {
                 item => item.enabled && item.parent === shadowHost
                     && (item !== contextWifiAntenna || item.controlsReady)
                     ? Qt.rect(item.x,item.y,(item === contextWifiAntenna || item === trayDisplaySelector) ? item.width
-                        : item === contextTrayOpener ? deck.contextTrayOpenerOutset
+                        : item === contextTrayOpener ? deck.contextTrayOpenerExposed
                         : item === trayPictureBypass ? deck.contextSwitchBypassOutset : deck.sideKeyOverhang,item.height)
                     : Qt.rect(0,0,0,0))
             dockSeat: deck.contextTrayDetachAvailable && contextTrayMotion.ready
@@ -15595,15 +15597,21 @@ PanelWindow {
                 ? (deck.contextNativeOwner
                     ? deck.contextNativeOwner.pointOnOutput(Qt.point(contextTrayOpener.x,contextTrayOpener.y),deck.screen)
                     : deck.outputSocketPoint(contextTrayOpener,0,0)) : null;
-            return p ? Qt.rect(p.x,p.y,contextTrayOpener.width,contextTrayOpener.height) : Qt.rect(0,0,0,0);
+            return p ? Qt.rect(p.x,p.y,deck.contextTrayOpenerExposed,contextTrayOpener.height) : Qt.rect(0,0,0,0);
         }
         workOpenerArt: Component {
-            SidecarOpenerCap {
-                opener: contextTrayOpener
-                faceId: "mediaDeckContextTrayOpenerOverlayCap"
-                overhang: deck.contextTrayOpenerFaceWidth
-                travelInset: 0
-                latched: deck.contextTrayMenuOpen
+            Item {
+                Item {
+                    width: deck.contextTrayOpenerExposed
+                    height: contextTrayOpener.height
+                    clip: true
+                    SidecarOpenerCap {
+                        opener: contextTrayOpener
+                        faceId: "mediaDeckContextTrayOpenerOverlayCap"
+                        overhang: deck.contextTrayOpenerExposed
+                        latched: deck.contextTrayMenuOpen
+                    }
+                }
             }
         }
         enforcementReady: true
@@ -15661,13 +15669,14 @@ PanelWindow {
     MouseArea {
         id: contextTrayOpener
         objectName: "mediaDeckContextTrayOpener"
-        parent: deck.contextNativeOwner?.accessoryHost ?? deck.contentItem
-        width: deck.contextTrayOpenerFaceWidth
+        parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
+        width: deck.contextTrayOpenerExposed + 4
         height: deck.contextSwitchCtlHeight
         x: deck.contextTrayOpenerAlignedX
         y: deck.contextTrayOpenerY
-        z: deck.contextNativeOwner ? 5 : Math.max(deckFrame.z, contextTray.z) + .2
-        visible: deck.menuOpen && deck.contextSwitchRailFits
+        z: deck.contextNativeOwner ? -.1 : contextTray.z - .1
+        containmentMask: Item { width: deck.contextTrayOpenerExposed; height: contextTrayOpener.height }
+        visible: deck.menuOpen && deck.contextSwitchRailFits && deck.contextTrayOpenerExposed > 0
         hoverEnabled: enabled
         acceptedButtons: Qt.LeftButton | (deck.contextTrayDetachAvailable || deck.contextTrayDetached ? Qt.RightButton : Qt.NoButton)
         cursorShape: Qt.PointingHandCursor
@@ -15687,8 +15696,7 @@ PanelWindow {
             objectName: "mediaDeckContextTrayOpenerCap"
             opener: contextTrayOpener
             faceId: "mediaDeckContextTrayOpenerCap"
-            overhang: deck.contextTrayOpenerFaceWidth
-            travelInset: 0
+            overhang: deck.contextTrayOpenerExposed
             latched: deck.contextTrayMenuOpen
         }
     }

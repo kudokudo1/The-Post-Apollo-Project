@@ -132,11 +132,15 @@ Item {
                 strokeWidth: .75 * art.scaleFactor
                 joinStyle: ShapePath.RoundJoin
                 fillGradient: LinearGradient {
-                    x1: 0; y1: 0; x2: 0; y2: waist.height
-                    GradientStop { position: 0; color: art.moldedTone("#16051F",.21) }
-                    GradientStop { position: .28; color: art.moldedTone("#30153E",.63) }
-                    GradientStop { position: .77; color: art.moldedTone("#472B56",.89) }
-                    GradientStop { position: 1; color: art.moldedTone("#16051F",.38) }
+                    // Rounded plastic, lit across the width rather than
+                    // as one flat stripe along the length of the plug.
+                    x1: 0; y1: waist.height * .40; x2: waist.width; y2: waist.height * .59
+                    GradientStop { position: 0; color: art.moldedTone("#1D1025",.29) }
+                    GradientStop { position: .15; color: art.moldedTone("#4B3455",.73) }
+                    GradientStop { position: .34; color: art.moldedTone("#775F83",.96) }
+                    GradientStop { position: .62; color: art.moldedTone("#51355D",.82) }
+                    GradientStop { position: .84; color: art.moldedTone("#32203C",.58) }
+                    GradientStop { position: 1; color: art.moldedTone("#1A0D22",.29) }
                 }
                 startX: waist.width*.18; startY: 0
                 PathLine { x: waist.width*.82; y: 0 }
@@ -161,6 +165,25 @@ Item {
                 PathQuad { x: waist.width*.18; y: 0; controlX: waist.width*.05; controlY: 0 }
             }
         }
+        Shape {
+            anchors.fill: parent
+            ShapePath {
+                strokeColor: Qt.rgba(.86, 1, .93, .30)
+                strokeWidth: .72 * art.scaleFactor
+                capStyle: ShapePath.RoundCap
+                fillColor: "transparent"
+                startX: waist.width * .22; startY: waist.height * .075
+                PathLine { x: waist.width * .83; y: waist.height * .075 }
+            }
+            ShapePath {
+                strokeColor: Qt.rgba(.02, .09, .05, .56)
+                strokeWidth: .84 * art.scaleFactor
+                capStyle: ShapePath.RoundCap
+                fillColor: "transparent"
+                startX: waist.width * .12; startY: waist.height * .925
+                PathLine { x: waist.width * .88; y: waist.height * .925 }
+            }
+        }
         Repeater {
             model: 3
             Rectangle {
@@ -170,9 +193,17 @@ Item {
                 width: Math.max(.75, art.scaleFactor * 1.25)
                 height: waist.height * .27
                 radius: width / 2
-                color: art.moldedTone("#7c6385",1)
-                border.width: width * .23
-                border.color: art.moldedTone("#30153e",.45)
+                color: art.moldedTone("#291630",.38)
+                border.width: width * .20
+                border.color: art.moldedTone("#16051F",.22)
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(.33, .42 * art.scaleFactor)
+                    height: parent.height * .70
+                    radius: width / 2
+                    color: Qt.rgba(.84, 1, .92, .39)
+                }
             }
         }
     }

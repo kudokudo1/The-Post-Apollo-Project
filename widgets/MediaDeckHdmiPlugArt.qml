@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Shapes
+import "MediaDeckHdmiGeometry.js" as HdmiGeometry
 
 // HDMI cable-end artwork for previews only. No input handler or socket claim.
 Item {
     id: art
     implicitWidth: 33
-    implicitHeight: 48
+    implicitHeight: 50
     property bool seated: false
     // Keep the metal pin length at the original scale; the extra length
     // is molded grip and does not appear only when a port is nearby.
@@ -17,7 +18,7 @@ Item {
         visible: !art.seated
         x: art.width * .14
         width: art.width * .72
-        y: art.gripEnd - art.height * .038
+        y: art.gripEnd - 1.824 * art.width / 33
         height: art.height - y
         ShapePath {
             strokeColor: "#584227"
@@ -50,7 +51,11 @@ Item {
     MediaDeckUsbCPlugHousing {
         objectName: "hdmiMoldedHousing"
         anchors.fill: parent
-        contacting: art.seated
+        // Seat by moving the fixed head into the opening, not by growing
+        // the molded housing to replace the hidden metal nose.
+        contacting: false
+        shoulderOverride: HdmiGeometry.pinchDatum * art.width / 33
+        freeFaceOverride: art.height - HdmiGeometry.exposedMetal * art.width / 33
         showMetalNose: false
         waistedGrip: true
     }

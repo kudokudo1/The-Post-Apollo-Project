@@ -96,9 +96,11 @@ MediaDeckApolloSongCord {
             : 1.25 + (verticalDeckSocket ? row.seatedBodyDepth ?? 0 : 0);
         // An actual painted collar, not an inferred drop target, can stop
         // the molded shoulder. Keep the acquisition and held pin unchanged.
+        const paintedShoulder = JackDimensions.barrelClipShoulder
+            + (JackDimensions.barrelPaintedShoulder - JackDimensions.barrelClipShoulder) / 2;
         const overlap = JackDimensions.hasPaintedShoulder(row)
             ? baseOverlap - JackDimensions.shoulderClearance(
-                lipOffset + seatedArtInset + baseOverlap, JackDimensions.barrelClipShoulder)
+                lipOffset + seatedArtInset + baseOverlap, paintedShoulder)
             : baseOverlap;
         const exposedNose = JackDimensions.trsPinLength - JackDimensions.barrelPaintedShoulder;
         const previewOutset = lip ? Math.max(0, lipOffset) + exposedNose + seatedArtInset + .6 : 0;

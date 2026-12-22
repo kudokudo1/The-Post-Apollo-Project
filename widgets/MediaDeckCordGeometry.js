@@ -1031,7 +1031,7 @@ function softenReversedShoulder(base,aEnd,bEnd,width,height) {
 // Uniform geometry for an exposed plug, or the last known physical mouth of
 // a covered widget. If no material budget exists, use the unmodified base
 // route once for the paint sample; never feed decorated length into it.
-function sharedLay(aEnd,bEnd,tension,available,width,height,preferredSide=0, roundReturn=false) {
+function sharedLay(aEnd,bEnd,tension,available,width,height,preferredSide=0, roundReturn=false, anchoredEnd=0) {
     const base=solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
         cordTension(aEnd.point,bEnd.point,tension));
     const length=available>0 ? available : routeLength(base);
@@ -1039,7 +1039,7 @@ function sharedLay(aEnd,bEnd,tension,available,width,height,preferredSide=0, rou
     const spread=spreadElbow(r,length,width,height);
     const rounded=roundMiddleCrest(softenMiddleJoin(spread,length),width,height);
     const final=layMiddleInflection(rounded,length,width,height);
-    return roundReturn ? (roundedReturnRoute(final,aEnd,bEnd,length,width,height,preferredSide || 1) || final) : final;
+    return roundReturn ? (roundedReturnRoute(final,aEnd,bEnd,length,width,height,preferredSide || 1,anchoredEnd) || final) : final;
 }
 
 // One damped follower tick toward the immutable-pickup target. Stored
@@ -1075,7 +1075,7 @@ function towardYaw(junction,pull,initialAngle,response,wobble=0) {
 // Two real local turns use the existing laid length, not the stored cord
 // budget. Blend equal topologies on approach so the neck does not snap from
 // a backwards throat to a separate arc shape.
-function roundedReturnRoute(base,aEnd,bEnd,L,w,h,side=1) {
+function roundedReturnRoute(base,aEnd,bEnd,L,w,h,side=1,anchoredEnd=0) {
  if (!base || !(L>0)) return null;
  const a=aEnd.point,b=bEnd.point,dx=b.x-a.x,dy=b.y-a.y,span=Math.hypot(dx,dy);
  const axis={x:dx/span,y:dy/span},op={x:-axis.x,y:-axis.y};
@@ -1097,8 +1097,14 @@ function roundedReturnRoute(base,aEnd,bEnd,L,w,h,side=1) {
    return {a,b,mid,c0:add(a,u,k),c1:add(mid,rotate(u,step),-k),c2:add(mid,rotate(u,step),k),c3:add(b,rotate(u,t),-k)};
  };
  const reverse=r=>({a:r.b,b:r.a,mid:r.mid,c0:r.c3,c1:r.c2,c2:r.c1,c3:r.c0});
+ // A rigid plug fixes the exit tangent, not the first bend. Share the
+ // available length continuously between shoulders as the free end
+ // traverses the fixed outlet's left and right sides.
+ const pressure=anchoredEnd>0 ? cross(aEnd.axis,axis)*side
+     : anchoredEnd<0 ? cross(bEnd.axis,op)*side : 0;
+ const balance=anchoredEnd*(.10+.15*(.5+.5*Math.max(-1,Math.min(1,pressure))));
  const at=r=>{
-  const ar=curve(a,aEnd.axis,aTurn,r),br=curve(b,bEnd.axis,bTurn,r);
+  const ar=curve(a,aEnd.axis,aTurn,r*(1+balance)),br=curve(b,bEnd.axis,bTurn,r*(1-balance));
   const start=ar.b,end=br.b,mid={x:(start.x+end.x)/2,y:(start.y+end.y)/2};
   const k=Math.hypot(end.x-start.x,end.y-start.y)/6;
   const body={a:start,b:end,mid,c0:add(start,axis,k),c1:add(mid,axis,-k),c2:add(mid,axis,k),c3:add(end,axis,-k)};

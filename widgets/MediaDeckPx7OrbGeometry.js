@@ -148,6 +148,18 @@ function outputPose(q) { return multiply(q,axis(0,1,0,-Math.PI/2)); }
 function faceHome(name) {
     return name==="mic" ? microphoneHome() : name==="output" ? outputHome() : name==="tape" ? reverseHome() : identity();
 }
+// The physical face and its in-plane roll are separate. Choose the
+// nearest cardinal detent using quaternion distance, including 180°.
+function nearestFaceDetent(q,name) {
+    const home=faceHome(name);
+    let best=home, score=-1;
+    for (let i=0;i<4;i++) {
+        const candidate=multiply(axis(0,0,1,i*Math.PI/2),home);
+        const similarity=Math.abs(q.reduce((sum,k,j)=>sum+k*candidate[j],0));
+        if (similarity>score+1e-9) { score=similarity; best=candidate; }
+    }
+    return best;
+}
 function microphonePose(q) { return multiply(q,axis(0,1,0,Math.PI/2)); }
 function nearestFace(q, fallback, allowMic, allowOutput=false) {
     const disc=face(q,1).depth,tape=-disc;

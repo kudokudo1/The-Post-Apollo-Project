@@ -77,6 +77,12 @@ Scope {
     component Carrier: Item {
         id: carrier
         required property var media
+        property bool lifted: false
+        MediaDeckLooseMediaShadow {
+            anchors.fill:parent
+            round: !carrier.media.tape
+            elevation: carrier.lifted ? .55 : 0
+        }
         Loader {
             anchors.fill:parent
             sourceComponent: parent.media.tape ? tape : take
@@ -185,7 +191,7 @@ Scope {
                 : Geometry.dragRect(scene.capture.item,scene.capture.pointer,scene.capture.pick,scene.imageScale)
             x:b?.x ?? 0; y:b?.y ?? 0
             width:b?.width ?? 0; height:b?.height ?? 0
-            sourceComponent:Carrier {media:scene.capture?.item}
+            sourceComponent:Carrier {media:scene.capture?.item;lifted:true}
         }
     }
 }

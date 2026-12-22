@@ -1,5 +1,6 @@
 import QtQuick
 import "MediaDeckConnectedRail.js" as Rail
+import "MediaDeckElevationLighting.js" as ElevationLighting
 
 // Passive paired/docked guide art. Endpoint coordinates are in the mount
 // owner's content layer; this item never owns a drag, overlap mask or route.
@@ -32,6 +33,18 @@ Item {
         angle: arm.horizontal ? Math.atan2(arm.rightPoint.y-arm.leftPoint.y,
             arm.rightPoint.x-arm.leftPoint.x) * 180 / Math.PI : arm.vertical.angle
     }
+    MediaDeckElevationShadow {
+        objectName: "mediaDeckDockArmElevationCast"
+        readonly property int pad: 4
+        x: -pad; y: -pad
+        width: arm.width + 2 * pad
+        height: arm.height + 2 * pad
+        body: Qt.rect(pad, pad, arm.width, arm.height)
+        elevation: ElevationLighting.elevation(arm.horizontal ? arm.gap : arm.armExtension, false) * .45
+    }
+    readonly property real seatShadowAlpha: 1 - .28 * ElevationLighting.elevation(
+        horizontal ? gap : armExtension, false)
+
     component KeyboardGuide: Rectangle {
         property bool companion: false
         radius: companion ? 2 : 3
@@ -76,16 +89,6 @@ Item {
             height: arm.height-y
         }
             Rectangle {
-                x: 0
-                y: 2
-                width: parent.width
-                height: parent.height
-                radius: 2
-                color: "#200e29"
-                opacity: 0.55
-                visible: arm.horizontal
-            }
-            Rectangle {
                 anchors.fill: parent
                 visible: arm.horizontal
                 radius: 2
@@ -110,12 +113,13 @@ Item {
                     anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
                     anchors.topMargin: 1
                     anchors.bottomMargin: 1
+                    opacity: arm.seatShadowAlpha
                     width: arm.seatOverlap + Math.min(7, arm.gap * 0.32)
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: "#dc110919" }
-                        GradientStop { position: 0.42; color: "#aa110919" }
-                        GradientStop { position: 1; color: "#00110919" }
+                        GradientStop { position: 0; color: "#dc16051f" }
+                        GradientStop { position: 0.42; color: "#aa16051f" }
+                        GradientStop { position: 1; color: "#0016051f" }
                     }
                 }
                 Rectangle {
@@ -123,12 +127,13 @@ Item {
                     anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
                     anchors.topMargin: 1
                     anchors.bottomMargin: 1
+                    opacity: arm.seatShadowAlpha
                     width: arm.seatOverlap + Math.min(11, arm.gap * 0.43)
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: "#00110919" }
-                        GradientStop { position: 0.63; color: "#b8110919" }
-                        GradientStop { position: 1; color: "#ee110919" }
+                        GradientStop { position: 0; color: "#0016051f" }
+                        GradientStop { position: 0.63; color: "#b816051f" }
+                        GradientStop { position: 1; color: "#ee16051f" }
                     }
                 }
             }

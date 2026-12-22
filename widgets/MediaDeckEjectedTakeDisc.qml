@@ -371,6 +371,11 @@ PanelWindow {
             clip: layer.downwardMouthY>0 || layer.upwardMouthY>0
             Item {
                 width: token.width; height: token.height; y: -outletClip.y
+                MediaDeckLooseMediaShadow {
+                    anchors.fill: parent
+                    visible: !!layer.disc && !layer.inDiscTransfer
+                    elevation: discGrip.draggedDisc || !!layer.liftRequested || discFall.running ? .55 : 0
+                }
                 MediaDiscUndersideLip {
                     objectName: "mediaDeckDesktopTakeUnderside"
                     anchors.fill: parent

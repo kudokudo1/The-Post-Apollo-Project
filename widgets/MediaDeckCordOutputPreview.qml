@@ -16,7 +16,10 @@ PanelWindow {
     required property real connectorScale
     required property bool cordsVisible
     required property int heldEnd
-    readonly property var frame: OutputProjection.frame(sourceOutput,targetOutput)
+    property bool sameOutputHeadOverlay: false
+    readonly property var frame: sameOutputHeadOverlay && sourceOutput && sourceOutput === targetOutput
+        ? {x:0,y:0,width:sourceOutput.width,height:sourceOutput.height}
+        : OutputProjection.frame(sourceOutput,targetOutput)
     readonly property var crop: frame && route
         ? OutputProjection.clipped(Cord.bounds(route,5),frame) : null
     readonly property var headFrame: held?.presentedHeadFrame ?? null
@@ -31,7 +34,7 @@ PanelWindow {
     focusable: false
     color: "transparent"
     // Let the compositor put true fullscreen above cord paint and input.
-    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.layer: sameOutputHeadOverlay ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {}
 

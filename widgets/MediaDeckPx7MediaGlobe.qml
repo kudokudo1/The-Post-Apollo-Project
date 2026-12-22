@@ -12,6 +12,11 @@ Item {
     property var backingDiscs: []
     property var cartridge: null
     property var cassette: null
+    property bool cassetteTargetReady: false
+    property bool cassetteTargetHover: false
+    readonly property Item cassetteDropTarget: cassetteTargetReady && cassette ? cassetteFace : null
+    property real discAngle: 0
+    property string settledFace: ""
     property string discTitle: ""
     property string discHint: ""
     property string tapeTitle: ""
@@ -226,6 +231,7 @@ Item {
                     width: parent.modelData.diameter*.967
                     height: width
                     source:parent.modelData.item.artwork ?? ""
+                    rotation: parent.modelData.item===globe.disc ? globe.discAngle : 0
                     sourceSize: Qt.size(420,420)
                     mipmap: true
                     fillMode:Image.PreserveAspectFit
@@ -248,6 +254,7 @@ Item {
         ArtPlane {
             pose: globe.reverse
             Item {
+                id: cassetteFace
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: globe.cassetteOffset
                 width: globe.cassetteWidth*.971
@@ -256,12 +263,21 @@ Item {
                     visible:!!globe.cassette
                     physicalCassette: globe.cassette ? Object.assign({},globe.cassette,{scale:parent.width/225.5}) : null
                 }
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -2
+                    visible: globe.cassetteTargetReady && globe.cassetteTargetHover
+                    radius: 3
+                    color: "transparent"
+                    border.color: Colors.cyan
+                }
             }
         }
 
         ArtPlane {
             id: microphonePlane
-            pose: Orb.shelfCamera(Orb.microphonePose(globe.orientation),1,globe.apertureRadius,.60)
+            pose: Orb.shelfCamera(Orb.microphonePose(globe.settledFace==="mic"
+                ? Orb.faceHome("mic") : globe.orientation),1,globe.apertureRadius,.60)
             opacity: pose.alpha * Math.max(0,Math.min(1,(pose.depth-.25)/.4))
             Loader {
                 id: micMenuLoader
@@ -274,7 +290,8 @@ Item {
         }
 
         ArtPlane {
-            pose: Orb.shelfCamera(Orb.outputPose(globe.orientation),1,globe.apertureRadius,.60)
+            pose: Orb.shelfCamera(Orb.outputPose(globe.settledFace==="output"
+                ? Orb.faceHome("output") : globe.orientation),1,globe.apertureRadius,.60)
             opacity: pose.alpha * Math.max(0,Math.min(1,(pose.depth-.25)/.4))
             Loader {
                 id: outputMenuLoader
@@ -327,7 +344,11 @@ Item {
             required property string words
             required property int sign
             required property int vertical
-            readonly property var camera: Orb.viewFrame(globe.orientation,globe.apertureRadius)
+            // Ink may be rewritten upright when its own face has settled.
+            // This does not change the carrier or disc artwork orientation.
+            readonly property string faceName: sign===1 ? "disc" : "tape"
+            readonly property var camera: Orb.viewFrame(globe.settledFace===faceName
+                ? Orb.faceHome(faceName) : globe.orientation,globe.apertureRadius)
             readonly property real availableWidth: globe.apertureRadius*1.25
             property font labelFont: Qt.font({family:"sans-serif",bold:vertical<0,
                 pixelSize:Math.max(6,Math.min(globe.glassInkSize,

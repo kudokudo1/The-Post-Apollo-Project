@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "MediaDeckElevationLighting.js" as Lighting
 
 Canvas {
     id: cable
@@ -33,6 +34,11 @@ Canvas {
     onCordRoundJacketChanged: requestPaint()
     property real cordStrandWidth: 3
     // Optional seam-local cast from recessed hardware, not a cord fade.
+    property bool castUnderShadow: false
+    // 0 = ordinary contact; 1 = the explicitly higher work layer.
+    property real shadowElevation: 0
+    onCastUnderShadowChanged: requestPaint()
+    onShadowElevationChanged: requestPaint()
     property rect contactShadowClip: Qt.rect(0, 0, 0, 0)
     onContactShadowClipChanged: requestPaint()
     property rect hiddenByCase: Qt.rect(0, 0, 0, 0)
@@ -122,7 +128,24 @@ Canvas {
             ctx.fill();
         }
         const shadowClip = cable.contactShadowClip;
-        if (shadowClip.width > 0 && shadowClip.height > 0) {
+        if (castUnderShadow) {
+            // Cast from the exact same live curve; use the existing sample
+            // normals so the shadow never lags or detaches at bends.
+            const light = Lighting.profile(cable.shadowElevation, 0, false);
+            const scale = Math.max(.45, Math.min(1.2, (startScale + endScale) / 2));
+            ctx.save();
+            // Top-right fill casts a softer down-left edge.
+            ctx.translate(light.dx * scale, light.dy * scale);
+            const spill = 1.13 + light.spread * .05;
+            ribbon(-spill, spill, Qt.alpha(Colors.dark, light.alpha * .33));
+            ctx.restore();
+            ctx.save();
+            // Dominant front light keeps the dense contact nearly centered.
+            ctx.translate(0, light.dy * .65 * scale);
+            const contact = 1.06 + light.spread * .017;
+            ribbon(-contact, contact, Qt.alpha(Colors.dark, light.alpha * .64));
+            ctx.restore();
+        } else if (shadowClip.width > 0 && shadowClip.height > 0) {
             ctx.save();
             ctx.beginPath();
             ctx.rect(shadowClip.x, shadowClip.y, shadowClip.width, shadowClip.height);

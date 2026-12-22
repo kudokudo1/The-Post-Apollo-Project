@@ -2940,16 +2940,21 @@ PanelWindow {
     property bool recorderTakeBrowserOpen: false
     property bool recorderInputPickerOpen: false
     readonly property bool recorderOrbFeature: Quickshell.env("POST_APOLLO_PX7_ORB_PREVIEW") === "1"
+    property bool recorderOrbOutputRequested: false
     property bool recorderOrbInputRequested: false
     property bool recorderOrbInputForce: false
     function requestRecorderOrbInput(force = false) {
         recorderOutputPickerOpen=false;
         recorderInputPickerOpen=false;
+        recorderOrbOutputRequested=false;
         recorderOrbInputForce=force;
         recorderOrbInputRequested=true;
         recorderTakeBrowserOpen=true;
     }
-    onRecorderTakeBrowserOpenChanged: if (!recorderTakeBrowserOpen) recorderOrbInputRequested=false
+    onRecorderTakeBrowserOpenChanged: if (!recorderTakeBrowserOpen) {
+        recorderOrbInputRequested=false;
+        recorderOrbOutputRequested=false;
+    }
     property bool recorderOutputPickerOpen: false
     property string recorderOutputDeviceId: ""
     readonly property bool receiverReplayPatchArmed: Quickshell.env("POST_APOLLO_RECEIVER_PATCH") === "1"
@@ -2968,6 +2973,14 @@ PanelWindow {
     property bool recorderMixerMuted: false
     function toggleRecorderOutputPicker() {
         if ((!menuOpen && !px7Detached) || !rightSidePanelOpen || !rightSidePanel.item?.transport) return false;
+        if (recorderOrbFeature) {
+            recorderInputPickerOpen=false;
+            recorderOutputPickerOpen=false;
+            recorderOrbInputRequested=false;
+            recorderOrbOutputRequested=true;
+            recorderTakeBrowserOpen=true;
+            return true;
+        }
         recorderTakeBrowserOpen = false;
         recorderInputPickerOpen = false;
         recorderOutputPickerOpen = !recorderOutputPickerOpen;
@@ -2975,7 +2988,8 @@ PanelWindow {
     }
     function chooseRecorderOutput(id) {
         const owner = rightSidePanel.item?.transport;
-        if (!recorderOutputPickerOpen || !owner) return false;
+        const orb = px7TopMenu;
+        if ((!recorderOutputPickerOpen && !orb?.activeOutputMenu?.enabled) || !owner) return false;
         const cableSocket = recorderApolloCord.endpointB.socketKey;
         const routedFit = receiverReplayPatch.slot >= 0
             && cableSocket === "receiver:in-" + (receiverReplayPatch.slot + 1)
@@ -2983,13 +2997,15 @@ PanelWindow {
         if (id === receiverReplayPatch.unplugChoice) {
             if (!receiverReplayPatch.unplug()) return false;
             if (routedFit) recorderApolloCord.releaseKnownSeat(recorderApolloCord.secondId, cableSocket);
-            recorderOutputPickerOpen = false;
+            if (orb?.orbOutputMode) orb.targetOrbFace(orb.orbMediaFace);
+            else recorderOutputPickerOpen = false;
             return true;
         }
         if (owner.canSelectPlaybackOutput(id) !== true || !receiverReplayPatch.useNormalOutput()) return false;
         if (routedFit) recorderApolloCord.releaseKnownSeat(recorderApolloCord.secondId, cableSocket);
         recorderOutputDeviceId = id;
-        recorderOutputPickerOpen = false;
+        if (orb?.orbOutputMode) orb.targetOrbFace(orb.orbMediaFace);
+        else recorderOutputPickerOpen = false;
         return true;
     }
     property int recorderInputPosition: 0
@@ -4071,6 +4087,7 @@ PanelWindow {
         onActivated: {
             if (deck.recorderOutputPickerOpen) { deck.recorderOutputPickerOpen = false; return; }
             if (deck.recorderInputPickerOpen) { deck.recorderInputPickerOpen = false; return; }
+            if (deck.px7TopMenu?.orbSettingsMode) { deck.px7TopMenu.closeMenu(); return; }
             if (deck.recorderTakeBrowserOpen) { deck.recorderTakeBrowserOpen = false; return; }
             if (!deck.dismissHifiScreenOrMenus()) deck.closeRequested();
         }
@@ -9619,7 +9636,7 @@ PanelWindow {
             if (mouse.button===Qt.MiddleButton) {
                 if (!latchHandled && !latchCanceled && lidOwner.glassSettled) lidOwner.toggleLidFromCap();
             } else if (mouse.button===Qt.RightButton) {
-                if (!latchCanceled && lidOwner.orbMicMode) lidOwner.closeMenu();
+                if (!latchCanceled && lidOwner.orbSettingsMode) lidOwner.closeMenu();
                 else if (!latchCanceled && deck.px7TapeRackView) lidOwner.rollCarrier();
                 else if (!latchCanceled && ejectReceipt) lidOwner.ejectSeatedExact(ejectReceipt);
                 else if (!latchCanceled && ejectEntry) lidOwner.ejectFront(ejectEntry,ejectBrowseReceipt);
@@ -11551,6 +11568,8 @@ PanelWindow {
                 readonly property bool orbPreviewEnabled: deck.recorderOrbFeature
                 readonly property var activeMicrophoneMenu: orbMicMode && !orbReturn.running
                     && !domeTrackball.rolling ? recorderMediaGlobe.item?.microphoneMenuItem ?? null : null
+                readonly property var activeOutputMenu: orbOutputMode && !orbReturn.running
+                    && !domeTrackball.rolling ? recorderMediaGlobe.item?.outputMenuItem ?? null : null
                 property var orbRotation: Px7Orb.identity()
                 property var orbReturnFrom: Px7Orb.identity()
                 property var orbReturnTo: Px7Orb.identity()
@@ -11559,6 +11578,8 @@ PanelWindow {
                 property string orbRestFace: "disc"
                 property bool liftAfterOrbInput: false
                 readonly property bool orbMicMode: orbRestFace==="mic"
+                readonly property bool orbOutputMode: orbRestFace==="output"
+                readonly property bool orbSettingsMode: orbMicMode || orbOutputMode
                 readonly property string orbMediaFace: deck.px7TapeRackView ? "tape" : "disc"
                 function targetOrbFace(face) {
                     const livePose=orbShowing ? orbDisplayedRotation : Px7Orb.faceHome(orbMediaFace);
@@ -11580,7 +11601,20 @@ PanelWindow {
                     if (!orbMicMode || !deck.recorderOrbInputForce)
                         targetOrbFace(orbMicMode ? orbMediaFace : "mic");
                 }
-                Component.onCompleted: if (orbInputReady) Qt.callLater(takeMenu.acceptOrbInputRequest)
+                Component.onCompleted: {
+                    if (orbInputReady) Qt.callLater(takeMenu.acceptOrbInputRequest);
+                    if (orbOutputReady) Qt.callLater(takeMenu.acceptOrbOutputRequest);
+                }
+                readonly property bool orbOutputReady: deck.recorderOrbOutputRequested
+                    && orbPreviewEnabled && slide >= 1 && glassSettled && !lidRaised
+                    && !closeStackPending && !takeReel.presentationBusy && !carrierRoll.running
+                    && !orbReturn.running
+                onOrbOutputReadyChanged: if (orbOutputReady) Qt.callLater(takeMenu.acceptOrbOutputRequest)
+                function acceptOrbOutputRequest() {
+                    if (!orbOutputReady || !deck.recorderTakeBrowserOpen) return;
+                    deck.recorderOrbOutputRequested=false;
+                    targetOrbFace(orbOutputMode ? orbMediaFace : "output");
+                }
                 property real orbReturnProgress: 1
                 readonly property var orbDisplayedRotation: orbReturn.running
                     ? Px7Orb.interpolate(orbReturnFrom,orbReturnTo,orbReturnProgress) : orbRotation
@@ -11591,9 +11625,9 @@ PanelWindow {
                     onFinished: {
                         takeMenu.orbRotation=takeMenu.orbReturnTo;
                         takeMenu.orbRestFace=takeMenu.orbTargetFace;
-                        if (!takeMenu.orbMicMode)
+                        if (!takeMenu.orbSettingsMode)
                             deck.px7TapeRackView=takeMenu.orbRestFace==="tape";
-                        takeMenu.orbShowing=takeMenu.orbMicMode;
+                        takeMenu.orbShowing=takeMenu.orbSettingsMode;
                         if (takeMenu.liftAfterOrbInput) {
                             takeMenu.liftAfterOrbInput=false;
                             takeMenu.toggleLidFromCap();
@@ -11695,7 +11729,7 @@ PanelWindow {
                     }
                 }
                 function toggleLidFromCap() {
-                    if (orbMicMode) {
+                    if (orbSettingsMode) {
                         liftAfterOrbInput=true;
                         targetOrbFace(orbMediaFace);
                         return;
@@ -11704,7 +11738,7 @@ PanelWindow {
                     lidRaised=!lidRaised;
                 }
                 function closeMenu() {
-                    if (orbMicMode) {
+                    if (orbSettingsMode) {
                         targetOrbFace(orbMediaFace);
                         return;
                     }
@@ -11802,7 +11836,7 @@ PanelWindow {
                 readonly property bool tapeRackTurning: carrierRoll.running
                 readonly property real carrierProjection: Math.max(.02,Math.abs(Math.cos(tapeRackAngle*Math.PI/180)))
                 function rollCarrier() {
-                    if (orbMicMode) {
+                    if (orbSettingsMode) {
                         targetOrbFace(orbMediaFace);
                         return;
                     }
@@ -12513,12 +12547,15 @@ PanelWindow {
                         anchors.fill: parent
                         active: takeMenu.orbPreviewEnabled
                         visible: takeMenu.orbShowing
-                        enabled: takeMenu.orbMicMode && !orbReturn.running
+                        enabled: takeMenu.orbSettingsMode && !orbReturn.running
                         sourceComponent: MediaDeckPx7MediaGlobe {
                             apertureRadius: takeReel.wellRadius
                             orientation: takeMenu.orbDisplayedRotation
+                            outputMenu: outputPickerGeometry
+                            outputMounted: recorderMediaGlobe.enabled && takeMenu.orbOutputMode
+                                && !domeTrackball.rolling && !takeMenu.lidRaised
                             microphoneMenu: inputPickerGeometry
-                            microphoneMounted: recorderMediaGlobe.enabled
+                            microphoneMounted: recorderMediaGlobe.enabled && takeMenu.orbMicMode
                                 && !domeTrackball.rolling && !takeMenu.lidRaised && recorderTab.enabled
                             disc: deck.px7TopSeat ?? (deck.px7TopEmpty ? null : takeMenu.visibleTopReceipt)
                             backingDiscs: {
@@ -12831,8 +12868,8 @@ PanelWindow {
                         return hit.x>=0 && hit.y>=0 && hit.x<item.width && hit.y<item.height;
                     }
                     function rackControls(point) {
-                        if (takeMenu.orbMicMode) {
-                            const menu=recorderMediaGlobe.item?.microphoneMenuItem;
+                        if (takeMenu.orbSettingsMode) {
+                            const menu=takeMenu.orbMicMode ? takeMenu.activeMicrophoneMenu : takeMenu.activeOutputMenu;
                             if (!menu || !menu.enabled) return false;
                             const at=menu.mapFromItem(domeTrackball,point.x,point.y);
                             return menu.controlAt(at);
@@ -12857,7 +12894,7 @@ PanelWindow {
                         const disc=deck.px7TopSeat ?? takeMenu.visibleTopReceipt;
                         // A real top-disc grab always wins. Reserve no
                         // invisible expanded region beyond the actual rim.
-                        if (!takeMenu.lidRaised && !takeMenu.orbMicMode && !deck.px7TapeRackView && !deck.px7TopEmpty
+                        if (!takeMenu.lidRaised && !takeMenu.orbSettingsMode && !deck.px7TapeRackView && !deck.px7TopEmpty
                                 && disc && domeGestures.radial(at)<=disc.diameter/2) {
                             mouse.accepted=false;
                             return;
@@ -12865,7 +12902,7 @@ PanelWindow {
                         orbGrab=takeMenu.orbPreviewEnabled && !takeMenu.lidRaised
                             && !takeMenu.tapeRackTurning;
                         if (orbGrab) takeMenu.orbRotation=Px7Orb.faceHome(
-                            takeMenu.orbMicMode ? "mic" : takeMenu.orbMediaFace);
+                            takeMenu.orbSettingsMode ? takeMenu.orbRestFace : takeMenu.orbMediaFace);
                         takeMenu.beginSurfaceGrab();
                         origin=previous=at;
                         rolling=false;
@@ -12887,9 +12924,9 @@ PanelWindow {
                         if (orbGrab && rolling) {
                             const allowed=maySwitch && !sideRecorderCapture.busy && !sideRecorderCapture.recording
                                 && !sideRecorderCapture.capturedVoiceOGraphBlank;
-                            const here=takeMenu.orbMicMode ? "mic" : takeMenu.orbMediaFace;
+                            const here=takeMenu.orbSettingsMode ? takeMenu.orbRestFace : takeMenu.orbMediaFace;
                             takeMenu.targetOrbFace(allowed
-                                ? Px7Orb.nearestFace(takeMenu.orbRotation,here,true) : here);
+                                ? Px7Orb.nearestFace(takeMenu.orbRotation,here,true,true) : here);
                         } else if (!orbGrab) takeMenu.settleSurface(maySwitch);
                         orbGrab=false;
                         rolling=false;
@@ -12899,7 +12936,7 @@ PanelWindow {
                     onWheel: wheel => {
                         const delta=wheel.pixelDelta.y!==0 ? wheel.pixelDelta.y*3 : wheel.angleDelta.y;
                         const receipt=deck.px7TopSeat;
-                        if (receipt && !takeMenu.lidRaised && !takeMenu.orbMicMode
+                        if (receipt && !takeMenu.lidRaised && !takeMenu.orbSettingsMode
                                 && Math.hypot(wheel.x-width/2,wheel.y-takeMenu.discCenterY)<=receipt.diameter/2
                                 && deck.wheelSeatedPx7(takeMenu,receipt,wheel)) {
                             wheel.accepted=true;
@@ -13078,7 +13115,7 @@ PanelWindow {
                     objectName: "mediaDeckRecorderBackToReel"
                     parent: hingedCover
                     z: 2
-                    enabled: ((!takeMenu.orbShowing || (takeMenu.orbMicMode && !orbReturn.running && !domeTrackball.rolling))
+                    enabled: ((!takeMenu.orbShowing || (takeMenu.orbSettingsMode && !orbReturn.running && !domeTrackball.rolling))
                         && !takeMenu.tapeRackTurning && !takeMenu.insideGlassFacesViewer && takeMenu.glassSettled
                         && !takeMenu.closeStackPending && !takeReel.presentationBusy) || pressed
                     width: takeMenu.width*.27
@@ -13188,12 +13225,32 @@ PanelWindow {
             anchors.fill: takeReel
             active: moduleFace.showsTransport && deck.recorderOutputPickerOpen
             visible: active
-            sourceComponent: Item {
+            sourceComponent: outputPickerGeometry
+        }
+        Component {
+            id: outputPickerGeometry
+            Item {
+                id: outputFace
+                readonly property bool onOrb: !deck.recorderOutputPickerOpen
+                readonly property real referenceSize: onOrb ? width : reelOutputScreen.width
+                readonly property real hubClearance: onOrb ? height*.12 : pickerRing.hubRadius
+                function finish() {
+                    const menu=reelTakeScreen.item;
+                    if (onOrb && menu?.orbOutputMode) menu.targetOrbFace(menu.orbMediaFace);
+                    else deck.recorderOutputPickerOpen=false;
+                }
+                function controlAt(at) {
+                    return [outputChoices,outputBack].some(row=>{
+                        if (!row.visible || (row===outputChoices && !outputChoices.count)) return false;
+                        const p=row.mapFromItem(outputFace,at.x,at.y);
+                        return p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height;
+                    });
+                }
                 Column {
-                    y: Math.round(parent.height * 0.12)
+                    y: Math.round(parent.height * (outputFace.onOrb ? .055 : .12))
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.floor(parent.width * 0.63)
-                    height: Math.max(0, parent.height / 2 - pickerRing.hubRadius - y - 2)
+                    width: Math.floor(parent.width * (outputFace.onOrb ? .94 : .63))
+                    height: Math.max(0, parent.height / 2 - outputFace.hubClearance - y - 2)
                     spacing: 2
                     Text {
                         width: parent.width
@@ -13201,9 +13258,10 @@ PanelWindow {
                         id: outputTitle
                         text: "PX-7 OUTPUT"
                         color: Colors.cyan
-                        font.pixelSize: Math.max(8, Math.min(13, Math.floor(reelOutputScreen.width * 0.063)))
+                        font.pixelSize: Math.max(8, Math.min(13, Math.floor(outputFace.referenceSize * 0.063)))
                     }
                     ListView {
+                        id: outputChoices
                         objectName: "mediaDeckPx7OutputChoices"
                         width: parent.width
                         height: Math.max(0, parent.height - outputTitle.height - parent.spacing)
@@ -13215,7 +13273,7 @@ PanelWindow {
                             id: outputRow
                             required property var modelData
                             width: ListView.view ? ListView.view.width : 0
-                            height: Math.max(16, Math.min(24, Math.floor(reelOutputScreen.width * 0.11)))
+                            height: Math.max(outputFace.onOrb ? 13 : 16, Math.min(24, Math.floor(outputFace.referenceSize * 0.11)))
                             readonly property bool selected: deck.recorderOutputDeviceId === modelData.deviceId
                             radius: 2
                             color: selected ? "#492852" : outputClick.containsMouse ? "#362141" : "#211129"
@@ -13231,7 +13289,7 @@ PanelWindow {
                                 text: (outputRow.selected ? "› " : "  ") + outputRow.modelData.label
                                 color: outputRow.selected ? Colors.cyan : "#ded1e6"
                                 elide: Text.ElideRight
-                                font.pixelSize: Math.max(7, Math.min(11, Math.floor(reelOutputScreen.width * 0.053)))
+                                font.pixelSize: Math.max(7, Math.min(11, Math.floor(outputFace.referenceSize * 0.053)))
                             }
                             MouseArea {
                                 id: outputClick
@@ -13243,24 +13301,25 @@ PanelWindow {
                     }
                 }
                 Text {
+                    id: outputBack
                     objectName: "mediaDeckPx7OutputPickerBack"
                     width: Math.floor(parent.width * 0.62)
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: Math.ceil(parent.height / 2 + pickerRing.hubRadius + 4)
+                    y: Math.ceil(parent.height / 2 + outputFace.hubClearance + 4)
                     height: Math.max(14, paintedHeight + 2)
                     text: "‹ BACK"
                     horizontalAlignment: Text.AlignHCenter
-                    font.pixelSize: Math.max(8, Math.min(11, Math.floor(reelOutputScreen.width * 0.053)))
+                    font.pixelSize: Math.max(8, Math.min(11, Math.floor(outputFace.referenceSize * 0.053)))
                     color: Colors.cyan
                     activeFocusOnTab: true
                     Accessible.role: Accessible.Button
                     Accessible.name: "Close PX-7 output picker"
-                    Accessible.onPressAction: deck.recorderOutputPickerOpen = false
-                    Keys.onReturnPressed: deck.recorderOutputPickerOpen = false
-                    Keys.onSpacePressed: deck.recorderOutputPickerOpen = false
+                    Accessible.onPressAction: outputFace.finish()
+                    Keys.onReturnPressed: outputFace.finish()
+                    Keys.onSpacePressed: outputFace.finish()
                     MouseArea {
                         anchors.fill: parent
-                        onClicked: deck.recorderOutputPickerOpen = false
+                        onClicked: outputFace.finish()
                     }
                 }
             }

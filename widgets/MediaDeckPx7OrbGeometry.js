@@ -143,14 +143,18 @@ function fitGlassInk(radius,origin,dx,dy,halfWidth,halfHeight,padding) {
 
 
 function microphoneHome() { return axis(0,1,0,-Math.PI/2); }
+function outputHome() { return axis(0,1,0,Math.PI/2); }
+function outputPose(q) { return multiply(q,axis(0,1,0,-Math.PI/2)); }
 function faceHome(name) {
-    return name==="mic" ? microphoneHome() : name==="tape" ? reverseHome() : identity();
+    return name==="mic" ? microphoneHome() : name==="output" ? outputHome() : name==="tape" ? reverseHome() : identity();
 }
 function microphonePose(q) { return multiply(q,axis(0,1,0,Math.PI/2)); }
-function nearestFace(q, fallback, allowMic) {
+function nearestFace(q, fallback, allowMic, allowOutput=false) {
     const disc=face(q,1).depth,tape=-disc;
     const mic=allowMic ? face(microphonePose(q),1).depth : -2;
-    if (mic>Math.max(disc,tape)+1e-6) return "mic";
+    const out=allowOutput ? face(outputPose(q),1).depth : -2;
+    if (out>Math.max(disc,tape,mic)+1e-6) return "output";
+    if (mic>Math.max(disc,tape,out)+1e-6) return "mic";
     if (Math.abs(disc-tape)<1e-6) return fallback==="tape" ? "tape" : "disc";
     return disc>tape ? "disc" : "tape";
 }

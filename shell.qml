@@ -2338,7 +2338,7 @@ PanelWindow {
         Variants {
             model: ["camera:rca:right","camera:rca:video","camera:rca:left",
                 "weather:out:rca:right","weather:out:rca:video","weather:out:rca:left",
-                "app-control:empress-out:rca:right","app-control:empress-out:rca:left"]
+                "app-control:empress-out:rca:right","app-control:empress-out:rca:video","app-control:empress-out:rca:left"]
             MediaDeckRcaLead {
                 required property string modelData
                 readonly property var port: externalUsbCLeads.rcaPorts.find(p => p.id === initialSocket)

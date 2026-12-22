@@ -211,6 +211,20 @@ Scope {
         }
     }
     Variants {
+        model: workspace.units.filter(unit => unit.type === "ethernet")
+        MediaDeckEthernetLead {
+            required property var modelData
+            cordId: modelData.id
+            sourceScreen: modelData.screen
+            hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
+            registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
+            cordsVisible: workspace.deck?.cordsVisible !== false
+            layoutRosterFrozen: workspace.layoutRosterBusy
+            initialA: Qt.point(modelData.position.x + 17, modelData.position.y + 8)
+            initialB: Qt.point(modelData.position.x + 73, modelData.position.y + 8)
+        }
+    }
+    Variants {
         model: workspace.units.filter(unit => unit.head === "rca")
         MediaDeckRcaLead {
             required property var modelData

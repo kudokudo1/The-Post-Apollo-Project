@@ -61,7 +61,8 @@ PanelWindow {
         // main deck closes. Hidden/prestage or wrong-output owners do not.
         return [[px1Detached, px1NativeHost.item], [px2Detached, px2NativeHost.item],
             [px6Detached, px6NativeHost.item], [px7Detached, px7NativeHost.item],
-            [opticalDetached, opticalNativeHost.item], [contextTrayDetached, contextNativeHost.item]]
+            [opticalDetached, opticalNativeHost.item], [contextTrayDetached, contextNativeHost.item],
+            [receiverDetached, receiverNativeHost.item]]
             .some(([detached,face])=>detached && face?.visible === true
                 && face.hasExactOriginOn?.(output) === true);
     }
@@ -357,7 +358,7 @@ PanelWindow {
             return {owner: deck, screen, face: externalCordChassis, edge: "left",
                     corner: externalCordChassisCorner};
         if (socketId.startsWith("receiver:")) {
-            if (receiverReveal >= .995) return null;
+            if (receiverDetached || receiverReveal >= .995) return null;
             return {owner: deck, screen, face: externalCordChassis, edge: "bottom",
                     corner: externalCordChassisCorner};
         }
@@ -1249,7 +1250,7 @@ PanelWindow {
     property bool layoutRecoveryArmed: false
     property bool layoutPositionLocked: false
     property bool layoutDimensionLocked: false
-    readonly property bool layoutHasDetached: px6Detached || px7Detached || opticalDetached
+    readonly property bool layoutHasDetached: receiverDetached || px6Detached || px7Detached || opticalDetached
         || contextTrayDetached || contextTrayDetachQueued
     readonly property bool layoutMotionSettled: [mixerSlide,recorderSlide,receiverReveal,
         opticalMotion.progress,contextTrayMotion.progress].every(value => value === 0 || value === 1)
@@ -1260,8 +1261,11 @@ PanelWindow {
         || rightSidePanel.item?.transport?.scrubbing === true
         || opticalTransport.pending || opticalTransport.ejecting || !!opticalMpd.activeRequest
         || (opticalTransport.activeSeat && ["play","pause"].includes(opticalMpd.playbackState))
-    readonly property bool layoutReady: menuOpen && !!screen?.name && !layoutHasDetached
-        && layoutMotionSettled && !layoutBusy
+    // Movement belongs to the docked chassis only. Detached native windows
+    // keep their own position; save/restore and sizing keep the stricter gate.
+    readonly property bool layoutCanMove: menuOpen && !!screen?.name
+        && layoutMotionSettled && !layoutBusy && !pendingNativeDockMap
+    readonly property bool layoutReady: layoutCanMove && !layoutHasDetached
     readonly property bool layoutSameViewport: !!dockedLayout.saved && !!screen
         && dockedLayout.saved.output === screen.name
         && dockedLayout.saved.width === screen.width && dockedLayout.saved.height === screen.height
@@ -1311,7 +1315,7 @@ PanelWindow {
         return true;
     }
     function requestLayoutPosition(output, x, y) {
-        if (!layoutReady || layoutPositionLocked || !screen || screen.name !== output
+        if (!layoutCanMove || layoutPositionLocked || !screen || screen.name !== output
                 || !deckFrame.managedManagementOwnerActive || ![x,y].every(Number.isFinite))
             return false;
         const left = Math.round(x + framePaintLeft);
@@ -2514,6 +2518,63 @@ PanelWindow {
     readonly property int receiverGrowthRoom: Math.max(0,
         deckUsableHeight - effectivePanelTop - baseChassisHeight - reservedJackDepth)
     property bool receiverBayOpen: true
+    property bool receiverDetached: false
+    property bool receiverNativeRequested: false
+    property int receiverNativeWidth: 0
+    property int receiverNativeHeight: 0
+    property real receiverNativeSocketScale: 1
+    readonly property var receiverNativeOwner: receiverDetached ? receiverNativeHost.item : null
+    readonly property bool receiverHardwareReady: receiverDetached
+        ? receiverNativeOwner?.visible === true && receiverNativeOwner.hasExactOriginOn(screen)
+        : menuOpen && receiverReveal >= .995
+    readonly property real receiverHardwareHeight: receiverDetached ? receiverNativeHeight : receiverBayOpenHeight
+    function receiverOutputPoint(item,x,y) {
+        if (receiverDetached) {
+            const host=receiverNativeOwner;
+            if (!host?.hasExactOriginOn(screen)) return null;
+            return host.pointOnOutput(item.mapToItem(host.accessoryHost,x,y),screen);
+        }
+        const p=item.mapToItem(deck.contentItem,x,y);
+        return Qt.point(p.x+margins.left,p.y+dragScreenTop);
+    }
+    function closeDetachedModule(which) {
+        if (which==="receiver" && receiverDetached) {
+            receiverDetached=false;
+            receiverBayOpen=false;
+        } else if (which==="tray" && contextTrayDetached) {
+            contextTrayDetached=false;
+            contextTrayManualOpen=false;
+            deckFrame.managedChrome.item?.closeContextMenus();
+        } else if (which==="px6" && px6Detached) {
+            px6Detached=false;
+            sideMixerOpen=false;
+        } else if (which==="px7" && px7Detached) {
+            px7Detached=false;
+            rightSidePanelOpen=false;
+        } else if (which==="optical" && opticalDetached) {
+            opticalDetached=false;
+            opticalOpen=false;
+        } else if (which==="px1" && px1Detached) {
+            px1Detached=false;
+            keyboardPreviewOpen=false;
+        } else if (which==="px2" && px2Detached) {
+            px2Detached=false;
+            px2Open=false;
+        } else return false;
+        return true;
+    }
+    function toggleNativeReceiver() {
+        if (!pxNativeDetachAvailable || !menuOpen || plugDragLayer.owner || pendingNativeDockMap
+                || !receiverMotion.ready || receiverSection.width<=0 || receiverSection.height<=0) return false;
+        if (receiverDetached) { receiverDetached=false; return true; }
+        receiverNativeWidth=Math.round(receiverSection.width);
+        receiverNativeHeight=Math.round(receiverSection.height);
+        receiverNativeSocketScale=sharedJackScale;
+        receiverNativeRequested=true;
+        if (receiverNativeHost.status===Loader.Error) return false;
+        beginNativeDetach("receiver");
+        return true;
+    }
     function toggleReceiverBay() {
         if (!menuOpen || receiverPreferredHeight <= 0) return false;
         receiverBayOpen = !receiverBayOpen;
@@ -2751,6 +2812,7 @@ PanelWindow {
             else if (which === "px7") px7Detached = true;
             else if (which === "optical") opticalDetached = true;
             else if (which === "tray") contextTrayDetached = true;
+            else if (which === "receiver" && receiverMotion.ready) receiverDetached = true;
             else if (which === "px1" && keyboardShowing && px1NativeHost.item
                      && px1NativeHost.item.visible) px1Detached = true;
             else if (which === "px2" && px2Showing && px2NativeHost.item
@@ -2787,6 +2849,7 @@ PanelWindow {
     onPxNativeDetachAvailableChanged: if (!pxNativeDetachAvailable) {
         pendingNativeDockMap = "";
         contextTrayDetached = false;
+        receiverDetached = false;
         px6Detached = false;
         px7Detached = false;
         opticalDetached = false;
@@ -3014,7 +3077,8 @@ PanelWindow {
         ? opticalDockGap + opticalWidth + opticalCableClearance : opticalTuckedEdge + mixerKeyOverhang
     onOpticalCanOpenChanged: if (!opticalCanOpen && !opticalDetached) opticalOpen = false
     function toggleOpticalBay() {
-        if (!opticalCanOpen && !opticalDetached) return false;
+        if (opticalDetached) return closeDetachedModule("optical");
+        if (!opticalCanOpen) return false;
         opticalOpen = !opticalOpen;
         return true;
     }
@@ -3037,6 +3101,7 @@ PanelWindow {
         recorderOutputPickerOpen = false;
     }
     function toggleRightSidePanel() {
+        if (px7Detached) return closeDetachedModule("px7");
         if (!rightSidePanelCanOpen) return false;
         rightSidePanelOpen = !rightSidePanelOpen;
         return true;
@@ -3328,11 +3393,8 @@ PanelWindow {
         contextSoulShortcutQueued = true;
     }
     function toggleContextTray() {
+        if (contextTrayDetached) return closeDetachedModule("tray");
         if (!menuOpen) return;
-        if (contextTrayDetached) {
-            contextTrayDetached = false;
-            return;
-        }
         if (contextTrayManualOpen || deckFrame.managedChrome.item?.contextualMenuOpen) {
             deckFrame.managedChrome.item?.closeContextMenus();
             contextTrayManualOpen = false;
@@ -3396,6 +3458,7 @@ PanelWindow {
     onSideMixerCanOpenChanged: if (!sideMixerCanOpen && !px6Detached) sideMixerOpen = false
 
     function toggleSideMixer() {
+        if (px6Detached) return closeDetachedModule("px6");
         if (!sideMixerCanOpen) return false;
         sideMixerOpen = !sideMixerOpen;
         return true;
@@ -4227,15 +4290,14 @@ PanelWindow {
             }));
         }
         for (let i = 0; i < receiverInputSocketCount; ++i) {
-            const p = receiverSocketBank.socketCenter(i);
-            const point = Qt.point(p.x + margins.left, p.y + dragScreenTop);
-            const painted = receiverSocketBank.visible && p.y - receiverSocketBank.socketHeight / 2 >= receiverSocketBank.y
-                && p.y + receiverSocketBank.socketHeight / 2 <= receiverSocketBank.y + receiverSocketBank.height;
-            const retreat = deck.localRetreatPoint(point);
-            rows.push({id: "receiver:in-" + (i + 1), point, launcherOwner: deck.internalCordLauncherOwner,
-                jointPoint: Qt.point(receiverSendRail.socketSeatX + margins.left, p.y + dragScreenTop),
-                angle: -90, visible: receiverReveal >= .995 && painted, painted, role: "in",
-                retreatPoint: retreat.point, retreatAxis: retreat.axis,
+            const point=receiverSocketBank.socketPoint(i,deck.receiverSocketNativeWidth * receiverSocketBank.socketScale/2);
+            const lip=receiverSocketBank.socketPoint(i,4.7 * receiverSocketBank.socketScale);
+            const painted=!!point && !!lip && receiverSocketBank.socketPainted(i);
+            const retreat=point && !receiverDetached ? deck.localRetreatPoint(point) : null;
+            rows.push({id: "receiver:in-" + (i + 1), point:point ?? Qt.point(-1,-1),
+                launcherOwner: receiverDetached ? null : deck.internalCordLauncherOwner,
+                jointPoint:lip, angle:-90, visible:receiverHardwareReady && painted, painted, role:"in",
+                retreatPoint:retreat?.point, retreatAxis:retreat?.axis,
                 occupant: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === i
                     ? recorderApolloCord.secondId : deckOutLeaseOwner.socket === "receiver:in-" + (i + 1)
                         ? hifiFreePlug.objectName : ""});
@@ -6510,7 +6572,7 @@ PanelWindow {
     }
 
     MediaDeckPxNativePortTracking { hosts: [px6NativeHost.item, px7NativeHost.item, opticalNativeHost.item,
-        contextNativeHost.item, px1NativeHost.item, px2NativeHost.item] }
+        contextNativeHost.item, px1NativeHost.item, px2NativeHost.item, receiverNativeHost.item] }
 
     component LowerPanelPortWindow: MediaDeckPxNativePortWindow {
         id: lower
@@ -6530,6 +6592,8 @@ PanelWindow {
         stagedDockMap: deck.pendingNativeDockMap === dockId
         visible: lowerShowing && (owned || (deck.menuOpen && stagedDockMap))
         onStagedMapFinished: positioned => deck.finishNativeDetach(dockId,positioned)
+        closeReturnsToDock: owned
+        onTuckRequested: deck.closeDetachedModule(dockId)
         onDockRequested: if (dockId === "px1") deck.px1Detached = false; else deck.px2Detached = false;
     }
     Loader {
@@ -6586,6 +6650,38 @@ PanelWindow {
     }
 
     Loader {
+        id: receiverNativeHost
+        active: deck.pxNativeDetachAvailable && deck.receiverNativeRequested
+        onStatusChanged: if (status === Loader.Error) {
+            deck.receiverDetached = false;
+            if (deck.pendingNativeDockMap === "receiver") deck.pendingNativeDockMap = "";
+        }
+        sourceComponent: MediaDeckPxNativePortWindow {
+            moduleName: "Hi-Fi Receiver"
+            bareChassis: true
+            leftBand: Math.ceil(deck.receiverSocketNativeWidth * deck.receiverNativeSocketScale) + 3
+            rightBand: Math.ceil(6 + 40 * deck.receiverNativeSocketScale) + 3
+            panelWidth: deck.receiverNativeWidth
+            panelHeight: deck.receiverNativeHeight
+            screen: deck.screen
+            moveGrip: Qt.rect(leftBand + 5,faceTop + 1,
+                Math.min(112,panelWidth-5),Math.min(22,panelHeight))
+            dockSeat: {
+                if (!deck.menuOpen || !receiverMotion.ready || receiverSection.width<panelWidth
+                        || receiverSection.height<panelHeight) return Qt.rect(0,0,0,0);
+                const at=receiverSection.mapToItem(deck.contentItem,0,0);
+                return deck.nativeSidecarDockRect(at.x,at.y,panelWidth,panelHeight);
+            }
+            stagedDockMap: deck.pendingNativeDockMap === "receiver"
+            visible: deck.receiverDetached || (deck.menuOpen && stagedDockMap && receiverMotion.ready)
+            closeReturnsToDock: deck.receiverDetached
+            onTuckRequested: deck.closeDetachedModule("receiver")
+            onStagedMapFinished: positioned => deck.finishNativeDetach("receiver",positioned)
+            onDockRequested: if (deck.menuOpen && receiverMotion.ready) deck.receiverDetached=false
+        }
+    }
+
+    Loader {
         id: contextNativeHost
         active: deck.pxNativeDetachAvailable && deck.contextTrayNativeRequested
         onStatusChanged: if (status === Loader.Error) {
@@ -6622,6 +6718,8 @@ PanelWindow {
             screen: deck.screen
             stagedDockMap: deck.pendingNativeDockMap === "tray"
             visible: (deck.contextTrayDetached || (deck.menuOpen && stagedDockMap)) && contextTrayMotion.ready
+            closeReturnsToDock: deck.contextTrayDetached
+            onTuckRequested: deck.closeDetachedModule("tray")
             onStagedMapFinished: positioned => deck.finishNativeDetach("tray", positioned)
             onDockRequested: deck.contextTrayDetached = false
         }
@@ -6669,6 +6767,8 @@ PanelWindow {
             screen: deck.screen
             stagedDockMap: deck.pendingNativeDockMap === "px6"
             visible: (deck.px6Detached || (deck.menuOpen && stagedDockMap)) && deck.mixerControlsReady
+            closeReturnsToDock: deck.px6Detached
+            onTuckRequested: deck.closeDetachedModule("px6")
             onStagedMapFinished: positioned => deck.finishNativeDetach("px6", positioned)
             onDockRequested: deck.px6Detached = false
         }
@@ -6727,6 +6827,8 @@ PanelWindow {
             screen: deck.screen
             stagedDockMap: deck.pendingNativeDockMap === "px7"
             visible: (deck.px7Detached || (deck.menuOpen && stagedDockMap)) && deck.recorderControlsReady
+            closeReturnsToDock: deck.px7Detached
+            onTuckRequested: deck.closeDetachedModule("px7")
             onStagedMapFinished: positioned => deck.finishNativeDetach("px7", positioned)
             onDockRequested: deck.px7Detached = false
         }
@@ -6766,6 +6868,8 @@ PanelWindow {
             screen: deck.screen
             stagedDockMap: deck.pendingNativeDockMap === "optical"
             visible: (deck.opticalDetached || (deck.menuOpen && stagedDockMap)) && opticalMotion.ready
+            closeReturnsToDock: deck.opticalDetached
+            onTuckRequested: deck.closeDetachedModule("optical")
             onStagedMapFinished: positioned => deck.finishNativeDetach("optical", positioned)
             onDockRequested: deck.opticalDetached = false
         }
@@ -14503,7 +14607,8 @@ PanelWindow {
         enabled: visible && deck.receiverPreferredHeight > 0
         activeFocusOnTab: enabled
         hoverEnabled: enabled
-        acceptedButtons: Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            | (deck.pxNativeDetachAvailable ? Qt.RightButton : Qt.NoButton)
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         readonly property bool capInset: pressed || deck.receiverBayOpen
         Accessible.role: Accessible.Button
@@ -14514,7 +14619,10 @@ PanelWindow {
         Keys.onReturnPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
         Keys.onEnterPressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
         Keys.onSpacePressed: event => { if (enabled && !event.isAutoRepeat) deck.toggleReceiverBay() }
-        onClicked: deck.toggleReceiverBay()
+        onClicked: event => {
+            if (event.button===Qt.RightButton) deck.toggleNativeReceiver();
+            else deck.toggleReceiverBay();
+        }
 
         SidecarOpenerCap {
             objectName: "mediaDeckReceiverBayKeyCap"
@@ -14570,17 +14678,17 @@ PanelWindow {
     Item {
         id: receiverSendRail
         objectName: "mediaDeckReceiverSendRail"
-        readonly property real plugScale: deck.sharedJackScale
+        readonly property real plugScale: receiverSocketBank.socketScale
         readonly property real socketSeatX: receiverSocketBank.x + 4.7 * receiverSocketBank.socketScale
         function socketRow(link, head) {
-            const y = receiverSocketBank.socketCenter(deck.receiverInputSocketCount + link.seat).y;
-            const lip = Qt.point(deck.margins.left + socketSeatX, deck.dragScreenTop + y);
-            const painted = deck.menuOpen && receiverSocketBank.visible
-                && deck.receiverSendOverhang >= 6 + 40 * plugScale
-                && y + receiverSocketBank.socketHeight / 2 <= receiverSocketBank.y + receiverSocketBank.height + .01;
-            return {id:link.from,home:head,point:Qt.point(lip.x-plugScale,lip.y),jointPoint:lip,
-                angle:-90,painted,visible:painted && deck.receiverReveal >= .995,
-                launcherOwner:deck.internalCordLauncherOwner, closedLauncherRect:deck.programLauncherLane(link.seat,false),
+            const index=deck.receiverInputSocketCount+link.seat;
+            const lip=receiverSocketBank.socketPoint(index,4.7 * receiverSocketBank.socketScale);
+            const painted=!!lip && receiverSocketBank.socketPainted(index)
+                && (deck.receiverDetached || deck.receiverSendOverhang >= 6 + 40 * plugScale);
+            return {id:link.from,home:head,point:lip ? Qt.point(lip.x-plugScale,lip.y) : Qt.point(-1,-1),
+                jointPoint:lip,angle:-90,painted,visible:painted && deck.receiverHardwareReady,
+                launcherOwner:deck.receiverDetached ? null : deck.internalCordLauncherOwner,
+                closedLauncherRect:deck.receiverDetached ? null : deck.programLauncherLane(link.seat,false),
                 role:link.source === "emp" ? "control" : "out"};
         }
     }
@@ -14590,29 +14698,41 @@ PanelWindow {
     Item {
         id: receiverSocketBank
         objectName: "mediaDeckReceiverSocketBank"
-        x: deckFrame.x + deckFrame.width - 1
-        y: deckFrame.y + deckSections.y + receiverSection.y
-        width: deck.receiverSocketEdgeRoom + 1
-        height: receiverSection.height
-        visible: deck.menuOpen && height > 0 && width >= deck.receiverSocketNativeWidth * socketScale && deck.receiverSocketOverhang >= 3
+        parent: deck.receiverNativeOwner?.accessoryHost ?? deck.contentItem
+        x: deck.receiverNativeOwner ? deck.receiverNativeOwner.leftBand + deck.receiverNativeWidth - 1
+            : deckFrame.x + deckFrame.width - 1
+        y: deck.receiverNativeOwner ? deck.receiverNativeOwner.faceTop
+            : deckFrame.y + deckSections.y + receiverSection.y
+        width: deck.receiverNativeOwner ? deck.receiverNativeOwner.rightBand : deck.receiverSocketEdgeRoom + 1
+        height: deck.receiverDetached ? deck.receiverNativeHeight : receiverSection.height
+        visible: (deck.receiverDetached || (deck.menuOpen && deck.receiverSocketOverhang >= 3))
+            && height > 0 && width >= deck.receiverSocketNativeWidth * socketScale
         clip: true
         enabled: false
         readonly property int sockets: deck.receiverSocketCount
-        readonly property real socketScale: deck.sharedJackScale
+        readonly property real socketScale: deck.receiverDetached ? deck.receiverNativeSocketScale : deck.sharedJackScale
         readonly property real socketHeight: deck.receiverSocketNativeHeight * socketScale
         // Try a clear seven-pixel gap first, then use the widest even gap
         // that fits the open rail. Both mirrored banks consume this pitch;
         // the metal itself keeps the same scale as every other jack.
         readonly property real socketGap: Math.max(deck.receiverSocketMinGap * socketScale,
-            Math.min(deck.receiverSocketTargetGap, (deck.receiverBayOpenHeight
+            Math.min(deck.receiverSocketTargetGap, (deck.receiverHardwareHeight
                 - 2 * (deck.receiverSocketEndClearance + deck.receiverSocketDownshift)
                 - sockets * socketHeight) / (sockets - 1)))
-        readonly property real railMargin: (deck.receiverBayOpenHeight
+        readonly property real railMargin: (deck.receiverHardwareHeight
             - sockets * socketHeight - (sockets - 1) * socketGap) / 2
         readonly property real bankTop: railMargin + Math.min(deck.receiverSocketDownshift,
             Math.max(0, railMargin - deck.receiverSocketEndClearance))
         // The first four positions accept replay drops; the remaining three are sends.
         readonly property real socketPitch: socketHeight + socketGap
+        function localCenterY(index) { return bankTop + socketHeight/2 + index*socketPitch; }
+        function socketPoint(index,localX) {
+            return deck.receiverOutputPoint(receiverSocketBank,localX,localCenterY(index));
+        }
+        function socketPainted(index) {
+            const at=localCenterY(index);
+            return visible && at-socketHeight/2>=-.01 && at+socketHeight/2<=height+.01;
+        }
         function socketCenter(index) {
             return Qt.point(x + deck.receiverSocketNativeWidth * socketScale / 2,
                 y + bankTop + socketHeight / 2 + index * socketPitch);
@@ -14671,8 +14791,10 @@ PanelWindow {
     Item {
         id: receiverLeftSocketBank
         objectName: "mediaDeckReceiverLeftSocketBank"
-        width: Math.min(receiverSocketBank.width, deckFrame.x + 1)
-        x: deckFrame.x + 1 - width
+        parent: receiverSocketBank.parent
+        width: deck.receiverNativeOwner ? deck.receiverNativeOwner.leftBand
+            : Math.min(receiverSocketBank.width, deckFrame.x + 1)
+        x: (deck.receiverNativeOwner ? deck.receiverNativeOwner.leftBand : deckFrame.x) + 1 - width
         y: receiverSocketBank.y
         height: receiverSocketBank.height
         visible: receiverSocketBank.visible && width >= Math.max(3, collarWidth)
@@ -14681,18 +14803,14 @@ PanelWindow {
         readonly property real collarWidth: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
         function patchRow(index, includeOccupant) {
             const emp = index === deck.receiverEmpressInputIndex;
-            const left = deck.margins.left + x + width - collarWidth;
-            const center = deck.dragScreenTop + receiverSocketBank.socketCenter(index).y;
-            const half = receiverSocketBank.socketHeight / 2;
-            const painted = visible && collarWidth > 0 && width + .01 >= collarWidth
-                && center - half >= deck.dragScreenTop + y - .01
-                && center + half <= deck.dragScreenTop + y + height + .01;
+            const left=width-collarWidth, center=receiverSocketBank.localCenterY(index);
+            const point=deck.receiverOutputPoint(receiverLeftSocketBank,left+collarWidth/2,center);
+            const lip=deck.receiverOutputPoint(receiverLeftSocketBank,left+collarWidth/12,center);
+            const painted=!!point && !!lip && visible && collarWidth>0 && receiverSocketBank.socketPainted(index);
             return {id: emp ? deck.receiverEmpressSocketId : "receiver:left-" + (index + 1),
                 home: emp ? "app-control:receiver-empress-plug" : "",
-                point: Qt.point(left + collarWidth / 2, center),
-                // The outboard face is half a native pixel inside the SVG.
-                jointPoint: Qt.point(left + collarWidth / 12, center),
-                angle: 90, visible: painted && deck.receiverReveal >= .995, painted,
+                point:point ?? Qt.point(-1,-1), jointPoint:lip,
+                angle:90, visible:painted && deck.receiverHardwareReady, painted,
                 role: emp ? "control" : "unassigned", speakerClear: false,
                 occupant: emp && includeOccupant !== false ? deck.receiverEmpressPatchOccupant : ""};
         }
@@ -16164,16 +16282,16 @@ PanelWindow {
         managedCloseAccessibleName: "Close Media Deck"
         soulExplanation: "The media deck separates source browsing, selection, loading and playback. External player controls act only on the selected player."
         prismExplanation: "Cyan identifies the deck's structural display and controls. Playback and audio evidence retain their existing state colors."
-        positionSupported: deck.resizePreferencesEnabled && !deck.layoutHasDetached
+        positionSupported: deck.resizePreferencesEnabled
         geometryOutputName: deck.screen?.name || ""
         geometryOutput: deck.screen ? Qt.rect(0,0,deck.screen.width,deck.screen.height) : null
         geometryArea: deck.screen ? Qt.rect(8, Math.round(deck.desktopTopReservation),
             deck.screen.width - 16, deck.deckUsableHeight) : null
-        geometryFootprint: deck.layoutReady ? ({width: deck.implicitWidth, height: deck.implicitHeight}) : null
+        geometryFootprint: deck.layoutCanMove ? ({width: deck.implicitWidth, height: deck.implicitHeight}) : null
         positionCustom: deck.layoutPositionInUse
         positionReadout: "HI-FI COMPOSITION"
         onManagedPositionResetRequested: {
-            if (!deck.layoutReady || deck.layoutPositionLocked || !deckFrame.managedManagementOwnerActive) return;
+            if (!deck.layoutCanMove || deck.layoutPositionLocked || !deckFrame.managedManagementOwnerActive) return;
             deck.layoutRecoveryArmed = false;
             deck.layoutPositionOutput = "";
             deck.panelLeftMargin = deck.layoutDefaultLeft;
@@ -16850,53 +16968,94 @@ PanelWindow {
                 borderVisible: false
                 clip: true
 
-                Loader {
-                    parent: receiverSection.surfaceItem
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    // Paint the full plate once. The existing receiver
-                    // clip exposes it without stretching grain each frame.
-                    height: deck.receiverBayOpenHeight
-                    active: deck.menuOpen && deck.receiverSurfaceReserved
-                    sourceComponent: MediaDeckAnodizedFace {
-                        objectName: "mediaDeckReceiverAluminum"
-                        cornerCut: 2
+                Item {
+                    anchors.fill: parent
+                    visible: deck.receiverDetached && deck.menuOpen
+                    Rectangle { anchors.fill: parent; color: deck.housingMaterial.recess }
+                    Repeater {
+                        model: 2
+                        Rectangle {
+                            required property int index
+                            x: 9; width: parent.width-18
+                            y: index ? parent.height-height-6 : 6
+                            height: 3; radius: 1
+                            color: deck.housingMaterial.highlight
+                            opacity: .66
+                        }
+                    }
+                    GohuText {
+                        anchors.centerIn: parent
+                        text: "RECEIVER DOCK"
+                        color: deck.housingMaterial.highlight; font.pixelSize: 10
                     }
                 }
+                NativeSidecarDockReturn { nativeHost: receiverNativeHost.item }
+                Item {
+                    id: receiverDeviceFace
+                    objectName: "mediaDeckReceiverDeviceFace"
+                    parent: deck.receiverNativeOwner?.faceHost ?? receiverSection.surfaceItem
+                    width: parent.width
+                    height: deck.receiverDetached ? deck.receiverNativeHeight : receiverSection.height
+                    visible: deck.receiverDetached || (deck.menuOpen && deck.receiverSurfaceReserved)
+                    Loader {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        // Paint the full plate once. The existing receiver
+                        // clip exposes it without stretching grain each frame.
+                        height: deck.receiverHardwareHeight
+                        active: deck.receiverDetached || (deck.menuOpen && deck.receiverSurfaceReserved)
+                        sourceComponent: MediaDeckAnodizedFace {
+                            objectName: "mediaDeckReceiverAluminum"
+                            cornerCut: 2
+                        }
+                    }
 
-                ShelfEngravedText {
-                    objectName: "mediaDeckReceiverBayLabel"
-                    anchors { left: parent.left; top: parent.top }
-                    text: "RECEIVER"
-                    ink: Colors.cyan
-                    recess: deck.housingMaterial.recess
-                    highlight: deck.housingMaterial.highlight
-                    pixelSize: 16
-                    luminousCut: true
-                }
+                    ShelfEngravedText {
+                        objectName: "mediaDeckReceiverBayLabel"
+                        anchors { left: parent.left; top: parent.top }
+                        text: "RECEIVER"
+                        ink: Colors.cyan
+                        recess: deck.housingMaterial.recess
+                        highlight: deck.housingMaterial.highlight
+                        pixelSize: 16
+                        luminousCut: true
+                    }
 
-                MediaDeckReceiverTraceControls {
-                    anchors { top: parent.top; right: parent.right }
-                    width: Math.min(178, Math.max(0, parent.width - 105))
-                    height: Math.min(21, parent.height)
-                    visible: width >= 132 && height >= 18
-                    ready: deck.menuOpen && deck.receiverReveal >= .995
-                    registry: deck.patchRegistry
-                    output: deck.screen
-                }
+                    ActionButton {
+                        objectName: "mediaDeckReceiverNativeTuck"
+                        anchors { right: parent.right; bottom: parent.bottom; margins: 4 }
+                        width: 21; height: 16
+                        visible: deck.receiverDetached
+                        available: visible
+                        label: "×"
+                        plasticMaterial: deck.plasticMaterial
+                        Accessible.name: "Close and tuck Receiver into Hi-Fi"
+                        onTriggered: deck.closeDetachedModule("receiver")
+                    }
 
-                GohuText {
-                    objectName: "mediaDeckReceiverPatchStatus"
-                    anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 25 }
-                    visible: libraryDeckOut.status !== "" || radioDeckOut.status !== "" || ((receiverReplayPatch.armed || receiverReplayPatch.recorderRoute
-                        || deck.px6ChannelSurface?.exactRecorderInput) && receiverReplayPatch.message !== "")
-                    text: libraryDeckOut.status || radioDeckOut.status || (receiverReplayPatch.slot >= 0
-                        && receiverReplayPatch.replay?.outputRouteReady !== true
-                        ? "RECEIVER INPUT LOST / PLAYBACK PAUSED" : receiverReplayPatch.message)
-                    color: Colors.cyan
-                    font.pixelSize: 11
-                    elide: Text.ElideRight
+                    MediaDeckReceiverTraceControls {
+                        anchors { top: parent.top; right: parent.right }
+                        width: Math.min(178, Math.max(0, parent.width - 105))
+                        height: Math.min(21, parent.height)
+                        visible: width >= 132 && height >= 18
+                        ready: deck.receiverHardwareReady
+                        registry: deck.patchRegistry
+                        output: deck.screen
+                    }
+
+                    GohuText {
+                        objectName: "mediaDeckReceiverPatchStatus"
+                        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 25 }
+                        visible: libraryDeckOut.status !== "" || radioDeckOut.status !== "" || ((receiverReplayPatch.armed || receiverReplayPatch.recorderRoute
+                            || deck.px6ChannelSurface?.exactRecorderInput) && receiverReplayPatch.message !== "")
+                        text: libraryDeckOut.status || radioDeckOut.status || (receiverReplayPatch.slot >= 0
+                            && receiverReplayPatch.replay?.outputRouteReady !== true
+                            ? "RECEIVER INPUT LOST / PLAYBACK PAUSED" : receiverReplayPatch.message)
+                        color: Colors.cyan
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                    }
                 }
             }
 

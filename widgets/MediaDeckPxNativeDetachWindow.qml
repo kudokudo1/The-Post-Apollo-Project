@@ -12,6 +12,10 @@ FloatingWindow {
     required property int panelHeight
     readonly property alias faceHost: faceTray
     property bool bareChassis: false
+    // A WM close is a request to tuck the instrument back into its deck,
+    // not to hide a still-detached owner. Existing non-deck clients opt out.
+    property bool closeReturnsToDock: false
+    signal tuckRequested()
     property rect moveGrip: Qt.rect(0, 0, 0, 0)
     property rect dockSeat: Qt.rect(0, 0, 0, 0)
     // The deck supplies measured geometry only when both guide pairs fit.
@@ -219,6 +223,7 @@ FloatingWindow {
     maximumSize: minimumSize
 
     Item {
+        id: nativeHostSurface
         anchors.fill: parent
         readonly property var nativeWindow: Window.window
         function removeNativeChrome() {
@@ -228,6 +233,15 @@ FloatingWindow {
         }
         onNativeWindowChanged: removeNativeChrome()
         Component.onCompleted: removeNativeChrome()
+        Connections {
+            target: nativeHostSurface.nativeWindow
+            ignoreUnknownSignals: true
+            function onClosing(event) {
+                if (!detached.closeReturnsToDock) return;
+                event.accepted = false;
+                detached.tuckRequested();
+            }
+        }
         Item {
             id: faceTray
             anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom }

@@ -3,7 +3,7 @@ const deck=fs.readFileSync(p.join(__dirname,"../../widgets/MediaDeckW.qml"),"utf
 const body=deck.match(/    function desktopGearWorkOn\(output\) \{([\s\S]+?)\n    \}/)[1];
 const input={name:"DP-1"}, other={name:"DP-2"};
 const ctx={output:input,screen:input,menuOpen:false};
-for(const id of ["px1","px2","px6","px7","optical","contextTray"]) {
+for(const id of ["px1","px2","px6","px7","optical","contextTray","receiver"]) {
     ctx[id+"Detached"]=false;
     ctx[(id==="contextTray"?"context":id)+"NativeHost"]={item:null};
 }
@@ -14,7 +14,7 @@ assert.equal(work(),true);
 ctx.output=other;
 assert.equal(work(),false);
 ctx.menuOpen=false;
-for(const id of ["px1","px2","px6","px7","optical","contextTray"]) {
+for(const id of ["px1","px2","px6","px7","optical","contextTray","receiver"]) {
     const host=ctx[(id==="contextTray"?"context":id)+"NativeHost"];
     host.item={visible:true,hasExactOriginOn:o=>o===other};
     assert.equal(work(),false,"staged host cannot grant work");

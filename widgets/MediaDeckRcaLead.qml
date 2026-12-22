@@ -33,7 +33,9 @@ MediaDeckApolloSongCord {
         const lip = row.seat;
         return Object.assign({},row,{insertionLip:lip,
             seat:Qt.point(lip.x-axis.x*shoulder,lip.y-axis.y*shoulder),
-            previewOutset:10, extraSeatedOverlap:.30});
+            // The colored grip starts exactly at its 10-unit shoulder.
+            // Keep it outside the painted rim; only the crown/pin inserts.
+            previewOutset:10, extraSeatedOverlap:0});
     }
     function rowFor(key) {
         if (!fittingKind) return null;

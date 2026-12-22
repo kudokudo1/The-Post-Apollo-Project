@@ -5,9 +5,11 @@ import QtQuick.Shapes
 Item {
     id: art
     implicitWidth: 33
-    implicitHeight: 45
+    implicitHeight: 48
     property bool seated: false
-    readonly property real gripEnd: height * .855
+    // Keep the metal pin length at the original scale; the extra length
+    // is molded grip and does not appear only when a port is nearby.
+    readonly property real gripEnd: height - 6.525 * width / 33
 
     Shape {
         id: contact

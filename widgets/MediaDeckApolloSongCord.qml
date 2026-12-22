@@ -376,7 +376,9 @@ PanelWindow {
     onPaintPoseKeyChanged: Qt.callLater(rebuildPaintRoute)
     function paintDrape(aEnd,bEnd,tension) {
         return Cord.sharedLay(aEnd,bEnd,tension,paintLayLength(aEnd,bEnd),
-            outputWidth,outputHeight,freeSlackSide);
+            outputWidth,outputHeight,freeSlackSide,
+            known(aEnd) && known(bEnd)
+            && (a.hasClaim && !a.pulled) !== (b.hasClaim && !b.pulled));
     }
     function rebuildPaintRoute() {
         // Sample each art frame once, and build the rope from those same

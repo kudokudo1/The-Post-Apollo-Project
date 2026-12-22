@@ -26,6 +26,7 @@ import "MediaDeckPx6PatchIntent.js" as PatchIntent
 import "MediaDeckJackDimensions.js" as JackDimensions
 import "MediaDeckOpticalPortLayout.js" as OpticalPorts
 import "MediaDeckCordGeometry.js" as CordGeometry
+import "MediaDeckHdmiGeometry.js" as HdmiGeometry
 
 // Initial Hi-Fi deck chassis. Adapted from MenuTemplate.qml.template:
 // a transparent PanelWindow, explicit open state, screen-edge anchors and
@@ -8801,7 +8802,8 @@ PanelWindow {
                     && (port.role === "out" || port.role === "in")
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
                 .map(port => ({key:port.id, kind:"hdmi", role:port.role, seat:port.point,
-                    visible:port.visible, angle:port.angle, launcherFace:port.launcherFace})))
+                    visible:port.visible, angle:port.angle, launcherFace:port.launcherFace,
+                    seatedMouthDepth:port.seatedMouthDepth})))
             .concat(deck.externalUsbCPorts
                 .filter(port => port?.connector === "usb-c" && port.id && port.screen
                     && (port.screen === deck.screen || (!!port.screen.name && port.screen.name === deck.screen?.name)))
@@ -8887,14 +8889,10 @@ PanelWindow {
             && Math.max(first.x,last.x) <= screen.width && Math.max(first.y,last.y) <= screen.height;
         // The outgoing lip is the outermost shield edge in the 38x11 SVG,
         // positioned inside the Image's preserved-aspect content.
-        const lip = (socket.height - socket.paintedHeight) / 2 + socket.paintedHeight * (10.25 / 11);
+        const lip = HdmiGeometry.outerLip(socket.height,socket.paintedHeight);
         const point = whole && socket.status === Image.Ready
             ? outputSocketPoint(socket, socket.width / 2, lip) : null;
-        // The outside bevel is the magnetic datum. For Optical only, let
-        // the settled sleeve reach the inner opening (SVG y=8.1) rather
-        // than stopping beside its silver/black lower edge (SVG y=10.25).
-        const seatedMouthDepth = key === "optical:hdmi"
-            ? socket.paintedHeight * ((10.25 - 8.1) / 11) : 0;
+        const seatedMouthDepth = HdmiGeometry.mouthDepth(socket.paintedHeight);
         return {key, kind: "hdmi", role, visible: !!point, coverProvider,
             seat: point ?? Qt.point(-1,-1), angle, seatedMouthDepth};
     }

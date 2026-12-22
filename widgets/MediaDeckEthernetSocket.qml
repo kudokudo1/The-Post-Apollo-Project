@@ -1,6 +1,6 @@
 import QtQuick
 
-// One square, blue RJ45 face for every mount. Its lower stepped opening
+// One square, signal-cyan RJ45 face for every mount. Its lower stepped opening
 // and eight contacts are artwork; this item owns no claim or network state.
 Item {
     id: jack

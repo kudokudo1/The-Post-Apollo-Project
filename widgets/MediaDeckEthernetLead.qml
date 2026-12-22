@@ -41,8 +41,10 @@ MediaDeckApolloSongCord {
         if (!row || row.kind !== connectorKind) return null;
         const r = row.angle * Math.PI / 180;
         const depth = 12 * scaleFactor;
-        return Object.assign({},row,{insertionLip:row.seat,
-            seat:Qt.point(row.seat.x + Math.sin(r)*depth, row.seat.y - Math.cos(r)*depth)});
+        const origin = point => Qt.point(point.x + Math.sin(r)*depth, point.y - Math.cos(r)*depth);
+        const mounted = row.nativeHeadSeat;
+        return Object.assign({},row,{insertionLip:row.seat, seat:origin(row.seat),
+            nativeHeadSeat:mounted ? Object.assign({},mounted,{point:origin(mounted.point)}) : null});
     }
     portPolicy: ({
         row: key => ethernet.contact(ethernet.policyRows.find(row => row.key === key)),

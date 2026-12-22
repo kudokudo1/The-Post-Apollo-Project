@@ -3,10 +3,14 @@ const read=f=>fs.readFileSync(p.join(__dirname,"../..",f),"utf8");
 const deck=read("widgets/MediaDeckW.qml");
 const part=(a,b)=>deck.slice(deck.indexOf(a),deck.indexOf(b,deck.indexOf(a)));
 const output={name:"lab",width:1280,height:800};
+const local={name:"docked chassis"}, accessory={name:"detached accessory band"};
 const c={screen:output,deck:{closedCordLauncherFace:"launcher",internalCordLauncherOwner:"owner"},
-    Qt:{point:(x,y)=>({x,y})},outputSocketPoint:(socket,x,y)=>({x:socket.x+x,y:socket.y+y})};
+    Qt:{point:(x,y)=>({x,y})},nativeAccessory:s=>s.detached?{accessoryHost:accessory}:null,
+    outputSocketPoint:(s,x,y)=>s.project(x,y,s.x,s.y),
+    CordGeometry:{mountedPoint:(s,host,x,y)=>s.project(x,y,host===accessory?83:50,30)}};
 vm.runInNewContext(part("    function ethernetPort(","    MediaDeckTypedCordRegistry {")
-    +part("    function trayEthernetPosition(","    MediaDeckEthernetSocket {"),c);
+    +part("    function trayEthernetPosition(","    MediaDeckEthernetSocket {")
+    +part("    function digitalMountedPaintSeat(","    function hdmiPort("),c);
 const policy=vm.runInNewContext(read("widgets/MediaDeckTypedCordPolicy.js").replace(/^\.pragma library/,"")
     +"\n({nearest,admitted})");
 const scale=.8, eth=scale*28;
@@ -27,9 +31,10 @@ for(const w of [260,289,330]) {
 }
 const compact=productionTrayWidth(191);
 assert.equal(c.trayEthernetPosition(compact.rcaRight,compact.usbLeft,eth),-1);
-const socket={visible:true,x:180,y:400,seatPoint:{x:11.2,y:17.6}};
+const socket={visible:true,x:180,y:400,z:2,width:eth,parent:local,seatPoint:{x:eth/2,y:7.7*scale},
+    project:(x,y,m,n)=>({x:m+x,y:n+y})};
 const tray=c.ethernetPort(socket,"tray:ethernet",0,null,true);
-const optical=c.ethernetPort({...socket,x:280,y:50},"optical:ethernet",180,{},true);
+const optical=c.ethernetPort({...socket,x:280,y:50,detached:true,project:(x,y,m,n)=>({x:m-x,y:n-y})},"optical:ethernet",180,{},true);
 const external=c.externalEthernetRows([
     {id:"cpu-plus:ethernet",connector:"ethernet",screen:{name:"lab"},point:{x:600,y:125},visible:true,angle:90},
     {id:"other:ethernet",connector:"ethernet",screen:{name:"elsewhere"},point:{x:600,y:125},visible:true,angle:90},
@@ -55,7 +60,7 @@ for (const opticalWidth of [260,289]) {
     assert.ok(mounted,"standard optical chassis admits its actual top lip");
     const left=opticalWidth-13-eth, hdmiWidth=Math.max(18,33*scale*1.15);
     assert.ok(left>=opticalLayout.hdmiLeft+hdmiWidth+5);
-    assert.ok(mounted.top-eth+.15>=0);
+    assert.ok(mounted.top-16*scale+.15>=0);
     assert.ok(left+eth<=opticalWidth-13);
 }
 assert.match(deck,/id: opticalSignalMount\s+parent: deck.opticalNativeHardware \?\? deck.contentItem[\s\S]*?visible: opticalMotion.ready && \(opticalReveal.visible \|\| deck.opticalDetached\)/);
@@ -92,6 +97,25 @@ assert.equal(b.observed()[0].generation,2);
 delete b.claims[z.socket];
 assert.equal(b.observed().length,0);
 const lead=read("widgets/MediaDeckEthernetLead.qml");
+const adapter={Qt:c.Qt,connectorKind:"ethernet",scaleFactor:scale};
+vm.runInNewContext(lead.match(/function contact\([^]+?\n    \}/)[0],adapter);
+for (const [row,host,dx,dy,axis] of [
+    [tray,local,130,370,-1],[optical,accessory,197,20,1]
+]) {
+    assert.equal(row.nativeHeadSeat.host,host);
+    assert.ok(row.nativeHeadSeat.paintZ>socket.z);
+    const fitted=adapter.contact(row);
+    assert.equal(fitted.insertionLip,row.seat);
+    assert.ok(Math.abs(fitted.seat.y-row.seat.y-axis*12*scale)<1e-9);
+    assert.ok(Math.abs(fitted.seat.x-fitted.nativeHeadSeat.point.x-dx)<1e-9);
+    assert.ok(Math.abs(fitted.seat.y-fitted.nativeHeadSeat.point.y-dy)<1e-9);
+}
+assert.equal(c.ethernetPort({...socket,visible:false},"tray:ethernet",0,null,true).nativeHeadSeat,null);
+assert.equal(adapter.contact(external[0]).nativeHeadSeat,null);
+const svg=read("assets/icons/apollosong-rj45-socket.svg");
+assert.match(svg,/viewBox="0 0 28 16"/);
+assert.match(read("widgets/MediaDeckEthernetSocket.qml"),/height\*7\.7\/16/);
+console.log("PASS centered RJ45 and mount-local plug plane for docked PX-3 and detached PX-9");
 assert.match(lead,/endpointA\?\.hasClaim && endpointB\?\.hasClaim\s*&& !endpointA\.pulled && !endpointB\.pulled/);
 assert.match(lead,/onDestruction: previousEthernetBank\?\.publishEthernetPair\(cordId,ethernet,null,null\)/);
 console.log("PASS exact Ethernet pair readback, no false authority, and new physical generation after unplug/reseat");

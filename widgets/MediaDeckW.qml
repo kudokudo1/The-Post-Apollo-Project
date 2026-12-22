@@ -8997,23 +8997,26 @@ PanelWindow {
     function opticalRcaPorts() {
         return opticalRcaChannels.map((channel,index) => {
             const socket = opticalRcaSockets?.itemAt(index);
-            const point = socket?.visible
-                ? outputSocketPoint(socket,socket.contactCenter.x,socket.contactCenter.y) : null;
+            const mouth = socket?.visible ? CordGeometry.mountedSocketFrame(socket,
+                socket.contactCenter, (item,x,y) => outputSocketPoint(item,x,y)) : null;
+            const point = mouth?.point ?? null;
             const exposed = !!screen && !!point && point.x >= 0 && point.y >= 0
                 && point.x < screen.width && point.y < screen.height;
             return {key:"optical:rca:"+channel,kind:"rca:"+channel,role:"in",visible:exposed,
-                seat:point ?? Qt.point(-1,-1),angle:socket?.fittingAngle ?? 0};
+                seat:point ?? Qt.point(-1,-1),angle:mouth?.angle ?? 0};
         });
     }
     function trayRcaPorts() {
         return trayRcaChannels.map((channel,index) => {
             const socket = rcaBank.socketAt(index);
-            const point = contextTrayRcaMount.visible && socket?.visible
-                ? outputSocketPoint(socket,socket.contactCenter.x,socket.contactCenter.y) : null;
+            const mouth = contextTrayRcaMount.visible && socket?.visible
+                ? CordGeometry.mountedSocketFrame(socket,socket.contactCenter,
+                    (item,x,y) => outputSocketPoint(item,x,y)) : null;
+            const point = mouth?.point ?? null;
             const exposed = !!screen && !!point && point.x >= 0 && point.y >= 0
                 && point.x < screen.width && point.y < screen.height;
             return {key:"tray:rca:"+channel,kind:"rca:"+channel,visible:exposed,
-                seat:point ?? Qt.point(-1,-1),angle:0,accepting:contextTrayMotion.ready,
+                seat:point ?? Qt.point(-1,-1),angle:mouth?.angle ?? 0,accepting:contextTrayMotion.ready,
                 paintedJointOwner:deck, paintedJointItem:socket};
         });
     }

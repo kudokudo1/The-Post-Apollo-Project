@@ -1,5 +1,6 @@
 import QtQuick
 import "MediaDeckRcaGeometry.js" as Rca
+import "MediaDeckCordGeometry.js" as CordGeometry
 import "MediaDeckJackDimensions.js" as Jack
 
 // A shared exterior-wall bank; right remains the default. Window/capture ownership stays with the host.
@@ -23,11 +24,13 @@ Item {
         if (socketRevision < Rca.channels.length) return [];
         return Rca.channels.map((channel,index) => {
             const socket = sockets.itemAt(index);
-            const point = socket ? Qt.point(windowOrigin.x + bank.x + (leftMounted ? 1 - socket.paintedBottomLip : socket.paintedBottomLip - 1),
-                windowOrigin.y + bank.y + (index + .5) * Rca.pitch) : Qt.point(-1,-1);
+            const mouth = CordGeometry.mountedSocketFrame(socket,socket?.contactCenter,
+                (item,x,y) => CordGeometry.mountedPoint(item,bank.parent,x,y));
+            const point = mouth ? Qt.point(windowOrigin.x + mouth.point.x,
+                windowOrigin.y + mouth.point.y) : Qt.point(-1,-1);
             return {id:hostId + ":rca:" + channel.key, connector:Rca.fittingKind(channel.key),
-                point, angle:leftMounted ? 90 : -90, role:portRole, screen:outputScreen,
-                visible:exposed && !!socket && !!outputScreen && point.x >= 0 && point.y >= 0
+                point, angle:mouth?.angle ?? 0, role:portRole, screen:outputScreen,
+                visible:exposed && !!mouth && !!outputScreen && point.x >= 0 && point.y >= 0
                     && point.x < outputScreen.width && point.y < outputScreen.height};
         });
     }

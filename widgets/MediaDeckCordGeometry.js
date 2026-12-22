@@ -406,6 +406,26 @@ function mountedPoint(item, ancestor, x, y) {
     return node === ancestor ? item.mapToItem(ancestor, x, y) : null;
 }
 
+// A socket defines the contact and its local outward side. The mounting
+// transforms, not a widget-authored angle, determine how a head meets it.
+function mountedSocketFrame(socket, local, project) {
+    if (!socket || !local || !Number.isFinite(local.x) || !Number.isFinite(local.y))
+        return null;
+    const point = project(socket, local.x, local.y);
+    const direction = socket.contactOutward ?? {x:0, y:socket.contactOutwardY === -1 ? -1 : 1};
+    if (!Number.isFinite(direction.x) || !Number.isFinite(direction.y)) return null;
+    const throat = project(socket, local.x - direction.x, local.y - direction.y);
+    if (!point || !throat) return null;
+    const dx = point.x - throat.x;
+    const dy = point.y - throat.y;
+    if (![point.x, point.y, dx, dy].every(Number.isFinite) || Math.hypot(dx,dy) < .0001)
+        return null;
+    const raw = Math.atan2(-dx,dy) * 180 / Math.PI;
+    const cardinal = Math.round(raw / 90) * 90;
+    const angle = Math.abs(raw - cardinal) < .00001 ? cardinal : raw;
+    return {point, angle: angle === -180 ? 180 : angle || 0};
+}
+
 function routeStartAxis(route) {
     const x = route.c0.x - route.a.x, y = route.c0.y - route.a.y;
     const length = Math.hypot(x, y) || 1;

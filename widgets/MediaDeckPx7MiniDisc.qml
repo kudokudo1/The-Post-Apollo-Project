@@ -82,6 +82,19 @@ Item {
         status="SLIDE BLANK DATAPLAY UP / NO AUDIO";
         return true;
     }
+    function glassStockAvailable(key) {
+        if (key === "stock:blank-dataplay") return blankDataPlayStockState === "stock";
+        if (key === "stock:blank-minidisc") return !Disc.isBlank(loaded) && !Disc.isBlank(portable.token);
+        return false;
+    }
+    function canSetOutGlassStock(key) {
+        return glassStockAvailable(key) && ready && mechanismClear && transportIdle && !occupied
+            && !portable.portableGrabActive;
+    }
+    function setOutGlassStock(key) {
+        if (!canSetOutGlassStock(key)) return false;
+        return key === "stock:blank-minidisc" ? issueBlank() : useDataPlayStock();
+    }
     function canRecord() {
         return !formatBlocked && ready && mechanismClear && transportIdle && !!blank && !pending && encoderAvailable
             && captureOwner?.canMiniDiscRecord === true

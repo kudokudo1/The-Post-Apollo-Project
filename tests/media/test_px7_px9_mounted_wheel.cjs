@@ -1,0 +1,64 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const {resolve}=require("node:path");
+const vm=require("node:vm");
+const read = f=>fs.readFileSync(resolve(__dirname,"../..",f),"utf8");
+const deck=read("widgets/MediaDeckW.qml");
+const transport=read("widgets/MediaDeckRecorderTransport.qml");
+const lifted=read("widgets/MediaDeckEjectedTakeDisc.qml");
+const video=read("widgets/MediaDeckVideoScreen.qml");
+function fn(s,a,b) {
+    const i=s.indexOf(a);const j=s.indexOf(b,i);
+    assert.ok(i>=0&&j>i,[a,b]);
+    return s.slice(i,j);
+}
+const wav=Object.freeze({kind:"take",ref:"file:///a.wav",identity:"wav1",diameter:100});
+const dvd=Object.freeze({identity:"dvd1"}), source={}, screen={};
+const player={position:2400,duration:12000};
+const tinyVideo={media:dvd,scrubTicket:"dvd-ticket"};
+const exact={receipt:dvd,output:screen};
+const c={physicalTop:wav,faceOpen:true,replayPaused:true,playing:false,openedWaveIdentity:wav.identity,
+    playbackTake:wav.ref,physicalWav:wav.ref,canSeekKey:true,take:wav.ref,player,scrubTicket:"dvd-ticket",
+    opticalLiftSurface:source,screen,opticalMountedReceipt:dvd,tinyVideo,opticalEjectStage:null,
+    opticalSpindle:{scrubTicket:"dvd-ticket",scrubDuration:12000,scrubPosition:4000}};
+vm.runInNewContext(fn(transport,"    function seekByKey(","    function skipTarget(")
+    +fn(deck,"    function mountedWheelStep(","    function opticalMountedScrubCutout(")
+    +fn(video,"    function seekOwnedDvd(","    readonly property bool starting:"),c);
+tinyVideo.seekOwnedDvd=c.seekOwnedDvd;
+const wheel={pixelDelta:{y:0},angleDelta:{y:120},x:60,y:60};
+assert.equal(c.mountedWheelStep(wheel),2500);
+assert.equal(c.mountedWheelStep({pixelDelta:{y:-1000},angleDelta:{y:120}}),-7500);
+assert.equal(c.seekMountedTakeByWheel(wav,2500),true);
+assert.equal(player.position,4900);assert.equal(c.replayPaused,true);
+assert.equal(c.seekMountedTakeByWheel({...wav},2500),false);
+assert.equal(c.seekMountedTakeByWheel(wav,NaN),false);
+c.openedWaveIdentity="replacement";
+assert.equal(c.seekMountedTakeByWheel(wav,900),false);
+c.openedWaveIdentity=wav.identity;
+c.replayPaused=false;
+assert.equal(c.seekMountedTakeByWheel(wav,900),false);
+c.replayPaused=true;
+assert.equal(c.wheelMountedDvd(source,exact,wheel),true);
+assert.equal(player.position,6500);
+assert.equal(c.wheelMountedDvd({},exact,wheel),false);
+assert.equal(c.wheelMountedDvd(source,{receipt:{...dvd},output:screen},wheel),false);
+c.opticalEjectStage={};
+assert.equal(c.wheelMountedDvd(source,exact,wheel),false);
+c.opticalEjectStage=null;
+c.opticalSpindle.scrubTicket="superseded";
+assert.equal(c.wheelMountedDvd(source,exact,wheel),false);
+const dome=fn(deck,"                    id: domeTrackball","                // Keep the same short-middle gesture");
+const handler=fn(dome,"                    onWheel: wheel => {","\n                }")
+    .replace(/^\s*onWheel:/,"");
+let rolls=0, seeks=0;
+const scope={width:120,deck:{px7TopSeat:wav,px7TapeRackView:false,mountedWheelStep:()=>2500},
+    takeMenu:{discCenterY:60,lidRaised:false,glassSettled:true,wheelSurface:()=>rolls++,
+        takePort:{seekMountedTakeByWheel:()=>{seeks++;return true;}}}};
+const gesture=vm.runInNewContext(handler,scope);
+gesture(wheel);assert.deepEqual([seeks,rolls,wheel.accepted],[1,0,true]);
+gesture({...wheel,x:118});assert.deepEqual([seeks,rolls],[1,1]);
+scope.deck.px7TopSeat=null; gesture(wheel); assert.deepEqual([seeks,rolls],[1,2]);
+scope.deck.px7TopSeat={kind:"mini-cdr",diameter:100};gesture(wheel);assert.deepEqual([seeks,rolls],[1,3]);
+assert.match(lifted,/layer\.mountedWheel\(exact,event\) === true/);
+assert.match(deck,/mountedWheel: opticalLiftOwner \?/);
+console.log("Exact seated DVD/WAV wheel steps, stale/blank refusal and untouched browse fall-through passed");

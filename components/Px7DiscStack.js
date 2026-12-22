@@ -24,6 +24,24 @@ function wavForTop(receipt, saved, verifiedIdentities) {
         ? receipt.ref : "";
 }
 
+// Dome Record targets only the exact physical top. A valid WAV file is
+// playable media, not authorization to overwrite it or make a new take.
+// A parked lower cartridge is inactive only for an explicit Dome intent
+// targeting a real Voice-O-Graph on top. Do not interrupt an active lower transport.
+function domeTopOwnsRecord(domeMode, exactVoiceTop, lower) {
+    return !!domeMode && !!exactVoiceTop && (!lower?.hasCart
+        || (!lower.recording && !lower.playing && !lower.paused && !lower.pending));
+}
+function domeRecordBlock(disc, voiceClaim) {
+    if (!disc) return "DOME / NO DISC SEATED";
+    if (disc.kind === "voice-o-graph")
+        return voiceClaim?.disc === disc ? "" : "VOICE-O-GRAPH / BLANK NOT READY";
+    if (disc.kind === "voice-o-graph-opus" || disc.kind === "take")
+        return "DOME / DISC ALREADY RECORDED";
+    if (exampleFor(disc.kind)) return "EXAMPLE DISC / NO RECORDING";
+    return "DOME / TOP DISC IS NOT WRITABLE";
+}
+
 // Plus moves bottom to top; Minus moves top to bottom. A ticket from
 // the previous stack never reorders a replacement stack with matching IDs.
 function adjacent(stack, delta) {

@@ -30,3 +30,13 @@ function coordinates(width,height,openerHeight,usbWidth) {
     return { usbCenter:throatSide-casingClearance-usbWidth/2,
         lineCenter:width+3, red, yellow:red-pitch, white, speaker, openerTop };
 }
+
+// Centered mouth; reserve both fully fitted heads on the straight case edge.
+// Fixed maximum envelopes prevent a visual/audio mode from moving any port.
+function flatBottom(width) {
+    const usbHead=33*.8, trsHead=30*.8, bevel=10;
+    const openingWidth=Math.floor(width-2*(bevel+casingClearance+Math.max(usbHead,trsHead)));
+    // 195 is the production full-size disc ruler; the rail has 4px per side.
+    if (openingWidth < 195+8) return null;
+    return {openingWidth,usbCenter:bevel+usbHead/2,lineCenter:width-bevel-trsHead/2};
+}

@@ -5,7 +5,7 @@ const vm=require("node:vm");
 const repo=path.join(__dirname,"../..");
 const js=fs.readFileSync(path.join(repo,"widgets/MediaDeckOpticalPortLayout.js"),"utf8");
 const qml=fs.readFileSync(path.join(repo,"widgets/MediaDeckW.qml"),"utf8");
-const model=vm.runInNewContext(js.replace(/^\.pragma library/,"")+"\n({fit,coordinates,hdmiLeft,hdmiOverhead,dockGap})");
+const model=vm.runInNewContext(js.replace(/^\.pragma library/,"")+"\n({fit,coordinates,hdmiLeft,hdmiOverhead,dockGap,flatBottom})");
 function envelopes(w,h,openerHeight,scale) {
     const usbWidth=Math.max(15,33*scale), halfPlug=30*scale/2;
     const cut=model.coordinates(w,h,openerHeight,usbWidth);
@@ -51,5 +51,41 @@ assert.match(qml,/id:"optical:line-out",role:"out",angle:0/);
 assert.match(qml,/id: opticalSpeakerOut[\s\S]*Physical speaker connector only; no signal route/);
 assert.doesNotMatch(qml,/key:\s*"optical:speaker|id:\s*"optical:speaker/);
 assert.match(qml,/height: deck.opticalHeight\b/);
-assert.match(qml,/opticalHousing.width-20,Math.max\(/);
-console.log("PASS production PX-9 packing, unchanged connector custody, full cartridge sweep, distinct passive speaker, and constrained-output fallback");
+assert.match(qml,/opticalFlatBottom\?\.openingWidth \?\? opticalWidth-20/);
+assert.match(qml,/Math.min\(deck.opticalMouthWidthLimit,Math.max\(/);
+assert.equal(model.flatBottom(148),null);
+assert.equal(model.flatBottom(279),null);
+for(const w of [280,289]) {
+    const flat=model.flatBottom(w), edge=(w-flat.openingWidth)/2;
+    assert.ok(flat.openingWidth>=195+8);
+    assert.ok(flat.openingWidth>=132.5+8); // reference sideways cassette
+    assert.ok(flat.usbCenter-13.2>=10-1e-8);
+    assert.ok(flat.usbCenter+13.2+2<=edge+1e-8);
+    assert.ok(flat.lineCenter-12-2>=w-edge-1e-8);
+    assert.ok(flat.lineCenter+12<=w-10);
+}
+assert.match(qml,/id: opticalLowerEdge[\s\S]*?visible: deck.opticalFixedPorts && !deck.opticalFlatBottom/);
+assert.match(qml,/id: px7LooseTape[\s\S]*?wheelRotationEnabled: true/);
+assert.match(qml,/!\[1,3\].includes\(turn\)[\s\S]*?opticalCanStageCartridge\(object.height,object.width\)/);
+assert.match(fs.readFileSync(path.join(repo,"widgets/MediaDeckLooseCassette.qml"),"utf8"),
+    /onWheel:[\s\S]*?window.rotateLoose\(wheel.angleDelta.y\)/);
+// Run the real Optical first branch for a cassette too wide face-on but
+// fitting end-first, rather than approximating the insertion predicate.
+const targetSource=qml.match(/function cassetteBayTarget\(which, object\) \{([\s\S]*?)\n        if \(px7LooseTape.turned\)/)[1];
+const screen={}, tape={id:"test-tape",folder:"/synthetic",width:225.5,height:132.5};
+const loose={token:tape,quarterTurns:0,parkedOutput:screen};
+const target=vm.runInNewContext("(function(which,object){"+targetSource+"})",{
+    opticalCartridgeMouth:()=>({x:144.5,y:260}),px7LooseTape:loose,screen,
+    opticalCartridgeCdHover:false,PhysicalCassette:{valid:item=>item===tape},
+    opticalCanStageCartridge:w=>w<=model.flatBottom(289).openingWidth-8,
+    opticalCassetteMagazine:[],opticalCassetteLimit:4,Qt:{rect:(x,y,width,height)=>({x,y,width,height})}
+});
+assert.equal(target("OPTICAL",tape),null);
+for (const turn of [1,3]) {
+    loose.quarterTurns=turn;
+    const goal=target("OPTICAL",tape);
+    assert.equal(goal.turn,turn);
+    assert.equal(goal.rect.width,tape.height);
+    assert.equal(goal.rect.height,tape.width);
+}
+console.log("PASS production PX-9 packing, unchanged connector custody, ordinary disc/sideways cassette sweep, distinct passive speaker, and constrained-output fallback");

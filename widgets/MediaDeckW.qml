@@ -2973,6 +2973,8 @@ PanelWindow {
         ?? Math.max(0,Math.floor(Math.min(sidecarChassisHeight,opticalBottom-opticalTop)))
     readonly property var opticalPortCoordinates: OpticalPorts.coordinates(
         opticalWidth,opticalHeight,opticalOpenerHeight,opticalUsbC.width)
+    readonly property var opticalFlatBottom: opticalFixedPorts ? OpticalPorts.flatBottom(opticalWidth) : null
+    readonly property real opticalMouthWidthLimit: opticalFlatBottom?.openingWidth ?? opticalWidth-20
     readonly property real opticalDockOpenerCenterY: opticalTop + opticalHeight / 2
     readonly property bool opticalCanOpen: menuOpen && mixerKeyOverhang >= 5
         && opticalWidth >= 148 && opticalHeight >= 144
@@ -14105,7 +14107,7 @@ PanelWindow {
                 objectName: "mediaDeckOpticalUsbC"
                 visible: opticalMotion.ready
                 deviceLabel: "Optical sidecar"
-                x: deck.opticalFixedPorts ? deck.opticalPortCoordinates.usbCenter - width/2 : 15
+                x: deck.opticalFixedPorts ? (deck.opticalFlatBottom?.usbCenter ?? deck.opticalPortCoordinates.usbCenter) - width/2 : 15
                 y: deck.opticalFixedPorts ? opticalSignalMount.height - .15 : .15
                 rotation: deck.opticalFixedPorts ? 180 : 0
                 useLabel: "data input connector"
@@ -14138,7 +14140,7 @@ PanelWindow {
             objectName: "mediaDeckOpticalLineOut"
             horizontal: true
             portScale: deck.sharedJackScale
-            x: (deck.opticalFixedPorts ? deck.opticalPortCoordinates.lineCenter : opticalSignalMount.bottomInset) - width/2
+            x: (deck.opticalFixedPorts ? (deck.opticalFlatBottom?.lineCenter ?? deck.opticalPortCoordinates.lineCenter) : opticalSignalMount.bottomInset) - width/2
             y: opticalSignalMount.height - .25
         }
         Image {
@@ -14162,7 +14164,7 @@ PanelWindow {
         Shape {
             id: opticalLowerEdge
             objectName: "mediaDeckOpticalIntegralLowerEdge"
-            visible: deck.opticalFixedPorts
+            visible: deck.opticalFixedPorts && !deck.opticalFlatBottom
             width: opticalSignalMount.width
             height: 22
             y: opticalSignalMount.height - height
@@ -14264,7 +14266,7 @@ PanelWindow {
         bedHeight: px7CassetteMouth.bedHeight
         // The current full disc sets the nominal throat; wider existing
         // physical receipts on this output and fed pieces retain their fit.
-        width: Math.max(0,Math.min(opticalHousing.width-20,Math.max(
+        width: Math.max(0,Math.min(deck.opticalMouthWidthLimit,Math.max(
             32,deck.physicalDiscFullDiameter,
             ejectedTakeDisc.parkedOutput === deck.screen && deck.opticalCartridgeCdLabel(ejectedTakeDisc.disc)
                 ? ejectedTakeDisc.disc.diameter : 0,

@@ -210,8 +210,8 @@ Scope {
             thermalRows:thermalRows.length,fanRows:fanRows.length,systemRows:systemRows.length};
     }
 
-    property double detailPublishedAttempt: 0
     property var monitorSettlement: null
+    property double detailPublishedAttempt: 0
     property bool loading: false
     property string errorText: ""
 

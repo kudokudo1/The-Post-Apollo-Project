@@ -18,7 +18,7 @@ Item {
     readonly property bool opticalPayloadPending: pending?.op==="optical"
     property bool opticalPreview: false
     readonly property bool hasDataPlay: Disc.isDataPlay(loaded)
-    readonly property string mediaBrand: hasDataPlay ? "DATAPLAY" : "MINIDISC"
+    readonly property string mediaBrand: hasDataPlay || Disc.isBlankDataPlay(loaded) ? "DATAPLAY" : "MINIDISC"
     required property var playbackDevice
     required property int gainPercent
     required property bool muted
@@ -63,6 +63,24 @@ Item {
         return true;
     }
     property bool formatBlocked: false
+    readonly property string blankDataPlayStockState: Disc.isBlankDataPlay(loaded) ? "seated"
+        : Disc.isBlankDataPlay(portable.token) ? "out" : "stock"
+    readonly property bool canUseDataPlayStock: ready && mechanismClear && transportIdle && !pending
+        && !loaded && !portable.portableGrabActive && (blankDataPlayStockState === "out" || !occupied)
+    function useDataPlayStock() {
+        if (!canUseDataPlayStock) return false;
+        if (blankDataPlayStockState === "out") {
+            const exact=portable.token;
+            if (!Disc.isBlankDataPlay(exact) || portable.parkedOutput!==output || !portable.retire(exact)) return false;
+            status="";
+            return true;
+        }
+        const token=Disc.blankDataPlay(pixelsPerMm);
+        const place=parkPoint(token,20);
+        if (!place || !portable.park(token,place)) return false;
+        status="SLIDE BLANK DATAPLAY UP / NO AUDIO";
+        return true;
+    }
     function canRecord() {
         return !formatBlocked && ready && mechanismClear && transportIdle && !!blank && !pending && encoderAvailable
             && captureOwner?.canMiniDiscRecord === true
@@ -82,7 +100,7 @@ Item {
         return issued ? command("recorded",Object.freeze(Object.assign({},issued,{id:expected.id}))) : false;
     }
     function canPlay() {
-        return !formatBlocked && ready && transportIdle && !!loaded && !blank && outputReady && !playing && !pending;
+        return !formatBlocked && ready && transportIdle && !!loaded && !blank && !Disc.isBlankDataPlay(loaded) && outputReady && !playing && !pending;
     }
     function play() {
         if (!canPlay()) return false;
@@ -138,10 +156,11 @@ Item {
         } else if (commit && canSeat()) {
             // The latest release pose is authoritative. A cached highlight
             // can neither admit an unsafe release nor reject a good one.
-            if (Disc.isBlank(token)) {
+            if (Disc.isBlank(token) || Disc.isBlankDataPlay(token)) {
                 if (portable.retire(token)) {
                     loaded=token;
-                    status=encoderAvailable ? "BLANK MINIDISC READY" : "ATRAC1 ENCODER UNAVAILABLE";
+                    status=Disc.isBlankDataPlay(token) ? "BLANK DATAPLAY / NO AUDIO"
+                        : encoderAvailable ? "BLANK MINIDISC READY" : "ATRAC1 ENCODER UNAVAILABLE";
                 }
             } else if (command("seat",token)) portable.receiving=true;
         }

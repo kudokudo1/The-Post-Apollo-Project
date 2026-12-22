@@ -38,11 +38,25 @@ function blank(pixelsPerMm) {
         name:"Blank MiniDisc",scale:pixelsPerMm,width:shellWidthMm*pixelsPerMm,
         height:shellHeightMm*pixelsPerMm});
 }
+var blankDataPlayId = "px7-stock:blank-dataplay";
+function blankDataPlay(pixelsPerMm) {
+    if (!Number.isFinite(pixelsPerMm) || pixelsPerMm <= 0) return null;
+    return Object.freeze({kind:"blank-dataplay",id:blankDataPlayId,name:"Blank DataPlay",
+        scale:pixelsPerMm,width:dataplayWidthMm*pixelsPerMm,height:dataplayHeightMm*pixelsPerMm});
+}
+function isBlankDataPlay(token) {
+    return token?.kind === "blank-dataplay" && Object.isFrozen(token)
+        && token.id === blankDataPlayId && token.name === "Blank DataPlay"
+        && Number.isFinite(token.scale) && token.scale > 0
+        && token.width === dataplayWidthMm * token.scale && token.height === dataplayHeightMm * token.scale
+        && !("uri" in token) && !("path" in token) && !("codec" in token) && !("format" in token);
+}
+
 function isBlank(token) {
     return valid(token) && token.kind==="blank-minidisc";
 }
 function valid(token) {
-    return !!token && Object.isFrozen(token) && token.scale > 0
+    return isBlankDataPlay(token) || !!token && Object.isFrozen(token) && token.scale > 0
         && token.width === (isDataPlay(token) ? dataplayWidthMm : shellWidthMm)*token.scale
         && token.height === (isDataPlay(token) ? dataplayHeightMm : shellHeightMm)*token.scale
         && (codecFits(token) && typeof token.identity === "string"
@@ -50,7 +64,7 @@ function valid(token) {
 }
 
 function same(token, proof) {
-    return valid(token) && !isBlank(token) && proof?.kind === token.kind && proof.codec === token.codec && proof.format === token.format
+    return valid(token) && !isBlank(token) && !isBlankDataPlay(token) && proof?.kind === token.kind && proof.codec === token.codec && proof.format === token.format
         && proof.uri === token.uri && proof.identity === token.identity && proof.path === token.path;
 }
 

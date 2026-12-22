@@ -10000,7 +10000,8 @@ PanelWindow {
                         id: exampleRow
                         required property var modelData
                         width: ListView.view.width
-                        height: description.y + description.height + 5
+                        readonly property bool blankStock: modelData.id === "blank-dataplay"
+                        height: (blankStock ? blankStockKey.y+blankStockKey.height : description.y+description.height)+5
                         Accessible.role: Accessible.StaticText
                         Accessible.name: modelData.title + ". " + modelData.tier + ". " + modelData.note
                         Image {
@@ -10019,6 +10020,20 @@ PanelWindow {
                             x: exampleHeader.x; width: exampleHeader.width; y: exampleHeader.height+1
                             text: exampleRow.modelData.note
                             color: "#dfd3e3"; font.pixelSize: 8; wrapMode: Text.WordWrap
+                        }
+                        ActionButton {
+                            id: blankStockKey
+                            objectName: "mediaDeckPx7BlankDataPlayStock"
+                            x: exampleHeader.x; y: description.y+description.height+3
+                            width: Math.min(exampleHeader.width,112); height: 19
+                            visible: exampleRow.blankStock
+                            available: visible && moduleFace.px7ExamplesOpen && px7MiniDisc.canUseDataPlayStock
+                            label: px7MiniDisc.blankDataPlayStockState === "seated" ? "SEATED / EJECT AT SLOT"
+                                : px7MiniDisc.blankDataPlayStockState === "out" ? "RETURN BLANK"
+                                : "SET OUT BLANK"
+                            labelPixelSize: 7; contentPadding: 1
+                            Accessible.name: label + " DataPlay"
+                            onTriggered: px7MiniDisc.useDataPlayStock()
                         }
                     }
                 }

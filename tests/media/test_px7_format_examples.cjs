@@ -3,7 +3,7 @@ const root=path.join(__dirname,'../..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const examples=vm.runInNewContext(read('components/Px7FormatExamples.js')+'\nsamples');
 assert.deepEqual(Array.from(examples.filter(x=>x.tier.endsWith('CAPTURE')),x=>x.id),['wav','opus','atrac']);
-assert.equal(examples.length,7);
+assert.equal(examples.length,8);
 assert.equal(examples.find(x=>x.id==='aac').tier,'PLAYBACK ONLY');
 for(const x of examples) assert.ok(x.note && fs.existsSync(path.join(root,'assets/media',x.art)));
 const q=read('widgets/MediaDeckW.qml');
@@ -25,4 +25,4 @@ for (const [take,cart] of [[{playing:true},{}],[{replayPaused:true},{}],[{},{pla
     vm.runInNewContext(close,ctx);
     assert.equal(ctx.px7ExamplesOpen,false);
 }
-console.log('PASS seven real artwork examples, exact recordable tiers, no media actions');
+console.log('PASS eight rows, exact recordable tiers, no audio actions');

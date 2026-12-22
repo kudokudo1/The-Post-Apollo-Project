@@ -65,3 +65,34 @@ function mediaPlane(q,sign,radius) {
     const depth=face(q,sign).depth;
     return {origin,x,y,depth,alpha:Math.max(0,Math.min(1,depth/.09))};
 }
+
+// Calibrate the perspective so a unit sphere projects to the fixed
+// circular socket, rather than growing as its near surface gets closer.
+const focalRatio=3.8;
+const sphereFactor=Math.sqrt(1-1/(focalRatio*focalRatio));
+function viewFrame(q,radius) {
+    const [w,x,y,z]=q;
+    return {matrix:[1-2*(y*y+z*z),2*(x*y-w*z),2*(x*z+w*y),
+        2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x),
+        2*(x*z-w*y),2*(y*z+w*x),1-2*(x*x+y*y)], focal:focalRatio*radius};
+}
+function viewVertex(camera,x,y,z) {
+    const m=camera.matrix;
+    const depth=m[6]*x+m[7]*y+m[8]*z;
+    const scale=sphereFactor/(1-depth/camera.focal);
+    return {x:(m[0]*x+m[1]*y+m[2]*z)*scale,
+        y:(m[3]*x+m[4]*y+m[5]*z)*scale,z:depth};
+}
+function viewPoint(q,x,y,z,radius) {
+    return viewVertex(viewFrame(q,radius),x,y,z);
+}
+
+function shelfCamera(q,sign,radius,depth) {
+    const pose=mediaPlane(q,sign,radius);
+    return Object.assign(pose,{origin:point(q,0,0,sign*radius*depth),
+        focal:Math.max(1,radius*focalRatio), factor:sphereFactor});
+}
+
+function containsGlobePoint(x,y,r) {
+    return Number.isFinite(x) && Number.isFinite(y) && r>0 && x*x+y*y<r*r;
+}

@@ -8,6 +8,10 @@ import "MediaDeckCordGeometry.js" as Cord
 // A visual bay for ordinary widgets. No service, device, or audio authority.
 PanelWindow {
     id: bay
+    property bool desktopParked: false
+    property var desktopPark: null
+    property var desktopDrop: null
+    property real detachedAngle: 0
     property bool detachedMicrophone: false
     property bool detachedSpeaker: false
     readonly property bool detachedHardware: detachedMicrophone || detachedSpeaker
@@ -113,7 +117,7 @@ PanelWindow {
         : outOnLeft ? Qt.point(Math.max(cableLength + 4, outWall - cableLength - 10), outY)
         : Qt.point(wall + side * Math.min(edgeRoom - cableLength - 4, cableLength + 10),
         Math.min((sourceScreen?.height ?? 0) - 12, outY + 36))
-    readonly property var registry: paintScreen && paintScreen === deckWindow?.screen
+    readonly property var registry: !desktopParked && paintScreen && paintScreen === deckWindow?.screen
         ? deckWindow.patchRegistry : null
     function withRetreat(row) {
         const adoptable = !hostVisible && launcherOnDeckScreen && launcherRetreat.x >= 0;
@@ -130,7 +134,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     focusable: false
-    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.layer: desktopParked ? WlrLayer.Bottom : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {
         HeadInputRegion { head: microphone }
@@ -276,7 +280,7 @@ PanelWindow {
         plugId: bay.widgetId + ":mic"
         homeRow: bay.detachedMicrophone ? null : micSocket.row
         fallbackSeat: bay.detachedMicrophone ? bay.detachedA : bay.lipAt(bay.micY)
-        fallbackAngle: bay.detachedMicrophone ? 0 : -90 * bay.side
+        fallbackAngle: bay.detachedMicrophone ? bay.detachedAngle : -90 * bay.side
         microphone: true
         available: !bay.detachedSpeaker
         Accessible.name: bay.widgetId + " detachable microphone, visual only"
@@ -287,7 +291,7 @@ PanelWindow {
         plugId: bay.widgetId + ":speaker"
         homeRow: bay.detachedSpeaker ? null : outSocket.row
         fallbackSeat: bay.detachedSpeaker ? bay.detachedA : bay.outLip
-        fallbackAngle: bay.detachedSpeaker ? 0 : bay.outAngle
+        fallbackAngle: bay.detachedSpeaker ? bay.detachedAngle : bay.outAngle
         speaker: true
         available: bay.speakerOutput || bay.detachedSpeaker
         Accessible.name: bay.widgetId + " detachable speaker, visual only"
@@ -341,7 +345,7 @@ PanelWindow {
                 ?? Qt.point(row.jointPoint.x - direction(row.angle).x * (speaker ? 0 : 6 * bay.componentScale),
                     row.jointPoint.y - direction(row.angle).y * (speaker ? 0 : 6 * bay.componentScale));
         }
-        readonly property real baseAngle: seated?.angle ?? fallbackAngle
+        readonly property real baseAngle: seated?.angle ?? (parkedHere ? parkedAngle : fallbackAngle)
         width: Math.abs(baseAngle) === 90 ? length : diameter
         height: Math.abs(baseAngle) === 90 ? diameter : length
         x: base.x - (baseAngle === 90 ? length : baseAngle === -90 ? 0 : diameter / 2)
@@ -351,6 +355,19 @@ PanelWindow {
         enabled: visible
         pickupAllowed: !bay.capturedHead && !stockCord.captured
         pointerSpace: bay.contentItem
+        desktopSaveAvailable: bay.detachedHardware && !bay.desktopParked && !!bay.desktopPark
+            && !seated && !hasForeignSeat && !bay.capturedHead
+        onDesktopSave: bay.desktopPark([{x:base.x,y:base.y,angle:baseAngle}])
+        Accessible.description: desktopSaveAvailable ? "Save this unplugged module to Desktop." : ""
+        HoverHandler { id: desktopGearHover }
+        MediaDeckDesktopSaveKey {
+            anchors.horizontalCenter:parent.horizontalCenter
+            anchors.bottom:parent.bottom
+            width:Math.min(parent.width,52)
+            height:Math.min(parent.height,19)
+            visible:head.desktopSaveAvailable && desktopGearHover.hovered && !head.pressed
+            onRequested:head.desktopSave()
+        }
         onPullArmed: {
             if (!lifecycle.begin({key: plugId, screen: bay.paintScreen, origin: pullOrigin,
                     tip: base, angle: baseAngle}, null)) return;
@@ -389,6 +406,8 @@ PanelWindow {
                 seated: () => back
             });
             parked = !fitted && !back && !!lifecycle.parkedPose;
+            if (bay.desktopParked && parked && release.insideOutput)
+                bay.desktopDrop?.([{x:release.tip.x,y:release.tip.y,angle:release.angle}],position);
         }
 
         Item {

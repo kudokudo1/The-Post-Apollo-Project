@@ -8,6 +8,78 @@ Scope {
     property var deck: null
     property var units: []
     property int nextSerial: 1
+    property var pendingPose: null
+    property bool loadedDesktopGear: false
+    readonly property var parkedAntenna: desktop.rows.find(row=>row.type==="antenna") ?? null
+    readonly property string desktopNotice: desktop.notice
+    readonly property bool activeGearPlaced: units.some(unit=>!unit.desktopRow)
+    function ownsDesktop(id) { return desktop.rows.some(row=>row.id===id); }
+    ApolloSongDesktopGearStore {
+        id: desktop
+        Component.onCompleted: request("load")
+        onCompleted: (packet,ok) => {
+            const hand=workspace.pendingPose;
+            workspace.pendingPose=null;
+            if (packet.action==="load") workspace.loadedDesktopGear=true;
+            if (!ok) { workspace.importDesktopRows(); return; }
+            if (packet.action === "resume" && hand?.id === packet.row.id && hand.type !== "antenna")
+                workspace.units=[...workspace.units.filter(unit=>unit.id!==hand.id),hand];
+            workspace.importDesktopRows();
+            if (hand?.type==="antenna" && packet.action==="resume")
+                workspace.antennaResume(hand.ends[0],hand.screen);
+        }
+    }
+    signal antennaResume(var pose, var screen)
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { workspace.importDesktopRows(); }
+    }
+    function importDesktopRows() {
+        const active=units.filter(unit=>!unit.desktopRow && !desktop.rows.some(row=>row.id===unit.id));
+        const parked=[];
+        for (const row of desktop.rows) {
+            if (row.type==="antenna") continue;
+            const serial=Number(row.id.split("-").pop());
+            nextSerial=Math.max(nextSerial,serial+1);
+            const outputs=Quickshell.screens.filter(screen=>screen.name===row.output);
+            const entry=Catalog.get(row.type);
+            if (outputs.length!==1 || !entry) continue;
+            const screen=outputs[0];
+            const ends=row.ends.map(p=>({x:Math.max(8,Math.min(screen.width-8,p.x)),
+                y:Math.max(8,Math.min(screen.height-8,p.y)),angle:p.angle}));
+            parked.push(Object.assign({},entry,{id:row.id,screen,position:Qt.point(ends[0].x,ends[0].y),
+                layoutEnds:ends,desktopRow:row}));
+        }
+        units=[...active,...parked];
+    }
+    function parkGear(unit, ends) {
+        if (!unit || !ends || !unit.screen?.name || layoutRosterBusy) return false;
+        return desktop.request("park",{id:unit.id,type:unit.type,output:unit.screen.name,ends},unit.desktopRow ?? null);
+    }
+    function workOn(screen) { return deck?.desktopGearWorkOn?.(screen) === true; }
+    function inWorkArea(screen,pointer) {
+        // An actual drag on the open Hi-Fi output is a pickup. It does not
+        // have to land on the deck behind the Bottom-layer artwork.
+        return workOn(screen) && !!pointer
+            && pointer.x>=0 && pointer.y>=0 && pointer.x<screen.width && pointer.y<screen.height;
+    }
+    function dropDesktop(unit,ends,pointer) {
+        if (!unit?.desktopRow || !ends || !pointer) return false;
+        if (!inWorkArea(unit.screen,pointer)) return parkGear(unit,ends);
+        if (!desktop.request("resume",unit.desktopRow,unit.desktopRow)) return false;
+        pendingPose=Object.assign({},unit,{desktopRow:null,desktopResumed:true,layoutEnds:ends,ends});
+        return true;
+    }
+    function parkAntenna(screen,end) {
+        if (!screen?.name || !end) return false;
+        return desktop.request("park",{id:"px3-antenna",type:"antenna",output:screen.name,ends:[end]},parkedAntenna);
+    }
+    function dropAntenna(screen,end,pointer) {
+        if (!parkedAntenna || !inWorkArea(screen,pointer)) return parkAntenna(screen,end);
+        if (!desktop.request("resume",parkedAntenna,parkedAntenna)) return false;
+        pendingPose={id:"px3-antenna",type:"antenna",ends:[end],screen};
+        return true;
+    }
     property bool layoutRosterBusy: false
     property bool attachedRestoreSafe: false
     // USB factory visuals are passive only where the shell's external
@@ -56,12 +128,12 @@ Scope {
         return claims;
     }
     function beginLooseRoster(plan, screens) {
-        if (layoutRosterBusy || !attachedRosterAdmits(plan)) return null;
+        if (!loadedDesktopGear || layoutRosterBusy || !attachedRosterAdmits(plan)) return null;
         const before = units;
         const serialBefore = nextSerial;
         const removed = new Set(plan.remove);
         if ([...removed].some(id => !before.some(unit => unit.id === id
-            && ["analog","analog-mode","usb-c"].includes(unit.type)))) return null;
+            && !unit.desktopRow && ["analog","analog-mode","usb-c"].includes(unit.type)))) return null;
         const ids = new Set(before.map(unit => unit.id));
         const additions = [], reservations = [], keys = new Set();
         let serialAfter = nextSerial;
@@ -114,7 +186,7 @@ Scope {
             || (!!screen.name && screen.name === target.name));
     }
     function spawn(type, screen, landing) {
-        if (layoutRosterBusy || !screen || !Catalog.get(type)) return false;
+        if (!loadedDesktopGear || layoutRosterBusy || !screen || !Catalog.get(type)) return false;
         const onScreen = units.filter(unit => unit.screen === screen);
         const position = Catalog.anchoredOrigin(landing, screen.width, screen.height,
             onScreen.map(unit => unit.position)) ?? Catalog.origin(onScreen.length, screen.width, screen.height);
@@ -131,9 +203,14 @@ Scope {
             widgetId: modelData.id
             sourceScreen: modelData.screen
             hostVisible: true
+            desktopParked: !!modelData.desktopRow
+            desktopPark: pose=>workspace.parkGear(modelData,pose)
+            desktopDrop: (pose,p)=>workspace.dropDesktop(modelData,pose,p)
+            detachedAngle: modelData.layoutEnds?.[0]?.angle ?? 0
             face: Qt.rect(0, 0, 0, 0)
             detachedSpeaker: true
-            detachedA: Qt.point(modelData.position.x + speakerWidth / 2, modelData.position.y + 7)
+            detachedA: modelData.layoutEnds?.[0] ? Qt.point(modelData.layoutEnds[0].x,modelData.layoutEnds[0].y)
+                : Qt.point(modelData.position.x + speakerWidth / 2,modelData.position.y + 7)
             deckWindow: workspace.deck
         }
     }
@@ -144,9 +221,14 @@ Scope {
             widgetId: modelData.id
             sourceScreen: modelData.screen
             hostVisible: true
+            desktopParked: !!modelData.desktopRow
+            desktopPark: pose=>workspace.parkGear(modelData,pose)
+            desktopDrop: (pose,p)=>workspace.dropDesktop(modelData,pose,p)
+            detachedAngle: modelData.layoutEnds?.[0]?.angle ?? 0
             face: Qt.rect(0, 0, 0, 0)
             detachedMicrophone: true
-            detachedA: Qt.point(modelData.position.x + speakerWidth / 2, modelData.position.y + 7)
+            detachedA: modelData.layoutEnds?.[0] ? Qt.point(modelData.layoutEnds[0].x,modelData.layoutEnds[0].y)
+                : Qt.point(modelData.position.x + speakerWidth / 2,modelData.position.y + 7)
             deckWindow: workspace.deck
         }
     }
@@ -154,13 +236,18 @@ Scope {
         model: workspace.units.filter(unit => unit.head === "analog")
         MediaDeckApolloSongAnalog {
             required property var modelData
-            layoutCanRestore: true
+            layoutCanRestore: !modelData.desktopRow
             layoutRosterFrozen: workspace.layoutRosterBusy
             cordId: modelData.id
+            desktopWorkLayer: !!modelData.desktopResumed
+            desktopParked: !!modelData.desktopRow
+            desktopPark: modelData.type === "usb-c-storage" ? null : pose=>workspace.parkGear(modelData,pose)
+            desktopDrop: (pose,p)=>workspace.dropDesktop(modelData,pose,p)
             sourceScreen: modelData.screen
             hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.sharedJackScale : .8
-            registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.patchRegistry : null
-            cordsVisible: workspace.deck?.cordsVisible !== false
+            registry: !modelData.desktopRow && workspace.onDeckOutput(sourceScreen) ? workspace.deck.patchRegistry : null
+            cordsVisible: !!modelData.desktopRow || !!modelData.desktopResumed && workspace.workOn(sourceScreen)
+                || workspace.deck?.cordsVisible !== false
             layoutHasInlineMode: modelData.inlineMode
             inlineSwitchEnabled: layoutHasInlineMode
             initialSocket: modelData.layoutEnds?.[0]?.socket ?? ""
@@ -178,13 +265,18 @@ Scope {
         model: workspace.units.filter(unit => unit.type === "usb-c")
         MediaDeckUsbCLead {
             required property var modelData
-            layoutCanRestore: true
+            layoutCanRestore: !modelData.desktopRow
             layoutRosterFrozen: workspace.layoutRosterBusy
             cordId: modelData.id
-            cordsVisible: workspace.deck?.cordsVisible !== false
+            desktopWorkLayer: !!modelData.desktopResumed
+            desktopParked: !!modelData.desktopRow
+            desktopPark: modelData.type === "usb-c-storage" ? null : pose=>workspace.parkGear(modelData,pose)
+            desktopDrop: (pose,p)=>workspace.dropDesktop(modelData,pose,p)
+            cordsVisible: !!modelData.desktopRow || !!modelData.desktopResumed && workspace.workOn(sourceScreen)
+                || workspace.deck?.cordsVisible !== false
             sourceScreen: modelData.screen
             hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
-            registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
+            registry: !modelData.desktopRow && workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
             initialSocket: modelData.layoutEnds?.[0]?.socket ?? ""
             secondInitialSocket: modelData.layoutEnds?.[1]?.socket ?? ""
             initialA: modelData.layoutEnds?.[0]?.socket ? null : modelData.layoutEnds?.[0] ? Qt.point(modelData.layoutEnds[0].x,modelData.layoutEnds[0].y)
@@ -200,10 +292,15 @@ Scope {
         MediaDeckUsbCStorageLead {
             required property var modelData
             cordId: modelData.id
+            desktopWorkLayer: !!modelData.desktopResumed
+            desktopParked: !!modelData.desktopRow
+            desktopPark: modelData.type === "usb-c-storage" ? null : pose=>workspace.parkGear(modelData,pose)
+            desktopDrop: (pose,p)=>workspace.dropDesktop(modelData,pose,p)
             sourceScreen: modelData.screen
             hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
-            registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
-            cordsVisible: workspace.deck?.cordsVisible !== false
+            registry: !modelData.desktopRow && workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
+            cordsVisible: !!modelData.desktopRow || !!modelData.desktopResumed && workspace.workOn(sourceScreen)
+                || workspace.deck?.cordsVisible !== false
             layoutRosterFrozen: workspace.layoutRosterBusy
             firstLooseAngle: 0
             secondLooseAngle: 180
@@ -216,14 +313,20 @@ Scope {
         MediaDeckHdmiLead {
             required property var modelData
             cordId: modelData.id
-            cordsVisible: workspace.deck?.cordsVisible !== false
+            desktopWorkLayer: !!modelData.desktopResumed
+            desktopParked: !!modelData.desktopRow
+            desktopPark: modelData.type === "usb-c-storage" ? null : pose=>workspace.parkGear(modelData,pose)
+            desktopDrop: (pose,p)=>workspace.dropDesktop(modelData,pose,p)
+            cordsVisible: !!modelData.desktopRow || !!modelData.desktopResumed && workspace.workOn(sourceScreen)
+                || workspace.deck?.cordsVisible !== false
             layoutRosterFrozen: workspace.layoutRosterBusy
             sourceScreen: modelData.screen
             hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
-            registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
-            initialA: Qt.point(modelData.position.x + 17, modelData.position.y + 50)
-            initialB: Qt.point(modelData.position.x + 73, modelData.position.y + 50)
-            firstLooseAngle: 180
+            registry: !modelData.desktopRow && workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
+            initialA: modelData.layoutEnds?.[0] ? Qt.point(modelData.layoutEnds[0].x,modelData.layoutEnds[0].y) : Qt.point(modelData.position.x + 17, modelData.position.y + 50)
+            initialB: modelData.layoutEnds?.[1] ? Qt.point(modelData.layoutEnds[1].x,modelData.layoutEnds[1].y) : Qt.point(modelData.position.x + 73, modelData.position.y + 50)
+            firstLooseAngle: modelData.layoutEnds?.[0]?.angle ?? 180
+            secondLooseAngle: modelData.layoutEnds?.[1]?.angle ?? 180
         }
     }
     Variants {
@@ -231,13 +334,20 @@ Scope {
         MediaDeckEthernetLead {
             required property var modelData
             cordId: modelData.id
+            desktopWorkLayer: !!modelData.desktopResumed
+            desktopParked: !!modelData.desktopRow
+            desktopPark: modelData.type === "usb-c-storage" ? null : pose=>workspace.parkGear(modelData,pose)
+            desktopDrop: (pose,p)=>workspace.dropDesktop(modelData,pose,p)
             sourceScreen: modelData.screen
             hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
-            registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
-            cordsVisible: workspace.deck?.cordsVisible !== false
+            registry: !modelData.desktopRow && workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
+            cordsVisible: !!modelData.desktopRow || !!modelData.desktopResumed && workspace.workOn(sourceScreen)
+                || workspace.deck?.cordsVisible !== false
             layoutRosterFrozen: workspace.layoutRosterBusy
-            initialA: Qt.point(modelData.position.x + 17, modelData.position.y + 8)
-            initialB: Qt.point(modelData.position.x + 73, modelData.position.y + 8)
+            initialA: modelData.layoutEnds?.[0] ? Qt.point(modelData.layoutEnds[0].x,modelData.layoutEnds[0].y) : Qt.point(modelData.position.x + 17, modelData.position.y + 8)
+            initialB: modelData.layoutEnds?.[1] ? Qt.point(modelData.layoutEnds[1].x,modelData.layoutEnds[1].y) : Qt.point(modelData.position.x + 73, modelData.position.y + 8)
+            firstLooseAngle: modelData.layoutEnds?.[0]?.angle ?? 180
+            secondLooseAngle: modelData.layoutEnds?.[1]?.angle ?? 180
         }
     }
     Variants {
@@ -245,16 +355,21 @@ Scope {
         MediaDeckRcaLead {
             required property var modelData
             cordId: modelData.id
+            desktopWorkLayer: !!modelData.desktopResumed
+            desktopParked: !!modelData.desktopRow
+            desktopPark: modelData.type === "usb-c-storage" ? null : pose=>workspace.parkGear(modelData,pose)
+            desktopDrop: (pose,p)=>workspace.dropDesktop(modelData,pose,p)
             channel: modelData.channel
-            cordsVisible: workspace.deck?.cordsVisible !== false
+            cordsVisible: !!modelData.desktopRow || !!modelData.desktopResumed && workspace.workOn(sourceScreen)
+                || workspace.deck?.cordsVisible !== false
             layoutRosterFrozen: workspace.layoutRosterBusy
             sourceScreen: modelData.screen
             hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
-            registry: workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
-            initialA: Qt.point(modelData.position.x + 17, modelData.position.y + 8)
-            initialB: Qt.point(modelData.position.x + 73, modelData.position.y + 8)
-            firstLooseAngle: 0
-            secondLooseAngle: 0
+            registry: !modelData.desktopRow && workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
+            initialA: modelData.layoutEnds?.[0] ? Qt.point(modelData.layoutEnds[0].x,modelData.layoutEnds[0].y) : Qt.point(modelData.position.x + 17, modelData.position.y + 8)
+            initialB: modelData.layoutEnds?.[1] ? Qt.point(modelData.layoutEnds[1].x,modelData.layoutEnds[1].y) : Qt.point(modelData.position.x + 73, modelData.position.y + 8)
+            firstLooseAngle: modelData.layoutEnds?.[0]?.angle ?? 0
+            secondLooseAngle: modelData.layoutEnds?.[1]?.angle ?? 0
         }
     }
 }

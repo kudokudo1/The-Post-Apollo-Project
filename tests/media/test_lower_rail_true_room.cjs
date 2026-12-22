@@ -48,4 +48,13 @@ assert.match(qml,/containmentMask: Item \{ width: deck.contextTrayOpenerExposed;
 assert.doesNotMatch(qml,/Fixed underlay bridges/);
 assert.match(qml,/keyboardLeftOnOutput - px1OutwardPaintRoom/);
 assert.match(qml,/id: px1RailGrip[\s\S]*heldNote/);
+// The preferred pair is sized against the actual fully-open chassis, not
+// the moving receiver reservation; the receiver changes the seat, not scale.
+assert.match(qml,/keyboardClosedTop: baseChassisHeight/);
+assert.match(qml,/keyboardFullyOpenTop: fullyOpenReceiverChassisHeight/);
+assert.match(qml,/keyboardInstrumentWidth: ConnectedRail\.pairBedWidth\([\s\S]*?keyboardUsableBottom - keyboardFullyOpenTop[\s\S]*?instrumentGap,instrumentOutputPadding/);
+assert.match(qml,/preferredInstrumentCenter: \(keyboardPlanLeft \+ keyboardPlanRight\) \/ 2/);
+assert.match(qml,/id: px2RailGrip[\s\S]*?activationDistance: 2/);
+assert.match(qml,/"Linked" : "Solo"/);
+assert.match(qml,/contextTrayDisplayRelationship: contextTrayDisplayPosition === 1 \? "SOLO" : "LINKED"/);
 console.log("PASS receiver-open/closed fit, both opening orders, narrow/offset pair geometry, PX-3 under-lip opener and retained cassette sweep");

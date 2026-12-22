@@ -19,17 +19,36 @@ from hifi_deck_out import Graph, serial, stop, sink, props, process_client, LINK
 from media_deck_patch import ports
 from px6_source_assignment import plan_source_assignments
 from px6_speaker_mix import signature
+from px6_native_meter_bindings import owner_pid
 from px6_speaker_session import SpeakerOutput, exact_sink
 from tray_audio_route import main as tray_output_inventory
 
 CHANNELS = {"left": "FL", "right": "FR"}
 PX9 = "post-apollo-px9-rca-receiver"
+SOURCE_PREFIX = {"empress": "app-control:empress-out:rca:", "weather": "weather:out:rca:"}
+WEATHER_STREAM = "mpd.post-apollo-weather-radio-owned"
+
+
+def inspect_source(snapshot, kind, serial, peer=""):
+    if kind not in SOURCE_PREFIX or (kind == "weather") != bool(peer):
+        raise ValueError("Require the exact source program")
+    assignment, = plan_source_assignments(snapshot, [("wx" if kind == "weather" else "emp", serial)])
+    if kind == "weather":
+        pid = owner_pid(peer)
+        item=next((obj for obj in snapshot if obj["type"]=="PipeWire:Interface:Node"
+                   and obj["id"]==assignment.node_id),None)
+        if (not pid or assignment.node_name != WEATHER_STREAM or item is None
+                or not process_client(snapshot,item,pid)):
+            raise ValueError("Weather Radio owner is unavailable or changed")
+    return assignment
 
 
 class RcAudio:
-    def __init__(self, graph, receiver, receiver_owner, listen, source, source_node):
+    def __init__(self, graph, receiver, receiver_owner, listen, source, source_node,
+                 source_kind="empress", source_peer=""):
         self.graph, self.receiver, self.owner = graph, receiver, receiver_owner
         self.listen, self.source, self.node = listen, source, source_node
+        self.source_kind, self.source_peer = source_kind, source_peer
         self.active = {}
 
     def inspect(self):
@@ -39,9 +58,9 @@ class RcAudio:
         rec = sink(snapshot, PX9)
         if signature(rec) != signature(self.receiver) or not process_client(snapshot, rec, self.owner.pid):
             raise ValueError("PX-9 receiver identity changed")
-        source, = plan_source_assignments(snapshot, [("emp", self.source)])
+        source = inspect_source(snapshot, self.source_kind, self.source, self.source_peer)
         if source.node_id != self.node:
-            raise ValueError("Selected Empress stream changed")
+            raise ValueError("Selected RCA audio stream changed")
         input_ports = ports(snapshot, rec["id"], "in")
         outgoing = dict(zip(("left", "right"), source.ports))
         incoming = {ch:input_ports[key] for ch,key in CHANNELS.items()}
@@ -72,7 +91,7 @@ class RcAudio:
     def attach(self, channel, cable, source, target):
         if (channel not in CHANNELS or channel in self.active or not isinstance(cable,str) or not cable
                 or any(existing == cable for existing, *_ in self.active.values())
-                or source != "app-control:empress-out:rca:" + channel
+                or source != SOURCE_PREFIX[self.source_kind] + channel
                 or target != "optical:rca:" + channel):
             raise ValueError("Require one exact typed channel per cable and distinct seat")
         out, ins, _, identities = self.inspect()
@@ -174,10 +193,13 @@ def main():
 
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--enable",action="store_true")
+    parser.add_argument("--source-kind",choices=SOURCE_PREFIX,default="empress")
+    parser.add_argument("--source-peer",default="")
     parser.add_argument("--source-serial",type=int,required=True)
     parser.add_argument("--output-serial",type=int,required=True)
     args=parser.parse_args()
     if (not args.enable or min(args.source_serial,args.output_serial)<=0
+            or (args.source_kind == "weather") != bool(args.source_peer)
             or not stat.S_ISFIFO(os.fstat(sys.stdin.fileno()).st_mode)):
         parser.error("Require explicit activation, exact source/output, and the session lifetime pipe")
     def shutdown(*_):
@@ -201,7 +223,9 @@ def main():
              "XDG_RUNTIME_DIR":str(runtime),"PIPEWIRE_RUNTIME_DIR":str(root),
              "PIPEWIRE_REMOTE":"pipewire-0","LC_ALL":"C.UTF-8"}
         graph=Graph(env)
-        exact_sink(graph.snapshot(),args.output_serial)
+        snapshot=graph.snapshot()
+        exact_sink(snapshot,args.output_serial)
+        source=inspect_source(snapshot,args.source_kind,args.source_serial,args.source_peer)
         receiver,receiving_owner=provision(graph,stack)
 
         # Existing exact monitor authorizer is reused, not default or Line Out.
@@ -209,8 +233,8 @@ def main():
             speaker=signature(receiver),speaker_name=PX9,
             session=SimpleNamespace(fixture=False))
         listen=stack.enter_context(PinnedListen(mix,args.output_serial,env))
-        source, = plan_source_assignments(graph.snapshot(), [("emp", args.source_serial)])
-        route=RcAudio(graph,receiver,receiving_owner,listen,args.source_serial,source.node_id)
+        route=RcAudio(graph,receiver,receiving_owner,listen,args.source_serial,source.node_id,
+                      args.source_kind,args.source_peer)
         stack.callback(route.close)
         route.inspect()
         print(json.dumps({"state":"ready"}),flush=True)

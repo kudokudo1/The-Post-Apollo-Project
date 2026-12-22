@@ -35,5 +35,38 @@ class OwnedStereo(unittest.TestCase):
             self.assertEqual(stop.call_count,2)
 
 
+    def test_weather_source_requires_exact_radio_stream_and_owned_pid(self):
+        def item(kind, ident, props):
+            return {"type":"PipeWire:Interface:"+kind,"id":ident,"info":{"props":props}}
+        proc = item("Client", 3, {"pipewire.sec.pid":456,"application.process.id":456})
+        stream = item("Node", 4, {"node.name":route.WEATHER_STREAM,"media.class":"Stream/Output/Audio",
+                                 "client.id":3,"object.serial":405})
+        ports = [item("Port",id,{"node.id":4,"port.direction":"out","audio.channel":channel})
+                 for id,channel in ((50,"FL"),(51,"FR"))]
+        snapshot=[proc,stream,*ports]
+        with patch.object(route,"owner_pid",return_value="456"):
+            self.assertEqual(route.inspect_source(snapshot,"weather",405,"456:789").ports,(50,51))
+            with self.assertRaises(ValueError):
+                route.inspect_source(snapshot,"empress",405,"456:789")
+            with self.assertRaises(ValueError):
+                route.inspect_source(snapshot,"weather",405)
+            stream["info"]["props"]["node.name"]="a-different-playback-source"
+            with self.assertRaises(ValueError):
+                route.inspect_source(snapshot,"weather",405,"456:789")
+            stream["info"]["props"]["node.name"]=route.WEATHER_STREAM
+            proc["info"]["props"]["pipewire.sec.pid"]=890
+            with self.assertRaises(ValueError):
+                route.inspect_source(snapshot,"weather",405,"456:789")
+        with patch.object(route,"owner_pid",return_value=""):
+            with self.assertRaises(ValueError):
+                route.inspect_source(snapshot,"weather",405,"456:789")
+
+    def test_weather_owner_refuses_empress_seat(self):
+        graph=SimpleNamespace(cli=lambda _: self.fail("wrong-source socket may not create a link"))
+        owner=route.RcAudio(graph,{"id":33},None,None,888,22,"weather","456:789")
+        with self.assertRaises(ValueError):
+            owner.attach("left","white","app-control:empress-out:rca:left","optical:rca:left")
+
+
 if __name__ == "__main__":
     unittest.main()

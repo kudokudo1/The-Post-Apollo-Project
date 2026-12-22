@@ -9,6 +9,8 @@ Item {
     visible: false
     required property var pairs
     required property string sourceSerial
+    property string sourceKind: "empress"
+    property string sourcePeer: ""
     required property bool presented
     property bool pickerOpen: false
     property string outputSerial: ""
@@ -23,10 +25,13 @@ Item {
     readonly property var endpointNodes: pickerOpen ? Inventory.endpoints(Pipewire,PwNodeType.AudioSink) : []
     PwObjectTracker { objects: owner.endpointNodes }
     readonly property var outputs: Inventory.admittedOutputs(endpointNodes,admission)
-    readonly property bool eligible: presented && !!Inventory.exactSerial(sourceSerial)
-        && Object.keys(pairs).length>0
-    readonly property string request: eligible && sourceSerial===armedSource && outputSerial
-        ? JSON.stringify([sourceSerial, outputSerial]) : ""
+    readonly property string sourceKey: Inventory.exactSerial(sourceSerial)
+        && (sourceKind==="empress" && !sourcePeer || sourceKind==="weather"
+            && /^[1-9][0-9]*:[1-9][0-9]*$/.test(sourcePeer))
+        ? JSON.stringify([sourceKind,sourceSerial,sourcePeer]) : ""
+    readonly property bool eligible: presented && !!sourceKey && Object.keys(pairs).length>0
+    readonly property string request: eligible && sourceKey===armedSource && outputSerial
+        ? JSON.stringify([sourceKey, outputSerial]) : ""
     readonly property string helper: Quickshell.shellPath("scripts/audio/px9_rca_owner.py")
     readonly property string displayStatus: status || (confirmed.length
         ? "LIVE " + [confirmed.includes("left") ? "L" : "",confirmed.includes("right") ? "R" : ""].filter(Boolean).join("/")
@@ -44,7 +49,7 @@ Item {
         pickerOpen=false;
         status="";
     }
-    onSourceSerialChanged: if (armedSource!==sourceSerial) {
+    onSourceKeyChanged: if (armedSource!==sourceKey) {
         stop();
         pickerOpen=false;
         status="";
@@ -54,15 +59,15 @@ Item {
         if (!eligible || inventory.running) return;
         admission=[];
         pickerOpen=true;
-        inventory.pin=sourceSerial;
+        inventory.pin=sourceKey;
         inventory.exec(["/usr/bin/python3","-B",helper,"--outputs"]);
     }
     function choose(row) {
-        if (!pickerOpen || !eligible || inventory.pin!==sourceSerial
+        if (!pickerOpen || !eligible || inventory.pin!==sourceKey
                 || outputs.filter(x=>x.serial===row?.serial && x.name===row?.name).length!==1) return;
         pickerOpen=false;
         status="";
-        armedSource=sourceSerial;
+        armedSource=sourceKey;
         outputName=row.name;
         outputSerial=row.serial;
         if (!worker.running) {attempt="";Qt.callLater(start);}
@@ -73,9 +78,12 @@ Item {
         sent=({});
         confirmed=[];
         ready=false;
-        const [source,output]=JSON.parse(request);
-        worker.exec(["/usr/bin/python3","-B",helper,"--enable",
-            "--source-serial",source,"--output-serial",output]);
+        const [key,output]=JSON.parse(request);
+        const [kind,source,peer]=JSON.parse(key);
+        const args=["/usr/bin/python3","-B",helper,"--enable","--source-kind",kind,
+            "--source-serial",source,"--output-serial",output];
+        if (peer) args.push("--source-peer",peer);
+        worker.exec(args);
     }
     function sync() {
         if (!ready || !worker.running || request!==attempt) return;
@@ -104,7 +112,7 @@ Item {
         property string pin: ""
         stdout: StdioCollector {id: listed}
         onExited: {
-            if (!owner.pickerOpen || pin!==owner.sourceSerial) return;
+            if (!owner.pickerOpen || pin!==owner.sourceKey) return;
             try {owner.admission=JSON.parse(listed.text).devices || [];}
             catch (_) {owner.admission=[];}
         }

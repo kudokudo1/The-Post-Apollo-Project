@@ -6,6 +6,7 @@ MediaDeckNameplateGrip {
     id: grip
     required property real travelLimit
     property bool showGripArt: true
+    property real activationDistance: 5
     property real sideLimit: 0
     property int sideDirection: 1
     property real requestedSide: 0
@@ -30,7 +31,7 @@ MediaDeckNameplateGrip {
     function update(mouse) {
         const dy = sceneY(mouse) - pressY;
         const dx = sideLimit > 0 ? (sceneX(mouse) - pressX) * sideDirection : 0;
-        if (!moved && Math.hypot(dx,dy) < 5) return;
+        if (!moved && Math.hypot(dx,dy) < activationDistance) return;
         previewSide = clampSide(pressSide + dx);
         moved = true;
         previewTravel = clamp(pressTravel + dy);

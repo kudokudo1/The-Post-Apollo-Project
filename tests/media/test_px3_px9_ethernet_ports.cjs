@@ -1,0 +1,97 @@
+const assert=require("node:assert/strict"), fs=require("node:fs"), vm=require("node:vm"), p=require("node:path");
+const read=f=>fs.readFileSync(p.join(__dirname,"../..",f),"utf8");
+const deck=read("widgets/MediaDeckW.qml");
+const part=(a,b)=>deck.slice(deck.indexOf(a),deck.indexOf(b,deck.indexOf(a)));
+const output={name:"lab",width:1280,height:800};
+const c={screen:output,deck:{closedCordLauncherFace:"launcher",internalCordLauncherOwner:"owner"},
+    Qt:{point:(x,y)=>({x,y})},outputSocketPoint:(socket,x,y)=>({x:socket.x+x,y:socket.y+y})};
+vm.runInNewContext(part("    function ethernetPort(","    MediaDeckTypedCordRegistry {")
+    +part("    function trayEthernetPosition(","    MediaDeckEthernetSocket {"),c);
+const policy=vm.runInNewContext(read("widgets/MediaDeckTypedCordPolicy.js").replace(/^\.pragma library/,"")
+    +"\n({nearest,admitted})");
+const scale=.8, eth=scale*28;
+function productionTrayWidth(width) {
+    const cap=Math.min(42,Math.max(36,Math.floor((width-121)/2)));
+    const left=Math.round((width-(2*cap+4))/2);
+    const original=Math.max(0,Math.min(76,left-16,width-(left+2*cap+10)-21));
+    const rcaRight=11+(original+22*scale)/2+5+22*scale+2*28;
+    const usbWidth=Math.max(15,33*scale), hdmiWidth=Math.max(18,usbWidth*1.15);
+    const usbLeft=width-13-hdmiWidth-10-usbWidth;
+    return {rcaRight,usbLeft};
+}
+for(const w of [260,289,330]) {
+    const {rcaRight,usbLeft}=productionTrayWidth(w);
+    const x=c.trayEthernetPosition(rcaRight,usbLeft,eth);
+    assert.ok(x>=rcaRight+4);
+    assert.ok(x+eth<=usbLeft-4);
+}
+const compact=productionTrayWidth(191);
+assert.equal(c.trayEthernetPosition(compact.rcaRight,compact.usbLeft,eth),-1);
+const socket={visible:true,x:180,y:400,seatPoint:{x:11.2,y:17.6}};
+const tray=c.ethernetPort(socket,"tray:ethernet",0,null,true);
+const optical=c.ethernetPort({...socket,x:280,y:50},"optical:ethernet",180,{},true);
+const external=c.externalEthernetRows([
+    {id:"cpu-plus:ethernet",connector:"ethernet",screen:{name:"lab"},point:{x:600,y:125},visible:true,angle:90},
+    {id:"other:ethernet",connector:"ethernet",screen:{name:"elsewhere"},point:{x:600,y:125},visible:true,angle:90},
+    {id:"ignored:usb-c",connector:"usb-c",screen:output,point:{x:601,y:130},visible:true,angle:90},
+]);
+assert.equal(external.length,1);
+assert.equal(optical.launcherFace,null);
+assert.equal(tray.launcherFace,"launcher");
+const rows=[tray,optical,external[0]];
+for (const row of rows) {
+    assert.equal(policy.nearest(rows,{},row.seat,"ethernet","lead:1"),row);
+    assert.equal(policy.admitted(rows,{[row.key]:"occupied"},row.key,"ethernet","lead:1"),null);
+    assert.equal(policy.admitted(rows,{},row.key,"usb-c","lead:1"),null);
+    assert.ok(!("dataEpoch" in row) && !("dataRole" in row) && !("role" in row));
+}
+assert.equal(c.ethernetPort({...socket,x:1300},"optical:ethernet",180,{},true).visible,false);
+assert.match(deck,/ethernetPort\(trayEthernet,"tray:ethernet",0,deck.contextNativeOwner,contextTrayMotion.ready\)/);
+assert.match(deck,/id: opticalEthernet[\s\S]*?rotation: 180/);
+console.log("PASS standard Tray gap and compact no-collision; three real typed rows accept Ethernet only and grant no network authority");
+const opticalLayout=vm.runInNewContext(read("widgets/MediaDeckOpticalPortLayout.js").replace(/^\.pragma library/,"")+"\n({fit,hdmiLeft,hdmiOverhead})");
+for (const opticalWidth of [260,289]) {
+    const mounted=opticalLayout.fit(opticalWidth,340,65,opticalLayout.hdmiOverhead,420,46,34);
+    assert.ok(mounted,"standard optical chassis admits its actual top lip");
+    const left=opticalWidth-13-eth, hdmiWidth=Math.max(18,33*scale*1.15);
+    assert.ok(left>=opticalLayout.hdmiLeft+hdmiWidth+5);
+    assert.ok(mounted.top-eth+.15>=0);
+    assert.ok(left+eth<=opticalWidth-13);
+}
+assert.match(deck,/id: opticalSignalMount\s+parent: deck.opticalNativeHardware \?\? deck.contentItem[\s\S]*?visible: opticalMotion.ready && \(opticalReveal.visible \|\| deck.opticalDetached\)/);
+assert.match(deck,/id: opticalEthernet[\s\S]*?visible: opticalSignalMount.visible && x >= opticalHdmiOut.x \+ opticalHdmiOut.width \+ 5\s*&& \(!!deck.opticalNativeHardware \|\| opticalSignalMount.y \+ y \+ deck.dragScreenTop >= 0\)/);
+console.log("PASS optical standard top-right clearance against HDMI and minimum overhead; native mount ignores dock coordinates");
+
+const bank=read("widgets/MediaDeckTypedCordRegistry.qml");
+const b={ethernetCables:{},ethernetReceiptSerial:0,activeHead:"",claims:{},rows,
+    seated(key,kind,head){return this.claims[key]===head ? policy.admitted(rows,this.claims,key,kind,head) : null;}};
+b.seated=b.seated.bind(b);
+const start=bank.indexOf("    function publishEthernetPair("), finish=bank.indexOf("    // Physical HDMI signal proof");
+const witness=bank.slice(start,finish).replace("readonly property var committedEthernetPairs: {","function observed() {");
+vm.createContext(b);
+vm.runInContext(witness,b);
+const a={socket:"tray:ethernet",head:"A"}, z={socket:"optical:ethernet",head:"B"};
+const owner={};
+b.publishEthernetPair("lead",owner,a,z);
+assert.equal(b.observed().length,0);
+b.claims={[a.socket]:a.head,[z.socket]:z.head};
+assert.equal(b.observed().length,1);
+assert.equal(b.observed()[0].generation,1);
+assert.equal(b.observed()[0].first.head,a.head);
+b.publishEthernetPair("lead",owner,a,z);
+assert.equal(b.observed()[0].generation,1);
+b.publishEthernetPair("lead",{},null,null);
+assert.equal(b.observed().length,1);
+b.activeHead="A";
+assert.equal(b.observed().length,0);
+b.activeHead="";
+b.publishEthernetPair("lead",owner,null,null);
+assert.equal(b.observed().length,0);
+b.publishEthernetPair("lead",owner,a,z);
+assert.equal(b.observed()[0].generation,2);
+delete b.claims[z.socket];
+assert.equal(b.observed().length,0);
+const lead=read("widgets/MediaDeckEthernetLead.qml");
+assert.match(lead,/endpointA\?\.hasClaim && endpointB\?\.hasClaim\s*&& !endpointA\.pulled && !endpointB\.pulled/);
+assert.match(lead,/onDestruction: previousEthernetBank\?\.publishEthernetPair\(cordId,ethernet,null,null\)/);
+console.log("PASS exact Ethernet pair readback, no false authority, and new physical generation after unplug/reseat");

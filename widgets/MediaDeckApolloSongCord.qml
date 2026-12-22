@@ -163,7 +163,7 @@ PanelWindow {
     }
     Component.onCompleted: {
         reserveInitialSocket();
-        LayoutInventory.register(lead);
+        if (!desktopParked) LayoutInventory.register(lead);
     }
     onPortPolicyChanged: Qt.callLater(reserveInitialSocket)
     onPolicyRowsChanged: Qt.callLater(reserveInitialSocket)
@@ -298,6 +298,15 @@ PanelWindow {
     }
     property Item captured: null
     property bool cordsVisible: true
+    property bool desktopParked: false
+    property bool desktopWorkLayer: false
+    property var desktopPark: null
+    property var desktopDrop: null
+    function desktopPose() {
+        if (captured || layoutRosterFrozen || a.socketKey || b.socketKey || a.hasClaim || b.hasClaim
+                || !a.paintHead || !b.paintHead) return null;
+        return [a,b].map(end=>({x:end.restSeat.x,y:end.restSeat.y,angle:end.restAngle}));
+    }
     readonly property bool paintHeads: cordsVisible || !!captured
     // An exact stock claim and its provider's real same-output launcher
     // may seed paint before the socket has ever been exposed. No grip or fit.
@@ -319,7 +328,8 @@ PanelWindow {
     focusable: false
     color: "transparent"
     // Let the compositor put true fullscreen above cord paint and input.
-    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.layer: desktopParked ? WlrLayer.Bottom
+        : desktopWorkLayer && !a.hasClaim && !b.hasClaim ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {
         HeadRegion { head: a }
@@ -773,6 +783,17 @@ PanelWindow {
         pickerAvailable: isFirst && lead.firstOutputPicker && fitted?.key === lead.initialSocket
         cordMiddleAvailable: lead.middleAvailable(plug, isFirst ? b : a)
         cordMiddleDoubleAvailable: true
+        desktopSaveAvailable: !!lead.desktopPark && !lead.desktopParked && !!lead.desktopPose()
+        onDesktopSave: lead.desktopPark(lead.desktopPose())
+        HoverHandler { id: desktopGearHover }
+        MediaDeckDesktopSaveKey {
+            anchors.horizontalCenter:parent.horizontalCenter
+            anchors.bottom:parent.bottom
+            width:Math.min(parent.width,52)
+            height:Math.min(parent.height,19)
+            visible:plug.desktopSaveAvailable && desktopGearHover.hovered && !plug.pressed
+            onRequested:plug.desktopSave()
+        }
         onPickOutput: lead.pickFirstOutput()
         onCordMiddleClicked: lead.middleTrace(plug, isFirst ? b : a)
         onCordMiddleDoubleClicked: lead.middleReel(plug, isFirst ? b : a)
@@ -1007,6 +1028,8 @@ PanelWindow {
                 lead.captured=null;
             }
             lead.portPolicy?.setActive(headId, false);
+            if (commitDrop && lead.desktopParked && release.insideOutput)
+                lead.desktopDrop?.(lead.desktopPose(),_position);
             if (commitDrop) lead.cableHeadReleased(headId, socketKey, false, pickup);
         }
         readonly property color headSeamInk: cordArt.seamInk

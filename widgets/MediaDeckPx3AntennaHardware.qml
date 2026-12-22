@@ -8,6 +8,8 @@ Item {
     required property string part
     property real headY: 14
     property bool seated: true
+    property real collarPhase: 1
+    onCollarPhaseChanged: inkCanvas.requestPaint()
     readonly property real mouthX: 34
     readonly property real mouthY: 56
 
@@ -64,13 +66,15 @@ Item {
         for (let i = 0; i < 3; ++i) {
             const x = 30.39+.69*i;
             ctx.beginPath();
-            ctx.moveTo(x,53.03);
-            ctx.lineTo(x+.44,59.03);
+            ctx.moveTo(x,53.03 + (1-collarPhase)*.65);
+            ctx.lineTo(x+.44*collarPhase,59.03-(1-collarPhase)*.65);
             ctx.strokeStyle = i % 2 ? "#d2cbd8" : "#5c5367";
             ctx.lineWidth = .37;
             ctx.stroke();
         }
         shape(ctx, 33.38,51.73,.62,8.54,.15,"#d6d0db");
+        // A machined index mark turns with the collar, not the mast.
+        shape(ctx, 30.35+1.48*collarPhase,52.20+1.3*(1-collarPhase),.65,1.35,.17,"#302539");
     }
 
     function tube(ctx,top,bottom,w) {

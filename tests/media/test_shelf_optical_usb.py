@@ -9,6 +9,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "scripts/media"
@@ -16,9 +17,16 @@ HELPER = SCRIPTS / "shelf_optical_usb.py"
 
 
 def message(process, expected):
-    assert select.select([process.stdout], [], [], 6)[0], expected
-    line = process.stdout.readline()
-    assert line, process.returncode
+    # Read only this record from the file descriptor. Buffered readline
+    # can consume STAGED while reading RECEIVING, leaving the next select
+    # blocked until the helper's commit deadline expires.
+    deadline = time.monotonic() + 6
+    line = bytearray()
+    while not line.endswith(b"\n"):
+        assert select.select([process.stdout], [], [], max(0, deadline - time.monotonic()))[0], expected
+        byte = os.read(process.stdout.fileno(), 1)
+        assert byte, process.poll()
+        line.extend(byte)
     result = json.loads(line)
     assert result["state"] == expected, result
     return result

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../components/Px7DiscStack.js" as DiscStack
 
 Item {
     id:capture
@@ -16,13 +17,23 @@ Item {
     property string capturedPatch: ""
     property string recordSource: "hi-fi"
     // Only the seated media owner may supply this exact immutable blank receipt.
+    property bool domeRecordMode: false
+    property var domeRecordTop: null
+    readonly property string domeBlockReason: domeRecordMode
+        ? DiscStack.domeRecordBlock(domeRecordTop,seatedVoiceOGraphBlank) : ""
+    // These are real receipts, not replaceable strings. Changing the
+    // visible physical top interrupts a live typed session immediately.
+    onDomeRecordTopChanged: if (capturedVoiceOGraphBlank
+            && capturedVoiceOGraphBlank.disc !== domeRecordTop) interruptCapture()
+    onDomeRecordModeChanged: if (!domeRecordMode && capturedVoiceOGraphBlank) interruptCapture()
     property var seatedVoiceOGraphBlank: null
     property var probedVoiceOGraphBlank: null
     property var probingVoiceOGraphBlank: null
     property var capturedVoiceOGraphBlank: null
     readonly property bool voiceOGraphEncodingAvailable: !!seatedVoiceOGraphBlank
         && probedVoiceOGraphBlank === seatedVoiceOGraphBlank
-    readonly property bool canVoiceOGraphRecord: canRecord && !specialMediaConflict && !seatedMiniDiscBlank && voiceOGraphEncodingAvailable
+    readonly property bool canVoiceOGraphRecord: captureSourceReady && domeRecordMode && !domeBlockReason
+        && !specialMediaConflict && !seatedMiniDiscBlank && voiceOGraphEncodingAvailable
         && validVoiceOGraphBlank(seatedVoiceOGraphBlank)
     signal voiceOGraphRecorded(var blank, var receipt)
 
@@ -68,7 +79,8 @@ Item {
     property var capturedMiniDiscBlank: null
     readonly property bool miniDiscEncodingAvailable: !!seatedMiniDiscBlank
         && probedMiniDiscBlank === seatedMiniDiscBlank
-    readonly property bool canMiniDiscRecord: canRecord && !specialMediaConflict && !seatedVoiceOGraphBlank && miniDiscEncodingAvailable
+    readonly property bool canMiniDiscRecord: captureSourceReady && !domeRecordMode && !exampleDiscSeated
+        && !specialMediaConflict && !seatedVoiceOGraphBlank && miniDiscEncodingAvailable
         && validMiniDiscBlank(seatedMiniDiscBlank)
     signal miniDiscRecorded(var blank, var receipt)
 
@@ -318,14 +330,18 @@ Item {
     readonly property bool busy: worker.running
     readonly property bool canPause: recording && !memoActive
     property bool exampleDiscSeated: false
-    readonly property bool canRecord: canMemo && !exampleDiscSeated && (recordSource === "mic"
+    readonly property bool captureSourceReady: canMemo && (recordSource === "mic"
         || (recordSource === "px6" && !!patchTicket)
         || (recordSource === "hi-fi" && /^[1-9][0-9]{0,19}$/.test(sourceSerial)))
+    readonly property bool canRecord: captureSourceReady && !domeRecordMode && !exampleDiscSeated
+        && !seatedVoiceOGraphBlank && !seatedMiniDiscBlank
     readonly property string statusText: errorText || (busy ? "VERIFYING / SAVING TAKE"
+        : domeBlockReason ? domeBlockReason
+        : domeRecordMode && !voiceOGraphEncodingAvailable ? "VOICE-O-GRAPH / OPUS ENCODER NOT READY"
         : exampleDiscSeated ? "EXAMPLE DISC / NO RECORDING"
         : recordSource === "mic" ? "RECORD FROM MICROPHONE"
         : recordSource === "px6" ? (patchTicket ? "RECORD FROM PATCH IN" : "PATCH IN / NO VERIFIED SOURCE")
-        : canRecord ? "RECORD FROM HI-FI STREAM" : "NO VERIFIED HI-FI STREAM")
+        : captureSourceReady ? "RECORD FROM HI-FI STREAM" : "NO VERIFIED HI-FI STREAM")
 
     function refreshTakes() {
         if (!takeListingAllowed) return;
@@ -338,7 +354,7 @@ Item {
     }
 
     function startCapture() {
-        return !seatedVoiceOGraphBlank && !seatedMiniDiscBlank && startCaptureForBlank(null,"");
+        return canRecord && startCaptureForBlank(null,"");
     }
     function startVoiceOGraphCapture(blank) {
         if (!canVoiceOGraphRecord || blank !== seatedVoiceOGraphBlank) return false;
@@ -349,12 +365,14 @@ Item {
         return startCaptureForBlank(blank,"atrac1");
     }
     function startCaptureForBlank(blank, format) {
-        if (!canRecord || specialMediaConflict) return false;
+        if (!captureSourceReady || specialMediaConflict) return false;
         if (format==="opus") {
-            if (!blank || !canVoiceOGraphRecord || blank!==seatedVoiceOGraphBlank) return false;
+            if (!blank || !canVoiceOGraphRecord || blank!==seatedVoiceOGraphBlank
+                    || !domeRecordMode || blank.disc!==domeRecordTop) return false;
         } else if (format==="atrac1") {
             if (!blank || !canMiniDiscRecord || blank!==seatedMiniDiscBlank) return false;
-        } else if (format!=="" || blank || seatedVoiceOGraphBlank || seatedMiniDiscBlank) return false;
+        } else if (format!=="" || blank || !canRecord || domeRecordMode
+                || seatedVoiceOGraphBlank || seatedMiniDiscBlank) return false;
         capturedVoiceOGraphBlank=format==="opus" ? blank : null;
         capturedMiniDiscBlank=format==="atrac1" ? blank : null;
         const mic = recordSource === "mic";
@@ -400,6 +418,10 @@ Item {
         return typedCaptureActive ? interruptCapture() : finalizeCapture();
     }
     function stopVoiceOGraphCapture(blank) {
+        if (!domeRecordMode || !blank || blank.disc!==domeRecordTop) {
+            if (blank && blank===capturedVoiceOGraphBlank) interruptCapture();
+            return false;
+        }
         return stopTypedCapture(blank,capturedVoiceOGraphBlank,seatedVoiceOGraphBlank);
     }
     function stopMiniDiscCapture(blank) {
@@ -485,6 +507,7 @@ Item {
                     if (capture.capturedVoiceOGraphBlank) {
                         if (capture.phase === "stopping" && capture.panelOpen && !capture.specialMediaConflict
                                 && capture.capturedVoiceOGraphBlank === capture.seatedVoiceOGraphBlank
+                                && capture.domeRecordMode && capture.capturedVoiceOGraphBlank.disc === capture.domeRecordTop
                                 && event.format === "ogg" && event.codec === "opus" && event.take.endsWith(".opus")
                                 && typeof event.path === "string" && event.path.startsWith(capture.takesDirectory + "/")
                                 && typeof event.identity === "string" && /^(?:[0-9]+:){4}[0-9]+$/.test(event.identity)

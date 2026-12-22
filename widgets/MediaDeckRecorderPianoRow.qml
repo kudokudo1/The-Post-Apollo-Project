@@ -36,6 +36,8 @@ Row {
             height: controls.height
             accessibleLabel: controls.specialMediaConflict
                 ? "Remove either "+controls.miniDisc.mediaBrand+" or Voice-O-Graph to choose a recorder"
+                : modelData === "record" && controls.transport?.recordPort?.domeBlockReason
+                ? controls.transport.recordPort.domeBlockReason
                 : controls.miniDiscOwnsKeys
                 ? (modelData === "record" ? (controls.miniDisc.hasDataPlay ? "DataPlay is read-only"
                     : "Record onto the seated blank MiniDisc") : action+" "+controls.miniDisc.mediaBrand)

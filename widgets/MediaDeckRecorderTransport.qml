@@ -248,9 +248,9 @@ Item {
         : hasTake && !outputRouteReady ? "OUTPUT UNAVAILABLE"
         : playing ? "PLAYING " + takeNumber
         : replayPaused ? takeNumber + " PAUSED"
-        : recordPort?.recordSource === "px6" ? recordPort.statusText
+        : recordPort?.domeBlockReason || (recordPort?.recordSource === "px6" ? recordPort.statusText
         : hasTake ? takeNumber + " READY"
-        : (recordPort?.statusText || "RECORDER / NO SOURCE")
+        : (recordPort?.statusText || "RECORDER / NO SOURCE"))
 
     onLastSavedChanged: {
         selectedTake = "";

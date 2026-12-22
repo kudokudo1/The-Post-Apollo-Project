@@ -2377,12 +2377,14 @@ PanelWindow {
 
     MediaDeckTakeCapture {
         id: sideRecorderCapture
+        domeRecordMode: deck.px7DomeRecordMode
+        domeRecordTop: deck.px7TopSeat
         seatedVoiceOGraphBlank: deck.px7VoiceRecordClaim
         onVoiceOGraphRecorded: (blank, receipt) => deck.finishPx7VoiceRecording(blank,receipt)
         onCapturedVoiceOGraphBlankChanged: if (!capturedVoiceOGraphBlank) deck.commitPx7VoiceRecording()
         objectName: "mediaDeckTakeCapture"
         specialMediaConflict: deck.px7SpecialMediaConflict
-        seatedMiniDiscBlank: px7MiniDisc.ready ? px7MiniDisc.blank : null
+        seatedMiniDiscBlank: !deck.px7DomeOwnsTop && px7MiniDisc.ready ? px7MiniDisc.blank : null
         exampleDiscSeated: !!Px7DiscStack.exampleFor(deck.px7TopSeat?.kind)
         onMiniDiscRecorded: (blank,receipt) => deck.px7MiniDiscPendingFill={blank,receipt}
         onCapturedMiniDiscBlankChanged: if (!capturedMiniDiscBlank) deck.commitPx7MiniDiscRecording()
@@ -5514,7 +5516,10 @@ PanelWindow {
     property var px7SeatedDiscs: Object.freeze([])
     readonly property var px7TopSeat: Px7DiscStack.top(px7SeatedDiscs)
     property var px7VoiceRecordedDisc: null
-    readonly property bool px7SpecialMediaConflict: px7VoiceDiscMode && px7MiniDisc.hasCart
+    readonly property bool px7DomeRecordMode: recorderTakeBrowserOpen && !px7TapeRackView
+    readonly property bool px7DomeOwnsTop: Px7DiscStack.domeTopOwnsRecord(px7DomeRecordMode,
+        px7VoiceDiscMode,px7MiniDisc)
+    readonly property bool px7SpecialMediaConflict: px7VoiceDiscMode && px7MiniDisc.hasCart && !px7DomeOwnsTop
     property var px7MiniDiscPendingFill: null
     function commitPx7MiniDiscRecording() {
         const pending=px7MiniDiscPendingFill;
@@ -8116,7 +8121,7 @@ PanelWindow {
             return Qt.rect(home.x,home.y,width,height);
         }
         captureOwner:sideRecorderCapture
-        formatBlocked:deck.px7SpecialMediaConflict
+        formatBlocked:deck.px7SpecialMediaConflict || deck.px7DomeOwnsTop
         opticalIntakeReady:deck.opticalCartridgeReady && !deck.opticalCartridgePacket && !deck.opticalCartridgeStaged
             && !deck.opticalCartridgeCdHover && deck.bayCassetteAdmission?.target?.which!=="OPTICAL"
         opticalPortOnOutput: {

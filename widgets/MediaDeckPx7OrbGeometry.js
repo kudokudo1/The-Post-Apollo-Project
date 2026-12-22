@@ -140,3 +140,40 @@ function fitGlassInk(radius,origin,dx,dy,halfWidth,halfHeight,padding) {
     }
     return Math.max(0,Math.min(1,(radius-.75-maxR)/2));
 }
+
+
+function microphoneHome() { return axis(0,1,0,-Math.PI/2); }
+function faceHome(name) {
+    return name==="mic" ? microphoneHome() : name==="tape" ? reverseHome() : identity();
+}
+function microphonePose(q) { return multiply(q,axis(0,1,0,Math.PI/2)); }
+function nearestFace(q, fallback, allowMic) {
+    const disc=face(q,1).depth,tape=-disc;
+    const mic=allowMic ? face(microphonePose(q),1).depth : -2;
+    if (mic>Math.max(disc,tape)+1e-6) return "mic";
+    if (Math.abs(disc-tape)<1e-6) return fallback==="tape" ? "tape" : "disc";
+    return disc>tape ? "disc" : "tape";
+}
+
+
+// Track only actual motion around the viewing axis. Consecutive unit
+// quaternions give a small relative rotation even at either half-turn.
+function viewTwistDelta(previous, next) {
+    const local=multiply(next,[previous[0],-previous[1],-previous[2],-previous[3]]);
+    const polarity=local[0]<0 ? -1 : 1;
+    return Math.hypot(local[0],local[3])>1e-7
+        ? 2*Math.atan2(local[3]*polarity,local[0]*polarity) : 0;
+}
+
+
+// Absolute twist is coupled to the actual rolled orientation; around the
+// antipodal singularity, use the local delta and reacquire without jumps.
+function advanceCapTwist(previous, next, phase) {
+    const predicted=phase+viewTwistDelta(previous,next);
+    const confidence=Math.hypot(next[0],next[3]);
+    if (confidence<.08) return predicted;
+    const absolute=2*Math.atan2(next[3],next[0]);
+    const error=Math.atan2(Math.sin(absolute-predicted),Math.cos(absolute-predicted));
+    const weight=Math.min(1,(confidence-.08)/.22);
+    return predicted+Math.max(-.12,Math.min(.12,error))*weight;
+}

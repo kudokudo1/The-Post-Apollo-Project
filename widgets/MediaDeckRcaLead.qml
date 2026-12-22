@@ -40,6 +40,14 @@ MediaDeckApolloSongCord {
         const rows=policyRows.filter(row => row.key === key && row.kind === fittingKind);
         return rows.length === 1 ? rows[0] : null;
     }
+    function directionAdmits(row, head) {
+        if (!row) return false;
+        const mate = head === firstId ? endpointB : head === secondId ? endpointA : null;
+        const other = mate?.hasClaim ? rowFor(mate.socketKey) : null;
+        if (!other) return true;
+        const known = port => port.role === "in" || port.role === "out";
+        return !known(row) || !known(other) || row.role !== other.role;
+    }
     portPolicy: ({
         row: key => lead.contact(lead.rowFor(key)),
         firstOpen: key => {
@@ -52,13 +60,16 @@ MediaDeckApolloSongCord {
         },
         owns: (key,head) => !!lead.fittingKind && lead.registry?.claims?.[key] === head,
         seated: (key,head) => lead.contact(lead.registry?.seated(key,lead.fittingKind,head)),
-        nearest: (point,head,limit) => lead.contact(lead.registry?.nearest(point,lead.fittingKind,head,limit)),
+        nearest: (point,head,limit) => lead.registry ? lead.contact(Typed.nearest(
+            lead.policyRows.filter(row => lead.directionAdmits(row,head) && lead.rowFor(row.key) === row),
+            lead.registry.claims,point,lead.fittingKind,head,limit)) : null,
         homeNeck: (point,head,limit) => {
             const bank = lead.registry;
             if (!lead.fittingKind || !bank) return null;
             let closest = null, best = limit;
             for (const row of lead.policyRows) {
-                if (Typed.admitted(lead.policyRows,bank.claims,row.key,lead.fittingKind,head) !== row) continue;
+                if (!lead.directionAdmits(row,head)
+                        || Typed.admitted(lead.policyRows,bank.claims,row.key,lead.fittingKind,head) !== row) continue;
                 const fit=lead.contact(row);
                 if (!fit) continue;
                 const r=fit.angle*Math.PI/180, tail=lead.drawDepth*lead.scaleFactor;
@@ -68,7 +79,8 @@ MediaDeckApolloSongCord {
             }
             return closest;
         },
-        commit: (key,head) => lead.registry?.commit(key,lead.fittingKind,head),
+        commit: (key,head) => lead.registry?.commit(lead.directionAdmits(lead.rowFor(key),head) ? key : "",
+            lead.fittingKind,head),
         retreated: head => null,
         busy: () => !!lead.registry?.activeHead,
         setActive: (head,active) => {

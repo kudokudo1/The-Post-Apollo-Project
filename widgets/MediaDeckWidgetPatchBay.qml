@@ -348,12 +348,18 @@ PanelWindow {
                     row.jointPoint.y - direction(row.angle).y * (speaker ? 0 : 6 * bay.componentScale));
         }
         readonly property real baseAngle: seated?.angle ?? (parkedHere ? parkedAngle : fallbackAngle)
-        width: Math.abs(baseAngle) === 90 ? length : diameter
-        height: Math.abs(baseAngle) === 90 ? diameter : length
-        x: base.x - (baseAngle === 90 ? length : baseAngle === -90 ? 0 : diameter / 2)
-        y: base.y - (Math.abs(baseAngle) === 90 ? diameter / 2 : Math.abs(baseAngle) === 180 ? length : 0)
-        visible: available && bay.shown && (pulled || (hasForeignSeat ? !!foreign?.visible
-            : (bay.detachedHardware && !parked) || attached || parkedHere))
+        // Keep the input island on the original press frame. A live
+        // destination may change position or disappear while the art moves.
+        readonly property var pickupFrame: lifecycle.context?.screen === bay.paintScreen
+            ? lifecycle.context : null
+        readonly property point inputBase: pickupFrame?.tip ?? base
+        readonly property real inputAngle: pickupFrame?.angle ?? baseAngle
+        width: Math.abs(inputAngle) === 90 ? length : diameter
+        height: Math.abs(inputAngle) === 90 ? diameter : length
+        x: inputBase.x - (inputAngle === 90 ? length : inputAngle === -90 ? 0 : diameter / 2)
+        y: inputBase.y - (Math.abs(inputAngle) === 90 ? diameter / 2 : Math.abs(inputAngle) === 180 ? length : 0)
+        visible: available && (!!pickupFrame || bay.shown && (pulled || (hasForeignSeat ? !!foreign?.visible
+            : (bay.detachedHardware && !parked) || attached || parkedHere)))
         enabled: visible
         pickupAllowed: !bay.capturedHead && !stockCord.captured
         pointerSpace: bay.contentItem
@@ -389,7 +395,7 @@ PanelWindow {
             const candidate = bay.registry?.grabCandidate(plugId, state.contact, 13, fitKind,
                 Math.hypot(delta.x, delta.y) > 11 && !returning) ?? null;
             lifecycle.aim({point: pulledSeat, rigidTip: pulledSeat, depth: neckDepth,
-                angle: baseAngle, candidate, seatedAngle: candidate?.angle,
+                angle: lifecycle.context.angle, candidate, seatedAngle: candidate?.angle,
                 seatTip: candidate ? contact(candidate) : null});
         }
         onPullEnded: (position,dropped) => {

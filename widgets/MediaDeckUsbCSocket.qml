@@ -1,12 +1,17 @@
 import QtQuick
 import "MediaDeckCordGeometry.js" as Cord
 
-// USB-C art and local physical contact. Existing artwork registrations retain
-// their native insertion inset, but no host reconstructs point or direction.
+// USB-C art and local physical contact. The shared 34 × 8 SVG starts the
+// dark connector opening at y=3. That edge faces the plug and is the
+// insertion datum, independently of the outside silver shell.
 Image {
     id: socket
-    property real contactInset: .7
-    readonly property point contactCenter: Qt.point(width/2,contactInset)
+    readonly property real mouthArtworkHeight: 8
+    readonly property real mouthArtworkEntry: 3
+    readonly property real mouthPaintHeight: paintedHeight > 0 ? paintedHeight : height
+    readonly property real mouthEntry: (height-mouthPaintHeight)/2
+        + mouthPaintHeight * mouthArtworkEntry / mouthArtworkHeight
+    readonly property point contactCenter: Qt.point(width/2,mouthEntry)
     readonly property point contactOutward: Qt.point(0,-1)
     function poseIn(item, outputOrigin) {
         const mouth = Cord.mountedSocketFrame(socket,contactCenter,

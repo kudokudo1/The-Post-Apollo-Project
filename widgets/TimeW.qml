@@ -2292,7 +2292,7 @@ PanelWindow {
 
     MediaDeckUsbCSocket {
         id: timeUsbC
-        contactInset: .7
+
         objectName: "timeUsbCSocket"
         parent: timewFrame
         width: 28

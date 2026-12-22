@@ -238,7 +238,7 @@ PanelWindow {
 
     MediaDeckUsbCSocket {
         id: notesUsbC
-        contactInset: height*.51
+
         objectName: "notesUsbCSocket"
         parent: tasksFrame
         width: 28

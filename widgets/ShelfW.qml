@@ -463,7 +463,7 @@ PanelWindow {
     // gutter. It does not occupy the Explorer or widen Shelf's hit region.
     MediaDeckUsbCSocket {
         id: usbCSocket
-        contactInset: height*.4
+
         objectName: "shelfUsbCPatchSocket"
         width: 33
         height: width * 8 / 34

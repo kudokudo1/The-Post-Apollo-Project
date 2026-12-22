@@ -1766,7 +1766,7 @@ PanelWindow {
     // magenta OPEN identity and the user's data are otherwise unchanged.
     MediaDeckUsbCSocket {
         id: trashUsbC
-        contactInset: height*.51
+
         objectName: "trashUsbCSocket"
         parent: trashMenu
         width: 28

@@ -2367,8 +2367,8 @@ PanelWindow {
         exampleDiscSeated: !!Px7DiscStack.exampleFor(deck.px7TopSeat?.kind)
         onMiniDiscRecorded: (blank,receipt) => deck.px7MiniDiscPendingFill={blank,receipt}
         onCapturedMiniDiscBlankChanged: if (!capturedMiniDiscBlank) deck.commitPx7MiniDiscRecording()
-        panelOpen: deck.menuOpen && deck.rightSidePanelOpen
-        takeListingAllowed: deck.menuOpen && deck.rightSidePanelCanOpen
+        panelOpen: (deck.menuOpen || deck.px7Detached) && deck.rightSidePanelOpen
+        takeListingAllowed: deck.rightSidePanelCanOpen || deck.px7Detached
         readonly property var replayOwner: rightSidePanel.item?.transport
         replayMeterTake: panelOpen && replayOwner?.playing && !replayOwner.scrubbing ? String(replayOwner.take) : ""
         replayMeterPosition: replayOwner?.takePosition ?? 0
@@ -2393,10 +2393,13 @@ PanelWindow {
     onMenuOpenChanged: {
         if (!menuOpen) {
             pendingNativeDockMap = "";
-            px1Detached = false;
-            px2Detached = false;
+            sharedRadioRecoveryProbed = false;
+            deckQueueOpen = false;
+            libraryFolders.opened = false;
+            if (!px6Detached) sideMixerOpen = false;
+            if (!px7Detached) rightSidePanelOpen = false;
+            if (!opticalDetached) opticalOpen = false;
         }
-        if (!menuOpen) { sharedRadioRecoveryProbed = false; deckQueueOpen = false; libraryFolders.opened = false; sideMixerOpen = false; rightSidePanelOpen = false; opticalOpen = false; }
         else {
             favoritePreferencesStarted = true;
             portableMediaOrder.request();
@@ -2673,7 +2676,7 @@ PanelWindow {
 
     function nativeAccessory(frameItem) {
         if (!frameItem) return null;
-        for (const host of [px6NativeHost.item, px7NativeHost.item, opticalNativeHost.item]) {
+        for (const host of [px6NativeHost.item, px7NativeHost.item, opticalNativeHost.item, contextNativeHost.item]) {
             if (!host?.visible) continue;
             if (CordGeometry.mountedPoint(frameItem, host.accessoryHost, 0, 0)) return host;
         }
@@ -2771,6 +2774,7 @@ PanelWindow {
     }
     onPxNativeDetachAvailableChanged: if (!pxNativeDetachAvailable) {
         pendingNativeDockMap = "";
+        contextTrayDetached = false;
         px6Detached = false;
         px7Detached = false;
         opticalDetached = false;
@@ -2798,7 +2802,7 @@ PanelWindow {
     }
     readonly property real mixerSlide: mixerMotion.progress
     readonly property bool mixerSurfaceReserved: sideMixerCanOpen && (sideMixerOpen || mixerSlide > 0)
-    readonly property bool mixerControlsReady: mixerMotion.ready
+    readonly property bool mixerControlsReady: mixerMotion.ready && (menuOpen || px6Detached)
     readonly property int mixerTuckedEdge: 10
     readonly property int mixerRevealWidth: sideMixerCanOpen
         ? Math.round(mixerTuckedEdge + (sideMixerWidth - mixerTuckedEdge) * mixerSlide) : 0
@@ -2813,7 +2817,7 @@ PanelWindow {
     readonly property real recorderSlide: recorderMotion.progress
     readonly property bool recorderSurfaceReserved: rightSidePanelCanOpen
         && (rightSidePanelOpen || recorderSlide > 0)
-    readonly property bool recorderControlsReady: recorderMotion.ready
+    readonly property bool recorderControlsReady: recorderMotion.ready && (menuOpen || px7Detached)
     readonly property bool recorderParkedControls: menuOpen && rightSidePanelCanOpen
         && !rightSidePanelOpen && recorderSlide <= 0 && !px7Detached
     readonly property bool recorderEdgeControls: recorderControlsReady || recorderParkedControls
@@ -2843,7 +2847,7 @@ PanelWindow {
     property int recorderMixerGain: 100
     property bool recorderMixerMuted: false
     function toggleRecorderOutputPicker() {
-        if (!menuOpen || !rightSidePanelOpen || !rightSidePanel.item?.transport) return false;
+        if ((!menuOpen && !px7Detached) || !rightSidePanelOpen || !rightSidePanel.item?.transport) return false;
         recorderTakeBrowserOpen = false;
         recorderInputPickerOpen = false;
         recorderOutputPickerOpen = !recorderOutputPickerOpen;
@@ -2996,9 +3000,9 @@ PanelWindow {
     readonly property int opticalRevealCableRoom: Math.round(opticalCableClearance * opticalMotion.progress)
     readonly property int opticalSurfaceRoom: !opticalCanOpen ? 0 : opticalOpen || opticalMotion.progress > 0
         ? opticalDockGap + opticalWidth + opticalCableClearance : opticalTuckedEdge + mixerKeyOverhang
-    onOpticalCanOpenChanged: if (!opticalCanOpen) opticalOpen = false
+    onOpticalCanOpenChanged: if (!opticalCanOpen && !opticalDetached) opticalOpen = false
     function toggleOpticalBay() {
-        if (!opticalCanOpen) return false;
+        if (!opticalCanOpen && !opticalDetached) return false;
         opticalOpen = !opticalOpen;
         return true;
     }
@@ -3011,7 +3015,7 @@ PanelWindow {
     readonly property int surfaceRight: Math.max(opticalSurfaceRoom, castRight, mixerKeyOverhang, receiverSocketOverhang, receiverSendOverhang, sideMixerCanOpen
         ? (mixerSurfaceReserved ? sideMixerWidth + sidecarPad : mixerTuckedEdge + sideMixerShadowLeft)
             + mixerTabOverhang : 0)
-    onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen) rightSidePanelOpen = false
+    onRightSidePanelCanOpenChanged: if (!rightSidePanelCanOpen && !px7Detached) rightSidePanelOpen = false
     onRightSidePanelOpenChanged: if (!rightSidePanelOpen) {
         if (pendingNativeDockMap === "px7") pendingNativeDockMap = "";
         px7Detached = false;
@@ -3144,7 +3148,7 @@ PanelWindow {
     }
     MediaDeckTrayTakeVisualizer {
         id: trayVisualizer
-        presented: deck.menuOpen && contextTrayMotion.ready && deck.contextTrayVisualizer
+        presented: (deck.menuOpen || deck.contextTrayDetached) && contextTrayMotion.ready && deck.contextTrayVisualizer
             && !deck.contextTrayCompassOpen
         takeFolder: sideRecorderCapture.takesDirectory
         selectedTake: deck.contextTrayWavSelection
@@ -3236,8 +3240,8 @@ PanelWindow {
     readonly property var contextNativeOwner: contextTrayDetached ? contextNativeHost.item : null
     readonly property real contextTrayShellWidth: contextTrayDetached ? contextDetachedWidth : contextTrayWidth
     readonly property real contextTrayShellHeight: contextTrayDetached ? contextDetachedHeight : contextTray.height
-    readonly property bool contextTrayMenuOpen: menuOpen
-        && (contextTrayManualOpen || (deckFrame.managedChrome.item?.contextualMenuOpen ?? false))
+    readonly property bool contextTrayMenuOpen: contextTrayDetached || (menuOpen
+        && (contextTrayManualOpen || (deckFrame.managedChrome.item?.contextualMenuOpen ?? false)))
     readonly property bool contextTrayDetachAvailable: menuOpen && pxNativeDetachAvailable
         && contextTrayOutside && !!nativeDockGuideFit(sideMixerGap,contextTray.height)
     // One left-edge lane: tray opener, mast, three sidecar openers, picture bypass.
@@ -3324,7 +3328,10 @@ PanelWindow {
         else contextTrayManualOpen = true;
     }
     function toggleNativeContextTray() {
-        if (contextTrayDetached) { contextTrayDetached = false; return; }
+        if (contextTrayDetached) {
+            if (menuOpen) contextTrayDetached = false;
+            return;
+        }
         if (!contextTrayDetachAvailable || plugDragLayer.owner) return;
         contextTrayManualOpen = true;
         if (!contextTrayMotion.ready) { contextTrayDetachQueued = true; return; }
@@ -3346,8 +3353,7 @@ PanelWindow {
         target: deck
         function onMenuOpenChanged() {
             if (deck.menuOpen) return;
-            deck.contextTrayDetached = false;
-            deck.contextTrayManualOpen = false;
+            if (!deck.contextTrayDetached) deck.contextTrayManualOpen = false;
             deck.contextTrayDetachQueued = false;
             deck.contextSoulShortcutQueued = false;
         }
@@ -3375,7 +3381,7 @@ PanelWindow {
             recorderSurfaceReserved ? rightSidePanelWidth + recorderPad
                 : recorderTuckedEdge + recorderRockerOverhang + sideMixerShadowLeft) : 0)
 
-    onSideMixerCanOpenChanged: if (!sideMixerCanOpen) sideMixerOpen = false
+    onSideMixerCanOpenChanged: if (!sideMixerCanOpen && !px6Detached) sideMixerOpen = false
 
     function toggleSideMixer() {
         if (!sideMixerCanOpen) return false;
@@ -3519,8 +3525,8 @@ PanelWindow {
     // A tight preferred seat no longer tucks either instrument or disables its opener.
     readonly property bool keyboardPreviewFits: menuOpen
     readonly property bool px2BodyFits: menuOpen
-    readonly property bool keyboardShowing: menuOpen && keyboardPreviewOpen
-    readonly property bool px2Showing: menuOpen && px2Open
+    readonly property bool keyboardShowing: px1Detached || (menuOpen && keyboardPreviewOpen)
+    readonly property bool px2Showing: px2Detached || (menuOpen && px2Open)
     function toggleLowerInstrument(which) {
         if (!menuOpen) return;
         if (which === "px1") keyboardPreviewOpen = !keyboardPreviewOpen;
@@ -4291,7 +4297,7 @@ PanelWindow {
         // Internal sockets carry a paint-only provider for exact fitted
         // cords. The provider survives closed row disposal; it is not a
         // hidden registry row or an invitation to snap into the launcher.
-        if (opticalCanOpen) {
+        if (opticalCanOpen || opticalDetached) {
             const p = outputSocketPoint(opticalLineOut,opticalLineOut.width/2,0);
             const painted = !!p && opticalLineOut.visible;
             rows.push({id:"optical:line-out",role:"out",angle:0,visible:painted,painted,
@@ -4329,7 +4335,7 @@ PanelWindow {
         if (!mount || !collar) return null;
         const actual = outputSocketPoint(mount, mount.width / 2, mount.height);
         const point = actual ?? Qt.point(-1,-1);
-        const painted = menuOpen && !!actual && mount.visible
+        const painted = (menuOpen || px6Detached) && !!actual && mount.visible
             && (px6Detached || mount.x + mount.width / 2 > deckFrame.x + deckFrame.width);
         const seam = menuOpen && !painted && !px6Detached ? mixerSeamPoint(mount.y + mount.height) : null;
         return {id: patchSocketId(mount), home: mount.objectName,
@@ -4638,7 +4644,7 @@ PanelWindow {
     // service is not a reason to claim the source or start another route.
     property var opticalAudioIntent: null
     function canOfferOpticalAudio(disc) {
-        if (!disc || !menuOpen || !opticalOpen || !opticalMotion.ready || opticalBlankDisc
+        if (!disc || (!menuOpen && !opticalDetached) || !opticalOpen || !opticalMotion.ready || opticalBlankDisc
                 || opticalEjectStage || tinyVideo.media || tinyVideo.starting
                 || opticalTakePort.media || opticalTakePort.busy || opticalTransport.seat
                 || opticalTransport.pending || opticalTransport.ejecting
@@ -5139,7 +5145,7 @@ PanelWindow {
         if (opticalDiscPickup.landing || opticalDiscPickup.awaitingSeat || opticalEjectStage) return;
         const wasCaptured = opticalDiscPickup.externalHover && opticalDiscPickup.externalMedia === disc
             && opticalTransferOrigin === source;
-        if (!disc || source.disc !== disc || !menuOpen || !opticalOpen || !opticalMotion.ready || source.parkedOutput !== screen) {
+        if (!disc || source.disc !== disc || (!menuOpen && !opticalDetached) || !opticalOpen || !opticalMotion.ready || source.parkedOutput !== screen) {
             resetOpticalDiscPreview();
             return;
         }
@@ -5171,14 +5177,14 @@ PanelWindow {
     readonly property var opticalMountedReceipt: opticalBlankDisc ?? opticalTakePort.media
         ?? (tinyVideo.selected ? tinyVideo.media : opticalTransport.seat)
     property var opticalLiftSurface: null
-    readonly property bool opticalLiftWanted: !!opticalMountedReceipt && menuOpen && opticalOpen && opticalMotion.ready
+    readonly property bool opticalLiftWanted: !!opticalMountedReceipt && (menuOpen || opticalDetached) && opticalOpen && opticalMotion.ready
     onOpticalLiftWantedChanged: {
         if (opticalLiftWanted) ejectedTakeDisc.prepareOpticalLift();
         else ejectedTakeDisc.releaseOpticalSpare();
     }
     function opticalMountedGrip(source) {
         const receipt = opticalMountedReceipt;
-        if (!menuOpen || !receipt || opticalEjectStage || !opticalOpen || !opticalMotion.ready
+        if ((!menuOpen && !opticalDetached) || !receipt || opticalEjectStage || !opticalOpen || !opticalMotion.ready
                 || opticalDiscPickup.landing || source!==opticalLiftSurface || !source?.empty)
             return null;
         const face = opticalSpindle.seatedDiscRect;
@@ -5362,7 +5368,7 @@ PanelWindow {
     readonly property var px7VoiceSeatedBlank: Px7Voice.blank(px7TopSeat)
     readonly property bool px7VoiceDiscMode: !!px7VoiceSeatedBlank || px7TopSeat===px7VoiceRecordedDisc
         && !!px7VoiceRecordedDisc
-    readonly property var px7VoiceRecordClaim: menuOpen && recorderControlsReady
+    readonly property var px7VoiceRecordClaim: (menuOpen || px7Detached) && recorderControlsReady
         && rightSidePanelOpen && recorderTakeBrowserOpen && !px7TapeRackView
         && px7VoiceExactSeatFits && !px7SpecialMediaConflict && !px7VoiceRecordedDisc && !px7TopLanding && !px7TopHover
         && !px7TopMenu?.closeStackPending && !px7TopMenu?.tapeRackTurning ? px7VoiceSeatedBlank : null
@@ -5394,7 +5400,7 @@ PanelWindow {
     property var px7TopHover: null
     property var px7TopLanding: null
     property real px7TopDepth: 0
-    readonly property bool px7TopReady: menuOpen && recorderTakeBrowserOpen && recorderControlsReady
+    readonly property bool px7TopReady: (menuOpen || px7Detached) && recorderTakeBrowserOpen && recorderControlsReady
         && !!px7TopMenu?.topHardwareReady && !!screen
     onPx7TopReadyChanged: {
         if (px7TopReady) ejectedTakeDisc.prepareTopLift();
@@ -6207,14 +6213,14 @@ PanelWindow {
         modulePanel: sideMixerReveal
         movingHost: deck.px6Detached ? px6NativeHost.item : null
         mixerRail: true
-        active: deck.sideMixerCanOpen
+        active: deck.sideMixerCanOpen || deck.px6Detached
     }
     DeckSideCast {
         objectName: "mediaDeckRightPanelCast"
         modulePanel: rightSidePanel
         movingHost: deck.px7Detached ? px7NativeHost.item : null
         recorderRail: true
-        active: deck.rightSidePanelCanOpen
+        active: deck.rightSidePanelCanOpen || deck.px7Detached
     }
     component DeckSideCast: Loader {
         id: sideCast
@@ -6370,7 +6376,7 @@ PanelWindow {
         height: 24
         // Like the PX-7 mode key, let the chassis paint over the buried heel.
         z: -0.5
-        visible: deck.sideMixerCanOpen && sideMixerReveal.status === Loader.Ready && overhang >= 6
+        visible: (deck.sideMixerCanOpen || deck.px6Detached) && sideMixerReveal.status === Loader.Ready && overhang >= 6
         enabled: visible && deck.mixerControlsReady && screenMenu?.ready === true
         hoverEnabled: enabled
         acceptedButtons: Qt.LeftButton
@@ -6443,7 +6449,7 @@ PanelWindow {
         y: Math.round(sideMixerReveal.y + sideMixerReveal.height - deck.recorderTransportHeight + 26.5)
         width: deck.mixerTabOverhang + deck.sideRockerUnderlap
         height: deck.sideRockerHeight
-        visible: deck.sideMixerCanOpen && sideMixerReveal.status === Loader.Ready
+        visible: (deck.sideMixerCanOpen || deck.px6Detached) && sideMixerReveal.status === Loader.Ready
             && deck.mixerTabOverhang >= 6
         enabled: visible && (deck.mixerControlsReady
             || (!deck.sideMixerOpen && deck.mixerSlide <= 0))
@@ -6507,10 +6513,10 @@ PanelWindow {
         moveGrip: grip
         dockGuideCapture: { return {inset: 8, main: 7, gap: 3, companion: 3, contact: 4}; }
         dockOccluders: deck.sidecarDockOccluders
-        dockSeat: lowerFits && dockLocal.width === panelWidth && dockLocal.height === panelHeight
+        dockSeat: deck.menuOpen && lowerFits && dockLocal.width === panelWidth && dockLocal.height === panelHeight
             ? deck.nativeSidecarDockRect(dockLocal.x,dockLocal.y,panelWidth,panelHeight) : Qt.rect(0,0,0,0)
         stagedDockMap: deck.pendingNativeDockMap === dockId
-        visible: deck.menuOpen && lowerShowing && (owned || stagedDockMap)
+        visible: lowerShowing && (owned || (deck.menuOpen && stagedDockMap))
         onStagedMapFinished: positioned => deck.finishNativeDetach(dockId,positioned)
         onDockRequested: if (dockId === "px1") deck.px1Detached = false; else deck.px2Detached = false;
     }
@@ -6578,6 +6584,7 @@ PanelWindow {
             moduleName: "Hi-Fi Context Tray"
             bareChassis: true
             upperBand: trayDisplaySelector.height
+            lowerBand: Math.ceil(Math.max(trayPatchIn.height,contextTrayHdmiBottom.height,contextTrayUsbCBottom.height)) + 3
             leftBand: Math.max(deck.sideKeyOverhang + 4, deck.contextTrayAntennaWidth + 2)
             rightBand: deck.sideMixerGap + 4
             dockGuideCapture: deck.nativeDockGuideFit(deck.contextTrayGuideGap, deck.contextDetachedHeight)
@@ -6602,7 +6609,7 @@ PanelWindow {
             panelHeight: deck.contextDetachedHeight
             screen: deck.screen
             stagedDockMap: deck.pendingNativeDockMap === "tray"
-            visible: deck.menuOpen && (deck.contextTrayDetached || stagedDockMap) && contextTrayMotion.ready
+            visible: (deck.contextTrayDetached || (deck.menuOpen && stagedDockMap)) && contextTrayMotion.ready
             onStagedMapFinished: positioned => deck.finishNativeDetach("tray", positioned)
             onDockRequested: deck.contextTrayDetached = false
         }
@@ -6640,7 +6647,7 @@ PanelWindow {
                 const g = sideMixerReveal.item?.nativeMoveGrip;
                 return g ? Qt.rect(g.x + leftBand,g.y + faceTop,g.width,g.height) : Qt.rect(0,0,0,0);
             }
-            dockSeat: deck.screen && deck.mixerControlsReady
+            dockSeat: deck.menuOpen && deck.screen && deck.mixerControlsReady
                 ? Qt.rect(deck.screen.x + deck.margins.left + deck.mixerChassisOrigin,
                           deck.screen.y + deck.dragScreenTop + sideMixerReveal.y,
                           deck.sideMixerWidth, deck.sidecarChassisHeight)
@@ -6649,7 +6656,7 @@ PanelWindow {
             panelHeight: deck.sidecarChassisHeight
             screen: deck.screen
             stagedDockMap: deck.pendingNativeDockMap === "px6"
-            visible: deck.menuOpen && (deck.px6Detached || stagedDockMap) && deck.mixerControlsReady
+            visible: (deck.px6Detached || (deck.menuOpen && stagedDockMap)) && deck.mixerControlsReady
             onStagedMapFinished: positioned => deck.finishNativeDetach("px6", positioned)
             onDockRequested: deck.px6Detached = false
         }
@@ -6698,7 +6705,7 @@ PanelWindow {
                         cassette.width > 0 ? grip.width : 0,cassette.width > 0 ? grip.height : 0)
                 ];
             }
-            dockSeat: deck.screen && deck.recorderControlsReady
+            dockSeat: deck.menuOpen && deck.screen && deck.recorderControlsReady
                 ? Qt.rect(deck.screen.x + deck.margins.left + rightSidePanel.x,
                           deck.screen.y + deck.dragScreenTop + rightSidePanel.y,
                           deck.rightSidePanelWidth, deck.sidecarChassisHeight)
@@ -6707,7 +6714,7 @@ PanelWindow {
             panelHeight: deck.sidecarChassisHeight
             screen: deck.screen
             stagedDockMap: deck.pendingNativeDockMap === "px7"
-            visible: deck.menuOpen && (deck.px7Detached || stagedDockMap) && deck.recorderControlsReady
+            visible: (deck.px7Detached || (deck.menuOpen && stagedDockMap)) && deck.recorderControlsReady
             onStagedMapFinished: positioned => deck.finishNativeDetach("px7", positioned)
             onDockRequested: deck.px7Detached = false
         }
@@ -6737,7 +6744,7 @@ PanelWindow {
                 const g = opticalHousing.nativeMoveGrip;
                 return Qt.rect(g.x + leftBand,g.y + faceTop,g.width,g.height);
             }
-            dockSeat: deck.screen && opticalMotion.ready && opticalReveal.visible
+            dockSeat: deck.menuOpen && deck.screen && opticalMotion.ready && opticalReveal.visible
                 ? Qt.rect(deck.screen.x + deck.margins.left + opticalReveal.x + opticalBoard.x,
                           deck.screen.y + deck.dragScreenTop + opticalReveal.y + deck.usbReceptacleHeight,
                           deck.opticalWidth, deck.opticalHeight)
@@ -6746,7 +6753,7 @@ PanelWindow {
             panelHeight: deck.opticalHeight
             screen: deck.screen
             stagedDockMap: deck.pendingNativeDockMap === "optical"
-            visible: deck.menuOpen && (deck.opticalDetached || stagedDockMap) && opticalMotion.ready
+            visible: (deck.opticalDetached || (deck.menuOpen && stagedDockMap)) && opticalMotion.ready
             onStagedMapFinished: positioned => deck.finishNativeDetach("optical", positioned)
             onDockRequested: deck.opticalDetached = false
         }
@@ -6762,7 +6769,7 @@ PanelWindow {
         x: deckFrame.x + deckFrame.width + deck.mixerRevealGap
         y: deck.sidecarRestTop
         clip: true
-        active: deck.sideMixerCanOpen
+        active: deck.sideMixerCanOpen || deck.px6Detached
         sourceComponent: Item {
             id: mixerFaceDock
             anchors.fill: parent
@@ -6794,7 +6801,7 @@ PanelWindow {
         width: deck.recorderRevealWidth
         height: deck.sidecarChassisHeight
         clip: true
-        active: deck.rightSidePanelCanOpen
+        active: deck.rightSidePanelCanOpen || deck.px7Detached
         sourceComponent: Item {
             id: recorderFaceDock
             anchors.fill: parent
@@ -7666,7 +7673,7 @@ PanelWindow {
             return px7MagazineCanEject && px7MagazineSelection
                 ? {mode:"cassette", receipt:px7MagazineSelection} : null;
         const menu=px7TopMenu;
-        if (!menuOpen || !rightSidePanelOpen || !recorderControlsReady
+        if ((!menuOpen && !px7Detached) || !rightSidePanelOpen || !recorderControlsReady
                 || !recorderTakeBrowserOpen || px7TapeRackView || !menu
                 || !menu.visible || menu.lidRaised || !menu.glassSettled || menu.closeStackPending
                 || menu.tapeReelBusy() || !menu.canBrowse || menu.slide < 1
@@ -8189,7 +8196,7 @@ PanelWindow {
         property string shadowName: ""
         readonly property bool capInset: pressed || latched
         readonly property bool heldInk: available && capInset
-        visible: deck.rightSidePanelCanOpen && rightSidePanel.status === Loader.Ready
+        visible: (deck.rightSidePanelCanOpen || deck.px7Detached) && rightSidePanel.status === Loader.Ready
         enabled: available
         alternateFace: Component {
             Item {
@@ -8603,7 +8610,7 @@ PanelWindow {
         speakerAttached: !deck.unpluggedJacks[mixerHangingSpeaker.objectName]
         readonly property var replayPoint: deck.outputSocketPoint(recorderTopJack,
             recorderTopJack.width / 2, recorderTopJack.height)
-        homePainted: recorderTopJack.visible && deck.menuOpen && !!replayPoint
+        homePainted: recorderTopJack.visible && (deck.menuOpen || deck.px7Detached) && !!replayPoint
             && (deck.px7Detached || recorderTopJack.x + recorderTopJack.width / 2 < deckFrame.x)
         homeRow: ({
             id:initialSocket, home:firstId, angle:180, role:"out", painted:homePainted,
@@ -8738,10 +8745,13 @@ PanelWindow {
         ? opticalCompositePreview.item ?? null : null
     readonly property string shelfOpticalUsbLink: digitalCordBank.shelfOpticalLink
     readonly property string trayOpticalUsbLink: digitalCordBank.trayOpticalLink
-    readonly property bool trayHardwarePainted: menuOpen && contextTrayOutside && contextTray.visible
-        && !contextTrayDetached && !contextTrayDetachQueued
+    readonly property bool trayHardwarePainted: !!contextNativeOwner
+        ? contextNativeOwner.visible && contextTrayMotion.ready
+        : menuOpen && contextTrayOutside && contextTray.visible
+            && !contextTrayDetached && !contextTrayDetachQueued
+    readonly property real trayHardwareExposedWidth: contextNativeOwner ? contextTrayShellWidth : contextTray.width
     function trayPortRevealed(localX,w) {
-        return trayHardwarePainted && localX >= 0 && localX+w <= contextTray.width+.01;
+        return trayHardwarePainted && localX >= 0 && localX+w <= trayHardwareExposedWidth+.01;
     }
     readonly property bool trayUsbExposed: menuOpen && contextTrayOutside && contextTrayMotion.ready
         && !contextTrayDetached && !contextTrayDetachQueued && contextTrayUsbC.visible
@@ -8752,7 +8762,7 @@ PanelWindow {
     property int trayUsbEpoch: 1
     onTrayUsbExposedChanged: trayUsbEpoch++
     readonly property bool shelfOpticalUsbAvailable: opticalUsbInbox.available
-    readonly property bool opticalUsbExposed: menuOpen && opticalOpen && opticalMotion.ready && opticalUsbC.visible
+    readonly property bool opticalUsbExposed: (menuOpen || opticalDetached) && opticalOpen && opticalMotion.ready && opticalUsbC.visible
     property int opticalUsbEpoch: 1
     onOpticalUsbExposedChanged: opticalUsbEpoch++
     MediaDeckOpticalUsbInbox {
@@ -8763,14 +8773,14 @@ PanelWindow {
     function receiveShelfUsb(request) { return opticalUsbInbox.receive(request); }
     MediaDeckPx9RcaAudio {
         id: px9RcaAudio
-        presented: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
+        presented: (deck.menuOpen || deck.opticalDetached) && deck.opticalOpen && opticalMotion.ready
         pairs: digitalCordBank.empressOpticalRcaChannels
         sourceSerial: deck.empressPatchSourceId
     }
     MediaDeckTypedCordRegistry {
         id: digitalCordBank
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
-            .concat(deck.opticalCanOpen ? [deck.opticalUsbPort()] : [])
+            .concat(deck.opticalCanOpen || deck.opticalDetached ? [deck.opticalUsbPort()] : [])
             .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(), deck.trayUsbMicInputPort(),
                      deck.hdmiPort(contextTrayHdmiBottom, "tray:hdmi", "in", 0, deck),
                      deck.hdmiPort(contextTrayHdmiTop, "tray:hdmi-top", "", 180, deck),
@@ -8894,7 +8904,7 @@ PanelWindow {
     function digitalCordPort(socket, key) {
         const actual = outputSocketPoint(socket, socket.width / 2, .7);
         const detached = key === "px6" ? px6Detached : px7Detached;
-        return {key, kind: "usb-c", visible: deck.menuOpen && socket.visible && !!actual,
+        return {key, kind: "usb-c", visible: (deck.menuOpen || detached) && socket.visible && !!actual,
             launcherFace: detached ? null : deck.closedCordLauncherFace,
             launcherOwner: detached ? null : deck.internalCordLauncherOwner,
             seatedBodyDepth: dockedSidecarBodyDepth(baseJackScale, detached),
@@ -8989,7 +8999,7 @@ PanelWindow {
         readonly property int lowerStart: Math.ceil(height / 2) + 9
         property int directionPressed: 0
         readonly property real targetTilt: directionPressed * 2.55
-        visible: deck.rightSidePanelCanOpen && rightSidePanel.status === Loader.Ready
+        visible: (deck.rightSidePanelCanOpen || deck.px7Detached) && rightSidePanel.status === Loader.Ready
         x: rightSidePanel.x + (rightSidePanel.item?.chassisOffset || 0) - width
         y: rightSidePanel.y + Math.round(rightSidePanel.height * 0.137)
         width: deck.recorderRockerOverhang
@@ -13648,13 +13658,13 @@ PanelWindow {
             id: recorderControls
             anchors.fill: recorderPiano
             // Tucking the face does not destroy the existing take or player.
-            // The whole Hi-Fi closing, or loss of the chassis, still releases it.
-            active: moduleFace.showsTransport && deck.menuOpen && deck.rightSidePanelCanOpen
+            // The native face continues owning the same player while Hi-Fi is closed.
+            active: moduleFace.showsTransport && (deck.rightSidePanelCanOpen || deck.px7Detached)
             asynchronous: true
             sourceComponent: MediaDeckRecorderTransport {
                 id: takeControls
                 objectName: "mediaDeckSideRecorder"
-                panelOpen: deck.menuOpen && deck.rightSidePanelCanOpen
+                panelOpen: deck.rightSidePanelCanOpen || deck.px7Detached
                 faceOpen: deck.rightSidePanelOpen
                 pianoOwner: recorderPiano.item
                 takeBrowserOpen: deck.recorderTakeBrowserOpen && !deck.recorderInputPickerOpen && !deck.recorderOutputPickerOpen
@@ -13836,7 +13846,7 @@ PanelWindow {
         width: Math.round(deck.opticalTuckedEdge + (deck.opticalWidth - deck.opticalTuckedEdge)
             * opticalMotion.progress) + deck.opticalRevealCableRoom
         height: deck.opticalHeight + deck.usbReceptacleHeight
-        visible: deck.opticalCanOpen
+        visible: deck.opticalCanOpen || deck.opticalDetached
         clip: true
 
         Item {
@@ -13867,7 +13877,7 @@ PanelWindow {
                     ? opticalNativeHost.item.faceHost : opticalBoard
                 x: 0; y: parent === opticalBoard ? deck.usbReceptacleHeight : 0
                 width: opticalBoard.width; height: deck.opticalHeight
-                readonly property bool opticalControlsReady: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
+                readonly property bool opticalControlsReady: (deck.menuOpen || deck.opticalDetached) && deck.opticalOpen && opticalMotion.ready
                 readonly property string dvdElapsed: {
                     const elapsed = Math.floor(opticalSpindle.indicatedPosition/1000);
                     return Math.floor(elapsed/60) + ":" + String(elapsed%60).padStart(2,"0");
@@ -14007,7 +14017,7 @@ PanelWindow {
                     scrubDuration: tinyVideo.scrubDuration
                     scrubPosition: tinyVideo.scrubPosition
                     onScrubRequested: (ticket, fraction) => tinyVideo.seekOwnedDvd(ticket,fraction)
-                    motorOnscreen: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
+                    motorOnscreen: opticalHousing.opticalControlsReady
                     motorSeatKey: opticalTakePort.media ? JSON.stringify(opticalTakePort.ticket) : tinyVideo.selected ? tinyVideo.media.identity : opticalTransport.seat
                         ? JSON.stringify([opticalTransport.seat.route, opticalTransport.seat.epoch,
                             opticalTransport.seat.queueId, opticalTransport.seat.ref.id]) : ""
@@ -14065,7 +14075,7 @@ PanelWindow {
                             deck.finishOpticalDiscDrop(expected,false);
                     }
                     spindle: opticalSpindle
-                    canSeat: deck.menuOpen && deck.opticalOpen && opticalMotion.ready && !deck.opticalBlankDisc && !tinyVideo.starting && !opticalTakePort.media
+                    canSeat: opticalHousing.opticalControlsReady && !deck.opticalBlankDisc && !tinyVideo.starting && !opticalTakePort.media
                         && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting
                     onSeatRequested: expected => {
                         if (!canSeat) return;
@@ -14269,7 +14279,7 @@ PanelWindow {
             : opticalReveal.y + deck.usbReceptacleHeight
         width: deck.opticalWidth
         height: deck.opticalHeight
-        visible: opticalMotion.ready && opticalReveal.visible
+        visible: opticalMotion.ready && (opticalReveal.visible || deck.opticalDetached)
         z: 2
         MediaDeckJackSocket {
             id: opticalLineOut
@@ -14388,7 +14398,7 @@ PanelWindow {
         z: carried ? -.1 : opticalReveal.z - .1
         y: (carried ? nativeOwner.faceTop : deck.opticalTop) + deck.opticalPortCoordinates.openerTop
         width: deck.opticalOpenerOutset; height: deck.opticalOpenerHeight
-        visible: deck.menuOpen && deck.opticalCanOpen
+        visible: carried || (deck.menuOpen && deck.opticalCanOpen)
         enabled: visible
         activeFocusOnTab: enabled
         hoverEnabled: enabled
@@ -14822,7 +14832,7 @@ PanelWindow {
             height: 20
             x: (deck.contextNativeOwner ? deck.contextNativeOwner.leftBand : contextTray.x) + mountInset
             y: (deck.contextNativeOwner ? deck.contextNativeOwner.faceTop : contextTray.y) - height + 2
-            visible: deck.menuOpen && (deck.contextNativeOwner || contextTray.visible)
+            visible: (deck.contextNativeOwner || (deck.menuOpen && contextTray.visible))
                 && contextTrayMotion.ready && deck.contextTrayShellWidth >= mountInset + width + 12
                 && (deck.contextNativeOwner || (contextTray.width >= mountInset + width && y >= 0))
             enabled: visible
@@ -14988,15 +14998,15 @@ PanelWindow {
         }
         HiFiJackFixedCollar {
             id: trayPatchIn
-            parent: contextTray.parent
+            parent: deck.trayFittingParent
             objectName: "mediaDeckTrayAudioIn"
             // The fixed bottom collar sits outside the clip of the moving
             // tray. Its painted lip remains the authoritative snap position.
             readonly property real mountX: contextSourceKey.volumeLeft + (contextSourceKey.originalFaderSpan - width) / 2
             // Leave a shallow 10% seam overlap so the collar reads as a mounted fitting.
             readonly property real mountY: contextTrayChassis.height - height * .10
-            x: contextTray.x + mountX
-            y: contextTray.y + mountY
+            x: deck.trayFittingLeft + mountX
+            y: deck.trayFittingTop + mountY
             z: contextTray.z + .01
             width: JackDimensions.collarSpan * deck.sharedJackScale
             portScale: deck.sharedJackScale
@@ -15012,21 +15022,21 @@ PanelWindow {
         Item {
             id: contextTrayRcaMount
             objectName: "mediaDeckContextTrayRcaMount"
-            parent: contextTray.parent
-            x: contextTray.x
+            parent: deck.trayFittingParent
+            x: deck.trayFittingLeft
             y: trayPatchIn.y
             z: contextTray.z + .01
             width: deck.contextTrayShellWidth
             height: rcaBank.height
             visible: deck.trayHardwarePainted && !!rcaBank.placement
-                && !!deck.screen && y + height + deck.dragScreenTop <= deck.screen.height
+                && !!deck.screen && (!!deck.contextNativeOwner || y + height + deck.dragScreenTop <= deck.screen.height)
             MediaDeckRcaBank {
                 id: rcaBank
                 objectName: "mediaDeckContextTrayRcaBank"
-                analogRight: trayPatchIn.x + trayPatchIn.width - contextTray.x
-                nextHardwareLeft: Math.min(contextTrayUsbCBottom.x,contextTrayHdmiBottom.x) - contextTray.x
+                analogRight: trayPatchIn.x + trayPatchIn.width - deck.trayFittingLeft
+                nextHardwareLeft: Math.min(contextTrayUsbCBottom.x,contextTrayHdmiBottom.x) - deck.trayFittingLeft
                 chassisWidth: deck.contextTrayShellWidth
-                exposedWidth: contextTray.width
+                exposedWidth: deck.trayHardwareExposedWidth
                 socketWidth: trayPatchIn.width
                 socketHeight: trayPatchIn.height
             }
@@ -15606,6 +15616,11 @@ PanelWindow {
         }
     }
 
+    // Native housing carries the exact same #5288 full-width socket layout.
+    readonly property Item trayFittingParent: contextNativeOwner?.accessoryHost ?? contextTray.parent
+    readonly property real trayFittingLeft: contextNativeOwner?.leftBand ?? contextTray.x
+    readonly property real trayFittingTop: contextNativeOwner?.faceTop ?? contextTray.y
+    readonly property real trayFittingHeight: contextNativeOwner?.panelHeight ?? contextTray.height
     readonly property var trayTopDigitalRail: TrayHdmiRail.place(contextTrayShellWidth,
         contextTrayCornerCut,usbReceptacleWidth,contextTrayHdmiBottom.width,trayDisplaySelector.width)
 
@@ -15613,12 +15628,12 @@ PanelWindow {
     MediaDeckUsbCReceptacle {
         id: contextTrayUsbC
         objectName: "mediaDeckContextTrayUsbCOut"
-        parent: contextTray.parent
-        x: contextTray.x + deck.trayTopDigitalRail.usbX
-        y: contextTray.y - height + .15
+        parent: deck.trayFittingParent
+        x: deck.trayFittingLeft + deck.trayTopDigitalRail.usbX
+        y: deck.trayFittingTop - height + .15
         z: contextTray.z + .01
         visible: deck.trayPortRevealed(deck.trayTopDigitalRail.usbX,width)
-            && y + deck.dragScreenTop >= 0
+            && (!!deck.contextNativeOwner || y + deck.dragScreenTop >= 0)
         deviceLabel: "Control Tray"
         useLabel: "output connector"
     }
@@ -15626,12 +15641,12 @@ PanelWindow {
     MediaDeckUsbCReceptacle {
         id: contextTrayUsbCMicIn
         objectName: "mediaDeckContextTrayUsbCMicIn"
-        parent: contextTray.parent
-        x: contextTray.x + deck.trayTopDigitalRail.micX
+        parent: deck.trayFittingParent
+        x: deck.trayFittingLeft + deck.trayTopDigitalRail.micX
         y: contextTrayUsbC.y
         z: contextTray.z + .01
         visible: deck.trayPortRevealed(deck.trayTopDigitalRail.micX,width)
-            && y + deck.dragScreenTop >= 0
+            && (!!deck.contextNativeOwner || y + deck.dragScreenTop >= 0)
         deviceLabel: "Control Tray"
         useLabel: "USB-C microphone input (physical fit only)"
     }
@@ -15641,15 +15656,15 @@ PanelWindow {
     Image {
         id: contextTrayHdmiTop
         objectName: "mediaDeckContextTrayHdmiTop"
-        parent: contextTray.parent
+        parent: deck.trayFittingParent
         width: contextTrayHdmiBottom.width
         height: contextTrayHdmiBottom.height
-        x: contextTray.x + deck.trayTopDigitalRail.hdmiX
-        y: contextTray.y - height + .15
+        x: deck.trayFittingLeft + deck.trayTopDigitalRail.hdmiX
+        y: deck.trayFittingTop - height + .15
         rotation: 180
         z: contextTray.z + .01
         visible: deck.trayTopDigitalRail.fits && deck.trayPortRevealed(deck.trayTopDigitalRail.hdmiX,width)
-            && y + deck.dragScreenTop >= 0
+            && (!!deck.contextNativeOwner || y + deck.dragScreenTop >= 0)
         fillMode: Image.PreserveAspectFit
         source: contextTrayHdmiBottom.source
         sourceSize: contextTrayHdmiBottom.sourceSize
@@ -15660,13 +15675,14 @@ PanelWindow {
     MediaDeckUsbCReceptacle {
         id: contextTrayUsbCBottom
         objectName: "mediaDeckContextTrayUsbCOutBottom"
-        parent: contextTray.parent
+        parent: deck.trayFittingParent
         x: contextTrayHdmiBottom.x - 10 - width
-        y: contextTray.y + contextTray.height - .15
+        y: deck.trayFittingTop + deck.trayFittingHeight - .15
         rotation: 180
         z: contextTray.z + .01
-        visible: deck.trayPortRevealed(x-contextTray.x,width)
-            && deck.screen && y + Math.max(height, contextTrayHdmiBottom.height) + deck.dragScreenTop <= deck.screen.height
+        visible: deck.trayPortRevealed(x-deck.trayFittingLeft,width)
+            && deck.screen && (!!deck.contextNativeOwner
+                || y + Math.max(height, contextTrayHdmiBottom.height) + deck.dragScreenTop <= deck.screen.height)
         deviceLabel: "Control Tray"
         useLabel: "bottom output connector"
     }
@@ -15675,14 +15691,14 @@ PanelWindow {
     Image {
         id: contextTrayHdmiBottom
         objectName: "mediaDeckContextTrayHdmiBottom"
-        parent: contextTray.parent
+        parent: deck.trayFittingParent
         width: Math.max(18, deck.usbReceptacleWidth * 1.15)
         height: Math.max(5, deck.usbReceptacleHeight * 1.20)
-        x: contextTray.x + deck.contextTrayShellWidth - deck.contextTrayCornerCut - 4 - width
-        y: contextTray.y + contextTray.height - .15
+        x: deck.trayFittingLeft + deck.contextTrayShellWidth - deck.contextTrayCornerCut - 4 - width
+        y: deck.trayFittingTop + deck.trayFittingHeight - .15
         z: contextTray.z + .01
-        visible: deck.trayPortRevealed(x-contextTray.x,width)
-            && deck.screen && y + height + deck.dragScreenTop <= deck.screen.height
+        visible: deck.trayPortRevealed(x-deck.trayFittingLeft,width)
+            && deck.screen && (!!deck.contextNativeOwner || y + height + deck.dragScreenTop <= deck.screen.height)
         fillMode: Image.PreserveAspectFit
         source: "../assets/icons/hifi-hdmi-receptacle.svg"
         sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
@@ -15736,7 +15752,7 @@ PanelWindow {
         y: hostTop + station
         width: Math.max(0, Math.min(deck.contextTrayAntennaWidth, wall))
         height: Math.min(deck.contextTrayAntennaHeight, railRoom)
-        visible: deck.menuOpen && (parked || contextTray.visible || !!nativeOwner)
+        visible: (!!nativeOwner || (deck.menuOpen && (parked || contextTray.visible)))
             && width >= 20 && height >= 38 && station + height <= deck.contextTrayShellHeight
         supportDepth: Math.max(0,wall - physicalWall)
         controlsHost: parked ? deck.contentItem : contextTrayChassis
@@ -15779,7 +15795,7 @@ PanelWindow {
         y: deck.contextTrayOpenerY
         z: deck.contextNativeOwner ? -.1 : contextTray.z - .1
         containmentMask: Item { width: deck.contextTrayOpenerExposed; height: contextTrayOpener.height }
-        visible: deck.menuOpen && deck.contextSwitchRailFits && deck.contextTrayOpenerExposed > 0
+        visible: (deck.contextNativeOwner || (deck.menuOpen && deck.contextSwitchRailFits)) && deck.contextTrayOpenerExposed > 0
         hoverEnabled: enabled
         acceptedButtons: Qt.LeftButton | (deck.contextTrayDetachAvailable || deck.contextTrayDetached ? Qt.RightButton : Qt.NoButton)
         cursorShape: Qt.PointingHandCursor
@@ -16692,8 +16708,9 @@ PanelWindow {
                     id: tinyVideo
                     objectName: "mediaDeckTinyVideo"
                     anchors.fill: parent
-                    visible: !trayOnly && !modeRow.discovering && tinyVideo.showing && deckOpen
-                    deckOpen: deck.menuOpen && width >= 72 && height >= 65
+                    visible: deck.menuOpen && !trayOnly && !modeRow.discovering && tinyVideo.showing && deckOpen
+                    deckOpen: (deck.menuOpen && width >= 72 && height >= 65)
+                        || (deck.opticalDetached && opticalHousing.opticalControlsReady)
                     trayOnly: deck.contextTrayDisplaySolo
                     displayGrade: deck.contextTrayActiveGrade
                     hdmiMonitorAvailable: deck.contextTrayHdmiLinked && deck.contextTrayCanPresentVideo

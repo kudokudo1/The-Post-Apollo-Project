@@ -9128,7 +9128,6 @@ PanelWindow {
         return {key, kind: "usb-c", visible: (deck.menuOpen || detached) && socket.visible && !!actual,
             launcherFace: detached ? null : deck.closedCordLauncherFace,
             launcherOwner: detached ? null : deck.internalCordLauncherOwner,
-            seatedBodyDepth: dockedSidecarBodyDepth(baseJackScale, detached),
             seat: actual ?? Qt.point(-1,-1), angle: mouth?.angle ?? 0,
             nativeHeadSeat: deck.nativeCordSeat(socket,socket.contactCenter.x,socket.contactCenter.y)};
     }

@@ -12204,7 +12204,7 @@ AppControlPanel {
     }
     MediaDeckUsbCSocket {
         id: usbCReceptacle
-        contactInset: height*.4
+
         objectName: "appControlUsbCSocket"
         source: "../assets/icons/hifi-usbc-receptacle.svg"
         sourceSize: Qt.size(66, 17)

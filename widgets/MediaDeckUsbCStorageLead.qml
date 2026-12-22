@@ -19,7 +19,7 @@ MediaDeckApolloSongCord {
     function canFit(head) { return !!head && head === secondId; }
     function contact(row) {
         return row?.kind === connectorKind ? Object.assign({},row,{insertionLip:row.seat,
-            extraSeatedOverlap:.55 + (row.seatedBodyDepth ?? 0)}) : null;
+            extraSeatedOverlap:.55}) : null;
     }
     portPolicy: ({
         row: key => storage.contact(storage.policyRows.find(row => row.key === key)),

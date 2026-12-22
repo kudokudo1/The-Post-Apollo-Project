@@ -1172,7 +1172,7 @@ PanelWindow {
 
         DeckHardware.MediaDeckUsbCSocket {
             id: weatherUsbC
-            contactInset: height*.4
+
             objectName: "weatherStationUsbCSocket"
             width: 33
             height: width * 8 / 34

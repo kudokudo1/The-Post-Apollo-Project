@@ -147,7 +147,7 @@ PanelWindow {
 
     MediaDeckUsbCSocket {
         id: usbCReceptacle
-        contactInset: 0
+
         objectName: bay.widgetId + "PatchUsbCSocket"
         visible: bay.usbCVisible
         width: bay.sourceScreen === bay.deckWindow?.screen

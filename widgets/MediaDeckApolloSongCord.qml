@@ -61,6 +61,7 @@ PanelWindow {
     property bool allowCoveredPickup: false
     property var coveredLauncherFor: null
     property rect routeOccluder: Qt.rect(0, 0, 0, 0)
+    property rect routeAperture: Qt.rect(0, 0, 0, 0)
     property real routeOccluderCorner: 0
     signal pickFirstOutput()
     property var pickupEvidence: null
@@ -469,6 +470,9 @@ PanelWindow {
             ? lead.routeOccluder : Qt.rect(0, 0, 0, 0))
         hiddenByCase: Qt.rect(occluder.x-x,occluder.y-y,occluder.width,occluder.height)
         hiddenCaseCorner: cover?.corner ?? lead.routeOccluderCorner
+        readonly property rect aperture: cover ? cover.owner?.externalCordAperture
+            ?? Qt.rect(0,0,0,0) : lead.routeAperture
+        hiddenCaseAperture: Qt.rect(aperture.x-x,aperture.y-y,aperture.width,aperture.height)
     }
     MediaDeckInlineMode {
         id: modeSwitch

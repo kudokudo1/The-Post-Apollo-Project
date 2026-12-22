@@ -6,6 +6,7 @@ function admitted(rows, claims, key, kind, head) {
     if (!head || found.length !== 1) return null;
     const row = found[0];
     if (!row.visible || row.kind !== kind || !point(row.seat)) return null;
+    if (row.accepting === false && claims[key] !== head) return null;
     if (claims[key] && claims[key] !== head) return null;
     if (row.occupant && row.occupant !== head) return null;
     return row;
@@ -14,7 +15,7 @@ function nearest(rows, claims, p, kind, head, limit = 13) {
     if (!point(p)) return null;
     let result = null, best = limit;
     for (const row of rows) {
-        if (!admitted(rows, claims, row.key, kind, head)) continue;
+        if (row.accepting === false || !admitted(rows, claims, row.key, kind, head)) continue;
         const distance = Math.hypot(row.seat.x - p.x, row.seat.y - p.y);
         if (distance < best || (distance === best && result && row.key < result.key)) {
             result = row;

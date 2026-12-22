@@ -8738,6 +8738,11 @@ PanelWindow {
         ? opticalCompositePreview.item ?? null : null
     readonly property string shelfOpticalUsbLink: digitalCordBank.shelfOpticalLink
     readonly property string trayOpticalUsbLink: digitalCordBank.trayOpticalLink
+    readonly property bool trayHardwarePainted: menuOpen && contextTrayOutside && contextTray.visible
+        && !contextTrayDetached && !contextTrayDetachQueued
+    function trayPortRevealed(localX,w) {
+        return trayHardwarePainted && localX >= 0 && localX+w <= contextTray.width+.01;
+    }
     readonly property bool trayUsbExposed: menuOpen && contextTrayOutside && contextTrayMotion.ready
         && !contextTrayDetached && !contextTrayDetachQueued && contextTrayUsbC.visible
     readonly property bool trayUsbBottomExposed: menuOpen && contextTrayOutside && contextTrayMotion.ready
@@ -8816,7 +8821,7 @@ PanelWindow {
             const exposed = !!screen && !!point && point.x >= 0 && point.y >= 0
                 && point.x < screen.width && point.y < screen.height;
             return {key:"tray:rca:"+channel,kind:"rca:"+channel,visible:exposed,
-                seat:point ?? Qt.point(-1,-1),angle:0,
+                seat:point ?? Qt.point(-1,-1),angle:0,accepting:contextTrayMotion.ready,
                 paintedJointOwner:deck, paintedJointItem:socket};
         });
     }
@@ -8839,9 +8844,9 @@ PanelWindow {
             seat:point ?? Qt.point(-1,-1),angle:0, dataRole:"rx", dataEpoch:opticalUsbEpoch};
     }
     function trayUsbPort() {
-        const point = trayUsbExposed ? outputSocketPoint(contextTrayUsbC,contextTrayUsbC.width / 2,.7) : null;
+        const point = contextTrayUsbC.visible ? outputSocketPoint(contextTrayUsbC,contextTrayUsbC.width / 2,.7) : null;
         return {key:"tray:usb-c-out",kind:"usb-c",visible:!!point,
-            seat:point ?? Qt.point(-1,-1),angle:180, dataRole:"tx", dataEpoch:trayUsbEpoch};
+            seat:point ?? Qt.point(-1,-1),angle:180, accepting:contextTrayMotion.ready, dataRole:"tx", dataEpoch:trayUsbExposed ? trayUsbEpoch : 0};
     }
     function trayUsbMicInputPort() {
         const point = contextTrayUsbCMicIn.visible
@@ -8851,13 +8856,13 @@ PanelWindow {
         // Direction only. No data epoch, capture owner, or permission to
         // open a microphone follows from this visual USB-C fitting.
         return {key:"tray:usb-c-in",kind:"usb-c",visible,
-            seat:visible ? point : Qt.point(-1,-1),angle:180,dataRole:"rx"};
+            seat:visible ? point : Qt.point(-1,-1),angle:180,accepting:contextTrayMotion.ready,dataRole:"rx"};
     }
     function trayUsbBottomPort() {
-        const point = trayUsbBottomExposed
+        const point = contextTrayUsbCBottom.visible
             ? outputSocketPoint(contextTrayUsbCBottom, contextTrayUsbCBottom.width / 2, .7) : null;
         return {key:"tray:usb-c-out-bottom",kind:"usb-c",visible:!!point,
-            seat:point ?? Qt.point(-1,-1),angle:0, dataRole:"tx", dataEpoch:trayUsbBottomEpoch};
+            seat:point ?? Qt.point(-1,-1),angle:0, accepting:contextTrayMotion.ready, dataRole:"tx", dataEpoch:trayUsbBottomExposed ? trayUsbBottomEpoch : 0};
     }
     function hdmiMountedPaintSeat(socket, lip, outputSeat) {
         if (!outputSeat) return null;
@@ -8882,6 +8887,7 @@ PanelWindow {
             ? outputSocketPoint(socket, socket.width / 2, lip) : null;
         const seatedMouthDepth = HdmiGeometry.mouthDepth(socket.paintedHeight);
         return {key, kind: "hdmi", role, visible: !!point, coverProvider,
+            accepting: !key.startsWith("tray:") || contextTrayMotion.ready,
             seat: point ?? Qt.point(-1,-1), angle, seatedMouthDepth,
             nativeHeadSeat: hdmiMountedPaintSeat(socket,lip,point)};
     }
@@ -14995,7 +15001,7 @@ PanelWindow {
             width: JackDimensions.collarSpan * deck.sharedJackScale
             portScale: deck.sharedJackScale
             levelLight: trayAudio.muted ? "muted" : trayAudio.active ? "live" : "idle"
-            visible: trayAudio.presented && trayVolume.visible
+            visible: deck.trayPortRevealed(mountX,width) && trayVolume.visible
                 && mountX >= deck.contextTrayCornerCut
                 && mountY >= trayVolume.y + trayVolume.height
             Accessible.role: Accessible.Graphic
@@ -15010,17 +15016,17 @@ PanelWindow {
             x: contextTray.x
             y: trayPatchIn.y
             z: contextTray.z + .01
-            width: contextTray.width
+            width: deck.contextTrayShellWidth
             height: rcaBank.height
-            visible: trayPatchIn.visible && deck.contextTrayOutside && contextTrayMotion.ready
-                && !deck.contextTrayDetached && !deck.contextTrayDetachQueued && !!rcaBank.placement
+            visible: deck.trayHardwarePainted && !!rcaBank.placement
                 && !!deck.screen && y + height + deck.dragScreenTop <= deck.screen.height
             MediaDeckRcaBank {
                 id: rcaBank
                 objectName: "mediaDeckContextTrayRcaBank"
                 analogRight: trayPatchIn.x + trayPatchIn.width - contextTray.x
                 nextHardwareLeft: Math.min(contextTrayUsbCBottom.x,contextTrayHdmiBottom.x) - contextTray.x
-                chassisWidth: contextTray.width
+                chassisWidth: deck.contextTrayShellWidth
+                exposedWidth: contextTray.width
                 socketWidth: trayPatchIn.width
                 socketHeight: trayPatchIn.height
             }
@@ -15600,7 +15606,7 @@ PanelWindow {
         }
     }
 
-    readonly property var trayTopDigitalRail: TrayHdmiRail.place(contextTray.width,
+    readonly property var trayTopDigitalRail: TrayHdmiRail.place(contextTrayShellWidth,
         contextTrayCornerCut,usbReceptacleWidth,contextTrayHdmiBottom.width,trayDisplaySelector.width)
 
     // A top-edge fitting sits outside the clipped tray face.
@@ -15611,8 +15617,8 @@ PanelWindow {
         x: contextTray.x + deck.trayTopDigitalRail.usbX
         y: contextTray.y - height + .15
         z: contextTray.z + .01
-        visible: deck.menuOpen && deck.contextTrayOutside && contextTrayMotion.ready
-            && !deck.contextTrayDetached && y + deck.dragScreenTop >= 0
+        visible: deck.trayPortRevealed(deck.trayTopDigitalRail.usbX,width)
+            && y + deck.dragScreenTop >= 0
         deviceLabel: "Control Tray"
         useLabel: "output connector"
     }
@@ -15624,7 +15630,8 @@ PanelWindow {
         x: contextTray.x + deck.trayTopDigitalRail.micX
         y: contextTrayUsbC.y
         z: contextTray.z + .01
-        visible: contextTrayUsbC.visible && !deck.contextTrayDetachQueued
+        visible: deck.trayPortRevealed(deck.trayTopDigitalRail.micX,width)
+            && y + deck.dragScreenTop >= 0
         deviceLabel: "Control Tray"
         useLabel: "USB-C microphone input (physical fit only)"
     }
@@ -15641,7 +15648,7 @@ PanelWindow {
         y: contextTray.y - height + .15
         rotation: 180
         z: contextTray.z + .01
-        visible: contextTrayUsbCMicIn.visible && deck.trayTopDigitalRail.fits
+        visible: deck.trayTopDigitalRail.fits && deck.trayPortRevealed(deck.trayTopDigitalRail.hdmiX,width)
             && y + deck.dragScreenTop >= 0
         fillMode: Image.PreserveAspectFit
         source: contextTrayHdmiBottom.source
@@ -15658,8 +15665,7 @@ PanelWindow {
         y: contextTray.y + contextTray.height - .15
         rotation: 180
         z: contextTray.z + .01
-        visible: deck.menuOpen && deck.contextTrayOutside && contextTrayMotion.ready
-            && !deck.contextTrayDetached && !deck.contextTrayDetachQueued
+        visible: deck.trayPortRevealed(x-contextTray.x,width)
             && deck.screen && y + Math.max(height, contextTrayHdmiBottom.height) + deck.dragScreenTop <= deck.screen.height
         deviceLabel: "Control Tray"
         useLabel: "bottom output connector"
@@ -15672,10 +15678,10 @@ PanelWindow {
         parent: contextTray.parent
         width: Math.max(18, deck.usbReceptacleWidth * 1.15)
         height: Math.max(5, deck.usbReceptacleHeight * 1.20)
-        x: contextTray.x + contextTray.width - deck.contextTrayCornerCut - 4 - width
+        x: contextTray.x + deck.contextTrayShellWidth - deck.contextTrayCornerCut - 4 - width
         y: contextTray.y + contextTray.height - .15
         z: contextTray.z + .01
-        visible: contextTrayUsbCBottom.visible
+        visible: deck.trayPortRevealed(x-contextTray.x,width)
             && deck.screen && y + height + deck.dragScreenTop <= deck.screen.height
         fillMode: Image.PreserveAspectFit
         source: "../assets/icons/hifi-hdmi-receptacle.svg"
@@ -15718,7 +15724,8 @@ PanelWindow {
         readonly property real physicalWall: nativeOwner ? nativeOwner.leftBand : contextTray.x
         // Where no outer left room exists, visibly seat the collar on a
         // small support on the fixed left tray pocket instead of clipping.
-        readonly property real wall: parked && physicalWall < 32 ? 32 : physicalWall
+        readonly property real wall: !nativeOwner && !deck.contextTrayDetached
+            ? Math.max(32,physicalWall) : physicalWall
         readonly property real hostTop: nativeOwner ? nativeOwner.faceTop : contextTray.y
         // End the mast lane above the first module cap. The collar and
         // artwork keep their common station and retain their hit mapping.
@@ -15731,7 +15738,7 @@ PanelWindow {
         height: Math.min(deck.contextTrayAntennaHeight, railRoom)
         visible: deck.menuOpen && (parked || contextTray.visible || !!nativeOwner)
             && width >= 20 && height >= 38 && station + height <= deck.contextTrayShellHeight
-        supportDepth: parked ? Math.max(0,wall - physicalWall) : 0
+        supportDepth: Math.max(0,wall - physicalWall)
         controlsHost: parked ? deck.contentItem : contextTrayChassis
         controlsLeft: parked ? deckFrame.x + 13 : -1
         controlsTop: parked ? deckFrame.y + 32 : 27

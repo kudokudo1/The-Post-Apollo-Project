@@ -21,6 +21,6 @@ assert.equal(g.place(155,9,26.4,30.36,46).fits,false,"reject genuinely blocked r
 const deck=get("MediaDeckW.qml");
 assert.match(deck,/hdmiPort\(contextTrayHdmiBottom, "tray:hdmi", "in", 0, deck\)/);
 assert.match(deck,/hdmiPort\(contextTrayHdmiTop, "tray:hdmi-top", "", 180, deck\)/);
-assert.match(deck,/id: contextTrayHdmiTop[\s\S]*rotation: 180[\s\S]*visible: contextTrayUsbCMicIn\.visible && deck\.trayTopDigitalRail\.fits/);
+assert.match(deck,/id: contextTrayHdmiTop[\s\S]*rotation: 180[\s\S]*visible: deck\.trayTopDigitalRail\.fits && deck\.trayPortRevealed/);
 assert.doesNotMatch(get("MediaDeckTypedCordRegistry.qml"),/tray:hdmi-top/,"no route authority");
 console.log("PASS 35 top-rail size/scale combinations, independent physical HDMI and unchanged bottom HDMI");

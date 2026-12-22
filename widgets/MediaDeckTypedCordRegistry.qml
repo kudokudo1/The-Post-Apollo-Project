@@ -27,8 +27,9 @@ QtObject {
             if (source.socket !== "optical:hdmi" || target.socket !== "tray:hdmi"
                     || !source.head || !target.head || source.head === target.head
                     || activeHead === source.head || activeHead === target.head) continue;
-            if (seated(source.socket,"hdmi",source.head)?.role === "out"
-                    && seated(target.socket,"hdmi",target.head)?.role === "in") found++;
+            const tx = seated(source.socket,"hdmi",source.head);
+            const rx = seated(target.socket,"hdmi",target.head);
+            if (tx?.role === "out" && rx?.role === "in" && rx.accepting !== false) found++;
         }
         return found === 1;
     }

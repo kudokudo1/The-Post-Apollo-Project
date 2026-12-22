@@ -2,9 +2,9 @@ import QtQuick
 import QtQuick.Shapes
 import "../components"
 import "MediaDeckInstrumentShape.js" as InstrumentShape
+import "MediaDeckUtilityCaps.js" as UtilityCaps
 
-// Visual instrument: only the note caps have input. The preview readout
-// reports their held state; the side lever only demonstrates mechanical travel.
+// Visual instrument. Utility caps may move but do not own audio or transport.
 Item {
     id: bed
     objectName: "mediaDeckKeyboardBed"
@@ -14,6 +14,29 @@ Item {
     property bool mirroredLayout: false
     property string modelMark: "PX//1"
     property string heldNote: ""
+    property bool sequencerLayout: false
+    readonly property var capDefinitions: UtilityCaps.makeCaps(sequencerLayout ? "op-xy" : "op1")
+    property var capOrder: UtilityCaps.defaultOrder()
+    property var capInHand: null
+    property int previewOctave: 0
+    property string lastCap: ""
+    function capAt(index) {
+        const id=capOrder[index];
+        return Number.isInteger(id) ? capDefinitions[id] : null;
+    }
+    function exchangeCap(index) {
+        const result=UtilityCaps.takeOrSwap(capOrder,capInHand,index);
+        capOrder=result.order;
+        capInHand=result.held;
+    }
+    function operateCap(index) {
+        if (capInHand) { exchangeCap(index); return; }
+        const cap=capAt(index);
+        if (!cap) return;
+        previewOctave=UtilityCaps.octaveAfter(cap,previewOctave);
+        lastCap=cap.label;
+    }
+    onVisibleChanged: if (!visible && capInHand) exchangeCap(capInHand.index)
     property bool sideLeverDown: false
     readonly property rect sideTabInput: Qt.rect(face.x + sideTab.x * face.scale, sideTab.y * face.scale,
         sideTab.width * face.scale, sideTab.height * face.scale)
@@ -164,6 +187,7 @@ Item {
                 delegate: AuxiliaryCap {
                     required property int index
                     objectName: "mediaDeckKeyboardSpeakerCap" + index
+                    slotIndex: index
                     x: (index % 2) * face.cellWidth + (face.cellWidth-width)/2
                     y: Math.floor(index / 2) * face.cellHeight + (face.cellHeight-height)/2
                     width: 31; height: 32
@@ -198,13 +222,17 @@ Item {
             }
             GohuText {
                 x: 12; y: 13; width: parent.width - 24; elide: Text.ElideRight
-                text: bed.heldNote ? "NOTE  " + bed.heldNote : "KEYBED PREVIEW"
+                text: bed.capInHand ? bed.capDefinitions[bed.capInHand.id].label + " / IN HAND"
+                    : bed.heldNote ? "NOTE  " + bed.heldNote : bed.lastCap ? "CAP / " + bed.lastCap
+                    : bed.sequencerLayout ? "STEP KEYS / PREVIEW" : "KEYBED PREVIEW"
                 font.pixelSize: 15
                 color: bed.heldNote ? Colors.magenta : bed.cyan
             }
             GohuText {
                 x: 12; y: parent.height-20
-                text: "PERFORMANCE"
+                width: parent.width - 24; elide: Text.ElideRight
+                text: bed.capInHand ? "PICK A SOCKET / ESC CANCEL"
+                    : "OCT " + (bed.previewOctave > 0 ? "+" : "") + bed.previewOctave + " / RIGHT-CLICK TO LIFT"
                 font.pixelSize: 10
                 color: "#a4a0ae"
             }
@@ -214,6 +242,7 @@ Item {
             delegate: AuxiliaryCap {
                 required property int index
                 objectName: "mediaDeckKeyboardRightColumn" + index
+                slotIndex: 4+index
                 x: face.place(face.gx(16)+(face.cellWidth-width)/2,width)
                 y: face.gy(index)+(face.cellHeight-height)/2
                 width: 33; height: 33
@@ -245,6 +274,7 @@ Item {
             delegate: AuxiliaryCap {
                 required property int index
                 objectName: index === 16 ? "mediaDeckKeyboardRightColumn2" : ""
+                slotIndex: 6+index
                 x: face.place(face.gx(index)+(face.cellWidth-width)/2,width); y: face.gy(2)+(face.cellHeight-height)/2
                 width: 34; height: 34
                 round: index < 4
@@ -254,6 +284,7 @@ Item {
             model: 9
             delegate: AuxiliaryCap {
                 required property int index
+                slotIndex: 23+index
                 x: face.place(face.gx(index % 3)+(face.cellWidth-width)/2,width)
                 y: face.gy(3+Math.floor(index/3))+(face.cellHeight-height)/2
                 width: 34; height: 34
@@ -266,11 +297,8 @@ Item {
             x: face.place(face.gx(3),width); y: face.gy(3); width: 14*face.cellWidth; height: 3*face.cellHeight
             readonly property real pitch: width / bed.whiteCount
             // Starting on F gives a real 3–2–3–2 pattern across 14 white keys.
-            readonly property var notes: ["F","G","A","B","C","D","E"]
             function noteLabel(index, accidental) {
-                const name = notes[index % notes.length];
-                const octave = 3 + Math.floor((index + 3) / notes.length);
-                return name + (accidental ? " sharp " : "") + octave;
+                return UtilityCaps.noteLabel(index,accidental,bed.previewOctave);
             }
             Repeater {
                 model: bed.whiteCount
@@ -436,7 +464,24 @@ Item {
 
     component AuxiliaryCap: Item {
         id: aux
+        required property int slotIndex
         property bool round: false
+        readonly property var cap: bed.capAt(slotIndex)
+        readonly property bool compactFace: bed.sequencerLayout
+        readonly property bool returning: bed.capInHand?.index === slotIndex
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: cap ? cap.label + " utility cap" : "Empty utility socket"
+        Accessible.description: bed.capInHand ? "Place the cap in this socket" : "Right-click to lift cap"
+        Accessible.onPressAction: bed.operateCap(slotIndex)
+        Keys.onSpacePressed: bed.operateCap(slotIndex)
+        Keys.onReturnPressed: bed.operateCap(slotIndex)
+        Keys.onPressed: event => {
+            if (event.key===Qt.Key_Menu) bed.exchangeCap(slotIndex);
+            else if (event.key===Qt.Key_Escape && bed.capInHand) bed.exchangeCap(bed.capInHand.index);
+            else return;
+            event.accepted=true;
+        }
         MoldedShoulder {
             anchors.fill: parent
             radius: aux.round ? width / 2 : 8
@@ -446,7 +491,8 @@ Item {
             id: capPocket
             anchors.fill: parent
             anchors.margins: aux.round ? 4.0 : 3.0
-            radius: Math.min(width,height) / 2
+            radius: aux.compactFace ? 4 : Math.min(width,height) / 2
+            border.color: aux.returning ? bed.cyan : "transparent"
             // A narrow pocket, not an outer drop shadow. Leave a slightly
             // wider strip below the cap so the near-flush top has height.
             gradient: Gradient {
@@ -460,11 +506,15 @@ Item {
             anchors.fill: capPocket
             anchors.leftMargin: .85; anchors.rightMargin: .85
             anchors.topMargin: .65; anchors.bottomMargin: 1.75
-            radius: Math.min(width,height) / 2
-            border.color: Qt.tint(bed.shell.edge,Qt.alpha(bed.shell.recess,.30))
+            visible: !!aux.cap
+            radius: aux.compactFace ? 3 : Math.min(width,height) / 2
+            border.color: capMouse.pressed || aux.activeFocus ? bed.cyan
+                : aux.compactFace ? "#69646f" : Qt.tint(bed.shell.edge,Qt.alpha(bed.shell.recess,.30))
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.tint(bed.shell.base, Qt.alpha(bed.shell.highlight, .31)) }
-                GradientStop { position: 1; color: Qt.darker(bed.shell.base, 1.17) }
+                GradientStop { position: 0; color: aux.compactFace
+                    ? (aux.cap?.family === "mode" ? "#595561" : "#46444d")
+                    : Qt.tint(bed.shell.base, Qt.alpha(bed.shell.highlight, .31)) }
+                GradientStop { position: 1; color: aux.compactFace ? "#24222a" : Qt.darker(bed.shell.base, 1.17) }
             }
             KeyMoldGrain {
                 anchors.fill: parent; anchors.margins: 2
@@ -475,6 +525,26 @@ Item {
                 // Light catches the cap edge before it reaches the pocket.
                 y: 1.25; width: capTop.width * .50; height: 1.25; radius: height/2
                 color: Qt.alpha(bed.shell.highlight, .58)
+            }
+            GohuText {
+                anchors.fill: parent
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: aux.cap?.label ?? ""
+                font.pixelSize: text.length>4 ? 7 : text.length>3 ? 8 : 10
+                color: aux.cap?.label === "REC" ? "#ff8e9c"
+                    : aux.cap?.family === "mode" ? bed.cyan : "#ede7f0"
+            }
+        }
+        MouseArea {
+            id: capMouse
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: bed.capInHand ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: mouse => {
+                aux.forceActiveFocus(Qt.MouseFocusReason);
+                if (mouse.button===Qt.RightButton) bed.exchangeCap(aux.slotIndex);
+                else bed.operateCap(aux.slotIndex);
             }
         }
     }

@@ -15426,6 +15426,7 @@ PanelWindow {
         width: deck.px1Detached ? deck.px1NativeWidth : deck.keyboardInstrumentWidth
         height: deck.px1Detached ? deck.px1NativeHeight : deck.keyboardInstrumentHeight
         sourceComponent: MediaDeckKeyboardPreview {
+            mirroredLayout: true
             material: deck.housingMaterial
             lighting: deck.plasticSceneLight
             cyan: Colors.cyan

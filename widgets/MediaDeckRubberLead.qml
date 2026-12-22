@@ -29,6 +29,8 @@ Canvas {
     onPathShiftChanged: requestPaint()
     property color cordRubberEdge: "#16051F"
     property color cordRubberLight: "#432354"
+    property var cordRoundJacket: null // Paint-only cross-section, for opted-in cords.
+    onCordRoundJacketChanged: requestPaint()
     property real cordStrandWidth: 3
     // Optional seam-local cast from recessed hardware, not a cord fade.
     property rect contactShadowClip: Qt.rect(0, 0, 0, 0)
@@ -127,11 +129,19 @@ Canvas {
         }
 
         ribbon(-1, 1, cable.cordRubberEdge);
-        for (let strand = -1; strand < 1; ++strand) {
-            for (let band = 0; band < 6; ++band) {
-                const low = band / 6, high = (band + 1) / 6;
-                ribbon(strand + Math.max(0, low - 0.04), strand + high,
-                    rubberShade((low + high) / 2));
+        if (cable.cordRoundJacket?.length) {
+            // A second coat at the same footprint keeps the antialiased
+            // edge carrying dark pigment, rather than showing a gray halo.
+            ribbon(-1, 1, cable.cordRubberEdge);
+            for (const layer of cable.cordRoundJacket)
+                ribbon(-layer.extent,layer.extent,layer.ink);
+        } else {
+            for (let strand = -1; strand < 1; ++strand) {
+                for (let band = 0; band < 6; ++band) {
+                    const low = band / 6, high = (band + 1) / 6;
+                    ribbon(strand + Math.max(0, low - 0.04), strand + high,
+                        rubberShade((low + high) / 2));
+                }
             }
         }
 

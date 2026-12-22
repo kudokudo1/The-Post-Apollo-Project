@@ -1,4 +1,5 @@
 import QtQuick
+import "MediaDeckRubberProfile.js" as RubberProfile
 
 // RJ45-shaped geometry only. The common conductor still owns both ends,
 // gestures, occupancy and parking. No interface or network capability.
@@ -27,6 +28,7 @@ MediaDeckApolloSongCord {
     endpointLabel: "Ethernet RJ45 plug (visual only)"
     rubberEdge: "#153f43"
     rubberLight: "#54d3d5"
+    rubberRoundJacket: RubberProfile.rounded(rubberEdge,rubberLight)
     headWidth: 30
     headLength: 45
     // Start inside the opaque boot, not at its antialiased last row.

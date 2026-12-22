@@ -1,4 +1,5 @@
 import QtQuick
+import "MediaDeckRubberProfile.js" as RubberProfile
 import "MediaDeckHdmiGeometry.js" as HdmiGeometry
 import "MediaDeckTypedCordPolicy.js" as TypedPolicy
 import "MediaDeckHdmiDirection.js" as Direction
@@ -34,6 +35,8 @@ MediaDeckApolloSongCord {
     layoutClaimsSnapshot: () => registry ? Object.assign({},registry.claims) : null
     layoutRestoreClaims: claims => { if (registry) registry.claims = claims; }
 
+    // The head and its Omnitrix molding are unchanged; round only the jacket.
+    rubberRoundJacket: RubberProfile.rounded(rubberEdge,rubberLight)
     ropeName: "mediaDeckHdmiRubberLead"
     endpointLabel: "HDMI plug"
     headWidth: 33

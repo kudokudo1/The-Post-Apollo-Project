@@ -14,8 +14,13 @@ function outerLip(height, paintedHeight) {
 function mouthDepth(paintedHeight) {
     return paintedHeight * (outerSkirt - mouthEntry) / socketArtHeight;
 }
+// The fixed molded shoulder can nest slightly past the mouth. Keep
+// the additional overlap smaller than the real opening at all mount scales.
+function shoulderInset(scale, socketDepth) {
+    return scale > 0 && socketDepth > 0 ? Math.min(2.5 * scale, socketDepth * .72) : 0;
+}
 function insertedTravel(scale, socketDepth) {
-    return exposedMetal + (socketDepth || 0) / scale;
+    return exposedMetal + (scale > 0 ? ((socketDepth || 0) + shoulderInset(scale, socketDepth)) / scale : 0);
 }
 
 // Distances are in head-local screen pixels. The head points inwards;
@@ -24,7 +29,9 @@ function insertedTravel(scale, socketDepth) {
 function seatedFrontLip(headLength, scale, depth) {
     if (!(scale>0 && depth>0)) return null;
     const pixel = depth / (outerSkirt - mouthEntry);
-    const roof = headLength + mouthEntry * pixel - exposedMetal * scale;
+    // The lip belongs to the socket, not the plug: counter the added
+    // travel in plug-local coordinates so the lip does not move on screen.
+    const roof = headLength + mouthEntry * pixel - exposedMetal * scale - shoulderInset(scale, depth);
     return {width:38*pixel,height:socketArtHeight*pixel,
         y:roof-socketArtHeight*pixel,pinLimit:roof-pixel};
 }

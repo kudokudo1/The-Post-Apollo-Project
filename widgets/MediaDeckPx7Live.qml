@@ -7,6 +7,7 @@ Item {
     id: live
     required property bool allowed
     required property var material
+    property Item controlsHost: null
 
     property string observedMic: ""
     property string verifiedMic: ""
@@ -144,6 +145,8 @@ Item {
     }
 
     Column {
+        parent: live.controlsHost ?? live
+        visible: live.allowed
         anchors.centerIn: parent
         width: parent.width
         spacing: 4

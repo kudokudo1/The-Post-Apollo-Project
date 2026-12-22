@@ -3,7 +3,7 @@ const fs=require("node:fs"), vm=require("node:vm"), path=require("node:path");
 const widgets=path.resolve(__dirname,"../../widgets");
 const code=fs.readFileSync(path.join(widgets,"MediaDeckPx7OrbGeometry.js"),"utf8");
 const orb=vm.runInNewContext(code.replace(/^\.pragma library/,"")
-    +"\n({identity,reverseHome,rollMedia,mediaPlane,interpolate,point,viewFrame,viewVertex,viewPoint,shelfCamera,containsGlobePoint,skin,skinFinish,glassInkPoint,fitGlassInk});");
+    +"\n({identity,reverseHome,rollMedia,mediaPlane,interpolate,point,viewFrame,viewVertex,viewPoint,shelfCamera,containsGlobePoint,skin,skinFinish,glassInkPoint,fitGlassInk,faceHome,microphonePose,nearestFace,viewTwistDelta,advanceCapTwist});");
 const r=100,steps=180,dx=Math.PI*r/1.75/steps;
 for(const [axisX,axisY] of [[1,0],[0,1],[.6,.8]]) {
     let q=orb.identity(), prev=null;
@@ -117,3 +117,32 @@ assert.match(body,/Orb\.fitGlassInk[\s\S]*?VisualLanguage\.textHashRadius\+2/);
 assert.equal(orb.fitGlassInk(80,{x:0,y:0},{x:.6,y:0},{x:0,y:.6},5,9,12),1);
 assert.equal(orb.fitGlassInk(80,{x:75,y:0},{x:75.6,y:0},{x:75,y:.6},5,9,12),0);
 assert.equal(orb.fitGlassInk(80,{x:52,y:52},{x:52.6,y:52},{x:52,y:52.6},5,9,12),0);
+
+for (const face of ["disc","tape","mic"]) {
+    const q=orb.faceHome(face);
+    assert.equal(orb.nearestFace(q,"disc",true),face);
+    const mouth=orb.mediaPlane(orb.microphonePose(q),1,r);
+    assert.ok(Math.abs(mouth.alpha-(face==="mic" ? 1 : 0))<1e-8);
+}
+const opposing=orb.rollMedia(orb.identity(),Math.PI*r/3.5,0,r);
+assert.equal(orb.nearestFace(opposing,"disc",true),"disc","opposite flank stays clear");
+assert.match(body,/ringMesh\(faces,1,circle\(r\*\.222[\s\S]*?,0,Orb.identity\(\)\)/);
+assert.match(body,/enabled: globe.microphoneMounted/);
+assert.match(deck,/requestRecorderOrbInput\(true\)/);
+assert.match(deck,/controlAt\(at\)/);
+assert.match(deck,/recorderTab.pick\(index\);\s*inputChoices.parent.finish\(\);/);
+assert.match(deck,/controlsHost: deck.recorderOrbFeature && micFace\?\.enabled/);
+
+for (const pose of ["disc","mic","tape"]) {
+    const q=orb.faceHome(pose);
+    assert.ok(Math.abs(orb.viewTwistDelta(q,q.map(n=>-n)))<1e-9);
+    const altered=orb.rollMedia(q,.5,.8,r);
+    assert.ok(Math.abs(orb.viewTwistDelta(q,altered))<1e-9,"pitch and yaw do not tip the fixed cap");
+}
+const a=orb.identity(), b=[Math.cos(.25),0,0,Math.sin(.25)];
+assert.ok(Math.abs(orb.viewTwistDelta(a,b)-.5)<1e-9);
+assert.match(body,/fixedCapPhase[\s\S]*?Orb.advanceCapTwist/);
+
+assert.ok(Math.abs(orb.advanceCapTwist(a,b,0)-.5)<1e-9);
+const half=orb.faceHome("tape");
+assert.ok(Math.abs(orb.advanceCapTwist(half,half.map(n=>-n),.71)-.71)<1e-9);

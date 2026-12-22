@@ -17,6 +17,16 @@ Item {
     property string tapeTitle: ""
     property real glassInkSize: 9
     property color glassInkColor: Colors.cyan
+    property var lastCapOrientation: null
+    property real fixedCapPhase: 0
+    onOrientationChanged: {
+        if (lastCapOrientation)
+            fixedCapPhase=Orb.advanceCapTwist(lastCapOrientation,orientation,fixedCapPhase)%(2*Math.PI);
+        lastCapOrientation=orientation;
+    }
+    property Component microphoneMenu: null
+    property bool microphoneMounted: false
+    readonly property alias microphoneMenuItem: micMenuLoader.item
     property color capInk: "#8ea8bb"
     readonly property var front: Orb.shelfCamera(orientation,1,apertureRadius,.265)
     readonly property var stackLayers: {
@@ -102,8 +112,8 @@ Item {
             }
             // Profile stations are actual revolving sections: the pitch
             // reveals moving cross-sections, not duplicate shifted sprites.
-            function ringMesh(faces, sign, shape, profile, palette, yOffset=0) {
-                const r=globe.apertureRadius, camera=Orb.viewFrame(globe.orientation,r);
+            function ringMesh(faces, sign, shape, profile, palette, yOffset=0, orientation=globe.orientation) {
+                const r=globe.apertureRadius, camera=Orb.viewFrame(orientation,r);
                 const rings=profile.map(([scale,z])=>shape.map(([x,y])=>
                     Orb.viewVertex(camera,x*scale,(y*scale+yOffset)*sign,z*sign*r)));
                 for (let j=1;j<rings.length;j++) for(let i=0;i<shape.length;i++) {
@@ -149,12 +159,13 @@ Item {
                 c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=body;c.fill();
 
                 const faces=[];
-                const lip=[[.38,.29,.47],[.26,.20,.36],[.26,.20,.34],[.19,.15,.25]];
+                const lip=[[.34,.27,.43],[.26,.20,.36],[.21,.16,.29]];
                 for (const sign of [-1,1]) {
-                    // Curved dish: thick equator, bowed shoulder, shallow
-                    // inward bowl. It remains opaque between the two stores.
-                    ringMesh(faces,sign,circle(r*.939),[
-                        [1,0],[.995,.046],[.953,.124],[.868,.178],[.735,.191],[0,.164]
+                    // A narrow rounded structural shoulder. The underlying
+                    // carrier no longer fills an opaque plane beneath each
+                    // medium: the curved body and glass remain visible there.
+                    ringMesh(faces,sign,circle(r*.912),[
+                        [1,0],[.998,.021],[.989,.043],[.970,.057]
                     ],lip);
                 }
                 for (const discLayer of globe.stackLayers) {
@@ -245,22 +256,47 @@ Item {
             }
         }
 
+        ArtPlane {
+            id: microphonePlane
+            pose: Orb.shelfCamera(Orb.microphonePose(globe.orientation),1,globe.apertureRadius,.60)
+            opacity: pose.alpha * Math.max(0,Math.min(1,(pose.depth-.25)/.4))
+            Loader {
+                id: micMenuLoader
+                anchors.centerIn: parent
+                width: globe.apertureRadius*1.19
+                height: globe.apertureRadius*1.40
+                sourceComponent: globe.microphoneMenu
+                enabled: globe.microphoneMounted
+            }
+        }
+
         RotorCanvas {
-            // A raised rounded hub physically on each pole. Depth ordering
-            // and the aperture are the same as for the rest of the globe.
+            // One centered cap above the carrier, with only in-plane twist.
+            id: fixedCap
+            z: 3
+            Connections {
+                target: globe
+                function onFixedCapPhaseChanged() { fixedCap.requestPaint(); }
+            }
             onPaint: {
                 const c=getContext("2d"),r=globe.apertureRadius;
                 if (!start(c,r)) return;
                 const faces=[];
-                for (const sign of [-1,1]) {
-                    if (Orb.face(globe.orientation,sign).depth < -.18) continue;
-                    ringMesh(faces,sign,circle(r*.222,36),[
-                        [.85,.689],[1,.703],[.995,.738],[.944,.764],[.836,.794],[.67,.812],
-                        [.43,.826],[0,.833]
-                    ],[[.15,.12,.20],[.46,.43,.53],[.24,.20,.31],
-                        [.43,.40,.51],[.57,.55,.67],[.47,.44,.56],[.34,.31,.43]]);
-                }
+                ringMesh(faces,1,circle(r*.222,36),[
+                    [.85,.689],[1,.703],[.995,.738],[.944,.764],[.836,.794],[.67,.812],
+                    [.43,.826],[0,.833]
+                ],[[.15,.12,.20],[.46,.43,.53],[.24,.20,.31],
+                    [.43,.40,.51],[.57,.55,.67],[.47,.44,.56],[.34,.31,.43]],0,Orb.identity());
                 draw(c,faces);
+                // These face details travel around the viewing axis, not
+                // through the globe. The fixed center never leaves the hit.
+                for(let i=0;i<3;i++) {
+                    const a=globe.fixedCapPhase+i*Math.PI*2/3-Math.PI/2;
+                    const x=Math.cos(a)*r*.155,y=Math.sin(a)*r*.155;
+                    c.beginPath();c.arc(x,y,Math.max(.7,r*.013),0,Math.PI*2);
+                    c.fillStyle="#21192b";c.fill();
+                    c.strokeStyle=Qt.alpha(globe.capInk,.45);c.lineWidth=.55;c.stroke();
+                }
             }
         }
         MediaDeckPx7OrbGlass {

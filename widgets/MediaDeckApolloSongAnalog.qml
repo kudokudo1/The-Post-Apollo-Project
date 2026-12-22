@@ -110,6 +110,7 @@ MediaDeckApolloSongCord {
             launcherFace:row.closedLauncherRect, launcherOwner:row.launcherOwner ?? row.closedLauncherOwner,
             coverProvider:row.coverProvider, coveredContact:row.coveredContact};
     }
+    paintOccluders: registry?.cordPaintOccluders ?? []
     portPolicy: ({
         row: key => analog.descriptor(analog.ownDescriptor(key) ?? analog.registry?.current(key)),
         firstOpen: key => key && key === analog.initialSocket && analog.homePainted

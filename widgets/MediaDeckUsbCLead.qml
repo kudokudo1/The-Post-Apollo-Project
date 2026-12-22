@@ -36,6 +36,7 @@ MediaDeckApolloSongCord {
         return Object.assign({}, row, {insertionLip: row.seat,
             extraSeatedOverlap: .55 + (row.seatedBodyDepth ?? 0)});
     }
+    paintOccluders: registry?.cordPaintOccluders ?? []
     portPolicy: ({
         row: key => digital.policyRows.find(row => row.key === key && row.kind === "usb-c"),
         firstOpen: key => digital.policyRows.find(row => row.visible && row.kind === "usb-c"

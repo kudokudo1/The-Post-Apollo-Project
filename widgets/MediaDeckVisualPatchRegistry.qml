@@ -4,6 +4,9 @@ import QtQuick
 // Coordinates are in the owning deck's screen space, not a window's content.
 QtObject {
     id: bank
+    // Physical visuals on this output only. The rows below still own all
+    // connector claims and have no dependency on these paint occluders.
+    property var cordPaintOccluders: []
     property var rows: []
     property var reservations: ({})
 

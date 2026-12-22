@@ -349,6 +349,22 @@ PanelWindow {
         ? Qt.rect(margins.left + deckFrame.x, dragScreenTop + deckFrame.y,
             deckFrame.width, deckFrame.height) : Qt.rect(0, 0, 0, 0)
     readonly property real externalCordChassisCorner: housingCornerCut
+    readonly property real receiverFaceCornerCut: 2
+    function detachedReceiverPaintSolid(host, output) {
+        const body = host?.body;
+        if (!host?.visible || !host.hasExactOriginOn(output) || !body
+                || ![body.x,body.y,body.width,body.height].every(Number.isFinite)
+                || body.width <= 0 || body.height <= 0)
+            return null;
+        // The compositor witness's body has already had accessory bands
+        // removed. Ports in those bands remain outside this paint occluder.
+        return {face:Qt.rect(body.x-output.x,body.y-output.y,body.width,body.height),
+            corner:deck.receiverFaceCornerCut};
+    }
+    readonly property var detachedReceiverCordSolids: {
+        const solid = receiverDetached ? detachedReceiverPaintSolid(receiverNativeOwner,screen) : null;
+        return solid ? [solid] : [];
+    }
     // Match the molded paint split exactly; a clear bay is not a wall.
     // Actual receiver/rail paint remains on the higher deck surface.
     readonly property rect externalCordAperture: {
@@ -4226,6 +4242,7 @@ PanelWindow {
     // holes can accept a drop; closing one does not discard a parked end.
     MediaDeckVisualPatchRegistry {
         id: patchSockets
+        cordPaintOccluders: deck.detachedReceiverCordSolids
     }
     QtObject {
         id: patchGeometry
@@ -9004,6 +9021,7 @@ PanelWindow {
     }
     MediaDeckTypedCordRegistry {
         id: digitalCordBank
+        cordPaintOccluders: deck.detachedReceiverCordSolids
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
             .concat(deck.opticalCanOpen || deck.opticalDetached ? [deck.opticalUsbPort()] : [])
             .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(), deck.trayUsbMicInputPort(),
@@ -17233,7 +17251,7 @@ PanelWindow {
                         active: deck.receiverDetached || (deck.menuOpen && deck.receiverSurfaceReserved)
                         sourceComponent: MediaDeckAnodizedFace {
                             objectName: "mediaDeckReceiverAluminum"
-                            cornerCut: 2
+                            cornerCut: deck.receiverFaceCornerCut
                         }
                     }
 

@@ -59,12 +59,18 @@ QtObject {
         for (const pair of Object.values(hdmiCables)) {
             const source = pair.first.socket === "optical:hdmi" ? pair.first : pair.last;
             const target = source === pair.first ? pair.last : pair.first;
-            if (source.socket !== "optical:hdmi" || target.socket !== "tray:hdmi"
+            const bottomInput=target.socket === "tray:hdmi";
+            const topInput=target.socket === "tray:hdmi-top";
+            if (source.socket !== "optical:hdmi" || (!bottomInput && !topInput)
                     || !source.head || !target.head || source.head === target.head
                     || activeHead === source.head || activeHead === target.head) continue;
             const tx = seated(source.socket,"hdmi",source.head);
             const rx = seated(target.socket,"hdmi",target.head);
-            if (tx?.role === "out" && rx?.role === "in" && rx.accepting !== false) found++;
+            // The shared lead's direction guard already committed the fixed
+            // PX-9 OUT. A neutral top fitting on the same two-ended lead is
+            // therefore receiving; a top explicitly observed as OUT may not.
+            if (tx?.role === "out" && !!rx && rx.accepting !== false
+                    && (rx.role === "in" || (topInput && rx.role === ""))) found++;
         }
         return found === 1;
     }

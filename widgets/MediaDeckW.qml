@@ -15813,8 +15813,8 @@ PanelWindow {
         useLabel: "USB-C microphone input (physical fit only)"
     }
 
-    // Independent physical HDMI fit. Keep the bottom input and its exact
-    // picture/audio route unchanged; this port has no signal role yet.
+    // Separate HDMI fitting; an exact PX-9 OUT link can feed the same Tray
+    // display and explicitly chosen audio monitor as the bottom socket.
     Image {
         id: contextTrayHdmiTop
         objectName: "mediaDeckContextTrayHdmiTop"
@@ -15831,7 +15831,8 @@ PanelWindow {
         source: contextTrayHdmiBottom.source
         sourceSize: contextTrayHdmiBottom.sourceSize
         Accessible.role: Accessible.Graphic
-        Accessible.name: "Control Tray top HDMI receptacle (physical fit only)"
+        Accessible.name: "Control Tray top HDMI port"
+        Accessible.description: "Receives PX-9 video with HDMI selected. Audio requires choosing a listening output."
     }
 
     MediaDeckUsbCReceptacle {

@@ -27,4 +27,25 @@ for(const scale of [.35,.66,1]) {
     assert.equal(accepts({x:x-scale,y}),false,"loose plug lane does not toggle status");
     assert.equal(accepts({x:x+3*scale,y:y+6*scale}),false,"adjacent desktop remains click-through");
 }
+// Execute the actual workspace bindings: release at any eligible pose must
+// draw the same aligned socket point both before and after committing the seat.
+const preview=workspace.match(/readonly property bool dockPreview: ([\s\S]+?)\n        readonly property point nose/)[1];
+const nose=workspace.match(/readonly property point nose: ([\s\S]+?)\n        readonly property real artScale/)[1];
+for (const scale of [.35,.66,1]) {
+    const screen={},workMouth={x:734,y:412};
+    const mock={workMouth,looseScreen:screen,antennaSeated:false,looseNose:{x:734,y:412+3*scale},
+        pointNearMouth:p=>Math.hypot(p.x-workMouth.x,p.y-workMouth.y)<=Math.max(5,8*scale)};
+    const binding={antenna:mock,screen,workspaceGrip:{gesture:1,moved:true}};
+    binding.dockPreview=vm.runInNewContext(preview,binding);
+    assert.equal(vm.runInNewContext(nose,binding),workMouth);
+    mock.antennaSeated=true; binding.dockPreview=false;
+    assert.equal(vm.runInNewContext(nose,binding),workMouth);
+    mock.antennaSeated=false; mock.looseNose={x:734,y:440};
+    binding.dockPreview=vm.runInNewContext(preview,binding);
+    assert.equal(vm.runInNewContext(nose,binding),mock.looseNose);
+}
+const finish=read("MediaDeckPx3AntennaHardware.qml");
+for (const tint of ["#16051F","#30153E","#472B56"]) {
+    assert.ok(finish.match(/const gripBand[\s\S]+?ctx\.fillStyle = gripBand/)[0].includes(tint));
+}
 console.log("PASS antenna workspace overlay, exposed socket bounds and retained mast dispatch");

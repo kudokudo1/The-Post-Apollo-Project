@@ -119,7 +119,9 @@ Item {
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         focusable: false
-        WlrLayershell.layer: WlrLayer.Top
+        // Hi-Fi itself is Overlay. Top would put this live grip beneath
+        // the deck's input pocket, whose local mast handler is disabled.
+        WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         readonly property point nose: antenna.antennaSeated || antenna.looseScreen !== screen
             ? (antenna.workMouth ?? Qt.point(-100,-100)) : (antenna.looseNose ?? antenna.workMouth)
@@ -127,17 +129,27 @@ Item {
         readonly property point hinge: Qt.point(nose.x + (25-radioSwitch.mouth.x)*artScale,
                                                nose.y + (56-radioSwitch.mouth.y)*artScale)
         readonly property real radians: antenna.elbowSweep*Math.PI/180
-        readonly property point mastTip: Qt.point(hinge.x + Math.sin(radians)*55*artScale,
-                                                  hinge.y - Math.cos(radians)*55*artScale)
+        readonly property point mastTip: Qt.point(
+            hinge.x + Math.sin(radians)*(mastForm.height-mastForm.headY)*artScale,
+            hinge.y - Math.cos(radians)*(mastForm.height-mastForm.headY)*artScale)
+        readonly property real gripRadius: Math.max(3, (mastForm.width/2 + 3)*artScale)
+        readonly property rect socketHit: antenna.workMouth
+            ? Qt.rect(antenna.workMouth.x + artScale, antenna.workMouth.y - 5*artScale,
+                (40-radioSwitch.mouth.x-1)*artScale, 10*artScale)
+            : Qt.rect(0,0,0,0)
+        function overSocket(p) {
+            return socketHit.width > 0 && p.x >= socketHit.x && p.x <= socketHit.x + socketHit.width
+                && p.y >= socketHit.y && p.y <= socketHit.y + socketHit.height;
+        }
         // Narrow segmented input strip follows the rotated shaft. Avoid a
         // bounding square that would swallow clicks through an angled mast.
         component MastGripRegion: Region {
             required property int band
             readonly property real t: band / 8
-            x: Math.floor(workspace.hinge.x + (workspace.mastTip.x-workspace.hinge.x)*t - 5)
-            y: Math.floor(workspace.hinge.y + (workspace.mastTip.y-workspace.hinge.y)*t - 5)
-            width: 10
-            height: 10
+            x: Math.floor(workspace.hinge.x + (workspace.mastTip.x-workspace.hinge.x)*t - workspace.gripRadius)
+            y: Math.floor(workspace.hinge.y + (workspace.mastTip.y-workspace.hinge.y)*t - workspace.gripRadius)
+            width: Math.ceil(workspace.gripRadius * 2 + 1)
+            height: width
             intersection: Intersection.Combine
         }
         mask: Region {
@@ -150,6 +162,13 @@ Item {
             MastGripRegion { band: 6 }
             MastGripRegion { band: 7 }
             MastGripRegion { band: 8 }
+            Region {
+                x: Math.floor(workspace.socketHit.x)
+                y: Math.floor(workspace.socketHit.y)
+                width: Math.ceil(workspace.socketHit.width + 1)
+                height: Math.ceil(workspace.socketHit.height + 1)
+                intersection: Intersection.Combine
+            }
             Region {
                 x: Math.floor(workspace.nose.x-14*workspace.artScale)
                 y: Math.floor(workspace.nose.y-6*workspace.artScale)
@@ -171,6 +190,12 @@ Item {
             property bool moved: false
             property int gesture: 0 // 1 loose, 2 decide, 3 hinge, 4 telescope
             property real preview: -1
+            property bool socketPress: false
+            readonly property bool onHardware: containsMouse
+                && (workspace.overSocket(Qt.point(mouseX,mouseY)) || overAssembly(Qt.point(mouseX,mouseY)) !== 0)
+            cursorShape: pressed && gesture ? Qt.ClosedHandCursor
+                : workspace.overSocket(Qt.point(mouseX,mouseY)) ? Qt.PointingHandCursor
+                : onHardware ? Qt.OpenHandCursor : Qt.ArrowCursor
             function overAssembly(p) {
                 const m = mastForm.mapFromItem(workspaceGrip,p.x,p.y);
                 if (m.x >= -3 && m.x <= mastForm.width+3 && m.y >= mastForm.headY-4 && m.y <= mastForm.height+3) return m.y <= 32 ? 2 : 3;
@@ -178,8 +203,10 @@ Item {
                 return n.x >= 19 && n.x <= radioSwitch.mouth.x-1 && Math.abs(n.y-56)<=7 ? 3 : 0;
             }
             onPressed: mouse => {
-                const part=overAssembly(Qt.point(mouse.x,mouse.y));
-                if (!part) { mouse.accepted=false; return; }
+                const hand = Qt.point(mouse.x,mouse.y);
+                socketPress = workspace.overSocket(hand);
+                const part = socketPress ? 0 : overAssembly(hand);
+                if (!part && !socketPress) { mouse.accepted=false; return; }
                 pickup=Qt.point(mouse.x,mouse.y); pickupNose=workspace.nose;
                 pickupSweep=antenna.elbowSweep; pickupRaised=antenna.shaftRaised;
                 moved=false; preview=-1;
@@ -223,6 +250,12 @@ Item {
             onCanceled: { gesture=0; preview=-1; moved=true; }
             onClicked: mouse => {
                 if (moved) return;
+                if (socketPress) {
+                    if (workspace.overSocket(Qt.point(mouse.x,mouse.y))
+                            && (mouse.button===Qt.LeftButton || mouse.button===Qt.MiddleButton))
+                        antenna.toggleStatus();
+                    return;
+                }
                 if (mouse.button===Qt.MiddleButton) antenna.setShaftRaised(false);
                 else if (mouse.button===Qt.RightButton) antenna.unplugAntenna();
             }
@@ -274,8 +307,9 @@ Item {
             return nut.x >= 19 && nut.x <= 36.7 && Math.abs(nut.y-56) <= 7 ? 2 : 0;
         }
         readonly property bool litHardware: (containsMouse && (overSocket(mouseX,mouseY) || gripAt(mouseX,mouseY)))
-            || (pressed && grab !== 0)
-        readonly property color interactionInk: pressed ? Colors.magenta : Colors.orange
+            || (pressed && grab !== 0) || (antenna.workspaceArt && (workspaceGrip.onHardware || workspaceGrip.pressed))
+        readonly property color interactionInk: pressed || (antenna.workspaceArt && workspaceGrip.pressed)
+            ? Colors.magenta : Colors.orange
         cursorShape: pressed && grab ? Qt.ClosedHandCursor
             : overSocket(mouseX,mouseY) ? Qt.PointingHandCursor
             : gripAt(mouseX,mouseY) ? Qt.OpenHandCursor : Qt.ArrowCursor

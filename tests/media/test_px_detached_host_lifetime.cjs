@@ -28,3 +28,24 @@ assert.match(source,/TrayHdmiRail\.place\(contextTrayShellWidth/);
 assert.match(source,/exposedWidth: deck.trayHardwareExposedWidth/);
 assert.match(source,/trayHardwareExposedWidth: contextNativeOwner \? contextTrayShellWidth : contextTray.width/);
 assert.match(source,/accepting:contextTrayMotion.ready, dataRole:"tx", dataEpoch:trayUsbExposed \? trayUsbEpoch : 0/);
+
+const dismiss=source.match(/function dismissHifiScreenOrMenus\(\) \{([\s\S]+?)\n    \}/)[1];
+for (const detached of [false,true]) {
+    const state={libraryFolders:{opened:false}, hifiOutputOpen:false, contextTrayCompassOpen:false,
+        contextTrayCanBack:false, deckFrame:{dismissMenus:()=>false}, opticalOpen:false,
+        rightSidePanelOpen:false, sideMixerOpen:true, px6Detached:detached};
+    assert.equal(vm.runInNewContext("(function(){"+dismiss+"})()",state),!detached);
+    assert.equal(state.sideMixerOpen,detached);
+}
+const bank=source.slice(source.indexOf("id: px6ChannelLoader"),source.indexOf("property bool px7ExamplesOpen"));
+const active=bank.match(/active: ([^\n]+)/)[1], monitoring=bank.match(/monitoring: ([^\n]+)/)[1];
+const ready=source.match(/id: px6Menu[\s\S]+?ready: ([^\n]+)/)[1];
+for (const menuOpen of [true,false])
+    for (const px6Detached of [true,false]) {
+        const usable=menuOpen || px6Detached;
+        const state={deck:{menuOpen,px6Detached,mixerControlsReady:usable},px6FaceControls:{visible:true},px6Screen:{visible:true}};
+        assert.equal(vm.runInNewContext(active,state),usable);
+        assert.equal(vm.runInNewContext(ready,state),usable);
+        assert.equal(vm.runInNewContext(monitoring,state),menuOpen);
+    }
+assert.match(source,/if \(!px6Detached\) sideMixerOpen = state\.open\.px6/);

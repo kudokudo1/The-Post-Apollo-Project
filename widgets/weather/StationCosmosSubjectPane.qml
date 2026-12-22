@@ -7,6 +7,7 @@ import "StationCosmosModePolicy.js" as Modes
 // cache writers or provider ownership. CLASSIC routes keep their own loaders.
 Rectangle {
     id: cosmosPane
+    property var opticalCompositeReceiver: null
     color: Colors.black
 
     property string subjectRoute: ""
@@ -78,6 +79,7 @@ Rectangle {
     Component {
         id: focusModesComponent
         StationCosmosModesPane {
+            opticalCompositeReceiver: cosmosPane.opticalCompositeReceiver
             subjectRoute: cosmosPane.subjectRoute
             weatherService: cosmosPane.weatherService
             spaceService: cosmosPane.spaceService

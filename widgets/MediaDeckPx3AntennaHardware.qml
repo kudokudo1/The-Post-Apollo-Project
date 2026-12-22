@@ -101,22 +101,26 @@ Item {
         mold.addColorStop(1,"#16051F");
         const c = width/2;
         ctx.beginPath();
-        ctx.moveTo(c-2.36,29.93);
-        ctx.quadraticCurveTo(c-2.95,30.02,c-2.8,31.32);
-        ctx.bezierCurveTo(c-2.65,33,c-2.65,37.8,c-2.28,41.2);
-        ctx.lineTo(c+2.28,41.2);
-        ctx.bezierCurveTo(c+2.65,37.8,c+2.65,33,c+2.8,31.32);
-        ctx.quadraticCurveTo(c+2.95,30.02,c+2.36,29.93);
+        ctx.moveTo(c-1.82,29.93);
+        ctx.quadraticCurveTo(c-2.03,30.02,c-2.12,31.32);
+        ctx.bezierCurveTo(c-2.24,34,c-2.61,37.8,c-2.64,41.2);
+        ctx.lineTo(c+2.64,41.2);
+        ctx.bezierCurveTo(c+2.61,37.8,c+2.24,34,c+2.12,31.32);
+        ctx.quadraticCurveTo(c+2.03,30.02,c+1.82,29.93);
         ctx.closePath();
         ctx.fillStyle = mold;
         ctx.fill();
         for (let i = 0; i < 3; ++i) {
             const lineY = 33.22 + i*1.7;
-            shape(ctx,c-2.13,lineY,4.26,.43,.19,"#16051F");
-            shape(ctx,c-1.85,lineY+.44,3.7,.24,.11,"#79637F");
+            const half = 1.90 + i*.12;
+            shape(ctx,c-half,lineY,2*half,.43,.19,"#16051F");
+            shape(ctx,c-half+.28,lineY+.44,2*half-.56,.24,.11,"#79637F");
         }
         // Distinct rear band, almost flush with the sleeve it meets.
-        shape(ctx,c-2.26,40.6,4.52,3.8,.36,"#241d2c");
+        ctx.beginPath();
+        ctx.moveTo(c-2.22,40.6); ctx.lineTo(c+2.22,40.6);
+        ctx.lineTo(c+2.57,44.4); ctx.lineTo(c-2.57,44.4);
+        ctx.closePath(); ctx.fillStyle = "#241d2c"; ctx.fill();
         shape(ctx,c-2.03,40.8,4.06,.41,.15,"#55495f");
         shape(ctx,c-2.11,43.62,4.22,.34,.13,"#393143");
     }

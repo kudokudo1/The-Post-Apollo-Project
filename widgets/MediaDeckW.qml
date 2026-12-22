@@ -15661,29 +15661,37 @@ PanelWindow {
         id: px1RailGrip
         objectName: "mediaDeckPx1TelescopingGrip"
         moduleName: "PX-1"
-        x: px1PrimaryDock.x - px1RailGrip.side + (px1PrimaryDock.width-width)/2
-        y: keyboardPreview.y - height - 1
-        z: deckFrame.z + .2
+        readonly property rect nameplate: keyboardPreview.item?.nativeMoveGrip ?? Qt.rect(0,0,0,0)
+        x: keyboardPreview.x + nameplate.x
+        y: keyboardPreview.y + nameplate.y
+        width: nameplate.width
+        height: nameplate.height
+        z: keyboardPreview.z + .2
+        showGripArt: false
         sideDirection: -1
         sideLimit: deck.px1ConnectedSideLimit
         travelLimit: deck.lowerRailTravelLimit(deck.px1HomeDockY,deck.keyboardInstrumentHeight,
             deck.px2HomeDockY,deck.px2BodyFits)
         visible: px1PrimaryDock.visible && (travelLimit > 0 || sideLimit > 0)
-            && deck.px1HomeDockY-height-1 >= keyboardTab.y + keyboardTab.height + 2
+            && width > 0 && height > 0
         enabled: visible && !plugDragLayer.owner && !(keyboardPreview.item?.heldNote ?? false)
     }
     SidecarTelescopingGrip {
         id: px2RailGrip
         objectName: "mediaDeckPx2TelescopingGrip"
         moduleName: "PX-2"
-        x: px2PrimaryDock.x + px2RailGrip.side + (px2PrimaryDock.width-width)/2
-        y: px2Panel.y - height - 1
-        z: deckFrame.z + .2
+        readonly property rect nameplate: px2Panel.nativeMoveGrip
+        x: px2Panel.x + nameplate.x
+        y: px2Panel.y + nameplate.y
+        width: nameplate.width
+        height: nameplate.height
+        z: px2Panel.z + .2
+        showGripArt: false
         sideLimit: deck.px2ConnectedSideLimit
         travelLimit: deck.lowerRailTravelLimit(deck.px2HomeDockY,deck.px2PanelHeight,
             deck.px1HomeDockY,deck.keyboardPreviewFits)
         visible: px2PrimaryDock.visible && (travelLimit > 0 || sideLimit > 0)
-            && deck.px2HomeDockY-height-1 >= px2Tab.y + px2Tab.height + 2
+            && width > 0 && height > 0
         enabled: visible && !plugDragLayer.owner
     }
     Item {

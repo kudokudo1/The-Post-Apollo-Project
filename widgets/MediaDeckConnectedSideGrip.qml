@@ -16,5 +16,4 @@ SidecarTelescopingGrip {
     sideLimit: extraRoom
     Keys.onLeftPressed: requestedSide = clampSide(side - 8 * sideDirection)
     Keys.onRightPressed: requestedSide = clampSide(side + 8 * sideDirection)
-    Accessible.name: moduleName + " connected side rail"
 }

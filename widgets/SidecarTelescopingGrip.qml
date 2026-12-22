@@ -2,10 +2,9 @@ import QtQuick
 
 // A session-only, one-axis rail control. The owner supplies a real painted
 // seat and the available travel; this grip never detaches or moves the case.
-MouseArea {
+MediaDeckNameplateGrip {
     id: grip
     required property real travelLimit
-    required property string moduleName
     property bool showGripArt: true
     property real sideLimit: 0
     property int sideDirection: 1
@@ -23,14 +22,8 @@ MouseArea {
     property bool moved: false
     width: 17
     height: 12
-    hoverEnabled: enabled
-    acceptedButtons: Qt.LeftButton
-    preventStealing: true
     activeFocusOnTab: enabled
-    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
     Accessible.role: Accessible.Slider
-    Accessible.name: moduleName + " attached rail extension"
-    Accessible.description: "Drag the collar to move the module. The primary rail stays attached."
     function clamp(value) { return Math.round(Math.max(0,Math.min(travelLimit,value))); }
     function sceneY(mouse) { return mapToItem(null,mouse.x,mouse.y).y; }
     function sceneX(mouse) { return mapToItem(null,mouse.x,mouse.y).x; }

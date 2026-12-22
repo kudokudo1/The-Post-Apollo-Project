@@ -19,11 +19,10 @@ Item {
         interval: 2800
         onTriggered: pad.feedback=""
     }
-    // The recorder's M badge is a square molded ActionButton with an
-    // amber face. Each keypad key owns that same cap and its own socket.
-    readonly property color capAmber: Qt.tint(Colors.black, Qt.alpha(Colors.orange, 0.89))
-    readonly property var capMaterial: Object.assign({}, Colors.shelfPlastic,
-        {base: capAmber, deepIconCut: true})
+    // Keep the M badge's molded shape and individual sockets, but finish
+    // the keypad in the shared Post Apollo Black plastic.
+    readonly property var capMaterial: Object.assign(Colors.forestPlastic("post-apollo-black"),
+        {deepIconCut: true})
     function input(key) {
         digits=Entry.press(digits,key);
         feedback="";
@@ -49,18 +48,21 @@ Item {
         plasticMaterial: pad.capMaterial
         raisedUnavailableMoldedCap: true
         moldedStateRimOnly: true
-        accentColor: Colors.orange
-        idleForegroundColor: Colors.yellow
+        accentColor: Colors.cyan
+        idleFillColor: pad.capMaterial.base
+        idleBorderColor: pad.capMaterial.edge
+        idleForegroundColor: Colors.cyan
         hoverForegroundColor: Colors.yellow
-        pressedForegroundColor: Colors.black
-        selectedForegroundColor: Colors.yellow
+        hoverBorderColor: Colors.yellow
+        hoverContentGlowColor: Colors.yellow
+        hoverSoftGlowColor: Colors.yellow
         keyboardSelectedForegroundColor: Colors.yellow
-        hoverBorderColor: Qt.alpha(Colors.orange, .38)
+        keyboardSelectedBorderColor: Colors.yellow
+        keyboardSelectedContentGlowColor: Colors.yellow
+        keyboardSelectedSoftGlowColor: Colors.yellow
+        pressedForegroundColor: Colors.magenta
+        selectedForegroundColor: Colors.magenta
         contentGlowEnabled: false
-        idleContentGlowColor: Colors.orange
-        hoverContentGlowColor: Colors.orange
-        pressedContentGlowColor: Colors.orange
-        idleFillColor: pad.capAmber
         Accessible.role: available ? Accessible.Button : Accessible.StaticText
         Accessible.name: spokenLegend
         Accessible.onPressAction: if (interactive) triggered(null)

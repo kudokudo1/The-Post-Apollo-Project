@@ -88,3 +88,11 @@ assert.match(q,/legend: cell\.modelData === "" \? "T" : cell\.modelData === "0" 
 assert.match(q,/available: legend !== "T"/);
 assert.match(q,/onTriggered: pad\.input\(cell\.modelData\)/,"the O-shaped key still sends numeric zero");
 console.log("PASS no surrounding pad, shared separate square caps, T–O–C legends without new transport");
+
+assert.match(q,/Colors\.forestPlastic\("post-apollo-black"\)/);
+assert.match(q,/plasticMaterial: pad\.capMaterial/);
+assert.match(q,/moldedStateRimOnly: true/,"hover and press keep the dark plastic face");
+for (const [state,color] of [["idle","cyan"],["hover","yellow"],["pressed","magenta"]])
+    assert.match(q,new RegExp(`${state}ForegroundColor: Colors\\.${color}`));
+assert.doesNotMatch(q,/Colors\.orange|capAmber/);
+console.log("PASS shared Post Apollo Black caps with no amber/orange overrides");

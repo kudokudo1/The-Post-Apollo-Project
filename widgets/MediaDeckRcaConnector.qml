@@ -1,4 +1,5 @@
 import QtQuick
+import "../components"
 import "MediaDeckRcaGeometry.js" as Rca
 import "MediaDeckJackDimensions.js" as Jack
 
@@ -10,6 +11,8 @@ Item {
     required property string channel
     property bool plugFace: false
     property bool seated: false // True only after an actual compatible fit
+    property color cordJacket: Colors.dark
+    property color cordJacketLight: Qt.lighter(cordJacket, 1.35)
     readonly property var spec: Rca.itemFor(channel)
     readonly property string connectorKind: "rca"
     readonly property real plugShoulder: 10
@@ -56,7 +59,11 @@ Item {
                 return g;
             }
             const cordY=connector.plugShoulder + (Jack.barrelLength-7) * connector.gripScale;
-            ctx.fillStyle="#2d2d37"; ctx.fillRect(5.6,cordY,2.8,Math.max(0,height-cordY));
+            const rubber=ctx.createLinearGradient(5.6,0,8.4,0);
+            rubber.addColorStop(0,connector.cordJacket);
+            rubber.addColorStop(.5,connector.cordJacketLight);
+            rubber.addColorStop(1,connector.cordJacket);
+            ctx.fillStyle=rubber; ctx.fillRect(5.6,cordY,2.8,Math.max(0,height-cordY));
             // The socket swallows the entire pin and crown once seated.
             // The molded shoulder remains at the physical mouth.
             if (!connector.seated) {
@@ -83,6 +90,8 @@ Item {
             function onSpecChanged() { ink.requestPaint(); }
             function onPlugFaceChanged() { ink.requestPaint(); }
             function onSeatedChanged() { ink.requestPaint(); }
+            function onCordJacketChanged() { ink.requestPaint(); }
+            function onCordJacketLightChanged() { ink.requestPaint(); }
         }
     }
     // Match the exposed normal 3.5 mm pin, excluding its embedded

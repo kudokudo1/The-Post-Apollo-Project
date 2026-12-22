@@ -663,6 +663,35 @@ PanelWindow {
         z: 3
     }
 
+    readonly property var hdmiPatchPort: {
+        // Same 38x11 artwork and exact painted lip as the Control Tray.
+        const lip = (weatherHdmiOut.height - weatherHdmiOut.paintedHeight) / 2
+            + weatherHdmiOut.paintedHeight * (10.25 / 11);
+        const point = Qt.point(weatherRcaIn.windowOrigin.x + stationBackground.x + stationBackground.width + lip - .65,
+            weatherRcaIn.windowOrigin.y + weatherHdmiOut.y + weatherHdmiOut.height / 2);
+        const fitted = weatherHdmiOut.visible && weatherHdmiOut.status === Image.Ready && !!screen
+            && point.x >= 0 && point.y >= 0 && point.x < screen.width && point.y < screen.height;
+        return {id:"weather:hdmi-out",connector:"hdmi",role:"out",screen,point,
+            visible:fitted,angle:-90};
+    }
+    Image {
+        id: weatherHdmiOut
+        objectName: "weatherStationHdmiOut"
+        width: 30.36
+        height: 7.776
+        x: stationBackground.x + stationBackground.width - width / 2 + height / 2 - .65
+        y: stationBackground.y + 32 - height / 2
+        rotation: -90
+        visible: weatherStation.menuOpen && stationBackground.visible
+            && (stationBackground.height >= 70)
+        z: 3
+        fillMode: Image.PreserveAspectFit
+        source: "../../assets/icons/hifi-hdmi-receptacle.svg"
+        sourceSize: Qt.size(Math.ceil(width * 2),Math.ceil(height * 2))
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "Weather Station HDMI output (physical fit only, no signal)"
+    }
+
     implicitWidth: menuOpen ? frameWidth + socketLeftGutter + rcaRightGutter : 0
 
     implicitHeight: menuOpen ? frameHeight : 0

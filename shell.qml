@@ -2349,6 +2349,23 @@ PanelWindow {
                 cordsVisible: shellRoot.cordsVisible
             }
         }
+        readonly property var weatherHdmiPort: modulePort(weatherStationWindow.hdmiPatchPort,
+            shellRoot.screen,shellRoot.widgetLauncherFace(weatherButton,shellRoot,false))
+        Binding {
+            target: externalUsbCLeads.deck
+            property: "externalHdmiPorts"
+            when: !!target
+            value: externalUsbCLeads.weatherHdmiPort ? [externalUsbCLeads.weatherHdmiPort] : []
+        }
+        MediaDeckHdmiLead {
+            cordId: "factory-weather:hdmi-out"
+            initialSocket: "weather:hdmi-out"
+            sourceScreen: externalUsbCLeads.supportsScreen(externalUsbCLeads.weatherHdmiPort)
+                ? externalUsbCLeads.deck.screen : null
+            registry: sourceScreen ? externalUsbCLeads.deck.digitalCordRegistry : null
+            hardwareScale: externalUsbCLeads.deck?.baseJackScale ?? .8
+            cordsVisible: shellRoot.cordsVisible
+        }
         // Fixed delegates keyed by ID: toggling a host never duplicates or recreates its lead.
         Variants {
             model: ["camera:usb-c","shelf:usb-c","app-control:usb-c","cpu-plus:usb-c",

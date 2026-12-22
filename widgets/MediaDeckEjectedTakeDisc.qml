@@ -114,7 +114,13 @@ PanelWindow {
         disc=receipt;
         token.width=d;
         token.x=plan.rect.x;
-        token.y=plan.baseY-Math.min(10,d*.12);
+        // Voice-O-Graph is a broad, top-loaded blank. A regular PX-7
+        // disc starts behind the case and only paints below the mouth
+        // once it crosses the lip.
+        const fromSocket=exitPoint.y>0 && plan.rect.y>=exitPoint.y
+            && !["voice-o-graph","voice-o-graph-opus"].includes(receipt.kind);
+        downwardMouthY=fromSocket ? exitPoint.y : 0;
+        token.y=fromSocket ? exitPoint.y-d : plan.baseY-Math.min(10,d*.12);
         discFall.from=token.y;
         discFall.to=plan.rect.y;
         discFall.start();

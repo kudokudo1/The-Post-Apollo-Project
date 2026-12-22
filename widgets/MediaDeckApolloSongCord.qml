@@ -73,18 +73,19 @@ PanelWindow {
         property string boundHead: ""
     }
     // Render budget in screen pixels survives ordinary unlatching and drop.
-    // Layout files still own coordinates; covered/unknown mouths are never
-    // mistaken for either end's physical length or a real grab anchor.
+    // Layout files own coordinates. A witnessed covered mouth can bound
+    // visible cable reach, but does not grant fitting or socket authority.
     property real retainedLeadLength: 0
-    // Shift+drag explicitly pays out an ordinary lead. Captive leads opt out.
+    // A deliberate pull beyond the material budget pays out an ordinary lead.
+    // Captive leads opt out. The reference is fixed at pickup.
     property bool allowManualPayout: true
     property int freeSlackSide: 0
     onRetainedLeadLengthChanged: if (!retainedLeadLength) freeSlackSide = 0
     // Default stock is established once from the unheld cable. Merely
     // grabbing, towing, or plugging either end does not change its size.
     property real defaultLeadLength: 0
-    readonly property real shownLeadLength: a.paintHead && b.paintHead
-        ? captured?.manualPayoutLength || retainedLeadLength || defaultLeadLength || captured?.preGrabPaintLength || 0 : 0
+    readonly property real shownLeadLength: captured?.manualPayoutLength
+        || retainedLeadLength || defaultLeadLength || captured?.preGrabPaintLength || 0
     function traceHeadAt(socket) {
         if (!cordsVisible || !route || captured || !a.hasClaim || !b.hasClaim || !socket) return "";
         if (a.socketKey === socket && b.socketKey !== socket) return a.headId;
@@ -345,10 +346,10 @@ PanelWindow {
         && a.closedLauncherOwner === b.closedLauncherOwner
     // The render commit is disposable; it never grants capture or a socket.
     function paintLayLength(first, second) {
-        const fixedA = !!a.fitted && a.paintHead;
-        const fixedB = !!b.fitted && b.paintHead;
+        const fixedA = a.hasClaim && !a.pulled && known(first);
+        const fixedB = b.hasClaim && !b.pulled && known(second);
         const lay = Cord.visibleLeadLength(first?.point, second?.point, shownLeadLength,
-            fixedA !== fixedB, a.paintHead && b.paintHead, lead.scaleFactor);
+            fixedA !== fixedB, known(first) && known(second), lead.scaleFactor);
         return inlineSwitchEnabled && a.paintHead && b.paintHead
             ? Math.max(Cord.inlineBerthLength,lay) : lay;
     }
@@ -362,16 +363,9 @@ PanelWindow {
     readonly property string paintPoseKey: routeKey(a.cordEnd,b.cordEnd,Math.min(a.tension,b.tension))
     property var presentedFrame: null
     onPaintPoseKeyChanged: Qt.callLater(rebuildPaintRoute)
-    function paintDrape(aEnd,bEnd,tension,continuousLay) {
-        const length = paintLayLength(aEnd,bEnd);
-        const r = Cord.drape(Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
-            Cord.cordTension(aEnd.point,bEnd.point,tension)), length,
-            outputWidth, outputHeight, continuousLay ? freeSlackSide : 0);
-        if (!continuousLay) return r;
-        const spread = Cord.spreadElbow(r,length,outputWidth,outputHeight);
-        const rounded = Cord.roundMiddleCrest(Cord.softenMiddleJoin(spread,length),
-                                             outputWidth,outputHeight);
-        return Cord.layMiddleInflection(rounded,length,outputWidth,outputHeight);
+    function paintDrape(aEnd,bEnd,tension) {
+        return Cord.sharedLay(aEnd,bEnd,tension,paintLayLength(aEnd,bEnd),
+            outputWidth,outputHeight,freeSlackSide);
     }
     function rebuildPaintRoute() {
         // Sample each art frame once, and build the rope from those same
@@ -380,13 +374,11 @@ PanelWindow {
         const aEnd = a.endForFrame(first), bEnd = b.endForFrame(second);
         const tension = Math.min(a.tension,b.tension);
         const key = routeKey(aEnd,bEnd,tension);
-        // A cord keeps its lay as long as both plug ends are painted, even
-        // while the seated mate anchors a pull or as the loose plug reseats.
-        // Covered ends still use their independent chassis retreat geometry.
-        const continuousLay = a.paintHead && b.paintHead;
+        // Use the same lay for visible plugs and witnessed case retreats.
+        // An invisible head changes its endpoint, not the curve solver.
         const path = !key ? null : key === presentedFrame?.key ? presentedFrame.route
-            : paintDrape(aEnd,bEnd,tension,continuousLay);
-        if (!continuousLay) freeSlackSide = 0;
+            : paintDrape(aEnd,bEnd,tension);
+        if (!key) freeSlackSide = 0;
         else if (path?.slackSide) freeSlackSide = path.slackSide;
         presentedFrame = {key, first, second, route: path};
     }
@@ -785,8 +777,8 @@ PanelWindow {
         Keys.onSpacePressed: if (pickerAvailable && enabled) lead.pickFirstOutput()
         Accessible.name: (isFirst ? lead.firstAccessibilityLabel : lead.secondAccessibilityLabel)
             || lead.endpointLabel + " " + (isFirst ? "one" : "two")
-        Accessible.description: lead.allowManualPayout && mate.hasClaim && !!mate.fitted
-            ? "Hold Shift while dragging to extend this cable." : ""
+        Accessible.description: lead.allowManualPayout && mate.hasClaim && lead.known(mate.cordEnd)
+            ? "Pull beyond the available slack to extend this cable." : ""
         property point grabNeckOffset
         property var lastRawHand: null
         readonly property var mate: isFirst ? b : a
@@ -842,8 +834,9 @@ PanelWindow {
             evidenceAtPickup = lead.pickupEvidence?.(headId) ?? null;
             // Sample the two paint witnesses before the hand owns their poses.
             const junction = presentedHeadFrame.junction;
-            const farJunction = mate.presentedHeadFrame.junction;
-            const both = paintHead && mate.paintHead;
+            const farEnd = mate.cordEnd;
+            const farJunction = mate.paintHead ? mate.presentedHeadFrame.junction : farEnd?.point;
+            const both = paintHead && lead.known({point:farJunction});
             const unheldStock = both ? Cord.routeLength(lead.route) : 0;
             if (!grip.begin({key:headId, screen:lead.sourceScreen, origin:pullOrigin,
                     tip:restSeat, angle:drawAngle}, steering)) return;
@@ -854,8 +847,7 @@ PanelWindow {
             lastProbe = null;
             lastHand = null;
             sweptContact = false;
-            manualPayout = lead.allowManualPayout && (pullModifiers & Qt.ShiftModifier) !== 0
-                && mate.hasClaim && !!mate.fitted && mate.paintHead;
+            manualPayout = lead.allowManualPayout && mate.hasClaim && lead.known(farEnd);
             manualPayoutLength = 0;
             preGrabPaintLength = unheldStock;
             const existingStock = lead.retainedLeadLength || lead.defaultLeadLength;
@@ -872,10 +864,11 @@ PanelWindow {
             lead.cableHeadMoved(headId, evidenceAtPickup);
             const rawHand = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);
             let point = Qt.point(rawHand.x+grabNeckOffset.x, rawHand.y+grabNeckOffset.y);
-            const anchored = dragLeadLength > .1 && mate.hasClaim && !!mate.fitted && mate.paintHead;
+            const remoteEnd = mate.cordEnd;
+            const anchored = dragLeadLength > .1 && mate.hasClaim && lead.known(remoteEnd);
             const inOutput = pointerOnOutput(rawHand);
             if (anchored) {
-                const fixed = mate.seatedPaintFrame.junction;
+                const fixed = mate.fitted && mate.paintHead ? mate.seatedPaintFrame.junction : remoteEnd.point;
                 if (manualPayout && inOutput) {
                     const distance = Math.hypot(fixed.x-point.x,fixed.y-point.y);
                     dragLeadLength = Cord.manualPayoutReach(dragInitialReach,dragLeadLength,distance,
@@ -899,8 +892,9 @@ PanelWindow {
             if (magnet && anchored) {
                 const axis = steering.normal(socketAngle(magnet));
                 const neck = reliefJoin + Math.max(0, (magnet.previewOutset ?? 0)-lead.seatedArtInset)*lead.scaleFactor;
-                const reach = Math.hypot(magnet.seat.x+axis.x*neck-mate.tail.x,
-                    magnet.seat.y+axis.y*neck-mate.tail.y);
+                const fixed = mate.fitted && mate.paintHead ? mate.seatedPaintFrame.junction : remoteEnd.point;
+                const reach = Math.hypot(magnet.seat.x+axis.x*neck-fixed.x,
+                    magnet.seat.y+axis.y*neck-fixed.y);
                 if (reach > dragLeadLength + 1) magnet = null;
             }
             const candidate = magnet ? {id:magnet.key, angle:socketAngle(magnet)} : null;

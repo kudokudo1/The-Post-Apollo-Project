@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import "../components"
 import "MediaDeckCordGeometry.js" as Cord
 import "MediaDeckCordOutputProjection.js" as OutputProjection
+import "MediaDeckCordNativeFrame.js" as NativeFrame
 
 // One owner per cable: both endpoints, their active capture, registry
 // custody, remembered real contact, parked pose, and common rendering.
@@ -266,6 +267,33 @@ PanelWindow {
     }
     required property real hardwareScale
     readonly property real scaleFactor: Math.max(minimumScale, hardwareScale)
+    function ownsOpticalSocketForPaint() {
+        return [a,b].some(end=>end.hasClaim && /^optical:/.test(end.socketKey));
+    }
+    // This prepares one exact complete lead for a compositor proposal.
+    // Do not mutate claims, paint timers, the current buffer or the native body.
+    function prepareOpticalEthernetFrame(proposal) {
+        const job=NativeFrame.request(sourceScreen,proposal);
+        if (!job || layoutConnector !== "ethernet" || !cordsVisible || captured
+                || desktopParked || layoutMotionActive() || portPolicy?.busy()) return null;
+        const movingFirst=a.socketKey === "optical:ethernet";
+        const own=movingFirst ? a : b, mate=movingFirst ? b : a;
+        if (own.socketKey !== "optical:ethernet" || !own.hasClaim || !own.fitted || !own.paintHead
+                || !mate.hasClaim || !mate.fitted || !mate.paintHead || mate.nativeSeat?.host?.nativeFrameOwner
+                || /^optical:/.test(mate.socketKey) || !own.nativeSeat) return null;
+        // The proposal must originate at the currently measured body, not
+        // inferred from cursor displacement or a queued route repaint.
+        const owner=own.nativeSeat.host?.nativeFrameOwner;
+        const body=owner?.body;
+        if (!body || body.output!==job.output || !owner.hasExactOriginOn(sourceScreen)
+                || body.x-owner.leftBand-sourceScreen.x!==job.from.x
+                || body.y-owner.faceTop-sourceScreen.y!==job.from.y
+                || owner.implicitWidth!==job.from.width || owner.implicitHeight!==job.from.height) return null;
+        const first=a.livePaintHeadFrame, second=b.livePaintHeadFrame;
+        const frame=NativeFrame.compose(job,first,second,movingFirst,shownLeadLength,freeSlackSide);
+        return frame ? Object.assign(frame,{cordId,firstId,secondId,
+            firstSocket:a.socketKey,secondSocket:b.socketKey}) : null;
+    }
     function releaseKnownSeat(head, socket) {
         const plug = head === firstId ? a : head === secondId ? b : null;
         if (!plug || captured || plug.socketKey !== socket || !plug.hasClaim) return false;

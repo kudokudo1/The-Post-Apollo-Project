@@ -156,20 +156,19 @@ Item {
             }
         }
     }
-    MouseArea {
-        objectName: "mediaDeckCartridgeGestureTarget"
-        x: mouth.hitLeft
-        width: mouth.hitWidth
-        height: mouth.hitHeight
-        enabled: !!mouth.actionReceipt && (mouth.insertEnabled || mouth.ejectEnabled || mouth.cycleEnabled)
-        acceptedButtons: (mouth.insertEnabled ? mouth.insertButton : Qt.NoButton)
-            | (mouth.ejectEnabled ? Qt.RightButton : Qt.NoButton)
-            | (mouth.cycleEnabled ? Qt.LeftButton : Qt.NoButton)
+    component SlotActionArea: MouseArea {
+        property bool ejectOnly: false
+        enabled: !!mouth.actionReceipt && (allowed.feed || allowed.eject || allowed.cycle)
+        acceptedButtons: (allowed.feed ? mouth.insertButton : Qt.NoButton)
+            | (allowed.eject ? Qt.RightButton : Qt.NoButton)
+            | (allowed.cycle ? Qt.LeftButton : Qt.NoButton)
         readonly property var buttons: ({feed:mouth.insertButton,eject:Qt.RightButton,cycle:Qt.LeftButton})
-        readonly property var allowed: ({feed:mouth.insertEnabled,eject:mouth.ejectEnabled,cycle:mouth.cycleEnabled})
+        readonly property var allowed: ({feed:!ejectOnly && mouth.insertEnabled,
+            eject:mouth.ejectEnabled,cycle:!ejectOnly && mouth.cycleEnabled})
         property var heldAction: null
         property bool moved: false
         Accessible.role: Accessible.Button
+        Accessible.ignored: ejectOnly
         Accessible.name: mouth.actionLabel
         Accessible.onPressAction: {
             if (mouth.actionReceipt && enabled)
@@ -192,5 +191,20 @@ Item {
                 mouth.actionRequested(pressed.receipt,mouse.button);
             }
         }
+    }
+    SlotActionArea {
+        objectName: "mediaDeckCartridgeGestureTarget"
+        x: mouth.hitLeft
+        width: mouth.hitWidth
+        height: mouth.hitHeight
+    }
+    // Eject from either the visible media or any part of the fixed rail.
+    // The wider rail does not acquire feed/cycle or any empty-slot action.
+    SlotActionArea {
+        objectName: "mediaDeckCartridgeRailEject"
+        width: mouth.width
+        height: mouth.height
+        ejectOnly: true
+        z: 1
     }
 }

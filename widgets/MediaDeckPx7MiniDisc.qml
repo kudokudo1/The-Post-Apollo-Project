@@ -3,6 +3,7 @@ import QtMultimedia
 import Quickshell
 import Quickshell.Io
 import "../components/Px7MiniDisc.js" as Disc
+import "../components/MediaDeckCartridgeGestures.js" as Cartridge
 
 Item {
     id: reader
@@ -286,6 +287,12 @@ Item {
         payloadArtwork:portableArt
         cassetteCutouts:false
         mediaNoun:"PX-7 audio cartridge"
+        mountedGestureOnly: !!reader.loaded
+        property var heldEject: null
+        property bool emptyRightPressed: false
+        readonly property var rightOnlyButton: ({eject:Qt.RightButton})
+        readonly property var rightOnlyAllowed: ({eject:!!reader.loaded && reader.ready && reader.mechanismClear
+            && !reader.recording && !reader.pending})
         mountedAccessibleName: reader.loaded ? "PX-7 cartridge. Right-click to eject."
             : "PX-7 MiniDisc slot. Left-click for a real blank MiniDisc, right-click to import compatible cartridge audio."
         onPoseDragged: {
@@ -296,13 +303,22 @@ Item {
         mountedGrip: {
             if (!reader.ready || !reader.mechanismClear) return Qt.rect(0,0,0,0);
             const mouth=reader.portOnOutput;
-            if (reader.loaded) return Qt.rect(mouth.x+(mouth.width-reader.loaded.width)/2,
-                mouth.y,reader.loaded.width,reader.depthVisible);
+            if (reader.loaded) return Qt.rect(mouth.x,mouth.y-8,mouth.width,8+reader.depthVisible);
             return reader.occupied ? Qt.rect(0,0,0,0) : Qt.rect(mouth.x,mouth.y-8,mouth.width,8);
         }
+        onMountedPressed: (p,button) => {
+            heldEject=Cartridge.press(reader.loaded,button,p.x,p.y,rightOnlyButton,rightOnlyAllowed);
+            emptyRightPressed=button===Qt.RightButton && !reader.loaded && !reader.occupied;
+        }
+        onMountedCanceled: { heldEject=null; emptyRightPressed=false; }
         onMountedReleased: (p,button) => {
-            if (button===Qt.RightButton) reader.mouthClick();
-            else if (button===Qt.LeftButton && !reader.hasCart) reader.issueBlank();
+            const exact=heldEject, empty=emptyRightPressed;
+            heldEject=null; emptyRightPressed=false;
+            if (button===Qt.RightButton) {
+                if (Cartridge.release(exact,reader.loaded,button,rightOnlyButton,rightOnlyAllowed,
+                        Cartridge.exceedsDrag(exact,p.x,p.y))) reader.eject();
+                else if (empty && !reader.loaded && !reader.occupied) reader.mouthClick();
+            } else if (button===Qt.LeftButton && !reader.hasCart) reader.issueBlank();
         }
     }
     // Peg/mouth hardware stays with PX-7; the seated cartridge has only its tail visible.

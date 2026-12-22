@@ -92,8 +92,8 @@ assert.match(q,/\bItem\s*\{\s*id: pad/,"the chassis shows through between indivi
 assert.match(q,/component Cap:\s*ActionButton/,"share the M badge's molded button");
 assert.match(q,/height: width\s+scale: footprint \/ width/,"each painted and interactive key stays square");
 assert.match(q,/legend: cell\.modelData === "" \? "T" : cell\.modelData === "0" \? "O"/);
-assert.match(q,/available: legend !== "T"/);
-assert.match(q,/onTriggered: pad\.input\(cell\.modelData\)/,"the O-shaped key still sends numeric zero");
+assert.match(q,/available: true \/\/ T is a physical key/);
+assert.match(q,/onTriggered: if \(cell\.modelData !== ""\) pad\.input\(cell\.modelData\)/,"the O-shaped key still sends numeric zero");
 console.log("PASS no surrounding pad, shared separate square caps, T–O–C legends without new transport");
 
 assert.match(q,/Colors\.forestPlastic\("post-apollo-black"\)/);
@@ -103,5 +103,19 @@ for (const [state,color] of [["idle","cyan"],["hover","yellow"],["pressed","mage
     assert.match(q,new RegExp(`${state}ForegroundColor: Colors\\.${color}`));
 assert.doesNotMatch(q,/Colors\.orange|capAmber/);
 assert.match(q,/contentGlowEnabled: true/,"illuminate the legend");
-assert.match(q,/objectName: "opticalKeyUnderglow"[\s\S]*?keyCap\.plasticFaceTop \+ keyCap\.artworkFaceHeight[\s\S]*?visible: keyCap\.available[\s\S]*?keyCap\.contentGlowColor/,"the same state illuminates below the cap only, never unavailable T");
+assert.match(q,/objectName: "opticalKeyUnderglow"[\s\S]*?keyCap\.plasticFaceTop \+ keyCap\.artworkFaceHeight[\s\S]*?visible: keyCap\.available[\s\S]*?keyCap\.contentGlowColor/,"the same state illuminates below the cap only, including the unassigned T");
 console.log("PASS Post Apollo Black caps with reactive legends and under-cap light, no orange face");
+
+// Enter is below T with its left edge, taller and wider than a digit.
+// Use spare vertical cell room before compressing the four rows.
+assert.match(q,/Math\.min\(capWidth, \(pad\.height-16\)\/\(4\+enterRatio\)\)/);
+assert.match(q,/height: pad\.mounted \? grid\.capHeight \* grid\.enterRatio : 20/);
+assert.match(q,/x: \(grid\.capWidth-digitSize\)\/2 \+ \(enterWidth-width\)\/2/);
+for (let w=41.5;w<=89.5;w++) for(let h=62;h<=126;h++) {
+    const capW=(w-12)/3, ratio=1.2+.4*Math.max(0,Math.min(1,(h-62)/64));
+    const key=Math.min(capW,(h-16)/(4+ratio));
+    const enterW=Math.min((w-8)*.58,key*1.85+2);
+    assert.ok(4+(4+ratio)*key+8<=h-4+1e-8);
+    assert.ok(enterW>key && ratio>1);
+}
+console.log("PASS Enter follows T's left edge, is bigger, and T remains unassigned");

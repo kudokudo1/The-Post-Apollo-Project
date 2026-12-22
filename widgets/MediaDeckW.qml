@@ -14130,6 +14130,20 @@ PanelWindow {
                 }
             }
         }
+        // One narrow turned wall behind the socket bank; leave the
+        // contact faces and their existing seat points on the outside.
+        Rectangle {
+            visible: deck.opticalFixedPorts
+            x: opticalSignalMount.width-1.6
+            y: deck.opticalPortCoordinates.speaker-10
+            width: 3.0
+            height: deck.opticalPortCoordinates.red-deck.opticalPortCoordinates.speaker+20
+            radius: 1.4
+            color: Qt.darker(opticalMetal.alloy,1.16)
+            border.width: .6
+            border.color: Qt.lighter(opticalMetal.alloy,1.40)
+            z: -.1
+        }
         MediaDeckJackSocket {
             id: opticalSpeakerOut
             objectName: "mediaDeckOpticalSpeakerOut"
@@ -14212,8 +14226,10 @@ PanelWindow {
         x: carried ? nativeOwner.leftBand + nativeOwner.panelWidth
             : opticalReveal.x + opticalBoard.x + opticalBoard.width
         z: carried ? -.1 : opticalReveal.z - .1
-        y: Math.round((carried ? nativeOwner.faceTop + deck.opticalHeight / 2
-            : deck.opticalDockOpenerCenterY) - height / 2)
+        y: deck.opticalFixedPorts
+            ? (carried ? nativeOwner.faceTop : deck.opticalTop) + deck.opticalPortCoordinates.openerTop
+            : Math.round((carried ? nativeOwner.faceTop + deck.opticalHeight / 2
+                : deck.opticalDockOpenerCenterY) - height / 2)
         width: deck.opticalOpenerOutset; height: deck.opticalOpenerHeight
         visible: deck.menuOpen && deck.opticalCanOpen
         enabled: visible

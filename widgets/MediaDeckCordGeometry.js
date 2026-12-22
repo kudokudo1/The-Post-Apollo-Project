@@ -121,6 +121,16 @@ function extendUnderPull(initial, current, reach) {
     return beyond>8 ? Math.max(current,initial+beyond*smoothUnit((beyond-8)/16)) : current;
 }
 
+// A free end returning to a fixed outlet doesn't need the whole paid-out
+// length painted in the small space between its neck and the socket. Keep
+// the stored budget untouched; this is only the one-fixed-end visual lay.
+function returnLayLength(a, b, available) {
+    if (!(available > 0) || !a || !b) return available;
+    const reach = Math.hypot(b.x-a.x,b.y-a.y);
+    if (!Number.isFinite(reach) || reach >= available) return available;
+    return Math.min(available, reach + Math.max(3, reach * .25));
+}
+
 // Re-drape the same slack between the unmodified outlets. Preserve both
 // initial tangent handles and use a shared tangent at the shifted midpoint.
 function drape(route, length, width, height, preferredSide = 0) {

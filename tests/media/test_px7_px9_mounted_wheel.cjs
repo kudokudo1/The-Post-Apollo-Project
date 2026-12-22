@@ -17,11 +17,15 @@ const dvd=Object.freeze({identity:"dvd1"}), source={}, screen={};
 const player={position:2400,duration:12000};
 const tinyVideo={media:dvd,scrubTicket:"dvd-ticket"};
 const exact={receipt:dvd,output:screen};
+const DiscWheel=vm.runInNewContext(read("widgets/MediaDeckLooseDiscWheel.js").replace(".pragma library","")
+    +"\n({delta,mountedAngle,turnMounted})");
 const c={physicalTop:wav,faceOpen:true,replayPaused:true,playing:false,openedWaveIdentity:wav.identity,
     playbackTake:wav.ref,physicalWav:wav.ref,canSeekKey:true,take:wav.ref,player,scrubTicket:"dvd-ticket",
     opticalLiftSurface:source,screen,opticalMountedReceipt:dvd,tinyVideo,opticalEjectStage:null,
+    opticalDiscPickup:{landing:false},px7TopHover:null,px7TopLanding:null,px7TapeRackView:false,DiscWheel,mountedDiscWheelRevision:0,
     opticalSpindle:{scrubTicket:"dvd-ticket",scrubDuration:12000,scrubPosition:4000}};
-vm.runInNewContext(fn(transport,"    function seekByKey(","    function skipTarget(")
+vm.runInNewContext(fn(deck,"    function mountedHandAngle(","    readonly property alias opticalSpindleSeat:")
+    +fn(transport,"    function seekByKey(","    function skipTarget(")
     +fn(deck,"    function mountedWheelStep(","    function opticalMountedScrubCutout(")
     +fn(video,"    function seekOwnedDvd(","    readonly property bool starting:"),c);
 tinyVideo.seekOwnedDvd=c.seekOwnedDvd;
@@ -45,20 +49,41 @@ assert.equal(c.wheelMountedDvd(source,{receipt:{...dvd},output:screen},wheel),fa
 c.opticalEjectStage={};
 assert.equal(c.wheelMountedDvd(source,exact,wheel),false);
 c.opticalEjectStage=null;
+assert.equal(DiscWheel.mountedAngle(dvd),20);
 c.opticalSpindle.scrubTicket="superseded";
-assert.equal(c.wheelMountedDvd(source,exact,wheel),false);
+assert.equal(c.wheelMountedDvd(source,exact,wheel),true);
+assert.equal(player.position,6500); // a stale seek still refuses; the actual face may turn
+assert.equal(DiscWheel.mountedAngle(dvd),40);
+assert.equal(c.wheelMountedDvd(source,exact,{...wheel,buttons:1}),false);
+assert.equal(DiscWheel.mountedAngle(dvd),40);
+const blank=Object.freeze({kind:"mini-cdr",diameter:100});
+let seeks=0;
+const menu={glassSettled:true,lidRaised:false,takePort:{seekMountedTakeByWheel:()=>{seeks++;return true;}}};
+c.px7TopMenu=menu;c.px7TopSeat=wav;
+assert.equal(c.wheelSeatedPx7(menu,wav,wheel),true);
+assert.equal(DiscWheel.mountedAngle(wav),20);assert.equal(seeks,1);
+assert.equal(c.wheelSeatedPx7(menu,{...wav},wheel),false);
+c.px7TopSeat=blank;
+assert.equal(c.wheelSeatedPx7(menu,blank,wheel),true);
+assert.equal(DiscWheel.mountedAngle(blank),20);assert.equal(seeks,1);
+menu.lidRaised=true;c.px7TopSeat=wav;
+assert.equal(c.wheelSeatedPx7(menu,wav,wheel),true);assert.equal(seeks,1);
+const top={mounted:{receipt:wav}};
+c.px7TopReady=true;c.px7TopLiftSurface=top;
+assert.equal(c.wheelMountedPx7(top,{receipt:wav},wheel),false);
+assert.equal(c.wheelMountedPx7(top,top.mounted,wheel),true);
 const dome=fn(deck,"                    id: domeTrackball","                // Keep the same short-middle gesture");
 const handler=fn(dome,"                    onWheel: wheel => {","\n                }")
     .replace(/^\s*onWheel:/,"");
-let rolls=0, seeks=0;
-const scope={width:120,deck:{px7TopSeat:wav,px7TapeRackView:false,mountedWheelStep:()=>2500},
+let rolls=0, turns=0;
+const scope={width:120,deck:{px7TopSeat:wav,wheelSeatedPx7:()=>{turns++;return true;}},
     takeMenu:{discCenterY:60,lidRaised:false,glassSettled:true,wheelSurface:()=>rolls++,
-        takePort:{seekMountedTakeByWheel:()=>{seeks++;return true;}}}};
+        takePort:{}}};
 const gesture=vm.runInNewContext(handler,scope);
-gesture(wheel);assert.deepEqual([seeks,rolls,wheel.accepted],[1,0,true]);
-gesture({...wheel,x:118});assert.deepEqual([seeks,rolls],[1,1]);
-scope.deck.px7TopSeat=null; gesture(wheel); assert.deepEqual([seeks,rolls],[1,2]);
-scope.deck.px7TopSeat={kind:"mini-cdr",diameter:100};gesture(wheel);assert.deepEqual([seeks,rolls],[1,3]);
+gesture(wheel);assert.deepEqual([turns,rolls,wheel.accepted],[1,0,true]);
+gesture({...wheel,x:118});assert.deepEqual([turns,rolls],[1,1]);
+scope.deck.px7TopSeat=null; gesture(wheel); assert.deepEqual([turns,rolls],[1,2]);
+scope.deck.px7TopSeat={kind:"mini-cdr",diameter:100};gesture(wheel);assert.deepEqual([turns,rolls],[2,2]);
 assert.match(lifted,/layer\.mountedWheel\(exact,event\) === true/);
 assert.match(deck,/mountedWheel: opticalLiftOwner \?/);
-console.log("Exact seated DVD/WAV wheel steps, stale/blank refusal and untouched browse fall-through passed");
+console.log("Exact upper disc rotation, existing DVD/WAV seek, blank passive turn and browse fall-through passed");

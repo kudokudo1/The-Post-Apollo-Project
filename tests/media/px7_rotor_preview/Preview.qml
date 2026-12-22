@@ -31,38 +31,62 @@ Rectangle {
                 c.closePath();
             }
             function marker(x,y,z,ink,small) {
-                const p=Geometry.point(q,x*r,y*r,z*r);
-                c.beginPath(); c.arc(p.x,p.y,r*small,0,Math.PI*2); c.fillStyle=ink; c.fill();
+                c.beginPath();
+                for(let i=0;i<=24;i++){
+                    const t=i/24*Math.PI*2;
+                    const p=Geometry.point(q,r*(x+small*Math.cos(t)),r*(y+small*Math.sin(t)),r*z);
+                    if(i===0)c.moveTo(p.x,p.y);else c.lineTo(p.x,p.y);
+                }
+                c.closePath(); c.fillStyle=ink; c.fill();
             }
             function plate(z,size,ink,stroke) {
                 members.push({depth:Geometry.point(q,0,0,z).z,draw:()=>{
                     contour(z,size,z<0); c.fillStyle=ink; c.fill(); c.strokeStyle=stroke; c.stroke();
                 }});
             }
-            // Exposed rotor thickness stays visible edge-on. The socket
-            // behind and outside this band never moves with the rotor.
-            for(let i=0;i<48;i++){
-                const a=i/48*2*Math.PI,b=(i+1)/48*2*Math.PI;
-                const pts=[[a,-.27],[b,-.27],[b,.27],[a,.27]]
-                  .map(t=>Geometry.point(q,r*.86*Math.cos(t[0]),r*.86*Math.sin(t[0]),r*t[1]));
-                const depth=pts.reduce((v,p)=>v+p.z,0)/4;
-                members.push({depth,draw:()=>{
-                    c.beginPath(); c.moveTo(pts[0].x,pts[0].y);
-                    for(const p of pts)c.lineTo(p.x,p.y);
-                    c.closePath(); c.fillStyle=i%3?"#494253":"#71647d";c.fill();
-                }});
+            // Real curved shell. The data faces sit deeper and smaller
+            // inside it: this rim is not a stack of projected screen planes.
+            const shell=.94, rows=24, columns=48;
+            function skinAt(lat,lon) {
+                const v=Geometry.skin(lat,lon);
+                return Geometry.point(q,v.x*shell*r,v.y*shell*r,v.z*shell*r);
+            }
+            for(let j=0;j<rows;j++){
+                const l0=(j/rows-.5)*Math.PI, l1=((j+1)/rows-.5)*Math.PI;
+                const lat=(l0+l1)/2;
+                for(let i=0;i<columns;i++){
+                    const a=i/columns*2*Math.PI,b=(i+1)/columns*2*Math.PI;
+                    const v=Geometry.skin(lat,(a+b)/2);
+                    const n=Geometry.point(q,v.x,v.y,v.z);
+                    if(n.z<=0)continue; // the socket conceals the far skin
+                    const pts=[skinAt(l0,a),skinAt(l0,b),skinAt(l1,b),skinAt(l1,a)];
+                    const depth=pts.reduce((sum,p)=>sum+p.z,0)/4/r;
+                    const rim=Math.abs(v.z)<.20;
+                    const light=Math.max(0,-.23*n.x-.58*n.y+.72*n.z);
+                    const shine=Math.pow(light,6);
+                    const faceInk=rim
+                        ? Qt.rgba(.19+.23*light,.15+.22*light,.24+.24*light,1)
+                        : v.z>0 ? Qt.rgba(.26+.10*light,.55+.20*light,.65+.20*light,.14+.32*shine)
+                            : Qt.rgba(.46+.18*light,.27+.14*light,.40+.17*light,.13+.25*shine);
+                    members.push({depth,draw:()=>{
+                        c.beginPath(); c.moveTo(pts[0].x,pts[0].y);
+                        for(const p of pts)c.lineTo(p.x,p.y);
+                        c.closePath();
+                        c.fillStyle=faceInk; c.fill();
+                        c.lineWidth=.55; c.strokeStyle=faceInk; c.stroke();
+                    }});
+                }
             }
             if(Geometry.face(q,1).visible){
-                plate(.27,.86,"#21192e","#725b7d");
+                plate(.27,.77,"#21192e","#725b7d");
                 plate(.32,.65,"#51465e","#b29cb9");
                 members.push({depth:Geometry.point(q,0,0,.36).z,draw:()=>{
                     marker(0,0,.42,"#d7c4d4",.074);
                     marker(-.27,-.25,.36,"#edcc8a",.033);
                 }});
-                plate(.40,.82,"#32adcc28","#69c9e3");
             }
             if(Geometry.face(q,-1).visible){
-                plate(-.27,.86,"#34243f","#af78a8");
+                plate(-.27,.77,"#34243f","#af78a8");
                 members.push({depth:Geometry.point(q,0,0,-.36).z,draw:()=>{
                     for(const x of [-.24,.24]) marker(x,-.10,-.36,"#e7adca",.11);
                     marker(0,.22,-.40,"#aa90b0",.058);

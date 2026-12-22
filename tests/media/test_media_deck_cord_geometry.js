@@ -320,3 +320,29 @@ test("a coaxially reversed cardinal neck turns beside its own plug", () => {
         }
     }
 });
+
+test("one fixed lead takes up visual slack during a backward side or bottom pull", () => {
+    const a=p(720,860), available=400;
+    for (const fixed of [p(0,1),p(1,0)]) {
+        let prior=null, side=1;
+        for (let y=700;y<=970;y++) {
+            const b=p(740,y), free=p(0,-1);
+            const painted=context.returnLayLength(a,b,available);
+            let route=context.drape(solve(a,fixed,b,free,context.cordTension(a,b,0)),painted,1366,980,side);
+            route=context.roundMiddleCrest(context.softenMiddleJoin(
+                context.spreadElbow(route,painted,1366,980),painted),1366,980);
+            near(route.a,a); near(route.b,b);
+            near(normalize(minus(route.c0,a)),fixed);
+            near(normalize(minus(route.c3,b)),free);
+            if (prior) near(route.mid,prior.mid,2);
+            side=route.slackSide||side;
+            prior=route;
+        }
+    }
+    assert.ok(context.returnLayLength(a,p(740,841),available)<35);
+    assert.equal(context.returnLayLength(a,p(1120,860),available),available);
+    const source=fs.readFileSync(path.join(__dirname,"../../widgets/MediaDeckApolloSongCord.qml"),"utf8");
+    assert.match(source,/fixedA !== fixedB && a.paintHead && b.paintHead/);
+    assert.match(source,/\? Cord.returnLayLength\(first\?\.point, second\?\.point, shownLeadLength\) : shownLeadLength/);
+    assert.match(source,/if \(commitDrop && dragLeadLength > .1\) lead.retainedLeadLength = dragLeadLength/);
+});

@@ -327,23 +327,30 @@ PanelWindow {
     readonly property bool insideOneLauncher: !captured && !!a.closedLauncherOwner
         && a.closedLauncherOwner === b.closedLauncherOwner
     // The render commit is disposable; it never grants capture or a socket.
+    function paintLayLength(first, second) {
+        const fixedA = !!a.fitted && !a.pulled && a.paintHead;
+        const fixedB = !!b.fitted && !b.pulled && b.paintHead;
+        return fixedA !== fixedB && a.paintHead && b.paintHead
+            ? Cord.returnLayLength(first?.point, second?.point, shownLeadLength) : shownLeadLength;
+    }
     function routeKey(first, second, tension) {
         return !insideOneLauncher && first && second && paintHeads
             && (a.paintHead || b.paintHead || (known(first) && known(second)))
             ? [first.point.x,first.point.y,first.axis.x,first.axis.y,
-               second.point.x,second.point.y,second.axis.x,second.axis.y,tension,shownLeadLength].join("|")
+               second.point.x,second.point.y,second.axis.x,second.axis.y,tension,paintLayLength(first,second)].join("|")
             : "";
     }
     readonly property string paintPoseKey: routeKey(a.cordEnd,b.cordEnd,Math.min(a.tension,b.tension))
     property var presentedFrame: null
     onPaintPoseKeyChanged: Qt.callLater(rebuildPaintRoute)
     function paintDrape(aEnd,bEnd,tension,continuousLay) {
+        const length = paintLayLength(aEnd,bEnd);
         const r = Cord.drape(Cord.solve(aEnd.point,aEnd.axis,bEnd.point,bEnd.axis,
-            Cord.cordTension(aEnd.point,bEnd.point,tension)), shownLeadLength,
+            Cord.cordTension(aEnd.point,bEnd.point,tension)), length,
             outputWidth, outputHeight, continuousLay ? freeSlackSide : 0);
         if (!continuousLay) return r;
-        const spread = Cord.spreadElbow(r,shownLeadLength,outputWidth,outputHeight);
-        return Cord.roundMiddleCrest(Cord.softenMiddleJoin(spread,shownLeadLength),
+        const spread = Cord.spreadElbow(r,length,outputWidth,outputHeight);
+        return Cord.roundMiddleCrest(Cord.softenMiddleJoin(spread,length),
                                      outputWidth,outputHeight);
     }
     function rebuildPaintRoute() {

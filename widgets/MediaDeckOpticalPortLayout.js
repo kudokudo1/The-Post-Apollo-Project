@@ -24,8 +24,9 @@ function fit(width, bottom, legacyTop, topLimit, outputRoom, cableClearance, ope
 function coordinates(width,height,openerHeight,usbWidth) {
     // Pitch and the shoulder envelopes at full shared connector scale.
     const pitch=26, half=12;
-    const red=height-.72*24;
-    const white=Math.round((height-openerHeight)/2)-half-casingClearance;
+    const red=height-22, white=red-2*pitch, speaker=white-pitch;
+    const openerTop=Math.floor(Math.min((height-openerHeight)/2,
+        speaker-half-casingClearance-openerHeight));
     return { usbCenter:throatSide-casingClearance-usbWidth/2,
-        lineCenter:width+3, red, yellow:red-pitch, white, speaker:white-pitch };
+        lineCenter:width+3, red, yellow:red-pitch, white, speaker, openerTop };
 }

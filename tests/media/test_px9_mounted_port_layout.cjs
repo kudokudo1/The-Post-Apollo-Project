@@ -9,13 +9,15 @@ const model=vm.runInNewContext(js.replace(/^\.pragma library/,"")+"\n({fit,coord
 function envelopes(w,h,openerHeight,scale) {
     const usbWidth=Math.max(15,33*scale), halfPlug=30*scale/2;
     const cut=model.coordinates(w,h,openerHeight,usbWidth);
-    const opener=[Math.round((h-openerHeight)/2),Math.round((h-openerHeight)/2)+openerHeight];
+    const opener=[cut.openerTop,cut.openerTop+openerHeight];
     const head=(c)=>[c-halfPlug,c+halfPlug];
     const [red,yellow,white,speaker]=[cut.red,cut.yellow,cut.white,cut.speaker].map(head);
     assert.ok(red[1]<=h-2);
     assert.ok(red[0]-yellow[1]>=2-1e-8);
-    assert.ok(yellow[0]-opener[1]>=2-1e-8);
-    assert.ok(opener[0]-white[1]>=2-1e-8);
+    assert.ok(yellow[0]-white[1]>=2-1e-8);
+    assert.ok(speaker[0]-opener[1]>=2-1e-8);
+    assert.ok(opener[0]>=10);
+    assert.ok(h-cut.red>17.28);
     assert.ok(white[0]-speaker[1]>=2-1e-8);
     assert.ok(speaker[0]>=10);
     // Full W-20 swept media lane, even for exact disc and sideways tape
@@ -31,6 +33,8 @@ for(const [w,h] of [[148,168],[289,260],[289,417]]) {
     assert.equal(fit.height,h);
     assert.equal(fit.top,46);
 }
+assert.equal(model.coordinates(148,168,42,26.4).openerTop,12);
+assert.equal(model.coordinates(289,260,42,26.4).openerTop,104);
 assert.equal(model.fit(148,213,53,46,218,46,42),null); // no safe vertical expansion
 assert.equal(model.fit(148,214,70,46,200,46,42),null); // old 6px dock is too narrow
 assert.equal(model.fit(148,214,70,46,218,46,42)?.height,168);

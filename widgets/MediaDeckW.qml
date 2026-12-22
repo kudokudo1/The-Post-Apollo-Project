@@ -13741,21 +13741,24 @@ PanelWindow {
         height: bottomMounted ? opener.width : opener.height
         x: opener.capInset ? Math.min(travelInset, overhang) : 0
         radius: 3
-        color: powerCloseStyle ? (openInk ? Colors.black : "#8e3038")
+        // Use the same semantic red blend as ActionButton mediaBackCapFill.
+        // Keep the separate top-tab material gradient and mechanical behavior.
+        readonly property color powerCloseBase: Qt.tint(deck.housingMaterial.base, Qt.alpha(Colors.red, .89))
+        color: powerCloseStyle ? (openInk ? Colors.black : powerCloseBase)
             : openInk ? deck.heldOpenerYellow(deck.recorderPlatterMid, .88) : deck.recorderPlatterMid
         border.color: powerCloseStyle && (openInk || hoverAccent) ? Qt.alpha(Colors.red, .68)
             : openInk ? Qt.tint(deck.sideKeyMoldedRim, Qt.alpha(Colors.magenta, .78)) : deck.sideKeyMoldedRim
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: cap.powerCloseStyle ? (cap.openInk ? Colors.black : "#a74149")
+                color: cap.powerCloseStyle ? (cap.openInk ? Colors.black : Qt.lighter(cap.powerCloseBase, 1.15))
                     : cap.openInk ? deck.heldOpenerYellow(deck.recorderPlatterLight, .85)
                                    : deck.recorderPlatterLight
             }
             GradientStop { position: .55; color: cap.color }
             GradientStop {
                 position: 1
-                color: cap.powerCloseStyle ? (cap.openInk ? Colors.black : "#642128")
+                color: cap.powerCloseStyle ? (cap.openInk ? Colors.black : Qt.darker(cap.powerCloseBase, 1.35))
                     : cap.openInk ? deck.heldOpenerYellow(deck.recorderPlatterShade, .70)
                                    : deck.recorderPlatterShade
             }

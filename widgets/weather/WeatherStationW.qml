@@ -25,6 +25,7 @@ import "../../services/favorites/FavoritesExactNavigationPolicy.js" as ExactNavi
 
 PanelWindow {
     id: weatherStation
+    property var opticalCompositeReceiver: null
 
     MediaServices.WeatherRadioOwner { id: ownedWeatherRadio }
     property real usbCPatchTopReservation: 0
@@ -1424,6 +1425,7 @@ PanelWindow {
 
             StationSubjectNavigator {
                 id: subjectNavigator
+                opticalCompositeReceiver: weatherStation.opticalCompositeReceiver
                 weatherRadioOwner: ownedWeatherRadio
                 celestialSource: celestialVisualService
                 anchors.fill: parent

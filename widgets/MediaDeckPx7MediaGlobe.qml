@@ -27,6 +27,9 @@ Item {
     property Component microphoneMenu: null
     property bool microphoneMounted: false
     readonly property alias microphoneMenuItem: micMenuLoader.item
+    property Component outputMenu: null
+    property bool outputMounted: false
+    readonly property alias outputMenuItem: outputMenuLoader.item
     property color capInk: "#8ea8bb"
     readonly property var front: Orb.shelfCamera(orientation,1,apertureRadius,.265)
     readonly property var stackLayers: {
@@ -267,6 +270,19 @@ Item {
                 height: globe.apertureRadius*1.40
                 sourceComponent: globe.microphoneMenu
                 enabled: globe.microphoneMounted
+            }
+        }
+
+        ArtPlane {
+            pose: Orb.shelfCamera(Orb.outputPose(globe.orientation),1,globe.apertureRadius,.60)
+            opacity: pose.alpha * Math.max(0,Math.min(1,(pose.depth-.25)/.4))
+            Loader {
+                id: outputMenuLoader
+                anchors.centerIn: parent
+                width: globe.apertureRadius*1.19
+                height: globe.apertureRadius*1.40
+                sourceComponent: globe.outputMenu
+                enabled: globe.outputMounted
             }
         }
 

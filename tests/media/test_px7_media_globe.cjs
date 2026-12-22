@@ -3,7 +3,7 @@ const fs=require("node:fs"), vm=require("node:vm"), path=require("node:path");
 const widgets=path.resolve(__dirname,"../../widgets");
 const code=fs.readFileSync(path.join(widgets,"MediaDeckPx7OrbGeometry.js"),"utf8");
 const orb=vm.runInNewContext(code.replace(/^\.pragma library/,"")
-    +"\n({identity,reverseHome,rollMedia,mediaPlane,interpolate,point,viewFrame,viewVertex,viewPoint,shelfCamera,containsGlobePoint,skin,skinFinish,glassInkPoint,fitGlassInk,faceHome,microphonePose,nearestFace,viewTwistDelta,advanceCapTwist});");
+    +"\n({identity,reverseHome,rollMedia,mediaPlane,interpolate,point,viewFrame,viewVertex,viewPoint,shelfCamera,containsGlobePoint,skin,skinFinish,glassInkPoint,fitGlassInk,faceHome,microphonePose,outputPose,nearestFace,viewTwistDelta,advanceCapTwist});");
 const r=100,steps=180,dx=Math.PI*r/1.75/steps;
 for(const [axisX,axisY] of [[1,0],[0,1],[.6,.8]]) {
     let q=orb.identity(), prev=null;
@@ -146,3 +146,30 @@ assert.match(body,/fixedCapPhase[\s\S]*?Orb.advanceCapTwist/);
 assert.ok(Math.abs(orb.advanceCapTwist(a,b,0)-.5)<1e-9);
 const half=orb.faceHome("tape");
 assert.ok(Math.abs(orb.advanceCapTwist(half,half.map(n=>-n),.71)-.71)<1e-9);
+
+for(const face of ["disc","tape","mic","output"]) {
+    const q=orb.faceHome(face);
+    assert.equal(orb.nearestFace(q,"disc",true,true),face);
+    assert.ok(Math.abs(orb.mediaPlane(orb.outputPose(q),1,r).alpha-(face==="output"?1:0))<1e-8);
+}
+assert.match(body,/enabled: globe.outputMounted/);
+const route=deck.slice(deck.indexOf("    function chooseRecorderOutput("),deck.indexOf("    property int recorderInputPosition"));
+const open=deck.slice(deck.indexOf("    function toggleRecorderOutputPicker("),deck.indexOf("    function chooseRecorderOutput("));
+assert.doesNotMatch(open,/recorderOutputDeviceId|receiverReplayPatch\.(?:unplug|useNormalOutput)/);
+const operations=[];
+const receiverReplayPatch={slot:-1,unplugChoice:"disconnect",unplug(){operations.push("unplug");return true;},useNormalOutput(){operations.push("route");return true;}};
+const ctx={rightSidePanel:{item:{transport:{canSelectPlaybackOutput:id=>id==="choice"}}},
+    px7TopMenu:{activeOutputMenu:{enabled:false},orbOutputMode:true,orbMediaFace:"tape",targetOrbFace:face=>operations.push(face)},
+    recorderOutputPickerOpen:false,recorderOutputDeviceId:"old",receiverReplayPatch,
+    recorderApolloCord:{endpointB:{socketKey:""},releaseKnownSeat(){operations.push("release");}},
+    patchSockets:{reservations:{}}};
+const choose=vm.runInNewContext(route+"\nchooseRecorderOutput",ctx);
+assert.equal(choose("choice"),false);
+assert.equal(ctx.recorderOutputDeviceId,"old");
+assert.deepEqual(operations,[]);
+ctx.px7TopMenu.activeOutputMenu.enabled=true;
+assert.equal(choose("missing"),false);
+assert.deepEqual(operations,[]);
+assert.equal(choose("choice"),true);
+assert.equal(ctx.recorderOutputDeviceId,"choice");
+assert.deepEqual(operations,["route","tape"]);

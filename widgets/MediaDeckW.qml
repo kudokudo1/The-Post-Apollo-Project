@@ -8777,7 +8777,7 @@ PanelWindow {
         id: digitalCordBank
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
             .concat(deck.opticalCanOpen ? [deck.opticalUsbPort()] : [])
-            .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(),
+            .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(), deck.trayUsbMicInputPort(),
                      deck.hdmiPort(contextTrayHdmiBottom, "tray:hdmi", "in", 0, deck),
                      deck.hdmiPort(opticalHdmiOut, "optical:hdmi", "out", deck.opticalFixedPorts ? 180 : -90, deck)])
             .concat(deck.trayRcaPorts(), deck.opticalRcaPorts(), deck.externalRcaPorts
@@ -8851,6 +8851,16 @@ PanelWindow {
         const point = trayUsbExposed ? outputSocketPoint(contextTrayUsbC,contextTrayUsbC.width / 2,.7) : null;
         return {key:"tray:usb-c-out",kind:"usb-c",visible:!!point,
             seat:point ?? Qt.point(-1,-1),angle:180, dataRole:"tx", dataEpoch:trayUsbEpoch};
+    }
+    function trayUsbMicInputPort() {
+        const point = contextTrayUsbCMicIn.visible
+            ? outputSocketPoint(contextTrayUsbCMicIn, contextTrayUsbCMicIn.width / 2, .7) : null;
+        const visible = !!screen && !!point && point.x >= 0 && point.y >= 0
+            && point.x < screen.width && point.y < screen.height;
+        // Direction only. No data epoch, capture owner, or permission to
+        // open a microphone follows from this visual USB-C fitting.
+        return {key:"tray:usb-c-in",kind:"usb-c",visible,
+            seat:visible ? point : Qt.point(-1,-1),angle:180,dataRole:"rx"};
     }
     function trayUsbBottomPort() {
         const point = trayUsbBottomExposed
@@ -15155,6 +15165,18 @@ PanelWindow {
             && !deck.contextTrayDetached && y + deck.dragScreenTop >= 0
         deviceLabel: "Control Tray"
         useLabel: "output connector"
+    }
+
+    MediaDeckUsbCReceptacle {
+        id: contextTrayUsbCMicIn
+        objectName: "mediaDeckContextTrayUsbCMicIn"
+        parent: contextTray.parent
+        x: contextTray.x + contextTray.width - deck.contextTrayCornerCut - 1 - width
+        y: contextTrayUsbC.y
+        z: contextTray.z + .01
+        visible: contextTrayUsbC.visible && !deck.contextTrayDetachQueued
+        deviceLabel: "Control Tray"
+        useLabel: "USB-C microphone input (physical fit only)"
     }
 
     MediaDeckUsbCReceptacle {

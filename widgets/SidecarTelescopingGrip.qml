@@ -6,6 +6,7 @@ MouseArea {
     id: grip
     required property real travelLimit
     required property string moduleName
+    property bool showGripArt: true
     property real sideLimit: 0
     property int sideDirection: 1
     property real requestedSide: 0
@@ -71,6 +72,7 @@ MouseArea {
     onCanceled: cancelDrag()
     onEnabledChanged: if (!enabled) cancelDrag()
     Rectangle {
+        visible: grip.showGripArt
         anchors.fill: parent
         radius: 2
         border.color: grip.pressed ? "#c74ec7" : grip.containsMouse ? "#e4aa5a" : "#8b7b93"

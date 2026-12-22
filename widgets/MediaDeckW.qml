@@ -2785,7 +2785,7 @@ PanelWindow {
     readonly property int mixerTuckedEdge: 10
     readonly property int mixerRevealWidth: sideMixerCanOpen
         ? Math.round(mixerTuckedEdge + (sideMixerWidth - mixerTuckedEdge) * mixerSlide) : 0
-    readonly property int mixerRevealGap: Math.round(sideMixerGap * mixerSlide)
+    readonly property int mixerRevealGap: mixerConnectedRail.effectiveGap
     property bool rightSidePanelOpen: false
     // Reveal one physical rail in both directions; the covered face is clipped.
     MediaDeckPhysicalSlide {
@@ -2803,7 +2803,7 @@ PanelWindow {
     readonly property int recorderTuckedEdge: Math.min(10, Math.max(0, restingChassisLeft - 2))
     readonly property int recorderRevealWidth: rightSidePanelCanOpen
         ? Math.round(recorderTuckedEdge + (rightSidePanelWidth - recorderTuckedEdge) * recorderSlide) : 0
-    readonly property int recorderRevealGap: Math.round(sideMixerGap * recorderSlide)
+    readonly property int recorderRevealGap: recorderConnectedRail.effectiveGap
     property bool recorderMemoLatch: false
     // Mode intent only: there is no published live microphone endpoint yet.
     property bool recorderLiveMode: false
@@ -3350,12 +3350,12 @@ PanelWindow {
         ? Math.max(0, restingChassisLeft - Math.max(castLeft, sideKeyOverhang,
             receiverSocketOverhang, rightSidePanelWidth + recorderPad, contextTrayLeftEnvelope))
         : chassisLeft - surfaceLeft
-    readonly property int deckSurfaceOrigin: Math.min(normalDeckSurfaceOrigin,
+    readonly property int deckSurfaceOrigin: Math.min(Math.max(0, normalDeckSurfaceOrigin - recorderConnectedRail.extraRoom),
         keyboardShowing && !px1Detached ? Math.floor(keyboardLeftOnOutput) : normalDeckSurfaceOrigin,
         px2Showing && !px2Detached ? Math.floor(px2LeftOnOutput) : normalDeckSurfaceOrigin)
     // Do not treat the transparent, preallocated pixels as hardware room.
     readonly property int hardwarePaintRight: panelWidth + chassisLeft - deckSurfaceOrigin + surfaceRight
-    readonly property real normalSurfaceWidth: hardwarePaintRight + Math.max(0,
+    readonly property real normalSurfaceWidth: hardwarePaintRight + mixerConnectedRail.extraRoom + Math.max(0,
         rightSidePanelCanOpen ? recorderChassisLeft - chassisLeft : 0,
         contextTrayOutside ? contextTrayTargetLeft - chassisLeft : 0)
     // Sample the default full-open dock geometry, rather than growing the
@@ -3529,6 +3529,19 @@ PanelWindow {
         y: deck.castTop
         width: deck.menuOpen ? deckFrame.width : 0
         height: deck.menuOpen ? deckFrame.height : 0
+
+        Region {
+            x: mixerConnectedRail.x; y: mixerConnectedRail.y
+            width: mixerConnectedRail.enabled ? mixerConnectedRail.width : 0
+            height: mixerConnectedRail.height
+            intersection: Intersection.Combine
+        }
+        Region {
+            x: recorderConnectedRail.x; y: recorderConnectedRail.y
+            width: recorderConnectedRail.enabled ? recorderConnectedRail.width : 0
+            height: recorderConnectedRail.height
+            intersection: Intersection.Combine
+        }
 
         Region {
             // The body already owns the rest of the existing Close cap.
@@ -6825,12 +6838,52 @@ PanelWindow {
         }
     }
 
+    // Both grips use the existing native nameplate's unobstructed area.
+    // Pulling either rail changes the same physical gap used by the
+    // displayed body, socket mounts, media, and native dock-return seat.
+    MediaDeckConnectedSideGrip {
+        id: mixerConnectedRail
+        objectName: "mediaDeckPx6ConnectedRailGrip"
+        moduleName: "PX-6"
+        stockGap: deck.sideMixerGap
+        slideProgress: deck.mixerSlide
+        surfaceReserved: deck.mixerSurfaceReserved
+        outputRoom: deck.shadowOutputWidth - deck.visualChassisLeft - deck.panelWidth - deck.surfaceRight
+        readonly property rect nameplate: sideMixerReveal.item?.nativeMoveGrip ?? Qt.rect(0,0,0,0)
+        x: deck.mixerChassisOrigin + nameplate.x
+        y: sideMixerReveal.y + nameplate.y
+        width: nameplate.width
+        height: nameplate.height
+        z: deckFrame.z + .2
+        visible: deck.menuOpen && deck.mixerControlsReady && !deck.px6Detached && extraRoom > 0 && width > 0 && height > 0
+        enabled: visible && !plugDragLayer.owner
+    }
+    MediaDeckConnectedSideGrip {
+        id: recorderConnectedRail
+        objectName: "mediaDeckPx7ConnectedRailGrip"
+        moduleName: "PX-7"
+        sideDirection: -1
+        stockGap: deck.sideMixerGap
+        slideProgress: deck.recorderSlide
+        surfaceReserved: deck.recorderSurfaceReserved
+        outputRoom: Math.min(deck.restingChassisLeft,deck.recorderChassisLeft)
+            - deck.rightSidePanelWidth - deck.recorderPad
+        readonly property rect nameplate: rightSidePanel.item?.nativeMoveGrip ?? Qt.rect(0,0,0,0)
+        x: deck.recorderCaseOrigin + nameplate.x
+        y: rightSidePanel.y + nameplate.y
+        width: nameplate.width
+        height: nameplate.height
+        z: deckFrame.z + .2
+        visible: deck.menuOpen && deck.recorderControlsReady && !deck.px7Detached && extraRoom > 0 && width > 0 && height > 0
+        enabled: visible && !plugDragLayer.owner
+    }
+
     // Docked hardware clips at the Hi-Fi edge. Moving the real mount keeps
     // its painted collar and routing identity in the same optical position.
     Item {
         id: mixerHardwareClip
         x: deckFrame.x + deckFrame.width
-        width: Math.max(0, deck.hardwarePaintRight - x)
+        width: Math.max(0, deck.hardwarePaintRight + mixerConnectedRail.extraRoom - x)
         height: deck.height
         clip: true
         z: 1

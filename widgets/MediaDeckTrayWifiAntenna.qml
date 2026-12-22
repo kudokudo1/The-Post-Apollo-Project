@@ -18,9 +18,12 @@ Item {
     property var workMouth: null
     property rect workOpener: Qt.rect(0,0,0,0)
     property Component workOpenerArt
+    // Static physical ruler; rotating or dragging cannot resize the mast.
+    readonly property real shaftLengthRatio: 1.12
     // Straight mast reference only. The opener does not follow the hinge.
     readonly property point referenceGripTop: Qt.point(
-        width + (25 - 40) * pocket.scale, height / 2 + (29.93 - 32) * pocket.scale)
+        width + (25 - 40) * pocket.scale,
+        height / 2 + (56 + (29.93 - 56) * shaftLengthRatio - 32) * pocket.scale)
     readonly property point localMouth: {
         // The workspace grip and the drawn collar use exactly the same
         // point; explicitly witness the transform while the side rail moves.
@@ -146,8 +149,8 @@ Item {
                                                nose.y + (56-radioSwitch.mouth.y)*artScale)
         readonly property real radians: antenna.elbowSweep*Math.PI/180
         readonly property point mastTip: Qt.point(
-            hinge.x + Math.sin(radians)*(mastForm.height-mastForm.headY)*artScale,
-            hinge.y - Math.cos(radians)*(mastForm.height-mastForm.headY)*artScale)
+            hinge.x + Math.sin(radians)*(mastForm.height-mastForm.headY)*antenna.shaftLengthRatio*artScale,
+            hinge.y - Math.cos(radians)*(mastForm.height-mastForm.headY)*antenna.shaftLengthRatio*artScale)
         readonly property real gripRadius: Math.max(3, (mastForm.width/2 + 3)*artScale)
         readonly property rect socketHit: antenna.workMouth
             ? Qt.rect(antenna.workMouth.x + artScale, antenna.workMouth.y - 5*artScale,
@@ -268,7 +271,7 @@ Item {
                     workspace.hinge.y-mouse.y)*180/Math.PI,0);
                 if (gesture===4) {
                     const travel=axial*(pickupRaised?-1:1);
-                    const t=Math.max(0,Math.min(1,(travel-3)/Math.max(1,13*workspace.artScale-3)));
+                    const t=Math.max(0,Math.min(1,(travel-3)/Math.max(1,13*antenna.shaftLengthRatio*workspace.artScale-3)));
                     preview=pickupRaised?1-t:t;
                 }
             }
@@ -316,7 +319,7 @@ Item {
         property int grab: 0
         property point pickup: Qt.point(0,0)
         property point shaftAxis: Qt.point(0,-1)
-        property real shaftStroke: 13
+        property real shaftStroke: 13 * antenna.shaftLengthRatio
         property real pickupSweep: 0
         property real pickupPitch: 0
         property bool pickupRaised: false
@@ -506,76 +509,84 @@ Item {
                     part: "plug"
                 }
                 Item {
-                    id: mastForm
-                    objectName: "mediaDeckWifiTelescopingShaft"
                     x: 21.25; y: 1; width: 7.5; height: 55
                     transformOrigin: Item.Bottom
                     rotation: antenna.elbowSweep
-                    // The two nested silver tubes share one centerline. A drag
-                    // moves the upper tube and disk, not the fixed L joint.
-                    readonly property real shaftPreview: antenna.workspaceArt ? workspaceGrip.preview : radioSwitch.shaftPreview
-                    property real headY: shaftPreview >= 0
-                        ? 14 - 13*shaftPreview : antenna.shaftRaised ? 1 : 14
-                    Behavior on headY {
-                        enabled: radioSwitch.grab !== 3
-                        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
-                    }
-                    Canvas {
-                        objectName: "mediaDeckWifiTipHalo"
-                        x: -2.25; y: mastForm.headY - 3.95
-                        width: 12; height: 10
-                        visible: radioSwitch.litHardware
-                        readonly property color lightInk: radioSwitch.interactionInk
-                        onLightInkChanged: requestPaint()
-                        onVisibleChanged: if (visible) requestPaint()
-                        onAvailableChanged: if (available) requestPaint()
-                        onPaint: {
-                            const ctx = getContext("2d");
-                            ctx.reset();
-                            const glow=ctx.createRadialGradient(6,5,1,6,5,5);
-                            glow.addColorStop(0,Qt.alpha(lightInk,.72));
-                            glow.addColorStop(.49,Qt.alpha(lightInk,.49));
-                            glow.addColorStop(1,Qt.alpha(lightInk,0));
-                            ctx.fillStyle=glow;
-                            ctx.fillRect(0,0,width,height);
-                        }
-                    }
-                    MediaDeckPx3AntennaHardware {
-                        objectName: "mediaDeckWifiChromeMast"
+                    Item {
+                        id: mastForm
+                        objectName: "mediaDeckWifiTelescopingShaft"
                         anchors.fill: parent
-                        part: "shaft"
-                        headY: mastForm.headY
-                    }
-                    Repeater {
-                        model: [
-                            {center:21.12, span:3.45, strength:.58},
-                            {center:39.9, span:4.4, strength:.72},
-                            {center:54.5, span:4.4, strength:.46}
-                        ]
-                        delegate: Item {
-                            id: seam
-                            required property var modelData
-                            objectName: "mediaDeckWifiMastSeamLight"
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: modelData.center - height/2
-                            width: modelData.span + .6
-                            height: 2.3
+                        transform: Scale {
+                            origin.x: mastForm.width / 2
+                            origin.y: mastForm.height
+                            yScale: antenna.shaftLengthRatio
+                        }
+                        // The two nested silver tubes share one centerline. A drag
+                        // moves the upper tube and disk, not the fixed L joint.
+                        readonly property real shaftPreview: antenna.workspaceArt ? workspaceGrip.preview : radioSwitch.shaftPreview
+                        property real headY: shaftPreview >= 0
+                            ? 14 - 13*shaftPreview : antenna.shaftRaised ? 1 : 14
+                        Behavior on headY {
+                            enabled: radioSwitch.grab !== 3
+                            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                        }
+                        Canvas {
+                            objectName: "mediaDeckWifiTipHalo"
+                            x: -2.25; y: mastForm.headY - 3.95
+                            width: 12; height: 10
                             visible: radioSwitch.litHardware
-                            z: 2
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: .8
-                                gradient: Gradient {
-                                    GradientStop { position: 0; color: Qt.alpha(radioSwitch.interactionInk,0) }
-                                    GradientStop { position: .50; color: Qt.alpha(radioSwitch.interactionInk,seam.modelData.strength*.30) }
-                                    GradientStop { position: 1; color: Qt.alpha(radioSwitch.interactionInk,0) }
-                                }
+                            readonly property color lightInk: radioSwitch.interactionInk
+                            onLightInkChanged: requestPaint()
+                            onVisibleChanged: if (visible) requestPaint()
+                            onAvailableChanged: if (available) requestPaint()
+                            onPaint: {
+                                const ctx = getContext("2d");
+                                ctx.reset();
+                                const glow=ctx.createRadialGradient(6,5,1,6,5,5);
+                                glow.addColorStop(0,Qt.alpha(lightInk,.72));
+                                glow.addColorStop(.49,Qt.alpha(lightInk,.49));
+                                glow.addColorStop(1,Qt.alpha(lightInk,0));
+                                ctx.fillStyle=glow;
+                                ctx.fillRect(0,0,width,height);
                             }
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: seam.modelData.span; height: .53
-                                radius: .26
-                                color: Qt.alpha(radioSwitch.interactionInk,seam.modelData.strength)
+                        }
+                        MediaDeckPx3AntennaHardware {
+                            objectName: "mediaDeckWifiChromeMast"
+                            anchors.fill: parent
+                            part: "shaft"
+                            headY: mastForm.headY
+                        }
+                        Repeater {
+                            model: [
+                                {center:21.12, span:3.45, strength:.58},
+                                {center:39.9, span:4.4, strength:.72},
+                                {center:54.5, span:4.4, strength:.46}
+                            ]
+                            delegate: Item {
+                                id: seam
+                                required property var modelData
+                                objectName: "mediaDeckWifiMastSeamLight"
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: modelData.center - height/2
+                                width: modelData.span + .6
+                                height: 2.3
+                                visible: radioSwitch.litHardware
+                                z: 2
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: .8
+                                    gradient: Gradient {
+                                        GradientStop { position: 0; color: Qt.alpha(radioSwitch.interactionInk,0) }
+                                        GradientStop { position: .50; color: Qt.alpha(radioSwitch.interactionInk,seam.modelData.strength*.30) }
+                                        GradientStop { position: 1; color: Qt.alpha(radioSwitch.interactionInk,0) }
+                                    }
+                                }
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: seam.modelData.span; height: .53
+                                    radius: .26
+                                    color: Qt.alpha(radioSwitch.interactionInk,seam.modelData.strength)
+                                }
                             }
                         }
                     }

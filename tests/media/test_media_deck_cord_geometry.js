@@ -345,7 +345,8 @@ test("one fixed lead takes up visual slack during a backward side or bottom pull
     assert.match(source,/fixedA !== fixedB, a.paintHead && b.paintHead/);
     assert.match(source,/Cord.visibleLeadLength\(first\?\.point, second\?\.point, shownLeadLength/);
     assert.equal(context.visibleLeadLength(a,p(740,841),available,true,true,1),context.returnLayLength(a,p(740,841),available));
-    assert.match(source,/if \(commitDrop && dragLeadLength > .1\) lead.retainedLeadLength = dragLeadLength/);
+    assert.doesNotMatch(source,/lead\.retainedLeadLength = dragLeadLength/);
+    assert.doesNotMatch(source,/captured\?\.dragLeadLength/);
 });
 
 test("free mates follow early, hold their pose without new movement, and reverse exactly", () => {
@@ -365,6 +366,8 @@ test("free mates follow early, hold their pose without new movement, and reverse
     const load=n=>fs.readFileSync(path.join(__dirname,"../../widgets",n+".qml"),"utf8");
     const core=load("MediaDeckApolloSongCord"),grip=load("MediaDeckCordGrip"),rigid=load("MediaDeckWidgetPatchBay");
     assert.match(core,/Cord\.followLooseEnd\(towStart\.junction,pullStartJunction/);
+    assert.match(core,/junction:\{x:joint\.x,y:joint\.y\}/);
+    assert.doesNotMatch(core,/junction:tail/);
     assert.match(core,/if \(lead.captured\) return headFrame/);
     assert.match(core,/grip.finishOnOutput/);
     assert.match(rigid,/lifecycle.finishOnOutput/);

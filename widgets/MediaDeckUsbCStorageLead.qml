@@ -13,6 +13,7 @@ MediaDeckApolloSongCord {
     firstAccessibilityLabel: "Portable storage body (visual only)"
     secondAccessibilityLabel: "Captive USB-C storage plug (visual only)"
     retainedLeadLength: 74
+    allowManualPayout: false
     firstHeadWidth: 33
     property bool storageNoseExtended: true
     function canFit(head) { return !!head && head === secondId; }

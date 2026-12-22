@@ -370,7 +370,7 @@ PanelWindow {
     function rebuildPaintRoute() {
         // Sample each art frame once, and build the rope from those same
         // samples (or the real case retreat for an unpainted head).
-        const first = a.headFrame, second = b.headFrame;
+        const first = a.livePaintHeadFrame, second = b.livePaintHeadFrame;
         const aEnd = a.endForFrame(first), bEnd = b.endForFrame(second);
         const tension = Math.min(a.tension,b.tension);
         const key = routeKey(aEnd,bEnd,tension);
@@ -393,8 +393,14 @@ PanelWindow {
             : captured && a.paintHead ? a.headFrame : null;
         const lastFrame = b.fitted && !b.pulled && b.paintHead ? b.seatedPaintFrame
             : captured && b.paintHead ? b.headFrame : null;
-        const first = firstFrame?.junction ?? null;
-        let last = lastFrame?.junction ?? null;
+        // A covered moving port also contributes a current physical contact.
+        // Do not let a deferred route detach from a visible sleeve or retreat.
+        const firstContact=firstFrame ? {point:firstFrame.junction,axis:firstFrame.axis}
+            : a.hasClaim ? a.cordEnd : null;
+        const lastContact=lastFrame ? {point:lastFrame.junction,axis:lastFrame.axis}
+            : b.hasClaim ? b.cordEnd : null;
+        const first = firstContact?.point ?? null;
+        let last = lastContact?.point ?? null;
         if (!first && !last) return r;
         if (first && !last && !captured && factoryHangsStraight && b.floatingEnd
                 && !b.parked && !b.looseHome && a.lipPaintDelta) {
@@ -402,7 +408,7 @@ PanelWindow {
             const start = Cord.routeEndpoint(r, false), end = Cord.routeEndpoint(r, true);
             last = {x:end.x+first.x-start.x, y:end.y+first.y-start.y};
         }
-        return Cord.weldMovingEnds(r,first,last,firstFrame?.axis,lastFrame?.axis);
+        return Cord.weldMovingEnds(r,first,last,firstContact?.axis,lastContact?.axis);
     }
     // Paint the same reserved curve under the rocker, including while
     // the remote head or its host is in motion. Do not change either seat.
@@ -552,7 +558,7 @@ PanelWindow {
                 {point: frame.junction, axis: frame.axis},
                 witnessedHostContact ?? lead.portPolicy?.retreated(headId) ?? closedCordEnd);
         }
-        readonly property var cordEnd: endForFrame(headFrame)
+        readonly property var cordEnd: endForFrame(livePaintHeadFrame)
         property point reelFrom
         property point reelTo
         property real reelProgress: 0
@@ -720,8 +726,10 @@ PanelWindow {
         }
         readonly property var seatedPaintFrame: lipPaintDelta
             ? rebaseWeld(headFrame,lipPaintDelta.x,lipPaintDelta.y) : headFrame
+        // Exactly the same frame feeds the mounted plug and the rope key.
+        readonly property var livePaintHeadFrame: !pulled && fitted ? seatedPaintFrame : headFrame
         readonly property var presentedHeadFrame: {
-            if (!pulled && fitted) return seatedPaintFrame;
+            if (!pulled && fitted) return livePaintHeadFrame;
             if (lead.captured) return headFrame;
             const frame=(isFirst ? lead.presentedFrame?.first : lead.presentedFrame?.second) ?? headFrame;
             const adjusted=!isFirst && lead.factoryHangsStraight && floatingEnd && !parked && !looseHome

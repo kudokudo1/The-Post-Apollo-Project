@@ -17,7 +17,9 @@ Scope {
         geometry.activeHosts = visibleHosts.map(host => ({host, epoch:host.shapeEpoch}));
         geometry.exec(["swaymsg", "-r", "-t", "get_tree"]);
     }
-    Timer { interval: watcher.moving ? 40 : 150; repeat:true; running: watcher.watching; onTriggered: watcher.read() }
+    // Near display cadence only while the verified sidecar move is active.
+    // read() still admits one in-flight compositor request across all hosts.
+    Timer { interval: watcher.moving ? 20 : 150; repeat:true; running: watcher.watching; onTriggered: watcher.read() }
     Process {
         id: geometry
         property var activeHosts: []

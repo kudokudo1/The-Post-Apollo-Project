@@ -15,6 +15,7 @@ Item {
     MediaDeckKeyboardPreview {
         id: instrument
         modelMark: "PX//2"
+        sequencerLayout: true
         material: panel.material
         lighting: panel.lighting
         width: panel.width*InstrumentShape.deckWidth/InstrumentShape.caseWidth

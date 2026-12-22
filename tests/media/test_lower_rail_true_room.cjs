@@ -42,9 +42,10 @@ for(const order of [["px1","px2"],["px2","px1"]]) {
     assert.equal(state.keyboardPreviewOpen,order[0]!=="px1");
     assert.equal(state.px2Open,order[0]!=="px2");
 }
-assert.match(qml,/contextTrayOpenerAlignedX: contextNativeOwner[\s\S]*contextTray.x \+ 1/);
-assert.doesNotMatch(qml,/contextTrayOpenerWall/);
-assert.match(qml,/id: contextTrayOpener[\s\S]*width: deck.contextTrayOpenerFaceWidth[\s\S]*travelInset: 0/);
+assert.match(qml,/contextTrayOpenerAlignedX: contextTrayOpenerWall - contextTrayOpenerExposed/);
+assert.match(qml,/id: contextTrayOpener[\s\S]*width: deck.contextTrayOpenerExposed \+ 4[\s\S]*z: deck.contextNativeOwner \? -.1 : contextTray.z - .1/);
+assert.match(qml,/containmentMask: Item \{ width: deck.contextTrayOpenerExposed; height: contextTrayOpener.height \}/);
+assert.doesNotMatch(qml,/Fixed underlay bridges/);
 assert.match(qml,/keyboardLeftOnOutput - px1OutwardPaintRoom/);
 assert.match(qml,/id: px1RailGrip[\s\S]*heldNote/);
-console.log("PASS receiver-open/closed fit, both opening orders, narrow/offset pair geometry, PX-3 opener face and retained cassette sweep");
+console.log("PASS receiver-open/closed fit, both opening orders, narrow/offset pair geometry, PX-3 under-lip opener and retained cassette sweep");

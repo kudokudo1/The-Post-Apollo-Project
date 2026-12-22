@@ -4209,8 +4209,7 @@ PanelWindow {
                 jointPoint: actual ? paintedJackLip(socket) : null, speakerLip: actual ? paintedJackLip(socket) : null,
                 nativeHeadSeat: actual ? nativeAnalogCordSeat(socket) : null,
                 paintedJointOwner: deck, paintedJointItem: socket,
-                // Settle the CUE shoulder into its foreground lip only after the fit.
-                seatedBodyDepth: cueOut ? dockedSidecarBodyDepth(sharedJackScale, px6Detached) : 0,
+                flushPaintedShoulder: true,
                 visible: !!actual && socket.visible && mixerControlsReady && (!monitorIn || !!cueMonitorRoute.available),
                 speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }
@@ -4226,6 +4225,7 @@ PanelWindow {
             const actual = outputSocketPoint(mixerPatchIn, mixerPatchIn.width / 2, mixerPatchIn.height / 2);
             rows.push({id:mixerPatchIn.patchId,role:"in",angle:0,audioSignal:"stereo",
                 point: actual ?? Qt.point(-1,-1), jointPoint:paintedJackLip(mixerPatchIn),
+                flushPaintedShoulder: true,
                 nativeHeadSeat:nativeAnalogCordSeat(mixerPatchIn),
                 paintedJointOwner: deck, paintedJointItem: mixerPatchIn,
                 visible:!!actual && mixerPatchIn.visible && mixerControlsReady,

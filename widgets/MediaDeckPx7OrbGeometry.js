@@ -39,3 +39,29 @@ function settle(start, progress) {
     const ratio=Math.sin((1-p)*angle)/Math.sin(angle);
     return normalize([Math.cos((1-p)*angle),q[1]*ratio,q[2]*ratio,q[3]*ratio]);
 }
+
+// One undivided 3-D pose. The mounted preview traverses a half-turn
+// in roughly one glass diameter so a held drag reaches both faces.
+function rollMedia(q,dx,dy,radius) {
+    return drag(q,dx*1.75,dy*1.75,radius);
+}
+
+function reverseHome() { return axis(1,0,0,Math.PI); }
+
+function interpolate(from,to,t) {
+    const p=Math.max(0,Math.min(1,t));
+    const dot=from.reduce((sum,x,i)=>sum+x*to[i],0);
+    const target=dot<0 ? to.map(x=>-x) : to;
+    const angle=Math.acos(Math.min(1,Math.abs(dot)));
+    if (p===1) return target;
+    if (angle<1e-5) return normalize(from.map((x,i)=>x*(1-p)+target[i]*p));
+    const a=Math.sin((1-p)*angle)/Math.sin(angle), b=Math.sin(p*angle)/Math.sin(angle);
+    return normalize(from.map((x,i)=>x*a+target[i]*b));
+}
+
+function mediaPlane(q,sign,radius) {
+    const origin=point(q,0,0,sign*radius*.16);
+    const x=point(q,1,0,0), y=point(q,0,sign,0);
+    const depth=face(q,sign).depth;
+    return {origin,x,y,depth,alpha:Math.max(0,Math.min(1,depth/.09))};
+}

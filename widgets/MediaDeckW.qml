@@ -11223,15 +11223,21 @@ PanelWindow {
                 readonly property bool orbPreviewEnabled: Quickshell.env("POST_APOLLO_PX7_ORB_PREVIEW") === "1"
                 property var orbRotation: Px7Orb.identity()
                 property var orbReturnFrom: Px7Orb.identity()
+                property var orbReturnTo: Px7Orb.identity()
+                property bool orbShowing: false
+                property bool orbTargetReverse: false
                 property real orbReturnProgress: 1
                 readonly property var orbDisplayedRotation: orbReturn.running
-                    ? Px7Orb.settle(orbReturnFrom,orbReturnProgress) : orbRotation
-                readonly property real orbRollInk: Math.min(1,Math.hypot(orbDisplayedRotation[1],
-                    orbDisplayedRotation[2],orbDisplayedRotation[3])*5)
+                    ? Px7Orb.interpolate(orbReturnFrom,orbReturnTo,orbReturnProgress) : orbRotation
                 NumberAnimation {
                     id: orbReturn
                     target: takeMenu; property: "orbReturnProgress"; from: 0; to: 1
-                    duration: 320; easing.type: Easing.OutCubic
+                    duration: 220; easing.type: Easing.OutCubic
+                    onFinished: {
+                        takeMenu.orbRotation=takeMenu.orbReturnTo;
+                        deck.px7TapeRackView=takeMenu.orbTargetReverse;
+                        takeMenu.orbShowing=false;
+                    }
                 }
                 property var surfacePose: DomeTrackball.home()
                 readonly property var surfaceProjection: DomeTrackball.projection(surfacePose,takeReel.wellRadius)
@@ -11558,7 +11564,7 @@ PanelWindow {
                     id: takeAnnulus
                     objectName: "mediaDeckRecorderTakeAnnulus"
                     anchors.fill: parent
-                    visible: !deck.px7TapeRackView
+                    visible: !takeMenu.orbShowing && !deck.px7TapeRackView
                     transform: Scale { origin.y: takeMenu.height/2; yScale: takeMenu.carrierProjection }
                     readonly property string artwork: String(takeMenu.discArtwork)
                     readonly property url dataBlank: Qt.resolvedUrl("../assets/media/data-cdr-blank.svg")
@@ -12107,6 +12113,7 @@ PanelWindow {
                         id: glassSheet
                         objectName: "mediaDeckRecorderGlassSheet"
                         anchors.fill: parent
+                        visible: !takeMenu.orbShowing
                         onWidthChanged: requestPaint()
                         onHeightChanged: requestPaint()
                         onAvailableChanged: if (available) requestPaint()
@@ -12115,12 +12122,13 @@ PanelWindow {
                     Loader {
                         anchors.fill: parent
                         active: takeMenu.orbPreviewEnabled
-                        opacity: takeMenu.orbRollInk
-                        visible: opacity > .001 && !takeMenu.lidRaised && takeMenu.glassSettled
+                        visible: takeMenu.orbShowing
                         enabled: false
-                        sourceComponent: MediaDeckPx7OrbGlass {
+                        sourceComponent: MediaDeckPx7MediaGlobe {
                             apertureRadius: takeReel.wellRadius
                             orientation: takeMenu.orbDisplayedRotation
+                            disc: deck.px7TopSeat ?? (deck.px7TopEmpty ? null : takeMenu.visibleTopReceipt)
+                            cassette: deck.px7MagazineSelection
                         }
                     }
                 }
@@ -12137,7 +12145,7 @@ PanelWindow {
                     Item {
                         id: tapeRackAperture
                         anchors.fill: parent
-                        visible: deck.px7TapeRackView
+                        visible: deck.px7TapeRackView && !takeMenu.orbShowing
                         layer.enabled: visible
                         layer.effect: DomeEffects.MultiEffect {
                             maskEnabled: true
@@ -12319,8 +12327,8 @@ PanelWindow {
                     parent: hingedCover
                     anchors.fill: parent
                     z: 1
-                    enabled: (!takeMenu.lidRaised && takeMenu.glassSettled && !takeMenu.closeStackPending
-                        && !takeMenu.tapeReelBusy()) || pressed
+                    enabled: (!takeMenu.orbShowing && !takeMenu.lidRaised && takeMenu.glassSettled
+                        && !takeMenu.closeStackPending && !takeMenu.tapeReelBusy()) || pressed
                     acceptedButtons: Qt.RightButton | Qt.MiddleButton
                     property point start
                     property string pressedEntry: ""
@@ -12377,10 +12385,11 @@ PanelWindow {
                     acceptedButtons: Qt.LeftButton
                     preventStealing: true
                     enabled: takeMenu.glassSettled && !takeMenu.closeStackPending
-                        && !takeMenu.tapeReelBusy()
+                        && !takeMenu.tapeReelBusy() && !orbReturn.running
                     property point origin
                     property point previous
                     property bool rolling: false
+                    property bool orbGrab: false
                     function withinGlass(point) {
                         const r=domeGestures.radial(point);
                         return r <= takeReel.wellRadius-.5;
@@ -12406,11 +12415,10 @@ PanelWindow {
                             mouse.accepted=false;
                             return;
                         }
-                        if (takeMenu.orbPreviewEnabled) {
-                            const pose=takeMenu.orbDisplayedRotation;
-                            orbReturn.stop();
-                            takeMenu.orbRotation=pose;
-                        }
+                        orbGrab=takeMenu.orbPreviewEnabled && !takeMenu.lidRaised
+                            && !takeMenu.tapeRackTurning;
+                        if (orbGrab) takeMenu.orbRotation=deck.px7TapeRackView
+                            ? Px7Orb.reverseHome() : Px7Orb.identity();
                         takeMenu.beginSurfaceGrab();
                         origin=previous=at;
                         rolling=false;
@@ -12420,21 +12428,26 @@ PanelWindow {
                         const at=Qt.point(mouse.x,mouse.y);
                         if (!rolling && !DomeTrackball.legitimateDrag(origin.x,origin.y,at.x,at.y)) return;
                         rolling=true;
-                        if (takeMenu.orbPreviewEnabled)
-                            takeMenu.orbRotation=Px7Orb.drag(takeMenu.orbRotation,
+                        if (orbGrab) {
+                            takeMenu.orbRotation=Px7Orb.rollMedia(takeMenu.orbRotation,
                                 at.x-previous.x,at.y-previous.y,takeReel.wellRadius);
-                        takeMenu.rollSurface(previous,at);
+                            takeMenu.orbShowing=true;
+                        } else takeMenu.rollSurface(previous,at);
                         previous=at;
                     }
                     function finishRoll(permitDetent) {
                         const maySwitch=permitDetent && rolling;
-                        if (takeMenu.orbPreviewEnabled) {
+                        if (orbGrab && rolling) {
+                            const allowed=maySwitch && !sideRecorderCapture.busy && !sideRecorderCapture.recording
+                                && !sideRecorderCapture.capturedVoiceOGraphBlank;
+                            takeMenu.orbTargetReverse=allowed
+                                ? Px7Orb.face(takeMenu.orbRotation,-1).depth>0 : deck.px7TapeRackView;
                             takeMenu.orbReturnFrom=takeMenu.orbRotation;
-                            takeMenu.orbRotation=Px7Orb.identity();
+                            takeMenu.orbReturnTo=takeMenu.orbTargetReverse ? Px7Orb.reverseHome() : Px7Orb.identity();
                             orbReturn.restart();
-                        }
+                        } else if (!orbGrab) takeMenu.settleSurface(maySwitch);
+                        orbGrab=false;
                         rolling=false;
-                        takeMenu.settleSurface(maySwitch);
                     }
                     onReleased: finishRoll(true)
                     onCanceled: finishRoll(false)

@@ -128,7 +128,25 @@ Item {
     }
     function canSeat() {
         return ready && mechanismClear && transportIdle && !pending && !loaded
-            && portable.parkedOutput===output && Disc.entrance(portable.token,portable.pose,portOnOutput);
+            && !!output && portable.parkedOutput===output
+            && Disc.px7FeedEntrance(portable.token,portable.pose,portOnOutput);
+    }
+    function finishPx7CartridgeDrop(commit) {
+        const token=portable.token;
+        if (commit && opticalPreview && canSeatOptical()) {
+            if (command("optical",token)) portable.receiving=true;
+        } else if (commit && canSeat()) {
+            // The latest release pose is authoritative. A cached highlight
+            // can neither admit an unsafe release nor reject a good one.
+            if (Disc.isBlank(token)) {
+                if (portable.retire(token)) {
+                    loaded=token;
+                    status=encoderAvailable ? "BLANK MINIDISC READY" : "ATRAC1 ENCODER UNAVAILABLE";
+                }
+            } else if (command("seat",token)) portable.receiving=true;
+        }
+        portable.acceptsSeat=false;
+        opticalPreview=false;
     }
     function interruptOwnedCapture() {
         if (recording && typeof captureOwner?.interruptCapture==="function")
@@ -255,19 +273,7 @@ Item {
             reader.opticalPreview=reader.canSeatOptical();
             acceptsSeat=reader.opticalPreview || reader.canSeat();
         }
-        onPoseReleased: commit => {
-            if (commit && reader.opticalPreview && reader.canSeatOptical()) {
-                if (reader.command("optical",token)) receiving=true;
-            } else if (commit && acceptsSeat && reader.canSeat()) {
-                if (Disc.isBlank(token)) {
-                    reader.loaded=token;
-                    retire(token);
-                    reader.status=reader.encoderAvailable ? "BLANK MINIDISC READY" : "ATRAC1 ENCODER UNAVAILABLE";
-                } else if (reader.command("seat",token)) receiving=true;
-            }
-            acceptsSeat=false;
-            reader.opticalPreview=false;
-        }
+        onPoseReleased: commit => reader.finishPx7CartridgeDrop(commit)
         mountedGrip: {
             if (!reader.ready || !reader.mechanismClear) return Qt.rect(0,0,0,0);
             const mouth=reader.portOnOutput;

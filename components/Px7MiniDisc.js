@@ -54,9 +54,20 @@ function same(token, proof) {
         && proof.uri === token.uri && proof.identity === token.identity && proof.path === token.path;
 }
 
-function entrance(token, pose, opening) {
-    if (!valid(token) || !pose || !opening || opening.width < token.width
+function centeredInMouth(token, pose, opening) {
+    if (!valid(token) || !pose || !opening
+            || ![pose.x,pose.y,opening.x,opening.y,opening.width].every(Number.isFinite)
+            || opening.width < token.width
             || pose.width !== token.width || pose.height !== token.height) return false;
-    return Math.abs((pose.x+pose.width/2)-(opening.x+opening.width/2)) <= Math.min(14,token.width*.14)
+    return Math.abs((pose.x+pose.width/2)-(opening.x+opening.width/2)) <= Math.min(14,token.width*.14);
+}
+function entrance(token, pose, opening) {
+    return centeredInMouth(token,pose,opening)
         && pose.y <= opening.y+6 && pose.y >= opening.y-token.height*.60;
+}
+function px7FeedEntrance(token, pose, opening) {
+    // The PX-7 loads from below into the real slot. Valid centered travel
+    // continues until the trailing edge clears the lip, not just 60% depth.
+    return centeredInMouth(token,pose,opening)
+        && pose.y <= opening.y+6 && pose.y+token.height >= opening.y-2;
 }

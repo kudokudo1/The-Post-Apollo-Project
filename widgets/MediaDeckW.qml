@@ -9491,14 +9491,15 @@ PanelWindow {
                     onHeightChanged: requestPaint()
                     onAvailableChanged: if (available) requestPaint()
 
-                    function outline(ctx, inset, cut) {
+                    function outline(ctx, inset, cut, sideExtension=0) {
                         const farX = width - inset, farY = height - inset;
+                        const leftSide = inset + sideExtension, rightSide = farX - sideExtension;
                         ctx.beginPath();
                         ctx.moveTo(inset + cut, inset);
-                        ctx.lineTo(farX - cut, inset); ctx.lineTo(farX, inset + cut);
-                        ctx.lineTo(farX, farY - cut); ctx.lineTo(farX - cut, farY);
-                        ctx.lineTo(inset + cut, farY); ctx.lineTo(inset, farY - cut);
-                        ctx.lineTo(inset, inset + cut); ctx.closePath();
+                        ctx.lineTo(farX - cut, inset); ctx.lineTo(rightSide, inset + cut);
+                        ctx.lineTo(rightSide, farY - cut); ctx.lineTo(farX - cut, farY);
+                        ctx.lineTo(inset + cut, farY); ctx.lineTo(leftSide, farY - cut);
+                        ctx.lineTo(leftSide, inset + cut); ctx.closePath();
                     }
                     onPaint: {
                         const ctx = getContext("2d");
@@ -9512,7 +9513,9 @@ PanelWindow {
                         ctx.fillStyle = lip; ctx.fill();
                         ctx.lineWidth = 1;
                         ctx.strokeStyle = Qt.alpha(rimInk, 0.47); ctx.stroke();
-                        outline(ctx, 4, 3);
+                        // Let the existing purple plastic run 1.5 px farther
+                        // inward at both sides without moving the display content.
+                        outline(ctx, 4, 3, 1.5);
                         const glass = ctx.createLinearGradient(0, 0, 0, height);
                         glass.addColorStop(0, "#21162b");
                         glass.addColorStop(1, Colors.dark);

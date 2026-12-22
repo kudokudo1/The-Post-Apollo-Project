@@ -3351,7 +3351,7 @@ PanelWindow {
             receiverSocketOverhang, rightSidePanelWidth + recorderPad, contextTrayLeftEnvelope))
         : chassisLeft - surfaceLeft
     readonly property int deckSurfaceOrigin: Math.min(Math.max(0, normalDeckSurfaceOrigin - recorderConnectedRail.extraRoom),
-        keyboardShowing && !px1Detached ? Math.floor(keyboardLeftOnOutput) : normalDeckSurfaceOrigin,
+        keyboardShowing && !px1Detached ? Math.floor(keyboardLeftOnOutput - px1OutwardPaintRoom) : normalDeckSurfaceOrigin,
         px2Showing && !px2Detached ? Math.floor(px2LeftOnOutput) : normalDeckSurfaceOrigin)
     // Do not treat the transparent, preallocated pixels as hardware room.
     readonly property int hardwarePaintRight: panelWidth + chassisLeft - deckSurfaceOrigin + surfaceRight
@@ -3433,13 +3433,17 @@ PanelWindow {
     readonly property real keyboardFitSpan: keyboardLegacyLane >= 400 ? keyboardLegacyLane : keyboardSpan
     readonly property real keyboardSeatWidth: Math.min(keyboardFitSpan,
         Math.max(0, (keyboardUsableBottom - keyboardEjectClearTop - keyboardTab.height) * keyboardAspect))
-    readonly property bool keyboardDirectSeat: keyboardSeatWidth >= 400
+    readonly property real keyboardMinimumBedWidth: 360
+    readonly property bool keyboardDirectSeat: keyboardSeatWidth >= keyboardMinimumBedWidth
     readonly property real keyboardTop: keyboardDirectSeat ? keyboardEjectClearTop : keyboardNormalTop
     readonly property real keyboardReservedExitWidth: rightSidePanelCanOpen
         ? Math.ceil(Math.max(rightSidePanelWidth * .9, recorderCassetteExitRight)) + 6 : 0
-    readonly property real keyboardInstrumentWidth: keyboardDirectSeat ? keyboardSeatWidth : Math.min(
+    readonly property real keyboardPreferredBedWidth: keyboardDirectSeat ? keyboardSeatWidth : Math.min(
         Math.max(0, keyboardFitSpan - keyboardReservedExitWidth),
         Math.max(0, (keyboardUsableBottom - keyboardTop - keyboardTab.height) * keyboardAspect))
+    readonly property real keyboardInstrumentWidth: ConnectedRail.pairBedWidth(
+        keyboardPreferredBedWidth,keyboardMinimumBedWidth,instrumentCenter,shadowOutputWidth,
+        instrumentGap,instrumentOutputPadding,InstrumentShape.leverWidth/InstrumentShape.deckWidth,keyboardDirectSeat)
     readonly property real keyboardInstrumentHeight: keyboardInstrumentWidth / keyboardAspect
     readonly property real keyboardPaintedCaseWidth: keyboardInstrumentWidth * InstrumentShape.caseWidth / InstrumentShape.deckWidth
     readonly property real keyboardPaintedWithLever: keyboardInstrumentWidth * InstrumentShape.leverWidth / InstrumentShape.deckWidth
@@ -3452,7 +3456,7 @@ PanelWindow {
     readonly property real idealPx1Left: instrumentCenter - instrumentGap / 2 - keyboardPaintedWithLever
     readonly property real idealPx2Left: instrumentCenter + instrumentGap / 2
     readonly property real instrumentOutputPadding: 4
-    readonly property bool instrumentPairFits: idealPx1Left >= instrumentOutputPadding
+    readonly property bool instrumentPairFits: keyboardDirectSeat && idealPx1Left >= instrumentOutputPadding
         && idealPx2Left + px2PaintedWithLever <= shadowOutputWidth - instrumentOutputPadding
     readonly property real keyboardLeftOnOutput: instrumentPairFits ? idealPx1Left
         : Math.max(instrumentOutputPadding, Math.min(keyboardDirectSeat ? keyboardPlanLeft
@@ -3467,12 +3471,14 @@ PanelWindow {
     readonly property real px2HomePanelLeft: px2LeftOnOutput - deckSurfaceOrigin
     readonly property real px2PanelLeft: px2HomePanelLeft
         + (!px2Detached && px2Showing ? px2RailGrip.side : 0)
+    readonly property real px1OutwardPaintRoom: Math.max(0,Math.min(112,keyboardLeftOnOutput-instrumentOutputPadding,
+        keyboardDirectSeat ? Infinity : keyboardLeftOnOutput-(keyboardPlanLeft+keyboardReservedExitWidth)))
     readonly property real px1ConnectedSideLimit: ConnectedRail.outwardLimit(keyboardLeftOnOutput,
-        keyboardHomeInstrumentLeft, keyboardPaintedWithLever, shadowOutputWidth, instrumentOutputPadding, -1, 96)
+        keyboardHomeInstrumentLeft, keyboardPaintedWithLever, shadowOutputWidth, instrumentOutputPadding, -1, 112)
     readonly property real px2ConnectedSideLimit: ConnectedRail.outwardLimit(px2LeftOnOutput,
-        px2HomePanelLeft, px2PaintedWithLever, shadowOutputWidth, instrumentOutputPadding, 1, 96)
+        px2HomePanelLeft, px2PaintedWithLever, shadowOutputWidth, instrumentOutputPadding, 1, 112)
 
-    readonly property bool keyboardPreviewFits: menuOpen && keyboardInstrumentWidth >= 400
+    readonly property bool keyboardPreviewFits: menuOpen && keyboardInstrumentWidth >= keyboardMinimumBedWidth
         && keyboardPaintedWithLever + 2 * instrumentOutputPadding <= shadowOutputWidth
     readonly property bool px2BodyFits: keyboardPreviewFits
     readonly property bool px1NeedsRoom: px2Open && !px2Detached && !instrumentPairFits
@@ -3515,7 +3521,7 @@ PanelWindow {
         // home seat, even if that lower module is currently tucked/extended.
         const peerStop = reservePeer && lowerRailLanesOverlap && home < peerHome
             ? peerHome - 22 : keyboardUsableBottom;
-        return Math.max(0, Math.min(136, Math.floor(Math.min(keyboardUsableBottom,peerStop) - home - height)));
+        return Math.max(0, Math.min(160, Math.floor(Math.min(keyboardUsableBottom,peerStop) - home - height)));
     }
     readonly property real px1DockY: px1HomeDockY + (!px1Detached && keyboardShowing ? px1RailGrip.travel : 0)
     readonly property real px2DockY: px2HomeDockY + (!px2Detached && px2Showing ? px2RailGrip.travel : 0)

@@ -22,5 +22,11 @@ function point(q,x,y,z) {
 }
 function face(q,sign) {
     const n=point(q,0,0,sign);
-    return {depth:n.z, visible:n.z>0};
+    return {depth:n.z, visible:n.z>1e-6};
+}
+
+// Unit sphere coordinates (z is the rotor's own front/back axis).
+function skin(latitude, longitude) {
+    const lat=Math.cos(latitude);
+    return {x:lat*Math.cos(longitude), y:lat*Math.sin(longitude), z:Math.sin(latitude)};
 }

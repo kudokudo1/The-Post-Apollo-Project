@@ -101,13 +101,19 @@ PanelWindow {
         && edgeRoomLeft >= neededDepth + 12
     readonly property int outSide: outOnLeft ? -1 : side
     readonly property real outWall: outSide < 0 ? chassis.x : chassis.x + chassis.width
-    readonly property real outAngle: outFacesDown ? 0 : -90 * outSide
-    readonly property point outAnchor: outFacesDown
-        ? Qt.point(outBottomX, outBottom + JackDimensions.collarDepth * componentScale / 2 - 1)
-        : Qt.point(outWall + outSide * (JackDimensions.collarDepth * componentScale / 2 - 1), outY)
-    readonly property point outLip: outFacesDown
-        ? Qt.point(outBottomX, outBottom + outCollar.width - outCollar.paintedLeftLip - 1)
-        : Qt.point(outWall + outSide * (outCollar.width - outCollar.paintedLeftLip - 1), outY)
+    function projectSocketPoint(socket,x,y) {
+        return Cord.mountedPoint(socket,bay.contentItem,x,y);
+    }
+    function portFrame(collar,localPoint) {
+        return Cord.mountedSocketFrame(collar,localPoint,
+            (socket,x,y) => bay.projectSocketPoint(socket,x,y));
+    }
+    readonly property var outFrame: portFrame(outCollar,outCollar.contactCenter)
+    readonly property var micFrame: portFrame(micCollar,micCollar.contactCenter)
+    readonly property var speakerFrame: portFrame(speakerCollar,speakerCollar.contactCenter)
+    readonly property real outAngle: outFrame?.angle ?? 0
+    readonly property point outAnchor: portFrame(outCollar,outCollar.acquisitionPoint)?.point ?? Qt.point(-1,-1)
+    readonly property point outLip: outFrame?.point ?? Qt.point(-1,-1)
     readonly property point looseSeat: outFacesDown
         ? Qt.point(outBottomX + 24, Math.min(sourceScreen.height - 5, outBottom + cableLength + 9))
         : outOnLeft ? Qt.point(Math.max(cableLength + 4, outWall - cableLength - 10), outY)
@@ -173,6 +179,8 @@ PanelWindow {
         required property string engraving
         required property real centerY
         portScale: bay.componentScale
+        contactCenter: Qt.point(width-paintedLeftLip,height/2)
+        contactOutward: Qt.point(1,0)
         x: bay.side > 0 ? bay.wall - 1 : bay.wall + 1 - width
         y: centerY - height / 2
         visible: bay.shown && !bay.detachedHardware
@@ -185,6 +193,8 @@ PanelWindow {
         id: outCollar
         objectName: bay.widgetId + "PatchOutCollar"
         portScale: bay.componentScale
+        contactCenter: Qt.point(bay.outFacesDown ? paintedLeftLip : width-paintedLeftLip,height/2)
+        contactOutward: Qt.point(bay.outFacesDown ? -1 : 1,0)
         x: bay.outFacesDown ? bay.outBottomX - width / 2
             : bay.outSide > 0 ? bay.outWall - 1 : bay.outWall + 1 - width
         y: bay.outFacesDown ? bay.outBottom + width / 2 - 1 - height / 2 : bay.outY - height / 2
@@ -202,14 +212,13 @@ PanelWindow {
         centerY: bay.speakerY
         visible: bay.separateSpeakerShown
     }
-    readonly property point separateSpeakerLip: Qt.point(wall + side *
-        (speakerCollar.width - speakerCollar.paintedLeftLip - 1), speakerY)
+    readonly property point separateSpeakerLip: speakerFrame?.point ?? Qt.point(-1,-1)
     MediaDeckExternalPatchSocket {
         id: speakerSocket
         socketId: bay.widgetId + ":speaker-out"
-        anchor: bay.anchorAt(bay.speakerY)
+        anchor: bay.portFrame(speakerCollar,speakerCollar.acquisitionPoint)?.point ?? Qt.point(-1,-1)
         paintedLip: bay.separateSpeakerLip
-        angle: -90 * bay.side
+        angle: bay.speakerFrame?.angle ?? 0
         role: "out"
         available: bay.separateSpeakerShown && !!bay.registry
         homePlug: separateSpeakerHead.plugId
@@ -222,22 +231,18 @@ PanelWindow {
         plugId: bay.widgetId + ":speaker"
         homeRow: speakerSocket.row
         fallbackSeat: bay.separateSpeakerLip
-        fallbackAngle: -90 * bay.side
+        fallbackAngle: bay.speakerFrame?.angle ?? 0
         speaker: true
         available: bay.separateSpeakerShown
         Accessible.name: bay.widgetId + " detachable speaker, visual only"
     }
 
-    function anchorAt(y) { return Qt.point(wall + side * (JackDimensions.collarDepth * componentScale / 2 - 1),y); }
-    function lipAt(y) {
-        const collar = y === micY ? micCollar : outCollar;
-        return Qt.point(wall + side * (collar.width - collar.paintedLeftLip - 1), y);
-    }
     MediaDeckExternalPatchSocket {
         id: micSocket
         socketId: bay.widgetId + ":mic-in"
-        anchor: bay.anchorAt(bay.micY); paintedLip: bay.lipAt(bay.micY)
-        angle: -90 * bay.side; role: "in"; available: bay.shown && !!bay.registry
+        anchor: bay.portFrame(micCollar,micCollar.acquisitionPoint)?.point ?? Qt.point(-1,-1)
+        paintedLip: bay.micFrame?.point ?? Qt.point(-1,-1)
+        angle: bay.micFrame?.angle ?? 0; role: "in"; available: bay.shown && !!bay.registry
         homePlug: microphone.plugId; occupant: microphone.parked ? "" : homePlug
     }
     MediaDeckExternalPatchSocket {
@@ -276,8 +281,8 @@ PanelWindow {
         objectName: bay.widgetId + "PatchMicGrip"
         plugId: bay.widgetId + ":mic"
         homeRow: bay.detachedMicrophone ? null : micSocket.row
-        fallbackSeat: bay.detachedMicrophone ? bay.detachedA : bay.lipAt(bay.micY)
-        fallbackAngle: bay.detachedMicrophone ? bay.detachedAngle : -90 * bay.side
+        fallbackSeat: bay.detachedMicrophone ? bay.detachedA : micSocket.paintedLip
+        fallbackAngle: bay.detachedMicrophone ? bay.detachedAngle : bay.micFrame?.angle ?? 0
         microphone: true
         available: !bay.detachedSpeaker
         Accessible.name: bay.widgetId + " detachable microphone, visual only"

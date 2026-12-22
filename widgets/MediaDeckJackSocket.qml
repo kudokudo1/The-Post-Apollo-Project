@@ -17,6 +17,12 @@ Item {
     // Horizontal rotation adds a half-pixel optical offset; include the
     // common SVG's .4-unit outer stroke when measuring the actual lip.
     readonly property real paintedBottomLip: height * (6.4 / 6)
+    property point contactCenter: horizontal
+        ? Qt.point(width/2,paintedBottomLip) : Qt.point(paintedLeftLip,height/2)
+    property point contactOutward: horizontal ? Qt.point(0,1) : Qt.point(-1,0)
+    // Keep the field's historical acquisition point distinct from the face
+    // where the fully seated shoulder and pin are painted.
+    property point acquisitionPoint: Qt.point(width/2,height/2)
     readonly property real leftMountX: 1 - width
     property string levelLight: "idle"
     readonly property color statusLamp: levelLight === "muted" ? Colors.red

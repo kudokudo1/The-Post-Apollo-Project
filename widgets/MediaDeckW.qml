@@ -2533,10 +2533,11 @@ PanelWindow {
         if (receiverDetached) {
             const host=receiverNativeOwner;
             if (!host?.hasExactOriginOn(screen)) return null;
-            return host.pointOnOutput(item.mapToItem(host.accessoryHost,x,y),screen);
+            const p=CordGeometry.mountedPoint(item,host.accessoryHost,x,y);
+            return p ? host.pointOnOutput(p,screen) : null;
         }
-        const p=item.mapToItem(deck.contentItem,x,y);
-        return Qt.point(p.x+margins.left,p.y+dragScreenTop);
+        const p=CordGeometry.mountedPoint(item,deck.contentItem,x,y);
+        return p ? Qt.point(p.x+margins.left,p.y+dragScreenTop) : null;
     }
     function closeDetachedModule(which) {
         if (which==="receiver" && receiverDetached) {
@@ -2779,7 +2780,7 @@ PanelWindow {
         return point ? {host:host.accessoryHost,point} : null;
     }
     function nativeAnalogCordSeat(collar) {
-        return collar ? nativeCordSeat(collar,collar.width/2,collar.paintedBottomLip) : null;
+        return collar ? nativeCordSeat(collar,collar.contactCenter.x,collar.contactCenter.y) : null;
     }
     // Keep the complete connector inside its window's transparent accessory
     // band; this is constant for a model/scale, never dependent on occupancy.
@@ -4260,9 +4261,12 @@ PanelWindow {
         return {point: Qt.point(lip.x + margins.left + lip.nx * 6, lip.y + dragScreenTop + lip.ny * 6),
             axis: Qt.point(-lip.nx, -lip.ny)};
     }
+    function analogSocketFrame(collar, point) {
+        return collar ? CordGeometry.mountedSocketFrame(collar,point,
+            (socket,x,y) => deck.outputSocketPoint(socket,x,y)) : null;
+    }
     function paintedJackLip(collar) {
-        if (!collar) return null;
-        return outputSocketPoint(collar, collar.width / 2, collar.paintedBottomLip);
+        return analogSocketFrame(collar,collar?.contactCenter)?.point ?? null;
     }
     // Current docked art contact, independent of the batched fit rows.
     // It is never consulted for occupancy, pickup or routing.
@@ -4325,13 +4329,14 @@ PanelWindow {
             }));
         }
         for (let i = 0; i < receiverInputSocketCount; ++i) {
-            const point=receiverSocketBank.socketPoint(i,deck.receiverSocketNativeWidth * receiverSocketBank.socketScale/2);
-            const lip=receiverSocketBank.socketPoint(i,4.7 * receiverSocketBank.socketScale);
+            const pose=receiverSocketBank.socketPose(i);
+            const point=pose?.point;
+            const lip=pose?.lip;
             const painted=!!point && !!lip && receiverSocketBank.socketPainted(i);
             const retreat=point && !receiverDetached ? deck.localRetreatPoint(point) : null;
             rows.push({id: "receiver:in-" + (i + 1), point:point ?? Qt.point(-1,-1),
                 launcherOwner: receiverDetached ? null : deck.internalCordLauncherOwner,
-                jointPoint:lip, angle:-90, visible:receiverHardwareReady && painted, painted, role:"in",
+                jointPoint:lip, angle:pose?.angle ?? -90, visible:receiverHardwareReady && painted, painted, role:"in",
                 retreatPoint:retreat?.point, retreatAxis:retreat?.axis,
                 occupant: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === i
                     ? recorderApolloCord.secondId : deckOutLeaseOwner.socket === "receiver:in-" + (i + 1)
@@ -4355,8 +4360,9 @@ PanelWindow {
         }
         for (const socket of [recorderTopPatchOne, recorderTopPatchTwo]) {
             if (!socket.visible && !px7Detached) continue;
-            const actual = outputSocketPoint(socket, socket.width / 2, socket.height / 2);
-            rows.push({id: socket.patchId, role: socket === recorderTopPatchOne ? "in" : "unassigned", angle: 180,
+            const frame = analogSocketFrame(socket,socket.acquisitionPoint);
+            const actual = frame?.point;
+            rows.push({id: socket.patchId, role: socket === recorderTopPatchOne ? "in" : "unassigned", angle: frame?.angle ?? 0,
                 audioSignal: socket === recorderTopPatchOne ? "stereo" : "",
                 point: actual ?? Qt.point(-1,-1), jointPoint: paintedJackLip(socket),
                 nativeHeadSeat: nativeAnalogCordSeat(socket),
@@ -4369,10 +4375,10 @@ PanelWindow {
             // A covered factory home still owns its seated plug. Publish its
             // identity without a contact or drop target until the collar is painted.
             if (!socket.visible && !px6Detached && !(cueOut && sideMixerCanOpen)) continue;
-            const actual = socket.visible
-                ? outputSocketPoint(socket, socket.width / 2, socket.height / 2) : null;
+            const frame = socket.visible ? analogSocketFrame(socket,socket.acquisitionPoint) : null;
+            const actual = frame?.point;
             const monitorIn = socket === mixerCueMonitorIn;
-            rows.push({id: socket.patchId, role: monitorIn ? "in" : "out", angle: 0,
+            rows.push({id: socket.patchId, role: monitorIn ? "in" : "out", angle: frame?.angle ?? 0,
                 home: cueOut ? cueMonitorLink.firstId : "",
                 acceptedCable: cueOut ? cueMonitorLink.firstId : monitorIn ? cueMonitorLink.secondId : "",
                 audioSignal: socket === mixerMixOut || cueOut || monitorIn ? "stereo" : "",
@@ -4386,16 +4392,18 @@ PanelWindow {
                 speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }
         if (trayPatchIn) {
-            const actual = outputSocketPoint(trayPatchIn, trayPatchIn.width / 2, trayPatchIn.height / 2);
-            rows.push({id:"tray:audio-in",role:"in",angle:0,audioSignal:"stereo",
+            const frame = analogSocketFrame(trayPatchIn,trayPatchIn.acquisitionPoint);
+            const actual = frame?.point;
+            rows.push({id:"tray:audio-in",role:"in",angle:frame?.angle ?? 0,audioSignal:"stereo",
                 point:actual ?? Qt.point(-1,-1), jointPoint:paintedJackLip(trayPatchIn),
                 paintedJointOwner:deck, paintedJointItem:trayPatchIn,
                 visible:!!actual && trayPatchIn.visible && trayAudio.presented,
                 painted:!!actual && trayPatchIn.visible, occupant:""});
         }
         if (mixerPatchIn) {
-            const actual = outputSocketPoint(mixerPatchIn, mixerPatchIn.width / 2, mixerPatchIn.height / 2);
-            rows.push({id:mixerPatchIn.patchId,role:"in",angle:0,audioSignal:"stereo",
+            const frame = analogSocketFrame(mixerPatchIn,mixerPatchIn.acquisitionPoint);
+            const actual = frame?.point;
+            rows.push({id:mixerPatchIn.patchId,role:"in",angle:frame?.angle ?? 0,audioSignal:"stereo",
                 point: actual ?? Qt.point(-1,-1), jointPoint:paintedJackLip(mixerPatchIn),
                 flushPaintedShoulder: true,
                 nativeHeadSeat:nativeAnalogCordSeat(mixerPatchIn),
@@ -4407,9 +4415,10 @@ PanelWindow {
         // cords. The provider survives closed row disposal; it is not a
         // hidden registry row or an invitation to snap into the launcher.
         if (opticalCanOpen || opticalDetached) {
-            const p = outputSocketPoint(opticalLineOut,opticalLineOut.width/2,0);
+            const frame = analogSocketFrame(opticalLineOut,opticalLineOut.acquisitionPoint);
+            const p = frame?.point;
             const painted = !!p && opticalLineOut.visible;
-            rows.push({id:"optical:line-out",role:"out",angle:0,visible:painted,painted,
+            rows.push({id:"optical:line-out",role:"out",angle:frame?.angle ?? 0,visible:painted,painted,
                 audioSignal:"stereo",audioEpoch:managedOptical.audioEpoch,
                 home:"",occupant:"",speakerClear:false,point:p ?? Qt.point(-1,-1),
                 jointPoint:paintedJackLip(opticalLineOut),
@@ -4443,13 +4452,14 @@ PanelWindow {
     function px6VisualSocket(mount, collar, role) {
         if (!mount || !collar) return null;
         const actual = outputSocketPoint(mount, mount.width / 2, mount.height);
+        const frame=analogSocketFrame(collar,collar.contactCenter);
         const point = actual ?? Qt.point(-1,-1);
         const painted = (menuOpen || px6Detached) && !!actual && mount.visible
             && (px6Detached || mount.x + mount.width / 2 > deckFrame.x + deckFrame.width);
         const seam = menuOpen && !painted && !px6Detached ? mixerSeamPoint(mount.y + mount.height) : null;
         return {id: patchSocketId(mount), home: mount.objectName,
             launcherOwner: px6Detached ? null : deck.internalCordLauncherOwner,
-            point, jointPoint: paintedJackLip(collar), angle: 180, painted,
+            point, jointPoint: frame?.point, angle: frame?.angle ?? 180, painted,
             nativeHeadSeat: nativeAnalogCordSeat(collar),
             paintedJointOwner: deck, paintedJointItem: collar,
             // Only the six factory sockets across the docked PX-6 top.
@@ -6264,7 +6274,7 @@ PanelWindow {
         cordsVisible: deck.cordsVisible
         homePainted: jackHousing.visible
         homeRow: ({
-            id:initialSocket, home:firstId, role:"out", angle:0, visible:jackHousing.visible,
+            id:initialSocket, home:firstId, role:"out", angle:deck.analogSocketFrame(hifiDeckOutCollar,hifiDeckOutCollar.contactCenter)?.angle ?? 0, visible:jackHousing.visible,
             point:Qt.point(deck.margins.left + jackHousing.x + jackHousing.width / 2,
                 deck.dragScreenTop + jackHousing.y),
             jointPoint:deck.paintedJackLip(hifiDeckOutCollar),
@@ -8771,7 +8781,7 @@ PanelWindow {
         homePainted: recorderTopJack.visible && (deck.menuOpen || deck.px7Detached) && !!replayPoint
             && (deck.px7Detached || recorderTopJack.x + recorderTopJack.width / 2 < deckFrame.x)
         homeRow: ({
-            id:initialSocket, home:firstId, angle:180, role:"out", painted:homePainted,
+            id:initialSocket, home:firstId, angle:deck.analogSocketFrame(recorderReplayCollar,recorderReplayCollar.contactCenter)?.angle ?? 180, role:"out", painted:homePainted,
             visible:homePainted && deck.recorderControlsReady,
             point:replayPoint ?? Qt.point(-1,-1),
             jointPoint:deck.paintedJackLip(recorderReplayCollar),
@@ -14482,6 +14492,7 @@ PanelWindow {
             id: opticalLineOut
             objectName: "mediaDeckOpticalLineOut"
             horizontal: true
+            acquisitionPoint: Qt.point(width/2,0)
             portScale: deck.sharedJackScale
             x: deck.opticalFlatBottom.lineCenter - width/2
             y: opticalSignalMount.height - .25
@@ -14771,14 +14782,14 @@ PanelWindow {
         id: receiverSendRail
         objectName: "mediaDeckReceiverSendRail"
         readonly property real plugScale: receiverSocketBank.socketScale
-        readonly property real socketSeatX: receiverSocketBank.x + 4.7 * receiverSocketBank.socketScale
         function socketRow(link, head) {
             const index=deck.receiverInputSocketCount+link.seat;
-            const lip=receiverSocketBank.socketPoint(index,4.7 * receiverSocketBank.socketScale);
+            const pose=receiverSocketBank.socketPose(index);
+            const lip=pose?.lip;
             const painted=!!lip && receiverSocketBank.socketPainted(index)
                 && (deck.receiverDetached || deck.receiverSendOverhang >= 6 + 40 * plugScale);
-            return {id:link.from,home:head,point:lip ? Qt.point(lip.x-plugScale,lip.y) : Qt.point(-1,-1),
-                jointPoint:lip,angle:-90,painted,visible:painted && deck.receiverHardwareReady,
+            return {id:link.from,home:head,point:pose?.sendPoint ?? Qt.point(-1,-1),
+                jointPoint:lip,angle:pose?.angle ?? -90,painted,visible:painted && deck.receiverHardwareReady,
                 launcherOwner:deck.receiverDetached ? null : deck.internalCordLauncherOwner,
                 closedLauncherRect:deck.receiverDetached ? null : deck.programLauncherLane(link.seat,false),
                 role:link.source === "emp" ? "control" : "out"};
@@ -14818,8 +14829,9 @@ PanelWindow {
         // The first four positions accept replay drops; the remaining three are sends.
         readonly property real socketPitch: socketHeight + socketGap
         function localCenterY(index) { return bankTop + socketHeight/2 + index*socketPitch; }
-        function socketPoint(index,localX) {
-            return deck.receiverOutputPoint(receiverSocketBank,localX,localCenterY(index));
+        property int collarRevision: 0
+        function socketPose(index) {
+            return deck.receiverCollarPose(collarRevision,receiverRightCollars,index);
         }
         function socketPainted(index) {
             const at=localCenterY(index);
@@ -14838,11 +14850,17 @@ PanelWindow {
         }
 
         Repeater {
+            id: receiverRightCollars
             model: receiverSocketBank.sockets
+            onItemAdded: receiverSocketBank.collarRevision++
+            onItemRemoved: receiverSocketBank.collarRevision++
             MediaDeckJackSocket {
                 required property int index
                 objectName: "mediaDeckReceiverFixedSocket_" + index
                 portScale: receiverSocketBank.socketScale
+                contactCenter: Qt.point(4.7*portScale,height/2)
+                contactOutward: Qt.point(1,0)
+                property point sendAcquisition: Qt.point(contactCenter.x-portScale,height/2)
                 y: receiverSocketBank.bankTop + index * receiverSocketBank.socketPitch
                 levelLight: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === index
                     && receiverReplayPatch.replay?.outputRouteReady === true
@@ -14858,6 +14876,17 @@ PanelWindow {
                 }
             }
         }
+    }
+
+    function receiverCollarPose(revision, repeater, index) {
+        const collar=revision > 0 ? repeater.itemAt(index) : null;
+        if (!collar) return null;
+        const frame=CordGeometry.mountedSocketFrame(collar,collar.contactCenter,
+            (socket,x,y) => deck.receiverOutputPoint(socket,x,y));
+        const point=frame ? deck.receiverOutputPoint(collar,collar.acquisitionPoint.x,collar.acquisitionPoint.y) : null;
+        const sendPoint=frame && collar.sendAcquisition
+            ? deck.receiverOutputPoint(collar,collar.sendAcquisition.x,collar.sendAcquisition.y) : null;
+        return frame && point ? {point,lip:frame.point,angle:frame.angle,sendPoint} : null;
     }
 
     readonly property int receiverEmpressInputIndex: receiverSocketCount - 1
@@ -14893,26 +14922,32 @@ PanelWindow {
         clip: true
         enabled: false
         readonly property real collarWidth: deck.receiverSocketNativeWidth * receiverSocketBank.socketScale
+        property int collarRevision: 0
         function patchRow(index, includeOccupant) {
             const emp = index === deck.receiverEmpressInputIndex;
-            const left=width-collarWidth, center=receiverSocketBank.localCenterY(index);
-            const point=deck.receiverOutputPoint(receiverLeftSocketBank,left+collarWidth/2,center);
-            const lip=deck.receiverOutputPoint(receiverLeftSocketBank,left+collarWidth/12,center);
+            const pose=deck.receiverCollarPose(collarRevision,receiverLeftCollars,index);
+            const point=pose?.point;
+            const lip=pose?.lip;
             const painted=!!point && !!lip && visible && collarWidth>0 && receiverSocketBank.socketPainted(index);
             return {id: emp ? deck.receiverEmpressSocketId : "receiver:left-" + (index + 1),
                 home: emp ? "app-control:receiver-empress-plug" : "",
                 point:point ?? Qt.point(-1,-1), jointPoint:lip,
-                angle:90, visible:painted && deck.receiverHardwareReady, painted,
+                angle:pose?.angle ?? 90, visible:painted && deck.receiverHardwareReady, painted,
                 role: emp ? "control" : "unassigned", speakerClear: false,
                 occupant: emp && includeOccupant !== false ? deck.receiverEmpressPatchOccupant : ""};
         }
 
         Repeater {
+            id: receiverLeftCollars
             model: receiverSocketBank.sockets
+            onItemAdded: receiverLeftSocketBank.collarRevision++
+            onItemRemoved: receiverLeftSocketBank.collarRevision++
             MediaDeckJackSocket {
                 required property int index
                 objectName: "mediaDeckReceiverLeftFixedSocket_" + index
                 portScale: receiverSocketBank.socketScale
+                contactCenter: Qt.point(width-paintedLeftLip,height/2)
+                contactOutward: Qt.point(1,0)
                 x: receiverLeftSocketBank.width - width
                 y: receiverSocketBank.bankTop + index * receiverSocketBank.socketPitch
                 Accessible.role: index === deck.receiverEmpressInputIndex ? Accessible.Graphic : Accessible.NoRole
@@ -15947,7 +15982,7 @@ PanelWindow {
         id: contextWifiAntenna
         desktopGear: deck.desktopGearWorkspace
         workScreen: deck.screen
-        workMouth: deck.outputSocketPoint(contextWifiAntenna,mouthLocalX,mouthLocalY)
+        projectSocketPoint: (socket,x,y) => deck.outputSocketPoint(socket,x,y)
         workOpener: {
             const p = contextTrayOpener.visible && contextTrayOpener.enabled
                 ? (deck.contextNativeOwner

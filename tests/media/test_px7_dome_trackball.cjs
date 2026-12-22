@@ -83,6 +83,6 @@ assert.match(gesture,/acceptedButtons: Qt.LeftButton/);
 assert.match(gesture,/disc.diameter\/2[\s\S]*mouse.accepted=false/);
 assert.match(gesture,/!domeTrackball\.rackControls/);
 assert.doesNotMatch(gesture,/eject|takePort|reelPointer|playback/);
-assert.match(q,/if \(savedTakeHub\) reelTakeScreen\.item\.applySurfacePose/);
+assert.match(q,/if \(savedTakeHub\) \{\s+ctx.beginPath\(\);\s+ctx.arc\(c,c,takeReel.wellRadius,[^\n]+\);\s+ctx.clip\(\);\s+reelTakeScreen\.item\.applySurfacePose/);
 assert.match(q,/id: reverseCap[\s\S]*anchors\.horizontalCenterOffset: takeMenu\.surfaceProjection\.x/);
 console.log('PASS PX-7 bounded trackball, shared crown and cap, separate media ownership, rolled seam and fixed aperture');

@@ -10909,7 +10909,7 @@ PanelWindow {
             }
             onHubFaceOffsetChanged: requestPaint()
             readonly property color rimInk: reelHubLight.ink
-            visible: takeReel.visible && (!savedTakeHub || !deck.px7TapeRackView)
+            visible: takeReel.visible && (!savedTakeHub || (!deck.px7TapeRackView && !reelTakeScreen.item.orbShowing))
             onVisibleChanged: if (visible) requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onHubDownChanged: requestPaint()
@@ -10928,7 +10928,12 @@ PanelWindow {
                 // The dome and cap share one phase. This Canvas never moves
                 // the separate center hit handler or the disc behind the dome.
                 ctx.save();
-                if (savedTakeHub) reelTakeScreen.item.applySurfacePose(ctx,c);
+                if (savedTakeHub) {
+                    ctx.beginPath();
+                    ctx.arc(c,c,takeReel.wellRadius,0,Math.PI*2);
+                    ctx.clip();
+                    reelTakeScreen.item.applySurfacePose(ctx,c);
+                }
                 takeReel.paintReelHub(ctx,c,hubVisualPhase,hubFaceOffset,hubDown);
                 ctx.restore();
                 if (!reelHubLight.available || savedTakeHub) return;
@@ -12138,7 +12143,28 @@ PanelWindow {
                             apertureRadius: takeReel.wellRadius
                             orientation: takeMenu.orbDisplayedRotation
                             disc: deck.px7TopSeat ?? (deck.px7TopEmpty ? null : takeMenu.visibleTopReceipt)
+                            backingDiscs: {
+                                if (deck.px7TopSeat) return deck.px7SeatedDiscs.slice(0,-1);
+                                if (deck.px7TopEmpty && !takeMenu.frontCartridge) return [];
+                                return takeMenu.backingStock.filter(entry=>entry!==takeMenu.frontEntry)
+                                    .map(entry=>{
+                                        const example=takeMenu.exampleAt(entry);
+                                        return {diameter:example || entry===takeMenu.dataStock ? takeMenu.fullDiameter
+                                                : entry===takeMenu.voiceStock ? takeMenu.voiceDiameter : takeMenu.discDiameter,
+                                            artwork:example ? takeMenu.exampleArt(example)
+                                                : entry===takeMenu.dataStock ? takeAnnulus.dataBlank
+                                                : entry===takeMenu.voiceStock ? takeAnnulus.voiceBlank : takeAnnulus.miniBlank};
+                                    });
+                            }
+                            cartridge: {
+                                const exact=takeMenu.frontCartridge;
+                                if (!exact || deck.px7TopSeat) return null;
+                                const size=takeMenu.cartridgeSize(exact);
+                                return {artwork:takeMenu.cartridgeArtwork(exact),width:size.width,height:size.height,
+                                    offset:takeMenu.cartridgeShelfOffset(size)};
+                            }
                             cassette: deck.px7MagazineSelection
+                            capInk:reelHubFeedback.rimInk
                         }
                     }
                 }
@@ -12233,6 +12259,7 @@ PanelWindow {
                             }
                         }
                         ListView {
+                            id: tapeTrackList
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: parent.height*.559
                             width: parent.width*.63
@@ -12262,6 +12289,7 @@ PanelWindow {
                             font.pixelSize: Math.max(8,parent.width*.046)
                         }
                         Row {
+                            id: tapeSpineRow
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: parent.height*.635
                             spacing: 3
@@ -12294,6 +12322,7 @@ PanelWindow {
                             onCaptionChanged: glassSheet.requestPaint()
                         }
                         ActionButton {
+                            id: prepareLibraryCassette
                             objectName: "mediaDeckPx7PrepareLibraryCassette"
                             visible: deck.canPreparePx7LibraryTape()
                             width: parent.width*.52
@@ -12401,14 +12430,24 @@ PanelWindow {
                     property bool rolling: false
                     property bool orbGrab: false
                     function withinGlass(point) {
-                        const r=domeGestures.radial(point);
-                        return r <= takeReel.wellRadius-.5;
+                        return Px7Orb.containsGlobePoint(point.x-width/2,point.y-height/2,
+                            takeReel.wellRadius-.5);
+                    }
+                    function rackItemHit(item,point) {
+                        if (!item.visible || !item.enabled || item.width<=0 || item.height<=0)
+                            return false;
+                        const hit=item.mapFromItem(domeTrackball,point.x,point.y);
+                        return hit.x>=0 && hit.y>=0 && hit.x<item.width && hit.y<item.height;
                     }
                     function rackControls(point) {
-                        // Keep the actual reverse-side cassette, list, spines
-                        // and Library button available in their center lane.
-                        return deck.px7TapeRackView && Math.abs(point.x-width/2)<width*.36
-                            && point.y>height*.14;
+                        if (!deck.px7TapeRackView) return false;
+                        if (!takeMenu.orbPreviewEnabled)
+                            return Math.abs(point.x-width/2)<width*.36 && point.y>height*.14;
+                        // The cassette art and empty rack are valid grab
+                        // surfaces. Protect only actual interactive targets.
+                        return (tapeTrackList.count>0 && rackItemHit(tapeTrackList,point))
+                            || (tapeRack.sideSpines.length>0 && rackItemHit(tapeSpineRow,point))
+                            || rackItemHit(prepareLibraryCassette,point);
                     }
                     containmentMask: QtObject {
                         function contains(point: point): bool {
@@ -12643,7 +12682,8 @@ PanelWindow {
                     objectName: "mediaDeckRecorderBackToReel"
                     parent: hingedCover
                     z: 2
-                    enabled: (!takeMenu.tapeRackTurning && !takeMenu.insideGlassFacesViewer && takeMenu.glassSettled
+                    enabled: (!takeMenu.orbShowing && !takeMenu.tapeRackTurning
+                        && !takeMenu.insideGlassFacesViewer && takeMenu.glassSettled
                         && !takeMenu.closeStackPending && !takeReel.presentationBusy) || pressed
                     width: takeMenu.width*.27
                     height: width

@@ -1,113 +1,285 @@
 import QtQuick
+import QtQuick.Effects
 import "../components"
 import "MediaDeckPx7OrbGeometry.js" as Orb
 
-// Only a view. The two receipts still belong to the recorder and cassette rack.
+// Paint only: the recorder and cassette still own their exact media.
 Item {
     id: globe
     required property real apertureRadius
     required property var orientation
     property var disc: null
+    property var backingDiscs: []
+    property var cartridge: null
     property var cassette: null
-    readonly property var front: Orb.mediaPlane(orientation,1,apertureRadius)
-    readonly property var reverse: Orb.mediaPlane(orientation,-1,apertureRadius)
+    property color capInk: "#8ea8bb"
+    readonly property var front: Orb.shelfCamera(orientation,1,apertureRadius,.265)
+    readonly property var stackLayers: {
+        const discs=backingDiscs.concat(disc ? [disc] : []).filter(item=>item?.diameter>0);
+        const depth=.105/Math.max(1,discs.length);
+        let occluded=0;
+        // Edge-on all real layers show. Print only faces that can
+        // expose a rim at rest; this avoids repeatedly loading the same
+        // hidden image when several recordings have equal diameters.
+        return discs.map((_,i)=>{
+            const k=discs.length-1-i, item=discs[k];
+            const diameter=Math.min(item.diameter,apertureRadius*1.76);
+            const printed=diameter>occluded+.25;
+            occluded=Math.max(occluded,diameter);
+            return {item,diameter,depth,bottom:.16+k*depth,top:.16+(k+1)*depth,printed};
+        }).reverse();
+    }
+    readonly property real cartridgeScale: cartridge ? Math.min(1,apertureRadius*.87 /
+        Math.hypot(cartridge.width*.5,cartridge.height*.5+cartridge.offset)) : 0
+    readonly property var reverse: Orb.shelfCamera(orientation,-1,apertureRadius,.262)
+    readonly property real cassetteWidth: apertureRadius*1.37
+    readonly property real cassetteHeight: cassetteWidth*132.5/225.5
+    readonly property real cassetteOffset: -apertureRadius*.245
 
-    Canvas {
-        id: shellPaint
+    Item {
+        id: apertureMask
         anchors.fill: parent
-        onAvailableChanged: if (available) requestPaint()
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        Connections {
-            target:globe
-            function onOrientationChanged() { shellPaint.requestPaint(); }
-            function onApertureRadiusChanged() { shellPaint.requestPaint(); }
+        visible: false
+        layer.enabled: true
+        Rectangle {
+            anchors.centerIn: parent
+            width: globe.apertureRadius*2
+            height: width
+            radius: width/2
+            antialiasing: true
+            color: "white"
         }
-        onPaint: {
-            const c=getContext("2d"),r=globe.apertureRadius, q=globe.orientation;
-            c.reset();
-            if (r<5) return;
-            c.translate(width/2,height/2);
-            // One rounded shell and one dark rotating divider, not two backgrounds.
-            const body=c.createRadialGradient(-r*.29,-r*.39,r*.06,0,0,r);
-            body.addColorStop(0,"#4d3d60");body.addColorStop(.66,"#292034");body.addColorStop(1,"#100a18");
-            c.beginPath();c.arc(0,0,r*.99,0,Math.PI*2);c.fillStyle=body;c.fill();
-            const segments=48;
-            for(let side=0;side<2;side++) {
-                const z=(side===0 ? -.035 : .035)*r;
-                c.beginPath();
-                for(let i=0;i<=segments;i++) {
-                    const a=i/segments*Math.PI*2;
-                    const p=Orb.point(q,Math.cos(a)*r*.94,Math.sin(a)*r*.94,z);
-                    if(i===0)c.moveTo(p.x,p.y);else c.lineTo(p.x,p.y);
-                }
+    }
+    Item {
+        id: contents
+        anchors.fill: parent
+        // Canvas parts are also circularly clipped and all textured corner
+        // points fit inside the sphere, including on the software renderer.
+        layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
+        layer.effect: MultiEffect { maskEnabled:true; maskSource:apertureMask }
+
+        component RotorCanvas: Canvas {
+            id: rotorCanvas
+            anchors.fill: parent
+            onAvailableChanged: if (available) requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            Connections {
+                target: globe
+                function onOrientationChanged() { rotorCanvas.requestPaint(); }
+                function onApertureRadiusChanged() { rotorCanvas.requestPaint(); }
+                function onStackLayersChanged() { rotorCanvas.requestPaint(); }
+                function onCartridgeChanged() { rotorCanvas.requestPaint(); }
+                function onCassetteChanged() { rotorCanvas.requestPaint(); }
+                function onCapInkChanged() { rotorCanvas.requestPaint(); }
+            }
+            function start(c,r) {
+                c.reset();
+                if (r<5) return false;
+                c.translate(width/2,height/2);
+                c.beginPath(); c.arc(0,0,r,0,Math.PI*2); c.clip();
+                return true;
+            }
+            function poly(c,points) {
+                c.beginPath(); c.moveTo(points[0].x,points[0].y);
+                for (let i=1;i<points.length;i++) c.lineTo(points[i].x,points[i].y);
                 c.closePath();
-                c.fillStyle=side===0 ? "#241b2d" : "#201726";
-                c.fill();c.strokeStyle="#7b698c";c.lineWidth=Math.max(.7,r*.012);c.stroke();
+            }
+            function direction(a,b,c) {
+                const x=b.x-a.x,y=b.y-a.y,z=b.z-a.z;
+                const u=c.x-a.x,v=c.y-a.y,w=c.z-a.z;
+                const n={x:y*w-z*v,y:z*u-x*w,z:x*v-y*u};
+                const d=Math.hypot(n.x,n.y,n.z);
+                if (d<.00001) return null;
+                return {x:n.x/d,y:n.y/d,z:n.z/d};
+            }
+            // Profile stations are actual revolving sections: the pitch
+            // reveals moving cross-sections, not duplicate shifted sprites.
+            function ringMesh(faces, sign, shape, profile, palette, yOffset=0) {
+                const r=globe.apertureRadius, camera=Orb.viewFrame(globe.orientation,r);
+                const rings=profile.map(([scale,z])=>shape.map(([x,y])=>
+                    Orb.viewVertex(camera,x*scale,(y*scale+yOffset)*sign,z*sign*r)));
+                for (let j=1;j<rings.length;j++) for(let i=0;i<shape.length;i++) {
+                    const k=(i+1)%shape.length;
+                    const pts=[rings[j-1][i],rings[j-1][k],rings[j][k],rings[j][i]];
+                    const n=direction(pts[0],pts[1],pts[2]) || direction(pts[0],pts[2],pts[3]);
+                    if (!n || n.z<0) continue;
+                    const light=Math.max(0,-.43*n.x-.58*n.y+.67*n.z);
+                    const spec=Math.pow(light,13)*.17;
+                    const rgb=palette[Math.min(j-1,palette.length-1)];
+                    const ink=Qt.rgba(Math.min(1,rgb[0]*(.43+.66*light)+spec),
+                        Math.min(1,rgb[1]*(.43+.66*light)+spec),
+                        Math.min(1,rgb[2]*(.43+.66*light)+spec),1);
+                    faces.push({pts,z:pts.reduce((sum,p)=>sum+p.z,0)/4,ink});
+                }
+            }
+            function circle(radius, count=40) {
+                return Array.from({length:count},(_,i)=>{
+                    const a=i/count*Math.PI*2;
+                    return [radius*Math.cos(a),radius*Math.sin(a)];
+                });
+            }
+            function draw(c,faces) {
+                faces.sort((a,b)=>a.z-b.z);
+                for (const face of faces) {
+                    poly(c,face.pts);c.fillStyle=face.ink;c.fill();
+                    c.strokeStyle=face.ink;c.lineWidth=.46;c.stroke();
+                }
             }
         }
-    }
 
-    component ShelfPlane: Item {
-        id: plane
-        required property var pose
-        anchors.fill: parent
-        opacity: pose.alpha
-        visible: opacity>0
-        transform: Matrix4x4 {
-            matrix: {
-                const p=plane.pose,cx=plane.width/2,cy=plane.height/2;
-                return Qt.matrix4x4(p.x.x,p.y.x,0,cx+p.origin.x-p.x.x*cx-p.y.x*cy,
-                    p.x.y,p.y.y,0,cy+p.origin.y-p.x.y*cx-p.y.y*cy,
-                    0,0,1,0, 0,0,0,1);
-            }
-        }
-    }
-    ShelfPlane {
-        pose:globe.front
-        readonly property real diameter: Math.min(globe.disc?.diameter ?? 0,globe.apertureRadius*1.57)
-        Rectangle {
-            anchors.centerIn:parent
-            width:Math.min(parent.width,globe.apertureRadius*1.69);height:width;radius:width/2
-            color:"#292636";border.color:"#685c78"
-        }
-        Image {
-            anchors.centerIn:parent
-            width:parent.diameter;height:width
-            source:globe.disc?.artwork ?? ""
-            fillMode:Image.PreserveAspectFit
-            smooth:true
-        }
-        Rectangle {
-            anchors.centerIn:parent
-            width:Math.max(2,parent.diameter*.08);height:width;radius:width/2
-            color:"#3a3044";border.color:"#a08fa9"
-            visible:parent.diameter>0
-        }
-    }
-    ShelfPlane {
-        pose:globe.reverse
-        readonly property real mediaWidth: globe.apertureRadius*1.39
-        Rectangle {
-            anchors.centerIn:parent
-            width:parent.mediaWidth+8;height:width*.615
-            radius:Math.max(2,width*.045)
-            color:"#34273b";border.color:"#715c7b"
-        }
-        Item {
-            anchors.centerIn:parent
-            width:parent.mediaWidth;height:width*132.5/225.5
-            MediaCassettePhysicalFace {
-                visible:!!globe.cassette
-                physicalCassette: globe.cassette ? Object.assign({},globe.cassette,{scale:parent.width/225.5}) : null
-            }
-        }
-    }
+        RotorCanvas {
+            id: bodyPaint
+            onPaint: {
+                const c=getContext("2d"),r=globe.apertureRadius;
+                if (!start(c,r)) return;
+                const body=c.createRadialGradient(-r*.31,-r*.38,r*.026,0,0,r);
+                body.addColorStop(0,"#59466c");
+                body.addColorStop(.48,"#30253d");
+                body.addColorStop(.76,"#22192b");
+                body.addColorStop(.97,"#0f0817");
+                body.addColorStop(1,"#32253b");
+                c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=body;c.fill();
 
-    MediaDeckPx7OrbGlass {
-        anchors.fill:parent
-        apertureRadius:globe.apertureRadius
-        orientation:globe.orientation
-        opacity:.54
+                const faces=[];
+                const lip=[[.38,.29,.47],[.26,.20,.36],[.26,.20,.34],[.19,.15,.25]];
+                for (const sign of [-1,1]) {
+                    // Curved dish: thick equator, bowed shoulder, shallow
+                    // inward bowl. It remains opaque between the two stores.
+                    ringMesh(faces,sign,circle(r*.939),[
+                        [1,0],[.995,.046],[.953,.124],[.868,.178],[.735,.191],[0,.164]
+                    ],lip);
+                }
+                for (const discLayer of globe.stackLayers) {
+                    const z=discLayer.bottom, d=discLayer.depth;
+                    ringMesh(faces,1,circle(discLayer.diameter*.5,30),[
+                        [.97,z],[1,z+d*.16],[1,z+d*.55],[.995,z+d*.81],[.97,discLayer.top],[0,discLayer.top]
+                    ],[[.24,.25,.38],[.65,.73,.88],[.22,.26,.35],[.75,.82,.93],[.22,.24,.35]]);
+                }
+                if (globe.cartridge) {
+                    const w=globe.cartridge.width*globe.cartridgeScale*.5;
+                    const h=globe.cartridge.height*globe.cartridgeScale*.5,b=Math.min(w,h)*.12;
+                    const shell=[[-w+b,-h],[w-b,-h],[w,-h+b],[w,h-b],[w-b,h],
+                        [-w+b,h],[-w,h-b],[-w,-h+b]];
+                    ringMesh(faces,1,shell,[[.95,.161],[1,.177],[1,.228],[.97,.265],[0,.265]],
+                        [[.16,.14,.23],[.24,.26,.37],[.57,.56,.69],[.22,.21,.33]],
+                        globe.cartridge.offset*globe.cartridgeScale);
+                }
+                if (globe.cassette) {
+                    const w=globe.cassetteWidth/2,h=globe.cassetteHeight/2,b=r*.035;
+                    const shell=[[-w+b,-h],[w-b,-h],[w,-h+b],[w,h-b],[w-b,h],
+                        [-w+b,h],[-w,h-b],[-w,-h+b]];
+                    ringMesh(faces,-1,shell,[
+                        [.965,.16],[1,.176],[1,.233],[.975,.262],[0,.262]
+                    ],[[.14,.11,.19],[.28,.21,.37],[.45,.35,.53],[.21,.16,.27]],globe.cassetteOffset);
+                }
+                draw(c,faces);
+            }
+        }
+
+        component ArtPlane: Item {
+            id: plane
+            required property var pose
+            anchors.fill: parent
+            opacity: pose.alpha
+            visible: opacity>0
+            transform: Matrix4x4 {
+                matrix: {
+                    const p=plane.pose,cx=plane.width/2,cy=plane.height/2;
+                    const ox=p.origin.x-p.x.x*cx-p.y.x*cy, oy=p.origin.y-p.x.y*cx-p.y.y*cy;
+                    const oz=p.origin.z-p.x.z*cx-p.y.z*cy;
+                    const dx=-p.x.z/p.focal,dy=-p.y.z/p.focal,d=1-oz/p.focal;
+                    return Qt.matrix4x4(p.factor*p.x.x+cx*dx,p.factor*p.y.x+cx*dy,0,p.factor*ox+cx*d,
+                        p.factor*p.x.y+cy*dx,p.factor*p.y.y+cy*dy,0,p.factor*oy+cy*d,
+                        0,0,1,0, dx,dy,0,d);
+                }
+            }
+        }
+        Repeater {
+            model: globe.stackLayers.filter(layer=>layer.printed)
+            ArtPlane {
+                required property var modelData
+                pose: Orb.shelfCamera(globe.orientation,1,globe.apertureRadius,modelData.top)
+                Image {
+                    anchors.centerIn: parent
+                    width: parent.modelData.diameter*.967
+                    height: width
+                    source:parent.modelData.item.artwork ?? ""
+                    sourceSize: Qt.size(420,420)
+                    mipmap: true
+                    fillMode:Image.PreserveAspectFit
+                }
+            }
+        }
+        ArtPlane {
+            visible: !!globe.cartridge && opacity>0
+            pose: globe.front
+            Image {
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: (globe.cartridge?.offset ?? 0)*globe.cartridgeScale
+                width:(globe.cartridge?.width ?? 0)*globe.cartridgeScale*.97
+                height:(globe.cartridge?.height ?? 0)*globe.cartridgeScale*.97
+                source:globe.cartridge?.artwork ?? ""
+                sourceSize: Qt.size(360,360)
+                mipmap:true
+            }
+        }
+        ArtPlane {
+            pose: globe.reverse
+            Item {
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: globe.cassetteOffset
+                width: globe.cassetteWidth*.971
+                height: width*132.5/225.5
+                MediaCassettePhysicalFace {
+                    visible:!!globe.cassette
+                    physicalCassette: globe.cassette ? Object.assign({},globe.cassette,{scale:parent.width/225.5}) : null
+                }
+            }
+        }
+
+        RotorCanvas {
+            // A raised rounded hub physically on each pole. Depth ordering
+            // and the aperture are the same as for the rest of the globe.
+            onPaint: {
+                const c=getContext("2d"),r=globe.apertureRadius;
+                if (!start(c,r)) return;
+                const faces=[];
+                for (const sign of [-1,1]) {
+                    if (Orb.face(globe.orientation,sign).depth < -.18) continue;
+                    ringMesh(faces,sign,circle(r*.222,36),[
+                        [.85,.689],[1,.703],[.995,.738],[.944,.764],[.836,.794],[.67,.812],
+                        [.43,.826],[0,.833]
+                    ],[[.15,.12,.20],[.46,.43,.53],[.24,.20,.31],
+                        [.43,.40,.51],[.57,.55,.67],[.47,.44,.56],[.34,.31,.43]]);
+                }
+                draw(c,faces);
+            }
+        }
+        MediaDeckPx7OrbGlass {
+            anchors.fill: parent
+            apertureRadius: globe.apertureRadius
+            orientation: globe.orientation
+            opacity: .59
+        }
+        RotorCanvas {
+            onPaint: {
+                const c=getContext("2d"),r=globe.apertureRadius;
+                if (!start(c,r)) return;
+                // Grazing reflection follows curvature across the fixed
+                // silhouette rather than painting another floating circle.
+                const glint=c.createRadialGradient(0,0,r*.63,0,0,r);
+                glint.addColorStop(0,"transparent");
+                glint.addColorStop(.54,"#007e96aa");
+                glint.addColorStop(.88,"#31677690");
+                glint.addColorStop(.98,"#617988a5");
+                glint.addColorStop(1,"#bd150d20");
+                c.fillStyle=glint;c.fillRect(-r,-r,r*2,r*2);
+                c.beginPath();c.arc(0,0,r*.955,3.62,5.36);
+                c.strokeStyle=Qt.alpha(globe.capInk,.34);c.lineWidth=Math.max(.65,r*.009);c.stroke();
+                c.beginPath();c.arc(0,0,r*.914,.53,1.34);
+                c.strokeStyle="#487c84a1";c.stroke();
+            }
+        }
     }
 }

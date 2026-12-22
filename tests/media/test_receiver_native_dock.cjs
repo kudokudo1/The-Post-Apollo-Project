@@ -61,3 +61,30 @@ for(const [which,detached,open] of [
 const shell=fs.readFileSync(p.join(__dirname,"../../widgets/MediaDeckPxNativeDetachWindow.qml"),"utf8");
 assert.match(shell,/target: nativeHostSurface.nativeWindow[\s\S]*?function onClosing\(event\)[\s\S]*?event.accepted = false;\s+detached.tuckRequested\(\);/);
 console.log("PASS close ⇒ return/tuck for all modules; main close and drag-dock remain independent");
+
+const grip=fs.readFileSync(p.join(__dirname,"../../widgets/MediaDeckNameplateGrip.qml"),"utf8");
+assert.match(grip,/property bool rightClickTucks: false/);
+assert.match(grip,/acceptedButtons: Qt.LeftButton \| \(rightClickTucks \? Qt.RightButton : Qt.NoButton\)/);
+const interaction=shell.slice(shell.indexOf("        MediaDeckNameplateGrip {"),shell.indexOf("        Rectangle {",shell.indexOf("        MediaDeckNameplateGrip {")));
+assert.match(interaction,/rightClickTucks: detached.closeReturnsToDock && !detached.stagedDockMap/);
+const onPress=interaction.match(/onPressed: (.*)/)[1];
+const onClick=interaction.match(/onClicked: ([\s\S]*?\n            \})/)[1];
+const onRelease=interaction.match(/onReleased: (.*)/)[1];
+const calls=[];
+const input={Qt:{LeftButton:1,RightButton:2},rightClickTucks:true,detached:{
+    nativeDockTracking:false,beginNativeMove(){calls.push("move")},
+    tuckRequested(){calls.push("tuck")},notifyDockPointerReturn(){calls.push("return")}
+}};
+const run=(owner,button)=>vm.runInNewContext(`(${owner})({button:${button}})`,input);
+for (const owner of [onPress,onRelease,onClick]) run(owner,1);
+assert.deepEqual(calls.splice(0),["move","return"]);
+for (const owner of [onPress,onRelease,onClick]) run(owner,2);
+assert.deepEqual(calls.splice(0),["tuck"]);
+input.detached.nativeDockTracking=true;
+run(onClick,2);
+input.detached.nativeDockTracking=false;
+input.rightClickTucks=false;
+run(onClick,2);
+assert.deepEqual(calls,[]);
+assert.match(q,/objectName: "mediaDeckReceiverNativeTuck"[\s\S]*?onTriggered: deck.closeDetachedModule\("receiver"\)/);
+console.log("PASS detached nameplate right-click tucks without starting native drag, without parent access, and preserves Receiver X");

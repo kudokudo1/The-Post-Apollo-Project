@@ -12199,6 +12199,11 @@ PanelWindow {
                                     offset:takeMenu.cartridgeShelfOffset(size)};
                             }
                             cassette: deck.px7MagazineSelection
+                            discTitle: takeCaptionInk.text
+                            discHint: takeTrashHint.text
+                            tapeTitle: tapeRackTitle.caption
+                            glassInkSize: takeCaptionInk.font.pixelSize
+                            glassInkColor: takeCaptionInk.color
                             capInk:reelHubFeedback.rimInk
                         }
                     }

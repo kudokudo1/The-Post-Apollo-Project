@@ -12,6 +12,11 @@ Item {
     property var backingDiscs: []
     property var cartridge: null
     property var cassette: null
+    property string discTitle: ""
+    property string discHint: ""
+    property string tapeTitle: ""
+    property real glassInkSize: 9
+    property color glassInkColor: Colors.cyan
     property color capInk: "#8ea8bb"
     readonly property var front: Orb.shelfCamera(orientation,1,apertureRadius,.265)
     readonly property var stackLayers: {
@@ -262,6 +267,92 @@ Item {
             orientation: globe.orientation
             opacity: .59
         }
+        component GlassRibbon: Item {
+            id: ribbon
+            anchors.fill: parent
+            required property string words
+            required property int sign
+            required property int vertical
+            readonly property var camera: Orb.viewFrame(globe.orientation,globe.apertureRadius)
+            readonly property real availableWidth: globe.apertureRadius*1.25
+            property font labelFont: Qt.font({family:"sans-serif",bold:vertical<0,
+                pixelSize:Math.max(6,Math.min(globe.glassInkSize,
+                    Math.floor(globe.glassInkSize*availableWidth/Math.max(1,measure.advanceWidth))))})
+            TextMetrics {
+                id: measure
+                text: ribbon.words
+                font: Qt.font({family:"sans-serif",bold:ribbon.vertical<0,pixelSize:globe.glassInkSize})
+            }
+            TextMetrics {
+                id: fitted
+                text: ribbon.words
+                font: ribbon.labelFont
+                elide: Text.ElideRight
+                elideWidth: ribbon.availableWidth
+            }
+            TextMetrics { id: total; text: fitted.elidedText; font: ribbon.labelFont }
+            Repeater {
+                model: Array.from(fitted.elidedText)
+                Item {
+                    id: glyph
+                    required property int index
+                    required property string modelData
+                    readonly property real r: globe.apertureRadius
+                    readonly property real u: before.advanceWidth+character.advanceWidth/2-total.advanceWidth/2
+                    readonly property real v: ribbon.vertical*r*(.67-.11*(u/Math.max(1,r*.58))**2)
+                    readonly property var origin: Orb.glassInkPoint(ribbon.camera,r,ribbon.sign,u,v)
+                    readonly property var tangentX: Orb.glassInkPoint(ribbon.camera,r,ribbon.sign,u+.6,v)
+                    readonly property var tangentY: Orb.glassInkPoint(ribbon.camera,r,ribbon.sign,u,v+.6)
+                    width: Math.ceil(ink.implicitWidth)+2
+                    height: Math.ceil(ink.implicitHeight)+2
+                    x: ribbon.width/2 + (origin?.x ?? 0) - width/2
+                    y: ribbon.height/2 + (origin?.y ?? 0) - height/2
+                    visible: !!origin && !!tangentX && !!tangentY
+                    // Both sharp ink and the original hash effect share this
+                    // local tangent. Each glyph's tangent changes along the arc.
+                    transform: Matrix4x4 {
+                        matrix: {
+                            if (!glyph.visible) return Qt.matrix4x4(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1);
+                            const ax=(glyph.tangentX.x-glyph.origin.x)/.6;
+                            const ay=(glyph.tangentX.y-glyph.origin.y)/.6;
+                            const bx=(glyph.tangentY.x-glyph.origin.x)/.6;
+                            const by=(glyph.tangentY.y-glyph.origin.y)/.6;
+                            const x=glyph.width/2,y=glyph.height/2;
+                            return Qt.matrix4x4(ax,bx,0,x-ax*x-bx*y,
+                                ay,by,0,y-ay*x-by*y, 0,0,1,0, 0,0,0,1);
+                        }
+                    }
+                    TextMetrics {
+                        id: before
+                        text: Array.from(fitted.elidedText).slice(0,glyph.index).join("")
+                        font: ribbon.labelFont
+                    }
+                    TextMetrics { id: character; text: glyph.modelData; font: ribbon.labelFont }
+                    Text {
+                        id: ink
+                        anchors.fill: parent
+                        text: glyph.modelData
+                        color: globe.glassInkColor
+                        font: ribbon.labelFont
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    Loader {
+                        id: halo
+                        anchors.fill: parent
+                        active: globe.visible && glyph.visible && glyph.modelData.trim().length>0
+                        sourceComponent: TextHashGlow {
+                            objectName: "mediaDeckPx7GlobeInkHashGlow"
+                            safeSource: ink
+                            foregroundColor: ink.color
+                        }
+                    }
+                }
+            }
+        }
+        GlassRibbon { words: globe.discTitle; sign: 1; vertical: -1 }
+        GlassRibbon { words: globe.discHint; sign: 1; vertical: 1 }
+        GlassRibbon { words: globe.tapeTitle; sign: -1; vertical: -1 }
         RotorCanvas {
             onPaint: {
                 const c=getContext("2d"),r=globe.apertureRadius;

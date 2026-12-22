@@ -16,6 +16,33 @@ PanelWindow {
     property var receiptValid: Physical.valid
     property Component payloadArtwork: null
     property bool cassetteCutouts: true
+    property bool wheelRotationEnabled: false
+    property int quarterTurns: 0
+    readonly property bool turned: quarterTurns !== 0
+    readonly property bool sideways: quarterTurns % 2 === 1
+    readonly property real poseWidth: (sideways ? token?.height : token?.width) ?? 0
+    readonly property real poseHeight: (sideways ? token?.width : token?.height) ?? 0
+    function rotateLoose(step) {
+        if (!wheelRotationEnabled || !token || !parkedOutput || desktopSaveHeld || transferring
+                || receiving || mountedProjection || acceptsSeat || cassetteDepart.running
+                || grip.pressed || mountedPointer.pressed || !step) return false;
+        const next=(quarterTurns+(step>0 ? 1 : 3))%4;
+        const wide=next%2 ? token.height : token.width;
+        const tall=next%2 ? token.width : token.height;
+        if (wide>parkedOutput.width || tall>parkedOutput.height) return false;
+        const cx=position.x+poseWidth/2, cy=position.y+poseHeight/2;
+        quarterTurns=next;
+        position=Qt.point(Math.max(0,Math.min(parkedOutput.width-wide,cx-wide/2)),
+                          Math.max(0,Math.min(parkedOutput.height-tall,cy-tall/2)));
+        poseDragged();
+        return true;
+    }
+    function rotatedCutout(x,y,w,h) {
+        if (quarterTurns===1) return Qt.rect(token.height-y-h,x,h,w);
+        if (quarterTurns===2) return Qt.rect(token.width-x-w,token.height-y-h,w,h);
+        if (quarterTurns===3) return Qt.rect(y,token.width-x-w,h,w);
+        return Qt.rect(x,y,w,h);
+    }
     property string mediaNoun: "PX-7 cassette"
     property string mountedAccessibleName: mediaNoun + (mountedMiddleClick
         ? ". Middle-click to feed a staged cassette, or right-click to eject."
@@ -53,7 +80,7 @@ PanelWindow {
         onFinished:window.upwardDepartureCut=-1
     }
     property bool acceptsSeat: false
-    readonly property rect pose: Qt.rect(position.x,position.y,token?.width ?? 0,token?.height ?? 0)
+    readonly property rect pose: Qt.rect(position.x,position.y,poseWidth,poseHeight)
     // Creating a new layer surface during a Wayland press can drop the
     // opener's implicit grab. Keep this empty-masked surface already mapped
     // while the slot can initiate a pull; a parked token keeps it alive.
@@ -75,6 +102,7 @@ PanelWindow {
         if (token || !output || !receiptValid(payload) || ![anchor.x,anchor.y,pointer.x,pointer.y].every(Number.isFinite)
                 || payload.width > output.width || payload.height > output.height) return false;
         parkedOutput = output;
+        quarterTurns = 0;
         token = payload;
         position = anchor;
         offset = Qt.point(pointer.x-anchor.x,pointer.y-anchor.y);
@@ -84,7 +112,7 @@ PanelWindow {
     }
     function move(pointer) {
         if (!token || !parkedOutput || ![pointer.x,pointer.y].every(Number.isFinite)) return;
-        const w=parkedOutput.width-token.width, h=parkedOutput.height-token.height;
+        const w=parkedOutput.width-poseWidth, h=parkedOutput.height-poseHeight;
         position = Qt.point(Math.max(0,Math.min(w,pointer.x-offset.x)),
                             Math.max(0,Math.min(h,pointer.y-offset.y)));
         poseDragged();
@@ -102,6 +130,7 @@ PanelWindow {
         upwardDepartureCut = Number.isFinite(upwardCut) && upwardCut>=0 && from ? upwardCut : -1;
         parkedOutput = output;
         position = at;
+        quarterTurns = 0;
         token = payload;
         if (from) {
             departureFrom = from;
@@ -113,7 +142,7 @@ PanelWindow {
         return true;
     }
     function returnParkedExact(expected,from,to) {
-        if (token!==expected || !parkedOutput || transferring
+        if (token!==expected || !parkedOutput || transferring || turned
                 || ![from.x,from.y,to.x,to.y].every(Number.isFinite)
                 || to.x<0 || to.y<0 || to.x+token.width>parkedOutput.width
                 || to.y+token.height>parkedOutput.height) return false;
@@ -130,6 +159,7 @@ PanelWindow {
     function retire(expected) {
         if (token !== expected) return false;
         token = null;
+        quarterTurns = 0;
         upwardDepartureCut=-1;
         acceptsSeat = mountedProjection = receiving = false;
         return true;
@@ -153,10 +183,14 @@ PanelWindow {
         required property real originY
         required property real span
         required property real rise
-        x: Math.ceil(window.pose.x+originX*(window.token?.scale ?? 0))
-        y: Math.ceil(window.pose.y+originY*(window.token?.scale ?? 0))
-        width: window.token && window.cassetteCutouts ? Math.floor(span*window.token.scale) : 0
-        height: window.token ? Math.floor(rise*window.token.scale) : 0
+        readonly property rect local: {
+            const s=window.token?.scale ?? 0;
+            return s ? window.rotatedCutout(originX*s,originY*s,span*s,rise*s) : Qt.rect(0,0,0,0);
+        }
+        x: Math.ceil(window.pose.x+local.x)
+        y: Math.ceil(window.pose.y+local.y)
+        width: window.cassetteCutouts ? Math.floor(local.width) : 0
+        height: Math.floor(local.height)
         intersection: Intersection.Subtract
     }
     mask: Region {
@@ -222,10 +256,18 @@ PanelWindow {
             height:window.upwardDepartureCut>=0
                 ? Math.max(0,Math.min(article.height,window.upwardDepartureCut-article.y)) : article.height
             clip:window.upwardDepartureCut>=0
-            MediaCassettePhysicalFace { physicalCassette: window.payloadArtwork ? null : window.token }
-            Loader {
-                width:article.width; height:article.height
-                sourceComponent:window.token ? window.payloadArtwork : null
+            Item {
+                x: (article.width-width)/2
+                // Keep the immutable receipt in its canonical orientation;
+                // the parked face, drag bounds and mask rotate around it.
+                y: (article.height-height)/2
+                width: window.token?.width ?? 0; height: window.token?.height ?? 0
+                rotation: window.quarterTurns*90
+                MediaCassettePhysicalFace { physicalCassette: window.payloadArtwork ? null : window.token }
+                Loader {
+                    width:parent.width; height:parent.height
+                    sourceComponent:window.token ? window.payloadArtwork : null
+                }
             }
         }
         HoverHandler { id: saveHover }
@@ -269,6 +311,9 @@ PanelWindow {
                 window.finish(dragged);
             }
             onCanceled: window.finish(false)
+            onWheel: wheel => {
+                wheel.accepted = wheel.angleDelta.y !== 0 && window.rotateLoose(wheel.angleDelta.y);
+            }
         }
     }
 }

@@ -3116,7 +3116,10 @@ PanelWindow {
     property int contextTraySourceIndex: 0
     property int contextTrayLastSignalIndex: 0
     readonly property string contextTraySource: contextTraySources[contextTraySourceIndex]
-    readonly property bool contextTrayNoSignal: contextTraySource === "USB-C" || contextTraySource === "HDMI"
+    readonly property bool contextTrayHdmiSelected: contextTraySource === "HDMI"
+    readonly property bool contextTrayHdmiLinked: contextTrayHdmiSelected && digitalCordBank.opticalHdmiLinked
+    readonly property bool contextTrayNoSignal: contextTraySource === "USB-C"
+        || (contextTrayHdmiSelected && !contextTrayHdmiLinked)
     function setContextTraySource(index) {
         const chrome = deckFrame.managedChrome.item;
         if (!menuOpen || !contextTrayMotion.ready || !chrome || index < 0 || index >= contextTraySources.length)
@@ -13794,7 +13797,7 @@ PanelWindow {
             source: contextTrayHdmiBottom.source
             sourceSize: contextTrayHdmiBottom.sourceSize
             Accessible.role: Accessible.Graphic
-            Accessible.name: "PX-9 HDMI output (physical fit only, no signal)"
+            Accessible.name: "PX-9 HDMI video output"
         }
         Repeater {
             id: opticalRcaSockets
@@ -14422,7 +14425,8 @@ PanelWindow {
             Accessible.name: "Control Tray source: " + (deck.contextTraySource === "HI-FI"
                 ? "Hi-Fi linked display." : deck.contextTrayOpticalOnly ? "Optical video on the tray only."
                 : deck.contextTrayVisualizer ? "Saved PX-7 WAV visualizer."
-                : deck.contextTrayNoSignal ? deck.contextTraySource + " input, no signal." : deck.contextTraySource + " tool.")
+                : deck.contextTrayNoSignal ? deck.contextTraySource + " input, no signal."
+                : deck.contextTrayHdmiLinked ? "HDMI input from PX-9." : deck.contextTraySource + " tool.")
             Accessible.description: "Switch to the next source"
             Accessible.onPressAction: if (interactive) deck.cycleContextTraySource()
             Keys.onReturnPressed: event => { if (interactive && !event.isAutoRepeat) deck.cycleContextTraySource(); }
@@ -14644,7 +14648,10 @@ PanelWindow {
                 text: deck.contextTrayOpticalOnly
                     ? (deck.contextTrayDetached ? "OPTICAL / DOCK TRAY" : tinyVideo.feedback
                         || (tinyVideo.selected ? "OPTICAL / PRESS PLAY" : "OPTICAL / NO DISC"))
-                    : deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL" : "HI-FI / LINKED DISPLAY"
+                    : deck.contextTrayNoSignal ? deck.contextTraySource + " / NO SIGNAL"
+                    : deck.contextTrayHdmiLinked ? (tinyVideo.feedback
+                        || (tinyVideo.selected ? "HDMI / PX-9 READY" : "HDMI / PX-9 HAS NO VIDEO"))
+                    : "HI-FI / LINKED DISPLAY"
                 color: deck.contextTrayNoSignal ? Colors.orange : Colors.cyan
                 font.pixelSize: 11
             }
@@ -14953,7 +14960,7 @@ PanelWindow {
         source: "../assets/icons/hifi-hdmi-receptacle.svg"
         sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
         Accessible.role: Accessible.Graphic
-        Accessible.name: "Control Tray HDMI input (physical fit only, no signal)"
+        Accessible.name: "Control Tray HDMI video input"
     }
 
     MediaDeckTrayWifiAntenna {
@@ -15885,7 +15892,7 @@ PanelWindow {
                     anchors.fill: parent
                     visible: !trayOnly && !modeRow.discovering && tinyVideo.showing && deckOpen
                     deckOpen: deck.menuOpen && width >= 72 && height >= 65
-                    trayOnly: deck.contextTrayOpticalOnly
+                    trayOnly: deck.contextTrayOpticalOnly || deck.contextTrayHdmiLinked
                     displayGrade: deck.contextTrayActiveGrade
                     trayOnlyAperture: trayOnly && deck.contextTrayCanPresentVideo ? contextVideoAperture : null
                     adjacentAperture: deck.contextTraySource === "HI-FI" && deck.contextTrayCanPresentVideo

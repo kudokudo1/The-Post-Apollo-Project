@@ -1,12 +1,27 @@
 import QtQuick
 import "MediaDeckTypedCordPolicy.js" as TypedPolicy
 
-// Physical-only adapter. ApolloSong owns both grips, parking and the rope.
-// No HDMI signal, playback state, USB data pair or default route is granted.
+// ApolloSong owns both grips, parking and the rope. Publish the two
+// committed fittings for display only; there is no player or audio route.
 MediaDeckApolloSongCord {
     id: hdmi
     required property var registry
     readonly property string connectorKind: "hdmi"
+    property var previousVideoBank: null
+    readonly property string videoFittings: endpointA?.hasClaim && endpointB?.hasClaim
+        && !endpointA.pulled && !endpointB.pulled
+        ? JSON.stringify([endpointA.socketKey,endpointB.socketKey,firstId,secondId]) : ""
+    function publishVideoFittings() {
+        if (previousVideoBank !== registry) previousVideoBank?.publishHdmiPair(cordId,hdmi,null,null);
+        previousVideoBank = registry;
+        const path = videoFittings ? JSON.parse(videoFittings) : null;
+        registry?.publishHdmiPair(cordId,hdmi,path ? {socket:path[0],head:path[2]} : null,
+            path ? {socket:path[1],head:path[3]} : null);
+    }
+    onVideoFittingsChanged: publishVideoFittings()
+    onRegistryChanged: publishVideoFittings()
+    Component.onCompleted: publishVideoFittings()
+    Component.onDestruction: previousVideoBank?.publishHdmiPair(cordId,hdmi,null,null)
     // Preset v1 has no HDMI schema; do not corrupt its saved USB/analog roster.
     layoutConnector: connectorKind
     layoutCatalogued: false
@@ -18,7 +33,7 @@ MediaDeckApolloSongCord {
     layoutRestoreClaims: claims => { if (registry) registry.claims = claims; }
 
     ropeName: "mediaDeckHdmiRubberLead"
-    endpointLabel: "HDMI plug (physical only)"
+    endpointLabel: "HDMI plug"
     headWidth: 33
     headLength: 45
     drawDepth: headLength - 1

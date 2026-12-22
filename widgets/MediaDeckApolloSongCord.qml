@@ -43,6 +43,14 @@ PanelWindow {
     property real minimumScale: .6
     property bool inlineSwitchEnabled: false
     property string channelMode: "stereo"
+    property string inlineMode: channelMode
+    property string inlineLeadingMode: "stereo"
+    property string inlineTrailingMode: "mono"
+    property string inlineLeadingLabel: "ST"
+    property string inlineTrailingLabel: "MONO"
+    property string inlineSwitchLabel: "Cord mono"
+    property bool inlineSwitchInteractive: true
+    property var inlineSwitchAction: mode=>lead.channelMode=mode
     property string initialSocket: ""
     property string secondInitialSocket: ""
     property bool firstOutputPicker: false
@@ -428,13 +436,20 @@ PanelWindow {
     MediaDeckInlineMode {
         id: modeSwitch
         objectName: lead.switchName
-        route: lead.route
-        exposed: lead.inlineSwitchEnabled && lead.cordsVisible && !lead.captured
-            && a.visible && b.visible
+        route: lead.nativeWeld?.rest ?? lead.dockedPaintRoute
+        exposed: lead.inlineSwitchEnabled && lead.paintHeads && a.paintHead && b.paintHead
+        dragging: !!lead.captured
+        interactive: lead.inlineSwitchInteractive && !lead.layoutRosterFrozen && !lead.portPolicy?.busy()
+        heads: [a.hitBox,b.hitBox]
         occluder: lead.switchOccluder
         outputSize: Qt.size(lead.outputWidth, lead.outputHeight)
-        channelMode: lead.channelMode
-        onSwitchRequested: mode => lead.channelMode = mode
+        channelMode: lead.inlineMode
+        leadingMode: lead.inlineLeadingMode
+        trailingMode: lead.inlineTrailingMode
+        leadingLabel: lead.inlineLeadingLabel
+        trailingLabel: lead.inlineTrailingLabel
+        switchLabel: lead.inlineSwitchLabel
+        onSwitchRequested: mode => lead.inlineSwitchAction(mode)
     }
     Plug { id: a; objectName: lead.firstName
         socketKey: lead.initialSocket; isFirst: true; looseHome: lead.initialA }

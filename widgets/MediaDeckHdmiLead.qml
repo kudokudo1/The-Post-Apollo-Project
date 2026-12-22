@@ -1,6 +1,7 @@
 import QtQuick
 import "MediaDeckHdmiGeometry.js" as HdmiGeometry
 import "MediaDeckTypedCordPolicy.js" as TypedPolicy
+import "MediaDeckHdmiDirection.js" as Direction
 
 // ApolloSong owns both grips, parking and the rope. Publish the two
 // committed fittings for display only; there is no player or audio route.
@@ -41,6 +42,27 @@ MediaDeckApolloSongCord {
     headLength: 50
     drawDepth: headLength - 1
     firstLooseAngle: 0
+    // This is the near cable end's direction, not a switch on a device.
+    // Keep old typed-seat inference until a loose/neutral cord is flipped.
+    property string explicitDirection: ""
+    readonly property var aRole: socketRole(endpointA)
+    readonly property var bRole: socketRole(endpointB)
+    inlineSwitchEnabled: true
+    inlineMode: Direction.firstMode(explicitDirection,aRole,bRole,!!initialSocket)
+    inlineLeadingMode: "in"
+    inlineTrailingMode: "out"
+    inlineLeadingLabel: "IN"
+    inlineTrailingLabel: "OUT"
+    inlineSwitchLabel: "HDMI near end: " + inlineMode.toUpperCase()
+    inlineSwitchInteractive: !Direction.known(aRole) && !Direction.known(bRole)
+        && !(endpointA?.hasClaim && endpointB?.hasClaim)
+    inlineSwitchAction: mode=>{
+        if (inlineSwitchInteractive && !captured && Direction.known(mode)) explicitDirection=mode;
+    }
+    function socketRole(end) {
+        return end?.hasClaim && !end.pulled
+            ? policyRows.find(port=>port.key===end.socketKey)?.role ?? "" : "";
+    }
 
     function contact(row) {
         // The settled housing meets the actual receptacle lip. Only the
@@ -52,8 +74,7 @@ MediaDeckApolloSongCord {
         if (!row) return false;
         const mate = head === firstId ? endpointB : head === secondId ? endpointA : null;
         const other = mate?.hasClaim ? policyRows.find(port => port.key === mate.socketKey) : null;
-        const known = port => port?.role === "in" || port?.role === "out";
-        return !known(row) || !known(other) || row.role !== other.role;
+        return Direction.admits(row,other,head===firstId,explicitDirection,aRole,bRole,!!initialSocket);
     }
     portPolicy: ({
         row: key => hdmi.policyRows.find(row => row.key === key && row.visible),

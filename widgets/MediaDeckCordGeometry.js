@@ -421,7 +421,7 @@ function svg(route, originX = 0, originY = 0) {
 
 // Stable distance along the actual two-cubic cord, starting at its home head.
 // Dense or tucked runs may choose not to expose the switch at all.
-function inlineMount(route, fromStart = 32, minLength = 40) {
+function inlineMount(route, fromStart = 44, minLength = 40, endClearance = 24) {
     if (!route || Array.isArray(route)) return null;
     const halves = [[route.a, route.c0, route.c1, route.mid],
         [route.mid, route.c2, route.c3, route.b]];
@@ -444,12 +444,13 @@ function inlineMount(route, fromStart = 32, minLength = 40) {
         }
     }
     if (length < minLength) return null;
-    const target = Math.min(fromStart, length - 18);
+    const safe = Math.min(endClearance,length/2);
+    const target = Math.max(safe,Math.min(fromStart,length-safe));
     const hit = segments.find(s => s.at + s.span >= target);
     if (!hit) return null;
     const t = (target - hit.at) / hit.span;
     const dx = hit.b.x - hit.a.x, dy = hit.b.y - hit.a.y;
-    return {x: hit.a.x + t * dx, y: hit.a.y + t * dy, angle: Math.atan2(dy, dx) * 180 / Math.PI};
+    return {x: hit.a.x + t * dx, y: hit.a.y + t * dy, angle: Math.atan2(dy, dx) * 180 / Math.PI,length};
 }
 
 // A short visual marker for a remote end with no verified coordinate.

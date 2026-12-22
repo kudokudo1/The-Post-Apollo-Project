@@ -28,6 +28,7 @@ import "MediaDeckJackDimensions.js" as JackDimensions
 import "MediaDeckOpticalPortLayout.js" as OpticalPorts
 import "MediaDeckCordGeometry.js" as CordGeometry
 import "MediaDeckHdmiGeometry.js" as HdmiGeometry
+import "MediaDeckTrayHdmiRail.js" as TrayHdmiRail
 import "MediaDeckLooseDiscWheel.js" as DiscWheel
 
 // Initial Hi-Fi deck chassis. Adapted from MenuTemplate.qml.template:
@@ -8759,6 +8760,7 @@ PanelWindow {
             .concat(deck.opticalCanOpen ? [deck.opticalUsbPort()] : [])
             .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(), deck.trayUsbMicInputPort(),
                      deck.hdmiPort(contextTrayHdmiBottom, "tray:hdmi", "in", 0, deck),
+                     deck.hdmiPort(contextTrayHdmiTop, "tray:hdmi-top", "", 180, deck),
                      deck.hdmiPort(opticalHdmiOut, "optical:hdmi", "out", deck.opticalFixedPorts ? 180 : -90, deck)])
             .concat(deck.trayRcaPorts(), deck.opticalRcaPorts(), deck.externalRcaPorts
                 .filter(port => /^rca:(right|video|left)$/.test(port?.connector ?? "")
@@ -15523,12 +15525,15 @@ PanelWindow {
         }
     }
 
+    readonly property var trayTopDigitalRail: TrayHdmiRail.place(contextTray.width,
+        contextTrayCornerCut,usbReceptacleWidth,contextTrayHdmiBottom.width,trayDisplaySelector.width)
+
     // A top-edge fitting sits outside the clipped tray face.
     MediaDeckUsbCReceptacle {
         id: contextTrayUsbC
         objectName: "mediaDeckContextTrayUsbCOut"
         parent: contextTray.parent
-        x: contextTray.x + Math.round(contextTray.width * .72 - width / 2)
+        x: contextTray.x + deck.trayTopDigitalRail.usbX
         y: contextTray.y - height + .15
         z: contextTray.z + .01
         visible: deck.menuOpen && deck.contextTrayOutside && contextTrayMotion.ready
@@ -15541,12 +15546,33 @@ PanelWindow {
         id: contextTrayUsbCMicIn
         objectName: "mediaDeckContextTrayUsbCMicIn"
         parent: contextTray.parent
-        x: contextTray.x + contextTray.width - deck.contextTrayCornerCut - 1 - width
+        x: contextTray.x + deck.trayTopDigitalRail.micX
         y: contextTrayUsbC.y
         z: contextTray.z + .01
         visible: contextTrayUsbC.visible && !deck.contextTrayDetachQueued
         deviceLabel: "Control Tray"
         useLabel: "USB-C microphone input (physical fit only)"
+    }
+
+    // Independent physical HDMI fit. Keep the bottom input and its exact
+    // picture/audio route unchanged; this port has no signal role yet.
+    Image {
+        id: contextTrayHdmiTop
+        objectName: "mediaDeckContextTrayHdmiTop"
+        parent: contextTray.parent
+        width: contextTrayHdmiBottom.width
+        height: contextTrayHdmiBottom.height
+        x: contextTray.x + deck.trayTopDigitalRail.hdmiX
+        y: contextTray.y - height + .15
+        rotation: 180
+        z: contextTray.z + .01
+        visible: contextTrayUsbCMicIn.visible && deck.trayTopDigitalRail.fits
+            && y + deck.dragScreenTop >= 0
+        fillMode: Image.PreserveAspectFit
+        source: contextTrayHdmiBottom.source
+        sourceSize: contextTrayHdmiBottom.sourceSize
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "Control Tray top HDMI receptacle (physical fit only)"
     }
 
     MediaDeckUsbCReceptacle {

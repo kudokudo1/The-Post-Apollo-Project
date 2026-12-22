@@ -14506,7 +14506,7 @@ PanelWindow {
             y: trayPatchIn.y
             z: contextTray.z + .01
             width: contextTray.width
-            height: rcaBank.height + rcaLegend.height
+            height: rcaBank.height
             visible: trayPatchIn.visible && deck.contextTrayOutside && contextTrayMotion.ready
                 && !deck.contextTrayDetached && !deck.contextTrayDetachQueued && !!rcaBank.placement
                 && !!deck.screen && y + height + deck.dragScreenTop <= deck.screen.height
@@ -14518,19 +14518,6 @@ PanelWindow {
                 chassisWidth: contextTray.width
                 socketWidth: trayPatchIn.width
                 socketHeight: trayPatchIn.height
-            }
-            GohuText {
-                id: rcaLegend
-                objectName: "mediaDeckContextTrayRcaNoSignal"
-                x: rcaBank.x
-                y: rcaBank.height
-                width: rcaBank.width
-                height: 9
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                font.pixelSize: 7
-                color: "#9a93a1"
-                text: "RCA / NO SIGNAL"
             }
         }
         ActionButton {

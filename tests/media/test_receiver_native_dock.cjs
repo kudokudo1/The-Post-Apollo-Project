@@ -44,6 +44,23 @@ assert.match(q,/height: housing\.apertureDepth\s*intersection: Intersection\.Sub
 assert.match(q,/Math\.min\(deck\.sectionSpacing, deck\.receiverBayHeight\)/);
 assert.match(q,/id: receiverDeviceFace[\s\S]*?parent: deck.receiverNativeOwner\?\.faceHost/);
 assert.match(q,/const p=CordGeometry\.mountedPoint\(item,deck\.contentItem,x,y\);/);
+const aperture = {};
+for (const key of ["receiverSectionTop","receiverSeamDepth","apertureTop","apertureBottom","apertureDepth"]) {
+    const expression=q.match(new RegExp("readonly property real "+key+": ([\\s\\S]*?)(?=\\n\\s*(?:readonly property|//|\\n))"))[1].trim();
+    aperture[key]=expression;
+}
+function apertureAt(receiverDetached, receiverBayHeight, receiverBayGap, menuOpen=true) {
+    const fixture={deck:{receiverDetached,receiverBayHeight,receiverBayGap,menuOpen,sectionSpacing:10},
+        deckSections:{y:82},receiverSection:{y:48,height:receiverBayHeight}};
+    for (const [key,expr] of Object.entries(aperture))
+        fixture[key]=vm.runInNewContext(expr,fixture);
+    return [fixture.apertureTop,fixture.apertureBottom,fixture.apertureDepth];
+}
+assert.deepEqual(apertureAt(false,70,10),[120,130,10],"docked: only the upper seam is open");
+assert.deepEqual(apertureAt(true,70,10),[120,210,90],"detached: whole bay and both seams are open");
+assert.deepEqual(apertureAt(true,30,4),[120,164,44],"detached tuck follows actual bay height");
+assert.deepEqual(apertureAt(true,0,0),[130,130,0],"tucked: continuous closed shell");
+assert.deepEqual(apertureAt(true,70,10,false),[130,130,0],"no opening with deck closed");
 console.log("PASS independent receiver/bay ownership, native socket verification, forward and reverse gestures");
 
 const closeCtx={deckFrame:{managedChrome:{item:{closeContextMenus(){}}}}};

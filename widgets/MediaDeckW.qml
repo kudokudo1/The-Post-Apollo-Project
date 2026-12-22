@@ -16501,10 +16501,16 @@ PanelWindow {
             readonly property real cut: topHousing.item?.cut ?? 0
             readonly property real straightCornerCut: topHousing.item?.straightCornerCut ?? deck.housingCornerCut
             readonly property real topRise: topHousing.item?.topRise ?? 0
-            readonly property real apertureDepth: deck.menuOpen
+            readonly property real receiverSectionTop: deckSections.y + receiverSection.y
+            readonly property real receiverSeamDepth: deck.menuOpen
                 ? Math.max(0, Math.min(deck.sectionSpacing, deck.receiverBayHeight)) : 0
-            readonly property real apertureBottom: deckSections.y + receiverSection.y
-            readonly property real apertureTop: apertureBottom - apertureDepth
+            readonly property real apertureTop: receiverSectionTop - receiverSeamDepth
+            // While detached, open the whole vacated slot and its lower seam.
+            // Use the animated section height so tucking closes the gap continuously.
+            readonly property real apertureBottom: receiverSectionTop
+                + (deck.receiverDetached && receiverSeamDepth > 0
+                    ? receiverSection.height + deck.receiverBayGap : 0)
+            readonly property real apertureDepth: apertureBottom - apertureTop
 
             Item {
                 width: housing.width
@@ -16549,7 +16555,7 @@ PanelWindow {
                             : receiverJoint.inset + groupWidth / 2
                         dockPoint: Qt.point(axisX, housing.apertureTop - seatOverlap)
                         modulePoint: Qt.point(axisX, housing.apertureBottom + seatOverlap)
-                        extension: housing.apertureDepth
+                        extension: housing.receiverSeamDepth
                         // The broad pair is outside, thin pair is inside.
                         transform: Scale {
                             origin.x: guide.groupWidth / 2

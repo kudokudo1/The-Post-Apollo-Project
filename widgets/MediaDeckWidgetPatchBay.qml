@@ -218,6 +218,7 @@ PanelWindow {
         socketId: bay.widgetId + ":speaker-out"
         anchor: bay.portFrame(speakerCollar,speakerCollar.acquisitionPoint)?.point ?? Qt.point(-1,-1)
         paintedLip: bay.separateSpeakerLip
+        paintedCollar: !!bay.speakerFrame && speakerCollar.visible
         angle: bay.speakerFrame?.angle ?? 0
         role: "out"
         available: bay.separateSpeakerShown && !!bay.registry
@@ -242,6 +243,7 @@ PanelWindow {
         socketId: bay.widgetId + ":mic-in"
         anchor: bay.portFrame(micCollar,micCollar.acquisitionPoint)?.point ?? Qt.point(-1,-1)
         paintedLip: bay.micFrame?.point ?? Qt.point(-1,-1)
+        paintedCollar: !!bay.micFrame && micCollar.visible
         angle: bay.micFrame?.angle ?? 0; role: "in"; available: bay.shown && !!bay.registry
         homePlug: microphone.plugId; occupant: microphone.parked ? "" : homePlug
     }
@@ -249,6 +251,7 @@ PanelWindow {
         id: outSocket
         socketId: bay.widgetId + ":out"
         anchor: bay.outAnchor; paintedLip: bay.outLip
+        paintedCollar: !!bay.outFrame && outCollar.visible
         angle: bay.outAngle; role: "out"; available: bay.shown && !!bay.registry
         homePlug: bay.widgetId + (bay.speakerOutput ? ":speaker" : ":out-plug")
         occupant: bay.speakerOutput ? localSpeaker.parked ? "" : homePlug
@@ -418,8 +421,13 @@ PanelWindow {
             objectName: visible ? head.objectName + "Art" : ""
             width: head.speaker ? bay.speakerWidth : head.microphone ? bay.speakerWidth / bay.componentScale : JackDimensions.barrelSpan
             height: head.speaker ? bay.speakerHeight : head.microphone ? bay.speakerHeight / bay.componentScale : JackDimensions.barrelLength
-            x: head.tip.x - head.x - width / 2
-            y: head.tip.y - head.y
+            readonly property real shoulderTravel: !head.pulled && head.seated && visible
+                && JackDimensions.hasPaintedShoulder(head.seated)
+                ? JackDimensions.shoulderClearance(JackDimensions.lipAlongAxis(head.tip,
+                    (head.speaker ? head.seated.speakerLip : null) ?? head.seated.jointPoint,
+                    head.axis), JackDimensions.fittedCapsuleShoulder) : 0
+            x: head.tip.x - head.x - width / 2 + head.axis.x * shoulderTravel
+            y: head.tip.y - head.y + head.axis.y * shoulderTravel
             transform: [
                 Scale { origin.x: headArt.width / 2; origin.y: 0; xScale: head.speaker ? 1 : bay.componentScale; yScale: xScale },
                 Rotation { origin.x: headArt.width / 2; origin.y: 0; angle: head.angle }
@@ -442,7 +450,7 @@ PanelWindow {
                 height: bay.speakerHeight
                 transformOrigin: Item.Top
                 scale: 1 / bay.componentScale
-                collarShoulder: head.tipVisible ? 5.8 * bay.componentScale : 1.1
+                collarShoulder: head.tipVisible ? 5.8 * bay.componentScale : JackDimensions.fittedCapsuleShoulder
                 visible: head.microphone
                 held: head.pressed
                 hovered: head.containsMouse

@@ -89,8 +89,17 @@ MediaDeckApolloSongCord {
         // at the committed shoulder pose. Neither the snap nor seat moves.
         const r = row.angle * Math.PI / 180;
         const lip = row.jointPoint;
-        const lipOffset = lip ? ((lip.x - seat.x) * -Math.sin(r)
-            + (lip.y - seat.y) * Math.cos(r)) / scaleFactor : 0;
+        const axis = {x:-Math.sin(r), y:Math.cos(r)};
+        const lipOffset = lip ? JackDimensions.lipAlongAxis(seat,lip,axis) / scaleFactor : 0;
+        const baseOverlap = !lip ? 0 : row.flushPaintedShoulder
+            ? Math.max(0, JackDimensions.barrelPaintedShoulder - lipOffset - seatedArtInset - .15)
+            : 1.25 + (verticalDeckSocket ? row.seatedBodyDepth ?? 0 : 0);
+        // An actual painted collar, not an inferred drop target, can stop
+        // the molded shoulder. Keep the acquisition and held pin unchanged.
+        const overlap = JackDimensions.hasPaintedShoulder(row)
+            ? baseOverlap - JackDimensions.shoulderClearance(
+                lipOffset + seatedArtInset + baseOverlap, JackDimensions.barrelClipShoulder)
+            : baseOverlap;
         const exposedNose = JackDimensions.trsPinLength - JackDimensions.barrelPaintedShoulder;
         const previewOutset = lip ? Math.max(0, lipOffset) + exposedNose + seatedArtInset + .6 : 0;
         return {key:row.id, angle:row.angle, seat,
@@ -100,13 +109,7 @@ MediaDeckApolloSongCord {
                 point:Qt.point(row.nativeHeadSeat.point.x+seat.x-lip.x,
                                row.nativeHeadSeat.point.y+seat.y-lip.y)} : null,
             previewOutset: Math.max(row.previewOutset ?? 0, previewOutset),
-            // One thin bevel overlap, along the real insertion axis and
-            // only after the typed socket accepts the plug.
-            extraSeatedOverlap: !row.jointPoint ? 0 : row.flushPaintedShoulder
-                // Keep the actual molded stop just outside these downward
-                // collars; keep the pin/capture station and held preview.
-                ? Math.max(0, JackDimensions.barrelPaintedShoulder - lipOffset - seatedArtInset - .15)
-                : 1.25 + (verticalDeckSocket ? row.seatedBodyDepth ?? 0 : 0),
+            extraSeatedOverlap: overlap,
             launcherFace:row.closedLauncherRect, launcherOwner:row.launcherOwner ?? row.closedLauncherOwner,
             coverProvider:row.coverProvider, coveredContact:row.coveredContact};
     }

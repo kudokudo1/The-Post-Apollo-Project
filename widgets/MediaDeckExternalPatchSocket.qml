@@ -7,6 +7,7 @@ QtObject {
     required property string socketId
     required property point anchor
     required property point paintedLip
+    property bool paintedCollar: false
     required property bool available
     property string homePlug: ""
     property string occupant: ""
@@ -16,6 +17,7 @@ QtObject {
     property bool layoutPassive: false
     readonly property var row: ({
         id: socketId, connector: "analog", home: homePlug, point: anchor, jointPoint: paintedLip,
+        paintedCollar: available && paintedCollar,
         angle, role, previewOutset: JackDimensions.mountedPreviewOutset, speakerClear, layoutPassive, visible: available, occupant
     })
 }

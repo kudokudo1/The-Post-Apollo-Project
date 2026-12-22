@@ -1,4 +1,5 @@
 import QtQuick
+import "MediaDeckJackDimensions.js" as JackDimensions
 
 Canvas {
     id: housing
@@ -42,7 +43,7 @@ Canvas {
         // A truncated pyramid belongs to the speaker itself, between the
         // fixed socket and the wider grille. The whole contour detaches.
         const mid = width / 2, near = neckNarrow / 2, far = neckBroad / 2;
-        const top = fittedNeck ? 1.1 : 5.8, bottom = neckBottom + 0.7;
+        const top = fittedNeck ? JackDimensions.fittedCapsuleShoulder : 5.8, bottom = neckBottom + 0.7;
         ctx.beginPath();
         ctx.moveTo(mid - near, top);
         ctx.lineTo(mid + near, top);

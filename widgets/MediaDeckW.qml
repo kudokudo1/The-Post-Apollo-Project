@@ -4409,7 +4409,7 @@ PanelWindow {
             const retreat=point && !receiverDetached ? deck.localRetreatPoint(point) : null;
             rows.push({id: "receiver:in-" + (i + 1), point:point ?? Qt.point(-1,-1),
                 launcherOwner: receiverDetached ? null : deck.internalCordLauncherOwner,
-                jointPoint:lip, angle:pose?.angle ?? -90, visible:receiverHardwareReady && painted, painted, role:"in",
+                jointPoint:lip, paintedCollar:!!lip, angle:pose?.angle ?? -90, visible:receiverHardwareReady && painted, painted, role:"in",
                 retreatPoint:retreat?.point, retreatAxis:retreat?.axis,
                 occupant: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === i
                     ? recorderApolloCord.secondId : deckOutLeaseOwner.socket === "receiver:in-" + (i + 1)
@@ -8372,6 +8372,10 @@ PanelWindow {
 
         MediaDeckDetachableSpeakerHousing {
             anchors.fill: parent
+            // Stop the first painted plastic at the measured lip without
+            // changing the capsule footprint or an intentional stand-off.
+            anchors.topMargin: Math.min(Math.max(0,parent.height-13), JackDimensions.shoulderClearance(
+                speakerModule.socketY + speakerSocket.paintedBottomLip, JackDimensions.fittedCapsuleShoulder))
             // At the installed collar, use the same flush neck as a swapped seat.
             fittedNeck: true
             opacity: speakerHit.pulled || speakerHit.remotePark ? 0 : 1
@@ -15042,7 +15046,7 @@ PanelWindow {
             const painted=!!lip && receiverSocketBank.socketPainted(index)
                 && (deck.receiverDetached || deck.receiverSendOverhang >= 6 + 40 * plugScale);
             return {id:link.from,home:head,point:pose?.sendPoint ?? Qt.point(-1,-1),
-                jointPoint:lip,angle:pose?.angle ?? -90,painted,visible:painted && deck.receiverHardwareReady,
+                jointPoint:lip,paintedCollar:!!lip,angle:pose?.angle ?? -90,painted,visible:painted && deck.receiverHardwareReady,
                 launcherOwner:deck.receiverDetached ? null : deck.internalCordLauncherOwner,
                 closedLauncherRect:deck.receiverDetached ? null : deck.programLauncherLane(link.seat,false),
                 role:link.source === "emp" ? "control" : "out"};
@@ -15184,7 +15188,7 @@ PanelWindow {
             const painted=!!point && !!lip && visible && collarWidth>0 && receiverSocketBank.socketPainted(index);
             return {id: emp ? deck.receiverEmpressSocketId : "receiver:left-" + (index + 1),
                 home: emp ? "app-control:receiver-empress-plug" : "",
-                point:point ?? Qt.point(-1,-1), jointPoint:lip,
+                point:point ?? Qt.point(-1,-1), jointPoint:lip, paintedCollar:!!lip,
                 angle:pose?.angle ?? 90, visible:painted && deck.receiverHardwareReady, painted,
                 role: emp ? "control" : "unassigned", speakerClear: false,
                 occupant: emp && includeOccupant !== false ? deck.receiverEmpressPatchOccupant : ""};

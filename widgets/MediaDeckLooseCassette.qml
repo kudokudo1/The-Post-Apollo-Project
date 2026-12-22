@@ -69,6 +69,8 @@ PanelWindow {
     property point departureTo
     property real departureProgress: 1
     property real upwardDepartureCut: -1
+    property real downwardDepartureCut: -1
+    readonly property bool departureClipped: upwardDepartureCut>=0 || downwardDepartureCut>=0
     onDepartureProgressChanged: {
         position = Qt.point(departureFrom.x+(departureTo.x-departureFrom.x)*departureProgress,
             departureFrom.y+(departureTo.y-departureFrom.y)*departureProgress);
@@ -77,7 +79,7 @@ PanelWindow {
         id: cassetteDepart
         target: window; property: "departureProgress"; from: 0; to: 1
         duration: 240; easing.type:Easing.OutCubic
-        onFinished:window.upwardDepartureCut=-1
+        onFinished: { window.upwardDepartureCut=-1; window.downwardDepartureCut=-1; }
     }
     property bool acceptsSeat: false
     readonly property rect pose: Qt.rect(position.x,position.y,poseWidth,poseHeight)
@@ -122,7 +124,7 @@ PanelWindow {
         transferring = false;
         poseReleased(commit);
     }
-    function park(payload, at, from = null, upwardCut = -1, turns = 0) {
+    function park(payload, at, from = null, upwardCut = -1, turns = 0, downwardCut = -1) {
         if (token || !output || !receiptValid(payload) || ![at.x,at.y].every(Number.isFinite)
                 || ![0,1,3].includes(turns) || (turns && !wheelRotationEnabled)) return false;
         const w=turns ? payload.height : payload.width, h=turns ? payload.width : payload.height;
@@ -131,6 +133,7 @@ PanelWindow {
             return false;
         cassetteDepart.stop();
         upwardDepartureCut = Number.isFinite(upwardCut) && upwardCut>=0 && from ? upwardCut : -1;
+        downwardDepartureCut = Number.isFinite(downwardCut) && downwardCut>=0 && from ? downwardCut : -1;
         parkedOutput = output;
         position = at;
         quarterTurns = turns;
@@ -151,6 +154,7 @@ PanelWindow {
                 || to.y+token.height>parkedOutput.height) return false;
         cassetteDepart.stop();
         upwardDepartureCut = -1;
+        downwardDepartureCut = -1;
         receiving=mountedProjection=acceptsSeat=false;
         departureFrom=from;
         departureTo=to;
@@ -164,6 +168,7 @@ PanelWindow {
         token = null;
         quarterTurns = 0;
         upwardDepartureCut=-1;
+        downwardDepartureCut=-1;
         acceptsSeat = mountedProjection = receiving = false;
         return true;
     }
@@ -176,7 +181,7 @@ PanelWindow {
         property real inset: 0
         x: Math.ceil(window.pose.x+inset)
         y: Math.floor(window.pose.y+bandY)
-        width: window.upwardDepartureCut<0 && !window.transferring && !window.receiving && (!window.mountedProjection || grip.pressed)
+        width: !window.departureClipped && !window.transferring && !window.receiving && (!window.mountedProjection || grip.pressed)
             ? Math.max(0,Math.floor(window.pose.width-2*inset)) : 0
         height: width > 0 ? Math.ceil(bandHeight) : 0
         intersection: Intersection.Combine
@@ -256,14 +261,17 @@ PanelWindow {
         opacity: window.mountedProjection ? 0 : 1
         Item {
             width:parent.width
-            height:window.upwardDepartureCut>=0
-                ? Math.max(0,Math.min(article.height,window.upwardDepartureCut-article.y)) : article.height
-            clip:window.upwardDepartureCut>=0
+            readonly property real lowerInset: window.downwardDepartureCut>=0
+                ? Math.max(0,Math.min(article.height,window.downwardDepartureCut-article.y)) : 0
+            y: lowerInset
+            height: (window.upwardDepartureCut>=0
+                ? Math.max(0,Math.min(article.height,window.upwardDepartureCut-article.y)) : article.height)-lowerInset
+            clip:window.departureClipped
             Item {
                 x: (article.width-width)/2
                 // Keep the immutable receipt in its canonical orientation;
                 // the parked face, drag bounds and mask rotate around it.
-                y: (article.height-height)/2
+                y: (article.height-height)/2-parent.lowerInset
                 width: window.token?.width ?? 0; height: window.token?.height ?? 0
                 rotation: window.quarterTurns*90
                 MediaCassettePhysicalFace { physicalCassette: window.payloadArtwork ? null : window.token }
@@ -288,7 +296,7 @@ PanelWindow {
         MouseArea {
             id: grip
             anchors.fill: parent
-            enabled: !window.desktopSaveHeld && window.upwardDepartureCut<0 && !window.transferring && !window.receiving
+            enabled: !window.desktopSaveHeld && !window.departureClipped && !window.transferring && !window.receiving
             acceptedButtons: Qt.LeftButton
             preventStealing: true
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor

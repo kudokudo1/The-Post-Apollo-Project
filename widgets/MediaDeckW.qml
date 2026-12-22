@@ -8743,6 +8743,12 @@ PanelWindow {
         output: deck.screen
     }
     function receiveShelfUsb(request) { return opticalUsbInbox.receive(request); }
+    MediaDeckPx9RcaAudio {
+        id: px9RcaAudio
+        presented: deck.menuOpen && deck.opticalOpen && opticalMotion.ready
+        pairs: digitalCordBank.empressOpticalRcaChannels
+        sourceSerial: deck.empressPatchSourceId
+    }
     MediaDeckTypedCordRegistry {
         id: digitalCordBank
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
@@ -16227,7 +16233,45 @@ PanelWindow {
                         horizontalAlignment: Text.AlignHCenter
                         text: "EMPRESS STREAM"
                     }
-
+                    ActionButton {
+                        objectName: "mediaDeckPx9RcaListen"
+                        visible: px9RcaAudio.eligible
+                        width: parent.width; height: 18
+                        label: "PX-9 RCA MONITOR"
+                        onTriggered: px9RcaAudio.togglePicker()
+                    }
+                    HiFiScreenText {
+                        visible: !!px9RcaAudio.displayStatus
+                        width: parent.width
+                        wrapMode:Text.Wrap
+                        font.pixelSize:8
+                        text:px9RcaAudio.displayStatus
+                    }
+                    ListView {
+                        visible:px9RcaAudio.pickerOpen
+                        width:parent.width
+                        height:Math.min(56,Math.max(16,contentHeight))
+                        clip:true
+                        model:px9RcaAudio.outputs
+                        delegate:ActionButton {
+                            required property var modelData
+                            width:ListView.view.width
+                            height:17
+                            label:modelData.name
+                            onTriggered:px9RcaAudio.choose(modelData)
+                        }
+                        HiFiScreenText {
+                            visible:!px9RcaAudio.outputs.length
+                            text:"NO SEPARATE OUTPUT"
+                            font.pixelSize:7
+                        }
+                    }
+                    ActionButton {
+                        visible:!!px9RcaAudio.outputSerial
+                        width:parent.width; height:16
+                        label:"STOP MONITOR"
+                        onTriggered:px9RcaAudio.stop()
+                    }
                 }
 
                 MediaDeckWeatherTuner {

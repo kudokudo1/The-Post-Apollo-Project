@@ -3,8 +3,8 @@ import "MediaDeckJackDimensions.js" as Jack
 import "MediaDeckRcaGeometry.js" as Rca
 import "MediaDeckTypedCordPolicy.js" as Typed
 
-// Passive, channel-keyed fittings. ApolloSong owns all cable motion, grips,
-// previews and park/trace behavior. No audio or video lease is published.
+// Channel-keyed fittings. Publish physical seats only; the owning devices
+// decide whether to arm an actual audio or video path.
 MediaDeckApolloSongCord {
     id: lead
     required property string channel
@@ -12,12 +12,12 @@ MediaDeckApolloSongCord {
     readonly property var spec: Rca.itemFor(channel)
     readonly property string fittingKind: Rca.fittingKind(channel)
     property var previousCompositeBank: null
-    readonly property string compositeFittings: channel === "video" && endpointA?.hasClaim && endpointB?.hasClaim
+    readonly property string compositeFittings: endpointA?.hasClaim && endpointB?.hasClaim
         && !endpointA.pulled && !endpointB.pulled
         ? JSON.stringify([endpointA.socketKey,endpointB.socketKey,firstId,secondId]) : ""
     function publishCompositeFittings() {
         if (previousCompositeBank !== registry) previousCompositeBank?.publishCompositePair(cordId,lead,null,null);
-        previousCompositeBank = channel === "video" ? registry : null;
+        previousCompositeBank = registry;
         const pair = compositeFittings ? JSON.parse(compositeFittings) : null;
         previousCompositeBank?.publishCompositePair(cordId,lead,pair ? {socket:pair[0],head:pair[2]} : null,
             pair ? {socket:pair[1],head:pair[3]} : null);

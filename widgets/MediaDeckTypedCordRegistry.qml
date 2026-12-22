@@ -62,6 +62,25 @@ QtObject {
         }
         return found === 1;
     }
+    // This is only seat evidence. It cannot select an app, start audio,
+    // change an output, or authorize an arbitrary patch across the deck.
+    readonly property var empressOpticalRcaChannels: {
+        const result={};
+        for (const channel of ["left","right"]) {
+            const kind="rca:"+channel, source="app-control:empress-out:"+kind, target="optical:"+kind;
+            const valid=[];
+            for (const [id,pair] of Object.entries(compositeCables)) {
+                const tx=pair.first.socket===source ? pair.first : pair.last;
+                const rx=tx===pair.first ? pair.last : pair.first;
+                if (tx.socket!==source || rx.socket!==target || !tx.head || !rx.head || tx.head===rx.head
+                        || activeHead===tx.head || activeHead===rx.head) continue;
+                if (seated(source,kind,tx.head)?.role==="out" && seated(target,kind,rx.head)?.role==="in")
+                    valid.push({channel,cable:id,source,target});
+            }
+            if (valid.length===1) result[channel]=valid[0];
+        }
+        return result;
+    }
     property var dataCables: ({})
     property int dataSequence: 0
     function publishDataPair(id, token, a, b, headA, headB) {

@@ -10,8 +10,10 @@ Item {
     property bool contacting: false
     property bool showMetalNose: true
     property bool waistedGrip: false
-    readonly property real shoulder: height * .33
-    readonly property real freeFace: height * .855
+    property real shoulderOverride: -1
+    property real freeFaceOverride: -1
+    readonly property real shoulder: shoulderOverride >= 0 ? shoulderOverride : height * .33
+    readonly property real freeFace: freeFaceOverride >= 0 ? freeFaceOverride : height * .855
     readonly property real face: contacting ? height : freeFace
 
     // The silver shell is behind the molded overgrip, never a patch on its face.

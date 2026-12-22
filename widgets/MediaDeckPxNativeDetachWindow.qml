@@ -252,15 +252,20 @@ FloatingWindow {
             objectName: "px6DetachedNameplateGrip"
             moduleName: detached.moduleName
             attached: false
+            rightClickTucks: detached.closeReturnsToDock && !detached.stagedDockMap
             visible: detached.bareChassis && width > 0 && height > 0
             x: detached.moveGrip.x
             y: detached.moveGrip.y
             width: detached.moveGrip.width
             height: detached.moveGrip.height
-            onPressed: detached.beginNativeMove()
+            onPressed: mouse => { if (mouse.button === Qt.LeftButton) detached.beginNativeMove(); }
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton && rightClickTucks && !detached.nativeDockTracking)
+                    detached.tuckRequested();
+            }
             onExited: if (detached.moveTicket) detached.lostPointer = true
             onEntered: detached.notifyDockPointerReturn()
-            onReleased: detached.notifyDockPointerReturn()
+            onReleased: mouse => { if (mouse.button === Qt.LeftButton) detached.notifyDockPointerReturn(); }
         }
         Rectangle {
             visible: !detached.bareChassis

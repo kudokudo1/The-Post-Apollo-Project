@@ -141,7 +141,7 @@ Item {
     PanelWindow {
         id: workspace
         screen: antenna.workScreen
-        visible: antenna.workspaceArt && antenna.controlsReady
+        visible: antenna.workspaceArt && antenna.visible
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
@@ -184,7 +184,10 @@ Item {
             height: width
             intersection: Intersection.Combine
         }
-        mask: Region {
+        mask: antenna.controlsReady ? liveMask : emptyMask
+        Region { id: emptyMask }
+        Region {
+            id: liveMask
             MastGripRegion { band: 0 }
             MastGripRegion { band: 1 }
             MastGripRegion { band: 2 }
@@ -227,6 +230,7 @@ Item {
         MouseArea {
             id: workspaceGrip
             anchors.fill: parent
+            enabled: antenna.controlsReady
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
             hoverEnabled: true
             preventStealing: true

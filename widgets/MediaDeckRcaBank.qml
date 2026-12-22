@@ -11,6 +11,7 @@ Item {
     required property real chassisWidth
     required property real socketWidth
     required property real socketHeight
+    property real exposedWidth: chassisWidth
     readonly property var placement: Rca.bankPlacement(analogRight,nextHardwareLeft,chassisWidth,socketWidth)
     readonly property real paintedRight: placement?.right ?? 0
     x: placement?.left ?? 0
@@ -25,6 +26,7 @@ Item {
         width: bank.socketWidth
         height: bank.socketHeight
         objectName: "mediaDeckTrayRca-" + channel
+        visible: bank.x + x + width <= bank.exposedWidth + .01
     }
     Socket { id: rightSocket; channel: "right"; x: 0 }
     Socket { id: videoSocket; channel: "video"; x: Rca.pitch }

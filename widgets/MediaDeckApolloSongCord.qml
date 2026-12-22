@@ -63,6 +63,7 @@ PanelWindow {
     property var coveredLauncherFor: null
     property rect routeOccluder: Qt.rect(0, 0, 0, 0)
     property rect routeAperture: Qt.rect(0, 0, 0, 0)
+    property var paintOccluders: []
     property real routeOccluderCorner: 0
     signal pickFirstOutput()
     property var pickupEvidence: null
@@ -501,6 +502,10 @@ PanelWindow {
         readonly property rect aperture: cover ? cover.owner?.externalCordAperture
             ?? Qt.rect(0,0,0,0) : lead.routeAperture
         hiddenCaseAperture: Qt.rect(aperture.x-x,aperture.y-y,aperture.width,aperture.height)
+        extraPaintSolids: lead.paintOccluders.map(solid => ({
+            face: Qt.rect(solid.face.x-x,solid.face.y-y,solid.face.width,solid.face.height),
+            corner: solid.corner
+        }))
     }
     MediaDeckInlineMode {
         id: modeSwitch

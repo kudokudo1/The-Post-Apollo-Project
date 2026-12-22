@@ -21,6 +21,7 @@ MediaDeckApolloSongCord {
         return row?.kind === connectorKind ? Object.assign({},row,{insertionLip:row.seat,
             extraSeatedOverlap:.55}) : null;
     }
+    paintOccluders: registry?.cordPaintOccluders ?? []
     portPolicy: ({
         row: key => storage.contact(storage.policyRows.find(row => row.key === key)),
         firstOpen: key => storage.policyRows.find(row => row.visible && row.key === key) ?? null,

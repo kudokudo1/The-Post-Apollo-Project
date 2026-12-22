@@ -75,6 +75,7 @@ MediaDeckApolloSongCord {
         const known = port => port.role === "in" || port.role === "out";
         return !known(row) || !known(other) || row.role !== other.role;
     }
+    paintOccluders: registry?.cordPaintOccluders ?? []
     portPolicy: ({
         row: key => lead.contact(lead.rowFor(key)),
         firstOpen: key => {

@@ -3,6 +3,9 @@ import "MediaDeckTypedCordPolicy.js" as Policy
 
 QtObject {
     id: bank
+    // Physical visuals on this output only. The rows below still own all
+    // connector claims and have no dependency on these paint occluders.
+    property var cordPaintOccluders: []
     // Physical custody only. An exact lead with two fitted ends supplies
     // structural evidence for a future route owner, not network authority.
     property var ethernetCables: ({})

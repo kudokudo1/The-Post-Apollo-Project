@@ -79,6 +79,7 @@ MediaDeckApolloSongCord {
         const other = mate?.hasClaim ? policyRows.find(port => port.key === mate.socketKey) : null;
         return Direction.admits(row,other,head===firstId,explicitDirection,aRole,bRole,!!initialSocket);
     }
+    paintOccluders: registry?.cordPaintOccluders ?? []
     portPolicy: ({
         row: key => hdmi.policyRows.find(row => row.key === key && row.visible),
         firstOpen: key => hdmi.policyRows.find(row => row.visible && (!key || row.key === key)),

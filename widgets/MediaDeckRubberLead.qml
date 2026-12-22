@@ -38,9 +38,11 @@ Canvas {
     property rect hiddenByCase: Qt.rect(0, 0, 0, 0)
     property real hiddenCaseCorner: 0
     property rect hiddenCaseAperture: Qt.rect(0, 0, 0, 0)
+    property var extraPaintSolids: []
     onHiddenByCaseChanged: requestPaint()
     onHiddenCaseCornerChanged: requestPaint()
     onHiddenCaseApertureChanged: requestPaint()
+    onExtraPaintSolidsChanged: requestPaint()
     onStartScaleChanged: requestPaint()
     visible: !!run
 
@@ -236,13 +238,12 @@ Canvas {
         hideGrip(startGrip);
         hideGrip(endGrip);
 
-        const cut = hiddenByCase;
-        if (cut.width > 0 && cut.height > 0) {
+        function maskSolid(cut, corner, aperture) {
+            if (!cut || cut.width <= 0 || cut.height <= 0) return;
             // This Canvas can be above the deck on a different Wayland layer.
             // Punch out the physical chamfered hull, not its transparent bounds.
             const l = cut.x, t = cut.y, r = l + cut.width, b = t + cut.height;
-            const c = Math.min(hiddenCaseCorner, cut.width / 2, cut.height / 2);
-            const aperture = hiddenCaseAperture;
+            const c = Math.max(0,Math.min(corner, cut.width / 2, cut.height / 2));
             const hl = Math.max(l, aperture.x), ht = Math.max(t, aperture.y);
             const hr = Math.min(r, aperture.x + aperture.width);
             const hb = Math.min(b, aperture.y + aperture.height);
@@ -267,5 +268,10 @@ Canvas {
             ctx.fill();
             ctx.restore();
         }
+        // A floating panel has no transparent aperture. Mask its painted
+        // face only; endpoint heads and input live in separate objects.
+        for (const solid of extraPaintSolids)
+            maskSolid(solid.face,solid.corner,Qt.rect(0,0,0,0));
+        maskSolid(hiddenByCase,hiddenCaseCorner,hiddenCaseAperture);
     }
 }

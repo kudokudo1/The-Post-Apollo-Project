@@ -126,7 +126,7 @@ for (const face of ["disc","tape","mic"]) {
 }
 const opposing=orb.rollMedia(orb.identity(),Math.PI*r/3.5,0,r);
 assert.equal(orb.nearestFace(opposing,"disc",true),"disc","opposite flank stays clear");
-assert.match(body,/ringMesh\(faces,1,circle\(r\*\.222[\s\S]*?,0,Orb.identity\(\)\)/);
+assert.match(body, /ringMesh\(faces,1,circle\(r\*\.217[\s\S]*?,0,neutral\)/);
 assert.match(body,/enabled: globe.microphoneMounted/);
 assert.match(deck,/requestRecorderOrbInput\(true\)/);
 assert.match(deck,/controlAt\(at\)/);

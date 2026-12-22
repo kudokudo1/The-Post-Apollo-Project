@@ -6,6 +6,14 @@ Canvas {
     id: glass
     required property real apertureRadius
     required property var orientation
+    property real latchRadius: 0
+    property color latchInk: "#8ea8bb"
+    property bool latchDown: false
+    property bool latchHot: false
+    onLatchRadiusChanged: requestPaint()
+    onLatchInkChanged: requestPaint()
+    onLatchDownChanged: requestPaint()
+    onLatchHotChanged: requestPaint()
     onOrientationChanged: requestPaint()
     onAvailableChanged: if (available) requestPaint()
     onApertureRadiusChanged: requestPaint()
@@ -47,6 +55,14 @@ Canvas {
             c.beginPath(); c.moveTo(pts[0].x,pts[0].y);
             for(const k of pts)c.lineTo(k.x,k.y);
             c.closePath();c.fillStyle=ink;c.fill();
+        }
+        // The raised shell keeps the same physical latch registration.
+        // Do not draw a second actuator over the closed globe's plunger.
+        if (latchRadius>0) {
+            c.beginPath();c.arc(0,0,latchRadius,0,Math.PI*2);
+            c.strokeStyle=Qt.alpha(latchInk,latchDown ? .95 : latchHot ? .78 : .42);
+            c.lineWidth=1.15;
+            c.stroke();
         }
     }
 }

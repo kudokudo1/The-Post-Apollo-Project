@@ -950,7 +950,7 @@ PanelWindow {
         Loader {
             id: mountedArt
             parent: plug.nativeSeat?.host ?? plug
-            z: 2
+            z: plug.nativeSeat?.paintZ ?? 2
             active: !!plug.nativeHeadFrame
             visible: active && status === Loader.Ready
             sourceComponent: MediaDeckApolloSongHead {

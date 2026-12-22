@@ -8849,6 +8849,15 @@ PanelWindow {
         return {key:"tray:usb-c-out-bottom",kind:"usb-c",visible:!!point,
             seat:point ?? Qt.point(-1,-1),angle:0, dataRole:"tx", dataEpoch:trayUsbBottomEpoch};
     }
+    function hdmiMountedPaintSeat(socket, lip, outputSeat) {
+        if (!outputSeat) return null;
+        // The global cord lives below the Hi-Fi Optical/Tray compositor
+        // surface. Keep its input and exact claim there, but paint the
+        // fitted plug and its front lip in the socket's own scene.
+        const host = nativeAccessory(socket)?.accessoryHost ?? socket.parent;
+        const point = CordGeometry.mountedPoint(socket,host,socket.width/2,lip);
+        return point ? {host,point,paintZ:Math.max(3,socket.z+1)} : null;
+    }
     function hdmiPort(socket, key, role, angle, coverProvider) {
         const first = socket.visible ? outputSocketPoint(socket, 0, 0) : null;
         const last = first ? outputSocketPoint(socket, socket.width, socket.height) : null;
@@ -8863,7 +8872,8 @@ PanelWindow {
             ? outputSocketPoint(socket, socket.width / 2, lip) : null;
         const seatedMouthDepth = HdmiGeometry.mouthDepth(socket.paintedHeight);
         return {key, kind: "hdmi", role, visible: !!point, coverProvider,
-            seat: point ?? Qt.point(-1,-1), angle, seatedMouthDepth};
+            seat: point ?? Qt.point(-1,-1), angle, seatedMouthDepth,
+            nativeHeadSeat: hdmiMountedPaintSeat(socket,lip,point)};
     }
     function digitalCordPort(socket, key) {
         const actual = outputSocketPoint(socket, socket.width / 2, .7);

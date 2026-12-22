@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import "../components"
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "MediaDeckOpticalDropGeometry.js" as DiscGeometry
+import "MediaDeckLooseDiscWheel.js" as DiscWheel
 
 // One passive, session-only desktop object. The source is only a reference:
 // no FileView, playback action, file operation, or export is attached to it.
@@ -11,6 +12,8 @@ PanelWindow {
     id: layer
     objectName: "mediaDeckEjectedTakeDisc"
     property var disc: null
+    property real looseFaceAngle: 0
+    onDiscChanged: looseFaceAngle=DiscWheel.angleOf(disc)
     property bool desktopSaveEnabled: false
     property bool desktopSaveHeld: false
     readonly property bool desktopSaveIdle: !!disc && pilePickable && !inDiscTransfer
@@ -350,86 +353,93 @@ PanelWindow {
                     edgeColor: ["voice-o-graph","voice-o-graph-opus"].includes(layer.disc?.kind) ? "#221b26"
                         : layer.disc?.kind === "data-cdr" ? "#3f354a" : "#30383b"
                 }
-                Image {
-                    id: stockFace
-                    objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
-                    readonly property int printPixels: ["data-cdr","voice-o-graph","voice-o-graph-opus"].includes(layer.disc?.kind) ? 360 : 300
-                    visible: !!layer.disc?.artwork && layer.disc?.kind !== "take"
+                // The mouth clip, rim shadow and top-level drag pose stay
+                // fixed while the illustrated disc surface turns.
+                Item {
                     anchors.fill: parent
-                    source: layer.disc?.artwork ?? ""
-                    fillMode: Image.PreserveAspectFit
-                    // Use the same detailed SVG raster budgets as the PX-7 annulus.
-                    // The raster stays fixed during the fall and pointer drag.
-                    sourceSize: Qt.size(printPixels,printPixels)
-                    smooth: true
-                    mipmap: true
-                }
-                Loader {
-                    readonly property var discMask: layer.disc?.kind === "library"
-                        ? MediaFormats.discCoverMask(MediaFormats.formatFor(layer.disc.name),true) : null
-                    readonly property string coverPng: layer.disc?.coverPng ?? ""
-                    id: stockCover
-                    active: stockFace.visible && stockFace.status === Image.Ready && !!discMask
-                        && !!MediaFormats.coverPngUrl(coverPng)
-                    anchors.centerIn: stockFace
-                    width: stockFace.paintedWidth
-                    height: stockFace.paintedHeight
-                    sourceComponent: MediaDiscCoverPrint {
-                        discMask: stockCover.discMask
-                        coverPng: stockCover.coverPng
+                    transformOrigin: Item.Center
+                    rotation: layer.looseFaceAngle
+                    Image {
+                        id: stockFace
+                        objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
+                        readonly property int printPixels: ["data-cdr","voice-o-graph","voice-o-graph-opus"].includes(layer.disc?.kind) ? 360 : 300
+                        visible: !!layer.disc?.artwork && layer.disc?.kind !== "take"
+                        anchors.fill: parent
+                        source: layer.disc?.artwork ?? ""
+                        fillMode: Image.PreserveAspectFit
+                        // Use the same detailed SVG raster budgets as the PX-7 annulus.
+                        // The raster stays fixed during the fall and pointer drag.
+                        sourceSize: Qt.size(printPixels,printPixels)
+                        smooth: true
+                        mipmap: true
                     }
-                }
-                Rectangle {
-                    objectName:"mediaDeckPassiveFileCarrier"
-                    anchors.fill:parent
-                    anchors.margins:3
-                    visible:layer.disc?.kind==="shelf-file" && (!layer.disc.artwork || stockFace.status===Image.Error)
-                    radius:width/2
-                    color:"#26333a"
-                    border.width:2
-                    border.color:"#a5bbc2"
+                    Loader {
+                        readonly property var discMask: layer.disc?.kind === "library"
+                            ? MediaFormats.discCoverMask(MediaFormats.formatFor(layer.disc.name),true) : null
+                        readonly property string coverPng: layer.disc?.coverPng ?? ""
+                        id: stockCover
+                        active: stockFace.visible && stockFace.status === Image.Ready && !!discMask
+                            && !!MediaFormats.coverPngUrl(coverPng)
+                        anchors.centerIn: stockFace
+                        width: stockFace.paintedWidth
+                        height: stockFace.paintedHeight
+                        sourceComponent: MediaDiscCoverPrint {
+                            discMask: stockCover.discMask
+                            coverPng: stockCover.coverPng
+                        }
+                    }
                     Rectangle {
-                        anchors.centerIn:parent
-                        width:parent.width*.8
-                        height:parent.height*.54
-                        radius:4
-                        color:"#1a252a"
-                        border.color:"#5c7179"
+                        objectName:"mediaDeckPassiveFileCarrier"
+                        anchors.fill:parent
+                        anchors.margins:3
+                        visible:layer.disc?.kind==="shelf-file" && (!layer.disc.artwork || stockFace.status===Image.Error)
+                        radius:width/2
+                        color:"#26333a"
+                        border.width:2
+                        border.color:"#a5bbc2"
+                        Rectangle {
+                            anchors.centerIn:parent
+                            width:parent.width*.8
+                            height:parent.height*.54
+                            radius:4
+                            color:"#1a252a"
+                            border.color:"#5c7179"
+                        }
+                        Text {
+                            anchors.horizontalCenter:parent.horizontalCenter
+                            y:parent.height*.31
+                            width:parent.width*.69
+                            horizontalAlignment:Text.AlignHCenter
+                            textFormat:Text.PlainText
+                            elide:Text.ElideRight
+                            color:"#ecf4f5"
+                            font.pixelSize:Math.max(8,parent.width*.095)
+                            text:layer.disc?.name ?? ""
+                        }
+                        Text {
+                            anchors.horizontalCenter:parent.horizontalCenter
+                            y:parent.height*.54
+                            textFormat:Text.PlainText
+                            color:"#8fd5dd"
+                            font.pixelSize:Math.max(7,parent.width*.075)
+                            text:layer.disc?.extension ? "."+layer.disc.extension.toUpperCase().slice(0,12) : "FILE DATA"
+                        }
                     }
-                    Text {
-                        anchors.horizontalCenter:parent.horizontalCenter
-                        y:parent.height*.31
-                        width:parent.width*.69
-                        horizontalAlignment:Text.AlignHCenter
-                        textFormat:Text.PlainText
-                        elide:Text.ElideRight
-                        color:"#ecf4f5"
-                        font.pixelSize:Math.max(8,parent.width*.095)
-                        text:layer.disc?.name ?? ""
+                    MediaFormatIcon {
+                        anchors.fill: parent
+                        visible: !!layer.disc?.name && !layer.disc?.artwork && layer.disc.kind!=="shelf-file"
+                        detailed: true
+                        fileName: layer.disc?.name ?? ""
+                        fileSizeBytes: layer.disc?.fileSizeBytes ?? -1
+                        coverPng: layer.disc?.coverPng ?? ""
                     }
-                    Text {
-                        anchors.horizontalCenter:parent.horizontalCenter
-                        y:parent.height*.54
-                        textFormat:Text.PlainText
-                        color:"#8fd5dd"
-                        font.pixelSize:Math.max(7,parent.width*.075)
-                        text:layer.disc?.extension ? "."+layer.disc.extension.toUpperCase().slice(0,12) : "FILE DATA"
+                    MediaDeckRecordedDiscFace {
+                        anchors.fill: parent
+                        visible: layer.disc?.kind === "take"
+                        disc: visible ? layer.disc : null
+                        pictureName: visible ? "mediaDeckDesktopTakeArtwork" : ""
+                        printName: visible ? "mediaDeckDesktopTakePrint" : ""
                     }
-                }
-                MediaFormatIcon {
-                    anchors.fill: parent
-                    visible: !!layer.disc?.name && !layer.disc?.artwork && layer.disc.kind!=="shelf-file"
-                    detailed: true
-                    fileName: layer.disc?.name ?? ""
-                    fileSizeBytes: layer.disc?.fileSizeBytes ?? -1
-                    coverPng: layer.disc?.coverPng ?? ""
-                }
-                MediaDeckRecordedDiscFace {
-                    anchors.fill: parent
-                    visible: layer.disc?.kind === "take"
-                    disc: visible ? layer.disc : null
-                    pictureName: visible ? "mediaDeckDesktopTakeArtwork" : ""
-                    printName: visible ? "mediaDeckDesktopTakePrint" : ""
                 }
             }
         }
@@ -466,6 +476,15 @@ PanelWindow {
             hoverEnabled: true
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             Accessible.name: layer.disc?.caption || "Ejected recording disc"
+            onWheel: wheel => {
+                const receipt=layer.disc;
+                const amount=DiscWheel.delta(wheel.pixelDelta.y,wheel.angleDelta.y);
+                wheel.accepted=layer.desktopSaveIdle && !wheel.buttons && DiscWheel.round(receipt)
+                    && !(receipt.kind==="shelf-file" && layer.upwardMouthY>0)
+                    && DiscWheel.faceHit(wheel.x,wheel.y,width,height) && amount!==0;
+                if (wheel.accepted)
+                    layer.looseFaceAngle=DiscWheel.turn(receipt,amount);
+            }
             onPressed: mouse => {
                 discFall.stop(); discSlide.stop();
                 layer.downwardMouthY=0;layer.upwardMouthY=0;

@@ -1,0 +1,21 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),p=require("node:path");
+const read=f=>fs.readFileSync(p.join(__dirname,"../..",f),"utf8");
+const m=vm.runInNewContext(read("widgets/MediaDeckLooseDiscWheel.js").replace(".pragma library","")+"\n({round,delta,faceHit,turn,angleOf})");
+for (const kind of ["take","mini-cdr","data-cdr","voice-o-graph","voice-o-graph-opus","dvd","library"])
+ assert.ok(m.round(Object.freeze({kind})));
+assert.ok(!m.round({kind:"dataplay"})&&!m.round({kind:"tape"}));
+assert.ok(!m.round({kind:"shelf-file",artwork:"file:///aac-apollo-dataplay-orange.svg"}));
+assert.ok(m.round({kind:"shelf-file",artwork:"file:///mp4-apollo-disc.svg"}));
+assert.equal(m.delta(0,120),20);assert.equal(m.delta(20,120),9);assert.equal(m.delta(0,9999),32);
+assert.ok(m.faceHit(100,100,200,200) && !m.faceHit(1,1,200,200));
+const a=Object.freeze({kind:"take",identity:"same"}), b=Object.freeze({...a});
+assert.equal(m.turn(a,m.delta(0,120)),20);
+assert.equal(m.angleOf(b),0);assert.equal(m.angleOf(a),20);
+assert.equal(m.turn(a,m.delta(0,-120)),0);
+const q=read("widgets/MediaDeckEjectedTakeDisc.qml");
+const wheel=q.match(/            onWheel: wheel => \{[^]*?\n            \}/)[0];
+assert.match(wheel,/desktopSaveIdle && !wheel.buttons/);assert.match(wheel,/DiscWheel.faceHit/);
+assert.doesNotMatch(wheel,/token\.[xy]|discReleased|\b(?:play|seek|load)\s*\(/);
+assert.match(q,/onDiscChanged: looseFaceAngle=DiscWheel.angleOf\(disc\)/);
+assert.match(q,/transformOrigin: Item.Center\n[ ]+rotation: layer.looseFaceAngle/);
+console.log("PASS owned parked-disc wheel precision, face center, typed exclusions, exact receipt pose and no transport");

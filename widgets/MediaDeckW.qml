@@ -13940,7 +13940,7 @@ PanelWindow {
                     id: opticalFaceNumpad
                     mounted: true
                     readonly property var lane: Px9Numeric.mountedLane(opticalHousing.width,
-                        opticalHousing.height-34,opticalSpindle.pickupLowerEdge,
+                        opticalHousing.height-34-(opticalUsbReceiptRow.visible ? opticalUsbReceiptRow.height+2 : 0),opticalSpindle.pickupLowerEdge,
                         opticalSpindle.x+opticalSpindle.spindleCenter.x,
                         opticalSpindle.y+opticalSpindle.spindleCenter.y,
                         opticalSpindle.fullDiameter,opticalSpindle.fullDiameter*1.27)
@@ -14089,18 +14089,117 @@ PanelWindow {
                     color: Colors.cyan
                     elide: Text.ElideRight
                 }
-                Row {
+                Item {
                     id: opticalFaceKeys
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
-                    height: 22; spacing: 6
-                    readonly property real existingWidth: opticalUsbInbox.receipt ? 143 : 44
-                    readonly property int faceKeyCount: width-existingWidth >= 126 ? 4
-                        : width-existingWidth >= 74 ? 2 : 0
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8; bottomMargin: 4 }
+                    // Four permanent square transport caps, even on compact
+                    // hardware. Source/receipt tools do not own this bank.
+                    readonly property real keyGap: 4
+                    readonly property real dvdWidth: 38
+                    readonly property real keySize: Math.max(1, Math.min(30,
+                        Math.floor((width-dvdWidth-6-3*keyGap)/4)))
+                    height: keySize
+                    readonly property var capMaterial: Object.assign(Colors.forestPlastic("post-apollo-black"), {deepIconCut:true})
+                    ActionButton {
+                        id: opticalDvdKey
+                        objectName: "mediaDeckOpticalSeatDvd"
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: opticalFaceKeys.dvdWidth; height: parent.height
+                        label: "DVD"; labelPixelSize: 9; contentPadding: 2
+                        Accessible.name: "Choose a local MP4 to drag onto the Optical spindle"
+                        interactive: !deck.opticalBlankDisc && !opticalTakePort.media && !opticalTakePort.busy && tinyVideo.deckOpen && !tinyVideo.selected && !tinyVideo.starting
+                            && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting && !deck.opticalAudioIntent
+                        onTriggered: if (interactive) tinyVideo.choose()
+                    }
+                    Row {
+                        id: opticalTransportBank
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        spacing: opticalFaceKeys.keyGap
+                        Repeater {
+                            model: ["rewind5","forward5","stop","toggle"]
+                            ActionButton {
+                                id: px9TransportKey
+                                required property string modelData
+                                readonly property string action: modelData==="toggle"
+                                    ? (opticalHousing.faceIntent("pause") ? "pause" : "play") : modelData
+                                readonly property var receipt: opticalHousing.faceIntent(action)
+                                property var pressedReceipt: null
+                                property string pressedAction: ""
+                                objectName: "mediaDeckOpticalFaceKey_" + modelData
+                                readonly property string actionName: action==="rewind5" ? "Jog back 5 seconds"
+                                    : action==="forward5" ? "Jog forward 5 seconds"
+                                    : action==="pause" ? "Pause" : action==="play" ? "Play" : "Stop"
+                                width: opticalFaceKeys.keySize; height: width
+                                available: !!receipt
+                                interactive: available
+                                acceptedButtons: Qt.LeftButton
+                                label: action==="rewind5" ? "⏮" : action==="forward5" ? "⏭"
+                                    : action==="pause" ? "Ⅱ" : action==="play" ? "▶" : "■"
+                                labelPixelSize: Math.max(8, Math.floor(width*.43))
+                                contentPadding: 1
+                                plasticMaterial: opticalFaceKeys.capMaterial
+                                raisedUnavailableMoldedCap: true
+                                moldedStateRimOnly: true
+                                accentColor: Colors.cyan
+                                idleFillColor: opticalFaceKeys.capMaterial.base
+                                idleBorderColor: opticalFaceKeys.capMaterial.edge
+                                idleForegroundColor: Colors.cyan
+                                hoverForegroundColor: Colors.yellow
+                                hoverBorderColor: opticalFaceKeys.capMaterial.edge
+                                hoverContentGlowColor: Colors.yellow
+                                pressedBorderColor: opticalFaceKeys.capMaterial.edge
+                                pressedForegroundColor: Colors.magenta
+                                selectedForegroundColor: Colors.magenta
+                                contentGlowEnabled: true
+                                contentGlowRadius: 2
+                                contentGlowSamples: 5
+                                trackLabelGlowLocally: true
+                                // Preserve exact press-time media ownership;
+                                // a changed action/receipt cancels activation.
+                                onPressStateChanged: down => {
+                                    if (down) { pressedReceipt=receipt; pressedAction=action; }
+                                }
+                                onReceiptChanged: pressedReceipt=null
+                                onActionChanged: pressedReceipt=null
+                                Accessible.role: Accessible.Button
+                                Accessible.name: "PX-9 " + actionName
+                                Accessible.onPressAction: if (available) opticalHousing.runFaceIntent(action,receipt)
+                                onTriggered: {
+                                    if (pressedReceipt && pressedReceipt===receipt && pressedAction===action)
+                                        opticalHousing.runFaceIntent(pressedAction,pressedReceipt);
+                                    pressedReceipt=null;
+                                }
+                            }
+                        }
+                    }
                     GohuText {
-                        width: Math.max(0, parent.width - opticalFaceKeys.existingWidth - 26*opticalFaceKeys.faceKeyCount)
+                        anchors { left: opticalDvdKey.right; leftMargin: 4 }
+                        width: Math.max(0,opticalTransportBank.x-opticalDvdKey.width-8)
+                        height: parent.height
+                        text: opticalUsbInbox.notice
+                        textFormat: Text.PlainText
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        font.pixelSize: 8
+                        color: Colors.cyan
+                        visible: !opticalUsbInbox.receipt && width > 8
+                    }
+                }
+                // A received file exposes its own operations above the
+                // permanent transport row, never replacing any of its keys.
+                Row {
+                    id: opticalUsbReceiptRow
+                    visible: !!opticalUsbInbox.receipt
+                    anchors { left: parent.left; right: parent.right; bottom: opticalFaceKeys.top; margins: 8; bottomMargin: 2 }
+                    height: visible ? 20 : 0
+                    spacing: 4
+                    GohuText {
+                        width: Math.max(0,parent.width-45-42-2*parent.spacing)
                         height: parent.height
                         text: opticalUsbInbox.receipt ? opticalUsbInbox.notice + " / " + opticalUsbInbox.receipt.name
-                            + " / " + opticalUsbInbox.receipt.bytes + " B" : opticalUsbInbox.notice
+                            + " / " + opticalUsbInbox.receipt.bytes + " B" : ""
                         textFormat: Text.PlainText
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
@@ -14109,7 +14208,6 @@ PanelWindow {
                     }
                     ActionButton {
                         objectName: "opticalUsbVerifyReceipt"
-                        visible: !!opticalUsbInbox.receipt
                         width: 45; height: parent.height; label: "VERIFY"
                         contentPadding: 2; labelPixelSize: 8
                         Accessible.name: "Verify the received USB-C MP4 without seating or playing"
@@ -14117,45 +14215,10 @@ PanelWindow {
                     }
                     ActionButton {
                         objectName: "opticalUsbClearReceipt"
-                        visible: !!opticalUsbInbox.receipt
                         width: 42; height: parent.height; label: "CLEAR"
                         contentPadding: 2; labelPixelSize: 8
                         Accessible.name: "Remove the private received USB-C copy"
                         onTriggered: opticalUsbInbox.clear()
-                    }
-                    Repeater {
-                        model: opticalFaceKeys.faceKeyCount===4 ? ["rewind5","toggle","stop","forward5"]
-                            : opticalFaceKeys.faceKeyCount===2 ? ["toggle","stop"] : []
-                        PlaybackTransportKey {
-                            required property string modelData
-                            readonly property string action: modelData==="toggle"
-                                ? (opticalHousing.faceIntent("pause") ? "pause" : "play") : modelData
-                            readonly property var receipt: opticalHousing.faceIntent(action)
-                            objectName: "mediaDeckOpticalFaceKey_" + modelData
-                            readonly property string name: action==="rewind5" ? "Jog back 5 seconds"
-                                : action==="forward5" ? "Jog forward 5 seconds"
-                                : action==="pause" ? "Pause" : action==="play" ? "Play" : "Stop"
-                            accessibleLabel: "PX-9 " + name
-                            symbol: action==="rewind5" ? "rewind" : action==="forward5" ? "forward" : action
-                            width: 20; height: opticalFaceKeys.height
-                            compactMaterial: deck.plasticMaterial
-                            compactSmallGlyph: true
-                            enabled: !!receipt
-                            available: enabled
-                            pinActivation: true
-                            activationContext: receipt ? Object.freeze({exact:receipt,action}) : null
-                            onContextTriggered: ctx => opticalHousing.runFaceIntent(ctx.action,ctx.exact)
-                        }
-                    }
-                    ActionButton {
-                        id: opticalDvdKey
-                        objectName: "mediaDeckOpticalSeatDvd"
-                        width: 38; height: parent.height
-                        label: "DVD"; labelPixelSize: 9; contentPadding: 2
-                        Accessible.name: "Choose a local MP4 to drag onto the Optical spindle"
-                        interactive: !deck.opticalBlankDisc && !opticalTakePort.media && !opticalTakePort.busy && tinyVideo.deckOpen && !tinyVideo.selected && !tinyVideo.starting
-                            && !opticalTransport.seat && !opticalTransport.pending && !opticalTransport.ejecting && !deck.opticalAudioIntent
-                        onTriggered: if (interactive) tinyVideo.choose()
                     }
                 }
             }

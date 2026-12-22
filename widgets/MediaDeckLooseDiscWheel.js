@@ -17,10 +17,17 @@ function delta(pixel, angle) {
 function faceHit(x,y,w,h) {
     return w>0 && h>0 && Math.hypot((x-w/2)/w,(y-h/2)/h)<=.5;
 }
-function angleOf(receipt) {return round(receipt) ? turns.get(receipt) ?? 0 : 0;}
-function turn(receipt, amount) {
-    if (!round(receipt) || !Number.isFinite(amount) || !amount) return angleOf(receipt);
-    const next=(angleOf(receipt)+amount)%360;
+function angleOf(receipt) {return round(receipt) ? mountedAngle(receipt) : 0;}
+function turn(receipt, amount) {return round(receipt) ? turnMounted(receipt,amount) : 0;}
+// A mounted caller has already checked the actual exposed spindle receipt.
+// DVD and catalog owners can hold validated descriptors without a loose kind.
+function mountedAngle(receipt) {
+    return receipt && typeof receipt==="object" ? (turns.get(receipt) ?? 0) : 0;
+}
+function turnMounted(receipt, amount) {
+    if (!receipt || typeof receipt!=="object" || !Number.isFinite(amount) || !amount)
+        return mountedAngle(receipt);
+    const next=(mountedAngle(receipt)+amount)%360;
     turns.set(receipt,next);
     return next;
 }

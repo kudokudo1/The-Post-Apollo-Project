@@ -27,6 +27,7 @@ import "MediaDeckJackDimensions.js" as JackDimensions
 import "MediaDeckOpticalPortLayout.js" as OpticalPorts
 import "MediaDeckCordGeometry.js" as CordGeometry
 import "MediaDeckHdmiGeometry.js" as HdmiGeometry
+import "MediaDeckLooseDiscWheel.js" as DiscWheel
 
 // Initial Hi-Fi deck chassis. Adapted from MenuTemplate.qml.template:
 // a transparent PanelWindow, explicit open state, screen-edge anchors and
@@ -36,6 +37,18 @@ PanelWindow {
     property string opticalDiscKind: ""
     property Component opticalDiscArtwork
     property real opticalSpindleAngle: 0
+    property int mountedDiscWheelRevision: 0
+    function mountedHandAngle(receipt) {
+        return mountedDiscWheelRevision >= 0 ? DiscWheel.mountedAngle(receipt) : 0;
+    }
+    function turnExposedDisc(receipt,event) {
+        if (!receipt || !event || event.buttons) return false;
+        const turn = DiscWheel.delta(event.pixelDelta.y,event.angleDelta.y);
+        if (!turn) return false;
+        DiscWheel.turnMounted(receipt,turn);
+        mountedDiscWheelRevision = (mountedDiscWheelRevision + 1) % 1000000;
+        return true;
+    }
     readonly property alias opticalSpindleSeat: opticalSpindle
     readonly property var opticalPlaybackLease: opticalTransport.seat
     readonly property bool hifiInternetIntent: contextWifiAntenna.internetIntentEnabled
@@ -5191,13 +5204,28 @@ PanelWindow {
     function wheelMountedDvd(source, exact, event) {
         const ticket = opticalSpindle.scrubTicket;
         const step = mountedWheelStep(event);
-        if (!ticket || !step || !opticalSpindle.scrubDuration || !exact
-                || source !== opticalLiftSurface
+        if (!exact || source !== opticalLiftSurface
                 || exact.receipt !== opticalMountedReceipt
-                || exact.receipt !== tinyVideo.media
-                || exact.output !== screen || opticalEjectStage) return false;
-        return tinyVideo.seekOwnedDvd(ticket,
-            (opticalSpindle.scrubPosition+step)/opticalSpindle.scrubDuration);
+                || exact.output !== screen || opticalEjectStage || opticalDiscPickup.landing
+                || !turnExposedDisc(exact.receipt,event)) return false;
+        // Rotation does not grant playback or seek permission.
+        if (ticket && step && opticalSpindle.scrubDuration && exact.receipt === tinyVideo.media)
+            tinyVideo.seekOwnedDvd(ticket,
+                (opticalSpindle.scrubPosition+step)/opticalSpindle.scrubDuration);
+        return true;
+    }
+    function wheelSeatedPx7(menu,receipt,event) {
+        if (!menu || menu !== px7TopMenu || !receipt || px7TopHover || px7TopLanding
+                || px7TapeRackView || !menu.glassSettled
+                || receipt !== (px7TopSeat ?? (menu.lidRaised ? menu.visibleTopReceipt : null))
+                || !turnExposedDisc(receipt,event)) return false;
+        if (!menu.lidRaised && receipt === px7TopSeat && receipt.kind === "take")
+            menu.takePort?.seekMountedTakeByWheel(receipt,mountedWheelStep(event));
+        return true;
+    }
+    function wheelMountedPx7(source, exact, event) {
+        return source === px7TopLiftSurface && !!exact && source.mounted === exact
+            && px7TopReady && wheelSeatedPx7(px7TopMenu,exact.receipt,event);
     }
     function opticalMountedScrubCutout() {
         const rect = opticalSpindle.scrubRect;
@@ -5775,7 +5803,8 @@ PanelWindow {
             mounted: disc ? null : opticalLiftOwner ? deck.opticalMountedGrip(portable)
                 : topLiftOwner ? deck.px7TopMountedGrip(portable) : null
             mountedGripName: opticalLiftOwner ? "Pull the seated Optical disc off the spindle" : "Lift the exposed PX-7 disc"
-            mountedWheel: opticalLiftOwner ? (exact,event) => deck.wheelMountedDvd(portable,exact,event) : null
+            mountedWheel: opticalLiftOwner ? (exact,event) => deck.wheelMountedDvd(portable,exact,event)
+                : topLiftOwner ? (exact,event) => deck.wheelMountedPx7(portable,exact,event) : null
             mountedOccluders: {
                 const under=mounted?.rect;
                 if ((!topLiftOwner && !opticalLiftOwner) || !under) return [];
@@ -11250,9 +11279,12 @@ PanelWindow {
                 }
                 property real lensHandOffset: 0
                 property real lensVelocity: 0
-                readonly property real seatedDiscAngle: slide >= 1 && !!frontTake
+                readonly property real seatedHandAngle: deck.mountedHandAngle(deck.px7TopSeat ?? visibleTopReceipt)
+                    * Math.PI / 180
+                readonly property real seatedDiscAngle: seatedHandAngle + (slide >= 1 && !!frontTake
                     && frontTake === reelPlaybackMotor.paintedPlaybackTake
-                    && frontTake === takePort?.playbackTake ? playbackAngle : 0
+                    && frontTake === takePort?.playbackTake ? playbackAngle : 0)
+                onSeatedHandAngleChanged: takeAnnulus.requestPaint()
                 onSeatedDiscAngleChanged: takeAnnulus.requestPaint()
                 onPlaybackAngleChanged: if (deck.px7TopSeat?.ref === takeMenu.takePort?.playbackTake)
                     takeAnnulus.requestPaint()
@@ -11737,9 +11769,11 @@ PanelWindow {
                             if (isImageLoaded(exchange.artwork)) {
                                 ctx.save();
                                 ctx.translate(center,center-lift);
-                                if (deck.px7TopSeat && (exchange.kind === "take" || exchange.kind === "voice-o-graph-opus")
-                                        && exchange.ref === takeMenu.takePort?.playbackTake)
-                                    ctx.rotate(takeMenu.playbackAngle);
+                                if (exchange === deck.px7TopSeat) {
+                                    const playingFace = (exchange.kind === "take" || exchange.kind === "voice-o-graph-opus")
+                                        && exchange.ref === takeMenu.takePort?.playbackTake;
+                                    ctx.rotate(takeMenu.seatedHandAngle + (playingFace ? takeMenu.playbackAngle : 0));
+                                }
                                 ctx.drawImage(exchange.artwork,-d/2,-d/2,d,d);
                                 if (exchange.number > 0) {
                                     ctx.fillStyle="#303d3d";
@@ -11764,7 +11798,8 @@ PanelWindow {
                                 const foreground=prior && t<1
                                     ? (entry===bottom ? t : prior===bottom ? 1-t : 0)
                                     : entry===bottom ? 1 : 0;
-                                disc(ctx,bottom,center,cy,0,.34-.26*foreground,.85-.65*foreground);
+                                disc(ctx,bottom,center,cy,entry===bottom ? takeMenu.seatedDiscAngle : 0,
+                                    .34-.26*foreground,.85-.65*foreground);
                             }
                             for (let i=1;i<takeMenu.backingStock.length;++i) {
                                 const rear=takeMenu.backingStock[i];
@@ -12381,15 +12416,33 @@ PanelWindow {
                     onWheel: wheel => {
                         const delta=wheel.pixelDelta.y!==0 ? wheel.pixelDelta.y*3 : wheel.angleDelta.y;
                         const receipt=deck.px7TopSeat;
-                        if (receipt?.kind==="take" && !deck.px7TapeRackView && !takeMenu.lidRaised
-                                && takeMenu.glassSettled && !deck.px7TopHover && !deck.px7TopLanding
+                        if (receipt && !takeMenu.lidRaised
                                 && Math.hypot(wheel.x-width/2,wheel.y-takeMenu.discCenterY)<=receipt.diameter/2
-                                && takeMenu.takePort?.seekMountedTakeByWheel(receipt,deck.mountedWheelStep(wheel))) {
+                                && deck.wheelSeatedPx7(takeMenu,receipt,wheel)) {
                             wheel.accepted=true;
                             return;
                         }
                         wheel.accepted=delta!==0;
                         if (wheel.accepted) takeMenu.wheelSurface(delta);
+                    }
+                }
+                // Opening the lid moves the glass away from the well. While
+                // playing we don't offer pickup, but the exposed disc still
+                // accepts a wheel over its real face without grabbing clicks.
+                MouseArea {
+                    objectName: "mediaDeckPx7ExposedWheel"
+                    readonly property var receipt: deck.px7TopSeat
+                    width: receipt?.diameter ?? 0
+                    height: width
+                    x: takeMenu.width / 2 - width / 2
+                    y: takeMenu.discCenterY - height / 2
+                    z: .9
+                    enabled: width > 0 && takeMenu.topHardwareReady
+                        && !deck.px7TopLiftSurface?.mounted
+                    acceptedButtons: Qt.NoButton
+                    onWheel: wheel => {
+                        wheel.accepted=DiscWheel.faceHit(wheel.x,wheel.y,width,height)
+                            && deck.wheelSeatedPx7(takeMenu,receipt,wheel);
                     }
                 }
                 // Keep the same short-middle gesture reachable over the
@@ -13773,7 +13826,7 @@ PanelWindow {
                             disc: opticalTakePort.media
                         }
                     }
-                    spindleAngle: deck.opticalSpindleAngle
+                    spindleAngle: deck.opticalSpindleAngle + deck.mountedHandAngle(deck.opticalMountedReceipt)
                     scrubTicket: opticalHousing.opticalControlsReady && !deck.opticalEjectStage
                         ? tinyVideo.scrubTicket : ""
                     scrubDuration: tinyVideo.scrubDuration

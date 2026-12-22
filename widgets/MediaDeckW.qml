@@ -18,6 +18,7 @@ import "../components/MediaCassettePhysical.js" as PhysicalCassette
 import "../components/Px7VoiceOGraph.js" as Px7Voice
 import "../components/Px7DiscStack.js" as Px7DiscStack
 import "../components/Px7DomeTrackball.js" as DomeTrackball
+import "MediaDeckPx7OrbGeometry.js" as Px7Orb
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "../components"
 import "MediaDeckPx6PatchIntent.js" as PatchIntent
@@ -11138,6 +11139,21 @@ PanelWindow {
                 readonly property bool menuHubHovered: (menuHub.containsMouse || mirrorLatch.containsMouse) && !menuHubPressed
                 readonly property real playbackAngle: reelPointer.phase * Math.PI / 180
                 readonly property real lensAngle: playbackAngle + lensHandOffset
+                // Private mounted test opt-in. The production media
+                // controls and their exact hit/custody logic remain owners.
+                readonly property bool orbPreviewEnabled: Quickshell.env("POST_APOLLO_PX7_ORB_PREVIEW") === "1"
+                property var orbRotation: Px7Orb.identity()
+                property var orbReturnFrom: Px7Orb.identity()
+                property real orbReturnProgress: 1
+                readonly property var orbDisplayedRotation: orbReturn.running
+                    ? Px7Orb.settle(orbReturnFrom,orbReturnProgress) : orbRotation
+                readonly property real orbRollInk: Math.min(1,Math.hypot(orbDisplayedRotation[1],
+                    orbDisplayedRotation[2],orbDisplayedRotation[3])*5)
+                NumberAnimation {
+                    id: orbReturn
+                    target: takeMenu; property: "orbReturnProgress"; from: 0; to: 1
+                    duration: 320; easing.type: Easing.OutCubic
+                }
                 property var surfacePose: DomeTrackball.home()
                 readonly property var surfaceProjection: DomeTrackball.projection(surfacePose,takeReel.wellRadius)
                 function applySurfacePose(ctx,c) {
@@ -11969,6 +11985,17 @@ PanelWindow {
                         onAvailableChanged: if (available) requestPaint()
                         onPaint: takeAnnulus.paintGlass(getContext("2d"))
                     }
+                    Loader {
+                        anchors.fill: parent
+                        active: takeMenu.orbPreviewEnabled
+                        opacity: takeMenu.orbRollInk
+                        visible: opacity > .001 && !takeMenu.lidRaised && takeMenu.glassSettled
+                        enabled: false
+                        sourceComponent: MediaDeckPx7OrbGlass {
+                            apertureRadius: takeReel.wellRadius
+                            orientation: takeMenu.orbDisplayedRotation
+                        }
+                    }
                 }
                 Connections {
                     target: deck
@@ -12243,6 +12270,11 @@ PanelWindow {
                             mouse.accepted=false;
                             return;
                         }
+                        if (takeMenu.orbPreviewEnabled) {
+                            const pose=takeMenu.orbDisplayedRotation;
+                            orbReturn.stop();
+                            takeMenu.orbRotation=pose;
+                        }
                         takeMenu.beginSurfaceGrab();
                         origin=previous=at;
                         rolling=false;
@@ -12252,11 +12284,19 @@ PanelWindow {
                         const at=Qt.point(mouse.x,mouse.y);
                         if (!rolling && !DomeTrackball.legitimateDrag(origin.x,origin.y,at.x,at.y)) return;
                         rolling=true;
+                        if (takeMenu.orbPreviewEnabled)
+                            takeMenu.orbRotation=Px7Orb.drag(takeMenu.orbRotation,
+                                at.x-previous.x,at.y-previous.y,takeReel.wellRadius);
                         takeMenu.rollSurface(previous,at);
                         previous=at;
                     }
                     function finishRoll(permitDetent) {
                         const maySwitch=permitDetent && rolling;
+                        if (takeMenu.orbPreviewEnabled) {
+                            takeMenu.orbReturnFrom=takeMenu.orbRotation;
+                            takeMenu.orbRotation=Px7Orb.identity();
+                            orbReturn.restart();
+                        }
                         rolling=false;
                         takeMenu.settleSurface(maySwitch);
                     }

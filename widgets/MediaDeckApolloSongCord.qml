@@ -340,10 +340,10 @@ PanelWindow {
         && a.closedLauncherOwner === b.closedLauncherOwner
     // The render commit is disposable; it never grants capture or a socket.
     function paintLayLength(first, second) {
-        const fixedA = !!a.fitted && !a.pulled && a.paintHead;
-        const fixedB = !!b.fitted && !b.pulled && b.paintHead;
-        const lay = fixedA !== fixedB && a.paintHead && b.paintHead
-            ? Cord.returnLayLength(first?.point, second?.point, shownLeadLength) : shownLeadLength;
+        const fixedA = !!a.fitted && a.paintHead;
+        const fixedB = !!b.fitted && b.paintHead;
+        const lay = Cord.visibleLeadLength(first?.point, second?.point, shownLeadLength,
+            fixedA !== fixedB, a.paintHead && b.paintHead, lead.scaleFactor);
         return inlineSwitchEnabled && a.paintHead && b.paintHead
             ? Math.max(Cord.inlineBerthLength,lay) : lay;
     }
@@ -835,9 +835,11 @@ PanelWindow {
             lastProbe = null;
             lastHand = null;
             sweptContact = false;
-            dragLeadLength = lead.retainedLeadLength;
-            if (!dragLeadLength && paintHead && mate.paintHead && lead.route)
-                dragLeadLength = Cord.routeLength(lead.route);
+            // Seed from stable neck geometry before this drag can paint a new
+            // curve. Switch bends and previously drawn slack are not stock.
+            dragLeadLength = Cord.pickupLeadLength(lead.retainedLeadLength,
+                paintHead && mate.paintHead ? junction : null, mate.tail,
+                lead.outputWidth, lead.outputHeight, lead.scaleFactor);
             dragStartingLeadLength = dragLeadLength;
             towStart = floatingEnd && mate.floatingEnd && dragLeadLength > 0 ? mate.captureTow() : null;
             towMoved = false;
@@ -854,7 +856,8 @@ PanelWindow {
             if (anchored) {
                 if (inOutput) {
                     const reach = Math.hypot(mate.tail.x-point.x,mate.tail.y-point.y);
-                    dragLeadLength = Cord.extendUnderPull(dragStartingLeadLength,dragLeadLength,reach);
+                    dragLeadLength = Cord.extendUnderPull(dragStartingLeadLength,dragLeadLength,reach,
+                        Cord.outputLeadLimit(lead.outputWidth,lead.outputHeight,lead.scaleFactor));
                 }
                 const limited = Cord.restrictReach(mate.tail,point,dragLeadLength);
                 point = Qt.point(limited.x,limited.y);

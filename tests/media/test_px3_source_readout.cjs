@@ -2,7 +2,7 @@ const assert=require("node:assert/strict"), fs=require("node:fs"), vm=require("n
 const q=fs.readFileSync(p.join(__dirname,"../../widgets/MediaDeckW.qml"),"utf8");
 const get=(a,b)=>q.slice(q.indexOf(a),q.indexOf(b,q.indexOf(a)));
 const state={contextTrayDisplayRelationship:"SOLO",contextTraySource:"OPTICAL",contextTrayOpticalOnly:true,
-    contextTrayDetached:false,contextTrayUsbStatusReady:false,contextTrayNoSignal:false,contextTrayHdmiLinked:false,tinyVideo:{},opticalUsbTransportStatus:()=>"NO DISC"};
+    contextTrayDetached:false,contextTrayRcaSelected:false,contextTrayUsbStatusReady:false,contextTrayNoSignal:false,contextTrayHdmiLinked:false,tinyVideo:{},opticalUsbTransportStatus:()=>"NO DISC"};
 vm.runInNewContext(get("    function contextTraySignalReadout(","    function setContextTraySource("),state);
 assert.equal(state.contextTraySignalReadout(),"OPTICAL / NO DISC // SOLO");
 state.contextTrayDisplayRelationship="LINKED";
@@ -22,6 +22,10 @@ state.contextTrayUsbStatus="DVD / PLAYING\n0:12 / 4:08";
 assert.equal(state.contextTraySignalReadout(),"USB-C / PX//9 / DVD / PLAYING // LINKED\n0:12 / 4:08");
 state.contextTraySource="HI-FI";state.contextTrayUsbStatusReady=false;
 assert.equal(state.contextTraySignalReadout(),"HI-FI / DISPLAY READY // LINKED");
+state.contextTraySource="RCA";state.contextTrayRcaSelected=true;
+assert.equal(state.contextTraySignalReadout(),"RCA / CAMERA GALLERY STILL // TRAY");
+state.contextTrayNoSignal=true;
+assert.equal(state.contextTraySignalReadout(),"RCA / NO SIGNAL // TRAY");
 assert.match(q,/contextTrayDisplayRelationship: contextTrayDisplayPosition === 1 \? "SOLO" : "LINKED"/);
 const idle=get('            HiFiScreenText {\n                anchors { fill: parent; leftMargin: 6; rightMargin: 6 }','            Column {');
 assert.match(idle,/!tinyVideo.traySpanning && !tinyVideo.trayOnlyPresenting/);

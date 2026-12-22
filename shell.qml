@@ -25,6 +25,7 @@ import qs.services.time
 import qs.services.memory
 import qs.services.diagnostics
 import "services/diagnostics/CpuPlusDiagnosticsPolicy.js" as DiagnosticPolicy
+import "services/system/SystemDetailDemand.js" as SystemDetailDemand
 import "services/hub/ApolloHubProcessesPolicy.js" as HubProcessesPolicy
 import "services/favorites/FavoritesAppSelectionPolicy.js" as AppFavoriteSelection
 import "services/favorites/FavoritesSystemSelectionPolicy.js" as SystemFavoriteSelection
@@ -837,22 +838,19 @@ PanelWindow {
         // One shared acquisition, union of currently visible detail consumers.
         // Hub, alerts and saved watch boxes retain fresh summary measurements.
         contributorDemand: {
-            const kinds = [];
-            function include(entry) {
-                const kind = String(entry && entry.category || "").toUpperCase();
-                if (["CPU", "MEMORY", "SWAP", "STORAGE", "GPU"].includes(kind)
-                        && !kinds.includes(kind))
-                    kinds.push(kind);
-            }
-            if (cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 3)
-                include(cpuPlusWindow.selectedMonitorEntry());
+            const cpuDetail = cpuPlusWindow.menuOpen && cpuPlusWindow.selectedModeIndex === 3
+                ? cpuPlusWindow.selectedMonitorEntry() : null;
             const appControlWindow = appControlHost.window;
+            let appDetail = null;
             if (appControlHost.menuOpen && appControlWindow
                     && appControlWindow.selectedResultIsSystemComponent()) {
                 const entry = appControlWindow.selectedResult();
-                include(appControlWindow.favoriteSourceItem(entry) || entry);
+                appDetail = appControlWindow.favoriteSourceItem(entry) || entry;
             }
-            return kinds;
+            return SystemDetailDemand.contributorKinds([
+                {entry: cpuDetail, subscribed: cpuPlusWindow.systemDetailSubscribed},
+                {entry: appDetail, subscribed: true}
+            ]);
         }
 
         onFanRowsChanged: {
@@ -2353,6 +2351,12 @@ PanelWindow {
             when: !!target
             value: externalUsbCLeads.rcaPorts
         }
+        Binding {
+            target: externalUsbCLeads.deck
+            property: "cameraCompositeStillSource"
+            when: !!target && !!cameraWindow
+            value: cameraWindow?.compositeStillSource ?? ""
+        }
         Variants {
             model: ["camera:rca:right","camera:rca:video","camera:rca:left",
                 "weather:out:rca:right","weather:out:rca:video","weather:out:rca:left",
@@ -2651,6 +2655,7 @@ PanelWindow {
         // does not provide a conversation, microphone or inference grant.
         preferenceOwner: forestWindow
         microphoneHost: hospitalWindow.cherryMicrophoneBroker
+        microphoneCapsuleSeated: cherryAudioPatch.stockMicrophoneSeated
     }
 
     // The file window is independent of the shared tray/Shelf launch panel.

@@ -919,6 +919,115 @@ function layMiddleInflection(route,length,width,height) {
 }
 
 
+// Measure the shoulder through the first half of each end's cubic.
+// The plug direction itself is a physical witness; the reach of its
+// first control handle is not. A short handle at reversal concentrates
+// the first bend in a few pixels even though flexible cable is available.
+function shoulderCurvature(route, fromEnd) {
+    const [p,q,r,s] = fromEnd ? [route.b,route.c3,route.c2,route.mid]
+        : [route.a,route.c0,route.c1,route.mid];
+    let peak=0;
+    for (let i=0;i<=12;i++) {
+        const t=i*.65/12,u=1-t;
+        const vx=3*(u*u*(q.x-p.x)+2*u*t*(r.x-q.x)+t*t*(s.x-r.x));
+        const vy=3*(u*u*(q.y-p.y)+2*u*t*(r.y-q.y)+t*t*(s.y-r.y));
+        const ax=6*(u*(r.x-2*q.x+p.x)+t*(s.x-2*r.x+q.x));
+        const ay=6*(u*(r.y-2*q.y+p.y)+t*(s.y-2*r.y+q.y));
+        peak=Math.max(peak,Math.abs(vx*ay-vy*ax)/Math.max(.001,Math.hypot(vx,vy)**3));
+    }
+    return peak;
+}
+
+// A backward-facing head needs a real rounded departure before the
+// body follows the hand. A single cubic routinely spends its tiny handle
+// reversing in place. Use an arc-and-body only during that reversal and
+// continuously blend from the ordinary lay at its entrance.
+function softenReversedShoulder(base,aEnd,bEnd,width,height) {
+    if (!base || Array.isArray(base)) return base;
+    const a=aEnd.point,b=bEnd.point,dx=b.x-a.x,dy=b.y-a.y,span=Math.hypot(dx,dy);
+    if (span<22) return base;
+    const axis={x:dx/span,y:dy/span},dot=(p,q)=>p.x*q.x+p.y*q.y;
+    const revA=-dot(aEnd.axis,axis),revB=dot(bEnd.axis,axis);
+    const reverse=revB>revA;
+    const score=Math.max(revA,revB);
+    const length=routeLength(base),slack=length-span;
+    const weight=smoothUnit((score-.57)/.28)*smoothUnit((slack-2.3)/3.5)*smoothUnit((span-22)/8);
+    if (weight<.03 || shoulderCurvature(base,reverse)<.13) return base;
+    const flip=r=>({a:r.b,b:r.a,mid:r.mid,c0:r.c3,c1:r.c2,c2:r.c1,c3:r.c0});
+    const r=reverse ? flip(base) : base, src=reverse ? bEnd : aEnd, dst=reverse ? aEnd : bEnd;
+    const u=src.axis, v=dst.axis, p=r.a, q=r.b;
+    const along={x:(q.x-p.x)/span,y:(q.y-p.y)/span};
+    const cross=(a,b)=>a.x*b.y-a.y*b.x;
+    const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y});
+    const add=(a,b,k)=>({x:a.x+b.x*k,y:a.y+b.y*k});
+    const rot=(v,t)=>({x:v.x*Math.cos(t)-v.y*Math.sin(t),y:v.x*Math.sin(t)+v.y*Math.cos(t)});
+    let turn=Math.atan2(cross(u,along),dot(u,along));
+    const turnSide=Math.sign(cross(u,sub(r.c1,p))) || Math.sign(turn) || 1;
+    if (Math.abs(turn)>2.12 && Math.sign(turn)!==turnSide) turn+=turnSide*2*Math.PI;
+    turn*=.86;
+    const half=turn*.5, sweep=rot(u,turn), middle=rot(u,half);
+    const mix=(a,b,t)=>add(a,sub(b,a),t);
+    function candidate(radius) {
+        const center=add(p,rot(u,Math.PI/2),radius*Math.sign(turn));
+        const tip=t=>add(center,rot(sub(p,center),t),1);
+        const mid=tip(half), join=tip(turn), h=4/3*Math.tan(Math.abs(half)/4)*radius;
+        const arc={a:p,c0:add(p,u,h),c1:add(mid,middle,-h),mid,c2:add(mid,middle,h),
+            c3:add(join,sweep,-h),b:join};
+        const bodyLen=Math.hypot(q.x-join.x,q.y-join.y), edge=Math.max(.75,Math.min(bodyLen*.26,slack*.72));
+        const h1=add(join,sweep,edge), h2=add(q,v,edge);
+        const [left,right]=split([join,h1,h2,q],.5);
+        return [arc,pack(left,right)];
+    }
+    function split(p,t) {
+        const a=mix(p[0],p[1],t),b=mix(p[1],p[2],t),c=mix(p[2],p[3],t);
+        const d=mix(a,b,t),e=mix(b,c,t),f=mix(d,e,t);
+        return [[p[0],a,d,f],[f,e,c,p[3]]];
+    }
+    function pack(a,b) {return {a:a[0],c0:a[1],c1:a[2],mid:a[3],c2:b[1],c3:b[2],b:b[3]};}
+    let lo=.5,hi=Math.min(28,span*.46);
+    if (routeLength(candidate(lo))>length+.1) return base;
+    for (let i=0;i<12;i++) {
+        const m=(lo+hi)/2;
+        if (routeLength(candidate(m))>length) hi=m; else lo=m;
+    }
+    if (lo<1.1 || Math.abs(routeLength(candidate(lo))-length)>.5) return base;
+    const exact=candidate(lo);
+    const original=split([r.a,r.c0,r.c1,r.mid],.5).concat(split([r.mid,r.c2,r.c3,r.b],.5));
+    const prior=[pack(original[0],original[1]),pack(original[2],original[3])];
+    const blend=t=>exact.map((part,i)=>{
+        const out={};
+        for (const k of ["a","c0","c1","mid","c2","c3","b"]) out[k]=mix(prior[i][k],part[k],t);
+        return out;
+    });
+    // Keep tangents shared at the arc/body seam while blending layouts.
+    // Without this reconciliation, different Bezier parameter speeds
+    // induce exactly another shoulder where the cable connects to itself.
+    const reconcile=parts=>{
+        const [left,right]=parts,p=left.b;
+        const i=sub(p,left.c3),o=sub(right.c0,p);
+        const m={x:i.x+o.x,y:i.y+o.y},d=Math.hypot(m.x,m.y);
+        const along=d>.001 ? {x:m.x/d,y:m.y/d} : sweep;
+        left.c3=add(p,along,-Math.hypot(i.x,i.y));
+        right.c0=add(p,along,Math.hypot(o.x,o.y));
+        return parts;
+    };
+    const result=reconcile(blend(weight));
+    if (result.some(part=>Object.values(part).some(k=>k.x<2 || k.x>width-2 || k.y<2 || k.y>height-2))
+            || Math.abs(routeLength(result)-length)>Math.max(.65,slack*.16)
+            || shoulderCurvature(result[0],false)>shoulderCurvature(r,false)*.91
+            || shoulderCurvature(result[1],true)>shoulderCurvature(r,true)*1.15+.015)
+        return base;
+    // Keep the selector's middle piece on the body in either direction.
+    // Exact de Casteljau subdivisions do not change its painted curve.
+    const body=result[1];
+    const first=split([body.a,body.c0,body.c1,body.mid],.5);
+    const second=split([body.mid,body.c2,body.c3,body.b],.5);
+    const parts=[result[0],pack(...first),pack(...second)];
+    const output=reverse ? parts.reverse().map(flip) : parts;
+    output.slackSide=base.slackSide;
+    return output;
+}
+
 // Uniform geometry for an exposed plug, or the last known physical mouth of
 // a covered widget. If no material budget exists, use the unmodified base
 // route once for the paint sample; never feed decorated length into it.

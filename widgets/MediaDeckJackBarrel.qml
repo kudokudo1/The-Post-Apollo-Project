@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "MediaDeckJackDimensions.js" as JackDimensions
 
 // Shared plug body. The chassis-mounted collar is intentionally not in this layer.
 Item {
@@ -23,7 +24,7 @@ Item {
         sourceComponent: MediaDeckSocketSeamLight { lamp: Colors.green }
     }
     Item {
-        y: 6
+        y: JackDimensions.barrelClipShoulder
         width: parent.width
         height: Math.max(0, parent.height - y)
         clip: true

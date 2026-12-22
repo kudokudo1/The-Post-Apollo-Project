@@ -233,6 +233,19 @@ Canvas {
             for(let i=1;i<outline.length;i++)ctx.lineTo(outline[i].x,outline[i].y);
             ctx.closePath();
             ctx.fill();
+            const shield=frame.previewRubberShield;
+            if (shield) {
+                const scale=frame.scale;
+                const nose=[vertex(shield.near*scale,shield.half*scale),
+                    vertex(shield.far*scale,shield.half*scale),
+                    vertex(shield.far*scale,-shield.half*scale),
+                    vertex(shield.near*scale,-shield.half*scale)];
+                ctx.beginPath();
+                ctx.moveTo(nose[0].x,nose[0].y);
+                for(let i=1;i<nose.length;i++)ctx.lineTo(nose[i].x,nose[i].y);
+                ctx.closePath();
+                ctx.fill();
+            }
             ctx.globalCompositeOperation="source-over";
         }
         hideGrip(startGrip);

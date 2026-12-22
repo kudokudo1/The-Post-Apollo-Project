@@ -21,6 +21,7 @@ Item {
     property bool wxRequested: false
     readonly property bool canStartWxPatch: !busy && !ready && !owner.running && !peer
     readonly property string wxPatchStatus: wxLease.status
+        || (wxPatchReady ? "RESEAT WEATHER CORD / PX-6 WX" : "")
     readonly property bool wxPatchReady: ready && wxRequested && owner.running
     SharedWidgets.MediaDeckLibraryDeckOut {
         id: wxLease

@@ -210,6 +210,7 @@ Scope {
             thermalRows:thermalRows.length,fanRows:fanRows.length,systemRows:systemRows.length};
     }
 
+    property double detailPublishedAttempt: 0
     property var monitorSettlement: null
     property bool loading: false
     property string errorText: ""
@@ -324,6 +325,8 @@ Scope {
             systemTelemetry.psuSample = systemTelemetry.psuDemand && systemTelemetry.psuDemand.length ? payload.psu || null : null;
             systemTelemetry.psuSampleAt = systemTelemetry.psuSample ? Date.now() : 0;
             systemTelemetry.publishObservationRows(payload);
+            // The sole worker remains in custody; attempts is this sample's start serial.
+            systemTelemetry.detailPublishedAttempt = systemTelemetry.acquisitionAccounting.attempts;
             systemTelemetry.errorText = "";
             historyPayload = payload;
             systemTelemetry.traceSubprocessLag("publish:end",

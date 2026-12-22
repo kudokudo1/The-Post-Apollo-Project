@@ -18,11 +18,12 @@ ShellRoot {
         property bool ready: true
         property var answer: true
         property int cancelCount: 0
+        property int acquireCount: 0
         signal partial(int id, string text)
         signal finished(int id)
         signal retired(int id)
         signal failed(int id)
-        function acquire(id) { return answer; }
+        function acquire(id) { acquireCount++; return answer; }
         function stop(id) { return true; }
         function cancel(id) { cancelCount++; }
     }
@@ -69,6 +70,28 @@ ShellRoot {
                 fixture.check(!input.listen() && input.busy && input.state === "STOPPING", "uncertain acquisition");
                 broker.retired(input.epoch);
                 fixture.check(!input.busy && fixture.deliveries === 1, "retired uncertainty");
+                broker.answer = true;
+                const previous = broker.acquireCount;
+                input.capturePathSeated = false;
+                fixture.check(!input.listen() && broker.acquireCount === previous, "unplugged refuses capture");
+                input.capturePathSeated = true;
+                fixture.check(!input.busy && broker.acquireCount === previous, "reseat is not a listening gesture");
+                fixture.check(input.listen(), "explicit seated listen");
+                const held = input.epoch;
+                broker.partial(held, "discard after unplug");
+                const cancelBefore = broker.cancelCount;
+                input.capturePathSeated = false;
+                fixture.check(input.state === "STOPPING" && input.busy && broker.cancelCount === cancelBefore + 1,
+                    "unplug requests exactly one cancellation");
+                input.capturePathSeated = true;
+                fixture.check(!input.available && input.busy && broker.acquireCount === previous + 1,
+                    "reseat never reopens unsettled capture");
+                broker.finished(held);
+                broker.retired(held - 1);
+                fixture.check(input.busy, "stale retirement cannot reopen capture");
+                broker.retired(held);
+                fixture.check(input.available && fixture.deliveries === 1
+                    && broker.acquireCount === previous + 1, "retired unplug discards and does not restart");
                 console.log("HYPERVOICE_INPUT_PASS");
                 Qt.quit();
             } catch (error) {

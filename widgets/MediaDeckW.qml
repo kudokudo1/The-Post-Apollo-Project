@@ -1601,6 +1601,7 @@ PanelWindow {
     MediaDeckRadioDeckOut {
         id: radioDeckOut
         program: deck.radioProgramCord
+        deckOutCord: hifiLibraryCord
         deckOutAttached: hifiLibraryCord.sourceAttached
         radioSelected: deck.splitRadioView && deck.transportMode === "mpd"
         libraryInUse: !!libraryDeckOut.socket
@@ -2941,7 +2942,8 @@ PanelWindow {
     property bool recorderLiveMode: false
     property bool recorderTakeBrowserOpen: false
     property bool recorderInputPickerOpen: false
-    readonly property bool recorderOrbFeature: Quickshell.env("POST_APOLLO_PX7_ORB_PREVIEW") === "1"
+    // The four-face orb is standard; an explicit 0 retains the legacy reel.
+    readonly property bool recorderOrbFeature: Quickshell.env("POST_APOLLO_PX7_ORB_PREVIEW") !== "0"
     property bool recorderOrbOutputRequested: false
     property bool recorderOrbInputRequested: false
     property bool recorderOrbInputForce: false
@@ -3274,7 +3276,7 @@ PanelWindow {
             if (next >= 3) setContextTraySource(next);
         }
     }
-    readonly property var contextTraySources: ["HI-FI", "HDMI", "USB-C", "SOUL", "TESSERACT", "PRISM", "OPTICAL", "VISUALIZER"]
+    readonly property var contextTraySources: ["HI-FI", "HDMI", "USB-C", "SOUL", "TESSERACT", "PRISM", "OPTICAL", "VISUALIZER", "RCA"]
     readonly property bool contextTrayVisualizer: contextTraySource === "VISUALIZER"
     readonly property var contextTrayWavSelection: {
         const port = rightSidePanel.item?.transport;
@@ -3357,8 +3359,14 @@ PanelWindow {
     readonly property bool contextTrayHdmiSelected: contextTraySource === "HDMI"
     onContextTrayHdmiSelectedChanged: if (contextTrayHdmiSelected) trayAudio.choosing = false
     readonly property bool contextTrayHdmiLinked: contextTrayHdmiSelected && digitalCordBank.opticalHdmiLinked
+    property string cameraCompositeStillSource: ""
+    readonly property bool contextTrayRcaSelected: contextTraySource==="RCA"
+    readonly property bool contextTrayRcaSourceReady: contextTrayRcaSelected && menuOpen
+        && contextTrayCanPresentVideo && digitalCordBank.cameraTrayCompositeLinked
+        && !!cameraCompositeStillSource
     readonly property bool contextTrayNoSignal: (contextTraySource === "USB-C" && !contextTrayUsbStatusReady)
         || (contextTrayHdmiSelected && !contextTrayHdmiLinked)
+        || (contextTrayRcaSelected && (!contextTrayRcaSourceReady || trayCameraStill.failed))
     // Report the selected physical detent even when the source does not
     // support a picture grade, or the selected cable has no signal yet.
     function contextTraySignalReadout() {
@@ -3369,6 +3377,8 @@ PanelWindow {
                     : opticalUsbTransportStatus());
         } else if (contextTrayUsbStatusReady) {
             status="PX//9 / "+contextTrayUsbStatus;
+        } else if (contextTrayRcaSelected) {
+            return "RCA / "+(contextTrayNoSignal ? "NO SIGNAL" : "CAMERA GALLERY STILL")+" // TRAY";
         } else if (contextTrayNoSignal) {
             status="NO SIGNAL";
         } else if (contextTrayHdmiLinked) {
@@ -3389,7 +3399,7 @@ PanelWindow {
         contextTrayManualOpen = true;
         chrome.closeContextMenus();
         contextTraySourceIndex = index;
-        if (index < 3 || contextTrayOpticalOnly || contextTrayVisualizer) contextTrayLastSignalIndex = index;
+        if (index < 3 || contextTrayOpticalOnly || contextTrayVisualizer || contextTrayRcaSelected) contextTrayLastSignalIndex = index;
         else chrome.openTrayTool(contextTraySource.toLowerCase());
     }
     function cycleContextTraySource() {
@@ -4409,7 +4419,7 @@ PanelWindow {
             const retreat=point && !receiverDetached ? deck.localRetreatPoint(point) : null;
             rows.push({id: "receiver:in-" + (i + 1), point:point ?? Qt.point(-1,-1),
                 launcherOwner: receiverDetached ? null : deck.internalCordLauncherOwner,
-                jointPoint:lip, angle:pose?.angle ?? -90, visible:receiverHardwareReady && painted, painted, role:"in",
+                jointPoint:lip, paintedCollar:!!lip, angle:pose?.angle ?? -90, visible:receiverHardwareReady && painted, painted, role:"in",
                 retreatPoint:retreat?.point, retreatAxis:retreat?.axis,
                 occupant: receiverReplayPatch.requiresSocket && receiverReplayPatch.slot === i
                     ? recorderApolloCord.secondId : deckOutLeaseOwner.socket === "receiver:in-" + (i + 1)
@@ -8372,6 +8382,10 @@ PanelWindow {
 
         MediaDeckDetachableSpeakerHousing {
             anchors.fill: parent
+            // Stop the first painted plastic at the measured lip without
+            // changing the capsule footprint or an intentional stand-off.
+            anchors.topMargin: Math.min(Math.max(0,parent.height-13), JackDimensions.shoulderClearance(
+                speakerModule.socketY + speakerSocket.paintedBottomLip, JackDimensions.fittedCapsuleShoulder))
             // At the installed collar, use the same flush neck as a swapped seat.
             fittedNeck: true
             opacity: speakerHit.pulled || speakerHit.remotePark ? 0 : 1
@@ -9118,7 +9132,7 @@ PanelWindow {
             const point = mouth?.point ?? null;
             const exposed = !!screen && !!point && point.x >= 0 && point.y >= 0
                 && point.x < screen.width && point.y < screen.height;
-            return {key:"tray:rca:"+channel,kind:"rca:"+channel,visible:exposed,
+            return {key:"tray:rca:"+channel,kind:"rca:"+channel,role:channel==="video" ? "in" : "",visible:exposed,
                 seat:point ?? Qt.point(-1,-1),angle:mouth?.angle ?? 0,accepting:contextTrayMotion.ready,
                 // A head seated in this docked collar must paint over the
                 // metal in the collar's own scene, not under the deck layer.
@@ -11568,8 +11582,8 @@ PanelWindow {
                 readonly property bool menuHubHovered: (menuHub.containsMouse || mirrorLatch.containsMouse) && !menuHubPressed
                 readonly property real playbackAngle: reelPointer.phase * Math.PI / 180
                 readonly property real lensAngle: playbackAngle + lensHandOffset
-                // Private mounted test opt-in. The production media
-                // controls and their exact hit/custody logic remain owners.
+                // The orb presents the shared media and settings faces.
+                // The existing transport keeps input and custody authority.
                 readonly property bool orbPreviewEnabled: deck.recorderOrbFeature
                 readonly property var activeMicrophoneMenu: orbMicMode && !orbReturn.running
                     && !domeTrackball.rolling ? recorderMediaGlobe.item?.microphoneMenuItem ?? null : null
@@ -15042,7 +15056,7 @@ PanelWindow {
             const painted=!!lip && receiverSocketBank.socketPainted(index)
                 && (deck.receiverDetached || deck.receiverSendOverhang >= 6 + 40 * plugScale);
             return {id:link.from,home:head,point:pose?.sendPoint ?? Qt.point(-1,-1),
-                jointPoint:lip,angle:pose?.angle ?? -90,painted,visible:painted && deck.receiverHardwareReady,
+                jointPoint:lip,paintedCollar:!!lip,angle:pose?.angle ?? -90,painted,visible:painted && deck.receiverHardwareReady,
                 launcherOwner:deck.receiverDetached ? null : deck.internalCordLauncherOwner,
                 closedLauncherRect:deck.receiverDetached ? null : deck.programLauncherLane(link.seat,false),
                 role:link.source === "emp" ? "control" : "out"};
@@ -15184,7 +15198,7 @@ PanelWindow {
             const painted=!!point && !!lip && visible && collarWidth>0 && receiverSocketBank.socketPainted(index);
             return {id: emp ? deck.receiverEmpressSocketId : "receiver:left-" + (index + 1),
                 home: emp ? "app-control:receiver-empress-plug" : "",
-                point:point ?? Qt.point(-1,-1), jointPoint:lip,
+                point:point ?? Qt.point(-1,-1), jointPoint:lip, paintedCollar:!!lip,
                 angle:pose?.angle ?? 90, visible:painted && deck.receiverHardwareReady, painted,
                 role: emp ? "control" : "unassigned", speakerClear: false,
                 occupant: emp && includeOccupant !== false ? deck.receiverEmpressPatchOccupant : ""};
@@ -15664,6 +15678,7 @@ PanelWindow {
                 : deck.contextTrayVisualizer ? "Saved PX-7 WAV visualizer."
                 : deck.contextTrayUsbStatusReady ? "USB-C, PX-9 status: " + deck.contextTrayUsbStatus
                 : deck.contextTrayNoSignal ? deck.contextTraySource + " input, no signal."
+                : deck.contextTrayRcaSelected ? "Camera Gallery still through yellow RCA."
                 : deck.contextTrayHdmiLinked ? "HDMI input from PX-9." : deck.contextTraySource + " tool.")
             Accessible.description: "Switch to the next source; right-click for click practice"
             Accessible.onPressAction: if (interactive && !trayRhythm.active) deck.cycleContextTraySource()
@@ -15878,6 +15893,12 @@ PanelWindow {
                 clip: true
                 anchors.topMargin: 22
                 anchors.bottomMargin: 20
+                MediaDeckTrayCompositeStill {
+                    id: trayCameraStill
+                    anchors.fill: parent
+                    allowed: deck.contextTrayRcaSourceReady
+                    selectedStill: deck.cameraCompositeStillSource
+                }
                 Loader {
                     anchors.fill: parent
                     active: tinyVideo.traySpanning
@@ -15891,6 +15912,7 @@ PanelWindow {
             HiFiScreenText {
                 anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
                 visible: !deck.contextTrayVisualizer && !tinyVideo.traySpanning && !tinyVideo.trayOnlyPresenting
+                    && !trayCameraStill.showing
                     && !(deckFrame.managedChrome.item?.contextualMenuOpen ?? false)
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: Text.AlignHCenter

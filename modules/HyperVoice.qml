@@ -430,6 +430,11 @@ Scope {
     onLocalReaderMountChanged: if (localReaderCustody && localReaderCustody!==localReaderMount) retireLocalReader()
     // No default recorder. Only an admitted host may provide this broker.
     property var microphoneHost: null
+    // Default for other mounts is unchanged; the physical Cherry deck
+    // may additionally withhold access to the already-approved broker.
+    property bool microphoneCapsuleSeated: true
+    onMicrophoneCapsuleSeatedChanged: if (!microphoneCapsuleSeated && voiceSession.active)
+        voiceSession.control("MUTE",false)
     property string reviewedTranscript: ""
     // Candidate Forest host seam; default null keeps TALK unavailable.
     // The original Forest owner must verify session/tree, admission and receipts.
@@ -676,6 +681,7 @@ Scope {
     Speech.HyperVoiceInputService {
         id: voiceInput
         microphoneHost: root.microphoneHost
+        capturePathSeated: root.microphoneCapsuleSeated
         onTranscriptReady: text => {
             if (!voiceSession.active && !root.heldCompactPreview) root.reviewedTranscript = text;
         }

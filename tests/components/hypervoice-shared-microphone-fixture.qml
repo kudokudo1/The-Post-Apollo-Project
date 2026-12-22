@@ -123,12 +123,16 @@ ShellRoot {
                     fixture.advance(); break;
                 case 5:
                     if (input.transcript !== "Synthetic phrase.") return;
-                    fixture.check(input.cancel() && engine.busy, "cancel holds custody");
+                    input.capturePathSeated = false;
+                    fixture.check(input.state === "STOPPING" && input.busy && engine.busy, "unplug holds custody");
+                    input.capturePathSeated = true;
+                    fixture.check(!input.available && engine.busy, "reseat cannot preempt release");
                     fixture.check(!reception.startRecording(), "cancel excludes Reception");
                     fixture.advance(); break;
                 case 6:
                     if (fixture.releases !== 2) return;
-                    fixture.check(fixture.deliveries === 1 && !engine.busy, "cancel discards");
+                    fixture.check(fixture.deliveries === 1 && !engine.busy && input.epoch === 2,
+                        "unplug discards and does not acquire a third session");
                     fixture.check(input.listen(), "third Cherry start");
                     fixture.advance(); break;
                 case 7:

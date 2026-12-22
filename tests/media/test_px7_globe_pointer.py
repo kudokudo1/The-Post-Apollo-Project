@@ -1,6 +1,9 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import atexit
+import json
+import re
+import sys
 from PySide6.QtCore import QUrl,QPoint,Qt,qInstallMessageHandler
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQuick import QQuickView
@@ -13,6 +16,10 @@ source=(repo/"widgets/MediaDeckW.qml").read_text()
 a=source.index("                MouseArea {\n                    id: domeTrackball")
 b=source.index("                // Opening the lid",a)
 handler=source[a:b]
+binding=re.search(r"readonly property bool recorderOrbFeature: (.+)",source).group(1)
+assert 'Quickshell.env("POST_APOLLO_PX7_ORB_PREVIEW")' in binding
+binding=binding.replace('Quickshell.env("POST_APOLLO_PX7_ORB_PREVIEW")','witness.previewValue')
+legacy="--legacy" in sys.argv
 scratch=TemporaryDirectory(prefix="px7-globe-witness-")
 atexit.register(scratch.cleanup)
 f=Path(scratch.name)/"globe.qml"
@@ -26,6 +33,9 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
     readonly property real tapeDepth: sphere.reverse.depth
     readonly property bool isBack: deck.px7TapeRackView
     property int clicks: 0
+    property string previewValue: PREVIEW_VALUE
+    readonly property bool orbEnabled: PRODUCTION_BINDING
+    property int legacyRollSteps: 0
     QtObject {
         id:deck
         property bool px7TapeRackView:false
@@ -34,12 +44,22 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
     }
     QtObject {
         id:takeMenu
-        property bool orbPreviewEnabled:true
+        property bool orbPreviewEnabled:witness.orbEnabled
+        property string orbRestFace:"disc"
+        property bool orbMicMode:orbRestFace==="mic"
+        property bool orbSettingsMode:orbMicMode || orbRestFace==="output"
+        property string orbMediaFace:deck.px7TapeRackView ? "tape" : "disc"
+        function rollSurface(previous, now) { ++witness.legacyRollSteps; }
+        function settleSurface() {}
+        function targetOrbFace(face) {
+            orbRestFace=face;
+            if (!orbSettingsMode) deck.px7TapeRackView=face==="tape";
+            orbRotation=Px7Orb.faceHome(face);
+        }
         property bool lidRaised:false
         property bool glassSettled:true
         property bool closeStackPending:false
         property bool tapeRackTurning:false
-        property bool orbTargetReverse:false
         property bool orbShowing:false
         property var orbRotation:Px7Orb.identity()
         property var orbReturnFrom:Px7Orb.identity()
@@ -50,7 +70,7 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
     QtObject {
         id:orbReturn
         property bool running:false
-        function restart() { deck.px7TapeRackView=takeMenu.orbTargetReverse; }
+
     }
     QtObject { id:sideRecorderCapture; property bool busy:false; property bool recording:false
         property bool capturedVoiceOGraphBlank:false }
@@ -80,12 +100,21 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
         QtObject { id:domeGestures; function radial(at) {return Math.hypot(at.x-144.5,at.y-144.5)} }
         HANDLER
     }
-}""".replace("REPO",str(repo)).replace("HANDLER",handler))
+}""".replace("REPO",str(repo)).replace("HANDLER",handler).replace("PRODUCTION_BINDING",binding).replace("PREVIEW_VALUE",json.dumps("0" if legacy else "")))
 v=QQuickView()
 v.setSource(QUrl.fromLocalFile(str(f)))
 assert not v.errors(),v.errors()
 v.show();QTest.qWait(150)
 root=v.rootObject()
+assert root.property("orbEnabled") is not legacy
+if legacy:
+    QTest.mousePress(v,Qt.LeftButton,Qt.NoModifier,QPoint(165,118))
+    QTest.mouseMove(v,QPoint(241,118),12)
+    QTest.mouseRelease(v,Qt.LeftButton,Qt.NoModifier,QPoint(241,118))
+    assert root.property("legacyRollSteps")>0
+    assert root.property("discDepth")==1
+    print("Explicit 0 preserves the old reel pointer path.")
+    sys.exit(0)
 # Drag across the entire projected circle, with the native front owner.
 QTest.mousePress(v,Qt.LeftButton,Qt.NoModifier,QPoint(165,118))
 for x in range(169,374,8):

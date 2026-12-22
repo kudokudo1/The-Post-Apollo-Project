@@ -52,9 +52,12 @@ MediaDeckApolloSongCord {
         const r = row.angle * Math.PI / 180;
         const shoulder = 10 * scaleFactor;
         const axis = Qt.point(-Math.sin(r), Math.cos(r));
-        const lip = row.seat;
-        return Object.assign({},row,{insertionLip:lip,
-            seat:Qt.point(lip.x-axis.x*shoulder,lip.y-axis.y*shoulder),
+        const origin = lip => Qt.point(lip.x-axis.x*shoulder,lip.y-axis.y*shoulder);
+        const mounted = row.nativeHeadSeat;
+        return Object.assign({},row,{insertionLip:row.seat,seat:origin(row.seat),
+            // The shared Loader offsets from the nominal front datum. It
+            // takes the exact same datum in window-local and output space.
+            nativeHeadSeat: mounted ? Object.assign({},mounted,{point:origin(mounted.point)}) : null,
             // The colored grip starts exactly at its 10-unit shoulder.
             // Keep it outside the painted rim; only the crown/pin inserts.
             previewOutset:10, extraSeatedOverlap:0});

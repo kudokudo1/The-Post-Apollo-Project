@@ -4311,8 +4311,9 @@ PanelWindow {
                     ? null : deck.localRetreatPoint(grip.homeSeat);
                 return {id: deck.patchSocketId(grip.housing), home, point: grip.homeSeat,
                     jointPoint: lip, speakerLip: paintedJackLip(grip.fixedCollar),
-                    seatedBodyDepth: grip.housing === jackHousing ? dockedSidecarBodyDepth(sharedJackScale, false)
-                        : grip.housing === recorderTopJack ? dockedSidecarBodyDepth(sharedJackScale, px7Detached) : 0,
+                    flushPaintedShoulder: grip.housing === jackHousing,
+                    seatedBodyDepth: grip.housing === recorderTopJack
+                        ? dockedSidecarBodyDepth(sharedJackScale, px7Detached) : 0,
                     angle: grip.homeAngle, visible, painted: deck.patchSocketPainted(grip),
                     retreatPoint: retreat?.point, retreatAxis: retreat?.axis,
                     role: deck.patchSocketRole(grip.housing, grip),
@@ -6293,7 +6294,7 @@ PanelWindow {
             point:Qt.point(deck.margins.left + jackHousing.x + jackHousing.width / 2,
                 deck.dragScreenTop + jackHousing.y),
             jointPoint:deck.paintedJackLip(hifiDeckOutCollar),
-            seatedBodyDepth:deck.dockedSidecarBodyDepth(deck.sharedJackScale, false),
+            flushPaintedShoulder:true,
             launcherOwner:deck.internalCordLauncherOwner, closedLauncherRect:dockSide(false)
         })
         initialB: deck.hifiTailFits ? Qt.point(deck.margins.left + hifiFreePlug.x + hifiFreePlug.width / 2,
@@ -9051,6 +9052,10 @@ PanelWindow {
                 && point.x < screen.width && point.y < screen.height;
             return {key:"tray:rca:"+channel,kind:"rca:"+channel,visible:exposed,
                 seat:point ?? Qt.point(-1,-1),angle:mouth?.angle ?? 0,accepting:contextTrayMotion.ready,
+                // A head seated in this docked collar must paint over the
+                // metal in the collar's own scene, not under the deck layer.
+                nativeHeadSeat: !contextNativeOwner && exposed
+                    ? digitalMountedPaintSeat(socket,socket.contactCenter,point) : null,
                 paintedJointOwner:deck, paintedJointItem:socket};
         });
     }

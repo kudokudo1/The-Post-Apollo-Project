@@ -5078,6 +5078,21 @@ PanelWindow {
         return {ticket:"optical-mounted", receipt:receipt, output:screen,
             rect:Qt.rect(topLeft.x,topLeft.y,face.width,face.height)};
     }
+    function mountedWheelStep(event) {
+        const raw = event.pixelDelta.y !== 0 ? event.pixelDelta.y*3 : event.angleDelta.y;
+        return Number.isFinite(raw) ? Math.max(-7500,Math.min(7500,raw*2500/120)) : 0;
+    }
+    function wheelMountedDvd(source, exact, event) {
+        const ticket = opticalSpindle.scrubTicket;
+        const step = mountedWheelStep(event);
+        if (!ticket || !step || !opticalSpindle.scrubDuration || !exact
+                || source !== opticalLiftSurface
+                || exact.receipt !== opticalMountedReceipt
+                || exact.receipt !== tinyVideo.media
+                || exact.output !== screen || opticalEjectStage) return false;
+        return tinyVideo.seekOwnedDvd(ticket,
+            (opticalSpindle.scrubPosition+step)/opticalSpindle.scrubDuration);
+    }
     function opticalMountedScrubCutout() {
         const rect = opticalSpindle.scrubRect;
         const observed = opticalReveal.x + opticalReveal.y + opticalBoard.x
@@ -5654,6 +5669,7 @@ PanelWindow {
             mounted: disc ? null : opticalLiftOwner ? deck.opticalMountedGrip(portable)
                 : topLiftOwner ? deck.px7TopMountedGrip(portable) : null
             mountedGripName: opticalLiftOwner ? "Pull the seated Optical disc off the spindle" : "Lift the exposed PX-7 disc"
+            mountedWheel: opticalLiftOwner ? (exact,event) => deck.wheelMountedDvd(portable,exact,event) : null
             mountedOccluders: {
                 const under=mounted?.rect;
                 if ((!topLiftOwner && !opticalLiftOwner) || !under) return [];
@@ -12176,6 +12192,14 @@ PanelWindow {
                     onCanceled: finishRoll(false)
                     onWheel: wheel => {
                         const delta=wheel.pixelDelta.y!==0 ? wheel.pixelDelta.y*3 : wheel.angleDelta.y;
+                        const receipt=deck.px7TopSeat;
+                        if (receipt?.kind==="take" && !deck.px7TapeRackView && !takeMenu.lidRaised
+                                && takeMenu.glassSettled && !deck.px7TopHover && !deck.px7TopLanding
+                                && Math.hypot(wheel.x-width/2,wheel.y-takeMenu.discCenterY)<=receipt.diameter/2
+                                && takeMenu.takePort?.seekMountedTakeByWheel(receipt,deck.mountedWheelStep(wheel))) {
+                            wheel.accepted=true;
+                            return;
+                        }
                         wheel.accepted=delta!==0;
                         if (wheel.accepted) takeMenu.wheelSurface(delta);
                     }

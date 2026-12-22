@@ -21,6 +21,7 @@ PanelWindow {
     // Arm only the actual seated face. Keeping this Wayland surface for both
     // poses avoids losing the implicit grab at the ownership handoff.
     property var mounted: null // {ticket, rect} in actual output coordinates
+    property var mountedWheel: null
     property string mountedGripName: "Pull the seated Optical disc off the spindle"
     property rect mountedCutout: Qt.rect(0,0,0,0) // native controls above a seated disc only
     property var mountedOccluders: []
@@ -286,6 +287,14 @@ PanelWindow {
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         Accessible.name: layer.mountedGripName
         function pointer(mouse) { return mapToItem(layer.contentItem,mouse.x,mouse.y); }
+        onWheel: event => {
+            const exact=layer.mounted;
+            const p=pointer(event);
+            const r=exact?.rect;
+            event.accepted = !pressed && !!r && !layer.disc && !!layer.mountedWheel
+                && Math.hypot(p.x-r.x-r.width/2,p.y-r.y-r.height/2)<=Math.min(r.width,r.height)/2
+                && layer.mountedWheel(exact,event) === true;
+        }
         onPressed: mouse => {
             layer.heldMount = layer.mounted;
             layer.liftDown = layer.liftPointer = pointer(mouse);

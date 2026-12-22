@@ -362,6 +362,15 @@ Item {
         return true;
     }
 
+    function seekMountedTakeByWheel(receipt, delta) {
+        if (!faceOpen || !receipt || receipt !== physicalTop || receipt.kind !== "take"
+                || (!playing && !replayPaused) || !Number.isFinite(delta) || !delta
+                || !openedWaveIdentity || openedWaveIdentity !== receipt.identity
+                || playbackTake !== receipt.ref || physicalWav !== receipt.ref) return false;
+        // Reuse the current source's seek-only path; never issue Play.
+        return seekByKey(delta,receipt.ref);
+    }
+
     function skipTarget(delta) {
         const next = takeIndex + delta;
         return !physicalTop && panelOpen && !recording && !captureBusy && !trashBusy && !scrubbing && takeIndex >= 0

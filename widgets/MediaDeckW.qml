@@ -3611,6 +3611,12 @@ PanelWindow {
             intersection: Intersection.Combine
         }
         Region {
+            x: trayDisplaySelector.x; y: trayDisplaySelector.y
+            width: !deck.contextTrayDetached && trayDisplaySelector.enabled ? trayDisplaySelector.width : 0
+            height: trayDisplaySelector.height
+            intersection: Intersection.Combine
+        }
+        Region {
             x: trayPictureBypass.x; y: trayPictureBypass.y
             width: !deck.contextTrayDetached && trayPictureBypass.enabled ? deck.sideKeyOverhang : 0
             height: trayPictureBypass.height
@@ -6608,6 +6614,7 @@ PanelWindow {
         sourceComponent: MediaDeckPxNativePortWindow {
             moduleName: "Hi-Fi Context Tray"
             bareChassis: true
+            upperBand: trayDisplaySelector.height
             leftBand: Math.max(deck.sideKeyOverhang + 4, deck.contextTrayAntennaWidth + 2)
             rightBand: deck.sideMixerGap + 4
             dockGuideCapture: deck.nativeDockGuideFit(deck.contextTrayGuideGap, deck.contextDetachedHeight)
@@ -6616,10 +6623,11 @@ PanelWindow {
             moveGrip: Qt.rect(leftBand + contextTrayTitle.x, faceTop + contextTrayTitle.y,
                 contextTrayTitle.width, contextTrayTitle.height)
             initialPlacementRegion: moveGrip
-            extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey,contextWifiAntenna,trayPictureBypass].map(
+            extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey,
+                         contextWifiAntenna,trayPictureBypass,trayDisplaySelector].map(
                 item => item.enabled && item.parent === shadowHost
                     && (item !== contextWifiAntenna || item.controlsReady)
-                    ? Qt.rect(item.x,item.y,item === contextWifiAntenna ? item.width
+                    ? Qt.rect(item.x,item.y,(item === contextWifiAntenna || item === trayDisplaySelector) ? item.width
                         : item === contextTrayOpener ? deck.contextTrayOpenerOutset : deck.sideKeyOverhang,item.height)
                     : Qt.rect(0,0,0,0))
             dockSeat: deck.contextTrayDetachAvailable && contextTrayMotion.ready
@@ -14608,14 +14616,19 @@ PanelWindow {
         Item {
             id: trayDisplaySelector
             objectName: "mediaDeckTrayDisplaySelector"
-            parent: contextTrayChassis
+            // Mount at the same outer top seam as the PX-7 source selector.
+            // A two-pixel underlap locates the thumb against the actual case.
+            parent: deck.contextNativeOwner?.shadowHost ?? deck.contentItem
+            readonly property int mountInset: deck.contextTrayCornerCut + 4
             width: 46
             height: 20
-            x: deck.contextTrayCornerCut + 4
-            y: 3
-            visible: deck.menuOpen && parent.width >= x + width + 66
-            enabled: visible && contextTrayMotion.ready
-            z: 1
+            x: (deck.contextNativeOwner ? deck.contextNativeOwner.leftBand : contextTray.x) + mountInset
+            y: (deck.contextNativeOwner ? deck.contextNativeOwner.faceTop : contextTray.y) - height + 2
+            visible: deck.menuOpen && (deck.contextNativeOwner || contextTray.visible)
+                && contextTrayMotion.ready && deck.contextTrayShellWidth >= mountInset + width + 12
+                && (deck.contextNativeOwner || (contextTray.width >= mountInset + width && y >= 0))
+            enabled: visible
+            z: deck.contextNativeOwner ? -.1 : contextTray.z + .01
             readonly property int thumbWidth: 9
             readonly property int firstStop: 8
             readonly property int stopSpacing: 15
@@ -14752,7 +14765,7 @@ PanelWindow {
             id: contextTrayTitle
             objectName: "mediaDeckContextTrayGrip"
             parent: contextTrayChassis
-            x: trayDisplaySelector.visible ? trayDisplaySelector.x + trayDisplaySelector.width + 6 : 8; y: 4
+            x: 8; y: 4
             width: Math.max(0, Math.min(120, parent.width - x - 8)); height: 19
             text: "PX//3  CONTROL TRAY"
             color: Colors.cyan
@@ -14890,8 +14903,7 @@ PanelWindow {
             parent: contextTrayChassis
             readonly property int footerGap: 7
             readonly property int footerMargin: 10
-            // Match SET without stealing the taller footer lane used by the
-            // Volume and picture faders. On Compact, narrow both caps together.
+            // Restore equal room for the two footer banks around SOURCE.
             readonly property int bandHeight: 36
             readonly property int bandTop: contextTrayNav.y + contextTrayNav.height + footerGap
             readonly property int reservedDepth: bandHeight + footerGap + footerMargin
@@ -14899,7 +14911,7 @@ PanelWindow {
             readonly property int buttonGap: 4
             readonly property int volumeGap: parent.width < 216 ? 4 : 5
             readonly property int footerMarginX: parent.width < 216 ? 8 : volumeLeft
-            x: Math.round((parent.width - (2 * width + buttonGap)) / 2) + width + buttonGap
+            x: Math.round((parent.width - width) / 2)
             readonly property int volumeLeft: 11
             readonly property int muteDiameter: Math.max(20, Math.min(24,Math.floor(parent.width * .092)))
             readonly property int volumeMuteLane: muteDiameter + 4
@@ -14911,7 +14923,7 @@ PanelWindow {
                 legacySetLeft - volumeLeft - 5,
                 parent.width - (legacySetLeft + 2 * legacyCapWidth + buttonGap + 6) - 9 - 12))
             readonly property real faderSpan: Math.max(0, Math.min(76,
-                contextPictureSettings.x - footerMarginX - volumeMuteLane - volumeGap,
+                x - footerMarginX - volumeMuteLane - volumeGap,
                 parent.width - footerMarginX - volumeMuteLane - (x + width) - volumeGap))
             readonly property real footerBankWidth: volumeMuteLane + faderSpan
             readonly property real faderLead: parent.width - footerMarginX - footerBankWidth

@@ -3,14 +3,11 @@ import "Px9NumericEntry.js" as Entry
 
 // A verified cue owner is optional. Without one the physical pad only
 // buffers digits; it never starts, seeks, or loads a disc.
-Rectangle {
+Item {
     id: pad
     objectName: "mediaDeckOpticalNumpad"
     implicitWidth: 100
     implicitHeight: 150
-    color: "#141119"
-    border.color: "#615569"
-    radius: 3
     property string digits: ""
     property string feedback: ""
     property bool mounted: false
@@ -22,6 +19,11 @@ Rectangle {
         interval: 2800
         onTriggered: pad.feedback=""
     }
+    // The recorder's M badge is a square molded ActionButton with an
+    // amber face. Each keypad key owns that same cap and its own socket.
+    readonly property color capAmber: Qt.tint(Colors.black, Qt.alpha(Colors.orange, 0.89))
+    readonly property var capMaterial: Object.assign({}, Colors.shelfPlastic,
+        {base: capAmber, deepIconCut: true})
     function input(key) {
         digits=Entry.press(digits,key);
         feedback="";
@@ -32,40 +34,36 @@ Rectangle {
         if (!cueAvailable) { feedback="NO NUMBERED CUE SOURCE"; return; }
         cueRequested(index);
     }
-    component Cap: Rectangle {
+    component Cap: ActionButton {
         required property string legend
-        property string spokenLegend: legend==="C" ? "Clear number" : legend
-        property bool active: legend!==""
-        signal activate
-        radius: 2
-        border.color: "#695c71"
-        color: "#201b25"
-        Rectangle {
-            anchors.fill: parent
-            anchors.leftMargin: 2; anchors.rightMargin: 2
-            anchors.topMargin: 2; anchors.bottomMargin: 3
-            radius: 1
-            gradient: Gradient {
-                GradientStop { position: 0; color: keyHit.pressed ? "#211c25" : "#3c3342" }
-                GradientStop { position: 1; color: "#100d15" }
-            }
-        }
-        Text {
-            anchors.centerIn: parent
-            text: parent.legend
-            color: "#e7dfe8"
-            font.pixelSize: pad.mounted ? Math.min(10,Math.max(7,parent.height-2)) : 10
-            font.bold: true
-        }
-        MouseArea {
-            id: keyHit
-            anchors.fill: parent
-            enabled: parent.active
-            Accessible.role: Accessible.Button
-            Accessible.name: parent.spokenLegend
-            Accessible.onPressAction: if (enabled) parent.activate()
-            onClicked: parent.activate()
-        }
+        required property real footprint
+        width: 18
+        height: width
+        scale: footprint / width
+        property string spokenLegend: legend
+        available: legend !== "T"
+        acceptedButtons: Qt.LeftButton
+        label: legend
+        labelPixelSize: Math.max(6, Math.round(width * .55))
+        contentPadding: 0
+        plasticMaterial: pad.capMaterial
+        raisedUnavailableMoldedCap: true
+        moldedStateRimOnly: true
+        accentColor: Colors.orange
+        idleForegroundColor: Colors.yellow
+        hoverForegroundColor: Colors.yellow
+        pressedForegroundColor: Colors.black
+        selectedForegroundColor: Colors.yellow
+        keyboardSelectedForegroundColor: Colors.yellow
+        hoverBorderColor: Qt.alpha(Colors.orange, .38)
+        contentGlowEnabled: false
+        idleContentGlowColor: Colors.orange
+        hoverContentGlowColor: Colors.orange
+        pressedContentGlowColor: Colors.orange
+        idleFillColor: pad.capAmber
+        Accessible.role: available ? Accessible.Button : Accessible.StaticText
+        Accessible.name: spokenLegend
+        Accessible.onPressAction: if (interactive) triggered(null)
     }
     Text {
         id: display
@@ -84,24 +82,50 @@ Rectangle {
         readonly property real capHeight: (pad.height-(pad.mounted ? 24 : 65))/4
         Repeater {
             model: Entry.keys
-            delegate: Cap {
+            delegate: Item {
+                id: cell
                 required property string modelData
                 width: grid.capWidth
                 height: grid.capHeight
-                legend: modelData
-                // Reference T intentionally remains unassigned, without a label.
-                onActivate: pad.input(legend)
+                Cap {
+                    objectName: "mediaDeckOpticalNumpadKey" + legend
+                    anchors.centerIn: parent
+                    footprint: Math.min(cell.width,cell.height)
+                    legend: cell.modelData === "" ? "T" : cell.modelData === "0" ? "O" : cell.modelData
+                    spokenLegend: cell.modelData === "" ? "T, unassigned"
+                        : cell.modelData === "0" ? "Zero" : cell.modelData === "C" ? "Clear number" : legend
+                    onTriggered: pad.input(cell.modelData)
+                }
             }
         }
     }
-    Cap {
+    Item {
+        id: enterRow
         x: grid.x; y: grid.y+grid.height+(pad.mounted ? 2 : 4)
         width: pad.width-2*x
         height: pad.mounted ? 11 : 20
-        legend: pad.mounted && pad.feedback ? (pad.digits ? "NO CUE" : "NUMBER?")
-            : pad.mounted && pad.digits ? pad.digits+" ↵" : "ENTER"
-        spokenLegend: pad.feedback || "Enter number"
-        onActivate: pad.submit()
+        Cap {
+            objectName: "mediaDeckOpticalNumpadEnter"
+            anchors.verticalCenter: parent.verticalCenter
+            x: parent.width - (footprint + width)/2
+            footprint: Math.min(grid.capWidth, parent.height)
+            legend: "↵"
+            spokenLegend: "Enter number"
+            onTriggered: pad.submit()
+        }
+        Text {
+            anchors { left: parent.left; right: parent.right; rightMargin: Math.min(grid.capWidth,enterRow.height)+2 }
+            height: parent.height
+            visible: pad.mounted
+            text: pad.feedback ? (pad.digits ? "NO CUE" : "NUMBER?") : pad.digits || "—"
+            font.pixelSize: 9
+            maximumLineCount: 1
+            minimumPixelSize: 5
+            fontSizeMode: Text.HorizontalFit
+            verticalAlignment: Text.AlignVCenter
+            color: pad.feedback ? "#e8b796" : "#b9e3ea"
+            Accessible.name: pad.feedback || text
+        }
     }
     Text {
         visible: !pad.mounted

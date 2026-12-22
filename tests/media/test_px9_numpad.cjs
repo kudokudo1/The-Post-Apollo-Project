@@ -80,3 +80,11 @@ r.faceMediaBusy=true;
 assert.equal(r.runFaceIntent("stop",r.tinyVideo.media),false);
 assert.deepEqual(JSON.parse(JSON.stringify(r.track)),["library:play","video:pause",["exact",0],["exact",.48]]);
 console.log("PASS optical face transports use only the exact seized receipt and ignore busy/replaced media");
+
+assert.match(q,/\bItem\s*\{\s*id: pad/,"the chassis shows through between individual buttons");
+assert.match(q,/component Cap:\s*ActionButton/,"share the M badge's molded button");
+assert.match(q,/height: width\s+scale: footprint \/ width/,"each painted and interactive key stays square");
+assert.match(q,/legend: cell\.modelData === "" \? "T" : cell\.modelData === "0" \? "O"/);
+assert.match(q,/available: legend !== "T"/);
+assert.match(q,/onTriggered: pad\.input\(cell\.modelData\)/,"the O-shaped key still sends numeric zero");
+console.log("PASS no surrounding pad, shared separate square caps, T–O–C legends without new transport");

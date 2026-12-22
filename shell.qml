@@ -2323,11 +2323,12 @@ PanelWindow {
             value: externalUsbCLeads.ports
         }
         function rcaOwner(window, launcher) {
-            return (window.rcaPatchPorts ?? []).map(port =>
+            return (window?.rcaPatchPorts ?? []).map(port =>
                 modulePort(port,shellRoot.screen,shellRoot.widgetLauncherFace(launcher,shellRoot,false)));
         }
         readonly property var rcaPorts: rcaOwner(cameraWindow,cameraDock)
-            .concat(rcaOwner(weatherStationWindow,weatherButton))
+            .concat(rcaOwner(weatherStationWindow,weatherButton),
+                rcaOwner(appControlHost.window,appLauncherButton))
         Binding {
             target: externalUsbCLeads.deck
             property: "externalRcaPorts"
@@ -2336,7 +2337,8 @@ PanelWindow {
         }
         Variants {
             model: ["camera:rca:right","camera:rca:video","camera:rca:left",
-                "weather:out:rca:right","weather:out:rca:video","weather:out:rca:left"]
+                "weather:out:rca:right","weather:out:rca:video","weather:out:rca:left",
+                "app-control:empress-out:rca:right","app-control:empress-out:rca:left"]
             MediaDeckRcaLead {
                 required property string modelData
                 readonly property var port: externalUsbCLeads.rcaPorts.find(p => p.id === initialSocket)

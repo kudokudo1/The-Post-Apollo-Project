@@ -41,7 +41,7 @@ Item {
         height: width
         scale: footprint / width
         property string spokenLegend: legend
-        available: legend !== "T"
+        available: true // T is a physical key, with no assigned numeric command.
         acceptedButtons: Qt.LeftButton
         label: legend
         labelPixelSize: Math.max(6, Math.round(width * .55))
@@ -104,7 +104,9 @@ Item {
         y: pad.mounted ? 4 : display.y+display.height+2
         columns: 3; spacing: pad.mounted ? 2 : 3
         readonly property real capWidth: (pad.width-2*x-2*spacing)/3
-        readonly property real capHeight: (pad.height-(pad.mounted ? 24 : 65))/4
+        readonly property real enterRatio: 1.20 + .40 * Math.max(0,Math.min(1,(pad.height-62)/64))
+        readonly property real capHeight: pad.mounted
+            ? Math.min(capWidth, (pad.height-16)/(4+enterRatio)) : (pad.height-65)/4
         Repeater {
             model: Entry.keys
             delegate: Item {
@@ -120,7 +122,7 @@ Item {
                     legend: cell.modelData === "" ? "T" : cell.modelData === "0" ? "O" : cell.modelData
                     spokenLegend: cell.modelData === "" ? "T, unassigned"
                         : cell.modelData === "0" ? "Zero" : cell.modelData === "C" ? "Clear number" : legend
-                    onTriggered: pad.input(cell.modelData)
+                    onTriggered: if (cell.modelData !== "") pad.input(cell.modelData)
                 }
                 SocketLight { keyCap: gridCap }
             }
@@ -130,20 +132,27 @@ Item {
         id: enterRow
         x: grid.x; y: grid.y+grid.height+(pad.mounted ? 2 : 4)
         width: pad.width-2*x
-        height: pad.mounted ? 11 : 20
+        height: pad.mounted ? grid.capHeight * grid.enterRatio : 20
         Cap {
             id: enterCap
             objectName: "mediaDeckOpticalNumpadEnter"
             anchors.verticalCenter: parent.verticalCenter
-            x: parent.width - (footprint + width)/2
-            footprint: Math.min(grid.capWidth, parent.height)
+            // T-aligned left edge; extend the face by the neighboring gap.
+            // Override the square-key dimensions here only.
+            readonly property real digitSize: Math.min(grid.capWidth,grid.capHeight)
+            readonly property real enterWidth: Math.min(parent.width*.58, digitSize*1.85 + grid.spacing)
+            width: 18 * enterWidth / Math.max(1,footprint)
+            height: 18
+            scale: footprint / 18
+            x: (grid.capWidth-digitSize)/2 + (enterWidth-width)/2
+            footprint: parent.height
             legend: "↵"
             spokenLegend: "Enter number"
             onTriggered: pad.submit()
         }
         SocketLight { keyCap: enterCap }
         Text {
-            anchors { left: parent.left; right: parent.right; rightMargin: Math.min(grid.capWidth,enterRow.height)+2 }
+            anchors { left: parent.left; right: parent.right; leftMargin: (grid.capWidth-enterCap.digitSize)/2 + enterCap.enterWidth + 4 }
             height: parent.height
             visible: pad.mounted
             text: pad.feedback ? (pad.digits ? "NO CUE" : "NUMBER?") : pad.digits || "—"

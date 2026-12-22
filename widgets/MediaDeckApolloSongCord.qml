@@ -18,6 +18,8 @@ PanelWindow {
     required property var policyRows
     property Component plugArt
     property string ropeName: "apolloSongCord"
+    property color rubberEdge: "#16051F"
+    property color rubberLight: "#432354"
     property string endpointLabel: "ApolloSong plug"
     property string firstAccessibilityLabel: ""
     property string secondAccessibilityLabel: ""
@@ -393,6 +395,8 @@ PanelWindow {
     }
     MediaDeckRubberLead {
         objectName: lead.ropeName
+        cordRubberEdge: lead.rubberEdge
+        cordRubberLight: lead.rubberLight
         cordsVisible: lead.cordsVisible
         z: -1
         readonly property var rope: lead.nativeWeld?.rest ?? lead.dockedPaintRoute
@@ -927,6 +931,8 @@ PanelWindow {
             active: plug.nativeWeldMoving && !!lead.nativeWeld && lead.nativeWeld.isFirst === plug.isFirst
             sourceComponent: MediaDeckRubberLead {
                 objectName: plug.objectName ? plug.objectName + "NativeTail" : ""
+                cordRubberEdge: lead.rubberEdge
+                cordRubberLight: lead.rubberLight
                 readonly property var rope: lead.nativeWeld?.local ?? null
                 readonly property var crop: Cord.bounds(rope, 5)
                 readonly property var worldJoint: plug.isFirst ? rope?.a : rope?.b

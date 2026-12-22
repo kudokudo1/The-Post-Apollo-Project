@@ -5890,6 +5890,14 @@ PanelWindow {
         return Qt.point(margins.left + p.x, dragScreenTop + p.y);
     }
 
+    function recorderDiscMouth(face,receipt) {
+        const socket=px7MiniDisc.portOnOutput;
+        if (receipt && receipt.kind!=="voice-o-graph" && receipt.kind!=="voice-o-graph-opus"
+                && px7MiniDisc.ready && socket.width>0 && Number.isFinite(socket.x+socket.y))
+            return Qt.point(socket.x+socket.width/2,socket.y);
+        return recorderDiscExit(face);
+    }
+
     // The initiating deck owns the pointer grab. This surface only paints
     // the preview; its empty input region never blocks the rest of the UI.
     PanelWindow {
@@ -11532,12 +11540,12 @@ PanelWindow {
                     moveDisc.start();
                 }
                 function ejectSeatedExact(receipt) {
-                    return ejectedTakeDisc.ejectTopExact(receipt,deck.recorderDiscExit(moduleFace));
+                    return ejectedTakeDisc.ejectTopExact(receipt,deck.recorderDiscMouth(moduleFace,receipt));
                 }
                 function ejectFront(entry, exact) {
                     if (!entry || entry !== frontEntry || !exact || exact !== visibleTopReceipt
                             || !canBrowse || slide < 1 || deck.px7TopEmpty || deck.px7TopSeat) return false;
-                    return ejectedTakeDisc.parkFrontExact(exact,deck.recorderDiscExit(moduleFace));
+                    return ejectedTakeDisc.parkFrontExact(exact,deck.recorderDiscMouth(moduleFace,exact));
                 }
                 function selectFront(uri) {
                     if (!deck.px7TopSeat && uri && uri === frontTake && canBrowse)

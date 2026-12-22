@@ -21,46 +21,18 @@ Item {
     property size outputSize: Qt.size(0, 0)
     signal switchRequested(string mode)
     readonly property bool trailingSelected: channelMode === trailingMode
-    readonly property var normalMount: exposed ? Cord.inlineMount(route,44,40,24) : null
-    readonly property var shortMount: exposed ? Cord.inlineMount(route,44,1,18) : null
-    readonly property var fullBox: switchBox(normalMount,1)
-    readonly property var smallBox: switchBox(shortMount,.73)
-    readonly property bool fullFits: fits(fullBox)
-    readonly property bool smallFits: fits(smallBox)
-    readonly property bool shortInOutput: inOutput(smallBox)
-    // Compression keeps the switch welded to the same strand near the
-    // opposing head. On very tight active folds, paint behind the heads
-    // rather than dropping the physical switch on the floor mid-drag.
-    readonly property bool compressed: !fullFits
-    readonly property var mount: fullFits ? normalMount : shortMount
-    readonly property real visualScale: compressed ? .73 : 1
-    readonly property bool canPick: visible && interactive && !dragging && (fullFits || smallFits)
-    function switchBox(point,scale) {
-        if (!point) return Qt.rect(0,0,0,0);
-        const r=(point.angle%180)*Math.PI/180;
-        const w=scale*(Math.abs(width*Math.cos(r))+Math.abs(height*Math.sin(r)));
-        const h=scale*(Math.abs(width*Math.sin(r))+Math.abs(height*Math.cos(r)));
-        return Qt.rect(point.x-w/2,point.y-h/2,w,h);
-    }
-    function inOutput(box) {
-        return box.width>0 && box.height>0 && box.x>=0 && box.y>=0
-            && box.x+box.width<=outputSize.width && box.y+box.height<=outputSize.height;
-    }
-    function collides(a,b,gap=0) {
-        return b.width>0 && b.height>0 && a.x<b.x+b.width+gap && a.x+a.width+gap>b.x
-            && a.y<b.y+b.height+gap && a.y+a.height+gap>b.y;
-    }
-    function fits(box) {
-        return inOutput(box) && !collides(box,occluder,2)
-            && !heads.some(head=>collides(box,head,2));
-    }
-    visible: fullFits || smallFits || (shortInOutput && !collides(smallBox,occluder))
+    readonly property var mount: exposed
+        ? Cord.inlineBerthMount(route,outputSize.width,outputSize.height,heads,occluder) : null
+    readonly property var box: Cord.inlineBox(mount)
+    readonly property bool canPick: visible && interactive && !dragging
+    visible: !!mount
     x: (mount?.x ?? 0) - width / 2
     y: (mount?.y ?? 0) - height / 2
-    z: dragging || (!fullFits && !smallFits) ? -.25 : 0
-    width: 40
-    height: 17
-    readonly property rect pointerBounds: canPick ? (compressed ? smallBox : fullBox) : Qt.rect(0,0,0,0)
+    z: dragging ? -.25 : 0
+    width: Cord.inlineWidth
+    height: Cord.inlineHeight
+    readonly property rect pointerBounds: canPick
+        ? Qt.rect(box.x,box.y,box.width,box.height) : Qt.rect(0,0,0,0)
     Rectangle {
         anchors.fill: parent
         rotation: {
@@ -68,7 +40,6 @@ Item {
             return a > 90 ? a - 180 : a < -90 ? a + 180 : a;
         }
         objectName: "mediaDeckInlineModeBarrel"
-        scale: control.visualScale
         radius: 4
         color: "#30153e"
         border.color: switchHit.pressed ? Colors.magenta : switchHit.containsMouse ? Colors.orange : "#79637f"

@@ -374,10 +374,11 @@ PanelWindow {
                 seatTip: candidate ? contact(candidate) : null});
         }
         onPullEnded: (position,dropped) => {
-            const release = lifecycle.finish(plugId, bay.paintScreen, dropped);
+            const release = lifecycle.finishOnOutput(plugId,bay.paintScreen,dropped,position);
             if (bay.capturedHead === head) bay.capturedHead = null;
             if (!release) return;
-            const back = bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
+            const back = release.insideOutput && bay.shown && homeRow
+                && !(bay.registry?.reservedBy(homeRow.id) || "")
                 && Math.hypot(pulledSeat.x - homeRow.point.x,pulledSeat.y - homeRow.point.y) <= 13;
             const fitted = lifecycle.settle(release, {
                 commit(candidate) {

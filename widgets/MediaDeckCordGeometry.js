@@ -114,6 +114,30 @@ function restrictReach(anchor, moving, length) {
         ? {x:anchor.x+dx*length/span, y:anchor.y+dy*length/span} : moving;
 }
 
+// The loose mate responds from the first pull, not just after all slack
+// goes taut. Use displacement from one immutable pickup frame so event
+// frequency and re-sampling a stopped pointer cannot move the mate.
+function followLooseEnd(start, pullStart, pull, budget, scale) {
+    if (!start || !pullStart || !pull || !(budget > .1)
+            || ![start.x,start.y,pullStart.x,pullStart.y,pull.x,pull.y,scale].every(Number.isFinite))
+        return start;
+    const dx=pull.x-pullStart.x,dy=pull.y-pullStart.y, travel=Math.hypot(dx,dy);
+    if (travel < .01) return start;
+    const fraction=.23+.32*smoothUnit(travel/Math.max(24,budget));
+    const aim={x:start.x+dx*fraction,y:start.y+dy*fraction};
+    const natural=Math.hypot(start.x-pullStart.x,start.y-pullStart.y);
+    const limit=Math.max(natural, budget-Math.min(2.5*scale,budget*.08));
+    const span=Math.hypot(aim.x-pull.x,aim.y-pull.y);
+    const feather=Math.min(limit*.12,Math.max(1,scale*9));
+    // Continuous first derivative into the reach constraint, rather than
+    // a rigid kick when the hand first crosses a slightly slack cord.
+    const softness=feather*smoothUnit(travel/Math.max(24,budget*.55));
+    if (span <= limit-softness || span < .01) return aim;
+    if (softness < .01 || span >= limit+softness) return restrictReach(pull,aim,limit);
+    const takeUp=span-limit+softness;
+    return restrictReach(pull,aim,span-takeUp*takeUp/(4*softness));
+}
+
 // Keep slack on ordinary unplug. A sustained pull through the old reach
 // pays out continuously; reversing the hand never reels the cord back in.
 function extendUnderPull(initial, current, reach) {
@@ -421,7 +445,7 @@ function svg(route, originX = 0, originY = 0) {
 
 // Stable distance along the actual two-cubic cord, starting at its home head.
 // Dense or tucked runs may choose not to expose the switch at all.
-function inlineMount(route, fromStart = 44, minLength = 40, endClearance = 24) {
+function inlineMount(route, fromStart = 44, minLength = 40, endClearance = 24, admit = null) {
     if (!route || Array.isArray(route)) return null;
     const halves = [[route.a, route.c0, route.c1, route.mid],
         [route.mid, route.c2, route.c3, route.b]];
@@ -446,11 +470,105 @@ function inlineMount(route, fromStart = 44, minLength = 40, endClearance = 24) {
     if (length < minLength) return null;
     const safe = Math.min(endClearance,length/2);
     const target = Math.max(safe,Math.min(fromStart,length-safe));
-    const hit = segments.find(s => s.at + s.span >= target);
-    if (!hit) return null;
-    const t = (target - hit.at) / hit.span;
-    const dx = hit.b.x - hit.a.x, dy = hit.b.y - hit.a.y;
-    return {x: hit.a.x + t * dx, y: hit.a.y + t * dy, angle: Math.atan2(dy, dx) * 180 / Math.PI,length};
+    function at(distance) {
+        const hit = segments.find(s => s.at + s.span >= distance);
+        if (!hit) return null;
+        const t = (distance - hit.at) / hit.span;
+        const dx = hit.b.x - hit.a.x, dy = hit.b.y - hit.a.y;
+        const angle=Math.atan2(dy,dx)*180/Math.PI;
+        return {x:hit.a.x+t*dx,y:hit.a.y+t*dy,angle,length};
+    }
+    if (!admit) return at(target);
+    const seeds=[target];
+    for(let delta=4;delta<length && delta<=160;delta+=4) {
+        if (target+delta<=length-safe) seeds.push(target+delta);
+        if (target-delta>=safe) seeds.push(target-delta);
+    }
+    seeds.push(safe,length-safe);
+    for(const distance of seeds) {
+        const candidate=at(distance);
+        if (candidate && admit(candidate)) return candidate;
+    }
+    return null;
+}
+
+// One hardware size for drawing, pickup and the cable's minimum berth.
+var inlineWidth = 40;
+var inlineHeight = 17;
+var inlineBerthLength = 54;
+function inlineBox(point) {
+    if (!point) return {x:0,y:0,width:0,height:0};
+    const r=(point.angle%180)*Math.PI/180;
+    const width=Math.abs(inlineWidth*Math.cos(r))+Math.abs(inlineHeight*Math.sin(r));
+    const height=Math.abs(inlineWidth*Math.sin(r))+Math.abs(inlineHeight*Math.cos(r));
+    return {x:point.x-width/2,y:point.y-height/2,width,height};
+}
+function inlineBerthMount(route,width,height,heads,cover) {
+    const overlaps=(a,b)=>b?.width>0 && b.height>0
+        && a.x<b.x+b.width+2 && a.x+a.width+2>b.x
+        && a.y<b.y+b.height+2 && a.y+a.height+2>b.y;
+    return inlineMount(route,44,inlineBerthLength-1,24,point=>{
+        const b=inlineBox(point);
+        return b.x>=1 && b.y>=1 && b.x+b.width<=width-1 && b.y+b.height<=height-1
+            && !overlaps(b,cover) && !heads.some(head=>overlaps(b,head));
+    });
+}
+
+function inlineHeadBox(frame) {
+    if (!frame) return {x:0,y:0,width:0,height:0};
+    const w=frame.span/2, axis=frame.axis, tail={
+        x:frame.front.x+axis.x*frame.length,y:frame.front.y+axis.y*frame.length};
+    const dx=Math.abs(axis.y*w),dy=Math.abs(axis.x*w);
+    const x=Math.min(frame.front.x,tail.x)-dx,y=Math.min(frame.front.y,tail.y)-dy;
+    return {x,y,width:Math.abs(tail.x-frame.front.x)+2*dx,
+        height:Math.abs(tail.y-frame.front.y)+2*dy};
+}
+
+function coincidentInlineBerth(aEnd,bEnd,width,height,heads,cover) {
+    const a=aEnd?.point,b=bEnd?.point;
+    if (!a || !b || Math.hypot(a.x-b.x,a.y-b.y)>=.02) return null;
+    const local=(p,axis,d)=>({x:p.x+axis.x*d,y:p.y+axis.y*d});
+    const reach=[{x:aEnd.axis.x+bEnd.axis.x,y:aEnd.axis.y+bEnd.axis.y},
+        {x:0,y:1},{x:0,y:-1},{x:1,y:0},{x:-1,y:0}];
+    for(const d of [34,48,64]) for(const axis of reach) {
+        const length=Math.hypot(axis.x,axis.y);
+        if (length<.01) continue;
+        const along={x:axis.x/length,y:axis.y/length},
+            across={x:-along.y,y:along.x}, mid=local(a,along,d);
+        const candidate={a,b,mid,c0:local(a,aEnd.axis,8),c3:local(b,bEnd.axis,8),
+            c1:local(mid,across,-23),c2:local(mid,across,23)};
+        if (inlineBerthMount(candidate,width,height,heads,cover)) return candidate;
+    }
+    return null;
+}
+
+// Do not move either plug to make room. If the actual drape cannot hold
+// the barrel, spend only the necessary extra wire in an outward bend.
+function reserveInlineBerth(route,width,height,heads,cover) {
+    if (!route || Array.isArray(route) || inlineBerthMount(route,width,height,heads,cover))
+        return route;
+    const dx=route.b.x-route.a.x,dy=route.b.y-route.a.y,span=Math.hypot(dx,dy);
+    if (span<.02) return route;
+    const ax=dx/span,ay=dy/span,nx=-ay,ny=ax;
+    const tx=(route.c0.x-route.a.x+route.c3.x-route.b.x)*nx
+        +(route.c0.y-route.a.y+route.c3.y-route.b.y)*ny;
+    const natural=(route.mid.x-(route.a.x+route.b.x)/2)*nx
+        +(route.mid.y-(route.a.y+route.b.y)/2)*ny;
+    const preferred=route.slackSide || Math.sign(Math.abs(natural)>.1 ? natural : tx) || 1;
+    const center={x:(route.a.x+route.b.x)/2,y:(route.a.y+route.b.y)/2};
+    const spanHandle=Math.max(15,Math.min(30,span*.4));
+    for (const excursion of [24,34,46,62,80,102]) for (const side of [preferred,-preferred]) {
+        const maxx=center.x+nx*side*excursion,maxy=center.y+ny*side*excursion;
+        if(maxx<8 || maxy<8 || maxx>width-8 || maxy>height-8) continue;
+        const candidate=Object.assign({},route,{
+            mid:{x:maxx,y:maxy},
+            c1:{x:maxx-ax*spanHandle,y:maxy-ay*spanHandle},
+            c2:{x:maxx+ax*spanHandle,y:maxy+ay*spanHandle},
+            slackSide:side
+        });
+        if(inlineBerthMount(candidate,width,height,heads,cover)) return candidate;
+    }
+    return route;
 }
 
 // A short visual marker for a remote end with no verified coordinate.

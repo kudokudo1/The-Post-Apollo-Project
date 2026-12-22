@@ -155,7 +155,7 @@ test("one ApolloSong instance owns both grips; providers never paint or implemen
     assert.match(core,/return grip\.endpoint\(paintHead,\s*\{point: frame\.junction, axis: frame\.axis\},\s*witnessedHostContact \?\? lead\.portPolicy\?\.retreated\(headId\) \?\? closedCordEnd\)/);
     assert.match(core,/readonly property bool insideOneLauncher: !captured && !!a\.closedLauncherOwner\s*&& a\.closedLauncherOwner === b\.closedLauncherOwner/);
     assert.match(core,/function routeKey\(first, second, tension\) \{\s*return !insideOneLauncher/);
-    for(const operation of ["begin","sample","aim","finish","settle"])
+    for(const operation of ["begin","sample","aim","finishOnOutput","settle"])
         assert.ok(core.includes("grip."+operation+"("));
     for(const name of ["MediaDeckSystemMonitorLead","MediaDeckAppEmpressLead",
         "MediaDeckApolloSongLibrary","MediaDeckApolloSongRecorder","MediaDeckUsbCLead"]) {
@@ -345,4 +345,27 @@ test("one fixed lead takes up visual slack during a backward side or bottom pull
     assert.match(source,/fixedA !== fixedB && a.paintHead && b.paintHead/);
     assert.match(source,/\? Cord.returnLayLength\(first\?\.point, second\?\.point, shownLeadLength\) : shownLeadLength/);
     assert.match(source,/if \(commitDrop && dragLeadLength > .1\) lead.retainedLeadLength = dragLeadLength/);
+});
+
+test("free mates follow early, hold their pose without new movement, and reverse exactly", () => {
+    for (const scale of [.24,.4,.6,.8,1,1.2]) {
+        const anchor=p(300,300), held=p(240,300), budget=180*scale+75;
+        const start=context.followLooseEnd(anchor,held,held,budget,scale);
+        near(start,anchor);
+        for (const delta of [2,8,20,50,100]) {
+            const target=p(held.x-delta,held.y+delta*.15);
+            const pose=context.followLooseEnd(anchor,held,target,budget,scale);
+            assert.ok(norm(minus(pose,anchor))>0);
+            near(pose,context.followLooseEnd(anchor,held,target,budget,scale));
+            assert.ok(norm(minus(pose,target))<=budget+1e-8);
+        }
+        near(context.followLooseEnd(anchor,held,held,budget,scale),anchor);
+    }
+    const load=n=>fs.readFileSync(path.join(__dirname,"../../widgets",n+".qml"),"utf8");
+    const core=load("MediaDeckApolloSongCord"),grip=load("MediaDeckCordGrip"),rigid=load("MediaDeckWidgetPatchBay");
+    assert.match(core,/Cord\.followLooseEnd\(towStart\.junction,pullStartJunction/);
+    assert.match(core,/if \(lead.captured\) return headFrame/);
+    assert.match(core,/grip.finishOnOutput/);
+    assert.match(rigid,/lifecycle.finishOnOutput/);
+    assert.match(grip,/candidate:inside \? pose.candidate : null/);
 });

@@ -5,6 +5,8 @@ const get=name=>fs.readFileSync(path.join(dir,name),"utf8");
 const load=name=>{const x=vm.createContext({});vm.runInContext(get(name).replace(/^\.pragma library\n/,""),x);return x};
 const D=load("MediaDeckHdmiDirection.js");
 const C=load("MediaDeckCordGeometry.js");
+// Older Qt QML JavaScript engines lack Array.prototype.flatMap.
+vm.runInContext("Array.prototype.flatMap = undefined", C);
 const tx={role:"out"}, rx={role:"in"}, neutral={role:""};
 assert.equal(D.firstMode("","","",false),"in");
 assert.equal(D.firstMode("","","",true),"out");
@@ -31,6 +33,10 @@ for(const n of [44,60,120,220]) {
     assert.ok(Math.abs(m.x-Math.min(44,Math.max(n/2,n-24)))<1e-7);
     assert.ok(m.x<=n-22);
 }
+const first=route(60), second=route(60);
+for (const key of Object.keys(second)) second[key].x += 60;
+const compound=C.inlineMount([first,second],90,40,12);
+assert.ok(compound && Math.abs(compound.x-90)<1e-7, "inline switch spans multiple rope segments without flatMap");
 const a=C.inlineMount(route(11),44,12,18);
 assert.equal(a,null);
 const short=C.inlineMount(route(28),44,12,18);

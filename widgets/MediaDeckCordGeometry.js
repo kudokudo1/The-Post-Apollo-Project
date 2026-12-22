@@ -492,8 +492,9 @@ function svg(route, originX = 0, originY = 0) {
 // Dense or tucked runs may choose not to expose the switch at all.
 function inlineMount(route, fromStart = 44, minLength = 40, endClearance = 24, admit = null) {
     if (!route) return null;
-    const halves = (Array.isArray(route) ? route : [route]).flatMap(r =>
-        [[r.a, r.c0, r.c1, r.mid], [r.mid, r.c2, r.c3, r.b]]);
+    const halves = [];
+    for (const r of Array.isArray(route) ? route : [route])
+        halves.push([r.a, r.c0, r.c1, r.mid], [r.mid, r.c2, r.c3, r.b]);
     const sample = (p, t) => {
         const s = 1 - t;
         const blend = k => s*s*s*p[0][k] + 3*s*s*t*p[1][k]

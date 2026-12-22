@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Open the resident Shelf file manager, with an optional local directory."""
+import os
+import re
+import stat
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+def directory(argument):
+    if any(ord(char) < 32 or ord(char) == 127 for char in argument):
+        raise ValueError("invalid path characters")
+    if argument.lower().startswith("file:"):
+        url = urlsplit(argument)
+        if url.netloc.lower() not in ("", "localhost") or url.query or url.fragment:
+            raise ValueError("expected a local file URL")
+        if re.search(r"%(?![0-9a-fA-F]{2})", url.path):
+            raise ValueError("invalid URL escape")
+        path = unquote(url.path, encoding="utf-8", errors="strict")
+    else:
+        path = argument
+    if (not path.startswith("/") or path.startswith("//")
+            or any(ord(char) < 32 or ord(char) == 127 for char in path)
+            or any(part in (".", "..") for part in path.split("/"))
+            or len(path) > 4096):
+        raise ValueError("expected an absolute local directory")
+    # Do not resolve a new link traversal path that the Shelf browse provider
+    # does not expose. Its default find transport does not follow links.
+    candidate = Path(path)
+    for component in (*reversed(candidate.parents), candidate):
+        if not stat.S_ISDIR(component.lstat().st_mode):
+            raise ValueError("expected a directory with no symbolic-link components")
+    return str(candidate)
+
+def main(argv):
+    try:
+        if len(argv) > 1:
+            raise ValueError("expected at most one directory")
+        cmd = ["qs", "ipc", "call", "shelf"]
+        cmd += ["openDirectory", directory(argv[0])] if argv else ["openFiles"]
+        return subprocess.run(cmd, check=False).returncode
+    except (ValueError, OSError) as exc:
+        print(f"Shelf: {exc}",file=sys.stderr)
+        return 1
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

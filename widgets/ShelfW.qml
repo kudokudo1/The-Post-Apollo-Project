@@ -23,10 +23,44 @@ PanelWindow {
     }
     FileService { id: ordinaryFiles; measureDirectoryWitness: true }
     property bool filesView: false
+    property string externalDirectoryPending: ""
+    function openOrdinaryFiles() {
+        filesView = true;
+        menuOpen = true;
+    }
+    function openOrdinaryDirectory(path) {
+        if (!path.startsWith("/") || path.startsWith("//") || path.length > 4096
+                || /[\x00-\x1f\x7f]/.test(path)
+                || path.split("/").some(part => part === "." || part === "..")) return false;
+        externalDirectoryPending = path;
+        openOrdinaryFiles();
+        acceptExternalDirectory();
+        return true;
+    }
+    function acceptExternalDirectory() {
+        if (!externalDirectoryPending || !menuOpen || !filesView || ordinaryFiles.scanLoading) return;
+        const path = externalDirectoryPending;
+        externalDirectoryPending = "";
+        ordinaryFiles.enterDirectory({isDir:true,path:path});
+    }
+    IpcHandler {
+        target: "shelf"
+        function openFiles(): void { root.openOrdinaryFiles(); }
+        function openDirectory(path: string): bool { return root.openOrdinaryDirectory(path); }
+    }
+    Connections {
+        target: ordinaryFiles
+        function onScanLoadingChanged() {
+            if (!ordinaryFiles.scanLoading && root.externalDirectoryPending)
+                Qt.callLater(root.acceptExternalDirectory);
+        }
+    }
     function refreshActiveFiles() {
         if (!menuOpen) return;
         // A view-change handler can run before derived bindings settle.
-        if (filesView) ordinaryFiles.refreshBrowse();
+        if (filesView) {
+            if (!externalDirectoryPending) ordinaryFiles.refreshBrowse();
+        }
         else shelfFiles.refreshBrowse();
     }
     property var editor: null
@@ -360,7 +394,7 @@ PanelWindow {
         return true;
     }
     onMenuOpenChanged: {
-        if (!menuOpen) { cancelEditor(); fileBody?.closeFilter(); }
+        if (!menuOpen) { externalDirectoryPending = ""; cancelEditor(); fileBody?.closeFilter(); }
         refreshActiveFiles();
     }
     readonly property int viewportWidth: screen ? screen.width : 560

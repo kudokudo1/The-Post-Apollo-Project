@@ -58,8 +58,10 @@ Item {
     Item {
         id: contents
         anchors.fill: parent
-        // Canvas parts are also circularly clipped and all textured corner
-        // points fit inside the sphere, including on the software renderer.
+        // One circular composite contains both faces, both caps, and their
+        // shadows and ink. Loose/ejected media is not a child of this item.
+        // Software uses the Canvas clip and bounds each projected ink/glow
+        // footprint, because its renderer does not implement MultiEffect.
         layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
         layer.effect: MultiEffect { maskEnabled:true; maskSource:apertureMask }
 
@@ -307,7 +309,10 @@ Item {
                     height: Math.ceil(ink.implicitHeight)+2
                     x: ribbon.width/2 + (origin?.x ?? 0) - width/2
                     y: ribbon.height/2 + (origin?.y ?? 0) - height/2
-                    visible: !!origin && !!tangentX && !!tangentY
+                    opacity: GraphicsInfo.api===GraphicsInfo.Software
+                        ? Orb.fitGlassInk(r,origin,tangentX,tangentY,width/2,height/2,
+                            VisualLanguage.textHashRadius+2) : 1
+                    visible: !!origin && !!tangentX && !!tangentY && opacity>0
                     // Both sharp ink and the original hash effect share this
                     // local tangent. Each glyph's tangent changes along the arc.
                     transform: Matrix4x4 {

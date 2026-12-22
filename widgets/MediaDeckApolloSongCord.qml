@@ -113,16 +113,19 @@ PanelWindow {
         if (own.hasClaim || mate.hasClaim) {
             const anchor = own.hasClaim ? own : mate;
             const loose = own.hasClaim ? mate : own;
-            const p = Qt.point(anchor.tail.x + anchor.axis.x * (anchor.sleeveLength + 18),
-                anchor.tail.y + anchor.axis.y * (anchor.sleeveLength + 18));
+            const provision = anchor.sleeveLength + (inlineSwitchEnabled ? Cord.inlineBerthLength : 18);
+            const p = Qt.point(anchor.tail.x + anchor.axis.x * provision,
+                anchor.tail.y + anchor.axis.y * provision);
             if (loose.reelNear(p)) retainedLeadLength = 0;
             return;
         }
         // Coil a floating cable beside the head that was clicked. Both heads
         // stay visible, grabbable and unclaimed; do not activate a socket.
         if (own.socketKey || mate.socketKey) return;
-        const across = own.sleeveWidth + 12;
-        const along = own.sleeveLength + 12;
+        const across = inlineSwitchEnabled
+            ? (own.sleeveWidth+mate.sleeveWidth)/2 + Cord.inlineWidth + 6 : own.sleeveWidth + 12;
+        const along = inlineSwitchEnabled
+            ? Math.max(own.sleeveLength,mate.sleeveLength) + Cord.inlineWidth + 6 : own.sleeveLength + 12;
         const dx = own.axis.x, dy = own.axis.y;
         for (const offset of [[dy*across,-dx*across],[-dy*across,dx*across],
             [dx*along,dy*along],[-dx*along,-dy*along]]) {
@@ -339,8 +342,10 @@ PanelWindow {
     function paintLayLength(first, second) {
         const fixedA = !!a.fitted && !a.pulled && a.paintHead;
         const fixedB = !!b.fitted && !b.pulled && b.paintHead;
-        return fixedA !== fixedB && a.paintHead && b.paintHead
+        const lay = fixedA !== fixedB && a.paintHead && b.paintHead
             ? Cord.returnLayLength(first?.point, second?.point, shownLeadLength) : shownLeadLength;
+        return inlineSwitchEnabled && a.paintHead && b.paintHead
+            ? Math.max(Cord.inlineBerthLength,lay) : lay;
     }
     function routeKey(first, second, tension) {
         return !insideOneLauncher && first && second && paintHeads
@@ -386,8 +391,10 @@ PanelWindow {
     readonly property var dockedPaintRoute: {
         const r=route;
         if (!r) return r;
-        const first = a.fitted && !a.pulled && a.paintHead ? a.seatedPaintFrame.junction : null;
-        let last = b.fitted && !b.pulled && b.paintHead ? b.seatedPaintFrame.junction : null;
+        const first = a.fitted && !a.pulled && a.paintHead ? a.seatedPaintFrame.junction
+            : captured && a.paintHead ? a.headFrame.junction : null;
+        let last = b.fitted && !b.pulled && b.paintHead ? b.seatedPaintFrame.junction
+            : captured && b.paintHead ? b.headFrame.junction : null;
         if (!first && !last) return r;
         if (first && !last && !captured && factoryHangsStraight && b.floatingEnd
                 && !b.parked && !b.looseHome && a.lipPaintDelta) {
@@ -397,6 +404,16 @@ PanelWindow {
         }
         return Cord.weldMovingEnds(r,first,last);
     }
+    // Paint the same reserved curve under the rocker, including while
+    // the remote head or its host is in motion. Do not change either seat.
+    readonly property var selectorPaintRoute: inlineSwitchEnabled && a.paintHead && b.paintHead
+        ? (dockedPaintRoute
+            ? Cord.reserveInlineBerth(dockedPaintRoute,outputWidth,outputHeight,inlineHeadBoxes,switchOccluder)
+            : Cord.coincidentInlineBerth(a.cordEnd,b.cordEnd,outputWidth,outputHeight,inlineHeadBoxes,switchOccluder))
+        : dockedPaintRoute
+    readonly property var inlineHeadBoxes: [
+        Cord.inlineHeadBox(a.paintHead ? a.presentedHeadFrame : null),
+        Cord.inlineHeadBox(b.paintHead ? b.presentedHeadFrame : null)]
     readonly property bool traceLight: (cordTrace.running && (!cordTrace.boundSocket
             || traceHeadAt(cordTrace.boundSocket) === cordTrace.boundHead))
         || (traceRequested && a.hasClaim && b.hasClaim)
@@ -404,7 +421,7 @@ PanelWindow {
     // attached end, leaving the authoritative route and hit islands untouched.
     readonly property var nativeWeld: {
         const atA = a.nativeWeldMoving, atB = b.nativeWeldMoving;
-        const welded = dockedPaintRoute;
+        const welded = selectorPaintRoute;
         if (atA === atB || !welded) return null;
         const cut = Cord.cutNativeWeld(welded, 24, atB)
             ?? Cord.cutNativeWeld(welded, 13, atB) ?? Cord.cutNativeWeld(welded, 6, atB);
@@ -416,7 +433,7 @@ PanelWindow {
         cordRubberLight: lead.rubberLight
         cordsVisible: lead.cordsVisible
         z: -1
-        readonly property var rope: lead.nativeWeld?.rest ?? lead.dockedPaintRoute
+        readonly property var rope: lead.nativeWeld?.rest ?? lead.selectorPaintRoute
         readonly property var crop: Cord.bounds(rope, 5)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(rope,x,y)
@@ -436,11 +453,11 @@ PanelWindow {
     MediaDeckInlineMode {
         id: modeSwitch
         objectName: lead.switchName
-        route: lead.nativeWeld?.rest ?? lead.dockedPaintRoute
+        route: lead.nativeWeld?.rest ?? lead.selectorPaintRoute
         exposed: lead.inlineSwitchEnabled && lead.paintHeads && a.paintHead && b.paintHead
         dragging: !!lead.captured
         interactive: lead.inlineSwitchInteractive && !lead.layoutRosterFrozen && !lead.portPolicy?.busy()
-        heads: [a.hitBox,b.hitBox]
+        heads: lead.inlineHeadBoxes
         occluder: lead.switchOccluder
         outputSize: Qt.size(lead.outputWidth, lead.outputHeight)
         channelMode: lead.inlineMode
@@ -705,6 +722,7 @@ PanelWindow {
             ? rebaseWeld(headFrame,lipPaintDelta.x,lipPaintDelta.y) : headFrame
         readonly property var presentedHeadFrame: {
             if (!pulled && fitted) return seatedPaintFrame;
+            if (lead.captured) return headFrame;
             const frame=(isFirst ? lead.presentedFrame?.first : lead.presentedFrame?.second) ?? headFrame;
             const adjusted=!isFirst && lead.factoryHangsStraight && floatingEnd && !parked && !looseHome
                 && !lead.captured && a.lipPaintDelta && lead.dockedPaintRoute && lead.route;
@@ -765,23 +783,23 @@ PanelWindow {
         property real dragLeadLength: 0
         property real dragStartingLeadLength: 0
         property var towStart: null
+        property point pullStartJunction
         property bool towMoved: false
         readonly property bool floatingEnd: !hasClaim && !socketKey && paintHead
         function captureTow() {
             reelMotion.stop();
-            return {parking: grip.parkedOn(headId,lead.sourceScreen)};
+            return {parking: grip.parkedOn(headId,lead.sourceScreen), junction:tail, angle:restAngle};
         }
-        function towJunction(junction, pull) {
+        function towJunction(junction, pull, initial) {
             if (!floatingEnd || grip.active) return false;
-            const travel = Math.hypot(junction.x-tail.x,junction.y-tail.y);
-            if (travel < .2) return false;
+            const travel = Math.hypot(junction.x-initial.junction.x,junction.y-initial.junction.y);
             // Follow the taut strand, not the mate's grip rotation. Turning
             // about the rear joint keeps that joint on the same length budget.
             const bearing = Math.atan2(junction.x-pull.x,pull.y-junction.y) * 180 / Math.PI;
-            const difference = ((bearing-restAngle+540) % 360 + 360) % 360-180;
+            const difference = ((bearing-initial.angle+540) % 360 + 360) % 360-180;
             const response = 1-Math.exp(-travel / Math.max(4,sleeveLength * 1.2));
             const turn = Math.max(-48,Math.min(48,difference*response));
-            let angle = ((restAngle+turn+540) % 360 + 360) % 360-180;
+            let angle = ((initial.angle+turn+540) % 360 + 360) % 360-180;
             let desired = steering.tipForNeck(junction,angle,paintedCordJoin);
             let tip = grip.constrainFreeTip(desired,angle);
             if (Math.hypot(tip.x-desired.x,tip.y-desired.y) > .2) {
@@ -811,6 +829,7 @@ PanelWindow {
             // or hit geometry. That same junction follows the hand as it turns.
             const junction = presentedHeadFrame.junction;
             grabNeckOffset = Qt.point(junction.x-pullOrigin.x, junction.y-pullOrigin.y);
+            pullStartJunction = junction;
             lastRawHand = null;
             insertionGuide = null;
             lastProbe = null;
@@ -882,23 +901,14 @@ PanelWindow {
                     ? ((insertionGuide?.previewOutset ?? 0)-lead.seatedArtInset)*lead.scaleFactor : 0;
                 const depth = paintedCordJoin+offset;
                 const pull = Qt.point(grip.tip.x+bearing.x*depth,grip.tip.y+bearing.y*depth);
-                // A free follower can use a couple of pixels of its existing
-                // length to turn out of the strain relief instead of forcing
-                // a zero-radius change in direction at the taut endpoint.
-                const bendRoom = Math.min(2.5*lead.scaleFactor,dragLeadLength*.08);
-                const junction = Cord.restrictReach(pull,mate.tail,dragLeadLength-bendRoom);
-                towMoved = mate.towJunction(junction,pull) || towMoved;
+                const junction = Cord.followLooseEnd(towStart.junction,pullStartJunction,
+                    pull,dragLeadLength,lead.scaleFactor);
+                towMoved = mate.towJunction(junction,pull,towStart) || towMoved;
             }
         }
         onPullEnded: (_position,dropped) => {
             const rejectedPose = pointerOnOutput(_position) ? clearRejectedInsertion(insertionGuide) : null;
-            let release = grip.finish(headId, lead.sourceScreen, dropped);
-            // The last input frame may still show a valid magnet when the
-            // actual release arrives outside. Park; never attach off-output.
-            if (release && !pointerOnOutput(_position))
-                release = Object.assign({}, release, {
-                    tip:grip.constrainFreeTip(release.tip, release.angle), candidate:null
-                });
+            const release = grip.finishOnOutput(headId,lead.sourceScreen,dropped,_position);
             // A rejected drop shows a clear, exposed pin rather than
             // looking attached at the uncommitted preview position.
             insertionGuide = null;
@@ -925,7 +935,11 @@ PanelWindow {
             towMoved = false;
             dragLeadLength = 0;
             dragStartingLeadLength = 0;
-            if (lead.captured===plug) lead.captured=null;
+            if (lead.captured===plug) {
+                // Publish the final sample before returning to deferred paint.
+                lead.rebuildPaintRoute();
+                lead.captured=null;
+            }
             lead.portPolicy?.setActive(headId, false);
             if (commitDrop) lead.cableHeadReleased(headId, socketKey, false, pickup);
         }

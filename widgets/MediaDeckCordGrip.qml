@@ -103,6 +103,18 @@ QtObject {
         return pose;
     }
 
+    function finishOnOutput(key,screen,dropped,point) {
+        const pose=finish(key,screen,dropped);
+        if (!pose) return null;
+        const inside=!!point && Number.isFinite(point.x) && Number.isFinite(point.y)
+            && point.x >= 0 && point.y >= 0 && point.x < screen.width && point.y < screen.height;
+        // The last move can contain a valid magnet even if the actual
+        // release occurred off the original output. Keep a loose pose only.
+        return Object.assign({},pose,{insideOutput:inside,
+            tip:inside ? pose.tip : constrainFreeTip(pose.tip,pose.angle),
+            candidate:inside ? pose.candidate : null});
+    }
+
     function settle(pose, policy) {
         if (!pose?.dropped) return false;
         // Only the adapter can authorize exact audio or attachment mutation.

@@ -14167,8 +14167,8 @@ PanelWindow {
             height: 22
             y: opticalSignalMount.height - height
             z: -0.1
-            readonly property real left: opticalUsbC.x - 0.5
-            readonly property real right: opticalLineOut.x + opticalLineOut.width + 0.5
+            readonly property real seamLeft: opticalUsbC.x - 0.5
+            readonly property real seamRight: opticalLineOut.x + opticalLineOut.width + 0.5
             ShapePath {
                 strokeWidth: -1
                 fillGradient: LinearGradient {
@@ -14180,10 +14180,10 @@ PanelWindow {
                     GradientStop { position: 1; color: Qt.darker(opticalMetal.alloy,1.42) }
                 }
                 PathSvg {
-                    path: "M 0 0 Q " + opticalLowerEdge.left + " 7 "
-                        + opticalLowerEdge.left + " 20 L " + opticalLowerEdge.left + " 22 L "
-                        + opticalLowerEdge.right + " 22 L " + opticalLowerEdge.right + " 20 Q "
-                        + opticalLowerEdge.right + " 7 " + opticalLowerEdge.width + " 0 L "
+                    path: "M 0 0 Q " + opticalLowerEdge.seamLeft + " 7 "
+                        + opticalLowerEdge.seamLeft + " 20 L " + opticalLowerEdge.seamLeft + " 22 L "
+                        + opticalLowerEdge.seamRight + " 22 L " + opticalLowerEdge.seamRight + " 20 Q "
+                        + opticalLowerEdge.seamRight + " 7 " + opticalLowerEdge.width + " 0 L "
                         + (opticalLowerEdge.width-10) + " 19 L 10 19 Z"
                 }
             }

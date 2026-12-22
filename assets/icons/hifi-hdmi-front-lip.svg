@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 38 11">
+  <defs>
+    <linearGradient id="rim" gradientUnits="userSpaceOnUse" x1="1.4" y1="1" x2="8.44" y2="9.8">
+      <stop stop-color="#51445b"/>
+      <stop offset=".29" stop-color="#c3b8c9"/>
+      <stop offset=".52" stop-color="#e0d8e4"/>
+      <stop offset=".79" stop-color="#8c8193"/>
+      <stop offset="1" stop-color="#40354c"/>
+    </linearGradient>
+  </defs>
+  <!-- Only the edge closest to the faceplate: the dark hole and the
+       lower trapezoidal shield continue to belong to the base socket. -->
+  <path d="M1.4 1h35.2v2l-2 .25-.7-.45H4.1l-.7.45-2-.25Z" fill="url(#rim)" stroke="#201726" stroke-width=".65" stroke-linejoin="round"/>
+  <path d="M2.8 1.9h32.4" fill="none" stroke="#eee5ed" stroke-width=".6" opacity=".72"/>
+</svg>

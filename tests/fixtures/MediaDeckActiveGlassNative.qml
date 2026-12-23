@@ -1,4 +1,4 @@
-// Private native Wayland fixture: real PX-0 display, no playback or host data.
+// Private native Wayland fixture: real PX-0 and PX-3 display, no playback or host data.
 import QtQuick
 import Quickshell
 import qs.components as Components
@@ -6,7 +6,7 @@ import "widgets"
 
 ShellRoot {
     id: probe
-    property int step: 0
+    property int step: -2
     property bool capturing: false
     property string originalGeometry: ""
     MediaDeckW { id: deck; menuOpen: false; activeScreenGlassPreview: false }
@@ -54,46 +54,66 @@ ShellRoot {
         running: true
         onTriggered: {
             if (probe.capturing) return;
-            const frame = probe.find(deck.contentItem, "mediaDeckHousingFrame");
+            const frame = deck.contentItem;
+            const tray = probe.find(frame, "mediaDeckContextTray");
+            const px3 = probe.find(frame, "mediaDeckContextTrayScreen");
             const display = probe.find(deck.contentItem, "mediaDeckMainScreenPocket");
             const cassette = probe.find(deck.contentItem, "mediaDeckCassetteScreenPocket");
             const track = probe.find(display, "mediaDeckDisplayTrack");
             const dark = probe.find(display, "mediaDeckGlassWash");
             const active = probe.find(display, "mediaDeckActiveScreenGlass");
             const cassetteDark = probe.find(cassette, "mediaDeckGlassWash");
+            const trayDark = probe.find(px3, "mediaDeckGlassWash");
+            const trayActive = probe.find(px3, "mediaDeckActiveScreenGlass");
+            const trayLabel = probe.find(px3, "mediaDeckContextTrayIdleLabel");
             if (probe.step === 5) {
-                if (!probe.require(!deck.menuOpen && !active && !dark,
+                if (!probe.require(!deck.menuOpen && !active && !dark && !trayActive && !trayDark,
                       "closed deck retires both screen materials")) return;
                 console.info("HIFI_ACTIVE_GLASS_PASS"); Qt.quit(); return;
             }
-            if (!frame || !display || !cassette || !deck.visible || !track) return;
+            if (!frame || !display || !cassette || !deck.visible || !track || !tray || !px3 || !trayLabel) return;
+            if (probe.step === -2) {
+                if (!deck.contextTrayMenuOpen) deck.toggleContextTray();
+                probe.step++; return;
+            }
+            if (probe.step === -1) {
+                if (!deck.contextTrayMenuOpen || !deck.contextTrayOutside || !tray.enabled) return;
+                probe.step++; return;
+            }
             if (!probe.require(track.text.includes("GLASS MATERIAL STUDY")
                   && Qt.colorEqual(track.color, Components.Colors.white)
                   && track.font.pixelSize === 12 && track.elide === Text.ElideRight
                   && cassetteDark && cassetteDark.clip
-                  && !probe.find(cassette, "mediaDeckActiveScreenGlass"),
+                  && !probe.find(cassette, "mediaDeckActiveScreenGlass")
+                  && trayLabel.visible && trayLabel.font.pixelSize === 11,
                   "actual content and unmodified cassette screen")) return;
-            const geometry = [probe.rect(display,frame),probe.rect(cassette,frame),probe.rect(track,frame)].join(" ");
+            const geometry = [probe.rect(display,frame),probe.rect(cassette,frame),probe.rect(track,frame),
+                probe.rect(px3,frame),probe.rect(trayLabel,frame)].join(" ");
             if (probe.step === 0) {
-                if (!probe.require(dark && dark.clip && !active, "original subdued fallback")) return;
+                if (!probe.require(dark && dark.clip && !active && trayDark && trayDark.clip && !trayActive, "original subdued fallback")) return;
                 probe.originalGeometry = geometry;
                 console.info("HIFI_ACTIVE_GLASS_RECTS", probe.rect(dark,frame),
-                    probe.rect(cassetteDark,frame),probe.rect(track,frame));
+                    probe.rect(cassetteDark,frame),probe.rect(track,frame),
+                    probe.rect(trayDark,frame),probe.rect(trayLabel,frame));
                 probe.save(frame, "subdued");
             } else if (probe.step === 1) {
                 deck.activeScreenGlassPreview = true; probe.step++;
             } else if (probe.step === 2) {
                 const glow = probe.find(active,"mediaDeckActiveScreenGlassHash");
+                const trayGlow = probe.find(trayActive,"mediaDeckActiveScreenGlassHash");
                 if (!probe.require(active && active.clip && !dark && glow && glow.sourceAttached
                     && glow.radius === Components.VisualLanguage.textHashRadius
                     && glow.samples === Components.VisualLanguage.textHashSamples
+                    && trayActive && trayActive.clip && !trayDark && trayGlow && trayGlow.sourceAttached
+                    && trayGlow.radius === Components.VisualLanguage.textHashRadius
+                    && trayGlow.samples === Components.VisualLanguage.textHashSamples
                     && geometry === probe.originalGeometry,
-                    "shared hash active only on PX-0, layout unchanged")) return;
+                    "shared hash active only on PX-0 and PX-3, layout unchanged")) return;
                 probe.save(frame, "active");
             } else if (probe.step === 3) {
                 deck.activeScreenGlassPreview = false; probe.step++;
             } else if (probe.step === 4) {
-                if (!probe.require(dark && !active && geometry === probe.originalGeometry,
+                if (!probe.require(dark && !active && trayDark && !trayActive && geometry === probe.originalGeometry,
                     "subdued fallback restored")) return;
                 probe.save(frame, "restored");
             }

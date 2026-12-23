@@ -61,9 +61,11 @@ class DeferredNative(unittest.TestCase):
         for scenario in scenarios:
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory(prefix="mq-") as temp:
                 d = Path(temp)
-                for rel in ("services/media", "scripts/media", "runtime", "home", "data", "cache", "state"):
+                for rel in ("services/media", "scripts/media", "components", "runtime", "home", "data", "cache", "state"):
                     (d / rel).mkdir(mode=0o700, parents=True, exist_ok=True)
                 shutil.copy2(ROOT / "services/media/HeadlessMediaController.qml", d / "services/media")
+                # The mounted controller imports this shared production artwork helper.
+                shutil.copy2(ROOT / "components/MediaFormatArtwork.js", d / "components")
                 shutil.copy2(ROOT / "tests/media/fixtures/HeadlessMediaDeferredNative.qml", d / "shell.qml")
                 (d / "scripts/media/media_controller_cli.py").write_text(FAKE)
                 env = dict(os.environ, HOME=str(d/"home"), XDG_RUNTIME_DIR=str(d/"runtime"),

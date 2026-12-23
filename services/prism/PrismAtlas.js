@@ -100,7 +100,8 @@ var guides = {
         related: ["AppControlW", "ForestW", "HospitalW"]
     },
     Workspaces: { title:"WORKSPACES",path:"TOP DOCK > WORKSPACES",purpose:"Switch between desktop workspaces.",detail:"Click a workspace to select it or scroll between workspaces.",related:[] },
-    Mediaplayer: { title:"MEDIA",path:"TOP DOCK > MEDIA",purpose:"Reach media playback and the expanded media deck.",detail:"The compact media module owns the initial MPD controls; its expanded deck is a separate window.",related:["Volumebar"] },
+    // Mediaplayer.qml mounts MediaDeckW; Shelf uses its exact-media outlet and Optical USB inbox.
+    Mediaplayer: { title:"MEDIA",path:"TOP DOCK > MEDIA > HI-FI",purpose:"Browse sources, load media and control playback through the Hi-Fi deck.",detail:"The compact launcher presents its initial MPD controls; the expanded deck owns source selection, loading and playback. Shelf can set out local files and folder cassettes for the deck, but a carrier is not proof that every deck device can read its contents. Use the selected player's controls; Volume owns the separate master output.",related:["ShelfDock","Volumebar"] },
     CameraW: { title:"CAMERA",path:"CAMERA > CAPTURE / GALLERY / ZOOM",purpose:"Capture, inspect and organize images.",detail:"Camera owns its capture, gallery and zoom views. The Cleanup workflow is presented in Trash while Camera retains its shared cleanup queue.",related:["Trash"] },
     FinanceW: { title:"FINANCE",path:"FINANCE",purpose:"Navigate budgeting, market research and account management.",detail:"Budget, public Market and manual Banking are distinct areas. A public market view does not grant permission to access or change banking data.",related:[] },
     GitW: { title:"GIT",path:"GIT",purpose:"Inspect repositories and navigate development work.",detail:"Use the Git workspace for project and repository operations. Reviewing information is separate from applying or merging changes.",related:["HospitalW"] },
@@ -114,9 +115,16 @@ var guides = {
     MessagingW: { title:"MESSAGING",path:"TOP DOCK > MESSAGING",purpose:"Find the messaging workspace.",detail:"Detailed provider and conversation navigation still need a source-backed guide.",related:[] },
     TimeW: { title:"CLOCK / TIME",path:"CLOCK > TIME",purpose:"Navigate clocks, time zones and time tools.",detail:"The Clock dock opens TimeW, which owns the time-tool views and timer state. Other widgets may present the same owner-controlled timers.",related:["ApolloHubW"] },
     NotificationsHubW: { title:"NOTIFICATIONS",path:"TOP DOCK > NOTIFICATIONS",purpose:"Find notification history and controls.",detail:"The shell mounts a separate incoming-notification popup and the notification history/control hub. Detailed mode navigation still needs a guide.",related:[] },
-    Trash: { title:"TRASH",path:"BOTTOM DOCK > TRASH",purpose:"Review discarded files and records and access cleanup.",detail:"Trash provides file and record views and hosts the Camera cleanup workflow. Reviewing an item is separate from permanently deleting it.",related:["CameraW"] },
+    Trash: { title:"TRASH",path:"BOTTOM DOCK > TRASH",purpose:"Review discarded files and records and access cleanup.",detail:"Trash provides file and record views and hosts the Camera cleanup workflow. Reviewing an item is separate from permanently deleting it.",related:["CameraW","ShelfDock"] },
     TomographDock: { title:"TOMOGRAPH",path:"BOTTOM DOCK > TOMOGRAPH",purpose:"Inspect available resource and activity observations.",detail:"Opens the Tomograph observation workspace. Reported observations are not proof of native placement or service authority.",related:["CpuPlusW","ProjectorDock"] },
-    ShelfDock: { title:"SHELF",path:"BOTTOM DOCK > SHELF",purpose:"Open the independent file-manager chassis.",detail:"The current explorer is a visual preview with sample records; file browsing is not connected yet.",related:["Trash"] },
+    // ShelfW, ShelfExplorerLayout, FileService and shelf_file_mutation.py own browsing/editing.
+    // MediaDeckW's setOutShelf* and receiveShelfUsb paths own receiving/admission.
+    ShelfDock: {
+        title:"SHELF",path:"BOTTOM DOCK > SHELF > FILES / MEDIA",
+        purpose:"Manage your local files and set out media for other instruments.",
+        detail:"FILES browses real folders: select or double-click a folder, open a file in its default app, filter, sort and measure folders on demand. NEW FOLDER and RENAME work inside Home for permitted items without replacing an existing name. MEDIA browses supported local media. SET OUT FILE represents a selected file without changing it; SET OUT CASSETTE represents a folder. SET OUT CD and SET OUT DVD offer verified MP3 and MP4 sources to Hi-Fi; SEND USB transfers an eligible MP4 to the connected Optical inbox. The receiving device decides what it can read; carrier artwork is not format support. Trash handles discarded files separately. Universal removable-media management is not provided by these routes.",
+        related:["Mediaplayer","Trash"]
+    },
     Tray: { title:"SYSTEM TRAY",path:"BOTTOM CENTER > SYSTEM TRAY",purpose:"See application-provided tray items.",detail:"The shell displays a tray area independent of the Post Apollo widget dock; its contents depend on registered tray items.",related:[] },
     Power: { title:"POWER",path:"BOTTOM RIGHT > POWER",purpose:"Find system power controls.",detail:"The power menu is separate from the help system. Atlas never triggers power actions.",related:[] }
 };

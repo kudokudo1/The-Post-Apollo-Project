@@ -1,4 +1,5 @@
 import "MediaDeckTrayRhythm.js" as TrayRhythm
+import "MediaDeckPortableMediaPolicy.js" as PortableWork
 import "../components/Px7FormatExamples.js" as Px7Examples
 import "../components/Px9NumericEntry.js" as Px9Numeric
 import "MediaDeckOpticalDropGeometry.js" as OpticalDropGeometry
@@ -55,6 +56,11 @@ PanelWindow {
     readonly property alias opticalSpindleSeat: opticalSpindle
     readonly property var opticalPlaybackLease: opticalTransport.seat
     property var desktopGearWorkspace: null
+    property var desktopMixerOwner: null
+    function mediaWorkOn(output) {
+        return PortableWork.workOn(output,desktopGearWorkOn(output),desktopMixerOwner,
+            cordsVisible,screen,desktopGearWorkspace?.units ?? []);
+    }
     function desktopGearWorkOn(output) {
         if (!output?.name) return false;
         if (menuOpen && (screen === output || screen?.name === output.name)) return true;
@@ -888,7 +894,7 @@ PanelWindow {
 
     property bool menuOpen: false
     property bool cordsVisible: false
-    readonly property bool mediaWorkingMode: menuOpen || cordsVisible || desktopGearWorkOn(screen)
+    readonly property bool mediaWorkingMode: mediaWorkOn(screen)
     property rect closedCordLauncherFace: Qt.rect(0,0,0,0)
     // All local sockets tuck under the same physical launcher, even when
     // their paint mouths use separately allocated sub-lanes.
@@ -2451,7 +2457,8 @@ PanelWindow {
         }
         else {
             favoritePreferencesStarted = true;
-            portableMediaOrder.request();
+            portableMediaOrder.request(screen);
+            desktopMedia.reorder(screen);
         }
         layoutRecoveryArmed = menuOpen && resizePreferencesEnabled;
         if (layoutRecoveryArmed) {
@@ -5757,7 +5764,7 @@ PanelWindow {
     MediaDeckDesktopMediaOwner {
         id: desktopMedia
         store:desktopMediaStore
-        workingMode:deck.mediaWorkingMode
+        workOnOutput: output=>deck.mediaWorkOn(output)
         looseTakes:ejectedTakeDisc.liveLoose
         looseTape:px7LooseTape.token
         prepareResume:(row,output,pointer,pose)=>ejectedTakeDisc.prepareDesktopResume(row,output,pointer,pose)
@@ -6003,17 +6010,20 @@ PanelWindow {
         interval: restoring ? 32 : 80
         property bool restoring: false
         property var targets: []
+        property var requestedOutput: null
         function surfaces() {
             // Oldest first so the newest disc at a pile mouth stays on top.
             return [ejectedOpticalDisc].concat(ejectedTakeDisc?.windows ?? [], [px7LooseTape]);
         }
-        function request() {
-            if (!restoring && deck.menuOpen && deck.screen
-                    && surfaces().some(surface => surface && surface.portableOrderEligible))
+        function request(output=deck.screen) {
+            if (!restoring && deck.mediaWorkOn(output)
+                    && surfaces().some(surface => surface && PortableWork.sameOutput(surface.screen,output) && surface.portableOrderEligible)) {
+                requestedOutput=output;
                 restart();
+            }
         }
         onTriggered: {
-            const all = surfaces().filter(surface => !!surface && surface.screen === deck.screen);
+            const all = surfaces().filter(surface => !!surface && PortableWork.sameOutput(surface.screen,requestedOutput));
             if ((restoring ? targets.concat(all) : all)
                     .some(surface => surface && surface.portableGrabActive)) {
                 // An existing pointer keeps its surface and implicit grab.
@@ -6027,7 +6037,7 @@ PanelWindow {
                 restoring = false;
                 return;
             }
-            if (!deck.menuOpen || !deck.screen) return;
+            if (!deck.mediaWorkOn(requestedOutput)) return;
             targets = all.filter(surface => surface.portableOrderEligible);
             if (!targets.length) return;
             restoring = true;
@@ -6035,12 +6045,24 @@ PanelWindow {
             start();
         }
     }
+    Connections {
+        target: deck.desktopMixerOwner
+        function onMenuOpenChanged() {
+            const mixer=deck.desktopMixerOwner;
+            if (mixer?.menuOpen) Qt.callLater(()=>{
+                if (mixer===deck.desktopMixerOwner && mixer.menuOpen && mixer.visible) {
+                    portableMediaOrder.request(mixer.screen);
+                    desktopMedia.reorder(mixer.screen);
+                }
+            });
+        }
+    }
     Component {
         id: px7LooseDiscSurface
         MediaDeckEjectedTakeDisc {
             id: portable
             output: deck.screen
-            workingMode:deck.mediaWorkingMode
+            workingMode:deck.mediaWorkOn(parkedOutput ?? output)
             desktopSaveEnabled:desktopMedia.canSave("take",portable,disc)
             onDesktopSaveRequested: exact=>desktopMedia.request("take",portable,exact)
             property bool opticalAutoEject: false
@@ -6084,7 +6106,7 @@ PanelWindow {
     }
     MediaDeckEjectedTakeDisc {
         id: ejectedOpticalDisc
-        workingMode:deck.mediaWorkingMode
+        workingMode:deck.mediaWorkOn(parkedOutput ?? output)
         objectName: "mediaDeckEjectedOpticalDisc"
         output: deck.screen
         desktopSaveEnabled:desktopMedia.canSave("take",ejectedOpticalDisc,disc)
@@ -8181,7 +8203,7 @@ PanelWindow {
 
     MediaDeckLooseCassette {
         id: px7LooseTape
-        workingMode:deck.mediaWorkingMode
+        workingMode:deck.mediaWorkOn(parkedOutput ?? output)
         output: deck.screen
         wheelRotationEnabled: true
         desktopSaveEnabled:!turned && desktopMedia.canSave("cassette",px7LooseTape,token)
@@ -8262,7 +8284,7 @@ PanelWindow {
 
     MediaDeckPx7MiniDisc {
         id:px7MiniDisc
-        workingMode:deck.mediaWorkingMode
+        workOnOutput: output=>deck.mediaWorkOn(output)
         objectName:"mediaDeckPx7MiniDisc"
         x:px7Cassette.x
         y:px7Cassette.y+3

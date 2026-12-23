@@ -1,0 +1,27 @@
+name: Portable desktop media lifecycle
+on:
+  pull_request:
+    paths:
+      - 'widgets/MediaDeckPortableMediaPolicy.js'
+      - 'widgets/MediaDeckDesktopMedia*.qml'
+      - 'widgets/MediaDeckDesktopMediaGeometry.js'
+      - 'widgets/MediaDeckEjectedTakeDisc.qml'
+      - 'widgets/MediaDeckLooseCassette.qml'
+      - 'widgets/MediaDeckPx7MiniDisc.qml'
+      - 'widgets/MediaDeckW.qml'
+      - 'shell.qml'
+      - 'tests/media/test_desktop_media_layers.cjs'
+      - '.github/workflows/desktop-media-lifecycle.yml'
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          node tests/media/test_desktop_media_layers.cjs
+          node tests/media/test_desktop_media_scene_geometry.js
+          node tests/media/test_desktop_disc_resume.js
+          node tests/media/test_desktop_gear_detached.cjs

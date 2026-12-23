@@ -2041,6 +2041,12 @@ PanelWindow {
         when: !!target
         value: apolloSongGear
     }
+    Binding {
+        target: sharedMediaDock.systemMonitorDeck
+        property: "desktopMixerOwner"
+        when: !!target
+        value: sharedVolumeDock.mixerWindow
+    }
     ApolloSongCordLayouts {
         id: apolloSongLayouts
         gearWorkspace: apolloSongGear

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "MediaDeckPortableMediaPolicy.js" as PortableWork
 import "../components/MediaCassettePhysical.js" as Physical
 
 PanelWindow {
@@ -100,9 +101,9 @@ PanelWindow {
     readonly property bool portableGrabActive: grip.pressed || mountedPointer.pressed || transferring
     readonly property bool portableOrderEligible: visible && !!token && !mountedProjection && !receiving
         && workingMode && raisedForWork
-    WlrLayershell.layer: !token || portableGrabActive || (workingMode && raisedForWork)
-        ? (portableOrderPulse && !portableGrabActive ? WlrLayer.Top : WlrLayer.Overlay)
-        : WlrLayer.Bottom
+    readonly property string portableLayer: PortableWork.layer(!!token,portableGrabActive,workingMode,raisedForWork,portableOrderPulse)
+    WlrLayershell.layer: portableLayer==="top" ? WlrLayer.Top
+        : portableLayer==="overlay" ? WlrLayer.Overlay : WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     signal poseDragged()
     signal poseReleased(bool commit)

@@ -2,6 +2,7 @@ import QtQuick
 import QtQml.Models
 import Quickshell
 import "MediaDeckDesktopSavePolicy.js" as Saves
+import "MediaDeckPortableMediaPolicy.js" as PortableWork
 
 // Sole session coordinator for explicit Save + restoring committed records.
 // The service verifies and writes exact metadata; the scene never does.
@@ -11,7 +12,14 @@ Scope {
     id: owner
     required property var store
     property var displays: Quickshell.screens
-    property bool workingMode:false
+    property var workOnOutput:null
+    function reorder(output) {
+        if (!output) return;
+        for (let i=0; i<scenes.count; ++i) {
+            const scene=scenes.objectAt(i);
+            if (scene && PortableWork.sameOutput(scene.output,output)) scene.requestUpperOrder();
+        }
+    }
     property var looseTakes: []
     property var looseTape: null
     property var rows: []
@@ -65,7 +73,7 @@ Scope {
         }
         if (p.source) p.source.desktopSaveHeld=false;
     }
-    function handleDrop(row, output, pointer, fullPose, desktopPose) {
+    function handleDrop(row, output, pointer, fullPose, desktopPose, workDrop=true) {
         if (!startupDone || restoreTicket || pending || drop || !output || !row
                 || !displayRows.some(current=>current.id===row.id && Saves.equalSavedRecord(current,row))
                 || row.pose.output!==output.name || row.pose.screenWidth!==output.width
@@ -75,7 +83,7 @@ Scope {
         const x=clamp(desktopPose.x,output.width-(take ? row.size : 225.5*row.size));
         const y=clamp(desktopPose.y,output.height-(take ? row.size : 132.5*row.size));
         const pose=Object.freeze(Object.assign({},row.pose,{x,y}));
-        const plan=take && prepareResume ? prepareResume(row,output,pointer,fullPose) : null;
+        const plan=workDrop && take && prepareResume ? prepareResume(row,output,pointer,fullPose) : null;
         if (plan?.blocked) {
             lastNotice="DISC NOT RESUMED / DESKTOP PLACEMENT KEPT";
             return false;
@@ -177,14 +185,15 @@ Scope {
         }
     }
     Instantiator {
+        id: scenes
         model:owner.displays
         delegate:MediaDeckDesktopMediaScene {
             required property var modelData
             output:modelData
             records:owner.displayRows
-            workingMode:owner.workingMode
-            onDropRequested:(row,pointer,fullPose,desktopPose)=>
-                owner.handleDrop(row,output,pointer,fullPose,desktopPose)
+            workingMode:typeof owner.workOnOutput==="function" && owner.workOnOutput(output)===true
+            onDropRequested:(row,pointer,fullPose,desktopPose,workDrop)=>
+                owner.handleDrop(row,output,pointer,fullPose,desktopPose,workDrop)
         }
     }
 }

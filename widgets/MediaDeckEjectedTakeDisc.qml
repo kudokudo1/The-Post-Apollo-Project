@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "MediaDeckPortableMediaPolicy.js" as PortableWork
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "MediaDeckOpticalDropGeometry.js" as DiscGeometry
 import "MediaDeckLooseDiscWheel.js" as DiscWheel
@@ -52,9 +53,9 @@ PanelWindow {
     readonly property bool portableGrabActive: discGrip.pressed || liftGrip.pressed || inDiscTransfer
     readonly property bool portableOrderEligible: visible && !!disc && !mountGrip
         && workingMode && raisedForWork
-    WlrLayershell.layer: !disc || portableGrabActive || (workingMode && raisedForWork)
-        ? (portableOrderPulse && !portableGrabActive ? WlrLayer.Top : WlrLayer.Overlay)
-        : WlrLayer.Bottom
+    readonly property string portableLayer: PortableWork.layer(!!disc,portableGrabActive,workingMode,raisedForWork,portableOrderPulse)
+    WlrLayershell.layer: portableLayer==="top" ? WlrLayer.Top
+        : portableLayer==="overlay" ? WlrLayer.Overlay : WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     property string ejectPile: ""

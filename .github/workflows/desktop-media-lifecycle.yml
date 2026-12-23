@@ -11,6 +11,9 @@ on:
       - 'widgets/MediaDeckW.qml'
       - 'shell.qml'
       - 'tests/media/test_desktop_media_layers.cjs'
+      - 'tests/media/test_desktop_cassette_resume.cjs'
+      - 'tests/media/test_desktop_media_store.py'
+      - 'scripts/media/desktop_media_store.py'
       - '.github/workflows/desktop-media-lifecycle.yml'
 permissions:
   contents: read
@@ -24,4 +27,6 @@ jobs:
           node tests/media/test_desktop_media_layers.cjs
           node tests/media/test_desktop_media_scene_geometry.js
           node tests/media/test_desktop_disc_resume.js
+          node tests/media/test_desktop_cassette_resume.cjs
+          python3 -B tests/media/test_desktop_media_store.py
           node tests/media/test_desktop_gear_detached.cjs

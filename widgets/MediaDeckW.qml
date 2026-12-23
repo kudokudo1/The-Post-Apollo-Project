@@ -5760,6 +5760,34 @@ PanelWindow {
         duration: 180; easing.type: Easing.InOutCubic
         onFinished: deck.seatPx7Top()
     }
+    function admitDesktopMediaPickup(output,pointer) {
+        return mediaWorkOn(output) && !!pointer && [pointer.x,pointer.y].every(Number.isFinite)
+            && pointer.x>=0 && pointer.y>=0 && pointer.x<output.width && pointer.y<output.height;
+    }
+    function prepareDesktopCassetteResume(row,output,pointer,pose) {
+        if (!admitDesktopMediaPickup(output,pointer)) return null;
+        const r=row.receipt;
+        if (r.kind!=="cassette" || !/^[0-9]+:[0-9]+:[0-9]+$/.test(r.identity)) return {blocked:true};
+        // Never create a second token for an already mounted or incoming
+        // copy. The one actual loose cassette owner must be available.
+        const owners=[physicalTapeA,tapeB.physicalCassette,px7Cassette.physicalTape,shelfTopPacket?.media]
+            .concat(px7MagazineTapes);
+        if (owners.some(token=>token?.folder===r.folder) || px7LooseTape.token
+                || px7LooseTape.desktopResumeHold || px7LooseTape.transferring || px7LooseTape.receiving
+                || px7Cassette.transferGrab || px7MagazineStage || px7MagazineAdmission
+                || bayCassetteAdmission || cassetteEjectPlan) return {blocked:true,notice:"PUT AWAY THE LOOSE OR SEATED CASSETTE FIRST"};
+        const folderIdentity=r.identity.split(":").slice(0,2).join(":");
+        const token=PhysicalCassette.issue(r.folder,row.size,folderIdentity,r.identity);
+        if (!token || token.width>output.width || token.height>output.height) return {blocked:true};
+        const at=Qt.point(Math.max(0,Math.min(output.width-token.width,pose.x)),
+            Math.max(0,Math.min(output.height-token.height,pose.y)));
+        const reserved=px7LooseTape.reserveDesktopResume(token,at,output);
+        if (!reserved) return {blocked:true,notice:"CASSETTE OWNER BUSY / SAVED PLACEMENT KEPT"};
+        // The store checks exact row, original pose, scale and the full
+        // folder fingerprint under lock. Only its confirmed receipt exposes
+        // the previously invisible reserved token to the normal loose lane.
+        return {finish:confirmed=>px7LooseTape.finishDesktopResume(reserved,confirmed)};
+    }
     MediaDeckDesktopMediaBridge { id: desktopMediaStore }
     MediaDeckDesktopMediaOwner {
         id: desktopMedia
@@ -5767,7 +5795,9 @@ PanelWindow {
         workOnOutput: output=>deck.mediaWorkOn(output)
         looseTakes:ejectedTakeDisc.liveLoose
         looseTape:px7LooseTape.token
-        prepareResume:(row,output,pointer,pose)=>ejectedTakeDisc.prepareDesktopResume(row,output,pointer,pose)
+        prepareResume:(row,output,pointer,pose)=>row.receipt.kind==="cassette"
+            ? deck.prepareDesktopCassetteResume(row,output,pointer,pose)
+            : ejectedTakeDisc.prepareDesktopResume(row,output,pointer,pose)
     }
     Scope {
         id: ejectedTakeDisc
@@ -5787,10 +5817,7 @@ PanelWindow {
             return disc?.kind === kind && (kind !== "take" || (disc.ref === ref && disc.identity === identity));
         }
         function prepareDesktopResume(row,output,pointer,pose) {
-            const chassis=deck.externalCordChassis;
-            if (output!==deck.screen || !deck.menuOpen || pointer.x<chassis.x
-                    || pointer.x>=chassis.x+chassis.width || pointer.y<chassis.y
-                    || pointer.y>=chassis.y+chassis.height) return null;
+            if (!deck.admitDesktopMediaPickup(output,pointer)) return null;
             const ref=row.receipt.uri, identity=row.receipt.identity, d=row.size;
             if (windows.length>=limit || d>output.width || d>output.height
                     || liveLoose.concat(deck.px7SeatedDiscs,
@@ -5805,8 +5832,9 @@ PanelWindow {
                 artwork:Qt.resolvedUrl("../assets/media/wav-apollo-disc.svg")});
             const position=Qt.point(Math.max(0,Math.min(output.width-d,pose.x)),
                 Math.max(0,Math.min(output.height-d,pose.y)));
+            const outputProof=Object.freeze({name:output.name,width:output.width,height:output.height});
             return {finish:confirmed=>{
-                if (confirmed) surface.resumeDesktopTake(receipt,position,output);
+                if (confirmed) surface.resumeDesktopTake(receipt,position,outputProof);
                 else clearWindow(surface);
             }};
         }
@@ -6062,7 +6090,7 @@ PanelWindow {
         MediaDeckEjectedTakeDisc {
             id: portable
             output: deck.screen
-            workingMode:deck.mediaWorkOn(parkedOutput ?? output)
+            workingMode:deck.mediaWorkOn(disc ? parkedOutput : output)
             desktopSaveEnabled:desktopMedia.canSave("take",portable,disc)
             onDesktopSaveRequested: exact=>desktopMedia.request("take",portable,exact)
             property bool opticalAutoEject: false
@@ -6106,7 +6134,7 @@ PanelWindow {
     }
     MediaDeckEjectedTakeDisc {
         id: ejectedOpticalDisc
-        workingMode:deck.mediaWorkOn(parkedOutput ?? output)
+        workingMode:deck.mediaWorkOn(disc ? parkedOutput : output)
         objectName: "mediaDeckEjectedOpticalDisc"
         output: deck.screen
         desktopSaveEnabled:desktopMedia.canSave("take",ejectedOpticalDisc,disc)
@@ -8203,7 +8231,7 @@ PanelWindow {
 
     MediaDeckLooseCassette {
         id: px7LooseTape
-        workingMode:deck.mediaWorkOn(parkedOutput ?? output)
+        workingMode:deck.mediaWorkOn(token ? parkedOutput : output)
         output: deck.screen
         wheelRotationEnabled: true
         desktopSaveEnabled:!turned && desktopMedia.canSave("cassette",px7LooseTape,token)

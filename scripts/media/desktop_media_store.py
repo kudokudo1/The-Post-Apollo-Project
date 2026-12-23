@@ -303,8 +303,8 @@ def invoke(store, request):
     if exact(request, "action displays") and request["action"] == "restore":
         return {"state": "restored", "items": store.restore(request["displays"])}
     if exact(request, "action id receipt pose size") and request["action"] == "forget":
-        if type(request["receipt"]) is not dict or request["receipt"].get("kind") != "take":
-            raise ValueError("Only an exact recorded disc can resume")
+        if type(request["receipt"]) is not dict or request["receipt"].get("kind") not in ("take", "cassette"):
+            raise ValueError("Only an exact recorded disc or folder cassette can resume")
         expected = {"id": request["id"], "source": store._accept_source(request["receipt"]),
                     "pose": request["pose"], "size": request["size"]}
         validate(expected)

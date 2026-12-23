@@ -13,6 +13,9 @@ Scope {
     required property var store
     property var displays: Quickshell.screens
     property var workOnOutput:null
+    function rejectWork(row) {
+        for (let i=0; i<scenes.count; ++i) scenes.objectAt(i)?.rejectWork(row);
+    }
     function reorder(output) {
         if (!output) return;
         for (let i=0; i<scenes.count; ++i) {
@@ -83,17 +86,18 @@ Scope {
         const x=clamp(desktopPose.x,output.width-(take ? row.size : 225.5*row.size));
         const y=clamp(desktopPose.y,output.height-(take ? row.size : 132.5*row.size));
         const pose=Object.freeze(Object.assign({},row.pose,{x,y}));
-        const plan=workDrop && take && prepareResume ? prepareResume(row,output,pointer,fullPose) : null;
+        const plan=workDrop && prepareResume ? prepareResume(row,output,pointer,fullPose) : null;
         if (plan?.blocked) {
-            lastNotice="DISC NOT RESUMED / DESKTOP PLACEMENT KEPT";
+            lastNotice=plan.notice || "MEDIA NOT RESUMED / DESKTOP PLACEMENT KEPT";
             return false;
         }
         if (!plan && x===row.pose.x && y===row.pose.y) return false;
-        const ticket=plan ? store.forgetTake(row)
+        const ticket=plan ? (take ? store.forgetTake(row) : store.forgetCassette(row))
             : take ? store.saveTake(row.receipt.uri,row.receipt.identity,pose,row.size,row.id)
                 : store.saveCassette(row.receipt.folder,row.receipt.identity,pose,row.size,row.id);
         if (!ticket) {
             plan?.finish(false);
+            if (plan) lastNotice="MEDIA RESUME NOT STARTED / SAVED PLACEMENT KEPT";
             return false;
         }
         lastNotice="";
@@ -104,7 +108,10 @@ Scope {
         const transaction=drop;
         drop=null;
         transaction?.plan?.finish(confirmed);
-        if (!confirmed) lastNotice="DISC MOVE NOT CONFIRMED";
+        if (!confirmed) {
+            lastNotice=transaction?.plan ? "MEDIA RESUME NOT CONFIRMED / SAVED PLACEMENT KEPT" : "DESKTOP MOVE NOT CONFIRMED";
+            if (transaction?.plan) rejectWork(transaction.row);
+        }
     }
     function restore() {
         if (restoreTicket) return;
@@ -192,7 +199,8 @@ Scope {
             output:modelData
             records:owner.displayRows
             workingMode:typeof owner.workOnOutput==="function" && owner.workOnOutput(output)===true
-            onDropRequested:(row,pointer,fullPose,desktopPose,workDrop)=>
+            ownerBusy:!!owner.drop || !!owner.pending || !!owner.restoreTicket
+            dropRequested:(row,pointer,fullPose,desktopPose,workDrop)=>
                 owner.handleDrop(row,output,pointer,fullPose,desktopPose,workDrop)
         }
     }

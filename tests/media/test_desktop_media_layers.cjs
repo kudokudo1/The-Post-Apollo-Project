@@ -21,7 +21,7 @@ const row=(id,tape=false)=>({id,state:"ready",size:tape?.6:130,
     pose:{output:output.name,screenWidth:900,screenHeight:650,x:id==="a"?100:300,y:100}});
 const items=geom.items([row("a"),row("b",true)],output.name,output.width,output.height);
 const drops=[], cycles=[];
-const c={output,readyItems:items,workingMode:false,workPlacements:[],capture:null,PortableWork:policy,Geometry:geom,
+const c={output,readyItems:items,workingMode:false,ownerBusy:false,workPlacements:[],capture:null,PortableWork:policy,Geometry:geom,
  Qt:{point:(x,y)=>({x,y}),rect:(x,y,width,height)=>({x,y,width,height}),styleHints:{startDragDistance:8}},
  orderReset:{restart(){cycles.push("order")}},upperOrderPulse:false,
  dropRequested:(...a)=>drops.push(a)};
@@ -74,6 +74,14 @@ c.workingMode=false;c.closeWork();
 assert.equal(c.capture,null);assert.equal(c.present(items[1]).viewScale,geom.parkedScale);
 c.workingMode=true;
 assert.equal(c.raised(items[1]),false);
+c.ownerBusy=true;pickup(items[1],400,200);assert.equal(c.capture,null,"pending exact owner transaction blocks new pickup");
+c.ownerBusy=false;
+const realDrop=c.dropRequested;
+c.dropRequested=()=>false;drag(items[1],400,200);
+assert.equal(c.raised(items[1]),false,"owner refusal cannot masquerade as promoted work");
+c.dropRequested=realDrop;drag(items[1],400,200);
+assert.equal(c.raised(items[1]),true);
+c.rejectWork(items[1].row);assert.equal(c.raised(items[1]),false,"failed exact resume restores the saved projection");
 assert.match(scene,/model: Geometry.masks\(parked.items\)/);
 assert.match(scene,/width:modelData.w\*modelData.viewScale/);
 assert.match(scene,/WlrLayershell.layer:upper \? \(scene.upperOrderPulse \? WlrLayer.Top : WlrLayer.Overlay\) : WlrLayer.Bottom/);
@@ -90,8 +98,9 @@ for(const [file,item] of [["MediaDeckEjectedTakeDisc.qml","disc"],["MediaDeckLoo
 const deck=read("widgets/MediaDeckW.qml"), shell=read("shell.qml"), owner=read("widgets/MediaDeckDesktopMediaOwner.qml");
 assert.match(deck,/PortableWork.workOn\(output,desktopGearWorkOn\(output\),desktopMixerOwner/);
 assert.match(shell,/property: "desktopMixerOwner"\s*when: !!target\s*value: sharedVolumeDock.mixerWindow/);
-assert.equal((deck.match(/workingMode:deck.mediaWorkOn\(parkedOutput \?\? output\)/g)||[]).length,3);
+assert.equal((deck.match(/workingMode:deck.mediaWorkOn\(disc \? parkedOutput : output\)/g)||[]).length,2);
+assert.match(deck,/workingMode:deck.mediaWorkOn\(token \? parkedOutput : output\)/);
 assert.match(deck,/workOnOutput: output=>deck.mediaWorkOn\(output\)/);
-assert.match(owner,/const plan=workDrop && take && prepareResume/);
+assert.match(owner,/const plan=workDrop && prepareResume/);
 assert.match(owner,/workingMode:typeof owner.workOnOutput==="function" && owner.workOnOutput\(output\)===true/);
 console.log("DESKTOP_MEDIA_LAYER_POLICY_PASS // exact work scale, output, close during grab, no auto-promotion");

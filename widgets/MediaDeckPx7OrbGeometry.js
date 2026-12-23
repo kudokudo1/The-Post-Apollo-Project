@@ -193,3 +193,15 @@ function advanceCapTwist(previous, next, phase) {
     const weight=Math.min(1,(confidence-.08)/.22);
     return predicted+Math.max(-.12,Math.min(.12,error))*weight;
 }
+
+// The transient stack Loader borrows this session receipt. A completed
+// detent is the only writer; settings retain the last actual media pose.
+function initialRestState() {
+    return {face:"disc", rotation:identity(), mediaFace:"disc", mediaRotation:identity()};
+}
+function rememberRestState(previous, face, rotation) {
+    const pose=rotation.slice();
+    const media=face==="disc" || face==="tape";
+    return {face,rotation:pose,mediaFace:media ? face : previous.mediaFace,
+        mediaRotation:media ? pose.slice() : previous.mediaRotation.slice()};
+}

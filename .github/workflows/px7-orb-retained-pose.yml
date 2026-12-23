@@ -1,0 +1,33 @@
+name: PX-7 orb retained pose and face
+on:
+  pull_request:
+    paths:
+      - 'widgets/MediaDeckW.qml'
+      - 'widgets/MediaDeckPx7OrbGeometry.js'
+      - 'widgets/MediaDeckPx7MediaGlobe.qml'
+      - 'widgets/MediaDeckPx7OpenTapeRack.qml'
+      - 'tests/media/test_px7_open_tape_hatch.cjs'
+      - 'tests/media/test_px7_globe_pointer.py'
+      - '.github/workflows/px7-orb-retained-pose.yml'
+permissions:
+  contents: read
+jobs:
+  source-and-pointer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node tests/media/test_px7_open_tape_hatch.cjs
+      - name: Install headless Qt runtime libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0 libgl1-mesa-dri libxcb-cursor0 libxcb-keysyms1 libxcb-icccm4 libxcb-image0 libxcb-render-util0 libxcb-xinerama0 libxcb-util1 libx11-xcb1 libxcb-dri3-0 libxcb-glx0 libxcb-present0 libxcb-randr0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xinput0 libxkbcommon-x11-0 xvfb xauth
+      - run: python -m pip install 'PySide6>=6.10,<6.12'
+      - run: python -B tests/media/test_px7_globe_pointer.py

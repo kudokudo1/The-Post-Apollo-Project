@@ -375,10 +375,10 @@ PanelWindow {
         const solid = receiverDetached ? detachedReceiverPaintSolid(receiverNativeOwner,screen) : null;
         return solid ? [solid] : [];
     }
-    // Match the molded paint split exactly; a clear bay is not a wall.
-    // Actual receiver/rail paint remains on the higher deck surface.
+    // Only the genuinely open bay is transparent to the cord paint.
+    // The docked upper seam has molded backing beneath its guides.
     readonly property rect externalCordAperture: {
-        if (!menuOpen || housing.apertureDepth <= 0) return Qt.rect(0,0,0,0);
+        if (!menuOpen || housing.openApertureDepth <= 0) return Qt.rect(0,0,0,0);
         const top = outputSocketPoint(housing,0,housing.apertureTop);
         const bottom = outputSocketPoint(housing,housing.width,housing.apertureBottom);
         return top && bottom ? Qt.rect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
@@ -3773,12 +3773,12 @@ PanelWindow {
         width: deck.menuOpen ? deckFrame.width : 0
         height: deck.menuOpen ? deckFrame.height : 0
 
-        // The gap is actual open space. Passive rail paint is not a handle.
+        // Only the detached open space is subtracted; backed plastic is solid.
         Region {
             x: deck.framePaintLeft
             y: deckFrame.y + housing.apertureTop
             width: housing.width
-            height: housing.apertureDepth
+            height: housing.openApertureDepth
             intersection: Intersection.Subtract
         }
 
@@ -17111,9 +17111,8 @@ PanelWindow {
             protectedItems: [browserControls.searchFocusRegion]
         }
 
-        // Keep the original molded paint above and below the exposed joint.
-        // The section spacers still own layout; only the upper Receiver seam
-        // becomes a real transparent opening.
+        // Keep both molded faces and their passive rail joint. A docked
+        // receiver has backing beneath the guides; detaching it opens the bay.
         Item {
             id: housing
             objectName: "mediaDeckPlasticHousing"
@@ -17133,6 +17132,28 @@ PanelWindow {
                 + (deck.receiverDetached && receiverSeamDepth > 0
                     ? receiverSection.height + deck.receiverBayGap : 0)
             readonly property real apertureDepth: apertureBottom - apertureTop
+            readonly property bool seamBacked: apertureDepth > 0 && !deck.receiverDetached
+            readonly property real openApertureDepth: seamBacked ? 0 : apertureDepth
+
+            // Paint only the docked seam, beneath the four existing guides.
+            // The full-height molded material keeps the grain aligned with
+            // both faces; no new chassis footprint or receiver route is made.
+            Item {
+                objectName: "mediaDeckReceiverDockedSeamBacking"
+                y: housing.apertureTop
+                width: housing.width
+                height: housing.seamBacked ? housing.apertureDepth : 0
+                visible: height > 0
+                clip: true
+                z: -2
+                Loader {
+                    active: parent.visible
+                    y: -parent.y
+                    width: housing.width
+                    height: housing.height
+                    sourceComponent: receiverSplitHousingPaint
+                }
+            }
 
             Item {
                 width: housing.width
@@ -17167,6 +17188,7 @@ PanelWindow {
                     enabled: false
                     material: deck.housingMaterial
                     ink: deckFrame.chassisRimInk
+                    glowActive: deck.menuOpen && visible
                 }
             }
             Item {

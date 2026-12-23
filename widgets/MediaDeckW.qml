@@ -18138,7 +18138,9 @@ PanelWindow {
                         moldedKeys: deck.moldedTransportControls
                         unavailableDecorationOpacity: 0.30
                         discovery: modeRow.discovering ? discoveryPane : null
-                        enabled: modeRow.discovering || deck.transportMode === "mpd"
+                        empressAdapter: mediaAdapter
+                        empressPicker: externalStreamGain.item
+                        enabled: modeRow.discovering || deck.transportMode === "mpd" || deck.transportMode === "mpris"
                     }
 
                     SoulButton {
@@ -18391,6 +18393,7 @@ PanelWindow {
                             insetPlastic: deck.sliderPlastic
                             player: mediaAdapter.activePlayer
                             playerPickerEnabled: true
+                            externalPlayerPickerAnchor: browserControls.empressPlayerPickerAnchor
                             audioAppPickerEnabled: true
                             devicePickerEnabled: deck.menuOpen && deck.transportMode === "mpris"
                             muteKeyEnabled: true

@@ -3387,7 +3387,7 @@ Item {
         if (root.historyService && !root.retirementReconstruction) {
             if (!root.initialRefreshExternallyOwned)
                 root.historyService.refresh(
-                    "ALL",
+                    root.historyService.selectedRef || "ALL",
                     root.historyService.selectedMode
                 );
         }

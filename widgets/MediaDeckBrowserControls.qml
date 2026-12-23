@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Effects
+import Quickshell
 import "MediaDeckSelectCapPalette.js" as SelectCap
 import "MediaDeckBackLegend.js" as BackLegend
 import "../components"
@@ -10,6 +12,26 @@ Item {
     required property var deckHost
     required property var controller
     property var discovery: null
+    // MPRIS transport and exact audio-stream ownership remain separate.
+    // Only the existing source cap is active when browsing is unavailable.
+    property var empressAdapter: null
+    property var empressPicker: null
+    readonly property bool empressMode: !discovery && deckHost.transportMode === "mpris" && !!empressAdapter
+    readonly property bool browserActionsEnabled: enabled && !empressMode
+    readonly property Item empressPlayerPickerAnchor: empressMode ? sourceKey : null
+    readonly property var empressPlayer: empressMode ? empressAdapter.activePlayer : null
+    readonly property var empressDesktopApps: empressMode ? [...DesktopEntries.applications.values] : []
+    readonly property url empressPlayerIcon: {
+        const id = String(empressPlayer?.desktopEntry || "").replace(/\.desktop$/, "");
+        if (!id) return "";
+        const entry = empressDesktopApps.find(app => String(app.id || "").replace(/\.desktop$/, "") === id);
+        const icon = String(entry?.icon || "");
+        if (!icon) return "";
+        if (icon.startsWith("/") || icon.startsWith("file:")) return icon;
+        return Quickshell.iconPath(icon, true);
+    }
+    readonly property bool empressCanCycle: empressMode && empressAdapter.availablePlayers.length > 0
+    readonly property bool empressCanOpenPicker: empressMode && !!empressPicker?.canOpenPlayerPicker
     property bool moldedKeys: false
     property color roundFaceCapColor: plasticMaterial.base
     property Component searchGlassTexture
@@ -37,8 +59,8 @@ Item {
             navigationRig.y + faceControls.y + faceCluster.y + sy,size,size);
     }
     readonly property real searchControlsBottom: searchRow.y + searchRow.height
-    readonly property bool searchPowered: enabled && (!discovery || discovery.canEdit)
-    readonly property real decorationOpacity: enabled ? 1.0 : unavailableDecorationOpacity
+    readonly property bool searchPowered: browserActionsEnabled && (!discovery || discovery.canEdit)
+    readonly property real decorationOpacity: browserActionsEnabled ? 1.0 : unavailableDecorationOpacity
     property alias queryText: searchInput.text
     readonly property Item searchFocusEditor: discovery ? discoveryInput : searchInput
     readonly property bool searchEditing: searchFocusEditor.activeFocus
@@ -108,23 +130,23 @@ Item {
         if (weatherTune) return !!deckHost.highlightWeatherStation?.(index);
         return deckHost.highlightRow(index);
     }
-    readonly property bool localBrowser: !discovery && enabled && deckHost.transportMode === "mpd"
+    readonly property bool localBrowser: !discovery && browserActionsEnabled && deckHost.transportMode === "mpd"
         && !deckHost.weatherBrowserVisible && !deckHost.deckQueueOpen
     readonly property bool combinedBrowserKeys: ["local-mpd", "radio-browser"].includes(deckHost.catalogSource)
 
     function canActivateFaceKey(letter) {
-        if (discovery) return enabled && (letter === "B"
+        if (discovery) return browserActionsEnabled && (letter === "B"
             || letter === "A" && discovery.canChoose
             || letter === "X" && discovery.officialUrl.length > 0
             || letter === "Y" && discovery.canSave);
-        if (outputMode) return enabled && (letter === "B"
+        if (outputMode) return browserActionsEnabled && (letter === "B"
             || (letter === "A" || letter === "X") && !!deckHost.hifiOutputCanChoose);
-        if (queueMode) return enabled && (letter === "B" || letter === "Y"
+        if (queueMode) return browserActionsEnabled && (letter === "B" || letter === "Y"
             || (letter === "X" && !!deckHost.canRemoveQueuedStation)
             || (letter === "A" && browserRows.length > 0 && typeof deckHost.highlightDeckQueue === "function"));
-        if (folderMode) return enabled && (letter === "B"
+        if (folderMode) return browserActionsEnabled && (letter === "B"
             || ((letter === "A" || letter === "X") && browserRows.length > 0));
-        if (weatherTune) return enabled && !!deckHost.weatherTuneTicket?.(letter);
+        if (weatherTune) return browserActionsEnabled && !!deckHost.weatherTuneTicket?.(letter);
         if (!localBrowser) return false;
         if (combinedBrowserKeys && letter === "A")
             return !!deckHost.highlightedLoadCandidate && !controller.busy && !deckHost.pendingLoadController;
@@ -206,31 +228,35 @@ Item {
             }
             width: searchKey.width
             height: searchKey.height
-            readonly property string modeName: bay.discovery ? bay.discovery.sourceName : bay.deckHost.catalogSource === "youtube" ? "YouTube"
+            readonly property string modeName: bay.discovery ? bay.discovery.sourceName : bay.empressMode ? String(bay.empressPlayer?.identity || "Empress") : bay.deckHost.catalogSource === "youtube" ? "YouTube"
                 : bay.deckHost.catalogSource === "radio-browser" ? "Radio"
                 : bay.deckHost.catalogSource === "favorites" ? "Favorites"
                 : bay.deckHost.catalogSource === "library-favorites" ? "Library Favorites"
                 : bay.deckHost.catalogSource === "weather-radio" ? "Weather" : "Library"
-            readonly property bool favoriteMode: modeName === "Favorites" || modeName === "Library Favorites"
-            readonly property bool libraryMode: modeName === "Library"
-            readonly property bool semanticMode: libraryMode || modeName === "YouTube" || modeName === "Weather" || favoriteMode
+            readonly property bool favoriteMode: !bay.empressMode && (modeName === "Favorites" || modeName === "Library Favorites")
+            readonly property bool libraryMode: !bay.empressMode && modeName === "Library"
+            readonly property bool semanticMode: bay.empressMode || libraryMode || modeName === "YouTube" || modeName === "Weather" || favoriteMode
             readonly property bool semanticHeld: semanticMode && pressed
-            readonly property color modeLight: favoriteMode ? Colors.magenta
+            readonly property color modeLight: bay.empressMode ? Colors.omnitrix : favoriteMode ? Colors.magenta
                 : modeName === "YouTube" ? Colors.red : libraryMode ? accentColor : Colors.yellow
             moldedSemanticPress: semanticMode
             moldedStateGlowUsesConfiguredColors: semanticMode
             readonly property url heldIcon: libraryMode ? "../assets/icons/hifi-library-shelf-pressed.svg"
                 : modeName === "YouTube" ? "../assets/icons/hifi-youtube-pressed.svg"
                 : "../assets/icons/hifi-weather-sun-pressed.svg"
-            readonly property url modeIcon: libraryMode ? "../assets/icons/hifi-library-shelf.svg"
+            readonly property url modeIcon: bay.empressMode ? bay.empressPlayerIcon : libraryMode ? "../assets/icons/hifi-library-shelf.svg"
                 : modeName === "YouTube" ? "../assets/icons/hifi-youtube-red.svg"
                 : modeName === "Weather" ? "../assets/icons/hifi-weather-sun.svg" : ""
-            label: bay.discovery ? bay.discovery.sourceLabel : modeName.charAt(0)
-            labelPixelSize: bay.discovery ? 9 : 16
-            showLabel: !favoriteMode && !String(modeIcon).length
+            label: bay.discovery ? bay.discovery.sourceLabel : bay.empressMode
+                ? (bay.empressPlayer ? modeName.slice(0, 2).toUpperCase() : "EMP") : modeName.charAt(0)
+            labelPixelSize: bay.discovery || bay.empressMode ? 9 : 16
+            showLabel: bay.empressMode ? empressArtwork.status !== Image.Ready
+                : !favoriteMode && !String(modeIcon).length
             Accessible.role: Accessible.Button
             Accessible.name: modeName
-            Accessible.description: bay.discovery ? "Cycle the " + bay.discovery.displayName + " source" : "Cycle the Hi-Fi browser source"
+            Accessible.description: bay.discovery ? "Cycle the " + bay.discovery.displayName + " source"
+                : bay.empressMode ? "Cycle available media players. Right-click for exact player or audio-only selection."
+                : "Cycle the Hi-Fi browser source"
             Binding {
                 when: sourceKey.semanticMode
                 sourceKey.idleContentGlowColor: sourceKey.modeLight
@@ -249,11 +275,31 @@ Item {
                 anchors.centerIn: parent
                 width: Math.max(0, Math.min(sourceKey.artworkFaceWidth, sourceKey.artworkFaceHeight) - 6)
                 height: width
-                source: sourceKey.semanticHeld ? sourceKey.heldIcon : sourceKey.modeIcon
+                source: bay.empressMode ? "" : sourceKey.semanticHeld ? sourceKey.heldIcon : sourceKey.modeIcon
                 sourceSize: Qt.size(96,96)
                 fillMode: Image.PreserveAspectFit
-                visible: !sourceKey.favoriteMode && !sourceKey.showLabel
+                visible: !bay.empressMode && !sourceKey.favoriteMode && !sourceKey.showLabel
                 opacity: sourceKey.available ? 1 : 0.38
+            }
+            // Engrave the exact installed desktop application's icon in the
+            // existing plastic face. On software rendering keep its original art.
+            Image {
+                id: empressArtwork
+                objectName: "mediaDeckEmpressSourceArtwork"
+                anchors.centerIn: parent
+                width: Math.max(0, Math.min(sourceKey.artworkFaceWidth, sourceKey.artworkFaceHeight) - 6)
+                height: width
+                source: bay.empressMode ? bay.empressPlayerIcon : ""
+                sourceSize: Qt.size(96,96)
+                fillMode: Image.PreserveAspectFit
+                visible: bay.empressMode && status === Image.Ready
+                opacity: sourceKey.available ? 1 : 0.38
+                layer.enabled: visible && Window.window !== null && GraphicsInfo.api !== GraphicsInfo.Software
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: sourceKey.semanticHeld ? Colors.dark : sourceKey.modeLight
+                    autoPaddingEnabled: false
+                }
             }
             FavoriteStar {
                 objectName: "mediaDeckFavoriteModeArtwork"
@@ -264,11 +310,17 @@ Item {
                 ink: sourceKey.semanticHeld ? Colors.dark : Colors.magenta
                 opacity: sourceKey.available ? 1 : 0.38
             }
-            available: !bay.outputMode && (!bay.moldedKeys || bay.enabled)
-            // Ordinary ActionButton: no specialized/latched selection face.
+            available: bay.empressMode ? bay.empressCanCycle || bay.empressCanOpenPicker
+                : !bay.outputMode && (!bay.moldedKeys || bay.browserActionsEnabled)
+            // An ordinary action cap: the catalog and MPRIS never share a selection.
             onTriggered: {
-                if (bay.discovery) bay.discovery.cycle();
+                if (bay.empressMode) {
+                    if (bay.empressCanCycle) bay.empressAdapter.selectNextPlayer();
+                } else if (bay.discovery) bay.discovery.cycle();
                 else bay.deckHost.toggleCatalogSource();
+            }
+            onRightClicked: {
+                if (bay.empressCanOpenPicker) bay.empressPicker.togglePlayerPicker();
             }
         }
 
@@ -280,7 +332,7 @@ Item {
             width: sourceKey.width
             height: sourceKey.height
             visible: bay.hasQueue
-            available: !bay.discovery && bay.hasQueue && bay.enabled && !bay.outputMode && !bay.deckHost.weatherBrowserVisible
+            available: !bay.discovery && bay.hasQueue && bay.browserActionsEnabled && !bay.outputMode && !bay.deckHost.weatherBrowserVisible
                 && bay.deckHost.transportMode === "mpd"
             idleFillColor: bay.plasticMaterial.base
             idleBorderColor: bay.plasticMaterial.edge
@@ -316,8 +368,8 @@ Item {
             height: sourceKey.height
             visible: bay.hasQueue
             readonly property string ejectTicket: bay.deckHost.deckEjectTicket ?? bay.deckHost.hifiEjectTicket ?? ""
-            available: !bay.discovery && bay.enabled && !!ejectTicket
-            keepVerifiedMoldedGlow: !bay.discovery && bay.enabled && !!bay.deckHost.deckEjectRetainLight
+            available: !bay.discovery && bay.browserActionsEnabled && !!ejectTicket
+            keepVerifiedMoldedGlow: !bay.discovery && bay.browserActionsEnabled && !!bay.deckHost.deckEjectRetainLight
             hoverWhenUnavailable: keepVerifiedMoldedGlow
             readonly property bool lit: available || keepVerifiedMoldedGlow
             readonly property bool restartWarning: !!bay.deckHost.radioRecoveryArmed
@@ -474,7 +526,7 @@ Item {
             anchors { top: bay.showAddQueueKey ? addQueueKey.bottom : miniStar.bottom; topMargin: bay.listKeyGap; horizontalCenter: miniStar.horizontalCenter }
             z: 1
             visible: bay.showRemoveListKey
-            available: !bay.discovery && visible && bay.enabled && !!bay.deckHost.listRemoveTicket
+            available: !bay.discovery && visible && bay.browserActionsEnabled && !!bay.deckHost.listRemoveTicket
             idleForegroundColor: Colors.yellow
             idleContentGlowColor: Colors.yellow
             Rectangle {
@@ -678,7 +730,7 @@ Item {
             showLabel: false
             Accessible.role: Accessible.Button
             Accessible.name: "Search"
-            available: bay.discovery ? bay.discovery.canSearch : (!bay.moldedKeys || bay.enabled) && !bay.controller.busy
+            available: bay.discovery ? bay.discovery.canSearch : !bay.empressMode && (!bay.moldedKeys || bay.browserActionsEnabled) && !bay.controller.busy
                        && !bay.outputMode && !bay.queueMode && !bay.folderMode && (bay.deckHost.catalogSource !== "favorites" && !bay.deckHost.libraryFavoritesView)
                        && !bay.deckHost.weatherBrowserVisible
             onClicked: { if (bay.discovery) bay.discovery.search(); else bay.deckHost.searchLibrary(); }
@@ -711,6 +763,7 @@ Item {
 
     Row {
         id: navigationRig
+        enabled: bay.browserActionsEnabled
         anchors {
             top: searchRow.bottom
             topMargin: 2 + bay.navigationOffset
@@ -740,7 +793,7 @@ Item {
             currentIndex: bay.browserIndex
             sideLabel: "TRACK"
             indexInteraction: "legacy"
-            enabledSlider: (bay.localBrowser || bay.queueMode) && count > 1
+            enabledSlider: bay.browserActionsEnabled && (bay.localBrowser || bay.queueMode) && count > 1
             onIndexRequested: function(index) {
                 bay.highlightBrowserRow(index);
             }
@@ -978,7 +1031,7 @@ Item {
                 // not the larger invisible tuner layout footprint.
                 anchors.horizontalCenterOffset: (tuningBay.width + width)/2
                     - socketPaintRight + resultSlider.insetOuterOverhang
-                interactive: bay.enabled && (bay.discovery || bay.deckHost.transportMode === "mpd")
+                interactive: bay.browserActionsEnabled && (bay.discovery || bay.deckHost.transportMode === "mpd")
                     && bay.browserRows.length > 0 && (bay.weatherTune || bay.discovery || bay.outputMode
                         || bay.queueMode || bay.folderMode || !bay.controller.busy)
                 onStepped: function(horizontal, vertical) {

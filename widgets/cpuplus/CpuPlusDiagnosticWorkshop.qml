@@ -1026,11 +1026,21 @@ Column {
                     height: 28
                     color: Colors.black
                     border.color: Colors.purple
+                    Image {
+                        objectName: "targetSearchMicroscope"
+                        anchors.left: parent.left
+                        anchors.leftMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18; height: 18
+                        source: "../../assets/icons/local-search-microscope.svg"
+                        fillMode: Image.PreserveAspectFit
+                    }
                     TextInput {
                         id: targetSearch
                         objectName: "cpuplusWorkshopTargetSearch"
                         anchors.fill: parent
                         anchors.margins: 4
+                        anchors.leftMargin: 26
                         maximumLength: 128
                         color: Colors.white
                         font.pixelSize: 11
@@ -1038,7 +1048,9 @@ Column {
                         selectByMouse: true
                     }
                     GohuText {
-                        anchors.centerIn: parent
+                        anchors.fill: targetSearch
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
                         visible: targetSearch.text.length===0 && !targetSearch.activeFocus
                         text: "SEARCH TARGETS"
                         color: Colors.purple

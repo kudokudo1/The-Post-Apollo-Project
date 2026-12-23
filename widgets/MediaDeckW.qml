@@ -37,9 +37,9 @@ import "MediaDeckLooseDiscWheel.js" as DiscWheel
 // three structural sections. Hardware artwork/controls come later.
 PanelWindow {
     id: deck
-    // Local H6 preview only; default remains the original subdued screen.
-    // No persistence or application-wide appearance selection in this pilot.
-    property bool activeScreenGlassPreview: Quickshell.env("POST_APOLLO_HIFI_ACTIVE_GLASS_PREVIEW") === "1"
+    // Local H6 visual draft: apply the active material to PX-0 and opened PX-3.
+    // Explicit 0 restores the original subdued face; nothing is persisted.
+    property bool activeScreenGlassPreview: Quickshell.env("POST_APOLLO_HIFI_ACTIVE_GLASS_PREVIEW") !== "0"
     property string opticalDiscKind: ""
     property Component opticalDiscArtwork
     property real opticalSpindleAngle: 0

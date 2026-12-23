@@ -444,10 +444,20 @@ Item {
             border.color: Colors.cyan
             border.width: 1
             radius: 0
+            Image {
+                objectName: "searchInputMicroscope"
+                anchors.left: parent.left
+                anchors.leftMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                width: 18; height: 18
+                source: "../../assets/icons/local-search-microscope.svg"
+                fillMode: Image.PreserveAspectFit
+            }
             TextInput {
                 id: searchInput
                 anchors.fill: parent
                 anchors.margins: 5
+                anchors.leftMargin: 26
                 maximumLength: 128
                 enabled: root.operatorActive && root.fullVisible
                 selectByMouse: true

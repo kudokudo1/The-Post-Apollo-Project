@@ -1490,13 +1490,23 @@ Item {
                         }
                     }
                 }
+                Image {
+                    objectName: "processSearchMicroscope"
+                    anchors.left: parent.left
+                    anchors.leftMargin: 15
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 5
+                    width: 18; height: 18
+                    source: "../../assets/icons/local-search-microscope.svg"
+                    fillMode: Image.PreserveAspectFit
+                }
                 TextInput {
                     id: processSearch
                     objectName: "cpuPlusKillSearch"
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    anchors.leftMargin: 15
+                    anchors.leftMargin: 37
                     anchors.rightMargin: 15
                     anchors.bottomMargin: 3
                     height: 22

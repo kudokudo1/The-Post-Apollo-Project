@@ -51,11 +51,21 @@ Item {
             Layout.preferredHeight:32
             color:Shared.Colors.black
             border.color:Shared.Colors.cyan
+            Image {
+                objectName: "searchMicroscope"
+                anchors.left: parent.left
+                anchors.leftMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                width: 18; height: 18
+                source: "../../../assets/icons/local-search-microscope.svg"
+                fillMode: Image.PreserveAspectFit
+            }
             TextInput {
                 id:search
                 objectName: "cherryHistorySearchInput"
                 anchors.fill:parent
                 anchors.margins:6
+                anchors.leftMargin:28
                 color:Shared.Colors.white
                 maximumLength:160
                 clip:true

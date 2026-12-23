@@ -800,16 +800,25 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: favoritesSearchInput.width
                 visible: favoritesSearchInput.text.length===0
-                text: "⌕  SEARCH // NAME, MENU, PLACE..."
+                text: "SEARCH // NAME, MENU, PLACE..."
                 font.pixelSize: 9
                 color: Colors.cyan
                 horizontalAlignment: Text.AlignLeft
                 elide: Text.ElideRight
             }
+            Image {
+                objectName: "favoritesSearchInputMicroscope"
+                anchors.left: parent.left
+                anchors.leftMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                width: 18; height: 18
+                source: "../../assets/icons/local-search-microscope.svg"
+                fillMode: Image.PreserveAspectFit
+            }
             TextInput {
                 id: favoritesSearchInput
                 anchors.left: parent.left
-                anchors.leftMargin: 8
+                anchors.leftMargin: 28
                 anchors.right: favoritesSearchClear.left
                 anchors.rightMargin: 4
                 anchors.verticalCenter: parent.verticalCenter

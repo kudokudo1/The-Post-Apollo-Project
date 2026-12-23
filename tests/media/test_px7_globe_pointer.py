@@ -213,19 +213,31 @@ assert root.property("tapeDepth")>.98,root.property("tapeDepth")
 QTest.mouseRelease(v,Qt.LeftButton,Qt.NoModifier,QPoint(373,118))
 wait_for_face(True)
 flip_center=root.tapeHitY()
-rolled=root.property("pose")
+def quaternion(value):
+    # Qt exposes JavaScript arrays as QJSValue or QVariantList depending on
+    # how the property was assigned. Compare the four numeric components,
+    # not the identity of two distinct wrapper objects.
+    return list(value.toVariant() if hasattr(value,"toVariant") else value)
+def same_rotation(left,right):
+    a,b=quaternion(left),quaternion(right)
+    assert len(a)==len(b)==4,(a,b)
+    assert abs(sum(x*y for x,y in zip(a,b)))>0.999999,(a,b)
+rolled=quaternion(root.property("pose"))
 assert root.property("settledFace")=="tape"
-assert root.property("retainedPose")==rolled
+same_rotation(root.property("retainedPose"),rolled)
 for cycle in range(2):
     QTest.mouseClick(v,Qt.MiddleButton,Qt.NoModifier,center)
-    assert root.property("lidOpen") and root.property("pose")==rolled
+    assert root.property("lidOpen")
+    same_rotation(root.property("pose"),rolled)
     QTest.mouseClick(v,Qt.MiddleButton,Qt.NoModifier,center)
-    assert not root.property("lidOpen") and root.property("pose")==rolled
+    assert not root.property("lidOpen")
+    same_rotation(root.property("pose"),rolled)
     before=root.property("closeCount")
     QTest.mouseClick(v,Qt.LeftButton,Qt.NoModifier,center)
     assert root.property("closeCount")==before+1
     root.reopenStack()
-    assert root.property("settledFace")=="tape" and root.property("pose")==rolled
+    assert root.property("settledFace")=="tape"
+    same_rotation(root.property("pose"),rolled)
 root.setProperty("pose",[0.0,1.0,0.0,0.0])
 QTest.qWait(32)
 normal_center=root.tapeHitY()

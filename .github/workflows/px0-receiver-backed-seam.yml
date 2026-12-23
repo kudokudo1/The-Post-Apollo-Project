@@ -1,0 +1,70 @@
+name: PX-0 receiver joint backing and lower rim
+on:
+  pull_request:
+    paths:
+      - 'widgets/MediaDeckW.qml'
+      - 'widgets/EngravedPlasticDivider.qml'
+      - '.github/workflows/px0-receiver-backed-seam.yml'
+permissions:
+  contents: read
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check actual bay bindings and paint planes
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const source = fs.readFileSync('widgets/MediaDeckW.qml', 'utf8');
+          const start = source.indexOf('            readonly property real receiverSectionTop:');
+          const end = source.indexOf('            // Paint only the docked seam',start);
+          assert(start >= 0 && end > start);
+          const bindings = source.slice(start,end).replace(/readonly property (?:real|bool) (\w+):/g,'const $1 =');
+          const geometry = new Function('deck','deckSections','receiverSection',bindings+
+              'return {apertureTop,apertureBottom,apertureDepth,seamBacked,openApertureDepth};');
+          const samples = [
+              ['closed',0,false,true,0,false,0],
+              ['partial dock',5,false,true,5,true,0],
+              ['open dock',80,false,true,10,true,0],
+              ['open detached',80,true,true,100,false,100],
+              ['no menu',80,false,false,0,false,0]
+          ];
+          for (const [label,height,detached,menuOpen,depth,backed,open] of samples) {
+              const g = geometry({receiverBayHeight:height,receiverDetached:detached,
+                  menuOpen,sectionSpacing:10,receiverBayGap:height?10:0},
+                  {y:20},{y:300,height});
+              assert.equal(g.apertureDepth,depth,label);
+              assert.equal(g.seamBacked,backed,label);
+              assert.equal(g.openApertureDepth,open,label);
+              assert.equal(g.apertureBottom-g.apertureTop,depth,label);
+          }
+          function between(a,b) {
+              const i = source.indexOf(a), j = source.indexOf(b,i+1);
+              assert(i >= 0 && j > i, a);
+              return source.slice(i,j);
+          }
+          const backing = between('objectName: "mediaDeckReceiverDockedSeamBacking"','id: topHousing');
+          assert.match(backing,/y: housing\.apertureTop/);
+          assert.match(backing,/height: housing\.seamBacked \? housing\.apertureDepth : 0/);
+          assert.match(backing,/clip: true/);
+          assert.match(backing,/z: -2/);
+          assert.match(backing,/sourceComponent: receiverSplitHousingPaint/);
+          const rim = between('objectName: "mediaDeckReceiverLowerDeckRim"','id: receiverJoint');
+          assert.match(rim,/y: 0/);
+          assert.match(rim,/ink: deckFrame\.chassisRimInk/);
+          assert.match(rim,/glowActive: deck\.menuOpen && visible/);
+          const rails = between('id: receiverJoint','id: receiverSplitHousingPaint');
+          assert.match(rails,/z: -1/);
+          assert.match(rails,/model: 2/);
+          assert.match(rails,/mainSpan: 13/);
+          assert.match(rails,/smallSpan: 5/);
+          assert.match(rails,/dockPoint: Qt\.point\(axisX, housing\.apertureTop - seatOverlap\)/);
+          const route = between('readonly property rect externalCordAperture:','function cordCoverFor');
+          assert.match(route,/housing\.openApertureDepth <= 0/);
+          assert.match(source,/height: housing\.openApertureDepth\s+intersection: Intersection\.Subtract/);
+          console.log('PX0_RECEIVER_JOINT_SOURCE_PASS');
+          NODE

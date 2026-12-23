@@ -9,7 +9,7 @@ ShellRoot {
     property int step: -2
     property bool capturing: false
     property string originalGeometry: ""
-    MediaDeckW { id: deck; menuOpen: false; activeScreenGlassPreview: false }
+    MediaDeckW { id: deck; menuOpen: false }
 
     function require(ok, label) {
         if (!ok) { console.error("HIFI_ACTIVE_GLASS_FAIL " + label); Qt.exit(1); }
@@ -37,6 +37,8 @@ ShellRoot {
         })) require(false, "render " + name);
     }
     Component.onCompleted: {
+        if (!probe.require(deck.activeScreenGlassPreview, "actual default applies the active glass")) return;
+        deck.activeScreenGlassPreview = false;
         deck.hubMediaController.polling = false;
         deck.hubMediaController.snapshot = {
             session:{state:"pause",ownedByController:false},

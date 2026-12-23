@@ -268,7 +268,7 @@ jobs:
                       const halo = named(divider, "engravedDividerGlow");
                       if (!title || controls || !groove || !lip || !halo ||
                           !title.luminousCut ||
-                          title.text !== "HI-FI // MEDIA DECK" ||
+                          title.text !== "PX-0 // HI-FI" ||
                           !Qt.colorEqual(title.recess, finish.recess) ||
                           !Qt.colorEqual(title.ink, Components.Colors.cyan) ||
                           !Qt.colorEqual(divider.ink, Components.Colors.cyan) ||

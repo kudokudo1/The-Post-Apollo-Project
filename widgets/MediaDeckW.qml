@@ -17679,12 +17679,13 @@ PanelWindow {
 
                 MediaCassetteFixedSurround {
                     id: cassetteSurround
-                    // Fit inside the original black crease, below both
-                    // moving doors and over only the exposed outer trench.
-                    x: -cassetteSection.leftInset + 2
-                    y: -cassetteSection.topInset + 2
-                    width: Math.max(0,cassetteSection.width - 4)
-                    height: Math.max(0,cassetteSection.height - 4)
+                    // Mask the complete recessed-screen footprint beneath
+                    // both moving doors. The cyan engraved lip remains one
+                    // pixel outside this footprint; the shared screen stays intact.
+                    x: -cassetteSection.leftInset
+                    y: -cassetteSection.topInset
+                    width: cassetteSection.width
+                    height: cassetteSection.height
                     leftCover: loadedMp3Cassette.item?.closedCoverReference ?? null
                     rightCover: tapeB.bay.closedCoverReference
                     plastic: deck.housingMaterial.base

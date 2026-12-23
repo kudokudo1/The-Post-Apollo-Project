@@ -6,6 +6,7 @@ import QtQuick.Shapes
 Shape {
     id: insert
     objectName: "mediaDeckCassetteFixedSurround"
+    enabled: false // paint only; the existing door latches own all input
     required property Item leftCover
     required property Item rightCover
     required property color plastic
@@ -57,7 +58,9 @@ Shape {
             GradientStop { position: 1; color: Qt.darker(insert.matte,1.11) }
         }
         PathSvg {
-            path: insert.contour(0,0,insert.width,insert.height,5)
+            // The underlying screen is square. A cut corner here exposes
+            // its beveled glass; the door apertures alone supply the cutouts.
+            path: insert.contour(0,0,insert.width,insert.height,0)
                 + insert.cut(insert.leftOpening) + insert.cut(insert.rightOpening)
         }
     }

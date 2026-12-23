@@ -62,15 +62,19 @@ jobs:
           m = re.search(r"HIFI_ACTIVE_GLASS_RECTS ((?:\d+ +){19}\d+)", log)
           assert m, log
           data = list(map(int,m[1].split()))
-          dark, active, restored = [Image.open(root/(name+".png")).convert("RGB") for name in ("subdued","active","restored")]
-          assert dark.size==active.size==restored.size
+          def load_images(suffix):
+              values=[Image.open(root/(name+"-"+suffix+".png")).convert("RGB") for name in ("subdued","active","restored")]
+              assert values[0].size==values[1].size==values[2].size
+              return values
+          dark0, active0, restored0 = load_images("px0")
+          dark3, active3, restored3 = load_images("px3")
           def region(rect, margin=0):
               x,y,w,h=rect
               return [(xx,yy) for yy in range(y+margin,y+h-margin) for xx in range(x+margin,x+w-margin)]
           face,cassette,text,px3,px3text = [data[i:i+4] for i in (0,4,8,12,16)]
           def changed(a,b,pixels):
               return sum(sum(abs(x-y) for x,y in zip(a.getpixel(p),b.getpixel(p)))>=6 for p in pixels)
-          for name,rect in (("PX0",face),("PX3",px3)):
+          for name,rect,dark,active,restored in (("PX0",face,dark0,active0,restored0),("PX3",px3,dark3,active3,restored3)):
               pixels=region(rect,min(12,rect[2]//6,rect[3]//6))
               low=[p for p in pixels if max(dark.getpixel(p))<95]
               assert len(low)>100, (name,"empty face")
@@ -80,17 +84,18 @@ jobs:
               assert sum(max(active.getpixel(p))<125 for p in low)>len(low)*.92, (name,"background washed out")
               assert changed(dark,restored,pixels)<max(10,len(pixels)*.005), (name,"subdued fallback differs")
               print("HIFI_ACTIVE_GLASS_FACE_PASS",name,len(lit),len(low))
-          whites=[p for p in region(text) if min(dark.getpixel(p))>=185]
+          whites=[p for p in region(text) if min(dark0.getpixel(p))>=185]
           assert len(whites)>=10
-          assert sum(min(active.getpixel(p))>=180 for p in whites)>.90*len(whites), "white ink lost contrast"
-          tray_ink=[p for p in region(px3text) if max(dark.getpixel(p))>=150]
+          assert sum(min(active0.getpixel(p))>=180 for p in whites)>.90*len(whites), "white ink lost contrast"
+          tray_ink=[p for p in region(px3text) if max(dark3.getpixel(p))>=150]
           assert len(tray_ink)>=10
-          assert sum(max(active.getpixel(p))>=140 for p in tray_ink)>.90*len(tray_ink), "PX3 signal ink lost contrast"
+          assert sum(max(active3.getpixel(p))>=140 for p in tray_ink)>.90*len(tray_ink), "PX3 signal ink lost contrast"
           cassette_pixels=region(cassette,2)
-          assert changed(dark,active,cassette_pixels)<max(10,len(cassette_pixels)*.005), "cassette changed"
-          preview=Image.new("RGB",(dark.width*2,dark.height))
-          preview.paste(dark,(0,0)); preview.paste(active,(dark.width,0))
-          preview.save(root/"side-by-side.png")
+          assert changed(dark0,active0,cassette_pixels)<max(10,len(cassette_pixels)*.005), "cassette changed"
+          for label,dark,active in (("px0",dark0,active0),("px3",dark3,active3)):
+              preview=Image.new("RGB",(dark.width*2,dark.height))
+              preview.paste(dark,(0,0)); preview.paste(active,(dark.width,0))
+              preview.save(root/("side-by-side-"+label+".png"))
           print("HIFI_ACTIVE_GLASS_AB_PASS",len(whites),len(tray_ink))
           PY
       - uses: actions/upload-artifact@v4

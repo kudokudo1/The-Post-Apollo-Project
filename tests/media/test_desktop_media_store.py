@@ -80,6 +80,37 @@ class DesktopMediaTest(unittest.TestCase):
         self.assertEqual([row["id"] for row in self.reopen().restore([self.display])], [other])
         self.assertEqual(self.take.read_bytes(), original)
 
+    def test_cassette_resume_requires_exact_saved_placement_and_full_folder_fingerprint(self):
+        cassette = self.store.save(self.cassette, self.pose, .70)
+        take = self.store.save(self.receipt, self.pose, 130)
+        request = {"action":"forget","id":cassette,"receipt":self.cassette,
+                   "pose":self.pose,"size":.70}
+        before = self.path.read_bytes()
+        for wrong in ({"id":take},{"size":.71},{"pose":{**self.pose,"x":self.pose["x"]+1}},
+                      {"receipt":{**self.cassette,"identity":"1:2:3"}}):
+            with self.assertRaises(ValueError):
+                invoke(self.reopen(), {**request, **wrong})
+            self.assertEqual(self.path.read_bytes(), before)
+        # A same-path replacement is never accepted as the original cassette.
+        self.folder.rename(self.root / "original-folder")
+        self.folder.mkdir()
+        with self.assertRaises(ValueError):
+            invoke(self.reopen(), request)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.folder.rmdir()
+        (self.root / "original-folder").rename(self.folder)
+        # Renaming a directory may change its mtime on some filesystems;
+        # establish a fresh valid saved row rather than weaken exactness.
+        now = invoke(self.store,{"action":"prove-cassette","folder":str(self.folder)})["receipt"]
+        if now != self.cassette:
+            self.store.forget(cassette)
+            cassette = self.store.save(now,self.pose,.70)
+            request = {**request,"id":cassette,"receipt":now}
+        self.assertEqual(invoke(self.reopen(), request),{"state":"forgotten","id":cassette})
+        self.assertEqual([row["id"] for row in self.reopen().restore([self.display])],[take])
+        self.assertTrue(self.folder.is_dir())
+        self.assertTrue(self.take.exists())
+
     def test_same_path_replacements_never_rebind(self):
         old = self.take.read_bytes()
         tid = self.store.save(self.receipt, self.pose, 130)

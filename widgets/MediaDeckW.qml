@@ -1,4 +1,5 @@
 import "MediaDeckTrayRhythm.js" as TrayRhythm
+import "MediaDeckPortableMediaPolicy.js" as PortableWork
 import "../components/Px7FormatExamples.js" as Px7Examples
 import "../components/Px9NumericEntry.js" as Px9Numeric
 import "MediaDeckOpticalDropGeometry.js" as OpticalDropGeometry
@@ -37,6 +38,9 @@ import "MediaDeckLooseDiscWheel.js" as DiscWheel
 // three structural sections. Hardware artwork/controls come later.
 PanelWindow {
     id: deck
+    // Local H6 visual draft: apply the active material to PX-0 and opened PX-3.
+    // Explicit 0 restores the original subdued face; nothing is persisted.
+    property bool activeScreenGlassPreview: Quickshell.env("POST_APOLLO_HIFI_ACTIVE_GLASS_PREVIEW") !== "0"
     property string opticalDiscKind: ""
     property Component opticalDiscArtwork
     property real opticalSpindleAngle: 0
@@ -55,6 +59,11 @@ PanelWindow {
     readonly property alias opticalSpindleSeat: opticalSpindle
     readonly property var opticalPlaybackLease: opticalTransport.seat
     property var desktopGearWorkspace: null
+    property var desktopMixerOwner: null
+    function mediaWorkOn(output) {
+        return PortableWork.workOn(output,desktopGearWorkOn(output),desktopMixerOwner,
+            cordsVisible,screen,desktopGearWorkspace?.units ?? []);
+    }
     function desktopGearWorkOn(output) {
         if (!output?.name) return false;
         if (menuOpen && (screen === output || screen?.name === output.name)) return true;
@@ -888,7 +897,7 @@ PanelWindow {
 
     property bool menuOpen: false
     property bool cordsVisible: false
-    readonly property bool mediaWorkingMode: menuOpen || cordsVisible || desktopGearWorkOn(screen)
+    readonly property bool mediaWorkingMode: mediaWorkOn(screen)
     property rect closedCordLauncherFace: Qt.rect(0,0,0,0)
     // All local sockets tuck under the same physical launcher, even when
     // their paint mouths use separately allocated sub-lanes.
@@ -1072,6 +1081,7 @@ PanelWindow {
         required property var housingPalette
         property bool balancedSidewalls: false
         property bool mechanicalPocket: false
+        property bool activeGlassPreview: false
         property var sceneLight: null
         borderVisible: false
         readonly property real inner: Math.min(10, width / 4, height / 4)
@@ -1229,9 +1239,20 @@ PanelWindow {
             anchors.margins: pocket.inner
             active: deck.menuOpen && deck.visible && width > 0 && height > 0
             z: 0.6
-            sourceComponent: HiFiGlassFace {
-                borderInk: pocket.borderColor
-                borderStrength: pocket.borderOpacity
+            sourceComponent: pocket.activeGlassPreview ? activeGlass : subduedGlass
+            Component {
+                id: subduedGlass
+                HiFiGlassFace {
+                    borderInk: pocket.borderColor
+                    borderStrength: pocket.borderOpacity
+                }
+            }
+            Component {
+                id: activeGlass
+                MediaDeckActiveScreenGlass {
+                    borderInk: pocket.borderColor
+                    borderStrength: pocket.borderOpacity
+                }
             }
         }
 
@@ -2451,7 +2472,8 @@ PanelWindow {
         }
         else {
             favoritePreferencesStarted = true;
-            portableMediaOrder.request();
+            portableMediaOrder.request(screen);
+            desktopMedia.reorder(screen);
         }
         layoutRecoveryArmed = menuOpen && resizePreferencesEnabled;
         if (layoutRecoveryArmed) {
@@ -4101,7 +4123,7 @@ PanelWindow {
         onActivated: {
             if (deck.recorderOutputPickerOpen) { deck.recorderOutputPickerOpen = false; return; }
             if (deck.recorderInputPickerOpen) { deck.recorderInputPickerOpen = false; return; }
-            if (deck.px7TopMenu?.orbSettingsMode) { deck.px7TopMenu.closeMenu(); return; }
+            if (deck.px7TopMenu?.orbSettingsMode) { deck.px7TopMenu.returnToOrbMediaFace(); return; }
             if (deck.recorderTakeBrowserOpen) { deck.recorderTakeBrowserOpen = false; return; }
             if (!deck.dismissHifiScreenOrMenus()) deck.closeRequested();
         }
@@ -5753,14 +5775,45 @@ PanelWindow {
         duration: 180; easing.type: Easing.InOutCubic
         onFinished: deck.seatPx7Top()
     }
+    function admitDesktopMediaPickup(output,pointer) {
+        return mediaWorkOn(output) && !!pointer && [pointer.x,pointer.y].every(Number.isFinite)
+            && pointer.x>=0 && pointer.y>=0 && pointer.x<output.width && pointer.y<output.height;
+    }
+    function prepareDesktopCassetteResume(row,output,pointer,pose) {
+        if (!admitDesktopMediaPickup(output,pointer)) return null;
+        const r=row.receipt;
+        if (r.kind!=="cassette" || !/^[0-9]+:[0-9]+:[0-9]+$/.test(r.identity)) return {blocked:true};
+        // Never create a second token for an already mounted or incoming
+        // copy. The one actual loose cassette owner must be available.
+        const owners=[physicalTapeA,tapeB.physicalCassette,px7Cassette.physicalTape,shelfTopPacket?.media]
+            .concat(px7MagazineTapes);
+        if (owners.some(token=>token?.folder===r.folder) || px7LooseTape.token
+                || px7LooseTape.desktopResumeHold || px7LooseTape.transferring || px7LooseTape.receiving
+                || px7Cassette.transferGrab || px7MagazineStage || px7MagazineAdmission
+                || bayCassetteAdmission || cassetteEjectPlan) return {blocked:true,notice:"PUT AWAY THE LOOSE OR SEATED CASSETTE FIRST"};
+        const folderIdentity=r.identity.split(":").slice(0,2).join(":");
+        const token=PhysicalCassette.issue(r.folder,row.size,folderIdentity,r.identity);
+        if (!token || token.width>output.width || token.height>output.height) return {blocked:true};
+        const at=Qt.point(Math.max(0,Math.min(output.width-token.width,pose.x)),
+            Math.max(0,Math.min(output.height-token.height,pose.y)));
+        const reserved=px7LooseTape.reserveDesktopResume(token,at,output);
+        if (!reserved) return {blocked:true,notice:"CASSETTE OWNER BUSY / SAVED PLACEMENT KEPT"};
+        // The store checks exact row, original pose, scale and the full
+        // folder fingerprint under lock. Only its confirmed receipt exposes
+        // the previously invisible reserved token to the normal loose lane.
+        return {media:token,finish:confirmed=>px7LooseTape.finishDesktopResume(reserved,confirmed)};
+    }
     MediaDeckDesktopMediaBridge { id: desktopMediaStore }
     MediaDeckDesktopMediaOwner {
         id: desktopMedia
         store:desktopMediaStore
-        workingMode:deck.mediaWorkingMode
+        workOnOutput: output=>deck.mediaWorkOn(output)
         looseTakes:ejectedTakeDisc.liveLoose
         looseTape:px7LooseTape.token
-        prepareResume:(row,output,pointer,pose)=>ejectedTakeDisc.prepareDesktopResume(row,output,pointer,pose)
+        looseSources:ejectedTakeDisc.windows.concat([ejectedOpticalDisc,px7LooseTape])
+        prepareResume:(row,output,pointer,pose)=>row.receipt.kind==="cassette"
+            ? deck.prepareDesktopCassetteResume(row,output,pointer,pose)
+            : ejectedTakeDisc.prepareDesktopResume(row,output,pointer,pose)
     }
     Scope {
         id: ejectedTakeDisc
@@ -5780,10 +5833,7 @@ PanelWindow {
             return disc?.kind === kind && (kind !== "take" || (disc.ref === ref && disc.identity === identity));
         }
         function prepareDesktopResume(row,output,pointer,pose) {
-            const chassis=deck.externalCordChassis;
-            if (output!==deck.screen || !deck.menuOpen || pointer.x<chassis.x
-                    || pointer.x>=chassis.x+chassis.width || pointer.y<chassis.y
-                    || pointer.y>=chassis.y+chassis.height) return null;
+            if (!deck.admitDesktopMediaPickup(output,pointer)) return null;
             const ref=row.receipt.uri, identity=row.receipt.identity, d=row.size;
             if (windows.length>=limit || d>output.width || d>output.height
                     || liveLoose.concat(deck.px7SeatedDiscs,
@@ -5798,8 +5848,9 @@ PanelWindow {
                 artwork:Qt.resolvedUrl("../assets/media/wav-apollo-disc.svg")});
             const position=Qt.point(Math.max(0,Math.min(output.width-d,pose.x)),
                 Math.max(0,Math.min(output.height-d,pose.y)));
-            return {finish:confirmed=>{
-                if (confirmed) surface.resumeDesktopTake(receipt,position,output);
+            const outputProof=Object.freeze({name:output.name,width:output.width,height:output.height});
+            return {media:receipt,finish:confirmed=>{
+                if (confirmed) surface.resumeDesktopTake(receipt,position,outputProof);
                 else clearWindow(surface);
             }};
         }
@@ -6003,17 +6054,20 @@ PanelWindow {
         interval: restoring ? 32 : 80
         property bool restoring: false
         property var targets: []
+        property var requestedOutput: null
         function surfaces() {
             // Oldest first so the newest disc at a pile mouth stays on top.
             return [ejectedOpticalDisc].concat(ejectedTakeDisc?.windows ?? [], [px7LooseTape]);
         }
-        function request() {
-            if (!restoring && deck.menuOpen && deck.screen
-                    && surfaces().some(surface => surface && surface.portableOrderEligible))
+        function request(output=deck.screen) {
+            if (!restoring && deck.mediaWorkOn(output)
+                    && surfaces().some(surface => surface && PortableWork.sameOutput(surface.screen,output) && surface.portableOrderEligible)) {
+                requestedOutput=output;
                 restart();
+            }
         }
         onTriggered: {
-            const all = surfaces().filter(surface => !!surface && surface.screen === deck.screen);
+            const all = surfaces().filter(surface => !!surface && PortableWork.sameOutput(surface.screen,requestedOutput));
             if ((restoring ? targets.concat(all) : all)
                     .some(surface => surface && surface.portableGrabActive)) {
                 // An existing pointer keeps its surface and implicit grab.
@@ -6027,7 +6081,7 @@ PanelWindow {
                 restoring = false;
                 return;
             }
-            if (!deck.menuOpen || !deck.screen) return;
+            if (!deck.mediaWorkOn(requestedOutput)) return;
             targets = all.filter(surface => surface.portableOrderEligible);
             if (!targets.length) return;
             restoring = true;
@@ -6035,12 +6089,24 @@ PanelWindow {
             start();
         }
     }
+    Connections {
+        target: deck.desktopMixerOwner
+        function onMenuOpenChanged() {
+            const mixer=deck.desktopMixerOwner;
+            if (mixer?.menuOpen) Qt.callLater(()=>{
+                if (mixer===deck.desktopMixerOwner && mixer.menuOpen && mixer.visible) {
+                    portableMediaOrder.request(mixer.screen);
+                    desktopMedia.reorder(mixer.screen);
+                }
+            });
+        }
+    }
     Component {
         id: px7LooseDiscSurface
         MediaDeckEjectedTakeDisc {
             id: portable
             output: deck.screen
-            workingMode:deck.mediaWorkingMode
+            workingMode:deck.mediaWorkOn(disc ? parkedOutput : output)
             desktopSaveEnabled:desktopMedia.canSave("take",portable,disc)
             onDesktopSaveRequested: exact=>desktopMedia.request("take",portable,exact)
             property bool opticalAutoEject: false
@@ -6084,7 +6150,7 @@ PanelWindow {
     }
     MediaDeckEjectedTakeDisc {
         id: ejectedOpticalDisc
-        workingMode:deck.mediaWorkingMode
+        workingMode:deck.mediaWorkOn(disc ? parkedOutput : output)
         objectName: "mediaDeckEjectedOpticalDisc"
         output: deck.screen
         desktopSaveEnabled:desktopMedia.canSave("take",ejectedOpticalDisc,disc)
@@ -7314,8 +7380,8 @@ PanelWindow {
         && recorderTapeLeft + px7Cassette.tapeWidth <= recorderTapeRightLimit + .25
         && px7Cassette.y + px7Cassette.height + 2 <= shadowOutputHeight - dragScreenTop
 
-    // A captured tape owns one physical identity. During any overlap the
-    // real PX-7 face paints in front of the projection, including its chamfer.
+    // A captured tape owns one physical identity. Loose media stays over
+    // the face; only an accepted mouth approach uses the underbody projection.
     function px7TapeScreenPoint(local) {
         const p = px7Cassette.mapToItem(contentItem,local.x,local.y);
         return Qt.point(p.x + margins.left,p.y + dragScreenTop);
@@ -7751,6 +7817,8 @@ PanelWindow {
     readonly property var px7MagazineTapes: (px7CassetteAtMouth ? [px7CassetteAtMouth] : []).concat(px7Magazine)
     property string px7MagazineSelectedId: ""
     property bool px7TapeRackView: false
+    // A settled orb is session state, not a child of the transient stack Loader.
+    property var px7OrbSession: Px7Orb.initialRestState()
     readonly property var px7MagazineSelection: px7MagazineTapes.find(tape => tape.id === px7MagazineSelectedId)
         ?? px7CassetteAtMouth ?? px7Magazine[0] ?? null
     readonly property var px7PlaylistSelection: menuOpen && recorderTakeBrowserOpen
@@ -8143,10 +8211,9 @@ PanelWindow {
         const onThisCase = recorderFullTapeRoom && px7LooseTape.parkedOutput === screen;
         px7LooseTape.acceptsSeat = !px7LooseTape.transferring && onThisCase
             && !!px7MagazineEntrance(object);
-        px7LooseTape.mountedProjection = onThisCase && (px7LooseTape.acceptsSeat || (local.y < 0
-            && local.y+local.height > -rightSidePanel.height
-            && local.x + recorderTapeLeft < rightSidePanelWidth
-            && local.x + recorderTapeLeft + local.width > 0));
+        // Keep loose media above every chassis until its exact feed approach.
+        // Only an accepted mouth seat moves into the underbody projection.
+        px7LooseTape.mountedProjection = px7LooseTape.acceptsSeat;
         px7Cassette.projectionAtMouth = px7LooseTape.acceptsSeat;
         px7Cassette.projection = px7LooseTape.acceptsSeat
             ? Qt.rect(0,px7Cassette.looseGap-px7Cassette.catchDepth,local.width,local.height) : local;
@@ -8181,7 +8248,7 @@ PanelWindow {
 
     MediaDeckLooseCassette {
         id: px7LooseTape
-        workingMode:deck.mediaWorkingMode
+        workingMode:deck.mediaWorkOn(token ? parkedOutput : output)
         output: deck.screen
         wheelRotationEnabled: true
         desktopSaveEnabled:!turned && desktopMedia.canSave("cassette",px7LooseTape,token)
@@ -8262,7 +8329,7 @@ PanelWindow {
 
     MediaDeckPx7MiniDisc {
         id:px7MiniDisc
-        workingMode:deck.mediaWorkingMode
+        workOnOutput: output=>deck.mediaWorkOn(output)
         objectName:"mediaDeckPx7MiniDisc"
         x:px7Cassette.x
         y:px7Cassette.y+3
@@ -9766,7 +9833,7 @@ PanelWindow {
         onReleased: finishRaisedRoll()
         onCanceled: {finishRaisedRoll();ejectEntry="";ejectReceipt=null;ejectBrowseReceipt=null;latchCanceled=true;}
         Accessible.name: "Back to the PX-7 reel"
-        Accessible.description: "Middle-click to move the glass lid; Menu key or Shift+F10 switches the media view."
+        Accessible.description: "Click closes and remembers this face. Middle-click or hold opens the media hatch; from MIC or Speaker, it explicitly returns to the previous media face. Menu key or Shift+F10 switches media."
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
                 if (!event.isAutoRepeat) lidOwner.rollCarrier();
@@ -9780,7 +9847,7 @@ PanelWindow {
             if (mouse.button===Qt.MiddleButton) {
                 if (!latchHandled && !latchCanceled && lidOwner.glassSettled) lidOwner.toggleLidFromCap();
             } else if (mouse.button===Qt.RightButton) {
-                if (!latchCanceled && lidOwner.orbSettingsMode) lidOwner.closeMenu();
+                if (!latchCanceled && lidOwner.orbSettingsMode) lidOwner.returnToOrbMediaFace();
                 else if (!latchCanceled && deck.px7TapeRackView) lidOwner.rollCarrier();
                 else if (!latchCanceled && ejectReceipt) lidOwner.ejectSeatedExact(ejectReceipt);
                 else if (!latchCanceled && ejectEntry) lidOwner.ejectFront(ejectEntry,ejectBrowseReceipt);
@@ -11727,13 +11794,8 @@ PanelWindow {
                 Behavior on lidAngle {
                     NumberAnimation { duration: 245; easing.type: Easing.OutCubic }
                 }
-                onLidRaisedChanged: if (lidRaised && orbPreviewEnabled) {
-                    const exposedFace=orbMediaFace;
-                    orbReturn.stop();
-                    orbRotation=Px7Orb.nearestFaceDetent(orbRotation,exposedFace);
-                    orbRestFace=exposedFace;
-                    orbTargetFace=exposedFace;
-                }
+                // Raising the glass does not choose a new face or roll. The
+                // completed physical detent already owns the exposed carrier.
                 onLidAngleChanged: {
                     takeAnnulus.requestPaint();
                     domeProfile.requestPaint();
@@ -11753,30 +11815,41 @@ PanelWindow {
                     && !domeTrackball.rolling ? recorderMediaGlobe.item?.microphoneMenuItem ?? null : null
                 readonly property var activeOutputMenu: orbOutputMode && !orbReturn.running
                     && !domeTrackball.rolling ? recorderMediaGlobe.item?.outputMenuItem ?? null : null
-                property var orbRotation: Px7Orb.identity()
+                property var orbRotation: deck.px7OrbSession.rotation.slice()
                 property var orbReturnFrom: Px7Orb.identity()
                 property var orbReturnTo: Px7Orb.identity()
                 readonly property bool orbShowing: orbPreviewEnabled && !lidRaised && glassSettled
                 readonly property bool orbInMotion: orbReturn.running || domeTrackball.rolling
-                property string orbTargetFace: "disc"
-                property string orbRestFace: "disc"
+                property string orbTargetFace: deck.px7OrbSession.face
+                property string orbRestFace: deck.px7OrbSession.face
                 property bool liftAfterOrbInput: false
                 readonly property bool orbMicMode: orbRestFace==="mic"
                 readonly property bool orbOutputMode: orbRestFace==="output"
                 readonly property bool orbSettingsMode: orbMicMode || orbOutputMode
-                readonly property string orbMediaFace: deck.px7TapeRackView ? "tape" : "disc"
+                readonly property string orbMediaFace: orbPreviewEnabled ? deck.px7OrbSession.mediaFace
+                    : deck.px7TapeRackView ? "tape" : "disc"
                 function targetOrbFace(face, keepRoll=false, exact=null) {
                     const livePose=orbDisplayedRotation;
                     orbReturn.stop();
                     orbTargetFace=face;
                     orbReturnFrom=livePose;
-                    orbReturnTo=exact ?? (keepRoll ? Px7Orb.nearestFaceDetent(livePose,face) : Px7Orb.faceHome(face));
+                    // Explicitly leaving a settings face returns to the exact
+                    // previous media pose, never to a fresh home orientation.
+                    const returnMedia=!keepRoll && orbSettingsMode && face===orbMediaFace;
+                    orbReturnTo=exact ?? (returnMedia ? deck.px7OrbSession.mediaRotation.slice()
+                        : keepRoll ? Px7Orb.nearestFaceDetent(livePose,face) : Px7Orb.faceHome(face));
                     orbReturn.restart();
+                }
+                function commitOrbPose() {
+                    orbRotation=orbReturnTo;
+                    orbRestFace=orbTargetFace;
+                    deck.px7OrbSession=Px7Orb.rememberRestState(deck.px7OrbSession,orbRestFace,orbRotation);
+                    deck.px7TapeRackView=deck.px7OrbSession.mediaFace==="tape";
                 }
                 readonly property bool orbInputReady: deck.recorderOrbInputRequested
                     && orbPreviewEnabled && slide >= 1 && glassSettled && !lidRaised
                     && !closeStackPending && !takeReel.presentationBusy && !carrierRoll.running
-                    && recorderTab.enabled && !orbReturn.running
+                    && recorderTab.enabled && !orbInMotion
                 onOrbInputReadyChanged: if (orbInputReady) Qt.callLater(takeMenu.acceptOrbInputRequest)
                 function acceptOrbInputRequest() {
                     if (!orbInputReady || !deck.recorderTakeBrowserOpen) return;
@@ -11791,7 +11864,7 @@ PanelWindow {
                 readonly property bool orbOutputReady: deck.recorderOrbOutputRequested
                     && orbPreviewEnabled && slide >= 1 && glassSettled && !lidRaised
                     && !closeStackPending && !takeReel.presentationBusy && !carrierRoll.running
-                    && !orbReturn.running
+                    && !orbInMotion
                 onOrbOutputReadyChanged: if (orbOutputReady) Qt.callLater(takeMenu.acceptOrbOutputRequest)
                 function acceptOrbOutputRequest() {
                     if (!orbOutputReady || !deck.recorderTakeBrowserOpen) return;
@@ -11806,13 +11879,13 @@ PanelWindow {
                     target: takeMenu; property: "orbReturnProgress"; from: 0; to: 1
                     duration: 220; easing.type: Easing.OutCubic
                     onFinished: {
-                        takeMenu.orbRotation=takeMenu.orbReturnTo;
-                        takeMenu.orbRestFace=takeMenu.orbTargetFace;
-                        if (!takeMenu.orbSettingsMode)
-                            deck.px7TapeRackView=takeMenu.orbRestFace==="tape";
+                        takeMenu.commitOrbPose();
                         if (takeMenu.liftAfterOrbInput) {
                             takeMenu.liftAfterOrbInput=false;
-                            takeMenu.toggleLidFromCap();
+                            if (!takeMenu.orbSettingsMode) {
+                                lensCoast.stop();
+                                takeMenu.lidRaised=true;
+                            }
                         }
                     }
                 }
@@ -11910,7 +11983,12 @@ PanelWindow {
                         if (Math.abs(takeMenu.lensVelocity) < .08) stop();
                     }
                 }
+                function returnToOrbMediaFace() {
+                    if (orbInMotion) return;
+                    targetOrbFace(orbMediaFace);
+                }
                 function toggleLidFromCap() {
+                    if (orbInMotion) return;
                     if (orbSettingsMode) {
                         liftAfterOrbInput=true;
                         targetOrbFace(orbMediaFace);
@@ -11920,11 +11998,9 @@ PanelWindow {
                     lidRaised=!lidRaised;
                 }
                 function closeMenu() {
-                    if (orbSettingsMode) {
-                        targetOrbFace(orbMediaFace);
-                        return;
-                    }
-                    if (closeStackPending || takeReel.presentationBusy) return;
+                    // A plain cap close remembers the settled face, including
+                    // MIC/Speaker. An explicit Back gesture is separate.
+                    if (orbInMotion || closeStackPending || takeReel.presentationBusy) return;
                     closeStackPending=true;
                     lensCoast.stop();
                     if (lidRaised || !glassSettled) {
@@ -16106,6 +16182,8 @@ PanelWindow {
         RecessedScreenPocket {
             id: contextTrayGlass
             objectName: "mediaDeckContextTrayScreen"
+            activeGlassPreview: deck.activeScreenGlassPreview && deck.contextTrayMenuOpen
+                && contextTrayMotion.ready
             parent: contextTrayChassis
             // Let the real molded chassis show through two extra pixels
             // on each horizontal side; leave the top/bottom geometry alone.
@@ -17252,6 +17330,7 @@ PanelWindow {
                 id: displaySection
                 housingPalette: deck.housingMaterial
                 objectName: "mediaDeckMainScreenPocket"
+                activeGlassPreview: deck.activeScreenGlassPreview
                 width: parent.width
                 height: Math.round(
                     deckSections.sectionHeightBudget
@@ -17679,12 +17758,13 @@ PanelWindow {
 
                 MediaCassetteFixedSurround {
                     id: cassetteSurround
-                    // Fit inside the original black crease, below both
-                    // moving doors and over only the exposed outer trench.
-                    x: -cassetteSection.leftInset + 2
-                    y: -cassetteSection.topInset + 2
-                    width: Math.max(0,cassetteSection.width - 4)
-                    height: Math.max(0,cassetteSection.height - 4)
+                    // Mask the complete recessed-screen footprint beneath
+                    // both moving doors. The cyan engraved lip remains one
+                    // pixel outside this footprint; the shared screen stays intact.
+                    x: -cassetteSection.leftInset
+                    y: -cassetteSection.topInset
+                    width: cassetteSection.width
+                    height: cassetteSection.height
                     leftCover: loadedMp3Cassette.item?.closedCoverReference ?? null
                     rightCover: tapeB.bay.closedCoverReference
                     plastic: deck.housingMaterial.base

@@ -38,7 +38,8 @@ function items(rows,output,width,height) {
 }
 
 function bodyRects(item) {
-    const w=item.w*parkedScale, h=item.h*parkedScale;
+    const scale=Number.isFinite(item.viewScale) ? item.viewScale : parkedScale;
+    const w=item.w*scale, h=item.h*scale;
     if (item.tape) {
         const rect=(x,y,a,b,subtract=false)=>({x:x*w,y:y*h,width:a*w,height:b*h,subtract});
         return [

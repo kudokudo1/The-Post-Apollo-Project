@@ -8,6 +8,7 @@ import QtQuick
 QtObject {
     id: clock
     property var pending: []
+    property var inFlight: []
     property Timer ticker: Timer {
         interval: 16
         repeat: true
@@ -20,13 +21,20 @@ QtObject {
     }
     function forget(owner) {
         pending=pending.filter(candidate=>candidate && candidate!==owner);
+        inFlight=inFlight.filter(candidate=>candidate && candidate!==owner);
         if (!pending.length) ticker.stop();
     }
     function step(now) {
         const batch=pending;
         pending=[];
-        for (const owner of batch)
-            if (owner && typeof owner.advanceBodyWave === "function" && owner.advanceBodyWave(now)) request(owner);
+        inFlight=batch;
+        for (const owner of batch) {
+            if (!owner || inFlight.indexOf(owner)<0 || typeof owner.advanceBodyWave !== "function") continue;
+            const again=owner.advanceBodyWave(now);
+            // A callback can retire itself or another owner during this batch.
+            if (again && inFlight.indexOf(owner)>=0) request(owner);
+        }
+        inFlight=[];
         if (!pending.length) ticker.stop();
     }
 }

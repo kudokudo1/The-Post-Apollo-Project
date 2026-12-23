@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 import "MediaDeckDesktopMediaGeometry.js" as Geometry
+import "MediaDeckPortableMediaPolicy.js" as PortableWork
 
 // A display-local projection of already restored explicit Save-to-Desktop
 // records. No filesystem, discovery, playback, seating, or write authority.
@@ -12,15 +13,48 @@ Scope {
     property var output: null
     property var records: []
     property bool workingMode:false
-    property var raisedIds: []
-    onWorkingModeChanged: if (!workingMode) { capture=null; raisedIds=[]; }
-    function raised(item) { return workingMode && raisedIds.includes(item.row.id); }
+    // A work placement is transient presentation of the exact saved row,
+    // never another copy, save record, media identity, or storage writer.
+    property var workPlacements: []
+    onWorkingModeChanged: if (!workingMode) closeWork()
+    function closeWork() {
+        // Do not replace either native layer's delegate model while one
+        // of them holds a pointer. Complete the grab, then lower all.
+        if (capture) capture=PortableWork.closeCapture(capture);
+        else workPlacements=[];
+    }
+    function placement(item) {
+        return workPlacements.find(entry=>PortableWork.sameMedia(entry.row,item?.row)) ?? null;
+    }
+    function raised(item) { return !!placement(item); }
+    function present(item) {
+        const work=placement(item);
+        return Object.assign({},item,{x:work?.pose.x ?? item.x,y:work?.pose.y ?? item.y,
+            viewScale:work ? 1 : Geometry.parkedScale});
+    }
+    function recordWork(item, pose) {
+        const full=Object.freeze({x:Math.max(0,Math.min(output.width-item.w,pose.x)),
+            y:Math.max(0,Math.min(output.height-item.h,pose.y))});
+        workPlacements=workPlacements.filter(entry=>entry.row.id!==item.row.id)
+            .concat([Object.freeze({row:item.row,pose:full})]);
+    }
+    property bool upperOrderPulse:false
+    function requestUpperOrder() {
+        if (capture || !workingMode || !workPlacements.length) return;
+        upperOrderPulse=true;
+        orderReset.restart();
+    }
+    Timer {
+        id:orderReset; interval:32
+        onTriggered: if (scene.capture) restart(); else scene.upperOrderPulse=false
+    }
     readonly property var readyItems: Geometry.items(records,output?.name ?? "",
         output?.width ?? 0,output?.height ?? 0)
-    signal dropRequested(var exactRow, point pointer, rect fullPose, rect desktopPose)
+    property bool ownerBusy:false
+    property var dropRequested:null // exact owner callback returns admission
     property var capture: null
     readonly property bool dragging: !!capture && capture.dragging
-    property real imageScale: dragging ? 1 : Geometry.parkedScale
+    property real imageScale: capture ? (dragging ? capture.dragScale : capture.startScale) : Geometry.parkedScale
     Behavior on imageScale { NumberAnimation { duration: 145; easing.type: Easing.OutCubic } }
 
     function sameOutput(c) {
@@ -38,40 +72,62 @@ Scope {
         return readyItems.some(item => sameRecord(item.row,c?.item.row));
     }
     function begin(rendered,p) {
-        if (capture || !output) return;
+        if (capture || !output || ownerBusy) return;
         // Repeater modelData can cross a QVariant bridge. Verify the complete
         // receipt/pose and keep the authoritative row from readyItems.
         const item=readyItems.find(candidate => sameRecord(candidate.row,rendered?.row));
         if (!item) return;
+        const shown=present(item);
         capture=Object.freeze({item,output,outputName:output.name,w:output.width,h:output.height,
-            origin:p,pointer:p,dragging:false,pick:Qt.point((p.x-item.x)/(item.w*Geometry.parkedScale),
-                (p.y-item.y)/(item.h*Geometry.parkedScale))});
+            origin:p,pointer:p,dragging:false,workAllowed:workingMode,scopeClosed:false,
+            startScale:shown.viewScale,dragScale:workingMode ? 1 : shown.viewScale,
+            pick:Qt.point((p.x-shown.x)/(item.w*shown.viewScale),(p.y-shown.y)/(item.h*shown.viewScale))});
     }
     function move(p) {
         const c=capture;
-        if (!sameOutput(c) || !hasRecord(c)) { capture=null; return; }
+        if (!sameOutput(c) || !hasRecord(c)) { discardCapture(c); return; }
         const distance=Math.hypot(p.x-c.origin.x,p.y-c.origin.y);
         if (c.dragging || distance>=Math.max(8,Qt.styleHints?.startDragDistance ?? 8))
             capture=Object.freeze(Object.assign({},c,{pointer:p,dragging:true}));
     }
+    function rejectWork(row) {
+        if (capture) {
+            capture=Object.freeze(Object.assign({},capture,{rejectedWork:(capture.rejectedWork ?? []).concat([row])}));
+            return;
+        }
+        const kept=workPlacements.filter(entry=>!PortableWork.sameMedia(entry.row,row));
+        if (kept.length!==workPlacements.length) workPlacements=kept;
+    }
+    function discardCapture(c) {
+        capture=null;
+        if (PortableWork.shouldDemote(c,workingMode)) workPlacements=[];
+        else for (const row of c?.rejectedWork ?? []) rejectWork(row);
+    }
     function finish(p, commitment) {
         if (commitment && capture) move(p);
         const c=capture;
-        capture=null;
         if (!commitment || !c?.dragging || !sameOutput(c) || !hasRecord(c)
-                || p.x<0 || p.y<0 || p.x>=c.w || p.y>=c.h) return;
+                || p.x<0 || p.y<0 || p.x>=c.w || p.y>=c.h) { discardCapture(c); return; }
         const b=Geometry.dragRect(c.item,p,c.pick,1);
         const parked=Geometry.dragRect(c.item,p,c.pick,Geometry.parkedScale);
-        dropRequested(c.item.row,p,Qt.rect(b.x,b.y,b.width,b.height),
-            Qt.rect(parked.x,parked.y,parked.width,parked.height));
-        // Change layers after release; keep the existing pointer capture intact.
-        if (workingMode && !raisedIds.includes(c.item.row.id))
-            raisedIds=raisedIds.concat([c.item.row.id]);
+        // This is the pre-existing explicit move/drop owner, not a mode
+        // change. The work/desktop layer state itself never writes storage.
+        const keepWork=workingMode && c.workAllowed && !c.scopeClosed;
+        const admitted=typeof dropRequested==="function" && dropRequested(c.item.row,p,Qt.rect(b.x,b.y,b.width,b.height),
+            Qt.rect(parked.x,parked.y,parked.width,parked.height),keepWork)!==false;
+        capture=null;
+        if (PortableWork.shouldDemote(c,workingMode)) workPlacements=[];
+        else if (admitted && keepWork && readyItems.some(item=>PortableWork.sameMedia(item.row,c.item.row))) {
+            recordWork(c.item,b);
+            requestUpperOrder();
+        }
+        for (const row of c.rejectedWork ?? []) rejectWork(row);
     }
-    onOutputChanged: { capture=null; raisedIds=[]; }
+    onOutputChanged: { capture=null; workPlacements=[]; upperOrderPulse=false; }
     onReadyItemsChanged: {
-        if (capture && !hasRecord(capture)) capture=null;
-        raisedIds=raisedIds.filter(id=>readyItems.some(item=>item.row.id===id));
+        if (capture && !hasRecord(capture)) discardCapture(capture);
+        const retained=workPlacements.filter(entry=>readyItems.some(item=>PortableWork.sameMedia(item.row,entry.row)));
+        if (retained.length!==workPlacements.length) workPlacements=retained;
     }
 
     component Carrier: Item {
@@ -117,13 +173,14 @@ Scope {
         id: parked
         required property bool upper
         readonly property var items: scene.readyItems.filter(item=>scene.raised(item)===upper)
+            .map(item=>scene.present(item))
         screen: scene.output
         visible: !!scene.output && items.length>0
         anchors { top:true; bottom:true; left:true; right:true }
         color:"transparent"
         focusable:false
         exclusionMode:ExclusionMode.Ignore
-        WlrLayershell.layer:upper ? WlrLayer.Overlay : WlrLayer.Bottom
+        WlrLayershell.layer:upper ? (scene.upperOrderPulse ? WlrLayer.Top : WlrLayer.Overlay) : WlrLayer.Bottom
         WlrLayershell.keyboardFocus:WlrKeyboardFocus.None
         mask:Region {id:parkedMask}
         Instantiator {
@@ -144,8 +201,8 @@ Scope {
                 id: parkedToken
                 required property var modelData
                 x:modelData.x; y:modelData.y
-                width:modelData.w*Geometry.parkedScale
-                height:modelData.h*Geometry.parkedScale
+                width:modelData.w*modelData.viewScale
+                height:modelData.h*modelData.viewScale
                 Carrier {
                     anchors.fill:parent
                     media:parkedToken.modelData

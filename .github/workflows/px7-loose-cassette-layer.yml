@@ -1,0 +1,71 @@
+name: PX-7 loose cassette face layering
+on:
+  pull_request:
+    paths:
+      - 'widgets/MediaDeckW.qml'
+      - 'widgets/MediaDeckLooseCassette.qml'
+      - 'widgets/MediaDeckPx7Cassette.qml'
+      - '.github/workflows/px7-loose-cassette-layer.yml'
+permissions:
+  contents: read
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise the actual projection policy against portable cassette poses
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const source = fs.readFileSync('widgets/MediaDeckW.qml', 'utf8');
+          const portable = fs.readFileSync('widgets/MediaDeckLooseCassette.qml', 'utf8');
+          const start = source.indexOf('    function projectPx7LooseTape() {');
+          const end = source.indexOf('    function finishPx7LooseTape(commit)', start);
+          assert(start >= 0 && end > start);
+          const invoke = new Function('ctx', 'with(ctx){' + source.slice(start,end)
+              + ';return projectPx7LooseTape();}');
+          assert.match(portable, /opacity: window\.mountedProjection \? 0 : 1/);
+          assert.match(portable, /WlrLayershell\.layer: !token \|\| portableGrabActive/);
+          function fixture(x,y,{ready=true,entrance=false,transferring=false}={}) {
+              const token = {id:'cassette:1',width:100,height:60};
+              return {
+                  px7LooseTape:{token,turned:false,pose:{x,y,width:100,height:60},
+                      parkedOutput:1,transferring},
+                  px7MagazineStage:null, shelfMediaPortOwner:null, bayCassettePreview:null,
+                  px7Cassette:{looseGap:10,catchDepth:42},
+                  projectHiFiLooseTape:()=>false,
+                  px7TapeScreenPoint:()=>({x:0,y:0}),
+                  Qt:{point:(x,y)=>({x,y}),rect:(x,y,width,height)=>({x,y,width,height})},
+                  recorderFullTapeRoom:ready, screen:1, px7MagazineEntrance:()=>entrance,
+                  rightSidePanel:{height:250}, recorderTapeLeft:24, rightSidePanelWidth:250
+              };
+          }
+          const samples = [
+              ['cross face far from slot',5,-150,{},false],
+              ['cross face off center',70,-50,{},false],
+              ['desktop outside',350,-50,{},false],
+              ['valid mouth approach',0,-5,{entrance:true},true],
+              ['native pull still transferring',0,-5,{entrance:true,transferring:true},false],
+              ['closed hardware',0,-5,{entrance:true,ready:false},false]
+          ];
+          for (const [label,x,y,options,expected] of samples) {
+              const ctx = fixture(x,y,options);
+              const exact = ctx.px7LooseTape.token;
+              invoke(ctx);
+              assert.equal(ctx.px7LooseTape.acceptsSeat,expected,label);
+              assert.equal(ctx.px7LooseTape.mountedProjection,expected,label);
+              assert.equal(ctx.px7Cassette.projectionAtMouth,expected,label);
+              assert.equal(ctx.px7Cassette.projectionActive,expected,label);
+              assert.equal(ctx.px7Cassette.projectedTape,expected ? exact : null,label);
+              assert.equal(ctx.px7LooseTape.token,exact,label);
+          }
+          // The other literal bay owner retains its own projection policy.
+          const other = fixture(0,-5);
+          other.projectHiFiLooseTape = () => { other.px7LooseTape.mountedProjection=true; return true; };
+          invoke(other);
+          assert.equal(other.px7LooseTape.mountedProjection,true);
+          console.log('PX7_LOOSE_FACE_LAYER_POLICY_PASS');
+          NODE

@@ -11,11 +11,11 @@ const row={state:"ready",id:"a",receipt:{kind:"take",identity:"test",uri:"file:/
     size:130,pose:{output:"DP-1",screenWidth:900,screenHeight:650,x:20,y:50}};
 const other={...row,id:"b",receipt:{...row.receipt,identity:"other",uri:"file:///other.wav"}};
 const output={name:"DP-1",width:900,height:650}, full={x:100,y:200};
-let forgotten, saved, finish;
+let forgotten, saved, finish, rejected;
 const context=vm.createContext({Saves:policy,startupDone:true,restoreTicket:0,pending:null,drop:null,
     rows:[row,other],displayRows:[row,other],lastNotice:"",readbackRetries:0,startRestore:{restart(){}},
     store:{forgetTake(r){forgotten=r;return 2;},saveTake(...a){saved=a;return 1;}},
-    prepareResume:null,Array});
+    prepareResume:null,rejectWork:r=>{rejected=r;},durableMedia:new WeakMap(),scheduleAutoPark(){},Array});
 context.owner=context;
 vm.runInContext(cut("function handleDrop","function restore")+"\n"
     +cut("function onFinished","\n    }\n    Instantiator"),context);
@@ -38,6 +38,7 @@ assert.equal(forgotten,moved);
 assert.equal(finish,undefined,"not interactive until durable removal");
 context.onFinished(2,"forget",{state:"refused"});
 assert.equal(finish,false);
+assert.equal(rejected,moved);
 assert.equal(context.rows[0],moved);
 assert.equal(go(moved),true);
 context.onFinished(2,"forget",{state:"outcome-unknown"});

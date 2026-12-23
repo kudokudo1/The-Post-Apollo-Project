@@ -15,7 +15,7 @@ ShellRoot {
     property bool dispatchingFixture: false
     property var disabledGlows: []
     property string baselineGeometry: ""
-    MediaDeckW { id: deck; menuOpen: false }
+    MediaDeckW { id: deck; menuOpen: false; activeScreenGlassPreview: false }
     TestCase { id: keyInput; when: false }
     FontMetrics { id: resultsMeasure }
 

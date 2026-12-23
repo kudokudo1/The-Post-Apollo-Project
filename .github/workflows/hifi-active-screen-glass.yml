@@ -1,0 +1,106 @@
+name: Hi-Fi PX-0 and PX-3 active glass pilot
+on:
+  pull_request:
+    paths:
+      - "widgets/MediaDeckW.qml"
+      - "widgets/MediaDeckActiveScreenGlass.qml"
+      - "components/TextHashGlow.qml"
+      - "tests/fixtures/MediaDeckActiveGlassNative.qml"
+      - ".github/workflows/hifi-active-screen-glass.yml"
+permissions:
+  contents: read
+jobs:
+  native-glass-ab:
+    runs-on: ubuntu-latest
+    container: { image: "fedora:44" }
+    timeout-minutes: 10
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git
+      - uses: actions/checkout@v4
+      - name: Render actual PX-0 and PX-3 in the existing headless Wayland pattern
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-hifi-active-glass.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/bin" "$PWD/screen-glass-ab"
+          chmod 700 "$work/runtime"
+          printf '%s\n' '#!/bin/sh' 'exit 96' > "$work/bin/git"
+          chmod +x "$work/bin/git"
+          cp tests/fixtures/MediaDeckActiveGlassNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
+            WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
+            "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..40}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep 0.25
+          done
+          if [ -z "$socket" ]; then cat "$work/sway.log"; exit 1; fi
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" PATH="$work/bin:$PATH" \
+            HIFI_ACTIVE_GLASS_OUT="$PWD/screen-glass-ab" POST_APOLLO_HIFI_DECK_OWNED=0 \
+            QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= \
+            timeout 30s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          grep -q 'HIFI_ACTIVE_GLASS_PASS' "$work/log"
+          python3 - "$work/log" "$PWD/screen-glass-ab" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          from PIL import Image
+          log = Path(sys.argv[1]).read_text()
+          root = Path(sys.argv[2])
+          m = re.search(r"HIFI_ACTIVE_GLASS_RECTS ((?:\d+ +){19}\d+)", log)
+          assert m, log
+          data = list(map(int,m[1].split()))
+          def load_images(suffix):
+              values=[Image.open(root/(name+"-"+suffix+".png")).convert("RGB") for name in ("subdued","active","restored")]
+              assert values[0].size==values[1].size==values[2].size
+              return values
+          dark0, active0, restored0 = load_images("px0")
+          dark3, active3, restored3 = load_images("px3")
+          def region(rect, margin=0):
+              x,y,w,h=rect
+              return [(xx,yy) for yy in range(y+margin,y+h-margin) for xx in range(x+margin,x+w-margin)]
+          face,cassette,text,px3,px3text = [data[i:i+4] for i in (0,4,8,12,16)]
+          def changed(a,b,pixels):
+              return sum(sum(abs(x-y) for x,y in zip(a.getpixel(p),b.getpixel(p)))>=6 for p in pixels)
+          for name,rect,dark,active,restored in (("PX0",face,dark0,active0,restored0),("PX3",px3,dark3,active3,restored3)):
+              pixels=region(rect,min(12,rect[2]//6,rect[3]//6))
+              low=[p for p in pixels if max(dark.getpixel(p))<95]
+              assert len(low)>100, (name,"empty face")
+              lit=[p for p in low if active.getpixel(p)[1]-dark.getpixel(p)[1]>=4
+                      and active.getpixel(p)[2]-dark.getpixel(p)[2]>=6]
+              assert len(lit)>len(low)*.30, (name,"whole-face optical lift",len(lit),len(low))
+              assert sum(max(active.getpixel(p))<125 for p in low)>len(low)*.92, (name,"background washed out")
+              assert changed(dark,restored,pixels)<max(10,len(pixels)*.005), (name,"subdued fallback differs")
+              print("HIFI_ACTIVE_GLASS_FACE_PASS",name,len(lit),len(low))
+          whites=[p for p in region(text) if min(dark0.getpixel(p))>=185]
+          assert len(whites)>=10
+          assert sum(min(active0.getpixel(p))>=180 for p in whites)>.90*len(whites), "white ink lost contrast"
+          tray_ink=[p for p in region(px3text) if max(dark3.getpixel(p))>=150]
+          assert len(tray_ink)>=10
+          assert sum(max(active3.getpixel(p))>=140 for p in tray_ink)>.90*len(tray_ink), "PX3 signal ink lost contrast"
+          cassette_pixels=region(cassette,2)
+          assert changed(dark0,active0,cassette_pixels)<max(10,len(cassette_pixels)*.005), "cassette changed"
+          for label,dark,active in (("px0",dark0,active0),("px3",dark3,active3)):
+              preview=Image.new("RGB",(dark.width*2,dark.height))
+              preview.paste(dark,(0,0)); preview.paste(active,(dark.width,0))
+              preview.save(root/("side-by-side-"+label+".png"))
+          print("HIFI_ACTIVE_GLASS_AB_PASS",len(whites),len(tray_ink))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hifi-active-glass-ab
+          path: screen-glass-ab/*.png
+          if-no-files-found: ignore

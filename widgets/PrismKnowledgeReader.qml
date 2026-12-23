@@ -489,10 +489,20 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 6
                     clip: true
+                    Image {
+                        objectName: "searchFieldMicroscope"
+                        anchors.left: parent.left
+                        anchors.leftMargin: 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18; height: 18
+                        source: "../assets/icons/local-search-microscope.svg"
+                        fillMode: Image.PreserveAspectFit
+                    }
                     TextInput {
                         id: searchField
                         objectName: "prismKnowledgeSearchPrompt"
                         anchors.fill: parent
+                        anchors.leftMargin: 22
                         verticalAlignment: TextInput.AlignVCenter
                         color: Colors.magenta
                         font.family: "GohuFont 11 Nerd Font Mono"

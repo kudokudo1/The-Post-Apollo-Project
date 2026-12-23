@@ -935,10 +935,20 @@ Item {
             color: Colors.black
             border.color: searchInput.activeFocus ? Colors.magenta : Colors.cyan
             border.width: 1
+            Image {
+                objectName: "searchInputMicroscope"
+                anchors.left: parent.left
+                anchors.leftMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                width: 18; height: 18
+                source: "../../assets/icons/local-search-microscope.svg"
+                fillMode: Image.PreserveAspectFit
+            }
             TextInput {
                 id: searchInput
                 anchors.fill: parent
                 anchors.margins: 5
+                anchors.leftMargin: 26
                 verticalAlignment: TextInput.AlignVCenter
                 font.family: "GohuFont 11 Nerd Font Mono"
                 font.pixelSize: 12
@@ -1691,10 +1701,20 @@ Item {
                     width: Math.max(0,parent.width-92); height: parent.height
                     color: Colors.black
                     border.color: linkSearchInput.activeFocus ? Colors.magenta : Colors.cyan
+                    Image {
+                        objectName: "linkSearchInputMicroscope"
+                        anchors.left: parent.left
+                        anchors.leftMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18; height: 18
+                        source: "../../assets/icons/local-search-microscope.svg"
+                        fillMode: Image.PreserveAspectFit
+                    }
                     TextInput {
                         id: linkSearchInput
                         anchors.fill: parent
                         anchors.margins: 4
+                        anchors.leftMargin: 26
                         color: Colors.magenta
                         cursorVisible: activeFocus
                         cursorDelegate: Item { width: 0; height: 0; visible: false; opacity: 0 }

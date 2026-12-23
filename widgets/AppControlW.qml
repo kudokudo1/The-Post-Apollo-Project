@@ -16061,7 +16061,7 @@ AppControlPanel {
                 Repeater {
                     model: [
                         { label: "⌯🗁๋࣭⭑  BROWSE", value: appControlWindow.fileViewBrowse, accent: Colors.cyan },
-                        { label: "🔎︎  SEARCH", value: appControlWindow.fileViewSearch, accent: Colors.magenta }
+                        { label: "SEARCH", value: appControlWindow.fileViewSearch, accent: Colors.magenta }
                     ]
                     Rectangle {
                         required property var modelData
@@ -16074,8 +16074,20 @@ AppControlPanel {
                         border.width: 1
                         border.color: selected ? Colors.magenta : hovered ? Colors.orange : modelData.accent
 
+                        Image {
+                            objectName: "appControlLocalFileSearchMicroscope"
+                            anchors.right: localFileModeLabel.left
+                            anchors.rightMargin: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 18; height: 18
+                            source: "../assets/icons/local-search-microscope.svg"
+                            fillMode: Image.PreserveAspectFit
+                            visible: modelData.value === appControlWindow.fileViewSearch
+                        }
                         GohuText {
+                            id: localFileModeLabel
                             anchors.centerIn: parent
+                            anchors.horizontalCenterOffset: modelData.value === appControlWindow.fileViewSearch ? 11 : 0
                             text: modelData.label
                             font.pixelSize: 11
                             color: fileViewModeMouse.pressed ? Colors.black

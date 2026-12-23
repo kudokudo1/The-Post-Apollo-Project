@@ -1,0 +1,22 @@
+name: ApolloSong cord body motion
+on:
+  pull_request:
+    paths:
+      - 'components/ApolloSongCordMotionClock.qml'
+      - 'components/qmldir'
+      - 'widgets/ApolloSongCordBodyWave.js'
+      - 'widgets/MediaDeckApolloSongCord.qml'
+      - 'widgets/MediaDeckRubberLead.qml'
+      - 'tests/components/apollosong_body_wave.mjs'
+      - '.github/workflows/apollosong-body-wave.yml'
+permissions:
+  contents: read
+jobs:
+  paint-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise body-wave paint and shared batch clock
+        run: node tests/components/apollosong_body_wave.mjs

@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "MediaDeckElevationLighting.js" as Lighting
+import "ApolloSongCordBodyWave.js" as BodyWave
 
 Canvas {
     id: cable
@@ -33,6 +34,15 @@ Canvas {
     property var cordRoundJacket: null // Paint-only cross-section, for opted-in cords.
     onCordRoundJacketChanged: requestPaint()
     property real cordStrandWidth: 3
+    property var bodyWave: null
+    property real bodyWaveStock: 0
+    property var bodyWaveBounds: null
+    property var bodyWaveBarrel: null
+    property var baseSampleCache: null
+    onBodyWaveChanged: if (visible) requestPaint()
+    onBodyWaveStockChanged: if (bodyWave) requestPaint()
+    onBodyWaveBoundsChanged: if (bodyWave) requestPaint()
+    onBodyWaveBarrelChanged: if (bodyWave) requestPaint()
     // Optional seam-local cast from recessed hardware, not a cord fade.
     property bool castUnderShadow: false
     // 0 = ordinary contact; 1 = the explicitly higher work layer.
@@ -86,18 +96,28 @@ Canvas {
         // Carry the plug's rubber cross-section along the path normal,
         // including at the folds, rather than painting a screen-space gradient.
         const steps = Math.max(96, Math.min(720, Math.ceil((width + height) / 4)));
-        const samples = [];
-        let total = 0;
-        for (let n = 0; n <= steps; ++n) {
-            const p = route.pointAtPercent(n / steps);
-            if (samples.length) {
-                const prev = samples[samples.length - 1];
-                const distance = Math.hypot(p.x - prev.x, p.y - prev.y);
-                if (distance < 0.001) continue;
-                total += distance;
+        // Keep unchanged SVG sampling warm through wave-only paints. The
+        // exact authoritative route remains the existing Path; only its
+        // rendered sample centers can move, and all pigments follow them.
+        if (!baseSampleCache || baseSampleCache.run!==run || baseSampleCache.steps!==steps) {
+            const base = [];
+            let length = 0;
+            for (let n = 0; n <= steps; ++n) {
+                const p = route.pointAtPercent(n / steps);
+                if (base.length) {
+                    const prev = base[base.length - 1];
+                    const distance = Math.hypot(p.x - prev.x, p.y - prev.y);
+                    if (distance < 0.001) continue;
+                    length += distance;
+                }
+                base.push({x:p.x,y:p.y,distance:length});
             }
-            samples.push({ x: p.x, y: p.y, distance: total });
+            baseSampleCache={run,steps,base,total:length};
         }
+        const total=baseSampleCache.total;
+        const samples=cable.bodyWave ? BodyWave.deform(baseSampleCache.base,total,
+            cable.bodyWave,cable.bodyWaveStock,cable.bodyWaveBounds,cable.bodyWaveBarrel)
+            : baseSampleCache.base;
         const last = samples.length - 1;
         if (last < 1) return;
         for (let n = 0; n <= last; ++n) {

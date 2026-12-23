@@ -6,6 +6,7 @@ import "MediaDeckCordGeometry.js" as Cord
 import "MediaDeckElevationLighting.js" as Lighting
 import "MediaDeckCordOutputProjection.js" as OutputProjection
 import "MediaDeckCordNativeFrame.js" as NativeFrame
+import "ApolloSongCordBodyWave.js" as BodyWave
 
 // One owner per cable: both endpoints, their active capture, registry
 // custody, remembered real contact, parked pose, and common rendering.
@@ -174,6 +175,7 @@ PanelWindow {
     onPortPolicyChanged: Qt.callLater(reserveInitialSocket)
     onPolicyRowsChanged: Qt.callLater(reserveInitialSocket)
     Component.onDestruction: {
+        ApolloSongCordMotionClock.forget(lead);
         LayoutInventory.unregister(lead);
         portPolicy?.release(firstId);
         portPolicy?.release(secondId);
@@ -505,6 +507,32 @@ PanelWindow {
             ?? Cord.cutNativeWeld(welded, 13, atB) ?? Cord.cutNativeWeld(welded, 6, atB);
         return cut ? {isFirst: atA, local:cut.local, rest:cut.rest} : null;
     }
+    // Only complete same-output paint participates. A split/native frame
+    // remains the existing exact compositor witness; the wave never owns it.
+    readonly property bool bodyWaveEligible: cordsVisible && visible && !!selectorPaintRoute
+        && !desktopParked && !layoutRosterFrozen && !previewAcrossOutputs
+        && !overlayInsertionPreview && !a.nativeWeldMoving && !b.nativeWeldMoving
+    property var bodyWaveState: null
+    property var bodyWavePaint: null
+    function retireBodyWave() {
+        ApolloSongCordMotionClock.forget(lead);
+        bodyWaveState=null;
+        if (bodyWavePaint!==null) bodyWavePaint=null;
+    }
+    function queueBodyWave() {
+        if (bodyWaveEligible) ApolloSongCordMotionClock.request(lead);
+        else retireBodyWave();
+    }
+    onBodyWaveEligibleChanged: queueBodyWave()
+    onSelectorPaintRouteChanged: queueBodyWave()
+    function advanceBodyWave(now) {
+        if (!bodyWaveEligible) { retireBodyWave(); return false; }
+        const route=selectorPaintRoute;
+        const next=BodyWave.pose(Cord.routeEndpoint(route,false),Cord.routeEndpoint(route,true));
+        bodyWaveState=BodyWave.advance(bodyWaveState,next,now);
+        if (bodyWavePaint!==bodyWaveState.paint) bodyWavePaint=bodyWaveState.paint;
+        return !!bodyWavePaint;
+    }
     MediaDeckRubberLead {
         objectName: lead.ropeName
         cordRubberEdge: lead.rubberEdge
@@ -515,9 +543,13 @@ PanelWindow {
         cordsVisible: lead.cordsVisible
         z: -1
         readonly property var rope: lead.nativeWeld?.rest ?? lead.selectorPaintRoute
-        readonly property var crop: Cord.bounds(rope, 9)
+        readonly property var crop: Cord.bounds(rope, lead.bodyWaveEligible ? 24 : 9)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(rope,x,y)
+        bodyWave: lead.bodyWaveEligible ? lead.bodyWavePaint : null
+        bodyWaveStock: lead.shownLeadLength
+        bodyWaveBounds: ({left:-x,top:-y,right:lead.outputWidth-x,bottom:lead.outputHeight-y})
+        bodyWaveBarrel: modeSwitch.mount ? ({x:modeSwitch.mount.x-x,y:modeSwitch.mount.y-y}) : null
         startScale: lead.presentedFrame?.first.scale ?? lead.scaleFactor; endScale: startScale
         heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
         startGrip: a.paintHead ? a.presentedHeadFrame : null

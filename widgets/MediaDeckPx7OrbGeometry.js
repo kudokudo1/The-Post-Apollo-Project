@@ -40,10 +40,35 @@ function settle(start, progress) {
     return normalize([Math.cos((1-p)*angle),q[1]*ratio,q[2]*ratio,q[3]*ratio]);
 }
 
-// One undivided 3-D pose. The mounted preview traverses a half-turn
-// in roughly one glass diameter so a held drag reaches both faces.
+// Original radial roll primitive, retained for callers using deltas.
 function rollMedia(q,dx,dy,radius) {
     return drag(q,dx*1.75,dy*1.75,radius);
+}
+
+// One undivided 3-D pose, with a continuously varying screen-space
+// gesture. An outer, tangential sweep turns the current face in place;
+// a pull across or towards the centre tips the globe. No mode latch:
+// the same held gesture can move between both actions.
+function smoothGesture(lo,hi,value) {
+    const t=Math.max(0,Math.min(1,(value-lo)/(hi-lo)));
+    return t*t*(3-2*t);
+}
+function gestureMedia(q,x0,y0,x1,y1,radius) {
+    if (![x0,y0,x1,y1,radius].every(Number.isFinite) || radius<=0)
+        return q;
+    const dx=x1-x0,dy=y1-y0,distance=Math.hypot(dx,dy);
+    if (!distance) return q;
+    const r0=Math.hypot(x0,y0),r1=Math.hypot(x1,y1);
+    const mx=(x0+x1)/2,my=(y0+y1)/2,mid=Math.hypot(mx,my);
+    const tangent=mid>0 ? Math.abs(mx*dy-my*dx)/(mid*distance) : 0;
+    // Radius and motion direction are independent evidence. A straight
+    // chord near the rim should still roll unless it follows the rim.
+    const spin=smoothGesture(.48,.78,Math.min(r0,r1)/radius)
+        *smoothGesture(.75,.98,tangent);
+    const lean=1-.99*spin;
+    const sweep=Math.atan2(x0*y1-y0*x1,x0*x1+y0*y1);
+    const rolled=rollMedia(q,dx*lean,dy*lean,radius);
+    return spin>0 ? normalize(multiply(axis(0,0,1,1.03*sweep*spin),rolled)) : rolled;
 }
 
 function reverseHome() { return axis(1,0,0,Math.PI); }

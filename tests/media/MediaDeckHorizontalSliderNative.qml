@@ -26,6 +26,7 @@ ShellRoot {
         property int navigationZone: 1
         property string transportMode: "mpd"
         property string catalogSource: "local-mpd"
+        readonly property bool libraryFavoritesView: catalogSource === "library-favorites"
         property var highlightedItem: browseItems[browseIndex]
         property var tuningGroups: [0,1]
         property int tuningGroup: 0
@@ -167,19 +168,31 @@ ShellRoot {
         if (!verify(art && art.status === Image.Ready && edge && edge.visible && edge.status === Image.Ready
                     && edge.x === art.x && edge.y === art.y && edge.width === art.width && edge.height === art.height
                     && !key.showLabel
-                    && String(art.source).endsWith("/remote-search-telescope.svg")
+                    && String(art.source).endsWith("/local-search-microscope.svg")
+                    && String(edge.source).endsWith("/hifi-local-search-lens-edge.svg")
                     && art.width === 23 && art.height === 23
                     && Math.abs(art.x + art.width/2 - art.parent.width/2) <= 0.5
                     && Math.abs(art.y + art.height/2 - art.parent.height/2) <= 0.5,
-                    "enlarged square artwork stays centered inside the molded telescope key")) return false;
+                    "enlarged square artwork stays centered inside the molded microscope key")) return false;
         if (!verify(native.activate(key, false) && searches === previous + 1,
-                    "clicking the telescope submits exactly one search")) return false;
+                    "clicking the microscope submits exactly one search")) return false;
+        browserDeck.catalogSource = "radio-browser";
+        if (!verify(key.available && String(art.source).endsWith("/remote-search-telescope.svg")
+                    && String(edge.source).endsWith("/hifi-search-lens-edge.svg")
+                    && native.activate(key, false) && searches === previous + 2,
+                    "remote search uses telescope and submits exactly once")) return false;
+        browserDeck.catalogSource = "library-favorites";
+        native.activate(key, false);
+        if (!verify(!key.available && !edge.visible
+                    && String(art.source).endsWith("/local-search-microscope-inset.svg")
+                    && searches === previous + 2,
+                    "unavailable local search remains a microscope and cannot submit")) return false;
         browserDeck.catalogSource = "favorites";
         native.activate(key, false);
         if (!verify(!key.available && !edge.visible && art.opacity === 1 && art.status === Image.Ready
                     && String(art.source).endsWith("/remote-search-telescope-inset.svg")
                     && Qt.colorEqual(key.idleFillColor, Qt.darker(browser.plasticMaterial.base, 1.24))
-                    && searches === previous + 1,
+                    && searches === previous + 2,
                     "unavailable search cannot submit")) return false;
         browserDeck.catalogSource = "local-mpd";
         searches = previous;

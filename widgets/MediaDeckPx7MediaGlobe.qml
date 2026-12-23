@@ -35,6 +35,9 @@ Item {
     property Component outputMenu: null
     property bool outputMounted: false
     readonly property alias outputMenuItem: outputMenuLoader.item
+    // The chassis hub owns press timing; only this viewing-axis plunger travels.
+    property real capPressPhase: 0
+    readonly property real capFaceDepth: .833-.17*Math.max(-.10,Math.min(1,capPressPhase))
     property color capInk: "#8ea8bb"
     readonly property var front: Orb.shelfCamera(orientation,1,apertureRadius,.265)
     readonly property var stackLayers: {
@@ -310,23 +313,37 @@ Item {
             Connections {
                 target: globe
                 function onFixedCapPhaseChanged() { fixedCap.requestPaint(); }
+                function onCapFaceDepthChanged() { fixedCap.requestPaint(); }
             }
             onPaint: {
                 const c=getContext("2d"),r=globe.apertureRadius;
                 if (!start(c,r)) return;
-                const faces=[];
-                ringMesh(faces,1,circle(r*.222,36),[
+                const neutral=Orb.identity(), camera=Orb.viewFrame(neutral,r);
+                const project=(x,y,depth)=>Orb.viewVertex(camera,x,y,depth*r);
+                const rim=project(r*.236,0,.695).x;
+                const well=c.createRadialGradient(0,0,rim*.62,0,0,rim);
+                well.addColorStop(0,Colors.dark);
+                well.addColorStop(.77,Colors.dark);
+                well.addColorStop(.93,"#412e4f");
+                well.addColorStop(1,Colors.dark);
+                c.beginPath();c.arc(0,0,rim,0,Math.PI*2);c.fillStyle=well;c.fill();
+
+                // The collar stays put; the inner bevel and screws descend
+                // together. As the plunger sinks, more of the recess shows.
+                const faces=[], travel=.833-globe.capFaceDepth;
+                ringMesh(faces,1,circle(r*.217,36),[
                     [.85,.689],[1,.703],[.995,.738],[.944,.764],[.836,.794],[.67,.812],
                     [.43,.826],[0,.833]
-                ],[[.15,.12,.20],[.46,.43,.53],[.24,.20,.31],
-                    [.43,.40,.51],[.57,.55,.67],[.47,.44,.56],[.34,.31,.43]],0,Orb.identity());
+                ].map(([width,depth])=>[width,depth-travel]),
+                    [[.15,.12,.20],[.46,.43,.53],[.24,.20,.31],
+                    [.43,.40,.51],[.57,.55,.67],[.47,.44,.56],[.34,.31,.43]],0,neutral);
                 draw(c,faces);
-                // These face details travel around the viewing axis, not
-                // through the globe. The fixed center never leaves the hit.
+                const screwDepth=globe.capFaceDepth-.047;
+                const screwRadius=Math.max(.7,project(r*.013,0,screwDepth).x);
                 for(let i=0;i<3;i++) {
                     const a=globe.fixedCapPhase+i*Math.PI*2/3-Math.PI/2;
-                    const x=Math.cos(a)*r*.155,y=Math.sin(a)*r*.155;
-                    c.beginPath();c.arc(x,y,Math.max(.7,r*.013),0,Math.PI*2);
+                    const p=project(Math.cos(a)*r*.150,Math.sin(a)*r*.150,screwDepth);
+                    c.beginPath();c.arc(p.x,p.y,screwRadius,0,Math.PI*2);
                     c.fillStyle="#21192b";c.fill();
                     c.strokeStyle=Qt.alpha(globe.capInk,.45);c.lineWidth=.55;c.stroke();
                 }

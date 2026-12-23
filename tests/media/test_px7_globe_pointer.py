@@ -18,6 +18,11 @@ b=source.index("                // Opening the lid",a)
 handler=source[a:b]
 target=source[source.index("                function targetOrbFace("):source.index("                readonly property bool orbInputReady:")]
 settle=source[source.index("                NumberAnimation {\n                    id: orbReturn"):source.index("                property var surfacePose: DomeTrackball.home()")]
+cap_owner=source[source.index("    component RecorderLidCapPointer:"):source.index("    component DeckSidePanelFace:")]
+cap_mount=source[source.index("                RecorderLidCapPointer {\n                    id: menuHub"):source.index("                RecorderLidCapPointer {\n                    id: mirrorLatch")]
+cap_phase=source[source.index("            property real hubFaceOffset:"):source.index("            onHubFaceOffsetChanged:")]
+cap_globe=re.search(r"capPressPhase: (.+)",source).group(1)
+voice="--voice" in sys.argv
 binding=re.search(r"readonly property bool recorderOrbFeature: (.+)",source).group(1)
 assert 'Quickshell.env("POST_APOLLO_PX7_ORB_PREVIEW")' in binding
 binding=binding.replace('Quickshell.env("POST_APOLLO_PX7_ORB_PREVIEW")','witness.previewValue')
@@ -30,7 +35,11 @@ import "file://REPO/widgets" as Deck
 import "file://REPO/widgets/MediaDeckPx7OrbGeometry.js" as Px7Orb
 import "file://REPO/components/Px7DomeTrackball.js" as DomeTrackball
 Rectangle { id: witness; color:"#100b13"; width:540; height:330
+    CAP_OWNER
     property alias pose: takeMenu.orbRotation
+    readonly property real capDepth: sphere.capFaceDepth
+    readonly property real hubPhase: reelHubFeedback.hubTravelPhase
+    readonly property bool hubHeld: menuHub.pressed
     readonly property bool visibleSphere: sphere.visible
     readonly property real discDepth: sphere.front.depth
     readonly property real tapeDepth: sphere.reverse.depth
@@ -45,12 +54,19 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
     property int legacyRollSteps: 0
     QtObject {
         id:deck
+        readonly property Item contentItem:witness
         property bool px7TapeRackView:false
         property bool px7TopEmpty:true
         property var px7TopSeat:null
     }
-    QtObject {
+    Item {
         id:takeMenu
+        width:289
+        readonly property bool orbInMotion:false
+        readonly property bool insideGlassFacesViewer:false
+        readonly property point surfaceProjection: Qt.point(0,0)
+        readonly property real carrierProjection:1
+        function closeMenu(){}
         property bool orbPreviewEnabled:witness.orbEnabled
         property string orbRestFace:"disc"
         property bool orbMicMode:orbRestFace==="mic"
@@ -78,7 +94,16 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
     SETTLE
     QtObject { id:sideRecorderCapture; property bool busy:false; property bool recording:false
         property bool capturedVoiceOGraphBlank:false }
-    QtObject { id:takeReel; property real wellRadius:116 }
+    QtObject { id:takeReel; property real wellRadius:116; property bool presentationBusy:false
+        HUB_OFFSET
+    }
+    QtObject { id:reelHubLight; property bool available:true }
+    Item {
+        id:reelHubFeedback
+        width:289
+        readonly property bool hubDown:menuHub.pressed
+        HUB_PHASE
+    }
     Item {
         id:hingedCover
         anchors.centerIn:parent
@@ -89,7 +114,8 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
             visible: takeMenu.orbShowing
             cassetteTargetReady: deck.px7TapeRackView
             apertureRadius:takeReel.wellRadius;orientation:takeMenu.orbDisplayedRotation
-            disc: ({diameter:147,artwork:"file://REPO/assets/media/wav-apollo-disc.svg"})
+            capPressPhase: CAP_GLOBE
+            disc: ({diameter: TOP_DIAMETER,artwork:"file://REPO/assets/media/TOP_ART"})
             backingDiscs: [
                 {diameter:189,artwork:"file://REPO/assets/media/data-cdr-blank.svg"},
                 {diameter:147,artwork:"file://REPO/assets/media/wav-apollo-disc.svg"}
@@ -105,8 +131,13 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
         Item { id:prepareLibraryCassette; visible:false }
         QtObject { id:domeGestures; function radial(at) {return Math.hypot(at.x-144.5,at.y-144.5)} }
         HANDLER
+        CAP_MOUNT
     }
-}""".replace("REPO",str(repo)).replace("HANDLER",handler).replace("TARGET",target).replace("SETTLE",settle).replace("PRODUCTION_BINDING",binding).replace("PREVIEW_VALUE",json.dumps("0" if legacy else "")))
+}""".replace("REPO",str(repo))
+    .replace("CAP_OWNER",cap_owner).replace("CAP_MOUNT",cap_mount).replace("CAP_GLOBE",cap_globe)
+    .replace("HUB_OFFSET",source[source.index("            function reelHubFaceOffset("):source.index("            function clipReelHubWell(")])
+    .replace("HUB_PHASE",cap_phase).replace("TOP_DIAMETER","214" if voice else "147")
+    .replace("TOP_ART","voice-o-graph-blank.svg" if voice else "wav-apollo-disc.svg").replace("HANDLER",handler).replace("TARGET",target).replace("SETTLE",settle).replace("PRODUCTION_BINDING",binding).replace("PREVIEW_VALUE",json.dumps("0" if legacy else "")))
 v=QQuickView()
 v.setSource(QUrl.fromLocalFile(str(f)))
 assert not v.errors(),v.errors()
@@ -127,6 +158,27 @@ if legacy:
     assert root.property("discDepth")==1
     print("Explicit 0 preserves the old reel pointer path.")
     sys.exit(0)
+center=QPoint(270,165)
+restframe=v.grabWindow()
+rest=root.property("capDepth")
+QTest.mousePress(v,Qt.LeftButton,Qt.NoModifier,center)
+assert root.property("hubHeld")
+QTest.qWait(35)
+assert rest-.17 < root.property("capDepth") < rest
+QTest.qWait(110)
+assert abs(root.property("capDepth")-(rest-.17))<.002
+pressed=v.grabWindow()
+assert restframe.pixelColor(298,165)!=pressed.pixelColor(298,165)
+assert restframe.pixelColor(325,150)==pressed.pixelColor(325,150)
+QTest.mouseRelease(v,Qt.LeftButton,Qt.NoModifier,center)
+assert not root.property("hubHeld")
+QTest.qWait(230)
+assert abs(root.property("capDepth")-rest)<.002
+assert v.grabWindow().pixelColor(298,165)==restframe.pixelColor(298,165)
+# A corner of the square hit bounds is not part of the round cap.
+QTest.mousePress(v,Qt.LeftButton,Qt.NoModifier,QPoint(233,128))
+assert not root.property("hubHeld")
+QTest.mouseRelease(v,Qt.LeftButton,Qt.NoModifier,QPoint(233,128))
 # The globe paints front at rest and begins the next drag without
 # rewriting an already upside-down pose.
 assert root.property("visibleSphere")
@@ -152,7 +204,7 @@ normal_center=root.tapeHitY()
 assert 120 < normal_center < 162 and abs(normal_center-flip_center)>35,(normal_center,flip_center)
 root.setProperty("pose",rolled)
 # Click an actual tape-list hit: the higher-z trackball must pass through.
-QTest.mouseClick(v,Qt.LeftButton,Qt.NoModifier,QPoint(260,187))
+QTest.mouseClick(v,Qt.LeftButton,Qt.NoModifier,QPoint(222,187))
 assert root.property("clicks")==1,root.property("clicks")
 # This point is inside the old rejected center lane and outside the list.
 QTest.mousePress(v,Qt.LeftButton,Qt.NoModifier,QPoint(213,110))

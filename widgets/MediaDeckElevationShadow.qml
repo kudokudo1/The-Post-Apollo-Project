@@ -12,12 +12,16 @@ Canvas {
     property string occludedEdge: ""
     property bool receivesDeckShade: false
     property bool occlusionOnly: false
+    property bool cornerSpill: false
+    property point cornerOrigin: Qt.point(0, 0)
     readonly property var profile: Light.profile(elevation, gap, receivesDeckShade)
     onInkChanged: requestPaint()
     onBodyChanged: requestPaint()
     onProfileChanged: requestPaint()
     onOccludedEdgeChanged: requestPaint()
     onOcclusionOnlyChanged: requestPaint()
+    onCornerSpillChanged: requestPaint()
+    onCornerOriginChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
     onAvailableChanged: if (available) requestPaint()
@@ -27,6 +31,31 @@ Canvas {
         if (body.width < 2 || body.height < 2) return;
         if (occlusionOnly) {
             if (!occludedEdge || profile.contact <= 0) return;
+            if (cornerSpill) {
+                // A soft field from the actual bottom corner, not a full top stripe.
+                const radius = Math.min(19, profile.contactReach + Math.max(0, gap));
+                const cx = cornerOrigin.x, cy = cornerOrigin.y;
+                const cut = Math.min(10, body.width / 2, body.height / 2);
+                const right = body.x + body.width;
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(body.x + cut, body.y);
+                ctx.lineTo(right - cut, body.y);
+                ctx.lineTo(right, body.y + cut);
+                ctx.lineTo(right, body.y + body.height);
+                ctx.lineTo(body.x, body.y + body.height);
+                ctx.lineTo(body.x, body.y + cut);
+                ctx.closePath();
+                ctx.clip();
+                const shade = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+                shade.addColorStop(0, Qt.alpha(ink, profile.contact * .56));
+                shade.addColorStop(.55, Qt.alpha(ink, profile.contact * .30));
+                shade.addColorStop(1, Qt.alpha(ink, 0));
+                ctx.fillStyle = shade;
+                ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+                ctx.restore();
+                return;
+            }
             const side = occludedEdge !== "top";
             const reach = Math.min(profile.contactReach, side ? body.width : body.height);
             if (reach <= 0) return;

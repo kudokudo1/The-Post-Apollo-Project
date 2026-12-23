@@ -1,3 +1,4 @@
 module qs.services.sounds
 
 singleton SoundLibraryService 1.0 SoundLibraryService.qml
+singleton SemanticSoundService 1.0 SemanticSoundService.qml

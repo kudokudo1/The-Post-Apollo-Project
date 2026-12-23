@@ -101,8 +101,9 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
         # only horizontal STEP. Forest opts into INDEX, so both STEP flags
         # remain false and the original 38/26 ruler margins are retained.
         self.assertIn("readonly property bool externalStepReadout: horizontalStep || (stepMode && compactVerticalStep)", slider)
-        self.assertIn("topMargin: slider.externalStepReadout ? 8 : 38", scale)
-        self.assertIn("bottomMargin: slider.externalStepReadout ? 8 : 26", scale)
+        self.assertIn("property real compactVerticalRailInset: 8", slider)
+        self.assertIn("topMargin: slider.externalStepReadout ? slider.compactVerticalRailInset : 38", scale)
+        self.assertIn("bottomMargin: slider.externalStepReadout ? slider.compactVerticalRailInset : 26", scale)
         # Responsive hardware is opt-in (#2944). The model-form INDEX
         # consumer retains the original thumb geometry and travel.
         self.assertNotIn("responsiveHardware: true", rail)
@@ -110,8 +111,9 @@ class ForestModelFormEquipmentTests(unittest.TestCase):
         self.assertIn(
             "readonly property real hardwareThumbWidth: responsiveHardware ? Math.min(28, Math.max(10, Math.round(width*0.78))) : 28",
             slider)
+        self.assertIn("property real responsiveThumbMinLength: 22", slider)
         self.assertIn(
-            "readonly property real hardwareThumbLength: responsiveHardware ? Math.min(52, Math.max(22, Math.round(height*0.105))) : 52",
+            "readonly property real hardwareThumbLength: responsiveHardware ? Math.min(52, Math.max(responsiveThumbMinLength, Math.round(height*0.105))) : 52",
             slider)
         self.assertIn("width: slider.hardwareThumbWidth", slider)
         self.assertIn("height: slider.hardwareThumbLength", slider)

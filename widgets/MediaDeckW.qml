@@ -7314,8 +7314,8 @@ PanelWindow {
         && recorderTapeLeft + px7Cassette.tapeWidth <= recorderTapeRightLimit + .25
         && px7Cassette.y + px7Cassette.height + 2 <= shadowOutputHeight - dragScreenTop
 
-    // A captured tape owns one physical identity. During any overlap the
-    // real PX-7 face paints in front of the projection, including its chamfer.
+    // A captured tape owns one physical identity. Loose media stays over
+    // the face; only an accepted mouth approach uses the underbody projection.
     function px7TapeScreenPoint(local) {
         const p = px7Cassette.mapToItem(contentItem,local.x,local.y);
         return Qt.point(p.x + margins.left,p.y + dragScreenTop);
@@ -8143,10 +8143,9 @@ PanelWindow {
         const onThisCase = recorderFullTapeRoom && px7LooseTape.parkedOutput === screen;
         px7LooseTape.acceptsSeat = !px7LooseTape.transferring && onThisCase
             && !!px7MagazineEntrance(object);
-        px7LooseTape.mountedProjection = onThisCase && (px7LooseTape.acceptsSeat || (local.y < 0
-            && local.y+local.height > -rightSidePanel.height
-            && local.x + recorderTapeLeft < rightSidePanelWidth
-            && local.x + recorderTapeLeft + local.width > 0));
+        // Keep loose media above every chassis until its exact feed approach.
+        // Only an accepted mouth seat moves into the underbody projection.
+        px7LooseTape.mountedProjection = px7LooseTape.acceptsSeat;
         px7Cassette.projectionAtMouth = px7LooseTape.acceptsSeat;
         px7Cassette.projection = px7LooseTape.acceptsSeat
             ? Qt.rect(0,px7Cassette.looseGap-px7Cassette.catchDepth,local.width,local.height) : local;

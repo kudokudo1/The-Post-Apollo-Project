@@ -15,7 +15,7 @@ let forgotten, saved, finish, rejected;
 const context=vm.createContext({Saves:policy,startupDone:true,restoreTicket:0,pending:null,drop:null,
     rows:[row,other],displayRows:[row,other],lastNotice:"",readbackRetries:0,startRestore:{restart(){}},
     store:{forgetTake(r){forgotten=r;return 2;},saveTake(...a){saved=a;return 1;}},
-    prepareResume:null,rejectWork:r=>{rejected=r;},Array});
+    prepareResume:null,rejectWork:r=>{rejected=r;},durableMedia:new WeakMap(),scheduleAutoPark(){},Array});
 context.owner=context;
 vm.runInContext(cut("function handleDrop","function restore")+"\n"
     +cut("function onFinished","\n    }\n    Instantiator"),context);

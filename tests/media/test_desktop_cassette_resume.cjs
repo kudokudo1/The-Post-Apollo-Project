@@ -46,7 +46,7 @@ let requested, settled, rejected, saved;
 const c=vm.createContext({Saves:saves,startupDone:true,restoreTicket:0,pending:null,drop:null,rows:[row],displayRows:[row],
     lastNotice:"",readbackRetries:0,startRestore:{restart(){}},rejectWork:r=>{rejected=r;},
     store:{forgetCassette(r){requested=r;return 1;},saveCassette(...a){saved=a;return 2;}},
-    prepareResume:()=>({finish:x=>{settled=x;}}),Array});
+    prepareResume:()=>({finish:x=>{settled=x;}}),durableMedia:new WeakMap(),scheduleAutoPark(){},Array});
 c.owner=c;
 vm.runInContext(cut(owner,"function handleDrop","function restore")+cut(owner,"function onFinished","\n    }\n    Instantiator"),c);
 assert.equal(c.handleDrop(row,output,pointer,pose,pose,false),true,"inactive explicit desktop move");

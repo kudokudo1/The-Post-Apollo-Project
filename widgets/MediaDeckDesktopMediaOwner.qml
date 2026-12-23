@@ -25,6 +25,17 @@ Scope {
     }
     property var looseTakes: []
     property var looseTape: null
+    property var looseSources: []
+    // The previous durable placement belongs to the *same* resumed immutable
+    // media object, not a matching filename or a newly issued copy. Weak keys
+    // release custody bookkeeping when an object is explicitly discarded.
+    property var durableMedia: new WeakMap()
+    property bool autoScanQueued:false
+    onLooseSourcesChanged: scheduleAutoPark()
+    onStartupDoneChanged: if (startupDone) scheduleAutoPark()
+    onRestoreTicketChanged: if (!restoreTicket) scheduleAutoPark()
+    onPendingChanged: if (!pending) scheduleAutoPark()
+    onDropChanged: if (!drop) scheduleAutoPark()
     property var rows: []
     readonly property var readyRows: rows.filter(row=>row.state==="ready")
     readonly property var displayRows: readyRows.filter(row=>!matchesLoose(row))
@@ -43,6 +54,43 @@ Scope {
             ? looseTakes.some(disc=>disc.kind==="take" && disc.identity===row.receipt.identity && disc.ref===row.receipt.uri)
             : looseTape?.desktopFolderIdentity===row.receipt.identity && looseTape?.folder===row.receipt.folder;
     }
+    function looseMedia(source) { return source?.disc ?? source?.token ?? null; }
+    function scheduleAutoPark() {
+        if (autoScanQueued) return;
+        autoScanQueued=true;
+        Qt.callLater(function() { owner.autoScanQueued=false; owner.scanAutoPark(); });
+    }
+    function changedWork(source) {
+        const exact=looseMedia(source), marker=exact ? durableMedia.get(exact) : null;
+        if (marker && source.workingMode===true) marker.attempted=false;
+        scheduleAutoPark();
+    }
+    function sameSourceOffer(offer,row) {
+        return !!offer && !!row && offer.size===row.size
+            && offer.receipt.kind===row.receipt.kind && offer.receipt.identity===row.receipt.identity
+            && offer.receipt.uri===row.receipt.uri && offer.receipt.folder===row.receipt.folder;
+    }
+    function scanAutoPark() {
+        if (!startupDone || restoreTicket || pending || drop || store.busy) return;
+        for (const source of looseSources) {
+            const exact=looseMedia(source), marker=exact ? durableMedia.get(exact) : null;
+            if (!marker) continue;
+            if (source.workingMode===true) { marker.attempted=false; continue; }
+            // Wait for the real implicit grab, transfer, ejection animation
+            // or saved-source lock to release. A seated item isn't a loose
+            // source at all and is never forced out for this policy.
+            if (source.workingMode!==false || marker.attempted || !source.parkedOutput
+                    || source.portableGrabActive || source.desktopSaveHeld || !source.desktopSaveIdle) continue;
+            const kind=marker.row.receipt.kind;
+            const offer=Saves.offer(kind,exact,kind==="take" ? source.parkedRect : source.pose,source.parkedOutput);
+            marker.attempted=true; // one attempt per final close, no failure loop
+            if (!sameSourceOffer(offer,marker.row) || !request(kind,source,exact,true)) {
+                lastNotice="AUTO SAVE NOT STARTED / MEDIA KEPT AT DESKTOP LEVEL";
+                continue;
+            }
+            return; // the one existing writer settles before the next scan
+        }
+    }
     function canSave(kind,source,exact) {
         if (!startupDone || restoreTicket || pending || drop || !source || !exact) return false;
         const offer=Saves.offer(kind,exact,kind==="take" ? source.parkedRect : source.pose,source.parkedOutput);
@@ -50,7 +98,7 @@ Scope {
             && row.receipt.identity===offer.receipt.identity && row.receipt.uri===offer.receipt.uri
             && row.receipt.folder===offer.receipt.folder);
     }
-    function request(kind,source,exact) {
+    function request(kind,source,exact,automatic=false) {
         if (!canSave(kind,source,exact) || !source?.desktopSaveIdle
                 || (kind==="take" ? source.disc : source.token)!==exact) return false;
         const pose=kind==="take" ? source.parkedRect : source.pose;
@@ -62,19 +110,22 @@ Scope {
         if (!ticket) return false;
         source.desktopSaveHeld=true;
         lastNotice="";
-        pending=Object.freeze({ticket,kind,source,exact,offer,savedId:"",reconcile:false});
+        pending=Object.freeze({ticket,kind,source,exact,offer,automatic,savedId:"",reconcile:false});
         return true;
     }
     function finishPending(retire) {
         const p=pending;
         pending=null;
         if (!p?.source) return;
-        if (!retire) lastNotice="MEDIA NOT CONFIRMED SAVED / ORIGINAL KEPT";
+        if (!retire) lastNotice=p.automatic ? "AUTO SAVE NOT CONFIRMED / MEDIA KEPT AT DESKTOP LEVEL"
+            : "MEDIA NOT CONFIRMED SAVED / ORIGINAL KEPT";
+        else durableMedia.delete(p.exact);
         if (retire && (p.kind==="take" ? p.source.disc : p.source.token) === p.exact) {
             if (p.kind==="take") p.source.retireExact(p.exact);
             else p.source.retire(p.exact);
         }
         if (p.source) p.source.desktopSaveHeld=false;
+        scheduleAutoPark();
     }
     function handleDrop(row, output, pointer, fullPose, desktopPose, workDrop=true) {
         if (!startupDone || restoreTicket || pending || drop || !output || !row
@@ -107,7 +158,10 @@ Scope {
     function finishDrop(confirmed) {
         const transaction=drop;
         drop=null;
+        if (confirmed && transaction?.plan?.media)
+            durableMedia.set(transaction.plan.media,{row:transaction.row,attempted:false});
         transaction?.plan?.finish(confirmed);
+        scheduleAutoPark();
         if (!confirmed) {
             lastNotice=transaction?.plan ? "MEDIA RESUME NOT CONFIRMED / SAVED PLACEMENT KEPT" : "DESKTOP MOVE NOT CONFIRMED";
             if (transaction?.plan) rejectWork(transaction.row);
@@ -142,8 +196,24 @@ Scope {
             startRestore.restart();
         }
     }
+    Instantiator {
+        model:owner.looseSources
+        delegate:Connections {
+            required property var modelData
+            target:modelData
+            ignoreUnknownSignals:true
+            function onWorkingModeChanged() { owner.changedWork(target); }
+            function onDesktopSaveIdleChanged() { owner.scheduleAutoPark(); }
+            function onDesktopSaveHeldChanged() { owner.scheduleAutoPark(); }
+            function onPortableGrabActiveChanged() { owner.scheduleAutoPark(); }
+            function onDiscChanged() { owner.scheduleAutoPark(); }
+            function onTokenChanged() { owner.scheduleAutoPark(); }
+            function onParkedOutputChanged() { owner.scheduleAutoPark(); }
+        }
+    }
     Connections {
         target:owner.store
+        function onBusyChanged() { if (!owner.store.busy) owner.scheduleAutoPark(); }
         function onFinished(ticket,operation,result) {
             const p=owner.pending;
             const d=owner.drop;

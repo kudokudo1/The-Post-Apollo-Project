@@ -12,6 +12,9 @@ on:
       - 'shell.qml'
       - 'tests/media/test_desktop_media_layers.cjs'
       - 'tests/media/test_desktop_cassette_resume.cjs'
+      - 'tests/media/test_desktop_media_autopark.cjs'
+      - 'tests/media/test_desktop_media_autopark_native.py'
+      - 'tests/media/DesktopMediaAutoParkNative.qml'
       - 'tests/media/test_desktop_media_store.py'
       - 'scripts/media/desktop_media_store.py'
       - '.github/workflows/desktop-media-lifecycle.yml'
@@ -28,5 +31,19 @@ jobs:
           node tests/media/test_desktop_media_scene_geometry.js
           node tests/media/test_desktop_disc_resume.js
           node tests/media/test_desktop_cassette_resume.cjs
+          node tests/media/test_desktop_media_autopark.cjs
           python3 -B tests/media/test_desktop_media_store.py
           node tests/media/test_desktop_gear_detached.cjs
+  native-owner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: {image: 'fedora:44'}
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtmultimedia python3 git
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - env: {POST_APOLLO_DESKTOP_OWNER_PROOF: CI_DISPOSABLE_ONLY}
+        run: python3 -B tests/media/test_desktop_media_autopark_native.py

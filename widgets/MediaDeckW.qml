@@ -5786,7 +5786,7 @@ PanelWindow {
         // The store checks exact row, original pose, scale and the full
         // folder fingerprint under lock. Only its confirmed receipt exposes
         // the previously invisible reserved token to the normal loose lane.
-        return {finish:confirmed=>px7LooseTape.finishDesktopResume(reserved,confirmed)};
+        return {media:token,finish:confirmed=>px7LooseTape.finishDesktopResume(reserved,confirmed)};
     }
     MediaDeckDesktopMediaBridge { id: desktopMediaStore }
     MediaDeckDesktopMediaOwner {
@@ -5795,6 +5795,7 @@ PanelWindow {
         workOnOutput: output=>deck.mediaWorkOn(output)
         looseTakes:ejectedTakeDisc.liveLoose
         looseTape:px7LooseTape.token
+        looseSources:ejectedTakeDisc.windows.concat([ejectedOpticalDisc,px7LooseTape])
         prepareResume:(row,output,pointer,pose)=>row.receipt.kind==="cassette"
             ? deck.prepareDesktopCassetteResume(row,output,pointer,pose)
             : ejectedTakeDisc.prepareDesktopResume(row,output,pointer,pose)
@@ -5833,7 +5834,7 @@ PanelWindow {
             const position=Qt.point(Math.max(0,Math.min(output.width-d,pose.x)),
                 Math.max(0,Math.min(output.height-d,pose.y)));
             const outputProof=Object.freeze({name:output.name,width:output.width,height:output.height});
-            return {finish:confirmed=>{
+            return {media:receipt,finish:confirmed=>{
                 if (confirmed) surface.resumeDesktopTake(receipt,position,outputProof);
                 else clearWindow(surface);
             }};

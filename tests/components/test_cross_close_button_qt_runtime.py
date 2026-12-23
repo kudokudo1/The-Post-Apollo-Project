@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offscreen Qt smoke of the real CrossCloseButton: code points, 17:16 geometry,
-stock red-recipe state colors/glows, the single hover-glyph override, and
+red-recipe state glows with a non-destructive magenta press, and
 source-aligned glyph glow (icon grammar section 8.0).
 
 Optional: set CROSS_CLOSE_GRAB_DIR to save idle/hover/pressed PNG grabs.
@@ -152,9 +152,9 @@ with tempfile.TemporaryDirectory(prefix="cross-close-button-qt-") as temp:
         QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, QPoint(50, 50))
         app.processEvents()
         assert button.property("pressed") is True, "mouse press was not delivered"
-        # Red-button press look (not destructive): red fill, black glyph and
-        # border, red glows on all three planes, stock opacities.
-        state("pressed", "red", "black", "black", .85, .60, .10, "red")
+        # Non-destructive dismiss: magenta fill, black glyph and border,
+        # red glows on all three planes, stock opacities.
+        state("pressed", "magenta", "black", "black", .85, .60, .10, "red")
         assert color("softGlowColor") == palette["red"], "pressed soft glow"
         assert color("wideGlowColor") == palette["red"], "pressed wide glow"
         assert button.property("destructive") is False
@@ -177,4 +177,4 @@ with tempfile.TemporaryDirectory(prefix="cross-close-button-qt-") as temp:
     bad = [w for w in warnings if "CrossCloseButton" in w or "ActionButton" in w]
     assert not bad, "QML warnings: " + "; ".join(bad)
 
-print("CrossCloseButton Qt stock-red states and source-aligned glow: PASS")
+print("CrossCloseButton Qt dismiss states and source-aligned glow: PASS")

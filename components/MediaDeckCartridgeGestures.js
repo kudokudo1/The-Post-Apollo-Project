@@ -27,3 +27,22 @@ function profile(height,depth,inset,up) {
         insideChassis: up ? railHeight-pivot : pivot
     };
 }
+
+// The outward-up home keeps only a small physical grip above its mouth.
+// Width, height and custody remain the original media receipt.
+function exposedDepth(height,limit) {
+    if (!Number.isFinite(height) || !Number.isFinite(limit) || height<=0 || limit<=0) return 0;
+    return Math.floor(Math.min(height*.2,64,limit));
+}
+function exposedBand(width,height,depth,round,index,count) {
+    if (!(width>0 && height>0 && depth>0 && count>0 && index>=0 && index<count))
+        return {x:0,y:0,width:0,height:0};
+    const top=Math.floor(depth*index/count);
+    const bottom=Math.floor(depth*(index+1)/count);
+    // Use the inner edge of the exposed circular silhouette: the backing
+    // surface never receives a full-diameter rectangular hit area.
+    const yy=Math.min(height/2,top+.5);
+    const half=round ? width/2*Math.sqrt(Math.max(0,1-(2*yy/height-1)**2)) : width/2;
+    const left=Math.ceil(width/2-half), right=Math.floor(width/2+half);
+    return {x:left,y:top,width:Math.max(0,right-left),height:Math.max(0,bottom-top)};
+}

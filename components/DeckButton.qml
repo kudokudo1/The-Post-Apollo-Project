@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Window
 
 // Derived from Post-Apollo-CRT-TV/ReceiverDeck.qml @ 533f84baa45eee1188c065dd80593a880d509e91.
 // Original Post-Apollo family code: PolyForm Noncommercial 1.0.0; see LICENSE.md.
@@ -30,30 +31,51 @@ Item {
     property var heldContext: null
     property string heldDevice: ""
     property int heldKey: 0
+    // Only explicit, pinned alternate actions may opt into Shift. The
+    // primary/accessibility action remains the ordinary context.
+    property bool shiftActivationEnabled: false
+    property int heldModifiers: Qt.NoModifier
+    readonly property bool activationWindowActive: Window.active
+    onActivationWindowActiveChanged: if (!activationWindowActive && shiftActivationEnabled) {
+        keyHeld = false;
+        cancelActivation();
+    }
     signal contextTriggered(var context)
+    signal shiftContextTriggered(var context)
+    function acceptsModifiers(modifiers) {
+        return modifiers === Qt.NoModifier || (shiftActivationEnabled && modifiers === Qt.ShiftModifier);
+    }
 
-    function armActivation(device) {
+    function armActivation(device, modifiers = Qt.NoModifier) {
         if (pinActivation && (!heldDevice || heldDevice === device) && activationContext) {
+            if (shiftActivationEnabled && !acceptsModifiers(modifiers)) return;
             heldDevice = device;
             heldContext = activationContext;
+            heldModifiers = shiftActivationEnabled ? modifiers : Qt.NoModifier;
         }
     }
     function cancelActivation(device) {
         if (!device || device === heldDevice) {
             heldDevice = "";
             heldContext = null;
+            heldModifiers = Qt.NoModifier;
         }
     }
-    function completeActivation(device) {
+    function completeActivation(device, modifiers = Qt.NoModifier) {
         if (!pinActivation) {
             triggered();
             activatedByDevice(device);
             return;
         }
         const context = heldDevice === device ? heldContext : null;
+        const capturedModifiers = heldModifiers;
         cancelActivation(device);
-        if (context && context === activationContext)
-            contextTriggered(context);
+        if (!(context && context === activationContext)) return;
+        if (shiftActivationEnabled) {
+            if (!activationWindowActive || modifiers !== capturedModifiers || !acceptsModifiers(modifiers)) return;
+            if (modifiers === Qt.ShiftModifier) { shiftContextTriggered(context); return; }
+        }
+        contextTriggered(context);
     }
 
     onActivationContextChanged: cancelActivation()
@@ -65,7 +87,7 @@ Item {
     }
     onActiveFocusChanged: if (!activeFocus) {
         keyHeld = false;
-        cancelActivation("keyboard");
+        cancelActivation(shiftActivationEnabled ? "" : "keyboard");
     }
     activeFocusOnTab: available
     Accessible.role: Accessible.Button
@@ -80,21 +102,27 @@ Item {
     opacity: available || alternateFace ? 1 : 0.45
     Keys.onPressed: event => {
         if (available && [Qt.Key_Space,Qt.Key_Return,Qt.Key_Enter].includes(event.key)) {
-            if (pinActivation && event.modifiers !== Qt.NoModifier) return;
+            if (pinActivation && !acceptsModifiers(event.modifiers)) return;
             if (!event.isAutoRepeat && (!pinActivation || !keyHeld)) {
                 keyHeld = true;
                 heldKey = event.key;
-                armActivation("keyboard");
+                if (shiftActivationEnabled) armActivation("keyboard", event.modifiers);
+                else armActivation("keyboard");
             }
             event.accepted=true;
         }
     }
     Keys.onReleased: event => {
+        if (event.key === Qt.Key_Shift && heldModifiers === Qt.ShiftModifier && !event.isAutoRepeat) {
+            keyHeld = false;
+            cancelActivation();
+            return; // let the owning focus scope clear its feedback as well
+        }
         if ([Qt.Key_Space,Qt.Key_Return,Qt.Key_Enter].includes(event.key)) {
             if (!event.isAutoRepeat && keyHeld && (!pinActivation || heldKey === event.key)) {
                 keyHeld = false;
-                if (available && enabled && (!pinActivation || event.modifiers === Qt.NoModifier))
-                    completeActivation("keyboard");
+                if (available && enabled && (!pinActivation || acceptsModifiers(event.modifiers)))
+                    completeActivation("keyboard", event.modifiers);
                 else cancelActivation("keyboard");
             }
             event.accepted=true;
@@ -213,13 +241,14 @@ Item {
         enabled: buttonRoot.available
         acceptedButtons: Qt.LeftButton
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onPressed: {
+        onPressed: mouse => {
             buttonRoot.forceActiveFocus();
-            buttonRoot.armActivation("pointer");
+            if (buttonRoot.shiftActivationEnabled) buttonRoot.armActivation("pointer", mouse.modifiers);
+            else buttonRoot.armActivation("pointer");
         }
         onCanceled: buttonRoot.cancelActivation("pointer")
         onReleased: if (buttonRoot.pinActivation)
             Qt.callLater(() => { if (!pointer.pressed) buttonRoot.cancelActivation("pointer"); });
-        onClicked: if (buttonRoot.available) buttonRoot.completeActivation("pointer")
+        onClicked: mouse => { if (buttonRoot.available) buttonRoot.completeActivation("pointer", mouse.modifiers); }
     }
 }

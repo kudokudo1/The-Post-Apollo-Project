@@ -370,14 +370,19 @@ ShellRoot {
         browserDeck.navigationZone = 1;
         for (const key of [a,b]) {
             const cap = named(key,"moldedActionKeyFace");
-            const semantic = () => Qt.colorEqual(key.contentGlowColor,key.idleContentGlowColor)
-                && Qt.colorEqual(cap.border.color,key.idleContentGlowColor)
-                && key.effectiveContentGlowOpacity > 0
-                && Qt.colorEqual(cap.color,key.idleFillColor)
-                && named(key,"moldedActionRoundRimGlow").active
-                && Qt.colorEqual(named(key,"moldedActionRoundRimGlow").item.tint,key.idleContentGlowColor)
-                && named(key,"moldedActionRoundRimSpill").active
-                && Qt.colorEqual(named(key,"moldedActionRoundRimSpill").item.tint,key.idleContentGlowColor);
+            const semantic = () => {
+                const dismiss = key.mediaBackHardware && key.pressed;
+                const borderInk = dismiss ? Colors.magenta : key.idleContentGlowColor;
+                const capInk = dismiss ? Qt.tint(key.idleFillColor, Qt.alpha(Colors.magenta, 0.36)) : key.idleFillColor;
+                return Qt.colorEqual(key.contentGlowColor,key.idleContentGlowColor)
+                    && Qt.colorEqual(cap.border.color,borderInk)
+                    && key.effectiveContentGlowOpacity > 0
+                    && Qt.colorEqual(cap.color,capInk)
+                    && named(key,"moldedActionRoundRimGlow").active
+                    && Qt.colorEqual(named(key,"moldedActionRoundRimGlow").item.tint,borderInk)
+                    && named(key,"moldedActionRoundRimSpill").active
+                    && Qt.colorEqual(named(key,"moldedActionRoundRimSpill").item.tint,key.idleContentGlowColor);
+            };
             native.roundKeyStage(key,0);
             const hover = key.hovered && !key.pressed && semantic()
                 && Qt.colorEqual(key.foregroundColor,key.idleForegroundColor);
@@ -390,7 +395,7 @@ ShellRoot {
                        && !named(key,"moldedActionRoundRimSpill").active
                        && Qt.colorEqual(key.foregroundColor,key.idleForegroundColor)
                        && Qt.colorEqual(cap.color,key.idleFillColor),
-                       "round cap stays colorful while held lettering darkens under a semantic glow")) return false;
+                       "select keeps its pigment; dismiss takes a magenta press tint with red content/outer spill")) return false;
         }
         browserDeck.navigationZone = zoneBeforePress;
         // Scan the filled socket from the exterior. Both facing shoulders
@@ -580,11 +585,15 @@ ShellRoot {
                 const outline = named(joystick, "selectorJoystickExposedGrabOutline");
                 const wash = named(joystick, "selectorJoystickGrabWash");
                 if (!verify(bevel && bevel.width === bezel.width + 10 && bevel.height === bezel.height + 10
-                            && outline && !outline.visible && !wash.visible, "outside bezel / no idle ring")) return;
+                            && outline && outline.visible && wash.visible && joystick.standardInteractionInk
+                            && joystick.litAtRest && Qt.colorEqual(outline.border.color, Colors.cyan)
+                            && Qt.colorEqual(wash.color, Qt.alpha(Colors.cyan, VisualLanguage.metalCapIdleWashOpacity)),
+                            "outside bezel / idle cyan ring on available instrument")) return;
                 joystick.dragging = true;
-                if (!verify(outline.visible && wash.visible && Qt.colorEqual(outline.border.color, Colors.orange)
+                if (!verify(outline.visible && wash.visible && Qt.colorEqual(outline.border.color, Colors.magenta)
+                            && Qt.colorEqual(wash.color, Qt.alpha(Colors.magenta, VisualLanguage.metalCapActiveWashOpacity))
                             && outline.border.width === 1 && outline.width === wash.width,
-                            "pressed orange stroke follows center wash, not outer socket")) return;
+                            "pressed magenta stroke follows center wash, not outer socket")) return;
                 joystick.dragging = false;
                 if (!verify(verifyWritingCaret(query) && bevel.lipWidth === 2,"search focus, typing and Return")) return;
                 if (!verifyTrackHandle(picker, vs)) return;

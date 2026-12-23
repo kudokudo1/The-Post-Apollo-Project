@@ -84,8 +84,8 @@ test("To-do's exact portrait levels and sizing function owns Projector geometry"
     assert.equal((chrome.match(/\bResizeCubeButton\s*\{/g)||[]).length,1);
     assert.doesNotMatch(panel,/\b(?:ResizeCubeButton|ResizeButton)\s*\{/);
     const cube=chrome.slice(chrome.indexOf("ResizeCubeButton {"),chrome.indexOf("CrossCloseButton {"));
-    assert.match(cube,/width: root\.enlargedPlasticKeys \? 42 : implicitWidth/);
-    assert.match(cube,/height: root\.enlargedPlasticKeys \? 40 : width \* 16 \/ 17/);
+    assert.match(cube,/width: root\.roundTrayActions \? 33 : root\.enlargedPlasticKeys \? 42 : implicitWidth/);
+    assert.match(cube,/height: root\.roundTrayActions \? width : root\.enlargedPlasticKeys \? 40 : width \* 16 \/ 17/);
     // Shared normal keys keep the 34x32 cube. Shelf opts into the 42x40
     // plastic key; Media Deck's material expressly keeps normal geometry.
     assert.match(resizeCube,/implicitWidth: 34/);
@@ -96,12 +96,12 @@ test("To-do's exact portrait levels and sizing function owns Projector geometry"
     assert.doesNotMatch(panel,/managedHeaderPlasticMaterial\s*:/);
     assert.match(shelf,/managedHeaderPlasticMaterial: shelfMaterial/);
     assert.doesNotMatch(shelf,/managedHeaderPlasticKeepsGeometry:\s*true/);
-    assert.match(deck,/managedHeaderPlasticMaterial:\s*Object\.assign\(\{\},\s*deck\.housingMaterial,\s*\{\s*deepIconCut:\s*true\s*\}\)/);
+    assert.match(deck,/managedHeaderPlasticMaterial:\s*Object\.assign\(\{\},\s*deck\.housingMaterial,\s*\{\s*deepIconCut:\s*true,\s*closeLegendOnChassis:\s*true,[^\n]*closeTopOrigin:\s*Qt\.point\(deck\.framePaintLeft,\s*deck\.castTop\)\}\)/);
     assert.match(deck,/managedHeaderPlasticKeepsGeometry: true/);
     assert.doesNotMatch(cube.slice(0,cube.indexOf("onResizeStepRequested:")),/\biconScale\s*:/);
-    assert.match(cube,/managementEnabled: true/);
-    assert.match(cube,/onResizeStepRequested: delta => root.stepSize\(delta\)/);
-    assert.match(cube,/parent: root.statusHeaderOrder \? statusCubeHost\s*: \(root.specialistHeaderOrder \? specialistCubeHost : standardCubeHost\)/);
+    assert.match(cube,/managementEnabled: !root\.useLocalTrayTools/);
+    assert.match(cube,/onResizeStepRequested: delta => \{ if \(!root\.useLocalTrayTools\) root\.stepSize\(delta\); \}/);
+    assert.match(cube,/parent: root\.contextualControlsHost \|\| \(root\.statusHeaderOrder \? statusCubeHost\s*: \(root\.specialistHeaderOrder \? specialistCubeHost : standardCubeHost\)\)/);
     // Parent header resize remains available while descendants are open.
     // Evaluate the real methods, including the owner's independent lock guard.
     const step = chrome.match(/function stepSize\(delta\) \{([\s\S]*?)\n    \}/);

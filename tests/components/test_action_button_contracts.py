@@ -792,7 +792,7 @@ print("Temperature fan action family: PASS // four guarded shared actions")
 # Red-action defaults do not modify Close, normal-face or explicit recipes.
 for needle in (
     "property bool redActionFace: !normalFace && Qt.colorEqual(accentColor, Colors.red)",
-    "property color idleForegroundColor: redActionFace ? Colors.white : accentColor",
+    "property color idleForegroundColor: mediaBackHardware ? mediaBackLegendInk\n        : redActionFace ? Colors.white : accentColor",
     "property color hoverForegroundColor: Qt.colorEqual(accentColor, Colors.red) ? Colors.red : Colors.orange",
     "property color selectedForegroundColor: redActionFace ? Colors.red : Colors.magenta",
     "property color selectedFillColor: redActionFace ? Colors.black : Colors.yellow",
@@ -810,8 +810,8 @@ print("Red action state contracts: PASS")
 # The shared default content glow is present independently of perimeter glow.
 for needle in (
     "property bool contentGlowEnabled: true",
-    "property real contentGlowIdleOpacity: VisualLanguage.actionContentIdleOpacity",
-    "property real contentGlowHoverOpacity: VisualLanguage.actionContentHoverOpacity",
+    "property real contentGlowIdleOpacity: mediaBackHardware ? 0.61 : VisualLanguage.actionContentIdleOpacity",
+    "property real contentGlowHoverOpacity: mediaBackHardware ? 0.78 : VisualLanguage.actionContentHoverOpacity",
     "property real contentGlowSelectedOpacity: VisualLanguage.actionContentSelectedOpacity",
     "property real contentGlowRadius: VisualLanguage.actionContentGlowRadius",
     "property int contentGlowSamples: VisualLanguage.actionContentGlowSamples",

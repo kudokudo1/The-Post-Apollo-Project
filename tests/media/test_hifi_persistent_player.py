@@ -80,8 +80,12 @@ class PlayerManagerTests(unittest.TestCase):
             stop.assert_not_called()
 
     def test_radio_and_library_have_distinct_profiles_and_outputs_are_validated(self):
-        self.assertEqual(len(set(manager.PROFILES.values())), 2)
-        self.assertNotEqual(manager.PROFILES["radio"][1],manager.PROFILES["library"][1])
+        self.assertEqual(set(manager.PROFILES), {"radio", "library", "optical"})
+        self.assertEqual(len({profile[0] for profile in manager.PROFILES.values()}), 3)
+        self.assertEqual(len({profile[1] for profile in manager.PROFILES.values()}), 3)
+        self.assertEqual(manager.PROFILES["library"][2:], ("dedicated_hifi_owner.py", "local-mpd"))
+        self.assertEqual(manager.PROFILES["optical"][2:], ("dedicated_hifi_owner.py", "local-mpd"))
+        self.assertEqual(manager.PROFILES["radio"][2:], ("dedicated_deck_radio_owner.py", "radio-browser"))
         with self.assertRaises(RuntimeError):
             manager.ensure("radio","--invalid/sink",1)
         with self.assertRaises(RuntimeError):

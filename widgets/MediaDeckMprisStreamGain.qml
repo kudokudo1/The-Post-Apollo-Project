@@ -17,6 +17,18 @@ FocusScope {
     property var volumeActionPlastic: null
     property var player: null
     property bool playerPickerEnabled: false
+    // An optional existing physical cap can own the picker gesture without
+    // moving the exact stream/audio-app selection authority into that cap.
+    property Item externalPlayerPickerAnchor: null
+    readonly property bool canOpenPlayerPicker: playerPickerEnabled
+        && (players.length > 0 || (audioAppPickerEnabled && graphReady))
+    function togglePlayerPicker() {
+        if (!canOpenPlayerPicker) return false;
+        if (playerPopup.opened) playerPopup.close();
+        else { popup.close(); audioAppPopup.close(); streamOutput.close(); playerPopup.open(); }
+        return true;
+    }
+    onExternalPlayerPickerAnchorChanged: playerPopup?.close()
     property bool audioAppPickerEnabled: false
     property bool devicePickerEnabled: false
     property bool muteKeyEnabled: false
@@ -288,25 +300,22 @@ FocusScope {
         id: playerSelector
         objectName: "mpris-choose-player"
         moldedVolumePlastic: gain.volumeActionPlastic
-        visible: gain.playerPickerEnabled
+        visible: gain.playerPickerEnabled && !gain.externalPlayerPickerAnchor
         anchors { right: parent.right; verticalCenter: slider.verticalCenter }
         width: Math.min(112, Math.floor(gain.width * .34))
         height: selector.height
         label: "CHOOSE PLAYER"
         selected: playerPopup.opened
-        available: visible && (gain.players.length > 0 || (gain.audioAppPickerEnabled && gain.graphReady))
+        available: visible && gain.canOpenPlayerPicker
         Accessible.name: "Choose external media player"
         Accessible.description: gain.player ? "Current: " + gain.playerCaption(gain.player) : "None selected"
-        onLeftClicked: {
-            if (playerPopup.opened) playerPopup.close();
-            else { popup.close(); audioAppPopup.close(); streamOutput.close(); playerPopup.open(); }
-        }
+        onLeftClicked: gain.togglePlayerPicker()
     }
     Controls.Popup {
         id: playerPopup
         objectName: "mpris-player-popup"
-        parent: playerSelector
-        x: playerSelector.width - width
+        parent: gain.externalPlayerPickerAnchor || playerSelector
+        x: parent.width - width
         y: -height - 5
         width: Math.min(300, gain.width)
         height: Math.min(230, 35 + (gain.audioAppPickerEnabled ? 25 : 0) + Math.max(1, playerList.count) * 31)
@@ -445,7 +454,7 @@ FocusScope {
             rightMargin: playerSelector.visible ? 4 : 0
             verticalCenter: slider.verticalCenter
         }
-        width: gain.playerPickerEnabled ? Math.min(moldedVolumeWidth, Math.floor(gain.width * .38))
+        width: playerSelector.visible ? Math.min(moldedVolumeWidth, Math.floor(gain.width * .38))
              : moldedVolumePlastic ? moldedVolumeWidth : 130
         height: 25
         label: gain.audio ? "STREAM // " + Math.round(gain.audio.volume * 100) + "%" : (gain.notice || "CHOOSE STREAM")

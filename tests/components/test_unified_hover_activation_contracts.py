@@ -39,7 +39,7 @@ assert ": keyboardSelected\n" not in button
 assert "readonly property bool hovered:" in button
 assert "mouse.containsMouse" in button
 assert "readonly property bool pressed:" in button
-assert "interactive && mouse.pressed" in button
+assert "interactive && (mouse.pressed || keyboardPressPaint)" in button
 mouse_move=button.split("onPositionChanged: function(mouseEvent) {",1)[1].split("\n        }",1)[0]
 assert "nav.followPointer(actionButton)" in mouse_move
 hover_enter=button.split("onEntered: {",1)[1].split("\n        }",1)[0]

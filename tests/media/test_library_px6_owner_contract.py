@@ -90,7 +90,7 @@ class LibraryPx6Contract(unittest.TestCase):
         self.assertIn(foreign,self.graph.entries)
 
     def test_controller_does_not_switch_modes_or_upgrade_normal_owner(self):
-        owner=SimpleNamespace(deck_out=self.lease,allowed={"local-mpd"})
+        owner=SimpleNamespace(deck_out=self.lease,allowed={"local-mpd"},optical_take=None)
         with self.assertRaises(MediaBackendError):
             OwnedLocalController.dispatch(owner,"library_deck_out",{"action":"status"})
         owner.deck_out=None

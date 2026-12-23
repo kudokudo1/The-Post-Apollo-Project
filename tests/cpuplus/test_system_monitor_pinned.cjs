@@ -168,7 +168,7 @@ assert.match(cpu,/id: selectedMonitorIdentityRole[\s\S]*?anchors.rightMargin: sy
     const frameY = Number(chrome.match(/\by: (-?\d+)/)[1]);
     const headerTop = frameY + (12 - frameY);
     assert.equal(headerTop,12);
-    const headerHeight = Number(widget.match(/height: root\.headerPlasticMaterial \? 42 : (\d+)/)[1]);
+    const headerHeight = Number(widget.match(/height: root\.enlargedPlasticKeys \? 42 : (\d+)/)[1]);
     const dividerTopGap = Number(frame.match(/property int managedDividerTopGap: (\d+)/)[1]);
     const dividerHeight = Number(widget.match(/id: divider[\s\S]*?height: (\d+)/)[1]);
     const railHeight = rail.match(/height: (\d+) \+ (\d+)/);

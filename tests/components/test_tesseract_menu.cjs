@@ -41,7 +41,7 @@ test("Tesseract V2 uses shared STEP hardware and contextual Soul help",()=>{
     assert.match(m,/rotation: 90/);
     assert.match(m,/valueStep: 1/);
     assert.match(m,/SoulButton\s*\{/);
-    assert.match(m,/visible: help.informationOpen/);
+    assert.match(m,/visible: !root\.trayPhysicalManagement && help.informationOpen/);
     assert.match(s,/id: headerDivider/);
     assert.match(s,/property bool headerManagementEnabled: false/);
     assert.match(s,/onLeftClicked: if \(!root.headerManagementEnabled\) root.cycleSize\(\)/);
@@ -54,8 +54,8 @@ test("nested menus load lazily, manage their immediate owner and share a scrolla
     assert.match(m,/child.hostLeft = Qt.binding\(\(\) => root.stackHost \? root.x : 0\)/);
     assert.match(m,/child.hostWidth = Qt.binding\(\(\) => root.stackHost \? root.width : stackViewport.width\)/);
     assert.match(m,/child.launchCenterX = Qt.binding\(\(\) => root.managementButtonCenterX/);
-    assert.match(s,/managementButtonCenterX: header.x \+ cube.x \+ cube.width \/ 2/);
-    assert.match(file("components/WidgetChrome.qml"),/launchCenterX: header.x \+ cube.parent.x \+ cube.x \+ cube.width \/ 2/);
+    assert.match(s,/managementButtonCenterX: header.x \+ \(cube.visible \? cube.x \+ cube.width \/ 2 : header.width \/ 2\)/);
+    assert.match(file("components/WidgetChrome.qml"),/launchCenterX: root\.contextualMenuHost \? root\.contextualMenuHost.width \/ 2\s*: header.x \+ cube.parent.x \+ cube.x \+ cube.width \/ 2/);
     assert.match(m,/anchors.leftMargin: 18/);
     assert.match(m,/placement: "left"/);
     assert.match(m,/child.hostHeight = Qt.binding\(\(\) => Math.max\(child.headerClearance \+ 64, child.stackHeight\)\)/);
@@ -323,21 +323,22 @@ test("DW7d.2 optional title replaces only the allocated heading and adds no move
     assert.match(c,/property Component titleComponent/);
     assert.match(c,/id: defaultHeading\s*ownerGlowActive: root\.contextActive\s*objectName: "managedDefaultHeading"\s*visible: !titleSlot.visible/);
     assert.match(c,/sourceComponent: root.titleComponent\s*active: !!root.titleComponent\s*visible: active && status === Loader.Ready && !!item\s*width: defaultHeading.width\s*height: header.height\s*clip: true/);
-    assert.match(c,/titleInteractionAvailable: contextActive && geometryReady\s*&& positionSupported && positionAvailable && !positionLocked\s*&& !tesseractOpen && !prismOpen && !soul.informationOpen\s*&& titleSlot.visible && titleSlot.width > 0\s*&& \(!responsiveHeader \|\| \(!!responsiveAllocation && responsiveAllocation.minimumFits\)\)/);
+    assert.match(c,/titleInteractionAvailable: contextActive && geometryReady\s*&& positionSupported && positionAvailable && !positionLocked\s*&& !tesseractOpen && !prismOpen && !root\.contextualSoulOpen\s*&& titleSlot.visible && titleSlot.width > 0\s*&& \(!responsiveHeader \|\| \(!!responsiveAllocation && responsiveAllocation.minimumFits\)\)/);
     assert.doesNotMatch(c,/\b(?:MouseArea|DragHandler|TapHandler|PanelWindow|Process)\s*\{/);
     assert.doesNotMatch(f,/\b(?:MouseArea|DragHandler|TapHandler|PanelWindow|Process)\s*\{/);
     const expr=c.match(/readonly property bool titleInteractionAvailable: ([\s\S]*?)\n    property Component extrasComponent/);
     assert.ok(expr,"actual title gate expression");
-    const fn=new Function("contextActive","geometryReady","positionSupported","positionAvailable","positionLocked","tesseractOpen","prismOpen","soul","titleSlot","responsiveHeader","responsiveAllocation","return !!("+expr[1]+")");
+    assert.match(c,/contextualSoulOpen: useLocalTrayTools \? trayRootSoulOpen : soul\.informationOpen/);
+    const fn=new Function("contextActive","geometryReady","positionSupported","positionAvailable","positionLocked","tesseractOpen","prismOpen","root","titleSlot","responsiveHeader","responsiveAllocation","return !!("+expr[1]+")");
     for(let bits=0;bits<512;bits++){
         const b=Array.from({length:9},(_,i)=>!!(bits&(1<<i)));
         for(const width of [0,64,180]){
             const expected=b[0]&&b[1]&&b[2]&&b[3]&&!b[4]&&!b[5]&&!b[6]&&!b[7]&&b[8]&&width>0;
-            assert.equal(fn(...b.slice(0,7),{informationOpen:b[7]},{visible:b[8],width},false,null),expected);
-            assert.equal(fn(...b.slice(0,7),{informationOpen:b[7]},{visible:b[8],width},true,null),false);
-            assert.equal(fn(...b.slice(0,7),{informationOpen:b[7]},{visible:b[8],width},true,undefined),false);
-            assert.equal(fn(...b.slice(0,7),{informationOpen:b[7]},{visible:b[8],width},true,{minimumFits:false}),false);
-            assert.equal(fn(...b.slice(0,7),{informationOpen:b[7]},{visible:b[8],width},true,{minimumFits:true}),expected);
+            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},false,null),expected);
+            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},true,null),false);
+            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},true,undefined),false);
+            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},true,{minimumFits:false}),false);
+            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},true,{minimumFits:true}),expected);
         }
     }
 });
@@ -406,8 +407,8 @@ test("DW7d.4a semantic presets retain owner operation and header geometry defaul
     }
     assert.match(c,/y: root.headerTop/);
     assert.match(c,/y: header.y \+ header.height \+ root.dividerTopGap/);
-    assert.equal((c.match(/compactTop: root.popupCompactTop/g)||[]).length,3);
-    assert.equal((c.match(/expandedTop: root.popupExpandedTop/g)||[]).length,3);
+    assert.equal((c.match(/compactTop: root\.contextualMenuHost \? 0 : root\.popupCompactTop/g)||[]).length,3);
+    assert.equal((c.match(/expandedTop: root\.contextualMenuHost \? 0 : root\.popupExpandedTop/g)||[]).length,3);
     assert.match(c,/objectName: "managedDividerDecoration"\s*anchors.fill: parent\s*active: !!root.dividerDecoration/);
 });
 
@@ -460,7 +461,7 @@ test("T3 horizontal allocation follows the trigger and stays within each immedia
 test("managed Tesseracts expose every section, without granting unsupported actions", () => {
     const m = file("components/TesseractMenu.qml"), c = file("components/WidgetChrome.qml");
     assert.match(m, /property bool showUnsupportedOwnerControls: false/);
-    assert.match(c, /id: tesseract\s+showUnsupportedOwnerControls: true/);
+    assert.match(c, /id: tesseract\s+parent: root\.contextualMenuHost \|\| root\s+embeddedViewport: !!root\.contextualMenuHost\s+trayBackOwnsClose: embeddedViewport && root\.contextualBackOwnsClose\s+trayPhysicalManagement: root\.useLocalTrayTools\s+trayHelpViewport: root\.contextualMenuHost\s+showUnsupportedOwnerControls: true/);
     assert.doesNotMatch(m, /child\.showUnsupportedOwnerControls/);
     const actions = [
         ["observationRequested", "observation"], ["positionRequested", "position"],

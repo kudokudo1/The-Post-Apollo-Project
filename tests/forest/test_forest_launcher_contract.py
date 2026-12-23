@@ -917,7 +917,8 @@ class ForestLauncherContract(unittest.TestCase):
             "width: 40",
             "property bool responsiveHardware: false",
             "readonly property real hardwareThumbWidth: responsiveHardware ? Math.min(28, Math.max(10, Math.round(width*0.78))) : 28",
-            "readonly property real hardwareThumbLength: responsiveHardware ? Math.min(52, Math.max(22, Math.round(height*0.105))) : 52",
+            "property real responsiveThumbMinLength: 22",
+            "readonly property real hardwareThumbLength: responsiveHardware ? Math.min(52, Math.max(responsiveThumbMinLength, Math.round(height*0.105))) : 52",
             "width: slider.hardwareThumbWidth",
             "height: slider.hardwareThumbLength",
             "color: dragArea.pressed ? Colors.yellow",
@@ -1646,7 +1647,7 @@ if(!s.complete||!s.accepted||s.status!=="UNAVAILABLE"
         middle = chrome.index("id: statusSlot", reload)
         last = chrome.index("id: close", middle)
         self.assertTrue(first < reload < middle < last)
-        self.assertIn("parent: root.statusHeaderOrder ? statusCubeHost", chrome)
+        self.assertIn("parent: root.contextualControlsHost || (root.statusHeaderOrder ? statusCubeHost", chrome)
         self.assertIn("id: liveIndicator", text)
         self.assertIn('root.selectedModelLoadState === "LOADED" ? "LOAD"', text)
         card = (ROOT / "components/ForestModelInventoryCard.qml").read_text()

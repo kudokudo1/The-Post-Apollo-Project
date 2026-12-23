@@ -64,7 +64,9 @@ assert "MprisPlaybackAdapter {" in deck
 # confirmed route. Verify the actual route boundary, not the stale deck ID.
 assert "readonly property var hubMediaController: playbackController" in deck
 assert "readonly property var hubMediaController: headless" not in deck
-assert 'playbackController: loadedMpdRoute === "shared" ? sharedMpd' in deck
+assert 'playbackController: splitRadioView ? splitRadioMpd : splitLibraryView ? ownedMpd' in deck
+assert ': loadedMpdRoute === "shared" ? sharedMpd' in deck
+assert ': (loadedMpdRoute === "owned" || (dedicatedConfigured && ownedMpd.permittedRoute)) ? ownedMpd : sharedMpd' in deck
 assert "pendingLoadController !== controller" in deck
 assert "controller.permittedRoute && controller.routeKey === pendingLoadRouteKey" in deck
 assert "!exactRoute || !validIdentity || !matchesLoadRef(acknowledged, expected)" in deck

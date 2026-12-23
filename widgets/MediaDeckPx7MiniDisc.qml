@@ -330,7 +330,7 @@ Item {
         id: portable
         objectName:"mediaDeckPx7LooseMiniDisc"
         output:reader.output
-        workingMode:typeof reader.workOnOutput==="function" ? reader.workOnOutput(parkedOutput ?? output) : reader.workingMode
+        workingMode:typeof reader.workOnOutput==="function" ? reader.workOnOutput(token ? parkedOutput : output) : reader.workingMode
         warm:reader.ready
         receiptValid:Disc.valid
         payloadArtwork:portableArt

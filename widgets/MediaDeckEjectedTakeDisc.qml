@@ -195,7 +195,7 @@ PanelWindow {
 
     function resumeDesktopTake(receipt, position, exactOutput) {
         discFall.stop(); discSlide.stop();
-        parkedOutput=exactOutput;
+        parkedOutput=Qt.binding(()=>Quickshell.screens.find(s=>PortableWork.sameOutput(s,exactOutput)) ?? null);
         token.width=receipt.diameter;
         token.x=position.x;
         token.y=position.y;

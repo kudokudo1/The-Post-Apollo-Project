@@ -26,7 +26,10 @@ Scope {
             output:screen?.name, screenWidth:screen?.width, screenHeight:screen?.height
         }))});
     }
-    function forgetTake(row) {
+    function forgetTake(row) { return forgetPlacement(row,"take"); }
+    function forgetCassette(row) { return forgetPlacement(row,"cassette"); }
+    function forgetPlacement(row,kind) {
+        if (!row || !["take","cassette"].includes(kind) || row.receipt?.kind!==kind) return 0;
         return request.start({action:"forget", id:row.id, receipt:row.receipt,
             pose:request.poseFor(row.pose), size:row.size});
     }

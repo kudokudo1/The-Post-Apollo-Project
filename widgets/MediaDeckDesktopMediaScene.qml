@@ -50,7 +50,8 @@ Scope {
     }
     readonly property var readyItems: Geometry.items(records,output?.name ?? "",
         output?.width ?? 0,output?.height ?? 0)
-    signal dropRequested(var exactRow, point pointer, rect fullPose, rect desktopPose, bool workDrop)
+    property bool ownerBusy:false
+    property var dropRequested:null // exact owner callback returns admission
     property var capture: null
     readonly property bool dragging: !!capture && capture.dragging
     property real imageScale: capture ? (dragging ? capture.dragScale : capture.startScale) : Geometry.parkedScale
@@ -71,7 +72,7 @@ Scope {
         return readyItems.some(item => sameRecord(item.row,c?.item.row));
     }
     function begin(rendered,p) {
-        if (capture || !output) return;
+        if (capture || !output || ownerBusy) return;
         // Repeater modelData can cross a QVariant bridge. Verify the complete
         // receipt/pose and keep the authoritative row from readyItems.
         const item=readyItems.find(candidate => sameRecord(candidate.row,rendered?.row));
@@ -89,9 +90,18 @@ Scope {
         if (c.dragging || distance>=Math.max(8,Qt.styleHints?.startDragDistance ?? 8))
             capture=Object.freeze(Object.assign({},c,{pointer:p,dragging:true}));
     }
+    function rejectWork(row) {
+        if (capture) {
+            capture=Object.freeze(Object.assign({},capture,{rejectedWork:(capture.rejectedWork ?? []).concat([row])}));
+            return;
+        }
+        const kept=workPlacements.filter(entry=>!PortableWork.sameMedia(entry.row,row));
+        if (kept.length!==workPlacements.length) workPlacements=kept;
+    }
     function discardCapture(c) {
         capture=null;
         if (PortableWork.shouldDemote(c,workingMode)) workPlacements=[];
+        else for (const row of c?.rejectedWork ?? []) rejectWork(row);
     }
     function finish(p, commitment) {
         if (commitment && capture) move(p);
@@ -103,14 +113,15 @@ Scope {
         // This is the pre-existing explicit move/drop owner, not a mode
         // change. The work/desktop layer state itself never writes storage.
         const keepWork=workingMode && c.workAllowed && !c.scopeClosed;
-        dropRequested(c.item.row,p,Qt.rect(b.x,b.y,b.width,b.height),
-            Qt.rect(parked.x,parked.y,parked.width,parked.height),keepWork);
+        const admitted=typeof dropRequested==="function" && dropRequested(c.item.row,p,Qt.rect(b.x,b.y,b.width,b.height),
+            Qt.rect(parked.x,parked.y,parked.width,parked.height),keepWork)!==false;
         capture=null;
         if (PortableWork.shouldDemote(c,workingMode)) workPlacements=[];
-        else if (keepWork && readyItems.some(item=>PortableWork.sameMedia(item.row,c.item.row))) {
+        else if (admitted && keepWork && readyItems.some(item=>PortableWork.sameMedia(item.row,c.item.row))) {
             recordWork(c.item,b);
             requestUpperOrder();
         }
+        for (const row of c.rejectedWork ?? []) rejectWork(row);
     }
     onOutputChanged: { capture=null; workPlacements=[]; upperOrderPulse=false; }
     onReadyItemsChanged: {

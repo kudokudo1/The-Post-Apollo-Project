@@ -9,6 +9,8 @@ PanelWindow {
     id: window
     objectName: "mediaDeckLooseCassette"
     property var token: null
+    property var desktopResumeHold:null
+    property var resumedOutputProof:null
     onTokenChanged: if (token) raisedForWork=workingMode
     property bool desktopSaveEnabled: false
     property bool desktopSaveHeld: false
@@ -61,7 +63,7 @@ PanelWindow {
     signal mountedMoved(point pointer)
     signal mountedReleased(point pointer, int button)
     signal mountedCanceled()
-    readonly property rect effectiveMountedGrip: heldGrip.width > 0 ? heldGrip : mountedGrip
+    readonly property rect effectiveMountedGrip: desktopResumeHold ? Qt.rect(0,0,0,0) : (heldGrip.width > 0 ? heldGrip : mountedGrip)
     property point position: Qt.point(0,0)
     property point offset: Qt.point(0,0)
     property bool transferring: false
@@ -88,8 +90,8 @@ PanelWindow {
     // Creating a new layer surface during a Wayland press can drop the
     // opener's implicit grab. Keep this empty-masked surface already mapped
     // while the slot can initiate a pull; a parked token keeps it alive.
-    screen: parkedOutput ?? output
-    visible: !!(parkedOutput ?? output) && (warm || !!token)
+    screen: token && resumedOutputProof ? parkedOutput : parkedOutput ?? output
+    visible: !!screen && (warm || !!token)
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     focusable: false
@@ -108,8 +110,33 @@ PanelWindow {
     signal poseDragged()
     signal poseReleased(bool commit)
 
+    function reserveDesktopResume(payload, at, exactOutput) {
+        if (token || desktopResumeHold || transferring || receiving || mountedPointer.pressed
+                || !receiptValid(payload) || !exactOutput?.name
+                || ![exactOutput.width,exactOutput.height,at.x,at.y].every(Number.isFinite)
+                || at.x<0 || at.y<0 || at.x+payload.width>exactOutput.width || at.y+payload.height>exactOutput.height)
+            return null;
+        const proof=Object.freeze({name:exactOutput.name,width:exactOutput.width,height:exactOutput.height});
+        const reservation=Object.freeze({payload,at,proof});
+        desktopResumeHold=reservation;
+        return reservation;
+    }
+    function finishDesktopResume(reservation, confirmed) {
+        if (!reservation || desktopResumeHold!==reservation) return false;
+        desktopResumeHold=null;
+        if (!confirmed) return true;
+        // Every other takeOut/park path is refused while this reservation
+        // owns the empty slot. Keep the original output identity even if
+        // disconnected; do not silently move the token to another screen.
+        resumedOutputProof=reservation.proof;
+        parkedOutput=Qt.binding(()=>Quickshell.screens.find(s=>PortableWork.sameOutput(s,window.resumedOutputProof)) ?? null);
+        position=reservation.at;
+        quarterTurns=0;
+        token=reservation.payload;
+        return true;
+    }
     function takeOut(payload, anchor, pointer) {
-        if (token || !output || !receiptValid(payload) || ![anchor.x,anchor.y,pointer.x,pointer.y].every(Number.isFinite)
+        if (token || desktopResumeHold || !output || !receiptValid(payload) || ![anchor.x,anchor.y,pointer.x,pointer.y].every(Number.isFinite)
                 || payload.width > output.width || payload.height > output.height) return false;
         parkedOutput = output;
         quarterTurns = 0;
@@ -133,7 +160,7 @@ PanelWindow {
         poseReleased(commit);
     }
     function park(payload, at, from = null, upwardCut = -1, turns = 0, downwardCut = -1) {
-        if (token || !output || !receiptValid(payload) || ![at.x,at.y].every(Number.isFinite)
+        if (token || desktopResumeHold || !output || !receiptValid(payload) || ![at.x,at.y].every(Number.isFinite)
                 || ![0,1,3].includes(turns) || (turns && !wheelRotationEnabled)) return false;
         const w=turns ? payload.height : payload.width, h=turns ? payload.width : payload.height;
         if (at.x<0 || at.y<0 || at.x+w>output.width || at.y+h>output.height
@@ -174,6 +201,7 @@ PanelWindow {
     function retire(expected) {
         if (token !== expected) return false;
         token = null;
+        if (resumedOutputProof) { resumedOutputProof=null; parkedOutput=null; }
         quarterTurns = 0;
         upwardDepartureCut=-1;
         downwardDepartureCut=-1;
@@ -228,6 +256,7 @@ PanelWindow {
 
     MouseArea {
         id: mountedPointer
+        enabled: !window.desktopResumeHold
         x: window.effectiveMountedGrip.x; y: window.effectiveMountedGrip.y
         width: window.effectiveMountedGrip.width; height: window.effectiveMountedGrip.height
         acceptedButtons: (!window.mountedGestureOnly || window.mountedLeftClick ? Qt.LeftButton : Qt.NoButton) | Qt.RightButton

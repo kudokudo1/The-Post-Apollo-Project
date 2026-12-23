@@ -45,7 +45,7 @@ test("managed header preserves original right-edge order and fixed control sizes
     }
     const order=["specialistCubeHost","extrasSlot","accessorySlot","reload","close"].map(id=>chrome.indexOf("id: "+id));
     assert.deepEqual(order,[...order].sort((a,b)=>a-b));
-    assert.match(chrome,/parent: root.statusHeaderOrder \? statusCubeHost\s*: \(root.specialistHeaderOrder \? specialistCubeHost : standardCubeHost\)/);
+    assert.match(chrome,/parent: root\.contextualControlsHost \|\| \(root\.statusHeaderOrder \? statusCubeHost\s*: \(root\.specialistHeaderOrder \? specialistCubeHost : standardCubeHost\)\)/);
     for(const type of ["CrossCloseButton","ReloadButton","ResizeCubeButton"]){
         assert.equal((chrome.match(new RegExp("\\b"+type+"\\s*\\{","g"))||[]).length,1);
         assert.doesNotMatch(widget,new RegExp("\\b"+type+"\\s*\\{"));
@@ -277,14 +277,14 @@ test("Soul header opens contextual Prism help locally and never toggles Projecto
     assert.match(popup,/active: root\.visible && root\.prismHelpOpen/);
     assert.match(popup,/objectName: "contextualPrismHelp"/);
     assert.match(file("components/PrismContext.js"),/NO CONTEXT-SPECIFIC DEFINITIONS YET/);
-    assert.match(popup,/onVisibleChanged: if \(!visible\) closePrismHelp\(\)/);
+    assert.match(popup,/onVisibleChanged: if \(!visible\) \{\s*trayClearFocus\(\);\s*traySoulHelpOpen = false;\s*closePrismHelp\(\);\s*\}/);
     assert.match(popup,/onCloseRequested: if \(!root\.closePrismHelp\(\)\) root\.closeRequested\(\)/);
     assert.doesNotMatch(popup,/PrismPopupRoute/);
     assert.doesNotMatch(shell,/PrismPopupRoute/);
     assert.match(file("components/TesseractMenu.qml"),/if \(!descendantOpen\) return closePrismHelp\(\)/);
     assert.doesNotMatch(file("components/qmldir"),/PrismPopupRoute/);
     assert.ok(popup.indexOf("PrismButton {")<popup.indexOf("ResizeCubeButton {"));
-    assert.match(popup,/parent.width - prism.width - cube.width - close.width - 3 \* parent.spacing/);
+    assert.match(popup,/parent.width - prism.width - parent.spacing - \(cube.visible \? cube.width \+ parent.spacing : 0\)\s*- \(root.trayBackOwnsClose \? 0 : close.width \+ parent.spacing\)/);
     assert.match(popup,/Math.round\(header.height \* 12 \/ 56\)/);
     assert.match(popup,/Math.round\(header.height \* 6 \/ 56\)/);
     assert.match(popup,/Math.round\(header.height \* 8 \/ 56\)/);

@@ -38,7 +38,12 @@ class NativeDetachLabContract(unittest.TestCase):
         self.assertEqual(deck.count("id: opticalHousing\n"), 1)
         self.assertIn("? opticalNativeHost.item.faceHost : opticalBoard", deck)
         self.assertIn("onDockRequested: deck.opticalDetached = false", deck)
-        self.assertEqual(deck.count("bareChassis: true"), 4)
+        self.assertEqual(deck.count("bareChassis: true"), 6)
+        self.assertIn("component LowerPanelPortWindow: MediaDeckPxNativePortWindow", deck)
+        self.assertEqual(deck.count("sourceComponent: LowerPanelPortWindow {"), 2)
+        for module in ("PX-6", "PX-7", "Optical", "Hi-Fi Context Tray"):
+            self.assertIn(f'moduleName: "{module}"\n            bareChassis: true', deck)
+        self.assertIn('moduleName: deck.receiverModelName + " Receiver"\n            bareChassis: true', deck)
         self.assertIn("FloatingWindow {", native)
         self.assertIn("detached.startSystemMove()", native)
         self.assertNotIn("drag.target:", native)
@@ -52,7 +57,9 @@ class NativeDetachLabContract(unittest.TestCase):
         self.assertIn("SwayBody.matchesDock(body, moveTicket.seat, dockGuideCapture)", native)
         for gap in ("mixerRevealGap", "recorderRevealGap", "opticalRevealGap"):
             self.assertIn(f"dockGuideCapture: deck.nativeDockGuideFit(deck.{gap}", deck)
-        self.assertEqual(deck.count("NativeSidecarDockReturn { nativeHost:"), 4)
+        self.assertEqual(deck.count("NativeSidecarDockReturn { nativeHost:"), 7)
+        for host in ("px1", "px2", "px6", "px7", "optical", "context", "receiver"):
+            self.assertEqual(deck.count(f"NativeSidecarDockReturn {{ nativeHost: {host}NativeHost.item }}"), 1)
         self.assertNotIn("NativeSidecarDockPreview", deck)
         self.assertIn("!!deck.nativeDockGuideFit(gap, bodyHeight)", deck)
         self.assertIn("PORTS STAY ON THE DECK", native)

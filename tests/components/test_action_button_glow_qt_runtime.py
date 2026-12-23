@@ -279,7 +279,9 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         assert red.setProperty("selected", False)
         app.processEvents()
         assert color(red, "foregroundColor") == color(red, "idleForegroundColor")
-        assert color(close, "foregroundColor") == color(close, "accentColor")
+        assert color(close, "foregroundColor") == color(close, "idleForegroundColor")
+        assert QColor(color(close, "foregroundColor")) == QColor("#dcf3fa")
+        assert color(close, "contentGlowColor") == color(close, "accentColor")
         mode = window.findChild(QObject, "hierarchyModeButton")
         glow = mode.findChild(QObject, "modePrimaryGlow")
         assert mode and glow
@@ -313,7 +315,7 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         def standard_backing(stage, expected):
             QTest.qWait(45)
             assert color(managed_x, "fillColor") == expected, stage
-            ink = QColor("#d16041" if "hover" in stage else "#dcf3fa")
+            ink = QColor("#d16041" if "hover" in stage else "#1b0623" if "press" in stage else "#dcf3fa")
             assert QColor(color(managed_x, "foregroundColor")) == ink, stage
             assert color(managed_x, "contentGlowColor") == color(managed_x, "accentColor"), stage
             assert not outline(managed_x).property("active")

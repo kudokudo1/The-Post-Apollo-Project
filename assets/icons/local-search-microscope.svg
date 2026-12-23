@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- Local search: inspect the specimen here, not the horizon. The chassis shows through all unpainted spaces. -->
+  <!-- Compound microscope stand with a flat, shared floor. -->
+  <g fill="none" stroke="#ffffff" stroke-width="1" stroke-linejoin="miter">
+    <path d="M15.45 7.5 H20.5 L23.4 10.4 V22 L21 25.5 H16.5 L16.1 24.8"/>
+    <path d="M15.45 7.5 L16.15 9 H20 L22 11 V21.5 L19.3 24.8 H16.1"/>
+    <path d="M19.3 25.5 H10 L7 28.5 V30 H26 V28.5 L23 25.5 Z"/>
+    <path d="M8.5 28.5 H24.5"/>
+  </g>
+  <!-- Orange foot pads and adjustment grip. -->
+  <g fill="#ff8c1a">
+    <rect x="7" y="30" width="3.2" height="1"/>
+    <rect x="22.8" y="30" width="3.2" height="1"/>
+  </g>
+  <path fill="none" stroke="#ffffff" stroke-width="1" d="M21.2 12.7 L23.6 14.05"/>
+  <path fill="none" stroke="#00e5ff" stroke-width="1.4" d="M23.6 14.05 L24.6 14.65"/>
+  <path fill="none" stroke="#ff8c1a" stroke-width="1.6" d="M24.6 14.65 L26.1 15.5"/>
+  <!-- Eyepiece, inclined draw tube and objective; downward optical axis. -->
+  <g transform="rotate(-27 12 5)" fill="none" stroke-linejoin="miter">
+    <path d="M9.5 2 H14.5 V5.5 H9.5 Z" stroke="#ff8c1a" stroke-width="1"/>
+    <path d="M10.5 5.5 H13.5 V11 H10.5 Z" stroke="#ffffff" stroke-width="1"/>
+    <path d="M9.6 11 H14.4 V17.5 H9.6 Z" stroke="#ffffff" stroke-width="1"/>
+    <path d="M10.4 11.7 V16.8" stroke="#ffffff" stroke-width=".55"/>
+    <path d="M10.1 10.3 H13.9" stroke="#00e5ff" stroke-width="1"/>
+    <path d="M11 17.5 H13 V20.52 L11 19.5 Z" stroke="#00e5ff" stroke-width="1"/>
+    <rect x="10.1" y="13.1" width="3.8" height="2.2" fill="#ff2bd6"/>
+  </g>
+  <!-- The objective looks down onto a local specimen slide. -->
+  <path fill="none" stroke="#ffffff" stroke-width="1" stroke-linejoin="miter" d="M9.5 22.5 H22 V23.9 H9.5 Z"/>
+  <path stroke="#00e5ff" stroke-width="1" d="M16.6 21.8 H20.9"/>
+  <path transform="translate(19.8 20.65) scale(.095)" d="M0 -12 Q2 -2 12 0 Q2 2 0 12 Q-2 2 -12 0 Q-2 -2 0 -12Z" fill="#ff8c1a"/>
+</svg>

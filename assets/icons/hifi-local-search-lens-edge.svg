@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!--Registered to the local microscope objective, never the remote lens.-->
+  <g transform="rotate(-27 12 5)">
+    <path d="M11.05 19.5 L12.95 20.47" fill="none" stroke="#8cf8ff" stroke-width="1" stroke-linecap="round"/>
+  </g>
+</svg>

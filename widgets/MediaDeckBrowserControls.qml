@@ -38,6 +38,11 @@ Item {
     }
     readonly property real searchControlsBottom: searchRow.y + searchRow.height
     readonly property bool searchPowered: enabled && (!discovery || discovery.canEdit)
+    // Scope is the actual search operation, not whether its results happen to be cached.
+    // Discovery's provider directory is filtered in memory; a selected provider is remote.
+    // Saved library favorites are local but their existing search control remains disabled.
+    readonly property bool localSearchScope: discovery ? discovery.directory === true
+        : ["local-mpd", "library-favorites"].includes(deckHost.catalogSource)
     readonly property real decorationOpacity: enabled ? 1.0 : unavailableDecorationOpacity
     property alias queryText: searchInput.text
     readonly property Item searchFocusEditor: discovery ? discoveryInput : searchInput
@@ -689,8 +694,11 @@ Item {
                 width: Math.max(0, Math.min(searchKey.artworkFaceWidth, searchKey.artworkFaceHeight) - 6)
                 height: width
                 fillMode: Image.PreserveAspectFit
-                source: searchKey.available ? "../assets/icons/remote-search-telescope.svg"
-                                            : "../assets/icons/remote-search-telescope-inset.svg"
+                source: bay.localSearchScope
+                    ? (searchKey.available ? "../assets/icons/local-search-microscope.svg"
+                                           : "../assets/icons/local-search-microscope-inset.svg")
+                    : (searchKey.available ? "../assets/icons/remote-search-telescope.svg"
+                                           : "../assets/icons/remote-search-telescope-inset.svg")
                 sourceSize.width: 128
                 sourceSize.height: 128
                 smooth: true
@@ -700,7 +708,8 @@ Item {
             Image {
                 objectName: "mediaDeckSearchLensEdge"
                 anchors.fill: telescopeArt
-                source: "../assets/icons/hifi-search-lens-edge.svg"
+                source: bay.localSearchScope ? "../assets/icons/hifi-local-search-lens-edge.svg"
+                                             : "../assets/icons/hifi-search-lens-edge.svg"
                 sourceSize: telescopeArt.sourceSize
                 fillMode: Image.PreserveAspectFit
                 smooth: true

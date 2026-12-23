@@ -37,6 +37,9 @@ import "MediaDeckLooseDiscWheel.js" as DiscWheel
 // three structural sections. Hardware artwork/controls come later.
 PanelWindow {
     id: deck
+    // Local H6 preview only; default remains the original subdued screen.
+    // No persistence or application-wide appearance selection in this pilot.
+    property bool activeScreenGlassPreview: Quickshell.env("POST_APOLLO_HIFI_ACTIVE_GLASS_PREVIEW") === "1"
     property string opticalDiscKind: ""
     property Component opticalDiscArtwork
     property real opticalSpindleAngle: 0
@@ -1072,6 +1075,7 @@ PanelWindow {
         required property var housingPalette
         property bool balancedSidewalls: false
         property bool mechanicalPocket: false
+        property bool activeGlassPreview: false
         property var sceneLight: null
         borderVisible: false
         readonly property real inner: Math.min(10, width / 4, height / 4)
@@ -1229,9 +1233,20 @@ PanelWindow {
             anchors.margins: pocket.inner
             active: deck.menuOpen && deck.visible && width > 0 && height > 0
             z: 0.6
-            sourceComponent: HiFiGlassFace {
-                borderInk: pocket.borderColor
-                borderStrength: pocket.borderOpacity
+            sourceComponent: pocket.activeGlassPreview ? activeGlass : subduedGlass
+            Component {
+                id: subduedGlass
+                HiFiGlassFace {
+                    borderInk: pocket.borderColor
+                    borderStrength: pocket.borderOpacity
+                }
+            }
+            Component {
+                id: activeGlass
+                MediaDeckActiveScreenGlass {
+                    borderInk: pocket.borderColor
+                    borderStrength: pocket.borderOpacity
+                }
             }
         }
 
@@ -16106,6 +16121,8 @@ PanelWindow {
         RecessedScreenPocket {
             id: contextTrayGlass
             objectName: "mediaDeckContextTrayScreen"
+            activeGlassPreview: deck.activeScreenGlassPreview && deck.contextTrayMenuOpen
+                && contextTrayMotion.ready
             parent: contextTrayChassis
             // Let the real molded chassis show through two extra pixels
             // on each horizontal side; leave the top/bottom geometry alone.
@@ -17252,6 +17269,7 @@ PanelWindow {
                 id: displaySection
                 housingPalette: deck.housingMaterial
                 objectName: "mediaDeckMainScreenPocket"
+                activeGlassPreview: deck.activeScreenGlassPreview
                 width: parent.width
                 height: Math.round(
                     deckSections.sectionHeightBudget

@@ -10,6 +10,9 @@ Item {
     property bool panelOpen: false
     property bool faceOpen: panelOpen
     onFaceOpenChanged: if (!faceOpen) {
+        trashReceiptFlash = false;
+        trashFlashReset.stop();
+        pendingBrowserTrash = "";
         pendingPlayTake = "";
         endScrub(false, false);
         if (voiceDiscMode) releaseVoicePlayback();
@@ -94,13 +97,18 @@ Item {
     property string browserSelection: ""
     property string pendingBrowserTrash: ""
     readonly property bool trashBusy: recordPort?.trashBusy === true
-    readonly property bool canTrashBrowserSelection: takeBrowserOpen && panelOpen
-        && !recording && !captureBusy && !playing && !replayPaused && !scrubbing
+    readonly property bool canTrashBrowserSelection: takeBrowserOpen && panelOpen && faceOpen
+        && !voiceDiscMode && !specialMediaConflict && !recording && !captureBusy && !playing && !replayPaused && !scrubbing
         && !pendingPlayTake && !!browserSelection && browserSelection === String(take)
         && recordPort?.canTrashTake(browserSelection) === true
+    readonly property string trashSelectionIdentity: canTrashBrowserSelection ? String(recordPort?.savedTakeIdentities?.[browserSelection] || "") : ""
+    property bool trashReceiptFlash: false
+    Timer { id: trashFlashReset; interval: 650; onTriggered: recorder.trashReceiptFlash = false }
     onTakeBrowserOpenChanged: {
         browserSelection = "";
         pendingBrowserTrash = "";
+        trashReceiptFlash = false;
+        trashFlashReset.stop();
     }
     onTrashBusyChanged: if (!trashBusy) pendingBrowserTrash = ""
     onRecordPortChanged: {
@@ -115,6 +123,10 @@ Item {
                     || uri !== recorder.pendingBrowserTrash || uri !== recorder.browserSelection)
                 return;
             recorder.pendingBrowserTrash = "";
+            if (recorder.faceOpen) {
+                recorder.trashReceiptFlash = true;
+                trashFlashReset.restart();
+            }
             const next = recorder.savedTakes.includes(neighbor) ? neighbor : "";
             recorder.selectedTake = next;
             recorder.browserSelection = next;
@@ -414,6 +426,8 @@ Item {
     }
 
     onPanelOpenChanged: if (!panelOpen) {
+        trashReceiptFlash = false;
+        trashFlashReset.stop();
         pendingBrowserTrash = "";
         pendingPlayTake = "";
         if (playing || replayPaused) player.stop();
@@ -437,10 +451,20 @@ Item {
         case "record": return !recording && !captureBusy && recordPort?.canRecord === true;
         case "play": return recording ? capturePaused : !captureBusy && outputRouteReady && hasTake && !playing;
         case "pause": return recording ? !capturePaused && recordPort?.canPause === true : playing;
-        case "stop": return recording || captureBusy || playing || replayPaused || pendingPlayTake !== ""
-            || canTrashBrowserSelection;
+        case "stop": return recording || captureBusy || playing || replayPaused || pendingPlayTake !== "";
         default: return false;
         }
+    }
+
+    function issueBrowserTrash(uri, identity) {
+        // Exact saved take, exact identity, same owner; only the modifier
+        // command may enter this path. Ordinary STOP never invokes Trash.
+        if (!canTrashBrowserSelection || uri !== browserSelection || !identity || identity !== trashSelectionIdentity)
+            return false;
+        pendingBrowserTrash = uri;
+        if (recordPort.trashTake(uri)) return true;
+        pendingBrowserTrash = "";
+        return false;
     }
 
     function issue(action) {
@@ -473,14 +497,7 @@ Item {
             if (recording) return recordPort.pauseCapture();
             player.pause(); return true;
         case "stop":
-            if (canTrashBrowserSelection) {
-                const uri = browserSelection;
-                pendingBrowserTrash = uri;
-                if (recordPort.trashTake(uri)) return true;
-                pendingBrowserTrash = "";
-                return false;
-            }
-            endScrub(false, false);
+             endScrub(false, false);
             pendingPlayTake = "";
             if (recording || captureBusy) return recordPort.stopCapture();
             player.stop(); return true;

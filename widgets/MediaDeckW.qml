@@ -4101,7 +4101,7 @@ PanelWindow {
         onActivated: {
             if (deck.recorderOutputPickerOpen) { deck.recorderOutputPickerOpen = false; return; }
             if (deck.recorderInputPickerOpen) { deck.recorderInputPickerOpen = false; return; }
-            if (deck.px7TopMenu?.orbSettingsMode) { deck.px7TopMenu.closeMenu(); return; }
+            if (deck.px7TopMenu?.orbSettingsMode) { deck.px7TopMenu.returnToOrbMediaFace(); return; }
             if (deck.recorderTakeBrowserOpen) { deck.recorderTakeBrowserOpen = false; return; }
             if (!deck.dismissHifiScreenOrMenus()) deck.closeRequested();
         }
@@ -7751,6 +7751,8 @@ PanelWindow {
     readonly property var px7MagazineTapes: (px7CassetteAtMouth ? [px7CassetteAtMouth] : []).concat(px7Magazine)
     property string px7MagazineSelectedId: ""
     property bool px7TapeRackView: false
+    // A settled orb is session state, not a child of the transient stack Loader.
+    property var px7OrbSession: Px7Orb.initialRestState()
     readonly property var px7MagazineSelection: px7MagazineTapes.find(tape => tape.id === px7MagazineSelectedId)
         ?? px7CassetteAtMouth ?? px7Magazine[0] ?? null
     readonly property var px7PlaylistSelection: menuOpen && recorderTakeBrowserOpen
@@ -9766,7 +9768,7 @@ PanelWindow {
         onReleased: finishRaisedRoll()
         onCanceled: {finishRaisedRoll();ejectEntry="";ejectReceipt=null;ejectBrowseReceipt=null;latchCanceled=true;}
         Accessible.name: "Back to the PX-7 reel"
-        Accessible.description: "Middle-click to move the glass lid; Menu key or Shift+F10 switches the media view."
+        Accessible.description: "Click closes and remembers this face. Middle-click or hold opens the media hatch; from MIC or Speaker, it explicitly returns to the previous media face. Menu key or Shift+F10 switches media."
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
                 if (!event.isAutoRepeat) lidOwner.rollCarrier();
@@ -9780,7 +9782,7 @@ PanelWindow {
             if (mouse.button===Qt.MiddleButton) {
                 if (!latchHandled && !latchCanceled && lidOwner.glassSettled) lidOwner.toggleLidFromCap();
             } else if (mouse.button===Qt.RightButton) {
-                if (!latchCanceled && lidOwner.orbSettingsMode) lidOwner.closeMenu();
+                if (!latchCanceled && lidOwner.orbSettingsMode) lidOwner.returnToOrbMediaFace();
                 else if (!latchCanceled && deck.px7TapeRackView) lidOwner.rollCarrier();
                 else if (!latchCanceled && ejectReceipt) lidOwner.ejectSeatedExact(ejectReceipt);
                 else if (!latchCanceled && ejectEntry) lidOwner.ejectFront(ejectEntry,ejectBrowseReceipt);
@@ -11727,13 +11729,8 @@ PanelWindow {
                 Behavior on lidAngle {
                     NumberAnimation { duration: 245; easing.type: Easing.OutCubic }
                 }
-                onLidRaisedChanged: if (lidRaised && orbPreviewEnabled) {
-                    const exposedFace=orbMediaFace;
-                    orbReturn.stop();
-                    orbRotation=Px7Orb.nearestFaceDetent(orbRotation,exposedFace);
-                    orbRestFace=exposedFace;
-                    orbTargetFace=exposedFace;
-                }
+                // Raising the glass does not choose a new face or roll. The
+                // completed physical detent already owns the exposed carrier.
                 onLidAngleChanged: {
                     takeAnnulus.requestPaint();
                     domeProfile.requestPaint();
@@ -11753,30 +11750,41 @@ PanelWindow {
                     && !domeTrackball.rolling ? recorderMediaGlobe.item?.microphoneMenuItem ?? null : null
                 readonly property var activeOutputMenu: orbOutputMode && !orbReturn.running
                     && !domeTrackball.rolling ? recorderMediaGlobe.item?.outputMenuItem ?? null : null
-                property var orbRotation: Px7Orb.identity()
+                property var orbRotation: deck.px7OrbSession.rotation.slice()
                 property var orbReturnFrom: Px7Orb.identity()
                 property var orbReturnTo: Px7Orb.identity()
                 readonly property bool orbShowing: orbPreviewEnabled && !lidRaised && glassSettled
                 readonly property bool orbInMotion: orbReturn.running || domeTrackball.rolling
-                property string orbTargetFace: "disc"
-                property string orbRestFace: "disc"
+                property string orbTargetFace: deck.px7OrbSession.face
+                property string orbRestFace: deck.px7OrbSession.face
                 property bool liftAfterOrbInput: false
                 readonly property bool orbMicMode: orbRestFace==="mic"
                 readonly property bool orbOutputMode: orbRestFace==="output"
                 readonly property bool orbSettingsMode: orbMicMode || orbOutputMode
-                readonly property string orbMediaFace: deck.px7TapeRackView ? "tape" : "disc"
+                readonly property string orbMediaFace: orbPreviewEnabled ? deck.px7OrbSession.mediaFace
+                    : deck.px7TapeRackView ? "tape" : "disc"
                 function targetOrbFace(face, keepRoll=false, exact=null) {
                     const livePose=orbDisplayedRotation;
                     orbReturn.stop();
                     orbTargetFace=face;
                     orbReturnFrom=livePose;
-                    orbReturnTo=exact ?? (keepRoll ? Px7Orb.nearestFaceDetent(livePose,face) : Px7Orb.faceHome(face));
+                    // Explicitly leaving a settings face returns to the exact
+                    // previous media pose, never to a fresh home orientation.
+                    const returnMedia=!keepRoll && orbSettingsMode && face===orbMediaFace;
+                    orbReturnTo=exact ?? (returnMedia ? deck.px7OrbSession.mediaRotation.slice()
+                        : keepRoll ? Px7Orb.nearestFaceDetent(livePose,face) : Px7Orb.faceHome(face));
                     orbReturn.restart();
+                }
+                function commitOrbPose() {
+                    orbRotation=orbReturnTo;
+                    orbRestFace=orbTargetFace;
+                    deck.px7OrbSession=Px7Orb.rememberRestState(deck.px7OrbSession,orbRestFace,orbRotation);
+                    deck.px7TapeRackView=deck.px7OrbSession.mediaFace==="tape";
                 }
                 readonly property bool orbInputReady: deck.recorderOrbInputRequested
                     && orbPreviewEnabled && slide >= 1 && glassSettled && !lidRaised
                     && !closeStackPending && !takeReel.presentationBusy && !carrierRoll.running
-                    && recorderTab.enabled && !orbReturn.running
+                    && recorderTab.enabled && !orbInMotion
                 onOrbInputReadyChanged: if (orbInputReady) Qt.callLater(takeMenu.acceptOrbInputRequest)
                 function acceptOrbInputRequest() {
                     if (!orbInputReady || !deck.recorderTakeBrowserOpen) return;
@@ -11791,7 +11799,7 @@ PanelWindow {
                 readonly property bool orbOutputReady: deck.recorderOrbOutputRequested
                     && orbPreviewEnabled && slide >= 1 && glassSettled && !lidRaised
                     && !closeStackPending && !takeReel.presentationBusy && !carrierRoll.running
-                    && !orbReturn.running
+                    && !orbInMotion
                 onOrbOutputReadyChanged: if (orbOutputReady) Qt.callLater(takeMenu.acceptOrbOutputRequest)
                 function acceptOrbOutputRequest() {
                     if (!orbOutputReady || !deck.recorderTakeBrowserOpen) return;
@@ -11806,13 +11814,13 @@ PanelWindow {
                     target: takeMenu; property: "orbReturnProgress"; from: 0; to: 1
                     duration: 220; easing.type: Easing.OutCubic
                     onFinished: {
-                        takeMenu.orbRotation=takeMenu.orbReturnTo;
-                        takeMenu.orbRestFace=takeMenu.orbTargetFace;
-                        if (!takeMenu.orbSettingsMode)
-                            deck.px7TapeRackView=takeMenu.orbRestFace==="tape";
+                        takeMenu.commitOrbPose();
                         if (takeMenu.liftAfterOrbInput) {
                             takeMenu.liftAfterOrbInput=false;
-                            takeMenu.toggleLidFromCap();
+                            if (!takeMenu.orbSettingsMode) {
+                                lensCoast.stop();
+                                takeMenu.lidRaised=true;
+                            }
                         }
                     }
                 }
@@ -11910,7 +11918,12 @@ PanelWindow {
                         if (Math.abs(takeMenu.lensVelocity) < .08) stop();
                     }
                 }
+                function returnToOrbMediaFace() {
+                    if (orbInMotion) return;
+                    targetOrbFace(orbMediaFace);
+                }
                 function toggleLidFromCap() {
+                    if (orbInMotion) return;
                     if (orbSettingsMode) {
                         liftAfterOrbInput=true;
                         targetOrbFace(orbMediaFace);
@@ -11920,11 +11933,9 @@ PanelWindow {
                     lidRaised=!lidRaised;
                 }
                 function closeMenu() {
-                    if (orbSettingsMode) {
-                        targetOrbFace(orbMediaFace);
-                        return;
-                    }
-                    if (closeStackPending || takeReel.presentationBusy) return;
+                    // A plain cap close remembers the settled face, including
+                    // MIC/Speaker. An explicit Back gesture is separate.
+                    if (orbInMotion || closeStackPending || takeReel.presentationBusy) return;
                     closeStackPending=true;
                     lensCoast.stop();
                     if (lidRaised || !glassSettled) {

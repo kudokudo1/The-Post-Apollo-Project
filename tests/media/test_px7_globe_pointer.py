@@ -18,6 +18,7 @@ b=source.index("                // Opening the lid",a)
 handler=source[a:b]
 target=source[source.index("                function targetOrbFace("):source.index("                readonly property bool orbInputReady:")]
 settle=source[source.index("                NumberAnimation {\n                    id: orbReturn"):source.index("                property var surfacePose: DomeTrackball.home()")]
+cap_actions=source[source.index("                function returnToOrbMediaFace("):source.index("                readonly property string miniStock:")]
 cap_owner=source[source.index("    component RecorderLidCapPointer:"):source.index("    component DeckSidePanelFace:")]
 cap_mount=source[source.index("                RecorderLidCapPointer {\n                    id: menuHub"):source.index("                RecorderLidCapPointer {\n                    id: mirrorLatch")]
 cap_phase=source[source.index("            property real hubFaceOffset:"):source.index("            onHubFaceOffsetChanged:")]
@@ -45,6 +46,18 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
     readonly property real tapeDepth: sphere.reverse.depth
     readonly property bool isBack: deck.px7TapeRackView
     property int clicks: 0
+    property int closeCount: 0
+    readonly property bool lidOpen: takeMenu.lidRaised
+    readonly property string settledFace: takeMenu.orbRestFace
+    readonly property var retainedPose: deck.px7OrbSession.rotation
+    // The real owner survives destruction of the temporary stack Item.
+    // Reset the witness to the same entry bindings used for each new Loader.
+    function reopenStack() {
+        takeMenu.orbRotation=deck.px7OrbSession.rotation.slice();
+        takeMenu.orbRestFace=deck.px7OrbSession.face;
+        takeMenu.orbTargetFace=deck.px7OrbSession.face;
+        takeMenu.closeStackPending=false;
+    }
     function tapeHitY() {
         const hit=sphere.cassetteDropTarget;
         return hit ? hit.mapToItem(witness,hit.width/2,hit.height/2).y : -1;
@@ -56,26 +69,27 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
         id:deck
         readonly property Item contentItem:witness
         property bool px7TapeRackView:false
+        property var px7OrbSession:Px7Orb.initialRestState()
         property bool px7TopEmpty:true
         property var px7TopSeat:null
     }
     Item {
         id:takeMenu
         width:289
-        readonly property bool orbInMotion:false
+        readonly property bool orbInMotion:orbReturn.running || domeTrackball.rolling
         readonly property bool insideGlassFacesViewer:false
         readonly property point surfaceProjection: Qt.point(0,0)
         readonly property real carrierProjection:1
-        function closeMenu(){}
+        CAP_ACTIONS
         property bool orbPreviewEnabled:witness.orbEnabled
-        property string orbRestFace:"disc"
+        property string orbRestFace:deck.px7OrbSession.face
         property bool orbMicMode:orbRestFace==="mic"
         property bool orbSettingsMode:orbMicMode || orbRestFace==="output"
-        property string orbMediaFace:deck.px7TapeRackView ? "tape" : "disc"
+        property string orbMediaFace:orbPreviewEnabled ? deck.px7OrbSession.mediaFace : deck.px7TapeRackView ? "tape" : "disc"
         function rollSurface(previous, now) { ++witness.legacyRollSteps; }
         function settleSurface() {}
         TARGET
-        property string orbTargetFace:"disc"
+        property string orbTargetFace:deck.px7OrbSession.face
         property bool liftAfterOrbInput:false
         readonly property var orbDisplayedRotation: orbReturn.running
             ? Px7Orb.interpolate(orbReturnFrom,orbReturnTo,orbReturnProgress) : orbRotation
@@ -85,7 +99,7 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
         property bool closeStackPending:false
         property bool tapeRackTurning:false
         readonly property bool orbShowing: orbPreviewEnabled && !lidRaised && glassSettled
-        property var orbRotation:Px7Orb.identity()
+        property var orbRotation:deck.px7OrbSession.rotation.slice()
         property var orbReturnFrom:Px7Orb.identity()
         property var orbReturnTo:Px7Orb.identity()
         function beginSurfaceGrab() {}
@@ -95,8 +109,10 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
     QtObject { id:sideRecorderCapture; property bool busy:false; property bool recording:false
         property bool capturedVoiceOGraphBlank:false }
     QtObject { id:takeReel; property real wellRadius:116; property bool presentationBusy:false
+        function lowerStack() { ++witness.closeCount; takeMenu.closeStackPending=false; }
         HUB_OFFSET
     }
+    QtObject { id:lensCoast; function stop() {} }
     QtObject { id:reelHubLight; property bool available:true }
     Item {
         id:reelHubFeedback
@@ -137,7 +153,7 @@ Rectangle { id: witness; color:"#100b13"; width:540; height:330
     .replace("CAP_OWNER",cap_owner).replace("CAP_MOUNT",cap_mount).replace("CAP_GLOBE",cap_globe)
     .replace("HUB_OFFSET",source[source.index("            function reelHubFaceOffset("):source.index("            function clipReelHubWell(")])
     .replace("HUB_PHASE",cap_phase).replace("TOP_DIAMETER","214" if voice else "147")
-    .replace("TOP_ART","voice-o-graph-blank.svg" if voice else "wav-apollo-disc.svg").replace("HANDLER",handler).replace("TARGET",target).replace("SETTLE",settle).replace("PRODUCTION_BINDING",binding).replace("PREVIEW_VALUE",json.dumps("0" if legacy else "")))
+    .replace("TOP_ART","voice-o-graph-blank.svg" if voice else "wav-apollo-disc.svg").replace("HANDLER",handler).replace("TARGET",target).replace("CAP_ACTIONS",cap_actions).replace("SETTLE",settle).replace("PRODUCTION_BINDING",binding).replace("PREVIEW_VALUE",json.dumps("0" if legacy else "")))
 v=QQuickView()
 v.setSource(QUrl.fromLocalFile(str(f)))
 assert not v.errors(),v.errors()
@@ -198,6 +214,18 @@ QTest.mouseRelease(v,Qt.LeftButton,Qt.NoModifier,QPoint(373,118))
 wait_for_face(True)
 flip_center=root.tapeHitY()
 rolled=root.property("pose")
+assert root.property("settledFace")=="tape"
+assert root.property("retainedPose")==rolled
+for cycle in range(2):
+    QTest.mouseClick(v,Qt.MiddleButton,Qt.NoModifier,center)
+    assert root.property("lidOpen") and root.property("pose")==rolled
+    QTest.mouseClick(v,Qt.MiddleButton,Qt.NoModifier,center)
+    assert not root.property("lidOpen") and root.property("pose")==rolled
+    before=root.property("closeCount")
+    QTest.mouseClick(v,Qt.LeftButton,Qt.NoModifier,center)
+    assert root.property("closeCount")==before+1
+    root.reopenStack()
+    assert root.property("settledFace")=="tape" and root.property("pose")==rolled
 root.setProperty("pose",[0.0,1.0,0.0,0.0])
 QTest.qWait(32)
 normal_center=root.tapeHitY()

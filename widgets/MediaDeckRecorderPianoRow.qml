@@ -7,6 +7,10 @@ Row {
     property var transport: null
     property var miniDisc: null
     property bool specialMediaConflict: false
+    property bool shiftHeld: false
+    readonly property bool trashEligible: !specialMediaConflict && !miniDiscOwnsKeys
+        && transport?.canTrashBrowserSelection === true && !!transport?.trashSelectionIdentity
+    readonly property bool trashArmed: trashEligible && (shiftHeld || transportKeys.itemAt(2)?.heldModifiers === Qt.ShiftModifier)
     readonly property bool miniDiscOwnsKeys: !specialMediaConflict
         && !transport?.physicalTop && miniDisc?.hasCart === true
     property color capColor: Colors.black
@@ -47,15 +51,16 @@ Row {
                 ? "Record a microphone take" : "Record Hi-Fi playback")
                 : action === "pause" ? "Pause recorder"
                 : modelData === "play" ? "Play or resume recording"
-                : controls.transport?.canTrashBrowserSelection ? "Move selected take to Trash" : "Stop recorder"
+                : controls.trashEligible ? "Stop recorder; hold Shift to move selected take to Trash" : "Stop recorder"
             available: !controls.specialMediaConflict && (controls.miniDiscOwnsKeys
                 ? (action==="record" ? controls.miniDisc.canRecord()
                     : action==="play" ? controls.miniDisc.canPlay()
                     : action==="pause" ? controls.miniDisc.playing
                     : action==="stop" && (controls.miniDisc.playing || controls.miniDisc.paused || controls.miniDisc.recording))
-                : controls.transport?.canAct(action) === true)
+                : controls.transport?.canAct(action) === true || (action === "stop" && controls.trashEligible))
             enabled: available
             pinActivation: true
+            shiftActivationEnabled: modelData === "stop" && controls.trashEligible
             activationContext: available ? Object.freeze({
                 command:action, cartridge:controls.miniDiscOwnsKeys ? controls.miniDisc.loaded : null, port:controls.transport?.recordPort, take:String(controls.transport?.take),
                 recordSource: action === "record" ? controls.transport?.recordPort?.recordSource : null,
@@ -65,11 +70,17 @@ Row {
                 recording:controls.transport?.recording, paused:controls.transport?.capturePaused,
                 replay:controls.transport?.pianoPlaybackState, browser:controls.transport?.takeBrowserOpen,
                 browserSelection:controls.transport?.browserSelection,
+                trashIdentity: controls.transport?.trashSelectionIdentity,
                 physicalTop:controls.transport?.physicalTop,
                 voiceBlank:controls.transport?.voiceRecordClaim,
                 voiceCapture:controls.transport?.capturedVoiceClaim,
                 voicePlayback:controls.transport?.voicePlaybackReceipt
             }) : null
+            onShiftContextTriggered: context => {
+                if (!context || context !== activationContext || context.command !== "stop" || context.cartridge
+                        || !controls.trashEligible || context.port !== controls.transport?.recordPort) return;
+                controls.transport?.issueBrowserTrash(context.browserSelection, context.trashIdentity);
+            }
             onContextTriggered: context => {
                 if (!context || context !== activationContext) return;
                 if (context.cartridge) {

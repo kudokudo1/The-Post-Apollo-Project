@@ -1,0 +1,27 @@
+name: PX-7 Shift STOP exact saved take
+on:
+  pull_request:
+    paths:
+      - 'components/DeckButton.qml'
+      - 'widgets/MediaDeckRecorderTransport.qml'
+      - 'widgets/MediaDeckRecorderPianoRow.qml'
+      - 'widgets/MediaDeckPx7TrashFeedback.qml'
+      - 'tests/media/Px7ShiftStopNative.qml'
+      - 'tests/media/px7_shift_stop_probe.cpp'
+      - 'tests/media/test_px7_shift_stop_native.py'
+      - '.github/workflows/px7-shift-stop.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: {image: 'fedora:44'}
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtmultimedia qt6-qtsvg python3 gcc-c++ pkgconf-pkg-config git
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: python3 -B tests/media/test_px7_shift_stop_native.py

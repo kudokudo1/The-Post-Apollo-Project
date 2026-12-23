@@ -9808,6 +9808,28 @@ PanelWindow {
         required property string heading
         property bool rightFacing: false
         property bool showsTransport: false
+        property bool recorderShiftDown: false
+        readonly property bool recorderFocusWithin: {
+            if (!showsTransport || !Window.active) return false;
+            let item = Window.window?.activeFocusItem;
+            while (item) {
+                if (item === moduleFace) return true;
+                item = item.parent;
+            }
+            return false;
+        }
+        onRecorderFocusWithinChanged: if (!recorderFocusWithin) recorderShiftDown = false
+        Keys.onPressed: event => {
+            if (!showsTransport) return;
+            if (event.key === Qt.Key_Shift && !event.isAutoRepeat)
+                recorderShiftDown = event.modifiers === Qt.ShiftModifier && recorderFocusWithin;
+            else if ((event.modifiers & ~Qt.ShiftModifier) !== 0) recorderShiftDown = false;
+            event.accepted = false;
+        }
+        Keys.onReleased: event => {
+            if (event.key === Qt.Key_Shift) recorderShiftDown = false;
+            event.accepted = false;
+        }
         readonly property bool recorderPanelPressed: showsTransport
             ? (rightSidePanelKey.pressed || recorderHangingSpeaker.hitArea.pressed || thumbPointer.pressed
                 || recorderTopMemoKey.pressed || recorderLiveModeKey.pressed || recorderRocker.directionPressed !== 0
@@ -11652,6 +11674,8 @@ PanelWindow {
                         diameter:kind==="data-cdr" ? fullDiameter : kind==="voice-o-graph" ? voiceDiameter : discDiameter});
                 }
                 readonly property var takePort: recorderControls.item
+                readonly property int trashFeedback: takePort?.trashReceiptFlash ? 2
+                    : recorderPiano.item?.trashArmed ? 1 : 0
                 readonly property var newestFirst: takePort?.savedTakes?.slice().reverse() || []
                 MediaDeckTakeLabelEditor {
                     x: 4; y: 4
@@ -12741,6 +12765,12 @@ PanelWindow {
                             opacity: .59
                         }
                     }
+                    MediaDeckPx7TrashFeedback {
+                        anchors.fill: parent
+                        visible: !takeMenu.orbShowing && feedback > 0
+                        apertureRadius: takeReel.wellRadius
+                        feedback: takeMenu.trashFeedback
+                    }
                     Loader {
                         id: recorderMediaGlobe
                         anchors.fill: parent
@@ -12774,6 +12804,8 @@ PanelWindow {
                             cassette: deck.px7MagazineSelection
                             discTitle: takeCaptionInk.text
                             discHint: takeTrashHint.text
+                            hintInkColor: takeTrashHint.color
+                            trashFeedback: takeMenu.trashFeedback
                             tapeTitle: tapeRackTitle.caption
                             glassInkSize: takeCaptionInk.font.pixelSize
                             glassInkColor: takeCaptionInk.color
@@ -13282,6 +13314,7 @@ PanelWindow {
                         } else if (radial(mouse.x,mouse.y)>takeMenu.hubRadius
                                    && radial(mouse.x,mouse.y)<=takeMenu.discDiameter/2) {
                             takeMenu.selectFront(pressTake);
+                            if (takeMenu.takePort?.browserSelection === pressTake && pressTake) forceActiveFocus();
                         }
                         pressTake = "";
                     }
@@ -13323,7 +13356,9 @@ PanelWindow {
                         onColorChanged: glassSheet?.requestPaint()
                         objectName: "mediaDeckRecorderTakeTrashHint"
                         width: parent.width
-                        text: takeMenu.takePort?.canTrashBrowserSelection ? "STOP: TRASH SELECTED"
+                        text: takeMenu.trashFeedback === 2 ? "MOVED TO TRASH"
+                            : takeMenu.trashFeedback === 1 ? "SHIFT + STOP // TRASH"
+                            : takeMenu.takePort?.canTrashBrowserSelection ? "HOLD SHIFT + STOP TO TRASH"
                             : ejectedTakeDisc.notice || desktopMedia.notice
                                 || (Px7DiscStack.exampleFor(deck.px7TopSeat?.kind) ? "EXAMPLE / NO AUDIO"
                                     : takeMenu.exampleAt(takeMenu.frontEntry) && !deck.px7TopSeat
@@ -13341,7 +13376,8 @@ PanelWindow {
                         elide: Text.ElideRight
                         style: Text.Outline
                         styleColor: "#13091a"
-                        color: takeMenu.takePort?.canTrashBrowserSelection ? Colors.orange : "#d9cadf"
+                        color: takeMenu.trashFeedback ? Colors.red
+                            : takeMenu.takePort?.canTrashBrowserSelection ? Colors.orange : "#d9cadf"
                         font.pixelSize: Math.max(6,Math.min(9,Math.floor(takeMenu.width*.049)))
                     }
                 }
@@ -14354,6 +14390,7 @@ PanelWindow {
                 transport: recorderControls.item
                 miniDisc: px7MiniDisc
                 specialMediaConflict: deck.px7SpecialMediaConflict
+                shiftHeld: moduleFace.recorderShiftDown && moduleFace.recorderFocusWithin
                 capColor: mixerFace.alloy
                 panelFaceHeight: moduleFace.height
             }

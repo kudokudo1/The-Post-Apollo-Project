@@ -19,6 +19,8 @@ Item {
     property string settledFace: ""
     property string discTitle: ""
     property string discHint: ""
+    property color hintInkColor: glassInkColor
+    property int trashFeedback: 0
     property string tapeTitle: ""
     property real glassInkSize: 9
     property color glassInkColor: Colors.cyan
@@ -361,6 +363,7 @@ Item {
             required property string words
             required property int sign
             required property int vertical
+            property color inkColor: globe.glassInkColor
             // Ink may be rewritten upright when its own face has settled.
             // This does not change the carrier or disc artwork orientation.
             readonly property string faceName: sign===1 ? "disc" : "tape"
@@ -427,7 +430,7 @@ Item {
                         id: ink
                         anchors.fill: parent
                         text: glyph.modelData
-                        color: globe.glassInkColor
+                        color: ribbon.inkColor
                         font: ribbon.labelFont
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -446,7 +449,7 @@ Item {
             }
         }
         GlassRibbon { words: globe.discTitle; sign: 1; vertical: -1 }
-        GlassRibbon { words: globe.discHint; sign: 1; vertical: 1 }
+        GlassRibbon { words: globe.discHint; sign: 1; vertical: 1; inkColor: globe.hintInkColor }
         GlassRibbon { words: globe.tapeTitle; sign: -1; vertical: -1 }
         RotorCanvas {
             onPaint: {
@@ -466,6 +469,11 @@ Item {
                 c.beginPath();c.arc(0,0,r*.914,.53,1.34);
                 c.strokeStyle="#487c84a1";c.stroke();
             }
+        }
+        MediaDeckPx7TrashFeedback {
+            anchors.fill: parent
+            apertureRadius: globe.apertureRadius
+            feedback: globe.trashFeedback
         }
     }
 }

@@ -552,7 +552,7 @@ PanelWindow {
         tesseractResizeProgress: root.canResize ? root.sizeTick : -1
         tesseractResizeStops: root.sizeStops
         onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)
-        soulExplanation: "Browse local folders and inspect real file details. Opening a folder reads its immediate contents only. Files can create folders and rename items inside Home without replacing an existing name."
+        soulExplanation: "Shelf gives your local belongings a place. FILES reads immediate folder contents, opens files and measures folders on request. Create folders or rename permitted Home items without replacement. MEDIA browses supported media. Set a file or folder out as a carrier or cassette without changing the original; Hi-Fi admits compatible media separately."
         prismExplanation: "Blue identifies Shelf and its storage domain."
         onManagedCloseRequested: root.close()
         // Two continuous physical housings, behind the shared chrome.

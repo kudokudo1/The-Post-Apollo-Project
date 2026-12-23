@@ -73,7 +73,29 @@ history.selectedRef="ALL";assert.equal(restore(state),false);
 history.selectedRef=state.scopeRef;root.gitService.repoRoot="/other";assert.equal(restore(state),false);
 root.gitService.repoRoot=repo;assert.equal(restore({...state,version:2}),false);
 console.log("History retirement: browsing state, editing custody, busy services and identity PASS");
+
+// Exact production completion handler: a late asynchronous constructor
+// must not replace the currently selected History scope with ALL.
+const completed=process.argv[2];
+function initial(ref, externallyOwned=false, reconstructed=false, subMode="log") {
+    const calls=[];
+    const service={selectedRef:ref,selectedMode:"first-parent",
+        refresh(scope,mode){calls.push([scope,mode]);this.selectedRef=scope;}};
+    const target={historyService:service,initialRefreshExternallyOwned:externallyOwned,
+        retirementReconstruction:reconstructed,subMode,editingSurfaceVisited:false};
+    vm.runInNewContext(completed,{root:target});
+    return {calls,ref:service.selectedRef,editingSurfaceVisited:target.editingSurfaceVisited};
+}
+const scoped="refs/heads/feature";
+assert.deepEqual(initial(scoped),{calls:[[scoped,"first-parent"]],ref:scoped,editingSurfaceVisited:false});
+assert.deepEqual(initial("").calls,[["ALL","first-parent"]]);
+assert.deepEqual(initial(scoped,true).calls,[]);
+assert.deepEqual(initial(scoped,false,true).calls,[]);
+assert.equal(initial(scoped,false,false,"surgery").editingSurfaceVisited,true);
+console.log("History constructor: scoped refresh, empty fallback and ownership PASS");
+
 """
-result = subprocess.run(["node","-e",script,source[start:end]],capture_output=True,text=True,timeout=20)
+completed = source.rsplit("    Component.onCompleted: {", 1)[1].rsplit("\n    }\n}", 1)[0]
+result = subprocess.run(["node","-e",script,source[start:end],completed],capture_output=True,text=True,timeout=20)
 assert result.returncode == 0, result.stdout + result.stderr
 print(result.stdout.strip())

@@ -28,13 +28,17 @@ ShellRoot {
         const pos = item.mapToItem(frame, 0, 0);
         return [Math.round(pos.x),Math.round(pos.y),Math.round(item.width),Math.round(item.height)].join(" ");
     }
-    function save(frame, name) {
+    function save(frame, trayFrame, name) {
         capturing = true;
+        const out = Quickshell.env("HIFI_ACTIVE_GLASS_OUT") + "/" + name;
         if (!frame.grabToImage(img => {
-            if (!probe.require(img.saveToFile(Quickshell.env("HIFI_ACTIVE_GLASS_OUT") + "/" + name + ".png"), "save " + name)) return;
-            probe.step++;
-            probe.capturing = false;
-        })) require(false, "render " + name);
+            if (!probe.require(img.saveToFile(out + "-px0.png"), "save PX0 " + name)) return;
+            if (!trayFrame.grabToImage(trayImage => {
+                if (!probe.require(trayImage.saveToFile(out + "-px3.png"), "save PX3 " + name)) return;
+                probe.step++;
+                probe.capturing = false;
+            })) probe.require(false, "render PX3 " + name);
+        })) require(false, "render PX0 " + name);
     }
     Component.onCompleted: {
         if (!probe.require(deck.activeScreenGlassPreview, "actual default applies the active glass")) return;
@@ -56,9 +60,10 @@ ShellRoot {
         running: true
         onTriggered: {
             if (probe.capturing) return;
-            const frame = deck.contentItem;
-            const tray = probe.find(frame, "mediaDeckContextTray");
-            const px3 = probe.find(frame, "mediaDeckContextTrayScreen");
+            const frame = probe.find(deck.contentItem, "mediaDeckHousingFrame");
+            const tray = probe.find(deck.contentItem, "mediaDeckContextTray");
+            const trayFrame = probe.find(tray, "mediaDeckContextTrayChassis");
+            const px3 = probe.find(trayFrame, "mediaDeckContextTrayScreen");
             const display = probe.find(deck.contentItem, "mediaDeckMainScreenPocket");
             const cassette = probe.find(deck.contentItem, "mediaDeckCassetteScreenPocket");
             const track = probe.find(display, "mediaDeckDisplayTrack");
@@ -73,7 +78,7 @@ ShellRoot {
                       "closed deck retires both screen materials")) return;
                 console.info("HIFI_ACTIVE_GLASS_PASS"); Qt.quit(); return;
             }
-            if (!frame || !display || !cassette || !deck.visible || !track || !tray || !px3 || !trayLabel) return;
+            if (!frame || !display || !cassette || !deck.visible || !track || !tray || !trayFrame || !px3 || !trayLabel) return;
             if (probe.step === -2) {
                 if (!deck.contextTrayMenuOpen) deck.toggleContextTray();
                 probe.step++; return;
@@ -90,14 +95,14 @@ ShellRoot {
                   && trayLabel.visible && trayLabel.font.pixelSize === 11,
                   "actual content and unmodified cassette screen")) return;
             const geometry = [probe.rect(display,frame),probe.rect(cassette,frame),probe.rect(track,frame),
-                probe.rect(px3,frame),probe.rect(trayLabel,frame)].join(" ");
+                probe.rect(px3,trayFrame),probe.rect(trayLabel,trayFrame)].join(" ");
             if (probe.step === 0) {
                 if (!probe.require(dark && dark.clip && !active && trayDark && trayDark.clip && !trayActive, "original subdued fallback")) return;
                 probe.originalGeometry = geometry;
                 console.info("HIFI_ACTIVE_GLASS_RECTS", probe.rect(dark,frame),
                     probe.rect(cassetteDark,frame),probe.rect(track,frame),
-                    probe.rect(trayDark,frame),probe.rect(trayLabel,frame));
-                probe.save(frame, "subdued");
+                    probe.rect(trayDark,trayFrame),probe.rect(trayLabel,trayFrame));
+                probe.save(frame, trayFrame, "subdued");
             } else if (probe.step === 1) {
                 deck.activeScreenGlassPreview = true; probe.step++;
             } else if (probe.step === 2) {
@@ -111,13 +116,13 @@ ShellRoot {
                     && trayGlow.samples === Components.VisualLanguage.textHashSamples
                     && geometry === probe.originalGeometry,
                     "shared hash active only on PX-0 and PX-3, layout unchanged")) return;
-                probe.save(frame, "active");
+                probe.save(frame, trayFrame, "active");
             } else if (probe.step === 3) {
                 deck.activeScreenGlassPreview = false; probe.step++;
             } else if (probe.step === 4) {
                 if (!probe.require(dark && !active && trayDark && !trayActive && geometry === probe.originalGeometry,
                     "subdued fallback restored")) return;
-                probe.save(frame, "restored");
+                probe.save(frame, trayFrame, "restored");
             }
         }
     }

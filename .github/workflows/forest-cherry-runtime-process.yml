@@ -10,6 +10,7 @@ on:
       - 'widgets/forest/ui2/SharedConversationProjection.js'
       - 'widgets/forest/ui2/SharedConversationOwner.js'
       - 'widgets/forest/ui2/LocalConversationPresentation.js'
+      - 'tests/forest/test_development_local_chat.py'
       - 'tests/forest/real_runtime_parent/**'
       - '.github/workflows/forest-cherry-runtime-process.yml'
   workflow_dispatch:

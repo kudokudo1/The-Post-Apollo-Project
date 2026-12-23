@@ -149,6 +149,57 @@ class DevelopmentChatTests(unittest.TestCase):
             self.command("HELLO",version=2)
         self.assertEqual(FakeOllama.observed,[])
 
+    def test_closed_session_can_be_restarted_only_as_a_fresh_original(self):
+        self.assertEqual(self.command("HELLO")["admission"], "DEVELOPMENT_LOCAL")
+        history = []
+        tokens = []
+        for epoch in range(1, 5):
+            prompt = "Prompt %d" % epoch
+            self.assertTrue(self.command("OBSERVE", epoch=epoch))
+            self.assertEqual(self.command("SUBMIT_BEGIN", epoch=epoch,
+                                          model="Cherry:Tree", prompt=prompt), "PENDING")
+            self.worker.pending.result(timeout=5)
+            accepted = self.command("SUBMIT_POLL")
+            self.assertTrue(accepted["accepted"])
+            token = accepted["correlation"]
+            self.assertNotIn(token, tokens)
+            tokens.append(token)
+            self.assertTrue(self.command("ATTACH", correlation=token))
+            snapshots = [self.step(token) for _ in range(4)]
+            self.assertEqual(snapshots[-1]["status"], "DEVELOPMENT_COMPLETE")
+            self.assertFalse(any(s["native_admitted"] for s in snapshots))
+            history.append({"role": "user", "content": prompt})
+            self.assertEqual(FakeOllama.observed[-1][2]["messages"], history)
+            history.append({"role": "assistant", "content": "Hello Cherry"})
+        self.assertFalse(self.command("OBSERVE", epoch=5))
+        self.assertEqual(len(FakeOllama.observed), 4)
+        self.assertEqual(self.command("CLOSE"), "DEVELOPMENT_EPHEMERAL")
+        self.worker.dispose()
+
+        # A fresh explicit DEV CHAT launch uses a new lifetime, not a retry.
+        self.worker = Worker(owner_lifetime_deadline_ns=time.monotonic_ns()+30_000_000_000,
+                             development=True)
+        self.assertEqual(self.command("HELLO")["admission"], "DEVELOPMENT_LOCAL")
+        self.assertTrue(self.command("OBSERVE", epoch=1))
+        self.assertEqual(self.command("SUBMIT_BEGIN", epoch=1, model="Cherry:Tree",
+                                      prompt="Fresh turn"), "PENDING")
+        self.worker.pending.result(timeout=5)
+        accepted = self.command("SUBMIT_POLL")
+        self.assertTrue(accepted["accepted"])
+        fresh = accepted["correlation"]
+        self.assertNotIn(fresh, tokens)
+        for old in tokens:
+            self.assertFalse(self.command("ATTACH", correlation=old))
+        self.assertEqual(len(FakeOllama.observed), 4)
+        self.assertTrue(self.command("ATTACH", correlation=fresh))
+        snapshots = [self.step(fresh) for _ in range(4)]
+        self.assertEqual(snapshots[-1]["status"], "DEVELOPMENT_COMPLETE")
+        self.assertEqual(len(FakeOllama.observed), 5)
+        self.assertEqual(FakeOllama.observed[-1][2]["messages"],
+                         [{"role": "user", "content": "Fresh turn"}])
+        self.assertFalse(any(s["native_admitted"] for s in snapshots))
+        self.assertEqual(self.command("CLOSE"), "DEVELOPMENT_EPHEMERAL")
+
 
 if __name__=="__main__":
     unittest.main()

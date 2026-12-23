@@ -921,7 +921,11 @@ class ForestLauncherContract(unittest.TestCase):
             "readonly property real hardwareThumbLength: responsiveHardware ? Math.min(52, Math.max(responsiveThumbMinLength, Math.round(height*0.105))) : 52",
             "width: slider.hardwareThumbWidth",
             "height: slider.hardwareThumbLength",
-            "color: dragArea.pressed ? Colors.yellow",
+            "function gripInk(hovered, pressed, resting, oldPress)",
+            "property bool standardInteractionInk: true",
+            "if (!standardInteractionInk) return pressed ? oldPress : resting;",
+            "return pressed ? Colors.magenta : hovered ? interactionHoverColor : resting;",
+            ": slider.gripInk(dragArea.containsMouse, dragArea.pressed,",
             "slider.handleGlowColor",
             "onWheel: function(wheel)",
         ):
@@ -948,7 +952,7 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("slider.handleGradientTopRight", selector)
         self.assertIn("orientation: Gradient.Vertical", selector)
         self.assertIn("slider.handleGradientEnabled", selector)
-        self.assertIn("dragArea.pressed ? Colors.yellow", selector)
+        self.assertIn(": restingInk, Colors.yellow)", selector)
         self.assertIn("property bool showIndexReadout: true", selector)
         self.assertIn("&& (slider.numericMode || slider.showIndexReadout)", selector)
         self.assertNotIn("handleGradientEnabled: true", git)

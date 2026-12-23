@@ -72,8 +72,8 @@ test("nested menus load lazily, manage their immediate owner and share a scrolla
     const nestedOwner=m.slice(m.indexOf("target: nestedLoader.item"),m.indexOf("id: viewportHost"));
     assert.match(nestedOwner,/root.setLocalSize\(root.surfaceSizes.findIndex/);
     assert.doesNotMatch(nestedOwner,/root.sizeRequested\(/);
-    assert.match(m,/width: horizontalAllocation.width/);
-    assert.match(m,/x: horizontalAllocation.x/);
+    assert.match(m,/width: embeddedViewport \? hostWidth : horizontalAllocation.width/);
+    assert.match(m,/x: embeddedViewport \? hostLeft : horizontalAllocation.x/);
     assert.match(m,/fullTop: compactTop/);
     assert.match(m,/maximumHeight: Math.max\(0, hostHeight - \(stackHost \? 0 : fullTop\)\)/);
     assert.match(m,/y: Math.max\(compactTop, sizeLevel === 2 \? fullTop/);
@@ -324,7 +324,9 @@ test("DW7d.2 optional title replaces only the allocated heading and adds no move
     assert.match(c,/id: defaultHeading\s*ownerGlowActive: root\.contextActive\s*objectName: "managedDefaultHeading"\s*visible: !titleSlot.visible/);
     assert.match(c,/sourceComponent: root.titleComponent\s*active: !!root.titleComponent\s*visible: active && status === Loader.Ready && !!item\s*width: defaultHeading.width\s*height: header.height\s*clip: true/);
     assert.match(c,/titleInteractionAvailable: contextActive && geometryReady\s*&& positionSupported && positionAvailable && !positionLocked\s*&& !tesseractOpen && !prismOpen && !root\.contextualSoulOpen\s*&& titleSlot.visible && titleSlot.width > 0\s*&& \(!responsiveHeader \|\| \(!!responsiveAllocation && responsiveAllocation.minimumFits\)\)/);
-    assert.doesNotMatch(c,/\b(?:MouseArea|DragHandler|TapHandler|PanelWindow|Process)\s*\{/);
+    assert.equal((c.match(/\bMouseArea\s*\{/g)||[]).length,1);
+    assert.match(c,/MouseArea\s*\{\s*id: legendPointer[\s\S]*?enabled: closeLegend.visible && closeLegend.interactiveLegend && close.available[\s\S]*?onClicked: close.closeRequested\(\)/);
+    assert.doesNotMatch(c,/\b(?:DragHandler|TapHandler|PanelWindow|Process)\s*\{/);
     assert.doesNotMatch(f,/\b(?:MouseArea|DragHandler|TapHandler|PanelWindow|Process)\s*\{/);
     const expr=c.match(/readonly property bool titleInteractionAvailable: ([\s\S]*?)\n    property Component extrasComponent/);
     assert.ok(expr,"actual title gate expression");
@@ -468,9 +470,11 @@ test("managed Tesseracts expose every section, without granting unsupported acti
         ["positionResetRequested", "position"], ["locksRequested", "lock"],
         ["lifecycleRequested", "lifecycle"], ["geometrySaveRequested", "persistence"]
     ];
+    assert.match(m,/enabled: outputSample.visible && outputSample.available && outputSample.interactive,\s*invoke: \(\) => root.observationRequested\(\)/);
     for (const [signal, capability] of actions) {
         for (const call of m.matchAll(new RegExp("root\\." + signal + "\\(", "g"))) {
             const prefix = m.slice(0, call.index);
+            if (signal === "observationRequested" && prefix.endsWith("invoke: () => ")) continue; // exact guarded tray action above
             const availability = prefix.match(/available: ([^\n]+)(?:(?!available:)[\s\S])*$/);
             assert.ok(availability?.[1].includes("root." + capability + "Supported"), signal);
         }

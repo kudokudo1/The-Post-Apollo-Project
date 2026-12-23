@@ -13250,8 +13250,9 @@ PanelWindow {
                         if (!rolling && !DomeTrackball.legitimateDrag(origin.x,origin.y,at.x,at.y)) return;
                         rolling=true;
                         if (orbGrab) {
-                            takeMenu.orbRotation=Px7Orb.rollMedia(takeMenu.orbRotation,
-                                at.x-previous.x,at.y-previous.y,takeReel.wellRadius);
+                            takeMenu.orbRotation=Px7Orb.gestureMedia(takeMenu.orbRotation,
+                                previous.x-width/2,previous.y-height/2,
+                                at.x-width/2,at.y-height/2,takeReel.wellRadius);
                         } else takeMenu.rollSurface(previous,at);
                         previous=at;
                     }

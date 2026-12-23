@@ -205,6 +205,31 @@ QTest.mouseRelease(v,Qt.LeftButton,Qt.NoModifier,QPoint(165,118))
 QTest.qWait(20)
 assert abs(root.property("pose")[3])>.999
 root.setProperty("pose",[1.0,0.0,0.0,0.0])
+# A rim-following quarter circle uses this same left-button MouseArea.
+# It must show the in-plane motion while held, then commit the closest
+# rolled Disc detent. Reverse the sweep before the existing across drag.
+import math
+def pose_components():
+    value=root.property("pose")
+    return list(value.toVariant() if hasattr(value,"toVariant") else value)
+for start,end in [(0,90),(90,0)]:
+    direction=1 if end>start else -1
+    def rim(degree):
+        angle=math.radians(degree)
+        return QPoint(270+round(98*math.cos(angle)),165+round(98*math.sin(angle)))
+    QTest.mousePress(v,Qt.LeftButton,Qt.NoModifier,rim(start))
+    for degree in range(start+3*direction,end+direction,3*direction):
+        QTest.mouseMove(v,rim(degree),3)
+        assert root.property("discDepth")>.985,root.property("discDepth")
+    if end==90:
+        assert abs(pose_components()[3])>.60,pose_components()
+    QTest.mouseRelease(v,Qt.LeftButton,Qt.NoModifier,rim(end))
+    QTest.qWait(260)
+    assert root.property("settledFace")=="disc"
+    if end==90:
+        assert abs(abs(pose_components()[3])-math.sqrt(.5))<.001,pose_components()
+    else:
+        assert abs(pose_components()[0])>.999,pose_components()
 # Drag across the entire projected circle, with the native front owner.
 QTest.mousePress(v,Qt.LeftButton,Qt.NoModifier,QPoint(165,118))
 for x in range(169,374,8):

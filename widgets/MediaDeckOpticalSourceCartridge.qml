@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "../components/MediaDeckCartridgeGestures.js" as Cartridge
 
 // One underside slot, independent of the top spindle and its player.
 // This adapter supplies typed media artwork and delegates every mouth gesture.
@@ -42,6 +43,24 @@ Item {
     property real bedHeight: 9
     readonly property real openingWidth: rail.openingWidth
     readonly property real openingTop: rail.openingTop
+    // Only a host which reserves real room for an outward grip enables it.
+    property real seatExposureLimit: 0
+    readonly property real seatedExposure: outwardUp && packet
+        && acceptsWidth(feedWidth(packet)) ? Cartridge.exposedDepth(feedHeight(packet),seatExposureLimit) : 0
+    readonly property real exposedMediaWidth: seatedExposure > 0 ? feedWidth(packet) : 0
+    function exposedBand(index, count) {
+        const b=Cartridge.exposedBand(exposedMediaWidth,feedHeight(packet),seatedExposure,packet?.kind==="cd",index,count);
+        return Qt.rect((width-exposedMediaWidth)/2+b.x,openingTop-seatedExposure+b.y,b.width,b.height);
+    }
+    QtObject {
+        id: exposedMediaHit
+        function contains(point: point): bool {
+            const w=bay.exposedMediaWidth, h=bay.feedHeight(bay.packet);
+            if (point.x<0 || point.x>=w || point.y<0 || point.y>=bay.seatedExposure+4) return false;
+            if (bay.packet?.kind !== "cd") return true;
+            return ((point.x-w/2)/(w/2))**2+((point.y-h/2)/(h/2))**2<=1;
+        }
+    }
     readonly property point mouthCenter: Qt.point(x+width/2,y+openingTop+2)
     signal ejectRequested(var exact)
     readonly property real chassisInset: rail.chassisInset
@@ -68,9 +87,14 @@ Item {
         insertEnabled: !!bay.stagedPacket && !bay.outwardUp
         ejectEnabled: !!actionReceipt
         cycleEnabled: bay.cycleAvailable && !bay.stagedPacket
-        hitLeft: bay.stagedPacket ? (bay.width-bay.stagedWidth)/2 : 0
-        hitWidth: bay.stagedPacket ? bay.stagedWidth : bay.width
-        hitHeight: height+(bay.stagedPacket ? bay.stagedHeight : 0)
+        hitLeft: bay.seatedExposure > 0 ? (bay.width-bay.exposedMediaWidth)/2
+            : bay.stagedPacket ? (bay.width-bay.stagedWidth)/2 : 0
+        hitTop: bay.seatedExposure > 0 ? bay.openingTop-bay.seatedExposure : 0
+        hitWidth: bay.seatedExposure > 0 ? bay.exposedMediaWidth
+            : bay.stagedPacket ? bay.stagedWidth : bay.width
+        hitHeight: bay.seatedExposure > 0 ? bay.seatedExposure+4
+            : height+(bay.stagedPacket ? bay.stagedHeight : 0)
+        actionHitMask: bay.seatedExposure > 0 ? exposedMediaHit : null
         actionLabel: !actionReceipt ? "" : actionReceipt.label
             + (bay.outwardUp ? " / eject from Shelf top slot" : insertEnabled
                 ? " / middle click to load; right click to eject"
@@ -83,7 +107,8 @@ Item {
         }
     }
     Item {
-        x: bay.sideClearance; y: bay.openingTop; width: bay.openingWidth; height: 4
+        x: bay.sideClearance; y: bay.openingTop-bay.seatedExposure
+        width: bay.openingWidth; height: 4+bay.seatedExposure
         clip: true
         visible: !!bay.packet
         TurnedTapeFace {

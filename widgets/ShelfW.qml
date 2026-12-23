@@ -429,7 +429,10 @@ PanelWindow {
     margins { bottom: 73; right: 15 }
     // Keep the same top/bottom reserve and anchor throughout the resize curve.
     implicitWidth: shelfGeometry.width
-    implicitHeight: shelfGeometry.height
+    // Extra transparent room above the chassis is only the seated grip.
+    // Bottom anchor, chassis size and output-local connectors stay fixed.
+    readonly property real topGripReserve: menuOpen ? shelfTopMediaSlot.seatedExposure : 0
+    implicitHeight: shelfGeometry.height + topGripReserve
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: editor || (menuOpen && filesView && fileBody?.filterEditing)
@@ -446,6 +449,23 @@ PanelWindow {
             height: shelfTopMediaSlot.height
             intersection: Intersection.Combine
         }
+        ShelfGripBand { band: 0 }
+        ShelfGripBand { band: 1 }
+        ShelfGripBand { band: 2 }
+        ShelfGripBand { band: 3 }
+        ShelfGripBand { band: 4 }
+        ShelfGripBand { band: 5 }
+        ShelfGripBand { band: 6 }
+        ShelfGripBand { band: 7 }
+    }
+    component ShelfGripBand: Region {
+        required property int band
+        readonly property rect grip: shelfTopMediaSlot.exposedBand(band,8)
+        x: shelfTopMediaSlot.x + grip.x
+        y: shelfTopMediaSlot.y + grip.y
+        width: root.menuOpen && shelfTopMediaSlot.visible ? grip.width : 0
+        height: grip.height
+        intersection: Intersection.Combine
     }
 
     // Resolves in output-local coordinates, without owning a media token or
@@ -465,6 +485,7 @@ PanelWindow {
         id: shelfTopMediaSlot
         objectName: "shelfTopMediaSlot"
         outwardUp: true
+        seatExposureLimit: Math.max(0,root.viewportHeight-root.margins.bottom-root.shelfGeometry.height)
         packet: root.topMediaPacket
         preview: !!root.topMediaPreview
         onEjectRequested: exact => root.ejectShelfMedia(exact)
@@ -517,6 +538,7 @@ PanelWindow {
         objectName: "shelfPanel"
         anchors.fill: parent
         anchors.margins: 10
+        anchors.topMargin: 10 + root.topGripReserve
         visible: root.menuOpen
         fillColor: "#0B0410"
         borderColor: Colors.white

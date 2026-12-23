@@ -25,6 +25,8 @@ Item {
     property bool cycleEnabled: false
     property string actionLabel: ""
     property real hitLeft: 0
+    property real hitTop: 0
+    property var actionHitMask: null
     property real hitWidth: width
     property real hitHeight: height
     signal actionRequested(var exact, int button)
@@ -195,6 +197,8 @@ Item {
     SlotActionArea {
         objectName: "mediaDeckCartridgeGestureTarget"
         x: mouth.hitLeft
+        y: mouth.hitTop
+        containmentMask: mouth.actionHitMask
         width: mouth.hitWidth
         height: mouth.hitHeight
     }

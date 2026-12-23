@@ -53,8 +53,13 @@ assert "DockButton {" in dock
 assert 'NotoText {' in dock
 assert 'textFormat: Text.StyledText' in dock
 assert '⌯⌲ <font color=' in dock
-assert '>🗓</font> ⋆˙⟡' in dock
-assert """text: " ⌯⌲ <font color='" + (dock.open ? Colors.magenta : Colors.orange) + "'>🗓</font> ⋆˙⟡ " """ .strip() in dock
+assert ">🗓</font> <font color='" in dock
+assert "'>⋆˙⟡</font> " in dock
+assert "text: \" ⌯⌲ <font color='\" + (dock.open ? Colors.magenta : Colors.orange) + \"'>🗓</font> <font color='\" + dock.ornamentInk + \"'>⋆˙⟡</font> \"" in dock
+assert dock.count("NotoText {") == 1
+assert "loops: 1" in dock and "Timer {" not in dock
+assert "onMenuOpenChanged:" in dock and "onHoverExited:" in dock
+assert "ornamentGlintEnabled" in dock and "stopOrnamentGlint()" in dock
 assert "color: dock.foregroundColor" in dock
 assert "normalForegroundColor: Colors.white" in dock
 assert "openForegroundColor: Colors.magenta" in dock

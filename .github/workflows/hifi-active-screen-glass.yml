@@ -1,4 +1,4 @@
-name: Hi-Fi PX-0 active glass pilot
+name: Hi-Fi PX-0 and PX-3 active glass pilot
 on:
   pull_request:
     paths:
@@ -20,7 +20,7 @@ jobs:
           dnf copr enable -y errornointernet/quickshell
           dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git
       - uses: actions/checkout@v4
-      - name: Render actual PX-0 in the existing headless Wayland pattern
+      - name: Render actual PX-0 and PX-3 in the existing headless Wayland pattern
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
@@ -33,7 +33,7 @@ jobs:
           printf '%s\n' '#!/bin/sh' 'exit 96' > "$work/bin/git"
           chmod +x "$work/bin/git"
           cp tests/fixtures/MediaDeckActiveGlassNative.qml "$fixture"
-          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1280x1080' > "$work/sway.conf"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
           chown -R nobody "$work/home" "$work/runtime"
           install -m 755 "$(command -v sway)" "$work/sway-headless"
           runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
@@ -59,7 +59,7 @@ jobs:
           from PIL import Image
           log = Path(sys.argv[1]).read_text()
           root = Path(sys.argv[2])
-          m = re.search(r"HIFI_ACTIVE_GLASS_RECTS ((?:\d+ +){11}\d+)", log)
+          m = re.search(r"HIFI_ACTIVE_GLASS_RECTS ((?:\d+ +){19}\d+)", log)
           assert m, log
           data = list(map(int,m[1].split()))
           dark, active, restored = [Image.open(root/(name+".png")).convert("RGB") for name in ("subdued","active","restored")]
@@ -67,25 +67,31 @@ jobs:
           def region(rect, margin=0):
               x,y,w,h=rect
               return [(xx,yy) for yy in range(y+margin,y+h-margin) for xx in range(x+margin,x+w-margin)]
-          face,cassette,text = [data[i:i+4] for i in (0,4,8)]
-          pixels=region(face,16)
-          low=[p for p in pixels if max(dark.getpixel(p))<95]
-          assert len(low)>100
-          lit=[p for p in low if active.getpixel(p)[1]-dark.getpixel(p)[1]>=4
-                  and active.getpixel(p)[2]-dark.getpixel(p)[2]>=6]
-          assert len(lit)>len(low)*.30, ("whole-face optical lift",len(lit),len(low))
-          assert sum(max(active.getpixel(p))<125 for p in low)>len(low)*.92, "background washed out"
+          face,cassette,text,px3,px3text = [data[i:i+4] for i in (0,4,8,12,16)]
+          def changed(a,b,pixels):
+              return sum(sum(abs(x-y) for x,y in zip(a.getpixel(p),b.getpixel(p)))>=6 for p in pixels)
+          for name,rect in (("PX0",face),("PX3",px3)):
+              pixels=region(rect,min(12,rect[2]//6,rect[3]//6))
+              low=[p for p in pixels if max(dark.getpixel(p))<95]
+              assert len(low)>100, (name,"empty face")
+              lit=[p for p in low if active.getpixel(p)[1]-dark.getpixel(p)[1]>=4
+                      and active.getpixel(p)[2]-dark.getpixel(p)[2]>=6]
+              assert len(lit)>len(low)*.30, (name,"whole-face optical lift",len(lit),len(low))
+              assert sum(max(active.getpixel(p))<125 for p in low)>len(low)*.92, (name,"background washed out")
+              assert changed(dark,restored,pixels)<max(10,len(pixels)*.005), (name,"subdued fallback differs")
+              print("HIFI_ACTIVE_GLASS_FACE_PASS",name,len(lit),len(low))
           whites=[p for p in region(text) if min(dark.getpixel(p))>=185]
           assert len(whites)>=10
           assert sum(min(active.getpixel(p))>=180 for p in whites)>.90*len(whites), "white ink lost contrast"
-          def changed(a,b,pixels):
-              return sum(sum(abs(x-y) for x,y in zip(a.getpixel(p),b.getpixel(p)))>=6 for p in pixels)
-          assert changed(dark,active,region(cassette,2))<max(10,len(region(cassette,2))*.005), "cassette changed"
-          assert changed(dark,restored,pixels)<max(10,len(pixels)*.005), "subdued fallback differs"
+          tray_ink=[p for p in region(px3text) if max(dark.getpixel(p))>=150]
+          assert len(tray_ink)>=10
+          assert sum(max(active.getpixel(p))>=140 for p in tray_ink)>.90*len(tray_ink), "PX3 signal ink lost contrast"
+          cassette_pixels=region(cassette,2)
+          assert changed(dark,active,cassette_pixels)<max(10,len(cassette_pixels)*.005), "cassette changed"
           preview=Image.new("RGB",(dark.width*2,dark.height))
           preview.paste(dark,(0,0)); preview.paste(active,(dark.width,0))
           preview.save(root/"side-by-side.png")
-          print("HIFI_ACTIVE_GLASS_AB_PASS",len(lit),len(low),len(whites))
+          print("HIFI_ACTIVE_GLASS_AB_PASS",len(whites),len(tray_ink))
           PY
       - uses: actions/upload-artifact@v4
         if: always()

@@ -239,15 +239,16 @@ Item {
             id: readout
             objectName: "mediaDeckKeyboardScreen"
             x: face.place(face.gx(4)+1,width); y: face.gy(0)+1; width: face.cellWidth*4-2; height: face.cellHeight*2-2
-            PlasticEngravedInset {
-                anchors.fill: parent
-                material: bed.shell
-                ink: Qt.alpha(bed.cyan, 0.38)
-                shallow: true
-            }
             Rectangle {
-                anchors.fill: parent; anchors.margins: 5
+                anchors.fill: parent
                 color: Colors.dark
+            }
+            MediaDeckScreenBevel {
+                anchors.fill: parent
+                housingPalette: bed.shell
+                sceneLight: bed.lighting
+                // Keep the exact existing keyboard glass aperture.
+                inner: 5
             }
             MediaDeckSidecarScreenGlass {
                 anchors.fill: parent

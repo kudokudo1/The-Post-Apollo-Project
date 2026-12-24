@@ -1096,66 +1096,16 @@ PanelWindow {
                            borderColor.a * borderOpacity * alpha);
         }
 
-        Shape {
+        MediaDeckScreenBevel {
             parent: pocket.surfaceItem
             anchors.fill: parent
             visible: pocket.inner > 2
             z: 0.5  // above the dark fill, below the screen contents
-
-            // The inset lighting lives on the wall polygons, not on the glass.
-            ShapePath {
-                strokeWidth: -1
-                startX: 0; startY: 0
-                fillGradient: LinearGradient {
-                    x1: 0; x2: 0; y1: 0; y2: pocket.inner
-                    GradientStop { position: 0; color: pocket.shadow }
-                    GradientStop { position: 0.14; color: pocket.shadow }
-                    GradientStop { position: 1; color: "transparent" }
-                }
-                PathLine { x: pocket.width; y: 0 }
-                PathLine { x: pocket.width - pocket.inner; y: pocket.inner }
-                PathLine { x: pocket.inner; y: pocket.inner }
-            }
-            ShapePath {
-                strokeWidth: -1
-                startX: 0; startY: 0
-                fillGradient: LinearGradient {
-                    x1: 0; x2: pocket.inner; y1: 0; y2: 0
-                    GradientStop { position: 0; color: pocket.balancedSidewalls ? pocket.sideReflection : pocket.shadow }
-                    GradientStop { position: pocket.balancedSidewalls ? 0.13 : 0.12; color: pocket.shadow }
-                    GradientStop { position: 1; color: "transparent" }
-                }
-                PathLine { x: pocket.inner; y: pocket.inner }
-                PathLine { x: pocket.inner; y: pocket.height - pocket.bottomInner }
-                PathLine { x: 0; y: pocket.height }
-            }
-            ShapePath {
-                strokeWidth: -1
-                startX: pocket.width; startY: 0
-                fillGradient: LinearGradient {
-                    x1: pocket.width; x2: pocket.width - pocket.inner; y1: 0; y2: 0
-                    GradientStop { position: 0; color: pocket.balancedSidewalls ? pocket.sideReflection : Qt.alpha(pocket.reflection, 0.27) }
-                    GradientStop { position: 0.13; color: pocket.shadow }
-                    GradientStop { position: 1; color: "transparent" }
-                }
-                PathLine { x: pocket.width; y: pocket.height }
-                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.bottomInner }
-                PathLine { x: pocket.width - pocket.inner; y: pocket.inner }
-            }
-            ShapePath {
-                strokeWidth: -1
-                startX: 0; startY: pocket.height
-                fillGradient: LinearGradient {
-                    x1: 0; x2: 0; y1: pocket.height; y2: pocket.height - pocket.bottomInner
-                    GradientStop { position: 0; color: pocket.sceneLight
-                        ? Qt.tint(pocket.reflection, Qt.alpha(pocket.sceneLight.ink, 0.27)) : pocket.reflection }
-                    GradientStop { position: 0.13; color: pocket.shadow }
-                    GradientStop { position: 1; color: "transparent" }
-                }
-                PathLine { x: pocket.inner; y: pocket.height - pocket.bottomInner }
-                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.bottomInner }
-                PathLine { x: pocket.width; y: pocket.height }
-            }
+            housingPalette: pocket.housingPalette
+            balancedSidewalls: pocket.balancedSidewalls
+            sceneLight: pocket.sceneLight
+            inner: pocket.inner
+            bottomInner: pocket.bottomInner
         }
 
         Loader {

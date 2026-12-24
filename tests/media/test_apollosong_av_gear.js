@@ -104,7 +104,7 @@ console.log("PASS real Gear spawn, separate output budget, no implicit seats and
 const serial=read("MediaDeckUsbSerialLead.qml");
 assert.equal(catalog.get("usb-c-rs232").length,2);
 assert.equal(catalog.get("usb-c-rs232").connector,"usb-c-rs232");
-assert.match(workspace,/unit\.type === "usb-c-rs232"\)\s*MediaDeckUsbSerialLead/);
+assert.match(workspace,/unit\.type === "usb-c-rs232"\)\s*MediaDeckUsbSerialLead[\s\S]*?visualRegistry:!modelData\.desktopRow && workspace\.onDeckOutput/);
 assert.match(serial,/firstHeadWidth:27[\s\S]*headWidth:Serial.headWidth/);
 assert.match(serial,/visualRegistry:null[\s\S]*policyRows:Serial.visualRows/);
 const geom=vm.createContext({});
@@ -121,14 +121,19 @@ for(const row of [ {...valid,visualOnly:false},{...valid,sessionOnly:false},{...
     {...valid,role:"out"},{...valid,serialGeometry:"other"} ])assert.equal(geom.visualRows([row],.8).length,0);
 for(const kind of ["usb-c","hdmi","ethernet","rs232-de9-male"])assert.equal(policy.admitted([valid],{},valid.key,kind,"head"),null);
 const source=serial.slice(serial.indexOf("portPolicy: (")+12,serial.indexOf("    firstPlugArt:"));
-const cable={secondId:"b",policyRows:[],visualRegistry:null,connectorKind:geom.connectorKind,
-    eligible:(row,head)=>head==="b"&&!!row,contact:row=>row};
+const cable={firstId:"a",secondId:"b",policyRows:[],visualRegistry:null,connectorKind:geom.connectorKind,
+    kindFor:head=>head==="a"?"usb-c":head==="b"?geom.connectorKind:"",
+    ownsVisual:()=>false,eligible:(row,head)=>!!row&&row.kind===cable.kindFor(head),contact:row=>row};
 const passive=vm.runInNewContext(source,{cable,TypedPolicy:policy});
 for(const h of ["a","b"]){
     assert.equal(passive.owns("projector:serial",h),false);
     assert.equal(passive.nearest({x:20,y:30},h,26),null);
     assert.equal(passive.commit("projector:serial",h),"");
 }
+const usbVisual={...valid,key:"fixture:usb",kind:"usb-c",serialGeometry:undefined};
+assert.equal(geom.usbVisualRows([usbVisual,valid,{...usbVisual,visualOnly:false},{...usbVisual,sessionOnly:false},{...usbVisual,role:"out"}]).length,1);
+assert.match(serial,/portableVisualClaims/);
+assert.match(read("MediaDeckUsbCSocket.qml"),/visualRow\([\s\S]*visualOnly:true,sessionOnly:true/);
 assert.doesNotMatch(serial,/Process\s*\{|publishDataPair|publishEthernetPair|digitalCordRegistry/);
 const socket=read("MediaDeckSerialSocket.qml");
 assert.match(socket,/model:9[\s\S]*serialFemaleHole/);

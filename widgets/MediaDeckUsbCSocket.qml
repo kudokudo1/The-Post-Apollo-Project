@@ -23,5 +23,15 @@ Image {
             outward:Qt.point(Math.abs(axis.x) < .000001 ? 0 : axis.x,
                 Math.abs(axis.y) < .000001 ? 0 : axis.y)};
     }
+    // Optional passive row for an explicitly owned visual-only session.
+    // Ordinary USB-C mounts do not use this method or acquire new claims.
+    function visualRow(key,item,origin) {
+        const mouth=Cord.mountedSocketFrame(socket,contactCenter,
+            (source,x,y)=>Cord.mountedPoint(source,item,x,y));
+        if(!key||!mouth||!origin||![origin.x,origin.y].every(Number.isFinite)||!visible
+                ||status!==Image.Ready||width<=0||height<=0||!(paintedHeight>0))return null;
+        return Object.freeze({key,kind:"usb-c",visible:true,role:"",visualOnly:true,sessionOnly:true,
+            seat:Qt.point(origin.x+mouth.point.x,origin.y+mouth.point.y),angle:mouth.angle});
+    }
     source: Qt.resolvedUrl("../assets/icons/hifi-usbc-receptacle.svg")
 }

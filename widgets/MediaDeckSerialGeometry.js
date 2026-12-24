@@ -27,3 +27,10 @@ function visualRows(rows,scale){
         && Number.isFinite(row.portScale) && Math.abs(row.portScale-scale)<.001
         && Number.isFinite(row.angle));
 }
+
+// Ordinary USB-C geometry is shared with its existing portable visual
+// receivers. Never admit a fixed USB/data/power role on the serial adapter.
+function usbVisualRows(rows){
+    return rows.filter(row=>row?.kind==="usb-c" && row.visualOnly===true
+        && row.sessionOnly===true && !row.role && Number.isFinite(row.angle));
+}

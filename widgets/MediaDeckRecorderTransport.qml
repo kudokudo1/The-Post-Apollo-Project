@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "../components"
 import "../components/Px7DiscStack.js" as Px7DiscStack
+import "../components/Px7EncodedDisc.js" as Px7EncodedDisc
 
 Item {
     id: recorder
@@ -150,12 +151,18 @@ Item {
     }
     property bool voiceDiscMode: false
     property bool oggDiscMode: false
-    readonly property bool typedDiscMode: voiceDiscMode || oggDiscMode
+    property bool encodedDiscMode: false
+    property var encodedRecordClaim: null
+    property var encodedPlaybackReceipt: null
+    readonly property bool typedDiscMode: voiceDiscMode || oggDiscMode || encodedDiscMode
     property var oggRecordClaim: null
     property var oggPlaybackReceipt: null
-    readonly property var typedRecordClaim: oggDiscMode ? oggRecordClaim : voiceRecordClaim
-    readonly property var typedPlaybackReceipt: oggDiscMode ? oggPlaybackReceipt : voicePlaybackReceipt
-    readonly property string typedDiscLabel: oggDiscMode ? "OGG / VORBIS" : "VOICE-O-GRAPH / OPUS"
+    readonly property var typedRecordClaim: encodedDiscMode ? encodedRecordClaim : oggDiscMode ? oggRecordClaim : voiceRecordClaim
+    readonly property var typedPlaybackReceipt: encodedDiscMode ? encodedPlaybackReceipt : oggDiscMode ? oggPlaybackReceipt : voicePlaybackReceipt
+    readonly property string typedDiscLabel: encodedDiscMode ? (Px7EncodedDisc.profileForKind(physicalTop?.kind)?.label ?? "DISC")
+        : oggDiscMode ? "OGG / VORBIS" : "VOICE-O-GRAPH / OPUS"
+    readonly property bool typedCanRecord: encodedDiscMode ? recordPort?.canEncodedRecord===true
+        : oggDiscMode ? recordPort?.canOggRecord===true : recordPort?.canVoiceOGraphRecord===true
     property bool specialMediaConflict: false
     property var voiceRecordClaim: null
     property var voicePlaybackReceipt: null
@@ -181,7 +188,7 @@ Item {
         voiceStatus="";
         voiceLeaseOwner=exact;
         voicePlayLease.exec(["/usr/bin/python3","-B", Quickshell.shellPath("scripts/audio/hifi_voice_replay_lease.py"),
-            recordPort.takesDirectory,exact.path,exact.fileIdentity].concat(oggDiscMode ? ["vorbis"] : []));
+            recordPort.takesDirectory,exact.path,exact.fileIdentity].concat(encodedDiscMode ? [exact.mode ?? exact.codec] : oggDiscMode ? ["vorbis"] : []));
         return true;
     }
     Process {
@@ -194,7 +201,7 @@ Item {
                 const exact=recorder.voiceLeaseOwner;
                 if (!exact || exact!==recorder.typedPlaybackReceipt || !recorder.outputRouteReady
                         || !recorder.panelOpen || !recorder.faceOpen || proof?.kind!==exact.kind
-                        || proof.codec!==exact.codec || proof.format!=="ogg" || proof.identity!==exact.fileIdentity
+                        || proof.codec!==exact.codec || proof.format!==exact.format || proof.identity!==exact.fileIdentity
                         || !/^file:\/\/\/proc\/[0-9]+\/fd\/[0-9]+$/.test(proof.leaseUri)) {
                     recorder.voiceStatus=recorder.typedDiscLabel+" RECORDING UNAVAILABLE";
                     recorder.releaseVoicePlayback();
@@ -215,7 +222,8 @@ Item {
 
     readonly property var capturedVoiceClaim: recordPort?.capturedVoiceOGraphBlank ?? null
     readonly property var capturedOggClaim: recordPort?.capturedOggBlank ?? null
-    readonly property var capturedTypedClaim: oggDiscMode ? capturedOggClaim : capturedVoiceClaim
+    readonly property var capturedEncodedClaim: recordPort?.capturedEncodedBlank ?? null
+    readonly property var capturedTypedClaim: encodedDiscMode ? capturedEncodedClaim : oggDiscMode ? capturedOggClaim : capturedVoiceClaim
 
     readonly property bool recording: recordPort?.recording === true
     readonly property bool capturePaused: recordPort?.paused === true
@@ -256,8 +264,8 @@ Item {
     property bool scrubResume: false
     property bool scrubDirty: false
     readonly property string headline: scrubbing ? clockText(scrubTime)
-        : typedDiscMode && capturedTypedClaim ? "RECORDING " + (oggDiscMode ? "VORBIS" : "OPUS")
-        : typedDiscMode && typedRecordClaim ? ((oggDiscMode ? recordPort?.canOggRecord : recordPort?.canVoiceOGraphRecord) ? typedDiscLabel+" READY" : recordPort?.statusText)
+        : typedDiscMode && capturedTypedClaim ? "RECORDING " + (encodedDiscMode ? typedDiscLabel : oggDiscMode ? "VORBIS" : "OPUS")
+        : typedDiscMode && typedRecordClaim ? (typedCanRecord ? typedDiscLabel+" READY" : recordPort?.statusText)
         : typedDiscMode ? (voiceStatus || (playing ? "PLAYING " + typedDiscLabel
             : replayPaused ? typedDiscLabel+" PAUSED" : typedPlaybackReceipt && !outputRouteReady ? typedDiscLabel+" / OUTPUT UNAVAILABLE"
             : typedPlaybackReceipt ? typedDiscLabel+" READY"
@@ -440,7 +448,7 @@ Item {
         pendingBrowserTrash = "";
         pendingPlayTake = "";
         if (playing || replayPaused) player.stop();
-        if (capturedVoiceClaim || capturedOggClaim) recordPort?.interruptCapture();
+        if (capturedVoiceClaim || capturedOggClaim || capturedEncodedClaim) recordPort?.interruptCapture();
         else if (recording || captureBusy) recordPort?.stopCapture();
     }
 
@@ -449,7 +457,7 @@ Item {
         if (scrubbing) return action === "stop";
         if (typedDiscMode) {
             if (action==="record") return !!typedRecordClaim && !recording && !captureBusy
-                && (oggDiscMode ? recordPort?.canOggRecord===true : recordPort?.canVoiceOGraphRecord===true);
+                && typedCanRecord;
             if (action==="play") return !!typedPlaybackReceipt && outputRouteReady && !voicePlayPending
                 && !playing && !captureBusy;
             if (action==="pause") return playing;
@@ -484,12 +492,14 @@ Item {
                 pendingBrowserTrash="";
                 browserSelection="";
                 player.stop();
-                return oggDiscMode ? recordPort.startOggCapture(oggRecordClaim) : recordPort.startVoiceOGraphCapture(voiceRecordClaim);
+                return encodedDiscMode ? recordPort.startEncodedCapture(encodedRecordClaim)
+                    : oggDiscMode ? recordPort.startOggCapture(oggRecordClaim) : recordPort.startVoiceOGraphCapture(voiceRecordClaim);
             }
             if (action==="play") return beginVoicePlayback();
             if (action==="pause") { player.pause(); return true; }
             if (action!=="stop") return false;
-            if (capturedTypedClaim) return oggDiscMode
+            if (capturedTypedClaim) return encodedDiscMode
+                ? capturedEncodedClaim===encodedRecordClaim && recordPort.stopEncodedCapture(capturedEncodedClaim) : oggDiscMode
                 ? capturedOggClaim===oggRecordClaim && recordPort.stopOggCapture(capturedOggClaim)
                 : capturedVoiceClaim===voiceRecordClaim && recordPort.stopVoiceOGraphCapture(capturedVoiceClaim);
             releaseVoicePlayback();

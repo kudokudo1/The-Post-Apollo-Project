@@ -36,7 +36,7 @@ function domeRecordBlock(disc, voiceClaim) {
     if (!disc) return "DOME / NO DISC SEATED";
     if (disc.kind === "voice-o-graph")
         return voiceClaim?.disc === disc ? "" : "VOICE-O-GRAPH / BLANK NOT READY";
-    if (disc.kind === "voice-o-graph-opus" || disc.kind === "px7-ogg-vorbis" || disc.kind === "take")
+    if (disc.kind === "voice-o-graph-opus" || disc.kind === "px7-flac-recorded" || disc.kind === "px7-mp3-recorded" || disc.kind === "px7-data-cdr-recorded" || disc.kind === "px7-mini-cdr-recorded" || disc.kind === "px7-ogg-vorbis" || disc.kind === "take")
         return "DOME / DISC ALREADY RECORDED";
     if (exampleFor(disc.kind)) return "EXAMPLE DISC / NO RECORDING";
     return "DOME / TOP DISC IS NOT WRITABLE";
@@ -66,7 +66,7 @@ function exampleFor(kind) {
 // One ordinary lower-mouth stock class for actual seated receipts and
 // the shared eject key. Voice-O-Graph remains a top-only instrument.
 function lowerMouthDiscKind(kind) {
-    return ["take","mini-cdr","data-cdr","px7-ogg-vorbis"].includes(kind) || !!exampleFor(kind);
+    return ["take","mini-cdr","data-cdr","px7-ogg-vorbis","px7-flac-recorded","px7-mp3-recorded","px7-data-cdr-recorded","px7-mini-cdr-recorded"].includes(kind) || !!exampleFor(kind);
 }
 function exampleKeys() {
     return glassExamples.map(row=>"stock:"+row.kind);

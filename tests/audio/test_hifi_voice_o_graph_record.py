@@ -42,7 +42,7 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None, channel_mode=Non
             return real_popen([sys.executable, "-c",
                                "import os,time\nwhile True: os.write(1,b'\\x00\\x20\\x00\\x10'*960);time.sleep(.02)"],
                               **kwargs)
-        if argv[0] == encoder and ("libopus" in argv or "libvorbis" in argv):
+        if argv[0] == encoder and ("libopus" in argv or "libvorbis" in argv or "flac" in argv or "libmp3lame" in argv or "aac" in argv):
             if channel_mode is not None:
                 # Witness the real private PCM staging input, before lossy coding.
                 with wave.open(str(argv[argv.index("-i") + 1]), "rb") as raw:
@@ -102,7 +102,7 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None, channel_mode=Non
         event = [json.loads(row) for row in output.getvalue().splitlines()][-1]
         if fault == "missing-encoder":
             assert not timeline and not folder.exists()
-            assert event["reason"] == ("VORBIS" if mode == "vorbis" else "OPUS") + " ENCODER NOT AVAILABLE"
+            assert event["reason"] == mode.upper() + " ENCODER NOT AVAILABLE"
             return code, event["state"]
         assert timeline.count("/usr/bin/pw-cat") == 1
         assert not list(folder.glob(".take-*")), "Temporary files leaked"
@@ -141,6 +141,63 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None, channel_mode=Non
             reply=subprocess.run(command+["vorbis"],input=b"",capture_output=True,check=True)
             assert json.loads(reply.stdout)["kind"]=="px7-ogg-vorbis"
             assert subprocess.run(command[:-1]+["0:0:0:0:0","vorbis"],input=b"",capture_output=True).returncode == 1
+        elif mode == "aac":
+            assert file.suffix==".m4a" and event["codec"]=="aac" and event["format"]=="m4a"
+            assert event["path"]==str(file) and event["identity"]==take.take_identity(file.stat())
+            assert len(verified)>=2 and take.recent_takes(folder)==([], {})
+            probe=json.loads(subprocess.check_output(["/usr/bin/ffprobe","-v","error","-show_streams","-show_format","-of","json",str(file)]))
+            [audio]=probe["streams"]
+            assert "m4a" in probe["format"]["format_name"].split(",")
+            assert (audio["codec_name"],audio["profile"],audio["sample_rate"],audio["channels"])==("aac","LC","48000",2)
+            assert abs(float(probe["format"]["duration"])-event["seconds"])<.15
+            source=str(ROOT/"scripts/media/hifi_minidisc_source.py")
+            command=[sys.executable,"-B",source]
+            proof=json.loads(subprocess.check_output(command+["--verify",str(file),event["identity"]]))
+            assert (proof["kind"],proof["codec"],proof["format"],proof["identity"])==("dataplay-aac","aac","m4a",event["identity"])
+            reply=subprocess.run(command+["--play-lease",str(file),event["identity"]],input=b"",capture_output=True,check=True)
+            assert json.loads(reply.stdout)["kind"]=="dataplay-aac"
+            assert subprocess.run(command+["--verify",str(file),"0:0:0:0:0"],capture_output=True).returncode!=0
+        elif mode in ("data-cdr-wav", "mini-cdr-wav"):
+            from hifi_cd_wav_profile import CD_WAV_MODES, valid_name
+            extension, kind = CD_WAV_MODES[mode]
+            assert valid_name(file, mode) and (event["codec"], event["format"]) == ("pcm_s16le", "wav")
+            assert event["path"] == str(file) and event["identity"] == take.take_identity(file.stat())
+            assert len(verified)>=2 and take.recent_takes(folder)==([], {}) and encoder not in timeline
+            with wave.open(str(file), "rb") as raw:
+                assert (raw.getframerate(), raw.getnchannels(), raw.getsampwidth()) == (48000, 2, 2)
+                expected=(6144,6144) if channel_mode=="mono" else (8192,4096)
+                pcm=raw.readframes(raw.getnframes())
+                assert pcm and all(pair==expected for pair in struct.iter_unpack("<hh",pcm))
+            lease=str(ROOT/"scripts/audio/hifi_voice_replay_lease.py")
+            command=[sys.executable,"-B",lease,str(folder),str(file),event["identity"]]
+            reply=subprocess.run(command+[mode],input=b"",capture_output=True,check=True)
+            proof=json.loads(reply.stdout)
+            assert (proof["kind"],proof["codec"],proof["format"],proof["identity"])==(kind,"pcm_s16le","wav",event["identity"])
+            other=next(m for m in CD_WAV_MODES if m!=mode)
+            assert subprocess.run(command+[other],input=b"",capture_output=True).returncode==1
+            assert subprocess.run(command[:-1]+["0:0:0:0:0",mode],input=b"",capture_output=True).returncode==1
+        elif mode in ("flac", "mp3"):
+            assert file.suffix == "."+mode and event["codec"]==mode and event["format"]==mode
+            assert event["path"]==str(file) and event["identity"]==take.take_identity(file.stat())
+            assert len(verified)>=2 and take.recent_takes(folder)==([], {})
+            probe=json.loads(subprocess.check_output(["/usr/bin/ffprobe","-v","error","-show_streams","-show_format","-of","json",str(file)]))
+            [audio]=probe["streams"]
+            assert (probe["format"]["format_name"],audio["codec_name"],audio["sample_rate"],audio["channels"])==(mode,mode,"48000",2)
+            assert abs(float(probe["format"]["duration"])-event["seconds"])<.15
+            decoded=subprocess.check_output(["/usr/bin/ffmpeg","-v","error","-i",str(file),"-c:a","pcm_s16le","-f","s16le","-"])
+            assert abs(len(decoded)/(48000*4)-event["seconds"])<.10
+            if mode=="flac":
+                assert audio["bits_per_raw_sample"]=="16"
+                expected=(6144,6144) if channel_mode=="mono" else (8192,4096)
+                assert decoded and all(pair==expected for pair in struct.iter_unpack("<hh",decoded)), "FLAC is bit-exact captured PCM"
+            else:
+                assert audio["bit_rate"]=="320000"
+            lease=str(ROOT/"scripts/audio/hifi_voice_replay_lease.py")
+            command=[sys.executable,"-B",lease,str(folder),str(file),event["identity"]]
+            assert subprocess.run(command+["vorbis"],input=b"",capture_output=True).returncode==1
+            reply=subprocess.run(command+[mode],input=b"",capture_output=True,check=True)
+            assert json.loads(reply.stdout)["kind"]=="px7-"+mode+"-recorded"
+            assert subprocess.run(command[:-1]+["0:0:0:0:0",mode],input=b"",capture_output=True).returncode==1
         else:
             assert encoder not in timeline and "format" not in event
             with wave.open(str(file), "rb") as raw:

@@ -13,20 +13,22 @@ function make({format="", conflicted=false, both=false, inDome=(format==="opus")
     const voiceDisc = disc("voice-o-graph");
     const voice=Object.freeze({kind:"blank-voice-o-graph",id:"stock:voice-o-graph",disc:voiceDisc});
     const mini=Object.freeze({kind:"blank-minidisc",id:"fixture-mini"});
-    const ctx=vm.createContext({voice,mini,commands:[],writes:[],signals:[],captureSourceReady:true,capBand:"",
+    const data=Object.freeze({kind:"blank-dataplay",id:"px7-stock:blank-dataplay"});
+    const ctx=vm.createContext({voice,mini,data,commands:[],writes:[],signals:[],captureSourceReady:true,capBand:"",
         domeRecordMode:inDome,domeRecordTop:top===undefined?(inDome && format==="opus"?voiceDisc:null):top,
         specialMediaConflict:conflicted, seatedVoiceOGraphBlank:both||format==="opus"?voice:null,
         seatedMiniDiscBlank:both||format==="atrac1"?mini:null,
-        capturedVoiceOGraphBlank:null,capturedMiniDiscBlank:null,capturedOggBlank:null,seatedOggBlank:null,
+        capturedVoiceOGraphBlank:null,capturedMiniDiscBlank:null,capturedOggBlank:null,seatedOggBlank:null,capturedEncodedBlank:null,seatedEncodedBlank:null,capturedDataPlayBlank:null,seatedDataPlayBlank:format==="aac"?data:null,
         recordSource:"hi-fi",sourceSerial:"23",patchTicket:"",capturedPatch:"",capturedSerial:"",
         captureKind:"",errorText:"",phase:"idle",takesDirectory:"/private/hi-fi-takes",panelOpen:true,busy:true,
         Quickshell:{shellPath:x=>x}});
     vm.runInContext(`this.worker={exec:c=>commands.push(c),write:c=>writes.push(c),signal:c=>signals.push(c)};
         Object.defineProperties(this,{
-            typedCaptureActive:{get:()=>!!capturedVoiceOGraphBlank||!!capturedMiniDiscBlank},
-            canRecord:{get:()=> captureSourceReady && !domeRecordMode && !seatedVoiceOGraphBlank && !seatedMiniDiscBlank},
+            typedCaptureActive:{get:()=>!!capturedVoiceOGraphBlank||!!capturedMiniDiscBlank||!!capturedDataPlayBlank},
+            canRecord:{get:()=> captureSourceReady && !domeRecordMode && !seatedVoiceOGraphBlank && !seatedMiniDiscBlank && !seatedDataPlayBlank},
             canVoiceOGraphRecord:{get:()=>domeRecordMode && !specialMediaConflict&&!!seatedVoiceOGraphBlank&&!seatedMiniDiscBlank},
-            canMiniDiscRecord:{get:()=>!domeRecordMode && !specialMediaConflict&&!!seatedMiniDiscBlank&&!seatedVoiceOGraphBlank}
+            canMiniDiscRecord:{get:()=>!domeRecordMode && !specialMediaConflict&&!!seatedMiniDiscBlank&&!seatedVoiceOGraphBlank&&!seatedDataPlayBlank},
+            canDataPlayRecord:{get:()=>!domeRecordMode&&!specialMediaConflict&&!!seatedDataPlayBlank&&!seatedMiniDiscBlank&&!seatedVoiceOGraphBlank}
         });`+shared,ctx);
     return ctx;
 }
@@ -95,3 +97,22 @@ assert.equal(lower.startMiniDiscCapture(lower.mini),false);
 assert.equal(lower.commands.length,0);
 assert.match(src,/capturedVoiceOGraphBlank.disc === capture.domeRecordTop/);
 console.log("PX7_RECORD_FORMATS_PASS default WAV, exact separate owners, ambiguous media, wrong Stop, cancel and route identity");
+
+const aac=make({format:"aac"});
+assert.equal(aac.startCapture(),false);
+assert.equal(aac.startDataPlayCapture({...aac.data}),false);
+assert.equal(aac.startDataPlayCapture(aac.data),true);
+assert.equal(aac.commands[0].slice(-2).join(" "),"--format aac");
+assert.equal(aac.capturedDataPlayBlank,aac.data);
+assert.equal(aac.stopMiniDiscCapture(aac.data),false);
+assert.equal(aac.stopDataPlayCapture({...aac.data}),false);
+assert.equal(aac.stopDataPlayCapture(aac.data),true);
+assert.equal(aac.writes.join(""),"stop\n");
+const blocked=make({format:"aac",inDome:true});
+assert.equal(blocked.startDataPlayCapture(blocked.data),false);
+const lost=make({format:"aac"});
+assert.equal(lost.startDataPlayCapture(lost.data),true);
+lost.seatedDataPlayBlank=null;
+assert.equal(lost.stopDataPlayCapture(lost.data),false);
+assert.equal(lost.writes.join(""),"cancel\n");
+console.log("PX7_DATAPLAY_CAPTURE_OWNERSHIP_PASS");

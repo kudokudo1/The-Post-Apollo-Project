@@ -7,13 +7,14 @@ const read=f=>fs.readFileSync(path.join(root,f),"utf8");
 const code=read("widgets/MediaDeckW.qml");
 const scope={};
 vm.runInNewContext(read("components/Px7DiscStack.js").replace(/^\.pragma library/m,""),scope);
+const encoded={};vm.runInNewContext(read("components/Px7EncodedDisc.js").replace(/^\.pragma library/m,""),encoded);
 const formats={};
 vm.runInNewContext(read("components/MediaFormatArtwork.js"),formats);
 const extracted=(start, end)=>code.slice(code.indexOf(start),code.indexOf(end,code.indexOf(start)));
 const screen={}, calls=[], seats=[];
 const deck={px7TopSeat:null,px7TopEmpty:false,px7SeatedDiscs:[],px7TopFits:r=>c.px7TopFits(r),
     recorderDiscMouth:()=>({x:300,y:400}),isPx7LowerDiscMouth:()=>true};
-const c={Px7DiscStack:scope,MediaFormats:formats,screen,deck,moduleFace:{},canBrowse:true,slide:1,
+const c={Px7DiscStack:scope,Px7EncodedDisc:encoded,px7EncodedRecordedDiscs:{},MediaFormats:formats,screen,deck,moduleFace:{},canBrowse:true,slide:1,
     outOfStack:[],windows:[],limit:6,px7TopReady:true,px7TopIdle:()=>true,px7SeatedDiscs:Object.freeze([]),
     px7OggRecordedDisc:null,px7TopMenu:{width:160,height:160,fullDiameter:120,exampleArt:r=>r.art,takePort:{browserSelection:""}},
     notice:"",planDiscPile:(surface,type,point)=>({center:point}),bindPile:()=>{},
@@ -21,6 +22,7 @@ const c={Px7DiscStack:scope,MediaFormats:formats,screen,deck,moduleFace:{},canBr
     px7LooseDiscSurface:{createObject:()=>({launchRecorderReceipt(r){this.disc=r;calls.push(r);return true},destroy(){}})},
     ejectExact:()=>false,cancelPx7TopPreview:()=>seats.push("cancelled")};
 vm.runInNewContext(
+    extracted("    function px7EncodedReceiptAllowed(","    readonly property bool px7TopEmpty:")+
     extracted("    function px7TopFits(","    function px7TopMountedGrip(")+
     extracted("    function seatPx7Top(","    property var px7LowerDiscHover:")+
     extracted("        function parkFrontExact(","\n    }")+

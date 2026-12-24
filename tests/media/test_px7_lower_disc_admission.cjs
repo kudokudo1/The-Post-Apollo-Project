@@ -2,15 +2,16 @@ const assert=require('node:assert/strict'), fs=require('node:fs'),vm=require('no
 const read=f=>fs.readFileSync(p.join(__dirname,'../..',f),'utf8');
 const deck=read('widgets/MediaDeckW.qml');
 const stack=vm.runInNewContext(read('components/Px7DiscStack.js').replace(/^\.pragma library/m,'')+'\n({append,exampleFor,fitsExample,wavForTop})');
+const encoded=vm.runInNewContext(read("components/Px7EncodedDisc.js").replace(/^\.pragma library/m,"")+"\n({profileForKind,blank,isFilled,diameterFor})");
 const geometry=vm.runInNewContext(read('widgets/MediaDeckOpticalDropGeometry.js')+'\n({carriedCenter})');
 const methods=deck.slice(deck.indexOf('    function px7LowerDiscFits('),deck.indexOf('    readonly property var px7LowerEjectReceipt:')) + deck.slice(deck.indexOf('    function lowerDiscCandidate('),deck.indexOf('    function sharedPortableDiscDrop('));
 const wav=Object.freeze({kind:'take',ref:'file:///private/silent.wav',identity:'1:2:3:4:5',artwork:'wav',diameter:80});
 const port={browserSelection:'browse',playing:false}; const screen={width:800,height:600};
 const mini={portOnOutput:{x:200,y:300,width:120}};
-const ctx=vm.createContext({Px7DiscStack:stack,OpticalDropGeometry:geometry,Qt:{resolvedUrl:p=>p},screen,
+const ctx=vm.createContext({Px7DiscStack:stack,Px7EncodedDisc:encoded,px7EncodedRecordedDiscs:{},OpticalDropGeometry:geometry,Qt:{resolvedUrl:p=>p},screen,
  rightSidePanel:{item:{recorderDiscWellDiameter:120,transport:port}},px7MiniDisc:mini,
  sideRecorderCapture:{savedTakes:[wav.ref],savedTakeIdentities:{[wav.ref]:wav.identity}},px7SeatedDiscs:Object.freeze([]),px7LowerDiscHover:null,px7LowerDiscIntakeReady:true,px7OggRecordedDisc:null});
-vm.runInContext(methods,ctx);
+vm.runInContext(deck.slice(deck.indexOf("    function px7EncodedReceiptAllowed("),deck.indexOf("    readonly property bool px7TopEmpty:"))+methods,ctx);
 function source(disc,retire=true){return {disc,parkedOutput:screen,parkedRect:{width:disc.diameter,height:disc.diameter},discGrabOffset:{x:disc.diameter/2,y:disc.diameter/2},retireExact(exact){if(!retire||this.disc!==exact)return false;this.disc=null;return true}}}
 function feed(disc,at={x:260,y:300+disc.diameter/2},retire=true){const s=source(disc,retire);return [ctx.offerPx7LowerDisc(s,disc,at,true),s];}
 const blank=(kind,d)=>Object.freeze({kind,identity:'stock:'+kind,artwork:kind,ref:'',number:0,diameter:d});

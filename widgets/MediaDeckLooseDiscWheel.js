@@ -4,7 +4,7 @@
 var turns = new WeakMap();
 function round(receipt) {
     if (!receipt) return false;
-    if (["take","mini-cdr","data-cdr","voice-o-graph","voice-o-graph-opus","px7-ogg-vorbis","px7-ogg-example","dvd","library"].includes(receipt.kind))
+    if (["take","mini-cdr","data-cdr","voice-o-graph","voice-o-graph-opus","px7-ogg-vorbis","px7-ogg-example","px7-flac-example","px7-mp3-example","px7-flac-recorded","px7-mp3-recorded","dvd","library"].includes(receipt.kind))
         return true;
     if (receipt.kind!=="shelf-file") return false;
     return !receipt.artwork || /\/(?:mp3|flac|wav|ogg|mp4|bluray)-apollo-disc\.svg$|\/opus-apollo-record\.svg$/.test(String(receipt.artwork));

@@ -2927,7 +2927,12 @@ PanelWindow {
             recorderInputPickerOpen=false;
             recorderOutputPickerOpen=false;
             recorderOrbInputRequested=false;
-            recorderOrbOutputRequested=true;
+            recorderOrbInputForce=false;
+            // The speaker is a toggle even while its face request is
+            // deferred by the lid, stack presentation or current detent.
+            // A second unconsumed click cancels that request; a consumed
+            // click still uses the existing settled-face toggle below.
+            recorderOrbOutputRequested=!recorderOrbOutputRequested;
             recorderTakeBrowserOpen=true;
             return true;
         }

@@ -8,6 +8,8 @@ Item {
     required property bool lit
     property string rimName: ""
     property string glowName: ""
+    property var rightRail: null
+    onRightRailChanged: engravedRim.requestPaint()
 
     Canvas {
         id: engravedRim
@@ -24,7 +26,7 @@ Item {
             const ctx = getContext("2d");
             ctx.reset();
             if (width <= 20 || height <= 20) return;
-            rim.metalFace.outline(ctx, width, height, 1.25);
+            rim.metalFace.outline(ctx, width, height, 1.25, rim.rightRail);
             ctx.lineWidth = 1.35;
             ctx.strokeStyle = Qt.alpha(ink, inkStrength);
             ctx.stroke();

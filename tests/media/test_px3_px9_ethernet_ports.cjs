@@ -128,4 +128,5 @@ assert.match(lead,/endpointA\?\.hasClaim && endpointB\?\.hasClaim\s*&& !endpoint
 assert.match(lead,/onDestruction: previousEthernetBank\?\.publishEthernetPair\(cordId,ethernet,null,null\)/);
 console.log("PASS exact Ethernet pair readback, no false authority, and new physical generation after unplug/reseat");
 
-assert.match(deck, /objectName: "mediaDeckOpticalRecessedPortRail"[\s\S]*?x: opticalSignalMount.width-1.6[\s\S]*?width: 3.0[\s\S]*?color: opticalHousing.chassisInk[\s\S]*?z: -.1/);
+assert.match(deck, /rimName: "mediaDeckOpticalHashRimSource"[\s\S]*?rightRail: deck.opticalFixedPorts/);
+assert.doesNotMatch(deck, /mediaDeckOpticalRecessedPortRail/);

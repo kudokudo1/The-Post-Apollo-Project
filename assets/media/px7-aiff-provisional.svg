@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" viewBox="3.5 3.5 121 121" width="120" height="120">
+  <title>Post Apollo provisional PX-7 AIFF stock</title>
+  <defs>
+    <linearGradient id="disc4-5" x1="0" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#D1CED2" />
+      <stop offset="0.25" stop-color="#89838F" />
+      <stop offset="0.5" stop-color="#E0DCE2" />
+      <stop offset="0.75" stop-color="#817D87" />
+      <stop offset="1" stop-color="#B4AEBB" />
+    </linearGradient>
+    <linearGradient id="glint4-5" x1="0" y1="9" x2="128" y2="114" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff" stop-opacity="0" />
+      <stop offset=".45" stop-color="#ffffff" stop-opacity=".25" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <path fill="#08070b" stroke="#625e69" stroke-width=".7" d="M4 65a60 60 0 1 0 120 0a60 60 0 1 0 -120 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <path fill="url(#disc4-5)" stroke="#96969b" stroke-width=".8" d="M4 64a60 60 0 1 0 120 0a60 60 0 1 0 -120 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" id="substrate" />
+  <circle cx="64" cy="64" r="58.5" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width=".6" />
+  <g>
+    <path d="M23.207 22.7791L119.7121 80.0791L119.5025 80.8365L118.6096 83.5396L117.585 86.1956L116.4314 88.7982L115.1514 91.341L113.7483 93.818L112.2252 96.2231L110.586 98.5506L108.8346 100.7948L107.7931 102.0022L9.6681 43.7405L10.415 41.8044L11.5686 39.2018L12.8486 36.659L14.2517 34.182L15.7748 31.7769L17.414 29.4494L19.1654 27.2052L21.0248 25.0496L22.9878 22.9878Z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill="url(#glint4-5)" fill-rule="evenodd" />
+    <circle cx="64" cy="64" r="57" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="55.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="53" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <circle cx="64" cy="64" r="50.5" stroke="#ffffff" fill="none" stroke-width=".35" opacity=".22" />
+    <path transform="translate(35 22) scale(1.2)" d="M0 -5 Q.7 -.7 5 0 Q.7 .7 0 5 Q-.7 .7 -5 0 Q-.7 -.7 0 -5Z" fill="#352D3D" />
+    <text x="44" y="24" font-size="7" font-weight="bold" fill="#352D3D">POST APOLLO</text>
+    <path d="M25 33H103M24 94H104M32 101H96" stroke="#352D3D" stroke-width=".6" />
+    <path fill="#4A4252" opacity=".88" d="M10 51L118 51L118 76L10 76Z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+    <text x="28" y="62" font-size="8.4" font-weight="bold" text-anchor="middle" fill="#F2EFF4">PX-7</text>
+    <text x="28" y="70" font-size="4.8" text-anchor="middle" fill="#F2EFF4">MEDIA</text>
+    <text x="101" y="65" text-anchor="middle" font-size="5.4" fill="#F2EFF4">VIRTUAL</text>
+    <text x="64" y="89" font-size="12" font-weight="bold" text-anchor="middle" fill="#352D3D">AIFF</text>
+    <text x="64" y="109" font-size="4.6" text-anchor="middle" fill="#352D3D">PROVISIONAL STOCK</text>
+  </g>
+  <circle cx="64" cy="64" r="57.5" fill="none" stroke="#615969" stroke-width="1.4" stroke-dasharray="2.5 1.4" />
+  <path fill="#615969" stroke="#ACA5AE" stroke-width=".6" d="M45.5 64a18.5 18.5 0 1 0 37.0 0a18.5 18.5 0 1 0 -37.0 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <path fill="#B9C2C0" stroke="#DEDDE0" stroke-width=".55" d="M47.8 64a16.2 16.2 0 1 0 32.4 0a16.2 16.2 0 1 0 -32.4 0z M56.5 64a7.5 7.5 0 1 0 15.0 0a7.5 7.5 0 1 0 -15.0 0z" fill-rule="evenodd" />
+  <circle cx="64" cy="64" r="10.8" fill="none" stroke="#797982" stroke-width=".5" />
+  <circle cx="64" cy="64" r="7.5" fill="none" stroke="#DAD8DF" stroke-width=".65" />
+</svg>

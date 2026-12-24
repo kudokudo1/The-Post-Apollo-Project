@@ -11095,7 +11095,7 @@ PanelWindow {
                     objectName: "mediaDeckPx7FormatGuideList"
                     model: Px7Examples.samples.map(row=>row.id==="aac"
                         ? Object.assign({},FormatReference.formats[0],row,{note:FormatReference.formats[0].note}) : row)
-                        .concat(FormatReference.formats.filter(row=>row.id!=="aac"))
+                        .concat(FormatReference.formats.filter(row=>!Px7Examples.samples.some(sample=>sample.id===row.id)))
                     delegate: Item {
                         id: exampleRow
                         required property var modelData
@@ -12910,7 +12910,7 @@ PanelWindow {
                                 ctx.save();
                                 ctx.translate(center+offset.x,center+offset.y);
                                 if (exchange === deck.px7TopSeat) {
-                                    const playingFace = (["take","voice-o-graph-opus","px7-ogg-vorbis","px7-flac-recorded","px7-mp3-recorded"].includes(exchange.kind))
+                                    const playingFace = (["take","voice-o-graph-opus","px7-ogg-vorbis"].includes(exchange.kind) || Px7EncodedDisc.isFilled(exchange))
                                         && exchange.ref === takeMenu.takePort?.playbackTake;
                                     ctx.rotate(takeMenu.seatedHandAngle + (playingFace ? takeMenu.playbackAngle : 0));
                                 }
@@ -13826,7 +13826,10 @@ PanelWindow {
                             : takeMenu.trashFeedback === 1 ? "SHIFT + STOP // TRASH"
                             : takeMenu.takePort?.canTrashBrowserSelection ? "HOLD SHIFT + STOP TO TRASH"
                             : ejectedTakeDisc.notice || desktopMedia.notice
-                                || (Px7DiscStack.exampleFor(deck.px7TopSeat?.kind) ? "EXAMPLE / NO AUDIO"
+                                || (deck.px7EncodedSeatedBlank ? (sideRecorderCapture.recording ? "RECORDING"
+                                    : sideRecorderCapture.busy ? "CAPTURE / WAIT"
+                                    : sideRecorderCapture.canEncodedRecord ? "BLANK / RECORD READY" : "BLANK / CHECK INPUT & ENCODER")
+                                    : Px7DiscStack.exampleFor(deck.px7TopSeat?.kind) ? "EXAMPLE / NO AUDIO"
                                     : takeMenu.exampleAt(takeMenu.frontEntry) && !deck.px7TopSeat
                                         ? "EXAMPLE / RIGHT-CLICK TO EJECT" : "") || (deck.px7TopSeat
                                 ? deck.px7SeatedDiscs.length + (deck.px7SeatedDiscs.length === 1 ? " DISC SEATED" : " DISCS SEATED")

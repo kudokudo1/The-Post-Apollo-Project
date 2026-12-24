@@ -29,7 +29,7 @@ for(const p of encoded.profiles){
     assert.deepEqual(Array.from(commands[0].slice(-2)),['--format',p.mode]);
     assert.equal(scope.stopEncodedCapture(claim),true);assert.deepEqual(writes,['stop\n']);
 }
-assert.notEqual(receipts[0].identity,receipts[1].identity);assert.equal(Object.keys(ctx.px7EncodedRecordedDiscs).length,4);
+assert.notEqual(receipts[0].identity,receipts[1].identity);assert.equal(Object.keys(ctx.px7EncodedRecordedDiscs).length,7);
 const transport=read('widgets/MediaDeckRecorderTransport.qml');assert.match(transport,/encodedDiscMode \? recordPort.startEncodedCapture\(encodedRecordClaim\)/);assert.match(transport,/proof.format!==exact.format/);
 const shelf=read('widgets/ShelfW.qml');const shelfMethods=shelf.slice(shelf.indexOf('    function offerTopVoice('),shelf.indexOf('    Process {\n        id:shelfTopVerify'));
 const output={};for(const filled of receipts){
@@ -38,7 +38,7 @@ const output={};for(const filled of receipts){
     assert.equal(s.offerTopVoice(source,filled,{},false),true);assert.equal(s.offerTopVoice(source,filled,{},true),false);
     source.retireExact=x=>{if(source.disc!==x)return false;source.disc=null;return true};
     assert.equal(s.offerTopVoice(source,filled,{},false),true);assert.equal(s.offerTopVoice(source,filled,{},true),true);
-    assert.equal(s.topMediaPacket.media,filled);assert.equal(source.disc,null);assert.match(s.topMediaFeedback,/FLAC DISC|MP3 DISC|DATA CD-R|MINI CD-R/);
+    assert.equal(s.topMediaPacket.media,filled);assert.equal(source.disc,null);assert.match(s.topMediaFeedback,/FLAC DISC|MP3 DISC|DATA CD-R|MINI CD-R|AIFF DISC|ALAC DISC|WMA2 DISC/);
     assert.equal(s.ejectShelfMedia({...s.topMediaPacket}),false);assert.equal(s.ejectShelfMedia(s.topMediaPacket),true);
 }
-console.log('PX7_FLAC_MP3_PHYSICAL_PASS exact independent blank fill, stop, refusal, lower eject and Shelf custody');
+console.log('PX7_ENCODED_PHYSICAL_PASS exact independent blank fill, stop, refusal, lower eject and Shelf custody');

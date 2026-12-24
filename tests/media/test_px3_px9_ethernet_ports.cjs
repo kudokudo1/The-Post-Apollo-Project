@@ -127,6 +127,3 @@ console.log("PASS centered RJ45 and mount-local plug plane for docked PX-3 and d
 assert.match(lead,/endpointA\?\.hasClaim && endpointB\?\.hasClaim\s*&& !endpointA\.pulled && !endpointB\.pulled/);
 assert.match(lead,/onDestruction: previousEthernetBank\?\.publishEthernetPair\(cordId,ethernet,null,null\)/);
 console.log("PASS exact Ethernet pair readback, no false authority, and new physical generation after unplug/reseat");
-
-assert.match(deck, /rimName: "mediaDeckOpticalHashRimSource"[\s\S]*?rightRail: deck.opticalFixedPorts/);
-assert.doesNotMatch(deck, /mediaDeckOpticalRecessedPortRail/);

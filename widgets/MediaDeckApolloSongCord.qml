@@ -54,6 +54,8 @@ PanelWindow {
     property string inlineLeadingLabel: "ST"
     property string inlineTrailingLabel: "MONO"
     property string inlineSwitchLabel: "Cord mono"
+    property string inlineSwitchLockedReason: ""
+    property bool inlineSwitchChooseByPosition: false
     property bool inlineSwitchInteractive: true
     property var inlineSwitchAction: mode=>lead.channelMode=mode
     property string initialSocket: ""
@@ -392,7 +394,7 @@ PanelWindow {
         Region {
             readonly property rect box: modeSwitch.pointerBounds
             x: Math.floor(box.x); y: Math.floor(box.y)
-            width: Math.ceil(box.width); height: Math.ceil(box.height)
+            width: Math.ceil(box.x+box.width)-x; height: Math.ceil(box.y+box.height)-y
             intersection: Intersection.Combine
         }
     }
@@ -596,6 +598,8 @@ PanelWindow {
         leadingLabel: lead.inlineLeadingLabel
         trailingLabel: lead.inlineTrailingLabel
         switchLabel: lead.inlineSwitchLabel
+        lockedReason: lead.inlineSwitchLockedReason
+        chooseByPosition: lead.inlineSwitchChooseByPosition
         onSwitchRequested: mode => lead.inlineSwitchAction(mode)
     }
     Plug { id: a; objectName: lead.firstName

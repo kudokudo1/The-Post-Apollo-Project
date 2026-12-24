@@ -57,6 +57,11 @@ MediaDeckApolloSongCord {
     inlineLeadingLabel: "IN"
     inlineTrailingLabel: "OUT"
     inlineSwitchLabel: "HDMI near end: " + inlineMode.toUpperCase()
+    inlineSwitchChooseByPosition: true
+    inlineSwitchLockedReason: Direction.known(aRole) || Direction.known(bRole)
+        ? "Direction fixed by connected device. Disconnect fitted ends before changing direction."
+        : endpointA?.hasClaim && endpointB?.hasClaim ? "Disconnect a fitted end before changing direction."
+        : "Direction cannot change while another connector is in motion."
     inlineSwitchInteractive: !Direction.known(aRole) && !Direction.known(bRole)
         && !(endpointA?.hasClaim && endpointB?.hasClaim)
     inlineSwitchAction: mode=>{

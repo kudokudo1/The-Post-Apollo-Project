@@ -16,11 +16,26 @@ Item {
     property string leadingLabel: "ST"
     property string trailingLabel: "MONO"
     property string switchLabel: "Cord mono"
+    property string lockedReason: ""
+    property bool chooseByPosition: false
     property rect occluder: Qt.rect(0, 0, 0, 0)
     property var heads: []
     property size outputSize: Qt.size(0, 0)
     signal switchRequested(string mode)
+    readonly property real labelBoundary: 16
     readonly property bool trailingSelected: channelMode === trailingMode
+    // A labelled direction selector is a two-position control, not a toggle
+    // that unexpectedly reverses when the already selected label is clicked.
+    function requestPosition(x) {
+        if (!canPick) return;
+        const next = chooseByPosition
+            ? (x < labelBoundary ? leadingMode : trailingMode)
+            : (trailingSelected ? leadingMode : trailingMode);
+        if (next !== channelMode) switchRequested(next);
+    }
+    function requestOther() {
+        if (canPick) switchRequested(trailingSelected ? leadingMode : trailingMode);
+    }
     readonly property var mount: exposed
         ? Cord.inlineBerthMount(route,outputSize.width,outputSize.height,heads,occluder) : null
     readonly property var box: Cord.inlineBox(mount)
@@ -42,7 +57,8 @@ Item {
         objectName: "mediaDeckInlineModeBarrel"
         radius: 4
         color: "#30153e"
-        border.color: switchHit.pressed ? Colors.magenta : switchHit.containsMouse ? Colors.orange : "#79637f"
+        border.color: switchHit.pressed ? Colors.magenta : switchHit.containsMouse ? Colors.orange
+            : control.interactive ? "#79637f" : "#514358"
         // Same molded shell palette as hifi-underbody-jack.svg and the
         // same fine material grain as MediaDeckJackBarrel.
         gradient: Gradient {
@@ -92,7 +108,7 @@ Item {
         }
         Engraving {
             objectName: "mediaDeckInlineMonoEtch"
-            x: 16
+            x: control.labelBoundary
             width: parent.width - x - 2
             mark: control.trailingLabel
             selected: control.trailingSelected
@@ -105,11 +121,12 @@ Item {
             enabled: control.canPick
             acceptedButtons: Qt.LeftButton
             cursorShape: Qt.PointingHandCursor
-            onClicked: control.switchRequested(control.trailingSelected ? control.leadingMode : control.trailingMode)
+            onClicked: mouse => control.requestPosition(mouse.x)
             Accessible.role: Accessible.CheckBox
             Accessible.name: control.switchLabel
             Accessible.checked: control.trailingSelected
-            Accessible.onPressAction: if (enabled) control.switchRequested(control.trailingSelected ? control.leadingMode : control.trailingMode)
+            Accessible.description: control.interactive ? "" : control.lockedReason
+            Accessible.onPressAction: control.requestOther()
         }
     }
 

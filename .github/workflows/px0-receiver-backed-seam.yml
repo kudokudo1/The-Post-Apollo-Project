@@ -25,7 +25,7 @@ jobs:
           assert(start >= 0 && end > start);
           const bindings = source.slice(start,end).replace(/readonly property (?:real|bool) (\w+):/g,'const $1 =');
           const geometry = new Function('deck','deckSections','receiverSection',bindings+
-              'return {apertureTop,apertureBottom,apertureDepth,seamBacked,openApertureDepth};');
+              'return {apertureTop,apertureBottom,apertureDepth,seamBacked,openApertureDepth,lowerDeckRimY};');
           const samples = [
               ['closed',0,false,true,0,false,0],
               ['partial dock',5,false,true,5,true,0],
@@ -41,6 +41,9 @@ jobs:
               assert.equal(g.seamBacked,backed,label);
               assert.equal(g.openApertureDepth,open,label);
               assert.equal(g.apertureBottom-g.apertureTop,depth,label);
+              assert.equal(g.lowerDeckRimY,320+height+(height?10:0),label);
+              if (detached && menuOpen && height) assert.equal(g.lowerDeckRimY,g.apertureBottom,label);
+              if (!detached && menuOpen && height) assert(g.lowerDeckRimY>g.apertureBottom,label);
           }
           function between(a,b) {
               const i = source.indexOf(a), j = source.indexOf(b,i+1);
@@ -54,7 +57,7 @@ jobs:
           assert.match(backing,/z: -2/);
           assert.match(backing,/sourceComponent: receiverSplitHousingPaint/);
           const rim = between('objectName: "mediaDeckReceiverLowerDeckRim"','id: receiverJoint');
-          assert.match(rim,/y: 0/);
+          assert.match(rim,/y: housing\.lowerDeckRimY - housing\.apertureBottom/);
           assert.match(rim,/ink: deckFrame\.chassisRimInk/);
           assert.match(rim,/glowActive: deck\.menuOpen && visible/);
           const rails = between('id: receiverJoint','id: receiverSplitHousingPaint');

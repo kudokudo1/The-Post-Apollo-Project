@@ -118,6 +118,31 @@ Item {
             GradientStop {position:1;color:"#318997"}
         }
     }
+    // The bottom of the molding wraps under the stamped plate. The
+    // slight return face makes the cyan body feel like a physical lip,
+    // not a luminous edge. The projecting D-shell and screws paint later.
+    Shape {
+        id:lowerLip
+        objectName:"serialDE9LowerMoldedLip"
+        visible:art.serialEnd
+        x:art.width*.026;y:55.6*art.s
+        width:art.width*.948;height:4.8*art.s
+        ShapePath {
+            strokeColor:"#285761";strokeWidth:.6*art.s
+            fillGradient:LinearGradient {
+                x1:0;y1:0;x2:0;y2:lowerLip.height
+                GradientStop {position:0;color:"#64bec5"}
+                GradientStop {position:.35;color:"#479eaa"}
+                GradientStop {position:.72;color:"#285f70"}
+                GradientStop {position:1;color:"#1e4656"}
+            }
+            startX:0;startY:0
+            PathLine {x:lowerLip.width;y:0}
+            PathLine {x:lowerLip.width-1.6*art.s;y:lowerLip.height}
+            PathLine {x:1.6*art.s;y:lowerLip.height}
+            PathLine {x:0;y:0}
+        }
+    }
     Item {
         id: flange
         objectName:"serialDE9MountingFlange"

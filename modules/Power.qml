@@ -20,6 +20,80 @@ PanelWindow {
     property int hoveredIndex: 0
     property bool keyboardActive: false
 
+    // The dock button may be reparented into the shared dock while this
+    // separate PanelWindow is unmapped. Never bind item focus to menuOpen:
+    // Qt Quick can touch a delivery agent before the backing window exists.
+    property bool keyboardRequested: false
+    property bool keyboardFocusPending: false
+    property bool keyboardFocusBoost: false
+    property int keyboardFocusEpoch: 0
+    readonly property bool powerPanelOpen: menuOpen || confirmShutdown || confirmReboot
+    readonly property var mappedPowerWindow: powerMenu.Window.window
+    readonly property bool mappedKeyboardReady: keyboardRequested && powerPanelOpen
+        && backingWindowVisible && !!mappedPowerWindow && mappedPowerWindow.visible
+
+    function toggleMenu(withKeyboard) {
+        const opening = !menuOpen;
+        keyboardRequested = false;
+        keyboardActive = false;
+        menuOpen = opening;
+        confirmShutdown = false;
+        confirmReboot = false;
+        if (opening) {
+            selectedIndex = 1;
+            keyboardRequested = withKeyboard;
+        }
+    }
+
+    function requestMappedFrame() {
+        if (mappedKeyboardReady && keyboardFocusPending)
+            mappedPowerWindow.update();
+    }
+
+    function acquireMappedKeyboard(epoch, frameWindow) {
+        if (epoch !== keyboardFocusEpoch || frameWindow !== mappedPowerWindow
+                || !mappedKeyboardReady || !keyboardFocusPending)
+            return;
+        keyboardFocusPending = false;
+        // A bounded acquisition for the explicit keyboard shortcut only.
+        // After that, OnDemand lets focus return to other windows.
+        keyboardFocusBoost = true;
+        powerMenu.forceActiveFocus();
+        keyboardFocusRelease.restart();
+    }
+
+    onMappedKeyboardReadyChanged: {
+        keyboardFocusEpoch++;
+        if (mappedKeyboardReady) {
+            keyboardFocusPending = true;
+            Qt.callLater(powerWindow.requestMappedFrame);
+        } else {
+            keyboardFocusPending = false;
+            keyboardFocusBoost = false;
+            keyboardFocusRelease.stop();
+        }
+    }
+    onPowerPanelOpenChanged: if (!powerPanelOpen) {
+        keyboardRequested = false;
+        keyboardActive = false;
+    }
+    Connections {
+        target: powerWindow.mappedPowerWindow
+        function onFrameSwapped() {
+            if (powerWindow.mappedKeyboardReady && powerWindow.keyboardFocusPending) {
+                const epoch = powerWindow.keyboardFocusEpoch;
+                const frameWindow = powerWindow.mappedPowerWindow;
+                Qt.callLater(() => powerWindow.acquireMappedKeyboard(epoch, frameWindow));
+            }
+        }
+    }
+    Timer {
+        id: keyboardFocusRelease
+        interval: 180
+        repeat: false
+        onTriggered: powerWindow.keyboardFocusBoost = false
+    }
+
     Process {
         id: lockProcess
         command: ["swaylock"]
@@ -44,14 +118,7 @@ PanelWindow {
         target: "power"
 
         function toggle() {
-            menuOpen = !menuOpen;
-            confirmShutdown = false;
-            confirmReboot = false;
-
-            if (menuOpen) {
-                selectedIndex = 1;
-                powerMenu.forceActiveFocus();
-            }
+            powerWindow.toggleMenu(true);
         }
     }
 
@@ -73,7 +140,9 @@ PanelWindow {
     implicitHeight: 290
 
     color: "transparent"
-    WlrLayershell.keyboardFocus: menuOpen || confirmShutdown || confirmReboot ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: mappedKeyboardReady
+        ? (keyboardFocusBoost ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
+        : WlrKeyboardFocus.None
 
     mask: Region {
         Region {
@@ -174,14 +243,7 @@ PanelWindow {
 
             onLeftClicked: {
                 clickCount++;
-                menuOpen = !menuOpen;
-                confirmShutdown = false;
-                confirmReboot = false;
-
-                if (menuOpen) {
-                    selectedIndex = 1;
-                    powerMenu.forceActiveFocus();
-                }
+                powerWindow.toggleMenu(false);
 
                 console.log("Menu open:", menuOpen);
             }
@@ -200,7 +262,7 @@ PanelWindow {
         y: 20
 
         visible: menuOpen || confirmShutdown || confirmReboot
-        focus: menuOpen || confirmShutdown || confirmReboot
+        // Focus is acquired only after the genuine mapped-window frame.
 
         Keys.onPressed: function (event) {
             // A confirmation overlay must not dispatch keyboard events to

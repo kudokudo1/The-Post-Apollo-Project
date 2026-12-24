@@ -105,16 +105,35 @@ const serial=read("MediaDeckUsbSerialLead.qml");
 assert.equal(catalog.get("usb-c-rs232").length,2);
 assert.equal(catalog.get("usb-c-rs232").connector,"usb-c-rs232");
 assert.match(workspace,/unit\.type === "usb-c-rs232"\)\s*MediaDeckUsbSerialLead/);
-assert.match(serial,/firstHeadWidth:27[\s\S]*headWidth:44/);
-assert.match(serial,/policyRows:\[\]/);
+assert.match(serial,/firstHeadWidth:27[\s\S]*headWidth:Serial.headWidth/);
+assert.match(serial,/visualRegistry:null[\s\S]*policyRows:Serial.visualRows/);
+const geom=vm.createContext({});
+vm.runInNewContext(read("MediaDeckSerialGeometry.js").replace(/^\.pragma library\n/,""),geom);
+assert.equal(geom.headWidth,44);
+assert.equal(geom.headLength,54);
+assert.equal(geom.socketHeight,13);
+assert.ok(geom.perspective<.6);
+const valid={key:"fixture:serial",kind:geom.connectorKind,serialGeometry:geom.signature,visible:true,
+    portScale:.8,visualOnly:true,sessionOnly:true,role:"",seat:{x:50,y:50},angle:180};
+const falseRows=["usb-c","hdmi","ethernet","rs232-de9-male"].map((kind,i)=>({...valid,key:"other"+i,kind}));
+assert.equal(geom.visualRows([valid,...falseRows],.8).length,1);
+for(const row of [ {...valid,visualOnly:false},{...valid,sessionOnly:false},{...valid,portScale:1},
+    {...valid,role:"out"},{...valid,serialGeometry:"other"} ])assert.equal(geom.visualRows([row],.8).length,0);
+for(const kind of ["usb-c","hdmi","ethernet","rs232-de9-male"])assert.equal(policy.admitted([valid],{},valid.key,kind,"head"),null);
 const source=serial.slice(serial.indexOf("portPolicy: (")+12,serial.indexOf("    firstPlugArt:"));
-const passive=vm.runInNewContext(source);
+const cable={secondId:"b",policyRows:[],visualRegistry:null,connectorKind:geom.connectorKind,
+    eligible:(row,head)=>head==="b"&&!!row,contact:row=>row};
+const passive=vm.runInNewContext(source,{cable,TypedPolicy:policy});
 for(const h of ["a","b"]){
     assert.equal(passive.owns("projector:serial",h),false);
     assert.equal(passive.nearest({x:20,y:30},h,26),null);
     assert.equal(passive.commit("projector:serial",h),"");
 }
 assert.doesNotMatch(serial,/Process\s*\{|publishDataPair|publishEthernetPair|digitalCordRegistry/);
+const socket=read("MediaDeckSerialSocket.qml");
+assert.match(socket,/model:9[\s\S]*serialFemaleHole/);
+assert.match(socket,/model:2[\s\S]*serialFemaleScrewReceiver/);
+assert.match(socket,/visualOnly:true,sessionOnly:true/);
 const art=read("MediaDeckSerialPlugArt.qml");
 assert.match(art,/serialUsbCMetalPlug/);
 assert.doesNotMatch(art,/serialDE9LowerMoldedLip/);

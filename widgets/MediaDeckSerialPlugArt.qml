@@ -1,11 +1,13 @@
 import QtQuick
 import QtQuick.Shapes
+import "MediaDeckSerialGeometry.js" as Serial
 
 // Reference-shaped transparent cyan converter plug. The artwork has no
 // serial/device capability; the plug datum is the bottom of the metal nose.
 Item {
     id: art
     property bool serialEnd: false
+    property bool seated:false
     readonly property real s: height/62
     readonly property color silver: "#d3e4e7"
 
@@ -182,9 +184,9 @@ Item {
     // The DE-9 face is drawn as a genuine trapezoid, with five pins over
     // four staggered pins. Its fasteners are independent of the D shell.
     Item {
-        visible:art.serialEnd
+        visible:art.serialEnd && !art.seated
         objectName:"serialDE9Face"
-        x:art.width*.20; y:41*art.s; width:art.width*.60; height:21*art.s
+        x:art.width*Serial.faceXRatio; y:Serial.faceY(art.height); width:art.width*Serial.faceWidthRatio; height:Serial.faceHeight(art.height)
         Shape {
             id:dShell
             objectName:"serialDE9MetalShell"
@@ -270,8 +272,8 @@ Item {
                 required property int index
                 objectName:"serialDE9Pin"+index
                 width:Math.min(2.5*art.s,parent.width/11);height:width;radius:width/2
-                x:parent.width*(index<5?.17+.165*index:.25+.165*(index-5))-width/2
-                y:parent.height*(index<5?.35:.67)-height/2
+                x:parent.width*Serial.pinX(index)-width/2
+                y:parent.height*Serial.pinY(index)-height/2
                 color:"#d6ad61";border.color:"#f4e0a2";border.width:.45*art.s
             }
         }
@@ -287,7 +289,8 @@ Item {
             // Threaded metal stud under translucent ribbed thumb grip.
             Rectangle {
                 anchors.horizontalCenter:parent.horizontalCenter
-                y:27*art.s;width:parent.width*.48;height:13*art.s
+                y:27*art.s;width:parent.width*.48;height:(art.seated?8:13)*art.s
+                clip:art.seated
                 color:"#c2d2d7";border.color:"#65747b";border.width:.55*art.s
                 Repeater {
                     model:6

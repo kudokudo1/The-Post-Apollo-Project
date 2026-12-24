@@ -157,7 +157,10 @@ PanelWindow {
         }
     }
 
-    Item {
+    // Keep the externally hosted artwork out of the PanelWindow default
+    // data list: backing-window recreation must not adopt it into a second
+    // QQuickWindow while the shared dock still owns its scene graph.
+    property Item hostedDockArea: Item {
         id: powerArea
         parent: powerWindow.dockHost ?? powerWindow.contentItem
         anchors.rightMargin: powerWindow.dockHost ? 10 : 0

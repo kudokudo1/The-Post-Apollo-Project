@@ -236,6 +236,21 @@ Item {
                 }
             }
         }
+        // The two trimmed outermost corner points are molded cyan,
+        // not silver. Keep this tiny return on the original mouth datum.
+        Repeater {
+            model:2
+            Rectangle {
+                required property int index
+                objectName:"serialDE9CyanCornerTip"+index
+                width:1.3*art.s;height:1.2*art.s
+                x:dShell.width*(index===0?.16:.84)-width/2
+                y:dShell.height-1.25*art.s
+                color:"#5ac3cc"
+                // Match the old subdued metal-tip value, not full cyan ink.
+                opacity:.64
+            }
+        }
         Shape {
             id:dInsert
             objectName:"serialDE9DarkInsert"

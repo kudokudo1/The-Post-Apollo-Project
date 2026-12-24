@@ -8,6 +8,7 @@ Item {
     id: globe
     required property real apertureRadius
     required property var orientation
+    readonly property real centerCapRadius: fixedCap.projectedOuterRadius
     property var disc: null
     property var backingDiscs: []
     property var cartridge: null

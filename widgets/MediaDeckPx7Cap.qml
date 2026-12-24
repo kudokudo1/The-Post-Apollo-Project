@@ -6,6 +6,8 @@ import "MediaDeckPx7OrbGeometry.js" as Orb
 Canvas {
     id: cap
     required property real apertureRadius
+    readonly property real projectedOuterRadius: apertureRadius>0
+        ? Orb.viewPoint(Orb.identity(),apertureRadius*.236,0,apertureRadius*.695,apertureRadius).x : 0
     property real capFaceDepth: .833
     property real fixedCapPhase: 0
     property color capInk: "#8ea8bb"
@@ -75,7 +77,7 @@ Canvas {
         if (!start(c,r)) return;
         const neutral=Orb.identity(), camera=Orb.viewFrame(neutral,r);
         const project=(x,y,depth)=>Orb.viewVertex(camera,x,y,depth*r);
-        const rim=project(r*.236,0,.695).x;
+        const rim=cap.projectedOuterRadius;
         const well=c.createRadialGradient(0,0,rim*.62,0,0,rim);
         well.addColorStop(0,Colors.dark);
         well.addColorStop(.77,Colors.dark);

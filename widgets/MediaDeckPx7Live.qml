@@ -145,8 +145,7 @@ Item {
     }
 
     Column {
-        parent: live.controlsHost ?? live
-        visible: live.allowed
+        visible: live.allowed && !live.controlsHost
         anchors.centerIn: parent
         width: parent.width
         spacing: 4
@@ -187,4 +186,46 @@ Item {
             onTriggered: live.toggleFeed()
         }
     }
+    Item {
+        id: liveFace
+        parent: live.controlsHost ?? live
+        anchors.fill: parent
+        visible: live.allowed && !!live.controlsHost
+        readonly property real guard: live.controlsHost?.capClearance ?? 0
+        readonly property real band: Math.max(0,height/2-guard)
+        GohuText {
+            width: parent.width
+            height: liveFace.band*.53
+            text: live.failure || (live.phase === "live" ? "REC FADER / USE HEADPHONES"
+                : !live.target ? "ENABLE THE PX-6 MIX FIRST"
+                : !live.recMuted ? "MUTE REC BEFORE ENABLING" : "MIC → PX-6 REC / STARTS MUTED")
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            color: live.failure ? Colors.orange : Colors.cyan
+            font.pixelSize: Math.max(6,Math.min(9,height*.67))
+            elide: Text.ElideRight
+        }
+        MediaDeckPx7OrbTextAction {
+            objectName: "mediaDeckPx7OrbLiveChooseMic"
+            width: parent.width
+            y: liveFace.band*.53
+            height: liveFace.band*.47
+            label: live.chosen?.name || "CHOOSE MIC"
+            Accessible.name: live.chosen ? "Choose next microphone, currently " + live.chosen.name : "Choose microphone"
+            available: live.allowed && !live.working && live.choices.length > 0
+            onTriggered: live.nextMic()
+        }
+        MediaDeckPx7OrbTextAction {
+            objectName: "mediaDeckPx7OrbLiveEnable"
+            width: parent.width
+            y: parent.height-liveFace.band
+            height: liveFace.band*.75
+            label: live.working ? "DISABLE FEED" : "ENABLE FEED"
+            Accessible.name: live.working ? "Disable PX-7 live microphone feed"
+                                          : "Enable selected microphone to the muted PX-6 REC channel"
+            available: live.allowed && (live.working || (!!live.chosen && live.target && live.recMuted))
+            onTriggered: live.toggleFeed()
+        }
+    }
+
 }

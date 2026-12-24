@@ -11368,15 +11368,21 @@ PanelWindow {
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderReelRimFeedback" : ""
             anchors.fill: takeReel
             anchors.margins: -5
+            readonly property var dome: reelTakeScreen.item
+            readonly property bool closedGlass: !!dome && dome.visible && !dome.lidRaised && dome.glassSettled
+                && !dome.closeStackPending
             MediaDeckControlLight {
                 id: reelLight
-                available: takeReel.visible && reelPointer.enabled
-                hovered: reelPointer.rimHovered
-                held: reelPointer.pressed && !reelPointer.hubTap
+                available: takeReel.visible && (reelRimFeedback.closedGlass || reelPointer.enabled)
+                hovered: reelRimFeedback.closedGlass ? reelRimFeedback.dome.domeRimHot : reelPointer.rimHovered
+                held: reelRimFeedback.closedGlass ? reelRimFeedback.dome.domeRimHeld
+                    : (reelPointer.pressed && !reelPointer.hubTap)
             }
             readonly property bool rimActive: reelLight.engaged
             readonly property color rimInk: reelLight.ink
             visible: reelLight.available
+            z: closedGlass ? 4 : 0
+            onRimActiveChanged: if (visible) requestPaint()
             onVisibleChanged: if (visible) requestPaint()
             onAvailableChanged: if (available && visible) requestPaint()
             onRimInkChanged: if (visible) requestPaint()
@@ -11793,6 +11799,11 @@ PanelWindow {
                 readonly property real lensAngle: playbackAngle + lensHandOffset
                 // The orb presents the shared media and settings faces.
                 // The existing transport keeps input and custody authority.
+                readonly property real orbMenuCapRadius: recorderMediaGlobe.item?.centerCapRadius ?? 0
+                readonly property bool domeRimHot: domeTrackball.containsMouse
+                    && domeTrackball.rimAt(domeTrackball.mouseX,domeTrackball.mouseY)
+                readonly property bool domeRimHeld: domeTrackball.pressed && domeTrackball.rimAt(
+                    domeTrackball.origin.x,domeTrackball.origin.y)
                 readonly property bool orbPreviewEnabled: deck.recorderOrbFeature
                 readonly property var activeMicrophoneMenu: orbMicMode && !orbReturn.running
                     && !domeTrackball.rolling ? recorderMediaGlobe.item?.microphoneMenuItem ?? null : null
@@ -13180,6 +13191,7 @@ PanelWindow {
                     z: 1.1
                     acceptedButtons: Qt.LeftButton
                     preventStealing: true
+                    hoverEnabled: !takeMenu.lidRaised
                     enabled: takeMenu.glassSettled && !takeMenu.closeStackPending
                         && !takeMenu.tapeReelBusy() && !orbReturn.running
                     property point origin
@@ -13188,6 +13200,10 @@ PanelWindow {
                     property bool orbGrab: false
                     property var orbGrabStart: null
                     property bool ownsRollGesture: false
+                    function rimAt(x,y) {
+                        const r=Math.hypot(x-width/2,y-height/2);
+                        return r>=takeReel.wellRadius*.78 && r<takeReel.wellRadius;
+                    }
                     function withinGlass(point) {
                         return Px7Orb.containsGlobePoint(point.x-width/2,point.y-height/2,
                             takeReel.wellRadius-.5);
@@ -13578,7 +13594,8 @@ PanelWindow {
                 id: outputFace
                 readonly property bool onOrb: !deck.recorderOutputPickerOpen
                 readonly property real referenceSize: onOrb ? width : reelOutputScreen.width
-                readonly property real hubClearance: onOrb ? height*.12 : pickerRing.hubRadius
+                readonly property real hubClearance: onOrb
+                    ? (reelTakeScreen.item?.orbMenuCapRadius ?? 0)+3 : pickerRing.hubRadius
                 function finish() {
                     const menu=reelTakeScreen.item;
                     if (onOrb && menu?.orbOutputMode) menu.targetOrbFace(menu.orbMediaFace);
@@ -13689,6 +13706,7 @@ PanelWindow {
                 id: recorderInputFace
                 readonly property bool onOrb: !deck.recorderInputPickerOpen
                 readonly property bool liveView: onOrb && deck.recorderLiveMode
+                readonly property real capGuard: (reelTakeScreen.item?.orbMenuCapRadius ?? 0)+3
                 readonly property alias liveControlsHost: microphoneLiveHost
                 function controlAt(at) {
                     return (liveView ? [microphoneLiveHost,microphoneMode,microphoneBack]
@@ -13696,18 +13714,20 @@ PanelWindow {
                         .some(row=>{
                             if (!row || !row.visible) return false;
                             const p=row.mapFromItem(recorderInputFace,at.x,at.y);
-                            return p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height;
+                            return p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height
+                                && (row!==microphoneLiveHost
+                                    || Math.abs(p.y-row.height/2)>=row.capClearance);
                         });
                 }
                 Item {
                     id: microphoneLiveHost
                     visible: recorderInputFace.liveView
                     width: parent.width*.89
-                    height: parent.height*.56
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: parent.height*.24
+                    height: parent.height*.74
+                    anchors.centerIn: parent
+                    readonly property real capClearance: recorderInputFace.capGuard
                 }
-                ActionButton {
+                MediaDeckPx7OrbTextAction {
                     id: microphoneMode
                     visible: recorderInputFace.onOrb
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -13715,13 +13735,12 @@ PanelWindow {
                     width: parent.width*.65
                     height: Math.max(12,parent.height*.10)
                     label: recorderInputFace.liveView ? "LIVE" : "RECORD"
-                    labelPixelSize: 8
                     available: recorderTab.enabled
                     Accessible.name: recorderInputFace.liveView
                         ? "Show record input" : "Show microphone live feed controls"
                     onTriggered: if (available) deck.recorderLiveMode = !deck.recorderLiveMode
                 }
-                ActionButton {
+                MediaDeckPx7OrbTextAction {
                     id: microphoneBack
                     visible: recorderInputFace.liveView
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -13729,7 +13748,6 @@ PanelWindow {
                     width: parent.width*.55
                     height: Math.max(12,parent.height*.10)
                     label: "BACK"
-                    labelPixelSize: 8
                     onTriggered: recorderInputFace.finish()
                 }
                 Item {
@@ -13739,20 +13757,26 @@ PanelWindow {
                     height: parent.height
                     anchors.horizontalCenter: parent.horizontalCenter
                     readonly property int gap: 2
-                    readonly property int titleTop: Math.floor(height * 0.11)
+                    readonly property int titleTop: Math.floor(height * (recorderInputFace.onOrb ? .12 : .11))
                     readonly property real referenceSize: deck.recorderInputPickerOpen ? reelInputScreen.width : parent.width
-                    readonly property real hubClearance: deck.recorderInputPickerOpen ? pickerRing.hubRadius : height*.12
+                    readonly property real hubClearance: deck.recorderInputPickerOpen ? pickerRing.hubRadius : recorderInputFace.capGuard
                     readonly property int belowHub: Math.ceil(height / 2 + hubClearance + 3)
-                    readonly property int rowHeight: Math.max(9, Math.min(25, Math.floor(
-                        (height / 2 - hubClearance - inputTitle.y - inputTitle.height - 3 * gap) / 2)))
+                    readonly property int firstRow: recorderInputFace.onOrb ? Math.ceil(microphoneMode.height)+gap
+                        : inputTitle.y+inputTitle.height+gap
+                    readonly property int rowHeight: recorderInputFace.onOrb
+                        ? Math.max(0,Math.floor((height/2-hubClearance-firstRow-gap)/2))
+                        : Math.max(9,Math.min(25,Math.floor(
+                            (height/2-hubClearance-inputTitle.y-inputTitle.height-3*gap)/2)))
                     Text {
                         width: parent.width
                         id: inputTitle
+                        visible: !recorderInputFace.onOrb
                         y: inputChoices.titleTop
                         text: "RECORD INPUT"
                         horizontalAlignment: Text.AlignHCenter
                         color: Colors.cyan
-                        font.pixelSize: Math.max(8, Math.min(13, Math.floor(inputChoices.referenceSize * 0.063)))
+                        font.pixelSize: recorderInputFace.onOrb ? 7
+                            : Math.max(8, Math.min(13, Math.floor(inputChoices.referenceSize * 0.063)))
                     }
                     Repeater {
                         id: inputRows
@@ -13765,7 +13789,7 @@ PanelWindow {
                             width: inputChoices.width
                             height: inputChoices.rowHeight
                             y: index < 2
-                                ? inputTitle.y + inputTitle.height + inputChoices.gap + index * (height + inputChoices.gap)
+                                ? inputChoices.firstRow + index * (height + inputChoices.gap)
                                 : inputChoices.belowHub
                             radius: 2
                             readonly property bool current: deck.recorderInputPosition === index
@@ -13787,7 +13811,8 @@ PanelWindow {
                                 text: (inputChoice.current ? "› " : "  ") + inputChoice.modelData
                                 color: inputChoice.current ? Colors.cyan : "#ded1e6"
                                 elide: Text.ElideRight
-                                font.pixelSize: Math.max(7, Math.min(11, Math.floor(inputChoices.referenceSize * 0.053)))
+                                font.pixelSize: recorderInputFace.onOrb ? Math.max(5,Math.min(8,Math.floor(inputChoice.height*.74)))
+                                    : Math.max(7, Math.min(11, Math.floor(inputChoices.referenceSize * 0.053)))
                             }
                             MouseArea {
                                 id: inputClick

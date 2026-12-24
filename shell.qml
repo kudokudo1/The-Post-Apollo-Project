@@ -598,6 +598,31 @@ PanelWindow {
         }
     }
 
+    // The rail boundary is independent of optional setup or network data.
+    WidgetStartupCoordinator {
+        topPanel: shellRoot
+        bottomPanel: bottomCenterTrayWindow
+        targetOutput: shellRoot.bottomDockOutput
+        prepareJobs: [function() { appControlHost.prepare(); }]
+    }
+    WidgetLifecycleTiming {
+        widgetId: "appcontrol"
+        opened: appControlHost.menuOpen
+        panel: appControlHost.window
+        contentReady: !!panel && panel.firstContentFrame
+    }
+    WidgetLifecycleTiming {
+        widgetId: "finance"
+        opened: financeWidgetHost.menuOpen
+        panel: financeWidgetHost.window
+    }
+    WidgetLifecycleTiming {
+        widgetId: "git"
+        opened: gitHost.menuOpen
+        panel: gitHost.window
+        contentReady: !!panel && panel.openContentReady
+    }
+
     onBottomDockOutputChanged: {
         if (bottomDockOutput === null)
             bottomDockMayMap = false;

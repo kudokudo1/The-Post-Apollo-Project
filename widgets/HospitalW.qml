@@ -2719,6 +2719,8 @@ PanelWindow {
 
     GitService {
         id: attentionCatalogGitService
+        // Attention owns discovery on entry; no speculative remote scan at boot.
+        discoverOnStartup: false
         preferredRepoQuery: "taskbars-post-apollo"
     }
 

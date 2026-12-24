@@ -36,3 +36,15 @@ Expose lifecycle state, durations, observed counts, leases and failures via exis
 
 ## Recovery
 Read Syntagma AGENTS.md and relevant OPERATE protocols including COMMAND-ENVIRONMENT.md. Keep checkpoint links, exact head/base, files owned, tests and pending decisions in PR/Hospital records. Report implementation, source tests, native tests, desktop evidence and operator acceptance separately. This document is proposed program architecture, not authority for production changes or new staff registration.
+
+## December 24 // startup and first-open pilot
+
+The operator observed an approximately 44 s overall restart. The current native log shows 23 s between launch and Configuration Loaded, not individual widget construction. Test fixtures are scanned at boot (95 scanner warnings within the first second; not the primary measured stall).
+
+WidgetStartupCoordinator is the shared post-rail preparation boundary. It checks both output-matched dock frame submissions before dispatching bounded preparation jobs. App Control prepares only its asynchronous QML component, without instantiating the native window, view services or delegates. Its existing exact route/open owner still decides when to instantiate. Speculative failure cannot block later user demand. Explicit cold selection suppresses preparation; opt-in prewarm retains its existing role. Hospital Attention Git discovery moves from hidden startup to its existing Attention entry/refresh path. Its evidence service remains independent.
+
+WidgetLifecycleTiming is a passive adapter for App Control, Finance and Git. It records cold/warm open request, mount, first eligible submitted frame and close with mounted/unmounted state. Git and App Control additionally gate the frame on existing content readiness; Finance's frame is presentation-only. These are not claims of network readiness, memory return or physical display scanout. Logs: qs log --log-times | rg WIDGET_LIFECYCLE. Shell event-loop and rails-rendered times start at coordinator construction, not process birth; retain the launch log or startup overlay for end-to-end measurement.
+
+Next: measure repeated cold/warm starts on the operator machine; extend deferred scenes and services to eager widgets in dependency order; separate heavy data and visual retirement from retained native windows. Keep active operations, saved state, permissions and hardware/port identity intact. Avoid globally unloading shader-backed native windows: the previous Git/Hospital trial crashed. Extend existing Git page retirement, bounded SSD read-model caches and validated inner-page cleanup; measure close-visible and settled PSS/RSS separately.
+
+The pilot does not claim a faster total boot, first-open target or memory recovery until desktop measurement, and does not yet migrate all widgets.

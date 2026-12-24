@@ -4134,6 +4134,10 @@ PanelWindow {
     Loader {
         id: castShadow
         objectName: "mediaDeckCastShadow"
+        // Base casts are ground paint. In particular PX-3 is deliberately
+        // below PX-0, so an ordinary z=0 cast painted over the whole face.
+        // DeckSeamShade supplies the *receiving* shadow above the face.
+        z: deckFrame.z - .5
         // Cache one full-reveal texture regardless of what the layer
         // currently reserves. It must not repaint when Receiver or PX-7
         // starts/ends a slide or moves the case within the reserved layer.
@@ -6451,7 +6455,13 @@ PanelWindow {
     // desktop. The shadow is outside the input mask and above no controls.
     // Keep the original dock stacking slot on return. Reparenting a cast
     // directly into the deck would append it above the guides and faces.
-    Item { id: dockedSidecarCasts }
+    Item {
+        id: dockedSidecarCasts
+        objectName: "mediaDeckDockedSidecarCasts"
+        // Behind even the under-deck PX-3 face and its mechanical guides.
+        // Native casts already use each sidecar's own z=-1 backdrop.
+        z: castShadow.z - .1
+    }
     DeckSideCast {
         objectName: "mediaDeckSideMixerCast"
         modulePanel: sideMixerReveal
@@ -6561,17 +6571,18 @@ PanelWindow {
     component DeckSeamShade: MediaDeckElevationShadow {
         required property Item seat
         property real apertureOffset: 0
+        property real receivingWidth: seat.width
         property real travel: 0
         property bool underDeck: true
         occlusionOnly: true
         ink: Colors.dark
         x: seat.x
         y: seat.y + apertureOffset
-        width: seat.width
+        width: receivingWidth
         height: seat.height - apertureOffset
         // A stationary local viewport; none of these paintings enter input.
         z: seat.z + .03
-        opacity: .56
+        opacity: .72
         readonly property bool belowLowerCorner: occludedEdge !== "top"
             && y >= deckFrame.y + deckFrame.height
         cornerSpill: belowLowerCorner
@@ -6595,6 +6606,7 @@ PanelWindow {
         elevation: ElevationLighting.elevation(travel, !underDeck)
     }
     DeckSeamShade {
+        objectName: "mediaDeckPx6ReceivingShade"
         seat: sideMixerReveal
         gap: deck.mixerRevealGap
         travel: gap
@@ -6602,6 +6614,7 @@ PanelWindow {
         underDeck: deck.menuOpen && !deck.px6Detached
     }
     DeckSeamShade {
+        objectName: "mediaDeckPx7ReceivingShade"
         seat: rightSidePanel
         gap: deck.recorderRevealGap
         travel: gap
@@ -6609,7 +6622,9 @@ PanelWindow {
         underDeck: deck.menuOpen && !deck.px7Detached
     }
     DeckSeamShade {
+        objectName: "mediaDeckPx9ReceivingShade"
         seat: opticalReveal
+        receivingWidth: opticalReveal.solidRevealWidth
         gap: deck.opticalRevealGap
         travel: gap
         apertureOffset: deck.usbReceptacleHeight
@@ -6617,6 +6632,7 @@ PanelWindow {
         underDeck: deck.menuOpen && !deck.opticalDetached
     }
     DeckSeamShade {
+        objectName: "mediaDeckPx3ReceivingShade"
         seat: contextTray
         gap: deck.contextTrayGuideGap
         travel: gap
@@ -6624,6 +6640,7 @@ PanelWindow {
         underDeck: deck.menuOpen && !deck.contextTrayDetached && contextTray.z < deckFrame.z
     }
     DeckSeamShade {
+        objectName: "mediaDeckPx1ReceivingShade"
         seat: keyboardPreview
         gap: Math.max(0, keyboardPreview.y - deckFrame.y - deckFrame.height)
         travel: Math.hypot(px1RailGrip.side, px1RailGrip.travel)
@@ -6631,6 +6648,7 @@ PanelWindow {
         underDeck: deck.menuOpen && deck.keyboardShowing && !deck.px1Detached
     }
     DeckSeamShade {
+        objectName: "mediaDeckPx2ReceivingShade"
         seat: px2Panel
         gap: Math.max(0, px2Panel.y - deckFrame.y - deckFrame.height)
         travel: Math.hypot(px2RailGrip.side, px2RailGrip.travel)

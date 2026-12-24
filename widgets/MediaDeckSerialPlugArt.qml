@@ -216,7 +216,7 @@ Item {
                 objectName:"serialDE9MetalCorner"+index
                 anchors.fill:dShell
                 readonly property bool leftCorner:index===0
-                readonly property real upperY:height*.72
+                readonly property real upperY:height*.72-1.8*art.s
                 readonly property real lowerY:height-.95*art.s
                 readonly property real edgeInset:.8*art.s
                 readonly property real inkWidth:1.1*art.s

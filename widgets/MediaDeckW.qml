@@ -17702,22 +17702,71 @@ PanelWindow {
                 moduleName: deck.deckModelName
                 attached: false
                 enabled: deck.layoutCanMove && deckFrame.managedTitleInteractionAvailable && width > 0
+                // The title owns this gesture, not an open Tesseract.
+                // Every registered docked part already derives from the
+                // composition's margins, so move that owner, not the paint.
                 property var pickup: null
-                onPressed: mouse => {
-                    const p = mapToItem(null, mouse.x, mouse.y);
-                    pickup = {point:p, screen:deck.screen, left:deck.margins.left, top:deck.dragScreenTop};
+                function outputPoint(mouse, left, top) {
+                    const local = mapToItem(null, mouse.x, mouse.y);
+                    return Qt.point(local.x + left, local.y + top);
                 }
-                onCanceled: pickup = null
-                onEnabledChanged: if (!enabled) pickup = null
-                onReleased: mouse => {
+                function move(mouse) {
                     const start = pickup;
-                    pickup = null;
-                    if (!enabled || !start || start.screen !== deck.screen
-                            || start.left !== deck.margins.left || start.top !== deck.dragScreenTop) return;
-                    const point = mapToItem(null, mouse.x, mouse.y);
+                    if (!enabled || !start || start.screen !== deck.screen) return;
+                    // Wayland keeps coordinates in the surface frame captured
+                    // at button down, even when shell margins move underneath.
+                    const point = outputPoint(mouse, start.originX, start.originY);
                     const dx = point.x - start.point.x, dy = point.y - start.point.y;
-                    if (Math.hypot(dx, dy) >= 5)
-                        deck.requestLayoutPosition(start.screen.name, start.left + dx, start.top + dy);
+                    if (!start.moved && Math.hypot(dx, dy) < 5) return;
+                    start.moved = true;
+                    const x = Math.max(start.minX, Math.min(start.maxX, Math.round(dx)));
+                    const y = Math.max(start.minY, Math.min(start.maxY, Math.round(dy)));
+                    deck.layoutRecoveryArmed = false;
+                    deck.layoutPositionOutput = start.screen.name;
+                    deck.panelLeftMargin = x === 0 ? start.left : start.visualLeft + x;
+                    deck.panelTopMargin = start.top + y;
+                }
+                onPressed: mouse => {
+                    // Clamp the initial full composition reservation, including
+                    // docked sidecars/keys and hardware overhangs. Never
+                    // reposition a detached native owner or force a reflow at
+                    // the output edge. If pre-existing room is already tight,
+                    // permit movement inward only.
+                    // The reserved transparent rail gutter is not a
+                    // physical left boundary. Use the actual mounted edges
+                    // (with their accessory reach); otherwise a fresh grab
+                    // cannot return to a previously valid dock position.
+                    const leftEdges = [deckFrame.x - deck.castLeft];
+                    if (!deck.px7Detached && rightSidePanel.active)
+                        leftEdges.push(rightSidePanel.x - deck.recorderRockerOverhang);
+                    if (!deck.contextTrayDetached && contextTray.visible)
+                        leftEdges.push(contextTray.x - (deck.contextTrayMenuOpen
+                            ? deck.contextTrayAccessoryReach : deck.sideKeyOverhang));
+                    if (!deck.receiverDetached && receiverLeftSocketBank.visible)
+                        leftEdges.push(receiverLeftSocketBank.x);
+                    if (!deck.px1Detached && deck.keyboardShowing)
+                        leftEdges.push(deck.keyboardInstrumentLeft - deck.px1OutwardPaintRoom);
+                    if (!deck.px2Detached && deck.px2Showing)
+                        leftEdges.push(deck.px2PanelLeft);
+                    const actualLeft = deck.margins.left + Math.min(...leftEdges);
+                    pickup = {point: outputPoint(mouse, deck.margins.left, deck.dragScreenTop), screen:deck.screen,
+                        originX:deck.margins.left, originY:deck.dragScreenTop,
+                        left:deck.panelLeftMargin, visualLeft:deck.visualChassisLeft,
+                        top:deck.effectivePanelTop, moved:false,
+                        minX:Math.min(0, 8-actualLeft),
+                        maxX:Math.max(0, deck.shadowOutputWidth-8-deck.margins.left-deck.implicitWidth),
+                        minY:Math.min(0, deck.closeTopTabDepth-deck.effectivePanelTop),
+                        maxY:Math.max(0, deck.shadowOutputHeight-4-deck.dragScreenTop-deck.implicitHeight)};
+                }
+                onPositionChanged: mouse => { if (pressed) move(mouse); }
+                function finish() {
+                    pickup = null;
+                }
+                onCanceled: finish()
+                onEnabledChanged: if (!enabled) finish()
+                onReleased: mouse => {
+                    move(mouse);
+                    finish();
                 }
             }
         }

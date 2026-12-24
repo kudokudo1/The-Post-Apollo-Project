@@ -55,6 +55,8 @@ Canvas {
     property real hiddenCaseCorner: 0
     property rect hiddenCaseAperture: Qt.rect(0, 0, 0, 0)
     property var extraPaintSolids: []
+    property string panelShadowKey: "[]"
+    onPanelShadowKeyChanged: if (visible) requestPaint()
     onHiddenByCaseChanged: requestPaint()
     onHiddenCaseCornerChanged: requestPaint()
     onHiddenCaseApertureChanged: requestPaint()
@@ -190,6 +192,64 @@ Canvas {
                         rubberShade((low + high) / 2));
                 }
             }
+        }
+
+        // Receive a physical panel's ground cast only on existing cable ink.
+        // Do this before active seam wash, so intentional signal/glow survives.
+        // No shadow pixels are added outside the ribbon or inside a panel face
+        // where the relative physical stacking is not witnessed.
+        if (panelShadowKey !== "[]") {
+            const casters=JSON.parse(panelShadowKey);
+            ctx.save();
+            ctx.beginPath(); follow(-1,false,true); follow(1,true,false); ctx.closePath(); ctx.clip();
+            for (const caster of casters) {
+                const [x,y,w,h]=caster.face, p=caster.profile;
+                const l=x, t=y, r=x+w, b=y+h;
+                ctx.save();
+                if (caster.clip) { ctx.beginPath(); ctx.rect(...caster.clip); ctx.clip(); }
+                // A conservative four-strip exterior: omit the panel's own
+                // body even where the cord lies on top in a higher visual tier.
+                const pad=caster.kind==="px0"?21:p.spread+Math.max(Math.abs(p.dx),Math.abs(p.dy))+1;
+                ctx.beginPath();
+                ctx.rect(l-pad,t-pad,w+2*pad,pad); ctx.rect(l-pad,b,w+2*pad,pad);
+                ctx.rect(l-pad,t,pad,h); ctx.rect(r,t,pad,h); ctx.clip();
+                if (caster.kind==="px0") {
+                    // Match the long straight rails of the existing PX-0
+                    // contact cast; skip ambiguous diagonal corner spill.
+                    const c=Math.min(caster.corner,w/2,h/2), rise=Math.min(caster.rise,h-c);
+                    const topFeather=caster.topFeather;
+                    for (const [sx,sy,ex,ey,box,alpha] of [
+                        [l,t,l,t-topFeather,[l+c,t-topFeather,w-2*c,topFeather],.24],
+                        [l,b,l,b+20,[l+c,b,w-2*c,20],.67],
+                        [l,t,l-17,t,[l-17,t+rise,17,h-rise-c],.43],
+                        [r,t,r+9,t,[r,t+rise,9,h-rise-c],.39]]) {
+                        const grad=ctx.createLinearGradient(sx,sy,ex,ey);
+                        const peak=alpha*p.alpha/.58;
+                        grad.addColorStop(0,Qt.alpha(Colors.dark,peak));
+                        grad.addColorStop(.5,Qt.alpha(Colors.dark,peak*.5));
+                        grad.addColorStop(1,Qt.alpha(Colors.dark,0));
+                        ctx.fillStyle=grad; ctx.fillRect(...box);
+                    }
+                } else {
+                    // The same eight profile layers as MediaDeckElevationShadow.
+                    for (let i=8;i>0;--i) {
+                        const u=i/8, d=p.spread*u;
+                        const sx=x-d+p.dx, sy=y-d+p.dy, sw=w+2*d, sh=h+2*d;
+                        const c=Math.min(9+.35*d,sw/2,sh/2);
+                        ctx.beginPath(); ctx.moveTo(sx+c,sy); ctx.lineTo(sx+sw-c,sy);
+                        ctx.lineTo(sx+sw,sy+c); ctx.lineTo(sx+sw,sy+sh-c);
+                        ctx.lineTo(sx+sw-c,sy+sh); ctx.lineTo(sx+c,sy+sh);
+                        ctx.lineTo(sx,sy+sh-c); ctx.lineTo(sx,sy+c); ctx.closePath();
+                        const tone=ctx.createLinearGradient(0,sy,0,sy+sh), weight=p.alpha*(1.22-u)/4.2;
+                        tone.addColorStop(0,Qt.alpha(Colors.dark,weight*.30));
+                        tone.addColorStop(.42,Qt.alpha(Colors.dark,weight*.62));
+                        tone.addColorStop(1,Qt.alpha(Colors.dark,weight));
+                        ctx.fillStyle=tone; ctx.fill();
+                    }
+                }
+                ctx.restore();
+            }
+            ctx.restore();
         }
 
         // Reuse the rubber cross-section and arc-length samples. At most

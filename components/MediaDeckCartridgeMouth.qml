@@ -9,6 +9,9 @@ Item {
     property bool outwardUp: false
     property bool fusedLips: false
     property bool preview: false
+    // Optional material inlay, independent of feed/receipt state. Existing
+    // PX-7 and Optical mouths preserve their original uncolored trim.
+    property color inlayInk: "transparent"
     property real sideClearance: 3
     property real openingInset: 1
     property real openingDepth: 4
@@ -93,7 +96,7 @@ Item {
         }
         ShapePath {
             strokeWidth: 1
-            strokeColor: "#95859b"
+            strokeColor: mouth.inlayInk.a > 0 ? mouth.inlayInk : "#95859b"
             fillColor: "transparent"
             startX: 3; startY: 1.1*rail.unit
             PathLine { x: rail.width-3; y: 1.1*rail.unit }

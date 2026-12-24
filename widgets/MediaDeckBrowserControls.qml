@@ -3,6 +3,7 @@ import QtQuick.Effects
 import Quickshell
 import "MediaDeckSelectCapPalette.js" as SelectCap
 import "MediaDeckBackLegend.js" as BackLegend
+import "MediaDeckAppSourceIcon.js" as AppSourceIcon
 import "../components"
 
 // Physical-style browser controls. Search entry and media actions live
@@ -21,15 +22,11 @@ Item {
     readonly property Item empressPlayerPickerAnchor: empressMode ? sourceKey : null
     readonly property var empressPlayer: empressMode ? empressAdapter.activePlayer : null
     readonly property var empressDesktopApps: empressMode ? [...DesktopEntries.applications.values] : []
-    readonly property url empressPlayerIcon: {
-        const id = String(empressPlayer?.desktopEntry || "").replace(/\.desktop$/, "");
-        if (!id) return "";
-        const entry = empressDesktopApps.find(app => String(app.id || "").replace(/\.desktop$/, "") === id);
-        const icon = String(entry?.icon || "");
-        if (!icon) return "";
-        if (icon.startsWith("/") || icon.startsWith("file:")) return icon;
-        return Quickshell.iconPath(icon, true);
-    }
+    // Only the already selected MPRIS player can resolve its corresponding
+    // installed desktop icon; never infer an app from the window/title text.
+    readonly property url empressPlayerIcon:
+        AppSourceIcon.resolve(empressPlayer,empressDesktopApps,name => Quickshell.iconPath(name,true))
+    readonly property url empressGenericIcon: Quickshell.iconPath("applications-multimedia",true)
     readonly property bool empressCanCycle: empressMode && empressAdapter.availablePlayers.length > 0
     readonly property bool empressCanOpenPicker: empressMode && !!empressPicker?.canOpenPlayerPicker
     property bool moldedKeys: false
@@ -255,7 +252,7 @@ Item {
             label: bay.discovery ? bay.discovery.sourceLabel : bay.empressMode
                 ? (bay.empressPlayer ? modeName.slice(0, 2).toUpperCase() : "EMP") : modeName.charAt(0)
             labelPixelSize: bay.discovery || bay.empressMode ? 9 : 16
-            showLabel: bay.empressMode ? empressArtwork.status !== Image.Ready
+            showLabel: bay.empressMode ? empressArtwork.status !== Image.Ready && empressFallback.status !== Image.Ready
                 : !favoriteMode && !String(modeIcon).length
             Accessible.role: Accessible.Button
             Accessible.name: modeName
@@ -286,8 +283,8 @@ Item {
                 visible: !bay.empressMode && !sourceKey.favoriteMode && !sourceKey.showLabel
                 opacity: sourceKey.available ? 1 : 0.38
             }
-            // Engrave the exact installed desktop application's icon in the
-            // existing plastic face. On software rendering keep its original art.
+            // Keep the exact installed app emblem in its own authored colors;
+            // the existing source cap owns the semantic glow and press state.
             Image {
                 id: empressArtwork
                 objectName: "mediaDeckEmpressSourceArtwork"
@@ -299,13 +296,20 @@ Item {
                 fillMode: Image.PreserveAspectFit
                 visible: bay.empressMode && status === Image.Ready
                 opacity: sourceKey.available ? 1 : 0.38
-                layer.enabled: visible && Window.window !== null && GraphicsInfo.api !== GraphicsInfo.Software
-                layer.effect: MultiEffect {
-                    colorization: 1
-                    colorizationColor: sourceKey.semanticHeld ? Colors.dark : sourceKey.modeLight
-                    autoPaddingEnabled: false
-                }
             }
+            Image {
+                id: empressFallback
+                objectName: "mediaDeckEmpressSourceFallback"
+                anchors.centerIn: parent
+                width: empressArtwork.width; height: width
+                source: bay.empressMode && (!String(bay.empressPlayerIcon).length
+                    || empressArtwork.status === Image.Error) ? bay.empressGenericIcon : ""
+                sourceSize: Qt.size(96,96)
+                fillMode: Image.PreserveAspectFit
+                visible: bay.empressMode && empressArtwork.status !== Image.Ready && status === Image.Ready
+                opacity: sourceKey.available ? 1 : 0.38
+            }
+
             FavoriteStar {
                 objectName: "mediaDeckFavoriteModeArtwork"
                 anchors.centerIn: parent

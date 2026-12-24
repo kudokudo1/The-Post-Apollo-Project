@@ -27,7 +27,14 @@ assert.equal(state.contextTraySignalReadout(),"RCA / CAMERA GALLERY STILL // TRA
 state.contextTrayNoSignal=true;
 assert.equal(state.contextTraySignalReadout(),"RCA / NO SIGNAL // TRAY");
 assert.match(q,/contextTrayDisplayRelationship: contextTrayDisplayPosition === 1 \? "SOLO" : "LINKED"/);
-const idle=get('            HiFiScreenText {\n                anchors { fill: parent; leftMargin: 6; rightMargin: 6 }','            Column {');
+const idle=get('                anchors { fill: parent; leftMargin: 6; rightMargin: 6 }','            Column {');
 assert.match(idle,/!tinyVideo.traySpanning && !tinyVideo.trayOnlyPresenting/);
 assert.match(idle,/wrapMode: Text.Wrap/);
 console.log("PASS exact four-source feedback and physical relationship; idle overlay stays out of active video");
+
+assert.match(q,/id: contextTrayPictureContent[\s\S]*?layer.enabled: deck.contextTrayLocalGradeActive/);
+assert.match(q,/id: contextMenuMount\s*parent: contextTrayPictureContent/);
+assert.match(q,/id: contextMenuActionHint\s*parent: contextTrayPictureContent/);
+assert.match(q,/displayGrade: deck.contextTrayHasPictureInput \? deck.contextTrayActiveGrade : Qt.vector3d\(0,0,0\)/);
+assert.match(q,/trayOnly: deck.contextTrayDisplaySolo/);
+console.log("PASS local preview picture grading never grants video routing");

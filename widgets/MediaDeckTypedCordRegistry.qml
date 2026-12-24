@@ -6,8 +6,9 @@ QtObject {
     // Physical visuals on this output only. The rows below still own all
     // connector claims and have no dependency on these paint occluders.
     property var cordPaintOccluders: []
-    // Physical custody only. An exact lead with two fitted ends supplies
-    // structural evidence for a future route owner, not network authority.
+    property var cordShadowCasters: []
+    // Physical custody only. Consumers may authorize a scoped route from
+    // an exact pair, never from a single fitted end.
     property var ethernetCables: ({})
     property int ethernetReceiptSerial: 0
     function publishEthernetPair(id,token,first,last) {
@@ -41,6 +42,13 @@ QtObject {
         }
         return Object.freeze(result);
     }
+    // CPU++ is the host uplink endpoint. A loop between the two deck
+    // instruments (or a cable to any other observer) grants nothing.
+    readonly property bool hifiHostEthernetLinked: committedEthernetPairs.some(pair => {
+        const a=pair.first.socket,b=pair.last.socket;
+        return (a==="cpu-plus:ethernet" && (b==="tray:ethernet" || b==="optical:ethernet"))
+            || (b==="cpu-plus:ethernet" && (a==="tray:ethernet" || a==="optical:ethernet"));
+    })
     // Physical HDMI signal proof is independent of USB file-transfer tickets.
     property var hdmiCables: ({})
     function publishHdmiPair(id, token, first, last) {

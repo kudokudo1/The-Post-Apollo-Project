@@ -2,8 +2,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Scope does not follow panel visibility. Only physical antenna state may
-// grant access; a failed or expired process remains visibly unready.
+// One scoped grant for recognized physical access paths. A failed or
+// expired process remains visibly unready; this is not a host network switch.
 Scope {
     id: lease
     property bool intent: false

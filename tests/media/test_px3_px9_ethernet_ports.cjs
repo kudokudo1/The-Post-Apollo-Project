@@ -76,7 +76,9 @@ const b={ethernetCables:{},ethernetReceiptSerial:0,activeHead:"",claims:{},rows,
     seated(key,kind,head){return this.claims[key]===head ? policy.admitted(rows,this.claims,key,kind,head) : null;}};
 b.seated=b.seated.bind(b);
 const start=bank.indexOf("    function publishEthernetPair("), finish=bank.indexOf("    // Physical HDMI signal proof");
-const witness=bank.slice(start,finish).replace("readonly property var committedEthernetPairs: {","function observed() {");
+const witness=bank.slice(start,finish).replace("readonly property var committedEthernetPairs: {","function observed() {")
+    .replace("readonly property bool hifiHostEthernetLinked: committedEthernetPairs.some(pair => {","function hostLinked() { return observed().some(pair => {")
+    .replace(/\n    \}\)\s*$/,"\n    }) }");
 vm.createContext(b);
 vm.runInContext(witness,b);
 const a={socket:"tray:ethernet",head:"A"}, z={socket:"optical:ethernet",head:"B"};
@@ -100,6 +102,39 @@ b.publishEthernetPair("lead",owner,a,z);
 assert.equal(b.observed()[0].generation,2);
 delete b.claims[z.socket];
 assert.equal(b.observed().length,0);
+// A closed exact loop of deck sockets is not an internet source.
+b.claims={[a.socket]:a.head,[z.socket]:z.head};
+assert.equal(b.hostLinked(),false);
+b.publishEthernetPair("lead",owner,null,null);
+const host={socket:"cpu-plus:ethernet",head:"H"};
+for(const port of [a,z]) {
+    b.claims={[port.socket]:port.head,[host.socket]:host.head};
+    b.publishEthernetPair("lead",owner,port,host);
+    assert.equal(b.hostLinked(),true);
+    b.activeHead=host.head;
+    assert.equal(b.hostLinked(),false);
+    b.activeHead="";
+    delete b.claims[port.socket];
+    assert.equal(b.hostLinked(),false);
+    b.publishEthernetPair("lead",owner,null,null);
+    b.claims={[port.socket]:port.head,[host.socket]:host.head};
+    b.publishEthernetPair("lead", owner,host,port);
+    assert.equal(b.hostLinked(),true);
+    b.publishEthernetPair("lead",owner,null,null);
+}
+const observedHost=deck.match(/readonly property bool hifiHostUplinkObserved: ([\s\S]+?)\n    readonly property bool hifiWiredLinked:/)[1];
+const devices={values:[]};
+const hasUplink=()=>vm.runInNewContext(observedHost,{Networking:{devices},DeviceType:{Ethernet:1,Wifi:2}});
+assert.equal(hasUplink(),false);
+devices.values=[{type:1,connected:false}]; assert.equal(hasUplink(),false);
+devices.values=[{type:1,connected:true}]; assert.equal(hasUplink(),true);
+devices.values=[{type:2,networks:{values:[{connected:true}]}}]; assert.equal(hasUplink(),true);
+devices.values=[{type:99,connected:true}]; assert.equal(hasUplink(),false);
+const intent=deck.match(/readonly property bool hifiInternetIntent: (.*)/)[1];
+for (const antenna of [false,true]) for (const wired of [false,true])
+    assert.equal(vm.runInNewContext(intent,{contextWifiAntenna:{internetIntentEnabled:antenna},hifiWiredIntent:wired}),antenna||wired);
+assert.match(deck,/readonly property bool hifiWiredIntent: hifiWiredLinked && hifiHostUplinkObserved/);
+console.log("PASS exact host pair + observed host uplink grants scoped lease; either independent path retains permission");
 const lead=read("widgets/MediaDeckEthernetLead.qml");
 const adapter={Qt:c.Qt,connectorKind:"ethernet",scaleFactor:scale};
 vm.runInNewContext(lead.match(/function contact\([^]+?\n    \}/)[0],adapter);
@@ -126,4 +161,4 @@ assert.match(socketArt,/socketPaintHeight \* artworkSeatY \/ artworkHeight/);
 console.log("PASS centered RJ45 and mount-local plug plane for docked PX-3 and detached PX-9");
 assert.match(lead,/endpointA\?\.hasClaim && endpointB\?\.hasClaim\s*&& !endpointA\.pulled && !endpointB\.pulled/);
 assert.match(lead,/onDestruction: previousEthernetBank\?\.publishEthernetPair\(cordId,ethernet,null,null\)/);
-console.log("PASS exact Ethernet pair readback, no false authority, and new physical generation after unplug/reseat");
+console.log("PASS exact Ethernet pair readback, scoped host-only authority, and new physical generation after unplug/reseat");

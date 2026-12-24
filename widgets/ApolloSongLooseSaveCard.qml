@@ -9,7 +9,58 @@ import "../components"
 PanelWindow {
     id: window
     required property var unit
+    property var visualSocket: null
+    // This transient receipt is only the placement of the demonstrator.
+    // No block device, mount, file, capability or Save action is involved.
+    property bool visuallySeated: false
+    readonly property int fullCardHeight: 76
+    readonly property int exposedCardHeight: Math.min(16,Math.floor(visualSocket?.point?.y ?? 0))
+    readonly property bool visualSocketReady: !!visualSocket?.visible && !!visualSocket?.point
+        && visualSocket.screen?.name === unit.screen?.name
+        && visualSocket.openingWidth >= grip.width && exposedCardHeight >= 10
+        && visualSocket.point.x >= grip.width/2 && visualSocket.point.x <= width-grip.width/2
     signal returned()
+    onVisualSocketChanged: Qt.callLater(synchronizeVisualSeat)
+    onVisualSocketReadyChanged: Qt.callLater(synchronizeVisualSeat)
+
+    function keepOnOutput(x,y,approaching=false) {
+        grip.x=Math.max(0,Math.min(width-grip.width,x));
+        // At a top-mounted slot the card may need to approach from partly
+        // above the output. Permit only this exact aligned, held approach.
+        // Release away from the mouth always restores an on-screen card.
+        const aligned=approaching && visualSocketReady
+            && Math.abs(grip.x+grip.width/2-visualSocket.point.x)<=8;
+        const minY=aligned ? Math.min(0,visualSocket.point.y-fullCardHeight-8) : 0;
+        grip.y=Math.max(minY,Math.min(height-fullCardHeight,y));
+    }
+    function synchronizeVisualSeat() {
+        if (!visuallySeated) return;
+        if (!visualSocketReady) {
+            visuallySeated=false;
+            keepOnOutput(grip.x,grip.y);
+            return;
+        }
+        grip.x=visualSocket.point.x-grip.width/2;
+        grip.y=visualSocket.point.y-exposedCardHeight;
+    }
+    function tryVisualSeat() {
+        if (!visualSocketReady || visuallySeated
+                || Math.abs(grip.x+grip.width/2-visualSocket.point.x)>4
+                || Math.abs(grip.y+fullCardHeight-visualSocket.point.y)>8) return false;
+        visuallySeated=true;
+        synchronizeVisualSeat();
+        return true;
+    }
+    function ejectVisualSeat() {
+        if (!visuallySeated) return false;
+        const mouth=visualSocket?.point;
+        visuallySeated=false;
+        if (mouth && mouth.y >= fullCardHeight+4)
+            keepOnOutput(mouth.x-grip.width/2,mouth.y-fullCardHeight-5);
+        else
+            keepOnOutput(grip.x+grip.width+8,grip.y+12);
+        return true;
+    }
     screen: unit.screen
     visible: !!unit.screen
     anchors { top: true; bottom: true; left: true; right: true }
@@ -30,7 +81,8 @@ PanelWindow {
         required property real right
         required property real bottom
         x: Math.floor(grip.x+left); y: Math.floor(grip.y+top)
-        width: Math.ceil(right-left); height: Math.ceil(bottom-top)
+        width: top < grip.height ? Math.ceil(right-left) : 0
+        height: Math.max(0,Math.ceil(Math.min(grip.height,bottom)-top))
         intersection: Intersection.Combine
     }
     mask: Region {
@@ -51,19 +103,34 @@ PanelWindow {
         x: Math.max(0,Math.min(window.width-width, window.unit.position.x))
         y: Math.max(0,Math.min(window.height-height, window.unit.position.y))
         width: 60
-        height: 76
+        height: window.visuallySeated ? window.exposedCardHeight : window.fullCardHeight
+        clip: window.visuallySeated
         property point before
         pointerSpace: window.contentItem
         pickerAvailable: true
-        Accessible.name: "Loose SAVE card (visual only). Drag to move, right click to return."
+        Accessible.name: window.visuallySeated
+            ? "Visually seated SAVE card. Pull up or right click to release."
+            : "Loose SAVE card (visual only). Drag to move, right click to return."
         onPullArmed: before=Qt.point(x,y)
         onPullMoved: delta => {
-            x=Math.max(0,Math.min(window.width-width,before.x+delta.x));
-            y=Math.max(0,Math.min(window.height-height,before.y+delta.y));
+            if (window.visuallySeated) {
+                // A seated card may only be pulled outward, not dragged
+                // deeper through its host's face.
+                if (delta.y >= -5) return;
+                window.visuallySeated=false;
+            }
+            window.keepOnOutput(before.x+delta.x,before.y+delta.y,true);
         }
-        onPickOutput: window.returned()
+        onPullEnded: (position,dropped) => {
+            if (!window.visuallySeated && !(dropped && window.tryVisualSeat()))
+                window.keepOnOutput(x,y);
+        }
+        onPickOutput: {
+            if (!window.ejectVisualSeat()) window.returned();
+        }
         SaveCardHardware {
-            anchors.fill: parent
+            width: grip.width
+            height: window.fullCardHeight
             held: grip.pressed
             hovered: grip.containsMouse
         }

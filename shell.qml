@@ -603,7 +603,13 @@ PanelWindow {
         topPanel: shellRoot
         bottomPanel: bottomCenterTrayWindow
         targetOutput: shellRoot.bottomDockOutput
-        prepareJobs: [function() { appControlHost.prepare(); }]
+        prepareJobs: [
+            function() { appControlHost.prepare(); },
+            // Read/schedule optional restoration, not construct the roster
+            // in this coordinator turn. Its existing exact custody checks
+            // still own the subsequent asynchronous restoration.
+            function() { apolloSongLayouts.armStartupRestore(); }
+        ]
     }
     WidgetLifecycleTiming {
         widgetId: "appcontrol"
@@ -2076,6 +2082,7 @@ PanelWindow {
         id: apolloSongLayouts
         gearWorkspace: apolloSongGear
         restoreMyDefaultAtStartup: true
+        startupAfterRails: true
     }
     Binding {
         target: sharedVolumeDock.mixerWindow

@@ -211,6 +211,8 @@ Scope {
         ApolloSongLooseSaveCard {
             required property var modelData
             unit: modelData
+            visualSocket: workspace.onDeckOutput(modelData.screen)
+                ? workspace.deck?.saveCardVisualSocket ?? null : null
             onReturned: workspace.saveCard=null
         }
     }

@@ -7,6 +7,7 @@ QtObject {
     // Physical visuals on this output only. The rows below still own all
     // connector claims and have no dependency on these paint occluders.
     property var cordPaintOccluders: []
+    property var cordShadowCasters: []
     property var rows: []
     property var reservations: ({})
 

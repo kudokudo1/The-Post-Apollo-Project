@@ -124,6 +124,7 @@ MediaDeckApolloSongCord {
             coverProvider:row.coverProvider, coveredContact:row.coveredContact};
     }
     paintOccluders: registry?.cordPaintOccluders ?? []
+    shadowCasters: registry?.cordShadowCasters ?? []
     portPolicy: ({
         row: key => analog.descriptor(analog.ownDescriptor(key) ?? analog.registry?.current(key)),
         firstOpen: key => key && key === analog.initialSocket && analog.homePainted

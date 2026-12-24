@@ -16,7 +16,7 @@ const data=Object.freeze({kind:"data-cdr",identity:"stock:data-cdr",ref:"",numbe
 const voice=Object.freeze({kind:"voice-o-graph",identity:"stock:voice-o-graph",ref:"",number:0,diameter:152.4});
 const outOfStack=[], ejectedTakeDisc={parkFrontExact}, moduleFace={};
 const deck={px7TopSeat:null, px7TopEmpty:false, px7SeatedDiscs:[], px7TopFits:r=>[mini,data,voice].includes(r),
-            recorderDiscExit:()=>exit};
+            recorderDiscMouth:()=>exit};
 let canBrowse=true, slide=1, frontEntry=mini.identity, visibleTopReceipt=mini;
 let exit={x:350,y:450}, notice="", windows=[], fits=true;
 const limit=16;

@@ -12,7 +12,7 @@ vm.runInNewContext(read("components/MediaFormatArtwork.js"),formats);
 const extracted=(start, end)=>code.slice(code.indexOf(start),code.indexOf(end,code.indexOf(start)));
 const screen={}, calls=[], seats=[];
 const deck={px7TopSeat:null,px7TopEmpty:false,px7SeatedDiscs:[],px7TopFits:r=>c.px7TopFits(r),
-    recorderDiscExit:()=>({x:300,y:400})};
+    recorderDiscMouth:()=>({x:300,y:400})};
 const c={Px7DiscStack:scope,MediaFormats:formats,screen,deck,moduleFace:{},canBrowse:true,slide:1,
     outOfStack:[],windows:[],limit:6,px7TopReady:true,px7TopIdle:()=>true,px7SeatedDiscs:Object.freeze([]),
     px7TopMenu:{width:160,height:160,fullDiameter:120,exampleArt:r=>r.art,takePort:{browserSelection:""}},
@@ -22,7 +22,7 @@ const c={Px7DiscStack:scope,MediaFormats:formats,screen,deck,moduleFace:{},canBr
     ejectExact:()=>false,cancelPx7TopPreview:()=>seats.push("cancelled")};
 vm.runInNewContext(
     extracted("    function px7TopFits(","    function px7TopMountedGrip(")+
-    extracted("    function seatPx7Top(","    function sharedPortableDiscDrop(")+
+    extracted("    function seatPx7Top(","    property var px7LowerDiscHover:")+
     extracted("        function parkFrontExact(","\n    }")+
     extracted("                function ejectFront(","                function selectFront("),c);
 c.ejectedTakeDisc={parkFrontExact:c.parkFrontExact};
@@ -60,5 +60,5 @@ for(const key of keys) {
 assert.equal(calls.length,3);
 assert.match(code,/availableStock: \[miniStock,dataStock,voiceStock\]\.concat\(exampleStock\)/);
 assert.match(code,/exampleDiscSeated: !!Px7DiscStack.exampleFor\(deck.px7TopSeat\?\.kind\)/);
-assert.match(read("widgets/MediaDeckTakeCapture.qml"),/canRecord: canMemo && !exampleDiscSeated/);
+assert.match(read("widgets/MediaDeckTakeCapture.qml"),/canRecord: captureSourceReady && !domeRecordMode && !exampleDiscSeated/);
 console.log("PX-7 three examples: exact stock -> park -> seat, duplicate refused, no codec permission");

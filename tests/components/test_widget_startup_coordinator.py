@@ -4,7 +4,9 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 shell = (root / "shell.qml").read_text()
 hospital = (root / "widgets/HospitalW.qml").read_text()
-assert 'prepareJobs: [function() { appControlHost.prepare(); }]' in shell
+assert "function() { apolloSongLayouts.armStartupRestore(); }" in shell
+assert "function() { appControlHost.prepare(); }" in shell
+assert re.search(r"id: apolloSongLayouts[^}]*restoreMyDefaultAtStartup: true[^}]*startupAfterRails: true", shell)
 assert shell.count('WidgetLifecycleTiming {') == 3
 assert re.search(r'id: attentionCatalogGitService[^}]*discoverOnStartup: false', hospital)
 assert 'attentionCatalogGitService.discoverRepos()' in hospital

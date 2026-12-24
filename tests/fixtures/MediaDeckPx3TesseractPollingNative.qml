@@ -48,6 +48,7 @@ ShellRoot {
             if (++h.turns>100) return h.fail("timeout " + JSON.stringify([deck.contextTrayOwnSizeAvailable,deck.layoutBusy,deck.contextTrayOutside,deck.layoutReady,!!h.controller]));
             const slider=h.find(deck.contentItem,"mediaDeckControlTrayOwnSizeTrack");
             const thumb=slider && h.find(slider,"selectorHardwareThumb");
+            const owner=h.find(deck.contentItem,"mediaDeckControlTraySizeTrack");
             if(!slider?.visible||!thumb) return;
             switch(h.phase) {
             case 0:
@@ -100,13 +101,23 @@ ShellRoot {
                 return;
             case 5:
                 if(slider.enabledSlider || deck.requestContextTraySize(50)) return h.fail("dimension lock lost");
+                const before=deck.contextTraySizeTick;
+                pointer.mouseClick(slider,slider.width/2,slider.height/2,Qt.MiddleButton);
+                if(deck.contextTraySizeTick!==before) return h.fail("middle reset bypassed size lock");
                 deck.layoutDimensionLocked=false;
                 h.phase++;
                 return;
             case 6:
                 if(!slider.enabledSlider) return;
-                if(!deck.requestContextTraySize(50) || deck.contextTraySizeTick!==50)
-                    return h.fail("matched midpoint restoration failed");
+                pointer.mouseClick(slider,slider.width/2,slider.height/2,Qt.MiddleButton);
+                if(deck.contextTraySizeTick!==50 || deck.contextTraySessionSize!==null)
+                    return h.fail("middle-click matched midpoint restoration failed");
+                if(!deck.requestSizeTick(50)) return h.fail("owner size fixture not writable");
+                h.phase++;return;
+            case 7:
+                if(!owner?.enabledSlider)return;
+                pointer.mouseClick(owner,owner.width/2,owner.height/2,Qt.MiddleButton);
+                if(deck.sizeTick!==deck.defaultSizeTick) return h.fail("Hi-Fi owner reset failed");
                 witnessTimer.stop();
                 console.info("PX3_TESSERACT_POLL_PASS",deck.panelWidth);
                 Qt.exit(0);

@@ -12,6 +12,13 @@ Item {
     onCollarPhaseChanged: inkCanvas.requestPaint()
     readonly property real mouthX: 34
     readonly property real mouthY: 56
+    // The stationary ring and movable front mating flange share the same
+    // external rim and metal inset. This is paint geometry, not a seat or
+    // pointer offset: the smaller domed body still tapers behind the flange.
+    readonly property real matingRimTop: mouthY-5.3
+    readonly property real matingRimHeight: 10.6
+    readonly property real matingMetalTop: matingRimTop+.46
+    readonly property real matingMetalHeight: matingRimHeight-.92
     readonly property point contactCenter: Qt.point(mouthX,mouthY)
     readonly property point contactOutward: Qt.point(-1,0)
     // A seated plug enters the collar horizontally on its exact centerline.
@@ -40,8 +47,9 @@ Item {
 
     function fixedPort(ctx) {
         // Shallow machined sidewall plate, not a hollow socket cup.
-        shape(ctx, mouthX, 50.7, 6, 10.6, 1.05, "#251e2c");
-        shape(ctx, mouthX+.42, 51.16, 5.58, 9.68, .8, alloy(ctx,mouthX,51.16,6,9.68,false));
+        shape(ctx, mouthX, matingRimTop, 6, matingRimHeight, 1.05, "#251e2c");
+        shape(ctx, mouthX+.42, matingMetalTop, 5.58, matingMetalHeight, .8,
+            alloy(ctx,mouthX,matingMetalTop,6,matingMetalHeight,false));
         shape(ctx, mouthX+.45, 53.1, 1.08, 5.8, .24, "#5a5263");
         shape(ctx, mouthX+3.45, 51.87, .46, 8.22, .2, "#8e8496");
         if (!seated) {
@@ -56,15 +64,21 @@ Item {
     function plug(ctx) {
         // Thin chrome collar with a rounded domed back and a flat mating face.
         shape(ctx, 24, 53.6, 6.9, 4.8, 1.35, alloy(ctx,24,53.6,6.9,4.8,false));
+        // A front metal lip of the actual receiving ring diameter sits
+        // over the socket entrance. Previously the 8.92-height flat face
+        // stepped down under the 10.6-height stationary rim by .84 per side.
+        shape(ctx,32.78,matingRimTop,mouthX-32.78,matingRimHeight,.22,"#251e2c");
         ctx.beginPath();
-        ctx.moveTo(34,51.54);
-        ctx.lineTo(34,60.46);
-        ctx.lineTo(30.45,60.46);
+        ctx.moveTo(mouthX,matingMetalTop);
+        ctx.lineTo(mouthX,matingMetalTop+matingMetalHeight);
+        ctx.lineTo(32.86,matingMetalTop+matingMetalHeight);
+        ctx.quadraticCurveTo(32.36,60.46,30.45,60.46);
         ctx.bezierCurveTo(28.82,60.42,28.16,59.27,28.16,58.05);
         ctx.lineTo(28.16,53.95);
         ctx.bezierCurveTo(28.16,52.73,28.82,51.58,30.45,51.54);
+        ctx.quadraticCurveTo(32.36,51.54,32.86,matingMetalTop);
         ctx.closePath();
-        ctx.fillStyle = alloy(ctx,28.16,51.54,5.84,8.92,false);
+        ctx.fillStyle = alloy(ctx,28.16,matingMetalTop,5.84,matingMetalHeight,false);
         ctx.fill();
         shape(ctx, 30.22,52.04,2.27,7.92,.42,"#978e9f");
         for (let i = 0; i < 3; ++i) {
@@ -76,7 +90,7 @@ Item {
             ctx.lineWidth = .37;
             ctx.stroke();
         }
-        shape(ctx, 33.38,51.73,.62,8.54,.15,"#d6d0db");
+        shape(ctx, 33.38,matingMetalTop+.2,.62,matingMetalHeight-.4,.15,"#d6d0db");
         // A machined index mark turns with the collar, not the mast.
         shape(ctx, 30.35+1.48*collarPhase,52.20+1.3*(1-collarPhase),.65,1.35,.17,"#302539");
     }

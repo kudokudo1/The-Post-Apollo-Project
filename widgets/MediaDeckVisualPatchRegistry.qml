@@ -1,4 +1,5 @@
 import QtQuick
+import "MediaDeckPortableOrientation.js" as Orientation
 
 // Visual patching only. A fitted plug says nothing about routing authorization.
 // Coordinates are in the owning deck's screen space, not a window's content.
@@ -214,22 +215,8 @@ QtObject {
         const axis = normal(angle);
         return Qt.point(neck.x - axis.x * depth, neck.y - axis.y * depth);
     }
-    function startingMotion(angle) {
-        return {x: 0, y: 0, vx: 0, vy: 0, angle};
-    }
-    function followMotion(previous, delta) {
-        const dx = delta.x - previous.x, dy = delta.y - previous.y;
-        if (Math.hypot(dx, dy) < 3) return previous;
-        const oldLength = Math.hypot(previous.vx, previous.vy);
-        const length = Math.hypot(dx, dy);
-        // Directional smoothing, not distance smoothing. A fast pixel jump
-        // cannot outweigh several recent samples just because it was large.
-        const weight = oldLength && (previous.vx * dx + previous.vy * dy) / (oldLength * length) > -.7 ? .62 : 0;
-        const vx = previous.vx * weight + dx / length * (1 - weight);
-        const vy = previous.vy * weight + dy / length * (1 - weight);
-        return {x: delta.x, y: delta.y, vx, vy,
-            angle: Math.hypot(vx, vy) > .15 ? Math.atan2(vx, -vy) * 180 / Math.PI : previous.angle};
-    }
+    function startingMotion(angle) { return Orientation.startingMotion(angle); }
+    function followMotion(previous, delta) { return Orientation.followMotion(previous, delta); }
     function proximity(socket, pointer, tip) {
         return Math.min(Math.hypot(pointer.x - socket.point.x, pointer.y - socket.point.y),
             Math.hypot(tip.x - socket.point.x, tip.y - socket.point.y));

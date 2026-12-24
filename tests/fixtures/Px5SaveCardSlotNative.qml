@@ -29,22 +29,18 @@ ShellRoot {
         running:true
         onExited: code=> { if (code===0) deck.menuOpen=true; else Qt.exit(1); }
     }
-    // The production workspace owns exactly one card unit. Exercise the
-    // same identity gate in addition to the real pointer and deck owners.
-    QtObject { id:fixtureWorkspace; property var saveCard:cardLoader.item?.unit ?? null; property var units:[] }
-    property var cardStart: null
-    property bool returned:false
+    // Use the actual workspace summon entry point, Variants and inventory.
+    ApolloSongGearWorkspace {
+        id: fixtureWorkspace
+        deck: deck
+    }
+    readonly property var cardInventory: fixtureWorkspace.saveCardInventory
+    property var firstUnit: null
+    property var secondUnit: null
+    property var firstWindow: null
     property real oldMouthX:0
-    Loader {
-        id: cardLoader
-        active: !!witness.cardStart
-        sourceComponent: ApolloSongLooseSaveCard {
-            id: card
-            unit: ({screen:deck.screen, position:witness.cardStart})
-            workingMode:deck.mediaWorkOn(unit.screen)
-            visualSocket:deck.saveCardVisualSocket
-            onReturned: witness.returned=true
-        }
+    function cardWindow(unit) {
+        return fixtureWorkspace.saveCardWindows.find(window=>window.unit===unit) ?? null;
     }
     function find(parent,name) {
         if (!parent) return null;
@@ -67,12 +63,26 @@ ShellRoot {
             const frame=find(deck.contentItem,"mediaDeckHousingFrame");
             const socket=deck.saveCardVisualSocket;
             if (witness.phase===6) {
-                const card=cardLoader.item;
+                const card=witness.cardWindow(witness.firstUnit);
+                witness.require(card.assignedLabel===deck.deckModelName,"host closure lost same card label");
                 witness.require(!card.visuallySeated && !card.storageMounted && !deck.saveCardStorageMounted
                     && deck.saveCardStorageRows.length===0,"closing host retained a card grant");
                 witness.require(card.visible && card.looseLayerState.layer==="bottom","closed card must survive and return to desktop layer");
                 pointer.mouseClick(card.cardGrip,25,30,Qt.RightButton,Qt.NoModifier,0);
-                witness.require(witness.returned,"loose card return failed");
+                witness.require(!witness.cardInventory.active(witness.firstUnit),"loose card return failed");
+                witness.require(witness.cardInventory.association(witness.firstUnit)?.label===deck.deckModelName
+                    && !witness.cardInventory.active(witness.firstUnit),"returned card lost owned association");
+                witness.require(witness.cardInventory.active(witness.secondUnit),"return removed independent blank");
+                witness.require(fixtureWorkspace.summonSaveCard(deck.screen,Qt.rect(894,444,120,100))
+                    && witness.cardInventory.active(witness.firstUnit),"resummon did not restore exact card");
+                witness.phase=7; return;
+            }
+            if (witness.phase===7) {
+                const card=witness.cardWindow(witness.firstUnit);
+                if (!card?.visible) return;
+                witness.require(card.unit===witness.firstUnit && card.assignedLabel===deck.deckModelName
+                    && !card.storageMounted,"resummoned receipt or label changed or improperly regained grant");
+                witness.require(witness.cardWindow(witness.secondUnit)?.unit===witness.secondUnit && witness.cardWindow(witness.secondUnit)?.assignedLabel==="","second blank contaminated");
                 console.warn("PX5_SD_SLOT_NATIVE_PASS",mouth.width,mouth.openingWidth);
                 timer.running=false; Qt.quit(); return;
             }
@@ -82,15 +92,35 @@ ShellRoot {
                 witness.require(mouth.parent===deck.contentItem && mouth.outwardUp,"slot is not outward-up on the deck");
                 witness.require(mouth.openingWidth===61 && mouth.width===67 && mouth.height===9,"mouth has wrong SD fit");
                 witness.require(mouth.x>=frame.x+deck.housingCornerCut && mouth.x+mouth.width<frame.x+frame.width/2,"slot not inside top left");
-                witness.require(mouth.y<frame.y && mouth.y+mouth.height<=frame.y+5,"slot collides with title");
+                witness.require(Math.abs(mouth.y+mouth.height-frame.y-6)<.1,"combined slot assembly not half-recessed");
+                const title=find(deck.contentItem,"mediaDeckEngravedTitle");
+                if (title?.visible) {
+                    const titleTop=title.mapToItem(deck.contentItem,0,0).y;
+                    witness.require(mouth.y+mouth.height<=titleTop+1,"slot collides with title: "+titleTop);
+                }
                 witness.require(Qt.colorEqual(mouth.inlayInk,Components.Colors.blue),"storage inlay not blue");
                 witness.require(!deck.saveCardStorageMounted && deck.saveCardStorageRows.length===0,"unseated card exposes storage");
                 witness.require(socket.point.y>=25,"fixture needs visible card edge");
-                witness.cardStart=Qt.point(socket.point.x-30,Math.max(0,socket.point.y-96));
+                witness.require(fixtureWorkspace.summonSaveCard(deck.screen,
+                    Qt.rect(socket.point.x-36,Math.max(6,socket.point.y-102),120,100)),"first card summon failed");
+                witness.firstUnit=witness.cardInventory.activeCards[0];
                 witness.phase=1; return;
             case 1: {
-                const card=cardLoader.item;
-                if (!card?.visible || !card.visualSocketReady) return;
+                const card=witness.cardWindow(witness.firstUnit);
+                if (!card?.visible || !card.visualSocketReady) {
+                    if(witness.ticks%8===0) console.warn("CARD_DEBUG",witness.firstUnit?.receiptId,fixtureWorkspace.saveCardWindows.length,
+                        fixtureWorkspace.saveCardWindows.map(w=>[w.unit?.receiptId,w.unit===witness.firstUnit,w.visible,w.visualSocketReady,
+                            !!w.visualSocket,w.unit?.screen===deck.screen,witness.cardInventory.active(w.unit)]));
+                    return;
+                }
+                if (!witness.secondUnit) {
+                    witness.firstWindow=card;
+                    witness.require(fixtureWorkspace.summonSaveCard(deck.screen,Qt.rect(894,444,120,100)),"independent blank spawn failed");
+                    witness.secondUnit=witness.cardInventory.activeCards[1];
+                    witness.require(witness.firstUnit!==witness.secondUnit && witness.firstUnit.receiptId!==witness.secondUnit.receiptId,"duplicated exact identity");
+                    return;
+                }
+                witness.require(card===witness.firstWindow,"second spawn recreated first card window");
                 const grip=card.cardGrip;
                 const delta=socket.point.y-76-card.cardPosition.y;
                 pointer.mousePress(grip,25,65,Qt.LeftButton,Qt.NoModifier,0);
@@ -99,10 +129,13 @@ ShellRoot {
                 witness.phase=2; return;
             }
             case 2: {
-                const card=cardLoader.item;
+                const card=witness.cardWindow(witness.firstUnit);
                 witness.require(card.visuallySeated && card.cardGrip.height===16,"not seated/clipped after real drag");
                 witness.require(Math.abs(card.cardPosition.x+30-socket.point.x)<.1 && Math.abs(card.cardPosition.y+16-socket.point.y)<.1,"visual fit lost mount datum");
                 if (!deck.saveCardStorageRows.some(row=>row.title==="Fixture Radio") || !deck.saveCardStorageRows.some(row=>row.title==="Fixture Silent Track")) return;
+                witness.require(card.assignedLabel===deck.deckModelName,"accepted card label not assigned");
+                witness.require(witness.cardWindow(witness.secondUnit)?.unit===witness.secondUnit && witness.cardWindow(witness.secondUnit)?.assignedLabel===""
+                    && !witness.cardWindow(witness.secondUnit)?.visualSocketReady && !witness.cardWindow(witness.secondUnit)?.storageMounted,"second blank incorrectly accesses assigned owner");
                 witness.require(card.storageMounted && deck.saveCardStorageMounted && deck.saveCardStorageRows.some(row=>row.title==="Saved position" && row.detail==="120, 30"),"confirmed storage owner records missing");
                 witness.require(!JSON.stringify(deck.saveCardStorageRows).includes("/test-only"),"raw library path leaked");
                 witness.require(!deck.releaseSaveCardStorage({}) && !deck.openSaveCardStorageView({}),"wrong card revoked or reopened view");
@@ -117,15 +150,21 @@ ShellRoot {
                 witness.phase=3; return;
             }
             case 3: {
-                const card=cardLoader.item;
+                const card=witness.cardWindow(witness.firstUnit);
                 if (Math.abs(socket.point.x-witness.oldMouthX)<1) return;
-                witness.require(card.visuallySeated && Math.abs(card.cardPosition.x+30-socket.point.x)<.1,"seated card failed to follow host");
+                witness.require(card.visuallySeated,"moving host released card: "+card.visualSocketReady+" "+card.storageMounted+" "+!!card.visualSocket);
+                if (Math.abs(card.cardPosition.x+30-socket.point.x)>=.1) {
+                    if (witness.ticks%4===0) console.warn("CARD_FOLLOW_DEBUG",card.cardPosition.x,socket.point.x,card.visualSocket?.point.x,card.storageMounted);
+                    return;
+                }
                 pointer.mouseClick(card.cardGrip,25,8,Qt.RightButton,Qt.NoModifier,0);
                 witness.phase=4; return;
             }
             case 4: {
-                const card=cardLoader.item;
+                const card=witness.cardWindow(witness.firstUnit);
                 witness.require(!card.visuallySeated && card.cardGrip.height===76,"right-click failed to eject");
+                witness.require(card.assignedLabel===deck.deckModelName,"eject lost exact assigned card label");
+                witness.require(!witness.cardInventory.slotFor(witness.secondUnit),"eject permitted duplicate owner association");
                 witness.require(!card.storageMounted && !deck.saveCardStorageMounted && !deck.saveCardStorageViewOpen && deck.saveCardStorageRows.length===0,"ejected card retained data view");
                 // Reinsert and verify a disappearing host independently
                 // revokes access (the actual pointer insertion/eject was

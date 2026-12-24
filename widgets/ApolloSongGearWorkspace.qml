@@ -9,11 +9,14 @@ Scope {
     property bool observeHostUsbStorage: false
     property var hostUsbStorageOutput: null
     readonly property var hostStorageObserver: hostStorage
+    readonly property var spawnedUsbWindows: spawnedStorage.instances
+    readonly property var portableUsbRows: hostStorage.rearRows.concat(spawnedUsbWindows.map(window=>window.rearPort).filter(row=>!!row))
     ApolloSongUsbStorageDesktop {
         id: hostStorage
         workingMode: workspace.workOn(workspace.hostUsbStorageOutput)
         observing: workspace.observeHostUsbStorage
         output: workspace.hostUsbStorageOutput
+        registry: workspace.onDeckOutput(output) ? workspace.deck?.digitalCordRegistry ?? null : null
     }
     property var units: []
     property int nextSerial: 1
@@ -194,15 +197,21 @@ Scope {
         return !!screen && !!target && (screen === target
             || (!!screen.name && screen.name === target.name));
     }
-    // Independent of the cord roster and desktop persistence. Reusing the
-    // same pilot never manufactures a duplicate or unmounts a real device.
-    property var saveCard: null
+    // Independent physical card receipts, not entries in the cord roster.
+    readonly property alias saveCardInventory: saveCards
+    readonly property var saveCardWindows: cardSurfaces.instances
+    ApolloSongSaveCardInventory {
+        id: saveCards
+        slots: workspace.deck?.saveCardVisualSocket ? [workspace.deck.saveCardVisualSocket] : []
+    }
+    function ownsSaveCard(unit) { return saveCards.active(unit); }
+    function associateSaveCardStorage(unit,slot) { return saveCards.associate(unit,slot); }
     function summonSaveCard(screen, landing) {
-        if (!screen || screen.width < 60 || screen.height < 76 || saveCard) return false;
-        const position=Catalog.anchoredOrigin(landing,screen.width,screen.height,[])
+        if (!screen || screen.width < 60 || screen.height < 76) return false;
+        const position=Catalog.anchoredOrigin(landing,screen.width,screen.height,
+            saveCards.activeCards.filter(unit=>unit.screen===screen).map(unit=>unit.position))
             ?? {x:Math.max(0,Math.floor(screen.width/2-30)),y:Math.max(0,Math.floor(screen.height/2-38))};
-        saveCard={screen,position};
-        return true;
+        return saveCards.summon(screen,position);
     }
     function spawn(type, screen, landing) {
         if (!loadedDesktopGear || layoutRosterBusy || !screen || !Catalog.get(type)) return false;
@@ -216,14 +225,16 @@ Scope {
         return true;
     }
     Variants {
-        model: workspace.saveCard ? [workspace.saveCard] : []
+        id: cardSurfaces
+        model: saveCards.activeCards
         ApolloSongLooseSaveCard {
             required property var modelData
             unit: modelData
             workingMode: workspace.workOn(modelData.screen)
+            inventory: saveCards
             visualSocket: workspace.onDeckOutput(modelData.screen)
-                ? workspace.deck?.saveCardVisualSocket ?? null : null
-            onReturned: workspace.saveCard=null
+                ? saveCards.slotFor(modelData) : null
+            onReturned: saveCards.returnCard(modelData)
         }
     }
 
@@ -327,26 +338,21 @@ Scope {
         }
     }
     Variants {
+        id: spawnedStorage
         model: workspace.units.filter(unit => unit.type === "usb-c-storage")
-        MediaDeckUsbCStorageLead {
+        ApolloSongPortableUsbStorage {
+            id: body
             required property var modelData
-            cordId: modelData.id
-            desktopWorkLayer: !!modelData.desktopResumed
-            desktopParked: !!modelData.desktopRow
-            desktopPark: modelData.type === "usb-c-storage" ? null : pose=>workspace.parkGear(modelData,pose)
-            desktopDrop: (pose,p,allowed)=>workspace.dropDesktop(modelData,pose,p,allowed)
-            workspaceManaged: true
-            workspaceWorking: workspace.workOn(modelData.screen)
-            sourceScreen: modelData.screen
-            hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
-            registry: !modelData.desktopRow && workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
-            cordsVisible: workspaceLooseEligible || !!modelData.desktopRow || !!modelData.desktopResumed && workspace.workOn(sourceScreen)
-                || workspace.deck?.cordsVisible !== false
-            layoutRosterFrozen: workspace.layoutRosterBusy
-            firstLooseAngle: 0
-            secondLooseAngle: 180
-            initialA: Qt.point(modelData.position.x + 21, modelData.position.y + 8)
-            initialB: Qt.point(modelData.position.x + 65, modelData.position.y + 56)
+            // Factory storage has no observed backing device. It is the
+            // same standalone front/rear plug body, not a captive lead.
+            property QtObject bodyState: ApolloSongPortableUsbState {
+                deviceId:body.modelData.id
+                position:body.modelData.position
+                output:body.modelData.screen
+            }
+            unit:bodyState
+            workingMode:workspace.workOn(modelData.screen)
+            registry:workspace.onDeckOutput(modelData.screen) ? workspace.deck?.digitalCordRegistry ?? null : null
         }
     }
     Variants {

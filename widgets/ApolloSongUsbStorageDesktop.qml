@@ -10,9 +10,11 @@ Scope {
     property bool observing: false
     property var output: null
     property bool workingMode: false
+    property var registry: null
     property var units: []
     property bool inventoryKnown: false
     readonly property var visualWindows: surfaces.instances
+    readonly property var rearRows: visualWindows.map(window=>window.rearPort).filter(row=>!!row)
     function markUnknown() {
         inventoryKnown=false;
         for (const unit of units) { unit.mountState="unknown"; unit.presentKnown=false; }
@@ -45,6 +47,7 @@ Scope {
             unit.mountState=row.mountState;
             unit.presentKnown=true;
         }
+        for (const window of visualWindows) if (!ids.has(window.unit.deviceId)) window.retireRear();
         units=next;
         inventoryKnown=true;
         for (const unit of before) if (!ids.has(unit.deviceId)) unit.destroy();
@@ -52,21 +55,19 @@ Scope {
     }
     Component {
         id: device
-        QtObject {
-            required property string deviceId
-            property string mountState: "unknown"
-            property bool presentKnown: false
-            property point position
-            readonly property var output: observer.output
+        ApolloSongPortableUsbState {
+            observedDevice:true
+            output:observer.output
         }
     }
     Variants {
         id: surfaces
         model: observer.units
-        ApolloSongObservedUsbStorage {
+        ApolloSongPortableUsbStorage {
             required property var modelData
             unit: modelData
             workingMode: observer.workingMode
+            registry: observer.registry
         }
     }
     onObservingChanged: {

@@ -37,13 +37,28 @@ ShellRoot {
             const original=cable.route, painted=cable.dockedPaintRoute;
             const a=cable.endpointA.livePaintHeadFrame, b=cable.endpointB.presentedHeadFrame;
             const p=h.peak(original), q=h.peak(painted);
+            if(h.phase===2) {
+                if(!h.same(b.junction,Qt.point(700,350))) return;
+                if(Array.isArray(painted)|| !h.same(Cord.routeEndpoint(painted,false),a.junction)
+                    || !h.same(Cord.routeEndpoint(painted,true),b.junction)
+                    || Math.abs(painted.mid.y-a.junction.y)>2
+                    || painted.c1.y<a.junction.y+10 || painted.c2.y>b.junction.y-10
+                    || Math.abs(Cord.routeLength(painted)-Cord.returnLayLength(a.junction,b.junction,250))>.9
+                    || cable.retainedLeadLength!==250)
+                    return h.fail("opposing visible exits failed to relax into two broad bends");
+                console.info("STATIC_SHOULDER_GEOMETRY",JSON.stringify(["opposed",a.junction,b.junction,painted,Cord.routeLength(painted)]));
+                timer.stop(); console.info("STATIC_SHOULDER_PASS"); Qt.exit(0); return;
+            }
             if(h.phase===1) {
                 if(!h.same(b.junction,Qt.point(500,460))) return;
                 if(Array.isArray(painted)|| Math.abs(p-q)>.001
                     || !h.same(Cord.routeEndpoint(painted,false),a.junction)
                     || !h.same(Cord.routeEndpoint(painted,true),b.junction))
                     return h.fail("ordinary settled lay changed");
-                timer.stop(); console.info("STATIC_SHOULDER_PASS"); Qt.exit(0); return;
+                h.phase=2;
+                cable.retainedLeadLength=250;
+                cable.endpointB.looseHome=Qt.point(700,383.6);
+                return;
             }
             console.info("STATIC_SHOULDER_GEOMETRY",JSON.stringify([a.junction,b.junction,p,q,Cord.routeLength(original),Cord.routeLength(painted)]));
             if(Array.isArray(original)||p<2) return h.fail("fixture does not reproduce concentrated bend");

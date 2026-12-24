@@ -28,6 +28,8 @@ PanelWindow {
     property string endpointLabel: "ApolloSong plug"
     property string firstAccessibilityLabel: ""
     property string secondAccessibilityLabel: ""
+    property var firstHeadClickAction: null
+    property var firstHeadMiddleAction: null
     property string firstId: cordId + ":a"
     property string secondId: cordId + ":b"
     property string firstName: firstId
@@ -235,8 +237,10 @@ PanelWindow {
     property string layoutConnector: "usb-c"
     property bool layoutHasInlineMode: false
     property var layoutOccupant: row => row.occupant ?? ""
+    readonly property bool layoutSessionOnlyAttached: [a,b].some(plug=>plug.socketKey && portPolicy?.row(plug.socketKey)?.sessionOnly===true)
     function layoutRecord(factory, output) {
         if (!layoutCatalogued || !output || (!factory && (captured || !layoutAdapterRepresentable()))) return null;
+        if (!factory && layoutSessionOnlyAttached) return null;
         const modeCapable = layoutConnector === "analog" && layoutHasInlineMode;
         const isSpawned = /^apollosong-gear-[1-9][0-9]{0,8}$/.test(cordId);
         const unplaced = plug => !isSpawned ? {head:plug.headId, unplaced:true} : null;
@@ -259,7 +263,7 @@ PanelWindow {
     function layoutSockets(output) {
         if (!output) return [];
         const rows = policyRows ?? [];
-        return rows.filter(row => (layoutConnector === "usb-c" ? row.kind === "usb-c" : !!row.id))
+        return rows.filter(row => row.sessionOnly!==true && (layoutConnector === "usb-c" ? row.kind === "usb-c" : !!row.id))
             .map(row => {
                 const id = row.id ?? row.key;
                 const knownClaim = layoutOccupant(row);
@@ -791,6 +795,16 @@ PanelWindow {
             socketKey = "";
             return grip.park({key:headId,screen:lead.sourceScreen,tip:position,angle:end.angle});
         }
+        // A disappearing passive portable host explicitly retires its exact
+        // claim. Keep the real existing cable end loose near the last mouth.
+        // No generic missing-row inference (a tucked host is not unplugged).
+        function retirePortableSocket(key, head, position, angle) {
+            if (socketKey!==key || headId!==head || hasClaim || !lead.known({point:position}) || !Number.isFinite(angle)) return false;
+            socketKey=""; lastCoveredEnd=null;
+            const axis=steering.normal(angle);
+            const tip=grip.constrainFreeTip(Qt.point(position.x+axis.x*12,position.y+axis.y*12),angle);
+            return grip.park({key:headId,screen:lead.sourceScreen,tip,angle});
+        }
         function parkKnownSeat() {
             const known = fitted ? restSeat : coveredEvidence?.point;
             if (!known || !lead.known({point:known})) return false;
@@ -975,8 +989,14 @@ PanelWindow {
         enabled: visible
         pickupAllowed: lead.cordsVisible && !lead.layoutRosterFrozen && lead.captured===null && !lead.portPolicy?.busy()
         pickerAvailable: isFirst && lead.firstOutputPicker && fitted?.key === lead.initialSocket
-        cordMiddleAvailable: lead.middleAvailable(plug, isFirst ? b : a)
-        cordMiddleDoubleAvailable: true
+        cordMiddleAvailable: isFirst && !!lead.firstHeadMiddleAction
+            ? pickupAllowed : lead.middleAvailable(plug, isFirst ? b : a)
+        cordMiddleDoubleAvailable: !(isFirst && lead.firstHeadMiddleAction)
+        property bool headClickWasDrag: false
+        onClicked: mouse => {
+            if (mouse.button===Qt.LeftButton && isFirst && !headClickWasDrag)
+                lead.firstHeadClickAction?.();
+        }
         desktopSaveAvailable: !!lead.desktopPark && !lead.desktopParked && !!lead.desktopPose()
         onDesktopSave: lead.desktopPark(lead.desktopPose())
         HoverHandler { id: desktopGearHover }
@@ -989,7 +1009,10 @@ PanelWindow {
             onRequested:plug.desktopSave()
         }
         onPickOutput: lead.pickFirstOutput()
-        onCordMiddleClicked: lead.middleTrace(plug, isFirst ? b : a)
+        onCordMiddleClicked: {
+            if (isFirst && lead.firstHeadMiddleAction) lead.firstHeadMiddleAction();
+            else lead.middleTrace(plug, isFirst ? b : a);
+        }
         onCordMiddleDoubleClicked: lead.middleReel(plug, isFirst ? b : a)
         pointerSpace: lead
         Accessible.role: pickerAvailable ? Accessible.Button : Accessible.Graphic
@@ -1079,6 +1102,7 @@ PanelWindow {
             else grip.clearParking();
         }
         onPullArmed: {
+            headClickWasDrag=false;
             reelMotion.stop();
             cordTrace.stop();
             previewTension = 0;
@@ -1112,6 +1136,7 @@ PanelWindow {
             lead.portPolicy?.setActive(headId, true);
         }
         onPullMoved: delta => {
+            headClickWasDrag=true;
             if (!grip.context || grip.context.screen !== lead.sourceScreen) return;
             lead.cableHeadMoved(headId, evidenceAtPickup);
             const rawHand = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);

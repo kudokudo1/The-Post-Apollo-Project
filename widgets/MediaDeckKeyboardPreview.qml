@@ -23,6 +23,29 @@ Item {
     property int previewOctave: 0
     property string lastCap: ""
     property string heldNoteReceipt: ""
+    property var tileRegistry: ({})
+    function registerTile(index,tile) { const next=Object.assign({},tileRegistry);next[index]=tile;tileRegistry=next; }
+    function unregisterTile(index,tile) {
+        if(tileRegistry[index]!==tile)return;
+        const next=Object.assign({},tileRegistry);delete next[index];tileRegistry=next;
+    }
+    function tileAt(index) { return tileRegistry[index] ?? null; }
+    function socketAtOutput(output,point,project) {
+        let found=-1;
+        for(const key of Object.keys(tileRegistry)) {
+            const tile=tileRegistry[key], index=Number(key);
+            if(!tile?.visible) continue;
+            const a=project(instrumentId,tile,0,0), b=project(instrumentId,tile,tile.width,tile.height);
+            if(a?.screen?.name!==output || b?.screen?.name!==output) continue;
+            if(point.x<Math.min(a.point.x,b.point.x)||point.x>Math.max(a.point.x,b.point.x)
+                    ||point.y<Math.min(a.point.y,b.point.y)||point.y>Math.max(a.point.y,b.point.y))continue;
+            if(found>=0)return -2;
+            found=index;
+        }
+        return found;
+    }
+    Component.onCompleted: capCustody.registerBed(bed)
+    Component.onDestruction: capCustody?.unregisterBed(bed)
     function capAt(index) { return capCustody.capAt(instrumentId,index); }
     function canFit(index) { return capCustody.canFit(instrumentId,index); }
     function capLabel(cap) {
@@ -239,15 +262,16 @@ Item {
             id: readout
             objectName: "mediaDeckKeyboardScreen"
             x: face.place(face.gx(4)+1,width); y: face.gy(0)+1; width: face.cellWidth*4-2; height: face.cellHeight*2-2
-            PlasticEngravedInset {
-                anchors.fill: parent
-                material: bed.shell
-                ink: Qt.alpha(bed.cyan, 0.38)
-                shallow: true
-            }
             Rectangle {
-                anchors.fill: parent; anchors.margins: 5
+                anchors.fill: parent
                 color: Colors.dark
+            }
+            MediaDeckScreenBevel {
+                anchors.fill: parent
+                housingPalette: bed.shell
+                sceneLight: bed.lighting
+                // Keep the exact existing keyboard glass aperture.
+                inner: 5
             }
             MediaDeckSidecarScreenGlass {
                 anchors.fill: parent
@@ -366,7 +390,7 @@ Item {
             objectName: "mediaDeckCarriedInstrumentCap"
             z: 90
             enabled: false
-            visible: !!bed.carriedCap && carryingHover.hovered
+            visible: !!bed.carriedCap && !bed.capInHand?.pose && carryingHover.hovered
             width: bed.carriedCap?.fit==="key2" ? face.cellWidth-16
                 : bed.carriedCap?.fit==="key-small" ? 20 : 30
             height: bed.carriedCap?.fit==="key2" ? face.cellHeight*2-19 : width
@@ -552,6 +576,8 @@ Item {
     component AuxiliaryCap: Item {
         id: aux
         required property int slotIndex
+        Component.onCompleted: bed.registerTile(slotIndex,aux)
+        Component.onDestruction: bed.unregisterTile(slotIndex,aux)
         property bool round: false
         readonly property var cap: bed.capAt(slotIndex)
         readonly property bool compactFace: bed.sequencerLayout
@@ -577,7 +603,8 @@ Item {
             width: aux.compactFace ? aux.paintedDiameter : aux.width
             height: aux.compactFace ? aux.paintedDiameter : aux.height
             anchors.centerIn: parent
-            radius: aux.circularPaint ? width / 2 : 8
+            radius: 6
+            visible: !!aux.cap
             softRise: true
         }
         Rectangle {
@@ -587,6 +614,7 @@ Item {
             height: (aux.compactFace ? aux.paintedDiameter : aux.height) - 2 * aux.pocketInset
             anchors.centerIn: parent
             radius: Math.min(width,height) / 2
+            visible: !!aux.cap
             border.color: aux.returning ? bed.cyan : "transparent"
             // A narrow pocket, not an outer drop shadow. Leave a slightly
             // wider strip below the cap so the near-flush top has height.
@@ -595,6 +623,13 @@ Item {
                 GradientStop { position: .62; color: Qt.tint(bed.shell.base,Qt.alpha(bed.shell.recess,.70)) }
                 GradientStop { position: 1; color: Qt.darker(bed.shell.recess,1.38) }
             }
+        }
+        Rectangle {
+            objectName: "mediaDeckEmptyUtilityTileSocket_"+aux.slotIndex
+            anchors.fill: parent; anchors.margins: 1.5
+            radius: 5; color: bed.shell.recess
+            border.color: aux.returning ? bed.cyan : bed.shell.edge
+            visible: !aux.cap
         }
         ExposedKeyswitch { visible: !aux.cap }
         CapContactCast {
@@ -666,6 +701,8 @@ Item {
     component KeyCap: DeckButton {
         id: key
         required property int slotIndex
+        Component.onCompleted: bed.registerTile(slotIndex,key)
+        Component.onDestruction: bed.unregisterTile(slotIndex,key)
         required property string label
         required property bool accidental
         property bool stamped: false
@@ -699,7 +736,8 @@ Item {
                     width: key.accidental ? 32 : key.compactPad ? key.padDiameter + 6 : parent.width - 4
                     height: key.accidental || key.compactPad ? width : parent.height - 4
                     anchors.centerIn: parent
-                    radius: key.accidental || key.compactPad ? width/2 : 14
+                    radius: key.accidental || key.compactPad ? 5 : 10
+                    visible: !!key.installedCap
                     softRise: true
                 }
                 Rectangle {
@@ -708,10 +746,18 @@ Item {
                     height: key.accidental || key.compactPad ? width : parent.height - 6
                     radius: key.accidental || key.compactPad ? width / 2 : 11
                     anchors.centerIn: parent
-                    visible: key.accidental || key.compactPad || !key.installedCap
+                    visible: !!key.installedCap && (key.accidental || key.compactPad)
                     color: Qt.darker(bed.shell.recess,1.15)
                     border.color: Qt.alpha(bed.shell.edge,.68)
                     border.width: 1
+                }
+                Rectangle {
+                    objectName: "mediaDeckEmptyNoteTileSocket_"+key.slotIndex
+                    width: key.accidental ? 32 : key.compactPad ? key.padDiameter+6 : parent.width-4
+                    height: key.accidental || key.compactPad ? width : parent.height-4
+                    anchors.centerIn: parent; radius: 5
+                    color: bed.shell.recess; border.color: bed.shell.edge
+                    visible: !key.installedCap
                 }
                 ExposedKeyswitch { visible: !key.installedCap }
                 CapContactCast {

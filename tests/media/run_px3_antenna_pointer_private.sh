@@ -5,6 +5,7 @@ run=$(mktemp -d /var/tmp/px3-pointer-run.XXXXXXXX)
 trap 'rm -rf "$run"' EXIT
 cp "$root/tests/fixtures/Px3AntennaPointerNative.qml" "$run/shell.qml"
 cp "$root/tests/media/px3_virtual_pointer_fixture.py" "$run/virtual.py"
+cp "$root/tests/media/test_px3_antenna_mating_pixels.py" "$run/mating_pixels.py"
 for path in widgets components scripts assets services modules; do ln -s "$root/$path" "$run/$path"; done
 bwrap --unshare-net --unshare-pid --die-with-parent --ro-bind /usr /usr --ro-bind /etc /etc --symlink usr/lib /lib --symlink usr/lib64 /lib64 --symlink usr/bin /bin --symlink usr/sbin /sbin --proc /proc --dev /dev --tmpfs /tmp --ro-bind "$root" "$root" --bind "$run" "$run" bash -c '
 set -euo pipefail
@@ -24,5 +25,8 @@ qs --no-color -p "$run/shell.qml" >"$run/qs.log" 2>&1 & q=$!
 trap "kill $q $p 2>/dev/null || true" EXIT
 for ((i=0;i<120;i++)); do if rg -q "ANTENNA_POINTER_READY" "$run/qs.log"; then break; fi; sleep .25; done
 rg "ANTENNA_POINTER_READY" "$run/qs.log" || { tail -35 "$run/qs.log"; exit 1; }
+sleep 1
+grim "$run/mating.png"
+python3 -B "$run/mating_pixels.py" "$run/qs.log" "$run/mating.png"
 python3 -B "$run/virtual.py" "$run/qs.log" || { tail -30 "$run/qs.log"; exit 1; }
 ' native "$run"

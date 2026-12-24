@@ -17,11 +17,11 @@ for (const length of [13,1]) {
     ctx.mastForm.headY=length;
     update();
     assert.equal(evaluator("showingStateLight",ctx),false);
-    assert.equal(evaluator("interactionInk",ctx),"orange");
+    assert.equal(evaluator("interactionInk",ctx),"transparent");
 }
 ctx.pressed=ctx.litHardware=true;
-assert.equal(evaluator("showingStateLight",ctx),true);
-assert.equal(evaluator("interactionInk",ctx),"magenta");
+assert.equal(evaluator("showingStateLight",ctx),false,"grip hover/press is no longer a network/status lamp");
+assert.equal(evaluator("interactionInk",ctx),"transparent");
 ctx.pressed=ctx.litHardware=false;
 ctx.antenna.internetIntentEnabled=ctx.antenna.ownedAccessReady=true;
 update();
@@ -34,4 +34,4 @@ ctx.mastForm.headY=14;
 update();
 assert.equal(evaluator("interactionInk",ctx),"red","mechanical retract takes precedence");
 assert.match(source,/internetIntentEnabled: !desktopParked && enforcementReady && attachedToHiFi\s*&& antennaSeated && shaftRaised/);
-console.log("PX-3 antenna at complete retraction lights red; extension/interaction and read-only network behavior retained");
+console.log("PX-3 antenna tip preserves red retraction and observed cyan independently of grip interaction");

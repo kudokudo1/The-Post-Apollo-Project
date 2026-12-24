@@ -1,0 +1,115 @@
+import QtQuick
+import "MediaDeckPortableOrientation.js" as Orientation
+
+// Session inventory: one exact physical receipt per card, separately from
+// temporary viewer grants and from the actual database owner. No file paths,
+// database rows or authority travel in the visual receipt. Until a qualified
+// durable settings owner exists, this inventory intentionally does not persist.
+QtObject {
+    id: inventory
+    property var slots: []
+    property var activeCards: []
+    property var returnedCards: []
+    property var associations: ({})
+    property var poses: ({})
+    property int nextSerial: 1
+    // A QObject reference survives the actual Quickshell Variants model
+    // conversion. Plain JS objects are copied there; matching strings are
+    // not a substitute for exact receipt identity.
+    property Component receiptFactory: Component {
+        QtObject {
+            required property string serial
+            required property var initialScreen
+            required property point initialPosition
+            readonly property string receiptId: serial
+            readonly property var screen: initialScreen
+            readonly property point position: initialPosition
+        }
+    }
+
+    function exact(unit) {
+        return !!unit && (activeCards.includes(unit) || returnedCards.includes(unit));
+    }
+    function active(unit) { return !!unit && activeCards.includes(unit); }
+    function association(unit) {
+        const receipt = exact(unit) ? associations[unit.receiptId] : null;
+        return receipt?.unit === unit ? receipt : null;
+    }
+    function poseFor(unit) {
+        const pose=exact(unit) ? poses[unit.receiptId] : null;
+        return pose?.unit===unit ? pose : {x:unit?.position?.x ?? 0,y:unit?.position?.y ?? 0,angle:0};
+    }
+    function park(unit,point,angle) {
+        if (!active(unit) || !Number.isFinite(point?.x) || !Number.isFinite(point?.y)
+                || !Number.isFinite(angle)) return false;
+        poses=Object.assign({},poses,{[unit.receiptId]:Object.freeze({unit,x:point.x,y:point.y,angle})});
+        return true;
+    }
+    function spawnPosition(screen,position) {
+        // Do not put a second card underneath a currently visible one.
+        // Use actual parked bounds and the real 60x76 SD body.
+        const occupied=activeCards.filter(unit=>unit.screen===screen).map(unit=>{
+            const p=poseFor(unit),b=Orientation.bounds(60,76,p.angle);
+            return {left:p.x+b.left,top:p.y+b.top,right:p.x+b.right,bottom:p.y+b.bottom};
+        });
+        function free(x,y) {
+            return !occupied.some(r=>x+64>r.left && x-4<r.right && y+80>r.top && y-4<r.bottom);
+        }
+        const x=Math.max(0,Math.min(screen.width-60,position.x));
+        const y=Math.max(0,Math.min(screen.height-76,position.y));
+        if(free(x,y)) return {x,y};
+        for(let py=8;py<=screen.height-76;py+=84)
+            for(let px=8;px<=screen.width-60;px+=68)
+                if(free(px,py)) return {x:px,y:py};
+        return null;
+    }
+    function summon(screen,position) {
+        if (!screen || screen.width<60 || screen.height<76
+                || !Number.isFinite(position?.x) || !Number.isFinite(position?.y)) return false;
+        const landing=spawnPosition(screen,position);
+        if(!landing) return false;
+        // Reissue the same returned physical receipt on its own output.
+        // No second identity is created while that card is back in stock.
+        let unit=returnedCards.find(card=>card.screen===screen);
+        if (unit) returnedCards=returnedCards.filter(card=>card!==unit);
+        else unit=receiptFactory.createObject(inventory,{
+            serial:"save-card:"+nextSerial++,initialScreen:screen,
+            initialPosition:Qt.point(landing.x,landing.y)});
+        if(!unit) return false;
+        activeCards=[...activeCards,unit];
+        park(unit,landing,0);
+        return true;
+    }
+    function returnCard(unit) {
+        if (!active(unit)) return false;
+        returnedCards=[...returnedCards,unit];
+        activeCards=activeCards.filter(card=>card!==unit);
+        return true;
+    }
+    function compatible(unit,slot) {
+        if (!active(unit) || !slot?.visible || slot.screen!==unit.screen
+                || typeof slot.storageKey!=="string" || !slot.storageKey
+                || typeof slot.storageLabel!=="string" || !slot.storageLabel
+                || !slot.storageOwner || !slot.allowedOperations?.includes("read")) return false;
+        const assigned=association(unit);
+        if (assigned && assigned.storageKey!==slot.storageKey) return false;
+        // One logical device database per exact card, and one card per
+        // device database. An unassigned blank cannot duplicate an owner.
+        return !Object.values(associations).some(other=>
+            other.storageKey===slot.storageKey && other.unit!==unit);
+    }
+    function slotFor(unit) {
+        const candidates=slots.filter(slot=>compatible(unit,slot));
+        // The current pilot has one actual slot. Multiple physical readers
+        // will need explicit nearest-mouth selection, not a guessed grant.
+        return candidates.length===1 ? candidates[0] : null;
+    }
+    function associate(unit,slot) {
+        if (slotFor(unit)!==slot || !compatible(unit,slot)) return false;
+        const previous=association(unit);
+        if (previous) return previous.storageKey===slot.storageKey;
+        associations=Object.assign({},associations,{[unit.receiptId]:Object.freeze({
+            unit,storageKey:slot.storageKey,label:slot.storageLabel})});
+        return true;
+    }
+}

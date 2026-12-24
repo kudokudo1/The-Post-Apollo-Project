@@ -1096,66 +1096,16 @@ PanelWindow {
                            borderColor.a * borderOpacity * alpha);
         }
 
-        Shape {
+        MediaDeckScreenBevel {
             parent: pocket.surfaceItem
             anchors.fill: parent
             visible: pocket.inner > 2
             z: 0.5  // above the dark fill, below the screen contents
-
-            // The inset lighting lives on the wall polygons, not on the glass.
-            ShapePath {
-                strokeWidth: -1
-                startX: 0; startY: 0
-                fillGradient: LinearGradient {
-                    x1: 0; x2: 0; y1: 0; y2: pocket.inner
-                    GradientStop { position: 0; color: pocket.shadow }
-                    GradientStop { position: 0.14; color: pocket.shadow }
-                    GradientStop { position: 1; color: "transparent" }
-                }
-                PathLine { x: pocket.width; y: 0 }
-                PathLine { x: pocket.width - pocket.inner; y: pocket.inner }
-                PathLine { x: pocket.inner; y: pocket.inner }
-            }
-            ShapePath {
-                strokeWidth: -1
-                startX: 0; startY: 0
-                fillGradient: LinearGradient {
-                    x1: 0; x2: pocket.inner; y1: 0; y2: 0
-                    GradientStop { position: 0; color: pocket.balancedSidewalls ? pocket.sideReflection : pocket.shadow }
-                    GradientStop { position: pocket.balancedSidewalls ? 0.13 : 0.12; color: pocket.shadow }
-                    GradientStop { position: 1; color: "transparent" }
-                }
-                PathLine { x: pocket.inner; y: pocket.inner }
-                PathLine { x: pocket.inner; y: pocket.height - pocket.bottomInner }
-                PathLine { x: 0; y: pocket.height }
-            }
-            ShapePath {
-                strokeWidth: -1
-                startX: pocket.width; startY: 0
-                fillGradient: LinearGradient {
-                    x1: pocket.width; x2: pocket.width - pocket.inner; y1: 0; y2: 0
-                    GradientStop { position: 0; color: pocket.balancedSidewalls ? pocket.sideReflection : Qt.alpha(pocket.reflection, 0.27) }
-                    GradientStop { position: 0.13; color: pocket.shadow }
-                    GradientStop { position: 1; color: "transparent" }
-                }
-                PathLine { x: pocket.width; y: pocket.height }
-                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.bottomInner }
-                PathLine { x: pocket.width - pocket.inner; y: pocket.inner }
-            }
-            ShapePath {
-                strokeWidth: -1
-                startX: 0; startY: pocket.height
-                fillGradient: LinearGradient {
-                    x1: 0; x2: 0; y1: pocket.height; y2: pocket.height - pocket.bottomInner
-                    GradientStop { position: 0; color: pocket.sceneLight
-                        ? Qt.tint(pocket.reflection, Qt.alpha(pocket.sceneLight.ink, 0.27)) : pocket.reflection }
-                    GradientStop { position: 0.13; color: pocket.shadow }
-                    GradientStop { position: 1; color: "transparent" }
-                }
-                PathLine { x: pocket.inner; y: pocket.height - pocket.bottomInner }
-                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.bottomInner }
-                PathLine { x: pocket.width; y: pocket.height }
-            }
+            housingPalette: pocket.housingPalette
+            balancedSidewalls: pocket.balancedSidewalls
+            sceneLight: pocket.sceneLight
+            inner: pocket.inner
+            bottomInner: pocket.bottomInner
         }
 
         Loader {
@@ -1387,7 +1337,8 @@ PanelWindow {
         : dockedLayout.state === "invalid" || dockedLayout.state === "error" ? "LAYOUT STORAGE UNAVAILABLE"
         : dockedLayout.saved && !layoutSameViewport ? "SAVED FOR A DIFFERENT DISPLAY OR DISPLAY SIZE"
         : dockedLayout.saved ? "LAYOUT SAVED FOR THIS DISPLAY" : "NO SAVED HI-FI LAYOUT"
-    property int sizeTick: 67
+    readonly property int defaultSizeTick: 67
+    property int sizeTick: defaultSizeTick
     readonly property var sizeStops: [
         { tick: 0, width: 360, label: "COMPACT" },
         { tick: 33, width: 440, label: "MEDIUM" },
@@ -3181,7 +3132,8 @@ PanelWindow {
     // Existing matched format remains the default. A local explicit override
     // belongs only to the tray; it does not change Hi-Fi's saved size format.
     property var contextTraySessionSize: null
-    readonly property int contextTraySizeTick: contextTraySessionSize?.tick ?? 50
+    readonly property int contextTrayDefaultSizeTick: 50
+    readonly property int contextTraySizeTick: contextTraySessionSize?.tick ?? contextTrayDefaultSizeTick
     readonly property int contextTrayAccessoryReach: Math.max(sideKeyOverhang, contextTrayAntennaWidth)
         + contextTrayMargin + sideMixerGap
     readonly property int contextTrayMaximumOuterWidth: shadowOutputWidth > 0
@@ -3203,7 +3155,7 @@ PanelWindow {
         if (!contextTrayOwnSizeAvailable || !validSizeTick(tick) || tick === contextTraySizeTick) return false;
         // Midpoint restores the hardware-matched chassis. Request geometry
         // is bounded before committing so the tray cannot force in-deck fallback.
-        if (tick === 50) {
+        if (tick === contextTrayDefaultSizeTick) {
             contextTraySessionSize = null;
             return true;
         }
@@ -9440,6 +9392,7 @@ PanelWindow {
     }
     MediaDeckTypedCordRegistry {
         id: digitalCordBank
+        portableVisualRows: deck.desktopGearWorkspace?.portableUsbRows ?? []
         cordPaintOccluders: deck.detachedReceiverCordSolids
         cordShadowCasters: deck.cordShadowCasters
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
@@ -10329,6 +10282,8 @@ PanelWindow {
                 MediaDeckSidecarScreenGlass {
                     anchors.fill: parent
                     anchors.margins: 7
+                    topCut: 4
+                    bottomCut: 0
                     lit: deck.activeScreenGlassPreview
                 }
                 Item {
@@ -11026,6 +10981,8 @@ PanelWindow {
             MediaDeckSidecarScreenGlass {
                 anchors.fill: parent
                 anchors.margins: 5
+                topCut: 4
+                bottomCut: 4
                 lit: deck.activeScreenGlassPreview
             }
             HiFiScreenText {
@@ -14834,7 +14791,9 @@ PanelWindow {
         objectName: "mediaDeckPx5SaveCardMouth"
         parent: deck.contentItem
         x: deckFrame.x + deck.housingCornerCut + 7
-        y: deckFrame.y - (height - chassisInset)
+        // Sink two more pixels: the raised bed extends four above
+        // the rail; roughly half the combined assembly enters the hull.
+        y: deckFrame.y - (height - chassisInset) + 2
         z: deckFrame.z + .03
         width: 67
         height: 9
@@ -14860,6 +14819,9 @@ PanelWindow {
         point: px5SaveCardMouth.visible ? deck.outputSocketPoint(px5SaveCardMouth,
             px5SaveCardMouth.width/2,px5SaveCardMouth.openingTop+px5SaveCardMouth.openingDepth/2) : null,
         storageOwner:deck,
+        storageKey:"hi-fi:px5:storage",
+        storageLabel:deck.deckModelName,
+        allowedOperations:Object.freeze(["read"]),
         admitStorage: card=>deck.admitSaveCardStorage(card),
         releaseStorage: card=>deck.releaseSaveCardStorage(card),
         openStorageView: card=>deck.openSaveCardStorageView(card)
@@ -14868,7 +14830,7 @@ PanelWindow {
     property bool saveCardStorageViewOpen:false
     readonly property bool saveCardStorageMounted: !!saveCardStorageLease && saveCardVisualSocket.visible
         && saveCardStorageLease.screen===screen && saveCardStorageLease.card?.unit===saveCardStorageLease.unit
-        && (!desktopGearWorkspace || desktopGearWorkspace.saveCard===saveCardStorageLease.unit)
+        && desktopGearWorkspace?.ownsSaveCard?.(saveCardStorageLease.unit)===true
         && saveCardStorageLease.card?.visuallySeated && saveCardStorageLease.card?.visualSocketReady
         && saveCardStorageLease.card?.visualSocket?.storageOwner===deck
     onSaveCardStorageMountedChanged: if (!saveCardStorageMounted) {
@@ -14879,7 +14841,9 @@ PanelWindow {
         if (!card || saveCardStorageLease || !card.visuallySeated || !card.visualSocketReady
                 || !saveCardVisualSocket.visible || card.unit?.screen!==screen || card.screen!==screen
                 || card.visualSocket!==saveCardVisualSocket
-                || (desktopGearWorkspace && desktopGearWorkspace.saveCard!==card.unit)) return false;
+                || desktopGearWorkspace?.ownsSaveCard?.(card.unit)!==true) return false;
+        if (desktopGearWorkspace.associateSaveCardStorage?.(
+                card.unit,saveCardVisualSocket)!==true) return false;
         saveCardStorageLease=Object.freeze({card,unit:card.unit,screen});
         // Leave a current movie or text entry undisturbed. The seated card
         // can still be clicked to explicitly open the independent view.
@@ -16602,6 +16566,18 @@ PanelWindow {
                 showIndexReadout: false
                 Accessible.name: "Tray volume"
                 Accessible.description: trayVolume.monitorStatus
+                MouseArea {
+                    anchors.fill: parent
+                    z: 10
+                    acceptedButtons: Qt.MiddleButton
+                    enabled: trayVolumeFader.enabledSlider && !trayVolumeFader.stepGestureActive
+                        && !deck.contextTrayCompassOpen && !deck.contextTrayAudioPickerOpen
+                    onClicked: {
+                        const level=trayVolume.hdmi ? tinyVideo.defaultHdmiMonitorGain : trayAudio.defaultGain;
+                        if (trayVolumeFader.currentValue !== level)
+                            trayVolumeFader.valueRequested(level);
+                    }
+                }
             }
         }
         MediaDeckTrayPictureFaders {
@@ -16655,7 +16631,7 @@ PanelWindow {
                 height: contextTrayGlass.bottomInner
                 y: contextTrayGlass.height - height
                 z: .8
-                text: "PX-3"
+                text: "PX//3"
                 alignment: Text.AlignHCenter
                 ink: contextTrayChassis.rimInk
                 lit: contextTrayChassis.rimHovered || contextTrayChassis.rimPressed
@@ -16911,6 +16887,8 @@ PanelWindow {
             onCompassConfirm: deck.contextTrayCompassConfirm()
             readonly property var sizeOwner: deckFrame.managedChrome.item
             traySizeTick: deck.contextTraySizeTick
+            trayDefaultSizeTick: deck.contextTrayDefaultSizeTick
+            ownerDefaultSizeTick: deck.defaultSizeTick
             traySizeAvailable: deck.contextTrayOwnSizeAvailable
             onTraySizeTickRequested: tick => deck.requestContextTraySize(tick)
             ownerSizeTick: sizeOwner?.tesseractResizeProgress ?? -1
@@ -17265,14 +17243,31 @@ PanelWindow {
             }
         }
     }
-    MediaDeckInstrumentCapCustody { id: keyboardCaps }
+    // Project the real keyboard socket through its verified native client
+    // when detached, or the existing dock output frame when attached.
+    function keyboardTilePoint(instrument,item,x,y) {
+        const host=instrument==="px1"?deck.px1NativeOwner:deck.px2NativeOwner;
+        const output=host?.screen ?? deck.screen;
+        const point=host ? host.pointOnOutput(CordGeometry.mountedPoint(item,host.accessoryHost,x,y),output)
+            : deck.outputSocketPoint(item,x,y);
+        return point && output ? {point,screen:output} : null;
+    }
+    MediaDeckInstrumentCapCustody {
+        id: keyboardCaps
+        projectPoint: (instrument,item,x,y)=>deck.keyboardTilePoint(instrument,item,x,y)
+        workOnOutput: output=>deck.mediaWorkOn(output)
+    }
+    MediaDeckLooseInstrumentTiles {
+        custody: keyboardCaps
+        material: deck.housingMaterial
+    }
     Connections {
         target: deck
         function onKeyboardShowingChanged() {
-            if (!deck.keyboardShowing && !deck.px2Showing) keyboardCaps.cancel();
+            if (!deck.keyboardShowing && !deck.px2Showing) keyboardCaps.reclaimOnClose();
         }
         function onPx2ShowingChanged() {
-            if (!deck.keyboardShowing && !deck.px2Showing) keyboardCaps.cancel();
+            if (!deck.keyboardShowing && !deck.px2Showing) keyboardCaps.reclaimOnClose();
         }
     }
     // Same instrument as PX-1; this remains a visual controller preview.

@@ -22,13 +22,21 @@ ShellRoot {
             if (++witness.ticks>30) throw Error("native witness timeout");
             if (!card.visible || !grip || grip.x!==200 && witness.phase===0) return;
             if (witness.phase===0) {
+                witness.require(card.assignedLabel==="","unassigned spawn must stay blank");
                 witness.require(card.width>300 && card.height>300,"native surface not mounted");
                 pointer.mousePress(grip,25,30,Qt.LeftButton,Qt.NoModifier,0);
                 pointer.mouseMove(grip,55,55,15,Qt.LeftButton,Qt.NoModifier);
                 pointer.mouseRelease(grip,25,30,Qt.LeftButton,Qt.NoModifier,0);
                 witness.phase=1;
             } else {
-                witness.require(card.cardPosition.x>220 && card.cardPosition.y>220,"drag did not move physical card");
+                const point=grip.mapToItem(card.contentItem,25,30);
+                witness.require(Math.abs(point.x-255)<2 && Math.abs(point.y-255)<2,"actual picked point did not stay under pointer: "+point);
+                witness.require(Math.abs(card.cardAngle)>25 && Math.abs(card.cardAngle)<100,"free card did not rotate with held course");
+                const bounds=card.inputRows;
+                witness.require(bounds.length>8 && !bounds.some(row=>row.width>90),"rotated input silhouette missing");
+                const x0=Math.min(...bounds.map(row=>row.x)), y0=Math.min(...bounds.map(row=>row.y));
+                witness.require(!bounds.some(row=>x0>=row.x && x0<row.x+row.width && y0>=row.y && y0<row.y+row.height),
+                    "empty rotated bounding-box corner steals input");
                 pointer.mouseClick(grip,25,30,Qt.RightButton,Qt.NoModifier,0);
                 witness.require(witness.returned,"right-click did not return card");
                 console.warn("SAVE_CARD_NATIVE_PASS",card.cardPosition);

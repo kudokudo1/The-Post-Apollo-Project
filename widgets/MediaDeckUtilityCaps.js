@@ -73,9 +73,19 @@ function definition(id) {
     const row=parts.length===2 ? socketDefinition(parts[0],Number(parts[1])) : null;
     return row?.id===id ? row : null;
 }
-function freezeInventory(orders,held) {
+function validPose(pose) {
+    return !!pose && typeof pose.output==="string" && !!pose.output && Number.isFinite(pose.x)
+        && Number.isFinite(pose.y) && Number.isFinite(pose.scale) && pose.scale>=.1 && pose.scale<=4;
+}
+function parkable(cap) { return !!cap && cap.fit!=="dial"; }
+function portableSize(cap) {
+    const width=cap?.fit==="key2"?39:cap?.fit==="key-small"?32:cap?.family==="note"?40:34;
+    return {width,height:cap?.fit==="key2"?84:width};
+}
+function copyOrders(state) { return {px1:state.orders.px1.slice(),px2:state.orders.px2.slice()}; }
+function freezeInventory(orders,held,parked=[]) {
     return Object.freeze({orders:Object.freeze({px1:Object.freeze(orders.px1),px2:Object.freeze(orders.px2)}),
-        held:held?Object.freeze(held):null});
+        held:held?Object.freeze(held):null,parked:Object.freeze(parked.map(part=>Object.freeze(part)))});
 }
 function factoryInventory() {
     return freezeInventory({px1:catalogue.px1.map(cap=>cap.id),px2:catalogue.px2.map(cap=>cap.id)},null);
@@ -84,52 +94,88 @@ function installedCap(state,instrument,index) {
     return socketDefinition(instrument,index) ? definition(state?.orders?.[instrument]?.[index]) : null;
 }
 function inventoryValid(state) {
-    if (!state?.orders) return false;
-    const seen=new Set();
-    let empty=0;
+    if (!state?.orders || !Array.isArray(state.parked)) return false;
+    const seen=new Set(), vacant=new Set();
     for(const instrument of instrumentIds) {
         const slots=state.orders[instrument];
         if (!Array.isArray(slots)||slots.length!==instrumentCount) return false;
         for(let index=0;index<instrumentCount;index++) {
             const id=slots[index];
-            if (id===null) { empty++; continue; }
+            if (id===null) { vacant.add(instrument+":"+index); continue; }
             const cap=definition(id);
             if (!cap||seen.has(id)||cap.fit!==socketDefinition(instrument,index).fit) return false;
             seen.add(id);
         }
     }
-    const held=state.held;
-    if (held) {
-        const cap=definition(held.id), socket=socketDefinition(held.instrument,held.index);
-        if (!cap||!socket||cap.fit!==socket.fit||seen.has(held.id)
-                ||state.orders[held.instrument][held.index]!==null||empty!==1) return false;
-        seen.add(held.id);
-    } else if (empty) return false;
-    return seen.size===instrumentCount*instrumentIds.length;
+    const loose=state.held ? state.parked.concat([state.held]) : state.parked;
+    for(const part of loose) {
+        const cap=definition(part?.id),socket=socketDefinition(part?.instrument,part?.index);
+        const home=part?.instrument+":"+part?.index;
+        if (!cap||!socket||cap.fit!==socket.fit||seen.has(part.id)||!vacant.has(home)) return false;
+        if (part!==state.held && (!parkable(cap)||!validPose(part.pose))) return false;
+        if (part.pose && (!parkable(cap)||!validPose(part.pose))) return false;
+        seen.add(part.id);vacant.delete(home);
+    }
+    return !vacant.size && seen.size===instrumentCount*instrumentIds.length;
 }
 function canFitHeld(state,instrument,index) {
     const socket=socketDefinition(instrument,index);
     const cap=definition(state?.held?.id);
     return !!socket&&!!cap&&socket.fit===cap.fit;
 }
-function exchangeInstrumentCap(state,instrument,index) {
+function exchangeInstrumentCap(state,instrument,index,pose=null) {
     if (!inventoryValid(state)||!socketDefinition(instrument,index)) return state;
     const old=state.orders[instrument][index], held=state.held;
-    const next={px1:state.orders.px1.slice(),px2:state.orders.px2.slice()};
+    const next=copyOrders(state);
+    let parked=state.parked.slice();
     if (!held) {
-        if (!definition(old)) return state;
+        const cap=definition(old);
+        if (!cap) return state;
         next[instrument][index]=null;
-        return freezeInventory(next,{instrument,index,id:old});
+        return freezeInventory(next,{instrument,index,id:old,pose:parkable(cap)&&validPose(pose)?Object.freeze(pose):null},parked);
     }
     if (!canFitHeld(state,instrument,index)) return state;
-    // Exact exchange: the displaced piece returns to the original empty
-    // compatible source socket. No second held token or transient duplicate.
-    next[held.instrument][held.index]=old;
+    if (held.instrument!==instrument || held.index!==index) {
+        if (old!==null) next[held.instrument][held.index]=old;
+        else {
+            // Seating into another parked tile's vacant compatible home
+            // transfers that part's vacancy, never its identity or function.
+            const other=parked.findIndex(p=>p.instrument===instrument && p.index===index);
+            if (other<0) return state;
+            parked[other]=Object.assign({},parked[other],{instrument:held.instrument,index:held.index});
+        }
+    }
     next[instrument][index]=held.id;
-    const result=freezeInventory(next,null);
+    const result=freezeInventory(next,null,parked);
     return inventoryValid(result)?result:state;
 }
 function cancelInstrumentCap(state) {
     const held=state?.held;
     return held?exchangeInstrumentCap(state,held.instrument,held.index):state;
+}
+function parkHeld(state,pose) {
+    if (!inventoryValid(state)||!state.held||!parkable(definition(state.held.id))||!validPose(pose)) return state;
+    return freezeInventory(copyOrders(state),null,state.parked.concat([Object.assign({},state.held,{pose:Object.freeze(pose)})]));
+}
+function pickupParked(state,id) {
+    if (!inventoryValid(state)||state.held) return state;
+    const part=state.parked.find(row=>row.id===id);
+    return part?freezeInventory(copyOrders(state),part,state.parked.filter(row=>row!==part)):state;
+}
+function moveHeld(state,id,pose) {
+    if (!inventoryValid(state)||state.held?.id!==id||!parkable(definition(id))||!validPose(pose)) return state;
+    return freezeInventory(copyOrders(state),Object.assign({},state.held,{pose:Object.freeze(pose)}),state.parked);
+}
+function reclaimLoose(state) {
+    if (!inventoryValid(state)||(!state.held&&!state.parked.length)) return state;
+    const next=copyOrders(state), loose=state.parked.concat(state.held?[state.held]:[]);
+    // Every exact loose receipt owns a distinct compatible empty pickup
+    // vacancy. Return there, preserving intentionally installed swaps; the
+    // explicit shared lever, not automatic closure, restores factory layout.
+    for(const part of loose) {
+        if(next[part.instrument][part.index]!==null)return state;
+        next[part.instrument][part.index]=part.id;
+    }
+    const result=freezeInventory(next,null,[]);
+    return inventoryValid(result)?result:state;
 }

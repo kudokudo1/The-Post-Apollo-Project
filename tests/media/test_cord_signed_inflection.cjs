@@ -62,3 +62,41 @@ test("reversing one fixed end and towing two loose ends stay bounded; tight swit
     const a=point(220,220),b=point(245,240),raw=solve(a,b,point(0,1),point(0,-1),54);
     assert.equal(c.layMiddleInflection(raw,54,1200,800),raw);
 });
+
+test("shared resting lay spends actual slack on either side when the exit vectors support it", () => {
+    for(const span of [80,150,250,500]) for(const slack of [20,50,100]) {
+        const a={point:point(250,400),axis:point(0,1)},b={point:point(250+span,400),axis:point(0,-1)};
+        const r=c.sharedLay(a,b,0,span+slack,1400,900,1);
+        const base=c.solve(a.point,a.axis,b.point,b.axis,c.cordTension(a.point,b.point,0));
+        const laid=c.drape(base,span+slack,1400,900,1);
+        const raw=c.roundMiddleCrest(c.softenMiddleJoin(c.spreadElbow(laid,span+slack,1400,900),span+slack),1400,900);
+        const prior=c.layMiddleInflection(raw,span+slack,1400,900);
+        for(const key of ["a","b","c0","c3"]) assert.deepEqual(r[key],prior[key]);
+        assert.ok(Math.abs(c.routeLength(r)-c.routeLength(prior))<.12);
+        assert.ok(Math.abs(r.mid.y-400)<3);
+        assert.equal(bends(r),2);
+        assert.ok(r.c1.y>=r.mid.y && r.c2.y<=r.mid.y);
+        assert.ok(Math.abs((r.mid.x-r.c1.x)-(r.c2.x-r.mid.x))<.001);
+        assert.ok(Math.abs((r.mid.y-r.c1.y)-(r.c2.y-r.mid.y))<.001);
+    }
+    const a={point:point(250,400),axis:point(0,1)},b={point:point(500,400),axis:point(0,1)};
+    const prior=c.layMiddleInflection(solve(a.point,b.point,a.axis,b.axis,325),325,1200,800);
+    assert.equal(c.relaxOpposedLay(prior,a,b,1200,800),prior,"same-side gravity is not forced into alternating turns");
+    const tight=c.sharedLay(a,{point:point(500,400),axis:point(0,-1)},0,250,1200,800,1);
+    assert.ok(c.routeLength(tight)<251);
+});
+
+test("opposing lateral exits change smoothly as the free head travels across the fixed one", () => {
+    let before;
+    for(let n=-35;n<=35;n++) {
+        const t=n*Math.PI/180;
+        const a={point:point(250,400),axis:point(0,1)},b={point:point(450,400+n),axis:point(Math.sin(t),-Math.cos(t))};
+        const length=c.visibleLeadLength(a.point,b.point,250,true,true,1);
+        const r=c.sharedLay(a,b,0,length,1400,900,1,true,1);
+        assert.ok(Math.abs(c.routeLength(r)-length)<.9);
+        assert.ok(Math.hypot(r.a.x-a.point.x,r.a.y-a.point.y)<.001);
+        assert.ok(Math.hypot(r.b.x-b.point.x,r.b.y-b.point.y)<.001);
+        if(before) for(const k of ["mid","c1","c2"]) assert.ok(Math.hypot(r[k].x-before[k].x,r[k].y-before[k].y)<12);
+        before=r;
+    }
+});

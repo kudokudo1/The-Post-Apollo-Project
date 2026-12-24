@@ -8,6 +8,7 @@ Item {
     implicitHeight: 76
     readonly property real faceWidth: width * 56 / 60
     readonly property real faceHeight: height * 72 / 76
+    property string assignedLabel: ""
     property bool held: false
     property bool hovered: false
 
@@ -61,5 +62,25 @@ Item {
         sourceSize: Qt.size(Math.ceil(width*3),Math.ceil(height*3))
         fillMode: Image.PreserveAspectFit
         smooth: true
+    }
+    // The authored white strip is x=11..53, y=49.4..56 in the
+    // SVG's viewBox (4,2,56,72), plus its label group x=.85.
+    Text {
+        objectName: "saveCardAssignedLabel"
+        x: card.faceWidth*7.85/56
+        y: card.faceHeight*47.4/72
+        width: card.faceWidth*42/56
+        height: card.faceHeight*6.6/72
+        visible: text.length > 0
+        text: card.assignedLabel
+        color: "#16051f"
+        font.family: "monospace"
+        font.bold: true
+        font.pixelSize: Math.max(4, height*.8)
+        minimumPixelSize: 4
+        fontSizeMode: Text.HorizontalFit
+        elide: Text.ElideRight
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
     }
 }

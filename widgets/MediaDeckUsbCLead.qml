@@ -9,7 +9,19 @@ MediaDeckApolloSongCord {
     property var lastDataBank: null
     readonly property string acceptedDataPath: endpointA?.hasClaim && endpointB?.hasClaim
         && !endpointA.pulled && !endpointB.pulled
+        && dataEligible(endpointA.socketKey) && dataEligible(endpointB.socketKey)
         ? JSON.stringify([endpointA.socketKey,endpointB.socketKey]) : ""
+    function dataEligible(key) {
+        const row=(registry?.allRows ?? registry?.rows ?? []).find(port=>port.key===key);
+        return row?.visualOnly!==true && !registry?.portableVisualClaims?.[key];
+    }
+    Connections {
+        target:digital.registry
+        function onPortableVisualSocketRetired(key, head, seat, angle) {
+            digital.endpointA?.retirePortableSocket(key,head,seat,angle);
+            digital.endpointB?.retirePortableSocket(key,head,seat,angle);
+        }
+    }
     function publishDataPath() {
         if (lastDataBank !== registry) lastDataBank?.publishDataPair(cordId,digital,"","",firstId,secondId);
         lastDataBank = registry;
@@ -20,9 +32,9 @@ MediaDeckApolloSongCord {
     onRegistryChanged: publishDataPath()
     Component.onCompleted: publishDataPath()
     Component.onDestruction: lastDataBank?.publishDataPair(cordId,digital,"","",firstId,secondId)
-    policyRows: registry?.rows ?? []
+    policyRows: registry?.allRows ?? registry?.rows ?? []
     layoutOccupant: row => registry?.claims?.[row.key] ?? ""
-    layoutCanFit: (key,head) => !!registry && !!TypedPolicy.admitted(policyRows,registry.claims,key,"usb-c",head)
+    layoutCanFit: (key,head) => !!registry && !!TypedPolicy.admitted(policyRows.filter(row=>row.sessionOnly!==true),registry.claims,key,"usb-c",head)
     layoutClaimsSnapshot: () => registry ? Object.assign({},registry.claims) : null
     layoutRestoreClaims: claims => { if (registry) registry.claims = claims; }
     ropeName: "mediaDeckDigitalRubberLead"

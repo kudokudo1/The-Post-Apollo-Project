@@ -112,9 +112,20 @@ x, y, sc = ready["mouth"]["x"], ready["mouth"]["y"], ready["scale"]
 sx, sy = ready["seat"]["x"], ready["seat"]["y"]
 assert abs(sy-y) < .02 and abs(sx-x-.85*sc) < .02, ready
 # Actual fixed port click unlocks; actual moving collar click must lock.
-wait_state("initial locked", lambda d: d["locked"] and d["seated"])
-click(x+3*sc, y, 273)
-wait_state("right-click unlocked seated collar", lambda d: not d["locked"] and d["seated"])
+state = wait_state("initial locked", lambda d: d["locked"] and d["seated"]
+    and d["telescope"] == "unavailable" and d["pivot"] == "unavailable"
+    and d["telescopeInk"] == "#d16041" and d["collarInk"] == "#f2be4e")
+angle = math.radians(state["sweep"])
+hx, hy = sx - 9*sc, sy
+distance = (55-20)*1.12*sc
+motion(hx+math.sin(angle)*distance, hy-math.cos(angle)*distance)
+wait_state("locked upper hover remains unavailable", lambda d: d["telescope"] == "unavailable-hover" and d["hoverRole"] == 2)
+motion(x+3*sc, y)
+wait_state("collar orange hover", lambda d: d["collar"] == "hover" and d["hoverRole"] == 1 and d["collarInk"] == "#ed981a")
+button(273,1)
+wait_state("collar magenta press", lambda d: d["collar"] == "engaged" and d["pressRole"] == 1 and d["collarInk"] == "#c74ec7")
+button(273,0)
+wait_state("right-click unlocked seated collar", lambda d: not d["locked"] and d["seated"] and d["telescope"] == "ready" and d["pivot"] == "ready")
 click(x-2*sc, y, 272)
 wait_state("left-click moving collar locked", lambda d: d["locked"] and d["seated"])
 click(x+3*sc, y, 273)
@@ -125,12 +136,26 @@ hx, hy = sx - 9*sc, sy
 distance = (55-20)*1.12*sc
 tx, ty = hx+math.sin(angle)*distance, hy-math.cos(angle)*distance
 stroke = max(29, 13*1.12*sc)
-drag(tx, ty, math.sin(angle)*stroke, -math.cos(angle)*stroke)
+motion(tx,ty)
+wait_state("upper orange hover", lambda d: d["telescope"] == "hover" and d["pivot"] == "ready")
+button(272,1)
+wait_state("upper magenta press", lambda d: d["telescope"] == "engaged" and d["pivot"] == "ready" and d["telescopeInk"] == "#c74ec7" and d["pivotInk"] == "#f2be4e")
+for step in range(1,6):
+    motion(tx+math.sin(angle)*stroke*step/5, ty-math.cos(angle)*stroke*step/5)
+wait_state("upper magenta drag", lambda d: d["telescope"] == "engaged")
+button(272,0)
 state = wait_state("physical upper mast extended", lambda d: d["raised"] and d["seated"])
 # Lower grip rotates the elbow rather than changing the telescope's length.
 distance = (55-44)*1.12*sc
 tx, ty = hx+math.sin(angle)*distance, hy-math.cos(angle)*distance
-drag(tx, ty, 16*sc, 0)
+motion(tx,ty)
+wait_state("lower orange hover", lambda d: d["pivot"] == "hover" and d["telescope"] == "ready")
+button(272,1)
+wait_state("lower magenta press", lambda d: d["pivot"] == "engaged" and d["telescope"] == "ready" and d["pivotInk"] == "#c74ec7" and d["telescopeInk"] == "#f2be4e")
+for step in range(1,6):
+    motion(tx+16*sc*step/5,ty)
+wait_state("lower magenta drag", lambda d: d["pivot"] == "engaged")
+button(272,0)
 wait_state("physical lower mast aimed", lambda d: abs(d["sweep"]-state["sweep"]) > 10 and d["raised"])
 send(5, 8)
 s.close()

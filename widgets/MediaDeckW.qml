@@ -1035,6 +1035,8 @@ PanelWindow {
         property var sceneLight: null
         borderVisible: false
         readonly property real inner: Math.min(10, width / 4, height / 4)
+        property real bottomLedgeExtra: 0
+        readonly property real bottomInner: inner + bottomLedgeExtra
         readonly property real outerLipOffset: 2
         readonly property color shadow: Qt.darker(housingPalette.recess, 2.35)
         readonly property color plasticHighlight: housingPalette.highlight
@@ -1079,7 +1081,7 @@ PanelWindow {
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.inner; y: pocket.inner }
-                PathLine { x: pocket.inner; y: pocket.height - pocket.inner }
+                PathLine { x: pocket.inner; y: pocket.height - pocket.bottomInner }
                 PathLine { x: 0; y: pocket.height }
             }
             ShapePath {
@@ -1092,21 +1094,21 @@ PanelWindow {
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.width; y: pocket.height }
-                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
+                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.bottomInner }
                 PathLine { x: pocket.width - pocket.inner; y: pocket.inner }
             }
             ShapePath {
                 strokeWidth: -1
                 startX: 0; startY: pocket.height
                 fillGradient: LinearGradient {
-                    x1: 0; x2: 0; y1: pocket.height; y2: pocket.height - pocket.inner
+                    x1: 0; x2: 0; y1: pocket.height; y2: pocket.height - pocket.bottomInner
                     GradientStop { position: 0; color: pocket.sceneLight
                         ? Qt.tint(pocket.reflection, Qt.alpha(pocket.sceneLight.ink, 0.27)) : pocket.reflection }
                     GradientStop { position: 0.13; color: pocket.shadow }
                     GradientStop { position: 1; color: "transparent" }
                 }
-                PathLine { x: pocket.inner; y: pocket.height - pocket.inner }
-                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
+                PathLine { x: pocket.inner; y: pocket.height - pocket.bottomInner }
+                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.bottomInner }
                 PathLine { x: pocket.width; y: pocket.height }
             }
         }
@@ -1128,14 +1130,14 @@ PanelWindow {
                     strokeColor: facets.strong
                     fillColor: "transparent"
                     startX: 0.75; startY: facets.height - 0.75
-                    PathLine { x: facets.edgeInset; y: facets.height - facets.edgeInset }
+                    PathLine { x: facets.edgeInset; y: facets.height - facets.edgeInset - pocket.bottomLedgeExtra }
                 }
                 ShapePath {
                     strokeWidth: 0.75
                     strokeColor: facets.strong
                     fillColor: "transparent"
                     startX: facets.width - 0.75; startY: facets.height - 0.75
-                    PathLine { x: facets.width - facets.edgeInset; y: facets.height - facets.edgeInset }
+                    PathLine { x: facets.width - facets.edgeInset; y: facets.height - facets.edgeInset - pocket.bottomLedgeExtra }
                 }
                 ShapePath {
                     strokeWidth: 0.75
@@ -1170,13 +1172,13 @@ PanelWindow {
                         x1: pocket.width * 0.22
                         y1: pocket.height
                         x2: x1 + pocket.width * 0.37 * (pocket.sceneLight?.x ?? 0)
-                        y2: y1 + pocket.inner * (pocket.sceneLight?.y ?? 0)
+                        y2: y1 + pocket.bottomInner * (pocket.sceneLight?.y ?? 0)
                         GradientStop { position: 0; color: Qt.alpha(pocket.sceneLight?.ink ?? "transparent", 0.23) }
                         GradientStop { position: 0.58; color: Qt.alpha(pocket.sceneLight?.ink ?? "transparent", 0.06) }
                         GradientStop { position: 1; color: "transparent" }
                     }
-                    PathLine { x: pocket.inner; y: pocket.height - pocket.inner }
-                    PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
+                    PathLine { x: pocket.inner; y: pocket.height - pocket.bottomInner }
+                    PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.bottomInner }
                     PathLine { x: pocket.width; y: pocket.height }
                 }
             }
@@ -1187,6 +1189,7 @@ PanelWindow {
             parent: pocket.surfaceItem
             anchors.fill: parent
             anchors.margins: pocket.inner
+            anchors.bottomMargin: pocket.bottomInner
             active: deck.menuOpen && deck.visible && width > 0 && height > 0
             z: 0.6
             sourceComponent: pocket.activeGlassPreview ? activeGlass : subduedGlass
@@ -6924,7 +6927,8 @@ PanelWindow {
             dockGuideCapture: deck.nativeDockGuideFit(deck.contextTrayGuideGap, deck.contextDetachedHeight)
             dockOccluders: deck.sidecarDockOccluders.concat(
                 [deck.nativeSidecarDockRect(contextTray.x,contextTray.y,contextTray.width,contextTray.height)])
-            moveGrip: Qt.rect(leftBand + contextTrayTitle.x, faceTop + contextTrayTitle.y,
+            moveGrip: Qt.rect(leftBand + contextTrayGlass.x + contextTrayTitle.x,
+                faceTop + contextTrayGlass.y + contextTrayTitle.y,
                 contextTrayTitle.width, contextTrayTitle.height)
             initialPlacementRegion: moveGrip
             extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey,
@@ -9955,6 +9959,7 @@ PanelWindow {
 
         MediaDeckAnodizedTitle {
             id: moduleNameEtch
+            outerStrength: 0
             anchors {
                 left: parent.left
                 top: parent.top
@@ -14314,15 +14319,22 @@ PanelWindow {
             }
         }
 
-        GohuText {
+        ShelfEngravedText {
             visible: recorderGrille.visible
             z: recorderGrille.z
             anchors.top: recorderGrille.bottom
             anchors.topMargin: 2
             anchors.horizontalCenter: recorderGrille.horizontalCenter
+            width: Math.ceil(implicitWidth)
+            height: 10
+            alignment: Text.AlignHCenter
             text: "MIC"
-            color: "#ac9db2"
-            font.pixelSize: 8
+            ink: "#ac9db2"
+            pixelSize: 8
+            recess: deck.housingMaterial.recess
+            highlight: deck.housingMaterial.highlight
+            sharpDeepCut: true
+            outerStrength: 0
         }
 
         MouseArea {
@@ -14833,6 +14845,7 @@ PanelWindow {
                 }
                 MediaDeckAnodizedTitle {
                     id: opticalEngraving
+                    outerStrength: 0
                     objectName: "mediaDeckOpticalEngraving"
                     x: 13; y: 7
                     width: Math.max(0, Math.min(parent.width-x-8, Math.ceil(implicitWidth)+16))
@@ -14844,17 +14857,6 @@ PanelWindow {
                     // Same width-dependent badge scale as the PX//6 engraving.
                     pixelSize: Math.max(10, Math.min(24,
                         Math.floor((deck.sideMixerWidth-deck.mixerScreenWidth-26)/2.6)))
-                }
-                MediaDeckAnodizedTitle {
-                    id: opticalRoleEngraving
-                    x: opticalEngraving.x; y: opticalEngraving.y + opticalEngraving.height - 2
-                    width: Math.max(0, Math.min(parent.width-x-8, Math.ceil(implicitWidth)+10))
-                    text: "OPTICAL"
-                    ink: opticalEngraving.ink
-                    lit: opticalEngraving.lit
-                    recess: opticalEngraving.recess
-                    highlight: opticalEngraving.highlight
-                    pixelSize: 14
                 }
                 MediaDeckOpticalNumpad {
                     id: opticalFaceNumpad
@@ -15900,21 +15902,8 @@ PanelWindow {
         }
 
         GohuText {
-            id: contextTrayTitle
-            objectName: "mediaDeckContextTrayGrip"
             parent: contextTrayChassis
-            x: 8; y: 4
-            width: Math.max(0, Math.min(120, parent.width - x - 8)); height: 19
-            text: "PX//3  CONTROL TRAY"
-            color: Colors.cyan
-            font.pixelSize: 11
-            fontSizeMode: Text.HorizontalFit
-            minimumPixelSize: 9
-            elide: Text.ElideRight
-        }
-        GohuText {
-            parent: contextTrayChassis
-            x: Math.max(contextTrayTitle.x + contextTrayTitle.width + 5, parent.width - width - 11)
+            x: Math.max(8, parent.width - width - 11)
             y: 4
             width: 59
             height: 19
@@ -16269,10 +16258,30 @@ PanelWindow {
             height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - (5 + 113 + contextTrayNav.addedSizeTrackDepth) - contextSourceKey.reservedDepth))
             housingPalette: deck.housingMaterial
             inset: 14
+            bottomLedgeExtra: 5
+            bottomInset: inset + bottomLedgeExtra
             fillColor: Colors.dark
             fillOpacity: 1
             borderColor: Colors.cyan
             borderOpacity: .68
+            MediaDeckAnodizedTitle {
+                id: contextTrayTitle
+                outerStrength: 0
+                objectName: "mediaDeckContextTrayGrip"
+                parent: contextTrayGlass.surfaceItem
+                x: (contextTrayGlass.width - width) / 2
+                width: Math.min(60, contextTrayGlass.width - 2 * contextTrayGlass.inner)
+                height: contextTrayGlass.bottomInner
+                y: contextTrayGlass.height - height
+                z: .8
+                text: "PX-3"
+                alignment: Text.AlignHCenter
+                ink: contextTrayChassis.rimInk
+                lit: contextTrayChassis.rimHovered || contextTrayChassis.rimPressed
+                recess: deck.housingMaterial.recess
+                highlight: deck.housingMaterial.highlight
+                pixelSize: 10
+            }
             Item {
                 id: contextMenuMount
                 anchors.fill: parent
@@ -16300,7 +16309,7 @@ PanelWindow {
                 anchors.fill: parent
                 clip: true
                 anchors.topMargin: 22
-                anchors.bottomMargin: 20
+                anchors.bottomMargin: 20 - contextTrayGlass.bottomLedgeExtra
                 MediaDeckTrayCompositeStill {
                     id: trayCameraStill
                     anchors.fill: parent
@@ -17090,6 +17099,7 @@ PanelWindow {
         managedHeadingColor: Colors.cyan
         managedHeaderTitle: ShelfEngravedText {
             id: engravedDeckTitle
+            outerStrength: 0
             objectName: "mediaDeckEngravedTitle"
             sharpDeepCut: true
             text: deckFrame.widgetHeading
@@ -18627,15 +18637,26 @@ PanelWindow {
                         sharpDeepCut: true
                         outerStrength: 0
                     }
-                    GohuText {
+                    ShelfEngravedText {
                         id: streamFooter
                         objectName: "mediaDeckStreamFooter"
                         anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
                         visible: deck.transportMode !== "mpd"
-                        font.pixelSize: 10
-                        color: Colors.orange
+                        pixelSize: 10
+                        ink: Colors.orange
                         text: "CHOSEN STREAM VOLUME / NOT PER TAB"
-                        elide: Text.ElideRight
+                        implicitHeight: streamFooterMetric.implicitHeight
+                        height: implicitHeight
+                        recess: deck.housingMaterial.recess
+                        highlight: deck.housingMaterial.highlight
+                        sharpDeepCut: true
+                        outerStrength: 0
+                        GohuText {
+                            id: streamFooterMetric
+                            visible: false
+                            text: streamFooter.text
+                            font.pixelSize: streamFooter.pixelSize
+                        }
                     }
                 }
             }

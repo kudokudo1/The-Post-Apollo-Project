@@ -6,6 +6,8 @@ Item {
     id: stick
     property string legend: "TUNE"
     property int legendPixelSize: 10
+    property Component legendFace: null
+    readonly property color legendInk: interactive ? hoverColor : Qt.darker(hoverColor, 2.5)
     property bool exposedGrabOutline: false
     property bool standardInteractionInk: true
     property color interactionHoverColor: Colors.yellow
@@ -469,13 +471,22 @@ Item {
         }
     }
     GohuText {
+        visible: !stick.legendFace
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 8
         anchors.horizontalCenter: parent.horizontalCenter
-        objectName: "selectorJoystickLegend"
+        objectName: visible ? "selectorJoystickLegend" : ""
         text: stick.legend
-        color:stick.interactive?stick.hoverColor:Qt.darker(stick.hoverColor,2.5)
+        color: stick.legendInk
         font.pixelSize: stick.legendPixelSize
+    }
+    Loader {
+        active: visible && !!stick.legendFace
+        visible: !!stick.legendFace
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 8
+        anchors.horizontalCenter: parent.horizontalCenter
+        sourceComponent: stick.legendFace
     }
     Keys.onPressed: function(event) {
         if (!interactive) return

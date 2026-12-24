@@ -1023,6 +1023,16 @@ Item {
             SelectorJoystick {
                 id: tuningJoystick
                 objectName: "mediaDeckTuningJoystick"
+                legendFace: Component {
+                    ShelfEngravedText {
+                        objectName: "selectorJoystickLegend"
+                        text: tuningJoystick.legend
+                        ink: tuningJoystick.legendInk
+                        pixelSize: tuningJoystick.legendPixelSize
+                        alignment: Text.AlignHCenter
+                        sharpDeepCut: true
+                    }
+                }
                 hoverColor: Colors.cyan
                 interactionHoverColor: Colors.yellow
                 litAtRest: true

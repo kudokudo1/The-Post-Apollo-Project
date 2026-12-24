@@ -18,7 +18,7 @@ function method(name) {
 const wanted={id:"headphones",description:"Headphones"};
 const other={id:"speakers",description:"Speakers",isDefault:true};
 const runtime={hdmiMonitorOutputs:[wanted,other],hdmiMonitorChoosing:false,hdmiMonitorCanChoose:false,
-    hdmiMonitorDeviceId:"",hdmiMonitorGain:23,hdmiMonitorMuted:true,hdmiAudio:{device:other}};
+    hdmiMonitorDeviceId:"",defaultHdmiMonitorGain:65,hdmiMonitorGain:23,hdmiMonitorMuted:true,hdmiAudio:{device:other}};
 vm.createContext(runtime);
 for (const name of ["exactHdmiDevice","toggleHdmiMonitorPicker","chooseHdmiMonitor","disconnectHdmiMonitor"])
     vm.runInContext(method(name),runtime);
@@ -38,6 +38,7 @@ runtime.hdmiMonitorOutputs=[other];
 assert.equal(runtime.exactHdmiDevice("headphones"),null,"do not fall back to default output");
 runtime.disconnectHdmiMonitor();
 assert.equal(runtime.hdmiMonitorDeviceId,"");
+assert.equal(runtime.hdmiMonitorGain,65);
 assert.equal(runtime.hdmiAudio.device,wanted,"disarm, never write default/null device to AudioOutput");
 assert.match(src,/hdmiMonitorAttached: hdmiMonitorCanChoose && !!hdmiMonitorDevice\s*&& !!media\?\.uri && String\(player\.source\) === media\.uri/);
 assert.match(src,/audioOutput: preview\.hdmiMonitorAttached && hdmiAudio\.device\.id === preview\.hdmiMonitorDeviceId\s*\? hdmiAudio : null/);

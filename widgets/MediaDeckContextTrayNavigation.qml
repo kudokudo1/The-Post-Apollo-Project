@@ -49,6 +49,8 @@ Item {
     property bool ownerSizeAvailable: false
     signal sizeTickRequested(int tick)
     property int traySizeTick: 50
+    property int trayDefaultSizeTick: 50
+    property int ownerDefaultSizeTick: 67
     property bool traySizeAvailable: false
     signal traySizeTickRequested(int tick)
     readonly property int minimumWidth: 177
@@ -225,6 +227,7 @@ Item {
     }
     component CaseSizeFader: SelectorSlider {
         required property string caseLabel
+        required property int resetTick
         y: 13
         width: 18
         height: Math.max(0, pad.height - 18)
@@ -250,6 +253,13 @@ Item {
         facetedJoystickGrip: true
         focusBorderColor: Colors.magenta
 
+        MouseArea {
+            anchors.fill: parent
+            z: 10
+            acceptedButtons: Qt.MiddleButton
+            enabled: parent.enabledSlider && !parent.stepGestureActive
+            onClicked: if (parent.currentValue !== parent.resetTick) parent.valueRequested(parent.resetTick)
+        }
         ShelfEngravedText {
             anchors.horizontalCenter: parent.horizontalCenter
             y: -12
@@ -269,6 +279,7 @@ Item {
         id: traySize
         objectName: "mediaDeckControlTrayOwnSizeTrack"
         caseLabel: "TRAY"
+        resetTick: pad.trayDefaultSizeTick
         x: 2
         currentValue: pad.traySizeTick
         enabledSlider: pad.enabled && pad.traySizeAvailable && validStepDomain
@@ -279,6 +290,7 @@ Item {
         id: hiFiSize
         objectName: "mediaDeckControlTraySizeTrack"
         caseLabel: "HI-FI"
+        resetTick: pad.ownerDefaultSizeTick
         x: 22
         currentValue: Math.max(0,pad.ownerSizeTick)
         enabledSlider: pad.enabled && pad.ownerSizeAvailable && validStepDomain

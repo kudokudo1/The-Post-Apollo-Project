@@ -80,6 +80,13 @@ Item {
             mouseRelease(track,track.width-2,track.height/2,Qt.LeftButton);
             verify(writes.length===1 && writes[0][0]===1 && writes[0][1]>75);
             compare(panel.grade.x,-40); compare(panel.grade.z,40);
+            mouseClick(track,track.width/2,track.height/2,Qt.MiddleButton);
+            compare(panel.grade.y,0);
+            compare(panel.grade.x,-40); compare(panel.grade.z,40);
+            const countAfterMiddle=writes.length;
+            mouseClick(track,track.width/2,track.height/2,Qt.MiddleButton);
+            compare(writes.length,countAfterMiddle);
+            panel.grade=Qt.vector3d(-40,25,40);
             mouseClick(label,label.width/2,label.height/2,Qt.LeftButton);
             compare(panel.grade.y,0);
             const count=writes.length;
@@ -89,6 +96,7 @@ Item {
             verify(grip.visible && cut.visible);
             compare(grip.opacity,1); compare(grip.parent.opacity,1); compare(cut.opacity,1);
             mouseClick(track,track.width-2,track.height/2,Qt.LeftButton);
+            mouseClick(track,track.width/2,track.height/2,Qt.MiddleButton);
             mouseClick(label,label.width/2,label.height/2,Qt.LeftButton);
             compare(writes.length,count);
             compare(panel.grade.y,0);

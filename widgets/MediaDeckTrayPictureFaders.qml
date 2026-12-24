@@ -11,6 +11,9 @@ Item {
     required property vector3d grade
     required property var material
     signal adjust(int channel, real value)
+    function reset(channel) {
+        if (canAdjust && values[channel] !== 0) adjust(channel,0);
+    }
     readonly property real labelGutter: 13
     readonly property var labels: ["H","S","B"]
     readonly property var names: ["Hue","Saturation","Brightness"]
@@ -45,6 +48,15 @@ Item {
                     Accessible.name: panel.names[strip.index] + (panel.solo ? ", optical tray only" : ", linked video")
                     Accessible.description: panel.canAdjust ? "" : "Picture adjustment unavailable"
                     onValueRequested: value => { if (panel.canAdjust) panel.adjust(strip.index,value); }
+                    // Middle is local to PX-3. Leave left drag, wheel,
+                    // and every other shared Slider consumer untouched.
+                    MouseArea {
+                        anchors.fill: parent
+                        z: 10
+                        acceptedButtons: Qt.MiddleButton
+                        enabled: fader.enabledSlider && !fader.stepGestureActive
+                        onClicked: panel.reset(strip.index)
+                    }
                     Connections {
                         target: panel
                         function onSoloChanged() { fader.cancelStepPreview(); }
@@ -67,8 +79,8 @@ Item {
                         enabled: panel.canAdjust
                         Accessible.role: Accessible.Button
                         Accessible.name: "Reset "+panel.names[strip.index]+" to neutral"
-                        Accessible.onPressAction: if (panel.canAdjust) panel.adjust(strip.index,0)
-                        onClicked: if (panel.canAdjust) panel.adjust(strip.index,0)
+                        Accessible.onPressAction: panel.reset(strip.index)
+                        onClicked: panel.reset(strip.index)
                     }
                 }
             }

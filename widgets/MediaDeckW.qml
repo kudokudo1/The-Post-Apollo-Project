@@ -1337,7 +1337,8 @@ PanelWindow {
         : dockedLayout.state === "invalid" || dockedLayout.state === "error" ? "LAYOUT STORAGE UNAVAILABLE"
         : dockedLayout.saved && !layoutSameViewport ? "SAVED FOR A DIFFERENT DISPLAY OR DISPLAY SIZE"
         : dockedLayout.saved ? "LAYOUT SAVED FOR THIS DISPLAY" : "NO SAVED HI-FI LAYOUT"
-    property int sizeTick: 67
+    readonly property int defaultSizeTick: 67
+    property int sizeTick: defaultSizeTick
     readonly property var sizeStops: [
         { tick: 0, width: 360, label: "COMPACT" },
         { tick: 33, width: 440, label: "MEDIUM" },
@@ -3131,7 +3132,8 @@ PanelWindow {
     // Existing matched format remains the default. A local explicit override
     // belongs only to the tray; it does not change Hi-Fi's saved size format.
     property var contextTraySessionSize: null
-    readonly property int contextTraySizeTick: contextTraySessionSize?.tick ?? 50
+    readonly property int contextTrayDefaultSizeTick: 50
+    readonly property int contextTraySizeTick: contextTraySessionSize?.tick ?? contextTrayDefaultSizeTick
     readonly property int contextTrayAccessoryReach: Math.max(sideKeyOverhang, contextTrayAntennaWidth)
         + contextTrayMargin + sideMixerGap
     readonly property int contextTrayMaximumOuterWidth: shadowOutputWidth > 0
@@ -3153,7 +3155,7 @@ PanelWindow {
         if (!contextTrayOwnSizeAvailable || !validSizeTick(tick) || tick === contextTraySizeTick) return false;
         // Midpoint restores the hardware-matched chassis. Request geometry
         // is bounded before committing so the tray cannot force in-deck fallback.
-        if (tick === 50) {
+        if (tick === contextTrayDefaultSizeTick) {
             contextTraySessionSize = null;
             return true;
         }
@@ -16556,6 +16558,18 @@ PanelWindow {
                 showIndexReadout: false
                 Accessible.name: "Tray volume"
                 Accessible.description: trayVolume.monitorStatus
+                MouseArea {
+                    anchors.fill: parent
+                    z: 10
+                    acceptedButtons: Qt.MiddleButton
+                    enabled: trayVolumeFader.enabledSlider && !trayVolumeFader.stepGestureActive
+                        && !deck.contextTrayCompassOpen && !deck.contextTrayAudioPickerOpen
+                    onClicked: {
+                        const level=trayVolume.hdmi ? tinyVideo.defaultHdmiMonitorGain : trayAudio.defaultGain;
+                        if (trayVolumeFader.currentValue !== level)
+                            trayVolumeFader.valueRequested(level);
+                    }
+                }
             }
         }
         MediaDeckTrayPictureFaders {
@@ -16609,7 +16623,7 @@ PanelWindow {
                 height: contextTrayGlass.bottomInner
                 y: contextTrayGlass.height - height
                 z: .8
-                text: "PX-3"
+                text: "PX//3"
                 alignment: Text.AlignHCenter
                 ink: contextTrayChassis.rimInk
                 lit: contextTrayChassis.rimHovered || contextTrayChassis.rimPressed
@@ -16865,6 +16879,8 @@ PanelWindow {
             onCompassConfirm: deck.contextTrayCompassConfirm()
             readonly property var sizeOwner: deckFrame.managedChrome.item
             traySizeTick: deck.contextTraySizeTick
+            trayDefaultSizeTick: deck.contextTrayDefaultSizeTick
+            ownerDefaultSizeTick: deck.defaultSizeTick
             traySizeAvailable: deck.contextTrayOwnSizeAvailable
             onTraySizeTickRequested: tick => deck.requestContextTraySize(tick)
             ownerSizeTick: sizeOwner?.tesseractResizeProgress ?? -1

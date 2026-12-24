@@ -22,7 +22,8 @@ Item {
     property string armedSource: ""
     property string attempt: ""
     property bool ready: false
-    property int gain: 0
+    readonly property int defaultGain: 0
+    property int gain: defaultGain
     property bool muted: false
     property string failure: ""
     readonly property string eligibleSource: presented && source?.port === "px6:main-mix-out"
@@ -38,7 +39,7 @@ Item {
         outputSerial = "";
         outputName = "";
         armedSource = "";
-        gain = 0;
+        gain = defaultGain;
         muted = false;
     }
     onEligibleSourceChanged: {
@@ -63,7 +64,7 @@ Item {
         choosing = false;
         if (active && armedSource === eligibleSource && outputSerial === current[0].serial) return;
         failure = "";
-        gain = 0;
+        gain = defaultGain;
         muted = false;
         armedSource = eligibleSource;
         outputName = current[0].name;
@@ -82,7 +83,7 @@ Item {
         const args = JSON.parse(eligibleSource);
         ready = false;
         attempt = request;
-        route.exec(["/usr/bin/python3","-B",helper,args[1],args[2],outputSerial,"0"]);
+        route.exec(["/usr/bin/python3","-B",helper,args[1],args[2],outputSerial,String(defaultGain)]);
     }
     onRequestChanged: {
         if (route.running) route.running = false;

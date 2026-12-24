@@ -36,7 +36,8 @@ Item {
     property bool hdmiMonitorAvailable: false
     property bool hdmiMonitorChoosing: false
     property string hdmiMonitorDeviceId: ""
-    property int hdmiMonitorGain: 65
+    readonly property int defaultHdmiMonitorGain: 65
+    property int hdmiMonitorGain: defaultHdmiMonitorGain
     property bool hdmiMonitorMuted: false
     readonly property var hdmiMonitorOutputs: Array.from(hdmiDevices.audioOutputs)
         .filter(device => !!device.id)
@@ -65,7 +66,7 @@ Item {
         hdmiMonitorDeviceId="";
         hdmiMonitorChoosing=false;
         hdmiMonitorMuted=false;
-        hdmiMonitorGain=65;
+        hdmiMonitorGain=defaultHdmiMonitorGain;
     }
     function chooseHdmiMonitor(id) {
         const device=exactHdmiDevice(id);

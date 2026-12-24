@@ -18,6 +18,10 @@ Item {
     property int smallInnerSpan: 1
     property int rodGap: 3
     property real extension: 0
+    property var dragOwner: null
+    readonly property bool draggable: visible && !!dragOwner && dragOwner.enabled
+    readonly property var dragSegments: draggable ? Rail.exposedSegments(dockPoint,modulePoint,
+        horizontal?thickness:groupWidth,horizontal,seatOverlap) : []
     readonly property real groupWidth: mainSpan + rodGap + smallSpan
     readonly property point leftPoint: dockPoint.x <= modulePoint.x ? dockPoint : modulePoint
     readonly property point rightPoint: dockPoint.x <= modulePoint.x ? modulePoint : dockPoint
@@ -41,6 +45,25 @@ Item {
         height: arm.height + 2 * pad
         body: Qt.rect(pad, pad, arm.width, arm.height)
         elevation: ElevationLighting.elevation(arm.horizontal ? arm.gap : arm.armExtension, false) * .45
+    }
+    MouseArea {
+        objectName: arm.objectName+"Grip"
+        z:5
+        x:arm.horizontal?arm.seatOverlap:0
+        y:arm.horizontal?0:arm.seatOverlap
+        width:arm.horizontal?Math.max(0,arm.width-2*arm.seatOverlap):arm.width
+        height:arm.horizontal?arm.height:Math.max(0,arm.height-2*arm.seatOverlap)
+        enabled:arm.draggable && width>0 && height>0
+        hoverEnabled:enabled; preventStealing:true
+        cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
+        property bool ownsGesture:false
+        onPressed:mouse=>{
+            ownsGesture=arm.dragOwner.beginAt(mapToItem(null,mouse.x,mouse.y));
+            if(!ownsGesture)mouse.accepted=false;
+        }
+        onPositionChanged:mouse=>{if(ownsGesture&&pressed)arm.dragOwner.updateAt(mapToItem(null,mouse.x,mouse.y));}
+        onReleased:mouse=>{if(ownsGesture)arm.dragOwner.finishAt(mapToItem(null,mouse.x,mouse.y));ownsGesture=false;}
+        onCanceled:{if(ownsGesture)arm.dragOwner.cancelDrag();ownsGesture=false;}
     }
     readonly property real seatShadowAlpha: 1 - .28 * ElevationLighting.elevation(
         horizontal ? gap : armExtension, false)

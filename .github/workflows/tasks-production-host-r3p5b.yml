@@ -7,6 +7,7 @@ on:
       - 'TaskProductionSingletonSmokeR3p7.qml'
       - 'services/hub/ApolloHubTodoStore.qml'
       - 'widgets/tasks/TaskProductionReviewPane.qml'
+      - 'widgets/TasksW.qml'
       - 'tests/tasks/**'
       - '.github/workflows/tasks-production-host-r3p5b.yml'
 permissions:
@@ -27,6 +28,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 nodejs quickshell=0.3.2-1 qt6-qpa-plugins xvfb xauth libxcb-cursor0 libxkbcommon-x11-0 qml6-module-qtquick qml6-module-qtqml qml6-module-qtquick-effects qml6-module-qt5compat-graphicaleffects qml6-module-qtquick-layouts qml6-module-qtquick-controls qml6-module-qtquick-templates qml6-module-qtquick-dialogs
       - uses: actions/checkout@v4
       - run: python3 -B tests/tasks/test_task_production_startup_probe_r3p6c.py
+      - run: python3 -B tests/tasks/test_task_clean_restart.py
       - run: python3 -B tests/tasks/test_task_production_host_r3p5b.py
       - run: python3 tests/tasks/test_sqlite_writer_authority_fixture.py
       - run: python3 tests/tasks/test_task_shared_admission_r3l3.py

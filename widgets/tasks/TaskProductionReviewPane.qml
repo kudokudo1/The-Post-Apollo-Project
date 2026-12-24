@@ -1,8 +1,8 @@
 import QtQuick
 import "../../components"
 
-// Display the exact read-only observation, then obtain explicit confirmation.
-// Neither opening this pane nor selecting a TASKS mode starts a writer.
+// Display the exact read-only observation. Only an owner-approved, verified
+// normal restart may use the same confirmation path automatically.
 Rectangle {
     id: pane
     required property string startupRoute
@@ -13,20 +13,108 @@ Rectangle {
     readonly property bool canInspect: !!provider && provider.productionReviewAvailable
     readonly property bool canConfirm: canInspect && !!identity
 
-    // This pane is visible only in the opened widget's storage-review modes.
-    // Wait for startup route and the existing pinned inspector to be ready.
+    // An opening is the actual TASKS window, not a mode or a transient
+    // review-pane visibility change. The normal-only policy must never
+    // turn a refusal or a new identity into a retry.
+    property bool widgetOpen: visible
     property bool autoInspectedThisOpen: false
-    readonly property bool autoInspectReady: visible && startupRoute === "SQLITE" && canInspect
+    property bool automaticAttemptUsed: false
+    property bool automaticInspectionArmed: false
+    property int openingGeneration: 0
+    property string automaticStatus: ""
+    readonly property bool autoInspectReady: widgetOpen && visible && startupRoute === "SQLITE" && canInspect
+    readonly property bool automaticReviewReady: autoInspectReady && automaticInspectionArmed
+        && !automaticAttemptUsed && !!review && canConfirm
+
     function requestOpenInspection() {
         if (!autoInspectReady || autoInspectedThisOpen) return;
         autoInspectedThisOpen = true;
-        provider.inspectProduction(); // Read-only; never confirms writer access.
+        const mayAutomate = !automaticAttemptUsed && !provider.failed;
+        // The request first clears any older packet, then arms only its
+        // asynchronous result. A retained inspection cannot be admitted.
+        if (provider.inspectProduction()) {
+            automaticInspectionArmed = mayAutomate;
+        } else {
+            automaticInspectionArmed = false;
+            automaticAttemptUsed = true;
+            automaticStatus = "INSPECTION REFUSED // REVIEW MANUALLY";
+        }
+    }
+    function cleanObservation(observed) {
+        return observed?.status === "CLEAN_REVIEW"
+            && observed.review?.confirmed === false
+            && ["writeReady","savedAcknowledged","replayAuthorized","attributionProven"]
+                .every(key => observed[key] === false)
+            && provider?.exactProductionIdentity(observed.review.identity) === true;
+    }
+    function considerAutomaticReview() {
+        if (!automaticReviewReady) return;
+        const observed=review, owner=provider, generation=openingGeneration;
+        automaticAttemptUsed=true;
+        automaticInspectionArmed=false;
+        // First use, unexpected exit, interrupted save and invalid packets
+        // remain explicitly reviewable. Merely seeing another packet must
+        // not arm an automatic retry within this same opening.
+        if (!cleanObservation(observed) || owner.failed) return;
+        const exact=Object.freeze(Object.assign({},observed.review.identity));
+        Qt.callLater(function() {
+            if (generation!==pane.openingGeneration || !pane.widgetOpen) return;
+            if (!pane.visible || pane.startupRoute!=="SQLITE" || pane.provider!==owner
+                    || owner.failed || !pane.canConfirm || pane.review!==observed
+                    || !pane.cleanObservation(pane.review)
+                    || pane.identity.revision!==exact.revision
+                    || pane.identity.digest!==exact.digest
+                    || pane.identity.historyDigest!==exact.historyDigest) {
+                pane.automaticStatus="NORMAL RESTART CHANGED // REVIEW MANUALLY";
+                return;
+            }
+            pane.automaticStatus="VERIFIED NORMAL RESTART // OPENING";
+            // Same pinned admission and host-side revalidation as the
+            // existing explicit button. No writer or recovery bypass.
+            if (!owner.confirmProductionReview(exact,true))
+                pane.automaticStatus="AUTO-OPEN REFUSED // REVIEW MANUALLY";
+        });
+    }
+    function disarmAutomaticReview() {
+        automaticInspectionArmed=false;
+        automaticAttemptUsed=true;
     }
     onAutoInspectReadyChanged: {
         if (autoInspectReady) Qt.callLater(requestOpenInspection);
     }
+    onAutomaticReviewReadyChanged: {
+        if (automaticReviewReady) considerAutomaticReview();
+    }
+    onWidgetOpenChanged: {
+        openingGeneration++;
+        if (!widgetOpen) {
+            autoInspectedThisOpen=false;
+            automaticInspectionArmed=false;
+            automaticAttemptUsed=false;
+            automaticStatus="";
+        }
+    }
     onVisibleChanged: {
-        if (!visible) autoInspectedThisOpen = false;
+        if (!visible) {
+            autoInspectedThisOpen=false;
+            if (automaticInspectionArmed) disarmAutomaticReview();
+        }
+    }
+    Connections {
+        target: pane.provider
+        function onProductionReviewErrorChanged() {
+            if (pane.provider.productionReviewError!=="" && pane.automaticInspectionArmed) {
+                pane.disarmAutomaticReview();
+                pane.automaticStatus="INSPECTION REFUSED // REVIEW MANUALLY";
+            }
+        }
+        function onFailedChanged() {
+            if (pane.provider.failed && pane.widgetOpen) {
+                pane.disarmAutomaticReview();
+                if (pane.automaticStatus!=="")
+                    pane.automaticStatus="AUTO-OPEN FAILED // REVIEW MANUALLY";
+            }
+        }
     }
 
     color: Colors.black
@@ -71,6 +159,13 @@ Rectangle {
                 color:Colors.magenta
             }
             TaskGlowText {
+                visible: pane.automaticStatus!==""
+                width: parent.width
+                text: pane.automaticStatus
+                wrapMode: Text.WordWrap
+                color: pane.automaticStatus.includes("MANUALLY") ? Colors.orange : Colors.cyan
+            }
+            TaskGlowText {
                 visible: !!pane.identity
                 width: parent.width
                 color: Colors.yellow
@@ -103,7 +198,11 @@ Rectangle {
                 accentColor:Colors.green
                 available:pane.canConfirm
                 keyboardActivationSignal:"leftClicked"
-                onLeftClicked: if(pane.canConfirm)pane.provider.confirmProductionReview(pane.identity,true)
+                onLeftClicked: if(pane.canConfirm) {
+                    pane.disarmAutomaticReview();
+                    pane.automaticStatus="";
+                    pane.provider.confirmProductionReview(pane.identity,true);
+                }
             }
             TaskGlowText {
                 width:parent.width
@@ -111,7 +210,7 @@ Rectangle {
                     ? "Checking the storage route. Editing is closed."
                     : pane.startupRoute!=="SQLITE"
                     ? "Storage could not be safely selected. JSON remains closed. Review the migration and activation records."
-                    : "Inspect the current database, then review its exact identity before opening editing. No interrupted save is replayed."
+                    : "Verified normal restarts open automatically. First sessions, previous writer exits, interrupted saves or changed identities require review. No interrupted save is replayed."
                 font.pixelSize:11
                 wrapMode:Text.WordWrap
                 color:Colors.white
@@ -123,7 +222,11 @@ Rectangle {
                 accentColor:Colors.magenta
                 available:pane.canInspect
                 keyboardActivationSignal:"leftClicked"
-                onLeftClicked: if(pane.canInspect)pane.provider.inspectProduction()
+                onLeftClicked: if(pane.canInspect) {
+                    pane.disarmAutomaticReview();
+                    pane.automaticStatus="";
+                    pane.provider.inspectProduction();
+                }
             }
             TaskGlowText {
                 visible:!!pane.identity

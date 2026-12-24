@@ -58,3 +58,16 @@ test("moving visible and covered contacts share an immediate welded tangent", ()
     assert.match(source,/a.hasClaim \? a.cordEnd : null/);
     assert.match(source,/b.hasClaim \? b.cordEnd : null/);
 });
+
+
+test("a native seat retiring before its frame cannot throw or invent a head", () => {
+    const qml = fs.readFileSync(path.join(__dirname,"../../widgets/MediaDeckApolloSongCord.qml"),"utf8");
+    const body = qml.slice(qml.indexOf("readonly property var nativeHeadFrame: {")+"readonly property var nativeHeadFrame: {".length,
+        qml.indexOf("readonly property bool nativeWeldMoving")).trim().replace(/}\s*$/, "");
+    const map = new Function("nativeSeat","headFrame","fitted","Qt",body);
+    const Qt={point:(x,y)=>({x,y})}, seat={host:{},point:{x:250,y:176}}, frame={front:{x:105,y:104},length:22}, fitted={seat:{x:100,y:100}};
+    assert.deepEqual(map(seat,frame,fitted,Qt),{front:{x:255,y:180},length:22});
+    for(const args of [[null,frame,fitted],[seat,null,fitted],[seat,frame,null],[{host:{},point:null},frame,fitted], [seat,{front:null},fitted],[seat,frame,{seat:null}],[{host:null,point:seat.point},frame,fitted],[{host:{},point:{x:NaN,y:1}},frame,fitted]])
+        assert.equal(map(...args,Qt),null);
+    assert.deepEqual(map(seat,frame,fitted,Qt),{front:{x:255,y:180},length:22},"reacquisition uses the exact same fit");
+});

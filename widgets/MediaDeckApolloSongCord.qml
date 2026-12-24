@@ -857,10 +857,24 @@ PanelWindow {
         onHeadFrameChanged: if (paintHead) Qt.callLater(lead.rebuildPaintRoute)
         onVisibleChanged: if (visible) Qt.callLater(lead.rebuildPaintRoute)
         readonly property var nativeSeat: hasClaim && !pulled && paintHead ? fitted?.nativeHeadSeat : null
-        readonly property var nativeHeadFrame: nativeSeat ? Object.assign({},headFrame,{
-            front:Qt.point(nativeSeat.point.x + headFrame.front.x-fitted.seat.x,
-                           nativeSeat.point.y + headFrame.front.y-fitted.seat.y)
-        }) : null
+        readonly property var nativeHeadFrame: {
+            // A seat, its global fit and its rendered head can retire on
+            // different binding turns. Never convert a stale/null point;
+            // until all three agree, the existing output paint owns the head.
+            const seat = nativeSeat;
+            const frame = headFrame;
+            const fit = fitted;
+            const point = seat?.point;
+            const front = frame?.front;
+            const fittedPoint = fit?.seat;
+            if (!seat?.host || !point || !front || !fittedPoint
+                    || ![point.x,point.y,front.x,front.y,fittedPoint.x,fittedPoint.y].every(Number.isFinite))
+                return null;
+            return Object.assign({},frame,{
+                front:Qt.point(point.x + front.x-fittedPoint.x,
+                               point.y + front.y-fittedPoint.y)
+            });
+        }
         readonly property bool nativeWeldMoving: !!nativeHeadFrame
             && !!nativeSeat?.host?.paintingNativeMove
         readonly property point axis: headFrame.axis

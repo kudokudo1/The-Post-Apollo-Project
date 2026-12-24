@@ -406,6 +406,40 @@ Item {
         }
     }
 
+    // One local contact cast for the raised caps on both instruments.
+    // Its shape never changes the hit area, and a pressed cap closes the gap.
+    component CapContactCast: Item {
+        id: cast
+        required property Item targetCap
+        required property bool depressed
+        readonly property real offsetX: depressed ? .25 : 1.25
+        readonly property real offsetY: depressed ? .35 : 2.0
+        visible: !!targetCap && targetCap.visible
+        x: targetCap.x + offsetX
+        y: targetCap.y + offsetY
+        width: targetCap.width
+        height: targetCap.height
+        // Two restrained feather steps and one crisp contact edge, each in
+        // the cap local frame. No global shadow or surrounding dark plate.
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -1.5
+            radius: cast.targetCap.radius + 1.5
+            color: Qt.alpha(Colors.black, cast.depressed ? .06 : .13)
+        }
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -.65
+            radius: cast.targetCap.radius + .65
+            color: Qt.alpha(Colors.black, cast.depressed ? .10 : .22)
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: cast.targetCap.radius
+            color: Qt.alpha(Colors.black, cast.depressed ? .52 : .76)
+        }
+    }
+
     component AuxiliaryCap: Item {
         id: aux
         required property int slotIndex
@@ -453,6 +487,11 @@ Item {
                 GradientStop { position: 1; color: Qt.darker(bed.shell.recess,1.38) }
             }
         }
+        CapContactCast {
+            objectName: "mediaDeckUtilityContactCast_" + aux.slotIndex
+            targetCap: capTop
+            depressed: capMouse.pressed
+        }
         Rectangle {
             id: capTop
             objectName: "mediaDeckUtilityCapFace_" + aux.slotIndex
@@ -460,15 +499,15 @@ Item {
             width: aux.compactFace ? faceDiameter : capPocket.width - 1.7
             height: aux.compactFace ? faceDiameter : capPocket.height - 2.4
             x: capPocket.x + (capPocket.width - width) / 2
-            y: capPocket.y + .65
+            y: capPocket.y + .65 + (capMouse.pressed ? .65 : 0)
             visible: !!aux.cap
             radius: Math.min(width,height) / 2
             border.color: capMouse.pressed || aux.activeFocus ? bed.cyan
                 : aux.compactFace ? "#69646f" : Qt.tint(bed.shell.edge,Qt.alpha(bed.shell.recess,.30))
             gradient: Gradient {
                 GradientStop { position: 0; color: aux.compactFace
-                    ? (aux.cap?.family === "mode" ? "#595561" : "#46444d")
-                    : Qt.tint(bed.shell.base, Qt.alpha(bed.shell.highlight, .31)) }
+                    ? (aux.cap?.family === "mode" ? "#625e6a" : "#504d57")
+                    : Qt.tint(bed.shell.base, Qt.alpha(bed.shell.highlight, .39)) }
                 GradientStop { position: 1; color: aux.compactFace ? "#24222a" : Qt.darker(bed.shell.base, 1.17) }
             }
             KeyMoldGrain {
@@ -479,7 +518,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 // Light catches the cap edge before it reaches the pocket.
                 y: 1.25; width: capTop.width * .50; height: 1.25; radius: height/2
-                color: Qt.alpha(bed.shell.highlight, .58)
+                color: Qt.alpha(bed.shell.highlight, capMouse.pressed ? .36 : .68)
             }
             GohuText {
                 anchors.fill: parent
@@ -540,16 +579,10 @@ Item {
                     border.color: Qt.alpha(bed.shell.edge,.68)
                     border.width: 1
                 }
-                Rectangle {
-                    // Only the narrow contact line follows the moving
-                    // natural cap; keep the accidental's own ring and seam.
-                    x: key.accidental ? cap.x + 1 : cap.x - .6
-                    y: cap.y + (key.accidental ? (key.held ? 1 : 3) : (key.held ? .15 : 1.15))
-                    width: cap.width + (key.accidental ? 0 : 1.2)
-                    height: cap.height + (key.accidental ? 0 : .6)
-                    radius: cap.radius
-                    color: key.accidental ? Qt.alpha(Colors.black,key.held ? .8 : .58)
-                        : Qt.tint(bed.shell.base,Qt.alpha(bed.shell.recess,key.held ? .53 : .63))
+                CapContactCast {
+                    objectName: "mediaDeckNoteContactCast"
+                    targetCap: cap
+                    depressed: key.held
                 }
                 Rectangle {
                     id: cap
@@ -566,7 +599,7 @@ Item {
                         ? Qt.tint(bed.shell.recess,Qt.alpha(Colors.magenta,.38))
                         : bed.shell.base
                     gradient: Gradient {
-                        GradientStop { position: 0; color: Qt.tint(cap.pigment,Qt.alpha(bed.shell.highlight,.28)) }
+                        GradientStop { position: 0; color: Qt.tint(cap.pigment,Qt.alpha(bed.shell.highlight,.35)) }
                         GradientStop { position: .35; color: cap.pigment }
                         GradientStop { position: .77; color: cap.pigment }
                         GradientStop { position: 1; color: Qt.darker(cap.pigment,1.17) }

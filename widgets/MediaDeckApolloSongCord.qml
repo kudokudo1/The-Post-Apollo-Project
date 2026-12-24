@@ -67,6 +67,7 @@ PanelWindow {
     property rect routeOccluder: Qt.rect(0, 0, 0, 0)
     property rect routeAperture: Qt.rect(0, 0, 0, 0)
     property var paintOccluders: []
+    property var shadowCasters: []
     property real routeOccluderCorner: 0
     signal pickFirstOutput()
     property var pickupEvidence: null
@@ -553,6 +554,8 @@ PanelWindow {
         readonly property var crop: Cord.bounds(rope, lead.bodyWaveEligible ? 24 : 9)
         x: crop.x; y: crop.y; width: crop.width; height: crop.height
         run: Cord.svg(rope,x,y)
+        panelShadowKey: Lighting.cordShadowKey(lead.shadowCasters,crop,
+            !lead.higherWorkPaint && !lead.desktopParked && !lead.nativeWeld)
         bodyWave: lead.bodyWaveEligible ? lead.bodyWavePaint : null
         bodyWaveStock: lead.shownLeadLength
         bodyWaveBounds: ({left:-x,top:-y,right:lead.outputWidth-x,bottom:lead.outputHeight-y})

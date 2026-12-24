@@ -37,6 +37,7 @@ MediaDeckApolloSongCord {
             extraSeatedOverlap: .55});
     }
     paintOccluders: registry?.cordPaintOccluders ?? []
+    shadowCasters: registry?.cordShadowCasters ?? []
     portPolicy: ({
         row: key => digital.policyRows.find(row => row.key === key && row.kind === "usb-c"),
         firstOpen: key => digital.policyRows.find(row => row.visible && row.kind === "usb-c"

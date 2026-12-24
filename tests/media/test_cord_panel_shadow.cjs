@@ -1,0 +1,16 @@
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict"),path=require("node:path");
+const root=path.join(__dirname,"../..");
+const read=f=>fs.readFileSync(path.join(root,f),"utf8");
+const L=vm.createContext({}); vm.runInContext(read("widgets/MediaDeckElevationLighting.js"),L);
+const crop={x:100,y:100,width:50,height:20};
+const near={face:{x:110,y:70,width:30,height:28},elevation:0};
+const far={face:{x:500,y:500,width:30,height:30},elevation:1};
+assert.equal(L.cordShadowKey([far],crop,true),"[]");
+assert.equal(L.cordShadowKey([near],crop,false),"[]");
+assert.equal(L.cordShadowKey([near,{...far,face:{...far.face,x:550}}],crop,true),L.cordShadowKey([near],crop,true));
+assert.deepEqual(JSON.parse(L.cordShadowKey([near],crop,true))[0].face,[10,-30,30,28]);
+assert.equal(L.cordShadowKey([{...near,clip:far.face}],crop,true),"[]");
+assert.equal(L.cordShadowKey([{...near,elevation:NaN}],crop,true),"[]");
+const canvas=read("widgets/MediaDeckRubberLead.qml");
+assert.ok(canvas.indexOf('if (panelShadowKey !== "[]")')<canvas.indexOf('if (heldEnd !== 0)'));
+console.log("PASS precise same-output crop filtering, stable distant movement, uncertain rejection and signal wash ordering");

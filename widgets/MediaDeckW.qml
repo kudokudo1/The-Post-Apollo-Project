@@ -378,6 +378,40 @@ PanelWindow {
         return {face:Qt.rect(body.x-output.x,body.y-output.y,body.width,body.height),
             corner:deck.receiverFaceCornerCut};
     }
+    // Publish render-only casters from the very same panel shadow objects.
+    // Native-window coordinates are accepted only with an exact compositor
+    // body witness; a staged or actively unacknowledged move is excluded.
+    function cordCastDescriptor(cast, host, clipped) {
+        const item=cast?.item ?? cast;
+        if (!item?.visible || !cast?.visible || !item.body || item.body.width<=0 || item.body.height<=0) return null;
+        let origin;
+        if (host) {
+            if (!host.visible || host.nativeDockTracking || !host.hasExactOriginOn(screen) || !host.body
+                    || Date.now()-host.lastBodyWitnessAt>450 || ![host.body.x,host.body.y,host.body.width,host.body.height].every(Number.isFinite)) return null;
+            origin=Qt.point(host.body.x-host.leftBand-screen.x+cast.x,host.body.y-host.faceTop-screen.y+cast.y);
+        } else {
+            if (!menuOpen || !screen) return null;
+            origin=Qt.point(margins.left+cast.x,dragScreenTop+cast.y);
+        }
+        const b=item.body;
+        const face=Qt.rect(origin.x+b.x,origin.y+b.y,b.width,b.height);
+        return {face,elevation:item.elevation,name:cast.objectName,clip:clipped?Qt.rect(origin.x,origin.y,cast.width,cast.height):null};
+    }
+    readonly property var cordShadowCasters: {
+        const rows=[];
+        if (menuOpen && externalCordChassis.width>0 && externalCordChassis.height>0)
+            rows.push({face:externalCordChassis,elevation:0,kind:"px0",corner:housing.cut,
+                rise:housing.topRise,topFeather:Math.min(12,Math.max(2,deckFrame.y-1))});
+        if ((px6Detached && !!px6NativeHost.item) || (!px6Detached && menuOpen && mixerSlide>0))
+            rows.push(cordCastDescriptor(px6CordCast,px6Detached?px6NativeHost.item:null,!px6Detached));
+        if ((px7Detached && !!px7NativeHost.item) || (!px7Detached && menuOpen && recorderSlide>0))
+            rows.push(cordCastDescriptor(px7CordCast,px7Detached?px7NativeHost.item:null,!px7Detached));
+        if ((contextTrayDetached && !!contextNativeOwner) || (!contextTrayDetached && menuOpen && contextTrayMotion.progress>0))
+            rows.push(cordCastDescriptor(px3CordCast,contextTrayDetached?contextNativeOwner:null,false));
+        if ((opticalDetached && !!opticalNativeHost.item) || (!opticalDetached && menuOpen && opticalMotion.progress>0))
+            rows.push(cordCastDescriptor(px9CordCast,opticalDetached?opticalNativeHost.item:null,false));
+        return rows.filter(row=>!!row);
+    }
     readonly property var detachedReceiverCordSolids: {
         const solid = receiverDetached ? detachedReceiverPaintSolid(receiverNativeOwner,screen) : null;
         return solid ? [solid] : [];
@@ -4254,6 +4288,7 @@ PanelWindow {
     MediaDeckVisualPatchRegistry {
         id: patchSockets
         cordPaintOccluders: deck.detachedReceiverCordSolids
+        cordShadowCasters: deck.cordShadowCasters
     }
     QtObject {
         id: patchGeometry
@@ -6489,6 +6524,7 @@ PanelWindow {
         z: castShadow.z - .1
     }
     DeckSideCast {
+        id: px6CordCast
         objectName: "mediaDeckSideMixerCast"
         modulePanel: sideMixerReveal
         movingHost: deck.px6Detached ? px6NativeHost.item : null
@@ -6497,6 +6533,7 @@ PanelWindow {
         active: deck.sideMixerCanOpen || deck.px6Detached
     }
     DeckSideCast {
+        id: px7CordCast
         objectName: "mediaDeckRightPanelCast"
         modulePanel: rightSidePanel
         movingHost: deck.px7Detached ? px7NativeHost.item : null
@@ -6577,6 +6614,7 @@ PanelWindow {
         visible: deck.px2Showing
     }
     DeckModuleCast {
+        id: px3CordCast
         objectName: "mediaDeckPx3ElevationCast"
         seat: contextTray
         nativeOwner: deck.contextNativeOwner
@@ -6585,6 +6623,7 @@ PanelWindow {
         visible: deck.contextTrayDetached || (contextTray.visible && contextTrayMotion.progress > 0)
     }
     DeckModuleCast {
+        id: px9CordCast
         objectName: "mediaDeckPx9ElevationCast"
         seat: opticalReveal
         nativeOwner: deck.opticalDetached ? opticalNativeHost.item : null
@@ -9360,6 +9399,7 @@ PanelWindow {
     MediaDeckTypedCordRegistry {
         id: digitalCordBank
         cordPaintOccluders: deck.detachedReceiverCordSolids
+        cordShadowCasters: deck.cordShadowCasters
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]
             .concat(deck.opticalCanOpen || deck.opticalDetached ? [deck.opticalUsbPort()] : [])
             .concat([deck.trayUsbPort(), deck.trayUsbBottomPort(), deck.trayUsbMicInputPort(),

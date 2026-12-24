@@ -6,6 +6,7 @@ QtObject {
     // Physical visuals on this output only. The rows below still own all
     // connector claims and have no dependency on these paint occluders.
     property var cordPaintOccluders: []
+    property var cordShadowCasters: []
     // Physical custody only. Consumers may authorize a scoped route from
     // an exact pair, never from a single fitted end.
     property var ethernetCables: ({})

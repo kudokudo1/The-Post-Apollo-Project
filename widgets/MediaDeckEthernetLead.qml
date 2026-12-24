@@ -49,6 +49,7 @@ MediaDeckApolloSongCord {
             nativeHeadSeat:mounted ? Object.assign({},mounted,{point:origin(mounted.point)}) : null});
     }
     paintOccluders: registry?.cordPaintOccluders ?? []
+    shadowCasters: registry?.cordShadowCasters ?? []
     portPolicy: ({
         row: key => ethernet.contact(ethernet.policyRows.find(row => row.key === key)),
         firstOpen: key => ethernet.policyRows.find(row => row.visible && row.key === key) ?? null,

@@ -80,6 +80,7 @@ MediaDeckApolloSongCord {
         return Direction.admits(row,other,head===firstId,explicitDirection,aRole,bRole,!!initialSocket);
     }
     paintOccluders: registry?.cordPaintOccluders ?? []
+    shadowCasters: registry?.cordShadowCasters ?? []
     portPolicy: ({
         row: key => hdmi.policyRows.find(row => row.key === key && row.visible),
         firstOpen: key => hdmi.policyRows.find(row => row.visible && (!key || row.key === key)),

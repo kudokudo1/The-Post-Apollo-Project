@@ -76,6 +76,7 @@ MediaDeckApolloSongCord {
         return !known(row) || !known(other) || row.role !== other.role;
     }
     paintOccluders: registry?.cordPaintOccluders ?? []
+    shadowCasters: registry?.cordShadowCasters ?? []
     portPolicy: ({
         row: key => lead.contact(lead.rowFor(key)),
         firstOpen: key => {

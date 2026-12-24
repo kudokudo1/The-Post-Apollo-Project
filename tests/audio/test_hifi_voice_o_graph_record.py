@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 from unittest.mock import patch
+from types import SimpleNamespace
 from urllib.parse import unquote, urlsplit
 import wave
 
@@ -21,7 +22,7 @@ sys.path.insert(0, str(ROOT / "scripts/audio"))
 import hifi_record_take as take
 
 
-def test(encoder, intent=b"stop\n", *, mode="opus", fault=None):
+def test(encoder, intent=b"stop\n", *, mode="opus", fault=None, channel_mode=None):
     real_popen = subprocess.Popen
     timeline = []
     verified = []
@@ -42,6 +43,13 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None):
                                "import os,time\nwhile True: os.write(1,b'\\x00\\x20\\x00\\x10'*960);time.sleep(.02)"],
                               **kwargs)
         if argv[0] == encoder and ("libopus" in argv or "libvorbis" in argv):
+            if channel_mode is not None:
+                # Witness the real private PCM staging input, before lossy coding.
+                with wave.open(str(argv[argv.index("-i") + 1]), "rb") as raw:
+                    assert (raw.getnchannels(), raw.getsampwidth(), raw.getframerate()) == (2, 2, 48000)
+                    expected = (6144, 6144) if channel_mode == "mono" else (8192, 4096)
+                    pcm = raw.readframes(min(200, raw.getnframes()))
+                    assert pcm and all(pair == expected for pair in struct.iter_unpack("<hh", pcm))
             launched_encoder.set()
             if fault == "encoder-failed":
                 return real_popen(["/usr/bin/false"], **kwargs)
@@ -70,11 +78,14 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None):
         try:
             with os.fdopen(rfd) as control, contextlib.redirect_stdout(output), (
                 patch.object(sys, "stdin", control)
-            ), patch.object(sys, "argv", ["test", "--serial", "11", "--directory", str(folder)]
+            ), patch.object(sys, "argv", ["test", "--directory", str(folder)]
+                            + (["--record-patch", "fixture-port", "0123456789abcdef0123456789abcdef", "--channel-mode", channel_mode] if channel_mode else ["--serial", "11"])
                             + (["--format", mode] if mode else [])), (
                 patch.object(take, "OPUS_ENCODER", "/nonexistent/ffmpeg" if fault == "missing-encoder" else encoder)
             ), patch.object(take, "nodes", return_value=[]), (
                 patch.object(take, "exact_playback", return_value=7)
+            ), patch.object(take, "resolve_output", return_value=SimpleNamespace(serial="11",node_id=7)), (
+                patch.object(take, "record_link", side_effect=linked)
             ), patch.object(take, "linked", side_effect=linked), (
                 patch.object(subprocess, "Popen", side_effect=popen)
             ), patch.object(take, "emit", side_effect=witnessed_emit):

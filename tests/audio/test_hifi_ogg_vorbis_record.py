@@ -5,6 +5,8 @@ from test_hifi_voice_o_graph_record import test,take
 encoder=take.OPUS_ENCODER
 assert os.access(encoder,os.X_OK) and take.vorbis_available()
 assert test(encoder,mode="vorbis")== (0,"saved")
+assert test(encoder,mode="vorbis",channel_mode="mono")== (0,"saved")
+assert test(encoder,mode="vorbis",channel_mode="stereo")== (0,"saved")
 assert test(encoder,b"cancel\n",mode="vorbis")== (0,"cancelled")
 assert test(encoder,b"",mode="vorbis")== (0,"cancelled")
 for fault in ("route-lost","missing-encoder","encoder-failed"):

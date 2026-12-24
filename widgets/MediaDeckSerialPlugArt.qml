@@ -189,6 +189,7 @@ Item {
             id:dShell
             objectName:"serialDE9MetalShell"
             anchors.fill:parent
+            readonly property real lowerCornerChamfer:1.2*art.s
             ShapePath {
                 strokeColor:"#677177"; strokeWidth:.85*art.s
                 fillGradient:LinearGradient {
@@ -200,8 +201,10 @@ Item {
                 }
                 startX:0;startY:0
                 PathLine {x:dShell.width;y:0}
-                PathLine {x:dShell.width*.84;y:dShell.height}
-                PathLine {x:dShell.width*.16;y:dShell.height}
+                PathLine {x:dShell.width*(1-.16*(1-dShell.lowerCornerChamfer/dShell.height));y:dShell.height-dShell.lowerCornerChamfer}
+                PathLine {x:dShell.width*.84-dShell.lowerCornerChamfer;y:dShell.height}
+                PathLine {x:dShell.width*.16+dShell.lowerCornerChamfer;y:dShell.height}
+                PathLine {x:dShell.width*.16*(1-dShell.lowerCornerChamfer/dShell.height);y:dShell.height-dShell.lowerCornerChamfer}
                 PathLine {x:0;y:0}
             }
         }

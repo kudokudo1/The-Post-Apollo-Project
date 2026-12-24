@@ -16,6 +16,7 @@ Scope {
     property bool returned: false
     property bool runtimeAvailable: false
     property bool recovery: false
+    property bool persistent: false
     property bool canRestore: false
     property bool canApply: false
     property var observation: null
@@ -70,6 +71,10 @@ Scope {
         return launch("apply", [JSON.stringify(observation), String(cursorSize),
                                 animationEnabled ? "on" : "off"]);
     }
+    function togglePersistence() {
+        if (busy || !observation || !runtimeAvailable || (!persistent && !canRestore)) return false;
+        return launch(persistent ? "forget" : "remember", [JSON.stringify(observation)]);
+    }
     function restoreOriginal() {
         if (busy || !observation || !runtimeAvailable || !canRestore) return false;
         return launch("restore", [JSON.stringify(observation)]);
@@ -88,6 +93,7 @@ Scope {
         observation = {current: reply.current, session: reply.session};
         runtimeAvailable = true;
         recovery = reply.recovery === true;
+        persistent = reply.persistent === true;
         canApply = reply.can_apply === true;
         canRestore = reply.can_restore === true;
         status = reply.status === "applied" ? "SOUL MANAGER VERIFIED // CHECK ACTUAL POINTER"

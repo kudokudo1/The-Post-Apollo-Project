@@ -43,6 +43,52 @@ class Activation(unittest.TestCase):
         cursor.save_journal(self.journal, saved)
         return saved
 
+    def test_persistent_opt_in_and_same_session_reset(self):
+        selection = self.journal.with_name("selection.json")
+        with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", return_value=self.target), patch.object(cursor, "set_cursor", side_effect=self.change), patch.object(cursor, "preference_for_current", return_value={"version": 1, "size": 48, "animated": True}):
+            self.run_action("apply", [self.review(), "48", "on"])
+            self.assertFalse(selection.exists())
+            self.assertTrue(self.run_action("remember", [self.review()])["persistent"])
+            self.assertEqual(cursor.load_preference(selection), {"version": 1, "size": 48, "animated": True})
+            self.assertEqual(self.run_action("resume-persisted", [])["status"], "already-applied")
+            self.current = self.original.copy()
+            self.assertEqual(self.run_action("resume-persisted", [])["status"], "applied")
+            self.assertEqual(self.current, self.target)
+            self.current = {"name": "DifferentTheme", "size": 24}
+            with self.assertRaisesRegex(ValueError, "EXTERNAL_CURSOR_CHANGE"):
+                self.run_action("resume-persisted", [])
+            self.current = self.target.copy()
+            self.run_action("restore", [self.review()])
+            self.assertFalse(selection.exists())
+            self.assertEqual(self.current, self.original)
+
+    def test_persistent_new_login_owns_new_baseline(self):
+        self.ended_fixture()
+        selection = self.journal.with_name("selection.json")
+        cursor.save_preference(selection, {"version": 1, "size": 48, "animated": False})
+        self.current = {"name": None, "size": 24}
+        baseline = self.current.copy()
+        with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", return_value=self.target) as package, patch.object(cursor, "set_cursor", side_effect=self.change):
+            self.assertEqual(self.run_action("resume-persisted", [])["status"], "applied")
+            self.assertEqual(package.call_args.args[1:], (baseline, 48, False))
+            self.assertEqual(cursor.load_journal(self.journal)["session"], self.identity)
+            self.assertEqual(cursor.load_journal(self.journal)["original"], baseline)
+            self.assertEqual(len(list(self.journal.parent.glob("recovery.retired-*"))), 1)
+            self.assertFalse(self.run_action("forget", [self.review()])["persistent"])
+            self.assertEqual(self.current, self.target)
+            self.assertEqual(self.run_action("resume-persisted", [])["status"], "not-configured")
+            self.run_action("restore", [self.review()])
+            self.assertEqual(self.current, baseline)
+
+    def test_remember_requires_exact_committed_variant(self):
+        saved = {"version": 1, "session": self.identity, "original": self.original, "target": self.target}
+        with patch.object(cursor, "bundle_installer") as installer:
+            installer.return_value.package_name.side_effect=lambda fallback,size,animated: self.target["name"] if animated else "other"
+            self.assertEqual(cursor.preference_for_current(saved,self.target,self.identity),
+                {"version": 1, "size": 48, "animated": True})
+            with self.assertRaisesRegex(ValueError, "VERIFIED_SOUL_SELECTION_REQUIRED"):
+                cursor.preference_for_current(saved,self.original,self.identity)
+
     def test_ended_session_inspect_is_read_only_and_apply_archives(self):
         saved = self.ended_fixture()
         self.current = {"name": None, "size": 24}

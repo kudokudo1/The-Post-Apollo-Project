@@ -98,6 +98,40 @@ Item {
     property bool ownedAccessReady: false
     property bool wiredAccessReady: false
     property bool shaftRaised: false
+    // Visual roles are derived from the existing accepted hit/gesture owner,
+    // never a new mouse area or a second mechanical authority. Status (red
+    // retraction/cyan observed access) stays on the tip, not the grip seams.
+    readonly property int hoverHardwareRole: workspaceOwnsMountedInput ? workspaceGrip.hoverRole : radioSwitch.hoverRole
+    readonly property int pressHardwareRole: workspaceOwnsMountedInput ? workspaceGrip.activeRole : radioSwitch.activeRole
+    function hardwareState(role) {
+        if (!workspaceInputReady) return "idle";
+        const hovered=hoverHardwareRole===role, active=pressHardwareRole===role;
+        const available=role===1 || !antennaSeated || tuningAllowed;
+        if (!available) return hovered ? "unavailable-hover" : "unavailable";
+        return active ? "engaged" : hovered ? "hover" : "ready";
+    }
+    function hardwareInk(role) {
+        switch(hardwareState(role)) {
+        case "engaged": return Colors.magenta;
+        case "hover": return Colors.orange;
+        case "ready": return Colors.yellow;
+        case "unavailable": case "unavailable-hover": return Colors.red;
+        default: return "transparent";
+        }
+    }
+    function hardwareStrength(role) {
+        switch(hardwareState(role)) {
+        case "engaged": return 1;
+        case "hover": return .86;
+        case "ready": return .42;
+        case "unavailable-hover": return .58;
+        case "unavailable": return .20;
+        default: return 0;
+        }
+    }
+    readonly property color collarInteractionInk: hardwareInk(1)
+    readonly property color telescopeInteractionInk: hardwareInk(2)
+    readonly property color pivotInteractionInk: hardwareInk(3)
     // A seated antenna begins mechanically locked. Unlocking changes no
     // access state; eject and tuning are separate deliberate operations.
     property bool collarLocked: true
@@ -340,6 +374,18 @@ Item {
             property int gesture: 0 // 1 loose, 2 decide, 3 hinge, 4 telescope
             property real preview: -1
             property bool socketPress: false
+            property int pressRole: 0
+            function roleAt(p) {
+                const part=overAssembly(p);
+                if ((workspace.overSocket(p) && (antenna.antennaSeated || !part)) || overCollar(p)) return 1;
+                if (!antenna.antennaSeated && part===3) {
+                    const n=movingAssembly.mapFromItem(workspaceGrip,p.x,p.y);
+                    if (n.x>=28 && n.x<=35 && Math.abs(n.y-56)<=6) return 1;
+                }
+                return part;
+            }
+            readonly property int hoverRole: containsMouse && enabled ? roleAt(Qt.point(mouseX,mouseY)) : 0
+            readonly property int activeRole: pressed ? (gesture===3 ? 3 : gesture===4 ? 2 : pressRole) : 0
             function overCollar(p) {
                 if (!antenna.antennaSeated) return false;
                 const n=movingAssembly.mapFromItem(workspaceGrip,p.x,p.y);
@@ -363,7 +409,8 @@ Item {
                 // the fixed ring retains precedence when the mast is seated.
                 socketPress = workspace.overSocket(hand) && (antenna.antennaSeated || !assemblyPart);
                 const part = socketPress ? 0 : assemblyPart;
-                if (!part && !socketPress) { mouse.accepted=false; return; }
+                if (!part && !socketPress) { pressRole=0; mouse.accepted=false; return; }
+                pressRole=roleAt(hand);
                 pickup=Qt.point(mouse.x,mouse.y); pickupNose=workspace.nose;
                 pickupSweep=antenna.elbowSweep; pickupRaised=antenna.shaftRaised;
                 moved=false; preview=-1;
@@ -409,9 +456,9 @@ Item {
                     antenna.tuningRequested(antenna.preferredBand,antenna.elbowSweep);
                 if (gesture===4 && preview>=0 && Math.abs(preview-(pickupRaised?1:0))>=.38)
                     antenna.setShaftRaised(!pickupRaised);
-                gesture=0; preview=-1;
+                gesture=0; preview=-1; pressRole=0;
             }
-            onCanceled: { gesture=0; preview=-1; moved=true; }
+            onCanceled: { gesture=0; preview=-1; pressRole=0; moved=true; }
             onClicked: mouse => {
                 if (moved) return;
                 const hand=Qt.point(mouse.x,mouse.y);
@@ -444,6 +491,18 @@ Item {
         // Coordinates remain in the unrotated input area even after aim moves.
         property int pressKind: Qt.NoButton
         property int grab: 0
+        property int pressRole: 0
+        function roleAt(x,y) {
+            if (overSocket(x,y) || overCollar(x,y)) return 1;
+            const part=gripAt(x,y);
+            if (!antenna.antennaSeated && part===2) {
+                const n=movingAssembly.mapFromItem(radioSwitch,x,y);
+                if (n.x>=28 && n.x<=35 && Math.abs(n.y-56)<=6) return 1;
+            }
+            return part ? part+1 : 0;
+        }
+        readonly property int hoverRole: containsMouse && enabled ? roleAt(mouseX,mouseY) : 0
+        readonly property int activeRole: pressed ? (grab===2 ? 3 : grab===3 ? 2 : pressRole) : 0
         property point pickup: Qt.point(0,0)
         property point shaftAxis: Qt.point(0,-1)
         property real shaftStroke: 13 * antenna.shaftLengthRatio
@@ -475,16 +534,13 @@ Item {
             const nut = movingAssembly.mapFromItem(radioSwitch,x,y);
             return nut.x >= 19 && nut.x <= 36.7 && Math.abs(nut.y-56) <= 7 ? 2 : 0;
         }
-        readonly property bool litHardware: (containsMouse && (overSocket(mouseX,mouseY) || gripAt(mouseX,mouseY)))
-            || (pressed && grab !== 0) || (antenna.workspaceArt && (workspaceGrip.onHardware || workspaceGrip.pressed))
-        // Reuse the illuminated seams/tip as the mechanical state cue;
-        // do not change the mast pigment or the actual network read-back.
+        // The tip conveys actual mechanical/network readback only. A
+        // retracted red tip must not turn orange/magenta grip ink red.
         readonly property bool fullyRetracted: mastForm.headY >= 13.95
         readonly property bool accessObserved: antenna.internetIntentEnabled
             && antenna.ownedAccessReady && antenna.connected
-        readonly property bool showingStateLight: fullyRetracted || accessObserved || litHardware
-        readonly property color interactionInk: fullyRetracted ? Colors.red : accessObserved ? Colors.cyan
-            : pressed || (antenna.workspaceArt && workspaceGrip.pressed) ? Colors.magenta : Colors.orange
+        readonly property bool showingStateLight: fullyRetracted || accessObserved
+        readonly property color interactionInk: fullyRetracted ? Colors.red : accessObserved ? Colors.cyan : "transparent"
         cursorShape: pressed && grab ? Qt.ClosedHandCursor
             : overSocket(mouseX,mouseY) ? Qt.PointingHandCursor
             : gripAt(mouseX,mouseY) ? Qt.OpenHandCursor : Qt.ArrowCursor
@@ -543,7 +599,8 @@ Item {
             pressKind = mouse.button;
             const part = gripAt(mouse.x,mouse.y);
             const socket = overSocket(mouse.x,mouse.y);
-            if (!part && !socket) { mouse.accepted=false; return; }
+            if (!part && !socket) { pressRole=0; mouse.accepted=false; return; }
+            pressRole=roleAt(mouse.x,mouse.y);
             if (pressKind !== Qt.LeftButton || socket || (antenna.antennaSeated
                     && (!antenna.tuningAllowed || overCollar(mouse.x,mouse.y)))) return;
             grab = antenna.antennaSeated ? part : 4;
@@ -569,9 +626,9 @@ Item {
                 // transform can still be a frame behind this release event.
                 seatAt(Qt.point(mouth.x+looseDrag.x,mouth.y+looseDrag.y));
             }
-            grab=0; shaftPreview=-1;
+            grab=0; shaftPreview=-1; pressRole=0;
         }
-        onCanceled: { grab=0; shaftPreview=-1; moved=true; pressKind=Qt.NoButton; }
+        onCanceled: { grab=0; shaftPreview=-1; pressRole=0; moved=true; pressKind=Qt.NoButton; }
         onClicked: mouse => {
             if (moved) return;
             if (!overSocket(mouse.x,mouse.y) && !gripAt(mouse.x,mouse.y)) return;
@@ -595,25 +652,6 @@ Item {
             clip: true
             transformOrigin: Item.Right
             scale: Math.min(radioSwitch.width / width, radioSwitch.height / height)
-            Canvas {
-                objectName: "mediaDeckWifiSocketSpill"
-                x: 20; y: 46; width: 20; height: 18
-                visible: radioSwitch.showingStateLight && antenna.antennaSeated
-                readonly property color lightInk: radioSwitch.interactionInk
-                onLightInkChanged: requestPaint()
-                onVisibleChanged: if (visible) requestPaint()
-                onAvailableChanged: if (available) requestPaint()
-                onPaint: {
-                    const ctx = getContext("2d");
-                    ctx.reset();
-                    const glow = ctx.createRadialGradient(15,10,1,15,10,13.5);
-                    glow.addColorStop(0,Qt.alpha(lightInk,.75));
-                    glow.addColorStop(.40,Qt.alpha(lightInk,.28));
-                    glow.addColorStop(1,Qt.alpha(lightInk,0));
-                    ctx.fillStyle = glow;
-                    ctx.fillRect(0,0,width,height);
-                }
-            }
             // The collar is fixed to the straight sidewall. This is antenna
             // hardware only, not a registered USB or audio connection.
             MediaDeckPx3AntennaHardware {
@@ -622,6 +660,15 @@ Item {
                 anchors.fill: parent
                 part: "fixed"
                 seated: antenna.antennaSeated
+                // Fixed rim and movable collar carry the same actual action.
+                Rectangle {
+                    objectName: "mediaDeckWifiSocketSpill"
+                    x: 34.55; y: 52.15; width: .65; height: 7.7; radius: .32
+                    color: antenna.collarInteractionInk
+                    opacity: antenna.hardwareStrength(1)
+                    visible: opacity>0 && antenna.antennaSeated
+                    HaloGlow { glowEnabled: parent.visible; color: parent.color; spread: .55; blur: 1.1; baseOpacity: .42 }
+                }
             }
             Item {
                 id: movingAssembly
@@ -651,6 +698,14 @@ Item {
                     part: "plug"
                     collarPhase: antenna.collarLocked && antenna.antennaSeated ? 1 : 0
                     Behavior on collarPhase { NumberAnimation { duration:140 } }
+                    Rectangle {
+                        objectName: "mediaDeckWifiCollarInteractionRim"
+                        x: 30.25; y: 52.3; width: .56; height: 7.35; radius: .28
+                        color: antenna.collarInteractionInk
+                        opacity: antenna.hardwareStrength(1)
+                        visible: opacity>0
+                        HaloGlow { glowEnabled: parent.visible; color: parent.color; spread: .55; blur: 1.1; baseOpacity: .45 }
+                    }
                 }
                 Item {
                     x: 21.25; y: 1; width: 7.5; height: 55
@@ -699,37 +754,26 @@ Item {
                             part: "shaft"
                             headY: mastForm.headY
                         }
+                        // Exact machined joins move with the nested tubes;
+                        // lower grip creases stay with the molded handle.
                         Repeater {
                             model: [
-                                {center:21.12, span:3.45, strength:.58},
-                                {center:39.9, span:4.4, strength:.72},
-                                {center:54.5, span:4.4, strength:.46}
+                                {center:16+(mastForm.headY-1)*.43, span:2.15, role:2},
+                                {center:24+(mastForm.headY-1)*.19, span:2.9, role:2},
+                                {center:33.45, span:3.45, role:3},
+                                {center:35.15, span:3.68, role:3},
+                                {center:36.85, span:3.92, role:3}
                             ]
-                            delegate: Item {
-                                id: seam
+                            delegate: Rectangle {
                                 required property var modelData
                                 objectName: "mediaDeckWifiMastSeamLight"
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                y: modelData.center - height/2
-                                width: modelData.span + .6
-                                height: 2.3
-                                visible: radioSwitch.showingStateLight
-                                z: 2
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: .8
-                                    gradient: Gradient {
-                                        GradientStop { position: 0; color: Qt.alpha(radioSwitch.interactionInk,0) }
-                                        GradientStop { position: .50; color: Qt.alpha(radioSwitch.interactionInk,seam.modelData.strength*.30) }
-                                        GradientStop { position: 1; color: Qt.alpha(radioSwitch.interactionInk,0) }
-                                    }
-                                }
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: seam.modelData.span; height: .53
-                                    radius: .26
-                                    color: Qt.alpha(radioSwitch.interactionInk,seam.modelData.strength)
-                                }
+                                y: modelData.center-height/2
+                                width: modelData.span; height: .48; radius: .24
+                                color: antenna.hardwareInk(modelData.role)
+                                opacity: antenna.hardwareStrength(modelData.role)
+                                visible: opacity>0; z: 2
+                                HaloGlow { glowEnabled: parent.visible; color: parent.color; spread: .50; blur: .95; baseOpacity: .42 }
                             }
                         }
                     }
@@ -739,6 +783,14 @@ Item {
                     objectName: "mediaDeckWifiPivotHead"
                     x: 21.75; y: 52.75; width: 6.5; height: 6.5; radius: 3.25
                     color: "#CBC2CE"; border.color: "#807386"
+                    Rectangle {
+                        objectName: "mediaDeckWifiPivotInteractionRim"
+                        anchors.fill: parent; anchors.margins: .28
+                        radius: width/2; color: "transparent"
+                        border.width: .55; border.color: antenna.pivotInteractionInk
+                        opacity: antenna.hardwareStrength(3); visible: opacity>0
+                        HaloGlow { glowEnabled: parent.visible; color: parent.border.color; spread: .45; blur: 1.1; baseOpacity: .36 }
+                    }
                     Rectangle {
                         anchors.centerIn: parent
                         width: 3.2; height: .85; rotation: -15 + antenna.elbowSweep

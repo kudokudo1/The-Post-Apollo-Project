@@ -42,7 +42,11 @@ ShellRoot {
                     seat:{x:seat.x,y:seat.y},scale,opener:antenna.workOpener, workspaceArt:antenna.workspaceArt}));
             }
             console.info("ANTENNA_POINTER_STATE", JSON.stringify({locked:antenna.collarLocked,seated:antenna.antennaSeated,
-                raised:antenna.shaftRaised,sweep:antenna.elbowSweep,band:antenna.bandIndex,mouth}));
+                raised:antenna.shaftRaised,sweep:antenna.elbowSweep,band:antenna.bandIndex,mouth,
+                hoverRole:antenna.hoverHardwareRole,pressRole:antenna.pressHardwareRole,
+                collar:antenna.hardwareState(1),telescope:antenna.hardwareState(2),pivot:antenna.hardwareState(3),
+                collarInk:antenna.collarInteractionInk.toString(),telescopeInk:antenna.telescopeInteractionInk.toString(),
+                pivotInk:antenna.pivotInteractionInk.toString()}));
         }
     }
 }

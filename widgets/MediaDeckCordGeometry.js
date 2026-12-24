@@ -919,6 +919,66 @@ function layMiddleInflection(route,length,width,height) {
 }
 
 
+// Let opposing lateral exits spend slack in separate bends instead of
+// pinning both halves to one global bow. The weight is continuous in
+// orientation, scale and reach; ordinary same-side hangs and tight returns
+// retain their existing lay. This is geometric relaxation, not simulated
+// material or an endpoint/stock change.
+function relaxOpposedLay(route, aEnd, bEnd, width, height) {
+    if (!route || Array.isArray(route)) return route;
+    const {a,b,mid,c1,c2}=route;
+    const dx=b.x-a.x,dy=b.y-a.y,span=Math.hypot(dx,dy);
+    if (span<42) return route;
+    const nx=-dy/span,ny=dx/span;
+    const ea=aEnd.axis.x*nx+aEnd.axis.y*ny,eb=bEnd.axis.x*nx+bEnd.axis.y*ny;
+    const target=routeLength(route),slack=target-span;
+    const reversal=Math.max(0,Math.min(-(aEnd.axis.x*dx+aEnd.axis.y*dy)/span,
+        (bEnd.axis.x*dx+bEnd.axis.y*dy)/span));
+    const weight=(1-smoothUnit((reversal-.38)/.20))
+        *smoothUnit((Math.min(Math.abs(ea),Math.abs(eb))-.50)/.35)
+        *smoothUnit((-ea*eb-.06)/.36)*smoothUnit((span-42)/36)
+        *smoothUnit((slack-4)/10);
+    if (weight<.01) return route;
+    const shift=(p,n)=>({x:p.x+nx*n,y:p.y+ny*n});
+    const bow=(mid.x-(a.x+b.x)/2)*nx+(mid.y-(a.y+b.y)/2)*ny;
+    const shear=(c2.x-mid.x)*nx+(c2.y-mid.y)*ny;
+    const sign=Math.sign(ea);
+    const at=(depth,amount)=>Object.assign({},route,{
+        mid:shift(mid,depth),c1:shift(c1,depth-amount),c2:shift(c2,depth+amount)
+    });
+    const inside=p=>p.x>=2 && p.x<=width-2 && p.y>=2 && p.y<=height-2;
+    const basePeak=middleCurvaturePeak(route,.12,16);
+    // Find a feasible depth/turn pair with the existing length measure.
+    // Reduce the local relaxation near a screen edge rather than clipping
+    // controls or borrowing extra material. The exact throat handles stay.
+    for(const gain of [1,.72,.48,.25]) {
+        const depth=-bow;
+        let low=0,high=Math.min(span*1.5,Math.sqrt(slack*span)*2.4);
+        const build=n=>at(depth,-shear-sign*n);
+        if(routeLength(build(low))>target || routeLength(build(high))<target) continue;
+        for(let i=0;i<15;i++) {
+            const n=(low+high)/2;
+            if(routeLength(build(n))<target) low=n; else high=n;
+        }
+        const t=weight*gain, amount=(-shear-sign*(low+high)/2)*t;
+        const nominal=depth*t;
+        // A mixture of equal-length lays can be shorter. Reclaim the
+        // difference as a smooth broad bow, not an instantaneous full turn.
+        const side=Math.sign(bow) || route.slackSide || 1;
+        const blended=n=>at(nominal+side*n,amount);
+        let l=0,h=Math.abs(bow)+Math.sqrt(slack*span);
+        if(routeLength(blended(h))<target) continue;
+        for(let i=0;i<15;i++) {
+            const n=(l+h)/2;
+            if(routeLength(blended(n))<target) l=n; else h=n;
+        }
+        const candidate=blended((l+h)/2);
+        if([candidate.mid,candidate.c1,candidate.c2].every(inside)
+            && middleCurvaturePeak(candidate,.12,16)<=Math.max(.20,basePeak*1.12)) return candidate;
+    }
+    return route;
+}
+
 // Measure the shoulder through the first half of each end's cubic.
 // The plug direction itself is a physical witness; the reach of its
 // first control handle is not. A short handle at reversal concentrates
@@ -1038,7 +1098,8 @@ function sharedLay(aEnd,bEnd,tension,available,width,height,preferredSide=0, rou
     const r=drape(base,length,width,height,preferredSide);
     const spread=spreadElbow(r,length,width,height);
     const rounded=roundMiddleCrest(softenMiddleJoin(spread,length),width,height);
-    const final=layMiddleInflection(rounded,length,width,height);
+    const infused=layMiddleInflection(rounded,length,width,height);
+    const final=relaxOpposedLay(infused,aEnd,bEnd,width,height);
     return roundReturn ? (roundedReturnRoute(final,aEnd,bEnd,length,width,height,preferredSide || 1,anchoredEnd) || final) : final;
 }
 

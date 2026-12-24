@@ -45,6 +45,7 @@ ShellRoot {
         pointer.mouseMove(item,x+16,y+12,20,Qt.LeftButton,Qt.NoModifier);
         pointer.mouseRelease(item,x,y,Qt.LeftButton,Qt.NoModifier,0);
     }
+    MediaDeckPortableLayerState { id: captureProof; eligible:true; workingMode:false }
     property int phase:0
     property int ticks:0
     Timer {
@@ -56,6 +57,19 @@ ShellRoot {
             const head=cord.endpointA;
             switch(root.phase) {
             case 0:
+                captureProof.grabActive=true;
+                require(captureProof.layer==="bottom","desktop pickup remains bottom");
+                captureProof.workingMode=true;
+                require(captureProof.layer==="bottom" && !captureProof.allowsWorkDrop,"reopen cannot promote captured desktop grab");
+                captureProof.grabActive=false;
+                require(captureProof.layer==="bottom","old desktop grab releases bottom");
+                captureProof.grabActive=true;
+                require(captureProof.layer==="overlay","new open grab can rise");
+                captureProof.workingMode=false;
+                require(captureProof.layer==="overlay" && !captureProof.allowsWorkDrop,"close keeps captured layer without fit grant");
+                captureProof.workingMode=true;
+                captureProof.grabActive=false;
+                require(captureProof.layer==="bottom","reopening during old grab cannot raise it");
                 require(disc.launchRecorderReceipt(root.exact,Qt.point(1000,250)),"receipt launch");
                 root.phase++; break;
             case 1:

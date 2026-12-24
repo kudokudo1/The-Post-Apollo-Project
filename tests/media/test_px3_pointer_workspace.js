@@ -35,9 +35,13 @@ for (const scale of [.35,.66,1]) {
     const screen={},workMouth={x:734,y:412};
     const mock={workMouth,looseScreen:screen,antennaSeated:false,looseNose:{x:734,y:412+3*scale},
         pointNearMouth:p=>Math.hypot(p.x-workMouth.x,p.y-workMouth.y)<=Math.max(5,8*scale)};
-    const binding={antenna:mock,screen,workspaceGrip:{gesture:1,moved:true}};
+    const binding={antenna:mock,screen,workspaceGrip:{gesture:1,moved:true},looseLayerState:{allowsWorkDrop:true}};
     binding.dockPreview=vm.runInNewContext(preview,binding);
     assert.equal(vm.runInNewContext(nose,binding),workMouth);
+    binding.looseLayerState.allowsWorkDrop=false;
+    binding.dockPreview=vm.runInNewContext(preview,binding);
+    assert.equal(vm.runInNewContext(nose,binding),mock.looseNose,"closed grab cannot preview a mounted socket");
+    binding.looseLayerState.allowsWorkDrop=true;
     mock.antennaSeated=true; binding.dockPreview=false;
     assert.equal(vm.runInNewContext(nose,binding),workMouth);
     mock.antennaSeated=false; mock.looseNose={x:734,y:440};

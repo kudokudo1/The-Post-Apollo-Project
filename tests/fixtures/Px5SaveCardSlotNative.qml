@@ -10,6 +10,7 @@ ShellRoot {
     MediaDeckW {
         id: deck
         menuOpen:false
+        cordsVisible:false
         resizePreferencesEnabled:true
         desktopGearWorkspace:fixtureWorkspace
         selectedOutput:Quickshell.screens[0]
@@ -40,6 +41,7 @@ ShellRoot {
         sourceComponent: ApolloSongLooseSaveCard {
             id: card
             unit: ({screen:deck.screen, position:witness.cardStart})
+            workingMode:deck.mediaWorkOn(unit.screen)
             visualSocket:deck.saveCardVisualSocket
             onReturned: witness.returned=true
         }
@@ -68,6 +70,7 @@ ShellRoot {
                 const card=cardLoader.item;
                 witness.require(!card.visuallySeated && !card.storageMounted && !deck.saveCardStorageMounted
                     && deck.saveCardStorageRows.length===0,"closing host retained a card grant");
+                witness.require(card.visible && card.looseLayerState.layer==="bottom","closed card must survive and return to desktop layer");
                 pointer.mouseClick(card.cardGrip,25,30,Qt.RightButton,Qt.NoModifier,0);
                 witness.require(witness.returned,"loose card return failed");
                 console.warn("PX5_SD_SLOT_NATIVE_PASS",mouth.width,mouth.openingWidth);

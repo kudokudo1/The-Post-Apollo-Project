@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import Quickshell
+import Quickshell.Io
 import qs.components as Components
 import "widgets"
 ShellRoot {
@@ -8,7 +9,10 @@ ShellRoot {
     TestEvent { id: pointer }
     MediaDeckW {
         id: deck
-        menuOpen:true
+        menuOpen:false
+        cordsVisible:false
+        resizePreferencesEnabled:true
+        desktopGearWorkspace:fixtureWorkspace
         selectedOutput:Quickshell.screens[0]
         panelWidth:360
         panelLeftMargin:255
@@ -16,6 +20,18 @@ ShellRoot {
         splitHifiPlayers:false
         anchors.top:true; anchors.left:true
     }
+    // Real owner files, synthetic metadata, isolated runner data root only.
+    Process {
+        id:seed
+        command:["/usr/bin/python3","-B","-c",
+            "import sys,json,pathlib; p=pathlib.Path(sys.argv[1]); p.mkdir(parents=True,exist_ok=True); (p/'hi-fi-radio-favorites.json').write_text(json.dumps({'version':1,'stations':[{'id':'11111111-1111-1111-1111-111111111111','title':'Fixture Radio','artist':''}]})); (p/'hi-fi-library-favorites.json').write_text(json.dumps({'version':1,'tracks':[{'folder':'/test-only','path':'/test-only/silent.ogg','title':'Fixture Silent Track'}]})); (p/'hi-fi-docked-layout-v1.json').write_text(json.dumps({'version':1,'output':'FIXTURE-OTHER','width':2200,'height':1400,'caseHeight':400,'top':0,'x':120,'y':30,'tick':67,'locks':{'dimension':False,'position':False},'open':{'optical':True,'px6':False,'px7':False,'receiver':False,'tray':True}}))",
+            Quickshell.dataDir]
+        running:true
+        onExited: code=> { if (code===0) deck.menuOpen=true; else Qt.exit(1); }
+    }
+    // The production workspace owns exactly one card unit. Exercise the
+    // same identity gate in addition to the real pointer and deck owners.
+    QtObject { id:fixtureWorkspace; property var saveCard:cardLoader.item?.unit ?? null; property var units:[] }
     property var cardStart: null
     property bool returned:false
     property real oldMouthX:0
@@ -25,6 +41,7 @@ ShellRoot {
         sourceComponent: ApolloSongLooseSaveCard {
             id: card
             unit: ({screen:deck.screen, position:witness.cardStart})
+            workingMode:deck.mediaWorkOn(unit.screen)
             visualSocket:deck.saveCardVisualSocket
             onReturned: witness.returned=true
         }
@@ -42,12 +59,23 @@ ShellRoot {
     property int phase:0
     property int ticks:0
     Timer {
+        id: timer
         interval:250; running:true; repeat:true
         onTriggered: try {
             if (++witness.ticks>65) throw Error("timeout phase "+witness.phase);
             const mouth=find(deck.contentItem,"mediaDeckPx5SaveCardMouth");
             const frame=find(deck.contentItem,"mediaDeckHousingFrame");
             const socket=deck.saveCardVisualSocket;
+            if (witness.phase===6) {
+                const card=cardLoader.item;
+                witness.require(!card.visuallySeated && !card.storageMounted && !deck.saveCardStorageMounted
+                    && deck.saveCardStorageRows.length===0,"closing host retained a card grant");
+                witness.require(card.visible && card.looseLayerState.layer==="bottom","closed card must survive and return to desktop layer");
+                pointer.mouseClick(card.cardGrip,25,30,Qt.RightButton,Qt.NoModifier,0);
+                witness.require(witness.returned,"loose card return failed");
+                console.warn("PX5_SD_SLOT_NATIVE_PASS",mouth.width,mouth.openingWidth);
+                timer.running=false; Qt.quit(); return;
+            }
             if (!mouth || !frame || !socket.visible || !socket.point) return;
             switch(witness.phase) {
             case 0:
@@ -56,7 +84,7 @@ ShellRoot {
                 witness.require(mouth.x>=frame.x+deck.housingCornerCut && mouth.x+mouth.width<frame.x+frame.width/2,"slot not inside top left");
                 witness.require(mouth.y<frame.y && mouth.y+mouth.height<=frame.y+5,"slot collides with title");
                 witness.require(Qt.colorEqual(mouth.inlayInk,Components.Colors.blue),"storage inlay not blue");
-                witness.require(!mouth.insertEnabled && !mouth.ejectEnabled && !mouth.actionReceipt,"visual slot has real media operation");
+                witness.require(!deck.saveCardStorageMounted && deck.saveCardStorageRows.length===0,"unseated card exposes storage");
                 witness.require(socket.point.y>=25,"fixture needs visible card edge");
                 witness.cardStart=Qt.point(socket.point.x-30,Math.max(0,socket.point.y-96));
                 witness.phase=1; return;
@@ -74,6 +102,16 @@ ShellRoot {
                 const card=cardLoader.item;
                 witness.require(card.visuallySeated && card.cardGrip.height===16,"not seated/clipped after real drag");
                 witness.require(Math.abs(card.cardPosition.x+30-socket.point.x)<.1 && Math.abs(card.cardPosition.y+16-socket.point.y)<.1,"visual fit lost mount datum");
+                if (!deck.saveCardStorageRows.some(row=>row.title==="Fixture Radio") || !deck.saveCardStorageRows.some(row=>row.title==="Fixture Silent Track")) return;
+                witness.require(card.storageMounted && deck.saveCardStorageMounted && deck.saveCardStorageRows.some(row=>row.title==="Saved position" && row.detail==="120, 30"),"confirmed storage owner records missing");
+                witness.require(!JSON.stringify(deck.saveCardStorageRows).includes("/test-only"),"raw library path leaked");
+                witness.require(!deck.releaseSaveCardStorage({}) && !deck.openSaveCardStorageView({}),"wrong card revoked or reopened view");
+                const close=find(deck.contentItem,"mediaDeckPx5StorageClose");
+                witness.require(close?.visible,"storage screen did not open");
+                pointer.mouseClick(close,close.width/2,close.height/2,Qt.LeftButton,Qt.NoModifier,0);
+                witness.require(!deck.saveCardStorageViewOpen && deck.saveCardStorageMounted,"close view should retain grant");
+                pointer.mouseClick(card.cardGrip,25,8,Qt.LeftButton,Qt.NoModifier,0);
+                witness.require(deck.saveCardStorageViewOpen,"seated card left click failed to reopen inventory");
                 witness.oldMouthX=socket.point.x;
                 deck.panelLeftMargin+=15;
                 witness.phase=3; return;
@@ -87,13 +125,19 @@ ShellRoot {
             }
             case 4: {
                 const card=cardLoader.item;
-                witness.require(!card.visuallySeated && card.cardGrip.height===76,"right-click failed to visually eject");
-                pointer.mouseClick(card.cardGrip,25,30,Qt.RightButton,Qt.NoModifier,0);
-                witness.require(witness.returned,"loose card return failed");
-                console.warn("PX5_SD_SLOT_NATIVE_PASS",mouth.width,mouth.openingWidth,socket.point);
-                Qt.quit();
-                return;
+                witness.require(!card.visuallySeated && card.cardGrip.height===76,"right-click failed to eject");
+                witness.require(!card.storageMounted && !deck.saveCardStorageMounted && !deck.saveCardStorageViewOpen && deck.saveCardStorageRows.length===0,"ejected card retained data view");
+                // Reinsert and verify a disappearing host independently
+                // revokes access (the actual pointer insertion/eject was
+                // already witnessed above).
+                card.keepOnOutput(socket.point.x-30,socket.point.y-76,true);
+                witness.require(card.tryVisualSeat() && deck.saveCardStorageMounted,"reinsert failed");
+                witness.phase=5; return;
             }
+            case 5:
+                witness.require(deck.saveCardStorageMounted,"reinsert did not persist exact grant");
+                deck.menuOpen=false;
+                witness.phase=6; return;
             }
         } catch(e) { console.error("PX5_SD_SLOT_NATIVE_FAIL",e); Qt.exit(1); }
     }

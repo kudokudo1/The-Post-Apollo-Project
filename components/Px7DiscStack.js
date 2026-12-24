@@ -36,7 +36,7 @@ function domeRecordBlock(disc, voiceClaim) {
     if (!disc) return "DOME / NO DISC SEATED";
     if (disc.kind === "voice-o-graph")
         return voiceClaim?.disc === disc ? "" : "VOICE-O-GRAPH / BLANK NOT READY";
-    if (disc.kind === "voice-o-graph-opus" || disc.kind === "take")
+    if (disc.kind === "voice-o-graph-opus" || disc.kind === "px7-ogg-vorbis" || disc.kind === "take")
         return "DOME / DISC ALREADY RECORDED";
     if (exampleFor(disc.kind)) return "EXAMPLE DISC / NO RECORDING";
     return "DOME / TOP DISC IS NOT WRITABLE";
@@ -58,7 +58,7 @@ function cycleExact(stack, delta, from, to) {
 const glassExamples=Object.freeze([
     Object.freeze({kind:"px7-flac-example",art:"px7-flac-example-blank.svg",caption:"BLANK FLAC / SACD-STYLE"}),
     Object.freeze({kind:"px7-mp3-example",art:"px7-mp3-example-blank.svg",caption:"BLANK GOLD MP3 CD-R"}),
-    Object.freeze({kind:"px7-ogg-example",art:"px7-ogg-example-blank.svg",caption:"BLANK OGG-STYLE CD-R"})
+    Object.freeze({kind:"px7-ogg-example",art:"px7-ogg-example-blank.svg",caption:"BLANK OGG VORBIS CD-R"})
 ]);
 function exampleFor(kind) {
     return glassExamples.find(row=>row.kind===kind) ?? null;

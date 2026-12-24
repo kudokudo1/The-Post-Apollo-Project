@@ -15,14 +15,14 @@ MediaDeckApolloSongCord {
     property var acceptsTarget: null
     function accepted(head, socket) { return !acceptsTarget || acceptsTarget(head, socket); }
     property var lastAudioBank: null
-    readonly property string acceptedAudioPath: channelMode === "stereo"
+    readonly property string acceptedAudioPath: (effectiveChannelMode === "stereo" || effectiveChannelMode === "mono")
         && endpointA?.hasClaim && endpointB?.hasClaim && !endpointA.pulled && !endpointB.pulled
-        ? JSON.stringify([endpointA.socketKey,endpointB.socketKey]) : ""
+        ? JSON.stringify([endpointA.socketKey,endpointB.socketKey,effectiveChannelMode]) : ""
     function publishAudioPath() {
         if (lastAudioBank !== registry) lastAudioBank?.publishAudioCable?.(cordId,analog,"","");
         lastAudioBank = registry;
         const pair = acceptedAudioPath ? JSON.parse(acceptedAudioPath) : ["",""];
-        registry?.publishAudioCable?.(cordId,analog,pair[0],pair[1]);
+        registry?.publishAudioCable?.(cordId,analog,pair[0],pair[1],pair[2]);
     }
     onAcceptedAudioPathChanged: publishAudioPath()
     onRegistryChanged: publishAudioPath()

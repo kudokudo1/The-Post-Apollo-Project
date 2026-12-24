@@ -24,7 +24,7 @@ Item {
     // An ejected or resumed antenna keeps its output and input even if
     // the mounted socket workspace tucks, moves, or leaves that output.
     readonly property bool desktopMastWork: desktopReleased && !antennaSeated && !desktopParked
-        && !!looseScreen && desktopGear?.workOn(looseScreen) === true
+        && !!looseScreen
         && (!socketWorkspaceReady || looseScreen !== workScreen)
     readonly property bool workspaceInputReady: desktopParked || desktopMastWork || controlsReady
     readonly property var parkedOutput: desktopRow
@@ -232,12 +232,19 @@ Item {
         focusable: false
         // Hi-Fi itself is Overlay. Top would put this live grip beneath
         // the deck's input pocket, whose local mast handler is disabled.
-        WlrLayershell.layer: antenna.desktopParked ? WlrLayer.Bottom : WlrLayer.Overlay
+        property QtObject looseLayerState: MediaDeckPortableLayerState {
+            eligible: !antenna.antennaSeated && (antenna.desktopParked || antenna.desktopReleased && !!antenna.looseScreen)
+            workingMode: antenna.desktopGear ? antenna.desktopGear.workOn(workspace.screen) === true : antenna.controlsReady
+            grabActive: workspaceGrip.gesture === 1
+            raiseOnAcquire: !antenna.desktopParked
+            fallbackTier: antenna.desktopParked ? "bottom" : "overlay"
+        }
+        WlrLayershell.layer: looseLayerState.layer === "bottom" ? WlrLayer.Bottom : WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         // Paint the magnet's destination while an eligible drop is held.
         // Keep looseNose raw so pointer eligibility does not stick to the mount.
         readonly property bool dockPreview: workspaceGrip.gesture === 1 && workspaceGrip.moved
-            && antenna.looseScreen === screen && antenna.pointNearMouth(antenna.looseNose)
+            && looseLayerState.allowsWorkDrop && antenna.looseScreen === screen && antenna.pointNearMouth(antenna.looseNose)
         readonly property point nose: antenna.antennaSeated || dockPreview || antenna.looseScreen !== screen
             ? (antenna.workMouth ?? Qt.point(-100,-100)) : (antenna.looseNose ?? antenna.workMouth)
         readonly property real artScale: antenna.desktopParked || antenna.desktopMastWork ? .84 : pocket.scale
@@ -395,8 +402,8 @@ Item {
                 if (gesture===1 && moved && antenna.desktopParked && antenna.looseNose)
                     antenna.desktopGear?.dropAntenna(workspace.screen,
                         {x:antenna.looseNose.x,y:antenna.looseNose.y,angle:antenna.elbowSweep},
-                        Qt.point(mouse.x,mouse.y));
-                else if (gesture===1 && moved && antenna.pointNearMouth(antenna.looseNose))
+                        Qt.point(mouse.x,mouse.y),workspace.looseLayerState.allowsWorkDrop);
+                else if (gesture===1 && moved && workspace.looseLayerState.allowsWorkDrop && antenna.pointNearMouth(antenna.looseNose))
                     radioSwitch.seatAt(radioSwitch.mouth);
                 if (gesture===3 && moved && antenna.tuningAllowed)
                     antenna.tuningRequested(antenna.preferredBand,antenna.elbowSweep);

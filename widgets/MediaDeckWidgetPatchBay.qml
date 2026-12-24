@@ -11,6 +11,16 @@ PanelWindow {
     property bool desktopParked: false
     property var desktopPark: null
     property var desktopDrop: null
+    property bool workspaceManaged: false
+    property bool workspaceWorking: false
+    property QtObject looseLayerState: MediaDeckPortableLayerState {
+        eligible: bay.workspaceManaged && bay.detachedHardware && !microphone.hasForeignSeat
+            && !localSpeaker.hasForeignSeat && !separateSpeakerHead.hasForeignSeat
+        workingMode: bay.workspaceWorking
+        grabActive: bay.workspaceManaged && !!bay.capturedHead
+        raiseOnAcquire: !bay.desktopParked
+        fallbackTier: bay.desktopParked ? "bottom" : "overlay"
+    }
     property real detachedAngle: 0
     property bool detachedMicrophone: false
     property bool detachedSpeaker: false
@@ -141,7 +151,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     focusable: false
-    WlrLayershell.layer: desktopParked ? WlrLayer.Bottom : WlrLayer.Overlay
+    WlrLayershell.layer: looseLayerState.layer === "bottom" ? WlrLayer.Bottom : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {
         HeadInputRegion { head: microphone }
@@ -400,13 +410,16 @@ PanelWindow {
             });
             const returning = bay.shown && homeRow && !(bay.registry?.reservedBy(homeRow.id) || "")
                 && Math.hypot(pulledSeat.x - homeRow.point.x, pulledSeat.y - homeRow.point.y) <= 13;
-            const candidate = bay.registry?.grabCandidate(plugId, state.contact, 13, fitKind,
-                Math.hypot(delta.x, delta.y) > 11 && !returning) ?? null;
+            const canAttach = !bay.workspaceManaged || bay.looseLayerState.allowsNewConnection;
+            const candidate = canAttach ? bay.registry?.grabCandidate(plugId, state.contact, 13, fitKind,
+                Math.hypot(delta.x, delta.y) > 11 && !returning) ?? null : null;
             lifecycle.aim({point: pulledSeat, rigidTip: pulledSeat, depth: neckDepth,
                 angle: lifecycle.context.angle, candidate, seatedAngle: candidate?.angle,
                 seatTip: candidate ? contact(candidate) : null});
         }
         onPullEnded: (position,dropped) => {
+            const workAllowed = !bay.workspaceManaged || bay.looseLayerState.allowsWorkDrop;
+            const canAttach = !bay.workspaceManaged || bay.looseLayerState.allowsNewConnection;
             const release = lifecycle.finishOnOutput(plugId,bay.paintScreen,dropped,position);
             if (bay.capturedHead === head) bay.capturedHead = null;
             if (!release) return;
@@ -415,7 +428,7 @@ PanelWindow {
                 && Math.hypot(pulledSeat.x - homeRow.point.x,pulledSeat.y - homeRow.point.y) <= 13;
             const fitted = lifecycle.settle(release, {
                 commit(candidate) {
-                    const ok = !!(candidate && bay.registry?.attach(plugId,candidate.id,fitKind));
+                    const ok = !!(canAttach && candidate && bay.registry?.attach(plugId,candidate.id,fitKind));
                     if (!ok) bay.registry?.detach(plugId);
                     return ok;
                 },
@@ -423,7 +436,7 @@ PanelWindow {
             });
             parked = !fitted && !back && !!lifecycle.parkedPose;
             if (bay.desktopParked && parked && release.insideOutput)
-                bay.desktopDrop?.([{x:release.tip.x,y:release.tip.y,angle:release.angle}],position);
+                bay.desktopDrop?.([{x:release.tip.x,y:release.tip.y,angle:release.angle}],position,workAllowed);
         }
 
         Item {

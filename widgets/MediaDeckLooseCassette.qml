@@ -11,7 +11,6 @@ PanelWindow {
     property var token: null
     property var desktopResumeHold:null
     property var resumedOutputProof:null
-    onTokenChanged: if (token) raisedForWork=workingMode
     property bool desktopSaveEnabled: false
     property bool desktopSaveHeld: false
     readonly property bool desktopSaveIdle: !!token && !transferring && !mountedProjection
@@ -98,12 +97,17 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     property bool portableOrderPulse: false
     property bool workingMode:true
-    property bool raisedForWork:true
-    onWorkingModeChanged: if (!workingMode) raisedForWork=false
+    readonly property bool raisedForWork: looseLayerState.raisedForWork
+    property QtObject looseLayerState: MediaDeckPortableLayerState {
+        eligible: !!window.token
+        workingMode: window.workingMode
+        grabActive: window.portableGrabActive
+        orderPulse: window.portableOrderPulse
+    }
     readonly property bool portableGrabActive: grip.pressed || mountedPointer.pressed || transferring
     readonly property bool portableOrderEligible: visible && !!token && !mountedProjection && !receiving
         && workingMode && raisedForWork
-    readonly property string portableLayer: PortableWork.layer(!!token,portableGrabActive,workingMode,raisedForWork,portableOrderPulse)
+    readonly property string portableLayer: looseLayerState.layer
     WlrLayershell.layer: portableLayer==="top" ? WlrLayer.Top
         : portableLayer==="overlay" ? WlrLayer.Overlay : WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -350,7 +354,6 @@ PanelWindow {
             property point down
             property bool dragged: false
             onPressed: mouse => {
-                if (window.workingMode) window.raisedForWork=true;
                 cassetteDepart.stop();
                 window.offset = Qt.point(mouse.x,mouse.y);
                 down = mapToItem(window.contentItem,mouse.x,mouse.y);

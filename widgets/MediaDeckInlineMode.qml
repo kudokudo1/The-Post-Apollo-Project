@@ -16,15 +16,40 @@ Item {
     property string leadingLabel: "ST"
     property string trailingLabel: "MONO"
     property string switchLabel: "Cord mono"
+    property string lockedReason: ""
+    property bool chooseByPosition: false
+    property bool adapterManaged: false
+    property bool adapterInstalled: true
+    property bool adapterHolding: false
+    property bool adapterChangeAllowed: false
+    property var fixedMount: null
+    signal adapterRequested()
     property rect occluder: Qt.rect(0, 0, 0, 0)
     property var heads: []
     property size outputSize: Qt.size(0, 0)
     signal switchRequested(string mode)
+    readonly property real labelBoundary: 16
     readonly property bool trailingSelected: channelMode === trailingMode
-    readonly property var mount: exposed
-        ? Cord.inlineBerthMount(route,outputSize.width,outputSize.height,heads,occluder) : null
+    // A labelled direction selector is a two-position control, not a toggle
+    // that unexpectedly reverses when the already selected label is clicked.
+    function requestPosition(x) {
+        if (!canPick) return;
+        if (adapterManaged && adapterHolding) { if (adapterChangeAllowed) adapterRequested(); return; }
+        if (!adapterInstalled || !interactive) return;
+        const next = chooseByPosition
+            ? (x < labelBoundary ? leadingMode : trailingMode)
+            : (trailingSelected ? leadingMode : trailingMode);
+        if (next !== channelMode) switchRequested(next);
+    }
+    function requestOther() {
+        if (adapterManaged && adapterHolding && adapterChangeAllowed) adapterRequested();
+        else if (canPick && adapterInstalled && interactive && !adapterHolding) switchRequested(trailingSelected ? leadingMode : trailingMode);
+    }
+    readonly property var mount: fixedMount ?? (exposed
+        ? Cord.inlineBerthMount(route,outputSize.width,outputSize.height,heads,occluder) : null)
     readonly property var box: Cord.inlineBox(mount)
-    readonly property bool canPick: visible && interactive && !dragging
+    readonly property bool canPick: visible && !dragging && (adapterManaged && adapterHolding
+        ? adapterChangeAllowed : (adapterInstalled && interactive || adapterChangeAllowed))
     visible: !!mount
     x: (mount?.x ?? 0) - width / 2
     y: (mount?.y ?? 0) - height / 2
@@ -41,8 +66,9 @@ Item {
         }
         objectName: "mediaDeckInlineModeBarrel"
         radius: 4
-        color: "#30153e"
-        border.color: switchHit.pressed ? Colors.magenta : switchHit.containsMouse ? Colors.orange : "#79637f"
+        color: control.adapterInstalled ? "#30153e" : "#16051f"
+        border.color: switchHit.pressed ? Colors.magenta : switchHit.containsMouse ? Colors.orange
+            : control.interactive ? "#79637f" : "#514358"
         // Same molded shell palette as hifi-underbody-jack.svg and the
         // same fine material grain as MediaDeckJackBarrel.
         gradient: Gradient {
@@ -55,6 +81,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             anchors.margins: 2
+            visible: control.adapterInstalled
             radius: 2
             color: "#16051f"
             border.color: "#493653"
@@ -77,6 +104,7 @@ Item {
         }
         PlasticGrain {
             objectName: "mediaDeckInlineModePlugGrain"
+            visible: control.adapterInstalled
             anchors.fill: parent
             strength: .11
             density: .075
@@ -85,6 +113,7 @@ Item {
         }
         Engraving {
             objectName: "mediaDeckInlineStereoEtch"
+            visible: control.adapterInstalled
             x: 2
             width: 14
             mark: control.leadingLabel
@@ -92,10 +121,19 @@ Item {
         }
         Engraving {
             objectName: "mediaDeckInlineMonoEtch"
-            x: 16
+            visible: control.adapterInstalled
+            x: control.labelBoundary
             width: parent.width - x - 2
             mark: control.trailingLabel
             selected: control.trailingSelected
+        }
+        Rectangle {
+            objectName: "mediaDeckInlineEmptyAdapterBerth"
+            visible: !control.adapterInstalled
+            anchors.fill: parent; anchors.margins: 2
+            color: "#16051f"; radius: 2
+            border.color: control.adapterChangeAllowed ? Colors.cyan : "#514358"
+            Text { anchors.centerIn: parent; text: "FIT"; color: "#b6a0be"; font.pixelSize: 8 }
         }
         MouseArea {
             id: switchHit
@@ -103,13 +141,20 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             enabled: control.canPick
-            acceptedButtons: Qt.LeftButton
+            acceptedButtons: Qt.LeftButton | (control.adapterManaged ? Qt.MiddleButton : Qt.NoButton)
             cursorShape: Qt.PointingHandCursor
-            onClicked: control.switchRequested(control.trailingSelected ? control.leadingMode : control.trailingMode)
+            onClicked: mouse => {
+                if (mouse.button===Qt.MiddleButton) {
+                    if (control.adapterManaged && control.adapterChangeAllowed) control.adapterRequested();
+                } else control.requestPosition(mouse.x);
+            }
             Accessible.role: Accessible.CheckBox
             Accessible.name: control.switchLabel
             Accessible.checked: control.trailingSelected
-            Accessible.onPressAction: if (enabled) control.switchRequested(control.trailingSelected ? control.leadingMode : control.trailingMode)
+            Accessible.description: control.adapterManaged && control.adapterChangeAllowed
+                ? (control.adapterHolding ? "Click to fit carried adapter" : "Middle-click to remove adapter")
+                : control.interactive ? "" : control.lockedReason
+            Accessible.onPressAction: control.requestOther()
         }
     }
 

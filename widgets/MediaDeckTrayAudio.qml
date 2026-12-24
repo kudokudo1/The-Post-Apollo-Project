@@ -10,6 +10,7 @@ Item {
     visible: false
     required property var source
     required property bool presented
+    property bool unsupportedMono: false
     property bool choosing: false
     property var admittedOutputs: []
     readonly property var systemPlaybackEndpoints: choosing
@@ -29,7 +30,7 @@ Item {
     readonly property bool active: route.running && ready && attempt === request
     readonly property string request: eligibleSource && eligibleSource === armedSource && outputSerial
         ? JSON.stringify([eligibleSource,outputSerial]) : ""
-    readonly property string status: active ? outputName : failure || (eligibleSource
+    readonly property string status: unsupportedMono ? "MONO UNAVAILABLE" : active ? outputName : failure || (eligibleSource
         ? outputSerial ? "CONNECTING" : "CHOOSE TRAY OUTPUT" : "NO TRAY AUDIO ROUTE")
     readonly property string helper: Quickshell.shellPath("scripts/audio/tray_audio_route.py")
 

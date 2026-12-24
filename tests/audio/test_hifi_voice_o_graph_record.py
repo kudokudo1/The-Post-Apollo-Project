@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 from unittest.mock import patch
+from types import SimpleNamespace
 from urllib.parse import unquote, urlsplit
 import wave
 
@@ -21,7 +22,7 @@ sys.path.insert(0, str(ROOT / "scripts/audio"))
 import hifi_record_take as take
 
 
-def test(encoder, intent=b"stop\n", *, mode="opus", fault=None):
+def test(encoder, intent=b"stop\n", *, mode="opus", fault=None, channel_mode=None):
     real_popen = subprocess.Popen
     timeline = []
     verified = []
@@ -41,7 +42,14 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None):
             return real_popen([sys.executable, "-c",
                                "import os,time\nwhile True: os.write(1,b'\\x00\\x20\\x00\\x10'*960);time.sleep(.02)"],
                               **kwargs)
-        if argv[0] == encoder and "libopus" in argv:
+        if argv[0] == encoder and ("libopus" in argv or "libvorbis" in argv):
+            if channel_mode is not None:
+                # Witness the real private PCM staging input, before lossy coding.
+                with wave.open(str(argv[argv.index("-i") + 1]), "rb") as raw:
+                    assert (raw.getnchannels(), raw.getsampwidth(), raw.getframerate()) == (2, 2, 48000)
+                    expected = (6144, 6144) if channel_mode == "mono" else (8192, 4096)
+                    pcm = raw.readframes(min(200, raw.getnframes()))
+                    assert pcm and all(pair == expected for pair in struct.iter_unpack("<hh", pcm))
             launched_encoder.set()
             if fault == "encoder-failed":
                 return real_popen(["/usr/bin/false"], **kwargs)
@@ -70,11 +78,14 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None):
         try:
             with os.fdopen(rfd) as control, contextlib.redirect_stdout(output), (
                 patch.object(sys, "stdin", control)
-            ), patch.object(sys, "argv", ["test", "--serial", "11", "--directory", str(folder)]
+            ), patch.object(sys, "argv", ["test", "--directory", str(folder)]
+                            + (["--record-patch", "fixture-port", "0123456789abcdef0123456789abcdef", "--channel-mode", channel_mode] if channel_mode else ["--serial", "11"])
                             + (["--format", mode] if mode else [])), (
                 patch.object(take, "OPUS_ENCODER", "/nonexistent/ffmpeg" if fault == "missing-encoder" else encoder)
             ), patch.object(take, "nodes", return_value=[]), (
                 patch.object(take, "exact_playback", return_value=7)
+            ), patch.object(take, "resolve_output", return_value=SimpleNamespace(serial="11",node_id=7)), (
+                patch.object(take, "record_link", side_effect=linked)
             ), patch.object(take, "linked", side_effect=linked), (
                 patch.object(subprocess, "Popen", side_effect=popen)
             ), patch.object(take, "emit", side_effect=witnessed_emit):
@@ -91,7 +102,7 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None):
         event = [json.loads(row) for row in output.getvalue().splitlines()][-1]
         if fault == "missing-encoder":
             assert not timeline and not folder.exists()
-            assert event["reason"] == "OPUS ENCODER NOT AVAILABLE"
+            assert event["reason"] == ("VORBIS" if mode == "vorbis" else "OPUS") + " ENCODER NOT AVAILABLE"
             return code, event["state"]
         assert timeline.count("/usr/bin/pw-cat") == 1
         assert not list(folder.glob(".take-*")), "Temporary files leaked"
@@ -116,6 +127,20 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None):
             assert abs(len(decoded) / (48000 * 4) - event["seconds"]) < .10
             assert max(abs(s[0]) for s in struct.iter_unpack("<h", decoded)) > 100
             assert take.recent_takes(folder) == ([], {})
+        elif mode == "vorbis":
+            assert file.suffix == ".ogg" and event["codec"] == "vorbis" and event["format"] == "ogg"
+            assert event["path"] == str(file) and event["identity"] == take.take_identity(file.stat())
+            assert len(verified) >= 2 and take.recent_takes(folder) == ([], {})
+            probe = json.loads(subprocess.check_output(["/usr/bin/ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(file)]))
+            [audio] = probe["streams"]
+            assert (probe["format"]["format_name"],audio["codec_name"],audio["sample_rate"],audio["channels"]) == ("ogg","vorbis","48000",2)
+            assert abs(float(probe["format"]["duration"])-event["seconds"]) < .15
+            lease = str(ROOT / "scripts/audio/hifi_voice_replay_lease.py")
+            command = [sys.executable,"-B",lease,str(folder),str(file),event["identity"]]
+            assert subprocess.run(command,input=b"",capture_output=True).returncode == 1 # not Opus
+            reply=subprocess.run(command+["vorbis"],input=b"",capture_output=True,check=True)
+            assert json.loads(reply.stdout)["kind"]=="px7-ogg-vorbis"
+            assert subprocess.run(command[:-1]+["0:0:0:0:0","vorbis"],input=b"",capture_output=True).returncode == 1
         else:
             assert encoder not in timeline and "format" not in event
             with wave.open(str(file), "rb") as raw:

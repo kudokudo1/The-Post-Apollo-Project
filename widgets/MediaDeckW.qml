@@ -21,6 +21,7 @@ import "../services/media"
 import "../components/MediaCassetteDeckState.js" as CassetteState
 import "../components/MediaCassettePhysical.js" as PhysicalCassette
 import "../components/Px7VoiceOGraph.js" as Px7Voice
+import "../components/Px7Ogg.js" as Px7Ogg
 import "../components/Px7DiscStack.js" as Px7DiscStack
 import "../components/Px7DomeTrackball.js" as DomeTrackball
 import "MediaDeckPx7OrbGeometry.js" as Px7Orb
@@ -63,7 +64,7 @@ PanelWindow {
     property var desktopMixerOwner: null
     function mediaWorkOn(output) {
         return PortableWork.workOn(output,desktopGearWorkOn(output),desktopMixerOwner,
-            cordsVisible,screen,desktopGearWorkspace?.units ?? []);
+            cordsVisible,screen,desktopGearWorkspace?.units ?? [],shelfMediaPortOwner);
     }
     function desktopGearWorkOn(output) {
         if (!output?.name) return false;
@@ -343,6 +344,7 @@ PanelWindow {
     MediaDeckTrayAudio {
         id: trayAudio
         source: patchSockets.audioSourceFor("tray:audio-in")
+        unsupportedMono: patchSockets.unsupportedMonoFor("tray:audio-in")
         presented: deck.menuOpen && deck.contextTrayOutside && contextTrayMotion.ready && !deck.contextTrayDetached
     }
     function px6SocketLevel(role) { return px6ChannelSurface?.socketLevel(role) ?? "idle"; }
@@ -2400,11 +2402,14 @@ PanelWindow {
         seatedVoiceOGraphBlank: deck.px7VoiceRecordClaim
         onVoiceOGraphRecorded: (blank, receipt) => deck.finishPx7VoiceRecording(blank,receipt)
         onCapturedVoiceOGraphBlankChanged: if (!capturedVoiceOGraphBlank) deck.commitPx7VoiceRecording()
+        seatedOggBlank: deck.px7OggRecordClaim
+        onOggRecorded: (blank,receipt)=>deck.finishPx7OggRecording(blank,receipt)
+        onCapturedOggBlankChanged: if (!capturedOggBlank) deck.commitPx7OggRecording()
         objectName: "mediaDeckTakeCapture"
         microphoneEnabled: deck.recorderMicEnabled
         specialMediaConflict: deck.px7SpecialMediaConflict
         seatedMiniDiscBlank: !deck.px7DomeOwnsTop && px7MiniDisc.ready ? px7MiniDisc.blank : null
-        exampleDiscSeated: !!Px7DiscStack.exampleFor(deck.px7TopSeat?.kind)
+        exampleDiscSeated: !!Px7DiscStack.exampleFor(deck.px7TopSeat?.kind) || deck.px7OggDiscMode
         onMiniDiscRecorded: (blank,receipt) => deck.px7MiniDiscPendingFill={blank,receipt}
         onCapturedMiniDiscBlankChanged: if (!capturedMiniDiscBlank) deck.commitPx7MiniDiscRecording()
         panelOpen: (deck.menuOpen || deck.px7Detached) && deck.rightSidePanelOpen
@@ -2417,7 +2422,7 @@ PanelWindow {
         recordSource: ["mic", "hi-fi", "px6"][deck.recorderInputPosition]
         patchTicket: {
             const source = patchSockets.audioSourceFor("px7:patch-1");
-            return source?.epoch ? JSON.stringify([source.wire,source.port,source.epoch]) : "";
+            return source?.epoch ? JSON.stringify([source.wire,source.port,source.epoch,source.mode]) : "";
         }
         sourceSerial: {
             if (deck.transportMode === "mpris") {
@@ -5548,7 +5553,8 @@ PanelWindow {
     readonly property bool px7DomeRecordMode: recorderTakeBrowserOpen && !px7TapeRackView
     readonly property bool px7DomeOwnsTop: Px7DiscStack.domeTopOwnsRecord(px7DomeRecordMode,
         px7VoiceDiscMode,px7MiniDisc)
-    readonly property bool px7SpecialMediaConflict: px7VoiceDiscMode && px7MiniDisc.hasCart && !px7DomeOwnsTop
+    readonly property bool px7SpecialMediaConflict: (px7VoiceDiscMode && !px7DomeOwnsTop || px7OggDiscMode)
+        && px7MiniDisc.hasCart
     property var px7MiniDiscPendingFill: null
     function commitPx7MiniDiscRecording() {
         const pending=px7MiniDiscPendingFill;
@@ -5591,6 +5597,33 @@ PanelWindow {
         return true;
     }
 
+    property var px7OggRecordedDisc: null
+    readonly property var px7OggSeatedBlank: Px7Ogg.blank(px7TopSeat)
+    readonly property bool px7OggDiscMode: !!px7OggSeatedBlank || !!px7OggRecordedDisc && px7TopSeat===px7OggRecordedDisc
+    readonly property var px7OggRecordClaim: (menuOpen || px7Detached) && recorderControlsReady && rightSidePanelOpen
+        && !px7OggRecordedDisc && !px7SpecialMediaConflict && !px7TopLanding && !px7TopHover
+        && !px7TopMenu?.closeStackPending && !px7TopMenu?.tapeRackTurning
+        && px7OggSeatedBlank && Math.abs(px7TopSeat.diameter-(rightSidePanel.item?.recorderDiscWellDiameter ?? 0))<.6
+        ? px7OggSeatedBlank : null
+    property var px7OggPendingFill: null
+    function finishPx7OggRecording(blank,proof) {
+        const exact=px7OggRecordClaim;
+        if (!exact || exact!==blank || exact.disc!==px7TopSeat || px7OggRecordedDisc) return false;
+        const filled=Px7Ogg.fill(exact,blank,proof,Qt.resolvedUrl("../assets/media/ogg-apollo-disc.svg"));
+        if (!filled) return false;
+        px7OggPendingFill={exact,filled};
+        return true;
+    }
+    function commitPx7OggRecording() {
+        const pending=px7OggPendingFill;
+        px7OggPendingFill=null;
+        if (!pending || pending.exact!==px7OggRecordClaim || pending.exact.disc!==px7TopSeat || px7OggRecordedDisc) return false;
+        const stack=Px7DiscStack.replaceTopExact(px7SeatedDiscs,pending.exact.disc,pending.filled);
+        if (!stack) return false;
+        px7OggRecordedDisc=pending.filled;
+        px7SeatedDiscs=stack;
+        return true;
+    }
     readonly property bool px7TopEmpty: !px7TopSeat && !px7TopMenu?.visibleTopReceipt
     property var px7TopLiftSurface: null
     property var px7TopHover: null
@@ -5638,6 +5671,8 @@ PanelWindow {
         if (receipt.kind === "voice-o-graph-opus")
             return receipt === px7VoiceRecordedDisc && Px7Voice.isFilled(receipt)
                 && Math.abs(d-px7VoiceDiameter)<.6;
+        if (receipt.kind === "px7-ogg-vorbis") return receipt===px7OggRecordedDisc && Px7Ogg.isFilled(receipt);
+        if (receipt.kind === "px7-ogg-example" && px7OggRecordedDisc) return false;
         const example = Px7DiscStack.exampleFor(receipt.kind);
         if (example) return Px7DiscStack.fitsExample(receipt,menu.fullDiameter,menu.exampleArt(example));
         if (receipt.kind === "voice-o-graph" && px7VoiceRecordedDisc) return false;
@@ -5700,13 +5735,15 @@ PanelWindow {
         if (!Number.isFinite(d) || d<32 || d>full+.01 || d>width+.01) return false;
         if (disc.kind==="take") return !!Px7DiscStack.wavForTop(disc,sideRecorderCapture.savedTakes,
             sideRecorderCapture.savedTakeIdentities);
+        if (disc.kind==="px7-ogg-vorbis") return disc===px7OggRecordedDisc && Px7Ogg.isFilled(disc);
+        if (disc.kind==="px7-ogg-example" && px7OggRecordedDisc) return false;
         const example=Px7DiscStack.exampleFor(disc.kind);
         if (example) return Px7DiscStack.fitsExample(disc,full,Qt.resolvedUrl("../assets/media/"+example.art));
         return ["mini-cdr","data-cdr"].includes(disc.kind)
             && disc.identity==="stock:"+disc.kind && !disc.ref && disc.number===0;
     }
     readonly property var px7LowerEjectReceipt: px7LowerDiscIntakeReady && px7TopIdle()
-        && px7TopSeat && (["take","mini-cdr","data-cdr"].includes(px7TopSeat.kind)
+        && px7TopSeat && (["take","mini-cdr","data-cdr","px7-ogg-vorbis"].includes(px7TopSeat.kind)
             || !!Px7DiscStack.exampleFor(px7TopSeat.kind)) ? px7TopSeat : null
     function ejectPx7LowerDisc(exact) {
         if (!exact || exact!==px7LowerEjectReceipt) return false;
@@ -5748,8 +5785,10 @@ PanelWindow {
         const voice=disc?.kind==="voice-o-graph" && disc.identity==="stock:voice-o-graph"
             && !disc.ref && !px7VoiceRecordedDisc || disc?.kind==="voice-o-graph-opus"
             && disc===px7VoiceRecordedDisc && Px7Voice.isFilled(disc);
-        const pose=voice && pointer.x>=0 && pointer.y>=0 ? Qt.rect(pointer.x-o.x,pointer.y-o.y,d,d) : null;
-        if (shelfMediaPortOwner?.offerTopVoice(source,voice?disc:null,pose,released)) {
+        const ogg=disc?.kind==="px7-ogg-example" && !px7OggRecordedDisc && !!Px7Ogg.blank(disc)
+            || disc?.kind==="px7-ogg-vorbis" && disc===px7OggRecordedDisc && Px7Ogg.isFilled(disc);
+        const pose=(voice || ogg) && pointer.x>=0 && pointer.y>=0 ? Qt.rect(pointer.x-o.x,pointer.y-o.y,d,d) : null;
+        if (shelfMediaPortOwner?.offerTopVoice(source,(voice || ogg)?disc:null,pose,released)) {
             if (px7TopHover?.source===source) cancelPx7TopPreview();
             if (opticalTransferOrigin===source) resetOpticalDiscPreview();
             return;
@@ -5858,6 +5897,8 @@ PanelWindow {
         function matches(disc, kind, ref, identity) {
             if (kind==="voice-o-graph" || kind==="voice-o-graph-opus")
                 return disc?.identity===Px7Voice.stockId;
+            if (kind==="px7-ogg-example" || kind==="px7-ogg-vorbis")
+                return disc?.identity===Px7Ogg.stockId;
             return disc?.kind === kind && (kind !== "take" || (disc.ref === ref && disc.identity === identity));
         }
         function prepareDesktopResume(row,output,pointer,pose) {
@@ -8641,7 +8682,8 @@ PanelWindow {
         parent: deck.px6NativeHardware ? mixerUnderbodyOrigin : deck.contentItem
         patchId: "px6:patch-in"
         objectName: "mediaDeckPx6PatchInSocket"
-        accessibleLabel: "PX-6 PATCH IN"
+        accessibleLabel: patchSockets.unsupportedMonoFor("px6:patch-in")
+            ? "PX-6 PATCH IN / MONO UNAVAILABLE" : "PX-6 PATCH IN"
         channelIndex: 3
         levelLight: deck.px6PatchLinked ? "live" : "idle"
         GohuText {
@@ -12225,6 +12267,7 @@ PanelWindow {
                 }
                 readonly property var availableStock: [miniStock,dataStock,voiceStock].concat(exampleStock)
                     .filter(entry => (entry !== voiceStock || (voiceFits && !deck.px7VoiceRecordedDisc))
+                        && (entry !== Px7Ogg.stockId || !deck.px7OggRecordedDisc)
                         && !ejectedTakeDisc.parkedStock.includes(entry)
                         && !deck.px7SeatedDiscs.some(disc => disc.identity === entry))
                 readonly property var entries: newestFirst.filter(ref => {
@@ -12666,7 +12709,7 @@ PanelWindow {
                                 ctx.save();
                                 ctx.translate(center+offset.x,center+offset.y);
                                 if (exchange === deck.px7TopSeat) {
-                                    const playingFace = (exchange.kind === "take" || exchange.kind === "voice-o-graph-opus")
+                                    const playingFace = (["take","voice-o-graph-opus","px7-ogg-vorbis"].includes(exchange.kind))
                                         && exchange.ref === takeMenu.takePort?.playbackTake;
                                     ctx.rotate(takeMenu.seatedHandAngle + (playingFace ? takeMenu.playbackAngle : 0));
                                 }
@@ -14736,6 +14779,9 @@ PanelWindow {
                 recordPort: sideRecorderCapture
                 physicalTop: deck.px7TopSeat
                 voiceDiscMode: deck.px7VoiceDiscMode
+                oggDiscMode: deck.px7OggDiscMode
+                oggRecordClaim: deck.px7OggRecordClaim
+                oggPlaybackReceipt: deck.px7TopSeat===deck.px7OggRecordedDisc ? deck.px7OggRecordedDisc : null
                 specialMediaConflict: deck.px7SpecialMediaConflict
                 voiceRecordClaim: deck.px7VoiceRecordClaim
                 // Changing the face of the dome never changes the seated
@@ -14781,9 +14827,8 @@ PanelWindow {
         }
     }
 
-    // PX-5 storage mouth: the same molded loading rail as PX-7, turned
-    // toward the top edge and reduced to fit the existing SAVE card. The
-    // blue inlay describes storage; no storage or permission grant exists.
+    // PX-5 storage mouth and exact session-only card grant. The card
+    // reads confirmed existing owner projections, not a filesystem.
     MediaDeckCartridgeMouth {
         id: px5SaveCardMouth
         objectName: "mediaDeckPx5SaveCardMouth"
@@ -14803,17 +14848,75 @@ PanelWindow {
             && deckFrame.width >= deck.housingCornerCut + 7 + width + 70
         enabled: false
         Accessible.role: Accessible.Graphic
-        Accessible.name: "SD card slot (visual only)"
+        Accessible.name: "PX-5 SD storage slot"
+        Accessible.description: "Seating a SAVE card opens scoped read-only internal storage; ejecting revokes it."
     }
-    // This is a paint/fit datum for the single demonstrator's existing
-    // workspace. It is deliberately absent from signal and device registries.
+    // Exact card lifecycle; this capability is not a signal, generic file
+    // grant, storage-device mount, or an authority for other widgets.
     readonly property var saveCardVisualSocket: ({
         screen: deck.screen,
         visible: px5SaveCardMouth.visible,
         openingWidth: px5SaveCardMouth.openingWidth,
         point: px5SaveCardMouth.visible ? deck.outputSocketPoint(px5SaveCardMouth,
-            px5SaveCardMouth.width/2,px5SaveCardMouth.openingTop+px5SaveCardMouth.openingDepth/2) : null
+            px5SaveCardMouth.width/2,px5SaveCardMouth.openingTop+px5SaveCardMouth.openingDepth/2) : null,
+        storageOwner:deck,
+        admitStorage: card=>deck.admitSaveCardStorage(card),
+        releaseStorage: card=>deck.releaseSaveCardStorage(card),
+        openStorageView: card=>deck.openSaveCardStorageView(card)
     })
+    property var saveCardStorageLease:null
+    property bool saveCardStorageViewOpen:false
+    readonly property bool saveCardStorageMounted: !!saveCardStorageLease && saveCardVisualSocket.visible
+        && saveCardStorageLease.screen===screen && saveCardStorageLease.card?.unit===saveCardStorageLease.unit
+        && (!desktopGearWorkspace || desktopGearWorkspace.saveCard===saveCardStorageLease.unit)
+        && saveCardStorageLease.card?.visuallySeated && saveCardStorageLease.card?.visualSocketReady
+        && saveCardStorageLease.card?.visualSocket?.storageOwner===deck
+    onSaveCardStorageMountedChanged: if (!saveCardStorageMounted) {
+        saveCardStorageViewOpen=false;
+        saveCardStorageLease=null;
+    }
+    function admitSaveCardStorage(card) {
+        if (!card || saveCardStorageLease || !card.visuallySeated || !card.visualSocketReady
+                || !saveCardVisualSocket.visible || card.unit?.screen!==screen || card.screen!==screen
+                || card.visualSocket!==saveCardVisualSocket
+                || (desktopGearWorkspace && desktopGearWorkspace.saveCard!==card.unit)) return false;
+        saveCardStorageLease=Object.freeze({card,unit:card.unit,screen});
+        // Leave a current movie or text entry undisturbed. The seated card
+        // can still be clicked to explicitly open the independent view.
+        saveCardStorageViewOpen=!tinyVideo.showing && !browserControls.searchFocusEditor?.activeFocus;
+        return true;
+    }
+    function releaseSaveCardStorage(card) {
+        if (!saveCardStorageLease || saveCardStorageLease.card!==card) return false;
+        saveCardStorageViewOpen=false;
+        saveCardStorageLease=null;
+        return true;
+    }
+    function openSaveCardStorageView(card) {
+        if (!saveCardStorageMounted || saveCardStorageLease.card!==card) return false;
+        saveCardStorageViewOpen=true;
+        return true;
+    }
+    // Only existing, validated PX-5 storage owners. Titles are metadata;
+    // never expose library paths, URIs, media bytes, queues or PX-7 takes.
+    readonly property var saveCardStorageRows: {
+        if (!saveCardStorageMounted) return [];
+        const rows=[];
+        function row(title,detail,section=false) { rows.push(Object.freeze({title,detail,section})); }
+        row("RADIO FAVORITES",favoriteStoreReady ? favoriteStations.length+" saved references" : "UNAVAILABLE / NOT READ",true);
+        if (favoriteStoreReady) for (const station of favoriteStations) row(station.title,"RADIO REFERENCE");
+        row("LIBRARY FAVORITES",libraryFavoriteStore.ready ? libraryFavoriteStore.tracks.length+" saved references" : "UNAVAILABLE / NOT READ",true);
+        if (libraryFavoriteStore.ready) for (const track of libraryFavoriteStore.tracks) row(track.title,"LOCAL FILE REFERENCE");
+        row("DOCKED LAYOUT",!dockedLayout.enabled ? "OWNER NOT ENABLED" : dockedLayout.state==="ready" ? "1 SAVED COMPOSITION"
+            : dockedLayout.state==="empty" ? "NO SAVED COMPOSITION" : dockedLayout.state.toUpperCase(),true);
+        if (dockedLayout.state==="ready" && dockedLayout.saved) {
+            const layout=dockedLayout.saved;
+            row("Saved size",String(layout.tick)+" / 100");
+            row("Saved position",layout.x+", "+layout.y);
+            row("Saved open modules",Object.keys(layout.open).filter(key=>layout.open[key]).join(", ") || "NONE");
+        }
+        return Object.freeze(rows);
+    }
 
     // A latched-open key retains its physical travel. Yellow is molded
     // into the plastic; only the seam and notch emit magenta.
@@ -18152,6 +18255,47 @@ PanelWindow {
                     secondLowerReference: tapeB.bay.closedPaneReference
                     z: 12
                 }
+                Rectangle {
+                    id: saveCardReadout
+                    objectName: "mediaDeckPx5StorageView"
+                    anchors.fill: parent
+                    visible: deck.saveCardStorageMounted && deck.saveCardStorageViewOpen
+                    z: 13
+                    color: Colors.dark
+                    clip: true
+                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 6
+                        spacing: 4
+                        HiFiScreenText { width: parent.width; text: "PX-5 / INTERNAL STORAGE"; color: Colors.cyan; font.pixelSize: 13; elide: Text.ElideRight }
+                        HiFiScreenText { width: parent.width; text: "SD CARD / READ ONLY"; color: Colors.blue; font.pixelSize: 10 }
+                        ListView {
+                            objectName: "mediaDeckPx5StorageRows"
+                            width: parent.width
+                            height: Math.max(0,parent.height-64)
+                            clip: true
+                            model: visible ? deck.saveCardStorageRows : []
+                            delegate: Row {
+                                required property var modelData
+                                width: ListView.view.width; height: 18
+                                HiFiScreenText { width: parent.width*.53; text: parent.modelData.title; elide: Text.ElideRight
+                                    color: parent.modelData.section ? Colors.cyan : Colors.white; font.pixelSize: 10 }
+                                HiFiScreenText { width: parent.width*.47; text: parent.modelData.detail; elide: Text.ElideRight
+                                    color: parent.modelData.section ? Colors.blue : Colors.cyan; font.pixelSize: 9 }
+                            }
+                        }
+                        ActionButton {
+                            objectName: "mediaDeckPx5StorageClose"
+                            label: "CLOSE VIEW"
+                            width: parent.width; height: 20; labelPixelSize: 10
+                            plasticMaterial: deck.plasticMaterial
+                            interactive: deck.saveCardStorageMounted
+                            onTriggered: deck.saveCardStorageViewOpen=false
+                        }
+                    }
+                }
+
             }
 
             Item { width: 1; height: deck.sectionSpacing + deck.extraScreenGap }

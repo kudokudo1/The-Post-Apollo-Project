@@ -48,15 +48,24 @@ MediaDeckApolloSongCord {
     // This is the near cable end's direction, not a switch on a device.
     // Keep old typed-seat inference until a loose/neutral cord is flipped.
     property string explicitDirection: ""
+    inlineAdapterKind: "hdmi-direction"
+    readonly property string effectiveDirection: adapterRegistered ? inlineAdapterReceipt?.mode
+        ?? (inlineAdapterReceipt ? explicitDirection : "") : explicitDirection
+    resetInlineAdapterMode: () => hdmi.explicitDirection=""
     readonly property var aRole: socketRole(endpointA)
     readonly property var bRole: socketRole(endpointB)
     inlineSwitchEnabled: true
-    inlineMode: Direction.firstMode(explicitDirection,aRole,bRole,!!initialSocket)
+    inlineMode: Direction.firstMode(effectiveDirection,aRole,bRole,!!initialSocket)
     inlineLeadingMode: "in"
     inlineTrailingMode: "out"
     inlineLeadingLabel: "IN"
     inlineTrailingLabel: "OUT"
     inlineSwitchLabel: "HDMI near end: " + inlineMode.toUpperCase()
+    inlineSwitchChooseByPosition: true
+    inlineSwitchLockedReason: Direction.known(aRole) || Direction.known(bRole)
+        ? "Direction fixed by connected device. Disconnect fitted ends before changing direction."
+        : endpointA?.hasClaim && endpointB?.hasClaim ? "Disconnect a fitted end before changing direction."
+        : "Direction cannot change while another connector is in motion."
     inlineSwitchInteractive: !Direction.known(aRole) && !Direction.known(bRole)
         && !(endpointA?.hasClaim && endpointB?.hasClaim)
     inlineSwitchAction: mode=>{
@@ -77,7 +86,7 @@ MediaDeckApolloSongCord {
         if (!row) return false;
         const mate = head === firstId ? endpointB : head === secondId ? endpointA : null;
         const other = mate?.hasClaim ? policyRows.find(port => port.key === mate.socketKey) : null;
-        return Direction.admits(row,other,head===firstId,explicitDirection,aRole,bRole,!!initialSocket);
+        return Direction.admits(row,other,head===firstId,effectiveDirection,aRole,bRole,!!initialSocket);
     }
     paintOccluders: registry?.cordPaintOccluders ?? []
     shadowCasters: registry?.cordShadowCasters ?? []

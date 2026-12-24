@@ -12,11 +12,13 @@ from pathlib import Path
 from hifi_record_take import is_private_take, private_folder, take_identity
 
 
-def lease(directory: str, path: str, identity: str) -> int:
+def lease(directory: str, path: str, identity: str, codec: str = "opus") -> int:
+    if codec not in {"opus", "vorbis"}:
+        return 1
     folder = private_folder(Path(directory), create=False)
     target = Path(path)
     if (not target.is_absolute() or target.parent != folder
-            or target.suffix not in {".opus", ".ogg"} or any(ord(c) < 32 for c in path)
+            or target.suffix not in ({".opus", ".ogg"} if codec == "opus" else {".ogg"}) or any(ord(c) < 32 for c in path)
             or not re.fullmatch(r"[0-9]+(?::[0-9]+){4}", identity)):
         return 1
     nofollow = os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW
@@ -35,10 +37,10 @@ def lease(directory: str, path: str, identity: str) -> int:
                 "-show_entries", "stream=codec_name,codec_type", "-of", "json", f"/proc/self/fd/{fd}",
             ], pass_fds=(fd,), capture_output=True, timeout=5, check=True)
             streams = json.loads(check.stdout).get("streams")
-            if (streams != [{"codec_name": "opus", "codec_type": "audio"}]
+            if (streams != [{"codec_name": codec, "codec_type": "audio"}]
                     or take_identity(os.fstat(fd)) != identity):
                 return 1
-            print(json.dumps({"kind": "voice-o-graph-opus", "codec": "opus", "format": "ogg",
+            print(json.dumps({"kind": "voice-o-graph-opus" if codec == "opus" else "px7-ogg-vorbis", "codec": codec, "format": "ogg",
                               "identity": identity, "leaseUri": f"file:///proc/{os.getpid()}/fd/{fd}"}), flush=True)
             # QML owns this pipe only while the existing recorder uses the lease.
             sys.stdin.buffer.read(1)
@@ -51,6 +53,6 @@ def lease(directory: str, path: str, identity: str) -> int:
 
 if __name__ == "__main__":
     try:
-        sys.exit(lease(*sys.argv[1:]) if len(sys.argv) == 4 else 1)
+        sys.exit(lease(*sys.argv[1:]) if len(sys.argv) in (4,5) else 1)
     except (OSError, ValueError, TypeError, subprocess.SubprocessError):
         sys.exit(1)

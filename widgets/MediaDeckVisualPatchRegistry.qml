@@ -43,20 +43,20 @@ QtObject {
 
     // Audio uses accepted two-head claims, never an approach snap or cursor state.
     property var audioCableClaims: ({})
-    function publishAudioCable(id, token, a, b) {
+    function publishAudioCable(id, token, a, b, mode = "stereo") {
         if (!id) return;
         const prior = audioCableClaims[id];
-        if (!a || !b || a === b) {
+        if (!a || !b || a === b || (mode !== "stereo" && mode !== "mono")) {
             if (prior?.token !== token) return;
             const dropped = Object.assign({}, audioCableClaims);
             delete dropped[id];
             audioCableClaims = dropped;
             return;
         }
-        if (prior?.token === token && prior.a === a && prior.b === b) return;
-        audioCableClaims = Object.assign({}, audioCableClaims, {[id]:{token,a,b}});
+        if (prior?.token === token && prior.a === a && prior.b === b && prior.mode === mode) return;
+        audioCableClaims = Object.assign({}, audioCableClaims, {[id]:{token,a,b,mode}});
     }
-    function audioSourceFor(input) {
+    function audioCableFor(input) {
         const receiver = current(input);
         if (receiver?.role !== "in" || receiver?.audioSignal !== "stereo") return "";
         const candidates = [];
@@ -66,9 +66,20 @@ QtObject {
             if (output?.role === "out" && output?.audioSignal === receiver.audioSignal
                     && (!output.audioDestination || output.audioDestination === input)
                     && /^[a-f0-9]{32}$/.test(output?.audioEpoch || ""))
-                candidates.push({wire,port:other,epoch:output.audioEpoch});
+                candidates.push({wire,port:other,epoch:output.audioEpoch,mode:ends.mode});
         }
         return candidates.length === 1 ? candidates[0] : null;
+    }
+
+    function audioSourceFor(input) {
+        const source = audioCableFor(input);
+        // Only the verified capture owner currently folds real PCM.
+        // Never silently pass stereo to a monitor when MONO was selected.
+        return source && (source.mode === "stereo"
+            || (source.mode === "mono" && input === "px7:patch-1")) ? source : null;
+    }
+    function unsupportedMonoFor(input) {
+        return input !== "px7:patch-1" && audioCableFor(input)?.mode === "mono";
     }
 
     function current(id) {

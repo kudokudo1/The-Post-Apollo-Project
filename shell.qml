@@ -608,7 +608,8 @@ PanelWindow {
             // Read/schedule optional restoration, not construct the roster
             // in this coordinator turn. Its existing exact custody checks
             // still own the subsequent asynchronous restoration.
-            function() { apolloSongLayouts.armStartupRestore(); }
+            function() { apolloSongLayouts.armStartupRestore(); },
+            function() { apolloSongGear.observeHostUsbStorage = true; }
         ]
     }
     WidgetLifecycleTiming {
@@ -2059,9 +2060,13 @@ PanelWindow {
         }
     }
 
+    ApolloSongLooseModeAdapter {
+        workOnOutput: output => apolloSongGear.workOn(output)
+    }
     ApolloSongGearWorkspace {
         id: apolloSongGear
         deck: sharedMediaDock.systemMonitorDeck
+        hostUsbStorageOutput: shellRoot.bottomDockOutput
         attachedRestoreSafe: Pipewire.ready && !!Pipewire.nodes?.values
             && !Pipewire.nodes.values.some(node => node?.isStream === true)
             && !deck?.deckOutLeaseOwner?.socket && !deck?.empressCableKeepsSelection

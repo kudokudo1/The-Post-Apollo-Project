@@ -68,7 +68,8 @@ ShellRoot {
             const cap=menu.topLidCap;
             const mini=mouth.looseSurfaces[0], data=mouth.looseSurfaces[1];
             const mouthSurface=mouth.mountedMouthSurface;
-            if (!cap?.enabled || !mouthSurface) return;
+            const key=test.find(deck.contentItem,"mediaDeckPx7CassetteEject");
+            if (!cap?.enabled || !mouthSurface || !key) return;
             console.info("PX7_DUAL_PHASE",test.phase,"mini",mini.visible,mini.departureProgress,mini.departureClipped,mini.position,mini.departureTo,mini.portableLayer,mini.screen?.name,mini.warm,"data",data.visible,data.departureProgress,data.departureClipped,data.position,data.departureTo,data.portableLayer,data.screen?.name,data.warm);
             switch(test.phase) {
             case 0:
@@ -94,14 +95,16 @@ ShellRoot {
                 console.info("PX7_BEFORE_DRAG_MINI",mini.pose);test.dragInto(mini,mouth);console.info("PX7_AFTER_DRAG_MINI",mini.pose);test.phase++;return;
             case 5:
                 test.need(mouth.loaded===test.receipt && !mini.token && data.token===test.second,"first exact receipt seats without consuming second");
-                test.ejectFrom(mouthSurface);test.phase++;return;
+                test.need(key.available && key.ejectTarget?.receipt===mouth.loaded && key.ejectTarget?.mode==="mounted-cartridge","exact mounted cartridge absent from physical Eject key");
+                test.click(key,Qt.LeftButton);test.phase++;return;
             case 6:
                 test.need(!mouth.loaded && mini.token===test.receipt && data.token===test.second,"first exact receipt ejects without touching second");
                 if (mini.departureProgress<1) return;
                 console.info("PX7_BEFORE_DRAG_DATA",data.pose);test.dragInto(data,mouth);console.info("PX7_AFTER_DRAG_DATA",data.pose);test.phase++;return;
             case 7:
                 test.need(mouth.loaded===test.second && !data.token && mini.token===test.receipt,"second exact receipt seats without consuming first");
-                test.ejectFrom(mouthSurface);test.phase++;return;
+                test.need(key.available && key.ejectTarget?.receipt===mouth.loaded && key.ejectTarget?.mode==="mounted-cartridge","exact mounted cartridge absent from physical Eject key");
+                test.click(key,Qt.LeftButton);test.phase++;return;
             case 8:
                 test.need(!mouth.loaded && mini.token===test.receipt && data.token===test.second,"both exact receipts ultimately parked");
                 console.info("PX7_DUAL_CARTRIDGE_NATIVE_PASS"); Qt.quit();return;

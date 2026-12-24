@@ -24,7 +24,9 @@ const c={Px7DiscStack,px7MagazineStage:null,px7MagazineAdmission:null,px7Magazin
     px7Cassette:{x:0,y:200,width:100,height:80,awaitingFeed:false,sourceBounds:{width:100},bayFitScale:1,looseGap:10,seatDepth:80,place(depth,stage){this.depth=depth;this.stage=stage;}},
     px7LooseTape:{token:null,park(tape,destination,anchor){calls.push(["cassette",tape,destination,anchor]);this.token=tape;return true;}},
     sideRecorderCapture:{phase:"idle",busy:false,typedCaptureActive:false},
-    px7MiniDisc:{hasCart:false},menuOpen:true,rightSidePanelOpen:true,recorderControlsReady:true,recorderTakeBrowserOpen:true,
+    px7MiniDisc:{hasCart:false,loaded:null,output:null,busy:false,
+        canEjectLoaded(r){return !!r && r===this.loaded && !this.busy;},
+        eject(r){if(!this.canEjectLoaded(r))return false;calls.push(["mounted-cartridge",r]);return true;}},menuOpen:true,rightSidePanelOpen:true,recorderControlsReady:true,recorderTakeBrowserOpen:true,
     px7TapeRackView:false,px7TopMenu:menu,recorderInputPickerOpen:false,recorderOutputPickerOpen:false,
     px7TopHover:false,px7TopLanding:false,px7TopIdle:()=>true,px7TopFits:r=>r.identity!=="invalid",px7TopSeat:null,
     screen:{width:500,height:400},rightSidePanelWidth:200,recorderTapeLeft:10,PhysicalCassette:{valid:t=>!!t},
@@ -57,6 +59,24 @@ c.px7TopSeat=null;menu.frontCartridge={kind:"cartridge"};menu.frontEntry="stock-
 menu.canSetOutCartridge=x=>x===menu.frontCartridge;
 assert.equal(click(),true);assert.deepEqual(calls.pop(),["cartridge-stock","stock-cartridge"]);
 menu.canSetOutCartridge=()=>false;
+// One physical mouth, same exact current cartridge owner, no live browsing
+// requirement. A busy cartridge never falls through to another disc.
+const md=Object.freeze({kind:"blank-minidisc",name:"Blank MiniDisc"});
+const dp=Object.freeze({kind:"blank-dataplay",name:"Blank DataPlay"});
+c.px7MiniDisc.hasCart=true;c.px7MiniDisc.loaded=md;c.px7MiniDisc.output=c.screen;
+c.recorderTakeBrowserOpen=false;
+assert.equal(click(),true);assert.deepEqual(calls.pop(),["mounted-cartridge",md]);
+const heldCartridge=c.px7PhysicalEjectTicket();
+c.px7MiniDisc.loaded=dp;
+assert.equal(c.executePx7PhysicalEject(heldCartridge),false,"stale receipt cannot eject replacement");
+assert.equal(click(),true);assert.deepEqual(calls.pop(),["mounted-cartridge",dp]);
+c.px7MiniDisc.busy=true;
+assert.equal(click(),false,"active capture/verification cannot fall through to globe");
+c.px7MiniDisc.busy=false;
+const heldOutput=c.px7PhysicalEjectTicket();c.px7MiniDisc.output={...c.screen};
+assert.equal(c.executePx7PhysicalEject(heldOutput),false);
+c.px7MiniDisc.hasCart=false;c.px7MiniDisc.loaded=null;c.recorderTakeBrowserOpen=true;
+
 for (const set of [
     v=>c.px7MagazineStage=v?{}:null, v=>c.px7MagazineAdmission=v?{}:null,
     v=>c.px7Cassette.awaitingFeed=v,v=>c.px7MiniDisc.hasCart=v,v=>c.px7TapeRackView=v,

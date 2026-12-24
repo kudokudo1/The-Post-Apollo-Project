@@ -8412,13 +8412,21 @@ PanelWindow {
             return canEjectPx7MagazineCassette(tape)
                 ? {mode:"cassette", receipt:tape, atMouth:!!mouth, output:screen} : null;
         }
+        // A seated typed cartridge owns the same real lower mouth. Its
+        // existing exact loose-cartridge ejection is independent of dome
+        // browsing; never fall through to stock while that seat is busy.
+        if (px7MiniDisc.hasCart) {
+            const exact=px7MiniDisc.loaded;
+            return px7MiniDisc.canEjectLoaded(exact)
+                ? {mode:"mounted-cartridge",receipt:exact,output:px7MiniDisc.output} : null;
+        }
         const menu=px7TopMenu;
         if ((!menuOpen && !px7Detached) || !rightSidePanelOpen || !recorderControlsReady
                 || !recorderTakeBrowserOpen || px7TapeRackView || !menu
                 || !menu.visible || menu.lidRaised || !menu.glassSettled || menu.closeStackPending
                 || menu.tapeReelBusy() || !menu.canBrowse || menu.slide < 1
                 || recorderInputPickerOpen || recorderOutputPickerOpen
-                || px7TopHover || px7TopLanding || px7MiniDisc.hasCart || !px7TopIdle()) return null;
+                || px7TopHover || px7TopLanding || !px7TopIdle()) return null;
         const seated=px7TopSeat;
         if (!seated && menu.canSetOutCartridge(menu.frontCartridge))
             return {mode:"cartridge-stock",receipt:menu.frontCartridge,menu,entry:menu.frontEntry};
@@ -8436,6 +8444,7 @@ PanelWindow {
                 || pressed.entry!==current.entry || pressed.atMouth!==current.atMouth
                 || pressed.output!==current.output) return false;
         if (current.mode==="cassette") return ejectPx7MagazineCassette(current.receipt);
+        if (current.mode==="mounted-cartridge") return px7MiniDisc.eject(current.receipt);
         if (current.mode==="seated") return current.menu.ejectSeatedExact(current.receipt);
         if (current.mode==="cartridge-stock") return current.menu.setOutCartridge(current.entry);
         return current.menu.ejectFront(current.entry,current.receipt);
@@ -14439,7 +14448,8 @@ PanelWindow {
             Accessible.role: Accessible.Button
             Accessible.name: ejectTarget?.mode === "cassette"
                 ? "Eject cassette " + ejectTarget.receipt.label
-                : ejectTarget ? "Eject current CD" : "Eject"
+                : ejectTarget?.mode === "mounted-cartridge" ? "Eject " + ejectTarget.receipt.name
+                : ejectTarget ? "Eject current disc" : "Eject"
             Accessible.onPressAction: deck.executePx7PhysicalEject(ejectTarget)
             onPressStateChanged: down => { if (down) pressedTarget = ejectTarget; }
             onLeftClicked: {

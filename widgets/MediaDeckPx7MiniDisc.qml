@@ -200,12 +200,19 @@ Item {
         if (pending?.op==="play") pending=null;
         if (playLease.running) playLease.running=false;
     }
-    function eject() {
-        const exact=loaded;
+    function canEjectLoaded(expected=loaded) {
+        if (!expected || expected!==loaded || !ready || !mechanismClear || recording || pending) return false;
+        const target=looseFor(expected);
+        return !target.token && !target.desktopResumeHold && !target.portableGrabActive
+            && !!separateParkPoint(expected,exitPoint(expected),target);
+    }
+    function eject(expected=loaded) {
+        if (!canEjectLoaded(expected)) return false;
+        const exact=expected;
         const origin=parkPoint(exact,0);
         const target=looseFor(exact);
         const destination=separateParkPoint(exact,exitPoint(exact),target);
-        if (!exact || recording || pending || !destination || !target.park(exact,destination,origin)) return false;
+        if (!destination || !target.park(exact,destination,origin)) return false;
         stop();
         loaded=null;
         status="";
@@ -418,8 +425,7 @@ Item {
         property var heldExternal: null
         property bool emptyRightPressed: false
         readonly property var rightOnlyButton: ({eject:Qt.RightButton})
-        readonly property var rightOnlyAllowed: ({eject:!!reader.loaded && reader.ready && reader.mechanismClear
-            && !reader.recording && !reader.pending})
+        readonly property var rightOnlyAllowed: ({eject:reader.canEjectLoaded()})
         mountedAccessibleName: reader.loaded ? "PX-7 cartridge. Right-click to eject."
             : reader.externalMouthReceipt ? "PX-7 lower slot. Right-click to eject the seated disc."
             : "PX-7 MiniDisc slot. Left-click for a real blank MiniDisc, right-click to import compatible cartridge audio."
@@ -447,7 +453,7 @@ Item {
                     return;
                 }
                 if (Cartridge.release(exact,reader.loaded,button,rightOnlyButton,rightOnlyAllowed,
-                        Cartridge.exceedsDrag(exact,p.x,p.y))) reader.eject();
+                        Cartridge.exceedsDrag(exact,p.x,p.y))) reader.eject(exact.receipt);
                 else if (empty && !reader.loaded && !reader.pending && !portable.token) reader.mouthClick();
             } else if (button===Qt.LeftButton && !reader.hasCart) reader.issueBlank();
         }

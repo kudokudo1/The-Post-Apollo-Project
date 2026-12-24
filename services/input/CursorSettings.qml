@@ -92,6 +92,7 @@ Scope {
         canRestore = reply.can_restore === true;
         status = reply.status === "applied" ? "SOUL MANAGER VERIFIED // CHECK ACTUAL POINTER"
                : reply.status === "restored" ? "ORIGINAL MANAGER RESTORED"
+               : reply.recovery_retirable === true && canApply ? "READY TO APPLY // PREVIOUS SESSION ENDED"
                : recovery && !canRestore ? "RECOVERY CONFLICT // DO NOT OVERWRITE"
                : canRestore ? "ORIGINAL CURSOR AVAILABLE"
                : canApply ? "READY TO APPLY"

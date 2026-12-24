@@ -200,23 +200,75 @@ def package(icons, original, size, animated):
     return {"name": name, "size": size}
 
 
+def ended_session_recovery(saved, current, identity):
+    """A previous session may be retired only when its exact socket is gone.
+
+    Do not infer cessation merely from a different socket inode, a failed IPC
+    request, or a currently managed Soul cursor. A live old session remains
+    authoritative and a new session's verified non-Soul baseline is independent.
+    """
+    if saved is None or saved["session"] == identity or is_soul(current):
+        return False
+    old = saved["session"]
+    if len(old) != 3 or not isinstance(old[0], str) or any(
+            type(x) is not int or x <= 0 for x in old[1:]):
+        return False
+    previous = Path(old[0])
+    active = Path(identity[0])
+    socket_name = re.compile(r"sway-ipc\." + str(os.getuid()) + r"\.[0-9]+\.sock\Z")
+    if (not previous.is_absolute() or previous == active
+            or previous.parent != active.parent
+            or not socket_name.fullmatch(previous.name)
+            or not socket_name.fullmatch(active.name)):
+        return False
+    try:
+        previous.lstat()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def archive_ended_recovery(journal, saved, current, identity):
+    # The caller holds the existing recovery writer lock. Recheck both live
+    # cursor state and old session absence immediately before retiring.
+    require(load_journal(journal) == saved, "RECOVERY_CHANGED")
+    require(observe(identity) == current, "STALE_CURSOR_STATE")
+    require(ended_session_recovery(saved, current, identity),
+            "RECOVERY_SESSION_MISMATCH")
+    fd, name = tempfile.mkstemp(prefix="recovery.retired-", suffix=".json",
+                               dir=journal.parent)
+    os.close(fd)
+    moved = False
+    try:
+        os.replace(journal, name)
+        moved = True
+        sync_directory(journal.parent)
+    finally:
+        if not moved:
+            Path(name).unlink(missing_ok=True)
+
+
 def operate(action, args, identity, journal, icons):
     current = observe(identity)
     saved = load_journal(journal)
+    retired = ended_session_recovery(saved, current, identity)
     if action == "inspect":
         same = saved is not None and saved["session"] == identity
         restorable = same and current in recovery_states(saved)
         return {"status": "observed", "current": current,
                 "session": identity, "recovery": saved is not None,
                 "can_restore": restorable,
-                "can_apply": ((saved is None and not is_soul(current)) or
+                "recovery_retirable": retired,
+                "can_apply": ((saved is None and not is_soul(current)) or retired or
                               (restorable and is_soul(current))) and bundle_available(),
                 "scope": "manager_readback_only"}
     if action == "apply":
         require(len(args) == 3, "INVALID_ACTION")
         expected = json.loads(args[0])
         require(expected == {"current": current, "session": identity}, "STALE_REVIEW")
-        if saved is None:
+        if saved is None or retired:
             require(not is_soul(current), "UNOWNED_SOUL_CURSOR")
             original = current
         else:
@@ -228,6 +280,9 @@ def operate(action, args, identity, journal, icons):
         require(size in SIZES and args[2] in ("on", "off"), "INVALID_DRAFT")
         target = package(icons, original, size, args[2] == "on")
         require(observe(identity) == current, "STALE_CURSOR_STATE")
+        if retired:
+            archive_ended_recovery(journal, saved, current, identity)
+            saved = None
         committed = {"version": 1, "session": identity,
                      "original": original, "target": target}
         if saved is not None and target == current:

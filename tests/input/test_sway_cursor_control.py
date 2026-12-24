@@ -33,6 +33,61 @@ class Activation(unittest.TestCase):
         self.assertTrue(self.journal.exists(), "recovery must precede mutation")
         self.current = target.copy()
 
+    def ended_fixture(self):
+        parent = self.journal.parent
+        uid = cursor.os.getuid()
+        self.identity = [str(parent / f"sway-ipc.{uid}.200.sock"), 1, 2]
+        old = [str(parent / f"sway-ipc.{uid}.100.sock"), 1, 1]
+        saved = {"version": 1, "session": old, "original": self.original,
+                 "target": self.target}
+        cursor.save_journal(self.journal, saved)
+        return saved
+
+    def test_ended_session_inspect_is_read_only_and_apply_archives(self):
+        saved = self.ended_fixture()
+        self.current = {"name": None, "size": 24}
+        baseline = self.current.copy()
+        with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", return_value=self.target), patch.object(cursor, "set_cursor", side_effect=self.change):
+            reply = self.run_action("inspect", [])
+            self.assertTrue(reply["can_apply"])
+            self.assertTrue(reply["recovery_retirable"])
+            self.assertEqual(cursor.load_journal(self.journal), saved)
+            self.assertFalse(list(self.journal.parent.glob("recovery.retired-*")))
+            self.run_action("apply", [self.review(), "48", "on"])
+            archives = list(self.journal.parent.glob("recovery.retired-*"))
+            self.assertEqual(len(archives), 1)
+            self.assertEqual(cursor.load_journal(archives[0]), saved)
+            record = cursor.load_journal(self.journal)
+            self.assertEqual(record["session"], self.identity)
+            self.assertEqual(record["original"], baseline)
+            self.run_action("restore", [self.review()])
+            self.assertEqual(self.current, baseline)
+            self.assertTrue(archives[0].exists())
+
+    def test_old_socket_present_or_new_managed_cursor_refuses(self):
+        saved = self.ended_fixture()
+        old = Path(saved["session"][0])
+        old.touch()
+        with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package") as package:
+            self.assertFalse(self.run_action("inspect", [])["can_apply"])
+            with self.assertRaisesRegex(ValueError, "RECOVERY_SESSION_MISMATCH"):
+                self.run_action("apply", [self.review(), "48", "on"])
+            old.unlink()
+            self.current = self.target
+            self.assertFalse(self.run_action("inspect", [])["can_apply"])
+            with self.assertRaisesRegex(ValueError, "RECOVERY_SESSION_MISMATCH"):
+                self.run_action("apply", [self.review(), "48", "on"])
+            package.assert_not_called()
+            self.assertEqual(cursor.load_journal(self.journal), saved)
+
+    def test_failed_package_does_not_retire_original_record(self):
+        saved = self.ended_fixture()
+        with patch.object(cursor, "observe", return_value=self.current), patch.object(cursor, "package", side_effect=ValueError("BUNDLE FAILED")):
+            with self.assertRaisesRegex(ValueError, "BUNDLE FAILED"):
+                self.run_action("apply", [self.review(), "48", "on"])
+            self.assertEqual(cursor.load_journal(self.journal), saved)
+            self.assertFalse(list(self.journal.parent.glob("recovery.retired-*")))
+
     def test_apply_and_restore(self):
         with patch.object(cursor, "observe", side_effect=lambda _: self.current), patch.object(cursor, "package", return_value=self.target), patch.object(cursor, "set_cursor", side_effect=self.change):
             self.assertEqual(self.run_action("apply", [self.review(), "48", "on"])["status"], "applied")

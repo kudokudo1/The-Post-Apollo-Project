@@ -18,6 +18,16 @@ Item {
     readonly property var labels: ["H","S","B"]
     readonly property var names: ["Hue","Saturation","Brightness"]
     readonly property var values: [grade.x,grade.y,grade.z]
+    // This is a reference swatch for relative hue rotation, not the source
+    // picture's absolute color. Positive PX-3 rotation turns red toward
+    // magenta (the YIQ picture shader's direction). 0 stays neutral shift.
+    readonly property real referenceHue: (1-grade.x/200)%1
+    function scaleColor(channel, fraction) {
+        const t=Math.max(0,Math.min(1,fraction));
+        if (channel===0) return Qt.hsva((1.5-t)%1,.9,.92,1);
+        if (channel===1) return Qt.hsva(referenceHue,t,.92,1);
+        return Qt.rgba(.08+.87*t,.08+.87*t,.08+.87*t,1);
+    }
     Column {
         width: parent.width; height: parent.height
         spacing: 1
@@ -44,6 +54,19 @@ Item {
                     // keep the actual horizontal STEP mapping and range.
                     slimHorizontalMetalTrack: true
                     insetPlastic: panel.material
+                    // Continuous unfilled scales: a bipolar value is
+                    // never a progress bar from its negative endpoint.
+                    horizontalTrackGradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: panel.scaleColor(strip.index,0) }
+                        GradientStop { position: 1/6; color: panel.scaleColor(strip.index,1/6) }
+                        GradientStop { position: 2/6; color: panel.scaleColor(strip.index,2/6) }
+                        GradientStop { position: .5; color: panel.scaleColor(strip.index,.5) }
+                        GradientStop { position: 4/6; color: panel.scaleColor(strip.index,4/6) }
+                        GradientStop { position: 5/6; color: panel.scaleColor(strip.index,5/6) }
+                        GradientStop { position: 1; color: panel.scaleColor(strip.index,1) }
+                    }
+                    horizontalTrackNeutralMark: true
                     accentColor: panel.solo ? Colors.cyan : Colors.magenta
                     Accessible.name: panel.names[strip.index] + (panel.solo ? ", optical tray only" : ", linked video")
                     Accessible.description: panel.canAdjust ? "" : "Picture adjustment unavailable"

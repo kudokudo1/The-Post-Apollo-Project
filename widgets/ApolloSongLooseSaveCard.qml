@@ -4,24 +4,50 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 
-// Singleton, session-only physical SAVE card demonstration. No storage or
-// Save action, socket claim, file operation, layout record or data transfer.
+// Singleton session card. The mounted deck may grant a scoped read-only
+// view of its owned storage. This window never opens or mounts a file.
 PanelWindow {
     id: window
     required property var unit
     property var visualSocket: null
-    // This transient receipt is only the placement of the demonstrator.
-    // No block device, mount, file, capability or Save action is involved.
     property bool visuallySeated: false
+    // Retain the exact grant endpoint that admitted this card even if a
+    // later layout or workspace replacement rebuilds the visual socket.
+    property var storageHost: null
+    readonly property bool storageMounted: visuallySeated && !!storageHost
+        && storageHost.storageOwner?.saveCardStorageLease?.card===window
+        && storageHost.storageOwner?.saveCardStorageMounted===true
+    function releaseStorage() {
+        const host=storageHost;
+        storageHost=null;
+        if (host) host.releaseStorage?.(window);
+    }
+    function openStorageView() {
+        return storageMounted && storageHost.openStorageView?.(window) === true;
+    }
+    onVisuallySeatedChanged: if (!visuallySeated) releaseStorage()
+    Component.onDestruction: releaseStorage()
     readonly property int fullCardHeight: 76
     readonly property int exposedCardHeight: Math.min(16,Math.floor(visualSocket?.point?.y ?? 0))
     readonly property bool visualSocketReady: !!visualSocket?.visible && !!visualSocket?.point
-        && visualSocket.screen?.name === unit.screen?.name
+        && visualSocket.screen===unit.screen
         && visualSocket.openingWidth >= grip.width && exposedCardHeight >= 10
         && visualSocket.point.x >= grip.width/2 && visualSocket.point.x <= width-grip.width/2
     signal returned()
-    onVisualSocketChanged: Qt.callLater(synchronizeVisualSeat)
-    onVisualSocketReadyChanged: Qt.callLater(synchronizeVisualSeat)
+    onVisualSocketChanged: {
+        if (storageHost && storageHost.storageOwner!==visualSocket?.storageOwner) {
+            visuallySeated=false;
+            keepOnOutput(grip.x,grip.y);
+        }
+        Qt.callLater(synchronizeVisualSeat);
+    }
+    onVisualSocketReadyChanged: {
+        if (!visualSocketReady && visuallySeated) {
+            visuallySeated=false;
+            keepOnOutput(grip.x,grip.y);
+        }
+        Qt.callLater(synchronizeVisualSeat);
+    }
 
     function keepOnOutput(x,y,approaching=false) {
         grip.x=Math.max(0,Math.min(width-grip.width,x));
@@ -48,6 +74,11 @@ PanelWindow {
                 || Math.abs(grip.x+grip.width/2-visualSocket.point.x)>4
                 || Math.abs(grip.y+fullCardHeight-visualSocket.point.y)>8) return false;
         visuallySeated=true;
+        const host=visualSocket;
+        if (host?.admitStorage) {
+            if (!host.admitStorage(window)) { visuallySeated=false; return false; }
+            storageHost=host;
+        }
         synchronizeVisualSeat();
         return true;
     }
@@ -116,8 +147,9 @@ PanelWindow {
         pointerSpace: window.contentItem
         pickerAvailable: true
         Accessible.name: window.visuallySeated
-            ? "Visually seated SAVE card. Pull up or right click to release."
-            : "Loose SAVE card (visual only). Drag to move, right click to return."
+            ? (window.storageMounted ? "PX-5 storage card. Left click to view read-only storage; pull up or right click to eject."
+                : "Seated SAVE card. Pull up or right click to release.")
+            : "Loose SAVE card. Drag to seat, right click to return."
         onPullArmed: { before=Qt.point(x,y); captureActive=true }
         onPullMoved: delta => {
             if (window.visuallySeated) {
@@ -133,6 +165,7 @@ PanelWindow {
                 window.keepOnOutput(x,y);
             captureActive=false;
         }
+        onClicked: mouse => { if (mouse.button===Qt.LeftButton && window.visuallySeated) window.openStorageView(); }
         onPickOutput: {
             if (!window.ejectVisualSeat()) window.returned();
         }

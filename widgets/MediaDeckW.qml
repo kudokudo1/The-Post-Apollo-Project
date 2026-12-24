@@ -14827,9 +14827,8 @@ PanelWindow {
         }
     }
 
-    // PX-5 storage mouth: the same molded loading rail as PX-7, turned
-    // toward the top edge and reduced to fit the existing SAVE card. The
-    // blue inlay describes storage; no storage or permission grant exists.
+    // PX-5 storage mouth and exact session-only card grant. The card
+    // reads confirmed existing owner projections, not a filesystem.
     MediaDeckCartridgeMouth {
         id: px5SaveCardMouth
         objectName: "mediaDeckPx5SaveCardMouth"
@@ -14849,17 +14848,75 @@ PanelWindow {
             && deckFrame.width >= deck.housingCornerCut + 7 + width + 70
         enabled: false
         Accessible.role: Accessible.Graphic
-        Accessible.name: "SD card slot (visual only)"
+        Accessible.name: "PX-5 SD storage slot"
+        Accessible.description: "Seating a SAVE card opens scoped read-only internal storage; ejecting revokes it."
     }
-    // This is a paint/fit datum for the single demonstrator's existing
-    // workspace. It is deliberately absent from signal and device registries.
+    // Exact card lifecycle; this capability is not a signal, generic file
+    // grant, storage-device mount, or an authority for other widgets.
     readonly property var saveCardVisualSocket: ({
         screen: deck.screen,
         visible: px5SaveCardMouth.visible,
         openingWidth: px5SaveCardMouth.openingWidth,
         point: px5SaveCardMouth.visible ? deck.outputSocketPoint(px5SaveCardMouth,
-            px5SaveCardMouth.width/2,px5SaveCardMouth.openingTop+px5SaveCardMouth.openingDepth/2) : null
+            px5SaveCardMouth.width/2,px5SaveCardMouth.openingTop+px5SaveCardMouth.openingDepth/2) : null,
+        storageOwner:deck,
+        admitStorage: card=>deck.admitSaveCardStorage(card),
+        releaseStorage: card=>deck.releaseSaveCardStorage(card),
+        openStorageView: card=>deck.openSaveCardStorageView(card)
     })
+    property var saveCardStorageLease:null
+    property bool saveCardStorageViewOpen:false
+    readonly property bool saveCardStorageMounted: !!saveCardStorageLease && saveCardVisualSocket.visible
+        && saveCardStorageLease.screen===screen && saveCardStorageLease.card?.unit===saveCardStorageLease.unit
+        && (!desktopGearWorkspace || desktopGearWorkspace.saveCard===saveCardStorageLease.unit)
+        && saveCardStorageLease.card?.visuallySeated && saveCardStorageLease.card?.visualSocketReady
+        && saveCardStorageLease.card?.visualSocket?.storageOwner===deck
+    onSaveCardStorageMountedChanged: if (!saveCardStorageMounted) {
+        saveCardStorageViewOpen=false;
+        saveCardStorageLease=null;
+    }
+    function admitSaveCardStorage(card) {
+        if (!card || saveCardStorageLease || !card.visuallySeated || !card.visualSocketReady
+                || !saveCardVisualSocket.visible || card.unit?.screen!==screen || card.screen!==screen
+                || card.visualSocket!==saveCardVisualSocket
+                || (desktopGearWorkspace && desktopGearWorkspace.saveCard!==card.unit)) return false;
+        saveCardStorageLease=Object.freeze({card,unit:card.unit,screen});
+        // Leave a current movie or text entry undisturbed. The seated card
+        // can still be clicked to explicitly open the independent view.
+        saveCardStorageViewOpen=!tinyVideo.showing && !browserControls.searchFocusEditor?.activeFocus;
+        return true;
+    }
+    function releaseSaveCardStorage(card) {
+        if (!saveCardStorageLease || saveCardStorageLease.card!==card) return false;
+        saveCardStorageViewOpen=false;
+        saveCardStorageLease=null;
+        return true;
+    }
+    function openSaveCardStorageView(card) {
+        if (!saveCardStorageMounted || saveCardStorageLease.card!==card) return false;
+        saveCardStorageViewOpen=true;
+        return true;
+    }
+    // Only existing, validated PX-5 storage owners. Titles are metadata;
+    // never expose library paths, URIs, media bytes, queues or PX-7 takes.
+    readonly property var saveCardStorageRows: {
+        if (!saveCardStorageMounted) return [];
+        const rows=[];
+        function row(title,detail,section=false) { rows.push(Object.freeze({title,detail,section})); }
+        row("RADIO FAVORITES",favoriteStoreReady ? favoriteStations.length+" saved references" : "UNAVAILABLE / NOT READ",true);
+        if (favoriteStoreReady) for (const station of favoriteStations) row(station.title,"RADIO REFERENCE");
+        row("LIBRARY FAVORITES",libraryFavoriteStore.ready ? libraryFavoriteStore.tracks.length+" saved references" : "UNAVAILABLE / NOT READ",true);
+        if (libraryFavoriteStore.ready) for (const track of libraryFavoriteStore.tracks) row(track.title,"LOCAL FILE REFERENCE");
+        row("DOCKED LAYOUT",!dockedLayout.enabled ? "OWNER NOT ENABLED" : dockedLayout.state==="ready" ? "1 SAVED COMPOSITION"
+            : dockedLayout.state==="empty" ? "NO SAVED COMPOSITION" : dockedLayout.state.toUpperCase(),true);
+        if (dockedLayout.state==="ready" && dockedLayout.saved) {
+            const layout=dockedLayout.saved;
+            row("Saved size",String(layout.tick)+" / 100");
+            row("Saved position",layout.x+", "+layout.y);
+            row("Saved open modules",Object.keys(layout.open).filter(key=>layout.open[key]).join(", ") || "NONE");
+        }
+        return Object.freeze(rows);
+    }
 
     // A latched-open key retains its physical travel. Yellow is molded
     // into the plastic; only the seam and notch emit magenta.
@@ -18179,6 +18236,47 @@ PanelWindow {
                     secondLowerReference: tapeB.bay.closedPaneReference
                     z: 12
                 }
+                Rectangle {
+                    id: saveCardReadout
+                    objectName: "mediaDeckPx5StorageView"
+                    anchors.fill: parent
+                    visible: deck.saveCardStorageMounted && deck.saveCardStorageViewOpen
+                    z: 13
+                    color: Colors.dark
+                    clip: true
+                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 6
+                        spacing: 4
+                        HiFiScreenText { width: parent.width; text: "PX-5 / INTERNAL STORAGE"; color: Colors.cyan; font.pixelSize: 13; elide: Text.ElideRight }
+                        HiFiScreenText { width: parent.width; text: "SD CARD / READ ONLY"; color: Colors.blue; font.pixelSize: 10 }
+                        ListView {
+                            objectName: "mediaDeckPx5StorageRows"
+                            width: parent.width
+                            height: Math.max(0,parent.height-64)
+                            clip: true
+                            model: visible ? deck.saveCardStorageRows : []
+                            delegate: Row {
+                                required property var modelData
+                                width: ListView.view.width; height: 18
+                                HiFiScreenText { width: parent.width*.53; text: parent.modelData.title; elide: Text.ElideRight
+                                    color: parent.modelData.section ? Colors.cyan : Colors.white; font.pixelSize: 10 }
+                                HiFiScreenText { width: parent.width*.47; text: parent.modelData.detail; elide: Text.ElideRight
+                                    color: parent.modelData.section ? Colors.blue : Colors.cyan; font.pixelSize: 9 }
+                            }
+                        }
+                        ActionButton {
+                            objectName: "mediaDeckPx5StorageClose"
+                            label: "CLOSE VIEW"
+                            width: parent.width; height: 20; labelPixelSize: 10
+                            plasticMaterial: deck.plasticMaterial
+                            interactive: deck.saveCardStorageMounted
+                            onTriggered: deck.saveCardStorageViewOpen=false
+                        }
+                    }
+                }
+
             }
 
             Item { width: 1; height: deck.sectionSpacing + deck.extraScreenGap }

@@ -32,7 +32,7 @@ assert.match(deck, /blank!==exact \|\| exact\.disc!==px7TopSeat/);
 assert.match(deck, /receipt === px7VoiceRecordedDisc && Px7Voice\.isFilled/);
 assert.match(transport, /: recordPort\.startVoiceOGraphCapture\(voiceRecordClaim\)/);
 assert.match(transport, /capturedVoiceClaim===voiceRecordClaim && recordPort\.stopVoiceOGraphCapture/);
-assert.match(transport, /if \(capturedVoiceClaim \|\| capturedOggClaim\) recordPort\?\.interruptCapture\(\)/);
+assert.match(transport, /if \(capturedVoiceClaim \|\| capturedOggClaim \|\| capturedEncodedClaim\) recordPort\?\.interruptCapture\(\)/);
 assert.match(transport, /recorder\.voiceLeaseUsable \? recorder\.voiceLeaseUri/);
 const stack = read("components/Px7DiscStack.js").replace(/^\.pragma library/m, "");
 const lifecycle = deck.slice(deck.indexOf("    function finishPx7VoiceRecording"),

@@ -13,12 +13,17 @@ from hifi_record_take import is_private_take, private_folder, take_identity
 
 
 def lease(directory: str, path: str, identity: str, codec: str = "opus") -> int:
-    if codec not in {"opus", "vorbis"}:
+    profile = {"opus": ("ogg", {".opus", ".ogg"}, "voice-o-graph-opus"),
+               "vorbis": ("ogg", {".ogg"}, "px7-ogg-vorbis"),
+               "flac": ("flac", {".flac"}, "px7-flac-recorded"),
+               "mp3": ("mp3", {".mp3"}, "px7-mp3-recorded")}.get(codec)
+    if not profile:
         return 1
+    container, extensions, receipt_kind = profile
     folder = private_folder(Path(directory), create=False)
     target = Path(path)
     if (not target.is_absolute() or target.parent != folder
-            or target.suffix not in ({".opus", ".ogg"} if codec == "opus" else {".ogg"}) or any(ord(c) < 32 for c in path)
+            or target.suffix not in extensions or any(ord(c) < 32 for c in path)
             or not re.fullmatch(r"[0-9]+(?::[0-9]+){4}", identity)):
         return 1
     nofollow = os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW
@@ -33,14 +38,14 @@ def lease(directory: str, path: str, identity: str, codec: str = "opus") -> int:
             if not stat.S_ISREG(info.st_mode) or not is_private_take(info) or take_identity(info) != identity:
                 return 1
             check = subprocess.run([
-                "/usr/bin/ffprobe", "-v", "error", "-protocol_whitelist", "file", "-f", "ogg",
+                "/usr/bin/ffprobe", "-v", "error", "-protocol_whitelist", "file", "-f", container,
                 "-show_entries", "stream=codec_name,codec_type", "-of", "json", f"/proc/self/fd/{fd}",
             ], pass_fds=(fd,), capture_output=True, timeout=5, check=True)
             streams = json.loads(check.stdout).get("streams")
             if (streams != [{"codec_name": codec, "codec_type": "audio"}]
                     or take_identity(os.fstat(fd)) != identity):
                 return 1
-            print(json.dumps({"kind": "voice-o-graph-opus" if codec == "opus" else "px7-ogg-vorbis", "codec": codec, "format": "ogg",
+            print(json.dumps({"kind": receipt_kind, "codec": codec, "format": container,
                               "identity": identity, "leaseUri": f"file:///proc/{os.getpid()}/fd/{fd}"}), flush=True)
             # QML owns this pipe only while the existing recorder uses the lease.
             sys.stdin.buffer.read(1)

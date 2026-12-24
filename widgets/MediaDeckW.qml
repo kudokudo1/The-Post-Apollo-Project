@@ -23,6 +23,7 @@ import "../components/MediaCassetteDeckState.js" as CassetteState
 import "../components/MediaCassettePhysical.js" as PhysicalCassette
 import "../components/Px7VoiceOGraph.js" as Px7Voice
 import "../components/Px7Ogg.js" as Px7Ogg
+import "../components/Px7EncodedDisc.js" as Px7EncodedDisc
 import "../components/Px7DiscStack.js" as Px7DiscStack
 import "../components/Px7DomeTrackball.js" as DomeTrackball
 import "MediaDeckPx7OrbGeometry.js" as Px7Orb
@@ -2355,6 +2356,9 @@ PanelWindow {
         seatedVoiceOGraphBlank: deck.px7VoiceRecordClaim
         onVoiceOGraphRecorded: (blank, receipt) => deck.finishPx7VoiceRecording(blank,receipt)
         onCapturedVoiceOGraphBlankChanged: if (!capturedVoiceOGraphBlank) deck.commitPx7VoiceRecording()
+        seatedEncodedBlank: deck.px7EncodedRecordClaim
+        onEncodedRecorded: (blank,receipt)=>deck.finishPx7EncodedRecording(blank,receipt)
+        onCapturedEncodedBlankChanged: if (!capturedEncodedBlank) deck.commitPx7EncodedRecording()
         seatedOggBlank: deck.px7OggRecordClaim
         onOggRecorded: (blank,receipt)=>deck.finishPx7OggRecording(blank,receipt)
         onCapturedOggBlankChanged: if (!capturedOggBlank) deck.commitPx7OggRecording()
@@ -2362,7 +2366,7 @@ PanelWindow {
         microphoneEnabled: deck.recorderMicEnabled
         specialMediaConflict: deck.px7SpecialMediaConflict
         seatedMiniDiscBlank: !deck.px7DomeOwnsTop && px7MiniDisc.ready ? px7MiniDisc.blank : null
-        exampleDiscSeated: !!Px7DiscStack.exampleFor(deck.px7TopSeat?.kind) || deck.px7OggDiscMode
+        exampleDiscSeated: !!Px7DiscStack.exampleFor(deck.px7TopSeat?.kind) || deck.px7OggDiscMode || deck.px7EncodedDiscMode
         onMiniDiscRecorded: (blank,receipt) => deck.px7MiniDiscPendingFill={blank,receipt}
         onCapturedMiniDiscBlankChanged: if (!capturedMiniDiscBlank) deck.commitPx7MiniDiscRecording()
         panelOpen: (deck.menuOpen || deck.px7Detached) && deck.rightSidePanelOpen
@@ -5575,7 +5579,7 @@ PanelWindow {
     readonly property bool px7DomeRecordMode: recorderTakeBrowserOpen && !px7TapeRackView
     readonly property bool px7DomeOwnsTop: Px7DiscStack.domeTopOwnsRecord(px7DomeRecordMode,
         px7VoiceDiscMode,px7MiniDisc)
-    readonly property bool px7SpecialMediaConflict: (px7VoiceDiscMode && !px7DomeOwnsTop || px7OggDiscMode)
+    readonly property bool px7SpecialMediaConflict: (px7VoiceDiscMode && !px7DomeOwnsTop || px7OggDiscMode || px7EncodedDiscMode)
         && px7MiniDisc.hasCart
     property var px7MiniDiscPendingFill: null
     function commitPx7MiniDiscRecording() {
@@ -5646,6 +5650,47 @@ PanelWindow {
         px7SeatedDiscs=stack;
         return true;
     }
+    // Each physical stock identity can hold its own exact completed receipt.
+    // FLAC and MP3 use one generic encoded-disc admission, not two players.
+    property var px7EncodedRecordedDiscs: Object.freeze({})
+    readonly property var px7EncodedSeatedBlank: Px7EncodedDisc.blank(px7TopSeat)
+    readonly property var px7EncodedProfile: Px7EncodedDisc.profileForKind(px7TopSeat?.kind)
+    readonly property var px7EncodedPlaybackReceipt: px7EncodedProfile
+        && px7EncodedRecordedDiscs[px7EncodedProfile.stockId]===px7TopSeat ? px7TopSeat : null
+    readonly property bool px7EncodedDiscMode: !!px7EncodedSeatedBlank || !!px7EncodedPlaybackReceipt
+    readonly property var px7EncodedRecordClaim: (menuOpen || px7Detached) && recorderControlsReady && rightSidePanelOpen
+        && px7EncodedSeatedBlank && !px7EncodedRecordedDiscs[px7EncodedSeatedBlank.id]
+        && !px7SpecialMediaConflict && !px7TopLanding && !px7TopHover
+        && !px7TopMenu?.closeStackPending && !px7TopMenu?.tapeRackTurning
+        && Math.abs(px7TopSeat.diameter-(rightSidePanel.item?.recorderDiscWellDiameter ?? 0))<.6
+        ? px7EncodedSeatedBlank : null
+    property var px7EncodedPendingFill: null
+    function finishPx7EncodedRecording(blank,proof) {
+        const exact=px7EncodedRecordClaim, p=px7EncodedProfile;
+        if (!exact || !p || exact!==blank || exact.disc!==px7TopSeat || px7EncodedRecordedDiscs[exact.id]) return false;
+        const filled=Px7EncodedDisc.fill(exact,blank,proof,Qt.resolvedUrl("../assets/media/"+p.art));
+        if (!filled) return false;
+        px7EncodedPendingFill={exact,filled};
+        return true;
+    }
+    function commitPx7EncodedRecording() {
+        const pending=px7EncodedPendingFill;
+        px7EncodedPendingFill=null;
+        if (!pending || pending.exact!==px7EncodedRecordClaim || pending.exact.disc!==px7TopSeat
+                || px7EncodedRecordedDiscs[pending.exact.id]) return false;
+        const stack=Px7DiscStack.replaceTopExact(px7SeatedDiscs,pending.exact.disc,pending.filled);
+        if (!stack) return false;
+        px7EncodedRecordedDiscs=Object.freeze(Object.assign({},px7EncodedRecordedDiscs,{[pending.exact.id]:pending.filled}));
+        px7SeatedDiscs=stack;
+        return true;
+    }
+    function px7EncodedReceiptAllowed(receipt) {
+        const p=Px7EncodedDisc.profileForKind(receipt?.kind);
+        if (!p) return false;
+        const recorded=px7EncodedRecordedDiscs[p.stockId];
+        return receipt.kind===p.blank ? !recorded && !!Px7EncodedDisc.blank(receipt)
+            : recorded===receipt && Px7EncodedDisc.isFilled(receipt);
+    }
     readonly property bool px7TopEmpty: !px7TopSeat && !px7TopMenu?.visibleTopReceipt
     property var px7TopLiftSurface: null
     property var px7TopHover: null
@@ -5695,6 +5740,9 @@ PanelWindow {
                 && Math.abs(d-px7VoiceDiameter)<.6;
         if (receipt.kind === "px7-ogg-vorbis") return receipt===px7OggRecordedDisc && Px7Ogg.isFilled(receipt);
         if (receipt.kind === "px7-ogg-example" && px7OggRecordedDisc) return false;
+        const encoded=Px7EncodedDisc.profileForKind(receipt.kind);
+        if (encoded && (receipt.kind===encoded.filled || !px7EncodedReceiptAllowed(receipt)))
+            return px7EncodedReceiptAllowed(receipt) && Math.abs(receipt.diameter-menu.fullDiameter)<.6;
         const example = Px7DiscStack.exampleFor(receipt.kind);
         if (example) return Px7DiscStack.fitsExample(receipt,menu.fullDiameter,menu.exampleArt(example));
         if (receipt.kind === "voice-o-graph" && px7VoiceRecordedDisc) return false;
@@ -5759,6 +5807,9 @@ PanelWindow {
             sideRecorderCapture.savedTakeIdentities);
         if (disc.kind==="px7-ogg-vorbis") return disc===px7OggRecordedDisc && Px7Ogg.isFilled(disc);
         if (disc.kind==="px7-ogg-example" && px7OggRecordedDisc) return false;
+        const encoded=Px7EncodedDisc.profileForKind(disc.kind);
+        if (encoded && (disc.kind===encoded.filled || !px7EncodedReceiptAllowed(disc)))
+            return px7EncodedReceiptAllowed(disc) && Math.abs(d-full)<.6;
         const example=Px7DiscStack.exampleFor(disc.kind);
         if (example) return Px7DiscStack.fitsExample(disc,full,Qt.resolvedUrl("../assets/media/"+example.art));
         return ["mini-cdr","data-cdr"].includes(disc.kind)
@@ -5808,8 +5859,9 @@ PanelWindow {
             && disc===px7VoiceRecordedDisc && Px7Voice.isFilled(disc);
         const ogg=disc?.kind==="px7-ogg-example" && !px7OggRecordedDisc && !!Px7Ogg.blank(disc)
             || disc?.kind==="px7-ogg-vorbis" && disc===px7OggRecordedDisc && Px7Ogg.isFilled(disc);
-        const pose=(voice || ogg) && pointer.x>=0 && pointer.y>=0 ? Qt.rect(pointer.x-o.x,pointer.y-o.y,d,d) : null;
-        if (shelfMediaPortOwner?.offerTopVoice(source,(voice || ogg)?disc:null,pose,released)) {
+        const encoded=px7EncodedReceiptAllowed(disc);
+        const pose=(voice || ogg || encoded) && pointer.x>=0 && pointer.y>=0 ? Qt.rect(pointer.x-o.x,pointer.y-o.y,d,d) : null;
+        if (shelfMediaPortOwner?.offerTopVoice(source,(voice || ogg || encoded)?disc:null,pose,released)) {
             if (px7TopHover?.source===source) cancelPx7TopPreview();
             if (opticalTransferOrigin===source) resetOpticalDiscPreview();
             return;
@@ -5921,6 +5973,8 @@ PanelWindow {
                 return disc?.identity===Px7Voice.stockId;
             if (kind==="px7-ogg-example" || kind==="px7-ogg-vorbis")
                 return disc?.identity===Px7Ogg.stockId;
+            const encoded=Px7EncodedDisc.profileForKind(kind);
+            if (encoded) return disc?.identity===encoded.stockId;
             return disc?.kind === kind && (kind !== "take" || (disc.ref === ref && disc.identity === identity));
         }
         function prepareDesktopResume(row,output,pointer,pose) {
@@ -12372,6 +12426,7 @@ PanelWindow {
                 readonly property var availableStock: [miniStock,dataStock,voiceStock].concat(exampleStock)
                     .filter(entry => (entry !== voiceStock || (voiceFits && !deck.px7VoiceRecordedDisc))
                         && (entry !== Px7Ogg.stockId || !deck.px7OggRecordedDisc)
+                        && !deck.px7EncodedRecordedDiscs[entry]
                         && !ejectedTakeDisc.parkedStock.includes(entry)
                         && !deck.px7SeatedDiscs.some(disc => disc.identity === entry))
                 readonly property var entries: newestFirst.filter(ref => {
@@ -12824,7 +12879,7 @@ PanelWindow {
                                 ctx.save();
                                 ctx.translate(center+offset.x,center+offset.y);
                                 if (exchange === deck.px7TopSeat) {
-                                    const playingFace = (["take","voice-o-graph-opus","px7-ogg-vorbis"].includes(exchange.kind))
+                                    const playingFace = (["take","voice-o-graph-opus","px7-ogg-vorbis","px7-flac-recorded","px7-mp3-recorded"].includes(exchange.kind))
                                         && exchange.ref === takeMenu.takePort?.playbackTake;
                                     ctx.rotate(takeMenu.seatedHandAngle + (playingFace ? takeMenu.playbackAngle : 0));
                                 }
@@ -14964,6 +15019,9 @@ PanelWindow {
                 recordPort: sideRecorderCapture
                 physicalTop: deck.px7TopSeat
                 voiceDiscMode: deck.px7VoiceDiscMode
+                encodedDiscMode: deck.px7EncodedDiscMode
+                encodedRecordClaim: deck.px7EncodedRecordClaim
+                encodedPlaybackReceipt: deck.px7EncodedPlaybackReceipt
                 oggDiscMode: deck.px7OggDiscMode
                 oggRecordClaim: deck.px7OggRecordClaim
                 oggPlaybackReceipt: deck.px7TopSeat===deck.px7OggRecordedDisc ? deck.px7OggRecordedDisc : null

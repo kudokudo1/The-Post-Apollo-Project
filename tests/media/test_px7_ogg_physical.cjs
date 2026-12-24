@@ -5,7 +5,7 @@ const stack=vm.runInNewContext(read('components/Px7DiscStack.js').replace(/^\.pr
 const blank=Object.freeze({kind:'px7-ogg-example',identity:ogg.stockId,ref:'',number:0,diameter:120,artwork:'blank'});
 const claim=ogg.blank(blank), proof={kind:'px7-ogg-vorbis',codec:'vorbis',format:'ogg',path:'/private/silence.ogg',uri:'file:///private/silence.ogg',identity:'1:2:3:4:5',seconds:2};
 const deck=read('widgets/MediaDeckW.qml');
-const lifecycle=deck.slice(deck.indexOf('    function finishPx7OggRecording('),deck.indexOf('    readonly property bool px7TopEmpty:'));
+const lifecycle=deck.slice(deck.indexOf('    function finishPx7OggRecording('),deck.indexOf('    // Each physical stock identity'));
 const ctx=vm.createContext({Px7Ogg:ogg,Px7DiscStack:stack,Qt:{resolvedUrl:p=>p},px7OggRecordClaim:claim,px7TopSeat:blank,px7OggRecordedDisc:null,px7OggPendingFill:null,px7SeatedDiscs:Object.freeze([blank])});
 vm.runInContext(lifecycle,ctx);
 assert.equal(ctx.finishPx7OggRecording(ogg.blank(blank),proof),false);

@@ -26,12 +26,13 @@ Item {
     property bool domeRecordMode: false
     property var domeRecordTop: null
     readonly property string domeBlockReason: domeRecordMode
-        ? seatedOggBlank?.disc===domeRecordTop ? "" : DiscStack.domeRecordBlock(domeRecordTop,seatedVoiceOGraphBlank) : ""
+        ? (seatedOggBlank?.disc===domeRecordTop || seatedEncodedBlank?.disc===domeRecordTop) ? "" : DiscStack.domeRecordBlock(domeRecordTop,seatedVoiceOGraphBlank) : ""
     // These are real receipts, not replaceable strings. Changing the
     // visible physical top interrupts a live typed session immediately.
     onDomeRecordTopChanged: if ((capturedVoiceOGraphBlank
             && capturedVoiceOGraphBlank.disc !== domeRecordTop) || (capturedOggBlank
-            && capturedOggBlank.disc !== domeRecordTop)) interruptCapture()
+            && capturedOggBlank.disc !== domeRecordTop) || (capturedEncodedBlank
+            && capturedEncodedBlank.disc !== domeRecordTop)) interruptCapture()
     onDomeRecordModeChanged: if (!domeRecordMode && capturedVoiceOGraphBlank) interruptCapture()
     property var seatedVoiceOGraphBlank: null
     property var probedVoiceOGraphBlank: null
@@ -93,8 +94,42 @@ Item {
             if (exact!==capture.seatedOggBlank) Qt.callLater(capture.probeOggEncoder);
         }
     }
+    property var seatedEncodedBlank: null
+    property var probedEncodedBlank: null
+    property var probingEncodedBlank: null
+    property var capturedEncodedBlank: null
+    readonly property bool canEncodedRecord: captureSourceReady && !specialMediaConflict
+        && !!seatedEncodedBlank && seatedEncodedBlank.disc===domeRecordTop && !seatedMiniDiscBlank
+        && !seatedVoiceOGraphBlank && !seatedOggBlank && probedEncodedBlank===seatedEncodedBlank
+    signal encodedRecorded(var blank,var receipt)
+    function probeEncodedEncoder() {
+        const exact=seatedEncodedBlank;
+        if (!panelOpen || encodedProbe.running || exact?.kind!=="blank-encoded-disc"
+                || !["flac","mp3"].includes(exact.mode) || exact.mode!==exact.codec || exact.format!==exact.codec) return;
+        probingEncodedBlank=exact;
+        encodedProbe.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/audio/hifi_record_take.py"),
+            "--"+exact.mode+"-capability","--directory",takesDirectory]);
+    }
+    onSeatedEncodedBlankChanged: {
+        probedEncodedBlank=null;
+        if (capturedEncodedBlank && capturedEncodedBlank!==seatedEncodedBlank) interruptCapture();
+        probeEncodedEncoder();
+    }
+    Process {
+        id: encodedProbe
+        stdout:StdioCollector { id:encodedProbeReply }
+        onExited: code=> {
+            const exact=capture.probingEncodedBlank;
+            capture.probingEncodedBlank=null;
+            let event=null;
+            try { if (!code) event=JSON.parse(encodedProbeReply.text); } catch (_) {}
+            if (capture.panelOpen && exact && exact===capture.seatedEncodedBlank
+                    && event?.state===exact.mode+"-capability" && event.available===true) capture.probedEncodedBlank=exact;
+            if (exact!==capture.seatedEncodedBlank) Qt.callLater(capture.probeEncodedEncoder);
+        }
+    }
     property bool specialMediaConflict: false
-    readonly property bool typedCaptureActive: !!capturedVoiceOGraphBlank || !!capturedMiniDiscBlank || !!capturedOggBlank
+    readonly property bool typedCaptureActive: !!capturedVoiceOGraphBlank || !!capturedMiniDiscBlank || !!capturedOggBlank || !!capturedEncodedBlank
     onSpecialMediaConflictChanged: if (specialMediaConflict && typedCaptureActive) interruptCapture()
     onRecordSourceChanged: if (typedCaptureActive) interruptCapture()
 
@@ -374,9 +409,10 @@ Item {
         || (recordSource === "px6" && !!patchTicket)
         || (recordSource === "hi-fi" && /^[1-9][0-9]{0,19}$/.test(sourceSerial)))
     readonly property bool canRecord: captureSourceReady && !domeRecordMode && !exampleDiscSeated
-        && !seatedVoiceOGraphBlank && !seatedMiniDiscBlank
+        && !seatedVoiceOGraphBlank && !seatedMiniDiscBlank && !seatedEncodedBlank
     readonly property string statusText: errorText || (busy ? "VERIFYING / SAVING TAKE"
         : domeBlockReason ? domeBlockReason
+        : seatedEncodedBlank ? seatedEncodedBlank.codec.toUpperCase() + (canEncodedRecord ? " READY" : " NOT READY")
         : seatedOggBlank ? (canOggRecord ? "OGG / VORBIS READY" : "OGG / VORBIS NOT READY")
         : domeRecordMode && !voiceOGraphEncodingAvailable ? "VOICE-O-GRAPH / OPUS ENCODER NOT READY"
         : exampleDiscSeated ? "EXAMPLE DISC / NO RECORDING"
@@ -405,6 +441,10 @@ Item {
         if (!canOggRecord || blank!==seatedOggBlank) return false;
         return startCaptureForBlank(blank,"vorbis");
     }
+    function startEncodedCapture(blank) {
+        if (!canEncodedRecord || blank!==seatedEncodedBlank || !["flac","mp3"].includes(blank.mode)) return false;
+        return startCaptureForBlank(blank,blank.mode);
+    }
     function startMiniDiscCapture(blank) {
         if (!canMiniDiscRecord || blank !== seatedMiniDiscBlank) return false;
         return startCaptureForBlank(blank,"atrac1");
@@ -416,13 +456,17 @@ Item {
                     || !domeRecordMode || blank.disc!==domeRecordTop) return false;
         } else if (format==="vorbis") {
             if (!blank || !canOggRecord || blank!==seatedOggBlank || blank.disc!==domeRecordTop) return false;
+        } else if (["flac","mp3"].includes(format)) {
+            if (!blank || !canEncodedRecord || blank!==seatedEncodedBlank || blank.disc!==domeRecordTop
+                    || blank.mode!==format || blank.codec!==format || blank.format!==format) return false;
         } else if (format==="atrac1") {
             if (!blank || !canMiniDiscRecord || blank!==seatedMiniDiscBlank) return false;
         } else if (format!=="" || blank || !canRecord || domeRecordMode
-                || seatedVoiceOGraphBlank || seatedMiniDiscBlank || seatedOggBlank) return false;
+                || seatedVoiceOGraphBlank || seatedMiniDiscBlank || seatedOggBlank || seatedEncodedBlank) return false;
         capturedVoiceOGraphBlank=format==="opus" ? blank : null;
         capturedMiniDiscBlank=format==="atrac1" ? blank : null;
         capturedOggBlank=format==="vorbis" ? blank : null;
+        capturedEncodedBlank=["flac","mp3"].includes(format) ? blank : null;
         const mic = recordSource === "mic";
         const patched = recordSource === "px6";
         capturedPatch = patched ? patchTicket : "";
@@ -455,6 +499,7 @@ Item {
         if (capturedVoiceOGraphBlank) return stopVoiceOGraphCapture(capturedVoiceOGraphBlank);
         if (capturedMiniDiscBlank) return stopMiniDiscCapture(capturedMiniDiscBlank);
         if (capturedOggBlank) return stopOggCapture(capturedOggBlank);
+        if (capturedEncodedBlank) return stopEncodedCapture(capturedEncodedBlank);
         return finalizeCapture();
     }
     function stopMemo() {
@@ -489,6 +534,13 @@ Item {
         }
         return stopTypedCapture(blank,capturedOggBlank,seatedOggBlank);
     }
+    function stopEncodedCapture(blank) {
+        if (!blank || blank.disc!==domeRecordTop) {
+            if (blank && blank===capturedEncodedBlank) interruptCapture();
+            return false;
+        }
+        return stopTypedCapture(blank,capturedEncodedBlank,seatedEncodedBlank);
+    }
     function stopMiniDiscCapture(blank) {
         return stopTypedCapture(blank,capturedMiniDiscBlank,seatedMiniDiscBlank);
     }
@@ -519,8 +571,8 @@ Item {
         return true;
     }
     onPanelOpenChanged: {
-        if (panelOpen) { refreshTakes(); probeVoiceOGraphEncoder(); probeMiniDiscEncoder(); probeOggEncoder(); }
-        else { probedVoiceOGraphBlank = probedMiniDiscBlank = probedOggBlank = null; interruptCapture(); }
+        if (panelOpen) { refreshTakes(); probeVoiceOGraphEncoder(); probeMiniDiscEncoder(); probeOggEncoder(); probeEncodedEncoder(); }
+        else { probedVoiceOGraphBlank = probedMiniDiscBlank = probedOggBlank = probedEncodedBlank = null; interruptCapture(); }
     }
     onTakeListingAllowedChanged: {
         if (takeListingAllowed) refreshTakes();
@@ -589,6 +641,17 @@ Item {
                                 && Number.isFinite(event.seconds) && event.seconds>0)
                             capture.oggRecorded(capture.capturedOggBlank,Object.freeze({kind:"px7-ogg-vorbis",
                                 codec:"vorbis",format:"ogg",path:event.path,uri:event.take,identity:event.identity,seconds:event.seconds}));
+                    } else if (capture.capturedEncodedBlank) {
+                        const exact=capture.capturedEncodedBlank;
+                        if (capture.phase === "stopping" && capture.panelOpen && !capture.specialMediaConflict
+                                && exact===capture.seatedEncodedBlank && exact.disc===capture.domeRecordTop
+                                && ["flac","mp3"].includes(exact.mode) && event.codec===exact.codec && event.format===exact.format
+                                && event.take.endsWith(exact.extension)
+                                && typeof event.path === "string" && event.path.startsWith(capture.takesDirectory+"/")
+                                && typeof event.identity === "string" && /^(?:[0-9]+:){4}[0-9]+$/.test(event.identity)
+                                && Number.isFinite(event.seconds) && event.seconds>0)
+                            capture.encodedRecorded(exact,Object.freeze({kind:exact.receiptKind,
+                                codec:exact.codec,format:exact.format,path:event.path,uri:event.take,identity:event.identity,seconds:event.seconds}));
                     } else if (capture.capturedMiniDiscBlank) {
                         if (capture.phase === "stopping" && capture.panelOpen && !capture.specialMediaConflict
                                 && capture.capturedMiniDiscBlank === capture.seatedMiniDiscBlank
@@ -621,6 +684,7 @@ Item {
             capture.capturedVoiceOGraphBlank = null;
             capture.capturedMiniDiscBlank = null;
             capture.capturedOggBlank = null;
+            capture.capturedEncodedBlank = null;
         }
     }
 }

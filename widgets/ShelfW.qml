@@ -307,7 +307,8 @@ PanelWindow {
         if (release) {
             if (!source.retireExact(object)) return false;
             topMediaPacket=Object.freeze({kind:"cd",media:object,diameter:object.diameter,label:object.caption||"DISC"});
-            topMediaFeedback=(object.kind.startsWith("px7-ogg-") ? "OGG DISC" : "VOICE-O-GRAPH")
+            topMediaFeedback=(object.kind.startsWith("px7-ogg-") ? "OGG DISC" : object.kind.startsWith("px7-flac-") ? "FLAC DISC"
+                : object.kind.startsWith("px7-mp3-") ? "MP3 DISC" : "VOICE-O-GRAPH")
                 + " STORED / RIGHT-CLICK SLOT TO EJECT";
         }
         return true;

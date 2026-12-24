@@ -5592,7 +5592,7 @@ PanelWindow {
             Math.ceil(Math.abs(a.x-b.x))+1,Math.ceil(Math.abs(a.y-b.y))+1) : Qt.rect(0,0,0,0);
     }
     function px7TopIdle() {
-        const port = px7TopMenu?.takePort;
+        const port = px7TopMenu?.takePort ?? rightSidePanel.item?.transport;
         return !!port && !port.recording && !port.captureBusy && !port.trashBusy && !port.scrubbing
             && !port.playing && !port.replayPaused && !port.pendingPlayTake && !port.voicePlayPending
             && !px7MiniDisc.playing && !px7MiniDisc.paused && !px7MiniDisc.pending;
@@ -5650,7 +5650,64 @@ PanelWindow {
         px7SeatedDiscs=stack;
         px7TopLanding=null;
     }
+    property var px7LowerDiscHover: null
+    readonly property bool px7LowerDiscIntakeReady: px7MiniDisc.ready && px7MiniDisc.mechanismClear
+        && px7MiniDisc.transportIdle && !px7MiniDisc.hasCart && !px7MiniDisc.pending
+        && !px7TopLanding && !px7TopHover && !px7MagazineStage && !px7MagazineAdmission
+        && !px7MiniDisc.opticalPreview && !px7LooseTape.transferring
+    onPx7LowerDiscIntakeReadyChanged: if (!px7LowerDiscIntakeReady) px7LowerDiscHover=null
+    function px7LowerDiscFits(disc) {
+        // The exact same physical stack receives ordinary discs from either
+        // opening. Lower loading cannot acquire a new media file or codec.
+        if (!disc || !Object.isFrozen(disc) || !disc.identity || !disc.artwork) return false;
+        const full=rightSidePanel.item?.recorderDiscWellDiameter ?? 0;
+        const d=disc.diameter, width=px7MiniDisc.portOnOutput.width;
+        if (!Number.isFinite(d) || d<32 || d>full+.01 || d>width+.01) return false;
+        if (disc.kind==="take") return !!Px7DiscStack.wavForTop(disc,sideRecorderCapture.savedTakes,
+            sideRecorderCapture.savedTakeIdentities);
+        const example=Px7DiscStack.exampleFor(disc.kind);
+        if (example) return Px7DiscStack.fitsExample(disc,full,Qt.resolvedUrl("../assets/media/"+example.art));
+        return ["mini-cdr","data-cdr"].includes(disc.kind)
+            && disc.identity==="stock:"+disc.kind && !disc.ref && disc.number===0;
+    }
+    readonly property var px7LowerEjectReceipt: px7LowerDiscIntakeReady && px7TopIdle()
+        && px7TopSeat && (["take","mini-cdr","data-cdr"].includes(px7TopSeat.kind)
+            || !!Px7DiscStack.exampleFor(px7TopSeat.kind)) ? px7TopSeat : null
+    function ejectPx7LowerDisc(exact) {
+        if (!exact || exact!==px7LowerEjectReceipt) return false;
+        return ejectedTakeDisc.ejectTopExact(exact,recorderDiscMouth(null,exact));
+    }
+    function lowerDiscCandidate(source,disc,pointer) {
+        if (!px7LowerDiscIntakeReady || !screen || !source || source.disc!==disc
+                || source.parkedOutput!==screen || !px7LowerDiscFits(disc)
+                || px7SeatedDiscs.some(seated=>seated.identity===disc.identity)) return null;
+        const port=rightSidePanel.item?.transport;
+        if (!port || port.recording || port.captureBusy || port.trashBusy || port.scrubbing
+                || port.playing || port.replayPaused || port.pendingPlayTake || port.voicePlayPending
+                || px7MiniDisc.playing || px7MiniDisc.paused || px7MiniDisc.pending) return null;
+        const socket=px7MiniDisc.portOnOutput;
+        const face=source.parkedRect;
+        const center=OpticalDropGeometry.carriedCenter(pointer,source.discGrabOffset,face,screen);
+        const d=disc.diameter;
+        if (!center || ![socket.x,socket.y,socket.width].every(Number.isFinite)
+                || Math.abs(face.width-d)>.01 || Math.abs(face.height-d)>.01
+                || Math.abs(center.x-(socket.x+socket.width/2))>Math.max(2,Math.min(14,(socket.width-d)/2))
+                || center.y-d/2>socket.y+6 || center.y+d/2<socket.y-2) return null;
+        return {source,disc,port,stack:px7SeatedDiscs};
+    }
+    function offerPx7LowerDisc(source,disc,pointer,released) {
+        const candidate=lowerDiscCandidate(source,disc,pointer);
+        if (!candidate) return false;
+        if (!released) { px7LowerDiscHover=candidate; return true; }
+        const stack=Px7DiscStack.append(candidate.stack,disc);
+        if (!stack || !source.retireExact(disc)) return false;
+        candidate.port.browserSelection="";
+        px7SeatedDiscs=stack;
+        px7LowerDiscHover=null;
+        return true;
+    }
     function sharedPortableDiscDrop(source,disc,pointer,released) {
+        px7LowerDiscHover=null;
         if (px7TopLanding) return;
         const d=disc?.diameter, o=source.discGrabOffset;
         const voice=disc?.kind==="voice-o-graph" && disc.identity==="stock:voice-o-graph"
@@ -5670,6 +5727,12 @@ PanelWindow {
         if (px7PlaylistDrop(source,disc,pointer,released)) {
             if (px7TopHover?.source === source) cancelPx7TopPreview();
             if (opticalTransferOrigin === source && opticalDiscPickup.externalHover
+                    && !opticalDiscPickup.landing && !opticalDiscPickup.awaitingSeat && !opticalAudioIntent)
+                resetOpticalDiscPreview();
+            return;
+        }
+        if (offerPx7LowerDisc(source,disc,pointer,released)) {
+            if (opticalTransferOrigin===source && opticalDiscPickup.externalHover
                     && !opticalDiscPickup.landing && !opticalDiscPickup.awaitingSeat && !opticalAudioIntent)
                 resetOpticalDiscPreview();
             return;
@@ -5884,7 +5947,8 @@ PanelWindow {
             bindPile(surface,"px7",exitPoint);
             windows=windows.concat([surface]);
             deck.px7SeatedDiscs=rest;
-            deck.px7TopMenu.takePort.browserSelection="";
+            const port=deck.px7TopMenu?.takePort ?? rightSidePanel.item?.transport;
+            if (port) port.browserSelection="";
             return true;
         }
         function issueShelfMedia(receipt,port,position) {
@@ -7191,6 +7255,7 @@ PanelWindow {
             readonly property real chassisOffset: recorderFace.x
             readonly property real screenCenterX: recorderFace.recorderScreenCenterX
             readonly property var transport: recorderFace.takeTransport
+            readonly property real recorderDiscWellDiameter: recorderFace.recorderDiscWellDiameter
             readonly property rect nativeMoveGrip: recorderFace.nativeMoveGrip
             NativeSidecarDockReturn { nativeHost: px7NativeHost.item }
             DeckSidePanelFace {
@@ -7304,21 +7369,29 @@ PanelWindow {
     readonly property real recorderCassetteExitWidth: recorderTapeFitScale > 0
         ? px7Cassette.sourceBounds.width * recorderTapeFitScale + .6 : 0
     readonly property real recorderCassetteExitRight: recorderCassetteExitWidth > 0
-        ? Math.min(recorderTapeRightLimit + .25, recorderTapePreferredLeft + recorderCassetteExitWidth) : 0
+        ? Math.min(recorderTapeRightLimit + .25, recorderTapeLeft + recorderCassetteExitWidth) : 0
     readonly property real recorderCassetteExitBottom: recorderCassetteExitWidth > 0
         ? Math.min(shadowOutputHeight - dragScreenTop - 2,
             px7Cassette.y + 20 + recorderCassetteExitWidth * px7Cassette.sourceBounds.height
                 / Math.max(1, px7Cassette.sourceBounds.width)) : 0
-    // The physical slit is visible even without a folder-backed cassette.
-    // Keep its opening the same width as a tape would use at this fit.
+    // Tape geometry remains its own receipt size; it is not the size of
+    // the common lower throat.
     readonly property real recorderCassetteMouthWidth: px7Cassette.tapeWidth > 0 ? px7Cassette.tapeWidth
         : Math.max(0, px7Cassette.sourceBounds.width * recorderTapeFitScale)
     // Give the painted rail 4 px of clearance per side without resizing
     // the tape or changing the receipt used for pickup and return.
     readonly property real recorderMouthSideClearance: 4
-    readonly property real recorderTapeLeft: Math.max(recorderTapeMinimumLeft - 3,
+    // Ordinary 120mm discs already eject through this slot. Reserve the
+    // same aperture for their return, without stretching the tape or
+    // encroaching on the speaker or the tapered case edge at compact sizes.
+    readonly property real recorderMouthOpeningWidth: Math.max(recorderCassetteMouthWidth,
+        Math.min(physicalDiscFullDiameter,Math.max(0, recorderTapeRightLimit
+            - recorderTapeMinimumLeft - (recorderMouthSideClearance - 1))))
+    readonly property real recorderMouthLeft: Math.max(recorderTapeMinimumLeft - 3,
         Math.min(recorderTapePreferredLeft, Math.floor(recorderTapeRightLimit
-            - recorderCassetteMouthWidth - (recorderMouthSideClearance - 1) + .01)))
+            - recorderMouthOpeningWidth - (recorderMouthSideClearance - 1) + .01)))
+    readonly property real recorderMouthTapeInset: (recorderMouthOpeningWidth-recorderCassetteMouthWidth)/2
+    readonly property real recorderTapeLeft: recorderMouthLeft + recorderMouthTapeInset
     readonly property bool recorderFullTapeRoom: !px7Detached && recorderControlsReady
         && (px7Cassette.available || PhysicalCassette.valid(px7LooseTape.token))
         && px7Cassette.bayFitScale > 0
@@ -8332,9 +8405,9 @@ PanelWindow {
         id:px7MiniDisc
         workOnOutput: output=>deck.mediaWorkOn(output)
         objectName:"mediaDeckPx7MiniDisc"
-        x:px7Cassette.x
+        x:px7Cassette.x-recorderMouthTapeInset
         y:px7Cassette.y+3
-        width:recorderCassetteMouthWidth
+        width:recorderMouthOpeningWidth
         height:Math.max(8,Math.min(depthVisible || 8,16))
         z:1.1
         output:deck.screen
@@ -8349,10 +8422,12 @@ PanelWindow {
             && sideRecorderCapture.phase==="idle"
         pixelsPerMm:deck.physicalDiscFullDiameter/120
         portOnOutput: {
-            const home=deck.px7TapeScreenPoint(Qt.point(0,3));
+            const home=deck.px7TapeScreenPoint(Qt.point(-deck.recorderMouthTapeInset,3));
             return Qt.rect(home.x,home.y,width,height);
         }
         captureOwner:sideRecorderCapture
+        externalMouthReceipt:deck.px7LowerEjectReceipt
+        ejectExternalMouth: exact=>deck.ejectPx7LowerDisc(exact)
         formatBlocked:deck.px7SpecialMediaConflict || deck.px7DomeOwnsTop
         opticalIntakeReady:deck.opticalCartridgeReady && !deck.opticalCartridgePacket && !deck.opticalCartridgeStaged
             && !deck.opticalCartridgeCdHover && deck.bayCassetteAdmission?.target?.which!=="OPTICAL"
@@ -8390,17 +8465,17 @@ PanelWindow {
         id: px7CassetteMouth
         objectName: "mediaDeckPx7CassetteMouth"
         parent: recorderMouthRail
-        visible: deck.recorderCassetteMouthWidth > 0 && (deck.px7Detached
+        visible: deck.recorderMouthOpeningWidth > 0 && (deck.px7Detached
             ? !!deck.px7NativeHardware : deck.menuOpen && deck.recorderSurfaceReserved)
-        x: px7Cassette.x - deck.recorderMouthSideClearance
+        x: px7Cassette.x - deck.recorderMouthTapeInset - deck.recorderMouthSideClearance
         y: px7Cassette.y - 5
-        width: deck.recorderCassetteMouthWidth + 2 * deck.recorderMouthSideClearance
+        width: deck.recorderMouthOpeningWidth + 2 * deck.recorderMouthSideClearance
         bedParent: recorderMouthBed
         bedName: "mediaDeckPx7CassetteLoadingBed"
         bedHeight: Math.max(5, Math.min(9, px7Cassette.looseGap + 1))
         bedZ: 0
         sideClearance: deck.recorderMouthSideClearance
-        preview: px7Cassette.snapPreview || px7Cassette.projectionAtMouth || !!deck.px7MagazineStage
+        preview: px7Cassette.snapPreview || px7Cassette.projectionAtMouth || !!deck.px7MagazineStage || !!deck.px7LowerDiscHover
         actionReceipt: deck.px7MouthActionReceipt
         insertButton: deck.px7MagazineStage ? Qt.LeftButton : Qt.MiddleButton
         insertEnabled: deck.recorderControlsReady && !deck.px7Detached && deck.px7MouthCanFeed
@@ -9870,6 +9945,8 @@ PanelWindow {
             : moduleNameEtch.x + moduleNameEtch.width - nativeGripWidth, moduleNameEtch.y,
                 nativeGripWidth, Math.max(0, Math.min(17, moduleNameEtch.height)))
         readonly property var takeTransport: recorderControls.item
+        readonly property real recorderDiscWellDiameter: Math.max(0,Math.min(deck.physicalDiscFullDiameter,
+            Math.min(takeReel.width,takeReel.height)-8))
         readonly property real recorderScreenCenterX: panelReadout.x + panelReadout.width / 2
         readonly property real px6ScreenCenterY: px6FaceControls.y + px6Screen.y + px6Screen.height / 2
         readonly property real px6ScreenCenterX: px6FaceControls.x + px6Screen.x + px6Screen.width / 2

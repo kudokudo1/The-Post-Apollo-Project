@@ -8,6 +8,10 @@ import "../components/MediaDeckCartridgeGestures.js" as Cartridge
 Item {
     id: reader
     property bool workingMode:true
+    // This mouth is also the physical round-disc exit. An empty cartridge
+    // reader yields its existing right-click to the exact stack owner.
+    property var externalMouthReceipt:null
+    property var ejectExternalMouth:null
     property var workOnOutput:null
     required property var output
     required property bool ready
@@ -338,11 +342,13 @@ Item {
         mediaNoun:"PX-7 audio cartridge"
         mountedGestureOnly: !!reader.loaded
         property var heldEject: null
+        property var heldExternal: null
         property bool emptyRightPressed: false
         readonly property var rightOnlyButton: ({eject:Qt.RightButton})
         readonly property var rightOnlyAllowed: ({eject:!!reader.loaded && reader.ready && reader.mechanismClear
             && !reader.recording && !reader.pending})
         mountedAccessibleName: reader.loaded ? "PX-7 cartridge. Right-click to eject."
+            : reader.externalMouthReceipt ? "PX-7 lower slot. Right-click to eject the seated disc."
             : "PX-7 MiniDisc slot. Left-click for a real blank MiniDisc, right-click to import compatible cartridge audio."
         onPoseDragged: {
             reader.opticalPreview=reader.canSeatOptical();
@@ -357,13 +363,21 @@ Item {
         }
         onMountedPressed: (p,button) => {
             heldEject=Cartridge.press(reader.loaded,button,p.x,p.y,rightOnlyButton,rightOnlyAllowed);
-            emptyRightPressed=button===Qt.RightButton && !reader.loaded && !reader.occupied;
+            heldExternal=Cartridge.press(reader.externalMouthReceipt,button,p.x,p.y,rightOnlyButton,
+                {eject:!reader.loaded && !reader.occupied && !!reader.externalMouthReceipt});
+            emptyRightPressed=button===Qt.RightButton && !reader.loaded && !reader.occupied && !heldExternal;
         }
-        onMountedCanceled: { heldEject=null; emptyRightPressed=false; }
+        onMountedCanceled: { heldEject=null; heldExternal=null; emptyRightPressed=false; }
         onMountedReleased: (p,button) => {
-            const exact=heldEject, empty=emptyRightPressed;
-            heldEject=null; emptyRightPressed=false;
+            const exact=heldEject, external=heldExternal, empty=emptyRightPressed;
+            heldEject=null; heldExternal=null; emptyRightPressed=false;
             if (button===Qt.RightButton) {
+                if (external) {
+                    if (Cartridge.release(external,reader.externalMouthReceipt,button,rightOnlyButton,
+                            {eject:!reader.loaded && !reader.occupied && !!reader.externalMouthReceipt},
+                            Cartridge.exceedsDrag(external,p.x,p.y))) reader.ejectExternalMouth?.(external.receipt);
+                    return;
+                }
                 if (Cartridge.release(exact,reader.loaded,button,rightOnlyButton,rightOnlyAllowed,
                         Cartridge.exceedsDrag(exact,p.x,p.y))) reader.eject();
                 else if (empty && !reader.loaded && !reader.occupied) reader.mouthClick();

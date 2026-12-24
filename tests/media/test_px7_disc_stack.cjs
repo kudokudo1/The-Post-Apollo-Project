@@ -7,7 +7,7 @@ const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const deck = read("widgets/MediaDeckW.qml");
 const state = read("components/Px7DiscStack.js").replace(/^\.pragma library/m, "");
 const actual = deck.slice(deck.indexOf("    function liftPx7Top("),
-    deck.indexOf("    function sharedPortableDiscDrop("));
+    deck.indexOf("    property var px7LowerDiscHover:"));
 const recorder = read("widgets/MediaDeckRecorderTransport.qml");
 const context = vm.createContext({assert});
 vm.runInContext(state + actual + `

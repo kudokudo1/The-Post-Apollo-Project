@@ -265,7 +265,7 @@ def end_child(child):
             child.wait()
 
 
-def opus_available():
+def ogg_encoder_available(encoder, muxer):
     if not all(os.path.isfile(tool) and os.access(tool, os.X_OK)
                for tool in (OPUS_ENCODER, MEDIA_PROBE)):
         return False
@@ -274,10 +274,18 @@ def opus_available():
             raw = subprocess.check_output([OPUS_ENCODER, "-hide_banner", option],
                 stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, text=True)
             return any(re.match(pattern, line) for line in raw.splitlines())
-        return (advertised("-encoders", r"\s*A[.A-Z]{5}\s+libopus(?:\s|$)")
-                and advertised("-muxers", r"\s*E\s+opus(?:\s|$)"))
+        return (advertised("-encoders", rf"\s*A[.A-Z]{{5}}\s+{encoder}(?:\s|$)")
+                and advertised("-muxers", rf"\s*E\s+{muxer}(?:\s|$)"))
     except (OSError, subprocess.SubprocessError):
         return False
+
+
+def opus_available():
+    return ogg_encoder_available("libopus", "opus")
+
+
+def vorbis_available():
+    return ogg_encoder_available("libvorbis", "ogg")
 
 
 def run_conversion(argv, guard_parent, cancelled, seconds, label="OPUS"):
@@ -327,6 +335,34 @@ def encode_opus(source, output, guard_parent, cancelled, frames):
     return not cancelled()
 
 
+def encode_vorbis(source, output, guard_parent, cancelled, frames):
+    # Preserve the captured 48kHz stereo PCM rate/channel count. Vorbis q5
+    # is a lossy encoding profile, not a claim of recovered fidelity.
+    if not run_conversion(
+        [OPUS_ENCODER, "-nostdin", "-v", "error", "-f", "wav", "-i", source,
+         "-map", "0:a:0", "-c:a", "libvorbis", "-q:a", "5", "-f", "ogg", "-y", output],
+        guard_parent, cancelled, 120, "VORBIS"
+    ):
+        return False
+    if not is_private_take(Path(output).lstat()):
+        raise ValueError("VORBIS OUTPUT IS NOT A PRIVATE TAKE")
+    try:
+        media = json.loads(subprocess.check_output(
+            [MEDIA_PROBE, "-v", "error", "-show_entries",
+             "stream=codec_name,codec_type,sample_rate,channels:format=format_name,duration",
+             "-of", "json", output], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=4, preexec_fn=guard_parent))
+        [audio] = media["streams"]
+        kind = media["format"]
+        if (kind["format_name"], audio["codec_type"], audio["codec_name"], audio["sample_rate"], audio["channels"]) != (
+                "ogg", "audio", "vorbis", str(RATE), 2
+        ) or not abs(float(kind["duration"]) - frames / RATE) < .15:
+            raise ValueError
+    except (KeyError, TypeError, ValueError, subprocess.SubprocessError):
+        raise ValueError("VORBIS OUTPUT DID NOT VERIFY") from None
+    return not cancelled()
+
+
 def atrac_available():
     return all(os.path.isfile(tool) and os.access(tool, os.X_OK)
                for tool in (ATRAC_ENCODER, RESAMPLER, MEDIA_PROBE))
@@ -371,12 +407,13 @@ def main():
     mode.add_argument("--mic-record", action="store_true")
     mode.add_argument("--list-takes", action="store_true")
     mode.add_argument("--opus-capability", action="store_true")
+    mode.add_argument("--vorbis-capability", action="store_true")
     mode.add_argument("--atrac-capability", action="store_true")
     mode.add_argument("--meter-take")
     mode.add_argument("--trash-take")
     parser.add_argument("--take-identity")
     parser.add_argument("--directory", type=Path, required=True)
-    parser.add_argument("--format", choices=("wav", "opus", "atrac1"), action="append", default=[])
+    parser.add_argument("--format", choices=("wav", "opus", "atrac1", "vorbis"), action="append", default=[])
     args = parser.parse_args()
     if len(args.format) > 1:
         parser.error("Specify exactly one capture format, or omit it for WAV.")
@@ -385,16 +422,20 @@ def main():
         # Read only fixed executable capability paths. Never create the directory.
         emit(state="opus-capability", available=opus_available())
         return 0
+    if args.vorbis_capability:
+        emit(state="vorbis-capability", available=vorbis_available())
+        return 0
     if args.atrac_capability:
         emit(state="atrac-capability", available=atrac_available())
         return 0
     typed = args.format != "wav"
     opus = args.format == "opus"
-    label = "OPUS" if opus else "ATRAC1"
+    vorbis = args.format == "vorbis"
+    label = "OPUS" if opus else "VORBIS" if vorbis else "ATRAC1"
     if typed and (args.mic_memo or args.list_takes or args.meter_take is not None
                   or args.trash_take is not None):
         parser.error(f"{label} is only available for an explicit new recording.")
-    if typed and not (opus_available() if opus else atrac_available()):
+    if typed and not (opus_available() if opus else vorbis_available() if vorbis else atrac_available()):
         emit(state="error", reason=f"{label} ENCODER NOT AVAILABLE")
         return 1
     if args.meter_take is not None:
@@ -574,11 +615,13 @@ def main():
                 raise ValueError(f"{label} SOURCE CHANGED BEFORE STOP")
             end_child(child)
             child = None
-            extension = "opus" if opus else "aea"
+            extension = "opus" if opus else "ogg" if vorbis else "aea"
             fd, encoded = tempfile.mkstemp(prefix=".take-", suffix="." + extension, dir=folder)
             os.close(fd)
             if opus:
                 verified = encode_opus(partial, encoded, guard_parent, lambda: stop, frames)
+            elif vorbis:
+                verified = encode_vorbis(partial, encoded, guard_parent, lambda: stop, frames)
             else:
                 fd, pcm441 = tempfile.mkstemp(prefix=".take-", suffix=".wav", dir=folder)
                 os.close(fd)
@@ -594,7 +637,7 @@ def main():
             Path(encoded).unlink()
             encoded = None
             emit(state="saved", take=final.as_uri(), seconds=round(frames / RATE, 2),
-                 format=("ogg" if opus else "aea"), codec=args.format, path=str(final), identity=take_identity(final.lstat()))
+                 format=("ogg" if opus or vorbis else "aea"), codec=args.format, path=str(final), identity=take_identity(final.lstat()))
             return 0
         if frames == 0:
             if microphone and stop:

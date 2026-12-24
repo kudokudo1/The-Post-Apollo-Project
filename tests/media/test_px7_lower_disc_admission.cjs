@@ -9,7 +9,7 @@ const port={browserSelection:'browse',playing:false}; const screen={width:800,he
 const mini={portOnOutput:{x:200,y:300,width:120}};
 const ctx=vm.createContext({Px7DiscStack:stack,OpticalDropGeometry:geometry,Qt:{resolvedUrl:p=>p},screen,
  rightSidePanel:{item:{recorderDiscWellDiameter:120,transport:port}},px7MiniDisc:mini,
- sideRecorderCapture:{savedTakes:[wav.ref],savedTakeIdentities:{[wav.ref]:wav.identity}},px7SeatedDiscs:Object.freeze([]),px7LowerDiscHover:null,px7LowerDiscIntakeReady:true});
+ sideRecorderCapture:{savedTakes:[wav.ref],savedTakeIdentities:{[wav.ref]:wav.identity}},px7SeatedDiscs:Object.freeze([]),px7LowerDiscHover:null,px7LowerDiscIntakeReady:true,px7OggRecordedDisc:null});
 vm.runInContext(methods,ctx);
 function source(disc,retire=true){return {disc,parkedOutput:screen,parkedRect:{width:disc.diameter,height:disc.diameter},discGrabOffset:{x:disc.diameter/2,y:disc.diameter/2},retireExact(exact){if(!retire||this.disc!==exact)return false;this.disc=null;return true}}}
 function feed(disc,at={x:260,y:300+disc.diameter/2},retire=true){const s=source(disc,retire);return [ctx.offerPx7LowerDisc(s,disc,at,true),s];}

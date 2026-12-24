@@ -17,7 +17,7 @@ function make({format="", conflicted=false, both=false, inDome=(format==="opus")
         domeRecordMode:inDome,domeRecordTop:top===undefined?(inDome && format==="opus"?voiceDisc:null):top,
         specialMediaConflict:conflicted, seatedVoiceOGraphBlank:both||format==="opus"?voice:null,
         seatedMiniDiscBlank:both||format==="atrac1"?mini:null,
-        capturedVoiceOGraphBlank:null,capturedMiniDiscBlank:null,
+        capturedVoiceOGraphBlank:null,capturedMiniDiscBlank:null,capturedOggBlank:null,seatedOggBlank:null,
         recordSource:"hi-fi",sourceSerial:"23",patchTicket:"",capturedPatch:"",capturedSerial:"",
         captureKind:"",errorText:"",phase:"idle",takesDirectory:"/private/hi-fi-takes",panelOpen:true,busy:true,
         Quickshell:{shellPath:x=>x}});

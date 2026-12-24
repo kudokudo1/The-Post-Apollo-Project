@@ -31,11 +31,12 @@ for (const source of ["hi-fi","px6"]) {
     values.recordSource=source;
     assert.equal(values.captureSourceReady,true,"disabled mic does not disable other sources");
 }
-function owner(kind,phase,voice=null,mini=null) {
-    const c={captureKind:kind,phase,capturedVoiceOGraphBlank:voice,capturedMiniDiscBlank:mini,
+function owner(kind,phase,voice=null,mini=null,ogg=null) {
+    const c={captureKind:kind,phase,capturedVoiceOGraphBlank:voice,capturedMiniDiscBlank:mini,capturedOggBlank:ogg,
         calls:[],busy:true,worker:{write(x){c.calls.push(x)}},
         stopVoiceOGraphCapture(blank){c.calls.push(["voice",blank]);return true;},
-        stopMiniDiscCapture(blank){c.calls.push(["mini",blank]);return true;}};
+        stopMiniDiscCapture(blank){c.calls.push(["mini",blank]);return true;},
+        stopOggCapture(blank){c.calls.push(["ogg",blank]);return true;}};
     const active=binding(capture,"microphoneCaptureActive");
     Object.defineProperty(c,"microphoneCaptureActive",{get:()=>active.runInNewContext(c)});
     vm.runInNewContext(method(capture,"stopMicrophoneCapture")+"\n"+method(capture,"finalizeCapture"),c);
@@ -56,6 +57,8 @@ for (const [a,b,expected] of [[exact,null,"voice"],[null,exact,"mini"]]) {
     assert.equal(c.stopMicrophoneCapture(),true);
     assert.equal(c.calls[0][0],expected); assert.equal(c.calls[0][1],exact);
 }
+const oggOwner=owner("record-mic","recording",null,null,exact);
+assert.equal(oggOwner.stopMicrophoneCapture(),true);assert.deepEqual(oggOwner.calls,[["ogg",exact]]);
 const f={working:false,allowed:true,microphoneEnabled:false,chosen:{serial:"23"},target:true,recMuted:true,
     calls:[],phase:"off",failure:"",selected:"23",Quickshell:{shellPath:v=>v},
     feed:{exec(x){f.calls.push(x)},write(x){f.calls.push(x)}}};

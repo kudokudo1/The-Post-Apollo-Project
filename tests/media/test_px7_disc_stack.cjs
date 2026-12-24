@@ -69,7 +69,7 @@ let unlimited=Object.freeze([]);
 for (let i=0;i<40;i++) unlimited=append(unlimited,Object.freeze({...wav,identity:"disc-"+i}));
 assert(unlimited.length===40 && Object.isFrozen(unlimited));
 `, context);
-assert.match(recorder,/voiceDiscMode \? "" : physicalTop \? physicalWav/);
+assert.match(recorder,/typedDiscMode \? "" : physicalTop \? physicalWav/);
 assert.match(recorder,/if \(physicalTop \|\| !panelOpen/);
 assert.match(recorder,/return !physicalTop && panelOpen/);
 assert.match(deck,/physicalTop: deck.px7TopSeat/);

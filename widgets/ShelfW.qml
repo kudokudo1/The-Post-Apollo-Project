@@ -305,9 +305,10 @@ PanelWindow {
         if (topMediaPreview?.kind!=="tape") topMediaPreview=admissible && !release ? {kind:"cd",source,media:object} : null;
         if (!admissible || (release && !armed)) return false;
         if (release) {
-            topMediaPacket=Object.freeze({kind:"cd",media:object,diameter:object.diameter,label:object.caption||"VOICE-O-GRAPH"});
-            source.retireExact(object);
-            topMediaFeedback="VOICE-O-GRAPH STORED / RIGHT-CLICK SLOT TO EJECT";
+            if (!source.retireExact(object)) return false;
+            topMediaPacket=Object.freeze({kind:"cd",media:object,diameter:object.diameter,label:object.caption||"DISC"});
+            topMediaFeedback=(object.kind.startsWith("px7-ogg-") ? "OGG DISC" : "VOICE-O-GRAPH")
+                + " STORED / RIGHT-CLICK SLOT TO EJECT";
         }
         return true;
     }

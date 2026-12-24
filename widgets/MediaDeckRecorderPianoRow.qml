@@ -39,7 +39,7 @@ Row {
             width: controls.slotWidth
             height: controls.height
             accessibleLabel: controls.specialMediaConflict
-                ? "Remove either "+controls.miniDisc.mediaBrand+" or Voice-O-Graph to choose a recorder"
+                ? "Remove either "+controls.miniDisc.mediaBrand+" or "+(controls.transport?.oggDiscMode ? "Ogg disc" : "Voice-O-Graph")+" to choose a recorder"
                 : modelData === "record" && controls.transport?.recordPort?.domeBlockReason
                 ? controls.transport.recordPort.domeBlockReason
                 : controls.miniDiscOwnsKeys
@@ -47,6 +47,7 @@ Row {
                     : "Record onto the seated blank MiniDisc") : action+" "+controls.miniDisc.mediaBrand)
                 : modelData === "record" ? (controls.transport?.voiceDiscMode
                 ? "Record Opus onto the loaded Voice-O-Graph"
+                : controls.transport?.oggDiscMode ? "Record Vorbis onto the seated Ogg disc"
                 : controls.transport?.recordPort?.recordSource === "mic"
                 ? "Record a microphone take" : "Record Hi-Fi playback")
                 : action === "pause" ? "Pause recorder"
@@ -74,7 +75,10 @@ Row {
                 physicalTop:controls.transport?.physicalTop,
                 voiceBlank:controls.transport?.voiceRecordClaim,
                 voiceCapture:controls.transport?.capturedVoiceClaim,
-                voicePlayback:controls.transport?.voicePlaybackReceipt
+                voicePlayback:controls.transport?.voicePlaybackReceipt,
+                oggBlank:controls.transport?.oggRecordClaim,
+                oggCapture:controls.transport?.capturedOggClaim,
+                oggPlayback:controls.transport?.oggPlaybackReceipt
             }) : null
             onShiftContextTriggered: context => {
                 if (!context || context !== activationContext || context.command !== "stop" || context.cartridge

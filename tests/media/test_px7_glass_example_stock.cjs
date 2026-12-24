@@ -15,7 +15,7 @@ const deck={px7TopSeat:null,px7TopEmpty:false,px7SeatedDiscs:[],px7TopFits:r=>c.
     recorderDiscMouth:()=>({x:300,y:400})};
 const c={Px7DiscStack:scope,MediaFormats:formats,screen,deck,moduleFace:{},canBrowse:true,slide:1,
     outOfStack:[],windows:[],limit:6,px7TopReady:true,px7TopIdle:()=>true,px7SeatedDiscs:Object.freeze([]),
-    px7TopMenu:{width:160,height:160,fullDiameter:120,exampleArt:r=>r.art,takePort:{browserSelection:""}},
+    px7OggRecordedDisc:null,px7TopMenu:{width:160,height:160,fullDiameter:120,exampleArt:r=>r.art,takePort:{browserSelection:""}},
     notice:"",planDiscPile:(surface,type,point)=>({center:point}),bindPile:()=>{},
     matches:(disc,kind,ref,identity)=>disc.kind===kind && disc.identity===identity,
     px7LooseDiscSurface:{createObject:()=>({launchRecorderReceipt(r){this.disc=r;calls.push(r);return true},destroy(){}})},

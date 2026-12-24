@@ -220,6 +220,10 @@ Item {
                 anchors.fill: parent; anchors.margins: 5
                 color: Colors.dark
             }
+            MediaDeckSidecarScreenGlass {
+                anchors.fill: parent
+                anchors.margins: 5
+            }
             GohuText {
                 x: 12; y: 13; width: parent.width - 24; elide: Text.ElideRight
                 text: bed.capInHand ? bed.capDefinitions[bed.capInHand.id].label + " / IN HAND"

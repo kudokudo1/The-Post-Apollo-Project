@@ -93,6 +93,21 @@ function validate(document) {
     return {ok: true, reason: ""};
 }
 
+// Owner-facing card projection, never a file or a second journal. Keep
+// notes, native identifiers, timezone/calibration and raw epochs private.
+function saveCardRows(document) {
+    if (!validate(document).ok) return Object.freeze([]);
+    var rows = [Object.freeze({title:"ANGEL NUMBERS",
+        detail:document.observations.length+" SAVED OBSERVATIONS",section:true})];
+    for (var i=document.observations.length-1;i>=0;--i) {
+        var row=document.observations[i];
+        rows.push(Object.freeze({title:row.digits,
+            detail:row.displayTime+" / "+row.captureMode.toUpperCase()+(row.errMarked===true ? " / ERR" : ""),
+            section:false}));
+    }
+    return Object.freeze(rows);
+}
+
 function clone(document) {
     return {
         version: VERSION, nextId: document.nextId,

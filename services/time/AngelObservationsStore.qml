@@ -50,6 +50,15 @@ Scope {
     signal noteSaved(string id)
     signal noteSaveFailed(string id, string reason)
 
+    // Only the admitted read-only owner view calls this, after seating.
+    // No file reload, write, note draft, or raw journal crosses the card.
+    function saveCardReadRows() {
+        if ((storageState !== "ready" && storageState !== "empty") || writePhase !== "")
+            return Object.freeze([Object.freeze({title:"ANGEL NUMBERS",
+                detail:"UNAVAILABLE / NOT READ",section:true})]);
+        return Journal.saveCardRows(document);
+    }
+
     function acceptLoaded(raw) {
         if (writePhase !== "")
             return;

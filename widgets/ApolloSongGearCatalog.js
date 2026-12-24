@@ -2,6 +2,7 @@
 
 var entries = [
     { type: "usb-c-storage", label: "USB-C Drive", connector: "usb-c", head: "storage", length: 2 },
+    { type: "usb-c-rs232", label: "USB-C / RS232", connector: "usb-c-rs232", head: "serial", length: 2 },
     { type: "usb-c", label: "USB-C", connector: "usb-c", head: "digital", length: 2 },
     { type: "speaker", label: "Speaker", connector: "3.5 mm", head: "speaker", length: 1 },
     { type: "microphone", label: "Mic", connector: "3.5 mm", head: "microphone", length: 1 },

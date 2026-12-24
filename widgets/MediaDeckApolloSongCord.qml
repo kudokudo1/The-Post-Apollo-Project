@@ -38,8 +38,10 @@ PanelWindow {
     property real headWidth: 27
     property real firstHeadWidth: headWidth
     property real headLength: 62
+    property real firstHeadLength: headLength
     readonly property real pointerDepth: drawDepth
     property real drawDepth: headLength - 5
+    property real firstDrawDepth: drawDepth
     property real artPivot: 1
     property real artAngleOffset: -180
     // Optional material overlap behind the metal collar; not a seat offset.
@@ -376,7 +378,10 @@ PanelWindow {
             targetOutput: modelData
             held: lead.captured?.pulled ? lead.captured : null
             route: lead.route
-            art: lead.plugArt
+            art: lead.captured?.isFirst && lead.firstPlugArt ? lead.firstPlugArt : lead.plugArt
+            rubberEdge:lead.rubberEdge
+            rubberLight:lead.rubberLight
+            rubberRoundJacket:lead.rubberRoundJacket
             connectorScale: lead.presentedFrame?.first.scale ?? lead.scaleFactor
             cordsVisible: lead.cordsVisible
             heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
@@ -395,6 +400,9 @@ PanelWindow {
         held: lead.overlayInsertionPreview ? lead.captured : null
         route: null  // One welded cable is still painted by the grab owner.
         art: lead.plugArt
+        rubberEdge:lead.rubberEdge
+        rubberLight:lead.rubberLight
+        rubberRoundJacket:lead.rubberRoundJacket
         connectorScale: lead.scaleFactor
         cordsVisible: lead.cordsVisible
         heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
@@ -881,11 +889,11 @@ PanelWindow {
         // Join a few painted pixels inside the overmold; rotating head and
         // rope use one transformed tip/axis instead of disconnected offsets.
         readonly property real sleeveWidth: (isFirst ? lead.firstHeadWidth : lead.headWidth) * lead.scaleFactor
-        readonly property real sleeveLength: lead.headLength * lead.scaleFactor
-        readonly property real reliefJoin: lead.pointerDepth * lead.scaleFactor
+        readonly property real sleeveLength: (isFirst ? lead.firstHeadLength : lead.headLength) * lead.scaleFactor
+        readonly property real reliefJoin: (isFirst ? lead.firstDrawDepth : lead.pointerDepth) * lead.scaleFactor
         // Same five-unit painted overlap as the analog barrel, independently
         // of pointer depth and the exact typed insertion point.
-        readonly property real paintedCordJoin: lead.drawDepth * lead.scaleFactor
+        readonly property real paintedCordJoin: (isFirst ? lead.firstDrawDepth : lead.drawDepth) * lead.scaleFactor
         // One material frame for the rigid head, rear pickup, and flexible
         // rope. The physical socket tip stays separate from the paint inset.
         readonly property var headFrame: {

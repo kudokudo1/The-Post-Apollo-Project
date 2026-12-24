@@ -1,0 +1,194 @@
+import QtQuick
+import QtQuick.Shapes
+
+// Reference-shaped transparent cyan converter plug. The artwork has no
+// serial/device capability; the plug datum is the bottom of the metal nose.
+Item {
+    id: art
+    property bool serialEnd: false
+    readonly property real s: height/62
+    readonly property color silver: "#d3e4e7"
+
+    // A small visible strain-relief and foil beneath the cyan molded grip.
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 0
+        width: 10*art.s; height: 17*art.s; radius: 3*art.s
+        border.color: "#42767e"; border.width: .65*art.s
+        gradient: Gradient {
+            GradientStop { position:0; color:"#b3d6d8" }
+            GradientStop { position:.5; color:"#449eac" }
+            GradientStop { position:1; color:"#245e70" }
+        }
+        Repeater {
+            model: 4
+            Rectangle {
+                required property int index
+                y: (2+index*3)*art.s; x:art.s
+                width:parent.width-2*art.s; height:art.s
+                color:"#7ecdd2"; opacity:.75; radius:.4*art.s
+            }
+        }
+    }
+
+    // The clear body exposes a restrained circuit/foil silhouette.
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 15*art.s
+        width: art.width*(art.serialEnd?.51:.75); height:18*art.s
+        radius:2*art.s; color:"#385f60"; opacity:.8
+        Repeater {
+            model: 3
+            Rectangle {
+                required property int index
+                x:parent.width*(.2+.24*index); y:3*art.s
+                width:art.s; height:12*art.s; color:"#b4c7a8"
+                opacity:.64
+            }
+        }
+    }
+    Shape {
+        id: molding
+        objectName: art.serialEnd ? "serialCyanMolding" : "serialUsbCCyanMolding"
+        anchors.fill: parent
+        ShapePath {
+            strokeColor:"#367f89"; strokeWidth: .75*art.s
+            fillGradient: LinearGradient {
+                x1:0; y1:0; x2:art.width; y2:40*art.s
+                GradientStop {position:0; color:"#c078dce1"}
+                GradientStop {position:.38; color:"#a12bb7c9"}
+                GradientStop {position:.75; color:"#b93691a2"}
+                GradientStop {position:1; color:"#dd156e84"}
+            }
+            startX:art.width*.40; startY:10*art.s
+            PathLine { x:art.width*.60; y:10*art.s }
+            PathQuad { x:art.width*(art.serialEnd?.86:.94); y:21*art.s; controlX:art.width*.72; controlY:10*art.s }
+            PathLine { x:art.width*(art.serialEnd?.86:.94); y:art.serialEnd?43*art.s:53.01*art.s }
+            PathLine { x:art.width*(art.serialEnd?.14:.06); y:art.serialEnd?43*art.s:53.01*art.s }
+            PathLine { x:art.width*(art.serialEnd?.14:.06); y:21*art.s }
+            PathQuad { x:art.width*.40; y:10*art.s; controlX:art.width*.28; controlY:10*art.s }
+        }
+    }
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 23*art.s; width: art.width*(art.serialEnd?.55:.73); height:2*art.s
+        color:"#85e1e6"; opacity:.83; radius:height/2
+    }
+
+    // Modern reversible USB-C male: same measured 27x62 housing nose,
+    // width ratio and rounded silver shell as the shared USB-C connector.
+    Item {
+        visible: !art.serialEnd
+        objectName:"serialUsbCMetalPlug"
+        anchors.horizontalCenter:parent.horizontalCenter
+        y:art.height*.817; width:art.width*.64; height:art.height*.183
+        Rectangle {
+            anchors.fill:parent;radius:Math.min(height/2,2.9*art.s)
+            border.color:"#53636b";border.width:.7*art.s
+            gradient:Gradient {
+                orientation:Gradient.Horizontal
+                GradientStop {position:0;color:"#818e96"}
+                GradientStop {position:.32;color:"#f1f4f3"}
+                GradientStop {position:.75;color:"#b7c5cc"}
+                GradientStop {position:1;color:"#77868e"}
+            }
+        }
+        Rectangle {
+            anchors.horizontalCenter:parent.horizontalCenter
+            y:parent.height*.67;width:parent.width*.85;height:parent.height*.24
+            radius:height/2;color:"#28353b";border.color:"#a4b3b7";border.width:.45*art.s
+        }
+    }
+
+    // The DE-9 face is drawn as a genuine trapezoid, with five pins over
+    // four staggered pins. Its fasteners are independent of the D shell.
+    Item {
+        visible:art.serialEnd
+        objectName:"serialDE9Face"
+        x:art.width*.20; y:41*art.s; width:art.width*.60; height:21*art.s
+        Shape {
+            id:dShell
+            anchors.fill:parent
+            ShapePath {
+                strokeColor:"#677177"; strokeWidth:.85*art.s
+                fillGradient:LinearGradient {
+                    x1:0;y1:0;x2:dShell.width;y2:dShell.height
+                    GradientStop {position:0;color:"#f4f7f4"}
+                    GradientStop {position:.42;color:"#9daeb6"}
+                    GradientStop {position:.72;color:"#dae7e8"}
+                    GradientStop {position:1;color:"#7a8a96"}
+                }
+                startX:0;startY:0
+                PathLine {x:dShell.width;y:0}
+                PathLine {x:dShell.width*.84;y:dShell.height}
+                PathLine {x:dShell.width*.16;y:dShell.height}
+                PathLine {x:0;y:0}
+            }
+        }
+        Shape {
+            id:dInsert
+            x:2*art.s;y:2.4*art.s;width:dShell.width-4*art.s;height:dShell.height-5*art.s
+            ShapePath {
+                strokeColor:"#293c42";strokeWidth:.6*art.s;fillColor:"#273943"
+                startX:0;startY:0
+                PathLine {x:dInsert.width;y:0}
+                PathLine {x:dInsert.width*.83;y:dInsert.height}
+                PathLine {x:dInsert.width*.17;y:dInsert.height}
+                PathLine {x:0;y:0}
+            }
+        }
+        Repeater {
+            model:9
+            Rectangle {
+                required property int index
+                objectName:"serialDE9Pin"+index
+                width:Math.min(2.5*art.s,parent.width/11);height:width;radius:width/2
+                x:parent.width*(index<5?.17+.165*index:.25+.165*(index-5))-width/2
+                y:parent.height*(index<5?.35:.67)-height/2
+                color:"#d6ad61";border.color:"#f4e0a2";border.width:.45*art.s
+            }
+        }
+    }
+
+    Repeater {
+        model: art.serialEnd ? 2 : 0
+        Item {
+            required property int index
+            objectName:"serialDE9Thumbscrew"+index
+            x:art.width*(index===0?.035:.805)
+            y:22*art.s; width:art.width*.16; height:40*art.s
+            // Threaded metal stud under translucent ribbed thumb grip.
+            Rectangle {
+                anchors.horizontalCenter:parent.horizontalCenter
+                y:27*art.s;width:parent.width*.48;height:13*art.s
+                color:"#c2d2d7";border.color:"#65747b";border.width:.55*art.s
+                Repeater {
+                    model:6
+                    Rectangle {
+                        required property int index
+                        x:0;y:(1+index*1.8)*art.s
+                        width:parent.width;height:.6*art.s;color:"#6b7a82"
+                    }
+                }
+            }
+            Rectangle {
+                width:parent.width;height:29*art.s;radius:2*art.s
+                gradient:Gradient {
+                    orientation:Gradient.Horizontal
+                    GradientStop {position:0;color:"#388794"}
+                    GradientStop {position:.4;color:"#89dbe1"}
+                    GradientStop {position:1;color:"#2c778b"}
+                }
+                border.color:"#376e79";border.width:.7*art.s
+                Repeater {
+                    model:3
+                    Rectangle {
+                        required property int index
+                        x:parent.width*(.24+.22*index);y:3*art.s
+                        width:.65*art.s;height:23*art.s;color:"#3b8997"
+                    }
+                }
+            }
+        }
+    }
+}

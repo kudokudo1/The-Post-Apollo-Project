@@ -15,7 +15,7 @@ for (const property of Object.keys(studio))
     Object.defineProperty(scope, property, {get:()=>studio[property], set:value=>{studio[property]=value;}});
 const spawn = vm.runInNewContext("(" + spawnSource.trim() + ")", scope);
 const screen = {width:1366,height:980,name:"isolated"};
-const newKinds = ["hdmi","rca:right","rca:video","rca:left","ethernet"];
+const newKinds = ["hdmi","rca:right","rca:video","rca:left","ethernet","usb-c-rs232"];
 const oldTypes = ["usb-c","speaker","microphone","analog","analog-mode","usb-c-storage"];
 assert.equal(spawn("hdmi",screen,null),false,"factory waits for gear store load");
 studio.loadedDesktopGear=true;
@@ -100,3 +100,23 @@ assert.equal(policy.admitted(rows,claims,"b","ethernet","right").key,"b");
 assert.equal(policy.unseat(claims,"left").a,undefined);
 assert.equal(policy.unseat(claims,"left").b,"right");
 console.log("PASS real Gear spawn, separate output budget, no implicit seats and unchanged preset admission.");
+
+const serial=read("MediaDeckUsbSerialLead.qml");
+assert.equal(catalog.get("usb-c-rs232").length,2);
+assert.equal(catalog.get("usb-c-rs232").connector,"usb-c-rs232");
+assert.match(workspace,/unit\.type === "usb-c-rs232"\)\s*MediaDeckUsbSerialLead/);
+assert.match(serial,/firstHeadWidth:27[\s\S]*headWidth:44/);
+assert.match(serial,/policyRows:\[\]/);
+const source=serial.slice(serial.indexOf("portPolicy: (")+12,serial.indexOf("    firstPlugArt:"));
+const passive=vm.runInNewContext(source);
+for(const h of ["a","b"]){
+    assert.equal(passive.owns("projector:serial",h),false);
+    assert.equal(passive.nearest({x:20,y:30},h,26),null);
+    assert.equal(passive.commit("projector:serial",h),"");
+}
+assert.doesNotMatch(serial,/Process\s*\{|publishDataPair|publishEthernetPair|digitalCordRegistry/);
+const art=read("MediaDeckSerialPlugArt.qml");
+assert.match(art,/serialUsbCMetalPlug/);
+assert.match(art,/model:9[\s\S]*serialDE9Pin/);
+assert.match(art,/model: art.serialEnd \? 2 : 0[\s\S]*serialDE9Thumbscrew/);
+console.log("PASS USB-C-to-DE9 asymmetric visual and exact no-authority policy");

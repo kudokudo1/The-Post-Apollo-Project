@@ -14736,8 +14736,6 @@ PanelWindow {
                         lit: opticalHousing.chassisLit
                         rimName: "mediaDeckOpticalHashRimSource"
                         glowName: "mediaDeckOpticalChassisHashGlow"
-                        rightRail: deck.opticalFixedPorts ? ({top:deck.opticalPortCoordinates.speaker-10,
-                            bottom:deck.opticalPortCoordinates.red+10,inset:.675}) : null
                     }
                 }
                 MediaDeckAnodizedTitle {
@@ -15101,6 +15099,20 @@ PanelWindow {
             visible: opticalSignalMount.visible && x >= opticalHdmiOut.x + opticalHdmiOut.width + 5
                 && (!!deck.opticalNativeHardware || opticalSignalMount.y + y + deck.dragScreenTop >= 0)
             Accessible.name: "PX-9 Ethernet connector (physical fit only)"
+        }
+        // One narrow turned wall behind the socket bank; leave the
+        // contact faces and their existing seat points on the outside.
+        Rectangle {
+            visible: deck.opticalFixedPorts
+            x: opticalSignalMount.width-1.6
+            y: deck.opticalPortCoordinates.speaker-10
+            width: 3.0
+            height: deck.opticalPortCoordinates.red-deck.opticalPortCoordinates.speaker+20
+            radius: 1.4
+            color: Qt.darker(opticalMetal.alloy,1.16)
+            border.width: .6
+            border.color: Qt.lighter(opticalMetal.alloy,1.40)
+            z: -.1
         }
         MediaDeckJackSocket {
             id: opticalSpeakerOut

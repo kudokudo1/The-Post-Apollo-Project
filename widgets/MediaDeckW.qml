@@ -15118,13 +15118,16 @@ PanelWindow {
                 && (!!deck.opticalNativeHardware || opticalSignalMount.y + y + deck.dragScreenTop >= 0)
             Accessible.name: "PX-9 Ethernet connector (physical fit only)"
         }
-        // One narrow turned wall behind the socket bank; leave the
-        // contact faces and their existing seat points on the outside.
+        // Preserve the existing continuous engraved rim (inset 1.25)
+        // beneath the sockets. The turned outer mounting ledge starts at
+        // the chassis edge rather than masking the visible face/rim.
+        readonly property real rightSocketMountX: width
         Rectangle {
+            objectName: "mediaDeckOpticalExternalPortLedge"
             visible: deck.opticalFixedPorts
-            x: opticalSignalMount.width-1.6
+            x: opticalSignalMount.rightSocketMountX
             y: deck.opticalPortCoordinates.speaker-10
-            width: 3.0
+            width: 1.4
             height: deck.opticalPortCoordinates.red-deck.opticalPortCoordinates.speaker+20
             radius: 1.4
             color: Qt.darker(opticalMetal.alloy,1.16)
@@ -15137,7 +15140,7 @@ PanelWindow {
             objectName: "mediaDeckOpticalSpeakerOut"
             horizontal: true
             portScale: deck.sharedJackScale
-            x: opticalSignalMount.width + height/2 - 1 - width/2
+            x: opticalSignalMount.rightSocketMountX + height/2 - width/2
             y: deck.opticalPortCoordinates.speaker - height/2
             rotation: -90
             visible: deck.opticalFixedPorts && opticalSignalMount.visible
@@ -15158,7 +15161,7 @@ PanelWindow {
                 readonly property int fittingAngle: -90
                 readonly property real sideCenterY: channel === "right" ? deck.opticalPortCoordinates.red
                     : channel === "video" ? deck.opticalPortCoordinates.yellow : deck.opticalPortCoordinates.white
-                x: opticalSignalMount.width + height/2 - 1 - width/2
+                x: opticalSignalMount.rightSocketMountX + height/2 - width/2
                 y: sideCenterY - height/2
                 rotation: fittingAngle
                 visible: opticalSignalMount.visible && !deck.opticalDetached

@@ -10,12 +10,25 @@ Scope {
     property bool hasDefault: false
     property var gearWorkspace: null
     property bool restoreMyDefaultAtStartup: false
+    // The shell can use its submitted-rail coordinator to arm this
+    // optional restore. Standalone callers keep their prior schedule.
+    property bool startupAfterRails: false
+    property bool startupArmed: false
+    readonly property double startupCreatedAt: Date.now()
+    signal startupReadStarted()
     property string startupNotice: ""
     property var startupCandidate: null
     property int startupWaits: 0
     property bool startupCancelled: false
     property bool startupSettling: false
-    Component.onCompleted: if (restoreMyDefaultAtStartup) startupRead.start()
+    function armStartupRestore() {
+        if (!restoreMyDefaultAtStartup || startupArmed || startupCancelled) return false;
+        startupArmed=true;
+        console.info("WIDGET_LIFECYCLE // apollosong-cords // restore-armed // ms="+(Date.now()-startupCreatedAt));
+        startupRead.start();
+        return true;
+    }
+    Component.onCompleted: if (!startupAfterRails) armStartupRestore()
     property var rosterTransaction: null
     property int rosterWaits: 0
     property var rosterAdded: []
@@ -160,7 +173,13 @@ Scope {
         id: worker
         command: ["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/media/apollosong_cord_layouts.py")]
         stdinEnabled: true
-        onStarted: worker.write(JSON.stringify(layouts.pending) + "\n")
+        onStarted: {
+            if (layouts.pending?.action==="read-startup") {
+                console.info("WIDGET_LIFECYCLE // apollosong-cords // restore-read // ms="+(Date.now()-layouts.startupCreatedAt));
+                layouts.startupReadStarted();
+            }
+            worker.write(JSON.stringify(layouts.pending) + "\n");
+        }
         stdout: StdioCollector {
             id: reply
         }

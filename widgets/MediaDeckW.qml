@@ -2233,40 +2233,9 @@ PanelWindow {
     readonly property string radioStreamUrl:
         "https://ice5.somafm.com/groovesalad-128-mp3"
 
-    // Screen ink shares the ordinary Post Apollo hash glow. Keep the
-    // texture source separate from the shadow, and retire it when hidden.
-    component HiFiScreenText: Item {
-        id: screenLabel
-
-        property alias text: ink.text
-        property alias color: ink.color
-        property alias font: ink.font
-        property alias elide: ink.elide
-        property alias wrapMode: ink.wrapMode
-        property alias maximumLineCount: ink.maximumLineCount
-        property alias horizontalAlignment: ink.horizontalAlignment
-        readonly property int effectiveHorizontalAlignment: ink.effectiveHorizontalAlignment
-        property alias verticalAlignment: ink.verticalAlignment
-        property bool glowInViewport: true
-
-        implicitWidth: ink.implicitWidth
-        implicitHeight: ink.implicitHeight
-
-        GohuText {
-            id: ink
-            anchors.fill: parent
-        }
-
-        Loader {
-            anchors.fill: parent
-            active: screenLabel.visible && screenLabel.glowInViewport && ink.text.length > 0
-            sourceComponent: TextHashGlow {
-                objectName: "mediaDeckScreenTextHashGlow"
-                safeSource: ink
-                foregroundColor: ink.color
-            }
-        }
-    }
+    // Keep the existing local name; both the stock and Discovery screens now use
+    // the same native ink implementation.
+    component HiFiScreenText: MediaDeckScreenText {}
 
     // Version the visible gesture context without changing either media
     // route. SEARCH can intentionally move the highlight; the bridge pins

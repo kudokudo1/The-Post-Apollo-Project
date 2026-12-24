@@ -149,7 +149,7 @@ Item {
         }
     }
 
-    GohuText {
+    MediaDeckScreenText {
         objectName: "mediaDeckDiscoveryHeader"
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: 20
@@ -177,18 +177,22 @@ Item {
             color: pane.selectedIndex === index ? "#34233D" : "transparent"
             Accessible.role: Accessible.ListItem
             Accessible.name: pane.directory ? modelData.title : modelData.title + " by " + modelData.artist + " on Jamendo"
-            GohuText {
+            MediaDeckScreenText {
                 anchors { left: parent.left; right: parent.right; margins: 4 }
                 y: 2
+                glowInViewport: result.y + result.height > results.contentY
+                    && result.y < results.contentY + results.height
                 text: (pane.selectedIndex === result.index ? "▶ " : "  ") + result.modelData.title
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: pane.selectedIndex === result.index ? Colors.orange : Colors.white
                 font.pixelSize: 11
             }
-            GohuText {
+            MediaDeckScreenText {
                 anchors { left: parent.left; right: parent.right; margins: 4 }
                 y: 15
+                glowInViewport: result.y + result.height > results.contentY
+                    && result.y < results.contentY + results.height
                 visible: !pane.directory
                 text: visible ? result.modelData.artist + " · Jamendo · " + (result.modelData.download ? "Download available" : "Track page") : ""
                 textFormat: Text.PlainText
@@ -205,7 +209,7 @@ Item {
             }
         }
     }
-    GohuText {
+    MediaDeckScreenText {
         anchors.fill: results
         visible: !pane.directory && !pane.provider?.inDeck || pane.directory && !pane.rows.length
         color: Colors.white
@@ -218,7 +222,7 @@ Item {
         verticalAlignment: Text.AlignVCenter
         font.pixelSize: 10
     }
-    GohuText {
+    MediaDeckScreenText {
         id: info
         objectName: "mediaDeckDiscoveryStatus"
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 2 }

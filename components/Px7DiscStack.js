@@ -63,6 +63,11 @@ const glassExamples=Object.freeze([
 function exampleFor(kind) {
     return glassExamples.find(row=>row.kind===kind) ?? null;
 }
+// One ordinary lower-mouth stock class for actual seated receipts and
+// the shared eject key. Voice-O-Graph remains a top-only instrument.
+function lowerMouthDiscKind(kind) {
+    return ["take","mini-cdr","data-cdr","px7-ogg-vorbis"].includes(kind) || !!exampleFor(kind);
+}
 function exampleKeys() {
     return glassExamples.map(row=>"stock:"+row.kind);
 }

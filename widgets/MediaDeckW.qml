@@ -5700,8 +5700,7 @@ PanelWindow {
             && disc.identity==="stock:"+disc.kind && !disc.ref && disc.number===0;
     }
     readonly property var px7LowerEjectReceipt: px7LowerDiscIntakeReady && px7TopIdle()
-        && px7TopSeat && (["take","mini-cdr","data-cdr","px7-ogg-vorbis"].includes(px7TopSeat.kind)
-            || !!Px7DiscStack.exampleFor(px7TopSeat.kind)) ? px7TopSeat : null
+        && px7TopSeat && Px7DiscStack.lowerMouthDiscKind(px7TopSeat.kind) ? px7TopSeat : null
     function ejectPx7LowerDisc(exact) {
         if (!exact || exact!==px7LowerEjectReceipt) return false;
         return ejectedTakeDisc.ejectTopExact(exact,recorderDiscMouth(null,exact));
@@ -8241,7 +8240,9 @@ PanelWindow {
         if (!seated && menu.canSetOutCartridge(menu.frontCartridge))
             return {mode:"cartridge-stock",receipt:menu.frontCartridge,menu,entry:menu.frontEntry};
         const receipt=seated ?? menu.visibleTopReceipt;
-        if (!receipt || !["take","mini-cdr","data-cdr"].includes(receipt.kind)
+        // Share the ordinary lower-mouth stock classes, with the existing
+        // exact fit/proof and busy guards. Voice-O-Graph stays top-only.
+        if (!receipt || !Px7DiscStack.lowerMouthDiscKind(receipt.kind)
                 || !px7TopFits(receipt)) return null;
         return {mode:seated ? "seated" : "front",receipt,menu,entry:menu.frontEntry};
     }
@@ -9938,6 +9939,7 @@ PanelWindow {
         property string ejectEntry: ""
         property var ejectReceipt: null
         property var ejectBrowseReceipt: null
+        property string ejectCartridgeEntry: ""
         onPressed: mouse => {
             grabStart=Qt.point(mouse.x,mouse.y);
             raisedDragWorldStart=raisedDragWorldPrevious=capHit.mapToItem(deck.contentItem,mouse.x,mouse.y);
@@ -9948,6 +9950,8 @@ PanelWindow {
                 ejectEntry=lidOwner.frontEntry;
                 ejectReceipt=deck.px7TopSeat;
                 ejectBrowseReceipt=lidOwner.visibleTopReceipt;
+                ejectCartridgeEntry=!ejectReceipt && lidOwner.canSetOutCartridge(lidOwner.frontCartridge)
+                    ? lidOwner.frontCartridge : "";
             }
         }
         onPositionChanged: mouse => {
@@ -9984,7 +9988,7 @@ PanelWindow {
             raisedCapRolling=false;
         }
         onReleased: finishRaisedRoll()
-        onCanceled: {finishRaisedRoll();ejectEntry="";ejectReceipt=null;ejectBrowseReceipt=null;latchCanceled=true;}
+        onCanceled: {finishRaisedRoll();ejectEntry="";ejectReceipt=null;ejectBrowseReceipt=null;ejectCartridgeEntry="";latchCanceled=true;}
         Accessible.name: "Back to the PX-7 reel"
         Accessible.description: "Click closes and remembers this face. Middle-click or hold opens the media hatch; from MIC or Speaker, it explicitly returns to the previous media face. Menu key or Shift+F10 switches media."
         Keys.onPressed: event => {
@@ -10003,11 +10007,14 @@ PanelWindow {
                 if (!latchCanceled && lidOwner.orbSettingsMode) lidOwner.returnToOrbMediaFace();
                 else if (!latchCanceled && deck.px7TapeRackView) lidOwner.rollCarrier();
                 else if (!latchCanceled && ejectReceipt) lidOwner.ejectSeatedExact(ejectReceipt);
+                else if (!latchCanceled && ejectCartridgeEntry && ejectEntry===lidOwner.frontEntry)
+                    lidOwner.setOutCartridge(ejectCartridgeEntry);
                 else if (!latchCanceled && ejectEntry) lidOwner.ejectFront(ejectEntry,ejectBrowseReceipt);
                 else if (!latchCanceled && !lidOwner.frontEntry && !deck.px7TopSeat) lidOwner.rollCarrier();
                 ejectEntry="";
                 ejectReceipt=null;
                 ejectBrowseReceipt=null;
+                ejectCartridgeEntry="";
             } else if (!latchHandled&&!latchCanceled) lidOwner.closeMenu();
         }
     }

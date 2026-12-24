@@ -11,6 +11,7 @@ ShellRoot {
     property var pane
     property var resultView
     property var formerTrack
+    property int listSettlePolls: 0
     TestEvent { id: pointer }
     MediaDeckW {
         id: deck
@@ -106,13 +107,29 @@ ShellRoot {
                 root.phase++;
                 return;
             case 3: {
-                const rows = root.labels(root.resultView);
+                // Every synthetic row has identical artist metadata. The
+                // delegate iteration may start with an off-viewport cached
+                // row; inspect the actual selected row, not the first match.
+                const selectedRow = root.named("mediaDeckDiscoveryRow_0");
+                if (!selectedRow?.visible) return;
+                const rows = root.labels(selectedRow);
                 const selected = rows.find(label => label.text === "▶ FIXTURE TRACK 0");
                 const artist = rows.find(label => label.text === "TEST ARTIST · Jamendo · Download available");
                 if (!selected || !artist) return;
                 if (!root.canonical(selected, orange, orange) || !root.canonical(artist, cyan, cyan)
-                    || artist.font.pixelSize !== 8 || !root.visibleRowsMatch())
+                    || artist.font.pixelSize !== 8)
                     return root.fail("track metadata glow or color changed");
+                // ListView can add cached delegate rows between frames;
+                // verify the entire viewport on a bounded settled frame.
+                if (!root.visibleRowsMatch()) {
+                    const unsettled = root.labels(root.resultView)
+                        .filter(label => !!root.effect(label) !== (label.visible && label.glowInViewport && !!label.text.length))
+                        .map(label => [label.text, label.visible, label.glowInViewport, !!root.effect(label)]);
+                    if (++root.listSettlePolls > 6) return root.fail("persistent viewport glow mismatch "+JSON.stringify(unsettled));
+                    console.info("DISCOVERY_VIEWPORT_SETTLING "+JSON.stringify(unsettled));
+                    return;
+                }
+                root.listSettlePolls=0;
                 root.pane.highlight(19);
                 root.phase++;
                 return;

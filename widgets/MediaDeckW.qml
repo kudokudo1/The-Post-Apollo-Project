@@ -17097,6 +17097,9 @@ PanelWindow {
             readonly property real apertureBottom: receiverSectionTop
                 + (deck.receiverDetached && receiverSeamDepth > 0
                     ? receiverSection.height + deck.receiverBayGap : 0)
+            // The lower deck edge follows the receiver's lower seam even when
+            // the docked receiver backs the aperture and occupies the bay.
+            readonly property real lowerDeckRimY: receiverSectionTop + receiverSection.height + deck.receiverBayGap
             readonly property real apertureDepth: apertureBottom - apertureTop
             readonly property bool seamBacked: apertureDepth > 0 && !deck.receiverDetached
             readonly property real openApertureDepth: seamBacked ? 0 : apertureDepth
@@ -17148,7 +17151,7 @@ PanelWindow {
                 EngravedPlasticDivider {
                     objectName: "mediaDeckReceiverLowerDeckRim"
                     x: 2
-                    y: 0
+                    y: housing.lowerDeckRimY - housing.apertureBottom
                     width: Math.max(0,parent.width - 4)
                     height: 4
                     enabled: false

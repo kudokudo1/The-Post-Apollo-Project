@@ -82,7 +82,7 @@ const project=(x,y)=>({x:80+projection.x+projection.a*x+projection.c*y,
     y:80+projection.y+projection.b*x+projection.d*y});
 assert.equal(hit.cartridgeFaceHit("stock:blank-dataplay",project(15,36)),true);
 assert.equal(hit.cartridgeFaceHit("stock:blank-dataplay",project(32,36)),false);
-assert.match(deck,/return takeMenu\.cartridgeFaceHit\(takeMenu\.frontCartridge,start\)/);
+assert.match(deck,/return takeMenu\.cartridgeFaceHit\(takeMenu\.frontCartridge,point\)/);
 console.log("PX-7 last cartridge: exact stock/eject near edge; right-click follows visible tilted face");
 
 // With a usable mouth this really emerges from below the face, not a

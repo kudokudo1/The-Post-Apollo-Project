@@ -13107,14 +13107,17 @@ PanelWindow {
                     property bool startedOnDisc: false
                     property bool moved: false
                     function radial(point) { return Math.hypot(point.x-width/2, point.y-height/2); }
-                    function onDisc() {
-                        if (deck.px7TapeRackView) return false;
+                    function discHit(point) {
+                        if (deck.px7TapeRackView || takeMenu.orbSettingsMode) return false;
+                        if (takeMenu.orbShowing)
+                            return !!recorderMediaGlobe.item?.topMediaHit(point);
                         if (takeMenu.frontCartridge && !deck.px7TopSeat)
-                            return takeMenu.cartridgeFaceHit(takeMenu.frontCartridge,start);
+                            return takeMenu.cartridgeFaceHit(takeMenu.frontCartridge,point);
                         if (deck.px7TopEmpty) return false;
                         const disc=deck.px7TopSeat ?? takeMenu.visibleTopReceipt;
-                        return !!disc && radial(start) <= disc.diameter/2;
+                        return !!disc && radial(point) <= disc.diameter/2;
                     }
+                    function onDisc() { return discHit(start); }
                     containmentMask: QtObject {
                         function contains(point: point): bool {
                             const r=domeGestures.radial(point);
@@ -13196,7 +13199,7 @@ PanelWindow {
                         // A real top-disc grab always wins. Reserve no
                         // invisible expanded region beyond the actual rim.
                         if (!takeMenu.lidRaised && !takeMenu.orbSettingsMode && !deck.px7TapeRackView && !deck.px7TopEmpty
-                                && disc && domeGestures.radial(at)<=disc.diameter/2) {
+                                && disc && domeGestures.discHit(at)) {
                             mouse.accepted=false;
                             return;
                         }
@@ -13325,7 +13328,8 @@ PanelWindow {
                     onPressed: mouse => {
                         lensCoast.stop();
                         takeMenu.lensVelocity = 0;
-                        pressTake = radial(mouse.x,mouse.y) <= takeMenu.discDiameter/2 ? takeMenu.frontTake : "";
+                        pressTake = (takeMenu.orbShowing ? domeGestures.discHit(Qt.point(mouse.x,mouse.y))
+                            : radial(mouse.x,mouse.y) <= takeMenu.discDiameter/2) ? takeMenu.frontTake : "";
                         pressPoint = Qt.point(mouse.x,mouse.y);
                         lastAngle = angle(mouse.x,mouse.y);
                         lastTime = Date.now();
@@ -13353,7 +13357,8 @@ PanelWindow {
                             if (lastTime > 0 && Date.now()-lastTime < 110 && Math.abs(takeMenu.lensVelocity)>.30)
                                 lensCoast.start();
                         } else if (radial(mouse.x,mouse.y)>takeMenu.hubRadius
-                                   && radial(mouse.x,mouse.y)<=takeMenu.discDiameter/2) {
+                                   && (takeMenu.orbShowing ? domeGestures.discHit(Qt.point(mouse.x,mouse.y))
+                                        : radial(mouse.x,mouse.y)<=takeMenu.discDiameter/2)) {
                             takeMenu.selectFront(pressTake);
                             if (takeMenu.takePort?.browserSelection === pressTake && pressTake) forceActiveFocus();
                         }

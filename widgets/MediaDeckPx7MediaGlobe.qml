@@ -59,6 +59,22 @@ Item {
     }
     readonly property real cartridgeScale: cartridge ? Math.min(1,apertureRadius*.87 /
         Math.hypot(cartridge.width*.5,cartridge.height*.5+cartridge.offset)) : 0
+    // The painted front media owns its hit region. Backing rings are
+    // illustrative stock or covered discs, not independent pointer targets.
+    function topMediaHit(point) {
+        const sx=point.x-width/2, sy=point.y-height/2;
+        if (!Orb.containsGlobePoint(sx,sy,apertureRadius)) return false;
+        if (cartridge) {
+            const local=Orb.shelfLocalPoint(front,sx,sy);
+            return !!local && Math.abs(local.x)<=cartridge.width*cartridgeScale/2
+                && Math.abs(local.y-cartridge.offset*cartridgeScale)<=cartridge.height*cartridgeScale/2;
+        }
+        if (!disc) return false;
+        const layer=stackLayers[stackLayers.length-1];
+        if (!layer || layer.item!==disc) return false;
+        const local=Orb.shelfLocalPoint(Orb.shelfCamera(orientation,1,apertureRadius,layer.top),sx,sy);
+        return !!local && Math.hypot(local.x,local.y)<=layer.diameter/2;
+    }
     readonly property var reverse: Orb.shelfCamera(orientation,-1,apertureRadius,.262)
     readonly property real cassetteWidth: apertureRadius*1.37
     readonly property real cassetteHeight: cassetteWidth*132.5/225.5

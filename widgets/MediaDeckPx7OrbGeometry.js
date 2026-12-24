@@ -118,6 +118,21 @@ function shelfCamera(q,sign,radius,depth) {
         focal:Math.max(1,radius*focalRatio), factor:sphereFactor});
 }
 
+// Invert the exact perspective used by ArtPlane and the carrier mesh.
+// The input is relative to the sphere center, as is its painted projection.
+function shelfLocalPoint(p, sx, sy) {
+    if (!p || p.alpha<=0 || ![sx,sy].every(Number.isFinite)) return null;
+    const f=p.factor, inv=1/p.focal;
+    const a=f*p.x.x+sx*p.x.z*inv, b=f*p.y.x+sx*p.y.z*inv;
+    const c=f*p.x.y+sy*p.x.z*inv, d=f*p.y.y+sy*p.y.z*inv;
+    const e=sx*(1-p.origin.z*inv)-f*p.origin.x;
+    const g=sy*(1-p.origin.z*inv)-f*p.origin.y;
+    const det=a*d-b*c;
+    if (Math.abs(det)<1e-7) return null;
+    const x=(d*e-b*g)/det, y=(a*g-c*e)/det;
+    return Number.isFinite(x) && Number.isFinite(y) ? {x,y} : null;
+}
+
 // The same blue, purple and rose finish already used by the transparent
 // dome, sampled on the rotating shell rather than selected per flat face.
 // Object-space grain follows the same surface through the equator/meridian.

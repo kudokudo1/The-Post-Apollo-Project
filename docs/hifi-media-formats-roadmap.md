@@ -1,0 +1,76 @@
+# Hi-Fi // Media format inventory and roadmap
+
+Working inventory, December 24, 2026. Baseline: main `c15a2de05` (#5398 recording profiles and #5399 optical geometry); the format-guide change adds education, not transport or file authority. Use this list to finish each medium independently and update the corresponding guide when a user-visible path is qualified.
+
+## Instrument responsibilities
+
+PX-7 specializes in **real-time audio capture and recording**, including the exact media profiles below. PX-9 is the **optical media reader and writer** by intended design: it owns reading/playback and should eventually write, copy, convert and engrave compatible discs. PX-9 is not merely a player. The current verified typed optical admission and playback do not yet qualify every intended PX-9 writing operation; implement and verify the writer separately. Physical optical burning is a distinct capability from writing a Post Apollo virtual disc or its backing file.
+
+## Existing instruments and media
+
+| Medium / artwork | Current implemented scope |
+| --- | --- |
+| WAV miniature take disc | PX-7 records PCM WAV from an authorized input, including the memo path. |
+| Full Data CD-R / Mini CD-R blanks | Distinct 120 mm and 80 mm stock, each recording private 48 kHz stereo PCM WAV. Not physical optical burning. |
+| Ogg/Vorbis disc | PX-7 conditional encoded recording from an exact seated blank; typed playback. |
+| FLAC disc | PX-7 conditional lossless 16-bit/48 kHz PCM recording; not SACD or native DSD. |
+| Gold MP3 CD-R | PX-7 conditional 320 kbps MP3 recording. |
+| Voice-O-Graph / Opus record | PX-7 conditional capture from seated blank, subject to clearance and encoder availability. |
+| ATRAC1 MiniDisc | Conditional lower-port recording with available local ATRAC1 encoder; verified local AEA playback. |
+| DataPlay / AAC | Orange/cyan/magenta artwork; verified local AAC playback and conditional AAC-LC recording into M4A (256 kbps target, 48 kHz stereo). An empty blank has no recorded audio. |
+| MP3, FLAC, WAV, Ogg optical discs | PX-9 typed indexed optical audio admission. The separate Shelf-to-CD admission currently accepts MP3 only. |
+| MP4 DVD / Blu-ray-style artwork | Existing video and artwork paths; the picture alone does not prove a particular video container is playable. |
+| Folder cassette | Existing exact folder and saved-take reference mechanism; not microphone recording or M3U/PLS import. |
+
+These are virtual media backed by files and exact owner receipts, not claims about writing physical hardware. A conditional profile still needs the correct blank, available encoder, permitted input, and valid output route. The installed encoder, native fixture, and live daily-session acceptance are separate observations. Do not claim access to media just because it is listed or illustrated.
+
+## Ten audio-media candidates without dedicated carrier artwork
+
+The proposed homes below are design starting points, not settled art or capability. Complete one row through real use before declaring it supported.
+
+| Format | Proposed form / why | Read and record next steps |
+| --- | --- | --- |
+| AIFF / AIF / AIFC | Studio audio disc; commonly uncompressed PCM for editing and mastering. | Verify AIFF/AIFF-C stream; qualify PCM playback and optional recording. |
+| WMA | Legacy audio file disc; older Windows collections. | Identify actual WMA variant and reject unsupported/protected media; qualify read first, then supported recording only if useful. |
+| ALAC | Lossless audio disc; preserves samples, often inside M4A. | Distinguish ALAC from AAC within M4A; qualify playback and lossless recording. |
+| DSD / DSF / DFF | SACD-inspired carrier; high-rate one-bit audio. | Playback candidate only: verify format and qualify decoded PCM playback separately from native DSD output. Native DSD capture would require a different acquisition path; do not label PCM conversion as DSD recording. |
+| APE | Lossless audio disc; Monkey's Audio collections. | Verify decoder and playback; evaluate writing separately without assuming an encoder. |
+| 3GA | Mobile recording media; older phone audio. | Inspect 3GPP container and actual AMR/AAC or other codec. Qualify a supported decoder before proposing any recording profile. |
+| VQF | Legacy compatibility media; TwinVQ lossy compression. | Inspect and test real supported decoder; writing is not required for compatibility reading. |
+| ASF | Multimedia file carrier; Microsoft container. | Inspect actual audio/video streams and protection. WMA and ASF are not synonyms. Route by verified media type; no generic ASF recording promise. |
+| AC3 | PX-9 / Apollo Mixer multichannel audio carrier; Dolby Digital surround. | Qualify decoding, channel layout, and actual mixer route. Encoding and passthrough are separate follow-ons. |
+| RA | Legacy RealAudio media; archival/streaming collections. | Identify codec/container and qualify local read. Separate from AC3; no automatic URL fetch or recording promise. |
+
+M4A is a container, not a separate audio codec or an eleventh fixed audio-disc type. Unverified M4A uses neutral file presentation; only an exact AAC proof can identify existing DataPlay compatibility. ALAC within M4A remains a candidate. Existing Library catalog indexing of AIFF, WMA, ALAC, APE, AAC and M4A does not prove native playback.
+
+## Other media belong in different instruments
+
+| Format | Proposed home | What to verify |
+| --- | --- | --- |
+| MID / MIDI | PX-1/PX-2 score or data cartridge, future sequencer/synthesizer. | Parse event data, select a real synthesizer, route rendered audio, and separately qualify event capture/export. Existing preview keys are not a MIDI file engine. |
+| MUS | Score or game-data carrier depending on actual format. | Inspect the actual file and choose a compatible reader; do not treat the suffix as one standard. |
+| XML / MusicXML / MXL | Shelf score/document and future sequencer. | Verify MusicXML document/archive structure; generic XML need not contain music. Import/render/export only after appropriate qualification. |
+| PDF | Shelf document; proposed sheet-music reader. | Document viewing is separate from identifying notation or extracting playable events. No score import or inferred playback. |
+| M3U / M3U8 | Cassette or ordered reference collection. | Local manifest import/export and exact authorized references. M3U8 may instead be a streaming manifest; no implicit network grant. |
+| PLS | Cassette or indexed reference collection. | Local manifest import/export, explicit reference resolution, and permitted routes. Radio URL recognition is not local playlist import. |
+
+## Per-format completion checklist
+
+- [ ] **Art and identity:** decide physical form and print/label; fit and custody use shared components, not filename guesses. Preserve source identity and unknown states.
+- [ ] **Read:** verify actual container/codec/type with bounded local inspection, then qualify the relevant decoder, parser, or document reader. Test mislabeled/corrupt input and unavailable dependencies.
+- [ ] **Write / record:** for a compatible virtual audio disc, distinguish PX-7 real-time capture from PX-9 writing/copying/conversion/engraving. For event data and editable references, distinguish the owning instrument’s export from recording sound. Physical optical burning is separate from digital backing-file writes. Preserve original and existing saved-take custody; explicitly mark unsupported or deliberately not applicable.
+- [ ] **Route:** demonstrate actual owned playback/output or instrument interaction, with compatible fit/seat, permission, eject/stop behavior, and no cross-device authority by implication.
+- [ ] **Scan / help:** explain type, actual verification versus suffix, read/write availability, why to use, and instrument compatibility. Reuse the same reference in PX-7 FORMATS, Soul/Atlas and Shelf Details; no hidden file reads or automatic remote requests.
+- [ ] **Verify:** synthetic/authorized local fixtures, actual mounted interaction, failure/negative paths, and separate live acceptance. Update inventory only for verified scope.
+
+## Implementation references
+
+- `components/MediaFormatReference.js` – shared educational reference; does not authorize playback, record or inspect files.
+- `components/Px7FormatExamples.js` – actual illustrated PX-7 guide/stock tiers.
+- `components/MediaFormatArtwork.js` – existing artwork conventions, separate from decoder admission.
+- `scripts/media/hifi_minidisc_source.py` – typed local AAC/ATRAC source verification and playback lease.
+- `scripts/media/owned_library_catalog.py` and `scripts/media/media_controller.py` – indexed library route and narrower typed optical admission.
+- `scripts/media/shelf_media_source.py` – exact Shelf MP3 source verification.
+- `services/prism/PrismAtlas.js`, `widgets/MediaDeckW.qml`, and `widgets/ShelfExplorerLayout.qml` – guide entry and selected-file education; neither guide nor artwork is a transport credential.
+
+Suggested order: AIFF/ALAC first for practical studio and lossless collections; build the PX-9 virtual writer/copy/conversion/engraving path in parallel with PX-7 capture profiles; WMA compatibility next; DSD read qualification and the remaining legacy readers independently. Handle playlists and score/event documents as their own reference and instrument lanes, not as fake sampled-audio discs.

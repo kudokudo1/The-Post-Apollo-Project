@@ -10,7 +10,7 @@ vm.runInContext(read("components/MediaFormatArtwork.js"),formats);
 test("file formats have separate mini and physical art", () => {
     for (const [name, kind] of [["x.MP3","cd"],["x.flac","cd"],["take.wav","mini-cd"],
         ["x.ogg","cd"],["x.oga","cd"],["x.mp4","dvd"],["x.mkv","blu-ray"],
-        ["x.m4a",""],["x.opus",""]]) {
+        ["x.aac",""],["x.opus",""]]) {
         const format = formats.formatFor(name);
         const art = formats.artworkName(format);
         assert.equal(formats.spindleKind(format),kind);
@@ -23,6 +23,9 @@ test("file formats have separate mini and physical art", () => {
         assert.equal(formats.audioSeatAllowed(name),["cd","mini-cd"].includes(kind));
     }
     assert.equal(formats.formatFor("file.txt"),"");
+    assert.equal(formats.formatFor("x.m4a"),"m4a");
+    assert.equal(formats.artworkName("m4a"),"","unverified container cannot imply AAC artwork");
+    assert.equal(formats.audioSeatAllowed("x.m4a"),false);
     assert.equal(formats.audioSeatAllowed("audio.wav.txt"),false);
 });
 test("loaded disc art and spindle phase share the exact playing lease", () => {

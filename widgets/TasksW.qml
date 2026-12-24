@@ -587,6 +587,7 @@ PanelWindow {
                 visible: root.menuOpen && root.storageReviewNeeded
                     && ["tasks","today","projects","planner"].includes(root.activeMode.id)
                 startupRoute: ApolloHubTodoStore.startupRouteR3p7
+                widgetOpen: root.menuOpen
                 provider: root.productionProvider
             }
 

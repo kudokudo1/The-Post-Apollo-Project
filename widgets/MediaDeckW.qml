@@ -15087,18 +15087,20 @@ PanelWindow {
                 && (!!deck.opticalNativeHardware || opticalSignalMount.y + y + deck.dragScreenTop >= 0)
             Accessible.name: "PX-9 Ethernet connector (physical fit only)"
         }
-        // One narrow turned wall behind the socket bank; leave the
-        // contact faces and their existing seat points on the outside.
+        // PX-9 pilot: the existing narrow socket wall becomes the chassis
+        // border itself. Preserve its exact mount/seat geometry and draw
+        // the metal contact faces in front of the illuminated recess.
         Rectangle {
+            objectName: "mediaDeckOpticalRecessedPortRail"
             visible: deck.opticalFixedPorts
             x: opticalSignalMount.width-1.6
             y: deck.opticalPortCoordinates.speaker-10
             width: 3.0
             height: deck.opticalPortCoordinates.red-deck.opticalPortCoordinates.speaker+20
             radius: 1.4
-            color: Qt.darker(opticalMetal.alloy,1.16)
+            color: opticalHousing.chassisInk
             border.width: .6
-            border.color: Qt.lighter(opticalMetal.alloy,1.40)
+            border.color: opticalHousing.chassisInk
             z: -.1
         }
         MediaDeckJackSocket {

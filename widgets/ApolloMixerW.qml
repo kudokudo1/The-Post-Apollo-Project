@@ -20,6 +20,7 @@ PanelWindow {
     property var cordLayouts: null
     property bool layoutsOpen: false
     signal gearRequested(string gearType, rect landing)
+    signal saveCardRequested(rect landing)
     readonly property rect audioPatchFace: Qt.rect(viewportWidth - width + frame.x,
         frame.y, frame.width, frame.height)
     readonly property bool systemMonitorRemovablePlug: true
@@ -297,6 +298,16 @@ PanelWindow {
                             spacing: gearDrawer.spacing
                             readonly property int columnCount: Math.max(1, Math.floor((width + spacing) / (90 + spacing)))
                             readonly property real buttonWidth: Math.floor((width - (columnCount - 1) * spacing) / columnCount)
+                            Controls.Button {
+                                width: gearButtons.buttonWidth
+                                height: 28
+                                text: "SAVE SD card"
+                                Accessible.name: "Take out the session-only SAVE card visual"
+                                onClicked: {
+                                    const r=outputPane.gearLandingRect(mixer.contentItem);
+                                    mixer.saveCardRequested(Qt.rect(mixer.viewportWidth-mixer.width+r.x,r.y,r.width,r.height));
+                                }
+                            }
                             Repeater {
                                 model: gearButtons.visible ? Gear.entries : []
                                 Controls.Button {

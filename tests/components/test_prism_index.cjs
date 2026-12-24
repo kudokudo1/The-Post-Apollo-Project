@@ -251,7 +251,9 @@ test("Atlas is a functional guide with normal navigation buttons, not just a doc
     assert.ok(px7.related.includes("Mediaplayer"));
     assert.match(px7.path,/OPEN PX-7 > TOP-RIGHT SCREEN > FORMATS/);
     assert.match(px7.detail,/Examples are not loaded media/);
-    assert.match(px7.detail,/playback-only recorded DataPlay/);
+    assert.match(px7.detail,/AAC-LC DataPlay capture\/playback/);
+    assert.match(px7.detail,/neither CD-R size implies physical optical burning/);
+    assert.match(px7.detail,/MIDI event files, M3U\/PLS reference lists/);
     assert.match(file("widgets/MediaDeckW.qml"),/prismExplanation: "[^"\n]*click FORMATS[^"\n]*PX-7 FORMATS/);
     for(const row of rows){
         assert.ok(row.key&&row.title&&row.purpose&&row.path&&row.detail);

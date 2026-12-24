@@ -11,7 +11,8 @@ function formatFor(name) {
     case "ogg": case "oga": return "ogg";
     case "mp4": case "m4v": return "mp4";
     case "mkv": case "m2ts": return "bluray";
-    case "aac": case "m4a": return "aac";
+    case "aac": return "aac";
+    case "m4a": return "m4a"; // container only; no AAC artwork without typed proof
     case "opus": return "opus";
     default: return "";
     }

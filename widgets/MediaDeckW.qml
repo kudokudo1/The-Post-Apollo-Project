@@ -1,6 +1,7 @@
 import "MediaDeckTrayRhythm.js" as TrayRhythm
 import "MediaDeckPortableMediaPolicy.js" as PortableWork
 import "../components/Px7FormatExamples.js" as Px7Examples
+import "../components/MediaFormatReference.js" as FormatReference
 import "../components/Px9NumericEntry.js" as Px9Numeric
 import "MediaDeckOpticalDropGeometry.js" as OpticalDropGeometry
 import QtQuick
@@ -11079,7 +11080,7 @@ PanelWindow {
             Column {
                 anchors.fill: parent; anchors.margins: 5; spacing: 3
                 Text {
-                    text: "FORMAT EXAMPLES · NOT LOADED"
+                    text: "FORMAT GUIDE · NOT LOADED"
                     color: Colors.cyan
                     font.pixelSize: 9; font.bold: true
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
@@ -11088,7 +11089,10 @@ PanelWindow {
                     width: parent.width
                     height: Math.max(0,parent.height-y)
                     clip: true
-                    model: Px7Examples.samples
+                    objectName: "mediaDeckPx7FormatGuideList"
+                    model: Px7Examples.samples.map(row=>row.id==="aac"
+                        ? Object.assign({},FormatReference.formats[0],row,{note:FormatReference.formats[0].note}) : row)
+                        .concat(FormatReference.formats.filter(row=>row.id!=="aac"))
                     delegate: Item {
                         id: exampleRow
                         required property var modelData
@@ -11096,11 +11100,21 @@ PanelWindow {
                         readonly property bool blankStock: modelData.id === "blank-dataplay"
                         height: (blankStock ? blankStockKey.y+blankStockKey.height : description.y+description.height)+5
                         Accessible.role: Accessible.StaticText
-                        Accessible.name: modelData.title + ". " + modelData.tier + ". " + modelData.note
+                        Accessible.name: modelData.title + ". " + modelData.tier + ". " + (modelData.type ? FormatReference.summary(modelData) : modelData.note)
                         Image {
                             x: 3; y: 2; width: 36; height: 34
-                            source: Qt.resolvedUrl("../assets/media/"+exampleRow.modelData.art)
+                            visible: !!exampleRow.modelData.art
+                            source: visible ? Qt.resolvedUrl("../assets/media/"+exampleRow.modelData.art) : ""
                             fillMode: Image.PreserveAspectFit
+                        }
+                        GohuText {
+                            x: 3; y: 2; width: 36; height: 34
+                            visible: !exampleRow.modelData.art
+                            text: exampleRow.modelData.badge || ""
+                            color: Colors.orange
+                            font.pixelSize: 8
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
                         }
                         Text {
                             id: exampleHeader
@@ -11111,7 +11125,7 @@ PanelWindow {
                         Text {
                             id: description
                             x: exampleHeader.x; width: exampleHeader.width; y: exampleHeader.height+1
-                            text: exampleRow.modelData.note
+                            text: exampleRow.modelData.type ? FormatReference.summary(exampleRow.modelData) : exampleRow.modelData.note
                             color: "#dfd3e3"; font.pixelSize: 8; wrapMode: Text.WordWrap
                         }
                         ActionButton {
@@ -11225,6 +11239,7 @@ PanelWindow {
                     anchors.fill: parent; anchors.margins: -2
                     cursorShape: Qt.PointingHandCursor
                     Accessible.role: Accessible.Button
+                    objectName: moduleFace.showsTransport ? "mediaDeckPx7FormatGuideToggle" : ""
                     Accessible.name: moduleFace.px7ExamplesOpen ? "Close format examples" : "Show PX-7 format examples"
                     Accessible.onPressAction: moduleFace.px7ExamplesOpen=!moduleFace.px7ExamplesOpen
                     onClicked: moduleFace.px7ExamplesOpen=!moduleFace.px7ExamplesOpen
@@ -18014,7 +18029,7 @@ PanelWindow {
         managedContextControlsHost: contextSelectorRow
         managedCloseAccessibleName: "Close Media Deck"
         soulExplanation: "The media deck separates source browsing, selection, loading and playback. External player controls act only on the selected player."
-        prismExplanation: "Cyan identifies the deck's structural display and controls. Playback and audio evidence retain their existing state colors. PX-7 // With the recorder open and idle, click FORMATS on its upper-right status screen to browse illustrated recording, playback and blank media examples. Scroll the catalog and click CLOSE to return. Examples are not loaded media. Find full format guidance in Projector > ATLAS > MEDIA > HI-FI // PX-7 FORMATS."
+        prismExplanation: "Cyan identifies the deck's structural display and controls. Playback and audio evidence retain their existing state colors. PX-7 // With the recorder open and idle, click FORMATS on its upper-right status screen to browse illustrated recording, playback and blank media examples, plus candidate audio, playlist, MIDI and container references. Scroll the catalog and click CLOSE to return. Examples are not loaded media. Find full format guidance in Projector > ATLAS > MEDIA > HI-FI // PX-7 FORMATS."
         positionSupported: deck.resizePreferencesEnabled
         geometryOutputName: deck.screen?.name || ""
         geometryOutput: deck.screen ? Qt.rect(0,0,deck.screen.width,deck.screen.height) : null

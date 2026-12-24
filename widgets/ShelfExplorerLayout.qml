@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../components"
 import "../components/MediaFormatArtwork.js" as Formats
+import "../components/MediaFormatReference.js" as FormatReference
 import "ShelfFileSizes.js" as Sizes
 import "ShelfMediaBrowsing.js" as MediaBrowse
 
@@ -885,6 +886,19 @@ Item {
                                 GohuText { Layout.fillWidth: true; text: modelData.label; color: Colors.orange; font.pixelSize: root.readable(11); elide: Text.ElideRight }
                                 GohuText { Layout.fillWidth: true; text: modelData.value; color: Colors.white; font.pixelSize: root.readable(12); wrapMode: Text.WrapAnywhere }
                             }
+                        }
+                        GohuText {
+                            objectName: "shelfSelectedFormatGuide"
+                            readonly property var formatReference: root.selectedEntry?.kind === "f"
+                                ? FormatReference.referenceFor(root.selectedEntry.name) : null
+                            visible: !!formatReference
+                            Layout.fillWidth: true
+                            text: formatReference ? "FORMAT GUIDE // "+formatReference.title+"\n"
+                                +formatReference.tier+"\n"+FormatReference.summary(formatReference) : ""
+                            textFormat: Text.PlainText
+                            color: Colors.white
+                            font.pixelSize: root.readable(11)
+                            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         }
                         HardwareKey {
                             visible:root.filesView && root.canOpenFolder && !folderMeter.active

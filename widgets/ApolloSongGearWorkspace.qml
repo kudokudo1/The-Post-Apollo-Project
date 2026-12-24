@@ -185,6 +185,16 @@ Scope {
         return !!screen && !!target && (screen === target
             || (!!screen.name && screen.name === target.name));
     }
+    // Independent of the cord roster and desktop persistence. Reusing the
+    // same pilot never manufactures a duplicate or unmounts a real device.
+    property var saveCard: null
+    function summonSaveCard(screen, landing) {
+        if (!screen || screen.width < 60 || screen.height < 76 || saveCard) return false;
+        const position=Catalog.anchoredOrigin(landing,screen.width,screen.height,[])
+            ?? {x:Math.max(0,Math.floor(screen.width/2-30)),y:Math.max(0,Math.floor(screen.height/2-38))};
+        saveCard={screen,position};
+        return true;
+    }
     function spawn(type, screen, landing) {
         if (!loadedDesktopGear || layoutRosterBusy || !screen || !Catalog.get(type)) return false;
         const onScreen = units.filter(unit => unit.screen === screen);
@@ -196,6 +206,15 @@ Scope {
         units = [...units, Object.assign(item, {screen, position})];
         return true;
     }
+    Variants {
+        model: workspace.saveCard ? [workspace.saveCard] : []
+        ApolloSongLooseSaveCard {
+            required property var modelData
+            unit: modelData
+            onReturned: workspace.saveCard=null
+        }
+    }
+
     Variants {
         model: workspace.units.filter(unit => unit.type === "speaker")
         MediaDeckWidgetPatchBay {

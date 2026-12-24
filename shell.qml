@@ -2091,6 +2091,12 @@ PanelWindow {
             apolloSongGear.spawn(gearType, mixer.screen,
                 Qt.rect(landing.x, landing.y + top, landing.width, landing.height));
         }
+        function onSaveCardRequested(landing) {
+            const mixer=sharedVolumeDock.mixerWindow;
+            const top=systemMonitorLead.topReservationFor(mixer);
+            apolloSongGear.summonSaveCard(mixer.screen,
+                Qt.rect(landing.x,landing.y+top,landing.width,landing.height));
+        }
     }
 
     // A locator pulse only: no change to panel visibility, reservations,

@@ -1,0 +1,26 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs"), path=require("node:path"), vm=require("node:vm");
+const root=path.resolve(__dirname,"../..");
+const read=name=>fs.readFileSync(path.join(root,name),"utf8");
+const workspace=read("widgets/ApolloSongGearWorkspace.qml");
+const src=workspace.slice(workspace.indexOf("    function summonSaveCard("),workspace.indexOf("    function spawn("));
+const state={saveCard:null,Catalog:{anchoredOrigin:()=>({x:30,y:40})}};
+const summon=vm.runInNewContext("("+src.trim()+")",state);
+const screen={width:1000,height:800};
+assert.equal(summon(null,null),false);
+assert.equal(summon({width:50,height:100},null),false);
+assert.equal(summon(screen,null),true);
+assert.equal(state.saveCard.screen,screen);
+assert.equal(state.saveCard.position.x,30);
+assert.equal(summon(screen,null),false,"no duplicate card");
+state.saveCard=null;
+assert.equal(summon(screen,null),true,"returns permit a fresh appearance");
+assert.match(workspace,/onReturned: workspace\.saveCard=null/);
+assert.match(read("widgets/ApolloMixerW.qml"),/mixer\.saveCardRequested\(Qt\.rect/);
+assert.match(read("shell.qml"),/apolloSongGear\.summonSaveCard\(mixer\.screen/);
+assert.match(read("components/SaveButton.qml"),/onLeftClicked: saveRequested\(\)/);
+for(const name of ["components/SaveCardHardware.qml","components/SaveButton.qml"])
+    assert.match(read(name),/assets\/icons\/save-card\.svg/);
+assert.doesNotMatch(read("widgets/ApolloSongLooseSaveCard.qml"),/\bProcess\s*\{|registry\s*:|desktopPark\s*:|saveRequested\s*\(/);
+assert.doesNotMatch(read("widgets/ApolloSongGearCatalog.js"),/"save-card"/,"no cord or persisted layout identity");
+console.log("PASS singleton visual ownership, original Save action, original artwork and no storage authority.");

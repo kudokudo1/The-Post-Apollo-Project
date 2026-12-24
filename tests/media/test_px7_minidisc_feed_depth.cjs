@@ -6,7 +6,7 @@ const read=f=>fs.readFileSync(resolve(__dirname,"../..",f),"utf8");
 const Disc={};
 vm.runInNewContext(read("components/Px7MiniDisc.js").replace(/^\.pragma library/m,""),Disc);
 const code=read("widgets/MediaDeckPx7MiniDisc.qml");
-const i=code.indexOf("    function canSeat()"),j=code.indexOf("    function interruptOwnedCapture()",i);
+const i=code.indexOf("    function canSeat("),j=code.indexOf("    function interruptOwnedCapture()",i);
 assert(i>=0&&j>i);
 const screen={width:1280,height:850};
 const compact={x:190,y:512,width:118,height:8};
@@ -27,7 +27,7 @@ for(const [mouth,scale] of [[compact,1.15],[broad,1.62]]) {
     assert.equal(Disc.px7FeedEntrance({...blank},p,mouth),false);
     assert.equal(Disc.px7FeedEntrance(Object.freeze({...blank,kind:"wrong-format"}),p,mouth),false);
     const c={Disc,output:screen,portOnOutput:mouth,ready:true,mechanismClear:true,transportIdle:true,
-        pending:null,loaded:null,opticalPreview:false,canSeatOptical:()=>false,encoderAvailable:false,
+        pending:null,loaded:null,opticalPreviewOwner:null,canSeatOptical:()=>false,encoderAvailable:false,
         command(){throw Error("A blank must not launch a player or encoder");},
         portable:{token:blank,pose:p,parkedOutput:screen,acceptsSeat:false,
             retire(expected){if(this.token!==expected)return false; this.token=null; return true;}}};
@@ -51,7 +51,7 @@ for(const [mouth,scale] of [[compact,1.15],[broad,1.62]]) {
     assert.equal(c.portable.token,null);
     assert.equal(c.status,"ATRAC1 ENCODER UNAVAILABLE","mechanical seat and recorder capability remain distinct");
 }
-assert.match(code,/onPoseReleased: commit => reader.finishPx7CartridgeDrop\(commit\)/);
+assert.match(code,/onPoseReleased: commit => reader.finishPx7CartridgeDrop\(commit,portable\)/);
 const loose=read("widgets/MediaDeckLooseCassette.qml");
 assert.match(loose,/onReleased: mouse => \{\s*if \(dragged\) window.move\(mapToItem\(window.contentItem,mouse.x,mouse.y\)\);\s*window.finish\(dragged\);/);
 console.log("PX-7 blank releases at deep/flush seat, fresh exact custody, no signal");

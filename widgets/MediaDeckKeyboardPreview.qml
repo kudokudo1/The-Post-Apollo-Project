@@ -80,6 +80,9 @@ Item {
             objectName: "mediaDeckKeyboardTileGrid"
             x: face.place(face.gridLeft,width); y: face.gridTop
             width: face.cellWidth*17; height: face.cellHeight*6
+            readonly property bool reflected: bed.mirroredLayout
+            function grooveX(column) { return reflected ? width - column * face.cellWidth : column * face.cellWidth; }
+            onReflectedChanged: requestPaint()
             readonly property color tilePigment: bed.shell.base
             readonly property color seamPigment: bed.shell.recess
             readonly property color bevelPigment: Qt.alpha(bed.shell.highlight, .30)
@@ -108,8 +111,8 @@ Item {
                 function strokeGrooves(offset, ink, thickness) {
                     ctx.beginPath();
                     for (const r of rules) {
-                        ctx.moveTo(r[0]*w + offset, r[1]*h + offset);
-                        ctx.lineTo(r[2]*w + offset, r[3]*h + offset);
+                        ctx.moveTo(grooveX(r[0]) + offset, r[1]*h + offset);
+                        ctx.lineTo(grooveX(r[2]) + offset, r[3]*h + offset);
                     }
                     ctx.strokeStyle=ink;
                     ctx.lineWidth=thickness;

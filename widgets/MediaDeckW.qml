@@ -13885,6 +13885,7 @@ PanelWindow {
                 }
                 id: recorderInputFace
                 readonly property bool onOrb: !deck.recorderInputPickerOpen
+                readonly property var orbSurface: onOrb ? parent?.orbSurface ?? null : null
                 readonly property bool liveView: onOrb && deck.recorderLiveMode
                 readonly property real capGuard: (reelTakeScreen.item?.orbMenuCapRadius ?? 0)+3
                 readonly property alias liveControlsHost: microphoneLiveHost
@@ -13894,7 +13895,7 @@ PanelWindow {
                         .some(row=>{
                             if (!row || !row.visible) return false;
                             const p=row.mapFromItem(recorderInputFace,at.x,at.y);
-                            return p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height
+                            return (row.orbContains ? row.orbContains(p) : p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height)
                                 && (row!==microphoneLiveHost
                                     || Math.abs(p.y-row.height/2)>=row.capClearance);
                         });
@@ -13902,6 +13903,7 @@ PanelWindow {
                 Item {
                     id: microphoneLiveHost
                     visible: recorderInputFace.liveView
+                    readonly property var orbSurface: recorderInputFace.orbSurface
                     width: parent.width*.89
                     height: parent.height*.74
                     anchors.centerIn: parent
@@ -13910,6 +13912,7 @@ PanelWindow {
                 MediaDeckPx7OrbTextAction {
                     id: microphoneMode
                     visible: recorderInputFace.onOrb
+                    orbSurface: recorderInputFace.orbSurface
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 0
                     width: parent.width*.65
@@ -13923,6 +13926,7 @@ PanelWindow {
                 MediaDeckPx7OrbTextAction {
                     id: microphoneBack
                     visible: recorderInputFace.liveView
+                    orbSurface: recorderInputFace.orbSurface
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height*.87
                     width: parent.width*.55
@@ -13961,7 +13965,7 @@ PanelWindow {
                     Repeater {
                         id: inputRows
                         model: [deck.recorderMicEnabled ? "MICROPHONE" : "MICROPHONE // DISABLED", "HI-FI PLAYBACK", sideRecorderCapture.patchTicket ? "PATCH IN // READY" : "PATCH IN // NO SOURCE"]
-                        delegate: Rectangle {
+                        delegate: Item {
                             id: inputChoice
                             required property int index
                             required property string modelData
@@ -13971,10 +13975,14 @@ PanelWindow {
                             y: index < 2
                                 ? inputChoices.firstRow + index * (height + inputChoices.gap)
                                 : inputChoices.belowHub
-                            radius: 2
                             readonly property bool current: deck.recorderInputPosition === index
-                            color: current ? "#492852" : inputClick.containsMouse ? "#362141" : "#211129"
-                            border.color: current ? Colors.cyan : "#574461"
+                            readonly property color fillInk: current ? "#492852" : inputClick.containsMouse ? "#362141" : "#211129"
+                            readonly property color borderInk: current ? Colors.cyan : "#574461"
+                            transform: MediaDeckPx7OrbSurfaceTransform { id: inputProjection; targetItem:inputChoice; surface:recorderInputFace.orbSurface }
+                            opacity:inputProjection.surfaceOpacity
+                            function orbContains(p) { return inputProjection.contains(p); }
+                            Rectangle { anchors.fill:parent; radius:2; color:inputChoice.fillInk; border.color:inputChoice.borderInk; visible:!recorderInputFace.onOrb }
+                            MediaDeckPx7OrbSurfacePaint { surfaceTransform:inputProjection; fillInk:inputChoice.fillInk; borderInk:inputChoice.borderInk; visible:recorderInputFace.onOrb && inputProjection.projected }
                             function choose() {
                                 if (!recorderTab.enabled) return;
                                 recorderTab.pick(index);
@@ -13998,7 +14006,8 @@ PanelWindow {
                                 id: inputClick
                                 anchors.fill: parent
                                 hoverEnabled: true
-                                enabled: recorderTab.enabled
+                                enabled: recorderTab.enabled && inputProjection.projected
+                                containmentMask: QtObject { function contains(point) { return inputChoice.orbContains(point); } }
                                 onClicked: inputChoice.choose()
                             }
                         }
@@ -14006,6 +14015,9 @@ PanelWindow {
                     Text {
                         id: inputBack
                         objectName: "mediaDeckRecorderInputPickerBack"
+                        transform: MediaDeckPx7OrbSurfaceTransform { id: backProjection; targetItem:inputBack; surface:recorderInputFace.orbSurface }
+                        opacity:backProjection.surfaceOpacity
+                        function orbContains(p) { return backProjection.contains(p); }
                         y: inputChoices.belowHub + inputChoices.rowHeight + inputChoices.gap
                         width: parent.width
                         height: Math.max(16, paintedHeight + 3)

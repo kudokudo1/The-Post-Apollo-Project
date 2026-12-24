@@ -211,7 +211,11 @@ Item {
         visible: live.allowed && !!live.controlsHost
         readonly property real guard: live.controlsHost?.capClearance ?? 0
         readonly property real band: Math.max(0,height/2-guard)
+        readonly property var orbSurface:live.controlsHost?.orbSurface ?? null
         GohuText {
+            id: liveStatusInk
+            transform: MediaDeckPx7OrbSurfaceTransform { id: statusProjection; targetItem:liveStatusInk; surface:liveFace.orbSurface }
+            opacity: statusProjection.surfaceOpacity
             width: parent.width
             height: liveFace.band*.53
             text: live.liveStatusText
@@ -223,6 +227,7 @@ Item {
         }
         MediaDeckPx7OrbTextAction {
             objectName: "mediaDeckPx7OrbLiveChooseMic"
+            orbSurface:liveFace.orbSurface
             width: parent.width
             y: liveFace.band*.53
             height: liveFace.band*.47
@@ -233,6 +238,7 @@ Item {
         }
         MediaDeckPx7OrbTextAction {
             objectName: "mediaDeckPx7OrbLiveEnable"
+            orbSurface:liveFace.orbSurface
             width: parent.width
             y: parent.height-liveFace.band
             height: liveFace.band*.75

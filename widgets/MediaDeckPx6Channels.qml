@@ -651,10 +651,22 @@ Item {
             clip: true
 
             GohuText {
+                id: channelInk
+                objectName: "mediaDeckPx6ReadoutLabel_" + strip.modelData
                 text: strip.shortLabel
                 opacity: strip.canSet ? 1 : 0.64
                 color: Colors.cyan
                 font.pixelSize: parent.width < 30 ? 6 : 8
+            }
+            Loader {
+                anchors.fill: parent
+                active: readoutRow.visible && channelInk.visible && channelInk.text.length > 0
+                sourceComponent: TextHashGlow {
+                    objectName: "mediaDeckPx6ReadoutHash_" + strip.modelData
+                    safeSource: channelInk
+                    foregroundColor: channelInk.color
+                    opacity: VisualLanguage.textHashOpacity * channelInk.opacity
+                }
             }
             GohuText {
                 anchors.right: parent.right

@@ -9,7 +9,7 @@ const catalog = vm.createContext({});
 vm.runInContext(read("ApolloSongGearCatalog.js").replace(/^\.pragma library\n/, ""), catalog);
 const workspace = read("ApolloSongGearWorkspace.qml");
 const spawnSource = workspace.slice(workspace.indexOf("    function spawn("), workspace.indexOf("    Variants {"));
-const studio = {units:[],nextSerial:1,layoutRosterBusy:false};
+const studio = {units:[],nextSerial:1,layoutRosterBusy:false,loadedDesktopGear:false};
 const scope = {Catalog:catalog};
 for (const property of Object.keys(studio))
     Object.defineProperty(scope, property, {get:()=>studio[property], set:value=>{studio[property]=value;}});
@@ -17,6 +17,8 @@ const spawn = vm.runInNewContext("(" + spawnSource.trim() + ")", scope);
 const screen = {width:1366,height:980,name:"isolated"};
 const newKinds = ["hdmi","rca:right","rca:video","rca:left","ethernet"];
 const oldTypes = ["usb-c","speaker","microphone","analog","analog-mode","usb-c-storage"];
+assert.equal(spawn("hdmi",screen,null),false,"factory waits for gear store load");
+studio.loadedDesktopGear=true;
 for (const [index, type] of [...oldTypes, ...newKinds].entries()) {
     assert.ok(spawn(type, screen, null), type);
     const unit = studio.units[index];
@@ -35,7 +37,7 @@ for (const type of newKinds.filter(type => type.startsWith("rca:"))) {
 }
 assert.match(workspace,/unit\.head === "rca"\)\s*MediaDeckRcaLead\s*\{/);
 assert.match(workspace,/unit\.type === "hdmi"\)\s*MediaDeckHdmiLead\s*\{/);
-assert.match(workspace,/registry: workspace\.onDeckOutput\(sourceScreen\)/);
+assert.match(workspace,/registry: !modelData\.desktopRow && workspace\.onDeckOutput\(sourceScreen\)/);
 assert.doesNotMatch(workspace.slice(workspace.indexOf('unit.type === "hdmi"')),/initialSocket|commit\(/);
 assert.match(read("MediaDeckHdmiLead.qml"),/layoutCatalogued: false/);
 const menu = read("ApolloMixerW.qml");

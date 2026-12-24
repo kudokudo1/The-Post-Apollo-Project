@@ -5,6 +5,7 @@ import "../components"
 Item {
     id: dial
     required property color modeInk
+    property bool capInstalled: true
     // Same stepped stack as the PX-6 selector at rest. The PX-1's
     // colored lid is continuous: no engraved rotary index or split.
     readonly property real rimDiameter: 58
@@ -36,7 +37,23 @@ Item {
             GradientStop { position: 1; color: "#201623" }
         }
     }
+    // Removing only the colored lid leaves the fixed metal shaft.
+    Rectangle {
+        objectName: "mediaDeckKeyboardExposedDialShaft"
+        visible: !dial.capInstalled
+        anchors.centerIn: parent
+        width: dial.centerDiameter*.38; height: width*1.28
+        radius: 1.2
+        border.color: "#554d62"
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#c5bfcb" }
+            GradientStop { position: .5; color: "#f1edf4" }
+            GradientStop { position: 1; color: "#69616f" }
+        }
+        Rectangle { x: width*.22; width: parent.width*.2; height: parent.height; color: "#857c8b" }
+    }
     Item {
+        visible: dial.capInstalled
         anchors.centerIn: parent
         width: dial.centerDiameter; height: width
         Rectangle {

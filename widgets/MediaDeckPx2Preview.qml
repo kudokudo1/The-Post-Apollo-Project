@@ -7,6 +7,7 @@ Item {
     id: panel
     objectName: "mediaDeckPx2Face"
     required property var material
+    required property var capCustody
     property var lighting
     property alias sideLeverDown: instrument.sideLeverDown
     readonly property alias sideTabInput: instrument.sideTabInput
@@ -14,6 +15,7 @@ Item {
     readonly property real sideTabOverhang: instrument.sideTabOverhang-instrument.chassisExtension
     MediaDeckKeyboardPreview {
         id: instrument
+        capCustody: panel.capCustody
         modelMark: "PX//2"
         sequencerLayout: true
         material: panel.material

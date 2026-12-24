@@ -15,28 +15,50 @@ Item {
     property string modelMark: "PX//1"
     property string heldNote: ""
     property bool sequencerLayout: false
-    readonly property var capDefinitions: UtilityCaps.makeCaps(sequencerLayout ? "op-xy" : "op1")
-    property var capOrder: UtilityCaps.defaultOrder()
-    property var capInHand: null
+    required property var capCustody
+    readonly property string instrumentId: sequencerLayout ? "px2" : "px1"
+    readonly property var capInHand: capCustody.held
+    readonly property var carriedCap: capCustody.carried
+    readonly property var dialInks: [Colors.cyan,Colors.omnitrix,Colors.white,Colors.orange]
     property int previewOctave: 0
     property string lastCap: ""
-    function capAt(index) {
-        const id=capOrder[index];
-        return Number.isInteger(id) ? capDefinitions[id] : null;
+    property string heldNoteReceipt: ""
+    function capAt(index) { return capCustody.capAt(instrumentId,index); }
+    function canFit(index) { return capCustody.canFit(instrumentId,index); }
+    function capLabel(cap) {
+        return cap?.action==="note" ? UtilityCaps.noteLabel(cap.noteIndex,cap.accidental,previewOctave)
+            : cap?.label ?? "";
+    }
+    function capCompactInk(cap) { return cap?.origin==="px2" && cap.family!=="note" && cap.family!=="dial"; }
+    function capLegendInk(cap) {
+        return cap?.label==="REC" ? "#ff8e9c" : cap?.family==="mode" ? bed.cyan : Colors.white;
     }
     function exchangeCap(index) {
-        const result=UtilityCaps.takeOrSwap(capOrder,capInHand,index);
-        capOrder=result.order;
-        capInHand=result.held;
+        return capCustody.exchange(instrumentId,index);
     }
     function operateCap(index) {
-        if (capInHand) { exchangeCap(index); return; }
+        if (capInHand) return exchangeCap(index);
         const cap=capAt(index);
-        if (!cap) return;
+        if (!cap || cap.action==="unrouted") return false;
         previewOctave=UtilityCaps.octaveAfter(cap,previewOctave);
-        lastCap=cap.label;
+        lastCap=capLabel(cap);
+        return true;
     }
-    onVisibleChanged: if (!visible && capInHand) exchangeCap(capInHand.index)
+    function beginNote(index) {
+        const cap=capAt(index);
+        if (capInHand || cap?.action!=="note") return "";
+        heldNoteReceipt=cap.id;
+        heldNote=capLabel(cap);
+        return cap.id;
+    }
+    function endNote(receipt) {
+        if (receipt && heldNoteReceipt===receipt) { heldNote=""; heldNoteReceipt=""; }
+    }
+    Connections {
+        target: bed.capCustody
+        function onStateChanged() { bed.heldNote=""; bed.heldNoteReceipt=""; }
+    }
+    onVisibleChanged: if (!visible) { heldNote=""; heldNoteReceipt=""; }
     property bool sideLeverDown: false
     readonly property rect sideTabInput: Qt.rect(face.x + sideTab.x * face.scale, sideTab.y * face.scale,
         sideTab.width * face.scale, sideTab.height * face.scale)
@@ -204,14 +226,13 @@ Item {
             }
         }
         Repeater {
-            model: [Colors.cyan, Colors.omnitrix, Colors.white, Colors.orange]
+            model: 4
             delegate: Dial {
                 required property int index
-                required property color modelData
+                slotIndex: 56+index
                 objectName: "mediaDeckKeyboardDial" + index
                 x: face.place(face.gx(8+2*index),width); y: face.gy(0)+1
                 width: face.cellWidth*2; height: face.cellHeight*2-2
-                modeInk: modelData
             }
         }
         Item {
@@ -234,7 +255,7 @@ Item {
             }
             GohuText {
                 x: 12; y: 13; width: parent.width - 24; elide: Text.ElideRight
-                text: bed.capInHand ? bed.capDefinitions[bed.capInHand.id].label + " / IN HAND"
+                text: bed.capInHand ? bed.capLabel(bed.carriedCap) + " / IN HAND"
                     : bed.heldNote ? "NOTE  " + bed.heldNote : bed.lastCap ? "CAP / " + bed.lastCap
                     : bed.sequencerLayout ? "STEP KEYS / PREVIEW" : "KEYBED PREVIEW"
                 font.pixelSize: 15
@@ -243,8 +264,8 @@ Item {
             GohuText {
                 x: 12; y: parent.height-20
                 width: parent.width - 24; elide: Text.ElideRight
-                text: bed.capInHand ? "PICK A SOCKET / ESC CANCEL"
-                    : "OCT " + (bed.previewOctave > 0 ? "+" : "") + bed.previewOctave + " / RIGHT-CLICK TO LIFT"
+                text: bed.capInHand ? "FIT A MATCHING SOCKET / ESC CANCEL"
+                    : "OCT " + (bed.previewOctave > 0 ? "+" : "") + bed.previewOctave + " / MIDDLE-CLICK TO LIFT"
                 font.pixelSize: 10
                 color: "#a4a0ae"
             }
@@ -318,6 +339,7 @@ Item {
                     required property int index
                     x: index * parent.pitch + 2; y: face.cellHeight+2
                     width: parent.pitch - 4; height: 2*face.cellHeight-4
+                    slotIndex: 32+index
                     label: parent.noteLabel(index,false)
                     accidental: false
                     stamped: index % 7 === 4
@@ -326,7 +348,9 @@ Item {
             Repeater {
                 model: [0,1,2,4,5,7,8,9,11,12]
                 delegate: KeyCap {
+                    required property int index
                     required property int modelData
+                    slotIndex: 46+index
                     x: (modelData + 1) * parent.pitch - width / 2; y: (face.cellHeight-height)/2
                     width: 30; height: 29
                     label: parent.noteLabel(modelData,true)
@@ -334,6 +358,36 @@ Item {
                 }
             }
         }
+        // Only the hovered receiving instrument paints the one held part.
+        // This preview cannot take any input away from the actual sockets.
+        HoverHandler { id: carryingHover }
+        Rectangle {
+            id: heldPartPreview
+            objectName: "mediaDeckCarriedInstrumentCap"
+            z: 90
+            enabled: false
+            visible: !!bed.carriedCap && carryingHover.hovered
+            width: bed.carriedCap?.fit==="key2" ? face.cellWidth-16
+                : bed.carriedCap?.fit==="key-small" ? 20 : 30
+            height: bed.carriedCap?.fit==="key2" ? face.cellHeight*2-19 : width
+            radius: bed.carriedCap?.fit==="key2" ? 12 : width/2
+            x: Math.max(0,Math.min(face.width-width,carryingHover.point.position.x+9))
+            y: Math.max(0,Math.min(face.height-height,carryingHover.point.position.y+9))
+            color: bed.carriedCap?.family==="dial" ? Qt.tint("#9c8da5",Qt.alpha(bed.dialInks[bed.carriedCap.inkIndex],.57))
+                : bed.carriedCap?.fit==="key-small" ? Qt.tint(bed.shell.recess,Qt.alpha(Colors.magenta,.38)) : bed.shell.base
+            border.color: Colors.orange
+            KeyMoldGrain { anchors.fill: parent; anchors.margins: 2; circularClip: bed.carriedCap?.fit!=="key2" }
+            GohuText {
+                anchors.fill: parent
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: bed.capLabel(bed.carriedCap)
+                font.pixelSize: Math.min(9,Math.max(6,parent.width/4))
+                color: Colors.white
+                elide: Text.ElideRight
+            }
+        }
+
         // The lower-right seat borrows the PX-6 FX lever silhouette,
         // without pretending there is an FX path or an actionable switch.
         Item {
@@ -396,7 +450,54 @@ Item {
                 [width-3,height],[3,height],[0,height-3],[0,3]]] : []
     }
 
-    component Dial: MediaDeckKeyboardDial {}
+    // All rotary lids share only shaft-fit custody. No dial currently has
+    // a native routed action, including one moved from the other keyboard.
+    component Dial: MediaDeckKeyboardDial {
+        id: rotary
+        required property int slotIndex
+        readonly property var installedCap: bed.capAt(slotIndex)
+        capInstalled: !!installedCap
+        modeInk: installedCap ? bed.dialInks[installedCap.inkIndex] : Colors.white
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: installedCap ? bed.capLabel(installedCap)+" / visual dial only" : "Empty dial shaft"
+        Accessible.description: bed.capInHand ? "Match a dial shaft to seat or swap" : "Middle-click to lift dial cap"
+        Accessible.onPressAction: if (bed.capInHand) bed.exchangeCap(slotIndex)
+        Keys.onMenuPressed: event => { if (!event.isAutoRepeat) bed.exchangeCap(slotIndex); }
+        Keys.onEscapePressed: bed.capCustody.cancel()
+        MouseArea {
+            objectName: "mediaDeckDialCapInput_"+rotary.slotIndex
+            anchors.centerIn: parent
+            width: rotary.rimDiameter; height: width
+            acceptedButtons: Qt.MiddleButton | Qt.RightButton | (bed.capInHand ? Qt.LeftButton : Qt.NoButton)
+            cursorShape: bed.capInHand && !bed.canFit(rotary.slotIndex) ? Qt.ForbiddenCursor : Qt.PointingHandCursor
+            property var pressedInventory: null
+            onPressed: pressedInventory=bed.capCustody.state
+            onClicked: {
+                rotary.forceActiveFocus();
+                if (pressedInventory===bed.capCustody.state) bed.exchangeCap(rotary.slotIndex);
+            }
+        }
+    }
+
+    // A bare fixed switch remains visible when its cap is in hand.
+    component ExposedKeyswitch: Rectangle {
+        objectName: "mediaDeckExposedKeyswitch"
+        anchors.centerIn: parent
+        width: 13; height: width; radius: 1.8
+        border.color: "#244b3d"
+        color: "#527967"
+        Rectangle {
+            anchors.centerIn: parent
+            width: parent.width*.52; height: width*.72; radius: .6
+            color: "#e2e6df"
+        }
+        Rectangle {
+            anchors.centerIn: parent
+            height: parent.width*.52; width: height*.72; radius: .6
+            color: "#e2e6df"
+        }
+    }
 
     // The apron begins in the same plastic as the tile. Its face rolls
     // up into the cap, with the dark cut confined to the actual contact.
@@ -457,17 +558,17 @@ Item {
         readonly property bool circularPaint: compactFace || round
         readonly property real paintedDiameter: Math.min(width,height)
         readonly property real pocketInset: circularPaint ? 4 : 3
-        readonly property bool returning: bed.capInHand?.index === slotIndex
+        readonly property bool returning: bed.capInHand?.instrument === bed.instrumentId && bed.capInHand?.index === slotIndex
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
-        Accessible.name: cap ? cap.label + " utility cap" : "Empty utility socket"
-        Accessible.description: bed.capInHand ? "Place the cap in this socket" : "Right-click to lift cap"
+        Accessible.name: cap ? bed.capLabel(cap) + " preview cap" : "Empty one-cell switch"
+        Accessible.description: bed.capInHand ? "Place a compatible cap in this socket" : "Middle-click to lift cap"
         Accessible.onPressAction: bed.operateCap(slotIndex)
         Keys.onSpacePressed: bed.operateCap(slotIndex)
         Keys.onReturnPressed: bed.operateCap(slotIndex)
         Keys.onPressed: event => {
             if (event.key===Qt.Key_Menu) bed.exchangeCap(slotIndex);
-            else if (event.key===Qt.Key_Escape && bed.capInHand) bed.exchangeCap(bed.capInHand.index);
+            else if (event.key===Qt.Key_Escape && bed.capInHand) bed.capCustody.cancel();
             else return;
             event.accepted=true;
         }
@@ -495,6 +596,7 @@ Item {
                 GradientStop { position: 1; color: Qt.darker(bed.shell.recess,1.38) }
             }
         }
+        ExposedKeyswitch { visible: !aux.cap }
         CapContactCast {
             objectName: "mediaDeckUtilityContactCast_" + aux.slotIndex
             targetCap: capTop
@@ -516,7 +618,7 @@ Item {
                 GradientStop { position: 0; color: aux.compactFace
                     ? (aux.cap?.family === "mode" ? "#625e6a" : "#504d57")
                     : Qt.tint(bed.shell.base, Qt.alpha(bed.shell.highlight, .39)) }
-                GradientStop { position: 1; color: aux.compactFace ? "#24222a" : Qt.darker(bed.shell.base, 1.17) }
+                GradientStop { position: 1; color: bed.capCompactInk(aux.cap) ? "#24222a" : Qt.darker(bed.shell.base, 1.17) }
             }
             KeyMoldGrain {
                 anchors.fill: parent; anchors.margins: 2
@@ -532,20 +634,30 @@ Item {
                 anchors.fill: parent
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                text: aux.cap?.label ?? ""
+                text: bed.capLabel(aux.cap)
                 font.pixelSize: text.length>4 ? 7 : text.length>3 ? 8 : 10
-                color: aux.cap?.label === "REC" ? "#ff8e9c"
-                    : aux.cap?.family === "mode" ? bed.cyan : "#ede7f0"
+                color: bed.capLegendInk(aux.cap)
             }
         }
         MouseArea {
             id: capMouse
             anchors.fill: parent
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            cursorShape: bed.capInHand ? Qt.PointingHandCursor : Qt.ArrowCursor
+            objectName: "mediaDeckUtilityCapInput_"+aux.slotIndex
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+            cursorShape: bed.capInHand && !bed.canFit(aux.slotIndex) ? Qt.ForbiddenCursor
+                : bed.capInHand ? Qt.PointingHandCursor : Qt.ArrowCursor
+            property var pressedInventory: null
+            property string noteReceipt: ""
+            onPressed: mouse => {
+                pressedInventory=bed.capCustody.state;
+                if (mouse.button===Qt.LeftButton && !bed.capInHand) noteReceipt=bed.beginNote(aux.slotIndex);
+            }
+            onReleased: { bed.endNote(noteReceipt); noteReceipt=""; }
+            onCanceled: { bed.endNote(noteReceipt); noteReceipt=""; pressedInventory=null; }
             onClicked: mouse => {
                 aux.forceActiveFocus(Qt.MouseFocusReason);
-                if (mouse.button===Qt.RightButton) bed.exchangeCap(aux.slotIndex);
+                if (pressedInventory!==bed.capCustody.state) return;
+                if (mouse.button===Qt.MiddleButton || mouse.button===Qt.RightButton) bed.exchangeCap(aux.slotIndex);
                 else bed.operateCap(aux.slotIndex);
             }
         }
@@ -553,18 +665,30 @@ Item {
 
     component KeyCap: DeckButton {
         id: key
+        required property int slotIndex
         required property string label
         required property bool accidental
         property bool stamped: false
+        readonly property var installedCap: bed.capAt(slotIndex)
+        readonly property string installedLabel: bed.capLabel(installedCap)
+        readonly property bool noteAction: installedCap?.action==="note"
+        property string noteReceipt: ""
+        available: !!installedCap && !bed.capInHand
+        pinActivation: true
+        activationContext: installedCap
+        onContextTriggered: bed.operateCap(slotIndex)
         readonly property bool held: pressed
         readonly property bool compactPad: bed.sequencerLayout && !accidental
         readonly property real padDiameter: Math.min(34, width - 10, height - 10)
         readonly property real keyTravel: 4
         objectName: "mediaDeckKeyboardKey " + label
-        accessibleLabel: label + (bed.sequencerLayout ? " note pad, visual preview" : " piano key, visual preview")
+        accessibleLabel: installedCap ? installedLabel + " / local preview cap" : "Empty note switch"
+        Accessible.description: bed.capInHand ? "Place compatible cap" : "Middle-click to lift cap"
+        Keys.onMenuPressed: event => { if (!event.isAutoRepeat) bed.exchangeCap(slotIndex); }
+        Keys.onEscapePressed: bed.capCustody.cancel()
         onHeldChanged: {
-            if (held) bed.heldNote = label;
-            else if (bed.heldNote === label) bed.heldNote = "";
+            if (held) noteReceipt=bed.beginNote(slotIndex);
+            else { bed.endNote(noteReceipt); noteReceipt=""; }
         }
         alternateFace: Component {
             Item {
@@ -584,11 +708,12 @@ Item {
                     height: key.accidental || key.compactPad ? width : parent.height - 6
                     radius: key.accidental || key.compactPad ? width / 2 : 11
                     anchors.centerIn: parent
-                    visible: key.accidental || key.compactPad
+                    visible: key.accidental || key.compactPad || !key.installedCap
                     color: Qt.darker(bed.shell.recess,1.15)
                     border.color: Qt.alpha(bed.shell.edge,.68)
                     border.width: 1
                 }
+                ExposedKeyswitch { visible: !key.installedCap }
                 CapContactCast {
                     objectName: "mediaDeckNoteContactCast"
                     targetCap: cap
@@ -597,6 +722,7 @@ Item {
                 Rectangle {
                     id: cap
                     objectName: "mediaDeckKeyboardNoteCap"
+                    visible: !!key.installedCap
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: (key.accidental ? 3 : key.compactPad ? (parent.height-height)/2-1 : 5)
                         + (key.held ? (key.compactPad ? 1.5 : key.keyTravel) : 0)
@@ -608,7 +734,7 @@ Item {
                         : key.accidental ? Qt.alpha(bed.shell.highlight,.39) : Qt.alpha(bed.shell.edge,.40)
                     readonly property color pigment: key.accidental
                         ? Qt.tint(bed.shell.recess,Qt.alpha(Colors.magenta,.38))
-                        : bed.shell.base
+                        : bed.capCompactInk(key.installedCap) ? (key.installedCap.family==="mode" ? "#625e6a" : "#504d57") : bed.shell.base
                     gradient: Gradient {
                         GradientStop { position: 0; color: Qt.tint(cap.pigment,Qt.alpha(bed.shell.highlight,.35)) }
                         GradientStop { position: .35; color: cap.pigment }
@@ -629,13 +755,26 @@ Item {
                     GohuText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: key.compactPad ? (parent.height-height)/2 : parent.height-height-7
-                        visible: key.stamped || key.compactPad
-                        text: key.label
-                        color: key.held ? Colors.black : Colors.white
+                        visible: key.installedCap?.action!=="note" || key.installedCap?.stamped === true || key.compactPad
+                        text: key.installedLabel
+                        color: key.held ? Colors.black : bed.capLegendInk(key.installedCap)
                         font.pixelSize: key.compactPad ? 9 : 11
                     }
                     Behavior on y { NumberAnimation { duration: 62; easing.type: Easing.OutCubic } }
                 }
+            }
+        }
+        MouseArea {
+            objectName: "mediaDeckNoteCapInput_"+key.slotIndex
+            anchors.fill: parent
+            z: 2
+            acceptedButtons: Qt.MiddleButton | Qt.RightButton | (bed.capInHand ? Qt.LeftButton : Qt.NoButton)
+            cursorShape: bed.capInHand && !bed.canFit(key.slotIndex) ? Qt.ForbiddenCursor : Qt.PointingHandCursor
+            property var pressedInventory: null
+            onPressed: pressedInventory=bed.capCustody.state
+            onClicked: {
+                key.forceActiveFocus();
+                if (pressedInventory===bed.capCustody.state) bed.exchangeCap(key.slotIndex);
             }
         }
     }

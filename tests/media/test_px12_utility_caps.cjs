@@ -30,5 +30,6 @@ for(const layout of ["op-xy","op1"]) {
 }
 const keyboard=fs.readFileSync(path.join(root,"MediaDeckKeyboardPreview.qml"),"utf8");
 assert.match(keyboard,/UtilityCaps\.octaveAfter\(cap,previewOctave\)/);
-assert.equal([...keyboard.matchAll(/slotIndex: /g)].length,4);
+for(const expr of ["slotIndex: index","slotIndex: 4+index","slotIndex: 6+index","slotIndex: 23+index"])
+    assert.ok(keyboard.includes(expr));
 console.log("PX-1/PX-2 named utility caps: lift, swap, cancel and transferred octave behavior");

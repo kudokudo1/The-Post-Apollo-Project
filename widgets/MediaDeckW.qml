@@ -2465,7 +2465,7 @@ PanelWindow {
     readonly property int receiverInputSocketCount: receiverSocketCount - 3
     // Chassis identities are presentation only: receiver IDs and all
     // HI-FI source tokens stay stable across layouts and older patches.
-    readonly property string deckModelName: "PX-0"
+    readonly property string deckModelName: "PX-5"
     readonly property string receiverModelName: "PX-10"
     readonly property int receiverSocketNativeWidth: JackDimensions.collarDepth
     readonly property int receiverSocketNativeHeight: JackDimensions.collarSpan

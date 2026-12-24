@@ -82,8 +82,6 @@ PanelWindow {
         id:deckInternetLease
         intent:deck.hifiInternetIntent
     }
-    readonly property bool opticalTransportFocus: opticalOpen && opticalTransport.selected && catalogSource === "local-mpd"
-        && transportMode === "mpd" && playbackController === ownedMpd && !deckQueueOpen
     readonly property var opticalTrackCandidate: opticalOpen && navigationZone === 1 && catalogSource === "local-mpd"
         && transportMode === "mpd" && playbackController === ownedMpd && !deckQueueOpen
         && !libraryFoldersOpen && !hifiOutputOpen && !pendingLoadController
@@ -775,21 +773,11 @@ PanelWindow {
         && !hifiOutputOpen
     readonly property bool radioRecoveryArmed: radioRecoveryMode && !!radioRecoveryArmedPeer
         && radioRecoveryArmedPeer === managedRadio.peer
-    readonly property bool opticalEjectFocus: menuOpen
-        && ((opticalOpen && !!opticalBlankDisc) || !!opticalTakePort.media || tinyVideo.selected || (!!opticalTransport.seat && opticalTransport.selected
-            && catalogSource === "local-mpd" && transportMode === "mpd" && playbackController === ownedMpd
-            && !deckQueueOpen))
-    readonly property string opticalEjectTicket: !opticalEjectFocus || opticalEjectStage ? ""
-        : opticalBlankDisc ? "optical-blank:" + opticalBlankDisc.identity
-        : opticalTakePort.media ? (!opticalTakePort.busy ? "optical-take:" + JSON.stringify(opticalTakePort.ticket) : "")
-        : tinyVideo.selected ? "optical-dvd:" + tinyVideo.ticket
-        : !opticalTransport.pending && !opticalTransport.ejecting
-            && (!opticalMpd.activeRequest || opticalMpd.activeRequest.action === "snapshot")
-            ? "optical-library:" + JSON.stringify(opticalTransport.seat) : ""
-    readonly property string deckEjectTicket: opticalEjectFocus ? opticalEjectTicket : radioRecoveryMode
+    // Optical owns its spindle; deck eject acts only on PX-0's selected source.
+    readonly property string deckEjectTicket: radioRecoveryMode
         ? (managedRadio.canRestartRadio && !splitRadioMpd.activeRequest ? "radio:" + managedRadio.peer : "")
         : physicalTapeA ? "" : hifiEjectTicket || deferredLibraryEjectTicket
-    readonly property bool deckEjectRetainLight: opticalEjectFocus ? !!opticalEjectTicket : radioRecoveryMode ? managedRadio.ready
+    readonly property bool deckEjectRetainLight: radioRecoveryMode ? managedRadio.ready
         : !physicalTapeA && hifiEjectCheckAllowed && hifiEjectProcess.running
             && hifiEjectProcess.requestKind === "probe" && !!hifiEjectVerified
     readonly property string radioRecoveryHint: !radioRecoveryMode ? ""
@@ -804,7 +792,6 @@ PanelWindow {
     }
     function requestDeckEject(ticket) {
         if (!ticket || ticket !== deckEjectTicket) return false;
-        if (opticalEjectFocus) return beginOpticalEject();
         if (!radioRecoveryMode) {
             if (ticket !== deferredLibraryEjectTicket) return requestHifiEject(ticket);
             if (queuedLibraryEject) return false;
@@ -2485,16 +2472,8 @@ PanelWindow {
     }
 
     function runTransport(action) {
-        if (opticalEjectStage || opticalAudioIntent || (opticalOpen && opticalBlankDisc)) return;
-        if (opticalTakePort.media) {
-            if (opticalTakePort.canRun(action)) opticalTakePort.invoke(action);
-            return;
-        }
-        if (tinyVideo.selected) { tinyVideo.run(action); return; }
-        if (opticalTransportFocus) {
-            if (!opticalTransport.run(action)) browserStatus = opticalTransport.status;
-            return;
-        }
+        // PX-0 never takes custody of a seated PX-9 disc implicitly.
+        // Optical's own face and mounted-disc gestures own its transport.
         if (libraryUpdateRunning && playbackController === ownedMpd) return;
         if (action === "play" && tapeAPlaybackBlocked) {
             loadGuardStatus = "CLOSE TAPE A TO PLAY";
@@ -4884,23 +4863,8 @@ PanelWindow {
                 : sameOpticalCatalogCandidate(disc) || shelfCatalogDiscValid(disc));
     }
     readonly property bool seatedPlayReadyCue: {
-        if (!menuOpen || (opticalOpen && opticalBlankDisc) || opticalAudioIntent
-                || opticalEjectStage || opticalDiscPickup.landing || opticalDiscPickup.awaitingSeat
-                || opticalTransport.pending || opticalTransport.ejecting)
+        if (!menuOpen || weatherBrowserVisible || transportMode !== "mpd")
             return false;
-        if (opticalTakePort.media) return opticalTakePort.state === "stop" && opticalTakePort.canRun("play");
-        if (tinyVideo.selected) return !tinyVideo.paused && tinyVideo.canRun("play");
-        if (weatherBrowserVisible || transportMode !== "mpd")
-            return false;
-        if (opticalTransportFocus) {
-            // The catalog transport reserves its command slot even for snapshots.
-            // A read-only poll must not interrupt the exact verified seat's lamp.
-            const observing = opticalMpd.activeRequest?.action === "snapshot" && !opticalMpd.busy
-                && !opticalMpd.queuedIntent;
-            return opticalMpd.snapshot?.session?.observed === true
-                && ["stop","unloaded"].includes(opticalMpd.playbackState)
-                && (opticalTransport.canRun("play") || (observing && opticalMpd.opticalLoadedMatches(opticalTransport.seat)));
-        }
         // Tape A is a playable local cue only when its artwork is driven by
         // the same bound owner and the selected item still has a queue ticket.
         // A folder-only cartridge in another bay cannot satisfy this proof.
@@ -18369,7 +18333,6 @@ PanelWindow {
                             player: externalMode && exposed ? mediaAdapter.activePlayer : null
                             localSession: !externalMode && exposed && deck.playbackController.loaded?.ref?.source === "local-mpd"
                                 && deck.playbackController.snapshot
-                                && (!deck.opticalTransportFocus || opticalTransport.activeSeat)
                                 ? deck.playbackController.snapshot.session : null
                         }
 
@@ -18397,12 +18360,8 @@ PanelWindow {
                                 readonly property var weatherTicket:
                                     deck.weatherBrowserVisible && ["play", "pause", "stop"].includes(modelData.action)
                                     ? (deck.weatherRadioTransport?.tickets?.[modelData.action] ?? null) : null
-                                readonly property bool canControl: deck.opticalEjectStage || (deck.opticalOpen && deck.opticalBlankDisc) ? false
-                                    : opticalTakePort.media ? opticalTakePort.canRun(modelData.action)
-                                    : tinyVideo.selected ? tinyVideo.canRun(modelData.action)
-                                    : deck.weatherBrowserVisible ? !!weatherTicket
+                                readonly property bool canControl: deck.weatherBrowserVisible ? !!weatherTicket
                                     : deck.transportMode === "mpris" ? mediaAdapter.supports(modelData.action)
-                                    : deck.opticalTransportFocus ? opticalTransport.canRun(modelData.action)
                                     : modelData.action === "play" && deck.tapeAPlaybackBlocked ? false
                                     : modelData.action === "play" && deck.tapeAOwnsLibraryPlay ? !!deck.tapeAPlayTicket
                                     : deck.deckQueueOpen && modelData.action === "play" ? deck.deckQueueCanPlay
@@ -18414,14 +18373,11 @@ PanelWindow {
                                     mode:deck.transportMode,
                                     target:deck.weatherBrowserVisible ? deck.weatherRadioTransport
                                         : deck.transportMode === "mpris" ? mediaAdapter.activePlayer : deck.playbackController.routeKey,
-                                    video:tinyVideo.ticket,
-                                    recorderOptical:opticalTakePort.ticket,
-                                    weather:!opticalTakePort.media && !tinyVideo.selected && deck.weatherBrowserVisible,
+                                    weather:deck.weatherBrowserVisible,
                                     queue:deck.deckQueueOpen,
                                     queuePlay:modelData.action === "play" ? deck.deckQueuePlayTicket : "",
                                     libraryFavorite:modelData.action === "play" ? deck.libraryFavoritePlayTicket : "",
                                     cassette:modelData.action === "play" ? deck.tapeAPlayTicket : null,
-                                    optical:deck.opticalTransportFocus ? opticalTransport.seat?.queueId ?? "empty" : "",
                                     ticket:weatherTicket
                                 })
                                 x: modelData.column * (transportGrid.keyWidth + transportGrid.spacing)
@@ -18441,9 +18397,7 @@ PanelWindow {
                                     : modelData.action === "rewind5" ? Colors.yellow : "transparent"
                                 compactSeekAccentGlow: modelData.action === "forward5" ? Colors.omnitrix
                                     : modelData.action === "rewind5" ? Colors.yellow : "transparent"
-                                accessibleLabel: opticalTakePort.media ? modelData.name + " // Optical disc"
-                                    : tinyVideo.selected ? modelData.name + " // Video (silent)"
-                                    : deck.weatherBrowserVisible ? (modelData.name + " // Weather Radio") : modelData.name
+                                accessibleLabel: deck.weatherBrowserVisible ? (modelData.name + " // Weather Radio") : modelData.name
                                 symbol: modelData.symbol
                                 enabled: canControl
                                 available: canControl

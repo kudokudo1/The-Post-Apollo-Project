@@ -1,0 +1,18 @@
+name: PX-9 independent transport
+on:
+  pull_request:
+    paths:
+      - 'widgets/MediaDeckW.qml'
+      - 'widgets/MediaDeckBrowserControls.qml'
+      - 'tests/media/test_px9_independent_transport.cjs'
+      - '.github/workflows/px9-independent-transport.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ownership:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify separate transport and existing physical controls
+        run: node --test tests/media/test_px9_independent_transport.cjs tests/media/test_px9_transport_row.cjs tests/media/test_px3_source_readout.cjs tests/media/test_px7_px9_mounted_wheel.cjs

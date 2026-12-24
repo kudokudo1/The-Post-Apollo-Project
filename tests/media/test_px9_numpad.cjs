@@ -43,7 +43,7 @@ for(let w=148;w<=340;w+=4) for(let h=144;h<=440;h+=4) {
     mounted++;
     const closest=(b,r)=>Math.hypot(cx-Math.max(b[0],Math.min(cx,b[2])),
         cy-Math.max(b[1],Math.min(cy,b[3])))<r;
-    const top=box.y+4, capW=(box.width-12)/3, capH=(box.height-24)/4;
+    const top=box.y+4, capW=(box.width-12)/3, capH=(box.gridHeight-24)/4;
     assert.ok(box.y>cy+d*.145);
     assert.ok(box.y+box.height<=h-34);
     assert.ok(!closest([box.x,box.y,box.x+box.width,box.y+box.height],d/2));
@@ -108,7 +108,7 @@ console.log("PASS Post Apollo Black caps with reactive legends and under-cap lig
 
 // Enter is below T with its left edge, taller and wider than a digit.
 // Use spare vertical cell room before compressing the four rows.
-assert.match(q,/Math\.min\(capWidth, \(pad\.height-16\)\/\(4\+enterRatio\)\)/);
+assert.match(q,/Math\.min\(capWidth, \(pad\.gridBaseHeight-16\)\/\(4\+enterRatio\)\)/);
 assert.match(q,/height: pad\.mounted \? grid\.capHeight \* grid\.enterRatio : 20/);
 assert.match(q,/x: \(grid\.capWidth-digitSize\)\/2 \+ \(enterWidth-width\)\/2/);
 for (let w=41.5;w<=89.5;w++) for(let h=62;h<=126;h++) {
@@ -119,3 +119,33 @@ for (let w=41.5;w<=89.5;w++) for(let h=62;h<=126;h++) {
     assert.ok(enterW>key && ratio>1);
 }
 console.log("PASS Enter follows T's left edge, is bigger, and T remains unassigned");
+const spacing=vm.runInNewContext(read("components/Px9NumericEntry.js")+"\n({mountedLane,transportLift,cueLane})");
+let roomy=0, compact=0, cueCount=0;
+for(let w=148;w<=340;w+=4) for(let h=144;h<=440;h+=4){
+    const d=Math.floor(Math.min(195,w*.675,h-64));
+    const cx=Math.max(w*.64,Math.min(w*.69,w-Math.max(4,w*.03)-d/2));
+    const cy=30+Math.max(d/2,Math.min(h-64-d/2,h*.35-30));
+    const mediaBottom=cy+(cy-d*.635>=0&&cy+d*.635<=h-34?d*.635:d/2);
+    for(const receipt of [0,22]){
+        const lift=spacing.transportLift(h,30,mediaBottom,receipt);
+        assert.ok(lift>=0&&lift<=30);
+        if(lift>0) assert.ok(h-34-lift>=mediaBottom+receipt+2-1e-7);
+        const bottom=h-34-receipt-(receipt?lift:0);
+        const lane=spacing.mountedLane(w,bottom,cy+d*.145,cx,cy,d,d*1.27);
+        let key=0;
+        if(lane.fits){
+            key=Math.min((lane.width-12)/3,(lane.gridHeight-16)/(4+1.2+.4*Math.max(0,Math.min(1,(lane.gridHeight-62)/64))));
+            assert.ok(lane.enterDrop>=0&&lane.enterDrop<=2*key+1e-8);
+            assert.ok(lane.y+lane.height<=bottom+1e-8);
+            if(lane.enterDrop>=2*key-1e-8) roomy++;else compact++;
+        }
+        const cue=spacing.cueLane(w,lane.fits?lane.x+lane.width:4,h-34-lift,mediaBottom,receipt,key);
+        if(cue.fits){
+            assert.ok(cue.x+5*cue.size+4*cue.gap<=w-8);
+            assert.ok(cue.y+cue.size+4<=h-34-lift-receipt);
+            cueCount++;
+        }
+    }
+}
+assert.ok(roomy>0&&compact>0&&cueCount>0);
+console.log("PASS bounded Enter drop, raised transport and separate cue controls",roomy,compact,cueCount);

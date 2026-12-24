@@ -14862,7 +14862,7 @@ PanelWindow {
                     id: opticalFaceNumpad
                     mounted: true
                     readonly property var lane: Px9Numeric.mountedLane(opticalHousing.width,
-                        opticalHousing.height-34-(opticalUsbReceiptRow.visible ? opticalUsbReceiptRow.height+2 : 0),opticalSpindle.pickupLowerEdge,
+                        opticalHousing.height-34-(opticalUsbReceiptRow.visible ? opticalUsbReceiptRow.height+2+opticalFaceKeys.transportLift : 0),opticalSpindle.pickupLowerEdge,
                         opticalSpindle.x+opticalSpindle.spindleCenter.x,
                         opticalSpindle.y+opticalSpindle.spindleCenter.y,
                         opticalSpindle.fullDiameter,opticalSpindle.fullDiameter*1.27)
@@ -14870,6 +14870,8 @@ PanelWindow {
                     enabled: visible
                     x: lane.x ?? 0; y: lane.y ?? 0
                     width: lane.width ?? 0; height: lane.height ?? 0
+                    gridBaseHeight: lane.gridHeight ?? height
+                    enterDrop: lane.enterDrop ?? 0
                     onVisibleChanged: if (!visible) { digits=""; feedback=""; }
                 }
                 MediaDeckOpticalSpindle {
@@ -15020,11 +15022,16 @@ PanelWindow {
                     readonly property real keySize: Math.max(1, Math.min(30,
                         Math.floor((width-3*keyGap)/4)))
                     height: keySize
+                    readonly property real mediaBottom: opticalSpindle.y+opticalSpindle.spindleCenter.y
+                        + opticalSpindle.fullDiameter*(opticalSpindle.fitsVoicePostcard(opticalSpindle.fullDiameter*1.27) ? .635 : .5)
+                    readonly property real receiptHeight: opticalUsbReceiptRow.visible ? opticalUsbReceiptRow.height+2 : 0
+                    readonly property real transportLift: Px9Numeric.transportLift(opticalHousing.height,keySize,mediaBottom,receiptHeight)
                     readonly property var capMaterial: Object.assign(Colors.forestPlastic("post-apollo-black"), {deepIconCut:true})
                     Row {
                         id: opticalTransportBank
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
+                        anchors.bottomMargin: opticalFaceKeys.transportLift
                         spacing: opticalFaceKeys.keyGap
                         Repeater {
                             model: ["rewind5","forward5","stop","toggle"]
@@ -15083,9 +15090,29 @@ PanelWindow {
                             }
                         }
                     }
+                    // Unassigned mechanical switch: a face object, not a signal or transport command.
+                    Item {
+                        id: opticalUnassignedSwitch
+                        objectName: "mediaDeckOpticalUnassignedSwitch"
+                        width: 16; height: Math.min(18,opticalFaceKeys.keySize)
+                        x: opticalTransportBank.x-width-5; y: opticalTransportBank.y+(opticalTransportBank.height-height)/2
+                        visible: opticalHousing.opticalControlsReady && x>=0
+                            && (!opticalFaceNumpad.visible || opticalFaceKeys.x+x >= opticalFaceNumpad.x+opticalFaceNumpad.width+2)
+                        enabled: false
+                        Accessible.role: Accessible.Graphic
+                        Accessible.name: "PX-9 orange switch, unassigned"
+                        Rectangle {
+                            anchors.fill: parent; radius: 2; color: "#211923"; border.color: "#514458"
+                            Rectangle {
+                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 3 }
+                                height: parent.height*.46; radius: 1
+                                color: Qt.darker(Colors.orange,1.5); border.color: Qt.darker(Colors.orange,2)
+                            }
+                        }
+                    }
                     GohuText {
                         anchors.left: parent.left
-                        width: Math.max(0,opticalTransportBank.x-4)
+                        width: Math.max(0,(opticalUnassignedSwitch.visible ? opticalUnassignedSwitch.x : opticalTransportBank.x)-4)
                         height: parent.height
                         text: opticalUsbInbox.notice
                         textFormat: Text.PlainText
@@ -15096,12 +15123,70 @@ PanelWindow {
                         visible: !opticalUsbInbox.receipt && width > 8
                     }
                 }
+                // Additional cue caps and the exact shared PX-2 dial artwork.
+                // Keep these unassigned, and only expose them when the chassis has
+                // real space between the protected spindle envelope and transport.
+                Row {
+                    id: opticalCueBank
+                    objectName: "mediaDeckOpticalCueBank"
+                    readonly property var layout: Px9Numeric.cueLane(opticalHousing.width,
+                        opticalFaceNumpad.visible ? opticalFaceNumpad.x+opticalFaceNumpad.width : 4,
+                        opticalFaceKeys.y-opticalFaceKeys.transportLift,opticalFaceKeys.mediaBottom,
+                        opticalFaceKeys.receiptHeight,opticalFaceNumpad.visible ? opticalFaceNumpad.physicalDigitSize : 0)
+                    x: layout.x; y: layout.y; spacing: layout.gap
+                    visible: opticalHousing.opticalControlsReady && layout.fits
+                    enabled: false
+                    Repeater {
+                        model: ["1","2","3"]
+                        ActionButton {
+                            id: opticalCueKey
+                            required property string modelData
+                            objectName: "mediaDeckOpticalCueKey"+modelData
+                            width: Math.max(0,opticalCueBank.layout.size); height: width
+                            label: modelData; showLabel: false
+                            available: false; interactive: false
+                            plasticMaterial: opticalFaceKeys.capMaterial
+                            raisedUnavailableMoldedCap: true
+                            moldedStateRimOnly: true
+                            idleFillColor: opticalFaceKeys.capMaterial.base
+                            idleBorderColor: opticalFaceKeys.capMaterial.edge
+                            idleForegroundColor: Colors.cyan
+                            Accessible.name: "PX-9 cue " + modelData + ", unassigned"
+                            GohuText {
+                                // A readable cold engraved number is not a lit/available action.
+                                anchors.centerIn: parent
+                                anchors.verticalCenterOffset: -2
+                                objectName: "mediaDeckOpticalCueNumber"
+                                text: opticalCueKey.modelData
+                                font.pixelSize: Math.max(8,Math.floor(opticalCueKey.width*.48))
+                                color: Qt.alpha(Colors.cyan,.65)
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: [Colors.cyan,Colors.omnitrix]
+                        Item {
+                            required property int index
+                            required property color modelData
+                            objectName: "mediaDeckOpticalCueDial"+index
+                            width: Math.max(0,opticalCueBank.layout.size); height: width
+                            Accessible.role: Accessible.Graphic
+                            Accessible.name: "PX-9 dial " + (index+1) + ", unassigned"
+                            MediaDeckKeyboardDial {
+                                anchors.centerIn: parent
+                                width: 58; height: 58
+                                scale: parent.width/58
+                                modeInk: parent.modelData
+                            }
+                        }
+                    }
+                }
                 // A received file exposes its own operations above the
                 // permanent transport row, never replacing any of its keys.
                 Row {
                     id: opticalUsbReceiptRow
                     visible: !!opticalUsbInbox.receipt
-                    anchors { left: parent.left; right: parent.right; bottom: opticalFaceKeys.top; margins: 8; bottomMargin: 2 }
+                    anchors { left: parent.left; right: parent.right; bottom: opticalFaceKeys.top; margins: 8; bottomMargin: 2+opticalFaceKeys.transportLift }
                     height: visible ? 20 : 0
                     spacing: 4
                     GohuText {

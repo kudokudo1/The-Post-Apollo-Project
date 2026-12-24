@@ -10165,34 +10165,30 @@ PanelWindow {
                     ? moduleNameEtch.y + moduleNameEtch.height / 2 + 2
                     : moduleFace.height * 0.061
                 y: Math.max(0, Math.round(centerY - height / 2))
-                Canvas {
-                    id: markPaint
-                    objectName: topMark.modelData ? "mediaDeckPx7TopStarPaint" : ""
+                Loader {
                     anchors.fill: parent
-                    readonly property color ink: !topMark.modelData ? "#63566a"
-                        : moduleFace.recorderPanelInk
-                    onInkChanged: requestPaint()
-                    onAvailableChanged: if (available) requestPaint()
-                    onPaint: {
-                        const ctx = getContext("2d");
-                        ctx.reset();
-                        const c = width / 2;
-                        const r = c - 0.5;
-                        if (!topMark.modelData) {
-                            ctx.beginPath();
-                            ctx.arc(c, c, r, 0, Math.PI * 2);
-                            ctx.fillStyle = markPaint.ink;
-                            ctx.fill();
-                            return;
-                        }
-                        CelestialStar.fill(ctx, c, c, r, markPaint.ink);
+                    sourceComponent: topMark.modelData ? recessedTopStar : plainTopDot
+                }
+                Component {
+                    id: recessedTopStar
+                    MediaDeckEngravedStar {
+                        objectName: "mediaDeckPx7TopStarPaint"
+                        ink: moduleFace.recorderPanelInk
+                        recess: deck.housingMaterial.recess
+                        highlight: deck.housingMaterial.highlight
                     }
                 }
-                TextHashGlow {
-                    objectName: "mediaDeckPx7TopStarHash"
-                    safeSource: topMark.modelData && topMark.visible ? markPaint : null
-                    foregroundColor: markPaint.ink
-                    opacity: moduleFace.recorderPanelLit ? 0.62 : 0.34
+                Component {
+                    id: plainTopDot
+                    Canvas {
+                        onAvailableChanged: if (available) requestPaint()
+                        onPaint: {
+                            const ctx=getContext("2d"); ctx.reset();
+                            const c=width/2;
+                            ctx.beginPath();ctx.arc(c,c,c-.5,0,Math.PI*2);
+                            ctx.fillStyle="#63566a";ctx.fill();
+                        }
+                    }
                 }
             }
         }
@@ -16108,6 +16104,16 @@ PanelWindow {
             readonly property bool rimPressed: trayFacePress.active || contextTrayOpener.pressed
                 || rightSidePanelKey.pressed || sideMixerKey.pressed || receiverBayKey.pressed
             readonly property color rimInk: rimPressed ? Colors.magenta : rimHovered ? deck.externalHoverOrange : Colors.cyan
+            MediaDeckEngravedStar {
+                objectName: "mediaDeckPx3TitleStar"
+                x:deck.contextTrayCornerCut+3
+                y:5
+                width:14; height:14
+                visible:x+width<parent.width-3
+                ink:contextTrayChassis.rimInk
+                recess:deck.housingMaterial.recess
+                highlight:deck.housingMaterial.highlight
+            }
             HoverHandler {
                 id: trayHover
                 enabled: contextTrayMotion.ready
@@ -17576,6 +17582,17 @@ PanelWindow {
             highlight: deck.housingMaterial.highlight
             pixelSize: 16
             luminousCut: true
+            MediaDeckEngravedStar {
+                objectName: "mediaDeckPx5TitleStar"
+                width:14; height:14
+                x:Math.ceil(engravedDeckTitle.implicitWidth)+6
+                anchors.verticalCenter:parent.verticalCenter
+                visible:x+width<=parent.width
+                ink:engravedDeckTitle.ink
+                recess:deck.housingMaterial.recess
+                highlight:deck.housingMaterial.highlight
+                luminousCut:true
+            }
             MediaDeckNameplateGrip {
                 id: deckTitleGrip
                 objectName: "mediaDeckPx0NameplateGrip"
@@ -18485,6 +18502,7 @@ PanelWindow {
                     }
 
                     ShelfEngravedText {
+                        id: receiverNameEtch
                         objectName: "mediaDeckReceiverBayLabel"
                         anchors { left: parent.left; top: parent.top }
                         text: deck.receiverModelName
@@ -18493,6 +18511,18 @@ PanelWindow {
                         highlight: deck.housingMaterial.highlight
                         pixelSize: 16
                         luminousCut: true
+                    }
+                    MediaDeckEngravedStar {
+                        objectName: "mediaDeckPx10TitleStar"
+                        width:14; height:14
+                        anchors.left:receiverNameEtch.right
+                        anchors.leftMargin:6
+                        anchors.verticalCenter:receiverNameEtch.verticalCenter
+                        visible:x+width+4<=parent.width && (!receiverTraceBank.visible || x+width+4<=receiverTraceBank.x)
+                        ink:receiverNameEtch.ink
+                        recess:deck.housingMaterial.recess
+                        highlight:deck.housingMaterial.highlight
+                        luminousCut:true
                     }
 
                     ActionButton {
@@ -18508,6 +18538,7 @@ PanelWindow {
                     }
 
                     MediaDeckReceiverTraceControls {
+                        id: receiverTraceBank
                         anchors { top: parent.top; right: parent.right }
                         width: Math.min(178, Math.max(0, parent.width - 105))
                         height: Math.min(21, parent.height)

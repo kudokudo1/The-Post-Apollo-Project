@@ -324,6 +324,18 @@ Item {
                 recess: bed.shell.recess; highlight: bed.shell.highlight
                 luminousCut: true
             }
+            MediaDeckEngravedStar {
+                objectName:bed.sequencerLayout ? "mediaDeckPx2TitleStar" : "mediaDeckPx1TitleStar"
+                anchors.horizontalCenter:parent.horizontalCenter
+                // The vertical nameplate's text reads up; the blank rail
+                // above it mirrors with the complete nameplate, not the glyph.
+                y:-18
+                width:14; height:14
+                ink:bed.cyan
+                recess:bed.shell.recess
+                highlight:bed.shell.highlight
+                luminousCut:true
+            }
         }
 
         Repeater {

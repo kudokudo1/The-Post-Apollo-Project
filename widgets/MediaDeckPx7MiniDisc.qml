@@ -23,7 +23,10 @@ Item {
     required property bool opticalIntakeReady
     required property var confirmOpticalSource
     readonly property bool opticalPayloadPending: pending?.op==="optical"
-    property bool opticalPreview: false
+    property var opticalPreviewOwner: null
+    readonly property bool opticalPreview: !!opticalPreviewOwner
+    readonly property var looseSurfaces: [portable,dataPortable]
+    readonly property var mountedMouthSurface: mouthOwner
     readonly property bool hasDataPlay: Disc.isDataPlay(loaded)
     readonly property string mediaBrand: hasDataPlay || Disc.isBlankDataPlay(loaded) ? "DATAPLAY" : "MINIDISC"
     required property var playbackDevice
@@ -37,7 +40,7 @@ Item {
     readonly property bool encoderAvailable: captureOwner?.miniDiscEncodingAvailable === true
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property bool paused: player.playbackState === MediaPlayer.PausedState
-    readonly property bool occupied: !!loaded || !!portable.token || !!pending
+    readonly property bool occupied: !!loaded || !!portable.token || !!dataPortable.token || !!pending
     readonly property real depthVisible: loaded ? Math.min(16,loaded.height*.24) : 0
     readonly property bool outputReady: !!String(playbackDevice?.id || "")
     property var loaded: null
@@ -45,10 +48,10 @@ Item {
     property string status: ""
     property string playbackUri: ""
     // Picker and proof callbacks carry both the exact cartridge and original output.
-    function command(op, cart) {
+    function command(op, cart, source=null) {
         if (pending || (op==="optical" ? !opticalIntakeReady : !ready || !mechanismClear))
             return false;
-        pending = { op, cart, output, pixelsPerMm, blank:reader.blank };
+        pending = { op, cart, output, pixelsPerMm, blank:reader.blank, source };
         probe.haveReply = probe.exited = false;
         probe.reply = "";
         const argv = ["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_minidisc_source.py")];
@@ -62,31 +65,49 @@ Item {
         return !portable.token && command("choose",null);
     }
     function issueBlank() {
-        if (!ready || !mechanismClear || occupied) return false;
+        if (!ready || !mechanismClear || loaded || pending || portable.token || looseGrabActive()) return false;
         const token=Disc.blank(pixelsPerMm);
-        const place=exitPoint(token);
+        const place=separateParkPoint(token,exitPoint(token),portable);
         if (!place || !portable.park(token,place)) return false;
         status=encoderAvailable ? "SLIDE BLANK UP TO LOAD" : "ATRAC1 ENCODER UNAVAILABLE";
         return true;
     }
     property bool formatBlocked: false
     readonly property string blankDataPlayStockState: Disc.isBlankDataPlay(loaded) ? "seated"
-        : Disc.isBlankDataPlay(portable.token) ? "out" : "stock"
+        : Disc.isBlankDataPlay(dataPortable.token) ? "out" : "stock"
     readonly property bool canUseDataPlayStock: ready && mechanismClear && transportIdle && !pending
-        && !loaded && !portable.portableGrabActive && (blankDataPlayStockState === "out" || !occupied)
+        && !loaded && !looseGrabActive() && (blankDataPlayStockState === "out" || !dataPortable.token)
     function useDataPlayStock() {
         if (!canUseDataPlayStock) return false;
         if (blankDataPlayStockState === "out") {
-            const exact=portable.token;
-            if (!Disc.isBlankDataPlay(exact) || portable.parkedOutput!==output || !portable.retire(exact)) return false;
+            const exact=dataPortable.token;
+            if (!Disc.isBlankDataPlay(exact) || dataPortable.parkedOutput!==output || !dataPortable.retire(exact)) return false;
             status="";
             return true;
         }
         const token=Disc.blankDataPlay(pixelsPerMm);
-        const place=exitPoint(token);
-        if (!place || !portable.park(token,place)) return false;
+        const place=separateParkPoint(token,exitPoint(token),dataPortable);
+        if (!place || !dataPortable.park(token,place)) return false;
         status="SLIDE BLANK DATAPLAY UP / NO AUDIO";
         return true;
+    }
+    function dataPlayKind(cart) { return Disc.isDataPlay(cart) || Disc.isBlankDataPlay(cart); }
+    function looseFor(cart) { return dataPlayKind(cart) ? dataPortable : portable; }
+    function stockSurface(key) { return key==="stock:blank-dataplay" ? dataPortable : portable; }
+    function looseGrabActive() { return portable.portableGrabActive || dataPortable.portableGrabActive; }
+    function separateParkPoint(cart, preferred, target) {
+        if (!cart || !preferred || !output) return null;
+        const other=target===portable ? dataPortable : portable;
+        if (!other.token || other.parkedOutput!==output) return preferred;
+        const here=other.departureProgress<1 ? other.departureTo : other.position;
+        const right=here.x+other.token.width, bottom=here.y+other.token.height;
+        const clear=p=>p.x>=right+6 || p.x+cart.width<=here.x-6
+            || p.y>=bottom+6 || p.y+cart.height<=here.y-6;
+        const clamp=p=>Qt.point(Math.max(0,Math.min(output.width-cart.width,p.x)),
+            Math.max(0,Math.min(output.height-cart.height,p.y)));
+        const attempts=[preferred,Qt.point(preferred.x,bottom+8),Qt.point(right+8,preferred.y),
+            Qt.point(here.x-cart.width-8,preferred.y),Qt.point(preferred.x,here.y-cart.height-8)];
+        return attempts.map(clamp).find(clear) ?? null;
     }
     function glassStockAvailable(key) {
         if (key === "stock:blank-dataplay") return blankDataPlayStockState === "stock";
@@ -97,18 +118,19 @@ Item {
         // Unloading visible stock isn't a feed, a capture or a playback
         // command. The loose layer alone must be free, and a loaded
         // cartridge must remain accessible to the original slot holder.
-        return glassStockAvailable(key) && !!output && !loaded && !portable.token
-            && !portable.portableGrabActive;
+        return glassStockAvailable(key) && !!output && !loaded && !stockSurface(key).token
+            && !looseGrabActive();
     }
     function setOutGlassStock(key, visibleExit) {
         if (!canSetOutGlassStock(key)) return false;
         const mini=key==="stock:blank-minidisc";
         const token=mini ? Disc.blank(pixelsPerMm) : Disc.blankDataPlay(pixelsPerMm);
         const mouth=portOnOutput;
-        const normal=ready && mechanismClear && !pending ? exitPoint(token) : null;
+        const target=looseFor(token);
+        const normal=ready && mechanismClear && !pending ? separateParkPoint(token,exitPoint(token),target) : null;
         if (normal && normal.y>=mouth.y+4) {
-            const origin=Qt.point(normal.x,mouth.y-token.height);
-            if (!portable.park(token,normal,origin,-1,0,mouth.y)) return false;
+            const origin=Qt.point(mouth.x+(mouth.width-token.width)/2,mouth.y-token.height);
+            if (!target.park(token,normal,origin,-1,0,mouth.y)) return false;
         } else {
             // The mouth may be covered or offscreen. Present the exact
             // blank beside the visible module without interfering with it.
@@ -117,7 +139,8 @@ Item {
                     || token.width>output.width || token.height>output.height) return false;
             const at=Qt.point(Math.max(0,Math.min(output.width-token.width,anchor.x-token.width/2)),
                 Math.max(0,Math.min(output.height-token.height,anchor.y+12)));
-            if (!portable.park(token,at)) return false;
+            const destination=separateParkPoint(token,at,target);
+            if (!destination || !target.park(token,destination)) return false;
         }
         status=mini ? (encoderAvailable ? "SLIDE BLANK UP TO LOAD" : "ATRAC1 ENCODER UNAVAILABLE")
             : "SLIDE BLANK DATAPLAY UP / NO AUDIO";
@@ -164,8 +187,9 @@ Item {
     function eject() {
         const exact=loaded;
         const origin=parkPoint(exact,0);
-        const destination=exitPoint(exact);
-        if (!exact || recording || pending || !destination || !portable.park(exact,destination,origin)) return false;
+        const target=looseFor(exact);
+        const destination=separateParkPoint(exact,exitPoint(exact),target);
+        if (!exact || recording || pending || !destination || !target.park(exact,destination,origin)) return false;
         stop();
         loaded=null;
         status="";
@@ -187,38 +211,43 @@ Item {
         if (shortOffset >= 4) return parkPoint(cart,shortOffset);
         return parkPoint(cart,-cart.height-12);
     }
-    function canSeatOptical() {
-        return opticalIntakeReady && !pending && portable.parkedOutput===output
-            && Disc.isDataPlay(portable.token)
-            && Disc.entrance(portable.token,portable.pose,opticalPortOnOutput);
+    function canSeatOptical(source=dataPortable) {
+        return opticalIntakeReady && !pending && source.looseLayerState?.allowsWorkDrop!==false && source.parkedOutput===output
+            && Disc.isDataPlay(source.token)
+            && Disc.entrance(source.token,source.pose,opticalPortOnOutput);
     }
     function returnOptical(cart, mouth, exit, stagedY) {
         if (!Disc.isDataPlay(cart)) return false;
         const x=mouth.x-cart.width/2;
-        return portable.park(cart,Qt.point(x,exit),Qt.point(x,Number.isFinite(stagedY) ? stagedY : mouth.y-cart.height+5));
+        const destination=separateParkPoint(cart,Qt.point(x,exit),dataPortable);
+        return !!destination && dataPortable.park(cart,destination,Qt.point(x,Number.isFinite(stagedY) ? stagedY : mouth.y-cart.height+5));
     }
-    function canSeat() {
+    function canSeat(source=portable) {
         return ready && mechanismClear && transportIdle && !pending && !loaded
-            && !!output && portable.parkedOutput===output
-            && Disc.px7FeedEntrance(portable.token,portable.pose,portOnOutput);
+            && !!output && source.looseLayerState?.allowsWorkDrop!==false && source.parkedOutput===output
+            && Disc.px7FeedEntrance(source.token,source.pose,portOnOutput);
     }
-    function finishPx7CartridgeDrop(commit) {
-        const token=portable.token;
-        if (commit && opticalPreview && canSeatOptical()) {
-            if (command("optical",token)) portable.receiving=true;
-        } else if (commit && canSeat()) {
+    function previewCartridge(source) {
+        opticalPreviewOwner=canSeatOptical(source) ? source : null;
+        source.acceptsSeat=opticalPreviewOwner===source || canSeat(source);
+    }
+    function finishPx7CartridgeDrop(commit,source=portable) {
+        const token=source.token;
+        if (commit && opticalPreviewOwner===source && canSeatOptical(source)) {
+            if (command("optical",token,source)) source.receiving=true;
+        } else if (commit && canSeat(source)) {
             // The latest release pose is authoritative. A cached highlight
             // can neither admit an unsafe release nor reject a good one.
             if (Disc.isBlank(token) || Disc.isBlankDataPlay(token)) {
-                if (portable.retire(token)) {
+                if (source.retire(token)) {
                     loaded=token;
                     status=Disc.isBlankDataPlay(token) ? "BLANK DATAPLAY / NO AUDIO"
                         : encoderAvailable ? "BLANK MINIDISC READY" : "ATRAC1 ENCODER UNAVAILABLE";
                 }
-            } else if (command("seat",token)) portable.receiving=true;
+            } else if (command("seat",token,source)) source.receiving=true;
         }
-        portable.acceptsSeat=false;
-        opticalPreview=false;
+        source.acceptsSeat=false;
+        if (opticalPreviewOwner===source) opticalPreviewOwner=null;
     }
     function interruptOwnedCapture() {
         if (recording && typeof captureOwner?.interruptCapture==="function")
@@ -292,7 +321,7 @@ Item {
             if (!haveReply || !exited || !reader.pending) return;
             const req=reader.pending;
             reader.pending=null;
-            portable.receiving=false;
+            if (req.source) req.source.receiving=false;
             if (reader.output!==req.output) return;
             if (req.op==="optical" ? !reader.opticalIntakeReady : !reader.ready || !reader.mechanismClear) return;
             let proof=null;
@@ -300,8 +329,9 @@ Item {
             if (req.op==="choose") {
                 if (code===1) return;
                 const cart=Disc.issue(proof,req.pixelsPerMm);
-                const place=reader.parkPoint(cart,20);
-                if (!place || !portable.park(cart,place)) {
+                const target=reader.looseFor(cart);
+                const place=reader.separateParkPoint(cart,reader.parkPoint(cart,20),target);
+                if (!place || !target.park(cart,place)) {
                     reader.status=proof ? "CLEAR ROOM FOR CARTRIDGE" : "LOCAL CARTRIDGE AUDIO UNAVAILABLE";
                     return;
                 }
@@ -314,21 +344,22 @@ Item {
                 reader.loaded=req.cart;
                 reader.status="MINIDISC RECORDING READY";
             } else if (req.op==="optical") {
-                if (portable.token===req.cart && reader.canSeatOptical()
+                if (req.source?.token===req.cart && reader.canSeatOptical(req.source)
                         && Disc.same(req.cart,proof) && reader.confirmOpticalSource(req.cart))
-                    portable.retire(req.cart);
+                    req.source.retire(req.cart);
             } else if (req.op==="seat") {
-                if (portable.token!==req.cart || !reader.canSeat() || !Disc.same(req.cart,proof)) {
+                if (req.source?.token!==req.cart || !reader.canSeat(req.source) || !Disc.same(req.cart,proof)) {
                     reader.status=(Disc.isDataPlay(req.cart) ? "DATAPLAY" : "MINIDISC")+" NOT LOADED";
                     return;
                 }
+                if (!req.source.retire(req.cart)) return;
                 reader.loaded=req.cart;
-                portable.retire(req.cart);
                 reader.status=reader.mediaBrand+" READY";
             }
         }
     }
     Component { id:portableArt; MediaDeckCartridgeFace { cartridge:portable.token } }
+    Component { id:dataArt; MediaDeckCartridgeFace { cartridge:dataPortable.token } }
     Component { id:loadedArt; MediaDeckCartridgeFace { cartridge:reader.loaded } }
     MediaDeckLooseCassette {
         id: portable
@@ -336,10 +367,35 @@ Item {
         output:reader.output
         workingMode:typeof reader.workOnOutput==="function" ? reader.workOnOutput(token ? parkedOutput : output) : reader.workingMode
         warm:reader.ready
-        receiptValid:Disc.valid
+        receiptValid:payload=>Disc.valid(payload) && !reader.dataPlayKind(payload)
         payloadArtwork:portableArt
         cassetteCutouts:false
-        mediaNoun:"PX-7 audio cartridge"
+        mediaNoun:"PX-7 MiniDisc"
+        onPoseDragged: reader.previewCartridge(portable)
+        onPoseReleased: commit => reader.finishPx7CartridgeDrop(commit,portable)
+    }
+    MediaDeckLooseCassette {
+        id: dataPortable
+        objectName:"mediaDeckPx7LooseDataPlay"
+        output:reader.output
+        workingMode:typeof reader.workOnOutput==="function" ? reader.workOnOutput(token ? parkedOutput : output) : reader.workingMode
+        warm:reader.ready
+        receiptValid:payload=>Disc.valid(payload) && reader.dataPlayKind(payload)
+        payloadArtwork:dataArt
+        cassetteCutouts:false
+        mediaNoun:"PX-7 DataPlay"
+        onPoseDragged: reader.previewCartridge(dataPortable)
+        onPoseReleased: commit => reader.finishPx7CartridgeDrop(commit,dataPortable)
+    }
+    // The native mouth must remain independently hittable when either
+    // loose cartridge is parked on a different workspace layer.
+    MediaDeckLooseCassette {
+        id: mouthOwner
+        objectName:"mediaDeckPx7MountedCartridgeMouth"
+        output:reader.output
+        warm:reader.ready
+        receiptValid:payload=>false
+        mediaNoun:"PX-7 cartridge mouth"
         mountedGestureOnly: !!reader.loaded
         property var heldEject: null
         property var heldExternal: null
@@ -350,22 +406,17 @@ Item {
         mountedAccessibleName: reader.loaded ? "PX-7 cartridge. Right-click to eject."
             : reader.externalMouthReceipt ? "PX-7 lower slot. Right-click to eject the seated disc."
             : "PX-7 MiniDisc slot. Left-click for a real blank MiniDisc, right-click to import compatible cartridge audio."
-        onPoseDragged: {
-            reader.opticalPreview=reader.canSeatOptical();
-            acceptsSeat=reader.opticalPreview || reader.canSeat();
-        }
-        onPoseReleased: commit => reader.finishPx7CartridgeDrop(commit)
         mountedGrip: {
             if (!reader.ready || !reader.mechanismClear) return Qt.rect(0,0,0,0);
             const mouth=reader.portOnOutput;
             if (reader.loaded) return Qt.rect(mouth.x,mouth.y-8,mouth.width,8+reader.depthVisible);
-            return reader.occupied ? Qt.rect(0,0,0,0) : Qt.rect(mouth.x,mouth.y-8,mouth.width,8);
+            return reader.pending || (portable.token && !reader.externalMouthReceipt) ? Qt.rect(0,0,0,0) : Qt.rect(mouth.x,mouth.y-8,mouth.width,8);
         }
         onMountedPressed: (p,button) => {
             heldEject=Cartridge.press(reader.loaded,button,p.x,p.y,rightOnlyButton,rightOnlyAllowed);
             heldExternal=Cartridge.press(reader.externalMouthReceipt,button,p.x,p.y,rightOnlyButton,
-                {eject:!reader.loaded && !reader.occupied && !!reader.externalMouthReceipt});
-            emptyRightPressed=button===Qt.RightButton && !reader.loaded && !reader.occupied && !heldExternal;
+                {eject:!reader.loaded && !reader.pending && !!reader.externalMouthReceipt});
+            emptyRightPressed=button===Qt.RightButton && !reader.loaded && !reader.pending && !portable.token && !heldExternal;
         }
         onMountedCanceled: { heldEject=null; heldExternal=null; emptyRightPressed=false; }
         onMountedReleased: (p,button) => {
@@ -374,13 +425,13 @@ Item {
             if (button===Qt.RightButton) {
                 if (external) {
                     if (Cartridge.release(external,reader.externalMouthReceipt,button,rightOnlyButton,
-                            {eject:!reader.loaded && !reader.occupied && !!reader.externalMouthReceipt},
+                            {eject:!reader.loaded && !reader.pending && !!reader.externalMouthReceipt},
                             Cartridge.exceedsDrag(external,p.x,p.y))) reader.ejectExternalMouth?.(external.receipt);
                     return;
                 }
                 if (Cartridge.release(exact,reader.loaded,button,rightOnlyButton,rightOnlyAllowed,
                         Cartridge.exceedsDrag(exact,p.x,p.y))) reader.eject();
-                else if (empty && !reader.loaded && !reader.occupied) reader.mouthClick();
+                else if (empty && !reader.loaded && !reader.pending && !portable.token) reader.mouthClick();
             } else if (button===Qt.LeftButton && !reader.hasCart) reader.issueBlank();
         }
     }
@@ -399,7 +450,7 @@ Item {
     }
     Rectangle {
         anchors.fill:parent
-        visible:portable.acceptsSeat
+        visible:portable.acceptsSeat || dataPortable.acceptsSeat
         color:"transparent"
         border.color:"#d58fc5"
         radius:3

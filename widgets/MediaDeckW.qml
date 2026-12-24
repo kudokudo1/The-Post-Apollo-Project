@@ -6095,7 +6095,7 @@ PanelWindow {
         property var requestedOutput: null
         function surfaces() {
             // Oldest first so the newest disc at a pile mouth stays on top.
-            return [ejectedOpticalDisc].concat(ejectedTakeDisc?.windows ?? [], [px7LooseTape]);
+            return [ejectedOpticalDisc].concat(ejectedTakeDisc?.windows ?? [], [px7LooseTape],px7MiniDisc.looseSurfaces);
         }
         function request(output=deck.screen) {
             if (!restoring && deck.mediaWorkOn(output)

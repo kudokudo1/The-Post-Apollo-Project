@@ -2927,7 +2927,12 @@ PanelWindow {
             recorderInputPickerOpen=false;
             recorderOutputPickerOpen=false;
             recorderOrbInputRequested=false;
-            recorderOrbOutputRequested=true;
+            recorderOrbInputForce=false;
+            // The speaker is a toggle even while its face request is
+            // deferred by the lid, stack presentation or current detent.
+            // A second unconsumed click cancels that request; a consumed
+            // click still uses the existing settled-face toggle below.
+            recorderOrbOutputRequested=!recorderOrbOutputRequested;
             recorderTakeBrowserOpen=true;
             return true;
         }
@@ -5695,8 +5700,7 @@ PanelWindow {
             && disc.identity==="stock:"+disc.kind && !disc.ref && disc.number===0;
     }
     readonly property var px7LowerEjectReceipt: px7LowerDiscIntakeReady && px7TopIdle()
-        && px7TopSeat && (["take","mini-cdr","data-cdr","px7-ogg-vorbis"].includes(px7TopSeat.kind)
-            || !!Px7DiscStack.exampleFor(px7TopSeat.kind)) ? px7TopSeat : null
+        && px7TopSeat && Px7DiscStack.lowerMouthDiscKind(px7TopSeat.kind) ? px7TopSeat : null
     function ejectPx7LowerDisc(exact) {
         if (!exact || exact!==px7LowerEjectReceipt) return false;
         return ejectedTakeDisc.ejectTopExact(exact,recorderDiscMouth(null,exact));
@@ -5836,6 +5840,7 @@ PanelWindow {
     }
     Scope {
         id: ejectedTakeDisc
+        objectName: "mediaDeckLooseDiscOwner"
         property var windows: []
         property string notice: ""
         readonly property int limit: 16
@@ -5934,13 +5939,22 @@ PanelWindow {
             }
             return null;
         }
-        function planDiscPile(surface, kind, mouth, diameter) {
+        function planDiscPile(surface, kind, mouth, diameter, directRecorder = false) {
             if (!mouth) return null;
             const geometry=surface ?? ejectedOpticalDisc;
             const top=pileTop(kind,mouth);
             const r=top?.parkedRect;
             const maxDisc=Math.max(diameter,deck.physicalDiscFullDiameter*(152.4/120));
             const reserve=geometry.planFall(mouth,maxDisc);
+            if (directRecorder) {
+                // A lower-mouth recorder disc is working-layer media, not a
+                // desktop placement reservation. Keep the literal mouth
+                // center when possible, even over another instrument/disc.
+                const center=r ? Qt.point(r.x+r.width/2,r.y+r.height/2)
+                    : reserve ? Qt.point(reserve.rect.x+maxDisc/2,reserve.rect.y+maxDisc/2) : null;
+                const plan=geometry.planRecorderFall(mouth,diameter,center);
+                return plan ? {center,rect:plan.rect} : null;
+            }
             // The first smaller disc should leave room to center a later
             // six-inch disc at the same pile, when the output permits it.
             const center=r ? Qt.point(r.x+r.width/2,r.y+r.height/2)
@@ -5966,8 +5980,9 @@ PanelWindow {
             if (!rest || !deck.px7TopIdle() || !exitPoint || windows.length >= limit) return false;
             const surface=px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return false;
-            const plan=planDiscPile(surface,"px7",exitPoint,receipt.diameter);
-            if (!plan || !surface.launchRecorderReceipt(receipt,exitPoint,plan.center)) {
+            const direct=deck.isPx7LowerDiscMouth(receipt,exitPoint);
+            const plan=planDiscPile(surface,"px7",exitPoint,receipt.diameter,direct);
+            if (!plan || !surface.launchRecorderReceipt(receipt,exitPoint,plan.center,direct)) {
                 surface.destroy();
                 notice="CLEAR DESKTOP ROOM FOR ANOTHER DISC";
                 return false;
@@ -6056,8 +6071,9 @@ PanelWindow {
             }
             const surface = px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return false;
-            const plan=planDiscPile(surface,"px7",exitPoint,receipt.diameter);
-            if (!plan || !surface.launchRecorderReceipt(receipt,exitPoint,plan.center)) {
+            const direct=deck.isPx7LowerDiscMouth(receipt,exitPoint);
+            const plan=planDiscPile(surface,"px7",exitPoint,receipt.diameter,direct);
+            if (!plan || !surface.launchRecorderReceipt(receipt,exitPoint,plan.center,direct)) {
                 surface.destroy();
                 notice = "CLEAR DESKTOP ROOM FOR ANOTHER DISC";
                 return false;
@@ -6195,6 +6211,13 @@ PanelWindow {
         }
         const p = face.mapToItem(contentItem, face.width / 2, face.height - 1);
         return Qt.point(margins.left + p.x, dragScreenTop + p.y);
+    }
+
+    function isPx7LowerDiscMouth(receipt,point) {
+        const socket=px7MiniDisc.portOnOutput;
+        return !!point && !!receipt && !["voice-o-graph","voice-o-graph-opus"].includes(receipt.kind)
+            && px7MiniDisc.ready && socket.width>0 && Number.isFinite(socket.x+socket.y)
+            && Math.abs(point.x-socket.x-socket.width/2)<.01 && Math.abs(point.y-socket.y)<.01;
     }
 
     function recorderDiscMouth(face,receipt) {
@@ -8217,7 +8240,9 @@ PanelWindow {
         if (!seated && menu.canSetOutCartridge(menu.frontCartridge))
             return {mode:"cartridge-stock",receipt:menu.frontCartridge,menu,entry:menu.frontEntry};
         const receipt=seated ?? menu.visibleTopReceipt;
-        if (!receipt || !["take","mini-cdr","data-cdr"].includes(receipt.kind)
+        // Share the ordinary lower-mouth stock classes, with the existing
+        // exact fit/proof and busy guards. Voice-O-Graph stays top-only.
+        if (!receipt || !Px7DiscStack.lowerMouthDiscKind(receipt.kind)
                 || !px7TopFits(receipt)) return null;
         return {mode:seated ? "seated" : "front",receipt,menu,entry:menu.frontEntry};
     }
@@ -9914,6 +9939,7 @@ PanelWindow {
         property string ejectEntry: ""
         property var ejectReceipt: null
         property var ejectBrowseReceipt: null
+        property string ejectCartridgeEntry: ""
         onPressed: mouse => {
             grabStart=Qt.point(mouse.x,mouse.y);
             raisedDragWorldStart=raisedDragWorldPrevious=capHit.mapToItem(deck.contentItem,mouse.x,mouse.y);
@@ -9924,6 +9950,8 @@ PanelWindow {
                 ejectEntry=lidOwner.frontEntry;
                 ejectReceipt=deck.px7TopSeat;
                 ejectBrowseReceipt=lidOwner.visibleTopReceipt;
+                ejectCartridgeEntry=!ejectReceipt && lidOwner.canSetOutCartridge(lidOwner.frontCartridge)
+                    ? lidOwner.frontCartridge : "";
             }
         }
         onPositionChanged: mouse => {
@@ -9960,7 +9988,7 @@ PanelWindow {
             raisedCapRolling=false;
         }
         onReleased: finishRaisedRoll()
-        onCanceled: {finishRaisedRoll();ejectEntry="";ejectReceipt=null;ejectBrowseReceipt=null;latchCanceled=true;}
+        onCanceled: {finishRaisedRoll();ejectEntry="";ejectReceipt=null;ejectBrowseReceipt=null;ejectCartridgeEntry="";latchCanceled=true;}
         Accessible.name: "Back to the PX-7 reel"
         Accessible.description: "Click closes and remembers this face. Middle-click or hold opens the media hatch; from MIC or Speaker, it explicitly returns to the previous media face. Menu key or Shift+F10 switches media."
         Keys.onPressed: event => {
@@ -9979,11 +10007,14 @@ PanelWindow {
                 if (!latchCanceled && lidOwner.orbSettingsMode) lidOwner.returnToOrbMediaFace();
                 else if (!latchCanceled && deck.px7TapeRackView) lidOwner.rollCarrier();
                 else if (!latchCanceled && ejectReceipt) lidOwner.ejectSeatedExact(ejectReceipt);
+                else if (!latchCanceled && ejectCartridgeEntry && ejectEntry===lidOwner.frontEntry)
+                    lidOwner.setOutCartridge(ejectCartridgeEntry);
                 else if (!latchCanceled && ejectEntry) lidOwner.ejectFront(ejectEntry,ejectBrowseReceipt);
                 else if (!latchCanceled && !lidOwner.frontEntry && !deck.px7TopSeat) lidOwner.rollCarrier();
                 ejectEntry="";
                 ejectReceipt=null;
                 ejectBrowseReceipt=null;
+                ejectCartridgeEntry="";
             } else if (!latchHandled&&!latchCanceled) lidOwner.closeMenu();
         }
     }
@@ -10146,34 +10177,30 @@ PanelWindow {
                     ? moduleNameEtch.y + moduleNameEtch.height / 2 + 2
                     : moduleFace.height * 0.061
                 y: Math.max(0, Math.round(centerY - height / 2))
-                Canvas {
-                    id: markPaint
-                    objectName: topMark.modelData ? "mediaDeckPx7TopStarPaint" : ""
+                Loader {
                     anchors.fill: parent
-                    readonly property color ink: !topMark.modelData ? "#63566a"
-                        : moduleFace.recorderPanelInk
-                    onInkChanged: requestPaint()
-                    onAvailableChanged: if (available) requestPaint()
-                    onPaint: {
-                        const ctx = getContext("2d");
-                        ctx.reset();
-                        const c = width / 2;
-                        const r = c - 0.5;
-                        if (!topMark.modelData) {
-                            ctx.beginPath();
-                            ctx.arc(c, c, r, 0, Math.PI * 2);
-                            ctx.fillStyle = markPaint.ink;
-                            ctx.fill();
-                            return;
-                        }
-                        CelestialStar.fill(ctx, c, c, r, markPaint.ink);
+                    sourceComponent: topMark.modelData ? recessedTopStar : plainTopDot
+                }
+                Component {
+                    id: recessedTopStar
+                    MediaDeckEngravedStar {
+                        objectName: "mediaDeckPx7TopStarPaint"
+                        ink: moduleFace.recorderPanelInk
+                        recess: deck.housingMaterial.recess
+                        highlight: deck.housingMaterial.highlight
                     }
                 }
-                TextHashGlow {
-                    objectName: "mediaDeckPx7TopStarHash"
-                    safeSource: topMark.modelData && topMark.visible ? markPaint : null
-                    foregroundColor: markPaint.ink
-                    opacity: moduleFace.recorderPanelLit ? 0.62 : 0.34
+                Component {
+                    id: plainTopDot
+                    Canvas {
+                        onAvailableChanged: if (available) requestPaint()
+                        onPaint: {
+                            const ctx=getContext("2d"); ctx.reset();
+                            const c=width/2;
+                            ctx.beginPath();ctx.arc(c,c,c-.5,0,Math.PI*2);
+                            ctx.fillStyle="#63566a";ctx.fill();
+                        }
+                    }
                 }
             }
         }
@@ -11629,7 +11656,11 @@ PanelWindow {
             }
             onHubFaceOffsetChanged: requestPaint()
             readonly property color rimInk: reelHubLight.ink
-            visible: takeReel.visible && (!savedTakeHub || (!deck.px7TapeRackView && !reelTakeScreen.item.orbShowing))
+            // Orb visibility changes as the lid rises; the legacy 2D
+            // cap must not follow that transient state and cover the real
+            // shared plunger from the old feedback Canvas above the lid.
+            visible: takeReel.visible && (!savedTakeHub || (!deck.px7TapeRackView
+                && !reelTakeScreen.item.orbPreviewEnabled))
             onVisibleChanged: if (visible) requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onHubDownChanged: requestPaint()
@@ -13000,6 +13031,7 @@ PanelWindow {
                     // closed globe, on both disc and cassette sides. Input
                     // remains owned by menuHub / mirrorLatch, not the painter.
                     MediaDeckPx7Cap {
+                        objectName: "mediaDeckPx7RaisedCapPaint"
                         anchors.fill: parent
                         z: 3
                         visible: takeMenu.orbPreviewEnabled && !takeMenu.orbShowing
@@ -13147,7 +13179,7 @@ PanelWindow {
                             id: reverseCap
                             objectName: "mediaDeckPx7TapeCarrierCap"
                             anchors.fill: parent
-                            visible: !takeMenu.orbShowing
+                            visible: !takeMenu.orbPreviewEnabled
                             readonly property real phase: takeMenu.lensAngle
                             readonly property real rise: reelHubFeedback.hubFaceOffset
                             readonly property bool down: takeMenu.menuHubPressed
@@ -13644,7 +13676,11 @@ PanelWindow {
                     enabled: ((!takeMenu.orbShowing || !takeMenu.orbInMotion)
                         && !takeMenu.tapeRackTurning && !takeMenu.insideGlassFacesViewer && takeMenu.glassSettled
                         && !takeMenu.closeStackPending && !takeReel.presentationBusy) || pressed
-                    width: takeMenu.width*.27
+                    // Match the actual shared projected rim, not an old
+                    // 2D cap approximation. The raised latch maps this same
+                    // hit footprint through the existing real hinge.
+                    width: takeMenu.orbPreviewEnabled && takeMenu.orbMenuCapRadius>0
+                        ? 2*takeMenu.orbMenuCapRadius : takeMenu.width*.27
                     height: width
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: takeMenu.orbPreviewEnabled ? 0 : takeMenu.surfaceProjection.x
@@ -15247,17 +15283,14 @@ PanelWindow {
                     onCanSeatChanged: if (!canSeat && !awaitingSeat && externalMedia
                             && !deck.awaitingParkedLibrary) deck.resetOpticalDiscPreview()
                 }
-                HiFiScreenText {
-                    x: deck.opticalBlankDisc?.kind === "voice-o-graph" ? 76
-                        : Math.max(76,opticalEngraving.x+opticalEngraving.width+2)
-                    y: deck.opticalBlankDisc?.kind === "voice-o-graph" ? opticalHousing.height - 54 : 14
-                    width: Math.max(0,parent.width-x-10)
-                    text: deck.opticalBlankDisc ? deck.opticalBlankDisc.caption + " / NO PLAYBACK" : opticalTakePort.notice || (opticalTakePort.media
+                // Existing exact owner status, now presented in the recessed
+                // control section. In very short faces the old header remains
+                // the safe fallback rather than covering a disc or control.
+                readonly property string opticalFaceStatus: deck.opticalBlankDisc ? deck.opticalBlankDisc.caption + " / NO PLAYBACK" : opticalTakePort.notice || (opticalTakePort.media
                         ? (opticalTakePort.state === "play" ? "OPTICAL DISC PLAYING" : "OPTICAL DISC SEATED / PRESS PLAY")
                         : opticalTakePort.busy ? "CHECKING EXACT OPTICAL DISC" : "") || tinyVideo.feedback || (tinyVideo.selected
                         ? ((tinyVideo.playing ? "DVD PLAYING / SILENT" : tinyVideo.paused ? "DVD PAUSED"
-                            : "DVD SEATED / PRESS PLAY") + (opticalSpindle.scrubTicket
-                                ? "  " + opticalHousing.dvdElapsed : ""))
+                            : "DVD SEATED / PRESS PLAY"))
                         : tinyVideo.starting ? "CHOOSING LOCAL MP4"
                         : tinyVideo.media ? "DRAG DVD TO SPINDLE"
                         : deck.opticalAudioIntent ? "PREPARING OPTICAL / NO AUTOPLAY"
@@ -15266,9 +15299,49 @@ PanelWindow {
                                 ? " / BLANK SOURCE" : " / SOURCE ONLY")
                         : opticalTransport.notice || (opticalTransport.seat || opticalTransport.pending
                             ? opticalTransport.status : ""))
+                readonly property string opticalFaceTrack: deck.opticalBlankDisc ? "" : tinyVideo.selected ? (tinyVideo.media?.name ?? "")
+                    : opticalTakePort.media ? (opticalTakePort.ticket?.[1] === (opticalTakePort.media.shelfSource?.uri ?? opticalTakePort.media.ref)
+                        && opticalTakePort.ticket?.[2] === opticalTakePort.media.identity
+                        ? (opticalTakePort.media.caption ?? opticalTakePort.media.name ?? "") : "")
+                    : opticalTransport.seat && opticalMpd.opticalLoadedMatches(opticalTransport.seat)
+                        ? (opticalTransport.seat.title ?? "") : ""
+                readonly property string opticalFaceTime: {
+                    if (deck.opticalBlankDisc) return "";
+                    if (tinyVideo.selected) return opticalSpindle.scrubTicket ? opticalHousing.dvdElapsed : "";
+                    if (opticalTakePort.media || !opticalTransport.activeSeat) return "";
+                    const session=opticalMpd.snapshot?.session;
+                    if (session?.observed!==true || session.ownedByController!==true) return "";
+                    const elapsed=CassetteState.seconds(session.elapsed), duration=CassetteState.seconds(session.duration);
+                    return duration>0 && elapsed>=0 ? deck.opticalUsbTime(Math.min(elapsed,duration)*1000) : "";
+                }
+                HiFiScreenText {
+                    objectName: "mediaDeckOpticalCompactReadout"
+                    visible: !opticalFaceReadout.visible
+                    x: deck.opticalBlankDisc?.kind === "voice-o-graph" ? 76
+                        : Math.max(76,opticalEngraving.x+opticalEngraving.width+2)
+                    y: deck.opticalBlankDisc?.kind === "voice-o-graph" ? opticalHousing.height-54 : 14
+                    width: Math.max(0,parent.width-x-10)
+                    text: opticalHousing.opticalFaceStatus
+                        + (opticalHousing.opticalFaceTime ? "  "+opticalHousing.opticalFaceTime : "")
+                    textFormat: Text.PlainText
                     font.pixelSize: 9
                     color: Colors.cyan
                     elide: Text.ElideRight
+                }
+                MediaDeckOpticalReadout {
+                    id: opticalFaceReadout
+                    objectName: "mediaDeckOpticalReadout"
+                    readonly property var layout: Px9Numeric.readoutLane(opticalHousing.width,
+                        opticalFaceNumpad.visible ? opticalFaceNumpad.x+opticalFaceNumpad.width : 4,
+                        opticalFaceKeys.y-opticalFaceKeys.transportLift,opticalFaceKeys.mediaBottom,opticalFaceKeys.receiptHeight,
+                        opticalFaceNumpad.visible ? opticalFaceNumpad.physicalDigitSize : 0)
+                    x: layout.x; y: layout.y; width: layout.width; height: Math.max(0,layout.height)
+                    secondaryWidth: layout.secondaryWidth
+                    visible: opticalHousing.opticalControlsReady && layout.fits
+                    housingPalette: deck.housingMaterial
+                    statusText: opticalHousing.opticalFaceStatus
+                    trackText: opticalHousing.opticalFaceTrack
+                    timeText: opticalHousing.opticalFaceTime
                 }
                 Item {
                     id: opticalFaceKeys
@@ -15389,7 +15462,8 @@ PanelWindow {
                     readonly property var layout: Px9Numeric.cueLane(opticalHousing.width,
                         opticalFaceNumpad.visible ? opticalFaceNumpad.x+opticalFaceNumpad.width : 4,
                         opticalFaceKeys.y-opticalFaceKeys.transportLift,opticalFaceKeys.mediaBottom,
-                        opticalFaceKeys.receiptHeight,opticalFaceNumpad.visible ? opticalFaceNumpad.physicalDigitSize : 0)
+                        opticalFaceKeys.receiptHeight,opticalFaceNumpad.visible ? opticalFaceNumpad.physicalDigitSize : 0,
+                        opticalFaceReadout.visible ? opticalFaceReadout.height+4 : 0)
                     x: layout.x; y: layout.y; spacing: layout.gap
                     visible: opticalHousing.opticalControlsReady && layout.fits
                     enabled: false
@@ -16051,6 +16125,16 @@ PanelWindow {
             readonly property bool rimPressed: trayFacePress.active || contextTrayOpener.pressed
                 || rightSidePanelKey.pressed || sideMixerKey.pressed || receiverBayKey.pressed
             readonly property color rimInk: rimPressed ? Colors.magenta : rimHovered ? deck.externalHoverOrange : Colors.cyan
+            MediaDeckEngravedStar {
+                objectName: "mediaDeckPx3TitleStar"
+                x:deck.contextTrayCornerCut+3
+                y:5
+                width:14; height:14
+                visible:x+width<parent.width-3
+                ink:contextTrayChassis.rimInk
+                recess:deck.housingMaterial.recess
+                highlight:deck.housingMaterial.highlight
+            }
             HoverHandler {
                 id: trayHover
                 enabled: contextTrayMotion.ready
@@ -17519,6 +17603,17 @@ PanelWindow {
             highlight: deck.housingMaterial.highlight
             pixelSize: 16
             luminousCut: true
+            MediaDeckEngravedStar {
+                objectName: "mediaDeckPx5TitleStar"
+                width:14; height:14
+                x:Math.ceil(engravedDeckTitle.implicitWidth)+6
+                anchors.verticalCenter:parent.verticalCenter
+                visible:x+width<=parent.width
+                ink:engravedDeckTitle.ink
+                recess:deck.housingMaterial.recess
+                highlight:deck.housingMaterial.highlight
+                luminousCut:true
+            }
             MediaDeckNameplateGrip {
                 id: deckTitleGrip
                 objectName: "mediaDeckPx0NameplateGrip"
@@ -18428,6 +18523,7 @@ PanelWindow {
                     }
 
                     ShelfEngravedText {
+                        id: receiverNameEtch
                         objectName: "mediaDeckReceiverBayLabel"
                         anchors { left: parent.left; top: parent.top }
                         text: deck.receiverModelName
@@ -18436,6 +18532,18 @@ PanelWindow {
                         highlight: deck.housingMaterial.highlight
                         pixelSize: 16
                         luminousCut: true
+                    }
+                    MediaDeckEngravedStar {
+                        objectName: "mediaDeckPx10TitleStar"
+                        width:14; height:14
+                        anchors.left:receiverNameEtch.right
+                        anchors.leftMargin:6
+                        anchors.verticalCenter:receiverNameEtch.verticalCenter
+                        visible:x+width+4<=parent.width && (!receiverTraceBank.visible || x+width+4<=receiverTraceBank.x)
+                        ink:receiverNameEtch.ink
+                        recess:deck.housingMaterial.recess
+                        highlight:deck.housingMaterial.highlight
+                        luminousCut:true
                     }
 
                     ActionButton {
@@ -18451,6 +18559,7 @@ PanelWindow {
                     }
 
                     MediaDeckReceiverTraceControls {
+                        id: receiverTraceBank
                         anchors { top: parent.top; right: parent.right }
                         width: Math.min(178, Math.max(0, parent.width - 105))
                         height: Math.min(21, parent.height)

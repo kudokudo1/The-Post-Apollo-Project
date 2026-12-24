@@ -64,7 +64,7 @@ assert.ok(mounted>1500);
 const expanded=layout(289,383,174.275,199.41,127.5,195,247.65);
 assert.ok(expanded.fits);
 assert.equal(expanded.width%1,.5,"expand the overall right edge once by a half pixel over the former integral width");
-console.log("PASS mounted circle clearance: full-size CD and other caps clear; 9 center clear after the 1.5px expansion");
+console.log("PASS mounted circle clearance: full-size CD and other caps clear; 9 center clear after proportional enlargement");
 
 const deck=read("widgets/MediaDeckW.qml");
 const faceActions=deck.slice(deck.indexOf("                function faceIntent("),deck.indexOf("                HoverHandler {\n                    id: opticalFaceHover"));
@@ -119,7 +119,7 @@ for (let w=41.5;w<=89.5;w++) for(let h=62;h<=126;h++) {
     assert.ok(enterW>key && ratio>1);
 }
 console.log("PASS Enter follows T's left edge, is bigger, and T remains unassigned");
-const spacing=vm.runInNewContext(read("components/Px9NumericEntry.js")+"\n({mountedLane,transportLift,cueLane})");
+const spacing=vm.runInNewContext(read("components/Px9NumericEntry.js")+"\n({mountedLane,transportLift,cueLane,readoutLane})");
 let roomy=0, compact=0, cueCount=0;
 for(let w=148;w<=340;w+=4) for(let h=144;h<=440;h+=4){
     const d=Math.floor(Math.min(195,w*.675,h-64));
@@ -139,7 +139,17 @@ for(let w=148;w<=340;w+=4) for(let h=144;h<=440;h+=4){
             assert.ok(lane.y+lane.height<=bottom+1e-8);
             if(lane.enterDrop>=2*key-1e-8) roomy++;else compact++;
         }
-        const cue=spacing.cueLane(w,lane.fits?lane.x+lane.width:4,h-34-lift,mediaBottom,receipt,key);
+        const right=lane.fits?lane.x+lane.width:4;
+        const readout=spacing.readoutLane(w,right,h-34-lift,mediaBottom,receipt,key);
+        const priorCue=spacing.cueLane(w,right,h-34-lift,mediaBottom,receipt,key);
+        if(readout.fits) {
+            assert.ok(readout.y>=mediaBottom+4);
+            assert.ok(readout.x>=right+4 && readout.x+readout.width<=w-8);
+            assert.ok(readout.y+readout.height+4<=h-34-lift-receipt);
+            assert.ok(readout.mainWidth+readout.secondaryWidth+readout.gap===readout.width);
+        }
+        const cue=spacing.cueLane(w,right,h-34-lift,mediaBottom,receipt,key,readout.fits?readout.height+4:0);
+        if(priorCue.fits) assert.ok(cue.fits,"a previously fitting cue bank must survive a compact screen");
         if(cue.fits){
             assert.ok(cue.x+5*cue.size+4*cue.gap<=w-8);
             assert.ok(cue.y+cue.size+4<=h-34-lift-receipt);
@@ -149,3 +159,41 @@ for(let w=148;w<=340;w+=4) for(let h=144;h<=440;h+=4){
 }
 assert.ok(roomy>0&&compact>0&&cueCount>0);
 console.log("PASS bounded Enter drop, raised transport and separate cue controls",roomy,compact,cueCount);
+
+const standard=spacing.mountedLane(289,383,174.225,184.96,145.95,195,247.65);
+assert.ok(standard.fits && Math.abs((standard.width-8)/289-.24)<.005);
+const actualReadout=spacing.readoutLane(289,standard.x+standard.width,353,269.775,0,(standard.width-12)/3);
+assert.ok(actualReadout.fits && actualReadout.secondaryWidth>0);
+assert.ok(actualReadout.y/417>.65 && actualReadout.y/417<.68);
+assert.ok(spacing.cueLane(289,standard.x+standard.width,353,269.775,0,(standard.width-12)/3,actualReadout.height+4).fits);
+console.log("PASS standard keypad 24% span; recessed paired screens below full media envelope and separate cues");
+
+// Extract the actual new face-only projections. Current-source owner proof
+// is required before showing a title/clock from any underlying player.
+const trackSource=deck.slice(deck.indexOf("readonly property string opticalFaceTrack:")+("readonly property string opticalFaceTrack:").length,
+    deck.indexOf("readonly property string opticalFaceTime:")).trim();
+const clockSource=deck.slice(deck.indexOf("readonly property string opticalFaceTime:")+("readonly property string opticalFaceTime:").length,
+    deck.indexOf('HiFiScreenText {\n                    objectName: "mediaDeckOpticalCompactReadout"')).trim();
+const readoutState={
+    deck:{opticalBlankDisc:null,opticalUsbTime:ms=>String(Math.floor(ms/1000))},
+    tinyVideo:{selected:false,media:null},opticalSpindle:{scrubTicket:""},
+    opticalHousing:{dvdElapsed:"12:34"},opticalTakePort:{media:null,ticket:null},
+    opticalTransport:{seat:null,activeSeat:false},opticalMpd:{opticalLoadedMatches:()=>false,snapshot:null},
+    CassetteState:{seconds:vm.runInNewContext(read("components/MediaCassetteDeckState.js")+"\n(seconds)")}
+};
+vm.createContext(readoutState);
+const track=vm.runInContext("(()=>("+trackSource+"))",readoutState);
+const clock=vm.runInContext("(()=>"+clockSource+")",readoutState);
+assert.equal(track(),"");assert.equal(clock(),"");
+readoutState.opticalTransport.seat={title:"Exact local disc"};
+readoutState.opticalMpd.snapshot={session:{observed:true,ownedByController:true,elapsed:25,duration:80}};
+assert.equal(track(),"");assert.equal(clock(),"","unmatched old MPD cannot populate optical face");
+readoutState.opticalMpd.opticalLoadedMatches=()=>true;readoutState.opticalTransport.activeSeat=true;
+assert.equal(track(),"Exact local disc");assert.equal(clock(),"25");
+readoutState.tinyVideo.selected=true;readoutState.tinyVideo.media={name:"Local video"};
+assert.equal(track(),"Local video");assert.equal(clock(),"","DVD without scrub receipt must not show MPD time");
+readoutState.opticalSpindle.scrubTicket="verified";
+assert.equal(clock(),"12:34");
+readoutState.deck.opticalBlankDisc={caption:"Blank"};
+assert.equal(track(),"");assert.equal(clock(),"");
+console.log("PASS exact optical owner projection; blank and unavailable data do not claim a track/time");

@@ -15,6 +15,10 @@ Rectangle {
     // Optional numeric fill ink; existing controls inherit their original accent.
     property color valueFillColor: accentColor
     property color horizontalGrooveGlowColor: "transparent"
+    // Optional full-scale paint for semantic horizontal tracks (e.g. picture
+    // grading). No control geometry, range, detents or owner changes.
+    property Gradient horizontalTrackGradient: null
+    property bool horizontalTrackNeutralMark: false
     property color verticalGrooveGlowColor: "transparent"
     property color horizontalTickColor: railInk
     property color handleColor: Colors.white
@@ -1528,8 +1532,41 @@ Rectangle {
             height: slider.slimHorizontalMetalTrack ? 2 : 3
             radius: 1
             color: slider.valueFillColor
-            visible: !slider.unpoweredMoldedSlider && (!slider.slimHorizontalMetalTrack || slider.enabledSlider)
+            visible: !slider.horizontalTrackGradient && !slider.unpoweredMoldedSlider
+                && (!slider.slimHorizontalMetalTrack || slider.enabledSlider)
             opacity: slider.enabledSlider ? (slider.slimHorizontalMetalTrack ? 0.58 : 0.7) : 0.35
+        }
+        // Existing users never construct the opt-in semantic art.
+        Loader {
+            anchors.fill: parent
+            active: !!slider.horizontalTrackGradient && horizontalTrack.visible
+            sourceComponent: Item {
+                Rectangle {
+                    id: semanticRail
+                    objectName: "selectorHorizontalSemanticTrack"
+                    x: horizontalTrack.lead
+                    y: Math.round((parent.height-height)/2)
+                    width: horizontalTrack.travel
+                    height: 3
+                    radius: 1
+                    antialiasing: true
+                    color: "transparent"
+                    gradient: slider.horizontalTrackGradient
+                    // The molded rail/grip remain visible in bypass. No colored
+                    // active scale is implied when the owner cannot adjust.
+                    visible: !!slider.horizontalTrackGradient && horizontalTrack.visible && slider.enabledSlider
+                        && !slider.unpoweredMoldedSlider && width > 0
+                }
+                Rectangle {
+                    objectName: "selectorHorizontalNeutralMark"
+                    width: 1; height: 5
+                    x: Math.round(horizontalTrack.lead + horizontalTrack.travel - slider.handleYForValue(0))
+                    y: Math.round((horizontalTrack.height-height)/2)
+                    color: "#e8e6eb"
+                    visible: semanticRail.visible && slider.horizontalTrackNeutralMark
+                        && slider.minimumValue < 0 && slider.maximumValue > 0
+                }
+            }
         }
         Repeater {
             model: slider.validStepDomain && !slider.slimHorizontalMetalTrack ? Math.min(slider.stepDetentCount, 9) : 0

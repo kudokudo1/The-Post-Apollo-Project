@@ -10,6 +10,16 @@ ShellRoot {
     property int ticks: 0
     function find(p,n) { if (!p) return null; if (p.objectName===n) return p; for(const c of p.children??[]) { const hit=find(c,n); if(hit) return hit; } return null; }
     function need(ok,why) { if(!ok) throw Error(why); }
+    function semanticRails(faders,expected) {
+        for(let i=0;i<3;i++) {
+            const fader=find(faders,"mediaDeckTrayPictureFader"+i);
+            need(find(fader,"selectorHorizontalSemanticTrack")?.visible===expected,
+                "semantic rail visibility "+i);
+            need(find(fader,"selectorHorizontalNeutralMark")?.visible===expected,
+                "semantic neutral marker "+i);
+            need(find(fader,"selectorMetalHorizontalCut")?.visible,"molded rail lost "+i);
+        }
+    }
     Timer { id: sequence; running:true; repeat:true; interval:200
         onTriggered: try {
             if (++test.ticks>120) throw Error("timeout phase "+test.phase);
@@ -18,6 +28,7 @@ ShellRoot {
             if (!picture || !faders || !video) return;
             if (test.phase===0) {
                 if (!faders.canAdjust) return;
+                test.semanticRails(faders,true);
                 test.need(!video.selected && !picture.layer.enabled,"neutral no-disc preview");
                 test.need(test.find(root,"mediaDeckContextTrayGrip")?.text==="PX//3","wrong visible PX3 bezel");
                 deck.setTrayPictureGrade(0,35); deck.setTrayPictureGrade(1,-40); deck.setTrayPictureGrade(2,25);
@@ -29,15 +40,18 @@ ShellRoot {
                 test.need(!video.selected && !video.adjacentAperture && video.displayGrade.x===0,"Soul is not a video connection");
                 deck.contextTrayDisplayPosition=1; test.phase++;
             } else if(test.phase===2) {
+                test.semanticRails(faders,true);
                 test.need(faders.solo && !picture.layer.enabled && deck.contextTrayActiveGrade.x===0,"independent solo setting");
                 deck.setTrayPictureGrade(2,45); deck.contextTrayGradeBypass=true; test.phase++;
             } else if(test.phase===3) {
+                test.semanticRails(faders,false);
                 test.need(!faders.canAdjust && !picture.layer.enabled && deck.contextTrayActiveGrade.z===0,"bypass retires shader");
                 const disabled=test.find(faders,"mediaDeckTrayPictureFader2");
                 pointer.mouseClick(disabled,disabled.width/2,disabled.height/2,Qt.MiddleButton);
                 test.need(deck.contextTraySoloGrade.z===45,"bypassed slider reset changed hidden grade");
                 deck.contextTrayGradeBypass=false; test.phase++;
             } else if(test.phase===4) {
+                test.semanticRails(faders,true);
                 test.need(faders.canAdjust && picture.layer.enabled && deck.contextTrayActiveGrade.z===45,"bypass preserves chosen value");
                 const label=test.find(faders,"mediaDeckTrayPictureFader2");
                 test.need(!!label,"missing brightness reset cap");

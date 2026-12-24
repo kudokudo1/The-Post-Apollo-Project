@@ -12,7 +12,7 @@ vm.runInNewContext(read("components/MediaFormatArtwork.js"),formats);
 const extracted=(start, end)=>code.slice(code.indexOf(start),code.indexOf(end,code.indexOf(start)));
 const screen={}, calls=[], seats=[];
 const deck={px7TopSeat:null,px7TopEmpty:false,px7SeatedDiscs:[],px7TopFits:r=>c.px7TopFits(r),
-    recorderDiscMouth:()=>({x:300,y:400})};
+    recorderDiscMouth:()=>({x:300,y:400}),isPx7LowerDiscMouth:()=>true};
 const c={Px7DiscStack:scope,MediaFormats:formats,screen,deck,moduleFace:{},canBrowse:true,slide:1,
     outOfStack:[],windows:[],limit:6,px7TopReady:true,px7TopIdle:()=>true,px7SeatedDiscs:Object.freeze([]),
     px7OggRecordedDisc:null,px7TopMenu:{width:160,height:160,fullDiameter:120,exampleArt:r=>r.art,takePort:{browserSelection:""}},

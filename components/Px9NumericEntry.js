@@ -16,7 +16,7 @@ function envelope(x, top, spindleX, discWidth, bottom) {
 
 // Mount below the raised pickup. Compute the left tangent of the actual
 // circles at the key rows, rather than reserving a whole disc-sized box.
-function mountedLane(caseWidth, bottom, top, spindleX, spindleY, diameter, largerDiameter) {
+function originalMountedLane(caseWidth, bottom, top, spindleX, spindleY, diameter, largerDiameter) {
     if (![caseWidth,bottom,top,spindleX,spindleY,diameter,largerDiameter].every(Number.isFinite)
             || diameter<=0) return {fits:false};
     const x=8, y=Math.ceil(top+3);
@@ -51,6 +51,66 @@ function mountedLane(caseWidth, bottom, top, spindleX, spindleY, diameter, large
         gridHeight:height,enterDrop,fits:originalWidth>=41};
 }
 
+// Widen the three-column bank toward the reference's 24% face span.
+// Move down only enough for the larger disc to clear each usable cap. On
+// short faces preserve the earlier proven lane rather than shrinking keys.
+function mountedLane(caseWidth, bottom, top, spindleX, spindleY, diameter, largerDiameter) {
+    const prior=originalMountedLane(caseWidth,bottom,top,spindleX,spindleY,diameter,largerDiameter);
+    if (!prior.fits) return prior;
+    const target=Math.min(88.5,Math.floor(caseWidth*.24+8)+.5);
+    const x=prior.x, firstY=prior.y;
+    const inside=(left,upper,right,lower,r)=>Math.hypot(
+        spindleX-Math.max(left,Math.min(spindleX,right)),
+        spindleY-Math.max(upper,Math.min(spindleY,lower)))<r;
+    for(let width=target;width>prior.width+.01;width-=1) {
+        const capWidth=(width-12)/3;
+        for(let y=firstY;y<=firstY+38;y++) {
+            const available=Math.floor(bottom-y);
+            const gridHeight=Math.min(150,available,Math.ceil(16+5.6*capWidth));
+            if(gridHeight<62)continue;
+            const enterRatio=1.2+.4*Math.max(0,Math.min(1,(gridHeight-62)/64));
+            const key=Math.min(capWidth,(gridHeight-16)/(4+enterRatio));
+            if(key<capWidth-.03)continue;
+            const rowBottom=4+(4+enterRatio)*key+8;
+            const enterDrop=Math.max(0,Math.min(2*key,available-rowBottom-4));
+            // Keep the earlier two-key gap where it was already possible.
+            if(enterDrop+.5<prior.enterDrop)continue;
+            const height=Math.min(available,Math.max(gridHeight,Math.ceil(rowBottom+enterDrop+4)));
+            if(inside(x,y,x+width,y+height,diameter/2))continue;
+            let clear=true;
+            const scale=key/18;
+            for(let n=0;n<12;n++){
+                const sx=x+4+(n%3)*(capWidth+2)+(capWidth-key)/2;
+                const sy=y+4+Math.floor(n/3)*(key+2);
+                // Same exposed M-cap face as the existing artwork. Only the
+                // 9's outer corner may be occluded by the oversized disc.
+                if(n===2 ? (inside(sx+9*scale,sy+9*scale,sx+9*scale,sy+9*scale,largerDiameter/2)
+                   || inside(sx+3*scale,sy+4.75*scale,sx+15*scale,sy+13*scale,largerDiameter/2))
+                   : inside(sx+3*scale,sy+2*scale,sx+15*scale,sy+13*scale,largerDiameter/2)) {clear=false;break;}
+            }
+            if(clear) return {x,y,width,height,gridHeight,enterDrop,fits:true};
+        }
+    }
+    return prior;
+}
+
+// The real readout sits under the maximum admitted disc envelope; the small
+// reference level pocket is separate and never overlaps a transport or cue.
+function readoutLane(caseWidth,keypadRight,transportTop,mediaBottom,receiptHeight,digitSize=0) {
+    const x=Math.max(8,keypadRight+4), y=Math.ceil(mediaBottom+4);
+    const width=Math.max(0,caseWidth-8-x);
+    const room=Math.floor(transportTop-receiptHeight-y-4);
+    // Do not erase a previously fitting cue bank on a compact face. If
+    // both cannot fit, retain the existing compact header and cue hardware.
+    const minimumCue=Math.max(22,digitSize+2);
+    const oldCue=Math.floor(Math.min(34,(width-16)/5,room));
+    const height=Math.min(28,oldCue>=minimumCue ? room-Math.ceil(minimumCue)-4 : room);
+    const secondaryWidth=width>=145&&height>=20 ? Math.round(Math.min(58,width*.28)) : 0;
+    const gap=secondaryWidth?5:0;
+    return {x,y,width,height,secondaryWidth,mainWidth:width-secondaryWidth-gap,gap,
+        fits:width>=70&&height>=14};
+}
+
 // Keep the physical disc ruler and all connectors untouched. At short sizes
 // the existing row wins over the requested extra air.
 function transportLift(caseHeight,keySize,mediaBottom,receiptHeight) {
@@ -59,9 +119,9 @@ function transportLift(caseHeight,keySize,mediaBottom,receiptHeight) {
 
 // Cue controls are independent passive hardware; they fit between the
 // reserved media envelope and the transport/USB receipt, alongside Enter.
-function cueLane(caseWidth, keypadRight, transportTop, mediaBottom, receiptHeight, digitSize) {
+function cueLane(caseWidth, keypadRight, transportTop, mediaBottom, receiptHeight, digitSize, readoutHeight=0) {
     const x=Math.max(8,keypadRight+4), gap=4;
-    const y=Math.ceil(mediaBottom+4);
+    const y=Math.ceil(mediaBottom+4)+readoutHeight;
     const width=Math.max(0,caseWidth-8-x);
     const room=Math.floor(transportTop-receiptHeight-y-4);
     const size=Math.floor(Math.min(34,(width-4*gap)/5,room));

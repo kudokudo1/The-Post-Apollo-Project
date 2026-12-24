@@ -65,6 +65,8 @@ hand.resolveLift=receipt=>{hand.disc=receipt; return true;};
 assert(!liftPx7Top(hand,wav.identity,sameWav) && px7SeatedDiscs===prior);
 assert(liftPx7Top(hand,wav.identity,wav) && top(px7SeatedDiscs)===mini && hand.disc===wav);
 assert(liftPx7Top(hand,mini.identity,mini) && top(px7SeatedDiscs)===voice && hand.disc===mini);
+assert(liftPx7Top(hand,voice.identity,voice) && top(px7SeatedDiscs)===null
+    && px7SeatedDiscs.length===0 && Object.isFrozen(px7SeatedDiscs) && hand.disc===voice);
 let unlimited=Object.freeze([]);
 for (let i=0;i<40;i++) unlimited=append(unlimited,Object.freeze({...wav,identity:"disc-"+i}));
 assert(unlimited.length===40 && Object.isFrozen(unlimited));

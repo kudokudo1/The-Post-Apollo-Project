@@ -11,13 +11,15 @@ function method(name) {
     }
     throw Error(name);
 }
+const stackText=require("node:fs").readFileSync(require("node:path").resolve(__dirname,"../../components/Px7DiscStack.js"),"utf8").replace(/^\.pragma library/m,"");
+const Px7DiscStack=vm.runInNewContext(stackText+"\n({lowerMouthDiscKind});");
 const cd={kind:"take",identity:"real"}, calls=[];
 const menu={visible:true,glassSettled:true,slide:1,canBrowse:true,frontEntry:"track",
     visibleTopReceipt:cd,tapeReelBusy:()=>false,canSetOutCartridge:()=>false,
     ejectSeatedExact:r=>(calls.push(["seated",r]),true),
     ejectFront:(entry,r)=>(calls.push(["front",entry,r]),true),
     setOutCartridge:entry=>(calls.push(["cartridge-stock",entry]),true)};
-const c={px7MagazineStage:null,px7MagazineAdmission:null,px7MagazineTapes:[],
+const c={Px7DiscStack,px7MagazineStage:null,px7MagazineAdmission:null,px7MagazineTapes:[],
     px7Magazine:[],px7CassetteAtMouth:null,px7MagazineSelection:null,px7MagazineUnoccupiedMotion:true,
     px7Cassette:{x:0,y:200,width:100,height:80,awaitingFeed:false,sourceBounds:{width:100},bayFitScale:1,looseGap:10,seatDepth:80,place(depth,stage){this.depth=depth;this.stage=stage;}},
     px7LooseTape:{token:null,park(tape,destination,anchor){calls.push(["cassette",tape,destination,anchor]);this.token=tape;return true;}},
@@ -35,6 +37,20 @@ menu.visibleTopReceipt=blank; menu.frontEntry="stock:mini-cdr";
 assert.equal(click(),true); assert.deepEqual(calls.pop(),["front","stock:mini-cdr",blank]);
 c.px7TopSeat=cd;
 assert.equal(click(),true); assert.deepEqual(calls.pop(),["seated",cd]);
+for(const kind of ["px7-mp3-example","px7-flac-example","px7-ogg-example","px7-ogg-vorbis"]) {
+    const exact=Object.freeze({kind,identity:"invalid"});
+    c.px7TopSeat=null; menu.frontEntry="example"; menu.visibleTopReceipt=exact;
+    assert.equal(click(),false,"unadmitted browse receipt refused");
+    c.px7TopSeat=exact;
+    assert.equal(click(),false,"invalid exact proof remains refused");
+    const valid=Object.freeze({kind,identity:"valid"});
+    c.px7TopSeat=valid;
+    assert.equal(click(),true,"exact valid ordinary receipt shares physical eject control");
+    assert.deepEqual(calls.pop(),["seated",valid]);
+}
+c.px7TopSeat={kind:"voice-o-graph",identity:"voice"};
+assert.equal(click(),false,"Voice-O-Graph never uses ordinary physical eject key");
+c.px7TopSeat=cd;menu.visibleTopReceipt=blank;menu.frontEntry="stock:mini-cdr";
 const held=c.px7PhysicalEjectTicket(); c.px7TopSeat={...cd};
 assert.equal(c.executePx7PhysicalEject(held),false);
 c.px7TopSeat=null;menu.frontCartridge={kind:"cartridge"};menu.frontEntry="stock-cartridge";

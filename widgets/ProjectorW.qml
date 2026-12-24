@@ -5,6 +5,7 @@ import "TasksChassisPolicy.js" as TasksChassisPolicy
 import "WidgetPositionPolicy.js" as WidgetPositionPolicy
 import "../services/prism/PrismIndex.js" as PrismIndex
 import "../services/knowledge/SourceReference.js" as Reference
+import "../services/knowledge" as Knowledge
 import "../components"
 import "../services/tesseract/SpatialRequestPolicy.js" as SpatialPolicy
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
@@ -48,7 +49,7 @@ PanelWindow {
     ]
     function openKnowledgeReference(value) {
         const ref=Reference.decode(value);
-        if(!ref || prismHelpContent.knowledgeBusy) return false;
+        if(!ref || Knowledge.KnowledgeExecution.busy || prismHelpContent.knowledgeBusy) return false;
         startupVisibilityTouched=true;
         const rules=ref.id.startsWith("Meta-Apollo-Logos-Syntagma/");
         indexOpen=false;
@@ -699,13 +700,36 @@ PanelWindow {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
 
-            PrismHelpContent {
+            // The default overview (and closed Projector) does not need
+            // two document readers, Creator Soul, or the Atlas delegates.
+            // Load the external QML only on their first actual presentation.
+            // Keep that same reader alive afterwards: reader custody,
+            // pending exact reference and reading memory must survive hiding.
+            Loader {
                 id: prismHelpContent
+                objectName: "projectorKnowledgeContentLoader"
                 anchors.fill: parent
-                visible: (root.helpPage === "prism" || (root.helpPage === "soul" && root.soulSubPage === "creator")) && !root.indexOpen
-                page: root.helpPage === "soul" ? "soul" : root.prismHelpPage
-                structuralColor: root.projectorBorderColor
-                widgetRegistry: root.widgetRegistry
+                readonly property bool wanted: root.menuOpen
+                    && (root.helpPage === "prism" || (root.helpPage === "soul" && root.soulSubPage === "creator"))
+                    && !root.indexOpen
+                property bool retained: false
+                active: retained || wanted
+                visible: wanted
+                // Deliberately synchronous on first use: the already
+                // established reference opener returns real admission now.
+                asynchronous: false
+                source: active ? Qt.resolvedUrl("PrismHelpContent.qml") : ""
+                readonly property bool knowledgeBusy: item?.knowledgeBusy ?? false
+                function closeDescendant() { return item?.closeDescendant() === true; }
+                function openKnowledgeReference(value,rules) {
+                    return item?.openKnowledgeReference(value,rules) === true;
+                }
+                onLoaded: {
+                    item.page = Qt.binding(() => root.helpPage === "soul" ? "soul" : root.prismHelpPage);
+                    item.structuralColor = Qt.binding(() => root.projectorBorderColor);
+                    item.widgetRegistry = Qt.binding(() => root.widgetRegistry);
+                    retained=true;
+                }
             }
 
             Loader {

@@ -174,7 +174,9 @@ test("Full Projector uses standard controls and source-backed help navigation",(
     assert.equal((chrome.match(/\bCrossCloseButton\s*\{/g)||[]).length,1);
     assert.doesNotMatch(panel,/\b(?:ResizeCubeButton|CrossCloseButton|CloseButton)\s*\{/);
     assert.match(panel,/borderWidth: 1/);
-    assert.match(panel,/PrismHelpContent\s*\{/);
+    assert.match(panel,/source: active \? Qt\.resolvedUrl\("PrismHelpContent\.qml"\) : ""/);
+    assert.match(panel,/active: retained \|\| wanted/);
+    assert.match(panel,/retained=true/);
     const help=fs.readFileSync(path.join(base,"widgets/PrismHelpContent.qml"),"utf8");
     assert.match(help,/import "\.\.\/services\/prism\/PrismAtlas\.js" as PrismAtlas/);
     assert.match(help,/readonly property var selectedGuide: PrismAtlas\.guideFor\(guideKey\)/);

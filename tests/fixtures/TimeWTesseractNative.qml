@@ -44,9 +44,10 @@ ShellRoot {
             const cube=witness.find(frame,"managedHeaderCube");
             const menu=witness.find(frame,"tesseractMenu");
             const slider=witness.find(menu,"tesseractSizeSlider");
-            if (!cube || !menu || panel.width!==panel.implicitWidth || panel.height!==panel.implicitHeight) return;
+            if (!cube || (witness.phase > 0 && !menu) || panel.width!==panel.implicitWidth || panel.height!==panel.implicitHeight) return;
             switch(witness.phase) {
             case 0:
+                if (!witness.check(!menu, "Tesseract is unconstructed before first use")) return;
                 if (!witness.check(panel.resizeTick===0 && witness.fits(432,790)
                         && !panel.requestWindowSizeTick(-1) && !panel.requestWindowSizeTick(1.5),
                         "default stays fixed; rejects invalid ticks")) return;

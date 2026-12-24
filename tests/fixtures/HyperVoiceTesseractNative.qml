@@ -69,11 +69,12 @@ ShellRoot {
             const cube = witness.find(frame, "managedHeaderCube");
             const menu = witness.find(frame, "tesseractMenu");
             const slider = witness.find(menu, "tesseractSizeSlider");
-            if (!cherry.geometryReady || !cube || !menu || !cherry.screen || !frame
+            if (!cherry.geometryReady || !cube || (witness.phase > 0 && !menu) || !cherry.screen || !frame
                     || frame.width !== cherry.readerFootprint.width - 20) return;
             if (!witness.check(witness.quiet(), "all voice, mic and preview work remains inactive")) return;
             switch (witness.phase) {
             case 0:
+                if (!witness.check(!menu, "Tesseract is unconstructed before first use")) return;
                 if (!witness.check(cherry.sizeTick === 33 && fixtureStore.writes === 0
                         && cherry.readerFootprint.width === witness.widthFor(1000)
                         && cherry.readerFootprint.height === witness.heightFor(800),

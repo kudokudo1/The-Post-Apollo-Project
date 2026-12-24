@@ -49,10 +49,11 @@ ShellRoot {
             const cube = witness.find(panel.contentItem, "managedHeaderCube");
             const menu = witness.find(panel.contentItem, "tesseractMenu");
             const slider = witness.find(menu, "tesseractSizeSlider");
-            if (!cube || !menu || !panel.screen || panel.height !== panel.implicitHeight
+            if (!cube || (witness.phase > 0 && !menu) || !panel.screen || panel.height !== panel.implicitHeight
                     || panel.width !== panel.implicitWidth) return;
             switch (witness.phase) {
             case 0:
+                if (!witness.check(!menu, "Tesseract is unconstructed before first use")) return;
                 if (!witness.check(witness.matches(432,790) && panel.resizeTick === 0
                         && !panel.requestChassisTick(101) && !panel.requestChassisLevel("invalid"),
                         "preserved compact size, anchor, and invalid/unknown requests refused")) return;

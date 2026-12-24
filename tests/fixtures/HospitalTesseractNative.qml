@@ -38,11 +38,12 @@ ShellRoot {
             const cube = witness.find(hospital.contentItem, "managedHeaderCube");
             const menu = witness.find(hospital.contentItem, "tesseractMenu");
             const slider = witness.find(menu, "tesseractSizeSlider");
-            if (!cube || !menu || hospital.height < 400
+            if (!cube || (witness.phase > 0 && !menu) || hospital.height < 400
                     || hospital.width !== hospital.panelWidth + hospital.glowGutter * 2) return;
             const narrow = hospital.panelDisplayWidth < 1464;
             switch (witness.phase) {
             case 0:
+                if (!witness.check(!menu, "Tesseract is unconstructed before first use")) return;
                 if (!witness.check(hospital.panelWidth === 744 && hospital.panelWidthTick === 0,
                         "legacy default width")) return;
                 witness.originalHeight = hospital.height;

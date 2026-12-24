@@ -100,6 +100,20 @@ PanelWindow {
         }
         return { rect:Qt.rect(x,y,d,d), baseY };
     }
+    // Only the literal PX-7 lower muzzle uses this direct parking policy.
+    // Other media and top-only Voice-O-Graph keep the original planner.
+    function planRecorderFall(exitPoint,d,pileCenter = null) {
+        const direct=planFall(exitPoint,d,pileCenter) ?? planFall(exitPoint,d);
+        if (!direct || exitPoint.y<0 || exitPoint.y>output.height
+                || exitPoint.x<0 || exitPoint.x>output.width) return null;
+        // A pile can retain its vertical center but never steer a normal
+        // lower-mouth fall sideways away from the exact exit axis.
+        const x=Math.max(4,Math.min(output.width-d-4,exitPoint.x-d/2));
+        const rect=Qt.rect(x,direct.rect.y,d,d);
+        return {rect,baseY:direct.baseY,edge:rect.y<exitPoint.y};
+    }
+    property bool directRecorderEject: false
+    readonly property bool recorderFallActive: directRecorderEject && discFall.running
     signal startLift(string ticket)
     signal liftParked()
     signal discMoved(var disc, point pointer)
@@ -119,24 +133,38 @@ PanelWindow {
             artwork,number,caption,identity,diameter:requestedDiameter}),exitPoint,pileCenter);
     }
 
-    function launchRecorderReceipt(receipt,exitPoint,pileCenter = null) {
-        if (!empty || !receipt) return false;
-        const d=receipt.diameter, plan=planFall(exitPoint,d,pileCenter);
+    function launchRecorderReceipt(receipt,exitPoint,pileCenter = null,direct = false) {
+        if (!empty || !receipt || (direct && ["voice-o-graph","voice-o-graph-opus"].includes(receipt.kind))) return false;
+        const d=receipt.diameter, plan=direct ? planRecorderFall(exitPoint,d,pileCenter)
+            : planFall(exitPoint,d,pileCenter);
         if (!plan) return false;
-        discFall.stop();
+        discFall.stop(); discSlide.stop(); edgeMouthReveal.stop();
+        directRecorderEject=direct;
         parkedOutput=output;
-        disc=receipt;
         token.width=d;
-        token.x=plan.rect.x;
+        token.x=direct ? exitPoint.x-d/2 : plan.rect.x;
         // Voice-O-Graph is a broad, top-loaded blank. A regular PX-7
         // disc starts behind the case and only paints below the mouth
         // once it crosses the lip.
-        const fromSocket=exitPoint.y>0 && plan.rect.y>=exitPoint.y
+        const fromSocket=exitPoint.y>0 && (direct || plan.rect.y>=exitPoint.y)
             && !["voice-o-graph","voice-o-graph-opus"].includes(receipt.kind);
         downwardMouthY=fromSocket ? exitPoint.y : 0;
         token.y=fromSocket ? exitPoint.y-d : plan.baseY-Math.min(10,d*.12);
+        disc=receipt;
         discFall.from=token.y;
         discFall.to=plan.rect.y;
+        if (direct && Math.abs(token.x-plan.rect.x)>.01) {
+            // Only a genuinely clipped output edge calls for lateral recovery.
+            discSlide.from=token.x; discSlide.to=plan.rect.x; discSlide.start();
+        }
+        if (direct && plan.edge && fromSocket) {
+            // When full emergence is impossible at the physical bottom,
+            // reveal the reachable resting disc above the output boundary
+            // continuously rather than popping the hidden remainder at end.
+            edgeMouthReveal.from=exitPoint.y;
+            edgeMouthReveal.to=plan.rect.y;
+            edgeMouthReveal.start();
+        }
         discFall.start();
         return true;
     }
@@ -237,15 +265,20 @@ PanelWindow {
 
     NumberAnimation {
         id: discSlide
-        target: token; property: "x"; duration: 240
+        target: token; property: "x"; duration: layer.directRecorderEject ? 330 : 240
         easing.type: Easing.OutCubic
     }
 
     NumberAnimation {
         id: discFall
-        target: token; property: "y"; duration: 195
-        easing.type: Easing.OutCubic
-        onFinished: {layer.downwardMouthY=0;layer.upwardMouthY=0}
+        target: token; property: "y"; duration: layer.directRecorderEject ? 330 : 195
+        easing.type: layer.directRecorderEject ? Easing.OutQuad : Easing.OutCubic
+        onFinished: {edgeMouthReveal.stop();layer.downwardMouthY=0;layer.upwardMouthY=0;layer.directRecorderEject=false}
+    }
+    NumberAnimation {
+        id: edgeMouthReveal
+        target: layer; property: "downwardMouthY"; duration:330
+        easing.type:Easing.OutQuad
     }
 
     // A banded approximation of a circle keeps transparent corners and
@@ -520,8 +553,8 @@ PanelWindow {
                     layer.looseFaceAngle=DiscWheel.turn(receipt,amount);
             }
             onPressed: mouse => {
-                discFall.stop(); discSlide.stop();
-                layer.downwardMouthY=0;layer.upwardMouthY=0;
+                discFall.stop(); discSlide.stop(); edgeMouthReveal.stop();
+                layer.directRecorderEject=false;layer.downwardMouthY=0;layer.upwardMouthY=0;
                 if (mouse.button === Qt.LeftButton) {
                     pressPoint=mapToItem(layer.contentItem,mouse.x,mouse.y);
                     layer.discGrabOffset=Qt.point(mouse.x,mouse.y);

@@ -5836,6 +5836,7 @@ PanelWindow {
     }
     Scope {
         id: ejectedTakeDisc
+        objectName: "mediaDeckLooseDiscOwner"
         property var windows: []
         property string notice: ""
         readonly property int limit: 16
@@ -5934,13 +5935,22 @@ PanelWindow {
             }
             return null;
         }
-        function planDiscPile(surface, kind, mouth, diameter) {
+        function planDiscPile(surface, kind, mouth, diameter, directRecorder = false) {
             if (!mouth) return null;
             const geometry=surface ?? ejectedOpticalDisc;
             const top=pileTop(kind,mouth);
             const r=top?.parkedRect;
             const maxDisc=Math.max(diameter,deck.physicalDiscFullDiameter*(152.4/120));
             const reserve=geometry.planFall(mouth,maxDisc);
+            if (directRecorder) {
+                // A lower-mouth recorder disc is working-layer media, not a
+                // desktop placement reservation. Keep the literal mouth
+                // center when possible, even over another instrument/disc.
+                const center=r ? Qt.point(r.x+r.width/2,r.y+r.height/2)
+                    : reserve ? Qt.point(reserve.rect.x+maxDisc/2,reserve.rect.y+maxDisc/2) : null;
+                const plan=geometry.planRecorderFall(mouth,diameter,center);
+                return plan ? {center,rect:plan.rect} : null;
+            }
             // The first smaller disc should leave room to center a later
             // six-inch disc at the same pile, when the output permits it.
             const center=r ? Qt.point(r.x+r.width/2,r.y+r.height/2)
@@ -5966,8 +5976,9 @@ PanelWindow {
             if (!rest || !deck.px7TopIdle() || !exitPoint || windows.length >= limit) return false;
             const surface=px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return false;
-            const plan=planDiscPile(surface,"px7",exitPoint,receipt.diameter);
-            if (!plan || !surface.launchRecorderReceipt(receipt,exitPoint,plan.center)) {
+            const direct=deck.isPx7LowerDiscMouth(receipt,exitPoint);
+            const plan=planDiscPile(surface,"px7",exitPoint,receipt.diameter,direct);
+            if (!plan || !surface.launchRecorderReceipt(receipt,exitPoint,plan.center,direct)) {
                 surface.destroy();
                 notice="CLEAR DESKTOP ROOM FOR ANOTHER DISC";
                 return false;
@@ -6056,8 +6067,9 @@ PanelWindow {
             }
             const surface = px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return false;
-            const plan=planDiscPile(surface,"px7",exitPoint,receipt.diameter);
-            if (!plan || !surface.launchRecorderReceipt(receipt,exitPoint,plan.center)) {
+            const direct=deck.isPx7LowerDiscMouth(receipt,exitPoint);
+            const plan=planDiscPile(surface,"px7",exitPoint,receipt.diameter,direct);
+            if (!plan || !surface.launchRecorderReceipt(receipt,exitPoint,plan.center,direct)) {
                 surface.destroy();
                 notice = "CLEAR DESKTOP ROOM FOR ANOTHER DISC";
                 return false;
@@ -6195,6 +6207,13 @@ PanelWindow {
         }
         const p = face.mapToItem(contentItem, face.width / 2, face.height - 1);
         return Qt.point(margins.left + p.x, dragScreenTop + p.y);
+    }
+
+    function isPx7LowerDiscMouth(receipt,point) {
+        const socket=px7MiniDisc.portOnOutput;
+        return !!point && !!receipt && !["voice-o-graph","voice-o-graph-opus"].includes(receipt.kind)
+            && px7MiniDisc.ready && socket.width>0 && Number.isFinite(socket.x+socket.y)
+            && Math.abs(point.x-socket.x-socket.width/2)<.01 && Math.abs(point.y-socket.y)<.01;
     }
 
     function recorderDiscMouth(face,receipt) {

@@ -19,5 +19,5 @@ trap "kill $p 2>/dev/null || true" EXIT
 for ((i=0;i<100;i++)); do [[ -S "$run/wayland-1" ]] && break; sleep .05; done
 export WAYLAND_DISPLAY=wayland-1
 timeout 50s qs --no-color -p "$run/shell.qml" >"$run/disc.log" 2>&1 || { tail -60 "$run/disc.log"; exit 1; }
-rg "PX7_LOWER_DISC_(DIMENSIONS|NATIVE_PASS)" "$run/disc.log"
+rg "PX7_LOWER_DISC_(DIMENSIONS|EJECT|NATIVE_PASS)" "$run/disc.log"
 ' native "$run"

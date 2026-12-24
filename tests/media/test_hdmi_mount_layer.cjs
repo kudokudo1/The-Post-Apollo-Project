@@ -26,7 +26,8 @@ for (const detached of [false,true]) for(const angle of [0,180,-90]) {
    s.visible=false;
    assert.equal(context.hdmiPort(s,row.key,row.role,{}).nativeHeadSeat,null);
 }
-assert.match(cord,/WlrLayershell.layer: desktopParked \? WlrLayer.Bottom\s*:\s*desktopWorkLayer && !a.hasClaim && !b.hasClaim \? WlrLayer.Overlay : WlrLayer.Top/);
+assert.match(cord,/fallbackTier: lead.desktopParked \? "bottom" : lead.desktopWorkLayer && !a.hasClaim && !b.hasClaim \? "overlay" : "top"/);
+assert.match(cord,/WlrLayershell.layer: looseLayerState.layer === "bottom" \? WlrLayer.Bottom/);
 assert.match(cord,/nativeSeat: hasClaim && !pulled && paintHead/);
 assert.match(cord,/id: mountedArt[\s\S]*?parent: plug.nativeSeat\?\.host[\s\S]*?z: plug.nativeSeat\?\.paintZ/);
 assert.match(cord,/visible: !mountedArt.visible/);

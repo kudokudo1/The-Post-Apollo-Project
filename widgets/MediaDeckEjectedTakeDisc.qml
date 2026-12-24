@@ -16,7 +16,6 @@ PanelWindow {
     property real looseFaceAngle: 0
     onDiscChanged: {
         looseFaceAngle=DiscWheel.angleOf(disc);
-        if (disc) raisedForWork=workingMode;
     }
     property bool desktopSaveEnabled: false
     property bool desktopSaveHeld: false
@@ -48,12 +47,17 @@ PanelWindow {
     // quiet ordering pass may briefly cycle this surface through Top.
     property bool portableOrderPulse: false
     property bool workingMode:true
-    property bool raisedForWork:true
-    onWorkingModeChanged: if (!workingMode) raisedForWork=false
+    readonly property bool raisedForWork: looseLayerState.raisedForWork
+    property QtObject looseLayerState: MediaDeckPortableLayerState {
+        eligible: !!layer.disc
+        workingMode: layer.workingMode
+        grabActive: layer.portableGrabActive
+        orderPulse: layer.portableOrderPulse
+    }
     readonly property bool portableGrabActive: discGrip.pressed || liftGrip.pressed || inDiscTransfer
     readonly property bool portableOrderEligible: visible && !!disc && !mountGrip
         && workingMode && raisedForWork
-    readonly property string portableLayer: PortableWork.layer(!!disc,portableGrabActive,workingMode,raisedForWork,portableOrderPulse)
+    readonly property string portableLayer: looseLayerState.layer
     WlrLayershell.layer: portableLayer==="top" ? WlrLayer.Top
         : portableLayer==="overlay" ? WlrLayer.Overlay : WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -519,7 +523,6 @@ PanelWindow {
                 discFall.stop(); discSlide.stop();
                 layer.downwardMouthY=0;layer.upwardMouthY=0;
                 if (mouse.button === Qt.LeftButton) {
-                    if (layer.workingMode) layer.raisedForWork=true;
                     pressPoint=mapToItem(layer.contentItem,mouse.x,mouse.y);
                     layer.discGrabOffset=Qt.point(mouse.x,mouse.y);
                     draggedDisc=false;

@@ -43,5 +43,5 @@ world.attachedToHiFi=true;
 assert.equal(world.desktopMastWork,false,"docked socket takes back drag/reseat handling");
 world.controlsReady=false;
 world.desktopGear={workOn: () => false};
-assert.equal(world.workspaceInputReady,false,"unrelated desktop does not get a blanket hit area");
+assert.equal(world.workspaceInputReady,true,"loose antenna itself survives after workspace closure; hit region remains hardware-only");
 console.log("PASS PX-3 physical antenna eject, loose input ownership, and mounted return");

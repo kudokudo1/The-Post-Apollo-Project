@@ -2,7 +2,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
 const read=f=>fs.readFileSync(path.resolve(__dirname,"../..",f),"utf8");
 const scene=read("widgets/MediaDeckDesktopMediaScene.qml");
-const policy=vm.runInNewContext(read("widgets/MediaDeckPortableMediaPolicy.js").replace(/^\.pragma library/,"")+"\n({sameOutput,workOn,layer,sameMedia,closeCapture,shouldDemote});");
+const policy=vm.runInNewContext(read("widgets/MediaDeckPortableMediaPolicy.js").replace(/^\.pragma library/,"")+"\n({sameOutput,workOn,layer,grabTier,looseLayer,sameMedia,closeCapture,shouldDemote});");
 const geom=vm.runInNewContext(read("widgets/MediaDeckDesktopMediaGeometry.js").replace(/^\.pragma library/,"")+"\n({items,dragRect,parkedScale,bodyRects,contains,masks});");
 const output={name:"DP-1",width:900,height:650}, other={name:"DP-2",width:900,height:650};
 const mixer={screen:other,menuOpen:true,visible:true};
@@ -16,6 +16,15 @@ assert.equal(policy.workOn(other,false,mixer,true,output,[]),false,"factory cord
 assert.equal(policy.workOn(other,false,mixer,true,output,[{screen:other,desktopRow:{id:"saved"}}]),false,"parked gear is not active cord work");
 assert.equal(policy.workOn(other,false,mixer,true,output,[{screen:other,type:"usb-c"}]),true,"active gear's own output");
 assert.equal(policy.workOn(other,false,mixer,false,output,[{screen:other,type:"usb-c"}]),false,"hidden cords do not grant work");
+const shelf={screen:other,menuOpen:true,visible:true};
+assert.equal(policy.workOn(other,false,mixer,false,output,[],shelf),true,"Shelf independently keeps its output active");
+assert.equal(policy.workOn(output,false,mixer,false,output,[],shelf),false);
+shelf.visible=false;
+assert.equal(policy.workOn(other,false,mixer,false,output,[],shelf),false);
+assert.equal(policy.looseLayer(true,true,false,false,false,"bottom","overlay"),"bottom");
+assert.equal(policy.looseLayer(true,true,false,false,false,"overlay","overlay"),"overlay");
+assert.equal(policy.looseLayer(true,true,true,false,false,"bottom","overlay"),"bottom");
+assert.equal(policy.looseLayer(false,false,false,false,false,"","top"),"top");
 const row=(id,tape=false)=>({id,state:"ready",size:tape?.6:130,
     receipt:tape?{kind:"cassette",identity:id,folder:"/fixture/"+id}:{kind:"take",identity:id,uri:"file:///"+id+".wav"},
     pose:{output:output.name,screenWidth:900,screenHeight:650,x:id==="a"?100:300,y:100}});
@@ -87,13 +96,10 @@ assert.match(scene,/width:modelData.w\*modelData.viewScale/);
 assert.match(scene,/WlrLayershell.layer:upper \? \(scene.upperOrderPulse \? WlrLayer.Top : WlrLayer.Overlay\) : WlrLayer.Bottom/);
 for(const [file,item] of [["MediaDeckEjectedTakeDisc.qml","disc"],["MediaDeckLooseCassette.qml","token"]]){
  const source=read("widgets/"+file);
- assert.match(source,new RegExp("PortableWork.layer\\(!!"+item+",portableGrabActive,workingMode,raisedForWork,portableOrderPulse\\)"));
- assert.equal(policy.layer(true,false,true,true,false),"overlay");
- assert.equal(policy.layer(true,false,false,false,false),"bottom");
- assert.equal(policy.layer(true,true,false,false,false),"overlay");
- assert.equal(policy.layer(true,false,true,false,false),"bottom");
- assert.equal(policy.layer(true,false,true,true,false),"overlay");
- assert.match(source,/onWorkingModeChanged: if \(!workingMode\) raisedForWork=false/);
+ assert.match(source,/MediaDeckPortableLayerState/);
+ assert.match(source,/portableLayer: looseLayerState.layer/);
+ assert.match(source,new RegExp("eligible: !!(?:layer|window)\\."+item));
+
 }
 const deck=read("widgets/MediaDeckW.qml"), shell=read("shell.qml"), owner=read("widgets/MediaDeckDesktopMediaOwner.qml");
 assert.match(deck,/PortableWork.workOn\(output,desktopGearWorkOn\(output\),desktopMixerOwner/);

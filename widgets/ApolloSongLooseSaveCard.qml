@@ -67,7 +67,13 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     focusable: false
-    WlrLayershell.layer: WlrLayer.Overlay
+    property bool workingMode: true
+    property QtObject looseLayerState: MediaDeckPortableLayerState {
+        eligible: !window.visuallySeated
+        workingMode: window.workingMode
+        grabActive: grip.captureActive
+    }
+    WlrLayershell.layer: looseLayerState.layer === "bottom" ? WlrLayer.Bottom : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     readonly property point cardPosition: Qt.point(grip.x,grip.y)
     readonly property Item cardGrip: grip
@@ -106,12 +112,13 @@ PanelWindow {
         height: window.visuallySeated ? window.exposedCardHeight : window.fullCardHeight
         clip: window.visuallySeated
         property point before
+        property bool captureActive: false
         pointerSpace: window.contentItem
         pickerAvailable: true
         Accessible.name: window.visuallySeated
             ? "Visually seated SAVE card. Pull up or right click to release."
             : "Loose SAVE card (visual only). Drag to move, right click to return."
-        onPullArmed: before=Qt.point(x,y)
+        onPullArmed: { before=Qt.point(x,y); captureActive=true }
         onPullMoved: delta => {
             if (window.visuallySeated) {
                 // A seated card may only be pulled outward, not dragged
@@ -122,8 +129,9 @@ PanelWindow {
             window.keepOnOutput(before.x+delta.x,before.y+delta.y,true);
         }
         onPullEnded: (position,dropped) => {
-            if (!window.visuallySeated && !(dropped && window.tryVisualSeat()))
+            if (!window.visuallySeated && !(dropped && window.looseLayerState.allowsWorkDrop && window.tryVisualSeat()))
                 window.keepOnOutput(x,y);
+            captureActive=false;
         }
         onPickOutput: {
             if (!window.ejectVisualSeat()) window.returned();

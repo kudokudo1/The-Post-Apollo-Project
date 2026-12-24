@@ -355,6 +355,17 @@ PanelWindow {
     property bool cordsVisible: true
     property bool desktopParked: false
     property bool desktopWorkLayer: false
+    property bool workspaceManaged: false
+    property bool workspaceWorking: false
+    readonly property bool workspaceLooseEligible: workspaceManaged && !a.hasClaim && !b.hasClaim
+        && !a.socketKey && !b.socketKey
+    property QtObject looseLayerState: MediaDeckPortableLayerState {
+        eligible: lead.workspaceLooseEligible
+        workingMode: lead.workspaceWorking
+        grabActive: lead.workspaceManaged && !!lead.captured
+        raiseOnAcquire: !lead.desktopParked
+        fallbackTier: lead.desktopParked ? "bottom" : lead.desktopWorkLayer && !a.hasClaim && !b.hasClaim ? "overlay" : "top"
+    }
     property var desktopPark: null
     property var desktopDrop: null
     function desktopPose() {
@@ -384,9 +395,9 @@ PanelWindow {
     color: "transparent"
     // Let the compositor put true fullscreen above cord paint and input.
     // Match the compositor's existing work tier without changing its order.
-    readonly property bool higherWorkPaint: !desktopParked && desktopWorkLayer && !a.hasClaim && !b.hasClaim
-    WlrLayershell.layer: desktopParked ? WlrLayer.Bottom
-        : desktopWorkLayer && !a.hasClaim && !b.hasClaim ? WlrLayer.Overlay : WlrLayer.Top
+    readonly property bool higherWorkPaint: looseLayerState.layer === "overlay"
+    WlrLayershell.layer: looseLayerState.layer === "bottom" ? WlrLayer.Bottom
+        : looseLayerState.layer === "overlay" ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {
         HeadRegion { head: a }
@@ -1071,9 +1082,10 @@ PanelWindow {
             }
             const state = grip.sample(delta, point, {depth:reliefJoin, canFit:false});
             const probe = state.contact;
-            const approach = inOutput ? (lead.portPolicy?.homeNeck?.(point, headId, 26)
+            const canAttach = !lead.workspaceManaged || lead.looseLayerState.allowsNewConnection;
+            const approach = inOutput && canAttach ? (lead.portPolicy?.homeNeck?.(point, headId, 26)
                 ?? lead.portPolicy?.nearest(probe, headId, 26) ?? null) : null;
-            const direct = inOutput ? (lead.portPolicy?.homeNeck?.(point, headId, 13)
+            const direct = inOutput && canAttach ? (lead.portPolicy?.homeNeck?.(point, headId, 13)
                 ?? lead.portPolicy?.nearest(probe, headId, 13) ?? null) : null;
             const motion = lastHand ? Qt.point(point.x - lastHand.x, point.y - lastHand.y) : null;
             const swept = !direct && approach && lastProbe && motion
@@ -1118,6 +1130,8 @@ PanelWindow {
             } else stopTow();
         }
         onPullEnded: (_position,dropped) => {
+            const workAllowed = !lead.workspaceManaged || lead.looseLayerState.allowsWorkDrop;
+            const canAttach = !lead.workspaceManaged || lead.looseLayerState.allowsNewConnection;
             const rejectedPose = pointerOnOutput(_position) ? clearRejectedInsertion(insertionGuide) : null;
             const release = grip.finishOnOutput(headId,lead.sourceScreen,dropped,_position);
             // A rejected drop shows a clear, exposed pin rather than
@@ -1134,7 +1148,7 @@ PanelWindow {
                     ? Object.assign({}, pose, rejectedPose) : pose), commit: candidate => {
                     const retained = !sweptContact || (lastRawHand
                         && Math.hypot(_position.x - lastRawHand.x, _position.y - lastRawHand.y) <= 8);
-                    socketKey = lead.portPolicy?.commit(retained ? candidate?.id ?? "" : "",
+                    socketKey = lead.portPolicy?.commit(retained && canAttach ? candidate?.id ?? "" : "",
                         headId, _position) ?? "";
                     return !!socketKey;
                 }});
@@ -1162,7 +1176,7 @@ PanelWindow {
             }
             lead.portPolicy?.setActive(headId, false);
             if (commitDrop && lead.desktopParked && release.insideOutput)
-                lead.desktopDrop?.(lead.desktopPose(),_position);
+                lead.desktopDrop?.(lead.desktopPose(),_position,workAllowed);
             if (commitDrop) lead.cableHeadReleased(headId, socketKey, false, pickup);
         }
         readonly property color headSeamInk: cordArt.seamInk

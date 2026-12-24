@@ -79,7 +79,7 @@ Scope {
         if (!item) return;
         const shown=present(item);
         capture=Object.freeze({item,output,outputName:output.name,w:output.width,h:output.height,
-            origin:p,pointer:p,dragging:false,workAllowed:workingMode,scopeClosed:false,
+            origin:p,pointer:p,dragging:false,workAllowed:workingMode,scopeClosed:false,grabTier:PortableWork.grabTier(workingMode),
             startScale:shown.viewScale,dragScale:workingMode ? 1 : shown.viewScale,
             pick:Qt.point((p.x-shown.x)/(item.w*shown.viewScale),(p.y-shown.y)/(item.h*shown.viewScale))});
     }
@@ -239,7 +239,7 @@ Scope {
         color:"transparent"
         focusable:false
         exclusionMode:ExclusionMode.Ignore
-        WlrLayershell.layer:WlrLayer.Overlay
+        WlrLayershell.layer:scene.capture?.grabTier==="bottom" ? WlrLayer.Bottom : WlrLayer.Overlay
         WlrLayershell.keyboardFocus:WlrKeyboardFocus.None
         mask:Region {}
         Loader {

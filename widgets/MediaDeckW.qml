@@ -64,7 +64,7 @@ PanelWindow {
     property var desktopMixerOwner: null
     function mediaWorkOn(output) {
         return PortableWork.workOn(output,desktopGearWorkOn(output),desktopMixerOwner,
-            cordsVisible,screen,desktopGearWorkspace?.units ?? []);
+            cordsVisible,screen,desktopGearWorkspace?.units ?? [],shelfMediaPortOwner);
     }
     function desktopGearWorkOn(output) {
         if (!output?.name) return false;

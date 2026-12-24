@@ -14329,7 +14329,7 @@ PanelWindow {
 
         Item {
             id: px7LevelMeters
-            objectName: moduleFace.showsTransport ? "mediaDeckPx7StereoMeters" : ""
+            objectName: moduleFace.showsTransport ? "mediaDeckPx7InputOutputMeters" : ""
             visible: moduleFace.showsTransport
             // The fourth piano slot has no key. Keep the meters in that
             // clear column instead of hiding them when the space above folds.
@@ -14344,7 +14344,25 @@ PanelWindow {
             readonly property int segmentCount: Math.max(9, Math.min(32, Math.round(height / 5)))
             readonly property real pitch: height / segmentCount
             readonly property real channelSpacing: Math.max(0, Math.min(width - 7, width / 3 + 6))
-            Accessible.name: "PX-7 left and right audio peaks"
+            Accessible.name: "PX-7 input and output audio peaks"
+            Accessible.description: "IN: recorded input peak. OUT: saved take replay peak at selected output gain, not measured at the hardware."
+            readonly property real inputPeak: captureInputPeak(sideRecorderCapture)
+            readonly property real outputPeak: replayOutputPeak(sideRecorderCapture, sideRecorderCapture.replayOwner)
+
+            function captureInputPeak(capture) {
+                return capture.panelOpen && capture.phase === "recording"
+                    ? Math.max(capture.captureLeft, capture.captureRight) : 0;
+            }
+            function replayOutputPeak(capture, replay) {
+                // Existing exact-take PCM observations expire in their owner.
+                // This is a gain-adjusted source peak, not a hardware meter.
+                return capture.panelOpen && capture.phase === "idle"
+                    && !!capture.desiredReplay && capture.desiredReplay === capture.activeReplay
+                    && !capture.retiringReplay && replay?.playing && !replay.scrubbing
+                    && replay.outputRouteReady && !replay.mixerMuted
+                    ? Math.max(capture.replayLeft, capture.replayRight)
+                        * Math.max(0, Math.min(100, replay.mixerGainPercent)) / 100 : 0;
+            }
 
             function litSegments(peak) {
                 if (!Number.isFinite(peak) || peak <= 0) return 0;
@@ -14355,13 +14373,21 @@ PanelWindow {
                 Item {
                     id: meterChannel
                     required property int index
-                    readonly property real peak: index === 0 ? sideRecorderCapture.meterLeft : sideRecorderCapture.meterRight
+                    readonly property real peak: index === 0 ? px7LevelMeters.inputPeak : px7LevelMeters.outputPeak
                     readonly property int lit: px7LevelMeters.litSegments(peak)
-                    objectName: index === 0 ? "mediaDeckPx7LeftMeterFill" : "mediaDeckPx7RightMeterFill"
+                    objectName: index === 0 ? "mediaDeckPx7InputMeterFill" : "mediaDeckPx7OutputMeterFill"
                     x: Math.round((px7LevelMeters.width - width) / 2
                         + (index === 0 ? -1 : 1) * px7LevelMeters.channelSpacing / 2)
                     width: Math.min(5, Math.max(3, Math.floor(px7LevelMeters.width / 5)))
                     height: parent.height
+                    Accessible.name: index === 0 ? "Recorded input peak" : "Gain-adjusted take output peak"
+                    GohuText {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height + 3
+                        text: meterChannel.index === 0 ? "IN" : "OUT"
+                        color: Colors.cyan
+                        font.pixelSize: 6
+                    }
 
                     function segmentBox(index) {
                         const bottom = Math.round(height - index * px7LevelMeters.pitch);
@@ -14372,7 +14398,7 @@ PanelWindow {
                     // Each channel is a separate cut into the chassis.
                     Rectangle {
                         objectName: meterChannel.index === 0
-                            ? "mediaDeckPx7LeftMeterCut" : "mediaDeckPx7RightMeterCut"
+                            ? "mediaDeckPx7InputMeterCut" : "mediaDeckPx7OutputMeterCut"
                         anchors.fill: parent
                         anchors.leftMargin: -1
                         anchors.rightMargin: -1

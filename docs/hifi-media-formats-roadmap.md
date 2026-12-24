@@ -2,6 +2,10 @@
 
 Working inventory, December 24, 2026. Baseline: main `c15a2de05` (#5398 recording profiles and #5399 optical geometry); the format-guide change adds education, not transport or file authority. Use this list to finish each medium independently and update the corresponding guide when a user-visible path is qualified.
 
+## Instrument responsibilities
+
+PX-7 specializes in **real-time audio capture and recording**, including the exact media profiles below. PX-9 is the **optical media reader and writer** by intended design: it owns reading/playback and should eventually write, copy, convert and engrave compatible discs. PX-9 is not merely a player. The current verified typed optical admission and playback do not yet qualify every intended PX-9 writing operation; implement and verify the writer separately. Physical optical burning is a distinct capability from writing a Post Apollo virtual disc or its backing file.
+
 ## Existing instruments and media
 
 | Medium / artwork | Current implemented scope |
@@ -54,7 +58,7 @@ M4A is a container, not a separate audio codec or an eleventh fixed audio-disc t
 
 - [ ] **Art and identity:** decide physical form and print/label; fit and custody use shared components, not filename guesses. Preserve source identity and unknown states.
 - [ ] **Read:** verify actual container/codec/type with bounded local inspection, then qualify the relevant decoder, parser, or document reader. Test mislabeled/corrupt input and unavailable dependencies.
-- [ ] **Write / record:** only where the medium really stores recorded audio, event data, or editable references; distinguish capture, export, conversion and physical burning. Preserve original and existing saved-take custody; explicitly mark unsupported or deliberately not applicable.
+- [ ] **Write / record:** for a compatible virtual audio disc, distinguish PX-7 real-time capture from PX-9 writing/copying/conversion/engraving. For event data and editable references, distinguish the owning instrument’s export from recording sound. Physical optical burning is separate from digital backing-file writes. Preserve original and existing saved-take custody; explicitly mark unsupported or deliberately not applicable.
 - [ ] **Route:** demonstrate actual owned playback/output or instrument interaction, with compatible fit/seat, permission, eject/stop behavior, and no cross-device authority by implication.
 - [ ] **Scan / help:** explain type, actual verification versus suffix, read/write availability, why to use, and instrument compatibility. Reuse the same reference in PX-7 FORMATS, Soul/Atlas and Shelf Details; no hidden file reads or automatic remote requests.
 - [ ] **Verify:** synthetic/authorized local fixtures, actual mounted interaction, failure/negative paths, and separate live acceptance. Update inventory only for verified scope.
@@ -69,4 +73,4 @@ M4A is a container, not a separate audio codec or an eleventh fixed audio-disc t
 - `scripts/media/shelf_media_source.py` – exact Shelf MP3 source verification.
 - `services/prism/PrismAtlas.js`, `widgets/MediaDeckW.qml`, and `widgets/ShelfExplorerLayout.qml` – guide entry and selected-file education; neither guide nor artwork is a transport credential.
 
-Suggested order: AIFF/ALAC first for practical studio and lossless collections; WMA compatibility next; DSD read qualification and the remaining legacy readers independently. Handle playlists and score/event documents as their own reference and instrument lanes, not as fake sampled-audio discs.
+Suggested order: AIFF/ALAC first for practical studio and lossless collections; build the PX-9 virtual writer/copy/conversion/engraving path in parallel with PX-7 capture profiles; WMA compatibility next; DSD read qualification and the remaining legacy readers independently. Handle playlists and score/event documents as their own reference and instrument lanes, not as fake sampled-audio discs.

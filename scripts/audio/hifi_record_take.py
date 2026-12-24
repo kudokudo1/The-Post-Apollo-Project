@@ -34,6 +34,7 @@ MAX_SECONDS = 30 * 60
 # Optional installed capability; never search PATH or fall back to another codec.
 OPUS_ENCODER = "/usr/bin/ffmpeg"
 ATRAC_ENCODER = "/usr/bin/atracdenc"
+ATRAC_LOCAL_ENCODER = "/usr/local/bin/atracdenc"
 RESAMPLER = "/usr/bin/ffmpeg"
 MEDIA_PROBE = "/usr/bin/ffprobe"
 
@@ -409,19 +410,55 @@ def encode_compressed(codec, source, output, guard_parent, cancelled, frames):
     return not cancelled()
 
 
+def trusted_atrac_executable(path):
+    """Only a fixed, administrator-owned, non-substitutable executable."""
+    try:
+        leaf = os.lstat(path)
+        if (not stat.S_ISREG(leaf.st_mode) or leaf.st_uid != 0
+                or leaf.st_mode & (stat.S_IWGRP | stat.S_IWOTH | stat.S_ISUID | stat.S_ISGID)
+                or not os.access(path, os.X_OK)):
+            return False
+        # Fedora Silverblue maps /usr/local into /var/usrlocal. Check both
+        # logical and resolved directory chains, including any link owners.
+        parents = set(Path(path).parents) | set(Path(os.path.realpath(path, strict=True)).parents)
+        for parent in parents:
+            link = os.lstat(parent)
+            directory = os.stat(parent)
+            if (link.st_uid != 0 or directory.st_uid != 0
+                    or not stat.S_ISDIR(directory.st_mode)
+                    or directory.st_mode & (stat.S_IWGRP | stat.S_IWOTH)):
+                return False
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def atrac_encoder_path():
+    # Preserve the system package preference; no ambient PATH or user
+    # directory may grant capability. Both approved locations are fixed.
+    return next((path for path in (ATRAC_ENCODER, ATRAC_LOCAL_ENCODER)
+                 if trusted_atrac_executable(path)), None)
+
+
 def atrac_available():
-    return all(os.path.isfile(tool) and os.access(tool, os.X_OK)
-               for tool in (ATRAC_ENCODER, RESAMPLER, MEDIA_PROBE))
+    return bool(atrac_encoder_path()) and all(
+        os.path.isfile(tool) and os.access(tool, os.X_OK)
+        for tool in (RESAMPLER, MEDIA_PROBE))
 
 
 def encode_atrac(source, pcm441, output, guard_parent, cancelled, frames):
+    # Resolve once under the fixed trust policy before conversion. A
+    # missing or unsafe encoder cannot silently substitute another codec.
+    encoder = atrac_encoder_path()
+    if not encoder:
+        raise ValueError("ATRAC1 ENCODER NOT AVAILABLE")
     # Convert the already captured private stereo PCM, never open another device.
     if not run_conversion(
         [RESAMPLER, "-nostdin", "-v", "error", "-f", "wav", "-i", source,
          "-map", "0:a:0", "-ar", "44100", "-ac", "2", "-c:a", "pcm_s16le",
          "-f", "wav", "-y", pcm441], guard_parent, cancelled, 90, "ATRAC1"
     ) or not run_conversion(
-        [ATRAC_ENCODER, "-e", "atrac1", "-i", pcm441, "-o", output],
+        [encoder, "-e", "atrac1", "-i", pcm441, "-o", output],
         guard_parent, cancelled, 120, "ATRAC1"
     ):
         return False

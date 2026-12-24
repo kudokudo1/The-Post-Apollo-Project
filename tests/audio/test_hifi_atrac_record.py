@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import signal
 import struct
+import stat
+from types import SimpleNamespace
 import subprocess
 import sys
 import tempfile
@@ -63,7 +65,7 @@ def test(encoder, intent=b"stop\n", *, mode="atrac1", fault=None):
                 patch.object(sys, "stdin", control)
             ), patch.object(sys, "argv", ["test", "--serial", "11", "--directory", str(folder)]
                             + (["--format", mode] if mode else [])), (
-                patch.object(take, "ATRAC_ENCODER", "/nonexistent/atracdenc" if fault == "missing-encoder" else encoder)
+                patch.object(take, "atrac_encoder_path", return_value=None if fault == "missing-encoder" else encoder)
             ), patch.object(take, "nodes", return_value=[]), (
                 patch.object(take, "exact_playback", return_value=7)
             ), patch.object(take, "linked", side_effect=linked), (
@@ -115,9 +117,63 @@ def test(encoder, intent=b"stop\n", *, mode="atrac1", fault=None):
         return code, event["state"]
 
 
+
+def test_trusted_encoder_paths():
+    """Mock only filesystem metadata; real PCM test still invokes the supplied binary."""
+    system = take.ATRAC_ENCODER
+    local = take.ATRAC_LOCAL_ENCODER
+    actual = "/var/usrlocal/bin/atracdenc"
+    regular = SimpleNamespace(st_mode=stat.S_IFREG | 0o755, st_uid=0)
+    directory = SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_uid=0)
+    link = SimpleNamespace(st_mode=stat.S_IFLNK | 0o777, st_uid=0)
+    files = {system: regular, local: regular}
+    parents = {"/usr/local": link}
+    targets = {}
+    executable = {system, local}
+
+    def lstat(path):
+        name = str(path)
+        if name in (system, local):
+            if name not in files:
+                raise FileNotFoundError(name)
+            return files[name]
+        return parents.get(name, directory)
+
+    def follow(path):
+        return targets.get(str(path), directory)
+
+    with patch.object(take.os, "lstat", side_effect=lstat), \
+            patch.object(take.os, "stat", side_effect=follow), \
+            patch.object(take.os.path, "realpath", side_effect=lambda path, **_: actual if path == local else path), \
+            patch.object(take.os, "access", side_effect=lambda path, _: path in executable):
+        assert take.atrac_encoder_path() == system
+        del files[system]
+        assert take.atrac_encoder_path() == local
+        for bad in (
+            SimpleNamespace(st_mode=stat.S_IFREG | 0o775, st_uid=0),
+            SimpleNamespace(st_mode=stat.S_IFREG | 0o757, st_uid=0),
+            SimpleNamespace(st_mode=stat.S_IFREG | 0o4755, st_uid=0),
+            SimpleNamespace(st_mode=stat.S_IFREG | 0o555, st_uid=1000),
+            SimpleNamespace(st_mode=stat.S_IFLNK | 0o777, st_uid=0),
+        ):
+            files[local] = bad
+            assert take.atrac_encoder_path() is None
+        files[local] = regular
+        executable.remove(local)
+        assert take.atrac_encoder_path() is None
+        executable.add(local)
+        targets["/var/usrlocal/bin"] = SimpleNamespace(st_mode=stat.S_IFDIR | 0o777, st_uid=0)
+        assert take.atrac_encoder_path() is None
+        targets.clear()
+        parents["/usr/local"] = SimpleNamespace(st_mode=stat.S_IFLNK | 0o777, st_uid=1000)
+        assert take.atrac_encoder_path() is None
+        parents["/usr/local"] = link
+        assert take.atrac_encoder_path() == local
+
 if __name__ == "__main__":
-    encoder = str(Path(sys.argv[1]).resolve()) if len(sys.argv) == 2 else take.ATRAC_ENCODER
-    if not os.access(encoder, os.X_OK):
+    test_trusted_encoder_paths()
+    encoder = str(Path(sys.argv[1]).resolve()) if len(sys.argv) == 2 else take.atrac_encoder_path()
+    if not encoder or not os.access(encoder, os.X_OK):
         raise SystemExit("Supply an existing atracdenc executable; the test does not install one.")
     assert test(encoder) == (0, "saved")
     assert test(encoder, mode=None) == (0, "saved")

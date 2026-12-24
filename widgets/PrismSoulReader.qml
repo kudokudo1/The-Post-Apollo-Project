@@ -304,7 +304,8 @@ Item {
                             id: swatchGrid
                             width: parent.width
                             readonly property var samples: reader.selfHelp ? [] : reader.expanded && reader.currentChapter
-                                ? reader.currentChapter.swatches : (reader.entry.chapters.length ? reader.entry.chapters[0].swatches : [])
+                                ? reader.currentChapter.swatches : (reader.entry.chapters.length ? reader.entry.chapters[0].swatches
+                                    : reader.subjectId === "rose" ? [["Rose", String(Colors.rose).toUpperCase()]] : [])
                             visible: samples.length > 0
                             columns: Math.max(1, Math.min(3, Math.floor(width / 60)))
                             spacing: 4
@@ -405,9 +406,11 @@ Item {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
-            readonly property real tile: Math.max(0, (width - 13 * spacing) / 14)
+            readonly property var colorSubjects: Origins.subjectIds().slice(0, -2)
+            readonly property int tileCount: colorSubjects.length + 2
+            readonly property real tile: Math.max(0, (width - (tileCount - 1) * spacing) / tileCount)
             Repeater {
-                model: Origins.subjectIds().slice(0, 12)
+                model: subjectRow.colorSubjects
                 delegate: ActionButton {
                     required property string modelData
                     width: subjectRow.tile

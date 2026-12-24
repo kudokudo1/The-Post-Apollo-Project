@@ -212,7 +212,7 @@ function artifact() {
 }
 
 function subjectIds() {
-    return ["red", "orange", "yellow", "green", "omnitrix", "cyan", "blue", "magenta", "purple", "white", "black", "dark", "prism", "artifact"];
+    return ["red", "orange", "yellow", "green", "omnitrix", "cyan", "blue", "magenta", "rose", "purple", "white", "black", "dark", "prism", "artifact"];
 }
 
 function subject(id) {

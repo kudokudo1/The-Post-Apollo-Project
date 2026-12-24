@@ -19,6 +19,7 @@ function paletteRows() {
     return [
         row("orange", "CPU", "CPU telemetry uses orange; other orange roles depend on their context."),
         row("magenta", "MEMORY / OPEN STATE", "Memory is magenta; selected module foreground can also be magenta. Magenta ink glows magenta."),
+        row("rose", "MAGENTA FAMILY", "Rose (#C94375) is a warmer, deeper magenta-family companion. No distinct operational role has been assigned."),
         row("blue", "STORAGE / RSS", "Storage and resident-memory resource metrics use blue."),
         row("cyan", "NETWORK / SIGNALS", "Network, signals and thread resource metrics use cyan."),
         row("yellow", "SWAP / INTERACTION", "Swap is yellow; selection fill can be yellow independently of semantic ink."),

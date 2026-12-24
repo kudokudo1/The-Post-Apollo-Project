@@ -10,6 +10,7 @@ import "MediaDeckPortableOrientation.js" as Orientation
 PanelWindow {
     id: window
     required property var unit
+    property var inventory: null
     property var visualSocket: null
     property bool visuallySeated: false
     readonly property real cardAngle: grip.rotation
@@ -25,8 +26,9 @@ PanelWindow {
     // This is the last explicitly assigned display label, not a storage
     // grant. Eject and host closure retain it with the same singleton.
     property var assignedLabelReceipt: null
-    readonly property string assignedLabel: assignedLabelReceipt?.unit===unit
-        ? assignedLabelReceipt.text : ""
+    readonly property string assignedLabel: inventory
+        ? inventory.association(unit)?.label ?? ""
+        : assignedLabelReceipt?.unit===unit ? assignedLabelReceipt.text : ""
     readonly property bool storageMounted: visuallySeated && !!storageHost
         && storageHost.storageOwner?.saveCardStorageLease?.card===window
         && storageHost.storageOwner?.saveCardStorageMounted===true
@@ -51,6 +53,7 @@ PanelWindow {
         if (storageHost && storageHost.storageOwner!==visualSocket?.storageOwner) {
             visuallySeated=false;
             keepOnOutput(grip.x,grip.y);
+            rememberPose();
         }
         Qt.callLater(synchronizeVisualSeat);
     }
@@ -58,10 +61,14 @@ PanelWindow {
         if (!visualSocketReady && visuallySeated) {
             visuallySeated=false;
             keepOnOutput(grip.x,grip.y);
+            rememberPose();
         }
         Qt.callLater(synchronizeVisualSeat);
     }
 
+    function rememberPose() {
+        inventory?.park(unit,Qt.point(grip.x,grip.y),grip.rotation);
+    }
     function keepOnOutput(x,y,approaching=false) {
         // Permit the old top-edge exception only for an upright approach.
         const aligned=approaching && visualSocketReady && Math.abs(grip.rotation)<.1
@@ -98,6 +105,7 @@ PanelWindow {
         grip.rotation=0;
         grip.x=visualSocket.point.x-grip.width/2;
         grip.y=visualSocket.point.y-exposedCardHeight;
+        rememberPose();
     }
     function tryVisualSeat() {
         if (!visualSocketReady || visuallySeated || Math.abs(grip.rotation)>.1
@@ -108,7 +116,7 @@ PanelWindow {
         if (host?.admitStorage) {
             if (!host.admitStorage(window)) { visuallySeated=false; return false; }
             storageHost=host;
-            if (storageMounted && typeof host.storageLabel==="string" && host.storageLabel)
+            if (!inventory && storageMounted && typeof host.storageLabel==="string" && host.storageLabel)
                 assignedLabelReceipt=Object.freeze({unit:unit,text:host.storageLabel});
         }
         synchronizeVisualSeat();
@@ -122,6 +130,7 @@ PanelWindow {
             keepOnOutput(mouth.x-grip.width/2,mouth.y-fullCardHeight-5);
         else
             keepOnOutput(grip.x+grip.width+8,grip.y+12);
+        rememberPose();
         return true;
     }
     screen: unit.screen
@@ -163,8 +172,8 @@ PanelWindow {
     MediaDeckJackPullArea {
         id: grip
         objectName: "apolloSongLooseSaveCardGrip"
-        x: Math.max(0,Math.min(window.width-width, window.unit.position.x))
-        y: Math.max(0,Math.min(window.height-height, window.unit.position.y))
+        x: Math.max(0,Math.min(window.width-width, (window.inventory?.poseFor(window.unit)?.x ?? window.unit.position.x)))
+        y: Math.max(0,Math.min(window.height-height, (window.inventory?.poseFor(window.unit)?.y ?? window.unit.position.y)))
         width: 60
         height: window.visuallySeated ? window.exposedCardHeight : window.fullCardHeight
         clip: window.visuallySeated
@@ -199,6 +208,7 @@ PanelWindow {
             if (!window.visuallySeated && !(dropped && window.looseLayerState.allowsWorkDrop && window.tryVisualSeat()))
                 window.keepOnOutput(x,y);
             captureActive=false;
+            window.rememberPose();
         }
         onClicked: mouse => { if (mouse.button===Qt.LeftButton && window.visuallySeated) window.openStorageView(); }
         onPickOutput: {

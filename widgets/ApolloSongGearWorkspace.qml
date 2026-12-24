@@ -197,15 +197,21 @@ Scope {
         return !!screen && !!target && (screen === target
             || (!!screen.name && screen.name === target.name));
     }
-    // Independent of the cord roster and desktop persistence. Reusing the
-    // same pilot never manufactures a duplicate or unmounts a real device.
-    property var saveCard: null
+    // Independent physical card receipts, not entries in the cord roster.
+    readonly property alias saveCardInventory: saveCards
+    readonly property var saveCardWindows: cardSurfaces.instances
+    ApolloSongSaveCardInventory {
+        id: saveCards
+        slots: workspace.deck?.saveCardVisualSocket ? [workspace.deck.saveCardVisualSocket] : []
+    }
+    function ownsSaveCard(unit) { return saveCards.active(unit); }
+    function associateSaveCardStorage(unit,slot) { return saveCards.associate(unit,slot); }
     function summonSaveCard(screen, landing) {
-        if (!screen || screen.width < 60 || screen.height < 76 || saveCard) return false;
-        const position=Catalog.anchoredOrigin(landing,screen.width,screen.height,[])
+        if (!screen || screen.width < 60 || screen.height < 76) return false;
+        const position=Catalog.anchoredOrigin(landing,screen.width,screen.height,
+            saveCards.activeCards.filter(unit=>unit.screen===screen).map(unit=>unit.position))
             ?? {x:Math.max(0,Math.floor(screen.width/2-30)),y:Math.max(0,Math.floor(screen.height/2-38))};
-        saveCard={screen,position};
-        return true;
+        return saveCards.summon(screen,position);
     }
     function spawn(type, screen, landing) {
         if (!loadedDesktopGear || layoutRosterBusy || !screen || !Catalog.get(type)) return false;
@@ -219,14 +225,16 @@ Scope {
         return true;
     }
     Variants {
-        model: workspace.saveCard ? [workspace.saveCard] : []
+        id: cardSurfaces
+        model: saveCards.activeCards
         ApolloSongLooseSaveCard {
             required property var modelData
             unit: modelData
             workingMode: workspace.workOn(modelData.screen)
+            inventory: saveCards
             visualSocket: workspace.onDeckOutput(modelData.screen)
-                ? workspace.deck?.saveCardVisualSocket ?? null : null
-            onReturned: workspace.saveCard=null
+                ? saveCards.slotFor(modelData) : null
+            onReturned: saveCards.returnCard(modelData)
         }
     }
 

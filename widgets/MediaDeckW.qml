@@ -14819,7 +14819,9 @@ PanelWindow {
         point: px5SaveCardMouth.visible ? deck.outputSocketPoint(px5SaveCardMouth,
             px5SaveCardMouth.width/2,px5SaveCardMouth.openingTop+px5SaveCardMouth.openingDepth/2) : null,
         storageOwner:deck,
+        storageKey:"hi-fi:px5:storage",
         storageLabel:deck.deckModelName,
+        allowedOperations:Object.freeze(["read"]),
         admitStorage: card=>deck.admitSaveCardStorage(card),
         releaseStorage: card=>deck.releaseSaveCardStorage(card),
         openStorageView: card=>deck.openSaveCardStorageView(card)
@@ -14828,7 +14830,7 @@ PanelWindow {
     property bool saveCardStorageViewOpen:false
     readonly property bool saveCardStorageMounted: !!saveCardStorageLease && saveCardVisualSocket.visible
         && saveCardStorageLease.screen===screen && saveCardStorageLease.card?.unit===saveCardStorageLease.unit
-        && (!desktopGearWorkspace || desktopGearWorkspace.saveCard===saveCardStorageLease.unit)
+        && desktopGearWorkspace?.ownsSaveCard?.(saveCardStorageLease.unit)===true
         && saveCardStorageLease.card?.visuallySeated && saveCardStorageLease.card?.visualSocketReady
         && saveCardStorageLease.card?.visualSocket?.storageOwner===deck
     onSaveCardStorageMountedChanged: if (!saveCardStorageMounted) {
@@ -14839,7 +14841,9 @@ PanelWindow {
         if (!card || saveCardStorageLease || !card.visuallySeated || !card.visualSocketReady
                 || !saveCardVisualSocket.visible || card.unit?.screen!==screen || card.screen!==screen
                 || card.visualSocket!==saveCardVisualSocket
-                || (desktopGearWorkspace && desktopGearWorkspace.saveCard!==card.unit)) return false;
+                || desktopGearWorkspace?.ownsSaveCard?.(card.unit)!==true) return false;
+        if (desktopGearWorkspace.associateSaveCardStorage?.(
+                card.unit,saveCardVisualSocket)!==true) return false;
         saveCardStorageLease=Object.freeze({card,unit:card.unit,screen});
         // Leave a current movie or text entry undisturbed. The seated card
         // can still be clicked to explicitly open the independent view.

@@ -1,0 +1,19 @@
+name: USB-C storage direct fitting
+on:
+  pull_request:
+    paths:
+      - 'widgets/MediaDeckUsbCStorageLead.qml'
+      - 'widgets/MediaDeckTypedCordPolicy.js'
+      - 'widgets/MediaDeckTypedCordRegistry.qml'
+      - 'tests/media/test_usb_c_storage_direct_fit.cjs'
+      - '.github/workflows/usb-c-storage-direct-fit.yml'
+permissions:
+  contents: read
+jobs:
+  shared-socket-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node tests/media/test_usb_c_storage_direct_fit.cjs

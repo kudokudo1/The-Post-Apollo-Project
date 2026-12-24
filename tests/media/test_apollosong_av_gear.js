@@ -117,6 +117,7 @@ for(const h of ["a","b"]){
 assert.doesNotMatch(serial,/Process\s*\{|publishDataPair|publishEthernetPair|digitalCordRegistry/);
 const art=read("MediaDeckSerialPlugArt.qml");
 assert.match(art,/serialUsbCMetalPlug/);
+assert.match(art,/serialDE9MountingFlange[\s\S]*serialDE9ScrewMount[\s\S]*serialDE9Face/);
 assert.match(art,/model:9[\s\S]*serialDE9Pin/);
 assert.match(art,/model: art.serialEnd \? 2 : 0[\s\S]*serialDE9Thumbscrew/);
 console.log("PASS USB-C-to-DE9 asymmetric visual and exact no-authority policy");

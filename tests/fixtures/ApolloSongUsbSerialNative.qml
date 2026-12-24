@@ -42,7 +42,15 @@ ShellRoot {
                 test.need(!!test.find(a,"serialUsbCMetalPlug")&&!test.find(a,"serialDE9Face"),"actual first USB-C art");
                 test.need(!!test.find(b,"serialDE9Face")&&!test.find(b,"serialUsbCMetalPlug"),"actual second DE9 art");
                 for(let i=0;i<9;i++)test.need(!!test.find(b,"serialDE9Pin"+i),"nine exact pins "+i);
-                for(let i=0;i<2;i++)test.need(!!test.find(b,"serialDE9Thumbscrew"+i),"two fasteners");
+                const flange=test.find(b,"serialDE9MountingFlange"),face=test.find(b,"serialDE9Face");
+                const rim=test.find(b,"serialDE9CollarRim");
+                test.need(rim && rim.width>flange.width && rim.width<b.sleeveWidth,"raised cyan perimeter stays within head");
+                test.need(!!flange && flange.width>face.width && flange.y<face.y
+                    && flange.y+flange.height<face.y+face.height,"separate broad mounting flange behind projecting D shell");
+                for(let i=0;i<2;i++){
+                    test.need(!!test.find(b,"serialDE9Thumbscrew"+i),"two fasteners");
+                    test.need(!!test.find(b,"serialDE9ScrewMount"+i),"two distinct mounting collars");
+                }
                 test.need(a.headFrame.span<b.headFrame.span&&c.route,"actual asymmetric geometry and common body");
                 console.info("USB_SERIAL_RENDER_READY");
                 pause.wait(650);

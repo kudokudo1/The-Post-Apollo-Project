@@ -100,6 +100,85 @@ Item {
         }
     }
 
+    // The connector's broad stamped mounting flange feeds into the
+    // translucent housing. Keep the existing three-quarter head pose:
+    // the D-shell projects beyond this plate, rather than becoming it.
+    // A narrow raised cyan collar frames the pressed metal without
+    // increasing the connector's measured envelope.
+    Rectangle {
+        objectName:"serialDE9CollarRim"
+        visible:art.serialEnd
+        x:art.width*.012;y:35.8*art.s
+        width:art.width*.976;height:22.4*art.s
+        radius:2.2*art.s
+        border.color:"#316e79";border.width:.7*art.s
+        gradient:Gradient {
+            GradientStop {position:0;color:"#a8e9eb"}
+            GradientStop {position:.32;color:"#50c0ca"}
+            GradientStop {position:1;color:"#318997"}
+        }
+    }
+    Item {
+        id: flange
+        objectName:"serialDE9MountingFlange"
+        visible:art.serialEnd
+        x:art.width*.035
+        y:37*art.s
+        width:art.width*.93
+        height:20*art.s
+        readonly property real bevel:1.7*art.s
+        Shape {
+            anchors.fill:parent
+            ShapePath {
+                strokeColor:"#536873";strokeWidth:.8*art.s
+                fillGradient:LinearGradient {
+                    x1:0;y1:0;x2:flange.width*.3;y2:flange.height
+                    GradientStop {position:0;color:"#eff9f8"}
+                    GradientStop {position:.2;color:"#b5c7cc"}
+                    GradientStop {position:.72;color:"#8198a1"}
+                    GradientStop {position:1;color:"#dbe8e9"}
+                }
+                startX:flange.bevel;startY:0
+                PathLine {x:flange.width-flange.bevel;y:0}
+                PathLine {x:flange.width;y:flange.bevel}
+                PathLine {x:flange.width;y:flange.height-flange.bevel}
+                PathLine {x:flange.width-flange.bevel;y:flange.height}
+                PathLine {x:flange.bevel;y:flange.height}
+                PathLine {x:0;y:flange.height-flange.bevel}
+                PathLine {x:0;y:flange.bevel}
+                PathLine {x:flange.bevel;y:0}
+            }
+        }
+        Rectangle {
+            x:flange.bevel;y:.7*art.s;width:flange.width-2*flange.bevel
+            height:1.25*art.s;radius:.5*art.s;color:"#f0fbfa";opacity:.85
+        }
+        Rectangle {
+            x:flange.bevel;y:flange.height-1.6*art.s;width:flange.width-2*flange.bevel
+            height:1.1*art.s;radius:.4*art.s;color:"#536a75"
+        }
+        // Separate collars around each threaded stud, set into the flange,
+        // not painted cyan onto the thumbscrew or merged with the D metal.
+        Repeater {
+            model:art.serialEnd ? 2 : 0
+            Rectangle {
+                required property int index
+                objectName:"serialDE9ScrewMount"+index
+                x:flange.width*(index===0?.018:.802)
+                y:flange.height*.65
+                width:flange.width*.18;height:6.1*art.s
+                radius:height*.36
+                color:"#c3d5d9";border.color:"#526773";border.width:.65*art.s
+                Rectangle {
+                    anchors.centerIn:parent
+                    width:parent.width*.48;height:parent.height*.62
+                    radius:height/2;color:"#526771"
+                    border.color:"#edf5f5";border.width:.5*art.s
+                }
+            }
+        }
+    }
+
     // The DE-9 face is drawn as a genuine trapezoid, with five pins over
     // four staggered pins. Its fasteners are independent of the D shell.
     Item {

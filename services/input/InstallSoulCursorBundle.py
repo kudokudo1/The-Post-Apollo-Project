@@ -46,6 +46,9 @@ def payload(size, animated, bundle=None):
 ALIASES = ("default", "arrow", "top_left_arrow", "left-arrow")
 
 # Original SC8I role art, separate from the accepted SC10J idle pointer.
+# Runtime role assignment: clickable uses the aiming strokes, grabbable
+# uses the hollow ring. Standard aliases and original source stay intact.
+ROLE_ART_ASSIGNMENT = {"pointer": "grab", "grab": "pointer"}
 ROLE_BUNDLE = BUNDLE.with_name("soul-cursor-roles.zip")
 ROLE_BUNDLE_SHA256 = "3888b67017a0ea4bb9c6841181b0fbdb2b7509ebf809fc63349b49e8fc4c7132"
 ROLE_SIZES = (24, 32, 48, 64, 72, 96, 128, 144, 192, 288)
@@ -100,13 +103,13 @@ def role_payloads(builder):
                 raise ValueError("INVALID_CURSOR_ROLE_FRAME_SIZE")
             data[name] = source.read(entry)
             builder.validate_cursor_bytes(data[name], expected)
-    return data
+    return {name: data[ROLE_ART_ASSIGNMENT.get(name, name)] for name in data}
 
 
 
 def theme_index(fallback):
     return ("[Icon Theme]\nName=Post Apollo Soul\n"
-            "Comment=SC10J 75 percent with original SC8I roles\nInherits=" + fallback + "\n").encode("utf-8")
+            "Comment=SC10J 75 percent with SC8I click and grab role assignment\nInherits=" + fallback + "\n").encode("utf-8")
 
 
 def package_name(fallback, size, animated):
@@ -115,8 +118,11 @@ def package_name(fallback, size, animated):
         raise ValueError("INVALID_CURSOR_VARIANT")
     # Include both package format and pinned artwork content. A different
     # fallback or asset revision must never silently reuse an old theme.
-    identity = b"SC10J-SC8I-package-v2\0" + theme_index(fallback) + b"\0" + key.encode() + b"\0" + HASHES[key].encode() + b"\0" + ROLE_BUNDLE_SHA256.encode()
-    return "PostApollo-Soul-v2-" + hashlib.sha256(identity).hexdigest()[:48]
+    assignment = ";".join(f"{name}={art}" for name, art in sorted(ROLE_ART_ASSIGNMENT.items())).encode("ascii")
+    identity = (b"SC10J-SC8I-package-v3\0" + theme_index(fallback) + b"\0"
+                + key.encode() + b"\0" + HASHES[key].encode() + b"\0"
+                + ROLE_BUNDLE_SHA256.encode() + b"\0" + assignment)
+    return "PostApollo-Soul-v3-" + hashlib.sha256(identity).hexdigest()[:48]
 
 
 def checked_stat(path, kind):

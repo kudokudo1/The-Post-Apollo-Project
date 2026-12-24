@@ -77,7 +77,7 @@ class Bundle(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "UNSAFE_EXISTING_CURSOR_PACKAGE"):
                 installer.install(redirected, "default", 24, False, builder, reuse=True)
 
-    def test_original_sc8i_roles_and_aliases_are_installed(self):
+    def test_original_sc8i_roles_and_standard_aliases_are_installed(self):
         role_payloads = installer.role_payloads(builder)
         with zipfile.ZipFile(ROOT / "assets/prism/soul-cursor-roles-source.zip") as archive:
             roles = json.loads(archive.read("roles.json"))
@@ -85,7 +85,7 @@ class Bundle(unittest.TestCase):
             self.assertEqual(len(roles), 18)
             for role, definition in roles.items():
                 self.assertEqual(tuple(definition["aliases"]), installer.ROLE_ALIASES[role])
-                original = archive.read("cursors/" + role)
+                original = archive.read("cursors/" + installer.ROLE_ART_ASSIGNMENT.get(role, role))
                 current = role_payloads[role]
                 # The four original small cursor rasters remain byte-for-byte.
                 for index in range(4):
@@ -97,7 +97,7 @@ class Bundle(unittest.TestCase):
                                      current[new_pos:new_pos+length])
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / installer.package_name("default", 48, True)
-            self.assertTrue(output.name.startswith("PostApollo-Soul-v2-"))
+            self.assertTrue(output.name.startswith("PostApollo-Soul-v3-"))
             installer.install(output, "default", 48, True, builder, reuse=True)
             for role, data in role_payloads.items():
                 self.assertEqual((output / "cursors" / role).read_bytes(), data)
@@ -109,6 +109,40 @@ class Bundle(unittest.TestCase):
             alias.symlink_to("left_ptr")
             with self.assertRaisesRegex(ValueError, "EXISTING_CURSOR_PACKAGE_MISMATCH"):
                 installer.install(output, "default", 48, True, builder, reuse=True)
+
+    def test_clickable_and_draggable_only_swap_with_new_package_identity(self):
+        # Compare exact full compiled payloads including 96px and original hotspots.
+        with zipfile.ZipFile(installer.ROLE_BUNDLE) as archive:
+            originals = {name: archive.read(name + ".xcursor") for name in installer.ROLE_ALIASES}
+        final = installer.role_payloads(builder)
+        self.assertEqual(installer.ROLE_ART_ASSIGNMENT, {"pointer": "grab", "grab": "pointer"})
+        self.assertEqual(final["pointer"], originals["grab"])
+        self.assertEqual(final["grab"], originals["pointer"])
+        for name in originals.keys() - {"pointer", "grab"}:
+            self.assertEqual(final[name], originals[name], name)
+        self.assertNotEqual(final["pointer"], final["grab"])
+        fallback, size, animated = "default", 96, True
+        key = "96-animated"
+        old_index = b"[Icon Theme]\nName=Post Apollo Soul\nComment=SC10J 75 percent with original SC8I roles\nInherits=default\n"
+        old_identity = b"SC10J-SC8I-package-v2\0" + old_index + b"\0" + key.encode() + b"\0" + installer.HASHES[key].encode() + b"\0" + installer.ROLE_BUNDLE_SHA256.encode()
+        old_name = "PostApollo-Soul-v2-" + hashlib.sha256(old_identity).hexdigest()[:48]
+        new_name = installer.package_name(fallback, size, animated)
+        self.assertNotEqual(new_name, old_name)
+        self.assertTrue(new_name.startswith("PostApollo-Soul-v3-"))
+        with patch.object(installer, "ROLE_ART_ASSIGNMENT", {}):
+            self.assertNotEqual(installer.package_name(fallback, size, animated), new_name)
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / new_name
+            installer.install(output, fallback, size, animated, builder, reuse=True)
+            self.assertEqual((output / "cursors/left_ptr").read_bytes(), installer.payload(size, animated))
+            for alias in ("hand", "hand1", "hand2"):
+                self.assertEqual((output / "cursors" / alias).read_bytes(), originals["grab"])
+            for alias in ("openhand", "9141b49c8149039304290b508d208c40"):
+                self.assertEqual((output / "cursors" / alias).read_bytes(), originals["pointer"])
+            self.assertEqual((output / "cursors/closedhand").read_bytes(), originals["grabbing"])
+            self.assertEqual((output / "cursors/cross").read_bytes(), originals["crosshair"])
+            self.assertEqual((output / "cursors/fleur").read_bytes(), originals["move"])
+            installer.install(output, fallback, size, animated, builder, reuse=True)
 
     def test_variant_size_limit_refuses_before_decompression(self):
         with tempfile.TemporaryDirectory() as tmp:

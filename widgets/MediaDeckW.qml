@@ -17239,14 +17239,31 @@ PanelWindow {
             }
         }
     }
-    MediaDeckInstrumentCapCustody { id: keyboardCaps }
+    // Project the real keyboard socket through its verified native client
+    // when detached, or the existing dock output frame when attached.
+    function keyboardTilePoint(instrument,item,x,y) {
+        const host=instrument==="px1"?deck.px1NativeOwner:deck.px2NativeOwner;
+        const output=host?.screen ?? deck.screen;
+        const point=host ? host.pointOnOutput(CordGeometry.mountedPoint(item,host.accessoryHost,x,y),output)
+            : deck.outputSocketPoint(item,x,y);
+        return point && output ? {point,screen:output} : null;
+    }
+    MediaDeckInstrumentCapCustody {
+        id: keyboardCaps
+        projectPoint: (instrument,item,x,y)=>deck.keyboardTilePoint(instrument,item,x,y)
+        workOnOutput: output=>deck.mediaWorkOn(output)
+    }
+    MediaDeckLooseInstrumentTiles {
+        custody: keyboardCaps
+        material: deck.housingMaterial
+    }
     Connections {
         target: deck
         function onKeyboardShowingChanged() {
-            if (!deck.keyboardShowing && !deck.px2Showing) keyboardCaps.cancel();
+            if (!deck.keyboardShowing && !deck.px2Showing) keyboardCaps.reclaimOnClose();
         }
         function onPx2ShowingChanged() {
-            if (!deck.keyboardShowing && !deck.px2Showing) keyboardCaps.cancel();
+            if (!deck.keyboardShowing && !deck.px2Showing) keyboardCaps.reclaimOnClose();
         }
     }
     // Same instrument as PX-1; this remains a visual controller preview.

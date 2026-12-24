@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import Quickshell.Networking
 import "../components"
 import "MediaDeckCordGeometry.js" as CordGeometry
+import "MediaDeckScopedWifiIndicator.js" as WifiIndicator
 
 Item {
     id: antenna
@@ -198,15 +199,17 @@ Item {
     readonly property bool systemWifiOn: managed && radio.wifiEnabled
     readonly property var adapter: managed
         ? radio.devices?.values?.find(device => device.type === DeviceType.Wifi) ?? null : null
-    readonly property bool connected: systemWifiOn
-        && !!adapter?.networks?.values?.find(network => network.connected)
+    readonly property var observedWifiLink: adapter?.networks?.values?.find(network=>network.connected)??null
+    readonly property bool connected: systemWifiOn && !!observedWifiLink
+    readonly property string wirelessIconState: WifiIndicator.state(internetIntentEnabled,ownedAccessReady,
+        connected,observedWifiLink?.signalStrength)
     readonly property string systemLabel: !managed || !adapter ? "WI-FI STATUS UNAVAILABLE"
         : !hardwareEnabled ? "COMPUTER WI-FI BLOCKED"
         : !systemWifiOn ? "COMPUTER WI-FI OFF"
         : connected ? "COMPUTER WI-FI CONNECTED" : "COMPUTER WI-FI DISCONNECTED"
     readonly property string label: !enforcementReady ? "HI-FI NETWORK"
         : !internetIntentEnabled ? "HI-FI OFFLINE"
-        : ownedAccessReady ? "HI-FI ACCESS" : "HI-FI WAIT"
+        : ownedAccessReady ? "WI-FI ACCESS" : "HI-FI WAIT"
     function toggleStatus() {
         if (controlsReady && controlsHost) statusOpen = !statusOpen;
     }

@@ -13,6 +13,7 @@ import "../components/PrismArtwork.js" as TrayPrismArtwork
 import QtQuick.Shapes
 import QtQuick.Effects as DomeEffects
 import QtQuick.Window
+import QtQuick.Controls as QQC
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -16518,21 +16519,39 @@ PanelWindow {
             }
         }
 
-        GohuText {
+        Item {
+            id: contextNetworkStatus
             parent: contextTrayChassis
-            x: Math.max(8, parent.width - width - 11)
-            y: 4
-            width: 59
-            height: 19
-            visible: x + width <= parent.width - 7
-            verticalAlignment: Text.AlignVCenter
-            horizontalAlignment: Text.AlignRight
-            text: deck.hifiWiredLinked ? (deck.hifiWiredIntent
-                ? (deck.hifiInternetReady ? "WIRED ACCESS" : "WIRED WAIT")
-                : (deck.hifiInternetReady ? contextWifiAntenna.label : "NO UPLINK")) : contextWifiAntenna.label
-            font.pixelSize: 8
-            color: deck.hifiInternetReady
-                ? Colors.cyan : "#898390"
+            x: Math.max(8,parent.width-width-11); y:4; width:59; height:19
+            visible: x+width<=parent.width-7
+            readonly property bool wiredStatus: deck.hifiWiredLinked
+                && (deck.hifiWiredIntent || !deck.hifiInternetReady)
+            readonly property string statusText: wiredStatus ? (deck.hifiWiredIntent
+                ? (deck.hifiInternetReady?"WIRED ACCESS":"WIRED WAIT") : "NO UPLINK")
+                : contextWifiAntenna.wirelessIconState==="offline"?"WI-FI OFFLINE"
+                : contextWifiAntenna.wirelessIconState==="pending"?"WI-FI WAIT":"WI-FI ACCESS"
+            Accessible.role: Accessible.StaticText
+            readonly property string statusMeaning: wiredStatus
+                ? "HI-FI ONLY / ACCESS PERMISSION, PACKET ROUTE NOT MEASURED"
+                : "HI-FI ONLY / WAVES SHOW OBSERVED COMPUTER WI-FI SIGNAL"
+            Accessible.name: statusText+" / "+statusMeaning
+            GohuText {
+                anchors.fill: parent; visible: contextNetworkStatus.wiredStatus
+                text: contextNetworkStatus.statusText
+                verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignRight
+                font.pixelSize:8; color:deck.hifiInternetReady?Colors.cyan:"#898390"
+            }
+            NetworkSatelliteIcon {
+                objectName: "mediaDeckPx3WirelessSatelliteStatus"
+                visible: !contextNetworkStatus.wiredStatus
+                stateName: contextWifiAntenna.wirelessIconState
+                glyphSize:12; slotSize:17
+                width:Math.min(parent.width,implicitWidth);height:parent.height
+                anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
+            }
+            HoverHandler { id:networkStatusHover }
+            QQC.ToolTip.visible: networkStatusHover.hovered
+            QQC.ToolTip.text: contextNetworkStatus.statusText+" / "+contextNetworkStatus.statusMeaning
         }
         HiFiJackFixedCollar {
             id: trayPatchIn

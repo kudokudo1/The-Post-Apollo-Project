@@ -1,0 +1,55 @@
+import QtQuick
+
+// The original Network module's satellite, wave brackets and offline stars,
+// now one paint-only vocabulary reusable by scoped instruments. No radio
+// authority or polling belongs to this component.
+Item {
+    id: icon
+    property string stateName: "disconnected"
+    property real glyphSize: 18
+    property real slotSize: 20
+    readonly property bool off: stateName==="off"
+    readonly property bool wide: ["low","medium","strong"].includes(stateName)
+    readonly property var marks: stateName==="strong"?["(","﹙","˓","🛰","˒","﹚",")"]
+        : stateName==="medium"?["(","˓","🛰","˒",")"]
+        : stateName==="low"?["˓","🛰","˒"] : ["🛰"]
+    readonly property color satelliteInk: stateName==="pending"?Colors.yellow
+        : stateName==="disconnected"||stateName==="offline"?Colors.white:Colors.cyan
+    property real waitPulse:1
+    readonly property bool waiting: visible && stateName==="pending"
+    SequentialAnimation on waitPulse {
+        running: icon.waiting
+        loops:Animation.Infinite
+        NumberAnimation { to:.38; duration:480; easing.type:Easing.InOutSine }
+        NumberAnimation { to:1; duration:480; easing.type:Easing.InOutSine }
+        onRunningChanged: if(!running)icon.waitPulse=1
+    }
+    implicitWidth: off?Math.max(slotSize,offlineStar.implicitWidth+4):wide?waveRow.implicitWidth:slotSize
+    implicitHeight: slotSize
+    Text {
+        id: offlineStar
+        objectName:"networkOfflineStar"
+        anchors.centerIn: parent
+        visible: icon.off
+        text:"° ๋࣭ ⭑⋆.°"
+        font.pixelSize: Math.round(icon.glyphSize*15/18)
+        color: Colors.white
+    }
+    Row {
+        id: waveRow
+        visible: !icon.off
+        anchors.centerIn: parent
+        spacing:0
+        opacity: icon.stateName==="offline"?.42:icon.stateName==="pending"?icon.waitPulse:1
+        Repeater {
+            model:icon.marks
+            Text {
+                required property string modelData
+                objectName: modelData==="🛰"?"networkSatelliteGlyph":"networkWaveGlyph"
+                text:modelData
+                font.pixelSize:icon.glyphSize
+                color:modelData==="🛰"?icon.satelliteInk:Colors.white
+            }
+        }
+    }
+}

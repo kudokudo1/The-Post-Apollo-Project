@@ -31,6 +31,30 @@ Scope {
     property int presentationVersion: 0
     property var pendingComponent: null
     property var pendingIncubator: null
+    property bool mountRequested: false
+    property double preparationStarted: 0
+    property double mountStarted: 0
+    readonly property bool startupCold: String(Quickshell.env("POST_APOLLO_STARTUP_COLD_WIDGETS") || "")
+        .split(",").some(value => value.trim() === "appcontrol")
+    // Compile-only warm-up: no native window, delegates, or service demand.
+    function prepare() {
+        if (mountedWindow || pendingComponent || (startupCold && !mountRequested))
+            return false;
+        loadFailed = false;
+        const version = ++buildVersion;
+        preparationStarted = Date.now();
+        const source = Qt.createComponent(sourceUrl, Component.Asynchronous, host);
+        if (!source) {
+            fail(version, "could not create component");
+            return false;
+        }
+        pendingComponent = source;
+        if (source.status === Component.Loading)
+            source.statusChanged.connect(function() { advanceComponent(version, source); });
+        else
+            advanceComponent(version, source);
+        return true;
+    }
 
     onMenuOpenChanged: {
         if (menuOpen) {
@@ -45,20 +69,13 @@ Scope {
     // Build requests are accepted without opening, including CPU++ and
     // diagnostic prewarm. During a cold mount callers use window or withWindow.
     function build() {
-        if (mountedWindow || pendingComponent)
-            return mountedWindow;
+        if (mountedWindow) return mountedWindow;
+        mountRequested = true;
         loadFailed = false;
-        const version = ++buildVersion;
-        const source = Qt.createComponent(sourceUrl, Component.Asynchronous, host);
-        if (!source) {
-            fail(version, "could not create component");
-            return null;
-        }
-        pendingComponent = source;
-        if (source.status === Component.Loading)
-            source.statusChanged.connect(function() { advanceComponent(version, source); });
+        if (pendingComponent)
+            advanceComponent(buildVersion, pendingComponent);
         else
-            advanceComponent(version, source);
+            prepare();
         return mountedWindow;
     }
 
@@ -71,6 +88,12 @@ Scope {
         }
         if (source.status !== Component.Ready)
             return;
+        if (preparationStarted) {
+            console.info("WIDGET_LIFECYCLE // appcontrol // component-ready // ms=" + (Date.now() - preparationStarted));
+            preparationStarted = 0;
+        }
+        if (!mountRequested) return;
+        mountStarted = Date.now();
         const incubator = source.incubateObject(host, { shellBindings: shellBindings }, Qt.Asynchronous);
         if (!incubator) {
             fail(version, "could not start incubation");
@@ -99,6 +122,7 @@ Scope {
         const requestedPresentation = presentationVersion;
         queuedRoutes = [];
         mountedWindow = target;
+        console.info("WIDGET_LIFECYCLE // appcontrol // mounted // ms=" + (Date.now() - mountStarted));
         clearPending();
         for (const route of routes) {
             if (requestedPresentation !== presentationVersion)
@@ -111,6 +135,8 @@ Scope {
         const source = pendingComponent;
         pendingComponent = null;
         pendingIncubator = null;
+        mountRequested = false;
+        preparationStarted = 0;
         if (source)
             source.destroy();
     }
@@ -120,8 +146,9 @@ Scope {
             return;
         // Keep the explicit UI intent so a failed first open has a closeable
         // error surface. Failed routes are not silently replayed on retry.
-        const showError = presenting;
-        loadFailed = true;
+        const showError = menuOpen || queuedRoutes.length > 0;
+        // A speculative compilation failure cannot block a later real open.
+        loadFailed = showError;
         cancelRoutes();
         if (showError)
             menuOpen = true;
@@ -175,7 +202,7 @@ Scope {
     }
 
     Component.onCompleted: {
-        if (String(Quickshell.env("POST_APOLLO_PREWARM_WIDGETS") || "")
+        if (!startupCold && String(Quickshell.env("POST_APOLLO_PREWARM_WIDGETS") || "")
                 .split(",").some(value => value.trim() === "appcontrol"))
             build();
     }

@@ -5,6 +5,11 @@ on:
     paths:
       - "shell.qml"
       - "components/LazyWidgetHost.qml"
+      - "components/WidgetStartupCoordinator.qml"
+      - "components/WidgetLifecycleTiming.qml"
+      - "widgets/HospitalW.qml"
+      - "tests/components/test_widget_startup_coordinator.py"
+      - "tests/components/fixtures/widget_startup_coordinator/**"
       - "components/AppControlColdHost.qml"
       - "components/AppControlPanel.qml"
       - "widgets/AppControlW.qml"
@@ -24,6 +29,11 @@ on:
     paths:
       - "shell.qml"
       - "components/LazyWidgetHost.qml"
+      - "components/WidgetStartupCoordinator.qml"
+      - "components/WidgetLifecycleTiming.qml"
+      - "widgets/HospitalW.qml"
+      - "tests/components/test_widget_startup_coordinator.py"
+      - "tests/components/fixtures/widget_startup_coordinator/**"
       - "components/AppControlColdHost.qml"
       - "components/AppControlPanel.qml"
       - "widgets/AppControlW.qml"
@@ -53,6 +63,7 @@ jobs:
       # The native offscreen fixture runs where quickshell is installed;
       # on CI only the source contract runs.
       - run: python3 -B -I tests/components/test_lazy_widget_host.py
+      - run: python3 -B -I tests/components/test_widget_startup_coordinator.py
 
       - run: python3 -B tests/git/test_control_map_construction.py
   native:
@@ -66,6 +77,7 @@ jobs:
           dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux python3 git
       - uses: actions/checkout@v4
       - run: python3 -B -I tests/components/test_lazy_widget_host.py
+      - run: python3 -B -I tests/components/test_widget_startup_coordinator.py
       - name: Instantiate complete GitW without opening it
         run: |
           set -euo pipefail

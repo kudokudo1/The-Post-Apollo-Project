@@ -20,7 +20,7 @@ PX-7 specializes in **real-time audio capture and recording**, including the exa
 | Voice-O-Graph / Opus record | PX-7 conditional capture from seated blank, subject to clearance and encoder availability. |
 | ATRAC1 MiniDisc | Conditional lower-port recording with available local ATRAC1 encoder; verified local AEA playback. |
 | DataPlay / AAC | Orange/cyan/magenta artwork; verified local AAC playback and conditional AAC-LC recording into M4A (256 kbps target, 48 kHz stereo). An empty blank has no recorded audio. |
-| MP3, FLAC, WAV, Ogg optical discs | PX-9 typed indexed optical audio admission. The separate Shelf-to-CD admission currently accepts MP3 only. |
+| MP3, FLAC, WAV, Ogg optical discs | PX-9 typed indexed optical audio admission. The separate Shelf media path now issues exact selected local MP3, FLAC, PCM WAV and Vorbis Ogg/OGA discs through the private Optical owner. WAV uses the existing miniature disc; others use full CD geometry. Mounted Shelf issuance and separate private MPD stopped cue / explicit Play passed with synthetic silence. Live user-library acceptance remains pending. |
 | MP4 DVD / Blu-ray-style artwork | Existing video and artwork paths; the picture alone does not prove a particular video container is playable. |
 | Folder cassette | Existing exact folder and saved-take reference mechanism; not microphone recording or M3U/PLS import. |
 
@@ -72,9 +72,16 @@ M4A is a container, not a separate audio codec or an eleventh fixed audio-disc t
 - `components/MediaFormatArtwork.js` – existing artwork conventions, separate from decoder admission.
 - `scripts/media/hifi_minidisc_source.py` – typed local AAC/ATRAC source verification and playback lease.
 - `scripts/media/owned_library_catalog.py` and `scripts/media/media_controller.py` – indexed library route and narrower typed optical admission.
-- `scripts/media/shelf_media_source.py` – exact Shelf MP3 source verification.
+- `scripts/media/shelf_media_source.py` – exact Shelf selected local MP3, FLAC, PCM WAV and Vorbis Ogg/OGA source verification.
 - `services/prism/PrismAtlas.js`, `widgets/MediaDeckW.qml`, and `widgets/ShelfExplorerLayout.qml` – guide entry and selected-file education; neither guide nor artwork is a transport credential.
 
 The three qualified backend candidates are not yet seated writable media. Existing CD-R/Mini CD-R WAV, FLAC, MP3 and DataPlay AAC stock do not gain new codec identities. Choose dedicated artwork and physical stock before enabling their UI. No automatic fallback to generic WAV.
 
 Suggested order: select AIFF/ALAC stock for practical studio and lossless collections; build the PX-9 virtual writer/copy/conversion/engraving path in parallel with PX-7 capture profiles; WMA compatibility next; DSD read qualification and the remaining legacy readers independently. Handle playlists and score/event documents as their own reference and instrument lanes, not as fake sampled-audio discs.
+
+### PX-9 virtual writer foundation (backend-only pilot)
+
+`scripts/media/optical_disc_write.py` proves an exact, explicitly selected local 48 kHz stereo PCM16 WAV copy into one compatible virtual Data CD-R. It requires a caller-owned private destination, a unique current blank instance and a current-blank witness serialized by that owner. It stages and verifies bytes, refuses duplicate writes, commits without replacing anything, and returns a distinct PX-9 backing receipt. `reopen_written` checks that receipt and returns a read-only descriptor. It does not burn a hardware disc, acquire a microphone, convert audio, grant a file browser or start playback.
+
+The existing `opticalBlankDisc` in `MediaDeckW.qml` currently represents mechanical custody only; `canDropOpticalDisc` refuses another drop while the blank is seated. There is no agreed WRITE control or source-transfer action on that face. The next integration needs a genuine explicit write action, exact Shelf selection grant, current seat generation, canonical Optical owner serialization, and receipt replacement/ejection/reseating through the existing loose-media/Shelf custody. The existing `OpticalTakeLease` read owner currently handles ordinary recorder WAV or exact selected Shelf MP3, FLAC, PCM WAV and Vorbis Ogg/OGA, not this new receipt. No UI or live service connects this pilot; the unit test uses only synthetic silence and verifies reopen, not live playback or visual custody.
+

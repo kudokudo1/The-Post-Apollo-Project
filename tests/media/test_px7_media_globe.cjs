@@ -3,7 +3,7 @@ const fs=require("node:fs"), vm=require("node:vm"), path=require("node:path");
 const widgets=path.resolve(__dirname,"../../widgets");
 const code=fs.readFileSync(path.join(widgets,"MediaDeckPx7OrbGeometry.js"),"utf8");
 const orb=vm.runInNewContext(code.replace(/^\.pragma library/,"")
-    +"\n({identity,reverseHome,rollMedia,mediaPlane,interpolate,point,viewFrame,viewVertex,viewPoint,shelfCamera,containsGlobePoint,skin,skinFinish,glassInkPoint,fitGlassInk,faceHome,microphonePose,outputPose,nearestFace,viewTwistDelta,advanceCapTwist,nearestFaceDetent,multiply,axis});");
+    +"\n({identity,reverseHome,rollMedia,mediaPlane,interpolate,point,viewFrame,viewVertex,viewPoint,shelfCamera,shelfLocalPoint,containsGlobePoint,skin,skinFinish,glassInkPoint,fitGlassInk,faceHome,microphonePose,outputPose,nearestFace,viewTwistDelta,advanceCapTwist,nearestFaceDetent,multiply,axis});");
 const r=100,steps=180,dx=Math.PI*r/1.75/steps;
 for(const [axisX,axisY] of [[1,0],[0,1],[.6,.8]]) {
     let q=orb.identity(), prev=null;
@@ -189,3 +189,21 @@ assert.match(deck,/orbGrabStart=orbGrab \? takeMenu.orbRotation : null/);
 assert.match(deck,/cassetteDropTarget \?\? null/);
 assert.match(body,/settledFace===faceName/);
 console.log("PX-7 closed glass stays mounted, exact roll detents preserve upside down and upright controls");
+
+// The hit-test reverses the actual rendered perspective, including the
+// cartridge offset/scale and the top layer depth, rather than using the
+// older flat dome projection or the diameter of a lower disc.
+for(const q of [orb.identity(),orb.axis(1,0,0,.38),orb.axis(0,1,0,-.45),orb.axis(.7,.2,1,.65)]) {
+    for(const depth of [.18,.23,.265]) {
+        const pose=orb.shelfCamera(q,1,100,depth);
+        for(const [x,y] of [[0,0],[1,24],[15,36],[-20,-20],[49,0],[-49,0]]) {
+            const projected=orb.viewPoint(q,x,y,100*depth,100);
+            const at=orb.shelfLocalPoint(pose,projected.x,projected.y);
+            assert.ok(at && Math.abs(at.x-x)<1e-7 && Math.abs(at.y-y)<1e-7);
+        }
+    }
+}
+assert.equal(orb.shelfLocalPoint(orb.shelfCamera(orb.reverseHome(),1,100,.265),0,0),null);
+assert.match(body,/function topMediaHit\(point\)[\s\S]*?shelfLocalPoint\(front,sx,sy\)[\s\S]*?cartridge.offset\*cartridgeScale[\s\S]*?layer.item!==disc[\s\S]*?layer.top/);
+assert.match(deck,/function discHit\(point\)[\s\S]*?recorderMediaGlobe.item\?\.topMediaHit\(point\)/);
+console.log("PX-7 projected media: inverse round and cartridge hit plane agrees with the visible face");

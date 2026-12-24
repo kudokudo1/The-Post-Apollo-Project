@@ -138,3 +138,5 @@ MediaDiscCoverPrint 1.0 MediaDiscCoverPrint.qml
 singleton ApolloSongCordMotionClock 1.0 ApolloSongCordMotionClock.qml
 
 Fluoroscope 1.0 Fluoroscope.qml
+
+singleton ApolloSongInlineAdapterCustody 1.0 ApolloSongInlineAdapterCustody.qml

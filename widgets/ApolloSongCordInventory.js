@@ -53,6 +53,8 @@ function collect(factory, screens) {
         if (factory && !stock) continue;
         const output = outputKey(cord.sourceScreen);
         if (!output || !(output in outputs)) throw Error("Cord has no verified display: " + cord.cordId);
+        if (!factory && cord.layoutAdapterRepresentable?.() === false)
+            throw Error("Return the inline switch adapter to its original cord before saving this layout: " + cord.cordId);
         const record = cord.layoutRecord(factory, output);
         if (!record) throw Error("Open the owning panel or finish the drag: " + cord.cordId);
         if (ids.has(record.id)) throw Error("Duplicate cord identity: " + record.id);

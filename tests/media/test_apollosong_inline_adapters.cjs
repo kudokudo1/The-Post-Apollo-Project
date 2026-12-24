@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const ctx=vm.createContext({});
+vm.runInContext(fs.readFileSync('components/ApolloSongInlineAdapterModel.js','utf8'),ctx);
+let state=ctx.initial();const initial=state;
+assert.equal(ctx.register(state,'bad','usb'),initial);
+for (const [id,kind] of [['a','analog-mode'],['b','analog-mode'],['h','hdmi-direction']]) state=ctx.register(state,id,kind);
+const IDs=()=>[...Object.values(state.sockets).map(s=>s.part?.id).filter(Boolean),...(state.held?[state.held.part.id]:[])].sort();
+const expected=IDs();
+const pose={output:'HEADLESS-1',x:20,y:40};
+state=ctx.setMode(state,'a','mono');
+state=ctx.lift(state,'a','mono',pose);assert(!ctx.at(state,'a'));assert.equal(state.held.mode,'mono');assert.deepEqual(IDs(),expected);
+assert.equal(ctx.lift(state,'b','stereo',pose),state);assert.equal(ctx.seat(state,'h','out'),state);
+state=ctx.move(state,{...pose,x:60});assert.equal(state.held.pose.x,60);
+assert.equal(ctx.register(state,'a','analog-mode'),state,'recreating owner cannot synthesize duplicate');
+state=ctx.seat(state,'b','stereo');assert.equal(ctx.at(state,'b').id,'a:inline-adapter');assert.equal(ctx.at(state,'b').mode,'mono');assert.equal(ctx.at(state,'a').id,'b:inline-adapter');assert.equal(ctx.at(state,'a').mode,'stereo');assert(!state.held);assert.deepEqual(IDs(),expected);
+state=ctx.lift(state,'h','out',pose);assert.equal(ctx.seat(state,'a','mono'),state);state=ctx.seat(state,'h');assert.equal(ctx.at(state,'h').mode,'out');assert.deepEqual(IDs(),expected);
+console.log('PASS exact typed adapter receipts, one held part, compatible swap, mode transfer, no duplication');

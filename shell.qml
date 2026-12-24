@@ -2059,6 +2059,9 @@ PanelWindow {
         }
     }
 
+    ApolloSongLooseModeAdapter {
+        workOnOutput: output => apolloSongGear.workOn(output)
+    }
     ApolloSongGearWorkspace {
         id: apolloSongGear
         deck: sharedMediaDock.systemMonitorDeck

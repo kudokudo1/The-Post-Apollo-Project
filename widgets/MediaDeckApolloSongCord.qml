@@ -48,7 +48,9 @@ PanelWindow {
     property real minimumScale: .6
     property bool inlineSwitchEnabled: false
     property string channelMode: "stereo"
-    property string inlineMode: channelMode
+    readonly property string effectiveChannelMode: inlineAdapterKind && adapterRegistered
+        ? inlineAdapterReceipt?.mode ?? (inlineAdapterReceipt ? channelMode : "stereo") : channelMode
+    property string inlineMode: effectiveChannelMode
     property string inlineLeadingMode: "stereo"
     property string inlineTrailingMode: "mono"
     property string inlineLeadingLabel: "ST"
@@ -58,6 +60,45 @@ PanelWindow {
     property bool inlineSwitchChooseByPosition: false
     property bool inlineSwitchInteractive: true
     property var inlineSwitchAction: mode=>lead.channelMode=mode
+    // A typed inline berth is a physical capability, never connector or
+    // stream authority. The one shared receipt can move between these berths.
+    property string inlineAdapterKind: layoutHasInlineMode ? "analog-mode" : ""
+    property bool adapterRegistered: false
+    readonly property var inlineAdapterReceipt: adapterRegistered ? ApolloSongInlineAdapterCustody.installed(lead) : null
+    readonly property bool inlineAdapterInstalled: !inlineAdapterKind || !adapterRegistered || !!inlineAdapterReceipt
+    readonly property bool canReturnInlineAdapter: adapterRegistered && inlineSwitchInteractive
+        && !captured && !layoutRosterFrozen && !portPolicy?.busy() && !(a.hasClaim && b.hasClaim)
+    readonly property bool canChangeInlineAdapter: canReturnInlineAdapter && inlineSwitchEnabled && modeSwitch.visible
+    readonly property rect inlineAdapterBerth: modeSwitch.visible ? Qt.rect(modeSwitch.box.x,modeSwitch.box.y,
+        modeSwitch.box.width,modeSwitch.box.height) : Qt.rect(0,0,0,0)
+    property var resetInlineAdapterMode: () => lead.channelMode="stereo"
+    property var applyInlineAdapterMode: mode => lead.inlineSwitchAction(mode)
+    function requestInlineMode(mode) {
+        if (!inlineAdapterInstalled || !inlineSwitchInteractive || captured || layoutRosterFrozen || portPolicy?.busy()
+                || (mode!==inlineLeadingMode && mode!==inlineTrailingMode)) return;
+        inlineSwitchAction(mode);
+        if (adapterRegistered) ApolloSongInlineAdapterCustody.setMode(lead,mode);
+    }
+    function restoreLayoutInlineMode(mode) {
+        // Only the existing visual-layout transaction calls this for its
+        // analog owner. Do not convert it into interactive route authority.
+        if (!layoutHasInlineMode || !layoutAdapterRepresentable()
+                || (mode!=="stereo" && mode!=="mono")) return false;
+        channelMode=mode;
+        if (adapterRegistered) ApolloSongInlineAdapterCustody.setMode(lead,mode);
+        return true;
+    }
+    function requestInlineAdapter() {
+        const custody=ApolloSongInlineAdapterCustody;
+        if (custody.held) { custody.seat(lead); return; }
+        if (!modeSwitch.mount || !sourceScreen?.name) return;
+        const x=Math.max(22,Math.min(outputWidth-22,modeSwitch.mount.x));
+        const y=Math.max(12,Math.min(outputHeight-12,modeSwitch.mount.y+(modeSwitch.mount.y+45<outputHeight?40:-40)));
+        custody.lift(lead,{output:sourceScreen.name,x,y});
+    }
+    function layoutAdapterRepresentable() {
+        return !adapterRegistered || inlineAdapterReceipt?.id===cordId+":inline-adapter";
+    }
     property string initialSocket: ""
     property string secondInitialSocket: ""
     property bool firstOutputPicker: false
@@ -173,12 +214,14 @@ PanelWindow {
     }
     Component.onCompleted: {
         reserveInitialSocket();
+        if (inlineAdapterKind) adapterRegistered=ApolloSongInlineAdapterCustody.registerCord(lead);
         if (!desktopParked) LayoutInventory.register(lead);
     }
     onPortPolicyChanged: Qt.callLater(reserveInitialSocket)
     onPolicyRowsChanged: Qt.callLater(reserveInitialSocket)
     Component.onDestruction: {
         ApolloSongCordMotionClock.forget(lead);
+        ApolloSongInlineAdapterCustody.unregisterCord(lead);
         LayoutInventory.unregister(lead);
         portPolicy?.release(firstId);
         portPolicy?.release(secondId);
@@ -192,7 +235,7 @@ PanelWindow {
     property bool layoutHasInlineMode: false
     property var layoutOccupant: row => row.occupant ?? ""
     function layoutRecord(factory, output) {
-        if (!layoutCatalogued || !output || (!factory && captured)) return null;
+        if (!layoutCatalogued || !output || (!factory && (captured || !layoutAdapterRepresentable()))) return null;
         const modeCapable = layoutConnector === "analog" && layoutHasInlineMode;
         const isSpawned = /^apollosong-gear-[1-9][0-9]{0,8}$/.test(cordId);
         const unplaced = plug => !isSpawned ? {head:plug.headId, unplaced:true} : null;
@@ -210,7 +253,7 @@ PanelWindow {
         if (!aRow || !bRow) return null;
         return {id:cordId, origin:isSpawned ? "spawned" : "stock",
             kind:modeCapable ? "analog-mode" : layoutConnector,
-            mode:modeCapable ? (factory ? "stereo" : channelMode) : null, output, ends:[aRow,bRow]};
+            mode:modeCapable ? (factory ? "stereo" : effectiveChannelMode) : null, output, ends:[aRow,bRow]};
     }
     function layoutSockets(output) {
         if (!output) return [];
@@ -237,7 +280,7 @@ PanelWindow {
     }
     function layoutMotionActive() { return a.layoutMoving || b.layoutMoving; }
     function makeVisualRestore(mode, ends) {
-        if (!layoutCanRestore || captured || layoutMotionActive() || !sourceScreen) return null;
+        if (!layoutCanRestore || captured || layoutMotionActive() || !sourceScreen || !layoutAdapterRepresentable()) return null;
         if (layoutHasInlineMode ? mode !== "stereo" && mode !== "mono" : mode !== null) return null;
         const plugs = [a,b];
         const changes = [];
@@ -255,7 +298,7 @@ PanelWindow {
             }
             changes.push({plug,end,before:plug.layoutCheckpoint()});
         }
-        const beforeMode = channelMode;
+        const beforeMode = effectiveChannelMode;
         const claimState = layoutClaimsSnapshot?.();
         return {
             commit: () => {
@@ -263,13 +306,13 @@ PanelWindow {
                 for (const change of changes) {
                     if (!change.plug.installVisualLayout(change.end)) return false;
                 }
-                if (lead.layoutHasInlineMode) lead.channelMode = mode;
+                if (lead.layoutHasInlineMode && !lead.restoreLayoutInlineMode(mode)) return false;
                 return true;
             },
             rollback: () => {
                 if (claimState) lead.layoutRestoreClaims?.(claimState);
                 for (const change of changes) change.plug.restoreVisualCheckpoint(change.before);
-                lead.channelMode = beforeMode;
+                if (lead.layoutHasInlineMode) lead.restoreLayoutInlineMode(beforeMode);
             }
         };
     }
@@ -611,7 +654,13 @@ PanelWindow {
         switchLabel: lead.inlineSwitchLabel
         lockedReason: lead.inlineSwitchLockedReason
         chooseByPosition: lead.inlineSwitchChooseByPosition
-        onSwitchRequested: mode => lead.inlineSwitchAction(mode)
+        adapterManaged: lead.adapterRegistered
+        adapterInstalled: lead.inlineAdapterInstalled
+        adapterHolding: !!ApolloSongInlineAdapterCustody.held
+        adapterChangeAllowed: adapterHolding ? ApolloSongInlineAdapterCustody.canSeat(lead)
+            : ApolloSongInlineAdapterCustody.canLift(lead)
+        onAdapterRequested: lead.requestInlineAdapter()
+        onSwitchRequested: mode => lead.requestInlineMode(mode)
     }
     Plug { id: a; objectName: lead.firstName
         socketKey: lead.initialSocket; isFirst: true; looseHome: lead.initialA }

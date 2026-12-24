@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import "../components"
 import "../services/files"
 import "../components/MediaCassettePhysical.js" as Cassette
+import "../components/MediaFormatArtwork.js" as MediaFormats
 import "ShelfMediaSlotPolicy.js" as TopSlot
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
@@ -269,12 +270,12 @@ PanelWindow {
     function setOutShelfCd(row) {
         const port=topPort;
         if (!menuOpen || filesView || topMediaPacket || pendingTape || pendingCd || pendingCassetteIssue || pendingFileOutlet || !port.visible
-                || !shelfMediaDeck || row!==shelfBody.selectedEntry || !/\.mp3$/i.test(row?.name||"")
-                || shelfFiles.scanLoading || shelfFiles.browseRowsDirectory!==shelfFiles.currentDir
+                || !shelfMediaDeck || row!==shelfBody.selectedEntry || !MediaFormats.supportedLocalMediaFormat(row) || !MediaFormats.audioSeatAllowed(row?.name)
+                || shelfFiles.scanLoading || shelfFiles.scanError || shelfFiles.browseRowsDirectory!==shelfFiles.currentDir
                 || !Array.isArray(row.identity) || row.identity.length!==2 || !row.modifiedExact) return false;
         const ticket=Object.freeze({row,folder:shelfFiles.currentDir,output:screen});
         pendingCd=ticket;
-        topMediaFeedback="VERIFYING SELECTED MP3";
+        topMediaFeedback="VERIFYING SELECTED "+MediaFormats.formatFor(row.name).toUpperCase();
         shelfTopVerify.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_media_source.py"),
             "cd",row.path,ticket.folder,String(row.identity[0]),String(row.identity[1]),String(row.sizeBytes),row.modifiedExact]);
         return true;
@@ -336,10 +337,11 @@ PanelWindow {
             root.pendingCd=null;root.pendingTape=null;
             if (request) {
                 const here=root.topPort;
-                if (proof?.path!==request.row.path || !root.menuOpen || root.filesView || !here.visible || root.topMediaPacket
+                if (proof?.path!==request.row.path || proof.format!==MediaFormats.formatFor(request.row.name) || !root.menuOpen || root.filesView || !here.visible || root.topMediaPacket
                         || request.output!==root.screen || request.folder!==shelfFiles.currentDir
+                        || shelfFiles.scanLoading || shelfFiles.scanError || shelfFiles.browseRowsDirectory!==request.folder
                         || shelfBody.selectedEntry!==request.row) {
-                    root.topMediaFeedback="SELECTION CHANGED OR MP3 UNAVAILABLE";
+                    root.topMediaFeedback="SELECTION CHANGED OR AUDIO UNAVAILABLE";
                     return;
                 }
                 const placed=root.shelfMediaDeck?.setOutShelfCd(proof,here);

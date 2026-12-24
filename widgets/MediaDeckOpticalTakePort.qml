@@ -34,7 +34,7 @@ Scope {
             return true;
         }
         const file = disc?.shelfSource;
-        const args = action === "seat" ? (file ? {action:"seat-shelf-mp3", path:file.path,
+        const args = action === "seat" ? (file ? {action:"seat-shelf-audio", path:file.path,
             folder:file.folder, identity:file.identity} : {action, uri:disc?.ref, identity:disc?.identity})
             : {action, ticket};
         if (action === "seat" ? !!media || !(args.uri || args.path) || !args.identity : !ticket) return false;

@@ -90,22 +90,24 @@ class OwnedLocalController(MediaController):
     def exchange_optical_take(self, args):
         lease = self.optical_take
         action = args.get("action")
-        if not lease or action not in ("seat", "seat-shelf-mp3", "status", "play", "pause", "stop", "rewind5", "forward5", "eject"):
+        if not lease or action not in ("seat", "seat-shelf-mp3", "seat-shelf-audio", "status", "play", "pause", "stop", "rewind5", "forward5", "eject"):
             raise MediaBackendError("OPTICAL_TAKE_UNAVAILABLE", "Prepare a fresh Optical Line Out for PX-7 discs")
         expected = ({"action", "uri", "identity"} if action == "seat" else
-                    {"action", "path", "folder", "identity"} if action == "seat-shelf-mp3" else {"action", "ticket"})
+                    {"action", "path", "folder", "identity"} if action in ("seat-shelf-mp3", "seat-shelf-audio") else {"action", "ticket"})
         if set(args) != expected:
             raise MediaBackendError("INVALID_REQUEST", "Exact recorder disc arguments required")
         try:
             self.tick_optical_take()
-            if action in ("seat", "seat-shelf-mp3"):
+            if action in ("seat", "seat-shelf-mp3", "seat-shelf-audio"):
                 if self.loaded or self.owned_active or not all(isinstance(args[k],str) and 0 < len(args[k]) <= 4096
                                                             for k in expected - {"action"}):
                     raise ValueError("OPTICAL ALREADY HAS A DISC OR THE TAKE IS UNKNOWN")
                 if action == "seat":
                     lease.seat(args["uri"], args["identity"])
-                else:
+                elif action == "seat-shelf-mp3":
                     lease.seat_shelf_mp3(args["path"], args["folder"], args["identity"])
+                else:
+                    lease.seat_shelf_audio(args["path"], args["folder"], args["identity"])
             else:
                 if not lease.ticket or args["ticket"] != list(lease.ticket):
                     raise ValueError("OPTICAL TAKE SEAT IS NO LONGER CURRENT")

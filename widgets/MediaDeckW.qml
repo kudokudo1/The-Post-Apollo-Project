@@ -3337,7 +3337,7 @@ PanelWindow {
         const media = opticalTakePort.media;
         const ticket = opticalTakePort.ticket;
         if (media && ticket?.[1] === (media.shelfSource?.uri ?? media.ref) && ticket?.[2] === media.identity)
-            return (media.shelfSource ? "CD" : "MINI CD") + " / " + opticalUsbState(opticalTakePort.state);
+            return (media.shelfSource && media.shelfSource.format !== "wav" ? "CD" : "MINI CD") + " / " + opticalUsbState(opticalTakePort.state);
         const seat = opticalTransport.seat;
         if (seat && opticalMpd.opticalLoadedMatches(seat))
             return "LIBRARY DISC / " + opticalUsbState(opticalTransport.activeSeat ? opticalMpd.playbackState : "stop");
@@ -5034,6 +5034,7 @@ PanelWindow {
     function shelfFileRefValid(disc) {
         return disc?.ref?.id===disc?.shelfSource?.name
             && disc.shelfSource.path===disc.shelfSource.folder+"/"+disc.shelfSource.name
+            && disc.shelfSource.format===MediaFormats.formatFor(disc.shelfSource.name)
             && ownedMpd.isOpticalTrack(disc.ref);
     }
     function ownsShelfLooseDisc(disc) {
@@ -5041,8 +5042,9 @@ PanelWindow {
             || ejectedOpticalDisc.disc===disc && ejectedOpticalDisc.parkedOutput===screen;
     }
     function setOutShelfCd(file, port) {
-        const d=physicalDiscFullDiameter;
-        if (!file || !/\.mp3$/i.test(file.name) || !/^[0-9]+(?::[0-9]+){4}$/.test(file.identity)
+        const format=MediaFormats.formatFor(file?.name);
+        const d=physicalDiscFullDiameter*(format==="wav" ? 2/3 : 1);
+        if (!file || !MediaFormats.audioSeatAllowed(file.name) || file.format!==format || !/^[0-9]+(?::[0-9]+){4}$/.test(file.identity)
                 || !port?.visible || port.screen!==screen || shelfTopPacket || opticalTransport.seat?.shelfSource?.identity===file.identity
                 || opticalTakePort.media?.shelfSource?.identity===file.identity
                 || ejectedTakeDisc.outOfStack.some(disc=>disc.shelfSource?.identity===file.identity)
@@ -5050,7 +5052,7 @@ PanelWindow {
         const exact=Object.freeze({kind:"library",name:file.name,title:file.name,caption:file.name,
             ref:Object.freeze({source:"local-mpd",kind:"track",id:file.name}),folder:file.folder,
             shelfSource:Object.freeze(file),identity:file.identity,
-            artwork:Qt.resolvedUrl("../assets/media/mp3-apollo-disc.svg"),diameter:d,coverPng:file.coverPng||""});
+            artwork:Qt.resolvedUrl("../assets/media/"+MediaFormats.artworkName(format)+".svg"),diameter:d,coverPng:file.coverPng||""});
         return ejectedTakeDisc.issueShelfMedia(exact,port,ShelfTop.ejectPosition(port,d,d));
     }
     function setOutShelfFile(file, port) {
@@ -5113,11 +5115,12 @@ PanelWindow {
             if (!exact) return;
             let result=null;
             try {if (code===0) result=JSON.parse(shelfCdChecked.text);} catch (_) {}
-            if (result?.identity !== exact.disc.shelfSource.identity || exact.source.disc!==exact.disc
+            if (result?.identity !== exact.disc.shelfSource.identity || result.format!==exact.disc.shelfSource.format
+                    || exact.source.disc!==exact.disc
                     || deck.opticalTransferOrigin!==exact.source
                     || !deck.requestOpticalAudioDrop(exact.disc,exact.source,true)) {
                 deck.finishOpticalDiscDrop(exact.disc,false);
-                opticalTransport.notice="DISC RETURNED / SHELF MP3 CHANGED OR OPTICAL BUSY";
+                opticalTransport.notice="DISC RETURNED / SHELF AUDIO CHANGED OR OPTICAL BUSY";
             }
         }
     }
@@ -15452,7 +15455,7 @@ PanelWindow {
                     x: 8; y: 30
                     width: Math.max(0,parent.width-16)
                     height: Math.max(0,parent.height-40)
-                    discKind: deck.opticalBlankDisc ? deck.opticalBlankDisc.kind : opticalTakePort.media ? (opticalTakePort.media.shelfSource ? "cd" : "mini-cd") : tinyVideo.selected ? "dvd" : opticalTransport.seat
+                    discKind: deck.opticalBlankDisc ? deck.opticalBlankDisc.kind : opticalTakePort.media ? (opticalTakePort.media.shelfSource ? MediaFormats.spindleKind(opticalTakePort.media.shelfSource.format) : "mini-cd") : tinyVideo.selected ? "dvd" : opticalTransport.seat
                         ? MediaFormats.spindleKind(MediaFormats.formatFor(opticalTransport.seat.ref.id))
                         : deck.opticalDiscKind
                     portableDiameter: deck.opticalBlankDisc?.diameter ?? opticalTakePort.media?.diameter ?? 0

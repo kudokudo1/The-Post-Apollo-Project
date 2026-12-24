@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),p=require('node:path');
 const read=f=>fs.readFileSync(p.join(__dirname,'../..',f),'utf8');
-const encoded=vm.runInNewContext(read('components/Px7EncodedDisc.js').replace(/^\.pragma library/m,'')+'\n({profiles,blank,isFilled,fill,profileForKind})');
+const encoded=vm.runInNewContext(read('components/Px7EncodedDisc.js').replace(/^\.pragma library/m,'')+'\n({profiles,blank,isFilled,fill,profileForKind,diameterFor})');
 const stack=vm.runInNewContext(read('components/Px7DiscStack.js').replace(/^\.pragma library/m,'')+'\n({append,replaceTopExact,top,lowerMouthDiscKind})');
 const deck=read('widgets/MediaDeckW.qml');
 const methods=deck.slice(deck.indexOf('    function finishPx7EncodedRecording('),deck.indexOf('    readonly property bool px7TopEmpty:'));
@@ -8,7 +8,7 @@ const ctx=vm.createContext({Px7EncodedDisc:encoded,Px7DiscStack:stack,Qt:{resolv
 vm.runInContext(methods,ctx);
 const receipts=[];
 for(const p of encoded.profiles){
-    const disc=Object.freeze({kind:p.blank,identity:p.stockId,ref:'',number:0,diameter:120,artwork:'blank'});
+    const disc=Object.freeze({kind:p.blank,identity:p.stockId,ref:'',number:0,diameter:encoded.diameterFor(p,120),artwork:'blank'});
     const claim=encoded.blank(disc), proof={kind:p.filled,codec:p.codec,format:p.format,path:'/private/test'+p.extension,uri:'file:///private/test'+p.extension,identity:'1:2:3:4:5',seconds:1};
     ctx.px7EncodedRecordClaim=claim;ctx.px7EncodedProfile=p;ctx.px7TopSeat=disc;ctx.px7SeatedDiscs=Object.freeze([disc]);
     assert.ok(ctx.px7EncodedReceiptAllowed(disc));assert.equal(ctx.finishPx7EncodedRecording({...claim},proof),false);
@@ -29,7 +29,7 @@ for(const p of encoded.profiles){
     assert.deepEqual(Array.from(commands[0].slice(-2)),['--format',p.mode]);
     assert.equal(scope.stopEncodedCapture(claim),true);assert.deepEqual(writes,['stop\n']);
 }
-assert.notEqual(receipts[0].identity,receipts[1].identity);assert.equal(Object.keys(ctx.px7EncodedRecordedDiscs).length,2);
+assert.notEqual(receipts[0].identity,receipts[1].identity);assert.equal(Object.keys(ctx.px7EncodedRecordedDiscs).length,4);
 const transport=read('widgets/MediaDeckRecorderTransport.qml');assert.match(transport,/encodedDiscMode \? recordPort.startEncodedCapture\(encodedRecordClaim\)/);assert.match(transport,/proof.format!==exact.format/);
 const shelf=read('widgets/ShelfW.qml');const shelfMethods=shelf.slice(shelf.indexOf('    function offerTopVoice('),shelf.indexOf('    Process {\n        id:shelfTopVerify'));
 const output={};for(const filled of receipts){
@@ -38,7 +38,7 @@ const output={};for(const filled of receipts){
     assert.equal(s.offerTopVoice(source,filled,{},false),true);assert.equal(s.offerTopVoice(source,filled,{},true),false);
     source.retireExact=x=>{if(source.disc!==x)return false;source.disc=null;return true};
     assert.equal(s.offerTopVoice(source,filled,{},false),true);assert.equal(s.offerTopVoice(source,filled,{},true),true);
-    assert.equal(s.topMediaPacket.media,filled);assert.equal(source.disc,null);assert.match(s.topMediaFeedback,/FLAC DISC|MP3 DISC/);
+    assert.equal(s.topMediaPacket.media,filled);assert.equal(source.disc,null);assert.match(s.topMediaFeedback,/FLAC DISC|MP3 DISC|DATA CD-R|MINI CD-R/);
     assert.equal(s.ejectShelfMedia({...s.topMediaPacket}),false);assert.equal(s.ejectShelfMedia(s.topMediaPacket),true);
 }
 console.log('PX7_FLAC_MP3_PHYSICAL_PASS exact independent blank fill, stop, refusal, lower eject and Shelf custody');

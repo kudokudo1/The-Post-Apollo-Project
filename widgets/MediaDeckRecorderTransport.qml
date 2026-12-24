@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "../components"
 import "../components/Px7DiscStack.js" as Px7DiscStack
+import "../components/Px7EncodedDisc.js" as Px7EncodedDisc
 
 Item {
     id: recorder
@@ -158,7 +159,7 @@ Item {
     property var oggPlaybackReceipt: null
     readonly property var typedRecordClaim: encodedDiscMode ? encodedRecordClaim : oggDiscMode ? oggRecordClaim : voiceRecordClaim
     readonly property var typedPlaybackReceipt: encodedDiscMode ? encodedPlaybackReceipt : oggDiscMode ? oggPlaybackReceipt : voicePlaybackReceipt
-    readonly property string typedDiscLabel: encodedDiscMode ? (encodedRecordClaim?.codec ?? encodedPlaybackReceipt?.codec ?? "DISC").toUpperCase()
+    readonly property string typedDiscLabel: encodedDiscMode ? (Px7EncodedDisc.profileForKind(physicalTop?.kind)?.label ?? "DISC")
         : oggDiscMode ? "OGG / VORBIS" : "VOICE-O-GRAPH / OPUS"
     readonly property bool typedCanRecord: encodedDiscMode ? recordPort?.canEncodedRecord===true
         : oggDiscMode ? recordPort?.canOggRecord===true : recordPort?.canVoiceOGraphRecord===true
@@ -187,7 +188,7 @@ Item {
         voiceStatus="";
         voiceLeaseOwner=exact;
         voicePlayLease.exec(["/usr/bin/python3","-B", Quickshell.shellPath("scripts/audio/hifi_voice_replay_lease.py"),
-            recordPort.takesDirectory,exact.path,exact.fileIdentity].concat(encodedDiscMode ? [exact.codec] : oggDiscMode ? ["vorbis"] : []));
+            recordPort.takesDirectory,exact.path,exact.fileIdentity].concat(encodedDiscMode ? [exact.mode ?? exact.codec] : oggDiscMode ? ["vorbis"] : []));
         return true;
     }
     Process {

@@ -7,12 +7,16 @@ from pathlib import Path
 
 # Distinct basename from the legacy WAV take inventory: a backed CD-R
 # may not simultaneously be advertised as a fresh ordinary loose take.
-CD_WAV_SUFFIX = "cdr.wav"
-CD_WAV_NAME = re.compile(r"Hi-Fi Take [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{6} [0-9a-f]{8}[.]cdr[.]wav")
+CD_WAV_MODES = {
+    "data-cdr-wav": ("data-cdr.wav", "px7-data-cdr-recorded"),
+    "mini-cdr-wav": ("mini-cdr.wav", "px7-mini-cdr-recorded"),
+}
+CD_WAV_NAME = re.compile(r"Hi-Fi Take [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{6} [0-9a-f]{8}[.](?:data|mini)-cdr[.]wav")
 
 
-def valid_name(path):
-    return CD_WAV_NAME.fullmatch(Path(path).name) is not None
+def valid_name(path, mode):
+    name = Path(path).name
+    return mode in CD_WAV_MODES and name.endswith("." + CD_WAV_MODES[mode][0]) and CD_WAV_NAME.fullmatch(name) is not None
 
 
 def verify_pcm(file, frames=None):

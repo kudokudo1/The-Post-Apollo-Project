@@ -5673,7 +5673,7 @@ PanelWindow {
         && px7EncodedSeatedBlank && !px7EncodedRecordedDiscs[px7EncodedSeatedBlank.id]
         && !px7SpecialMediaConflict && !px7TopLanding && !px7TopHover
         && !px7TopMenu?.closeStackPending && !px7TopMenu?.tapeRackTurning
-        && Math.abs(px7TopSeat.diameter-(rightSidePanel.item?.recorderDiscWellDiameter ?? 0))<.6
+        && Math.abs(px7TopSeat.diameter-Px7EncodedDisc.diameterFor(px7EncodedProfile,rightSidePanel.item?.recorderDiscWellDiameter ?? 0))<.6
         ? px7EncodedSeatedBlank : null
     property var px7EncodedPendingFill: null
     function finishPx7EncodedRecording(blank,proof) {
@@ -5752,8 +5752,8 @@ PanelWindow {
         if (receipt.kind === "px7-ogg-vorbis") return receipt===px7OggRecordedDisc && Px7Ogg.isFilled(receipt);
         if (receipt.kind === "px7-ogg-example" && px7OggRecordedDisc) return false;
         const encoded=Px7EncodedDisc.profileForKind(receipt.kind);
-        if (encoded && (receipt.kind===encoded.filled || !px7EncodedReceiptAllowed(receipt)))
-            return px7EncodedReceiptAllowed(receipt) && Math.abs(receipt.diameter-menu.fullDiameter)<.6;
+        if (encoded && (encoded.diameterRatio || receipt.kind===encoded.filled || !px7EncodedReceiptAllowed(receipt)))
+            return px7EncodedReceiptAllowed(receipt) && Math.abs(receipt.diameter-Px7EncodedDisc.diameterFor(encoded,menu.fullDiameter))<.6;
         const example = Px7DiscStack.exampleFor(receipt.kind);
         if (example) return Px7DiscStack.fitsExample(receipt,menu.fullDiameter,menu.exampleArt(example));
         if (receipt.kind === "voice-o-graph" && px7VoiceRecordedDisc) return false;
@@ -5819,8 +5819,8 @@ PanelWindow {
         if (disc.kind==="px7-ogg-vorbis") return disc===px7OggRecordedDisc && Px7Ogg.isFilled(disc);
         if (disc.kind==="px7-ogg-example" && px7OggRecordedDisc) return false;
         const encoded=Px7EncodedDisc.profileForKind(disc.kind);
-        if (encoded && (disc.kind===encoded.filled || !px7EncodedReceiptAllowed(disc)))
-            return px7EncodedReceiptAllowed(disc) && Math.abs(d-full)<.6;
+        if (encoded && (encoded.diameterRatio || disc.kind===encoded.filled || !px7EncodedReceiptAllowed(disc)))
+            return px7EncodedReceiptAllowed(disc) && Math.abs(d-Px7EncodedDisc.diameterFor(encoded,full))<.6;
         const example=Px7DiscStack.exampleFor(disc.kind);
         if (example) return Px7DiscStack.fitsExample(disc,full,Qt.resolvedUrl("../assets/media/"+example.art));
         return ["mini-cdr","data-cdr"].includes(disc.kind)

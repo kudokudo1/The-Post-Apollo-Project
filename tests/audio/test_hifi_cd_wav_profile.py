@@ -27,7 +27,10 @@ assert not verify_pcm(io.BytesIO(sample(channels=1)))
 assert not verify_pcm(io.BytesIO(sample(rate=44100)))
 assert not verify_pcm(io.BytesIO(sample(width=1)))
 assert not verify_pcm(io.BytesIO(sample(count=0)))
-assert valid_name('Hi-Fi Take 2026-12-24 120000 1234abcd.cdr.wav')
-assert not valid_name('Hi-Fi Take 2026-12-24 120000 1234abcd.wav')
-assert not valid_name('arbitrary.cdr.wav')
+for media in ('data', 'mini'):
+    mode = media + '-cdr-wav'
+    assert valid_name('Hi-Fi Take 2026-12-24 120000 1234abcd.'+media+'-cdr.wav', mode)
+    assert not valid_name('Hi-Fi Take 2026-12-24 120000 1234abcd.wav', mode)
+    assert not valid_name('arbitrary.'+media+'-cdr.wav', mode)
+assert not valid_name('Hi-Fi Take 2026-12-24 120000 1234abcd.mini-cdr.wav', 'data-cdr-wav')
 print('PX7_CD_WAV_PROFILE_PASS exact fixed PCM, length and dedicated filename')

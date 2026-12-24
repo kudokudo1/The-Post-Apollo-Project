@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'), fs=require('node:fs'),vm=require('no
 const read=f=>fs.readFileSync(p.join(__dirname,'../..',f),'utf8');
 const deck=read('widgets/MediaDeckW.qml');
 const stack=vm.runInNewContext(read('components/Px7DiscStack.js').replace(/^\.pragma library/m,'')+'\n({append,exampleFor,fitsExample,wavForTop})');
-const encoded=vm.runInNewContext(read("components/Px7EncodedDisc.js").replace(/^\.pragma library/m,"")+"\n({profileForKind,blank,isFilled})");
+const encoded=vm.runInNewContext(read("components/Px7EncodedDisc.js").replace(/^\.pragma library/m,"")+"\n({profileForKind,blank,isFilled,diameterFor})");
 const geometry=vm.runInNewContext(read('widgets/MediaDeckOpticalDropGeometry.js')+'\n({carriedCenter})');
 const methods=deck.slice(deck.indexOf('    function px7LowerDiscFits('),deck.indexOf('    readonly property var px7LowerEjectReceipt:')) + deck.slice(deck.indexOf('    function lowerDiscCandidate('),deck.indexOf('    function sharedPortableDiscDrop('));
 const wav=Object.freeze({kind:'take',ref:'file:///private/silent.wav',identity:'1:2:3:4:5',artwork:'wav',diameter:80});

@@ -22,6 +22,7 @@ import time
 from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 import wave
+from hifi_cd_wav_profile import CD_WAV_MODES, verify_pcm
 
 from audio_io_owner import resolve_output, record_link
 from patch_channel_mode import apply_mode
@@ -457,11 +458,13 @@ def main():
     mode.add_argument("--flac-capability", action="store_true")
     mode.add_argument("--mp3-capability", action="store_true")
     mode.add_argument("--aac-capability", action="store_true")
+    for cd_mode in CD_WAV_MODES:
+        mode.add_argument("--" + cd_mode + "-capability", action="store_true")
     mode.add_argument("--meter-take")
     mode.add_argument("--trash-take")
     parser.add_argument("--take-identity")
     parser.add_argument("--directory", type=Path, required=True)
-    parser.add_argument("--format", choices=("wav", "opus", "atrac1", "vorbis", "flac", "mp3", "aac"), action="append", default=[])
+    parser.add_argument("--format", choices=("wav", "opus", "atrac1", "vorbis", "flac", "mp3", "aac", *CD_WAV_MODES), action="append", default=[])
     parser.add_argument("--channel-mode", choices=("stereo", "mono"), default="stereo")
     args = parser.parse_args()
     if args.channel_mode != "stereo" and not args.record_patch:
@@ -483,6 +486,11 @@ def main():
         if getattr(args, codec + "_capability"):
             emit(state=codec + "-capability", available=compressed_available(codec))
             return 0
+    for cd_mode in CD_WAV_MODES:
+        if getattr(args, cd_mode.replace("-", "_") + "_capability"):
+            emit(state=cd_mode + "-capability", available=True)
+            return 0
+    cd_wav = args.format in CD_WAV_MODES
     typed = args.format != "wav"
     opus = args.format == "opus"
     vorbis = args.format == "vorbis"
@@ -491,7 +499,7 @@ def main():
     if typed and (args.mic_memo or args.list_takes or args.meter_take is not None
                   or args.trash_take is not None):
         parser.error(f"{label} is only available for an explicit new recording.")
-    if typed and not (opus_available() if opus else vorbis_available() if vorbis else compressed_available(args.format) if compressed else atrac_available()):
+    if typed and not cd_wav and not (opus_available() if opus else vorbis_available() if vorbis else compressed_available(args.format) if compressed else atrac_available()):
         emit(state="error", reason=f"{label} ENCODER NOT AVAILABLE")
         return 1
     if args.meter_take is not None:
@@ -671,10 +679,16 @@ def main():
                 raise ValueError(f"{label} SOURCE CHANGED BEFORE STOP")
             end_child(child)
             child = None
-            extension = "opus" if opus else "ogg" if vorbis else "m4a" if args.format == "aac" else args.format if compressed else "aea"
-            fd, encoded = tempfile.mkstemp(prefix=".take-", suffix="." + extension, dir=folder)
-            os.close(fd)
-            if opus:
+            extension = CD_WAV_MODES[args.format][0] if cd_wav else "opus" if opus else "ogg" if vorbis else "m4a" if args.format == "aac" else args.format if compressed else "aea"
+            if not cd_wav:
+                fd, encoded = tempfile.mkstemp(prefix=".take-", suffix="." + extension, dir=folder)
+                os.close(fd)
+            if cd_wav:
+                verified = verify_pcm(partial, frames)
+                if not verified:
+                    raise ValueError(f"{label} PCM OUTPUT DID NOT VERIFY")
+                encoded, partial = partial, None
+            elif opus:
                 verified = encode_opus(partial, encoded, guard_parent, lambda: stop, frames)
             elif vorbis:
                 verified = encode_vorbis(partial, encoded, guard_parent, lambda: stop, frames)
@@ -695,7 +709,7 @@ def main():
             Path(encoded).unlink()
             encoded = None
             emit(state="saved", take=final.as_uri(), seconds=round(frames / RATE, 2),
-                 format=("ogg" if opus or vorbis else "m4a" if args.format == "aac" else args.format if compressed else "aea"), codec=args.format, path=str(final), identity=take_identity(final.lstat()))
+                 format=("wav" if cd_wav else "ogg" if opus or vorbis else "m4a" if args.format == "aac" else args.format if compressed else "aea"), codec="pcm_s16le" if cd_wav else args.format, path=str(final), identity=take_identity(final.lstat()))
             return 0
         if frames == 0:
             if microphone and stop:

@@ -157,6 +157,25 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None, channel_mode=Non
             reply=subprocess.run(command+["--play-lease",str(file),event["identity"]],input=b"",capture_output=True,check=True)
             assert json.loads(reply.stdout)["kind"]=="dataplay-aac"
             assert subprocess.run(command+["--verify",str(file),"0:0:0:0:0"],capture_output=True).returncode!=0
+        elif mode in ("data-cdr-wav", "mini-cdr-wav"):
+            from hifi_cd_wav_profile import CD_WAV_MODES, valid_name
+            extension, kind = CD_WAV_MODES[mode]
+            assert valid_name(file, mode) and (event["codec"], event["format"]) == ("pcm_s16le", "wav")
+            assert event["path"] == str(file) and event["identity"] == take.take_identity(file.stat())
+            assert len(verified)>=2 and take.recent_takes(folder)==([], {}) and encoder not in timeline
+            with wave.open(str(file), "rb") as raw:
+                assert (raw.getframerate(), raw.getnchannels(), raw.getsampwidth()) == (48000, 2, 2)
+                expected=(6144,6144) if channel_mode=="mono" else (8192,4096)
+                pcm=raw.readframes(raw.getnframes())
+                assert pcm and all(pair==expected for pair in struct.iter_unpack("<hh",pcm))
+            lease=str(ROOT/"scripts/audio/hifi_voice_replay_lease.py")
+            command=[sys.executable,"-B",lease,str(folder),str(file),event["identity"]]
+            reply=subprocess.run(command+[mode],input=b"",capture_output=True,check=True)
+            proof=json.loads(reply.stdout)
+            assert (proof["kind"],proof["codec"],proof["format"],proof["identity"])==(kind,"pcm_s16le","wav",event["identity"])
+            other=next(m for m in CD_WAV_MODES if m!=mode)
+            assert subprocess.run(command+[other],input=b"",capture_output=True).returncode==1
+            assert subprocess.run(command[:-1]+["0:0:0:0:0",mode],input=b"",capture_output=True).returncode==1
         elif mode in ("flac", "mp3"):
             assert file.suffix == "."+mode and event["codec"]==mode and event["format"]==mode
             assert event["path"]==str(file) and event["identity"]==take.take_identity(file.stat())

@@ -308,7 +308,8 @@ PanelWindow {
             if (!source.retireExact(object)) return false;
             topMediaPacket=Object.freeze({kind:"cd",media:object,diameter:object.diameter,label:object.caption||"DISC"});
             topMediaFeedback=(object.kind.startsWith("px7-ogg-") ? "OGG DISC" : object.kind.startsWith("px7-flac-") ? "FLAC DISC"
-                : object.kind.startsWith("px7-mp3-") ? "MP3 DISC" : "VOICE-O-GRAPH")
+                : object.kind.startsWith("px7-mp3-") ? "MP3 DISC" : ["data-cdr","px7-data-cdr-recorded"].includes(object.kind) ? "DATA CD-R"
+                : ["mini-cdr","px7-mini-cdr-recorded"].includes(object.kind) ? "MINI CD-R" : "VOICE-O-GRAPH")
                 + " STORED / RIGHT-CLICK SLOT TO EJECT";
         }
         return true;

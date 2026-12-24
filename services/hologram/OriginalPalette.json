@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "original-post-apollo",
   "revision": 0,
   "palette": {
@@ -11,6 +11,7 @@
     "cyan": "#55CFCA",
     "blue": "#5B5FD4",
     "magenta": "#C74EC7",
+    "rose": "#C94375",
     "purple": "#A879ED",
     "white": "#DCF3FA",
     "black": "#1B0623",

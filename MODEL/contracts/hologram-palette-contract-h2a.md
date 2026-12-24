@@ -30,3 +30,8 @@ This is a pure in-memory policy, not an import parser, storage writer, persisten
 Four selected committed-source JavaScript test bodies / 46 assertions passed in isolated JS execution. Hosted Node workflow pending; no live or native QML test performed. Seed parity test intentionally catches future changes to existing default color source, so owner-approved default changes must update the seed together until the runtime uses a single source.
 
 Next: coordinate H1 read-only host inventory, inspect upstream templates and native reload support, establish H2b active revision ownership/validation and shared Colors binding pilot without changing semantic assignments. User acceptance must demonstrate a real color change reaching existing components and then a second application, preserving unrelated settings and rollback.
+
+
+### Rose palette extension (operator decision, 2026-12-24)
+
+`Colors.rose` is `#C94375`, a warm magenta-family companion. Existing semantic assignments and twelve original colors remain unchanged. The Quickshell portable seed now uses version 2 (thirteen exact named colors); the exact version 1 seed remains in `OriginalPaletteV1.json`. Validation and editing preserve either version and its exact keys without silently upgrading or assigning Rose an existing semantic responsibility. Other applications retain their own versioned adapters.

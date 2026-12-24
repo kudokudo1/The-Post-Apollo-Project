@@ -13773,31 +13773,52 @@ PanelWindow {
             Item {
                 id: outputFace
                 readonly property bool onOrb: !deck.recorderOutputPickerOpen
+                // The globe may supply its shared curved control surface;
+                // the flat legacy output remains independent of that paint.
+                readonly property var orbSurface: onOrb ? parent?.orbSurface ?? null : null
                 readonly property real referenceSize: onOrb ? width : reelOutputScreen.width
-                readonly property real hubClearance: onOrb
-                    ? (reelTakeScreen.item?.orbMenuCapRadius ?? 0)+3 : pickerRing.hubRadius
+                objectName: "mediaDeckPx7OutputFace"
+                readonly property real aperture: takeReel.wellRadius
+                readonly property real capRadius: onOrb ? Math.max(reelTakeScreen.item?.orbMenuCapRadius ?? 0,
+                    (reelTakeScreen.item?.topLidCap?.width ?? 0)/2) : pickerRing.hubRadius
+                readonly property real planeScale: onOrb && aperture>0
+                    ? Px7Orb.viewPoint(Px7Orb.identity(),1,0,aperture*.60,aperture).x : 1
+                readonly property var bands: Px7Orb.outputMenuBands(width,height,aperture,capRadius,planeScale)
+                readonly property var playbackOwner: recorderControls.item ?? null
+                readonly property var gainTicket: playbackOwner?.mixerTicket ?? null
+                readonly property bool gainAvailable: enabled && !!gainTicket && !!playbackOwner?.faceOpen
+                    && deck.recorderControlsReady
+                property var heldGainTicket: null
+                onGainTicketChanged: if (outputVolume.stepGestureActive) outputVolume.cancelStepPreview()
+                function requestGain(value) {
+                    const next=Math.round(value);
+                    if (!gainAvailable || !Number.isFinite(value) || !Number.isInteger(next)
+                        || (outputVolume.stepGestureActive && heldGainTicket!==gainTicket)) return false;
+                    return playbackOwner.requestMixerGain(next,gainTicket);
+                }
                 function finish() {
                     const menu=reelTakeScreen.item;
                     if (onOrb && menu?.orbOutputMode) menu.targetOrbFace(menu.orbMediaFace);
                     else deck.recorderOutputPickerOpen=false;
                 }
                 function controlAt(at) {
-                    return [outputChoices,outputBack].some(row=>{
-                        if (!row.visible || (row===outputChoices && !outputChoices.count)) return false;
+                    return [outputChoices,outputVolume,outputBack].some(row=>{
+                        if (!row.visible || (row===outputChoices && !outputChoices.count)
+                                || (row===outputVolume && !outputVolume.enabledSlider)) return false;
                         const p=row.mapFromItem(outputFace,at.x,at.y);
                         return p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height;
                     });
                 }
                 Column {
-                    y: Math.round(parent.height * (outputFace.onOrb ? .055 : .12))
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.floor(parent.width * (outputFace.onOrb ? .94 : .63))
-                    height: Math.max(0, parent.height / 2 - outputFace.hubClearance - y - 2)
-                    spacing: 2
+                    x: outputFace.bands.upper.x; y: outputFace.bands.upper.y
+                    width: outputFace.bands.upper.width; height: outputFace.bands.upper.height
+                    clip: true; spacing: 2
                     Text {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         id: outputTitle
+                        objectName: "mediaDeckPx7OutputTitle"
+                        height: Math.min(parent.height,Math.max(10,paintedHeight))
                         text: "PX-7 OUTPUT"
                         color: Colors.cyan
                         font.pixelSize: Math.max(8, Math.min(13, Math.floor(outputFace.referenceSize * 0.063)))
@@ -13842,26 +13863,65 @@ PanelWindow {
                         }
                     }
                 }
-                Text {
-                    id: outputBack
-                    objectName: "mediaDeckPx7OutputPickerBack"
-                    width: Math.floor(parent.width * 0.62)
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: Math.ceil(parent.height / 2 + outputFace.hubClearance + 4)
-                    height: Math.max(14, paintedHeight + 2)
-                    text: "‹ BACK"
-                    horizontalAlignment: Text.AlignHCenter
-                    font.pixelSize: Math.max(8, Math.min(11, Math.floor(outputFace.referenceSize * 0.053)))
-                    color: Colors.cyan
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Close PX-7 output picker"
-                    Accessible.onPressAction: outputFace.finish()
-                    Keys.onReturnPressed: outputFace.finish()
-                    Keys.onSpacePressed: outputFace.finish()
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: outputFace.finish()
+                Column {
+                    id: gainBand
+                    x: outputFace.bands.lower.x; y: outputFace.bands.lower.y
+                    width: outputFace.bands.lower.width; height: outputFace.bands.lower.height
+                    clip: true
+                    spacing: height>=37 ? 2 : 1
+                    readonly property real textHeight: Math.min(13,Math.max(7,Math.floor(height*.25)))
+                    readonly property real faderHeight: Math.max(0,Math.min(19,height-2*textHeight-2*spacing))
+                    Text {
+                        objectName: "mediaDeckPx7OutputVolumeLabel"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: parent.width; height: gainBand.textHeight
+                        text: outputFace.gainTicket ? "VOLUME " + outputFace.playbackOwner.mixerGainPercent + "%" : "VOLUME // --"
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        color: outputFace.gainAvailable ? Colors.cyan : "#897899"
+                        font.pixelSize: Math.max(6,Math.min(10,Math.floor(height*.80)))
+                    }
+                    SelectorSlider {
+                        id: outputVolume
+                        objectName: "mediaDeckPx7OutputVolume"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: parent.width*.92; height: gainBand.faderHeight
+                        visible: height>=10 && width>=24
+                        color: "transparent"; border.width: 0
+                        selectorProfile: "step"; horizontalLayout: true; horizontalTrackInset: 1
+                        minimumValue: 0; maximumValue: 100; valueStep: 1
+                        currentValue: outputFace.playbackOwner?.mixerGainPercent ?? 0
+                        enabledSlider: visible && outputFace.gainAvailable
+                        showIndexReadout: false
+                        facetedJoystickGrip: true; handleColor: Colors.joystickFaceGray
+                        handleGlowColor: Colors.magenta
+                        horizontalHandleHoverGlowColor: Colors.orange
+                        handlePressedGlowColor: Colors.magenta
+                        onStepGestureActiveChanged: outputFace.heldGainTicket=stepGestureActive ? outputFace.gainTicket : null
+                        onValueRequested: value=>outputFace.requestGain(value)
+                        Accessible.name: "PX-7 playback volume"
+                        Accessible.description: "Adjusts the selected PX-7 playback owner's gain, not system volume or mute."
+                    }
+                    Text {
+                        id: outputBack
+                        objectName: "mediaDeckPx7OutputPickerBack"
+                        width: parent.width
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        height: gainBand.textHeight
+                        verticalAlignment: Text.AlignVCenter
+                        text: "‹ BACK"
+                        horizontalAlignment: Text.AlignHCenter
+                        font.pixelSize: Math.max(6,Math.min(10,Math.floor(height*.80)))
+                        color: Colors.cyan
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Close PX-7 output picker"
+                        Accessible.onPressAction: outputFace.finish()
+                        Keys.onReturnPressed: outputFace.finish()
+                        Keys.onSpacePressed: outputFace.finish()
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: outputFace.finish()
+                        }
                     }
                 }
             }

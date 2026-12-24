@@ -557,9 +557,11 @@ Item {
         required property bool accidental
         property bool stamped: false
         readonly property bool held: pressed
+        readonly property bool compactPad: bed.sequencerLayout && !accidental
+        readonly property real padDiameter: Math.min(34, width - 10, height - 10)
         readonly property real keyTravel: 4
         objectName: "mediaDeckKeyboardKey " + label
-        accessibleLabel: label + " piano key, visual preview"
+        accessibleLabel: label + (bed.sequencerLayout ? " note pad, visual preview" : " piano key, visual preview")
         onHeldChanged: {
             if (held) bed.heldNote = label;
             else if (bed.heldNote === label) bed.heldNote = "";
@@ -570,19 +572,19 @@ Item {
                 MoldedShoulder {
                     // Naturals rise from their tile. On accidentals the
                     // same plastic rises around the smaller dark insert.
-                    width: key.accidental ? 32 : parent.width - 4
-                    height: key.accidental ? width : parent.height - 4
+                    width: key.accidental ? 32 : key.compactPad ? key.padDiameter + 6 : parent.width - 4
+                    height: key.accidental || key.compactPad ? width : parent.height - 4
                     anchors.centerIn: parent
-                    radius: key.accidental ? width/2 : 14
+                    radius: key.accidental || key.compactPad ? width/2 : 14
                     softRise: true
                 }
                 Rectangle {
                     objectName: "mediaDeckKeyboardNoteCollar"
-                    width: key.accidental ? 25 : parent.width - 6
-                    height: key.accidental ? width : parent.height - 6
-                    radius: key.accidental ? width / 2 : 11
+                    width: key.accidental ? 25 : key.compactPad ? key.padDiameter + 3 : parent.width - 6
+                    height: key.accidental || key.compactPad ? width : parent.height - 6
+                    radius: key.accidental || key.compactPad ? width / 2 : 11
                     anchors.centerIn: parent
-                    visible: key.accidental
+                    visible: key.accidental || key.compactPad
                     color: Qt.darker(bed.shell.recess,1.15)
                     border.color: Qt.alpha(bed.shell.edge,.68)
                     border.width: 1
@@ -596,10 +598,11 @@ Item {
                     id: cap
                     objectName: "mediaDeckKeyboardNoteCap"
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: (key.accidental ? 3 : 5) + (key.held ? key.keyTravel : 0)
-                    width: key.accidental ? 20 : parent.width - 12
-                    height: key.accidental ? width : parent.height - 15
-                    radius: key.accidental ? width / 2 : 13
+                    y: (key.accidental ? 3 : key.compactPad ? (parent.height-height)/2-1 : 5)
+                        + (key.held ? (key.compactPad ? 1.5 : key.keyTravel) : 0)
+                    width: key.accidental ? 20 : key.compactPad ? key.padDiameter : parent.width - 12
+                    height: key.accidental || key.compactPad ? width : parent.height - 15
+                    radius: key.accidental || key.compactPad ? width / 2 : 13
                     border.width: 1
                     border.color: key.held ? Colors.magenta : key.hovered ? Colors.orange
                         : key.accidental ? Qt.alpha(bed.shell.highlight,.39) : Qt.alpha(bed.shell.edge,.40)
@@ -614,7 +617,7 @@ Item {
                     }
                     KeyMoldGrain {
                         anchors.fill: parent; anchors.margins: key.accidental ? 1 : 3
-                        circularClip: key.accidental
+                        circularClip: key.accidental || key.compactPad
                     }
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -625,12 +628,11 @@ Item {
                     }
                     GohuText {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 7
-                        visible: key.stamped
+                        y: key.compactPad ? (parent.height-height)/2 : parent.height-height-7
+                        visible: key.stamped || key.compactPad
                         text: key.label
                         color: key.held ? Colors.black : Colors.white
-                        font.pixelSize: 11
+                        font.pixelSize: key.compactPad ? 9 : 11
                     }
                     Behavior on y { NumberAnimation { duration: 62; easing.type: Easing.OutCubic } }
                 }

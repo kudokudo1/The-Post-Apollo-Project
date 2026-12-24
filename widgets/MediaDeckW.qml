@@ -7835,10 +7835,25 @@ PanelWindow {
             })[packet?.state] ?? "PLAYLIST UNAVAILABLE";
         }
     }
-    readonly property bool px7MagazineMotionReady: recorderFullTapeRoom && !px7Cassette.transferGrab
-        && !px7MagazineAdmission && !bayCassetteAdmission && !cassetteEjectPlan && !px7LooseTape.transferring
-    readonly property bool px7MagazineCanEject: !!px7MagazineSelection && px7MagazineMotionReady
-        && !px7MagazineStage && !px7LooseTape.token && !px7TopMenu?.tapeRackTurning
+    // Feeding still needs the real visible slot. A cassette that was already
+    // seated must not depend on free space below the deck to get out again.
+    readonly property bool px7MagazineUnoccupiedMotion: recorderControlsReady && !px7Detached
+        && !px7Cassette.transferGrab && !px7MagazineAdmission && !bayCassetteAdmission
+        && !cassetteEjectPlan && !px7LooseTape.transferring
+    readonly property bool px7MagazineMotionReady: recorderFullTapeRoom && px7MagazineUnoccupiedMotion
+    readonly property bool px7EjectOnlyMouth: !recorderFullTapeRoom && !!px7CassetteAtMouth
+        && canEjectPx7MagazineCassette(px7CassetteAtMouth)
+    // One exact cassette can depart through the existing loose carrier.
+    // The cassette folder is a reference container, independent of WAV
+    // replay; ejection never issues a transport Stop or changes its source.
+    // An active or finalizing capture must finish through its own Stop.
+    function canEjectPx7MagazineCassette(tape) {
+        return !!tape && px7MagazineTapes.includes(tape) && px7MagazineUnoccupiedMotion
+            && !px7MagazineStage && !px7LooseTape.token && !px7LooseTape.desktopResumeHold
+            && !px7TopMenu?.tapeRackTurning && sideRecorderCapture.phase === "idle" && !sideRecorderCapture.busy
+            && !sideRecorderCapture.typedCaptureActive && !!px7CassetteDeparture(tape);
+    }
+    readonly property bool px7MagazineCanEject: canEjectPx7MagazineCassette(px7MagazineSelection)
     function px7MagazineOwnable(object) {
         return PhysicalCassette.valid(object) && !px7MagazineTapes.some(tape =>
             tape === object || tape.id === object.id || tape.folder === object.folder)
@@ -8034,10 +8049,15 @@ PanelWindow {
         clearPx7LooseProjection();
     }
     function px7PhysicalEjectTicket() {
-        // Cassette custody wins even if the current cassette cannot eject.
-        if (px7MagazineStage || px7MagazineAdmission || px7MagazineTapes.length || px7Cassette.awaitingFeed)
-            return px7MagazineCanEject && px7MagazineSelection
-                ? {mode:"cassette", receipt:px7MagazineSelection} : null;
+        // The physical mouth wins over the magazine's browsing selection,
+        // even if that mouth is occupied by an unejectable cassette.
+        // Never fall through to a disc while cassette custody is present.
+        if (px7MagazineStage || px7MagazineAdmission || px7MagazineTapes.length || px7Cassette.awaitingFeed) {
+            const mouth = px7CassetteAtMouth;
+            const tape = mouth ?? px7MagazineSelection;
+            return canEjectPx7MagazineCassette(tape)
+                ? {mode:"cassette", receipt:tape, atMouth:!!mouth, output:screen} : null;
+        }
         const menu=px7TopMenu;
         if ((!menuOpen && !px7Detached) || !rightSidePanelOpen || !recorderControlsReady
                 || !recorderTakeBrowserOpen || px7TapeRackView || !menu
@@ -8057,21 +8077,43 @@ PanelWindow {
         const current=px7PhysicalEjectTicket();
         if (!pressed || !current || pressed.mode!==current.mode
                 || pressed.receipt!==current.receipt || pressed.menu!==current.menu
-                || pressed.entry!==current.entry) return false;
-        if (current.mode==="cassette") return ejectPx7MagazineCassette();
+                || pressed.entry!==current.entry || pressed.atMouth!==current.atMouth
+                || pressed.output!==current.output) return false;
+        if (current.mode==="cassette") return ejectPx7MagazineCassette(current.receipt);
         if (current.mode==="seated") return current.menu.ejectSeatedExact(current.receipt);
         if (current.mode==="cartridge-stock") return current.menu.setOutCartridge(current.entry);
         return current.menu.ejectFront(current.entry,current.receipt);
     }
-    function ejectPx7MagazineCassette() {
-        if (!px7MagazineCanEject) return false;
-        const tape=px7MagazineSelection, front=px7CassetteAtMouth;
-        const left=(px7Cassette.sourceBounds.width*px7Cassette.bayFitScale-tape.width)/2;
-        if (left<-.3) return false;
+    function px7CassetteDeparture(tape) {
+        if (!screen || !PhysicalCassette.valid(tape)
+                || tape.width>screen.width || tape.height>screen.height) return null;
+        // Shrinking the deck may make a formerly seated receipt too wide for
+        // admission. Its original size and receipt are still valid on eject.
+        const left=Math.max(0,(px7Cassette.sourceBounds.width*px7Cassette.bayFitScale-tape.width)/2);
+        const tracked=px7Cassette.x+px7Cassette.y+px7Cassette.width+px7Cassette.height;
+        if (!Number.isFinite(tracked)) return null;
         const anchor=px7TapeScreenPoint(Qt.point(left,0));
-        const destination=Qt.point(anchor.x,anchor.y+Math.min(px7Cassette.looseGap+10,
-            Math.max(0,screen.height-anchor.y-tape.height)));
-        if (!px7LooseTape.park(tape,destination,anchor)) return false;
+        const maxX=screen.width-tape.width, maxY=screen.height-tape.height;
+        if (![anchor.x,anchor.y,maxX,maxY].every(Number.isFinite)) return null;
+        const clamp=p=>Qt.point(Math.max(0,Math.min(maxX,p.x)),Math.max(0,Math.min(maxY,p.y)));
+        const preferred=Qt.point(anchor.x,anchor.y+px7Cassette.looseGap+10);
+        let destination=clamp(preferred);
+        if (preferred.y>maxY) {
+            // Prefer the outside of the recorder when there is no room
+            // straight down; otherwise clamp to a reachable place. Both
+            // the start and destination stay on this same existing output.
+            const right=px7TapeScreenPoint(Qt.point(rightSidePanelWidth-recorderTapeLeft+10,0)).x;
+            const leftSide=px7TapeScreenPoint(Qt.point(-recorderTapeLeft-10-tape.width,0)).x;
+            if (Number.isFinite(right) && right>=0 && right<=maxX) destination=Qt.point(right,maxY);
+            else if (Number.isFinite(leftSide) && leftSide>=0 && leftSide<=maxX) destination=Qt.point(leftSide,maxY);
+        }
+        return {anchor:clamp(anchor),destination};
+    }
+    function ejectPx7MagazineCassette(tape = px7MagazineSelection) {
+        if (!canEjectPx7MagazineCassette(tape)) return false;
+        const front=px7CassetteAtMouth;
+        const departure=px7CassetteDeparture(tape);
+        if (!departure || !px7LooseTape.park(tape,departure.destination,departure.anchor)) return false;
         const stored=px7Magazine.filter(candidate=>candidate!==tape);
         px7Magazine=front && front!==tape ? stored.concat([front]) : stored;
         // The selected cassette alone exits the mouth; the former front
@@ -8173,15 +8215,23 @@ PanelWindow {
         wheelRotationEnabled: true
         desktopSaveEnabled:!turned && desktopMedia.canSave("cassette",px7LooseTape,token)
         onDesktopSaveRequested: exact=>desktopMedia.request("cassette",px7LooseTape,exact)
-        warm: deck.recorderFullTapeRoom
-        mountedMiddleClick: !deck.px7MagazineStage
+        warm: deck.recorderFullTapeRoom || (!!deck.px7CassetteAtMouth && deck.recorderControlsReady && !deck.px7Detached)
+        mountedMiddleClick: deck.recorderFullTapeRoom && !deck.px7MagazineStage
         mountedLeftClick: !!deck.px7MagazineStage
-        mountedAccessibleName: mountedLeftClick ? "Staged folder cassette. Left-click to feed or right-click to return."
+        mountedAccessibleName: deck.px7EjectOnlyMouth ? "PX-7 cassette. Right-click to eject to a reachable place."
+            : mountedLeftClick ? "Staged folder cassette. Left-click to feed or right-click to return."
             : "PX-7 cassette. Pull to remove, middle-click to reseat, or right-click to eject."
         property var pressedStageReceipt: null
-        mountedGestureOnly: !!deck.px7MagazineStage
+        property var pressedEjectTicket: null
+        mountedGestureOnly: !!deck.px7MagazineStage || deck.px7EjectOnlyMouth
         mountedGrip: {
-            if (!deck.recorderFullTapeRoom) return Qt.rect(0,0,0,0);
+            if (!deck.recorderFullTapeRoom) {
+                if (!deck.px7EjectOnlyMouth || !deck.screen) return Qt.rect(0,0,0,0);
+                const p=deck.px7TapeScreenPoint(Qt.point(px7Cassette.grip.x,px7Cassette.grip.y));
+                const x=Math.max(0,p.x), y=Math.max(0,p.y);
+                return Qt.rect(x,y,Math.max(0,Math.min(deck.screen.width,p.x+px7Cassette.grip.width)-x),
+                    Math.max(0,Math.min(deck.screen.height,p.y+px7Cassette.grip.height)-y));
+            }
             if (deck.px7MagazineStage?.fromLoose) {
                 const r=px7Cassette.stagedLoosePose;
                 const top=Math.max(px7Cassette.mouthCover,r.y);
@@ -8193,13 +8243,18 @@ PanelWindow {
             return Qt.rect(p.x,p.y,px7Cassette.grip.width,px7Cassette.grip.height);
         }
         onMountedPressed: (pointer,button) => {
+            pressedEjectTicket=deck.px7EjectOnlyMouth && button===Qt.RightButton ? deck.px7PhysicalEjectTicket() : null;
             pressedStageReceipt=deck.px7MagazineStage?.object ?? null;
-            if (!pressedStageReceipt) px7Cassette.pressAt(deck.px7TapeLocal(pointer),button);
+            if (!pressedStageReceipt && !pressedEjectTicket) px7Cassette.pressAt(deck.px7TapeLocal(pointer),button);
         }
         onMountedMoved: pointer => px7Cassette.moveAt(deck.px7TapeLocal(pointer))
         onMountedReleased: (pointer,button) => {
-            const staged=pressedStageReceipt;
-            pressedStageReceipt=null;
+            const eject=pressedEjectTicket, staged=pressedStageReceipt;
+            pressedEjectTicket=pressedStageReceipt=null;
+            if (eject) {
+                if (button===Qt.RightButton) deck.executePx7PhysicalEject(eject);
+                return;
+            }
             if (staged) {
                 if (deck.px7MagazineStage?.object===staged)
                     deck.finishPx7MouthAction(staged,button);
@@ -8210,8 +8265,8 @@ PanelWindow {
             else px7Cassette.releaseAt(deck.px7TapeLocal(pointer),button);
         }
         onMountedCanceled: {
-            if (!pressedStageReceipt) px7Cassette.cancelGrab();
-            pressedStageReceipt=null;
+            if (!pressedStageReceipt && !pressedEjectTicket) px7Cassette.cancelGrab();
+            pressedEjectTicket=pressedStageReceipt=null;
         }
         onPoseDragged: deck.projectPx7LooseTape()
         onPoseReleased: commit => deck.finishPx7LooseTape(commit)
@@ -8228,9 +8283,10 @@ PanelWindow {
         looseGap: Math.max(2,Math.min(10,Math.floor(
             deck.shadowOutputHeight - deck.dragScreenTop - y - tapeHeight - 2)))
         libraryFolder: deck.libraryFolderState?.activeFolder || ""
-        accessReady: deck.recorderFullTapeRoom
+        accessReady: deck.recorderFullTapeRoom || (!!deck.px7CassetteAtMouth && deck.recorderControlsReady && !deck.px7Detached)
         stagedLooseTape: deck.px7MagazineStage?.fromLoose ? deck.px7MagazineStage.object : null
-        visible: (available || hasProjection) && deck.recorderControlsReady && bayFitScale > 0
+        visible: (available || hasProjection) && deck.recorderControlsReady
+            && (bayFitScale > 0 || !!deck.px7CassetteAtMouth)
         onStageRequested: object => {
             if (deck.stagePx7MagazineCassette(object,false)) return;
             awaitingFeed=false;

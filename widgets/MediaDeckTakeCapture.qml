@@ -381,7 +381,7 @@ Item {
         : domeRecordMode && !voiceOGraphEncodingAvailable ? "VOICE-O-GRAPH / OPUS ENCODER NOT READY"
         : exampleDiscSeated ? "EXAMPLE DISC / NO RECORDING"
         : recordSource === "mic" ? (microphoneEnabled ? "RECORD FROM MICROPHONE" : "PX-7 MICROPHONE DISABLED")
-        : recordSource === "px6" ? (patchTicket ? "RECORD FROM PATCH IN" : "PATCH IN / NO VERIFIED SOURCE")
+        : recordSource === "px6" ? (patchTicket ? (JSON.parse(patchTicket)[3] === "mono" ? "RECORD PATCH IN / MONO" : "RECORD FROM PATCH IN") : "PATCH IN / NO VERIFIED SOURCE")
         : captureSourceReady ? "RECORD FROM HI-FI STREAM" : "NO VERIFIED HI-FI STREAM")
 
     function refreshTakes() {
@@ -431,7 +431,8 @@ Item {
         errorText = "";
         phase = "starting";
         const route = mic ? ["--mic-record"] : patched
-            ? ["--record-patch", ...JSON.parse(capturedPatch).slice(1)]
+            ? ["--record-patch", ...JSON.parse(capturedPatch).slice(1,3),
+                "--channel-mode", JSON.parse(capturedPatch)[3] ?? "stereo"]
             : ["--serial", capturedSerial];
         worker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py")]
             .concat(route, ["--directory", takesDirectory], format ? ["--format",format] : []));

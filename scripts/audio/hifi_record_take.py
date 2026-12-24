@@ -24,6 +24,7 @@ from uuid import uuid4
 import wave
 
 from audio_io_owner import resolve_output, record_link
+from patch_channel_mode import apply_mode
 
 RATE = 48000
 CHANNELS = 2
@@ -414,7 +415,10 @@ def main():
     parser.add_argument("--take-identity")
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--format", choices=("wav", "opus", "atrac1", "vorbis"), action="append", default=[])
+    parser.add_argument("--channel-mode", choices=("stereo", "mono"), default="stereo")
     args = parser.parse_args()
+    if args.channel_mode != "stereo" and not args.record_patch:
+        parser.error("MONO requires an exact patch source")
     if len(args.format) > 1:
         parser.error("Specify exactly one capture format, or omit it for WAV.")
     args.format = args.format[0] if args.format else "wav"
@@ -593,7 +597,7 @@ def main():
                         chunks += data
                         used = len(chunks) - len(chunks) % FRAME_BYTES
                         if approved and not paused and used:
-                            pcm = chunks[:used]
+                            pcm = apply_mode(chunks[:used], args.channel_mode)
                             take.writeframesraw(pcm)
                             frames += used // FRAME_BYTES
                             left, right = stereo_peaks(pcm)

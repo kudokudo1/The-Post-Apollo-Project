@@ -344,6 +344,7 @@ PanelWindow {
     MediaDeckTrayAudio {
         id: trayAudio
         source: patchSockets.audioSourceFor("tray:audio-in")
+        unsupportedMono: patchSockets.unsupportedMonoFor("tray:audio-in")
         presented: deck.menuOpen && deck.contextTrayOutside && contextTrayMotion.ready && !deck.contextTrayDetached
     }
     function px6SocketLevel(role) { return px6ChannelSurface?.socketLevel(role) ?? "idle"; }
@@ -2421,7 +2422,7 @@ PanelWindow {
         recordSource: ["mic", "hi-fi", "px6"][deck.recorderInputPosition]
         patchTicket: {
             const source = patchSockets.audioSourceFor("px7:patch-1");
-            return source?.epoch ? JSON.stringify([source.wire,source.port,source.epoch]) : "";
+            return source?.epoch ? JSON.stringify([source.wire,source.port,source.epoch,source.mode]) : "";
         }
         sourceSerial: {
             if (deck.transportMode === "mpris") {
@@ -8681,7 +8682,8 @@ PanelWindow {
         parent: deck.px6NativeHardware ? mixerUnderbodyOrigin : deck.contentItem
         patchId: "px6:patch-in"
         objectName: "mediaDeckPx6PatchInSocket"
-        accessibleLabel: "PX-6 PATCH IN"
+        accessibleLabel: patchSockets.unsupportedMonoFor("px6:patch-in")
+            ? "PX-6 PATCH IN / MONO UNAVAILABLE" : "PX-6 PATCH IN"
         channelIndex: 3
         levelLight: deck.px6PatchLinked ? "live" : "idle"
         GohuText {

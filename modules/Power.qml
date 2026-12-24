@@ -10,7 +10,13 @@ PanelWindow {
     id: powerWindow
     property Item dockHost: null
     readonly property alias dockButtonItem: powerButton
-    visible: !dockHost || menuOpen || confirmShutdown || confirmReboot
+    // Keep the menu surface mounted for the lifetime of this module. Repeated
+    // destruction/recreation moves Qt Quick render resources across windows
+    // and can crash even without keyboard focus. The closed surface is fully
+    // transparent, has an empty input region when dock-hosted, and takes no
+    // keyboard focus; only its visible menu content is toggled.
+    visible: true
+    exclusiveZone: 0
     property bool menuOpen: false
     property bool confirmShutdown: false
     property bool confirmReboot: false

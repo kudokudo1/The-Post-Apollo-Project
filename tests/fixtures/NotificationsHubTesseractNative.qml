@@ -39,7 +39,7 @@ ShellRoot {
             const cube=witness.find(frame,"managedHeaderCube");
             const menu=witness.find(frame,"tesseractMenu");
             const slider=witness.find(menu,"tesseractSizeSlider");
-            if (!cube || !menu || !hub.widthSettingsReady || hub.height<400 || hub.width!==hub.panelWidth) return;
+            if (!cube || (witness.phase > 0 && !menu) || !hub.widthSettingsReady || hub.height<400 || hub.width!==hub.panelWidth) return;
             if (Quickshell.env("NOTIFY_SIZE_TEST_RESTORE")==="1") {
                 if (witness.check(hub.width===600 && hub.widthTick===50,
                         "restored intermediate width, not snapped")) {
@@ -49,6 +49,7 @@ ShellRoot {
             }
             switch(witness.phase) {
             case 0:
+                if (!witness.check(!menu, "Tesseract is unconstructed before first use")) return;
                 if (!witness.check(hub.width===520 && hub.widthTick===33 && !hub.requestWidthTick(-1),
                         "baseline retained and invalid progress refused")) return;
                 witness.originalHeight=hub.height;

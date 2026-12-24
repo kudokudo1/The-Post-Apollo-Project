@@ -75,11 +75,11 @@ test("recursive header controls manage only the immediate Soul surface", () => {
     const frame = read("components/WindowPanelFrame.qml");
     const chrome = read("components/WidgetChrome.qml");
     assert.match(frame, /function dismissMenus\(\) \{\s*return managedChrome.item \? managedChrome.item.dismissMenus\(\) : false/);
-    assert.match(chrome, /if \(tesseractOpen\) \{\s*if \(!tesseract.closeDescendant\(\)\) tesseractOpen = false;\s*return true;/);
+    assert.match(chrome, /if \(tesseractOpen\) \{\s*if \(!tesseractPart\.instance\?\.closeDescendant\(\)\) tesseractOpen = false;\s*return true;/);
     // f9cb5b789: one Escape closes only the deepest open layer, so nested
     // Prism help closes before its Prism or Soul information owner.
-    assert.match(chrome, /if \(prismOpen\) \{\s*if \(!prismInformation\.closePrismHelp\(\)\) prismOpen = false;\s*return true;\s*\}/);
-    assert.match(chrome, /if \(root.contextualSoulOpen\) \{\s*if \(information\.closePrismHelp\(\)\) return true;\s*root.dismissContextSoul\(\);\s*return true;/);
+    assert.match(chrome, /if \(prismOpen\) \{\s*if \(!prismPart\.instance\?\.closePrismHelp\(\)\) prismOpen = false;\s*return true;\s*\}/);
+    assert.match(chrome, /if \(root.contextualSoulOpen\) \{\s*if \(soulPart\.instance\?\.closePrismHelp\(\)\) return true;\s*root.dismissContextSoul\(\);\s*return true;/);
     assert.match(chrome, /contextualSoulOpen: useLocalTrayTools \? trayRootSoulOpen : soul\.informationOpen/);
     assert.match(chrome, /function dismissContextSoul\(\) \{\s*trayRootSoulOpen = false;\s*soul\.dismissInformation\(\);/);
     assert.match(chrome, /SoulPopup \{\s*id: information\b/);

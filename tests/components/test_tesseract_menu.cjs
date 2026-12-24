@@ -291,7 +291,7 @@ test("DW7d observation is opt-in and cannot issue requests from closed, busy or 
         assert.match(f,new RegExp(name+": panelFrame\\."+name));
         assert.match(c,new RegExp(name+": root\\."+name));
     }
-    assert.match(c,/observationRequestAvailable: tesseract.ownerControlsActive\s*&& observationSupported && !observationBusy/);
+    assert.match(c,/observationRequestAvailable: \(tesseractPart\.instance\?\.ownerControlsActive === true\)\s*&& observationSupported && !observationBusy/);
     assert.match(m,/ownerControlsActive: contextActive && open && !descendantOpen && ownerGeometryReady/);
     assert.match(c,/onObservationRequested: if \(root.observationRequestAvailable\)\s*root.observationRequested\(\)/);
     assert.match(f,/onObservationRequested: panelFrame.requestObservation\(\)/);
@@ -391,7 +391,7 @@ test("DW7d.4a semantic presets retain owner operation and header geometry defaul
     const f=file("components/WindowPanelFrame.qml"), c=file("components/WidgetChrome.qml");
     assert.match(f,/property bool managedSemanticPresets: false/);
     assert.match(f,/managedManagementOwnerActive: managed && visible && !!managedChrome.item\s*&& managedChrome.item.managementOwnerActive/);
-    assert.match(c,/managementOwnerActive: tesseract.ownerControlsActive/);
+    assert.match(c,/managementOwnerActive: \(tesseractPart\.instance\?\.ownerControlsActive === true\)/);
     const body=f.match(/function requestPreset\(horizontal, vertical\) \{([\s\S]*?)\n    \}/);
     assert.ok(body);
     const execute=new Function("managed","visible","positionAvailable","positionLocked","presetTarget","managedSemanticPresets","managedManagementOwnerActive","geometryOutputName","managedPresetRequested","managedPositionRequested","horizontal","vertical",body[1]);
@@ -538,4 +538,16 @@ test("progress owners step strictly to the nearest named stop in cube direction"
     assert.equal(fn(1,33.5,stops),-1);
     assert.match(chrome,/requestResizeProgress\(nextResizeStop\(delta, tesseractResizeProgress, tesseractResizeStops\)\)/);
     assert.match(chrome,/if \(!contextActive \|\| !geometryReady \|\| dimensionLocked \|\| !tesseractResizeParent/);
+});
+
+test("managed root contextual parts build independently on demand and are retained", () => {
+    const part = file("components/DeferredWidgetPart.qml");
+    const chrome = file("components/WidgetChrome.qml");
+    assert.match(part, /LazyLoader\s*\{/);
+    assert.match(part, /active: requested \|\| retained/);
+    assert.match(part, /onActiveChanged: if \(active\) retained = true/);
+    assert.match(part, /instance: active \? item : null/);
+    for (const [id, open] of [["soulPart", "contextualSoulOpen"], ["prismPart", "prismOpen"], ["tesseractPart", "tesseractOpen"]]) {
+        assert.ok(chrome.includes("id: " + id + "\n            requested: root.contextActive && root." + open));
+    }
 });

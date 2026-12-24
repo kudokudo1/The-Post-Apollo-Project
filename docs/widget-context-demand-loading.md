@@ -1,0 +1,9 @@
+# Managed Widget Chrome // Deferred root context parts
+
+The shared `WidgetChrome` keeps the existing body, header, controls and native window owner. Only its three contextual root menus (Soul, Prism and Tesseract) are deferred. Opening or hovering the corresponding existing control, or selecting the existing Hi-Fi tray context mode, constructs that specific part synchronously on demand. Reading the current menu, input rect or owner availability does not wake another part. Geometry and owner requests remain exactly with the previous owners.
+
+`DeferredWidgetPart` uses Quickshell's existing `LazyLoader` with an activation latch. Opening one popup does not construct either sibling. Closed instances are deliberately retained once constructed: native shader-backed Qt Quick teardown is not qualified, and nothing in this patch unloads the main widget, releases a native window, or asserts a memory reclamation effect after first open. Existing per-widget workflows, nesting, focus and owner controls remain unchanged. An externally hosted tray menu continues to use the real tray parent, not a replacement wrapper window.
+
+This reduces cold object construction; it is not an RSS measurement, a full-widget lifecycle implementation, a Shelf/Power transition, or an automatic unload policy. Cold-start RAM and launch latency on the operator desktop remain for later measurement.
+
+Verification: `tests/components/run_widget_chrome_demand_native.sh` runs actual Quickshell QML offscreen in an isolated disposable environment. It verifies cold absence, real root-header mouse interactions, independent creation, current external tray parent/geometry, owner gating, close and retention/reopen identity. The standard managed title native workflow runs the same fixture. Existing Tesseract sizing fixtures now assert the initial menu has not been constructed before using the existing cube. The fixture does not reproduce every live compositor/input condition.

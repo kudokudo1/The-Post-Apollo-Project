@@ -122,13 +122,14 @@ ShellRoot {
             const cleanup = panel.cleanupContentView;
             const list = witness.find(cleanup,"cameraCleanupQueuedList");
             const action = witness.find(cleanup,"cameraCleanupQueueTrashReviewDeck");
-            if (!cube || !menu || !outer || !cleanup || !list || !action
+            if (!cube || (witness.phase > 0 && !menu) || !outer || !cleanup || !list || !action
                     || panel.width !== panel.implicitWidth || panel.height !== panel.implicitHeight) return;
             if (!witness.check(syntheticCamera.attemptedActions === 0 && !panel.busy && !panel.burnWarning
                     && !action.ownerApproved && panel.activeMode === "cleanup",
                     "no provider call, review, burn or mode mutation during geometry changes")) return;
             switch(witness.phase) {
             case 0:
+                if (!witness.check(!menu, "Tesseract is unconstructed before first use")) return;
                 if (!witness.check(witness.geometry(420,450) && panel.chassisSize === "compact"
                         && panel.cleanupQueueFocused && cleanup.compactHosted && cleanup.queueFocused
                         && witness.actionInsideViewport(action, outer), "legacy Compact queue and anchor")) return;

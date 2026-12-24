@@ -72,8 +72,8 @@ Item {
     }
     readonly property bool contextualMenuOpen: contextActive
         && (tesseractOpen || prismOpen || root.contextualSoulOpen)
-    readonly property Item currentContextMenu: tesseractOpen ? tesseract
-        : prismOpen ? prismInformation : root.contextualSoulOpen ? information : null
+    readonly property Item currentContextMenu: tesseractOpen ? tesseractPart.instance
+        : prismOpen ? prismPart.instance : root.contextualSoulOpen ? soulPart.instance : null
     readonly property rect contextualMenuInputRect: currentContextMenu?.visible
         ? Qt.rect(currentContextMenu.x,currentContextMenu.y,currentContextMenu.width,currentContextMenu.height)
         : Qt.rect(0,0,0,0)
@@ -147,7 +147,7 @@ Item {
     property bool observationSupported: false
     property bool observationBusy: false
     property string observationReadout: ""
-    readonly property bool observationRequestAvailable: tesseract.ownerControlsActive
+    readonly property bool observationRequestAvailable: (tesseractPart.instance?.ownerControlsActive === true)
         && observationSupported && !observationBusy
     signal observationRequested()
     property bool dimensionLocked: false
@@ -200,7 +200,7 @@ Item {
     property Component dividerDecoration
     readonly property real bodyTop: body.y
     readonly property bool managementOpen: contextActive && tesseractOpen
-    readonly property bool managementOwnerActive: tesseract.ownerControlsActive
+    readonly property bool managementOwnerActive: (tesseractPart.instance?.ownerControlsActive === true)
     property bool tesseractOpen: false
     readonly property int sizeIndex: sizeOptions.findIndex(option => option.id === currentSize)
     readonly property Item bodyItem: body
@@ -255,15 +255,15 @@ Item {
     }
     function dismissMenus() {
         if (tesseractOpen) {
-            if (!tesseract.closeDescendant()) tesseractOpen = false;
+            if (!tesseractPart.instance?.closeDescendant()) tesseractOpen = false;
             return true;
         }
         if (prismOpen) {
-            if (!prismInformation.closePrismHelp()) prismOpen = false;
+            if (!prismPart.instance?.closePrismHelp()) prismOpen = false;
             return true;
         }
         if (root.contextualSoulOpen) {
-            if (information.closePrismHelp()) return true;
+            if (soulPart.instance?.closePrismHelp()) return true;
             root.dismissContextSoul();
             return true;
         }
@@ -611,146 +611,158 @@ Item {
             height: Math.max(0, root.height - y - root.inset)
             Loader { anchors.fill: parent; active: !root.externalBody; sourceComponent: root.bodyComponent }
         },
-        SoulPopup {
-            id: information
-            parent: root.contextualMenuHost || root
-            objectName: "managedSoulInformation"
-            embeddedViewport: !!root.contextualMenuHost
-            trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
-            trayPhysicalManagement: root.useLocalTrayTools
-            trayLocalScroller: informationScroll
-            trayLocalTextSize: root.useLocalTrayTools
-            traySoulContextEnabled: root.useLocalTrayTools
-            trayHelpViewport: root.contextualMenuHost
-            open: root.contextualSoulOpen
-            contextActive: root.contextActive && !root.tesseractOpen
-            title: "SOUL // " + root.widgetName
-            width: root.contextualMenuHost ? root.contextualMenuHost.width
-                : Math.max(0, Math.min(310, root.width - 2 * root.inset))
-            x: root.contextualMenuHost ? 0 : Math.max(0, root.width - width - root.inset)
-            compactTop: root.contextualMenuHost ? 0 : root.popupCompactTop
-            expandedTop: root.contextualMenuHost ? 0 : root.popupExpandedTop
-            maximumHeight: root.contextualMenuHost?.height ?? root.height
-            onCloseRequested: root.dismissContextSoul()
-            Flickable {
-                id: informationScroll
-                width: parent.width
-                height: information.embeddedViewport
-                    ? Math.max(0, information.height - information.headerHeight - information.bodyGap - 2 * information.inset)
-                    : informationText.implicitHeight
-                contentWidth: width
-                contentHeight: informationText.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                flickableDirection: Flickable.VerticalFlick
-                interactive: information.embeddedViewport && contentHeight > height
-                clip: information.embeddedViewport
-                SoulPopupText {
-                    id: informationText
+        DeferredWidgetPart {
+            id: soulPart
+            requested: root.contextActive && root.contextualSoulOpen
+            SoulPopup {
+                id: information
+                parent: root.contextualMenuHost || root
+                objectName: "managedSoulInformation"
+                embeddedViewport: !!root.contextualMenuHost
+                trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
+                trayPhysicalManagement: root.useLocalTrayTools
+                trayLocalScroller: informationScroll
+                trayLocalTextSize: root.useLocalTrayTools
+                traySoulContextEnabled: root.useLocalTrayTools
+                trayHelpViewport: root.contextualMenuHost
+                open: root.contextualSoulOpen
+                contextActive: root.contextActive && !root.tesseractOpen
+                title: "SOUL // " + root.widgetName
+                width: root.contextualMenuHost ? root.contextualMenuHost.width
+                    : Math.max(0, Math.min(310, root.width - 2 * root.inset))
+                x: root.contextualMenuHost ? 0 : Math.max(0, root.width - width - root.inset)
+                compactTop: root.contextualMenuHost ? 0 : root.popupCompactTop
+                expandedTop: root.contextualMenuHost ? 0 : root.popupExpandedTop
+                maximumHeight: root.contextualMenuHost?.height ?? root.height
+                onCloseRequested: root.dismissContextSoul()
+                Flickable {
+                    id: informationScroll
                     width: parent.width
-                    text: root.soulExplanation || "NO CONTEXT-SPECIFIC INFORMATION YET"
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: Colors.white
-                    font.pixelSize: information.trayLocalTextSize ? 11 + 2 * information.sizeLevel : 11
+                    height: information.embeddedViewport
+                        ? Math.max(0, information.height - information.headerHeight - information.bodyGap - 2 * information.inset)
+                        : informationText.implicitHeight
+                    contentWidth: width
+                    contentHeight: informationText.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    flickableDirection: Flickable.VerticalFlick
+                    interactive: information.embeddedViewport && contentHeight > height
+                    clip: information.embeddedViewport
+                    SoulPopupText {
+                        id: informationText
+                        width: parent.width
+                        text: root.soulExplanation || "NO CONTEXT-SPECIFIC INFORMATION YET"
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: Colors.white
+                        font.pixelSize: information.trayLocalTextSize ? 11 + 2 * information.sizeLevel : 11
+                    }
                 }
             }
         },
-        SoulPopup {
-            id: prismInformation
-            parent: root.contextualMenuHost || root
-            objectName: "managedPrismInformation"
-            embeddedViewport: !!root.contextualMenuHost
-            traySoulContextEnabled: root.useLocalTrayTools
-            trayHelpViewport: root.contextualMenuHost
-            trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
-            open: root.prismOpen
-            contextActive: root.contextActive && root.contextualControlsFit
-            title: "PRISM // " + root.widgetName
-            prismContextSurface: true
-            prismContextLabel: root.widgetName
-            prismContextExplanation: root.prismExplanation
-            width: root.contextualMenuHost ? root.contextualMenuHost.width
-                : Math.max(0, Math.min(310, root.width - 2 * root.inset))
-            x: root.contextualMenuHost ? 0 : Math.max(0, root.width - width - root.inset)
-            compactTop: root.contextualMenuHost ? 0 : root.popupCompactTop
-            expandedTop: root.contextualMenuHost ? 0 : root.popupExpandedTop
-            // The first Prism is itself the context reader. Its header
-            // button opens a child rather than toggling this reader off.
-            fullTop: compactTop
-            y: compactTop
-            maximumHeight: root.contextualMenuHost?.height ?? Math.max(0, root.height - compactTop)
-            naturalHeight: 320
-            minimumReadableHeight: Math.min(160, maximumHeight)
-            onCloseRequested: root.prismOpen = false
+        DeferredWidgetPart {
+            id: prismPart
+            requested: root.contextActive && root.prismOpen
+            SoulPopup {
+                id: prismInformation
+                parent: root.contextualMenuHost || root
+                objectName: "managedPrismInformation"
+                embeddedViewport: !!root.contextualMenuHost
+                traySoulContextEnabled: root.useLocalTrayTools
+                trayHelpViewport: root.contextualMenuHost
+                trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
+                open: root.prismOpen
+                contextActive: root.contextActive && root.contextualControlsFit
+                title: "PRISM // " + root.widgetName
+                prismContextSurface: true
+                prismContextLabel: root.widgetName
+                prismContextExplanation: root.prismExplanation
+                width: root.contextualMenuHost ? root.contextualMenuHost.width
+                    : Math.max(0, Math.min(310, root.width - 2 * root.inset))
+                x: root.contextualMenuHost ? 0 : Math.max(0, root.width - width - root.inset)
+                compactTop: root.contextualMenuHost ? 0 : root.popupCompactTop
+                expandedTop: root.contextualMenuHost ? 0 : root.popupExpandedTop
+                // The first Prism is itself the context reader. Its header
+                // button opens a child rather than toggling this reader off.
+                fullTop: compactTop
+                y: compactTop
+                maximumHeight: root.contextualMenuHost?.height ?? Math.max(0, root.height - compactTop)
+                naturalHeight: 320
+                minimumReadableHeight: Math.min(160, maximumHeight)
+                onCloseRequested: root.prismOpen = false
+            }
         },
-        TesseractMenu {
-            id: tesseract
-            parent: root.contextualMenuHost || root
-            embeddedViewport: !!root.contextualMenuHost
-            trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
-            trayPhysicalManagement: root.useLocalTrayTools
-            trayHelpViewport: root.contextualMenuHost
-            showUnsupportedOwnerControls: true
-            resizeParent: root.tesseractResizeParent
-            ownerResizeProgress: root.tesseractResizeProgress
-            ownerResizeStops: root.tesseractResizeStops
-            onResizeProgressRequested: progress => {
-                if (root.tesseractOpen) root.requestResizeProgress(progress);
+        DeferredWidgetPart {
+            id: tesseractPart
+            requested: root.contextActive && root.tesseractOpen
+            TesseractMenu {
+                id: tesseract
+                parent: root.contextualMenuHost || root
+                embeddedViewport: !!root.contextualMenuHost
+                trayBackOwnsClose: embeddedViewport && root.contextualBackOwnsClose
+                trayPhysicalManagement: root.useLocalTrayTools
+                trayHelpViewport: root.contextualMenuHost
+                showUnsupportedOwnerControls: true
+                resizeParent: root.tesseractResizeParent
+                ownerResizeProgress: root.tesseractResizeProgress
+                ownerResizeStops: root.tesseractResizeStops
+                onResizeProgressRequested: progress => {
+                    if (root.tesseractOpen) root.requestResizeProgress(progress);
+                }
+                open: root.tesseractOpen
+                contextActive: root.contextActive
+                widgetName: root.widgetName
+                launchCenterX: root.contextualMenuHost ? root.contextualMenuHost.width / 2
+                    : header.x + cube.parent.x + cube.x + cube.width / 2
+                hostWidth: root.contextualMenuHost?.width ?? root.width
+                hostHeight: root.contextualMenuHost?.height ?? root.height
+                compactTop: root.contextualMenuHost ? 0 : root.popupCompactTop
+                expandedTop: root.contextualMenuHost ? 0 : root.popupExpandedTop
+                currentSize: root.currentSize
+                sizeOptions: root.sizeOptions
+                positionSupported: root.positionSupported
+                positionAvailable: root.positionAvailable
+                positionCustom: root.positionCustom
+                positionReadout: root.positionReadout
+                onPositionRequested: (horizontal, vertical) => {
+                    if (ownerControlsActive && root.positionSupported && root.positionAvailable && !root.positionLocked)
+                        root.positionRequested(horizontal, vertical);
+                }
+                onPositionResetRequested: {
+                    if (ownerControlsActive && root.positionSupported && root.positionCustom && !root.positionLocked)
+                        root.positionResetRequested();
+                }
+                lifecycleSupported: root.lifecycleSupported
+                keepOpen: root.keepOpen
+                startupReopen: root.startupReopen
+                persistenceSupported: root.persistenceSupported
+                persistenceAvailable: root.persistenceAvailable
+                persistenceDeferred: root.persistenceDeferred
+                persistenceReadout: root.persistenceReadout
+                onLifecycleRequested: (keep, reopen) => {
+                    if (ownerControlsActive && root.lifecycleSupported)
+                        root.lifecycleRequested(keep, reopen);
+                }
+                onGeometrySaveRequested: replaceOtherOutput => {
+                    if (ownerControlsActive && root.persistenceSupported && root.persistenceAvailable
+                            && replaceOtherOutput === root.persistenceDeferred)
+                        root.geometrySaveRequested(replaceOtherOutput);
+                }
+                ownerGeometryReady: root.geometryReady
+                observationSupported: root.observationSupported
+                observationBusy: root.observationBusy
+                observationReadout: root.observationReadout
+                onObservationRequested: if (root.observationRequestAvailable)
+                    root.observationRequested()
+                dimensionLocked: root.dimensionLocked
+                positionLocked: root.positionLocked
+                lockSupported: root.lockSupported
+                onLocksRequested: (lockPosition, lockDimensions) => {
+                    if (ownerControlsActive && root.lockSupported)
+                        root.locksRequested(lockPosition, lockDimensions);
+                }
+                onSizeRequested: level => root.requestSize(level)
+                onCloseRequested: root.tesseractOpen = false
             }
-            open: root.tesseractOpen
-            contextActive: root.contextActive
-            widgetName: root.widgetName
-            launchCenterX: root.contextualMenuHost ? root.contextualMenuHost.width / 2
-                : header.x + cube.parent.x + cube.x + cube.width / 2
-            hostWidth: root.contextualMenuHost?.width ?? root.width
-            hostHeight: root.contextualMenuHost?.height ?? root.height
-            compactTop: root.contextualMenuHost ? 0 : root.popupCompactTop
-            expandedTop: root.contextualMenuHost ? 0 : root.popupExpandedTop
-            currentSize: root.currentSize
-            sizeOptions: root.sizeOptions
-            positionSupported: root.positionSupported
-            positionAvailable: root.positionAvailable
-            positionCustom: root.positionCustom
-            positionReadout: root.positionReadout
-            onPositionRequested: (horizontal, vertical) => {
-                if (ownerControlsActive && root.positionSupported && root.positionAvailable && !root.positionLocked)
-                    root.positionRequested(horizontal, vertical);
-            }
-            onPositionResetRequested: {
-                if (ownerControlsActive && root.positionSupported && root.positionCustom && !root.positionLocked)
-                    root.positionResetRequested();
-            }
-            lifecycleSupported: root.lifecycleSupported
-            keepOpen: root.keepOpen
-            startupReopen: root.startupReopen
-            persistenceSupported: root.persistenceSupported
-            persistenceAvailable: root.persistenceAvailable
-            persistenceDeferred: root.persistenceDeferred
-            persistenceReadout: root.persistenceReadout
-            onLifecycleRequested: (keep, reopen) => {
-                if (ownerControlsActive && root.lifecycleSupported)
-                    root.lifecycleRequested(keep, reopen);
-            }
-            onGeometrySaveRequested: replaceOtherOutput => {
-                if (ownerControlsActive && root.persistenceSupported && root.persistenceAvailable
-                        && replaceOtherOutput === root.persistenceDeferred)
-                    root.geometrySaveRequested(replaceOtherOutput);
-            }
-            ownerGeometryReady: root.geometryReady
-            observationSupported: root.observationSupported
-            observationBusy: root.observationBusy
-            observationReadout: root.observationReadout
-            onObservationRequested: if (root.observationRequestAvailable)
-                root.observationRequested()
-            dimensionLocked: root.dimensionLocked
-            positionLocked: root.positionLocked
-            lockSupported: root.lockSupported
-            onLocksRequested: (lockPosition, lockDimensions) => {
-                if (ownerControlsActive && root.lockSupported)
-                    root.locksRequested(lockPosition, lockDimensions);
-            }
-            onSizeRequested: level => root.requestSize(level)
-            onCloseRequested: root.tesseractOpen = false
         }
     ]
 }

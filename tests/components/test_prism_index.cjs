@@ -373,8 +373,8 @@ test("each Prism header opens a physical child surface with its own page and con
     assert.match(popup,/function onCloseRequested\(\) \{ root.prismHelpOpen = false \}/);
     assert.match(chrome,/id: prismInformation[\s\S]*?prismContextSurface: true/);
     assert.doesNotMatch(chrome,/onPrismHelpOpenChanged: if \(!prismHelpOpen\) root.prismOpen = false/);
-    assert.match(chrome,/if \(!prismInformation.closePrismHelp\(\)\) prismOpen = false/);
-    assert.match(chrome,/if \(information.closePrismHelp\(\)\) return true/);
+    assert.match(chrome,/if \(!prismPart\.instance\?\.closePrismHelp\(\)\) prismOpen = false/);
+    assert.match(chrome,/if \(soulPart\.instance\?\.closePrismHelp\(\)\) return true/);
     assert.doesNotMatch(popup,/\b(?:PanelWindow|Process|Timer)\s*\{/);
     for(const span of [0,80,180,280,292,310,432,760,1920])
     for(const left of [0,18,140])

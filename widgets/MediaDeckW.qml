@@ -18524,7 +18524,8 @@ PanelWindow {
                             volumeActionPlastic: deck.plasticMaterial
                             insetPlastic: deck.sliderPlastic
                             player: mediaAdapter.activePlayer
-                            playerPickerEnabled: true
+                            // Discovery is a view over the active transport, not an Empress picker.
+                            playerPickerEnabled: !modeRow.discovering
                             externalPlayerPickerAnchor: browserControls.empressPlayerPickerAnchor
                             audioAppPickerEnabled: true
                             devicePickerEnabled: deck.menuOpen && deck.transportMode === "mpris"

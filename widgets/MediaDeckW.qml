@@ -1262,7 +1262,11 @@ PanelWindow {
         || rightSidePanel.item?.transport?.replayPaused === true
         || rightSidePanel.item?.transport?.captureBusy === true
         || rightSidePanel.item?.transport?.scrubbing === true
-        || opticalTransport.pending || opticalTransport.ejecting || !!opticalMpd.activeRequest
+        || opticalTransport.pending || opticalTransport.ejecting
+        || !!opticalAudioIntent || !!opticalEjectStage || !!shelfCdAdmission || !!opticalMpd.queuedIntent
+        // A read-only observation is not a layout mutation. Do not drop
+        // the PX-3 size fader's active input/paint every PX-9 polling cycle.
+        || (!!opticalMpd.activeRequest && opticalMpd.activeRequest.action !== "snapshot")
         || (opticalTransport.activeSeat && ["play","pause"].includes(opticalMpd.playbackState))
     // Movement belongs to the docked chassis only. Detached native windows
     // keep their own position; save/restore and sizing keep the stricter gate.

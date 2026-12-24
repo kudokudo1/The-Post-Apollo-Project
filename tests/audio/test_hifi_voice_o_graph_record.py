@@ -42,7 +42,7 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None, channel_mode=Non
             return real_popen([sys.executable, "-c",
                                "import os,time\nwhile True: os.write(1,b'\\x00\\x20\\x00\\x10'*960);time.sleep(.02)"],
                               **kwargs)
-        if argv[0] == encoder and ("libopus" in argv or "libvorbis" in argv or "flac" in argv or "libmp3lame" in argv):
+        if argv[0] == encoder and ("libopus" in argv or "libvorbis" in argv or "flac" in argv or "libmp3lame" in argv or "aac" in argv):
             if channel_mode is not None:
                 # Witness the real private PCM staging input, before lossy coding.
                 with wave.open(str(argv[argv.index("-i") + 1]), "rb") as raw:
@@ -141,6 +141,22 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None, channel_mode=Non
             reply=subprocess.run(command+["vorbis"],input=b"",capture_output=True,check=True)
             assert json.loads(reply.stdout)["kind"]=="px7-ogg-vorbis"
             assert subprocess.run(command[:-1]+["0:0:0:0:0","vorbis"],input=b"",capture_output=True).returncode == 1
+        elif mode == "aac":
+            assert file.suffix==".m4a" and event["codec"]=="aac" and event["format"]=="m4a"
+            assert event["path"]==str(file) and event["identity"]==take.take_identity(file.stat())
+            assert len(verified)>=2 and take.recent_takes(folder)==([], {})
+            probe=json.loads(subprocess.check_output(["/usr/bin/ffprobe","-v","error","-show_streams","-show_format","-of","json",str(file)]))
+            [audio]=probe["streams"]
+            assert "m4a" in probe["format"]["format_name"].split(",")
+            assert (audio["codec_name"],audio["profile"],audio["sample_rate"],audio["channels"])==("aac","LC","48000",2)
+            assert abs(float(probe["format"]["duration"])-event["seconds"])<.15
+            source=str(ROOT/"scripts/media/hifi_minidisc_source.py")
+            command=[sys.executable,"-B",source]
+            proof=json.loads(subprocess.check_output(command+["--verify",str(file),event["identity"]]))
+            assert (proof["kind"],proof["codec"],proof["format"],proof["identity"])==("dataplay-aac","aac","m4a",event["identity"])
+            reply=subprocess.run(command+["--play-lease",str(file),event["identity"]],input=b"",capture_output=True,check=True)
+            assert json.loads(reply.stdout)["kind"]=="dataplay-aac"
+            assert subprocess.run(command+["--verify",str(file),"0:0:0:0:0"],capture_output=True).returncode!=0
         elif mode in ("flac", "mp3"):
             assert file.suffix == "."+mode and event["codec"]==mode and event["format"]==mode
             assert event["path"]==str(file) and event["identity"]==take.take_identity(file.stat())

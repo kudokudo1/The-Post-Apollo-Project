@@ -294,6 +294,7 @@ def vorbis_available():
 COMPRESSED_PROFILES = {
     "flac": ("flac", "flac", ["-compression_level", "5"]),
     "mp3": ("libmp3lame", "mp3", ["-b:a", "320k"]),
+    "aac": ("aac", "ipod", ["-profile:a", "aac_low", "-b:a", "256k"]),
 }
 
 
@@ -391,14 +392,15 @@ def encode_compressed(codec, source, output, guard_parent, cancelled, frames):
     try:
         media = json.loads(subprocess.check_output(
             [MEDIA_PROBE, "-v", "error", "-show_entries",
-             "stream=codec_name,codec_type,sample_rate,channels,bits_per_raw_sample:format=format_name,duration",
+             "stream=codec_name,codec_type,sample_rate,channels,bits_per_raw_sample,profile:format=format_name,duration",
              "-of", "json", output], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             timeout=4, preexec_fn=guard_parent))
         [audio] = media["streams"]
         kind = media["format"]
-        if (kind["format_name"], audio["codec_type"], audio["codec_name"], audio["sample_rate"], audio["channels"]) != (
-                container, "audio", codec, str(RATE), CHANNELS
-        ) or (codec == "flac" and audio.get("bits_per_raw_sample") != "16") \
+        expected_container = "m4a" if codec == "aac" else container
+        if expected_container not in kind["format_name"].split(",") or (audio["codec_type"], audio["codec_name"], audio["sample_rate"], audio["channels"]) != (
+                "audio", codec, str(RATE), CHANNELS
+        ) or (codec == "aac" and audio.get("profile") != "LC") or (codec == "flac" and audio.get("bits_per_raw_sample") != "16") \
                 or abs(float(kind["duration"]) - frames / RATE) >= .15:
             raise ValueError
     except (KeyError, TypeError, ValueError, subprocess.SubprocessError):
@@ -454,11 +456,12 @@ def main():
     mode.add_argument("--atrac-capability", action="store_true")
     mode.add_argument("--flac-capability", action="store_true")
     mode.add_argument("--mp3-capability", action="store_true")
+    mode.add_argument("--aac-capability", action="store_true")
     mode.add_argument("--meter-take")
     mode.add_argument("--trash-take")
     parser.add_argument("--take-identity")
     parser.add_argument("--directory", type=Path, required=True)
-    parser.add_argument("--format", choices=("wav", "opus", "atrac1", "vorbis", "flac", "mp3"), action="append", default=[])
+    parser.add_argument("--format", choices=("wav", "opus", "atrac1", "vorbis", "flac", "mp3", "aac"), action="append", default=[])
     parser.add_argument("--channel-mode", choices=("stereo", "mono"), default="stereo")
     args = parser.parse_args()
     if args.channel_mode != "stereo" and not args.record_patch:
@@ -668,7 +671,7 @@ def main():
                 raise ValueError(f"{label} SOURCE CHANGED BEFORE STOP")
             end_child(child)
             child = None
-            extension = "opus" if opus else "ogg" if vorbis else args.format if compressed else "aea"
+            extension = "opus" if opus else "ogg" if vorbis else "m4a" if args.format == "aac" else args.format if compressed else "aea"
             fd, encoded = tempfile.mkstemp(prefix=".take-", suffix="." + extension, dir=folder)
             os.close(fd)
             if opus:
@@ -692,7 +695,7 @@ def main():
             Path(encoded).unlink()
             encoded = None
             emit(state="saved", take=final.as_uri(), seconds=round(frames / RATE, 2),
-                 format=("ogg" if opus or vorbis else args.format if compressed else "aea"), codec=args.format, path=str(final), identity=take_identity(final.lstat()))
+                 format=("ogg" if opus or vorbis else "m4a" if args.format == "aac" else args.format if compressed else "aea"), codec=args.format, path=str(final), identity=take_identity(final.lstat()))
             return 0
         if frames == 0:
             if microphone and stop:

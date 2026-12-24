@@ -2366,6 +2366,9 @@ PanelWindow {
         microphoneEnabled: deck.recorderMicEnabled
         specialMediaConflict: deck.px7SpecialMediaConflict
         seatedMiniDiscBlank: !deck.px7DomeOwnsTop && px7MiniDisc.ready ? px7MiniDisc.blank : null
+        seatedDataPlayBlank: !deck.px7TopSeat && px7MiniDisc.ready ? px7MiniDisc.dataPlayBlank : null
+        onDataPlayRecorded: (blank,receipt) => deck.px7DataPlayPendingFill={blank,receipt}
+        onCapturedDataPlayBlankChanged: if (!capturedDataPlayBlank) deck.commitPx7DataPlayRecording()
         exampleDiscSeated: !!Px7DiscStack.exampleFor(deck.px7TopSeat?.kind) || deck.px7OggDiscMode || deck.px7EncodedDiscMode
         onMiniDiscRecorded: (blank,receipt) => deck.px7MiniDiscPendingFill={blank,receipt}
         onCapturedMiniDiscBlankChanged: if (!capturedMiniDiscBlank) deck.commitPx7MiniDiscRecording()
@@ -5581,6 +5584,14 @@ PanelWindow {
         px7VoiceDiscMode,px7MiniDisc)
     readonly property bool px7SpecialMediaConflict: (px7VoiceDiscMode && !px7DomeOwnsTop || px7OggDiscMode || px7EncodedDiscMode)
         && px7MiniDisc.hasCart
+    property var px7DataPlayPendingFill: null
+    function commitPx7DataPlayRecording() {
+        const pending=px7DataPlayPendingFill;
+        px7DataPlayPendingFill=null;
+        if (!pending || px7TopSeat || px7SpecialMediaConflict || pending.blank!==px7MiniDisc.dataPlayBlank)
+            return false;
+        return px7MiniDisc.recordingFinished(pending.blank,pending.receipt);
+    }
     property var px7MiniDiscPendingFill: null
     function commitPx7MiniDiscRecording() {
         const pending=px7MiniDiscPendingFill;
@@ -11111,6 +11122,7 @@ PanelWindow {
                             available: visible && moduleFace.px7ExamplesOpen && px7MiniDisc.canUseDataPlayStock
                             label: px7MiniDisc.blankDataPlayStockState === "seated" ? "SEATED / EJECT AT SLOT"
                                 : px7MiniDisc.blankDataPlayStockState === "out" ? "RETURN BLANK"
+                                : px7MiniDisc.blankDataPlayStockState === "filled" ? "RECORDED"
                                 : "SET OUT BLANK"
                             labelPixelSize: 7; contentPadding: 1
                             Accessible.name: label + " DataPlay"
@@ -11188,7 +11200,7 @@ PanelWindow {
                           leftMargin: 7; rightMargin: 7
                           verticalCenterOffset: exampleToggle.visible ? -5 : 0 }
                 text: deck.px7SpecialMediaConflict ? "REMOVE ONE RECORDER MEDIUM"
-                    : px7MiniDisc.hasCart ? (px7MiniDisc.recording ? "RECORDING ATRAC1"
+                    : px7MiniDisc.hasCart ? (px7MiniDisc.recording ? (px7MiniDisc.dataPlayBlank ? "RECORDING AAC" : "RECORDING ATRAC1")
                         : px7MiniDisc.playing ? "PLAYING "+px7MiniDisc.mediaBrand
                         : px7MiniDisc.paused ? px7MiniDisc.mediaBrand+" PAUSED" : px7MiniDisc.status)
                     : deck.recorderLiveMode && sideRecorderCapture.phase === "idle"
@@ -12521,7 +12533,7 @@ PanelWindow {
                     && glassSettled && !closeStackPending && !tapeReelBusy() && slide >= 1
                     && !deck.px7TapeRackView && !deck.px7TopHover && !deck.px7TopLanding
                     && !deck.px7TopLiftSurface?.heldMount && !deck.px7VoicePendingFill
-                    && !deck.px7MiniDiscPendingFill && deck.px7TopIdle()
+                    && !deck.px7MiniDiscPendingFill && !deck.px7DataPlayPendingFill && deck.px7TopIdle()
                 function seatedTarget(delta) {
                     return canCycleSeated ? Px7DiscStack.adjacent(deck.px7SeatedDiscs,delta) : null;
                 }

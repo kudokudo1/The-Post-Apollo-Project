@@ -34,20 +34,23 @@ Row {
                 && (controls.miniDiscOwnsKeys ? controls.miniDisc.playing : (controls.transport?.playing || (controls.transport?.recording && !controls.transport?.capturePaused)))
                 ? "pause" : modelData
             readonly property bool recordInk: modelData === "record"
-                && (pressed || (controls.transport?.recording && !controls.transport?.capturePaused))
+                && (pressed || (controls.miniDiscOwnsKeys ? controls.miniDisc.recording
+                    : controls.transport?.recording && !controls.transport?.capturePaused))
             objectName: "mediaDeckRecorderTransport_" + modelData
             width: controls.slotWidth
             height: controls.height
             accessibleLabel: controls.specialMediaConflict
-                ? "Remove either "+controls.miniDisc.mediaBrand+" or "+(controls.transport?.oggDiscMode ? "Ogg disc" : "Voice-O-Graph")+" to choose a recorder"
+                ? "Remove either "+controls.miniDisc.mediaBrand+" or "+(controls.transport?.encodedDiscMode ? controls.transport.typedDiscLabel+" disc" : controls.transport?.oggDiscMode ? "Ogg disc" : "Voice-O-Graph")+" to choose a recorder"
                 : modelData === "record" && controls.transport?.recordPort?.domeBlockReason
                 ? controls.transport.recordPort.domeBlockReason
                 : controls.miniDiscOwnsKeys
-                ? (modelData === "record" ? (controls.miniDisc.hasDataPlay ? "DataPlay is read-only"
+                ? (modelData === "record" ? (controls.miniDisc.dataPlayBlank ? "Record AAC onto seated blank DataPlay"
+                    : controls.miniDisc.hasDataPlay ? "Recorded DataPlay / playback only"
                     : "Record onto the seated blank MiniDisc") : action+" "+controls.miniDisc.mediaBrand)
                 : modelData === "record" ? (controls.transport?.voiceDiscMode
                 ? "Record Opus onto the loaded Voice-O-Graph"
                 : controls.transport?.oggDiscMode ? "Record Vorbis onto the seated Ogg disc"
+                : controls.transport?.encodedDiscMode ? "Record "+controls.transport.typedDiscLabel+" onto seated disc"
                 : controls.transport?.recordPort?.recordSource === "mic"
                 ? "Record a microphone take" : "Record Hi-Fi playback")
                 : action === "pause" ? "Pause recorder"
@@ -78,7 +81,11 @@ Row {
                 voicePlayback:controls.transport?.voicePlaybackReceipt,
                 oggBlank:controls.transport?.oggRecordClaim,
                 oggCapture:controls.transport?.capturedOggClaim,
-                oggPlayback:controls.transport?.oggPlaybackReceipt
+                oggPlayback:controls.transport?.oggPlaybackReceipt,
+                encodedBlank:controls.transport?.encodedRecordClaim,
+                encodedCapture:controls.transport?.capturedEncodedClaim,
+                encodedPlayback:controls.transport?.encodedPlaybackReceipt,
+                dataPlayCapture:controls.transport?.recordPort?.capturedDataPlayBlank
             }) : null
             onShiftContextTriggered: context => {
                 if (!context || context !== activationContext || context.command !== "stop" || context.cartridge

@@ -6,8 +6,8 @@ const samples=Object.freeze([
     {id:"flac",title:"FLAC / LOSSLESS",art:"px7-flac-example-blank.svg",tier:"CONDITIONAL CAPTURE",note:"Seat the exact FLAC blank. Records lossless 16-bit, 48 kHz PCM at the actual capture rate; not SACD/DSD."},
     {id:"mp3",title:"GOLD MP3 CD-R",art:"px7-mp3-example-blank.svg",tier:"CONDITIONAL CAPTURE",note:"Seat the exact MP3 blank. Records 320 kbps MP3; lossy encoding at the captured rate."},
     {id:"atrac",title:"MINIDISC / ATRAC1",art:"atrac1-apollo-minidisc.svg",tier:"CONDITIONAL CAPTURE",note:"Seat a verified blank in the lower port. Needs the ATRAC1 encoder."},
-    {id:"aac",title:"DATAPLAY / AAC",art:"aac-apollo-dataplay-cyan.svg",tier:"PLAYBACK ONLY",note:"A verified recorded cartridge can play. AAC capture is not available."},
-    {id:"blank-dataplay",title:"BLANK DATAPLAY",art:"dataplay-blank.svg",tier:"PHYSICAL STOCK / NO AUDIO",note:"One empty cartridge. Set it out, then slide it into the lower cartridge slot. No playback or recording."},
+    {id:"aac",title:"DATAPLAY / AAC",art:"aac-apollo-dataplay-cyan.svg",tier:"CAPTURE / PLAYBACK",note:"AAC-LC M4A from an exact seated blank cartridge; 256 kbps target at 48 kHz stereo. Verified local AAC cartridges can play."},
+    {id:"blank-dataplay",title:"BLANK DATAPLAY",art:"dataplay-blank.svg",tier:"PHYSICAL STOCK / NO AUDIO",note:"One empty cartridge. Set it out, then slide it into the lower cartridge slot. Real AAC capture requires an available local encoder and permitted input. No playback until recorded."},
     {id:"data",title:"DATA CD-R",art:"data-cdr-blank.svg",tier:"BLANK STOCK / NO BURN",note:"See the actual blank in Discs when it is available. PX-7 does not burn to it."},
     {id:"mini-cdr",title:"MINI CD-R",art:"mini-cdr-blank.svg",tier:"BLANK STOCK / NO BURN",note:"See the actual blank in Discs. It is not the ATRAC MiniDisc cartridge."},
     {id:"folder",title:"FOLDER CASSETTE",art:"mp3-apollo-cassette-front.svg",tier:"REFERENCE RACK",note:"The lower port and Tapes hold exact folders and saved-take references, not direct recording."}

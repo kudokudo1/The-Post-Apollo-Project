@@ -44,7 +44,7 @@ c.dataPortable.pose.y=463;
 c.finishPx7CartridgeDrop(true,c.dataPortable);
 assert.equal(c.loaded,exact);assert.equal(c.dataPortable.token,null);
 assert.equal(c.useDataPlayStock(),false);assert.equal(c.canPlay(),false);
-assert.match(qml,/function canRecord\(\)[\s\S]*?!!blank/);
+assert.match(qml,/function canRecord\(\)[\s\S]*?!!recordableBlank/);
 assert.equal(c.eject(),true);assert.equal(c.dataPortable.token,exact);
 c.dataPortable.portableGrabActive=true;assert.equal(c.useDataPlayStock(),false);
 c.dataPortable.portableGrabActive=false;assert.equal(c.useDataPlayStock(),true);

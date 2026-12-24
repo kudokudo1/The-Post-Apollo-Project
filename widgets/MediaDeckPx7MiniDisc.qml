@@ -35,8 +35,15 @@ Item {
     required property var captureOwner
     readonly property bool hasCart: !!loaded
     readonly property var blank: Disc.isBlank(loaded) ? loaded : null
-    readonly property bool recording: !!blank && captureOwner?.capturedMiniDiscBlank === blank
+    readonly property var dataPlayBlank: Disc.isBlankDataPlay(loaded) ? loaded : null
+    readonly property var recordableBlank: blank ?? dataPlayBlank
+    readonly property bool dataPlayEncoderAvailable: !!dataPlayBlank && captureOwner?.probedDataPlayBlank === dataPlayBlank
+    readonly property bool recording: !!recordableBlank && (dataPlayBlank
+        ? captureOwner?.capturedDataPlayBlank === dataPlayBlank : captureOwner?.capturedMiniDiscBlank === blank)
         && captureOwner.busy
+    property var recordedDataPlayCart: null
+    onDataPlayEncoderAvailableChanged: if (dataPlayBlank && !recording && !pending)
+        status=dataPlayEncoderAvailable ? "BLANK DATAPLAY / AAC READY" : "AAC ENCODER UNAVAILABLE"
     readonly property bool encoderAvailable: captureOwner?.miniDiscEncodingAvailable === true
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property bool paused: player.playbackState === MediaPlayer.PausedState
@@ -51,7 +58,7 @@ Item {
     function command(op, cart, source=null) {
         if (pending || (op==="optical" ? !opticalIntakeReady : !ready || !mechanismClear))
             return false;
-        pending = { op, cart, output, pixelsPerMm, blank:reader.blank, source };
+        pending = { op, cart, output, pixelsPerMm, blank:reader.recordableBlank, source };
         probe.haveReply = probe.exited = false;
         probe.reply = "";
         const argv = ["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/hifi_minidisc_source.py")];
@@ -74,9 +81,9 @@ Item {
     }
     property bool formatBlocked: false
     readonly property string blankDataPlayStockState: Disc.isBlankDataPlay(loaded) ? "seated"
-        : Disc.isBlankDataPlay(dataPortable.token) ? "out" : "stock"
+        : Disc.isBlankDataPlay(dataPortable.token) ? "out" : recordedDataPlayCart ? "filled" : "stock"
     readonly property bool canUseDataPlayStock: ready && mechanismClear && transportIdle && !pending
-        && !loaded && !looseGrabActive() && (blankDataPlayStockState === "out" || !dataPortable.token)
+        && !loaded && !looseGrabActive() && (blankDataPlayStockState === "out" || blankDataPlayStockState === "stock" && !dataPortable.token)
     function useDataPlayStock() {
         if (!canUseDataPlayStock) return false;
         if (blankDataPlayStockState === "out") {
@@ -147,18 +154,27 @@ Item {
         return true;
     }
     function canRecord() {
-        return !formatBlocked && ready && mechanismClear && transportIdle && !!blank && !pending && encoderAvailable
-            && captureOwner?.canMiniDiscRecord === true
-            && typeof captureOwner?.startMiniDiscCapture==="function";
+        return !formatBlocked && ready && mechanismClear && transportIdle && !!recordableBlank && !pending
+            && (dataPlayBlank ? dataPlayEncoderAvailable && captureOwner?.canDataPlayRecord === true
+                && typeof captureOwner?.startDataPlayCapture==="function"
+                : encoderAvailable && captureOwner?.canMiniDiscRecord === true
+                && typeof captureOwner?.startMiniDiscCapture==="function");
     }
-    function record() { return canRecord() && captureOwner.startMiniDiscCapture(blank); }
+    function record() {
+        return canRecord() && (dataPlayBlank ? captureOwner.startDataPlayCapture(dataPlayBlank)
+            : captureOwner.startMiniDiscCapture(blank));
+    }
     function finishRecord() {
-        return recording && typeof captureOwner?.stopMiniDiscCapture==="function" && captureOwner.stopMiniDiscCapture(blank);
+        return recording && (dataPlayBlank
+            ? typeof captureOwner?.stopDataPlayCapture==="function" && captureOwner.stopDataPlayCapture(dataPlayBlank)
+            : typeof captureOwner?.stopMiniDiscCapture==="function" && captureOwner.stopMiniDiscCapture(blank));
     }
     function recordingFinished(expected, receipt) {
-        if (expected!==blank || pending || !ready || !mechanismClear || !receipt
-                || receipt.kind!=="minidisc-atrac1" || receipt.codec!=="atrac1"
-                || receipt.format!=="aea" || !/^file:\/\/\//.test(receipt.uri)) return false;
+        if (!expected || expected!==recordableBlank || pending || formatBlocked || !ready || !mechanismClear || !receipt
+                || !receipt.uri?.startsWith("file:///")) return false;
+        const data=expected===dataPlayBlank;
+        if (data ? receipt.kind!=="dataplay-aac" || receipt.codec!=="aac" || receipt.format!=="m4a"
+                : receipt.kind!=="minidisc-atrac1" || receipt.codec!=="atrac1" || receipt.format!=="aea") return false;
         const path=receipt.path;
         if (typeof path!=="string" || !path.startsWith("/")) return false;
         const issued=Disc.issue(Object.assign({},receipt,{name:path.split("/").pop()}),loaded.scale);
@@ -241,7 +257,7 @@ Item {
             if (Disc.isBlank(token) || Disc.isBlankDataPlay(token)) {
                 if (source.retire(token)) {
                     loaded=token;
-                    status=Disc.isBlankDataPlay(token) ? "BLANK DATAPLAY / NO AUDIO"
+                    status=Disc.isBlankDataPlay(token) ? "BLANK DATAPLAY / AAC NOT READY"
                         : encoderAvailable ? "BLANK MINIDISC READY" : "ATRAC1 ENCODER UNAVAILABLE";
                 }
             } else if (command("seat",token,source)) source.receiving=true;
@@ -337,12 +353,13 @@ Item {
                 }
                 reader.status="SLIDE CARTRIDGE UP TO LOAD";
             } else if (req.op==="recorded") {
-                if (reader.blank!==req.blank || !Disc.same(req.cart,proof)) {
+                if (reader.formatBlocked || reader.recordableBlank!==req.blank || !Disc.same(req.cart,proof)) {
                     reader.status="RECORDING NOT LOADED";
                     return;
                 }
+                if (Disc.isBlankDataPlay(req.blank)) reader.recordedDataPlayCart=req.cart;
                 reader.loaded=req.cart;
-                reader.status="MINIDISC RECORDING READY";
+                reader.status=reader.mediaBrand+" RECORDING READY";
             } else if (req.op==="optical") {
                 if (req.source?.token===req.cart && reader.canSeatOptical(req.source)
                         && Disc.same(req.cart,proof) && reader.confirmOpticalSource(req.cart))

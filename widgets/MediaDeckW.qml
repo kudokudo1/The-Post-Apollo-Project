@@ -14646,6 +14646,40 @@ PanelWindow {
         }
     }
 
+    // PX-5 storage mouth: the same molded loading rail as PX-7, turned
+    // toward the top edge and reduced to fit the existing SAVE card. The
+    // blue inlay describes storage; no storage or permission grant exists.
+    MediaDeckCartridgeMouth {
+        id: px5SaveCardMouth
+        objectName: "mediaDeckPx5SaveCardMouth"
+        parent: deck.contentItem
+        x: deckFrame.x + deck.housingCornerCut + 7
+        y: deckFrame.y - (height - chassisInset)
+        z: deckFrame.z + .03
+        width: 67
+        height: 9
+        sideClearance: 3
+        openingDepth: 3
+        bedHeight: 8
+        outwardUp: true
+        inlayInk: Colors.blue
+        bedName: "mediaDeckPx5SaveCardBed"
+        visible: deck.menuOpen && deckFrame.visible
+            && deckFrame.width >= deck.housingCornerCut + 7 + width + 70
+        enabled: false
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "SD card slot (visual only)"
+    }
+    // This is a paint/fit datum for the single demonstrator's existing
+    // workspace. It is deliberately absent from signal and device registries.
+    readonly property var saveCardVisualSocket: ({
+        screen: deck.screen,
+        visible: px5SaveCardMouth.visible,
+        openingWidth: px5SaveCardMouth.openingWidth,
+        point: px5SaveCardMouth.visible ? deck.outputSocketPoint(px5SaveCardMouth,
+            px5SaveCardMouth.width/2,px5SaveCardMouth.openingTop+px5SaveCardMouth.openingDepth/2) : null
+    })
+
     // A latched-open key retains its physical travel. Yellow is molded
     // into the plastic; only the seam and notch emit magenta.
     Component {

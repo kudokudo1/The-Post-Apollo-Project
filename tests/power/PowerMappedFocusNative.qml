@@ -9,6 +9,7 @@ ShellRoot {
     property bool sawKeyboardMapped: false
     property bool sawKeyboardPulse: false
     property string failure: ""
+    Component.onCompleted: console.log("POWER_FOCUS_BOOT")
     PanelWindow {
         id: dock
         screen: Quickshell.screens[0]
@@ -38,6 +39,8 @@ ShellRoot {
         repeat: true
         onTriggered: {
             harness.ticks++;
+            if (harness.ticks === 1 || harness.phase !== 7 || harness.ticks % 5 === 0)
+                console.log("POWER_FOCUS_PHASE", harness.phase, "mapped", power.mappedKeyboardReady, "pending", power.keyboardFocusPending, "boost", power.keyboardFocusBoost);
             if (harness.ticks > 35) {
                 harness.check(false, "timeout");
                 return;

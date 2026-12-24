@@ -2,6 +2,8 @@
 
 Working inventory, December 24, 2026. Baseline: main `c15a2de05` (#5398 recording profiles and #5399 optical geometry); the format-guide change adds education, not transport or file authority. Use this list to finish each medium independently and update the corresponding guide when a user-visible path is qualified.
 
+For source, channel, mix and output responsibilities rather than format support, see [audio routing and ownership](hifi-audio-routing-ownership.md).
+
 ## Instrument responsibilities
 
 PX-7 specializes in **real-time audio capture and recording**, including the exact media profiles below. PX-9 is the **optical media reader and writer** by intended design: it owns reading/playback and should eventually write, copy, convert and engrave compatible discs. PX-9 is not merely a player. The current verified typed optical admission and playback do not yet qualify every intended PX-9 writing operation; implement and verify the writer separately. Physical optical burning is a distinct capability from writing a Post Apollo virtual disc or its backing file.

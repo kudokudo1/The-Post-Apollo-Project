@@ -11,12 +11,22 @@ Canvas {
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
 
-    function outline(ctx, w, h, inset) {
+    function outline(ctx, w, h, inset, rightRail = null) {
         const corner = cornerCut;
         ctx.beginPath();
         ctx.moveTo(corner, inset);
         ctx.lineTo(w - corner, inset);
         ctx.lineTo(w - inset, corner);
+        // Optional turned section is part of the same engraved stroke,
+        // not a second overlay. Keep the original bevels and other sides.
+        if (rightRail && rightRail.top > corner && rightRail.bottom < h-corner
+                && rightRail.bottom > rightRail.top) {
+            const x=w-rightRail.inset;
+            ctx.lineTo(w-inset,rightRail.top);
+            ctx.lineTo(x,rightRail.top);
+            ctx.lineTo(x,rightRail.bottom);
+            ctx.lineTo(w-inset,rightRail.bottom);
+        }
         ctx.lineTo(w - inset, h - corner);
         ctx.lineTo(w - corner, h - inset);
         ctx.lineTo(corner, h - inset);

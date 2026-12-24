@@ -13806,7 +13806,16 @@ PanelWindow {
                         if (!row.visible || (row===outputChoices && !outputChoices.count)
                                 || (row===outputVolume && !outputVolume.enabledSlider)) return false;
                         const p=row.mapFromItem(outputFace,at.x,at.y);
-                        return p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height;
+                        if (row===outputChoices && outputFace.onOrb) {
+                            // The rows actually bend and shift within the real
+                            // ListView; give their native projected hit priority.
+                            return row.contentItem.children.some(choice=>{
+                                if (!choice.visible || !choice.orbContains) return false;
+                                const local=choice.mapFromItem(outputFace,at.x,at.y);
+                                return choice.orbContains(local);
+                            }) || (p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height);
+                        }
+                        return row.orbContains ? row.orbContains(p) : p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height;
                     });
                 }
                 Column {
@@ -13818,6 +13827,8 @@ PanelWindow {
                         horizontalAlignment: Text.AlignHCenter
                         id: outputTitle
                         objectName: "mediaDeckPx7OutputTitle"
+                        transform: MediaDeckPx7OrbSurfaceTransform { id:titleProjection; targetItem:outputTitle; surface:outputFace.orbSurface }
+                        opacity:titleProjection.surfaceOpacity
                         height: Math.min(parent.height,Math.max(10,paintedHeight))
                         text: "PX-7 OUTPUT"
                         color: Colors.cyan
@@ -13832,15 +13843,19 @@ PanelWindow {
                         spacing: 2
                         boundsBehavior: Flickable.StopAtBounds
                         model: recorderControls.item?.playbackOutputChoices || []
-                        delegate: Rectangle {
+                        delegate: Item {
                             id: outputRow
                             required property var modelData
                             width: ListView.view ? ListView.view.width : 0
                             height: Math.max(outputFace.onOrb ? 13 : 16, Math.min(24, Math.floor(outputFace.referenceSize * 0.11)))
                             readonly property bool selected: deck.recorderOutputDeviceId === modelData.deviceId
-                            radius: 2
-                            color: selected ? "#492852" : outputClick.containsMouse ? "#362141" : "#211129"
-                            border.color: selected ? Colors.cyan : "#574461"
+                            readonly property color fillInk: selected ? "#492852" : outputClick.containsMouse ? "#362141" : "#211129"
+                            readonly property color borderInk: selected ? Colors.cyan : "#574461"
+                            transform: MediaDeckPx7OrbSurfaceTransform { id:rowProjection; targetItem:outputRow; surface:outputFace.orbSurface }
+                            opacity:rowProjection.surfaceOpacity
+                            function orbContains(p) { return rowProjection.contains(p); }
+                            Rectangle { anchors.fill:parent; radius:2; color:outputRow.fillInk; border.color:outputRow.borderInk; visible:!outputFace.onOrb }
+                            MediaDeckPx7OrbSurfacePaint { surfaceTransform:rowProjection; fillInk:outputRow.fillInk; borderInk:outputRow.borderInk; visible:outputFace.onOrb && rowProjection.projected }
                             activeFocusOnTab: true
                             Accessible.role: Accessible.Button
                             Accessible.name: modelData.label
@@ -13858,6 +13873,8 @@ PanelWindow {
                                 id: outputClick
                                 anchors.fill: parent
                                 hoverEnabled: true
+                                enabled:rowProjection.projected
+                                containmentMask: QtObject { function contains(point) { return outputRow.orbContains(point); } }
                                 onClicked: deck.chooseRecorderOutput(outputRow.modelData.deviceId)
                             }
                         }
@@ -13872,7 +13889,10 @@ PanelWindow {
                     readonly property real textHeight: Math.min(13,Math.max(7,Math.floor(height*.25)))
                     readonly property real faderHeight: Math.max(0,Math.min(19,height-2*textHeight-2*spacing))
                     Text {
+                        id: outputGainInk
                         objectName: "mediaDeckPx7OutputVolumeLabel"
+                        transform: MediaDeckPx7OrbSurfaceTransform { id:gainInkProjection; targetItem:outputGainInk; surface:outputFace.orbSurface }
+                        opacity:gainInkProjection.surfaceOpacity
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: parent.width; height: gainBand.textHeight
                         text: outputFace.gainTicket ? "VOLUME " + outputFace.playbackOwner.mixerGainPercent + "%" : "VOLUME // --"
@@ -13883,6 +13903,9 @@ PanelWindow {
                     SelectorSlider {
                         id: outputVolume
                         objectName: "mediaDeckPx7OutputVolume"
+                        transform: MediaDeckPx7OrbSurfaceTransform { id:volumeProjection; targetItem:outputVolume; surface:outputFace.orbSurface }
+                        opacity:volumeProjection.surfaceOpacity
+                        function orbContains(p) { return volumeProjection.contains(p); }
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: parent.width*.92; height: gainBand.faderHeight
                         visible: height>=10 && width>=24
@@ -13890,7 +13913,7 @@ PanelWindow {
                         selectorProfile: "step"; horizontalLayout: true; horizontalTrackInset: 1
                         minimumValue: 0; maximumValue: 100; valueStep: 1
                         currentValue: outputFace.playbackOwner?.mixerGainPercent ?? 0
-                        enabledSlider: visible && outputFace.gainAvailable
+                        enabledSlider: visible && outputFace.gainAvailable && volumeProjection.projected
                         showIndexReadout: false
                         facetedJoystickGrip: true; handleColor: Colors.joystickFaceGray
                         handleGlowColor: Colors.magenta
@@ -13904,6 +13927,9 @@ PanelWindow {
                     Text {
                         id: outputBack
                         objectName: "mediaDeckPx7OutputPickerBack"
+                        transform: MediaDeckPx7OrbSurfaceTransform { id:outputBackProjection; targetItem:outputBack; surface:outputFace.orbSurface }
+                        opacity:outputBackProjection.surfaceOpacity
+                        function orbContains(p) { return outputBackProjection.contains(p); }
                         width: parent.width
                         anchors.horizontalCenter: parent.horizontalCenter
                         height: gainBand.textHeight

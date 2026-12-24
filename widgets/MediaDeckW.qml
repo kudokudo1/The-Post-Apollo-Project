@@ -17067,7 +17067,7 @@ PanelWindow {
         managedContextControlsHost: contextSelectorRow
         managedCloseAccessibleName: "Close Media Deck"
         soulExplanation: "The media deck separates source browsing, selection, loading and playback. External player controls act only on the selected player."
-        prismExplanation: "Cyan identifies the deck's structural display and controls. Playback and audio evidence retain their existing state colors."
+        prismExplanation: "Cyan identifies the deck's structural display and controls. Playback and audio evidence retain their existing state colors. PX-7 // With the recorder open and idle, click FORMATS on its upper-right status screen to browse illustrated recording, playback and blank media examples. Scroll the catalog and click CLOSE to return. Examples are not loaded media. Find full format guidance in Projector > ATLAS > MEDIA > HI-FI // PX-7 FORMATS."
         positionSupported: deck.resizePreferencesEnabled
         geometryOutputName: deck.screen?.name || ""
         geometryOutput: deck.screen ? Qt.rect(0,0,deck.screen.width,deck.screen.height) : null

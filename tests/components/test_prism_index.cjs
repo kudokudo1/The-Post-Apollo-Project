@@ -245,6 +245,13 @@ test("Atlas is a functional guide with normal navigation buttons, not just a doc
     assert.equal(rows.length,25);
     assert.ok(atlas.guideFor("TomographDock"));
     assert.ok(atlas.guideFor("ShelfDock"));
+    const px7=atlas.guideFor("px7-formats");
+    assert.ok(atlas.guideFor("Mediaplayer").related.includes("px7-formats"));
+    assert.ok(px7.related.includes("Mediaplayer"));
+    assert.match(px7.path,/OPEN PX-7 > TOP-RIGHT SCREEN > FORMATS/);
+    assert.match(px7.detail,/Examples are not loaded media/);
+    assert.match(px7.detail,/playback-only recorded DataPlay/);
+    assert.match(file("widgets/MediaDeckW.qml"),/prismExplanation: "[^"\n]*click FORMATS[^"\n]*PX-7 FORMATS/);
     for(const row of rows){
         assert.ok(row.key&&row.title&&row.purpose&&row.path&&row.detail);
         for(const key of row.related) assert.ok(atlas.guideFor(key));

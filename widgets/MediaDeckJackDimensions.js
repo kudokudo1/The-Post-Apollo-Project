@@ -15,6 +15,13 @@ var fittedCapsuleShoulder = 1.1;
 function shoulderClearance(lipFromOrigin, paintedShoulder) {
     return Number.isFinite(lipFromOrigin) ? Math.max(0, lipFromOrigin - paintedShoulder) : 0;
 }
+// The bottom collar's measured outer lip and clipped SVG edge share a
+// physical stop. Leave a fractional optical clearance so antialiasing
+// cannot let the broader rubber paint swallow the metal ring. This can be
+// negative: it cancels a paint-only inset, not a logical insertion depth.
+function bottomShoulderOverlap(lipFromOrigin, artInset) {
+    return barrelClipShoulder - lipFromOrigin - artInset - .15;
+}
 function lipAlongAxis(origin, lip, axis) {
     return origin && lip && axis ? (lip.x-origin.x)*axis.x + (lip.y-origin.y)*axis.y : NaN;
 }

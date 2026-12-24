@@ -1023,43 +1023,6 @@ PanelWindow {
     }
 
     // One face texture, shared by the two screen pockets and the search glass.
-    component HiFiGlassFace: Item {
-        id: glass
-        objectName: "mediaDeckGlassWash"
-        property color borderInk: Colors.cyan
-        property real borderStrength: 0.68
-        property color backing: "transparent"
-        clip: true
-
-        function emission(alpha) {
-            return Qt.rgba(borderInk.r, borderInk.g, borderInk.b,
-                           borderInk.a * borderStrength * alpha);
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            color: glass.backing
-            visible: color.a > 0
-        }
-        Rectangle {
-            id: faceEmission
-            anchors.fill: parent
-            // Source for the hash, not a second visible coat of ink.
-            visible: false
-            gradient: Gradient {
-                GradientStop { position: 0; color: glass.emission(0.21) }
-                GradientStop { position: 0.34; color: glass.emission(0.075) }
-                GradientStop { position: 0.66; color: glass.emission(0.058) }
-                GradientStop { position: 1; color: glass.emission(0.13) }
-            }
-        }
-        TextHashGlow {
-            objectName: "mediaDeckGlassWashHash"
-            safeSource: requestedVisible ? faceEmission : null
-            foregroundColor: glass.borderInk
-            opacity: 0.62
-        }
-    }
 
     // The divider's engraved lip wraps over the adjacent plastic while
     // the independently shaded pocket still starts at the original screen edge.
@@ -1229,7 +1192,7 @@ PanelWindow {
             sourceComponent: pocket.activeGlassPreview ? activeGlass : subduedGlass
             Component {
                 id: subduedGlass
-                HiFiGlassFace {
+                MediaDeckSubduedScreenGlass {
                     borderInk: pocket.borderColor
                     borderStrength: pocket.borderOpacity
                 }
@@ -2270,40 +2233,9 @@ PanelWindow {
     readonly property string radioStreamUrl:
         "https://ice5.somafm.com/groovesalad-128-mp3"
 
-    // Screen ink shares the ordinary Post Apollo hash glow. Keep the
-    // texture source separate from the shadow, and retire it when hidden.
-    component HiFiScreenText: Item {
-        id: screenLabel
-
-        property alias text: ink.text
-        property alias color: ink.color
-        property alias font: ink.font
-        property alias elide: ink.elide
-        property alias wrapMode: ink.wrapMode
-        property alias maximumLineCount: ink.maximumLineCount
-        property alias horizontalAlignment: ink.horizontalAlignment
-        readonly property int effectiveHorizontalAlignment: ink.effectiveHorizontalAlignment
-        property alias verticalAlignment: ink.verticalAlignment
-        property bool glowInViewport: true
-
-        implicitWidth: ink.implicitWidth
-        implicitHeight: ink.implicitHeight
-
-        GohuText {
-            id: ink
-            anchors.fill: parent
-        }
-
-        Loader {
-            anchors.fill: parent
-            active: screenLabel.visible && screenLabel.glowInViewport && ink.text.length > 0
-            sourceComponent: TextHashGlow {
-                objectName: "mediaDeckScreenTextHashGlow"
-                safeSource: ink
-                foregroundColor: ink.color
-            }
-        }
-    }
+    // Keep the existing local name; both the stock and Discovery screens now use
+    // the same native ink implementation.
+    component HiFiScreenText: MediaDeckScreenText {}
 
     // Version the visible gesture context without changing either media
     // route. SEARCH can intentionally move the highlight; the bridge pins
@@ -2419,6 +2351,7 @@ PanelWindow {
         onVoiceOGraphRecorded: (blank, receipt) => deck.finishPx7VoiceRecording(blank,receipt)
         onCapturedVoiceOGraphBlankChanged: if (!capturedVoiceOGraphBlank) deck.commitPx7VoiceRecording()
         objectName: "mediaDeckTakeCapture"
+        microphoneEnabled: deck.recorderMicEnabled
         specialMediaConflict: deck.px7SpecialMediaConflict
         seatedMiniDiscBlank: !deck.px7DomeOwnsTop && px7MiniDisc.ready ? px7MiniDisc.blank : null
         exampleDiscSeated: !!Px7DiscStack.exampleFor(deck.px7TopSeat?.kind)
@@ -2941,6 +2874,10 @@ PanelWindow {
         ? Math.round(recorderTuckedEdge + (rightSidePanelWidth - recorderTuckedEdge) * recorderSlide) : 0
     readonly property int recorderRevealGap: recorderConnectedRail.effectiveGap
     property bool recorderMemoLatch: false
+    // One session-local switch for the two existing PX-7 capture owners.
+    // It has no system mic or PX-6 channel authority.
+    property bool recorderMicEnabled: true
+    function toggleRecorderMic() { recorderMicEnabled = !recorderMicEnabled; }
     // Mode intent only: there is no published live microphone endpoint yet.
     property bool recorderLiveMode: false
     property bool recorderTakeBrowserOpen: false
@@ -3862,6 +3799,7 @@ PanelWindow {
         Region {
             x: Math.floor(contextWifiAntenna.x); y: Math.floor(contextWifiAntenna.y)
             width: !deck.contextTrayDetached && contextWifiAntenna.controlsReady
+                && !contextWifiAntenna.workspaceOwnsMountedInput
                 ? Math.ceil(contextWifiAntenna.width) : 0
             height: Math.ceil(contextWifiAntenna.height)
             intersection: Intersection.Combine
@@ -4134,6 +4072,10 @@ PanelWindow {
     Loader {
         id: castShadow
         objectName: "mediaDeckCastShadow"
+        // Base casts are ground paint. In particular PX-3 is deliberately
+        // below PX-0, so an ordinary z=0 cast painted over the whole face.
+        // DeckSeamShade supplies the *receiving* shadow above the face.
+        z: deckFrame.z - .5
         // Cache one full-reveal texture regardless of what the layer
         // currently reserves. It must not repaint when Receiver or PX-7
         // starts/ends a slide or moves the case within the reserved layer.
@@ -6451,7 +6393,13 @@ PanelWindow {
     // desktop. The shadow is outside the input mask and above no controls.
     // Keep the original dock stacking slot on return. Reparenting a cast
     // directly into the deck would append it above the guides and faces.
-    Item { id: dockedSidecarCasts }
+    Item {
+        id: dockedSidecarCasts
+        objectName: "mediaDeckDockedSidecarCasts"
+        // Behind even the under-deck PX-3 face and its mechanical guides.
+        // Native casts already use each sidecar's own z=-1 backdrop.
+        z: castShadow.z - .1
+    }
     DeckSideCast {
         objectName: "mediaDeckSideMixerCast"
         modulePanel: sideMixerReveal
@@ -6561,17 +6509,18 @@ PanelWindow {
     component DeckSeamShade: MediaDeckElevationShadow {
         required property Item seat
         property real apertureOffset: 0
+        property real receivingWidth: seat.width
         property real travel: 0
         property bool underDeck: true
         occlusionOnly: true
         ink: Colors.dark
         x: seat.x
         y: seat.y + apertureOffset
-        width: seat.width
+        width: receivingWidth
         height: seat.height - apertureOffset
         // A stationary local viewport; none of these paintings enter input.
         z: seat.z + .03
-        opacity: .56
+        opacity: .72
         readonly property bool belowLowerCorner: occludedEdge !== "top"
             && y >= deckFrame.y + deckFrame.height
         cornerSpill: belowLowerCorner
@@ -6595,6 +6544,7 @@ PanelWindow {
         elevation: ElevationLighting.elevation(travel, !underDeck)
     }
     DeckSeamShade {
+        objectName: "mediaDeckPx6ReceivingShade"
         seat: sideMixerReveal
         gap: deck.mixerRevealGap
         travel: gap
@@ -6602,6 +6552,7 @@ PanelWindow {
         underDeck: deck.menuOpen && !deck.px6Detached
     }
     DeckSeamShade {
+        objectName: "mediaDeckPx7ReceivingShade"
         seat: rightSidePanel
         gap: deck.recorderRevealGap
         travel: gap
@@ -6609,7 +6560,9 @@ PanelWindow {
         underDeck: deck.menuOpen && !deck.px7Detached
     }
     DeckSeamShade {
+        objectName: "mediaDeckPx9ReceivingShade"
         seat: opticalReveal
+        receivingWidth: opticalReveal.solidRevealWidth
         gap: deck.opticalRevealGap
         travel: gap
         apertureOffset: deck.usbReceptacleHeight
@@ -6617,6 +6570,7 @@ PanelWindow {
         underDeck: deck.menuOpen && !deck.opticalDetached
     }
     DeckSeamShade {
+        objectName: "mediaDeckPx3ReceivingShade"
         seat: contextTray
         gap: deck.contextTrayGuideGap
         travel: gap
@@ -6624,6 +6578,7 @@ PanelWindow {
         underDeck: deck.menuOpen && !deck.contextTrayDetached && contextTray.z < deckFrame.z
     }
     DeckSeamShade {
+        objectName: "mediaDeckPx1ReceivingShade"
         seat: keyboardPreview
         gap: Math.max(0, keyboardPreview.y - deckFrame.y - deckFrame.height)
         travel: Math.hypot(px1RailGrip.side, px1RailGrip.travel)
@@ -6631,6 +6586,7 @@ PanelWindow {
         underDeck: deck.menuOpen && deck.keyboardShowing && !deck.px1Detached
     }
     DeckSeamShade {
+        objectName: "mediaDeckPx2ReceivingShade"
         seat: px2Panel
         gap: Math.max(0, px2Panel.y - deckFrame.y - deckFrame.height)
         travel: Math.hypot(px2RailGrip.side, px2RailGrip.travel)
@@ -6974,7 +6930,7 @@ PanelWindow {
             extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey,
                          contextWifiAntenna,trayPictureBypass,trayDisplaySelector].map(
                 item => item.enabled && item.parent === shadowHost
-                    && (item !== contextWifiAntenna || item.controlsReady)
+                    && (item !== contextWifiAntenna || (item.controlsReady && !item.workspaceOwnsMountedInput))
                     ? Qt.rect(item.x,item.y,(item === contextWifiAntenna || item === trayDisplaySelector) ? item.width
                         : item === contextTrayOpener ? deck.contextTrayOpenerExposed
                         : item === trayPictureBypass ? deck.contextSwitchBypassOutset : deck.sideKeyOverhang,item.height)
@@ -10111,6 +10067,11 @@ PanelWindow {
                     }
                 }
 
+                MediaDeckSidecarScreenGlass {
+                    anchors.fill: parent
+                    anchors.margins: 7
+                    lit: deck.activeScreenGlassPreview
+                }
                 Item {
                     id: px6ScreenContent
                     anchors.fill: parent
@@ -10803,6 +10764,11 @@ PanelWindow {
                     ctx.stroke();
                 }
             }
+            MediaDeckSidecarScreenGlass {
+                anchors.fill: parent
+                anchors.margins: 5
+                lit: deck.activeScreenGlassPreview
+            }
             HiFiScreenText {
                 id: statusLine
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter
@@ -10843,6 +10809,7 @@ PanelWindow {
         MediaDeckPx7Live {
             id: liveMic
             objectName: moduleFace.showsTransport ? "mediaDeckPx7LiveControls" : ""
+            microphoneEnabled: deck.recorderMicEnabled
             visible: allowed && !deck.recorderOrbFeature
             readonly property var micFace: reelTakeScreen.item?.activeMicrophoneMenu ?? null
             controlsHost: deck.recorderOrbFeature && micFace?.enabled ? micFace.liveControlsHost : null
@@ -10852,7 +10819,7 @@ PanelWindow {
                 && sideRecorderCapture.phase === "idle" && !recorderControls.item?.playing
             readonly property bool micRecording: sideRecorderCapture.busy && sideRecorderCapture.phase === "recording"
                 && !!sideRecorderCapture.verifiedMicSerial
-            observedMic: !moduleFace.showsTransport || !deck.menuOpen || !deck.recorderControlsReady ? ""
+            observedMic: !deck.recorderMicEnabled || !moduleFace.showsTransport || !deck.menuOpen || !deck.recorderControlsReady ? ""
                 : sideRecorderCapture.verifiedMicSerial || (deck.recorderLiveMode ? selected : "default")
             readonly property bool micActive: micReady && ((micRecording
                 && verifiedMic === sideRecorderCapture.verifiedMicSerial)
@@ -11349,15 +11316,21 @@ PanelWindow {
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderReelRimFeedback" : ""
             anchors.fill: takeReel
             anchors.margins: -5
+            readonly property var dome: reelTakeScreen.item
+            readonly property bool closedGlass: !!dome && dome.visible && !dome.lidRaised && dome.glassSettled
+                && !dome.closeStackPending
             MediaDeckControlLight {
                 id: reelLight
-                available: takeReel.visible && reelPointer.enabled
-                hovered: reelPointer.rimHovered
-                held: reelPointer.pressed && !reelPointer.hubTap
+                available: takeReel.visible && (reelRimFeedback.closedGlass || reelPointer.enabled)
+                hovered: reelRimFeedback.closedGlass ? reelRimFeedback.dome.domeRimHot : reelPointer.rimHovered
+                held: reelRimFeedback.closedGlass ? reelRimFeedback.dome.domeRimHeld
+                    : (reelPointer.pressed && !reelPointer.hubTap)
             }
             readonly property bool rimActive: reelLight.engaged
             readonly property color rimInk: reelLight.ink
             visible: reelLight.available
+            z: closedGlass ? 4 : 0
+            onRimActiveChanged: if (visible) requestPaint()
             onVisibleChanged: if (visible) requestPaint()
             onAvailableChanged: if (available && visible) requestPaint()
             onRimInkChanged: if (visible) requestPaint()
@@ -11774,6 +11747,11 @@ PanelWindow {
                 readonly property real lensAngle: playbackAngle + lensHandOffset
                 // The orb presents the shared media and settings faces.
                 // The existing transport keeps input and custody authority.
+                readonly property real orbMenuCapRadius: recorderMediaGlobe.item?.centerCapRadius ?? 0
+                readonly property bool domeRimHot: domeTrackball.containsMouse
+                    && domeTrackball.rimAt(domeTrackball.mouseX,domeTrackball.mouseY)
+                readonly property bool domeRimHeld: domeTrackball.pressed && domeTrackball.rimAt(
+                    domeTrackball.origin.x,domeTrackball.origin.y)
                 readonly property bool orbPreviewEnabled: deck.recorderOrbFeature
                 readonly property var activeMicrophoneMenu: orbMicMode && !orbReturn.running
                     && !domeTrackball.rolling ? recorderMediaGlobe.item?.microphoneMenuItem ?? null : null
@@ -13161,6 +13139,7 @@ PanelWindow {
                     z: 1.1
                     acceptedButtons: Qt.LeftButton
                     preventStealing: true
+                    hoverEnabled: !takeMenu.lidRaised
                     enabled: takeMenu.glassSettled && !takeMenu.closeStackPending
                         && !takeMenu.tapeReelBusy() && !orbReturn.running
                     property point origin
@@ -13169,6 +13148,10 @@ PanelWindow {
                     property bool orbGrab: false
                     property var orbGrabStart: null
                     property bool ownsRollGesture: false
+                    function rimAt(x,y) {
+                        const r=Math.hypot(x-width/2,y-height/2);
+                        return r>=takeReel.wellRadius*.78 && r<takeReel.wellRadius;
+                    }
                     function withinGlass(point) {
                         return Px7Orb.containsGlobePoint(point.x-width/2,point.y-height/2,
                             takeReel.wellRadius-.5);
@@ -13559,7 +13542,8 @@ PanelWindow {
                 id: outputFace
                 readonly property bool onOrb: !deck.recorderOutputPickerOpen
                 readonly property real referenceSize: onOrb ? width : reelOutputScreen.width
-                readonly property real hubClearance: onOrb ? height*.12 : pickerRing.hubRadius
+                readonly property real hubClearance: onOrb
+                    ? (reelTakeScreen.item?.orbMenuCapRadius ?? 0)+3 : pickerRing.hubRadius
                 function finish() {
                     const menu=reelTakeScreen.item;
                     if (onOrb && menu?.orbOutputMode) menu.targetOrbFace(menu.orbMediaFace);
@@ -13670,6 +13654,7 @@ PanelWindow {
                 id: recorderInputFace
                 readonly property bool onOrb: !deck.recorderInputPickerOpen
                 readonly property bool liveView: onOrb && deck.recorderLiveMode
+                readonly property real capGuard: (reelTakeScreen.item?.orbMenuCapRadius ?? 0)+3
                 readonly property alias liveControlsHost: microphoneLiveHost
                 function controlAt(at) {
                     return (liveView ? [microphoneLiveHost,microphoneMode,microphoneBack]
@@ -13677,18 +13662,20 @@ PanelWindow {
                         .some(row=>{
                             if (!row || !row.visible) return false;
                             const p=row.mapFromItem(recorderInputFace,at.x,at.y);
-                            return p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height;
+                            return p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height
+                                && (row!==microphoneLiveHost
+                                    || Math.abs(p.y-row.height/2)>=row.capClearance);
                         });
                 }
                 Item {
                     id: microphoneLiveHost
                     visible: recorderInputFace.liveView
                     width: parent.width*.89
-                    height: parent.height*.56
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: parent.height*.24
+                    height: parent.height*.74
+                    anchors.centerIn: parent
+                    readonly property real capClearance: recorderInputFace.capGuard
                 }
-                ActionButton {
+                MediaDeckPx7OrbTextAction {
                     id: microphoneMode
                     visible: recorderInputFace.onOrb
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -13696,13 +13683,12 @@ PanelWindow {
                     width: parent.width*.65
                     height: Math.max(12,parent.height*.10)
                     label: recorderInputFace.liveView ? "LIVE" : "RECORD"
-                    labelPixelSize: 8
                     available: recorderTab.enabled
                     Accessible.name: recorderInputFace.liveView
                         ? "Show record input" : "Show microphone live feed controls"
                     onTriggered: if (available) deck.recorderLiveMode = !deck.recorderLiveMode
                 }
-                ActionButton {
+                MediaDeckPx7OrbTextAction {
                     id: microphoneBack
                     visible: recorderInputFace.liveView
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -13710,7 +13696,6 @@ PanelWindow {
                     width: parent.width*.55
                     height: Math.max(12,parent.height*.10)
                     label: "BACK"
-                    labelPixelSize: 8
                     onTriggered: recorderInputFace.finish()
                 }
                 Item {
@@ -13720,24 +13705,30 @@ PanelWindow {
                     height: parent.height
                     anchors.horizontalCenter: parent.horizontalCenter
                     readonly property int gap: 2
-                    readonly property int titleTop: Math.floor(height * 0.11)
+                    readonly property int titleTop: Math.floor(height * (recorderInputFace.onOrb ? .12 : .11))
                     readonly property real referenceSize: deck.recorderInputPickerOpen ? reelInputScreen.width : parent.width
-                    readonly property real hubClearance: deck.recorderInputPickerOpen ? pickerRing.hubRadius : height*.12
+                    readonly property real hubClearance: deck.recorderInputPickerOpen ? pickerRing.hubRadius : recorderInputFace.capGuard
                     readonly property int belowHub: Math.ceil(height / 2 + hubClearance + 3)
-                    readonly property int rowHeight: Math.max(9, Math.min(25, Math.floor(
-                        (height / 2 - hubClearance - inputTitle.y - inputTitle.height - 3 * gap) / 2)))
+                    readonly property int firstRow: recorderInputFace.onOrb ? Math.ceil(microphoneMode.height)+gap
+                        : inputTitle.y+inputTitle.height+gap
+                    readonly property int rowHeight: recorderInputFace.onOrb
+                        ? Math.max(0,Math.floor((height/2-hubClearance-firstRow-gap)/2))
+                        : Math.max(9,Math.min(25,Math.floor(
+                            (height/2-hubClearance-inputTitle.y-inputTitle.height-3*gap)/2)))
                     Text {
                         width: parent.width
                         id: inputTitle
+                        visible: !recorderInputFace.onOrb
                         y: inputChoices.titleTop
                         text: "RECORD INPUT"
                         horizontalAlignment: Text.AlignHCenter
                         color: Colors.cyan
-                        font.pixelSize: Math.max(8, Math.min(13, Math.floor(inputChoices.referenceSize * 0.063)))
+                        font.pixelSize: recorderInputFace.onOrb ? 7
+                            : Math.max(8, Math.min(13, Math.floor(inputChoices.referenceSize * 0.063)))
                     }
                     Repeater {
                         id: inputRows
-                        model: ["MICROPHONE", "HI-FI PLAYBACK", sideRecorderCapture.patchTicket ? "PATCH IN // READY" : "PATCH IN // NO SOURCE"]
+                        model: [deck.recorderMicEnabled ? "MICROPHONE" : "MICROPHONE // DISABLED", "HI-FI PLAYBACK", sideRecorderCapture.patchTicket ? "PATCH IN // READY" : "PATCH IN // NO SOURCE"]
                         delegate: Rectangle {
                             id: inputChoice
                             required property int index
@@ -13746,7 +13737,7 @@ PanelWindow {
                             width: inputChoices.width
                             height: inputChoices.rowHeight
                             y: index < 2
-                                ? inputTitle.y + inputTitle.height + inputChoices.gap + index * (height + inputChoices.gap)
+                                ? inputChoices.firstRow + index * (height + inputChoices.gap)
                                 : inputChoices.belowHub
                             radius: 2
                             readonly property bool current: deck.recorderInputPosition === index
@@ -13768,7 +13759,8 @@ PanelWindow {
                                 text: (inputChoice.current ? "› " : "  ") + inputChoice.modelData
                                 color: inputChoice.current ? Colors.cyan : "#ded1e6"
                                 elide: Text.ElideRight
-                                font.pixelSize: Math.max(7, Math.min(11, Math.floor(inputChoices.referenceSize * 0.053)))
+                                font.pixelSize: recorderInputFace.onOrb ? Math.max(5,Math.min(8,Math.floor(inputChoice.height*.74)))
+                                    : Math.max(7, Math.min(11, Math.floor(inputChoices.referenceSize * 0.053)))
                             }
                             MouseArea {
                                 id: inputClick
@@ -14142,12 +14134,14 @@ PanelWindow {
             y: Math.round(moduleFace.height * 0.69 - height / 2)
             readonly property bool inset: recorderMicPicker.pressed
             readonly property bool engaged: inset || deck.recorderInputPickerOpen
+                || deck.recorderOrbInputRequested || !!liveMic.micFace
             readonly property bool hovering: recorderMicPicker.enabled && recorderMicPicker.containsMouse
-            readonly property bool signalReady: liveMic.micReady
-            readonly property bool signalActive: liveMic.micActive
+            readonly property bool signalReady: deck.recorderMicEnabled && liveMic.micReady
+            readonly property bool signalActive: deck.recorderMicEnabled && liveMic.micActive
             readonly property bool readyHashActive: signalReady && !signalActive && !engaged && !hovering
-            readonly property bool lit: engaged || hovering || signalReady
-            readonly property color ink: engaged ? Colors.magenta : hovering ? Colors.orange : Colors.green
+            readonly property bool lit: !deck.recorderMicEnabled || engaged || hovering || signalReady
+            readonly property color ink: !deck.recorderMicEnabled ? Colors.red
+                : engaged ? Colors.magenta : hovering ? Colors.orange : signalActive ? Colors.omnitrix : Colors.green
             readonly property color raisedFace: engaged
                 ? Qt.tint("#3b2d42", Qt.alpha(Colors.magenta, .08)) : "#3b2d42"
             readonly property color face: inset ? Qt.darker(raisedFace, 1.22) : raisedFace
@@ -14281,7 +14275,10 @@ PanelWindow {
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderMicPickerButton" : ""
             visible: recorderGrille.visible
             z: recorderGrille.z
+            // A busy capture blocks changing its source, but must never
+            // block the separate deliberate right-click microphone stop.
             enabled: deck.recorderControlsReady
+            readonly property bool sourceAvailable: enabled
                 && ((recorderTab.enabled && !moduleFace.takeTransport?.scrubbing)
                     || deck.recorderInputPickerOpen)
             hoverEnabled: enabled
@@ -14290,16 +14287,30 @@ PanelWindow {
             activeFocusOnTab: enabled
             Accessible.role: Accessible.Button
             Accessible.name: "PX-7 microphone: choose the Record source"
-            Accessible.description: recorderGrille.signalActive ? "Microphone in use"
-                : recorderGrille.signalReady ? "Microphone available" : "No verified microphone signal"
+            Accessible.checkable: true
+            Accessible.checked: deck.recorderMicEnabled
+            Accessible.description: (deck.recorderMicEnabled
+                ? recorderGrille.signalActive ? "Microphone in use"
+                    : recorderGrille.signalReady ? "Microphone available" : "No verified microphone signal"
+                : "PX-7 microphone disabled")
+                + ". Right-click or press the Menu key to toggle only PX-7 microphone capture."
             Accessible.onPressAction: openRecordSource()
+            Accessible.onToggleAction: toggleMicrophone()
             Keys.onReturnPressed: openRecordSource()
             Keys.onEnterPressed: openRecordSource()
             Keys.onSpacePressed: openRecordSource()
-            onClicked: openRecordSource()
+            Keys.onMenuPressed: event => { if (!event.isAutoRepeat) toggleMicrophone(); }
+            onPressed: mouse => { if (mouse.button === Qt.LeftButton && !sourceAvailable) mouse.accepted = false; }
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton) toggleMicrophone();
+                else if (mouse.button === Qt.LeftButton) openRecordSource();
+            }
 
+            function toggleMicrophone() {
+                if (enabled) deck.toggleRecorderMic();
+            }
             function openRecordSource() {
-                if (!enabled) return;
+                if (!sourceAvailable) return;
                 if (deck.recorderOrbFeature) {
                     deck.requestRecorderOrbInput();
                     return;
@@ -14312,7 +14323,7 @@ PanelWindow {
 
         Item {
             id: px7LevelMeters
-            objectName: moduleFace.showsTransport ? "mediaDeckPx7StereoMeters" : ""
+            objectName: moduleFace.showsTransport ? "mediaDeckPx7InputOutputMeters" : ""
             visible: moduleFace.showsTransport
             // The fourth piano slot has no key. Keep the meters in that
             // clear column instead of hiding them when the space above folds.
@@ -14327,7 +14338,25 @@ PanelWindow {
             readonly property int segmentCount: Math.max(9, Math.min(32, Math.round(height / 5)))
             readonly property real pitch: height / segmentCount
             readonly property real channelSpacing: Math.max(0, Math.min(width - 7, width / 3 + 6))
-            Accessible.name: "PX-7 left and right audio peaks"
+            Accessible.name: "PX-7 input and output audio peaks"
+            Accessible.description: "IN: recorded input peak. OUT: saved take replay peak at selected output gain, not measured at the hardware."
+            readonly property real inputPeak: captureInputPeak(sideRecorderCapture)
+            readonly property real outputPeak: replayOutputPeak(sideRecorderCapture, sideRecorderCapture.replayOwner)
+
+            function captureInputPeak(capture) {
+                return capture.panelOpen && capture.phase === "recording"
+                    ? Math.max(capture.captureLeft, capture.captureRight) : 0;
+            }
+            function replayOutputPeak(capture, replay) {
+                // Existing exact-take PCM observations expire in their owner.
+                // This is a gain-adjusted source peak, not a hardware meter.
+                return capture.panelOpen && capture.phase === "idle"
+                    && !!capture.desiredReplay && capture.desiredReplay === capture.activeReplay
+                    && !capture.retiringReplay && replay?.playing && !replay.scrubbing
+                    && replay.outputRouteReady && !replay.mixerMuted
+                    ? Math.max(capture.replayLeft, capture.replayRight)
+                        * Math.max(0, Math.min(100, replay.mixerGainPercent)) / 100 : 0;
+            }
 
             function litSegments(peak) {
                 if (!Number.isFinite(peak) || peak <= 0) return 0;
@@ -14338,13 +14367,21 @@ PanelWindow {
                 Item {
                     id: meterChannel
                     required property int index
-                    readonly property real peak: index === 0 ? sideRecorderCapture.meterLeft : sideRecorderCapture.meterRight
+                    readonly property real peak: index === 0 ? px7LevelMeters.inputPeak : px7LevelMeters.outputPeak
                     readonly property int lit: px7LevelMeters.litSegments(peak)
-                    objectName: index === 0 ? "mediaDeckPx7LeftMeterFill" : "mediaDeckPx7RightMeterFill"
+                    objectName: index === 0 ? "mediaDeckPx7InputMeterFill" : "mediaDeckPx7OutputMeterFill"
                     x: Math.round((px7LevelMeters.width - width) / 2
                         + (index === 0 ? -1 : 1) * px7LevelMeters.channelSpacing / 2)
                     width: Math.min(5, Math.max(3, Math.floor(px7LevelMeters.width / 5)))
                     height: parent.height
+                    Accessible.name: index === 0 ? "Recorded input peak" : "Gain-adjusted take output peak"
+                    GohuText {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height + 3
+                        text: meterChannel.index === 0 ? "IN" : "OUT"
+                        color: Colors.cyan
+                        font.pixelSize: 6
+                    }
 
                     function segmentBox(index) {
                         const bottom = Math.round(height - index * px7LevelMeters.pitch);
@@ -14355,7 +14392,7 @@ PanelWindow {
                     // Each channel is a separate cut into the chassis.
                     Rectangle {
                         objectName: meterChannel.index === 0
-                            ? "mediaDeckPx7LeftMeterCut" : "mediaDeckPx7RightMeterCut"
+                            ? "mediaDeckPx7InputMeterCut" : "mediaDeckPx7OutputMeterCut"
                         anchors.fill: parent
                         anchors.leftMargin: -1
                         anchors.rightMargin: -1
@@ -15100,13 +15137,16 @@ PanelWindow {
                 && (!!deck.opticalNativeHardware || opticalSignalMount.y + y + deck.dragScreenTop >= 0)
             Accessible.name: "PX-9 Ethernet connector (physical fit only)"
         }
-        // One narrow turned wall behind the socket bank; leave the
-        // contact faces and their existing seat points on the outside.
+        // Preserve the existing continuous engraved rim (inset 1.25)
+        // beneath the sockets. The turned outer mounting ledge starts at
+        // the chassis edge rather than masking the visible face/rim.
+        readonly property real rightSocketMountX: width
         Rectangle {
+            objectName: "mediaDeckOpticalExternalPortLedge"
             visible: deck.opticalFixedPorts
-            x: opticalSignalMount.width-1.6
+            x: opticalSignalMount.rightSocketMountX
             y: deck.opticalPortCoordinates.speaker-10
-            width: 3.0
+            width: 1.4
             height: deck.opticalPortCoordinates.red-deck.opticalPortCoordinates.speaker+20
             radius: 1.4
             color: Qt.darker(opticalMetal.alloy,1.16)
@@ -15119,7 +15159,7 @@ PanelWindow {
             objectName: "mediaDeckOpticalSpeakerOut"
             horizontal: true
             portScale: deck.sharedJackScale
-            x: opticalSignalMount.width + height/2 - 1 - width/2
+            x: opticalSignalMount.rightSocketMountX + height/2 - width/2
             y: deck.opticalPortCoordinates.speaker - height/2
             rotation: -90
             visible: deck.opticalFixedPorts && opticalSignalMount.visible
@@ -15140,7 +15180,7 @@ PanelWindow {
                 readonly property int fittingAngle: -90
                 readonly property real sideCenterY: channel === "right" ? deck.opticalPortCoordinates.red
                     : channel === "video" ? deck.opticalPortCoordinates.yellow : deck.opticalPortCoordinates.white
-                x: opticalSignalMount.width + height/2 - 1 - width/2
+                x: opticalSignalMount.rightSocketMountX + height/2 - width/2
                 y: sideCenterY - height/2
                 rotation: fittingAngle
                 visible: opticalSignalMount.visible && !deck.opticalDetached
@@ -18242,7 +18282,7 @@ PanelWindow {
                         objectName: "mediaDeckBrowserControls"
                         arrowKeyDirection: controlKeys.arrowDirection
                         roundFaceCapColor: deckFrame.managedHeaderPlasticMaterial.base
-                        searchGlassTexture: HiFiGlassFace { backing: Colors.dark }
+                        searchGlassTexture: MediaDeckSubduedScreenGlass { backing: Colors.dark }
                         navigationOffset: 8
                         // Both items share the bank. The Results lamp's
                         // recess is the reference; give the cap 2px more left clearance.
@@ -18502,7 +18542,8 @@ PanelWindow {
                             volumeActionPlastic: deck.plasticMaterial
                             insetPlastic: deck.sliderPlastic
                             player: mediaAdapter.activePlayer
-                            playerPickerEnabled: true
+                            // Discovery is a view over the active transport, not an Empress picker.
+                            playerPickerEnabled: !modeRow.discovering
                             externalPlayerPickerAnchor: browserControls.empressPlayerPickerAnchor
                             audioAppPickerEnabled: true
                             devicePickerEnabled: deck.menuOpen && deck.transportMode === "mpris"

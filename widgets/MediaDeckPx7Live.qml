@@ -6,6 +6,7 @@ import "../components"
 Item {
     id: live
     required property bool allowed
+    property bool microphoneEnabled: true
     required property var material
     property Item controlsHost: null
 
@@ -56,12 +57,25 @@ Item {
     property string phase: "off"
     property string failure: ""
     readonly property var chosen: choices.find(device => device.serial === selected) || null
-    readonly property bool working: feed.running || phase === "starting" || phase === "live"
+    readonly property bool working: feed.running || phase === "starting" || phase === "live" || phase === "stopping"
     readonly property string headline: phase === "live" ? "LIVE FEED\nPX-6 REC"
-        : phase === "starting" ? "LIVE MODE\nCONNECTING" : "LIVE MODE\nFEED OFF"
+        : phase === "starting" ? "LIVE MODE\nCONNECTING"
+        : phase === "stopping" ? "LIVE MODE\nSTOPPING"
+        : !microphoneEnabled ? "LIVE MODE\nMIC DISABLED" : "LIVE MODE\nFEED OFF"
+
+    // Both the legacy controls and cap-clearance Orb view must read this
+    // one owner projection rather than invent their own enabled state.
+    readonly property string liveStatusText: !microphoneEnabled ? "PX-7 MICROPHONE DISABLED"
+        : failure || (phase === "live" ? "REC FADER / USE HEADPHONES"
+            : !target ? "ENABLE THE PX-6 MIX FIRST"
+            : !recMuted ? "MUTE REC BEFORE ENABLING" : "MIC → PX-6 REC / STARTS MUTED")
+    readonly property string feedActionLabel: phase === "stopping" ? "STOPPING FEED"
+        : working ? "DISABLE FEED" : "ENABLE FEED"
+    readonly property bool feedActionAvailable: allowed && microphoneEnabled && phase !== "stopping"
+        && (working || (!!chosen && target && recMuted))
 
     function list() {
-        if (!allowed || working || listProcess.running) return;
+        if (!allowed || !microphoneEnabled || working || listProcess.running) return;
         listProcess.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/px7_live_feed.py"), "--list"]);
     }
     function nextMic() {
@@ -75,15 +89,21 @@ Item {
             stop();
             return;
         }
-        if (!allowed || !chosen || !target || !recMuted) return;
+        if (!allowed || !microphoneEnabled || !chosen || !target || !recMuted) return;
         failure = "";
         phase = "starting";
         feed.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/px7_live_feed.py"), "--mic", selected]);
     }
     function stop() {
-        if (!working) return;
-        phase = "off";
-        feed.running = false;
+        if (!working || phase === "stopping") return;
+        phase = "stopping";
+        // The existing helper watches stdin even during source discovery,
+        // then closes only its owned feed and connection on return.
+        feed.write("stop\n");
+    }
+    onMicrophoneEnabledChanged: {
+        if (microphoneEnabled) list();
+        else stop();
     }
     onAllowedChanged: {
         if (allowed) list();
@@ -97,13 +117,13 @@ Item {
         }
     }
 
-    Timer { interval: 1200; repeat: true; running: live.allowed && !live.working; onTriggered: live.list() }
+    Timer { interval: 1200; repeat: true; running: live.allowed && live.microphoneEnabled && !live.working; onTriggered: live.list() }
 
     Process {
         id: listProcess
         stdout: SplitParser {
             onRead: function (line) {
-                if (!live.allowed || live.working) return;
+                if (!live.allowed || !live.microphoneEnabled || live.working) return;
                 try {
                     const data = JSON.parse(line);
                     if (data.state !== "choices" || !Array.isArray(data.devices)) return;
@@ -128,7 +148,7 @@ Item {
         stdinEnabled: true
         stdout: SplitParser {
             onRead: function (line) {
-                if (!live.allowed || live.phase === "off") return;
+                if (!live.allowed || !live.microphoneEnabled || live.phase === "off" || live.phase === "stopping") return;
                 try {
                     const data = JSON.parse(line);
                     if (data.state === "live" && live.phase === "starting") live.phase = "live";
@@ -137,7 +157,7 @@ Item {
             }
         }
         onExited: {
-            if (live.allowed && live.phase !== "off" && !live.failure)
+            if (live.allowed && live.phase !== "off" && live.phase !== "stopping" && !live.failure)
                 live.failure = "LIVE FEED STOPPED";
             live.phase = "off";
             Qt.callLater(live.list);
@@ -145,18 +165,15 @@ Item {
     }
 
     Column {
-        parent: live.controlsHost ?? live
-        visible: live.allowed
+        visible: live.allowed && !live.controlsHost
         anchors.centerIn: parent
         width: parent.width
         spacing: 4
 
         GohuText {
             width: parent.width
-            text: live.failure || (live.phase === "live" ? "REC FADER / USE HEADPHONES"
-                : !live.target ? "ENABLE THE PX-6 MIX FIRST"
-                : !live.recMuted ? "MUTE REC BEFORE ENABLING" : "MIC → PX-6 REC / STARTS MUTED")
-            color: live.failure ? Colors.orange : Colors.cyan
+            text: live.liveStatusText
+            color: !live.microphoneEnabled ? Colors.red : live.failure ? Colors.orange : Colors.cyan
             font.pixelSize: 8
             maximumLineCount: 2
             wrapMode: Text.WordWrap
@@ -177,14 +194,54 @@ Item {
         ActionButton {
             objectName: "mediaDeckPx7LiveEnable"
             width: parent.width; height: 23
-            label: live.working ? "DISABLE FEED" : "ENABLE FEED"
+            label: live.feedActionLabel
             labelPixelSize: 9
             Accessible.name: live.working ? "Disable PX-7 live microphone feed"
                                           : "Enable selected microphone to the muted PX-6 REC channel"
-            available: live.allowed && (live.working || (!!live.chosen && live.target && live.recMuted))
+            available: live.feedActionAvailable
             plasticMaterial: live.material
             moldedInkStates: true
             onTriggered: live.toggleFeed()
         }
     }
+    Item {
+        id: liveFace
+        parent: live.controlsHost ?? live
+        anchors.fill: parent
+        visible: live.allowed && !!live.controlsHost
+        readonly property real guard: live.controlsHost?.capClearance ?? 0
+        readonly property real band: Math.max(0,height/2-guard)
+        GohuText {
+            width: parent.width
+            height: liveFace.band*.53
+            text: live.liveStatusText
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            color: !live.microphoneEnabled ? Colors.red : live.failure ? Colors.orange : Colors.cyan
+            font.pixelSize: Math.max(6,Math.min(9,height*.67))
+            elide: Text.ElideRight
+        }
+        MediaDeckPx7OrbTextAction {
+            objectName: "mediaDeckPx7OrbLiveChooseMic"
+            width: parent.width
+            y: liveFace.band*.53
+            height: liveFace.band*.47
+            label: live.chosen?.name || "CHOOSE MIC"
+            Accessible.name: live.chosen ? "Choose next microphone, currently " + live.chosen.name : "Choose microphone"
+            available: live.allowed && !live.working && live.choices.length > 0
+            onTriggered: live.nextMic()
+        }
+        MediaDeckPx7OrbTextAction {
+            objectName: "mediaDeckPx7OrbLiveEnable"
+            width: parent.width
+            y: parent.height-liveFace.band
+            height: liveFace.band*.75
+            label: live.feedActionLabel
+            Accessible.name: live.working ? "Disable PX-7 live microphone feed"
+                                          : "Enable selected microphone to the muted PX-6 REC channel"
+            available: live.feedActionAvailable
+            onTriggered: live.toggleFeed()
+        }
+    }
+
 }

@@ -211,3 +211,26 @@ assert.equal(orb.shelfLocalPoint(orb.shelfCamera(orb.reverseHome(),1,100,.265),0
 assert.match(body,/function topMediaHit\(point\)[\s\S]*?shelfLocalPoint\(front,sx,sy\)[\s\S]*?cartridge.offset\*cartridgeScale[\s\S]*?layer.item!==disc[\s\S]*?layer.top/);
 assert.match(deck,/function discHit\(point\)[\s\S]*?recorderMediaGlobe.item\?\.topMediaHit\(point\)/);
 console.log("PX-7 projected media: inverse round and cartridge hit plane agrees with the visible face");
+
+const capPainter=fs.readFileSync(path.join(widgets,"MediaDeckPx7Cap.qml"),"utf8");
+const liveSource=fs.readFileSync(path.join(widgets,"MediaDeckPx7Live.qml"),"utf8");
+const textAction=fs.readFileSync(path.join(widgets,"MediaDeckPx7OrbTextAction.qml"),"utf8");
+assert.match(capPainter,/const rim=cap.projectedOuterRadius/);
+assert.match(deck,/orbMenuCapRadius: recorderMediaGlobe.item\?\.centerCapRadius/);
+assert.match(deck,/MediaDeckPx7OrbTextAction\s*\{\s*id: microphoneMode/);
+assert.match(deck,/MediaDeckPx7OrbTextAction\s*\{\s*id: microphoneBack/);
+assert.match(textAction,/TextHashGlow/);
+assert.match(liveSource,/y: parent.height-liveFace.band/);
+assert.match(deck,/held: reelRimFeedback.closedGlass \? reelRimFeedback.dome.domeRimHeld/);
+assert.match(deck,/if \(rimActive\) deck.paintExternalHoverBleed\(ctx, rimInk\)/);
+for(const r of [68,75,95,110,135]) {
+ const h=1.4*r, cap=orb.viewPoint(orb.identity(),r*.236,0,r*.695,r).x+3;
+ const mode=Math.max(12,h*.1), first=Math.ceil(mode)+2;
+ const row=Math.max(0,Math.floor((h/2-cap-first-2)/2));
+ assert.ok(row>=4 && first+row*2+2<=h/2-cap);
+ assert.ok(Math.ceil(h/2+cap+3)+row<h);
+ const band=.74*h/2-cap;
+ assert.ok(band>9);
+ assert.ok(h*.13+band<=h/2-cap+1e-9);
+ assert.ok(h*.13+.74*h-band>=h/2+cap-1e-9);
+}

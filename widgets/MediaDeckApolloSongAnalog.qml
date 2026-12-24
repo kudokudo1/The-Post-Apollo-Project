@@ -98,10 +98,18 @@ MediaDeckApolloSongCord {
         // the molded shoulder. Keep the acquisition and held pin unchanged.
         const paintedShoulder = JackDimensions.barrelClipShoulder
             + (JackDimensions.barrelPaintedShoulder - JackDimensions.barrelClipShoulder) / 2;
-        const overlap = JackDimensions.hasPaintedShoulder(row)
-            ? baseOverlap - JackDimensions.shoulderClearance(
-                lipOffset + seatedArtInset + baseOverlap, paintedShoulder)
-            : baseOverlap;
+        // A downward-facing collar's outer rim is already measured by
+        // contactCenter. Stop at the first *visible clipped* rubber, not
+        // the pin weld datum; otherwise the wider shell consumes the ring.
+        // The painted head and its cord junction share this one correction.
+        const measuredShoulder = JackDimensions.hasPaintedShoulder(row);
+        const bottomFacing = Math.abs(axis.x) < .0001 && axis.y > .9999;
+        const overlap = measuredShoulder && bottomFacing
+            ? JackDimensions.bottomShoulderOverlap(lipOffset,seatedArtInset)
+            : measuredShoulder
+                ? baseOverlap - JackDimensions.shoulderClearance(
+                    lipOffset + seatedArtInset + baseOverlap, paintedShoulder)
+                : baseOverlap;
         const exposedNose = JackDimensions.trsPinLength - JackDimensions.barrelPaintedShoulder;
         const previewOutset = lip ? Math.max(0, lipOffset) + exposedNose + seatedArtInset + .6 : 0;
         return {key:row.id, angle:row.angle, seat,

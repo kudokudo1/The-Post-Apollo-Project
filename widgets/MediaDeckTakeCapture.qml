@@ -16,6 +16,12 @@ Item {
     property string patchTicket: ""
     property string capturedPatch: ""
     property string recordSource: "hi-fi"
+    // PX-7's local capture permission only; never changes a PipeWire
+    // microphone device's mute, default input, or another app's capture.
+    property bool microphoneEnabled: true
+    readonly property bool microphoneCaptureActive: (captureKind === "memo" || captureKind === "record-mic")
+        && phase !== "idle"
+    onMicrophoneEnabledChanged: if (!microphoneEnabled) stopMicrophoneCapture()
     // Only the seated media owner may supply this exact immutable blank receipt.
     property bool domeRecordMode: false
     property var domeRecordTop: null
@@ -117,7 +123,8 @@ Item {
         }
     }
     readonly property bool memoActive: captureKind === "memo" && phase !== "idle"
-    readonly property bool canMemo: panelOpen && !busy && !trashBusy && phase === "idle"
+    readonly property bool captureIdle: panelOpen && !busy && !trashBusy && phase === "idle"
+    readonly property bool canMemo: captureIdle && microphoneEnabled
     property string replayMeterTake: ""
     property int replayMeterPosition: 0
     // Only the open Disc well requests a trace. The existing meter remains
@@ -330,7 +337,7 @@ Item {
     readonly property bool busy: worker.running
     readonly property bool canPause: recording && !memoActive
     property bool exampleDiscSeated: false
-    readonly property bool captureSourceReady: canMemo && (recordSource === "mic"
+    readonly property bool captureSourceReady: captureIdle && ((recordSource === "mic" && microphoneEnabled)
         || (recordSource === "px6" && !!patchTicket)
         || (recordSource === "hi-fi" && /^[1-9][0-9]{0,19}$/.test(sourceSerial)))
     readonly property bool canRecord: captureSourceReady && !domeRecordMode && !exampleDiscSeated
@@ -339,7 +346,7 @@ Item {
         : domeBlockReason ? domeBlockReason
         : domeRecordMode && !voiceOGraphEncodingAvailable ? "VOICE-O-GRAPH / OPUS ENCODER NOT READY"
         : exampleDiscSeated ? "EXAMPLE DISC / NO RECORDING"
-        : recordSource === "mic" ? "RECORD FROM MICROPHONE"
+        : recordSource === "mic" ? (microphoneEnabled ? "RECORD FROM MICROPHONE" : "PX-7 MICROPHONE DISABLED")
         : recordSource === "px6" ? (patchTicket ? "RECORD FROM PATCH IN" : "PATCH IN / NO VERIFIED SOURCE")
         : captureSourceReady ? "RECORD FROM HI-FI STREAM" : "NO VERIFIED HI-FI STREAM")
 
@@ -398,6 +405,14 @@ Item {
         worker.exec(["/usr/bin/python3", "-B", Quickshell.shellPath("scripts/audio/hifi_record_take.py"),
             "--mic-memo", "--directory", takesDirectory]);
         return true;
+    }
+    function stopMicrophoneCapture() {
+        if (!microphoneCaptureActive || phase === "stopping" || phase === "cancelling") return false;
+        // A deliberate local disable is a genuine Stop, not a cancellation.
+        // Typed media still has to pass its exact seated-blank owner checks.
+        if (capturedVoiceOGraphBlank) return stopVoiceOGraphCapture(capturedVoiceOGraphBlank);
+        if (capturedMiniDiscBlank) return stopMiniDiscCapture(capturedMiniDiscBlank);
+        return finalizeCapture();
     }
     function stopMemo() {
         if (!memoActive) return false;

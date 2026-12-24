@@ -14,8 +14,8 @@ Item {
     readonly property real mouthY: 56
     readonly property point contactCenter: Qt.point(mouthX,mouthY)
     readonly property point contactOutward: Qt.point(-1,0)
-    // The fixed collar owns the short insertion and optical fit trim.
-    readonly property point seatedContact: Qt.point(mouthX+.85,mouthY+.70)
+    // A seated plug enters the collar horizontally on its exact centerline.
+    readonly property point seatedContact: Qt.point(mouthX+.85,mouthY)
 
     onHeadYChanged: inkCanvas.requestPaint()
     onSeatedChanged: inkCanvas.requestPaint()

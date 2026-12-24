@@ -3,7 +3,7 @@ const read=n=>fs.readFileSync(path.join(__dirname,'../..','widgets',n),'utf8');
 const method=(source,name)=>source.match(new RegExp('function '+name+'\\([^]+?\\n    \\}'))[0];
 const lib=read('MediaDeckW.qml');
 const registry=read('MediaDeckVisualPatchRegistry.qml');
-const jack={barrelPaintedShoulder:7.2,trsPinLength:20};
+const jack=vm.createContext({}); vm.runInContext(read("MediaDeckJackDimensions.js").replace(/^\.pragma library\n/,""),jack);
 const Qt={point:(x,y)=>({x,y})};
 const base={Qt,JackDimensions:jack, registry:null, seatedArtInset:.55, scaleFactor:.8};
 vm.runInNewContext(method(registry,'normal')+'\n'+method(registry,'fittedSeat'),base);
@@ -12,11 +12,11 @@ vm.runInNewContext(method(read('MediaDeckApolloSongAnalog.qml'),'descriptor'),ba
 for (const scale of [.5,.69,.8,1]) for (const facing of [0,90,-90,180]) {
     base.scaleFactor=scale;
     const lip={x:184,y:76}, axis=base.normal(facing);
-    const paintDistance=(contact)=>((contact.seat.x-lip.x)*axis.x+(contact.seat.y-lip.y)*axis.y)
-        + (jack.barrelPaintedShoulder-base.seatedArtInset-contact.extraSeatedOverlap)*scale;
+    const paintDistance=(contact, shoulder=jack.barrelPaintedShoulder)=>((contact.seat.x-lip.x)*axis.x+(contact.seat.y-lip.y)*axis.y)
+        + (shoulder-base.seatedArtInset-contact.extraSeatedOverlap)*scale;
     const parked={id:'hifi:deck-out',angle:facing,point:lip,jointPoint:lip,flushPaintedShoulder:true};
     const before={...parked,flushPaintedShoulder:false,seatedBodyDepth:1};
-    assert.ok(Math.abs(paintDistance(base.descriptor(parked))-.15*scale)<1e-6);
+    assert.ok(Math.abs(paintDistance(base.descriptor(parked), facing===0 ? jack.barrelClipShoulder : (jack.barrelClipShoulder+jack.barrelPaintedShoulder)/2)-(facing===0 ? .15 : 0)*scale)<1e-6);
     assert.ok(paintDistance(base.descriptor(before))<0);
     assert.deepEqual(base.descriptor(before).seat,base.descriptor(parked).seat);
 }

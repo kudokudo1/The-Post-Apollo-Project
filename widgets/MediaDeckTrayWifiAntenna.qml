@@ -66,6 +66,10 @@ Item {
         fixedSocket.seatedContact.x-fixedSocket.contactCenter.x,
         fixedSocket.seatedContact.y-fixedSocket.contactCenter.y)
     readonly property bool workspaceArt: desktopParked || desktopMastWork || !!workScreen && !!workMouth && attachedToHiFi
+    // Exactly one surface owns the mounted antenna's pointer mask. When
+    // the output workspace paints the mast, the deck's transparent pocket
+    // must not intercept presses before the workspace can see them.
+    readonly property bool workspaceOwnsMountedInput: workspaceArt && workspaceInputReady && workspace.visible
     property var looseNose: null
     property var looseScreen: null
     function saveToDesktop() {
@@ -238,13 +242,14 @@ Item {
         readonly property real artScale: antenna.desktopParked || antenna.desktopMastWork ? .84 : pocket.scale
         readonly property point paintNose: (antenna.antennaSeated || dockPreview)
             ? antenna.workSeatedContact ?? nose : nose
-        readonly property point hinge: Qt.point(paintNose.x + (25-radioSwitch.mouth.x)*artScale,
-                                               paintNose.y + (56-radioSwitch.mouth.y)*artScale)
+        readonly property point hinge: CordGeometry.mountedPoint(movingAssembly,workspaceGrip,25,56)
+            ?? paintNose
         readonly property real radians: antenna.elbowSweep*Math.PI/180
         readonly property point mastTip: {
             // Witness pose changes explicitly before mapping the projected tip.
             const pose=antenna.elbowSweep+antenna.elbowPitch+mastForm.headY+artScale+hinge.x+hinge.y;
-            return Number.isFinite(pose) ? mastForm.mapToItem(workspaceGrip,mastForm.width/2,mastForm.headY)
+            return Number.isFinite(pose)
+                ? CordGeometry.mountedPoint(mastForm,workspaceGrip,mastForm.width/2,mastForm.headY) ?? hinge
                 : hinge;
         }
         readonly property real gripRadius: Math.max(3, (mastForm.width/2 + 3)*artScale)
@@ -288,10 +293,12 @@ Item {
                 intersection: Intersection.Combine
             }
             Region {
-                x: Math.floor(workspace.nose.x-14*workspace.artScale)
-                y: Math.floor(workspace.nose.y-6*workspace.artScale)
-                width: Math.ceil(13*workspace.artScale)
-                height: Math.ceil(12*workspace.artScale)
+                // The rigid plug's paint and hit band share the same
+                // seated contact, including its insertion depth.
+                x: Math.floor(workspace.paintNose.x-14*workspace.artScale)
+                y: Math.floor(workspace.paintNose.y-7*workspace.artScale)
+                width: Math.ceil(15*workspace.artScale+1)
+                height: Math.ceil(14*workspace.artScale+1)
                 intersection: Intersection.Combine
             }
             Region {

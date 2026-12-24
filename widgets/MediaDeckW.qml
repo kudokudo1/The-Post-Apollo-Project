@@ -25,6 +25,7 @@ import "../components/Px7Ogg.js" as Px7Ogg
 import "../components/Px7DiscStack.js" as Px7DiscStack
 import "../components/Px7DomeTrackball.js" as DomeTrackball
 import "MediaDeckPx7OrbGeometry.js" as Px7Orb
+import "MediaDeckPx7WellMaterial.js" as Px7WellMaterial
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "../components"
 import "MediaDeckPx6PatchIntent.js" as PatchIntent
@@ -12437,6 +12438,8 @@ PanelWindow {
                     objectName: "mediaDeckPx7SharedMediaWell"
                     anchors.fill: parent
                     readonly property real radius: takeReel.wellRadius
+                    readonly property real exposure: Math.min(1,Math.abs(takeMenu.lidAngle)/21)
+                    onExposureChanged: requestPaint()
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
                     onRadiusChanged: requestPaint()
@@ -12452,6 +12455,11 @@ PanelWindow {
                         ctx.arc(c,c,radius,0,Math.PI*2);
                         ctx.fillStyle=shade;
                         ctx.fill();
+                        if (exposure>0) {
+                            ctx.globalAlpha=exposure;
+                            Px7WellMaterial.paintRecessWall(ctx,c,radius,1);
+                            ctx.globalAlpha=1;
+                        }
                     }
                 }
                 Canvas {
@@ -12501,18 +12509,19 @@ PanelWindow {
                         return visible.reverse();
                     }
                     function paintPhysicalBacking(ctx,front,center) {
-                        for (const rear of visiblePhysicalBacking(front)) {
-                            const d=rear.diameter, r=d/2;
+                        const visible=visiblePhysicalBacking(front);
+                        const frontCentered=!deck.px7TopLanding && !deck.px7TopHover;
+                        for (let i=0;i<visible.length;i++) {
+                            const rear=visible[i],d=rear.diameter,r=d/2;
                             if (!isImageLoaded(rear.artwork)) continue;
+                            const cover=i+1<visible.length ? visible[i+1].diameter/2
+                                : frontCentered ? (front?.diameter ?? 0)/2 : 0;
                             ctx.save();
                             ctx.translate(center,center);
                             ctx.drawImage(rear.artwork,-r,-r,d,d);
-                            // A quiet fixed lower rim. Only the top authorizes
-                            // playback or turns; rear faces stay on the pin.
-                            ctx.beginPath();
-                            ctx.arc(0,0,r-.65,0,Math.PI*2);
-                            ctx.fillStyle=Qt.rgba(.041,.019,.065,.25);
-                            ctx.fill();
+                            // Only the exposed circumference receives the
+                            // rear depth wash, never the underlying bore.
+                            Px7WellMaterial.paintDiscWash(ctx,r,cover,r*.19,.16,true);
                             ctx.beginPath();
                             ctx.arc(0,0,r-1.25,.12,Math.PI-.12);
                             ctx.strokeStyle=Qt.rgba(.77,.72,.86,.34);
@@ -12521,7 +12530,13 @@ PanelWindow {
                             ctx.restore();
                         }
                     }
-                    function disc(ctx, entry, x, y, tilt, brightness, rearLip) {
+                    function stockRadius(entry) {
+                        if (!entry || takeMenu.cartridgeStock.includes(entry)) return 0;
+                        const example=takeMenu.exampleAt(entry);
+                        return (example || entry===takeMenu.dataStock ? takeMenu.fullDiameter
+                            : entry===takeMenu.voiceStock ? takeMenu.voiceDiameter : takeMenu.discDiameter)/2;
+                    }
+                    function disc(ctx, entry, x, y, tilt, brightness, rearLip, coveredRadius=0) {
                         if (!entry || (entry===takeMenu.voiceStock && !takeMenu.voiceFits)) return;
                         if (takeMenu.cartridgeStock.includes(entry)) {
                             const image = takeMenu.cartridgeArtwork(entry);
@@ -12536,14 +12551,10 @@ PanelWindow {
                             : entry===takeMenu.dataStock ? dataBlank : entry===takeMenu.miniStock ? miniBlank
                             : entry===takeMenu.voiceStock ? voiceBlank : artwork;
                         if (!isImageLoaded(art)) return;
-                        const d=example || entry===takeMenu.dataStock ? takeMenu.fullDiameter
-                            : entry===takeMenu.voiceStock ? takeMenu.voiceDiameter : takeMenu.discDiameter;
+                        const d=stockRadius(entry)*2;
                         ctx.save();
                         ctx.translate(x,y);
-                        ctx.fillStyle = "#08040d";
-                        ctx.beginPath();
-                        ctx.arc(1,d*.035,d/2,0,Math.PI*2);
-                        ctx.fill();
+                        Px7WellMaterial.paintContactLip(ctx,d/2);
                         ctx.rotate(tilt);
                         ctx.drawImage(art,-d/2,-d/2,d,d);
                         const number = takeMenu.discNumber(entry);
@@ -12555,10 +12566,11 @@ PanelWindow {
                             ctx.textBaseline = "alphabetic";
                             ctx.fillText(MediaFormats.takePrintLabel(number),0,d*(25/81));
                         }
-                        ctx.fillStyle = Qt.rgba(0.032, 0.015, 0.05, brightness);
-                        ctx.beginPath();
-                        ctx.arc(0,0,d/2,0,Math.PI*2);
-                        ctx.fill();
+                        // Real optical artwork has a transparent bore; the
+                        // narrower Voice-O-Graph uses its own record hole.
+                        const bore=entry===takeMenu.voiceStock ? d*3/160
+                            : takeMenu.fullDiameter*7.5/121;
+                        Px7WellMaterial.paintDiscWash(ctx,d/2,coveredRadius,bore,brightness,rearLip>0);
                         if (rearLip > 0) {
                             // Reflect from the real artwork's diameter after
                             // its depth wash, within the existing bore.
@@ -12717,29 +12729,34 @@ PanelWindow {
                             const returning=prior && t<1 && takeMenu.direction>0;
                             const base=returning ? prior : entry;
                             const sweeping=prior && t<1 ? (returning ? entry : prior) : "";
-                            const bottom=takeMenu.physicalFloor;
+                            const bottom=takeMenu.physicalFloor, layers=[];
+                            function layer(entry,x,y,tilt,brightness,rearLip) {
+                                if(entry) layers.push({entry,x,y,tilt,brightness,rearLip,radius:stockRadius(entry)});
+                            }
                             if (bottom) {
-                                // One fixed drawing of the real bottom disc. If
-                                // it becomes the selected face, its wash eases
-                                // rather than moving it out from under the stack.
+                                // Preserve the established real draw order.
                                 const foreground=prior && t<1
                                     ? (entry===bottom ? t : prior===bottom ? 1-t : 0)
                                     : entry===bottom ? 1 : 0;
-                                disc(ctx,bottom,center,cy,entry===bottom ? takeMenu.seatedDiscAngle : 0,
+                                layer(bottom,center,cy,entry===bottom ? takeMenu.seatedDiscAngle : 0,
                                     .34-.26*foreground,.85-.65*foreground);
                             }
                             for (let i=1;i<takeMenu.backingStock.length;++i) {
                                 const rear=takeMenu.backingStock[i];
                                 if(rear!==base && rear!==sweeping)
-                                    disc(ctx,rear,center,cy+Math.min(2.5,i*1.15),0,.41-i*.07,.60);
+                                    layer(rear,center,cy+Math.min(2.5,i*1.15),0,.41-i*.07,.60);
                             }
                             if (base!==bottom)
-                                disc(ctx,base,center,cy,base===entry ? takeMenu.seatedDiscAngle : 0,
+                                layer(base,center,cy,base===entry ? takeMenu.seatedDiscAngle : 0,
                                     base===entry ? .08 : .19,0);
                             if (sweeping && sweeping!==bottom) {
                                 const lift=takeMenu.discDiameter*.10;
                                 const q=returning ? 1-t : t;
-                                disc(ctx,sweeping,center-travel*q,cy-lift*q,-.35*q,.08,0);
+                                layer(sweeping,center-travel*q,cy-lift*q,-.35*q,.08,0);
+                            }
+                            for (let i=0;i<layers.length;i++) {
+                                const l=layers[i], cover=Px7WellMaterial.guaranteedCover(l.x,l.y,layers.slice(i+1));
+                                disc(ctx,l.entry,l.x,l.y,l.tilt,l.brightness,l.rearLip,cover);
                             }
                         }
                         ctx.restore();
@@ -12752,16 +12769,7 @@ PanelWindow {
                             const seen=Math.min(1,Math.abs(takeMenu.lidAngle)/21);
                             ctx.save();
                             ctx.globalAlpha=seen;
-                            const r=center*.136;
-                            const pin=ctx.createLinearGradient(0,center-r,0,center+r);
-                            pin.addColorStop(0,"#938b9c");
-                            pin.addColorStop(.5,"#564b64");
-                            pin.addColorStop(1,"#291f32");
-                            ctx.beginPath();ctx.arc(center,center,r,0,Math.PI*2);
-                            ctx.fillStyle=pin;ctx.fill();
-                            ctx.strokeStyle="#21172b";ctx.lineWidth=1.35;ctx.stroke();
-                            ctx.beginPath();ctx.arc(center,center,r*.35,0,Math.PI*2);
-                            ctx.fillStyle="#160e20";ctx.fill();
+                            Px7WellMaterial.paintSpindle(ctx,center,center*.136);
                             ctx.restore();
                         }
                         ctx.restore();
@@ -12843,36 +12851,7 @@ PanelWindow {
                         // The molded rim sits above a stepped inner wall.
                         // Let the existing top light cast into the well; the
                         // opposite edge only receives a faint reflected lip.
-                        const wall=Math.min(11,Math.max(5,radius*.085));
-                        const recess=ctx.createRadialGradient(center,center,radius-wall*1.45,
-                            center,center,radius);
-                        recess.addColorStop(0,"transparent");
-                        recess.addColorStop(.50,Qt.rgba(.034,.018,.053,.13));
-                        recess.addColorStop(.84,Qt.rgba(.034,.018,.053,.62));
-                        recess.addColorStop(1,Qt.rgba(.025,.012,.04,.93));
-                        ctx.fillStyle=recess;
-                        ctx.fillRect(0,0,width,height);
-
-                        const innerWall=ctx.createLinearGradient(0,center-radius*glassView,0,center+radius*glassView);
-                        innerWall.addColorStop(0,Qt.rgba(.025,.014,.032,.89));
-                        innerWall.addColorStop(.36,Qt.rgba(.032,.017,.047,.54));
-                        innerWall.addColorStop(.68,Qt.rgba(.039,.025,.053,.16));
-                        innerWall.addColorStop(1,Qt.rgba(.31,.25,.35,.25));
-                        ctx.lineWidth=wall*.48;
-                        ctx.strokeStyle=innerWall;
-                        ctx.beginPath();
-                        ctx.arc(center,center,radius-wall*.41,0,Math.PI*2);
-                        ctx.stroke();
-
-                        const ledge=ctx.createLinearGradient(0,center-radius*glassView,0,center+radius*glassView);
-                        ledge.addColorStop(0,Qt.rgba(.045,.025,.075,.62));
-                        ledge.addColorStop(.58,Qt.rgba(.09,.07,.115,.19));
-                        ledge.addColorStop(1,Qt.rgba(.45,.38,.49,.41));
-                        ctx.lineWidth=.8;
-                        ctx.strokeStyle=ledge;
-                        ctx.beginPath();
-                        ctx.arc(center,center,radius-wall*.69,0,Math.PI*2);
-                        ctx.stroke();
+                        Px7WellMaterial.paintRecessWall(ctx,center,radius,glassView);
                         ctx.restore();
                         ctx.beginPath();
                         ctx.arc(center,center,radius,0,Math.PI*2);

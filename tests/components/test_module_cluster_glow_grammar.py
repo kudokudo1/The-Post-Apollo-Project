@@ -51,7 +51,18 @@ for name, glow_source, glyphs in (
         assert 'color: dock.open ? dock.openForegroundColor : Colors.yellow' in qml
     else:
         assert f"color: {state_foreground}" in qml, name
-        assert f'" + {state_foreground} + "' in qml, name
+        if name == "Bluetooth":
+            # Bluetooth's resting radio mark has a blue core, but the
+            # surrounding parentheses and all interaction foregrounds follow
+            # the original shared state. One cyan sampled halo remains.
+            assert '" + bluetoothDock.glyphCoreColor + "' in qml
+            assert "glyphCoreColor: energized ? foregroundColor : Colors.blue" in qml
+            assert "normalContentGlowColor: Colors.cyan" in qml
+            assert "hoverContentGlowColor: Colors.orange" in qml
+            assert "pressedContentGlowColor: Colors.magenta" in qml
+            assert not re.search(r"^\s*open\s*:", qml, re.M)
+        else:
+            assert f'" + {state_foreground} + "' in qml, name
     for glyph in glyphs:
         assert glyph in qml, (name, glyph)
     assert "SafeDropShadow {" not in qml, name

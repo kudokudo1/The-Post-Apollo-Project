@@ -308,48 +308,15 @@ Item {
             }
         }
 
-        RotorCanvas {
+        MediaDeckPx7Cap {
             // One centered cap above the carrier, with only in-plane twist.
             id: fixedCap
+            anchors.fill: parent
             z: 3
-            Connections {
-                target: globe
-                function onFixedCapPhaseChanged() { fixedCap.requestPaint(); }
-                function onCapFaceDepthChanged() { fixedCap.requestPaint(); }
-            }
-            onPaint: {
-                const c=getContext("2d"),r=globe.apertureRadius;
-                if (!start(c,r)) return;
-                const neutral=Orb.identity(), camera=Orb.viewFrame(neutral,r);
-                const project=(x,y,depth)=>Orb.viewVertex(camera,x,y,depth*r);
-                const rim=project(r*.236,0,.695).x;
-                const well=c.createRadialGradient(0,0,rim*.62,0,0,rim);
-                well.addColorStop(0,Colors.dark);
-                well.addColorStop(.77,Colors.dark);
-                well.addColorStop(.93,"#412e4f");
-                well.addColorStop(1,Colors.dark);
-                c.beginPath();c.arc(0,0,rim,0,Math.PI*2);c.fillStyle=well;c.fill();
-
-                // The collar stays put; the inner bevel and screws descend
-                // together. As the plunger sinks, more of the recess shows.
-                const faces=[], travel=.833-globe.capFaceDepth;
-                ringMesh(faces,1,circle(r*.217,36),[
-                    [.85,.689],[1,.703],[.995,.738],[.944,.764],[.836,.794],[.67,.812],
-                    [.43,.826],[0,.833]
-                ].map(([width,depth])=>[width,depth-travel]),
-                    [[.15,.12,.20],[.46,.43,.53],[.24,.20,.31],
-                    [.43,.40,.51],[.57,.55,.67],[.47,.44,.56],[.34,.31,.43]],0,neutral);
-                draw(c,faces);
-                const screwDepth=globe.capFaceDepth-.047;
-                const screwRadius=Math.max(.7,project(r*.013,0,screwDepth).x);
-                for(let i=0;i<3;i++) {
-                    const a=globe.fixedCapPhase+i*Math.PI*2/3-Math.PI/2;
-                    const p=project(Math.cos(a)*r*.150,Math.sin(a)*r*.150,screwDepth);
-                    c.beginPath();c.arc(p.x,p.y,screwRadius,0,Math.PI*2);
-                    c.fillStyle="#21192b";c.fill();
-                    c.strokeStyle=Qt.alpha(globe.capInk,.45);c.lineWidth=.55;c.stroke();
-                }
-            }
+            apertureRadius:globe.apertureRadius
+            capFaceDepth:globe.capFaceDepth
+            fixedCapPhase:globe.fixedCapPhase
+            capInk:globe.capInk
         }
         MediaDeckPx7OrbGlass {
             anchors.fill: parent

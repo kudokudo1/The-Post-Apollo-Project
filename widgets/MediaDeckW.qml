@@ -12798,12 +12798,20 @@ PanelWindow {
                         sourceComponent: MediaDeckPx7OrbGlass {
                             apertureRadius: takeReel.wellRadius
                             orientation: takeMenu.orbDisplayedRotation
-                            latchRadius: menuHub.width*.5
-                            latchInk: reelHubFeedback.rimInk
-                            latchDown: takeMenu.menuHubPressed
-                            latchHot: takeMenu.menuHubHovered
                             opacity: .59
                         }
+                    }
+                    // The hinged cover uses the same opaque plunger as the
+                    // closed globe, on both disc and cassette sides. Input
+                    // remains owned by menuHub / mirrorLatch, not the painter.
+                    MediaDeckPx7Cap {
+                        anchors.fill: parent
+                        z: 3
+                        visible: takeMenu.orbPreviewEnabled && !takeMenu.orbShowing
+                        apertureRadius: takeReel.wellRadius
+                        capFaceDepth: recorderMediaGlobe.item?.capFaceDepth ?? .833
+                        fixedCapPhase: recorderMediaGlobe.item?.fixedCapPhase ?? 0
+                        capInk: reelHubFeedback.rimInk
                     }
                     MediaDeckPx7TrashFeedback {
                         anchors.fill: parent

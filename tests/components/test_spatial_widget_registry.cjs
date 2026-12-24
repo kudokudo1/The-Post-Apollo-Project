@@ -94,7 +94,7 @@ test("single mount registration feeds read-only Atlas and existing dispatch",()=
     assert.match(reg,/readonly property var observation: Policy.observe\(widgetId,displayName,owner,geometryMode\)/);
     assert.match(registry,/readonly property var rows: Policy.rows\(entries\)/);
     assert.match(router,/registry.ownerFor\("projector"\)/);
-    assert.match(projector,/widgetRegistry: root.widgetRegistry/);
+    assert.match(projector,/item\.widgetRegistry = Qt\.binding\(\(\) => root\.widgetRegistry\)/);
     assert.match(help,/labelText: "WIDGETS"/);
     assert.match(help,/rows: help.showWidgets && help.widgetRegistry \? help.widgetRegistry.rows : \[\]/);
     assert.match(atlas,/NOT NATIVE PLACEMENT PROOF/);

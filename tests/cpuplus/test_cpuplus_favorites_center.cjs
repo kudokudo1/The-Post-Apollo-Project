@@ -1823,8 +1823,8 @@ test("U8d network badge reuses the existing Network dock; header red X stays cle
   assert.match(cpu,/InternetStatusPolicy\.plan\(internetHealthObservation,internetStatusClockMs\)/);
   assert.match(cpu,/interval: 60000\s+repeat: true\s+running: cpuPlusWindow\.menuOpen/);
   assert.match(cpu,/if \(menuOpen\)\s*internetStatusClockMs=Date\.now\(\)/);
-  assert.match(cpu,/id: cpuPlusInternetIndicator/);
-  assert.match(cpu,/text: "LIVE \/\/ NET \/\/ "\+cpuPlusWindow\.internetStatus\.label/);
+  assert.match(cpu,/id: cpuPlusFluoroscope/);
+  assert.match(cpu,/telemetryLabel: cpuPlusWindow.cpuFluoroscopeObservation.label/);
   assert.match(cpu,/internetStatus\.code==="online" \? Colors\.omnitrix/);
   assert.match(cpu,/internetStatus\.code==="offline" \? Colors\.red/);
   assert.match(cpu,/internetStatus\.code==="limited" \? Colors\.orange : Colors\.cyan/);
@@ -1837,7 +1837,7 @@ test("U8d network badge reuses the existing Network dock; header red X stays cle
   assert.match(header,/managedDividerColor: Colors.cyan/);
   assert.match(header,/managedHeaderExtrasItem: cpuHeaderExtras/);
   assert.match(header,/id: cpuHeaderExtras/);
-  assert.match(header,/height: 22[\s\S]*?color: Colors\.black/);
+  assert.match(header,/id: cpuPlusFluoroscope[\s\S]*?width: 186\s+height: 100/);
   const dock=net.slice(net.indexOf("readonly property var internetHealthSnapshot"),
     net.indexOf("contentGlowEnabled: false"));
   assert.doesNotMatch(dock,/Process\s*\{|command:|nmcli|https?:\/\//);
@@ -1933,7 +1933,7 @@ test("U9a shared × component preserves red source-aligned three-plane glow",()=
   const hospital=read("widgets/HospitalW.qml");
   const git=read("widgets/GitW.qml");
   const close=cpu.slice(cpu.indexOf("id: cpuChrome"),
-    cpu.indexOf("id: cpuPlusInternetIndicator"));
+    cpu.indexOf("id: cpuPlusFluoroscope"));
   const shared=read("components/CloseButton.qml");
   assert.match(cpu,/managed: true/);
   assert.doesNotMatch(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
@@ -1962,7 +1962,7 @@ test("U9a shared × component preserves red source-aligned three-plane glow",()=
   assert.doesNotMatch(git,/SharedComponents\.CrossCloseButton \{\s+id: gitCloseButton/);
   assert.match(cpu,/managedDividerColor: Colors.cyan/);
   assert.match(cpu,/managedHeaderExtrasItem: cpuHeaderExtras/);
-  assert.match(cpu,/text: "LIVE \/\/ NET \/\/ "\+cpuPlusWindow\.internetStatus\.label/);
+  assert.match(cpu,/telemetryLabel: cpuPlusWindow.cpuFluoroscopeObservation.label/);
 });
 
 
@@ -2029,7 +2029,7 @@ test("U9b shared context is above Explore, with active location directly below i
 test("U9b canonical CPU++ close preserves red identity, click and divider clearance",()=>{
   const cpu=read("widgets/CpuPlusW.qml");
   const close=cpu.slice(cpu.indexOf('id: cpuChrome'),
-    cpu.indexOf('id: cpuPlusInternetIndicator'));
+    cpu.indexOf('id: cpuPlusFluoroscope'));
   const shared=read("components/CloseButton.qml");
   assert.match(cpu,/managed: true/);
   assert.doesNotMatch(cpu,/CrossCloseButton \{\s+id: cpuPlusCloseButton/);
@@ -2041,7 +2041,7 @@ test("U9b canonical CPU++ close preserves red identity, click and divider cleara
   assert.match(shared,/hoverForegroundColor: Colors\.red/);
   assert.match(shared,/wideGlowPressedOpacity: 1\.0/);
   assert.match(cpu,/managedDividerColor: Colors.cyan/);
-  assert.match(cpu,/text: "LIVE \/\/ NET \/\/ "\+cpuPlusWindow\.internetStatus\.label/);
+  assert.match(cpu,/telemetryLabel: cpuPlusWindow.cpuFluoroscopeObservation.label/);
 });
 
 

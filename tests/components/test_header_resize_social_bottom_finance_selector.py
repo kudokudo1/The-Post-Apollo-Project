@@ -112,7 +112,7 @@ assert "managedHeaderExtras: Component {" in git
 assert "id: pageStatusText" in git
 assert "id: gitResizeCube" not in git
 assert "onManagedSizeRequested: level => root.requestWindowSize(level)" in git
-cpu_header=cpu.split("id: cpuChrome",1)[1].split("id: cpuPlusInternetText",1)[0]
+cpu_header=cpu.split("id: cpuChrome",1)[1].split("id: cpuPlusFluoroscope",1)[0]
 assert "managed: true" in cpu_header
 assert "managedHeaderExtrasItem: cpuHeaderExtras" in cpu_header
 assert "id: cpuPlusScanDiagnosticsButton" in cpu_header

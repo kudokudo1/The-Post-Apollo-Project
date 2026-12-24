@@ -55,9 +55,10 @@ class InputCategoryNavigation(unittest.TestCase):
         self.assertIn("managedWashSafePerimeter: true", SOURCE)
         header = SOURCE.split("id: cpuHeaderExtras", 1)[1].split("id: modeButtonRow", 1)[0]
         self.assertIn("washSafePerimeter: true", header)
-        self.assertIn("id: cpuPlusInternetIndicator\n                anchors.verticalCenter: parent.verticalCenter", header)
-        self.assertEqual(header.count("verticalAlignment: Text.AlignVCenter"), 2)
-        self.assertEqual(header.count("horizontalAlignment: Text.AlignHCenter"), 2)
+        self.assertIn("id: cpuPlusFluoroscope", header)
+        self.assertIn("anchors.horizontalCenter: parent.horizontalCenter", header)
+        self.assertIn("telemetryLabel: cpuPlusWindow.cpuFluoroscopeObservation.label", header)
+        self.assertIn("telemetryValue: cpuPlusWindow.cpuFluoroscopeObservation.value", header)
         self.assertNotIn("SafeDropShadow", header)
 
     def test_sound_mounts_one_demand_scoped_owner_and_three_panes(self):

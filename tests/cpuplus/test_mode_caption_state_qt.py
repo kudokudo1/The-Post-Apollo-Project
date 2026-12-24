@@ -15,7 +15,7 @@ root = Path(__file__).resolve().parents[2]
 source = (root / "widgets/CpuPlusW.qml").read_text()
 caption = source.split("id: modeCaption\n", 1)[1].split("quietOpacity:", 1)[0]
 binding = caption[caption.index("color:"):].strip()
-assert 'text: "LIVE // NET // "+cpuPlusWindow.internetStatus.label' in source
+assert "telemetryLabel: cpuPlusWindow.cpuFluoroscopeObservation.label" in source
 
 app = QGuiApplication([])
 engine = QQmlEngine()

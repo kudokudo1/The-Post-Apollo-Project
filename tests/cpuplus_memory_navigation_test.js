@@ -452,11 +452,11 @@ assert.match(cpuWindowM9,/reloadSupported: true/);
 assert.match(cpuWindowM9,/reloadAvailable: cpuPlusWindow\.menuOpen && \(!cpuPlusWindow\.activeMemoryPane \|\| !cpuPlusWindow\.activeMemoryPane\.refreshBusy\)/);
 assert.match(cpuWindowM9,/onManagedReloadRequested: cpuPlusWindow\.refreshCpuMenu\(\)/);
 assert.match(cpuWindowM9,/if\(activeMemoryPane\) activeMemoryPane.refresh\(\)/);
-assert.match(cpuWindowM9,/text: "CPU\+\+ \/\/ "\+cpuPlusWindow.cpuHeaderStatus/);
+assert.match(cpuWindowM9,/telemetryValue: cpuPlusWindow.cpuFluoroscopeObservation.value/);
 console.log("CPU++ M11e stable CAP instrument, proportional meters and header refresh contract PASS");
 
 assert.match(cpuWindowM9,/readonly property bool showCpuObservation: selectedModeIndex<=3/);
-assert.match(cpuWindowM9,/visible: !cpuPlusWindow.showCpuObservation\s+text: "LIVE \/\/ NET \/\/ "/);
+assert.match(cpuWindowM9,/telemetryLabel: cpuPlusWindow.cpuFluoroscopeObservation.label/);
 
 const scanPartsM11f=ramRawM11.split(/(?=^Filename |^some |^60$)/m);
 const scanPathsM11f=ramCtxM11.scanPaths();

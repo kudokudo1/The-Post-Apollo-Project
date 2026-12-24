@@ -12,8 +12,13 @@ test("native signal is converted from a fraction, without false precision", () =
     assert.equal(policy.signalPercent(0.756), 76);
     assert.equal(policy.signalPercent(0), 0);
     assert.equal(policy.signalPercent(1), 100);
-    assert.equal(policy.signalPercent(null), 0);
-    assert.equal(policy.signalPercent(NaN), 0);
+    assert.equal(policy.signalPercent(null), -1);
+    assert.equal(policy.signalPercent(NaN), -1);
+    for (const invalid of [-1,1.01,Infinity,"0.5",{}])
+        assert.equal(policy.signalPercent(invalid),-1);
+    assert.equal(policy.speedLabel("0",true),"-- Mb/s");
+    assert.equal(policy.speedLabel("433",false),"-- Mb/s");
+    assert.equal(policy.speedLabel("2500",true),"2500 Mb/s");
 });
 test("Wi-Fi measurement remains receive link bitrate, not transmit or throughput", () => {
     assert.equal(policy.wifiRxMbps("tx bitrate: 866.7 MBit/s\nrx bitrate: 433.3 MBit/s"), "433");
@@ -29,6 +34,20 @@ test("Ethernet speeds and interface names are validated", () => {
     for (const name of ["", "-x", "eth0;id", "a b", "abcdefghijklmnop"]) assert.equal(policy.validInterface(name), false);
     assert.equal(policy.ethernetStatus("wlp2s0:wifi:connected:Home\nenp3s0:ethernet:connected:Wired").name, "enp3s0");
     assert.equal(policy.ethernetStatus("enp3s0:ethernet:disconnected:").connected, false);
+    const second=policy.ethernetStatus("enp3s0:ethernet:disconnected:\nenp4s0:ethernet:connected:Wired");
+    assert.equal(second.name,"enp4s0");
+    assert.equal(second.connected,true);
+    assert.equal(policy.ethernetStatus("wlp3s0:wifi:connected:ethernet:connected").connected,false);
+});
+test("connected interface selection is shared and does not mistake an idle first adapter for no link", () => {
+    const idle={type:1,name:"idle",connected:false};
+    const active={type:1,name:"active",networks:{values:[{connected:true}]}};
+    const wired={type:2,name:"wired",connected:true};
+    assert.equal(policy.preferredDevice([idle,active,wired],1),active);
+    assert.equal(policy.preferredDevice([idle,active,wired],2),wired);
+    assert.equal(policy.preferredDevice([idle,wired],1),idle);
+    assert.equal(policy.preferredDevice([],1),null);
+    assert.equal(policy.preferredDevice(null,1),null);
 });
 test("acquisition budget and existing consumers", () => {
     assert.ok(qml.includes("Networking.wifiEnabled === true"));

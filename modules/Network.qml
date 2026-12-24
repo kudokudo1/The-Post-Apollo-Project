@@ -199,6 +199,7 @@ DockButton {
 
     RowLayout {
         id: root
+        objectName: "networkLinkReadout"
 
         spacing: 7
 
@@ -206,11 +207,12 @@ DockButton {
         anchors.leftMargin: 4
         anchors.verticalCenter: parent.verticalCenter
 
-        property var wifiDevice: Networking.devices.values.find(d => d.type === DeviceType.Wifi)
+        property var wifiDevice: NetworkReadPolicy.preferredDevice(Networking.devices?.values,DeviceType.Wifi)
 
-        property var active: wifiDevice ? wifiDevice.networks.values.find(n => n.connected) : null
+        property var active: wifiDevice?.networks?.values?.find(n => n.connected === true) ?? null
 
-        readonly property int signalPercent: NetworkReadPolicy.signalPercent(root.active ? root.active.signalStrength : null)
+        readonly property int signalPercent: NetworkReadPolicy.signalPercent(root.wifiEnabled && root.active ? root.active.signalStrength : null)
+        readonly property bool signalKnown: root.signalPercent >= 0
         property string linkSpeed: "0"
 
         readonly property real signal: root.signalPercent / 100
@@ -218,15 +220,15 @@ DockButton {
         readonly property bool wifiEnabled: Networking.wifiEnabled === true
         property bool ethernetMode: false
 
-        property var ethernetDevice: Networking.devices.values.find(d => d.type === DeviceType.Ethernet)
+        property var ethernetDevice: NetworkReadPolicy.preferredDevice(Networking.devices?.values,DeviceType.Ethernet)
 
-        property var ethernetActive: ethernetDevice ? ethernetDevice.networks.values.find(n => n.connected) : null
+        property var ethernetActive: ethernetDevice?.networks?.values?.find(n => n.connected === true) ?? null
 
         property string ethernetName: ""
         property string ethernetSpeed: "0"
         property bool ethernetConnected: false
 
-        readonly property bool signalWeak: root.wifiEnabled && !!root.active && root.signal < 0.25
+        readonly property bool signalWeak: root.wifiEnabled && !!root.active && root.signalKnown && root.signal < 0.25
 
         readonly property bool signalLow: root.wifiEnabled && !!root.active && root.signal >= 0.25 && root.signal < 0.50
 
@@ -235,10 +237,12 @@ DockButton {
         readonly property bool signalStrong: root.wifiEnabled && !!root.active && root.signal >= 0.75
 
         property color networkColor: {
+            if (root.ethernetMode)
+                return root.ethernetConnected ? Colors.cyan : Colors.white;
             if (!root.wifiEnabled)
                 return Colors.white;
 
-            if (!root.active)
+            if (!root.active || !root.signalKnown)
                 return Colors.white;
 
             if (root.signal < 0.25)
@@ -254,6 +258,8 @@ DockButton {
         }
 
         property color networkGlowColor: {
+            if (root.ethernetMode)
+                return root.networkColor;
             if (!root.wifiEnabled)
                 return Colors.white;
 
@@ -398,8 +404,10 @@ DockButton {
 
                     Canvas {
                         id: ethernetWave
+                        objectName: "networkEthernetWave"
 
                         anchors.fill: parent
+                        readonly property bool linkAnimating: visible && root.ethernetMode && root.ethernetConnected
 
                         property real phase: 0
 
@@ -418,7 +426,9 @@ DockButton {
 
                                 let y = centerY;
 
-                                if (t >= 5 && t < 8) {
+                                if (!root.ethernetConnected) {
+                                    y = centerY;
+                                } else if (t >= 5 && t < 8) {
                                     y = centerY - amplitude * 0.15;
                                 } else if (t >= 8 && t < 10) {
                                     y = centerY - amplitude;
@@ -448,11 +458,13 @@ DockButton {
                             to: ethernetWave.width
                             duration: 900
                             loops: Animation.Infinite
+                            running: ethernetWave.linkAnimating
                         }
 
-                        onPhaseChanged: {
-                            requestPaint();
-                        }
+                        onPhaseChanged: if (visible) requestPaint()
+                        onLinkAnimatingChanged: if (visible) requestPaint()
+                        onVisibleChanged: if (visible) requestPaint()
+                        onAvailableChanged: if (available && visible) requestPaint()
                     }
 
                     Text {
@@ -464,7 +476,8 @@ DockButton {
                         text: "•"
 
                         font.pixelSize: 8
-                        color: Colors.cyan
+                        color: root.ethernetConnected ? Colors.cyan : Colors.white
+                        opacity: root.ethernetConnected ? 1 : .38
 
                         layer.enabled: true
 
@@ -483,7 +496,7 @@ DockButton {
                     slotSize: networkIconRow.iconSize
                     glyphSize: 18
                     stateName: !root.wifiEnabled ? "off" : !root.active ? "disconnected"
-                        : root.signalWeak ? "weak" : root.signalLow ? "low"
+                        : !root.signalKnown ? "unknown" : root.signalWeak ? "weak" : root.signalLow ? "low"
                         : root.signalMedium ? "medium" : root.signalStrong ? "strong" : "disconnected"
                     Layout.alignment: Qt.AlignVCenter
                 }
@@ -535,8 +548,11 @@ DockButton {
 
             Text {
                 id: networkText
+                objectName: "networkSelectedLinkName"
 
-                text: root.active ? root.active.name : "Disconnected"
+                text: root.ethernetMode ? (root.ethernetConnected ? root.ethernetName : "Disconnected")
+                    : !root.wifiEnabled ? "Wi-Fi Off"
+                    : root.active ? root.active.name : "Disconnected"
 
                 font.pixelSize: 20
 
@@ -600,8 +616,10 @@ DockButton {
 
                 Text {
                     id: networkSignalText
+                    objectName: "networkSelectedLinkSignal"
 
-                    text: root.signalPercent + "%"
+                    text: root.ethernetMode ? (root.ethernetConnected ? "LINK" : "DOWN")
+                        : root.signalKnown ? root.signalPercent + "%" : "--"
 
                     font.pixelSize: 15
                     color: Colors.white
@@ -627,8 +645,11 @@ DockButton {
 
                 Text {
                     id: networkSpeedText
+                    objectName: "networkSelectedLinkSpeed"
 
-                    text: root.linkSpeed + " Mb/s"
+                    text: root.ethernetMode
+                        ? NetworkReadPolicy.speedLabel(root.ethernetSpeed,root.ethernetConnected)
+                        : NetworkReadPolicy.speedLabel(root.linkSpeed,root.wifiEnabled && !!root.active)
 
                     font.pixelSize: 15
                     color: Colors.white

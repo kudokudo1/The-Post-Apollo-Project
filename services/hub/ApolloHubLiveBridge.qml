@@ -5,6 +5,7 @@ import Quickshell.Services.Mpris
 import "../weather/WeatherDockPolicy.js" as WeatherPolicy
 import "ApolloHubSystemPolicy.js" as SystemPolicy
 import "ApolloHubNetworkPolicy.js" as NetworkPolicy
+import "../../modules/NetworkReadPolicy.js" as NetworkReadPolicy
 import "ApolloHubMediaPolicy.js" as MediaPolicy
 import "ApolloHubAppsPolicy.js" as AppsPolicy
 import "ApolloHubCalendarPolicy.js" as CalendarPolicy
@@ -117,13 +118,9 @@ Scope {
     readonly property var networkDevices:
         Networking.devices ? Networking.devices.values : []
     readonly property var wifiNetworkDevice:
-        networkDevices.find(function(device) {
-            return device && device.type === DeviceType.Wifi;
-        }) || null
+        NetworkReadPolicy.preferredDevice(networkDevices,DeviceType.Wifi)
     readonly property var ethernetNetworkDevice:
-        networkDevices.find(function(device) {
-            return device && device.type === DeviceType.Ethernet;
-        }) || null
+        NetworkReadPolicy.preferredDevice(networkDevices,DeviceType.Ethernet)
     readonly property var activeWifiNetwork:
         wifiNetworkDevice && wifiNetworkDevice.networks
         ? wifiNetworkDevice.networks.values.find(function(network) {
@@ -132,7 +129,7 @@ Scope {
     readonly property var networkSnapshot: NetworkPolicy.snapshot({
         devicesKnown: !!Networking.devices,
         wifiPresent: wifiNetworkDevice !== null,
-        wifiConnected: wifiNetworkDevice !== null
+        wifiConnected: Networking.wifiEnabled === true && wifiNetworkDevice !== null
                        && (wifiNetworkDevice.connected === true
                            || activeWifiNetwork !== null),
         wifiInterface: wifiNetworkDevice ? wifiNetworkDevice.name : "",

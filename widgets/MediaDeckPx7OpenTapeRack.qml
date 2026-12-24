@@ -22,13 +22,8 @@ Item {
     width: wellRadius*2
     height: width
 
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: 1
-        radius: width/2
-        color: "#16051f"
-        border.color: "#4f3b60"
-    }
+    // The shared fixed circular recess remains visible behind the rack.
+    // Do not cover it with a second flat disc or separately drawn rim.
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.MiddleButton
@@ -53,9 +48,19 @@ Item {
             height: rack.height*.243
             x: rack.width*(index%2 ? .522 : .168)
             y: rack.height*(index<2 ? .233 : .506)
-            color: "#210f2b"
+            color: "#160e20"
             radius: 3
             border.color: selected ? (rack.hoveredSelected ? Colors.cyan : "#a560a9") : "#51415b"
+            // The same molded recessed-inset family used for the device's
+            // hardware seats. Keep the real four pockets, face and hits.
+            PlasticEngravedInset {
+                anchors.fill: parent
+                anchors.margins: .8
+                material: Colors.shelfPlastic
+                shallow: true
+                ink: Qt.alpha(pocket.border.color,.52)
+            }
+
             Item {
                 id: faceAnchor
                 width: pocket.receipt ? parent.width*.90 : 0

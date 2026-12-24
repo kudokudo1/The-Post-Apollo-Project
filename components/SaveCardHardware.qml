@@ -65,7 +65,7 @@ Item {
     }
     // The authored white strip is x=11..53, y=49.4..56 in the
     // SVG's viewBox (4,2,56,72), plus its label group x=.85.
-    Text {
+    GohuText {
         objectName: "saveCardAssignedLabel"
         x: card.faceWidth*7.85/56
         y: card.faceHeight*47.4/72
@@ -74,7 +74,6 @@ Item {
         visible: text.length > 0
         text: card.assignedLabel
         color: "#16051f"
-        font.family: "monospace"
         font.bold: true
         font.pixelSize: Math.max(4, height*.8)
         minimumPixelSize: 4

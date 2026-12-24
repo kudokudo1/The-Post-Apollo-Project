@@ -23,6 +23,8 @@ assert.match(read("shell.qml"),/apolloSongGear\.summonSaveCard\(mixer\.screen/);
 assert.match(read("components/SaveButton.qml"),/onLeftClicked: saveRequested\(\)/);
 for(const name of ["components/SaveCardHardware.qml","components/SaveButton.qml"])
     assert.match(read(name),/assets\/icons\/save-card\.svg/);
+assert.match(read("components/SaveCardHardware.qml"),/GohuText\s*\{\s*objectName: "saveCardAssignedLabel"/);
+assert.doesNotMatch(read("components/SaveCardHardware.qml"),/font\.family:\s*"monospace"/);
 assert.doesNotMatch(read("widgets/ApolloSongLooseSaveCard.qml"),/\bProcess\s*\{|registry\s*:|desktopPark\s*:|saveRequested\s*\(/);
 assert.doesNotMatch(read("widgets/ApolloSongGearCatalog.js"),/"save-card"/,"no cord or persisted layout identity");
 console.log("PASS independent physical card inventory, original Save action, original artwork and no storage authority.");

@@ -25,6 +25,7 @@ import "../components/Px7Ogg.js" as Px7Ogg
 import "../components/Px7DiscStack.js" as Px7DiscStack
 import "../components/Px7DomeTrackball.js" as DomeTrackball
 import "MediaDeckPx7OrbGeometry.js" as Px7Orb
+import "MediaDeckPx7WellMaterial.js" as Px7WellMaterial
 import "../components/MediaFormatArtwork.js" as MediaFormats
 import "../components"
 import "MediaDeckPx6PatchIntent.js" as PatchIntent
@@ -12437,6 +12438,8 @@ PanelWindow {
                     objectName: "mediaDeckPx7SharedMediaWell"
                     anchors.fill: parent
                     readonly property real radius: takeReel.wellRadius
+                    readonly property real exposure: Math.min(1,Math.abs(takeMenu.lidAngle)/21)
+                    onExposureChanged: requestPaint()
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
                     onRadiusChanged: requestPaint()
@@ -12452,6 +12455,11 @@ PanelWindow {
                         ctx.arc(c,c,radius,0,Math.PI*2);
                         ctx.fillStyle=shade;
                         ctx.fill();
+                        if (exposure>0) {
+                            ctx.globalAlpha=exposure;
+                            Px7WellMaterial.paintRecessWall(ctx,c,radius,1);
+                            ctx.globalAlpha=1;
+                        }
                     }
                 }
                 Canvas {
@@ -12501,18 +12509,19 @@ PanelWindow {
                         return visible.reverse();
                     }
                     function paintPhysicalBacking(ctx,front,center) {
-                        for (const rear of visiblePhysicalBacking(front)) {
-                            const d=rear.diameter, r=d/2;
+                        const visible=visiblePhysicalBacking(front);
+                        const frontCentered=!deck.px7TopLanding && !deck.px7TopHover;
+                        for (let i=0;i<visible.length;i++) {
+                            const rear=visible[i],d=rear.diameter,r=d/2;
                             if (!isImageLoaded(rear.artwork)) continue;
+                            const cover=i+1<visible.length ? visible[i+1].diameter/2
+                                : frontCentered ? (front?.diameter ?? 0)/2 : 0;
                             ctx.save();
                             ctx.translate(center,center);
                             ctx.drawImage(rear.artwork,-r,-r,d,d);
-                            // A quiet fixed lower rim. Only the top authorizes
-                            // playback or turns; rear faces stay on the pin.
-                            ctx.beginPath();
-                            ctx.arc(0,0,r-.65,0,Math.PI*2);
-                            ctx.fillStyle=Qt.rgba(.041,.019,.065,.25);
-                            ctx.fill();
+                            // Only the exposed circumference receives the
+                            // rear depth wash, never the underlying bore.
+                            Px7WellMaterial.paintDiscWash(ctx,r,cover,r*.19,.16,true);
                             ctx.beginPath();
                             ctx.arc(0,0,r-1.25,.12,Math.PI-.12);
                             ctx.strokeStyle=Qt.rgba(.77,.72,.86,.34);
@@ -12521,7 +12530,13 @@ PanelWindow {
                             ctx.restore();
                         }
                     }
-                    function disc(ctx, entry, x, y, tilt, brightness, rearLip) {
+                    function stockRadius(entry) {
+                        if (!entry || takeMenu.cartridgeStock.includes(entry)) return 0;
+                        const example=takeMenu.exampleAt(entry);
+                        return (example || entry===takeMenu.dataStock ? takeMenu.fullDiameter
+                            : entry===takeMenu.voiceStock ? takeMenu.voiceDiameter : takeMenu.discDiameter)/2;
+                    }
+                    function disc(ctx, entry, x, y, tilt, brightness, rearLip, coveredRadius=0) {
                         if (!entry || (entry===takeMenu.voiceStock && !takeMenu.voiceFits)) return;
                         if (takeMenu.cartridgeStock.includes(entry)) {
                             const image = takeMenu.cartridgeArtwork(entry);
@@ -12536,14 +12551,10 @@ PanelWindow {
                             : entry===takeMenu.dataStock ? dataBlank : entry===takeMenu.miniStock ? miniBlank
                             : entry===takeMenu.voiceStock ? voiceBlank : artwork;
                         if (!isImageLoaded(art)) return;
-                        const d=example || entry===takeMenu.dataStock ? takeMenu.fullDiameter
-                            : entry===takeMenu.voiceStock ? takeMenu.voiceDiameter : takeMenu.discDiameter;
+                        const d=stockRadius(entry)*2;
                         ctx.save();
                         ctx.translate(x,y);
-                        ctx.fillStyle = "#08040d";
-                        ctx.beginPath();
-                        ctx.arc(1,d*.035,d/2,0,Math.PI*2);
-                        ctx.fill();
+                        Px7WellMaterial.paintContactLip(ctx,d/2);
                         ctx.rotate(tilt);
                         ctx.drawImage(art,-d/2,-d/2,d,d);
                         const number = takeMenu.discNumber(entry);
@@ -12555,10 +12566,11 @@ PanelWindow {
                             ctx.textBaseline = "alphabetic";
                             ctx.fillText(MediaFormats.takePrintLabel(number),0,d*(25/81));
                         }
-                        ctx.fillStyle = Qt.rgba(0.032, 0.015, 0.05, brightness);
-                        ctx.beginPath();
-                        ctx.arc(0,0,d/2,0,Math.PI*2);
-                        ctx.fill();
+                        // Real optical artwork has a transparent bore; the
+                        // narrower Voice-O-Graph uses its own record hole.
+                        const bore=entry===takeMenu.voiceStock ? d*3/160
+                            : takeMenu.fullDiameter*7.5/121;
+                        Px7WellMaterial.paintDiscWash(ctx,d/2,coveredRadius,bore,brightness,rearLip>0);
                         if (rearLip > 0) {
                             // Reflect from the real artwork's diameter after
                             // its depth wash, within the existing bore.
@@ -12717,29 +12729,34 @@ PanelWindow {
                             const returning=prior && t<1 && takeMenu.direction>0;
                             const base=returning ? prior : entry;
                             const sweeping=prior && t<1 ? (returning ? entry : prior) : "";
-                            const bottom=takeMenu.physicalFloor;
+                            const bottom=takeMenu.physicalFloor, layers=[];
+                            function layer(entry,x,y,tilt,brightness,rearLip) {
+                                if(entry) layers.push({entry,x,y,tilt,brightness,rearLip,radius:stockRadius(entry)});
+                            }
                             if (bottom) {
-                                // One fixed drawing of the real bottom disc. If
-                                // it becomes the selected face, its wash eases
-                                // rather than moving it out from under the stack.
+                                // Preserve the established real draw order.
                                 const foreground=prior && t<1
                                     ? (entry===bottom ? t : prior===bottom ? 1-t : 0)
                                     : entry===bottom ? 1 : 0;
-                                disc(ctx,bottom,center,cy,entry===bottom ? takeMenu.seatedDiscAngle : 0,
+                                layer(bottom,center,cy,entry===bottom ? takeMenu.seatedDiscAngle : 0,
                                     .34-.26*foreground,.85-.65*foreground);
                             }
                             for (let i=1;i<takeMenu.backingStock.length;++i) {
                                 const rear=takeMenu.backingStock[i];
                                 if(rear!==base && rear!==sweeping)
-                                    disc(ctx,rear,center,cy+Math.min(2.5,i*1.15),0,.41-i*.07,.60);
+                                    layer(rear,center,cy+Math.min(2.5,i*1.15),0,.41-i*.07,.60);
                             }
                             if (base!==bottom)
-                                disc(ctx,base,center,cy,base===entry ? takeMenu.seatedDiscAngle : 0,
+                                layer(base,center,cy,base===entry ? takeMenu.seatedDiscAngle : 0,
                                     base===entry ? .08 : .19,0);
                             if (sweeping && sweeping!==bottom) {
                                 const lift=takeMenu.discDiameter*.10;
                                 const q=returning ? 1-t : t;
-                                disc(ctx,sweeping,center-travel*q,cy-lift*q,-.35*q,.08,0);
+                                layer(sweeping,center-travel*q,cy-lift*q,-.35*q,.08,0);
+                            }
+                            for (let i=0;i<layers.length;i++) {
+                                const l=layers[i], cover=Px7WellMaterial.guaranteedCover(l.x,l.y,layers.slice(i+1));
+                                disc(ctx,l.entry,l.x,l.y,l.tilt,l.brightness,l.rearLip,cover);
                             }
                         }
                         ctx.restore();
@@ -12752,16 +12769,7 @@ PanelWindow {
                             const seen=Math.min(1,Math.abs(takeMenu.lidAngle)/21);
                             ctx.save();
                             ctx.globalAlpha=seen;
-                            const r=center*.136;
-                            const pin=ctx.createLinearGradient(0,center-r,0,center+r);
-                            pin.addColorStop(0,"#938b9c");
-                            pin.addColorStop(.5,"#564b64");
-                            pin.addColorStop(1,"#291f32");
-                            ctx.beginPath();ctx.arc(center,center,r,0,Math.PI*2);
-                            ctx.fillStyle=pin;ctx.fill();
-                            ctx.strokeStyle="#21172b";ctx.lineWidth=1.35;ctx.stroke();
-                            ctx.beginPath();ctx.arc(center,center,r*.35,0,Math.PI*2);
-                            ctx.fillStyle="#160e20";ctx.fill();
+                            Px7WellMaterial.paintSpindle(ctx,center,center*.136);
                             ctx.restore();
                         }
                         ctx.restore();
@@ -12843,36 +12851,7 @@ PanelWindow {
                         // The molded rim sits above a stepped inner wall.
                         // Let the existing top light cast into the well; the
                         // opposite edge only receives a faint reflected lip.
-                        const wall=Math.min(11,Math.max(5,radius*.085));
-                        const recess=ctx.createRadialGradient(center,center,radius-wall*1.45,
-                            center,center,radius);
-                        recess.addColorStop(0,"transparent");
-                        recess.addColorStop(.50,Qt.rgba(.034,.018,.053,.13));
-                        recess.addColorStop(.84,Qt.rgba(.034,.018,.053,.62));
-                        recess.addColorStop(1,Qt.rgba(.025,.012,.04,.93));
-                        ctx.fillStyle=recess;
-                        ctx.fillRect(0,0,width,height);
-
-                        const innerWall=ctx.createLinearGradient(0,center-radius*glassView,0,center+radius*glassView);
-                        innerWall.addColorStop(0,Qt.rgba(.025,.014,.032,.89));
-                        innerWall.addColorStop(.36,Qt.rgba(.032,.017,.047,.54));
-                        innerWall.addColorStop(.68,Qt.rgba(.039,.025,.053,.16));
-                        innerWall.addColorStop(1,Qt.rgba(.31,.25,.35,.25));
-                        ctx.lineWidth=wall*.48;
-                        ctx.strokeStyle=innerWall;
-                        ctx.beginPath();
-                        ctx.arc(center,center,radius-wall*.41,0,Math.PI*2);
-                        ctx.stroke();
-
-                        const ledge=ctx.createLinearGradient(0,center-radius*glassView,0,center+radius*glassView);
-                        ledge.addColorStop(0,Qt.rgba(.045,.025,.075,.62));
-                        ledge.addColorStop(.58,Qt.rgba(.09,.07,.115,.19));
-                        ledge.addColorStop(1,Qt.rgba(.45,.38,.49,.41));
-                        ctx.lineWidth=.8;
-                        ctx.strokeStyle=ledge;
-                        ctx.beginPath();
-                        ctx.arc(center,center,radius-wall*.69,0,Math.PI*2);
-                        ctx.stroke();
+                        Px7WellMaterial.paintRecessWall(ctx,center,radius,glassView);
                         ctx.restore();
                         ctx.beginPath();
                         ctx.arc(center,center,radius,0,Math.PI*2);
@@ -13794,31 +13773,63 @@ PanelWindow {
             Item {
                 id: outputFace
                 readonly property bool onOrb: !deck.recorderOutputPickerOpen
+                // The globe may supply its shared curved control surface;
+                // the flat legacy output remains independent of that paint.
+                readonly property var orbSurface: onOrb ? parent?.orbSurface ?? null : null
                 readonly property real referenceSize: onOrb ? width : reelOutputScreen.width
-                readonly property real hubClearance: onOrb
-                    ? (reelTakeScreen.item?.orbMenuCapRadius ?? 0)+3 : pickerRing.hubRadius
+                objectName: "mediaDeckPx7OutputFace"
+                readonly property real aperture: takeReel.wellRadius
+                readonly property real capRadius: onOrb ? Math.max(reelTakeScreen.item?.orbMenuCapRadius ?? 0,
+                    (reelTakeScreen.item?.topLidCap?.width ?? 0)/2) : pickerRing.hubRadius
+                readonly property real planeScale: onOrb && aperture>0
+                    ? Px7Orb.viewPoint(Px7Orb.identity(),1,0,aperture*.60,aperture).x : 1
+                readonly property var bands: Px7Orb.outputMenuBands(width,height,aperture,capRadius,planeScale)
+                readonly property var playbackOwner: recorderControls.item ?? null
+                readonly property var gainTicket: playbackOwner?.mixerTicket ?? null
+                readonly property bool gainAvailable: enabled && !!gainTicket && !!playbackOwner?.faceOpen
+                    && deck.recorderControlsReady
+                property var heldGainTicket: null
+                onGainTicketChanged: if (outputVolume.stepGestureActive) outputVolume.cancelStepPreview()
+                function requestGain(value) {
+                    const next=Math.round(value);
+                    if (!gainAvailable || !Number.isFinite(value) || !Number.isInteger(next)
+                        || (outputVolume.stepGestureActive && heldGainTicket!==gainTicket)) return false;
+                    return playbackOwner.requestMixerGain(next,gainTicket);
+                }
                 function finish() {
                     const menu=reelTakeScreen.item;
                     if (onOrb && menu?.orbOutputMode) menu.targetOrbFace(menu.orbMediaFace);
                     else deck.recorderOutputPickerOpen=false;
                 }
                 function controlAt(at) {
-                    return [outputChoices,outputBack].some(row=>{
-                        if (!row.visible || (row===outputChoices && !outputChoices.count)) return false;
+                    return [outputChoices,outputVolume,outputBack].some(row=>{
+                        if (!row.visible || (row===outputChoices && !outputChoices.count)
+                                || (row===outputVolume && !outputVolume.enabledSlider)) return false;
                         const p=row.mapFromItem(outputFace,at.x,at.y);
-                        return p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height;
+                        if (row===outputChoices && outputFace.onOrb) {
+                            // The rows actually bend and shift within the real
+                            // ListView; give their native projected hit priority.
+                            return row.contentItem.children.some(choice=>{
+                                if (!choice.visible || !choice.orbContains) return false;
+                                const local=choice.mapFromItem(outputFace,at.x,at.y);
+                                return choice.orbContains(local);
+                            }) || (p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height);
+                        }
+                        return row.orbContains ? row.orbContains(p) : p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height;
                     });
                 }
                 Column {
-                    y: Math.round(parent.height * (outputFace.onOrb ? .055 : .12))
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.floor(parent.width * (outputFace.onOrb ? .94 : .63))
-                    height: Math.max(0, parent.height / 2 - outputFace.hubClearance - y - 2)
-                    spacing: 2
+                    x: outputFace.bands.upper.x; y: outputFace.bands.upper.y
+                    width: outputFace.bands.upper.width; height: outputFace.bands.upper.height
+                    clip: true; spacing: 2
                     Text {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         id: outputTitle
+                        objectName: "mediaDeckPx7OutputTitle"
+                        transform: MediaDeckPx7OrbSurfaceTransform { id:titleProjection; targetItem:outputTitle; surface:outputFace.orbSurface }
+                        opacity:titleProjection.surfaceOpacity
+                        height: Math.min(parent.height,Math.max(10,paintedHeight))
                         text: "PX-7 OUTPUT"
                         color: Colors.cyan
                         font.pixelSize: Math.max(8, Math.min(13, Math.floor(outputFace.referenceSize * 0.063)))
@@ -13832,15 +13843,19 @@ PanelWindow {
                         spacing: 2
                         boundsBehavior: Flickable.StopAtBounds
                         model: recorderControls.item?.playbackOutputChoices || []
-                        delegate: Rectangle {
+                        delegate: Item {
                             id: outputRow
                             required property var modelData
                             width: ListView.view ? ListView.view.width : 0
                             height: Math.max(outputFace.onOrb ? 13 : 16, Math.min(24, Math.floor(outputFace.referenceSize * 0.11)))
                             readonly property bool selected: deck.recorderOutputDeviceId === modelData.deviceId
-                            radius: 2
-                            color: selected ? "#492852" : outputClick.containsMouse ? "#362141" : "#211129"
-                            border.color: selected ? Colors.cyan : "#574461"
+                            readonly property color fillInk: selected ? "#492852" : outputClick.containsMouse ? "#362141" : "#211129"
+                            readonly property color borderInk: selected ? Colors.cyan : "#574461"
+                            transform: MediaDeckPx7OrbSurfaceTransform { id:rowProjection; targetItem:outputRow; surface:outputFace.orbSurface }
+                            opacity:rowProjection.surfaceOpacity
+                            function orbContains(p) { return rowProjection.contains(p); }
+                            Rectangle { anchors.fill:parent; radius:2; color:outputRow.fillInk; border.color:outputRow.borderInk; visible:!outputFace.onOrb }
+                            MediaDeckPx7OrbSurfacePaint { surfaceTransform:rowProjection; fillInk:outputRow.fillInk; borderInk:outputRow.borderInk; visible:outputFace.onOrb && rowProjection.projected }
                             activeFocusOnTab: true
                             Accessible.role: Accessible.Button
                             Accessible.name: modelData.label
@@ -13858,31 +13873,81 @@ PanelWindow {
                                 id: outputClick
                                 anchors.fill: parent
                                 hoverEnabled: true
+                                enabled:rowProjection.projected
+                                containmentMask: QtObject { function contains(point) { return outputRow.orbContains(point); } }
                                 onClicked: deck.chooseRecorderOutput(outputRow.modelData.deviceId)
                             }
                         }
                     }
                 }
-                Text {
-                    id: outputBack
-                    objectName: "mediaDeckPx7OutputPickerBack"
-                    width: Math.floor(parent.width * 0.62)
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: Math.ceil(parent.height / 2 + outputFace.hubClearance + 4)
-                    height: Math.max(14, paintedHeight + 2)
-                    text: "‹ BACK"
-                    horizontalAlignment: Text.AlignHCenter
-                    font.pixelSize: Math.max(8, Math.min(11, Math.floor(outputFace.referenceSize * 0.053)))
-                    color: Colors.cyan
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Close PX-7 output picker"
-                    Accessible.onPressAction: outputFace.finish()
-                    Keys.onReturnPressed: outputFace.finish()
-                    Keys.onSpacePressed: outputFace.finish()
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: outputFace.finish()
+                Column {
+                    id: gainBand
+                    x: outputFace.bands.lower.x; y: outputFace.bands.lower.y
+                    width: outputFace.bands.lower.width; height: outputFace.bands.lower.height
+                    clip: true
+                    spacing: height>=37 ? 2 : 1
+                    readonly property real textHeight: Math.min(13,Math.max(7,Math.floor(height*.25)))
+                    readonly property real faderHeight: Math.max(0,Math.min(19,height-2*textHeight-2*spacing))
+                    Text {
+                        id: outputGainInk
+                        objectName: "mediaDeckPx7OutputVolumeLabel"
+                        transform: MediaDeckPx7OrbSurfaceTransform { id:gainInkProjection; targetItem:outputGainInk; surface:outputFace.orbSurface }
+                        opacity:gainInkProjection.surfaceOpacity
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: parent.width; height: gainBand.textHeight
+                        text: outputFace.gainTicket ? "VOLUME " + outputFace.playbackOwner.mixerGainPercent + "%" : "VOLUME // --"
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        color: outputFace.gainAvailable ? Colors.cyan : "#897899"
+                        font.pixelSize: Math.max(6,Math.min(10,Math.floor(height*.80)))
+                    }
+                    SelectorSlider {
+                        id: outputVolume
+                        objectName: "mediaDeckPx7OutputVolume"
+                        transform: MediaDeckPx7OrbSurfaceTransform { id:volumeProjection; targetItem:outputVolume; surface:outputFace.orbSurface }
+                        opacity:volumeProjection.surfaceOpacity
+                        function orbContains(p) { return volumeProjection.contains(p); }
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: parent.width*.92; height: gainBand.faderHeight
+                        visible: height>=10 && width>=24
+                        color: "transparent"; border.width: 0
+                        selectorProfile: "step"; horizontalLayout: true; horizontalTrackInset: 1
+                        minimumValue: 0; maximumValue: 100; valueStep: 1
+                        currentValue: outputFace.playbackOwner?.mixerGainPercent ?? 0
+                        enabledSlider: visible && outputFace.gainAvailable && volumeProjection.projected
+                        showIndexReadout: false
+                        facetedJoystickGrip: true; handleColor: Colors.joystickFaceGray
+                        handleGlowColor: Colors.magenta
+                        horizontalHandleHoverGlowColor: Colors.orange
+                        handlePressedGlowColor: Colors.magenta
+                        onStepGestureActiveChanged: outputFace.heldGainTicket=stepGestureActive ? outputFace.gainTicket : null
+                        onValueRequested: value=>outputFace.requestGain(value)
+                        Accessible.name: "PX-7 playback volume"
+                        Accessible.description: "Adjusts the selected PX-7 playback owner's gain, not system volume or mute."
+                    }
+                    Text {
+                        id: outputBack
+                        objectName: "mediaDeckPx7OutputPickerBack"
+                        transform: MediaDeckPx7OrbSurfaceTransform { id:outputBackProjection; targetItem:outputBack; surface:outputFace.orbSurface }
+                        opacity:outputBackProjection.surfaceOpacity
+                        function orbContains(p) { return outputBackProjection.contains(p); }
+                        width: parent.width
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        height: gainBand.textHeight
+                        verticalAlignment: Text.AlignVCenter
+                        text: "‹ BACK"
+                        horizontalAlignment: Text.AlignHCenter
+                        font.pixelSize: Math.max(6,Math.min(10,Math.floor(height*.80)))
+                        color: Colors.cyan
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Close PX-7 output picker"
+                        Accessible.onPressAction: outputFace.finish()
+                        Keys.onReturnPressed: outputFace.finish()
+                        Keys.onSpacePressed: outputFace.finish()
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: outputFace.finish()
+                        }
                     }
                 }
             }
@@ -13906,6 +13971,7 @@ PanelWindow {
                 }
                 id: recorderInputFace
                 readonly property bool onOrb: !deck.recorderInputPickerOpen
+                readonly property var orbSurface: onOrb ? parent?.orbSurface ?? null : null
                 readonly property bool liveView: onOrb && deck.recorderLiveMode
                 readonly property real capGuard: (reelTakeScreen.item?.orbMenuCapRadius ?? 0)+3
                 readonly property alias liveControlsHost: microphoneLiveHost
@@ -13915,7 +13981,7 @@ PanelWindow {
                         .some(row=>{
                             if (!row || !row.visible) return false;
                             const p=row.mapFromItem(recorderInputFace,at.x,at.y);
-                            return p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height
+                            return (row.orbContains ? row.orbContains(p) : p.x>=0 && p.x<row.width && p.y>=0 && p.y<row.height)
                                 && (row!==microphoneLiveHost
                                     || Math.abs(p.y-row.height/2)>=row.capClearance);
                         });
@@ -13923,6 +13989,7 @@ PanelWindow {
                 Item {
                     id: microphoneLiveHost
                     visible: recorderInputFace.liveView
+                    readonly property var orbSurface: recorderInputFace.orbSurface
                     width: parent.width*.89
                     height: parent.height*.74
                     anchors.centerIn: parent
@@ -13931,6 +13998,7 @@ PanelWindow {
                 MediaDeckPx7OrbTextAction {
                     id: microphoneMode
                     visible: recorderInputFace.onOrb
+                    orbSurface: recorderInputFace.orbSurface
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 0
                     width: parent.width*.65
@@ -13944,6 +14012,7 @@ PanelWindow {
                 MediaDeckPx7OrbTextAction {
                     id: microphoneBack
                     visible: recorderInputFace.liveView
+                    orbSurface: recorderInputFace.orbSurface
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height*.87
                     width: parent.width*.55
@@ -13982,7 +14051,7 @@ PanelWindow {
                     Repeater {
                         id: inputRows
                         model: [deck.recorderMicEnabled ? "MICROPHONE" : "MICROPHONE // DISABLED", "HI-FI PLAYBACK", sideRecorderCapture.patchTicket ? "PATCH IN // READY" : "PATCH IN // NO SOURCE"]
-                        delegate: Rectangle {
+                        delegate: Item {
                             id: inputChoice
                             required property int index
                             required property string modelData
@@ -13992,10 +14061,14 @@ PanelWindow {
                             y: index < 2
                                 ? inputChoices.firstRow + index * (height + inputChoices.gap)
                                 : inputChoices.belowHub
-                            radius: 2
                             readonly property bool current: deck.recorderInputPosition === index
-                            color: current ? "#492852" : inputClick.containsMouse ? "#362141" : "#211129"
-                            border.color: current ? Colors.cyan : "#574461"
+                            readonly property color fillInk: current ? "#492852" : inputClick.containsMouse ? "#362141" : "#211129"
+                            readonly property color borderInk: current ? Colors.cyan : "#574461"
+                            transform: MediaDeckPx7OrbSurfaceTransform { id: inputProjection; targetItem:inputChoice; surface:recorderInputFace.orbSurface }
+                            opacity:inputProjection.surfaceOpacity
+                            function orbContains(p) { return inputProjection.contains(p); }
+                            Rectangle { anchors.fill:parent; radius:2; color:inputChoice.fillInk; border.color:inputChoice.borderInk; visible:!recorderInputFace.onOrb }
+                            MediaDeckPx7OrbSurfacePaint { surfaceTransform:inputProjection; fillInk:inputChoice.fillInk; borderInk:inputChoice.borderInk; visible:recorderInputFace.onOrb && inputProjection.projected }
                             function choose() {
                                 if (!recorderTab.enabled) return;
                                 recorderTab.pick(index);
@@ -14019,7 +14092,8 @@ PanelWindow {
                                 id: inputClick
                                 anchors.fill: parent
                                 hoverEnabled: true
-                                enabled: recorderTab.enabled
+                                enabled: recorderTab.enabled && inputProjection.projected
+                                containmentMask: QtObject { function contains(point) { return inputChoice.orbContains(point); } }
                                 onClicked: inputChoice.choose()
                             }
                         }
@@ -14027,6 +14101,9 @@ PanelWindow {
                     Text {
                         id: inputBack
                         objectName: "mediaDeckRecorderInputPickerBack"
+                        transform: MediaDeckPx7OrbSurfaceTransform { id: backProjection; targetItem:inputBack; surface:recorderInputFace.orbSurface }
+                        opacity:backProjection.surfaceOpacity
+                        function orbContains(p) { return backProjection.contains(p); }
                         y: inputChoices.belowHub + inputChoices.rowHeight + inputChoices.gap
                         width: parent.width
                         height: Math.max(16, paintedHeight + 3)

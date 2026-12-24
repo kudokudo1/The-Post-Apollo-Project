@@ -118,6 +118,27 @@ function shelfCamera(q,sign,radius,depth) {
         focal:Math.max(1,radius*focalRatio), factor:sphereFactor});
 }
 
+// The Output plane is at .60 of the sphere radius, and its rectangular
+// menu is projected independently of the centered cap. Fit both upper and
+// lower bands in that plane's actual circular chord, outside the cap's
+// paint AND input radius. Same equations work for the flat legacy reel.
+function outputMenuBands(width,height,aperture,capRadius,scale=1) {
+    if (![width,height,aperture,capRadius,scale].every(Number.isFinite)
+        || Math.min(width,height,aperture,scale)<=0) return {upper:{x:0,y:0,width:0,height:0},lower:{x:0,y:0,width:0,height:0}};
+    const cx=width/2,cy=height/2;
+    const radius=Math.max(0,(aperture-3)/scale);
+    const guard=(Math.max(0,capRadius)+4)/scale;
+    const reach=Math.min(cy-1,radius*.78);
+    const make=(start,end)=>{
+        const h=Math.max(0,end-start);
+        const w=h>0 ? Math.floor(Math.min(width*.94,2*Math.sqrt(Math.max(0,radius*radius
+            -Math.max(Math.abs(start-cy),Math.abs(end-cy))**2)))) : 0;
+        return {x:cx-w/2,y:start,width:w,height:h};
+    };
+    return {upper:make(Math.ceil(cy-reach),Math.floor(cy-guard)),
+        lower:make(Math.ceil(cy+guard),Math.floor(cy+reach))};
+}
+
 // Invert the exact perspective used by ArtPlane and the carrier mesh.
 // The input is relative to the sphere center, as is its painted projection.
 function shelfLocalPoint(p, sx, sy) {
@@ -244,4 +265,51 @@ function rememberRestState(previous, face, rotation) {
     const media=face==="disc" || face==="tape";
     return {face,rotation:pose,mediaFace:media ? face : previous.mediaFace,
         mediaRotation:media ? pose.slice() : previous.mediaRotation.slice()};
+}
+
+// Side controls ride the same curved outer skin as GlassRibbon. Their
+// QQuickItem geometry is kept in the existing ArtPlane coordinate system;
+// invert its perspective so native Qt hit mapping and its painted tangent
+// share one physical transform. Near the cap .90 keeps the former .60
+// plane's useful scale; the spherical edge naturally recedes.
+function curvedMenuPoint(surface,u,v) {
+    if (!surface?.camera || !surface.plane || !(surface.radius>0)) return null;
+    const p=glassInkPoint(surface.camera,surface.radius,1,u*.90,v*.90);
+    if (!p) return null;
+    const plane=shelfLocalPoint(surface.plane,p.x,p.y);
+    return plane ? {x:plane.x,y:plane.y,screenX:p.x,screenY:p.y,margin:p.z-(surface.radius*.96)**2/surface.camera.focal} : null;
+}
+function curvedMenuFrame(surface,u,v,w,h) {
+    if (![u,v,w,h].every(Number.isFinite) || w<=0 || h<=0) return null;
+    const c=curvedMenuPoint(surface,u,v), dx=curvedMenuPoint(surface,u+.6,v), dy=curvedMenuPoint(surface,u,v+.6);
+    if (!c || !dx || !dy) return null;
+    const a=(dx.x-c.x)/.6,b=(dy.x-c.x)/.6,d=(dx.y-c.y)/.6,e=(dy.y-c.y)/.6;
+    const det=a*e-b*d;
+    if (!Number.isFinite(det) || Math.abs(det)<.0001) return null;
+    const outline=[],screen=[]; let clearance=Infinity;
+    const edge=(x0,y0,x1,y1)=>{
+        for (let i=0;i<8;i++) {
+            const x=x0+(x1-x0)*i/8,y=y0+(y1-y0)*i/8;
+            const p=curvedMenuPoint(surface,u+x,v+y);
+            if (!p) return false;
+            const sx=p.x-c.x,sy=p.y-c.y;
+            outline.push({x:w/2+(e*sx-b*sy)/det,y:h/2+(a*sy-d*sx)/det});
+            screen.push({x:p.screenX,y:p.screenY});
+            clearance=Math.min(clearance,p.margin);
+        }
+        return true;
+    };
+    const x=w/2,y=h/2;
+    if (!edge(-x,-y,x,-y) || !edge(x,-y,x,y) || !edge(x,y,-x,y) || !edge(-x,y,-x,-y)) return null;
+    return {a,b,d,e,tx:x+c.x-u-a*x-b*y,ty:y+c.y-v-d*x-e*y,outline,screen,
+        opacity:Math.max(0,Math.min(1,clearance/(surface.radius*.08)))};
+}
+function curvedMenuContains(points,x,y) {
+    if (!points || points.length<3) return false;
+    let inside=false;
+    for (let i=0,j=points.length-1;i<points.length;j=i++) {
+        const a=points[i],b=points[j];
+        if ((a.y>y)!==(b.y>y) && x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x) inside=!inside;
+    }
+    return inside;
 }

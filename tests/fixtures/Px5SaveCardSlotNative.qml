@@ -164,6 +164,11 @@ ShellRoot {
                 const card=witness.cardWindow(witness.firstUnit);
                 witness.require(!card.visuallySeated && card.cardGrip.height===76,"right-click failed to eject");
                 witness.require(card.assignedLabel===deck.deckModelName,"eject lost exact assigned card label");
+                const engraving=find(card.cardGrip,"saveCardAssignedLabel");
+                const blankEngraving=find(witness.cardWindow(witness.secondUnit)?.cardGrip,"saveCardAssignedLabel");
+                witness.require(engraving?.visible && engraving.text===deck.deckModelName
+                    && engraving.font.family==="GohuFont 11 Nerd Font Mono","assigned engraving is not shared Gohu text");
+                witness.require(blankEngraving && !blankEngraving.visible && blankEngraving.text==="","blank card acquired an engraving");
                 witness.require(!witness.cardInventory.slotFor(witness.secondUnit),"eject permitted duplicate owner association");
                 witness.require(!card.storageMounted && !deck.saveCardStorageMounted && !deck.saveCardStorageViewOpen && deck.saveCardStorageRows.length===0,"ejected card retained data view");
                 // Reinsert and verify a disappearing host independently

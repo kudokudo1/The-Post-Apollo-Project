@@ -5,8 +5,12 @@ MouseArea {
     id: action
     required property string label
     property bool available: true
+    property var orbSurface: null
+    transform: MediaDeckPx7OrbSurfaceTransform { id: surfaceProjection; targetItem:action; surface:action.orbSurface }
+    opacity: surfaceProjection.surfaceOpacity
+    function orbContains(point) { return surfaceProjection.contains(point); }
     signal triggered()
-    enabled: available
+    enabled: available && surfaceProjection.projected
     hoverEnabled: enabled
     acceptedButtons: Qt.LeftButton
     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor

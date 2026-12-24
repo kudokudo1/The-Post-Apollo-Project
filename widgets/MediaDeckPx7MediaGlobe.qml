@@ -298,11 +298,14 @@ Item {
 
         ArtPlane {
             id: microphonePlane
-            pose: Orb.shelfCamera(Orb.microphonePose(globe.settledFace==="mic"
-                ? Orb.faceHome("mic") : globe.orientation),1,globe.apertureRadius,.60)
+            readonly property var surfacePose: Orb.microphonePose(globe.settledFace==="mic"
+                ? Orb.faceHome("mic") : globe.orientation)
+            pose: Orb.shelfCamera(surfacePose,1,globe.apertureRadius,.60)
             opacity: pose.alpha * Math.max(0,Math.min(1,(pose.depth-.25)/.4))
             Loader {
                 id: micMenuLoader
+                readonly property var orbSurface: ({root:micMenuLoader,plane:microphonePlane.pose,
+                    camera:Orb.viewFrame(microphonePlane.surfacePose,globe.apertureRadius),radius:globe.apertureRadius})
                 anchors.centerIn: parent
                 width: globe.apertureRadius*1.19
                 height: globe.apertureRadius*1.40
@@ -312,11 +315,15 @@ Item {
         }
 
         ArtPlane {
-            pose: Orb.shelfCamera(Orb.outputPose(globe.settledFace==="output"
-                ? Orb.faceHome("output") : globe.orientation),1,globe.apertureRadius,.60)
+            id: outputPlane
+            readonly property var surfacePose: Orb.outputPose(globe.settledFace==="output"
+                ? Orb.faceHome("output") : globe.orientation)
+            pose: Orb.shelfCamera(surfacePose,1,globe.apertureRadius,.60)
             opacity: pose.alpha * Math.max(0,Math.min(1,(pose.depth-.25)/.4))
             Loader {
                 id: outputMenuLoader
+                readonly property var orbSurface: ({root:outputMenuLoader,plane:outputPlane.pose,
+                    camera:Orb.viewFrame(outputPlane.surfacePose,globe.apertureRadius),radius:globe.apertureRadius})
                 anchors.centerIn: parent
                 width: globe.apertureRadius*1.19
                 height: globe.apertureRadius*1.40

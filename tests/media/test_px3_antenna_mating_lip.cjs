@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const art=fs.readFileSync('widgets/MediaDeckPx3AntennaHardware.qml','utf8');
+const owner=fs.readFileSync('widgets/MediaDeckTrayWifiAntenna.qml','utf8');
+assert.match(art,/matingRimTop: mouthY-5\.3/);
+assert.match(art,/matingRimHeight: 10\.6/);
+assert.match(art,/matingMetalTop: matingRimTop\+\.46/);
+assert.match(art,/matingMetalHeight: matingRimHeight-\.92/);
+assert.match(art,/shape\(ctx, mouthX, matingRimTop, 6, matingRimHeight/);
+assert.match(art,/shape\(ctx,32\.78,matingRimTop,mouthX-32\.78,matingRimHeight/);
+assert.match(art,/ctx\.moveTo\(mouthX,matingMetalTop\);\s*ctx\.lineTo\(mouthX,matingMetalTop\+matingMetalHeight\)/);
+assert.match(art,/seatedContact: Qt\.point\(mouthX\+\.85,mouthY\)/);
+assert.match(owner,/workspace\.paintNose\.y-radioSwitch\.mouth\.y\*scale/);
+console.log('PASS fixed rim and moving mating flange share the exact centered outer and metal envelopes; logical seat unchanged');

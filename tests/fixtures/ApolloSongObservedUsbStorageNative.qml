@@ -5,6 +5,7 @@ import "widgets"
 ShellRoot {
     id: witness
     TestEvent { id: pointer }
+    TestCase { id: waitForPaint; when:false }
     ApolloSongUsbStorageDesktop { id: observer; output: Quickshell.screens[0]; observing:false }
     readonly property string a: "a".repeat(64)
     readonly property string b: "b".repeat(64)
@@ -26,15 +27,17 @@ ShellRoot {
                 witness.need(observer.units.length===1 && observer.visualWindows.length===1,"one observed desktop visual");
                 const win=observer.visualWindows[0], grip=win.deviceGrip;
                 witness.need(win.visible && win.unit===witness.first && win.mountCaption==="NOT MOUNTED","exact physical device and unmounted caption");
-                witness.start=Qt.point(grip.x,grip.y);
+                witness.start=Qt.point(grip.x+grip.width/2,grip.y+grip.height/2);
                 pointer.mousePress(grip,12,20,Qt.LeftButton,Qt.NoModifier,0);
                 pointer.mouseMove(grip,42,42,10,Qt.LeftButton,Qt.NoModifier);
-                pointer.mouseRelease(grip,12,20,Qt.LeftButton,Qt.NoModifier,0);
+                waitForPaint.wait(150);
+                pointer.mouseRelease(grip,42,42,Qt.LeftButton,Qt.NoModifier,0);
                 step++;return;
             }
             case 2:
                 witness.moved=observer.units[0].position;
-                witness.need(witness.moved.x>witness.start.x+20 && witness.moved.y>witness.start.y+12,"real pointer drag changes representation position");
+                const box=observer.visualWindows[0].headBounds;
+                witness.need(box.x+box.width/2>witness.start.x+20 && box.y+box.height/2>witness.start.y+12 && Math.abs(observer.units[0].angle-180)>10,"real pointer drag changes representation position and orientation");
                 observer.accept(witness.packet([witness.row(witness.a,"mounted"),witness.row(witness.b,"unmounted")]));
                 step++;return;
             case 3:

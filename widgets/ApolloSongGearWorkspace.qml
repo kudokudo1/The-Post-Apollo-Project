@@ -14,6 +14,7 @@ Scope {
         workingMode: workspace.workOn(workspace.hostUsbStorageOutput)
         observing: workspace.observeHostUsbStorage
         output: workspace.hostUsbStorageOutput
+        registry: workspace.onDeckOutput(output) ? workspace.deck?.digitalCordRegistry ?? null : null
     }
     property var units: []
     property int nextSerial: 1

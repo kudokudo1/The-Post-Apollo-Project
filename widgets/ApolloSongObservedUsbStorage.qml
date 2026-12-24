@@ -4,73 +4,154 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 
-// One real host attachment's passive physical representation. The bus does
-// not attest connector shape or a file-access grant; no virtual jack claim.
+// Exact host attachment, one passive visual USB-C storage-shaped head.
+// A typed visual claim does NOT publish a data pair or grant file access.
 PanelWindow {
     id: window
     required property var unit
-    screen: unit.output
-    visible: !!screen
-    anchors { top: true; bottom: true; left: true; right: true }
-    exclusionMode: ExclusionMode.Ignore
-    color: "transparent"
-    focusable: false
+    property var registry: null
     property bool workingMode: false
+    readonly property string headId: "observed-usb-storage:"+unit.deviceId
+    property string socketKey: ""
+    property var claimBank: null
+    readonly property bool hasClaim: !!socketKey && claimBank?.claims?.[socketKey]===headId
+    readonly property var fitted: hasClaim ? claimBank.seated(socketKey,"usb-c",headId) : null
+    readonly property bool extended: unit.noseExtended
+    screen: unit.output
+    visible: !!unit.output && (grip.active || !hasClaim || !!fitted)
+    anchors { top:true; bottom:true; left:true; right:true }
+    exclusionMode: ExclusionMode.Ignore
+    color: "transparent"; focusable: false
     property QtObject looseLayerState: MediaDeckPortableLayerState {
-        eligible: true
+        eligible: !window.hasClaim
         workingMode: window.workingMode
-        grabActive: grip.captureActive
-        fallbackTier: "bottom"
+        grabActive: grip.active
+        fallbackTier: "overlay"
         raiseOnAcquire: false
     }
     WlrLayershell.layer: looseLayerState.layer === "bottom" ? WlrLayer.Bottom : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    readonly property Item deviceGrip: grip
+    readonly property Item deviceGrip: pointer
     readonly property string mountCaption: !unit.presentKnown ? "PRESENCE UNKNOWN" : unit.mountState === "mounted" ? "MOUNTED"
         : unit.mountState === "unmounted" ? "NOT MOUNTED" : "MOUNT UNKNOWN"
-    function clampPosition(p) {
-        return Qt.point(Math.max(0,Math.min(width-grip.width,p.x)),
-            Math.max(0,Math.min(height-grip.height-28,p.y)));
+    readonly property real span: 33
+    readonly property real length: 62
+    readonly property real handDepth: length/2
+    readonly property real restAngle: fitted?.angle ?? unit.angle
+    readonly property point restTip: fitted?.seat ?? grip.constrainFreeTip(unit.tip ?? Qt.point(unit.position.x+span/2,unit.position.y+length),restAngle)
+    readonly property real drawAngle: grip.active ? grip.angle : restAngle
+    readonly property point drawTip: grip.active ? grip.tip : restTip
+    readonly property bool seatedPaint: !grip.active && !!fitted
+    readonly property point paintFront: seatedPaint
+        ? Qt.point(drawTip.x-steering.normal(drawAngle).x*10,drawTip.y-steering.normal(drawAngle).y*10) : drawTip
+    readonly property rect headBounds: grip.bounds(paintFront,drawAngle,span,length)
+    readonly property var frame: ({front:paintFront, angle:drawAngle-180, span, length, pivot:length, scale:1, seated:seatedPaint})
+    readonly property point frozenTip: grip.context?.tip ?? paintFront
+    readonly property real frozenAngle: grip.context?.angle ?? drawAngle
+    readonly property rect hitBounds: grip.bounds(frozenTip,frozenAngle,span,length)
+    function remember(tip,angle) {
+        const box=grip.bounds(tip,angle,span,length);
+        unit.tip=tip; unit.angle=angle; unit.position=Qt.point(box.x,box.y);
     }
+    onFittedChanged: if (fitted && !grip.active) remember(fitted.seat,fitted.angle)
+    function releaseClaim() {
+        const old=claimBank;
+        if (old?.activeHead===headId) old.activeHead="";
+        old?.release(headId);
+        socketKey=""; claimBank=null;
+    }
+    onRegistryChanged: if (claimBank && claimBank!==registry) releaseClaim()
+    Connections {
+        target:window.unit
+        function onPresentKnownChanged() { if (!window.unit.presentKnown) window.releaseClaim(); }
+    }
+    Component.onDestruction: releaseClaim()
+    function toggleNose() {
+        if (!hasClaim && !grip.active) unit.noseExtended=!unit.noseExtended;
+    }
+    MediaDeckVisualPatchRegistry { id: steering }
+    MediaDeckCordGrip {
+        id: grip
+        outputClip: Qt.rect(2,2,Math.max(0,window.width-4),Math.max(0,window.height-4))
+        sleeveSpan:window.span; sleeveLength:window.length
+    }
+    function pointerInside(p) { return p && p.x>=0 && p.y>=0 && p.x<width && p.y<height; }
     mask: Region {
-        x: Math.floor(grip.x); y: Math.floor(grip.y)
-        width: Math.ceil(grip.width); height: Math.ceil(grip.height)
+        x:Math.floor(pointer.x); y:Math.floor(pointer.y)
+        width:pointer.visible?Math.ceil(pointer.width):0; height:pointer.visible?Math.ceil(pointer.height):0
     }
     MediaDeckJackPullArea {
-        id: grip
-        objectName: "apolloSongObservedUsbStorageGrip"
-        width: 33; height: 62
-        readonly property point bounded: window.clampPosition(window.unit.position)
-        x: bounded.x; y: bounded.y
-        pointerSpace: window.contentItem
-        pickerAvailable: false
-        property point before
-        property bool captureActive: false
-        Accessible.name: "Observed USB storage. " + window.mountCaption + ". Drag to move representation."
-        onPullArmed: { before=Qt.point(x,y); captureActive=true }
-        onPullMoved: delta=>window.unit.position=window.clampPosition(Qt.point(before.x+delta.x,before.y+delta.y))
-        onPullEnded: (position,dropped)=>captureActive=false
-        // Only the representation moves. There is no action on the host
-        // drive, auto-mount, virtual insertion, eject, or file access.
-        Image {
-            anchors.fill: parent
-            source: "../assets/icons/apollosong-captive-storage.svg"
-            sourceSize: Qt.size(99,186)
+        id: pointer
+        objectName:"apolloSongObservedUsbStorageGrip"
+        x: window.hitBounds.x; y:window.hitBounds.y; width:window.hitBounds.width; height:window.hitBounds.height
+        pointerSpace:window.contentItem
+        pickerAvailable:false
+        cordMiddleAvailable: !window.hasClaim && !grip.active
+        pickupAllowed: !window.registry?.activeHead || window.registry.activeHead===window.headId
+        property point offset
+        property point latestRaw
+        property point freeDropTip
+        property real freeDropAngle:180
+        property bool moved:false
+        property var capturedBank:null
+        Accessible.name: "Observed USB storage. "+window.mountCaption+". Drag to move; click or middle click to retract or extend visual plug."
+        onPullArmed: {
+            moved=false;
+            const tip=window.restTip;
+            if(!grip.begin({key:window.headId,screen:window.screen,origin:pullOrigin,tip,angle:window.restAngle},steering)) return;
+            const axis=steering.normal(window.restAngle);
+            offset=Qt.point(tip.x+axis.x*window.handDepth-pullOrigin.x,tip.y+axis.y*window.handDepth-pullOrigin.y);
+            capturedBank=window.registry;
+            if(capturedBank) capturedBank.activeHead=window.headId;
         }
-        Rectangle {
-            x: 5; y: 22; width: 23; height: 8; radius: 1.5
-            color: grip.pressed ? "#a034a3" : grip.containsMouse ? "#765786" : "#4e3263"
-            border.color: "#8c6d9b"
+        onPullMoved: delta=>{
+            if(!grip.active) return;
+            moved=true;
+            const raw=Qt.point(pullOrigin.x+delta.x,pullOrigin.y+delta.y);
+            const center=Qt.point(raw.x+offset.x,raw.y+offset.y);
+            const state=grip.sample(delta,center,{depth:window.handDepth,canFit:false});
+            if(!state) return;
+            latestRaw=raw;
+            freeDropAngle=state.angle;
+            freeDropTip=grip.constrainFreeTip(steering.tipForNeck(center,state.angle,window.handDepth),state.angle);
+            const mayFit=window.unit.presentKnown && window.extended && window.looseLayerState.allowsNewConnection
+                && capturedBank===window.registry && window.pointerInside(raw);
+            const approach=mayFit?capturedBank?.nearest(state.contact,"usb-c",window.headId,26):null;
+            const direct=mayFit?capturedBank?.nearest(state.contact,"usb-c",window.headId,13):null;
+            grip.aim({point:center,depth:window.handDepth,angle:approach?.angle ?? state.angle,
+                seatTip:direct?.seat ?? null,candidate:direct?{id:direct.key,angle:direct.angle}:null});
         }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 64; text: "USB STORAGE"; color: "#dcf3fa"
-            font.pixelSize: 10; style: Text.Outline; styleColor: "#1c122e"
+        onPullEnded: (position,dropped)=>{
+            const canAttach=window.looseLayerState.allowsNewConnection && window.unit.presentKnown && window.extended;
+            const bank=capturedBank;
+            const pose=grip.finishOnOutput(window.headId,window.screen,dropped,position);
+            if (bank?.activeHead===window.headId) bank.activeHead="";
+            capturedBank=null;
+            if (!pose) return;
+            const close=latestRaw && Math.hypot(position.x-latestRaw.x,position.y-latestRaw.y)<=8;
+            const exact=canAttach && pose.insideOutput && close && bank===window.registry ? pose.candidate?.id ?? "" : "";
+            if (window.claimBank && window.claimBank!==bank) window.releaseClaim();
+            const result=bank?.commit(exact,"usb-c",window.headId) ?? "";
+            window.socketKey=result; window.claimBank=result?bank:null;
+            if (result && window.fitted) window.remember(window.fitted.seat,window.fitted.angle);
+            else if (pose.candidate && freeDropTip) window.remember(freeDropTip,freeDropAngle);
+            else window.remember(pose.tip,pose.angle);
         }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 77; text: window.mountCaption; color: "#dcf3fa"
-            font.pixelSize: 9; style: Text.Outline; styleColor: "#1c122e"
+        onClicked: mouse=>{ if(mouse.button===Qt.LeftButton && !moved) window.toggleNose(); }
+        onCordMiddleClicked:window.toggleNose()
+        MediaDeckApolloSongHead {
+            frame:window.frame
+            localOrigin:Qt.point(pointer.x,pointer.y)
+            pinSeated:window.seatedPaint; gripPressed:pointer.pressed; gripHovered:pointer.containsMouse
+            sourceComponent:MediaDeckUsbCStorageArt {
+                extended:window.extended; contacting:window.seatedPaint
+                held:pointer.pressed; hovered:pointer.containsMouse
+            }
         }
     }
+    // Caption remains readable, separate from rotated object geometry and hit.
+    Text { x:window.headBounds.x+window.headBounds.width/2-width/2; y:window.headBounds.y+window.headBounds.height+2
+        text:"USB STORAGE"; color:"#dcf3fa"; font.pixelSize:10; style:Text.Outline; styleColor:"#1c122e" }
+    Text { x:window.headBounds.x+window.headBounds.width/2-width/2; y:window.headBounds.y+window.headBounds.height+15
+        text:window.mountCaption; color:"#dcf3fa"; font.pixelSize:9; style:Text.Outline; styleColor:"#1c122e" }
 }

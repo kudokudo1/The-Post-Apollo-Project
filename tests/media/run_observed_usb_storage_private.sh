@@ -7,6 +7,7 @@ fixture=${1:-ApolloSongObservedUsbStorageNative}
 case "$fixture" in
   ApolloSongObservedUsbStorageNative) pass=APOLLOSONG_USB_STORAGE_NATIVE_PASS ;;
   ApolloSongObservedUsbStorageLayerNative) pass=USB_STORAGE_LAYER_PASS ;;
+  ApolloSongObservedUsbStoragePhysicalNative) pass=USB_STORAGE_PHYSICAL_PASS ;;
   *) exit 2 ;;
 esac
 cp "$root/tests/fixtures/$fixture.qml" "$run/shell.qml"

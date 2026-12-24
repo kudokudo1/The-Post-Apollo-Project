@@ -10,6 +10,7 @@ Scope {
     property bool observing: false
     property var output: null
     property bool workingMode: false
+    property var registry: null
     property var units: []
     property bool inventoryKnown: false
     readonly property var visualWindows: surfaces.instances
@@ -57,6 +58,9 @@ Scope {
             property string mountState: "unknown"
             property bool presentKnown: false
             property point position
+            property var tip: null
+            property real angle: 180
+            property bool noseExtended: false
             readonly property var output: observer.output
         }
     }
@@ -67,6 +71,7 @@ Scope {
             required property var modelData
             unit: modelData
             workingMode: observer.workingMode
+            registry: observer.registry
         }
     }
     onObservingChanged: {

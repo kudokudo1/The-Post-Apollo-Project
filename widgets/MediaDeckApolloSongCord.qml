@@ -28,6 +28,8 @@ PanelWindow {
     property string endpointLabel: "ApolloSong plug"
     property string firstAccessibilityLabel: ""
     property string secondAccessibilityLabel: ""
+    property var firstHeadClickAction: null
+    property var firstHeadMiddleAction: null
     property string firstId: cordId + ":a"
     property string secondId: cordId + ":b"
     property string firstName: firstId
@@ -975,8 +977,14 @@ PanelWindow {
         enabled: visible
         pickupAllowed: lead.cordsVisible && !lead.layoutRosterFrozen && lead.captured===null && !lead.portPolicy?.busy()
         pickerAvailable: isFirst && lead.firstOutputPicker && fitted?.key === lead.initialSocket
-        cordMiddleAvailable: lead.middleAvailable(plug, isFirst ? b : a)
-        cordMiddleDoubleAvailable: true
+        cordMiddleAvailable: isFirst && !!lead.firstHeadMiddleAction
+            ? pickupAllowed : lead.middleAvailable(plug, isFirst ? b : a)
+        cordMiddleDoubleAvailable: !(isFirst && lead.firstHeadMiddleAction)
+        property bool headClickWasDrag: false
+        onClicked: mouse => {
+            if (mouse.button===Qt.LeftButton && isFirst && !headClickWasDrag)
+                lead.firstHeadClickAction?.();
+        }
         desktopSaveAvailable: !!lead.desktopPark && !lead.desktopParked && !!lead.desktopPose()
         onDesktopSave: lead.desktopPark(lead.desktopPose())
         HoverHandler { id: desktopGearHover }
@@ -989,7 +997,10 @@ PanelWindow {
             onRequested:plug.desktopSave()
         }
         onPickOutput: lead.pickFirstOutput()
-        onCordMiddleClicked: lead.middleTrace(plug, isFirst ? b : a)
+        onCordMiddleClicked: {
+            if (isFirst && lead.firstHeadMiddleAction) lead.firstHeadMiddleAction();
+            else lead.middleTrace(plug, isFirst ? b : a);
+        }
         onCordMiddleDoubleClicked: lead.middleReel(plug, isFirst ? b : a)
         pointerSpace: lead
         Accessible.role: pickerAvailable ? Accessible.Button : Accessible.Graphic
@@ -1079,6 +1090,7 @@ PanelWindow {
             else grip.clearParking();
         }
         onPullArmed: {
+            headClickWasDrag=false;
             reelMotion.stop();
             cordTrace.stop();
             previewTension = 0;
@@ -1112,6 +1124,7 @@ PanelWindow {
             lead.portPolicy?.setActive(headId, true);
         }
         onPullMoved: delta => {
+            headClickWasDrag=true;
             if (!grip.context || grip.context.screen !== lead.sourceScreen) return;
             lead.cableHeadMoved(headId, evidenceAtPickup);
             const rawHand = Qt.point(pullOrigin.x+delta.x, pullOrigin.y+delta.y);

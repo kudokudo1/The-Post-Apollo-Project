@@ -24,6 +24,6 @@ scope.storageNoseExtended=false;
 assert.equal(canFit(scope.firstId),false);assert.equal(canFit(scope.secondId),true);
 assert.match(drive,/!storage\.driveSeated/);
 assert.match(drive,/storage\.canFit\(head\)\s*\? storage\.registry\?\.commit/);
-assert.match(drive,/width: 27 \* \.64; height: storage\.headLength \* \.183/);
+assert.match(read("MediaDeckUsbCStorageArt.qml"),/width: 27 \* \.64; height: 62 \* \.183/);
 assert.doesNotMatch(drive,/publishDataPair|Process\s*\{|dataRole/);
 console.log('PASS direct extended drive and captive USB-C tip share existing typed claims; occupied/wrong-type/retracted targets refuse; no data authority');

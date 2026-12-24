@@ -60,8 +60,19 @@ ShellRoot {
                 h.require(own.held?.part.id==='adapter-hdmi-a:inline-adapter' && c.inlineMode==='stereo','incompatible click has no mode action');
                 h.work=false; a.inlineSwitchEnabled=false; break;
             case 4:
-                h.require(loose.visible && own.held && !loose.workMode,'loose component remains when no work view');
+                h.require(loose.visible && own.held && !loose.workMode && loose.layerTier==='bottom','loose component remains at desktop level when no work view');
+                // Begin on the desktop, then open work. This exact grab
+                // cannot promote or acquire a work connection.
+                const closedGrip=h.find(loose.contentItem,"apolloSongLooseInlineAdapterGrip");
+                pointer.mousePress(closedGrip,closedGrip.width/2,closedGrip.height/2,Qt.LeftButton,Qt.NoModifier,20);
                 h.work=true;
+                h.require(loose.layerTier==='bottom' && !loose.portable.allowsWorkDrop,'closed-start grab cannot promote');
+                const blockedTarget=h.bar(b).mount;
+                let blocked=loose.contentItem.mapToItem(closedGrip,blockedTarget.x,blockedTarget.y);
+                pointer.mouseMove(closedGrip,blocked.x,blocked.y,30);
+                blocked=loose.contentItem.mapToItem(closedGrip,blockedTarget.x,blockedTarget.y);
+                pointer.mouseRelease(closedGrip,blocked.x,blocked.y,Qt.LeftButton,Qt.NoModifier,20);
+                h.require(!!own.held,'closed-start drag cannot attach');
                 const g=h.find(loose.contentItem,"apolloSongLooseInlineAdapterGrip");
                 const target=h.bar(b).mount;
                 pointer.mousePress(g,g.width/2,g.height/2,Qt.LeftButton,Qt.NoModifier,20);

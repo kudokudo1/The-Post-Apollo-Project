@@ -69,6 +69,7 @@ PanelWindow {
     readonly property bool canReturnInlineAdapter: adapterRegistered && inlineSwitchInteractive
         && !captured && !layoutRosterFrozen && !portPolicy?.busy() && !(a.hasClaim && b.hasClaim)
     readonly property bool canChangeInlineAdapter: canReturnInlineAdapter && inlineSwitchEnabled && modeSwitch.visible
+        && (!workspaceManaged || workspaceWorking)
     readonly property rect inlineAdapterBerth: modeSwitch.visible ? Qt.rect(modeSwitch.box.x,modeSwitch.box.y,
         modeSwitch.box.width,modeSwitch.box.height) : Qt.rect(0,0,0,0)
     property var resetInlineAdapterMode: () => lead.channelMode="stereo"

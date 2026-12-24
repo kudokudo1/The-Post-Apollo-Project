@@ -17,7 +17,17 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     focusable: false
     color: "transparent"
-    WlrLayershell.layer: grip.pressed || workMode ? WlrLayer.Overlay : WlrLayer.Bottom
+    property bool adapterDragging: false
+    readonly property string layerTier: portable.layer
+    property QtObject portable: MediaDeckPortableLayerState {
+        eligible: !!surface.receipt
+        workingMode: surface.workMode
+        grabActive: surface.adapterDragging
+        fallbackTier: "bottom"
+        raiseOnAcquire: true
+    }
+    WlrLayershell.layer: layerTier === "overlay" ? WlrLayer.Overlay
+        : layerTier === "top" ? WlrLayer.Top : WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {
         x: Math.floor(grip.x); y: Math.floor(grip.y)
@@ -45,6 +55,7 @@ PanelWindow {
         property point before
         property point grabAt
         onPressed: mouse => {
+            surface.adapterDragging=true;
             before=Qt.point(surface.receipt.pose.x,surface.receipt.pose.y);
             grabAt=mapToItem(surface.contentItem,mouse.x,mouse.y);
         }
@@ -57,8 +68,10 @@ PanelWindow {
         }
         onReleased: mouse => {
             const at=mapToItem(surface.contentItem,mouse.x,mouse.y);
-            if (surface.workMode) ApolloSongInlineAdapterCustody.seatAt(surface.output?.name,at);
+            if (surface.portable.allowsWorkDrop) ApolloSongInlineAdapterCustody.seatAt(surface.output?.name,at);
+            surface.adapterDragging=false;
         }
+        onCanceled: surface.adapterDragging=false
         Accessible.name: "Loose "+(surface.receipt?.part.kind ?? "")+" inline adapter"
         Accessible.description: "Drag to a matching free cord berth or click the matching berth to attach"
     }

@@ -7548,27 +7548,45 @@ PanelWindow {
         px7LooseTape.receiving = false;
         px7LooseTape.mountedProjection = false;
     }
+    function matchingHiFiCassetteTarget(object, preferred = "") {
+        // The actual physical position and current owner's admission rules,
+        // not yesterday's hover art, decide which exact bay was approached.
+        // Turned media stays Optical-only through cassetteBayTarget.
+        const order=["OPTICAL","A","B"];
+        if (order.includes(preferred)) {
+            order.splice(order.indexOf(preferred),1);
+            order.unshift(preferred);
+        }
+        for (const which of order) {
+            const target=cassetteBayTarget(which,object);
+            if (target && pointFitsCassetteBay(target,px7LooseTape.pose)) return target;
+        }
+        return null;
+    }
+    function showHiFiCassetteTarget(target) {
+        bayCassettePreview=target;
+        px7LooseTape.acceptsSeat=false;
+        px7LooseTape.mountedProjection=target.which!=="OPTICAL";
+        px7Cassette.projectionActive=px7Cassette.projectionAtMouth=false;
+    }
     function projectHiFiLooseTape(object) {
         if (bayCassetteAdmission) return true;
-        for (const which of ["OPTICAL","A","B"]) {
-            const target = cassetteBayTarget(which,object);
-            if (!target || !pointFitsCassetteBay(target,px7LooseTape.pose)) continue;
-            bayCassettePreview = target;
-            px7LooseTape.acceptsSeat = false;
-            px7LooseTape.mountedProjection = which!=="OPTICAL";
-            px7Cassette.projectionActive = px7Cassette.projectionAtMouth = false;
+        const target=matchingHiFiCassetteTarget(object,bayCassettePreview?.which ?? "");
+        if (target) {
+            showHiFiCassetteTarget(target);
             return true;
         }
         bayCassettePreview = null;
         return false;
     }
     function beginHiFiCassetteSeat(object) {
-        const shown = bayCassettePreview;
-        // A fast last move can reach the exact Optical mouth before its
-        // preview is painted. Recheck the released position, not the paint.
-        const target = shown ? cassetteBayTarget(shown.which,object) : cassetteBayTarget("OPTICAL",object);
-        if (!target || !pointFitsCassetteBay(target,px7LooseTape.pose) || cassetteFolderProof.running)
-            return false;
+        if (bayCassetteAdmission || cassetteFolderProof.running) return false;
+        // A fast last move reaches either PX-5 bay or the exact Optical
+        // mouth without a painted preview. Recheck the final released pose,
+        // preserving each owner's own verification and no-autoplay path.
+        const target=matchingHiFiCassetteTarget(object,bayCassettePreview?.which ?? "");
+        if (!target) return false;
+        showHiFiCassetteTarget(target);
         bayCassetteAdmission = {object,target,phase:"verify-folder"};
         px7LooseTape.receiving = true;
         cassetteFolderProof.reply = "";

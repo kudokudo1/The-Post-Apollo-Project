@@ -290,6 +290,16 @@ Item {
         objectName: "mediaDeckContextThumbstick"
         legend: "APOLLO"
         legendPixelSize: 14
+        legendFace: Component {
+            ShelfEngravedText {
+                objectName: "selectorJoystickLegend"
+                text: stick.legend
+                ink: stick.legendInk
+                pixelSize: stick.legendPixelSize
+                alignment: Text.AlignHCenter
+                sharpDeepCut: true
+            }
+        }
         // Render the same mechanism at a bounded scale, including its hit
         // shape, so the glass and row above remain at their original size.
         width: 136; height: 160

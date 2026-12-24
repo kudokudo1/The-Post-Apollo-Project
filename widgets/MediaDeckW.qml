@@ -1035,6 +1035,8 @@ PanelWindow {
         property var sceneLight: null
         borderVisible: false
         readonly property real inner: Math.min(10, width / 4, height / 4)
+        property real bottomLedgeExtra: 0
+        readonly property real bottomInner: inner + bottomLedgeExtra
         readonly property real outerLipOffset: 2
         readonly property color shadow: Qt.darker(housingPalette.recess, 2.35)
         readonly property color plasticHighlight: housingPalette.highlight
@@ -1079,7 +1081,7 @@ PanelWindow {
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.inner; y: pocket.inner }
-                PathLine { x: pocket.inner; y: pocket.height - pocket.inner }
+                PathLine { x: pocket.inner; y: pocket.height - pocket.bottomInner }
                 PathLine { x: 0; y: pocket.height }
             }
             ShapePath {
@@ -1092,21 +1094,21 @@ PanelWindow {
                     GradientStop { position: 1; color: "transparent" }
                 }
                 PathLine { x: pocket.width; y: pocket.height }
-                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
+                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.bottomInner }
                 PathLine { x: pocket.width - pocket.inner; y: pocket.inner }
             }
             ShapePath {
                 strokeWidth: -1
                 startX: 0; startY: pocket.height
                 fillGradient: LinearGradient {
-                    x1: 0; x2: 0; y1: pocket.height; y2: pocket.height - pocket.inner
+                    x1: 0; x2: 0; y1: pocket.height; y2: pocket.height - pocket.bottomInner
                     GradientStop { position: 0; color: pocket.sceneLight
                         ? Qt.tint(pocket.reflection, Qt.alpha(pocket.sceneLight.ink, 0.27)) : pocket.reflection }
                     GradientStop { position: 0.13; color: pocket.shadow }
                     GradientStop { position: 1; color: "transparent" }
                 }
-                PathLine { x: pocket.inner; y: pocket.height - pocket.inner }
-                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
+                PathLine { x: pocket.inner; y: pocket.height - pocket.bottomInner }
+                PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.bottomInner }
                 PathLine { x: pocket.width; y: pocket.height }
             }
         }
@@ -1128,14 +1130,14 @@ PanelWindow {
                     strokeColor: facets.strong
                     fillColor: "transparent"
                     startX: 0.75; startY: facets.height - 0.75
-                    PathLine { x: facets.edgeInset; y: facets.height - facets.edgeInset }
+                    PathLine { x: facets.edgeInset; y: facets.height - facets.edgeInset - pocket.bottomLedgeExtra }
                 }
                 ShapePath {
                     strokeWidth: 0.75
                     strokeColor: facets.strong
                     fillColor: "transparent"
                     startX: facets.width - 0.75; startY: facets.height - 0.75
-                    PathLine { x: facets.width - facets.edgeInset; y: facets.height - facets.edgeInset }
+                    PathLine { x: facets.width - facets.edgeInset; y: facets.height - facets.edgeInset - pocket.bottomLedgeExtra }
                 }
                 ShapePath {
                     strokeWidth: 0.75
@@ -1170,13 +1172,13 @@ PanelWindow {
                         x1: pocket.width * 0.22
                         y1: pocket.height
                         x2: x1 + pocket.width * 0.37 * (pocket.sceneLight?.x ?? 0)
-                        y2: y1 + pocket.inner * (pocket.sceneLight?.y ?? 0)
+                        y2: y1 + pocket.bottomInner * (pocket.sceneLight?.y ?? 0)
                         GradientStop { position: 0; color: Qt.alpha(pocket.sceneLight?.ink ?? "transparent", 0.23) }
                         GradientStop { position: 0.58; color: Qt.alpha(pocket.sceneLight?.ink ?? "transparent", 0.06) }
                         GradientStop { position: 1; color: "transparent" }
                     }
-                    PathLine { x: pocket.inner; y: pocket.height - pocket.inner }
-                    PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.inner }
+                    PathLine { x: pocket.inner; y: pocket.height - pocket.bottomInner }
+                    PathLine { x: pocket.width - pocket.inner; y: pocket.height - pocket.bottomInner }
                     PathLine { x: pocket.width; y: pocket.height }
                 }
             }
@@ -1187,6 +1189,7 @@ PanelWindow {
             parent: pocket.surfaceItem
             anchors.fill: parent
             anchors.margins: pocket.inner
+            anchors.bottomMargin: pocket.bottomInner
             active: deck.menuOpen && deck.visible && width > 0 && height > 0
             z: 0.6
             sourceComponent: pocket.activeGlassPreview ? activeGlass : subduedGlass
@@ -6924,7 +6927,8 @@ PanelWindow {
             dockGuideCapture: deck.nativeDockGuideFit(deck.contextTrayGuideGap, deck.contextDetachedHeight)
             dockOccluders: deck.sidecarDockOccluders.concat(
                 [deck.nativeSidecarDockRect(contextTray.x,contextTray.y,contextTray.width,contextTray.height)])
-            moveGrip: Qt.rect(leftBand + contextTrayTitle.x, faceTop + contextTrayTitle.y,
+            moveGrip: Qt.rect(leftBand + contextTrayGlass.x + contextTrayTitle.x,
+                faceTop + contextTrayGlass.y + contextTrayTitle.y,
                 contextTrayTitle.width, contextTrayTitle.height)
             initialPlacementRegion: moveGrip
             extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey,
@@ -7835,10 +7839,25 @@ PanelWindow {
             })[packet?.state] ?? "PLAYLIST UNAVAILABLE";
         }
     }
-    readonly property bool px7MagazineMotionReady: recorderFullTapeRoom && !px7Cassette.transferGrab
-        && !px7MagazineAdmission && !bayCassetteAdmission && !cassetteEjectPlan && !px7LooseTape.transferring
-    readonly property bool px7MagazineCanEject: !!px7MagazineSelection && px7MagazineMotionReady
-        && !px7MagazineStage && !px7LooseTape.token && !px7TopMenu?.tapeRackTurning
+    // Feeding still needs the real visible slot. A cassette that was already
+    // seated must not depend on free space below the deck to get out again.
+    readonly property bool px7MagazineUnoccupiedMotion: recorderControlsReady && !px7Detached
+        && !px7Cassette.transferGrab && !px7MagazineAdmission && !bayCassetteAdmission
+        && !cassetteEjectPlan && !px7LooseTape.transferring
+    readonly property bool px7MagazineMotionReady: recorderFullTapeRoom && px7MagazineUnoccupiedMotion
+    readonly property bool px7EjectOnlyMouth: !recorderFullTapeRoom && !!px7CassetteAtMouth
+        && canEjectPx7MagazineCassette(px7CassetteAtMouth)
+    // One exact cassette can depart through the existing loose carrier.
+    // The cassette folder is a reference container, independent of WAV
+    // replay; ejection never issues a transport Stop or changes its source.
+    // An active or finalizing capture must finish through its own Stop.
+    function canEjectPx7MagazineCassette(tape) {
+        return !!tape && px7MagazineTapes.includes(tape) && px7MagazineUnoccupiedMotion
+            && !px7MagazineStage && !px7LooseTape.token && !px7LooseTape.desktopResumeHold
+            && !px7TopMenu?.tapeRackTurning && sideRecorderCapture.phase === "idle" && !sideRecorderCapture.busy
+            && !sideRecorderCapture.typedCaptureActive && !!px7CassetteDeparture(tape);
+    }
+    readonly property bool px7MagazineCanEject: canEjectPx7MagazineCassette(px7MagazineSelection)
     function px7MagazineOwnable(object) {
         return PhysicalCassette.valid(object) && !px7MagazineTapes.some(tape =>
             tape === object || tape.id === object.id || tape.folder === object.folder)
@@ -8034,10 +8053,15 @@ PanelWindow {
         clearPx7LooseProjection();
     }
     function px7PhysicalEjectTicket() {
-        // Cassette custody wins even if the current cassette cannot eject.
-        if (px7MagazineStage || px7MagazineAdmission || px7MagazineTapes.length || px7Cassette.awaitingFeed)
-            return px7MagazineCanEject && px7MagazineSelection
-                ? {mode:"cassette", receipt:px7MagazineSelection} : null;
+        // The physical mouth wins over the magazine's browsing selection,
+        // even if that mouth is occupied by an unejectable cassette.
+        // Never fall through to a disc while cassette custody is present.
+        if (px7MagazineStage || px7MagazineAdmission || px7MagazineTapes.length || px7Cassette.awaitingFeed) {
+            const mouth = px7CassetteAtMouth;
+            const tape = mouth ?? px7MagazineSelection;
+            return canEjectPx7MagazineCassette(tape)
+                ? {mode:"cassette", receipt:tape, atMouth:!!mouth, output:screen} : null;
+        }
         const menu=px7TopMenu;
         if ((!menuOpen && !px7Detached) || !rightSidePanelOpen || !recorderControlsReady
                 || !recorderTakeBrowserOpen || px7TapeRackView || !menu
@@ -8057,21 +8081,43 @@ PanelWindow {
         const current=px7PhysicalEjectTicket();
         if (!pressed || !current || pressed.mode!==current.mode
                 || pressed.receipt!==current.receipt || pressed.menu!==current.menu
-                || pressed.entry!==current.entry) return false;
-        if (current.mode==="cassette") return ejectPx7MagazineCassette();
+                || pressed.entry!==current.entry || pressed.atMouth!==current.atMouth
+                || pressed.output!==current.output) return false;
+        if (current.mode==="cassette") return ejectPx7MagazineCassette(current.receipt);
         if (current.mode==="seated") return current.menu.ejectSeatedExact(current.receipt);
         if (current.mode==="cartridge-stock") return current.menu.setOutCartridge(current.entry);
         return current.menu.ejectFront(current.entry,current.receipt);
     }
-    function ejectPx7MagazineCassette() {
-        if (!px7MagazineCanEject) return false;
-        const tape=px7MagazineSelection, front=px7CassetteAtMouth;
-        const left=(px7Cassette.sourceBounds.width*px7Cassette.bayFitScale-tape.width)/2;
-        if (left<-.3) return false;
+    function px7CassetteDeparture(tape) {
+        if (!screen || !PhysicalCassette.valid(tape)
+                || tape.width>screen.width || tape.height>screen.height) return null;
+        // Shrinking the deck may make a formerly seated receipt too wide for
+        // admission. Its original size and receipt are still valid on eject.
+        const left=Math.max(0,(px7Cassette.sourceBounds.width*px7Cassette.bayFitScale-tape.width)/2);
+        const tracked=px7Cassette.x+px7Cassette.y+px7Cassette.width+px7Cassette.height;
+        if (!Number.isFinite(tracked)) return null;
         const anchor=px7TapeScreenPoint(Qt.point(left,0));
-        const destination=Qt.point(anchor.x,anchor.y+Math.min(px7Cassette.looseGap+10,
-            Math.max(0,screen.height-anchor.y-tape.height)));
-        if (!px7LooseTape.park(tape,destination,anchor)) return false;
+        const maxX=screen.width-tape.width, maxY=screen.height-tape.height;
+        if (![anchor.x,anchor.y,maxX,maxY].every(Number.isFinite)) return null;
+        const clamp=p=>Qt.point(Math.max(0,Math.min(maxX,p.x)),Math.max(0,Math.min(maxY,p.y)));
+        const preferred=Qt.point(anchor.x,anchor.y+px7Cassette.looseGap+10);
+        let destination=clamp(preferred);
+        if (preferred.y>maxY) {
+            // Prefer the outside of the recorder when there is no room
+            // straight down; otherwise clamp to a reachable place. Both
+            // the start and destination stay on this same existing output.
+            const right=px7TapeScreenPoint(Qt.point(rightSidePanelWidth-recorderTapeLeft+10,0)).x;
+            const leftSide=px7TapeScreenPoint(Qt.point(-recorderTapeLeft-10-tape.width,0)).x;
+            if (Number.isFinite(right) && right>=0 && right<=maxX) destination=Qt.point(right,maxY);
+            else if (Number.isFinite(leftSide) && leftSide>=0 && leftSide<=maxX) destination=Qt.point(leftSide,maxY);
+        }
+        return {anchor:clamp(anchor),destination};
+    }
+    function ejectPx7MagazineCassette(tape = px7MagazineSelection) {
+        if (!canEjectPx7MagazineCassette(tape)) return false;
+        const front=px7CassetteAtMouth;
+        const departure=px7CassetteDeparture(tape);
+        if (!departure || !px7LooseTape.park(tape,departure.destination,departure.anchor)) return false;
         const stored=px7Magazine.filter(candidate=>candidate!==tape);
         px7Magazine=front && front!==tape ? stored.concat([front]) : stored;
         // The selected cassette alone exits the mouth; the former front
@@ -8173,15 +8219,23 @@ PanelWindow {
         wheelRotationEnabled: true
         desktopSaveEnabled:!turned && desktopMedia.canSave("cassette",px7LooseTape,token)
         onDesktopSaveRequested: exact=>desktopMedia.request("cassette",px7LooseTape,exact)
-        warm: deck.recorderFullTapeRoom
-        mountedMiddleClick: !deck.px7MagazineStage
+        warm: deck.recorderFullTapeRoom || (!!deck.px7CassetteAtMouth && deck.recorderControlsReady && !deck.px7Detached)
+        mountedMiddleClick: deck.recorderFullTapeRoom && !deck.px7MagazineStage
         mountedLeftClick: !!deck.px7MagazineStage
-        mountedAccessibleName: mountedLeftClick ? "Staged folder cassette. Left-click to feed or right-click to return."
+        mountedAccessibleName: deck.px7EjectOnlyMouth ? "PX-7 cassette. Right-click to eject to a reachable place."
+            : mountedLeftClick ? "Staged folder cassette. Left-click to feed or right-click to return."
             : "PX-7 cassette. Pull to remove, middle-click to reseat, or right-click to eject."
         property var pressedStageReceipt: null
-        mountedGestureOnly: !!deck.px7MagazineStage
+        property var pressedEjectTicket: null
+        mountedGestureOnly: !!deck.px7MagazineStage || deck.px7EjectOnlyMouth
         mountedGrip: {
-            if (!deck.recorderFullTapeRoom) return Qt.rect(0,0,0,0);
+            if (!deck.recorderFullTapeRoom) {
+                if (!deck.px7EjectOnlyMouth || !deck.screen) return Qt.rect(0,0,0,0);
+                const p=deck.px7TapeScreenPoint(Qt.point(px7Cassette.grip.x,px7Cassette.grip.y));
+                const x=Math.max(0,p.x), y=Math.max(0,p.y);
+                return Qt.rect(x,y,Math.max(0,Math.min(deck.screen.width,p.x+px7Cassette.grip.width)-x),
+                    Math.max(0,Math.min(deck.screen.height,p.y+px7Cassette.grip.height)-y));
+            }
             if (deck.px7MagazineStage?.fromLoose) {
                 const r=px7Cassette.stagedLoosePose;
                 const top=Math.max(px7Cassette.mouthCover,r.y);
@@ -8193,13 +8247,18 @@ PanelWindow {
             return Qt.rect(p.x,p.y,px7Cassette.grip.width,px7Cassette.grip.height);
         }
         onMountedPressed: (pointer,button) => {
+            pressedEjectTicket=deck.px7EjectOnlyMouth && button===Qt.RightButton ? deck.px7PhysicalEjectTicket() : null;
             pressedStageReceipt=deck.px7MagazineStage?.object ?? null;
-            if (!pressedStageReceipt) px7Cassette.pressAt(deck.px7TapeLocal(pointer),button);
+            if (!pressedStageReceipt && !pressedEjectTicket) px7Cassette.pressAt(deck.px7TapeLocal(pointer),button);
         }
         onMountedMoved: pointer => px7Cassette.moveAt(deck.px7TapeLocal(pointer))
         onMountedReleased: (pointer,button) => {
-            const staged=pressedStageReceipt;
-            pressedStageReceipt=null;
+            const eject=pressedEjectTicket, staged=pressedStageReceipt;
+            pressedEjectTicket=pressedStageReceipt=null;
+            if (eject) {
+                if (button===Qt.RightButton) deck.executePx7PhysicalEject(eject);
+                return;
+            }
             if (staged) {
                 if (deck.px7MagazineStage?.object===staged)
                     deck.finishPx7MouthAction(staged,button);
@@ -8210,8 +8269,8 @@ PanelWindow {
             else px7Cassette.releaseAt(deck.px7TapeLocal(pointer),button);
         }
         onMountedCanceled: {
-            if (!pressedStageReceipt) px7Cassette.cancelGrab();
-            pressedStageReceipt=null;
+            if (!pressedStageReceipt && !pressedEjectTicket) px7Cassette.cancelGrab();
+            pressedEjectTicket=pressedStageReceipt=null;
         }
         onPoseDragged: deck.projectPx7LooseTape()
         onPoseReleased: commit => deck.finishPx7LooseTape(commit)
@@ -8228,9 +8287,10 @@ PanelWindow {
         looseGap: Math.max(2,Math.min(10,Math.floor(
             deck.shadowOutputHeight - deck.dragScreenTop - y - tapeHeight - 2)))
         libraryFolder: deck.libraryFolderState?.activeFolder || ""
-        accessReady: deck.recorderFullTapeRoom
+        accessReady: deck.recorderFullTapeRoom || (!!deck.px7CassetteAtMouth && deck.recorderControlsReady && !deck.px7Detached)
         stagedLooseTape: deck.px7MagazineStage?.fromLoose ? deck.px7MagazineStage.object : null
-        visible: (available || hasProjection) && deck.recorderControlsReady && bayFitScale > 0
+        visible: (available || hasProjection) && deck.recorderControlsReady
+            && (bayFitScale > 0 || !!deck.px7CassetteAtMouth)
         onStageRequested: object => {
             if (deck.stagePx7MagazineCassette(object,false)) return;
             awaitingFeed=false;
@@ -9899,6 +9959,7 @@ PanelWindow {
 
         MediaDeckAnodizedTitle {
             id: moduleNameEtch
+            outerStrength: 0
             anchors {
                 left: parent.left
                 top: parent.top
@@ -9926,8 +9987,8 @@ PanelWindow {
                 width: modelData ? 14 : 5
                 height: width
                 readonly property real centerX: modelData
-                    ? Math.max(moduleFace.width * 0.338,
-                        Math.min(moduleFace.width * 0.5 - 11, moduleNameEtch.x + moduleNameEtch.pixelSize * 2.65))
+                    ? Math.min(moduleFace.width * 0.5 - 11,
+                        Math.max(moduleFace.width * 0.338, moduleNameEtch.x + moduleNameEtch.pixelSize * 2.65) + 3)
                     : moduleFace.width * 0.5
                 x: Math.round(centerX - width / 2)
                 readonly property real centerY: modelData
@@ -14258,15 +14319,22 @@ PanelWindow {
             }
         }
 
-        GohuText {
+        ShelfEngravedText {
             visible: recorderGrille.visible
             z: recorderGrille.z
             anchors.top: recorderGrille.bottom
             anchors.topMargin: 2
             anchors.horizontalCenter: recorderGrille.horizontalCenter
+            width: Math.ceil(implicitWidth)
+            height: 10
+            alignment: Text.AlignHCenter
             text: "MIC"
-            color: "#ac9db2"
-            font.pixelSize: 8
+            ink: "#ac9db2"
+            pixelSize: 8
+            recess: deck.housingMaterial.recess
+            highlight: deck.housingMaterial.highlight
+            sharpDeepCut: true
+            outerStrength: 0
         }
 
         MouseArea {
@@ -14777,6 +14845,7 @@ PanelWindow {
                 }
                 MediaDeckAnodizedTitle {
                     id: opticalEngraving
+                    outerStrength: 0
                     objectName: "mediaDeckOpticalEngraving"
                     x: 13; y: 7
                     width: Math.max(0, Math.min(parent.width-x-8, Math.ceil(implicitWidth)+16))
@@ -14789,22 +14858,11 @@ PanelWindow {
                     pixelSize: Math.max(10, Math.min(24,
                         Math.floor((deck.sideMixerWidth-deck.mixerScreenWidth-26)/2.6)))
                 }
-                MediaDeckAnodizedTitle {
-                    id: opticalRoleEngraving
-                    x: opticalEngraving.x; y: opticalEngraving.y + opticalEngraving.height - 2
-                    width: Math.max(0, Math.min(parent.width-x-8, Math.ceil(implicitWidth)+10))
-                    text: "OPTICAL"
-                    ink: opticalEngraving.ink
-                    lit: opticalEngraving.lit
-                    recess: opticalEngraving.recess
-                    highlight: opticalEngraving.highlight
-                    pixelSize: 14
-                }
                 MediaDeckOpticalNumpad {
                     id: opticalFaceNumpad
                     mounted: true
                     readonly property var lane: Px9Numeric.mountedLane(opticalHousing.width,
-                        opticalHousing.height-34-(opticalUsbReceiptRow.visible ? opticalUsbReceiptRow.height+2 : 0),opticalSpindle.pickupLowerEdge,
+                        opticalHousing.height-34-(opticalUsbReceiptRow.visible ? opticalUsbReceiptRow.height+2+opticalFaceKeys.transportLift : 0),opticalSpindle.pickupLowerEdge,
                         opticalSpindle.x+opticalSpindle.spindleCenter.x,
                         opticalSpindle.y+opticalSpindle.spindleCenter.y,
                         opticalSpindle.fullDiameter,opticalSpindle.fullDiameter*1.27)
@@ -14812,6 +14870,8 @@ PanelWindow {
                     enabled: visible
                     x: lane.x ?? 0; y: lane.y ?? 0
                     width: lane.width ?? 0; height: lane.height ?? 0
+                    gridBaseHeight: lane.gridHeight ?? height
+                    enterDrop: lane.enterDrop ?? 0
                     onVisibleChanged: if (!visible) { digits=""; feedback=""; }
                 }
                 MediaDeckOpticalSpindle {
@@ -14962,11 +15022,16 @@ PanelWindow {
                     readonly property real keySize: Math.max(1, Math.min(30,
                         Math.floor((width-3*keyGap)/4)))
                     height: keySize
+                    readonly property real mediaBottom: opticalSpindle.y+opticalSpindle.spindleCenter.y
+                        + opticalSpindle.fullDiameter*(opticalSpindle.fitsVoicePostcard(opticalSpindle.fullDiameter*1.27) ? .635 : .5)
+                    readonly property real receiptHeight: opticalUsbReceiptRow.visible ? opticalUsbReceiptRow.height+2 : 0
+                    readonly property real transportLift: Px9Numeric.transportLift(opticalHousing.height,keySize,mediaBottom,receiptHeight)
                     readonly property var capMaterial: Object.assign(Colors.forestPlastic("post-apollo-black"), {deepIconCut:true})
                     Row {
                         id: opticalTransportBank
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
+                        anchors.bottomMargin: opticalFaceKeys.transportLift
                         spacing: opticalFaceKeys.keyGap
                         Repeater {
                             model: ["rewind5","forward5","stop","toggle"]
@@ -15025,9 +15090,29 @@ PanelWindow {
                             }
                         }
                     }
+                    // Unassigned mechanical switch: a face object, not a signal or transport command.
+                    Item {
+                        id: opticalUnassignedSwitch
+                        objectName: "mediaDeckOpticalUnassignedSwitch"
+                        width: 16; height: Math.min(18,opticalFaceKeys.keySize)
+                        x: opticalTransportBank.x-width-5; y: opticalTransportBank.y+(opticalTransportBank.height-height)/2
+                        visible: opticalHousing.opticalControlsReady && x>=0
+                            && (!opticalFaceNumpad.visible || opticalFaceKeys.x+x >= opticalFaceNumpad.x+opticalFaceNumpad.width+2)
+                        enabled: false
+                        Accessible.role: Accessible.Graphic
+                        Accessible.name: "PX-9 orange switch, unassigned"
+                        Rectangle {
+                            anchors.fill: parent; radius: 2; color: "#211923"; border.color: "#514458"
+                            Rectangle {
+                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 3 }
+                                height: parent.height*.46; radius: 1
+                                color: Qt.darker(Colors.orange,1.5); border.color: Qt.darker(Colors.orange,2)
+                            }
+                        }
+                    }
                     GohuText {
                         anchors.left: parent.left
-                        width: Math.max(0,opticalTransportBank.x-4)
+                        width: Math.max(0,(opticalUnassignedSwitch.visible ? opticalUnassignedSwitch.x : opticalTransportBank.x)-4)
                         height: parent.height
                         text: opticalUsbInbox.notice
                         textFormat: Text.PlainText
@@ -15038,12 +15123,70 @@ PanelWindow {
                         visible: !opticalUsbInbox.receipt && width > 8
                     }
                 }
+                // Additional cue caps and the exact shared PX-2 dial artwork.
+                // Keep these unassigned, and only expose them when the chassis has
+                // real space between the protected spindle envelope and transport.
+                Row {
+                    id: opticalCueBank
+                    objectName: "mediaDeckOpticalCueBank"
+                    readonly property var layout: Px9Numeric.cueLane(opticalHousing.width,
+                        opticalFaceNumpad.visible ? opticalFaceNumpad.x+opticalFaceNumpad.width : 4,
+                        opticalFaceKeys.y-opticalFaceKeys.transportLift,opticalFaceKeys.mediaBottom,
+                        opticalFaceKeys.receiptHeight,opticalFaceNumpad.visible ? opticalFaceNumpad.physicalDigitSize : 0)
+                    x: layout.x; y: layout.y; spacing: layout.gap
+                    visible: opticalHousing.opticalControlsReady && layout.fits
+                    enabled: false
+                    Repeater {
+                        model: ["1","2","3"]
+                        ActionButton {
+                            id: opticalCueKey
+                            required property string modelData
+                            objectName: "mediaDeckOpticalCueKey"+modelData
+                            width: Math.max(0,opticalCueBank.layout.size); height: width
+                            label: modelData; showLabel: false
+                            available: false; interactive: false
+                            plasticMaterial: opticalFaceKeys.capMaterial
+                            raisedUnavailableMoldedCap: true
+                            moldedStateRimOnly: true
+                            idleFillColor: opticalFaceKeys.capMaterial.base
+                            idleBorderColor: opticalFaceKeys.capMaterial.edge
+                            idleForegroundColor: Colors.cyan
+                            Accessible.name: "PX-9 cue " + modelData + ", unassigned"
+                            GohuText {
+                                // A readable cold engraved number is not a lit/available action.
+                                anchors.centerIn: parent
+                                anchors.verticalCenterOffset: -2
+                                objectName: "mediaDeckOpticalCueNumber"
+                                text: opticalCueKey.modelData
+                                font.pixelSize: Math.max(8,Math.floor(opticalCueKey.width*.48))
+                                color: Qt.alpha(Colors.cyan,.65)
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: [Colors.cyan,Colors.omnitrix]
+                        Item {
+                            required property int index
+                            required property color modelData
+                            objectName: "mediaDeckOpticalCueDial"+index
+                            width: Math.max(0,opticalCueBank.layout.size); height: width
+                            Accessible.role: Accessible.Graphic
+                            Accessible.name: "PX-9 dial " + (index+1) + ", unassigned"
+                            MediaDeckKeyboardDial {
+                                anchors.centerIn: parent
+                                width: 58; height: 58
+                                scale: parent.width/58
+                                modeInk: parent.modelData
+                            }
+                        }
+                    }
+                }
                 // A received file exposes its own operations above the
                 // permanent transport row, never replacing any of its keys.
                 Row {
                     id: opticalUsbReceiptRow
                     visible: !!opticalUsbInbox.receipt
-                    anchors { left: parent.left; right: parent.right; bottom: opticalFaceKeys.top; margins: 8; bottomMargin: 2 }
+                    anchors { left: parent.left; right: parent.right; bottom: opticalFaceKeys.top; margins: 8; bottomMargin: 2+opticalFaceKeys.transportLift }
                     height: visible ? 20 : 0
                     spacing: 4
                     GohuText {
@@ -15844,21 +15987,8 @@ PanelWindow {
         }
 
         GohuText {
-            id: contextTrayTitle
-            objectName: "mediaDeckContextTrayGrip"
             parent: contextTrayChassis
-            x: 8; y: 4
-            width: Math.max(0, Math.min(120, parent.width - x - 8)); height: 19
-            text: "PX//3  CONTROL TRAY"
-            color: Colors.cyan
-            font.pixelSize: 11
-            fontSizeMode: Text.HorizontalFit
-            minimumPixelSize: 9
-            elide: Text.ElideRight
-        }
-        GohuText {
-            parent: contextTrayChassis
-            x: Math.max(contextTrayTitle.x + contextTrayTitle.width + 5, parent.width - width - 11)
+            x: Math.max(8, parent.width - width - 11)
             y: 4
             width: 59
             height: 19
@@ -16213,10 +16343,30 @@ PanelWindow {
             height: Math.max(0, Math.min(displaySection.height, contextTrayChassis.height - y - (5 + 113 + contextTrayNav.addedSizeTrackDepth) - contextSourceKey.reservedDepth))
             housingPalette: deck.housingMaterial
             inset: 14
+            bottomLedgeExtra: 5
+            bottomInset: inset + bottomLedgeExtra
             fillColor: Colors.dark
             fillOpacity: 1
             borderColor: Colors.cyan
             borderOpacity: .68
+            MediaDeckAnodizedTitle {
+                id: contextTrayTitle
+                outerStrength: 0
+                objectName: "mediaDeckContextTrayGrip"
+                parent: contextTrayGlass.surfaceItem
+                x: (contextTrayGlass.width - width) / 2
+                width: Math.min(60, contextTrayGlass.width - 2 * contextTrayGlass.inner)
+                height: contextTrayGlass.bottomInner
+                y: contextTrayGlass.height - height
+                z: .8
+                text: "PX-3"
+                alignment: Text.AlignHCenter
+                ink: contextTrayChassis.rimInk
+                lit: contextTrayChassis.rimHovered || contextTrayChassis.rimPressed
+                recess: deck.housingMaterial.recess
+                highlight: deck.housingMaterial.highlight
+                pixelSize: 10
+            }
             Item {
                 id: contextMenuMount
                 anchors.fill: parent
@@ -16244,7 +16394,7 @@ PanelWindow {
                 anchors.fill: parent
                 clip: true
                 anchors.topMargin: 22
-                anchors.bottomMargin: 20
+                anchors.bottomMargin: 20 - contextTrayGlass.bottomLedgeExtra
                 MediaDeckTrayCompositeStill {
                     id: trayCameraStill
                     anchors.fill: parent
@@ -17034,6 +17184,7 @@ PanelWindow {
         managedHeadingColor: Colors.cyan
         managedHeaderTitle: ShelfEngravedText {
             id: engravedDeckTitle
+            outerStrength: 0
             objectName: "mediaDeckEngravedTitle"
             sharpDeepCut: true
             text: deckFrame.widgetHeading
@@ -18571,15 +18722,26 @@ PanelWindow {
                         sharpDeepCut: true
                         outerStrength: 0
                     }
-                    GohuText {
+                    ShelfEngravedText {
                         id: streamFooter
                         objectName: "mediaDeckStreamFooter"
                         anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
                         visible: deck.transportMode !== "mpd"
-                        font.pixelSize: 10
-                        color: Colors.orange
+                        pixelSize: 10
+                        ink: Colors.orange
                         text: "CHOSEN STREAM VOLUME / NOT PER TAB"
-                        elide: Text.ElideRight
+                        implicitHeight: streamFooterMetric.implicitHeight
+                        height: implicitHeight
+                        recess: deck.housingMaterial.recess
+                        highlight: deck.housingMaterial.highlight
+                        sharpDeepCut: true
+                        outerStrength: 0
+                        GohuText {
+                            id: streamFooterMetric
+                            visible: false
+                            text: streamFooter.text
+                            font.pixelSize: streamFooter.pixelSize
+                        }
                     }
                 }
             }

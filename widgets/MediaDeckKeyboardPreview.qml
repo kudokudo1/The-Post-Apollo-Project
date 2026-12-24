@@ -80,6 +80,9 @@ Item {
             objectName: "mediaDeckKeyboardTileGrid"
             x: face.place(face.gridLeft,width); y: face.gridTop
             width: face.cellWidth*17; height: face.cellHeight*6
+            readonly property bool reflected: bed.mirroredLayout
+            function grooveX(column) { return reflected ? width - column * face.cellWidth : column * face.cellWidth; }
+            onReflectedChanged: requestPaint()
             readonly property color tilePigment: bed.shell.base
             readonly property color seamPigment: bed.shell.recess
             readonly property color bevelPigment: Qt.alpha(bed.shell.highlight, .30)
@@ -108,8 +111,8 @@ Item {
                 function strokeGrooves(offset, ink, thickness) {
                     ctx.beginPath();
                     for (const r of rules) {
-                        ctx.moveTo(r[0]*w + offset, r[1]*h + offset);
-                        ctx.lineTo(r[2]*w + offset, r[3]*h + offset);
+                        ctx.moveTo(grooveX(r[0]) + offset, r[1]*h + offset);
+                        ctx.lineTo(grooveX(r[2]) + offset, r[3]*h + offset);
                     }
                     ctx.strokeStyle=ink;
                     ctx.lineWidth=thickness;
@@ -146,8 +149,8 @@ Item {
                 objectName: "mediaDeckKeyboardSpeakerPerforations"
                 anchors.fill: parent; anchors.margins: 10
                 readonly property real pitch: 5.35
-                readonly property real hole: 1.6
-                readonly property real fieldRadius: Math.max(0, Math.min(width,height)/2-hole-.75)
+                readonly property real hole: 2.0
+                readonly property real fieldRadius: Math.max(0, Math.min(width,height)/2-hole-.95)
                 readonly property int columns: Math.floor(width/pitch)
                 readonly property int rows: Math.floor(height/pitch)
                 function holeAt(row,col) {
@@ -168,11 +171,16 @@ Item {
                             if (!holeAt(row,col)) continue;
                             const x=startX+col*pitch, y=startY+row*pitch;
                             ctx.beginPath();
-                            ctx.arc(x,y+.48,hole+.22,0,Math.PI*2);
-                            ctx.fillStyle="#58485f"; ctx.fill();
+                            ctx.arc(x,y+.38,hole+.32,0,Math.PI*2);
+                            ctx.fillStyle="#77657f"; ctx.fill();
                             ctx.beginPath();
                             ctx.arc(x,y,hole,0,Math.PI*2);
-                            ctx.fillStyle="#100713"; ctx.fill();
+                            ctx.fillStyle="#211429"; ctx.fill();
+                            // The bottom lip catches light; the dark, open
+                            // cavity below it keeps each perforation distinct.
+                            ctx.beginPath();
+                            ctx.arc(x,y+.12,hole-.30,0,Math.PI*2);
+                            ctx.fillStyle="#0a050d"; ctx.fill();
                         }
                     }
                 }
@@ -388,67 +396,7 @@ Item {
                 [width-3,height],[3,height],[0,height-3],[0,3]]] : []
     }
 
-    component Dial: Item {
-        id: dial
-        required property color modeInk
-        // Same stepped stack as the PX-6 selector at rest. The PX-1's
-        // colored lid is continuous: no engraved rotary index or split.
-        readonly property real rimDiameter: 58
-        readonly property real centerDiameter: rimDiameter * 30/56
-        Rectangle {
-            anchors.centerIn: parent
-            width: dial.rimDiameter; height: width; radius: width/2
-            color: "#110918"; border.color: "#554d62"
-        }
-        Rectangle {
-            objectName: "mediaDeckKeyboardDialFixedCollar"
-            anchors.centerIn: parent
-            width: dial.rimDiameter-4; height: width; radius: width/2
-            border.color: "#938a9e"
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#635b70" }
-                GradientStop { position: .52; color: "#5e566a" }
-                GradientStop { position: 1; color: "#554d62" }
-            }
-        }
-        Rectangle {
-            objectName: "mediaDeckKeyboardDialPedestal"
-            anchors.centerIn: parent
-            width: dial.centerDiameter+2.5; height: width; radius: width/2
-            border.width: .65; border.color: "#5f4b63"
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#89758b" }
-                GradientStop { position: .37; color: "#453449" }
-                GradientStop { position: 1; color: "#201623" }
-            }
-        }
-        Item {
-            anchors.centerIn: parent
-            width: dial.centerDiameter; height: width
-            Rectangle {
-                objectName: "mediaDeckKeyboardDialCapWall"
-                x: (parent.width-width)/2; y: 1.25
-                width: parent.width-1.6; height: width; radius: width/2
-                border.width: .65; border.color: "#392b3d"
-                gradient: Gradient {
-                    GradientStop { position: 0; color: "#65556a" }
-                    GradientStop { position: .68; color: "#53435a" }
-                    GradientStop { position: 1; color: "#28202f" }
-                }
-            }
-            Rectangle {
-                objectName: "mediaDeckKeyboardDialProudCap"
-                x: (parent.width-width)/2; y: (parent.height-height)/2-1.8
-                width: parent.width-1.6; height: width; radius: width/2
-                color: Qt.tint("#9c8da5",Qt.alpha(dial.modeInk,.57))
-                border.width: .55; border.color: Qt.tint("#9d879f",Qt.alpha(dial.modeInk,.26))
-                KeyMoldGrain {
-                    anchors.fill: parent; anchors.margins: .5; circularClip: true
-                    strength: .10; mottleStrength: .02
-                }
-            }
-        }
-    }
+    component Dial: MediaDeckKeyboardDial {}
 
     // The apron begins in the same plastic as the tile. Its face rolls
     // up into the cap, with the dark cut confined to the actual contact.
@@ -466,12 +414,49 @@ Item {
         }
     }
 
+    // One local contact cast for the raised caps on both instruments.
+    // Its shape never changes the hit area, and a pressed cap closes the gap.
+    component CapContactCast: Item {
+        id: cast
+        required property Item targetCap
+        required property bool depressed
+        readonly property real offsetX: depressed ? .25 : 1.25
+        readonly property real offsetY: depressed ? .35 : 2.0
+        visible: !!targetCap && targetCap.visible
+        x: targetCap.x + offsetX
+        y: targetCap.y + offsetY
+        width: targetCap.width
+        height: targetCap.height
+        // Two restrained feather steps and one crisp contact edge, each in
+        // the cap local frame. No global shadow or surrounding dark plate.
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -1.5
+            radius: cast.targetCap.radius + 1.5
+            color: Qt.alpha(Colors.black, cast.depressed ? .06 : .13)
+        }
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -.65
+            radius: cast.targetCap.radius + .65
+            color: Qt.alpha(Colors.black, cast.depressed ? .10 : .22)
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: cast.targetCap.radius
+            color: Qt.alpha(Colors.black, cast.depressed ? .52 : .76)
+        }
+    }
+
     component AuxiliaryCap: Item {
         id: aux
         required property int slotIndex
         property bool round: false
         readonly property var cap: bed.capAt(slotIndex)
         readonly property bool compactFace: bed.sequencerLayout
+        readonly property bool circularPaint: compactFace || round
+        readonly property real paintedDiameter: Math.min(width,height)
+        readonly property real pocketInset: circularPaint ? 4 : 3
         readonly property bool returning: bed.capInHand?.index === slotIndex
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
@@ -487,15 +472,20 @@ Item {
             event.accepted=true;
         }
         MoldedShoulder {
-            anchors.fill: parent
-            radius: aux.round ? width / 2 : 8
+            objectName: "mediaDeckUtilityShoulder_" + aux.slotIndex
+            width: aux.compactFace ? aux.paintedDiameter : aux.width
+            height: aux.compactFace ? aux.paintedDiameter : aux.height
+            anchors.centerIn: parent
+            radius: aux.circularPaint ? width / 2 : 8
             softRise: true
         }
         Rectangle {
             id: capPocket
-            anchors.fill: parent
-            anchors.margins: aux.round ? 4.0 : 3.0
-            radius: aux.compactFace ? 4 : Math.min(width,height) / 2
+            objectName: "mediaDeckUtilitySocket_" + aux.slotIndex
+            width: (aux.compactFace ? aux.paintedDiameter : aux.width) - 2 * aux.pocketInset
+            height: (aux.compactFace ? aux.paintedDiameter : aux.height) - 2 * aux.pocketInset
+            anchors.centerIn: parent
+            radius: Math.min(width,height) / 2
             border.color: aux.returning ? bed.cyan : "transparent"
             // A narrow pocket, not an outer drop shadow. Leave a slightly
             // wider strip below the cap so the near-flush top has height.
@@ -505,30 +495,38 @@ Item {
                 GradientStop { position: 1; color: Qt.darker(bed.shell.recess,1.38) }
             }
         }
+        CapContactCast {
+            objectName: "mediaDeckUtilityContactCast_" + aux.slotIndex
+            targetCap: capTop
+            depressed: capMouse.pressed
+        }
         Rectangle {
             id: capTop
-            anchors.fill: capPocket
-            anchors.leftMargin: .85; anchors.rightMargin: .85
-            anchors.topMargin: .65; anchors.bottomMargin: 1.75
+            objectName: "mediaDeckUtilityCapFace_" + aux.slotIndex
+            readonly property real faceDiameter: Math.min(capPocket.width - 1.7, capPocket.height - 2.4)
+            width: aux.compactFace ? faceDiameter : capPocket.width - 1.7
+            height: aux.compactFace ? faceDiameter : capPocket.height - 2.4
+            x: capPocket.x + (capPocket.width - width) / 2
+            y: capPocket.y + .65 + (capMouse.pressed ? .65 : 0)
             visible: !!aux.cap
-            radius: aux.compactFace ? 3 : Math.min(width,height) / 2
+            radius: Math.min(width,height) / 2
             border.color: capMouse.pressed || aux.activeFocus ? bed.cyan
                 : aux.compactFace ? "#69646f" : Qt.tint(bed.shell.edge,Qt.alpha(bed.shell.recess,.30))
             gradient: Gradient {
                 GradientStop { position: 0; color: aux.compactFace
-                    ? (aux.cap?.family === "mode" ? "#595561" : "#46444d")
-                    : Qt.tint(bed.shell.base, Qt.alpha(bed.shell.highlight, .31)) }
+                    ? (aux.cap?.family === "mode" ? "#625e6a" : "#504d57")
+                    : Qt.tint(bed.shell.base, Qt.alpha(bed.shell.highlight, .39)) }
                 GradientStop { position: 1; color: aux.compactFace ? "#24222a" : Qt.darker(bed.shell.base, 1.17) }
             }
             KeyMoldGrain {
                 anchors.fill: parent; anchors.margins: 2
-                circularClip: aux.round
+                circularClip: aux.circularPaint
             }
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
                 // Light catches the cap edge before it reaches the pocket.
                 y: 1.25; width: capTop.width * .50; height: 1.25; radius: height/2
-                color: Qt.alpha(bed.shell.highlight, .58)
+                color: Qt.alpha(bed.shell.highlight, capMouse.pressed ? .36 : .68)
             }
             GohuText {
                 anchors.fill: parent
@@ -559,9 +557,11 @@ Item {
         required property bool accidental
         property bool stamped: false
         readonly property bool held: pressed
+        readonly property bool compactPad: bed.sequencerLayout && !accidental
+        readonly property real padDiameter: Math.min(34, width - 10, height - 10)
         readonly property real keyTravel: 4
         objectName: "mediaDeckKeyboardKey " + label
-        accessibleLabel: label + " piano key, visual preview"
+        accessibleLabel: label + (bed.sequencerLayout ? " note pad, visual preview" : " piano key, visual preview")
         onHeldChanged: {
             if (held) bed.heldNote = label;
             else if (bed.heldNote === label) bed.heldNote = "";
@@ -572,42 +572,37 @@ Item {
                 MoldedShoulder {
                     // Naturals rise from their tile. On accidentals the
                     // same plastic rises around the smaller dark insert.
-                    width: key.accidental ? 32 : parent.width - 4
-                    height: key.accidental ? width : parent.height - 4
+                    width: key.accidental ? 32 : key.compactPad ? key.padDiameter + 6 : parent.width - 4
+                    height: key.accidental || key.compactPad ? width : parent.height - 4
                     anchors.centerIn: parent
-                    radius: key.accidental ? width/2 : 14
+                    radius: key.accidental || key.compactPad ? width/2 : 14
                     softRise: true
                 }
                 Rectangle {
                     objectName: "mediaDeckKeyboardNoteCollar"
-                    width: key.accidental ? 25 : parent.width - 6
-                    height: key.accidental ? width : parent.height - 6
-                    radius: key.accidental ? width / 2 : 11
+                    width: key.accidental ? 25 : key.compactPad ? key.padDiameter + 3 : parent.width - 6
+                    height: key.accidental || key.compactPad ? width : parent.height - 6
+                    radius: key.accidental || key.compactPad ? width / 2 : 11
                     anchors.centerIn: parent
-                    visible: key.accidental
+                    visible: key.accidental || key.compactPad
                     color: Qt.darker(bed.shell.recess,1.15)
                     border.color: Qt.alpha(bed.shell.edge,.68)
                     border.width: 1
                 }
-                Rectangle {
-                    // Only the narrow contact line follows the moving
-                    // natural cap; keep the accidental's own ring and seam.
-                    x: key.accidental ? cap.x + 1 : cap.x - .6
-                    y: cap.y + (key.accidental ? (key.held ? 1 : 3) : (key.held ? .15 : 1.15))
-                    width: cap.width + (key.accidental ? 0 : 1.2)
-                    height: cap.height + (key.accidental ? 0 : .6)
-                    radius: cap.radius
-                    color: key.accidental ? Qt.alpha(Colors.black,key.held ? .8 : .58)
-                        : Qt.tint(bed.shell.base,Qt.alpha(bed.shell.recess,key.held ? .53 : .63))
+                CapContactCast {
+                    objectName: "mediaDeckNoteContactCast"
+                    targetCap: cap
+                    depressed: key.held
                 }
                 Rectangle {
                     id: cap
                     objectName: "mediaDeckKeyboardNoteCap"
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: (key.accidental ? 3 : 5) + (key.held ? key.keyTravel : 0)
-                    width: key.accidental ? 20 : parent.width - 12
-                    height: key.accidental ? width : parent.height - 15
-                    radius: key.accidental ? width / 2 : 13
+                    y: (key.accidental ? 3 : key.compactPad ? (parent.height-height)/2-1 : 5)
+                        + (key.held ? (key.compactPad ? 1.5 : key.keyTravel) : 0)
+                    width: key.accidental ? 20 : key.compactPad ? key.padDiameter : parent.width - 12
+                    height: key.accidental || key.compactPad ? width : parent.height - 15
+                    radius: key.accidental || key.compactPad ? width / 2 : 13
                     border.width: 1
                     border.color: key.held ? Colors.magenta : key.hovered ? Colors.orange
                         : key.accidental ? Qt.alpha(bed.shell.highlight,.39) : Qt.alpha(bed.shell.edge,.40)
@@ -615,14 +610,14 @@ Item {
                         ? Qt.tint(bed.shell.recess,Qt.alpha(Colors.magenta,.38))
                         : bed.shell.base
                     gradient: Gradient {
-                        GradientStop { position: 0; color: Qt.tint(cap.pigment,Qt.alpha(bed.shell.highlight,.28)) }
+                        GradientStop { position: 0; color: Qt.tint(cap.pigment,Qt.alpha(bed.shell.highlight,.35)) }
                         GradientStop { position: .35; color: cap.pigment }
                         GradientStop { position: .77; color: cap.pigment }
                         GradientStop { position: 1; color: Qt.darker(cap.pigment,1.17) }
                     }
                     KeyMoldGrain {
                         anchors.fill: parent; anchors.margins: key.accidental ? 1 : 3
-                        circularClip: key.accidental
+                        circularClip: key.accidental || key.compactPad
                     }
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -633,12 +628,11 @@ Item {
                     }
                     GohuText {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 7
-                        visible: key.stamped
+                        y: key.compactPad ? (parent.height-height)/2 : parent.height-height-7
+                        visible: key.stamped || key.compactPad
                         text: key.label
                         color: key.held ? Colors.black : Colors.white
-                        font.pixelSize: 11
+                        font.pixelSize: key.compactPad ? 9 : 11
                     }
                     Behavior on y { NumberAnimation { duration: 62; easing.type: Easing.OutCubic } }
                 }

@@ -146,10 +146,17 @@ class OpticalTakeLease:
 
     def transport(self, ticket, action):
         state = self.backend.observe()
-        if not self.ticket or self.ticket != ticket or not self._is_current(state) \
-                or action not in ("pause", "stop"):
+        if not self.ticket or self.ticket != ticket or not self._exact() \
+                or not self._is_current(state) or not self._queue_matches() \
+                or action not in ("pause", "stop", "rewind5", "forward5"):
             raise ValueError("NOT THE ACTIVE OPTICAL TAKE")
-        if state["state"] in ("play", "pause"):
+        if action in ("rewind5", "forward5"):
+            # Relative jog applies only to the exclusive, exactly seated
+            # private disc; no arbitrary offset or general-player command.
+            if state["state"] not in ("play", "pause") or len(self.backend.queue()) != 1:
+                raise ValueError("OPTICAL TAKE IS NOT SEEKABLE")
+            self.backend.transport("seek_relative", -5 if action == "rewind5" else 5)
+        elif state["state"] in ("play", "pause"):
             self.backend.transport(action)
 
     def expire_if_changed(self):

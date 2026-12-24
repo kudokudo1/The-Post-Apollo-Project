@@ -22,16 +22,29 @@ Item {
             : exact?.media?.height ?? exact?.diameter ?? 0;
     }
     readonly property real stagedWidth: feedWidth(stagedPacket)
-    readonly property real stagedHeight: Math.max(0,Math.floor(feedHeight(stagedPacket)*.78))
+    // Tape grips retain half the actual shell below the throat.
+    // Other media keep their original, format-specific staged travel.
+    readonly property real stagedHeight: Math.max(0,Math.floor(feedHeight(stagedPacket)
+        *(stagedPacket?.kind === "tape" ? .50 : .78)))
     component TurnedTapeFace: Item {
         required property var exact
         width: bay.feedWidth(exact)
         height: bay.feedHeight(exact)
-        MediaCassettePhysicalFace {
-            physicalCassette: parent.exact?.kind === "tape" ? parent.exact.media : null
-            visible: !!physicalCassette
-            x: (parent.width-width)/2; y: (parent.height-height)/2
+        Item {
+            id: physicalEnvelope
+            objectName: "cartridgeExactTurnedEnvelope"
+            readonly property var receipt: parent.exact?.kind === "tape" ? parent.exact.media : null
+            width: receipt?.width ?? 0
+            height: receipt?.height ?? 0
+            anchors.centerIn: parent
             rotation: bay.feedTurns(parent.exact)*90
+            // Preserve the shared face's canonical blank-art offset. The
+            // physical rectangle, not the SVG margins, owns the rotation.
+            MediaCassettePhysicalFace {
+                objectName: "cartridgeExactTurnedFace"
+                physicalCassette: physicalEnvelope.receipt
+                visible: !!physicalCassette
+            }
         }
     }
     signal insertRequested(var exact)
@@ -137,6 +150,7 @@ Item {
         }
     }
     Item {
+        objectName: "cartridgeStagedAperture"
         x:(bay.width-width)/2; y:bay.height
         width:bay.stagedWidth; height:bay.stagedHeight
         visible:!!bay.stagedPacket && !bay.outwardUp

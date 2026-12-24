@@ -39,5 +39,31 @@ function mountedLane(caseWidth, bottom, top, spindleX, spindleY, diameter, large
         (first-x-2)*12/11+x+5,caseWidth-6);
     const originalWidth=Math.min(88,Math.floor(fullRight-x));
     const width=originalWidth+1.5;
-    return {x,y,width,height,fits:originalWidth>=41};
+    const gridWidth=(width-12)/3;
+    const enterRatio=1.2+.4*Math.max(0,Math.min(1,(height-62)/64));
+    const keySize=Math.min(gridWidth,(height-16)/(4+enterRatio));
+    const rowBottom=4+(4+enterRatio)*keySize+8;
+    // Preserve the keypad's original geometry; spend only spare lower space
+    // on moving Enter by the width of two digit caps.
+    const available=Math.floor(bottom-y);
+    const enterDrop=Math.max(0,Math.min(2*keySize,available-rowBottom-4));
+    return {x,y,width,height:Math.min(available,Math.max(height,Math.ceil(rowBottom+enterDrop+4))),
+        gridHeight:height,enterDrop,fits:originalWidth>=41};
+}
+
+// Keep the physical disc ruler and all connectors untouched. At short sizes
+// the existing row wins over the requested extra air.
+function transportLift(caseHeight,keySize,mediaBottom,receiptHeight) {
+    return Math.max(0,Math.min(keySize,caseHeight-4-keySize-mediaBottom-2-receiptHeight));
+}
+
+// Cue controls are independent passive hardware; they fit between the
+// reserved media envelope and the transport/USB receipt, alongside Enter.
+function cueLane(caseWidth, keypadRight, transportTop, mediaBottom, receiptHeight, digitSize) {
+    const x=Math.max(8,keypadRight+4), gap=4;
+    const y=Math.ceil(mediaBottom+4);
+    const width=Math.max(0,caseWidth-8-x);
+    const room=Math.floor(transportTop-receiptHeight-y-4);
+    const size=Math.floor(Math.min(34,(width-4*gap)/5,room));
+    return {x,y,width,size,gap,fits:size>=Math.max(22,digitSize+2)};
 }

@@ -90,7 +90,7 @@ class OwnedLocalController(MediaController):
     def exchange_optical_take(self, args):
         lease = self.optical_take
         action = args.get("action")
-        if not lease or action not in ("seat", "seat-shelf-mp3", "status", "play", "pause", "stop", "eject"):
+        if not lease or action not in ("seat", "seat-shelf-mp3", "status", "play", "pause", "stop", "rewind5", "forward5", "eject"):
             raise MediaBackendError("OPTICAL_TAKE_UNAVAILABLE", "Prepare a fresh Optical Line Out for PX-7 discs")
         expected = ({"action", "uri", "identity"} if action == "seat" else
                     {"action", "path", "folder", "identity"} if action == "seat-shelf-mp3" else {"action", "ticket"})
@@ -111,7 +111,7 @@ class OwnedLocalController(MediaController):
                     raise ValueError("OPTICAL TAKE SEAT IS NO LONGER CURRENT")
                 if action == "play":
                     lease.play(lease.ticket)
-                elif action in ("pause", "stop"):
+                elif action in ("pause", "stop", "rewind5", "forward5"):
                     lease.transport(lease.ticket, action)
                 elif action == "eject":
                     lease.eject()

@@ -78,6 +78,36 @@ try:
     ticket=lease.seat(song.as_uri(),take_identity(song.stat()))
     song.rename(root/'replaced.wav')
     assert lease.expire_if_changed() and backend.queue()==[]
+    # The PX-9 physical jog verbs travel through the exact private-disc
+    # exchange. This white-noise-free silent take gives room for both jogs.
+    jog=takes/'Hi-Fi Take 2026-12-21 010203 aabbccdd.wav'
+    with wave.open(str(jog),'wb') as out:
+        out.setparams((2,2,48000,0,'NONE','not compressed'))
+        out.writeframes(bytes(16*48000*4))
+    os.chmod(jog,0o600)
+    ready=owner.exchange_optical_take({"action":"seat","uri":jog.as_uri(),"identity":take_identity(jog.stat())})
+    jog_ticket=ready["ticket"]
+    def command(action, exact=jog_ticket):
+        return owner.exchange_optical_take({"action":action,"ticket":exact})
+    def refused(action, exact=jog_ticket):
+        try: command(action,exact)
+        except MediaBackendError: pass
+        else: raise AssertionError("wrong transport admitted: " + action)
+    refused("forward5") # seated but stopped is not seekable
+    command("play"); command("pause")
+    assert backend.observe()["state"]=="pause"
+    before=float(backend.observe()["elapsed"])
+    refused("forward5",["wrong"])
+    assert abs(float(backend.observe()["elapsed"])-before)<.2
+    command("forward5")
+    after=float(backend.observe()["elapsed"])
+    assert abs(after-before-5)<.3,(before,after)
+    command("rewind5")
+    assert abs(float(backend.observe()["elapsed"])-before)<.3
+    assert backend.observe()["state"]=="pause" and lease._is_current(backend.observe())
+    command("stop"); refused("rewind5"); command("eject")
+    assert backend.queue()==[] and jog.exists()
+    print("PX9_PRIVATE_JOG_PASS",before,after,"paused exact disc, wrong and stopped receipts refused")
     # A parked indexed disc carries its real stopped cue. Reinsert is
     # read-only even when an unrelated bystander row is also present.
     library=OwnedLocalController(backend=backend,dedicated_gain=object(),music=catalog)

@@ -11,6 +11,9 @@ Item {
     property string digits: ""
     property string feedback: ""
     property bool mounted: false
+    property real enterDrop: 0
+    property real gridBaseHeight: height
+    readonly property real physicalDigitSize: Math.min(grid.capWidth,grid.capHeight)
     property bool cueAvailable: false
     signal cueRequested(int index)
     onFeedbackChanged: if (mounted && feedback) feedbackIdle.restart()
@@ -104,9 +107,9 @@ Item {
         y: pad.mounted ? 4 : display.y+display.height+2
         columns: 3; spacing: pad.mounted ? 2 : 3
         readonly property real capWidth: (pad.width-2*x-2*spacing)/3
-        readonly property real enterRatio: 1.20 + .40 * Math.max(0,Math.min(1,(pad.height-62)/64))
+        readonly property real enterRatio: 1.20 + .40 * Math.max(0,Math.min(1,(pad.gridBaseHeight-62)/64))
         readonly property real capHeight: pad.mounted
-            ? Math.min(capWidth, (pad.height-16)/(4+enterRatio)) : (pad.height-65)/4
+            ? Math.min(capWidth, (pad.gridBaseHeight-16)/(4+enterRatio)) : (pad.height-65)/4
         Repeater {
             model: Entry.keys
             delegate: Item {
@@ -130,7 +133,7 @@ Item {
     }
     Item {
         id: enterRow
-        x: grid.x; y: grid.y+grid.height+(pad.mounted ? 2 : 4)
+        x: grid.x; y: grid.y+grid.height+(pad.mounted ? 2 + pad.enterDrop : 4)
         width: pad.width-2*x
         height: pad.mounted ? grid.capHeight * grid.enterRatio : 20
         Cap {

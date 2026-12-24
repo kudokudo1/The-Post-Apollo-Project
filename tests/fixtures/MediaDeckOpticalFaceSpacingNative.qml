@@ -1,0 +1,78 @@
+import QtQuick
+import Quickshell
+import "widgets"
+ShellRoot {
+    id: witness
+    property int phase: 0
+    property int ticks: 0
+    property bool saving: false
+    MediaDeckW {
+        id: deck
+        menuOpen: true
+        selectedOutput: Quickshell.screens[0]
+        panelLeftMargin: 255
+        panelWidth: Number(Quickshell.env("PA_OPTICAL_WIDTH"))
+        splitHifiPlayers: false
+        anchors.top: true
+        anchors.left: true
+        sideMixerOpen: true
+        opticalOpen: true
+        opticalDiscKind: "cd"
+    }
+    function fail(m) { console.error("OPTICAL_FACE_SPACING_FAIL", m); Qt.exit(1); }
+    function find(parent,name) {
+        if(!parent) return null;
+        if(parent.objectName===name) return parent;
+        for(const item of parent.children ?? []) { const hit=find(item,name); if(hit) return hit; }
+        return null;
+    }
+    function rect(item,face) {
+        const p=item.mapToItem(face,0,0), q=item.mapToItem(face,item.width,item.height);
+        return Qt.rect(p.x,p.y,q.x-p.x,q.y-p.y);
+    }
+    function overlaps(a,b) {return a.x<b.x+b.width && a.x+a.width>b.x && a.y<b.y+b.height && a.y+a.height>b.y;}
+    function within(a,face) {return a.x>=-.1 && a.y>=-.1 && a.x+a.width<=face.width+.1 && a.y+a.height<=face.height+.1;}
+    Timer {
+        running:true; repeat:true; interval:145
+        onTriggered: {
+            if(witness.saving) return;
+            if(++witness.ticks>80) return witness.fail("timed out");
+            const face=witness.find(deck.contentItem,"mediaDeckOpticalSidecarHousing");
+            const spin=deck.opticalSpindleSeat;
+            if(!face?.opticalControlsReady || !spin || !deck.opticalOpen) return;
+            const pad=witness.find(face,"mediaDeckOpticalNumpad"), enter=witness.find(face,"mediaDeckOpticalNumpadEnter");
+            const t=witness.find(face,"mediaDeckOpticalNumpadKeyT"), cue=witness.find(face,"mediaDeckOpticalCueBank");
+            const sw=witness.find(face,"mediaDeckOpticalUnassignedSwitch");
+            const keys=["rewind5","forward5","stop","toggle"].map(key=>witness.find(face,"mediaDeckOpticalFaceKey_"+key));
+            if(!pad||!enter||!t||!cue||!sw||keys.some(key=>!key)) return;
+            const transport=keys.map(key=>witness.rect(key,face));
+            if(!transport.every(a=>witness.within(a,face))) return witness.fail("transport left face");
+            const bottomGap=face.height-transport[0].y-transport[0].height;
+            if(bottomGap<3.9||bottomGap>keys[0].width+4.1) return witness.fail("wrong transport lift");
+            const mediaBottom=spin.y+spin.spindleCenter.y+spin.fullDiameter*(spin.fitsVoicePostcard(spin.fullDiameter*1.27)?.635:.5);
+            if(bottomGap>4.1 && transport[0].y<mediaBottom+1.9) return witness.fail("lift crosses media envelope");
+            if(pad.visible) {
+                const e=witness.rect(enter,face), key=witness.rect(t,face);
+                if(!witness.within(e,face)||Math.abs(e.x-key.x)>.1||Math.abs(e.y-key.y-key.height-2-pad.enterDrop)>.75
+                        ||transport.some(a=>witness.overlaps(a,e))) return witness.fail("Enter clearance/alignment " + JSON.stringify([e,key,pad.enterDrop,face.width,face.height,transport]));
+            }
+            if(cue.visible) {
+                const extra=["mediaDeckOpticalCueKey1","mediaDeckOpticalCueKey2","mediaDeckOpticalCueKey3","mediaDeckOpticalCueDial0","mediaDeckOpticalCueDial1"].map(name=>witness.find(cue,name));
+                if(extra.some(item=>!item||item.enabled)||!extra.every(item=>witness.within(witness.rect(item,face),face))
+                    ||extra.some(item=>transport.some(a=>witness.overlaps(a,witness.rect(item,face))))
+                    ||(pad.visible&&extra.some(item=>witness.overlaps(witness.rect(item,face),witness.rect(enter,face))))
+                    ||[0,1,2].some(i=>witness.find(extra[i],"mediaDeckOpticalCueNumber")?.text!==String(i+1))
+                    ||!witness.find(extra[3],"mediaDeckKeyboardDialProudCap")) return witness.fail("cue control fit or authority");
+            }
+            if(sw.visible&&(sw.enabled||!witness.within(witness.rect(sw,face),face)||witness.rect(sw,face).x+witness.rect(sw,face).width>transport[0].x))
+                return witness.fail("unassigned switch fit");
+            console.info("OPTICAL_FACE_SPACING_GEOMETRY",JSON.stringify([deck.panelWidth,face.width,face.height,spin.fullDiameter,pad.visible,pad.enterDrop,pad.physicalDigitSize,bottomGap,cue.visible,cue.layout.size,sw.visible]));
+            witness.saving=true;
+            if(!face.grabToImage(image=>{
+                if(!image.saveToFile(Quickshell.env("PA_OPTICAL_CAPTURE")+"/face-"+deck.panelWidth+".png")) return witness.fail("image save");
+                console.info("OPTICAL_FACE_SPACING_PASS",deck.panelWidth);
+                Qt.exit(0);
+            })) return witness.fail("image capture");
+        }
+    }
+}

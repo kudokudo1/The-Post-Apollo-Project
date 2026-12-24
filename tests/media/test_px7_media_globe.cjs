@@ -64,7 +64,8 @@ for(const [x,y] of [[1,0],[0,1],[.6,.8]]) {
     }
 }
 const deck=fs.readFileSync(path.join(widgets,"MediaDeckW.qml"),"utf8");
-assert.match(deck,/!deck\.px7TapeRackView && !reelTakeScreen\.item\.orbShowing/);
+assert.match(deck,/!deck\.px7TapeRackView\s*&& !reelTakeScreen\.item\.orbPreviewEnabled/);
+assert.match(deck,/objectName: "mediaDeckPx7TapeCarrierCap"[\s\S]*?visible: !takeMenu\.orbPreviewEnabled/);
 assert.match(deck,/rackItemHit\(tapeTrackList,point\)/);
 assert.match(deck,/rackItemHit\(prepareLibraryCassette,point\)/);
 assert.match(deck,/rackItemHit\(tapeSpineRow,point\)[\s\S]*?tapeSpineRow.children\).some/);

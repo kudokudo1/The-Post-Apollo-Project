@@ -11644,7 +11644,11 @@ PanelWindow {
             }
             onHubFaceOffsetChanged: requestPaint()
             readonly property color rimInk: reelHubLight.ink
-            visible: takeReel.visible && (!savedTakeHub || (!deck.px7TapeRackView && !reelTakeScreen.item.orbShowing))
+            // Orb visibility changes as the lid rises; the legacy 2D
+            // cap must not follow that transient state and cover the real
+            // shared plunger from the old feedback Canvas above the lid.
+            visible: takeReel.visible && (!savedTakeHub || (!deck.px7TapeRackView
+                && !reelTakeScreen.item.orbPreviewEnabled))
             onVisibleChanged: if (visible) requestPaint()
             onAvailableChanged: if (available) requestPaint()
             onHubDownChanged: requestPaint()
@@ -13015,6 +13019,7 @@ PanelWindow {
                     // closed globe, on both disc and cassette sides. Input
                     // remains owned by menuHub / mirrorLatch, not the painter.
                     MediaDeckPx7Cap {
+                        objectName: "mediaDeckPx7RaisedCapPaint"
                         anchors.fill: parent
                         z: 3
                         visible: takeMenu.orbPreviewEnabled && !takeMenu.orbShowing
@@ -13162,7 +13167,7 @@ PanelWindow {
                             id: reverseCap
                             objectName: "mediaDeckPx7TapeCarrierCap"
                             anchors.fill: parent
-                            visible: !takeMenu.orbShowing
+                            visible: !takeMenu.orbPreviewEnabled
                             readonly property real phase: takeMenu.lensAngle
                             readonly property real rise: reelHubFeedback.hubFaceOffset
                             readonly property bool down: takeMenu.menuHubPressed
@@ -13659,7 +13664,11 @@ PanelWindow {
                     enabled: ((!takeMenu.orbShowing || !takeMenu.orbInMotion)
                         && !takeMenu.tapeRackTurning && !takeMenu.insideGlassFacesViewer && takeMenu.glassSettled
                         && !takeMenu.closeStackPending && !takeReel.presentationBusy) || pressed
-                    width: takeMenu.width*.27
+                    // Match the actual shared projected rim, not an old
+                    // 2D cap approximation. The raised latch maps this same
+                    // hit footprint through the existing real hinge.
+                    width: takeMenu.orbPreviewEnabled && takeMenu.orbMenuCapRadius>0
+                        ? 2*takeMenu.orbMenuCapRadius : takeMenu.width*.27
                     height: width
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: takeMenu.orbPreviewEnabled ? 0 : takeMenu.surfaceProjection.x

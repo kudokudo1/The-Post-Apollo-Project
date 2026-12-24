@@ -328,6 +328,7 @@ Item {
         MediaDeckPx7Cap {
             // One centered cap above the carrier, with only in-plane twist.
             id: fixedCap
+            objectName: "mediaDeckPx7ClosedCapPaint"
             anchors.fill: parent
             z: 3
             apertureRadius:globe.apertureRadius

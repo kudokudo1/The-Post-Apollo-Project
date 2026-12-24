@@ -149,8 +149,8 @@ Item {
                 objectName: "mediaDeckKeyboardSpeakerPerforations"
                 anchors.fill: parent; anchors.margins: 10
                 readonly property real pitch: 5.35
-                readonly property real hole: 1.6
-                readonly property real fieldRadius: Math.max(0, Math.min(width,height)/2-hole-.75)
+                readonly property real hole: 2.0
+                readonly property real fieldRadius: Math.max(0, Math.min(width,height)/2-hole-.95)
                 readonly property int columns: Math.floor(width/pitch)
                 readonly property int rows: Math.floor(height/pitch)
                 function holeAt(row,col) {
@@ -171,11 +171,16 @@ Item {
                             if (!holeAt(row,col)) continue;
                             const x=startX+col*pitch, y=startY+row*pitch;
                             ctx.beginPath();
-                            ctx.arc(x,y+.48,hole+.22,0,Math.PI*2);
-                            ctx.fillStyle="#58485f"; ctx.fill();
+                            ctx.arc(x,y+.38,hole+.32,0,Math.PI*2);
+                            ctx.fillStyle="#77657f"; ctx.fill();
                             ctx.beginPath();
                             ctx.arc(x,y,hole,0,Math.PI*2);
-                            ctx.fillStyle="#100713"; ctx.fill();
+                            ctx.fillStyle="#211429"; ctx.fill();
+                            // The bottom lip catches light; the dark, open
+                            // cavity below it keeps each perforation distinct.
+                            ctx.beginPath();
+                            ctx.arc(x,y+.12,hole-.30,0,Math.PI*2);
+                            ctx.fillStyle="#0a050d"; ctx.fill();
                         }
                     }
                 }

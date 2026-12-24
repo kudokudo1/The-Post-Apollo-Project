@@ -118,7 +118,7 @@ assert.doesNotMatch(serial,/Process\s*\{|publishDataPair|publishEthernetPair|dig
 const art=read("MediaDeckSerialPlugArt.qml");
 assert.match(art,/serialUsbCMetalPlug/);
 assert.doesNotMatch(art,/serialDE9LowerMoldedLip/);
-assert.match(art,/model:2[\s\S]*serialDE9InnerCorner[\s\S]*corner.mx/);
+assert.match(art,/model:2[\s\S]*serialDE9MetalCorner[\s\S]*corner.mx/);
 assert.match(art,/serialDE9MountingFlange[\s\S]*serialDE9ScrewMount[\s\S]*serialDE9Face/);
 assert.match(art,/model:9[\s\S]*serialDE9Pin/);
 assert.match(art,/model: art.serialEnd \? 2 : 0[\s\S]*serialDE9Thumbscrew/);

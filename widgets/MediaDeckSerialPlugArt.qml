@@ -187,6 +187,7 @@ Item {
         x:art.width*.20; y:41*art.s; width:art.width*.60; height:21*art.s
         Shape {
             id:dShell
+            objectName:"serialDE9MetalShell"
             anchors.fill:parent
             ShapePath {
                 strokeColor:"#677177"; strokeWidth:.85*art.s
@@ -204,8 +205,37 @@ Item {
                 PathLine {x:0;y:0}
             }
         }
+        // Short cyan corner returns stop at the tapered metal border,
+        // not inside the dark pin insert. Follow the actual D-shell
+        // bevel equation, then turn along its lower metal edge.
+        Repeater {
+            model:2
+            Shape {
+                id:corner
+                required property int index
+                objectName:"serialDE9MetalCorner"+index
+                anchors.fill:dShell
+                readonly property bool leftCorner:index===0
+                readonly property real upperY:height*.72
+                readonly property real lowerY:height-.95*art.s
+                readonly property real edgeInset:.8*art.s
+                readonly property real inkWidth:1.1*art.s
+                function mx(f){return leftCorner?f:width-f}
+                function bevelX(y){return width*.16*y/height+edgeInset}
+                ShapePath {
+                    fillColor:"transparent"
+                    strokeColor:"#5ac3cc";strokeWidth:corner.inkWidth
+                    joinStyle:ShapePath.MiterJoin
+                    capStyle:ShapePath.FlatCap
+                    startX:corner.mx(corner.bevelX(corner.upperY));startY:corner.upperY
+                    PathLine {x:corner.mx(corner.bevelX(corner.lowerY));y:corner.lowerY}
+                    PathLine {x:corner.mx(corner.width*.31);y:corner.lowerY}
+                }
+            }
+        }
         Shape {
             id:dInsert
+            objectName:"serialDE9DarkInsert"
             x:2*art.s;y:2.4*art.s;width:dShell.width-4*art.s;height:dShell.height-5*art.s
             ShapePath {
                 strokeColor:"#293c42";strokeWidth:.6*art.s;fillColor:"#273943"
@@ -214,30 +244,6 @@ Item {
                 PathLine {x:dInsert.width*.83;y:dInsert.height}
                 PathLine {x:dInsert.width*.17;y:dInsert.height}
                 PathLine {x:0;y:0}
-            }
-        }
-        // Two little molded corner returns inside the D-mouth. Follow
-        // the bevel into its lower angle, then turn inward briefly. The
-        // silver flange stays uninterrupted; the center of the dark
-        // insert and all nine contacts remain visible.
-        Repeater {
-            model:2
-            Shape {
-                id:corner
-                required property int index
-                objectName:"serialDE9InnerCorner"+index
-                x:dInsert.x;y:dInsert.y;width:dInsert.width;height:dInsert.height
-                readonly property bool leftCorner:index===0
-                function mx(f){return width*(leftCorner?f:1-f)}
-                ShapePath {
-                    fillColor:"transparent"
-                    strokeColor:"#5ac3cc";strokeWidth:1.25*art.s
-                    joinStyle:ShapePath.MiterJoin
-                    capStyle:ShapePath.FlatCap
-                    startX:corner.mx(.137);startY:corner.height*.73
-                    PathLine {x:corner.mx(.185);y:corner.height-.85*art.s}
-                    PathLine {x:corner.mx(.31);y:corner.height-.85*art.s}
-                }
             }
         }
         Repeater {

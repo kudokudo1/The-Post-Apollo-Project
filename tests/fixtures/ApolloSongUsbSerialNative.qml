@@ -49,9 +49,13 @@ ShellRoot {
                     && flange.y+flange.height<face.y+face.height,"separate broad mounting flange behind projecting D shell");
                 test.need(!test.find(b,"serialDE9LowerMoldedLip"),"continuous lower lip removed");
                 for(let i=0;i<2;i++){
-                    const corner=test.find(b,"serialDE9InnerCorner"+i);
-                    test.need(corner && corner.width<face.width && corner.height<face.height
-                        && corner.x>0 && corner.y>0,"isolated inside-mouth cyan corner "+i);
+                    const corner=test.find(b,"serialDE9MetalCorner"+i);
+                    const shell=test.find(b,"serialDE9MetalShell"),insert=test.find(b,"serialDE9DarkInsert");
+                    test.need(corner && corner.width===shell.width && corner.height===shell.height
+                        && corner.lowerY-corner.inkWidth/2>insert.y+insert.height
+                        && corner.lowerY+corner.inkWidth/2<shell.height
+                        && Math.abs(corner.bevelX(corner.upperY)-shell.width*.16*corner.upperY/shell.height-corner.edgeInset)<.01,
+                        "cyan corner follows actual tapered metal border without entering pin field "+i);
                     test.need(!!test.find(b,"serialDE9Thumbscrew"+i),"two fasteners");
                     test.need(!!test.find(b,"serialDE9ScrewMount"+i),"two distinct mounting collars");
                 }

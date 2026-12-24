@@ -70,11 +70,18 @@ assert.equal(spawn("hdmi",screen,null),false,"do not mutate an in-flight restore
 const drive = read("MediaDeckUsbCStorageLead.qml");
 const start = drive.indexOf("    function canFit(");
 const end = drive.indexOf("    firstPlugArt:");
+const fittingState={firstId:"drive:body",secondId:"drive:plug",storageNoseExtended:true};
 const canFit = vm.runInNewContext("(" + drive.slice(start,drive.indexOf("\n",start)).trim()
-    + ")",{secondId:"drive:plug"});
-assert.equal(canFit("drive:body"),false);
+    + ")",fittingState);
+assert.equal(canFit("drive:body"),true,"extended USB-C drive nose fits");
 assert.equal(canFit("drive:plug"),true);
-assert.match(drive,/head === secondId/);
+assert.equal(canFit("foreign:plug"),false);
+fittingState.storageNoseExtended=false;
+assert.equal(canFit("drive:body"),false,"retracted nose cannot fit");
+assert.equal(canFit("drive:plug"),true);
+assert.match(drive,/!storage\.driveSeated/);
+assert.match(drive,/width: 27 \* \.64; height: storage\.headLength \* \.183/);
+assert.match(drive,/extraSeatedOverlap: head === firstId \? 10 : \.55/);
 assert.doesNotMatch(drive,/publishDataPair|Process\s*\{|dataRole/);
 assert.match(workspace,/unit\.type === "usb-c-storage"\)\s*MediaDeckUsbCStorageLead\s*\{/);
 const policy = vm.createContext({});

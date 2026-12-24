@@ -8,6 +8,7 @@ import "../components"
 import "../services/kill" as KillBackend
 import "appcontrol"
 import "cpuplus"
+import "cpuplus/CpuPlusFluoroscopePolicy.js" as FluoroscopePolicy
 import qs.services.location
 import qs.services.time
 import qs.services.favorites
@@ -328,6 +329,10 @@ PanelWindow {
         // visible, not only on the next 60s display timer.
         if (menuOpen)
             internetStatusClockMs=Date.now();
+        if (menuOpen) {
+            cpuFluoroscopeHistoryRequested = true;
+            enableCpuFluoroscopeHistory();
+        }
         if (!menuOpen && selectedModeIndex === 6
                 && settingsSubMode === "TIME")
             TimeSettings.cancelResync();
@@ -592,6 +597,47 @@ PanelWindow {
         : cpuHeaderStatus==="PAUSED" ? Colors.yellow
         : cpuHeaderStatus==="MANUAL" ? Colors.red
         : cpuHeaderStatus==="UNAVAILABLE" || cpuHeaderStatus.startsWith("STALE") ? Colors.orange : Colors.cyan
+    readonly property var cpuFluoroscopeObservation: FluoroscopePolicy.plan(
+        selectedModeIndex, activeMemoryPane,
+        sharedKillWorkspaceLoader.item ? sharedKillWorkspaceLoader.item.displayedTargetCount : null,
+        selectedMonitorEntry(), systemRows.find(entry => entry && entry.id === "system:cpu"),
+        thermalSubMode, systemSubMode, internetStatus)
+    // Kudo-approved first-use activation. Once requested, the resident shared
+    // owner keeps a bounded in-memory session history of its existing scans.
+    // Never create a new acquisition, timer, or competing history source.
+    property bool cpuFluoroscopeHistoryRequested: false
+    property int cpuFluoroscopeHistoryRevision: 0
+    function enableCpuFluoroscopeHistory() {
+        const telemetry = systemTelemetry;
+        if (!cpuFluoroscopeHistoryRequested || !telemetry || telemetry.observationHistoryBank
+                || telemetry.monitorSettlement || telemetry.loading
+                || typeof telemetry.configureObservationHistory !== "function") return;
+        telemetry.configureObservationHistory(128, 6000);
+    }
+    Connections {
+        target: cpuPlusWindow.systemTelemetry
+        ignoreUnknownSignals: true
+        function onRefreshed() {
+            // Publication callback runs while custody remains held. Read
+            // only after the owner appended, and retry configuration deferred.
+            cpuPlusWindow.cpuFluoroscopeHistoryRevision++;
+            Qt.callLater(cpuPlusWindow.enableCpuFluoroscopeHistory);
+        }
+        function onMonitorSettlementChanged() {
+            if (!cpuPlusWindow.systemTelemetry.monitorSettlement)
+                Qt.callLater(cpuPlusWindow.enableCpuFluoroscopeHistory);
+        }
+    }
+    readonly property var cpuFluoroscopePoints: {
+        // An empty history remains an empty screen.
+        const telemetry = systemTelemetry;
+        const metric = cpuFluoroscopeObservation.metric;
+        if (!menuOpen || !metric || !telemetry || !telemetry.observationHistoryBank)
+            return [];
+        const revision = cpuFluoroscopeHistoryRevision;
+        return revision >= 0 && typeof telemetry.readObservationHistory === "function"
+            ? FluoroscopePolicy.percentTrace(telemetry.readObservationHistory(), metric) : [];
+    }
     function refreshCpuMenu() {
         refreshSharedMonitors();
         if(activeMemoryPane) activeMemoryPane.refresh();
@@ -1078,7 +1124,7 @@ PanelWindow {
         id: modeRail
 
         // Extra vertical room restores the header inset and separates the divider.
-        height: 110 + 12
+        height: 198
 
         anchors.left: parent.left
         anchors.right: parent.right
@@ -1189,7 +1235,7 @@ PanelWindow {
             managedCloseAccessibleName: "Close CPU++ window"
             managedCloseBlackBacking: true
             soulExplanation: "Observe resources, inspect processes and use explicit owner-controlled actuators. Header refresh reads observations."
-            prismExplanation: "Orange identifies the CPU++ chassis. The badge follows actual CPU or network observations."
+            prismExplanation: "Orange identifies the CPU++ chassis. Fluoroscope follows the selected subject and existing observations; an empty trace means no measured history."
             currentSize: cpuPlusWindow.managedSizeIds[cpuPlusWindow.resizeLevel]
             sizeOptions: cpuPlusWindow.managedSizeIds.map(level => ({ id: level, label: level.toUpperCase() }))
             tesseractResizeParent: true
@@ -1222,51 +1268,31 @@ PanelWindow {
                 diagnosticsOpen: !!cpuPlusWindow.activeMemoryPane && cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
                 onToggleRequested: if(cpuPlusWindow.activeMemoryPane)cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen=!cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
             }
-            Rectangle {
-                id: cpuPlusInternetIndicator
-                anchors.verticalCenter: parent.verticalCenter
-                width: cpuPlusWindow.selectedModeIndex === 1 ? Math.max(156, cpuPlusInternetText.implicitWidth + 14) : 156
-                height: 22
-                color: Colors.black
-                border.width: 1
-                border.color: cpuPlusWindow.cpuHeaderColor
-                RectangularShadow {
-                    anchors.fill: parent
-                    z: -1
-                    spread: 3
-                    opacity: cpuPlusWindow.menuOpen ? 0.46 : 0
-                    color: cpuPlusWindow.cpuHeaderColor
-                }
-                GohuText {
-                    id: cpuPlusInternetText
-                    anchors.fill: parent
-                    anchors.leftMargin: 4
-                    anchors.rightMargin: 4
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    visible: cpuPlusWindow.showCpuObservation
-                    text: "CPU++ // "+cpuPlusWindow.cpuHeaderStatus
-                    textFormat: Text.PlainText
-                    font.pixelSize: 9
-                    elide: Text.ElideRight
-                    color: cpuPlusWindow.cpuHeaderColor
-                }
-                GohuText {
-                    id: networkHeaderText
-                    anchors.fill: parent
-                    anchors.leftMargin: 4
-                    anchors.rightMargin: 4
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    visible: !cpuPlusWindow.showCpuObservation
-                    text: "LIVE // NET // "+cpuPlusWindow.internetStatus.label
-                    textFormat: Text.PlainText
-                    font.pixelSize: 9
-                    elide: Text.ElideRight
-                    color: cpuPlusWindow.internetStatusColor
-                }
+        }
 
-            }
+        // Dedicated F37+T7A seat under the ordinary shared header. Keeping
+        // full design scale gives the 8px telemetry rail its intended legibility.
+        // Independent header DIAG and Reload remain accessible in this pilot.
+        Fluoroscope {
+            id: cpuPlusFluoroscope
+            objectName: "cpuPlusFluoroscope"
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 46
+            width: 186
+            height: 100
+            powered: cpuPlusWindow.menuOpen
+            semanticColor: cpuPlusWindow.cpuHeaderColor
+            diagnosticState: cpuPlusWindow.cpuFluoroscopeObservation.state
+            evidenceAvailable: cpuPlusWindow.cpuFluoroscopeObservation.evidence
+            telemetryLabel: cpuPlusWindow.cpuFluoroscopeObservation.label
+            telemetryValue: cpuPlusWindow.cpuFluoroscopeObservation.value
+            signalPoints: cpuPlusWindow.cpuFluoroscopePoints
+            signalIdentity: cpuPlusWindow.selectedModeIndex + ":" + cpuPlusWindow.cpuFluoroscopeObservation.label + ":" + cpuPlusWindow.cpuFluoroscopeObservation.metric + ":" + String((cpuPlusWindow.selectedMonitorEntry() || {}).id || "")
+            diagnosticEnabled: cpuPlusWindow.menuOpen && !!cpuPlusWindow.activeMemoryPane
+            refreshEnabled: cpuChrome.reloadAvailable
+            onDiagnosticRequested: if(cpuPlusWindow.activeMemoryPane)
+                cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen = !cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
+            onRefreshRequested: cpuPlusWindow.refreshCpuMenu()
         }
 
         Row {

@@ -25,6 +25,7 @@ Item {
             scope.diagnosticState = "unverified"
             scope.illustrativePreview = false
             scope.signalPoints = []
+            scope.signalIdentity = ""
             scope.telemetryLabel = ""
             scope.telemetryValue = ""
             scope.diagnosticEnabled = false
@@ -77,7 +78,7 @@ Item {
             scope.diagnosticState = "live"
             scope.telemetryLabel = "TEST"
             scope.telemetryValue = "1"
-            compare(scope.railText, "UNVERIFIED")
+            compare(scope.railText, "TEST // UNVERIFIED")
             compare(scope.canTrace, false)
             scope.evidenceAvailable = true
             compare(scope.railText, "TEST // 1")
@@ -87,7 +88,28 @@ Item {
             compare(scope.canTrace, false)
             compare(scope.sweepPhase, 0)
             scope.diagnosticState = "offline"
-            compare(scope.railText, "OFFLINE")
+            compare(scope.railText, "TEST // 1")
+        }
+        function test_subjectSwitchClearsOldTrace() {
+            scope.signalIdentity = "memory"
+            scope.telemetryLabel = "MEM"
+            scope.telemetryValue = "LIVE"
+            scope.signalPoints = [{x:25,y:55},{x:135,y:25}]
+            scope.evidenceAvailable = true
+            scope.diagnosticState = "live"
+            tryVerify(function() { return scope.sweepPhase > 0.15 })
+            scope.signalIdentity = "network"
+            scope.telemetryLabel = "NET"
+            scope.telemetryValue = "ONLINE"
+            scope.signalPoints = []
+            compare(scope.railText, "NET // ONLINE")
+            compare(scope.canTrace,false)
+            compare(scope.sweepPhase,0)
+            scope.signalPoints = [{x:25,y:44},{x:135,y:44}]
+            scope.signalIdentity = "other"
+            tryVerify(function() { return scope.sweepPhase > 0.1 })
+            scope.signalIdentity = "new subject"
+            compare(scope.sweepPhase,0)
         }
         function test_invalidSignalDoesNotTrace() {
             scope.signalPoints = [{x:25,y:44},{x:100,y:99}]

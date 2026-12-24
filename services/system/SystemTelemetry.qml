@@ -125,7 +125,8 @@ Scope {
     // Compatibility default for standalone consumers; shell supplies union.
     property var contributorDemand: ["CPU", "MEMORY", "SWAP", "STORAGE", "GPU"]
 
-    // Opt-in pilot only. No caller enables this in production.
+    // Bounded optional session recorder. CPU++ Fluoroscope requests it on first open.
+    // The shared collector remains the only acquisition owner.
     property var observationHistoryBank: null
     property double observationHistorySequence: 0
     property double observationHistoryUnrecorded: 0

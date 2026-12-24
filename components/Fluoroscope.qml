@@ -17,6 +17,7 @@ Item {
     // Array of {x, y} points in the recovered F37 coordinate system.
     // Owner-supplied points are bounded to x=25..135,y=5..74, not stretched.
     property var signalPoints: []
+    property string signalIdentity: ""
     // Explicit artwork study, never a measurement. Off by default.
     property bool illustrativePreview: false
     property bool diagnosticEnabled: false
@@ -40,9 +41,9 @@ Item {
         && effectiveState !== "unverified" && effectiveState !== "offline"
     readonly property string railText: !powered ? "OFFLINE"
         : illustrativePreview ? "PREVIEW // EXAMPLE"
-        : (hasEvidence && telemetryLabel.length && telemetryValue.length
+        : (evidenceAvailable && effectiveState !== "unverified" && telemetryLabel.length && telemetryValue.length
            ? telemetryLabel + " // " + telemetryValue
-           : effectiveState.toUpperCase())
+           : (telemetryLabel.length ? telemetryLabel + " // " : "") + effectiveState.toUpperCase())
     readonly property var traceGeometry: buildGeometry(
         illustrativePreview ? examplePoints : (hasEvidence ? signalPoints : []))
     readonly property bool canTrace: visible && powered && traceGeometry.total > 0
@@ -61,6 +62,12 @@ Item {
     }
     onSweepPhaseChanged: if (canTrace) trace.requestPaint()
     onTraceGeometryChanged: trace.requestPaint()
+    onSignalIdentityChanged: {
+        sweep.stop()
+        sweepPhase = 0
+        if (canTrace) sweep.start()
+        trace.requestPaint()
+    }
     onSignalColorChanged: trace.requestPaint()
     onSemanticColorChanged: face.requestPaint()
 
@@ -213,12 +220,14 @@ Item {
             }
         }
         MouseArea {
+            objectName: "fluoroscopeDiagnosticsCuff"
             x: 17; y: 37; width: 15; height: 35
             enabled: root.powered && root.diagnosticEnabled
             cursorShape: Qt.PointingHandCursor
             onClicked: root.diagnosticRequested()
         }
         MouseArea {
+            objectName: "fluoroscopeRefreshCuff"
             x: 154; y: 37; width: 15; height: 35
             enabled: root.powered && root.refreshEnabled
             cursorShape: Qt.PointingHandCursor

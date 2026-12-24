@@ -250,10 +250,106 @@ def archive_ended_recovery(journal, saved, current, identity):
             Path(name).unlink(missing_ok=True)
 
 
+def load_preference(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(fd, "rb") as file:
+        meta = os.fstat(file.fileno())
+        require(stat.S_ISREG(meta.st_mode) and meta.st_uid == os.getuid()
+                and not meta.st_mode & 0o077 and meta.st_nlink == 1
+                and meta.st_size <= 1024, "UNSAFE_CURSOR_PREFERENCE")
+        value = json.load(file)
+    require(isinstance(value, dict) and set(value) == {"version", "size", "animated"}
+            and value["version"] == 1 and type(value["size"]) is int
+            and value["size"] in SIZES and type(value["animated"]) is bool,
+            "INVALID_CURSOR_PREFERENCE")
+    return value
+
+
+def save_preference(path, value):
+    # Caller holds the existing cursor writer lock.
+    load_preference(path)
+    fd, filename = tempfile.mkstemp(prefix=".cursor-selection-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as file:
+            json.dump(value, file)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(filename, path)
+        sync_directory(path.parent)
+    finally:
+        Path(filename).unlink(missing_ok=True)
+
+
+def forget_preference(path):
+    if load_preference(path) is not None:
+        path.unlink()
+        sync_directory(path.parent)
+
+
+def preference_for_current(saved, current, identity):
+    require(saved is not None and saved["version"] == 1
+            and saved["session"] == identity and current == saved["target"],
+            "VERIFIED_SOUL_SELECTION_REQUIRED")
+    fallback = saved["original"]["name"] or "default"
+    installer = bundle_installer()
+    matches = [animated for animated in (True, False)
+               if installer.package_name(fallback, current["size"], animated) == current["name"]]
+    require(current["size"] in SIZES and len(matches) == 1, "UNKNOWN_SOUL_VARIANT")
+    return {"version": 1, "size": current["size"], "animated": matches[0]}
+
+
+def resume_preference(preference, current, saved, identity, journal, icons):
+    if preference is None:
+        return {"status": "not-configured", "persistent": False}
+    if saved is not None and saved["session"] == identity:
+        require(saved["version"] == 1, "RECOVERY_PENDING")
+        if current == saved["target"]:
+            return {"status": "already-applied", "persistent": True, "current": current}
+        # A Sway reload can restore the original configured cursor. Do not
+        # override an unrelated explicit theme change during the session.
+        require(current == saved["original"], "EXTERNAL_CURSOR_CHANGE")
+        original = saved["original"]
+    else:
+        require(not is_soul(current), "UNOWNED_SOUL_CURSOR")
+        original = current
+        if saved is not None:
+            require(ended_session_recovery(saved, current, identity),
+                    "RECOVERY_SESSION_MISMATCH")
+    target = package(icons, original, preference["size"], preference["animated"])
+    require(observe(identity) == current, "STALE_CURSOR_STATE")
+    committed = {"version": 1, "session": identity, "original": original, "target": target}
+    if saved is not None and saved["session"] != identity:
+        archive_ended_recovery(journal, saved, current, identity)
+        saved = None
+    if saved is None:
+        save_journal(journal, committed)
+    else:
+        replace_journal(journal, saved, committed)
+    set_cursor(identity, current, target)
+    return {"status": "applied", "persistent": True, "current": target}
+
+
 def operate(action, args, identity, journal, icons):
     current = observe(identity)
     saved = load_journal(journal)
     retired = ended_session_recovery(saved, current, identity)
+    preference_path = journal.with_name("selection.json")
+    preference = load_preference(preference_path)
+    if action == "resume-persisted":
+        require(not args, "INVALID_ACTION")
+        return resume_preference(preference, current, saved, identity, journal, icons)
+    if action in ("remember", "forget"):
+        require(len(args) == 1 and json.loads(args[0]) ==
+                {"current": current, "session": identity}, "STALE_REVIEW")
+        if action == "remember":
+            selection = preference_for_current(saved, current, identity)
+            save_preference(preference_path, selection)
+        else:
+            forget_preference(preference_path)
+        return operate("inspect", [], identity, journal, icons)
     if action == "inspect":
         same = saved is not None and saved["session"] == identity
         restorable = same and current in recovery_states(saved)
@@ -263,6 +359,7 @@ def operate(action, args, identity, journal, icons):
                 "recovery_retirable": retired,
                 "can_apply": ((saved is None and not is_soul(current)) or retired or
                               (restorable and is_soul(current))) and bundle_available(),
+                "persistent": preference is not None,
                 "scope": "manager_readback_only"}
     if action == "apply":
         require(len(args) == 3, "INVALID_ACTION")
@@ -300,7 +397,10 @@ def operate(action, args, identity, journal, icons):
             replace_journal(journal, saved, pending)
             set_cursor(identity, current, target)
             replace_journal(journal, pending, committed)
+        if preference is not None:
+            save_preference(preference_path, {"version": 1, "size": size, "animated": args[2] == "on"})
         return {"status": "applied", "current": target, "recovery": True,
+                "persistent": preference is not None,
                 "can_restore": True, "can_apply": bundle_available(), "session": identity}
     if action == "restore":
         require(len(args) == 1 and json.loads(args[0]) ==
@@ -308,6 +408,9 @@ def operate(action, args, identity, journal, icons):
         require(saved is not None and saved["session"] == identity,
                 "RECOVERY_SESSION_MISMATCH")
         require(current in recovery_states(saved), "EXTERNAL_CURSOR_CHANGE")
+        # Explicit restore cancels future login application even if the live
+        # compositor operation fails; the recovery journal remains intact.
+        forget_preference(preference_path)
         if current != saved["original"]:
             set_cursor(identity, current, saved["original"])
         journal.unlink()

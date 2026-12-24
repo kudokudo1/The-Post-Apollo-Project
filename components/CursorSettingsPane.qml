@@ -93,6 +93,16 @@ Column {
     ActionButton {
         width: parent.width
         height: 34
+        label: CursorSettings.persistent ? "REMEMBER ON LOGIN // ON" : "REMEMBER ON LOGIN // OFF"
+        selected: CursorSettings.persistent
+        accentColor: Colors.cyan
+        available: !CursorSettings.busy && CursorSettings.runtimeAvailable
+            && (CursorSettings.persistent || CursorSettings.canRestore)
+        onLeftClicked: CursorSettings.togglePersistence()
+    }
+    ActionButton {
+        width: parent.width
+        height: 34
         label: "RESTORE ORIGINAL"
         accentColor: Colors.red
         available: !CursorSettings.busy && CursorSettings.canRestore
@@ -109,7 +119,7 @@ Column {
     }
     GohuText {
         width: parent.width
-        text: "LIVE SESSION ONLY // Application-owned cursors may remain unchanged."
+        text: (CursorSettings.persistent ? "LOGIN PREFERENCE SAVED" : "LIVE SESSION ONLY") + " // Application-owned cursors may remain unchanged."
         font.pixelSize: 10
         color: Colors.white
         wrapMode: Text.WordWrap

@@ -61,6 +61,7 @@ PanelWindow {
         return true;
     }
     readonly property alias opticalSpindleSeat: opticalSpindle
+    readonly property alias opticalSlideMotion: opticalMotion
     readonly property var opticalPlaybackLease: opticalTransport.seat
     property var desktopGearWorkspace: null
     property var desktopMixerOwner: null
@@ -15361,6 +15362,7 @@ PanelWindow {
                 }
                 MediaDeckOpticalSpindle {
                     id: opticalSpindle
+                    rotorUnderlapHost: opticalRotorUnderlap.visible ? opticalRotorUnderlap : null
                     nominalRulerWidth: deck.opticalCoreWidth
                     x: 8; y: 30
                     width: Math.max(0,parent.width-16)
@@ -15753,6 +15755,27 @@ PanelWindow {
             }
 
         }
+    }
+
+    // The circular disc can extend into the gap on its way under PX5.
+    // Clip the sidecar body and controls as before; paint that same rotor
+    // (including its real stationary underside) in output coordinates just
+    // above the clipped board and below the later-painted PX5 housing.
+    // No second disc, hit region, transport, or enlarged physical window.
+    Item {
+        id: opticalRotorUnderlap
+        objectName: "mediaDeckOpticalRotorUnderlap"
+        readonly property real discStartX: opticalBoard.x + opticalSpindle.x + opticalSpindle.seatedDiscRect.x
+        readonly property real discEndX: discStartX + opticalSpindle.seatedDiscRect.width
+        x: opticalReveal.x + opticalBoard.x + opticalHousing.x + opticalSpindle.x
+        y: opticalReveal.y + opticalBoard.y + opticalHousing.y + opticalSpindle.y
+        width: opticalSpindle.width; height: opticalSpindle.height
+        z: opticalReveal.z
+        visible: deck.menuOpen && !deck.opticalDetached && opticalReveal.visible
+            && opticalHousing.parent === opticalBoard && opticalMotion.progress > 0
+            && !!opticalSpindle.discArtwork && opticalSpindle.seatedDiscRect.width > 0
+            && discStartX < 0 && discEndX > 0
+        enabled: false
     }
 
     // The media reveal clips its content at the chassis. Mount the two

@@ -17,6 +17,10 @@ Item {
     property real portableDiameter: 0
     property real hubRetract: 0
     property Component discArtwork
+    // Optional same-window host for the existing rotor paint only. Its
+    // coordinates are identical to this bay; the case and controls remain
+    // clipped to their original reveal and ownership stays here.
+    property Item rotorUnderlapHost: null
     property string scrubTicket: ""
     property real scrubDuration: 0
     property real scrubPosition: 0
@@ -681,6 +685,7 @@ Item {
     Loader {
         id: seatedLip
         objectName: "mediaDeckOpticalUndersideLip"
+        parent: bay.rotorUnderlapHost ?? bay
         // The platter and label spin; the underside remains the lower edge
         // in room coordinates, not a dark decal carried around by the motor.
         active: discPlane.status === Loader.Ready && discPlane.item !== null
@@ -695,6 +700,7 @@ Item {
     // outside the rotating group and do not depend on its angle.
     Item {
         objectName: "mediaDeckOpticalRotor"
+        parent: bay.rotorUnderlapHost ?? bay
         anchors.fill: parent
         transform: Rotation {
             origin.x: bay.spindleCenter.x

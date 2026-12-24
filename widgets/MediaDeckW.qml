@@ -2382,6 +2382,7 @@ PanelWindow {
         onVoiceOGraphRecorded: (blank, receipt) => deck.finishPx7VoiceRecording(blank,receipt)
         onCapturedVoiceOGraphBlankChanged: if (!capturedVoiceOGraphBlank) deck.commitPx7VoiceRecording()
         objectName: "mediaDeckTakeCapture"
+        microphoneEnabled: deck.recorderMicEnabled
         specialMediaConflict: deck.px7SpecialMediaConflict
         seatedMiniDiscBlank: !deck.px7DomeOwnsTop && px7MiniDisc.ready ? px7MiniDisc.blank : null
         exampleDiscSeated: !!Px7DiscStack.exampleFor(deck.px7TopSeat?.kind)
@@ -2904,6 +2905,10 @@ PanelWindow {
         ? Math.round(recorderTuckedEdge + (rightSidePanelWidth - recorderTuckedEdge) * recorderSlide) : 0
     readonly property int recorderRevealGap: recorderConnectedRail.effectiveGap
     property bool recorderMemoLatch: false
+    // One session-local switch for the two existing PX-7 capture owners.
+    // It has no system mic or PX-6 channel authority.
+    property bool recorderMicEnabled: true
+    function toggleRecorderMic() { recorderMicEnabled = !recorderMicEnabled; }
     // Mode intent only: there is no published live microphone endpoint yet.
     property bool recorderLiveMode: false
     property bool recorderTakeBrowserOpen: false
@@ -10835,6 +10840,7 @@ PanelWindow {
         MediaDeckPx7Live {
             id: liveMic
             objectName: moduleFace.showsTransport ? "mediaDeckPx7LiveControls" : ""
+            microphoneEnabled: deck.recorderMicEnabled
             visible: allowed && !deck.recorderOrbFeature
             readonly property var micFace: reelTakeScreen.item?.activeMicrophoneMenu ?? null
             controlsHost: deck.recorderOrbFeature && micFace?.enabled ? micFace.liveControlsHost : null
@@ -10844,7 +10850,7 @@ PanelWindow {
                 && sideRecorderCapture.phase === "idle" && !recorderControls.item?.playing
             readonly property bool micRecording: sideRecorderCapture.busy && sideRecorderCapture.phase === "recording"
                 && !!sideRecorderCapture.verifiedMicSerial
-            observedMic: !moduleFace.showsTransport || !deck.menuOpen || !deck.recorderControlsReady ? ""
+            observedMic: !deck.recorderMicEnabled || !moduleFace.showsTransport || !deck.menuOpen || !deck.recorderControlsReady ? ""
                 : sideRecorderCapture.verifiedMicSerial || (deck.recorderLiveMode ? selected : "default")
             readonly property bool micActive: micReady && ((micRecording
                 && verifiedMic === sideRecorderCapture.verifiedMicSerial)
@@ -13753,7 +13759,7 @@ PanelWindow {
                     }
                     Repeater {
                         id: inputRows
-                        model: ["MICROPHONE", "HI-FI PLAYBACK", sideRecorderCapture.patchTicket ? "PATCH IN // READY" : "PATCH IN // NO SOURCE"]
+                        model: [deck.recorderMicEnabled ? "MICROPHONE" : "MICROPHONE // DISABLED", "HI-FI PLAYBACK", sideRecorderCapture.patchTicket ? "PATCH IN // READY" : "PATCH IN // NO SOURCE"]
                         delegate: Rectangle {
                             id: inputChoice
                             required property int index
@@ -14159,12 +14165,14 @@ PanelWindow {
             y: Math.round(moduleFace.height * 0.69 - height / 2)
             readonly property bool inset: recorderMicPicker.pressed
             readonly property bool engaged: inset || deck.recorderInputPickerOpen
+                || deck.recorderOrbInputRequested || !!liveMic.micFace
             readonly property bool hovering: recorderMicPicker.enabled && recorderMicPicker.containsMouse
-            readonly property bool signalReady: liveMic.micReady
-            readonly property bool signalActive: liveMic.micActive
+            readonly property bool signalReady: deck.recorderMicEnabled && liveMic.micReady
+            readonly property bool signalActive: deck.recorderMicEnabled && liveMic.micActive
             readonly property bool readyHashActive: signalReady && !signalActive && !engaged && !hovering
-            readonly property bool lit: engaged || hovering || signalReady
-            readonly property color ink: engaged ? Colors.magenta : hovering ? Colors.orange : Colors.green
+            readonly property bool lit: !deck.recorderMicEnabled || engaged || hovering || signalReady
+            readonly property color ink: !deck.recorderMicEnabled ? Colors.red
+                : engaged ? Colors.magenta : hovering ? Colors.orange : signalActive ? Colors.omnitrix : Colors.green
             readonly property color raisedFace: engaged
                 ? Qt.tint("#3b2d42", Qt.alpha(Colors.magenta, .08)) : "#3b2d42"
             readonly property color face: inset ? Qt.darker(raisedFace, 1.22) : raisedFace
@@ -14298,7 +14306,10 @@ PanelWindow {
             objectName: moduleFace.showsTransport ? "mediaDeckRecorderMicPickerButton" : ""
             visible: recorderGrille.visible
             z: recorderGrille.z
+            // A busy capture blocks changing its source, but must never
+            // block the separate deliberate right-click microphone stop.
             enabled: deck.recorderControlsReady
+            readonly property bool sourceAvailable: enabled
                 && ((recorderTab.enabled && !moduleFace.takeTransport?.scrubbing)
                     || deck.recorderInputPickerOpen)
             hoverEnabled: enabled
@@ -14307,16 +14318,30 @@ PanelWindow {
             activeFocusOnTab: enabled
             Accessible.role: Accessible.Button
             Accessible.name: "PX-7 microphone: choose the Record source"
-            Accessible.description: recorderGrille.signalActive ? "Microphone in use"
-                : recorderGrille.signalReady ? "Microphone available" : "No verified microphone signal"
+            Accessible.checkable: true
+            Accessible.checked: deck.recorderMicEnabled
+            Accessible.description: (deck.recorderMicEnabled
+                ? recorderGrille.signalActive ? "Microphone in use"
+                    : recorderGrille.signalReady ? "Microphone available" : "No verified microphone signal"
+                : "PX-7 microphone disabled")
+                + ". Right-click or press the Menu key to toggle only PX-7 microphone capture."
             Accessible.onPressAction: openRecordSource()
+            Accessible.onToggleAction: toggleMicrophone()
             Keys.onReturnPressed: openRecordSource()
             Keys.onEnterPressed: openRecordSource()
             Keys.onSpacePressed: openRecordSource()
-            onClicked: openRecordSource()
+            Keys.onMenuPressed: event => { if (!event.isAutoRepeat) toggleMicrophone(); }
+            onPressed: mouse => { if (mouse.button === Qt.LeftButton && !sourceAvailable) mouse.accepted = false; }
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton) toggleMicrophone();
+                else if (mouse.button === Qt.LeftButton) openRecordSource();
+            }
 
+            function toggleMicrophone() {
+                if (enabled) deck.toggleRecorderMic();
+            }
             function openRecordSource() {
-                if (!enabled) return;
+                if (!sourceAvailable) return;
                 if (deck.recorderOrbFeature) {
                     deck.requestRecorderOrbInput();
                     return;

@@ -77,6 +77,39 @@ class Bundle(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "UNSAFE_EXISTING_CURSOR_PACKAGE"):
                 installer.install(redirected, "default", 24, False, builder, reuse=True)
 
+    def test_original_sc8i_roles_and_aliases_are_installed(self):
+        role_payloads = installer.role_payloads(builder)
+        with zipfile.ZipFile(ROOT / "assets/prism/soul-cursor-roles-source.zip") as archive:
+            roles = json.loads(archive.read("roles.json"))
+            self.assertEqual(set(roles), set(role_payloads))
+            self.assertEqual(len(roles), 18)
+            for role, definition in roles.items():
+                self.assertEqual(tuple(definition["aliases"]), installer.ROLE_ALIASES[role])
+                original = archive.read("cursors/" + role)
+                current = role_payloads[role]
+                # The four original small cursor rasters remain byte-for-byte.
+                for index in range(4):
+                    _, nominal, old_pos = struct.unpack_from("<3I", original, 16 + 12*index)
+                    _, current_nominal, new_pos = struct.unpack_from("<3I", current, 16 + 12*index)
+                    self.assertEqual(nominal, current_nominal)
+                    length = 36 + 4*nominal*nominal
+                    self.assertEqual(original[old_pos:old_pos+length],
+                                     current[new_pos:new_pos+length])
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / installer.package_name("default", 48, True)
+            self.assertTrue(output.name.startswith("PostApollo-Soul-v2-"))
+            installer.install(output, "default", 48, True, builder, reuse=True)
+            for role, data in role_payloads.items():
+                self.assertEqual((output / "cursors" / role).read_bytes(), data)
+                for alias in installer.ROLE_ALIASES[role]:
+                    self.assertEqual((output / "cursors" / alias).readlink(), Path(role))
+            installer.install(output, "default", 48, True, builder, reuse=True)
+            alias = output / "cursors" / "right_side"
+            alias.unlink()
+            alias.symlink_to("left_ptr")
+            with self.assertRaisesRegex(ValueError, "EXISTING_CURSOR_PACKAGE_MISMATCH"):
+                installer.install(output, "default", 48, True, builder, reuse=True)
+
     def test_variant_size_limit_refuses_before_decompression(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive = Path(tmp) / "oversized.zip"

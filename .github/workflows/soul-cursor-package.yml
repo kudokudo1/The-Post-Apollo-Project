@@ -6,6 +6,8 @@ on:
       - 'services/input/CompileSoulCursorBundle.py'
       - 'services/input/InstallSoulCursorBundle.py'
       - 'assets/prism/soul-cursor-bundle.zip'
+      - 'assets/prism/soul-cursor-roles*.zip'
+      - 'services/input/CompileSoulCursorRoles.py'
       - 'tests/input/test_install_soul_cursor_bundle.py'
       - 'services/input/SwayCursorControl.py'
       - 'tests/input/test_sway_cursor_control.py'

@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import stat
@@ -28,14 +29,30 @@ PATHS = (
     "scripts/media/media_intent_store.py",
 )
 MAX_SOURCE_BYTES = 150_000
+# Hi-Fi grew into a complete composition. Match U1's bounded source
+# inventory budget for this one fixed source, not arbitrary inputs.
+DECK_SOURCE_PATH = "widgets/MediaDeckW.qml"
+MAX_DECK_SOURCE_BYTES = 2 * 1024 * 1024
 
 
 def _read(root: Path, relative: str) -> str:
     path = root / relative
+    limit = MAX_DECK_SOURCE_BYTES if relative == DECK_SOURCE_PATH else MAX_SOURCE_BYTES
+    # Never follow a substituted leaf symlink or read an unbounded file
+    # after a stat. The caller still admits only the fixed PATHS roster.
     metadata = path.lstat()
-    if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > MAX_SOURCE_BYTES:
+    if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > limit:
         raise ValueError("Unrecognized or oversized source: " + relative)
-    return path.read_text(encoding="utf-8")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as source:
+        observed = os.fstat(source.fileno())
+        if (not stat.S_ISREG(observed.st_mode) or observed.st_size > limit
+                or (observed.st_dev, observed.st_ino) != (metadata.st_dev, metadata.st_ino)):
+            raise ValueError("Unrecognized or oversized source: " + relative)
+        raw = source.read(limit + 1)
+        if len(raw) > limit:
+            raise ValueError("Unrecognized or oversized source: " + relative)
+    return raw.decode("utf-8")
 
 
 def _function(tree: ast.Module, name: str, owner: str | None = None):

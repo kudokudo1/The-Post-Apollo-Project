@@ -75,6 +75,37 @@ class MediaQueueBoundaryTests(unittest.TestCase):
             self.assertTrue(any("Media UI" in problem for problem in result["problems"]))
             self.assertFalse(result["sourceOwnerApproval"])
 
+    def test_large_fixed_deck_is_scanned_but_still_bounded(self):
+        with tempfile.TemporaryDirectory(prefix="trashpp-u8-bound-") as temp:
+            root = Path(temp)
+            path = root / module.DECK_SOURCE_PATH
+            path.parent.mkdir(parents=True)
+            # A source larger than the historical cap is still reviewed.
+            data = b"// synthetic bounded deck surface\n"
+            data *= (module.MAX_SOURCE_BYTES // len(data)) + 1
+            path.write_bytes(data)
+            self.assertGreater(path.stat().st_size, module.MAX_SOURCE_BYTES)
+            self.assertEqual(module._read(root, module.DECK_SOURCE_PATH), data.decode("utf-8"))
+            with path.open("wb") as handle:
+                handle.truncate(module.MAX_DECK_SOURCE_BYTES + 1)
+            with self.assertRaises(ValueError):
+                module._read(root, module.DECK_SOURCE_PATH)
+
+    def test_other_sources_keep_original_bound_and_symlink_refusal(self):
+        with tempfile.TemporaryDirectory(prefix="trashpp-u8-bound-") as temp:
+            root = Path(temp)
+            path = root / "modules/Mediaplayer.qml"
+            path.parent.mkdir(parents=True)
+            with path.open("wb") as handle:
+                handle.truncate(module.MAX_SOURCE_BYTES + 1)
+            with self.assertRaises(ValueError):
+                module._read(root, "modules/Mediaplayer.qml")
+            deck = root / module.DECK_SOURCE_PATH
+            deck.parent.mkdir(parents=True)
+            deck.symlink_to(path)
+            with self.assertRaises(ValueError):
+                module._read(root, module.DECK_SOURCE_PATH)
+
     def test_missing_media_source_fails_closed(self):
         with tempfile.TemporaryDirectory(prefix="trashpp-u8-") as temp:
             root = Path(temp)

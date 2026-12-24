@@ -9,6 +9,7 @@ Scope {
     id: observer
     property bool observing: false
     property var output: null
+    property bool workingMode: false
     property var units: []
     property bool inventoryKnown: false
     readonly property var visualWindows: surfaces.instances
@@ -65,6 +66,7 @@ Scope {
         ApolloSongObservedUsbStorage {
             required property var modelData
             unit: modelData
+            workingMode: observer.workingMode
         }
     }
     onObservingChanged: {

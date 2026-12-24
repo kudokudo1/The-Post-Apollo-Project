@@ -15,7 +15,15 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     focusable: false
-    WlrLayershell.layer: WlrLayer.Bottom
+    property bool workingMode: false
+    property QtObject looseLayerState: MediaDeckPortableLayerState {
+        eligible: true
+        workingMode: window.workingMode
+        grabActive: grip.captureActive
+        fallbackTier: "bottom"
+        raiseOnAcquire: false
+    }
+    WlrLayershell.layer: looseLayerState.layer === "bottom" ? WlrLayer.Bottom : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     readonly property Item deviceGrip: grip
     readonly property string mountCaption: !unit.presentKnown ? "PRESENCE UNKNOWN" : unit.mountState === "mounted" ? "MOUNTED"
@@ -37,9 +45,11 @@ PanelWindow {
         pointerSpace: window.contentItem
         pickerAvailable: false
         property point before
+        property bool captureActive: false
         Accessible.name: "Observed USB storage. " + window.mountCaption + ". Drag to move representation."
-        onPullArmed: before=Qt.point(x,y)
+        onPullArmed: { before=Qt.point(x,y); captureActive=true }
         onPullMoved: delta=>window.unit.position=window.clampPosition(Qt.point(before.x+delta.x,before.y+delta.y))
+        onPullEnded: (position,dropped)=>captureActive=false
         // Only the representation moves. There is no action on the host
         // drive, auto-mount, virtual insertion, eject, or file access.
         Image {

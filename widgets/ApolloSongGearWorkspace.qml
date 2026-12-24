@@ -8,7 +8,10 @@ Scope {
     property var deck: null
     property bool observeHostUsbStorage: false
     property var hostUsbStorageOutput: null
+    readonly property var hostStorageObserver: hostStorage
     ApolloSongUsbStorageDesktop {
+        id: hostStorage
+        workingMode: workspace.workOn(workspace.hostUsbStorageOutput)
         observing: workspace.observeHostUsbStorage
         output: workspace.hostUsbStorageOutput
     }

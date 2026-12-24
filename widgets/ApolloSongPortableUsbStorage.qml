@@ -3,19 +3,30 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "MediaDeckTypedCordPolicy.js" as TypedPolicy
 
-// Exact host attachment, one passive visual USB-C storage-shaped head.
+// One passive portable storage body, with either exact observed or unassigned backing.
 // A typed visual claim does NOT publish a data pair or grant file access.
 PanelWindow {
     id: window
     required property var unit
     property var registry: null
     property bool workingMode: false
-    readonly property string headId: "observed-usb-storage:"+unit.deviceId
+    readonly property string headId: (unit.observedDevice ? "observed-usb-storage:" : "spawned-usb-storage:")+unit.deviceId
     property string socketKey: ""
     property var claimBank: null
+    property var rearBank: null
+    readonly property string rearKey: headId+":rear"
+    readonly property point rearPoint: Qt.point(paintFront.x+steering.normal(drawAngle).x*length,
+        paintFront.y+steering.normal(drawAngle).y*length)
+    readonly property var rearPort: registry ? ({key:rearKey,kind:"usb-c",seat:rearPoint,angle:drawAngle,
+        visible:!!unit.presentKnown && visible,sessionOnly:true,visualOnly:true,accepting:!!unit.presentKnown}) : null
+    function retireRear() {
+        const old=rearBank;
+        old?.retirePortableVisualSocket(rearKey,rearPoint,drawAngle);
+    }
     readonly property bool hasClaim: !!socketKey && claimBank?.claims?.[socketKey]===headId
-    readonly property var fitted: hasClaim ? claimBank.seated(socketKey,"usb-c",headId) : null
+    readonly property var fitted: hasClaim ? TypedPolicy.admitted(claimBank.rows,claimBank.claims,socketKey,"usb-c",headId) : null
     readonly property bool extended: unit.noseExtended
     screen: unit.output
     visible: !!unit.output && (grip.active || !hasClaim || !!fitted)
@@ -32,7 +43,7 @@ PanelWindow {
     WlrLayershell.layer: looseLayerState.layer === "bottom" ? WlrLayer.Bottom : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     readonly property Item deviceGrip: pointer
-    readonly property string mountCaption: !unit.presentKnown ? "PRESENCE UNKNOWN" : unit.mountState === "mounted" ? "MOUNTED"
+    readonly property string mountCaption: !unit.observedDevice ? "UNASSIGNED" : !unit.presentKnown ? "PRESENCE UNKNOWN" : unit.mountState === "mounted" ? "MOUNTED"
         : unit.mountState === "unmounted" ? "NOT MOUNTED" : "MOUNT UNKNOWN"
     readonly property real span: 33
     readonly property real length: 62
@@ -60,12 +71,17 @@ PanelWindow {
         old?.release(headId);
         socketKey=""; claimBank=null;
     }
-    onRegistryChanged: if (claimBank && claimBank!==registry) releaseClaim()
+    onRegistryChanged: {
+        if (claimBank && claimBank!==registry) releaseClaim();
+        if (rearBank && rearBank!==registry) retireRear();
+        rearBank=registry;
+    }
+    Component.onCompleted: rearBank=registry
     Connections {
         target:window.unit
-        function onPresentKnownChanged() { if (!window.unit.presentKnown) window.releaseClaim(); }
+        function onPresentKnownChanged() { if (!window.unit.presentKnown) { window.retireRear(); window.releaseClaim(); } }
     }
-    Component.onDestruction: releaseClaim()
+    Component.onDestruction: { retireRear(); releaseClaim(); }
     function toggleNose() {
         if (!hasClaim && !grip.active) unit.noseExtended=!unit.noseExtended;
     }
@@ -94,7 +110,7 @@ PanelWindow {
         property real freeDropAngle:180
         property bool moved:false
         property var capturedBank:null
-        Accessible.name: "Observed USB storage. "+window.mountCaption+". Drag to move; click or middle click to retract or extend visual plug."
+        Accessible.name: "USB storage. "+window.mountCaption+". Drag to move; click or middle click to retract or extend visual plug."
         onPullArmed: {
             moved=false;
             const tip=window.restTip;
@@ -114,10 +130,10 @@ PanelWindow {
             latestRaw=raw;
             freeDropAngle=state.angle;
             freeDropTip=grip.constrainFreeTip(steering.tipForNeck(center,state.angle,window.handDepth),state.angle);
-            const mayFit=window.unit.presentKnown && window.extended && window.looseLayerState.allowsNewConnection
+            const mayFit=!!capturedBank && window.unit.presentKnown && window.extended && window.looseLayerState.allowsNewConnection
                 && capturedBank===window.registry && window.pointerInside(raw);
-            const approach=mayFit?capturedBank?.nearest(state.contact,"usb-c",window.headId,26):null;
-            const direct=mayFit?capturedBank?.nearest(state.contact,"usb-c",window.headId,13):null;
+            const approach=mayFit?TypedPolicy.nearest(capturedBank.rows,capturedBank.claims,state.contact,"usb-c",window.headId,26):null;
+            const direct=mayFit?TypedPolicy.nearest(capturedBank.rows,capturedBank.claims,state.contact,"usb-c",window.headId,13):null;
             grip.aim({point:center,depth:window.handDepth,angle:approach?.angle ?? state.angle,
                 seatTip:direct?.seat ?? null,candidate:direct?{id:direct.key,angle:direct.angle}:null});
         }
@@ -146,6 +162,7 @@ PanelWindow {
             sourceComponent:MediaDeckUsbCStorageArt {
                 extended:window.extended; contacting:window.seatedPaint
                 held:pointer.pressed; hovered:pointer.containsMouse
+                rearReceptacle:true
             }
         }
     }

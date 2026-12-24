@@ -85,7 +85,7 @@ assert.match(drive,/!storage\.driveSeated/);
 assert.match(read("MediaDeckUsbCStorageArt.qml"),/width: 27 \* \.64; height: 62 \* \.183/);
 assert.match(drive,/extraSeatedOverlap: head === firstId \? 10 : \.55/);
 assert.doesNotMatch(drive,/publishDataPair|Process\s*\{|dataRole/);
-assert.match(workspace,/unit\.type === "usb-c-storage"\)\s*MediaDeckUsbCStorageLead\s*\{/);
+assert.match(workspace,/unit\.type === "usb-c-storage"\)\s*ApolloSongPortableUsbStorage\s*\{/);
 const policy = vm.createContext({});
 vm.runInContext(read("MediaDeckTypedCordPolicy.js").replace(/^\.pragma library\n/, ""), policy);
 const jack = (key,kind,x) => ({key,kind,visible:true,seat:{x,y:44}});

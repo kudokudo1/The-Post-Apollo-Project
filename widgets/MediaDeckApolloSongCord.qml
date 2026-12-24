@@ -237,8 +237,10 @@ PanelWindow {
     property string layoutConnector: "usb-c"
     property bool layoutHasInlineMode: false
     property var layoutOccupant: row => row.occupant ?? ""
+    readonly property bool layoutSessionOnlyAttached: [a,b].some(plug=>plug.socketKey && portPolicy?.row(plug.socketKey)?.sessionOnly===true)
     function layoutRecord(factory, output) {
         if (!layoutCatalogued || !output || (!factory && (captured || !layoutAdapterRepresentable()))) return null;
+        if (!factory && layoutSessionOnlyAttached) return null;
         const modeCapable = layoutConnector === "analog" && layoutHasInlineMode;
         const isSpawned = /^apollosong-gear-[1-9][0-9]{0,8}$/.test(cordId);
         const unplaced = plug => !isSpawned ? {head:plug.headId, unplaced:true} : null;
@@ -261,7 +263,7 @@ PanelWindow {
     function layoutSockets(output) {
         if (!output) return [];
         const rows = policyRows ?? [];
-        return rows.filter(row => (layoutConnector === "usb-c" ? row.kind === "usb-c" : !!row.id))
+        return rows.filter(row => row.sessionOnly!==true && (layoutConnector === "usb-c" ? row.kind === "usb-c" : !!row.id))
             .map(row => {
                 const id = row.id ?? row.key;
                 const knownClaim = layoutOccupant(row);
@@ -792,6 +794,16 @@ PanelWindow {
             lead.portPolicy.release(headId);
             socketKey = "";
             return grip.park({key:headId,screen:lead.sourceScreen,tip:position,angle:end.angle});
+        }
+        // A disappearing passive portable host explicitly retires its exact
+        // claim. Keep the real existing cable end loose near the last mouth.
+        // No generic missing-row inference (a tucked host is not unplugged).
+        function retirePortableSocket(key, head, position, angle) {
+            if (socketKey!==key || headId!==head || hasClaim || !lead.known({point:position}) || !Number.isFinite(angle)) return false;
+            socketKey=""; lastCoveredEnd=null;
+            const axis=steering.normal(angle);
+            const tip=grip.constrainFreeTip(Qt.point(position.x+axis.x*12,position.y+axis.y*12),angle);
+            return grip.park({key:headId,screen:lead.sourceScreen,tip,angle});
         }
         function parkKnownSeat() {
             const known = fitted ? restSeat : coveredEvidence?.point;

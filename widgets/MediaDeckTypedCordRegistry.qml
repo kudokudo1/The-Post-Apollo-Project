@@ -211,6 +211,21 @@ QtObject {
     readonly property string trayOpticalLink: trayOpticalPairs.length === 1 ? trayOpticalPairs[0] : ""
 
     property var rows: []
+    // Session-only portable socket owners are separate from fixed device
+    // rows; they can follow a held head without feeding its own front query.
+    property var portableVisualRows: []
+    readonly property var allRows: rows.concat(portableVisualRows)
+    property var portableVisualClaims: ({})
+    signal portableVisualSocketRetired(string key, string head, point seat, real angle)
+    function retirePortableVisualSocket(key, seat, angle) {
+        const head=claims[key];
+        if (!head || portableVisualClaims[key]!==head || !seat || !Number.isFinite(seat.x)
+                || !Number.isFinite(seat.y) || !Number.isFinite(angle)) return false;
+        const next=Object.assign({},claims); delete next[key]; claims=next;
+        const proof=Object.assign({},portableVisualClaims); delete proof[key]; portableVisualClaims=proof;
+        portableVisualSocketRetired(key,head,seat,angle);
+        return true;
+    }
     property var claims: ({})
     property string activeHead: ""
     // Only stock defaults reserve an endpoint while its provider is closed.
@@ -219,20 +234,26 @@ QtObject {
         claims = Object.assign({}, claims, {[key]: head});
     }
     function seated(key, kind, head) {
-        return claims[key] === head ? Policy.admitted(rows, claims, key, kind, head) : null;
+        return claims[key] === head ? Policy.admitted(allRows, claims, key, kind, head) : null;
     }
     function nearest(p, kind, head, limit = 13) {
-        return Policy.nearest(rows, claims, p, kind, head, limit);
+        return Policy.nearest(allRows, claims, p, kind, head, limit);
     }
     function commit(key, kind, head) {
-        const socket = key ? Policy.admitted(rows, claims, key, kind, head) : null;
+        const socket = key ? Policy.admitted(allRows, claims, key, kind, head) : null;
         const next = Policy.unseat(claims, head);
         if (socket) next[socket.key] = head;
+        const proof=Policy.unseat(portableVisualClaims,head);
+        if (socket?.visualOnly===true && socket?.sessionOnly===true) proof[socket.key]=head;
+        portableVisualClaims=proof;
         claims = next;
         return socket?.key ?? "";
     }
     function drop(p, kind, head) {
         return commit(nearest(p, kind, head)?.key ?? "", kind, head);
     }
-    function release(head) { claims = Policy.unseat(claims, head); }
+    function release(head) {
+        portableVisualClaims=Policy.unseat(portableVisualClaims,head);
+        claims = Policy.unseat(claims, head);
+    }
 }

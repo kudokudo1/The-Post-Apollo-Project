@@ -9,6 +9,8 @@ Item {
     property bool held: false
     property bool hovered: false
     property real scaleFactor: 1
+    property bool rearReceptacle: false
+    readonly property var rearSocketItem: rearSocket
     width: 33*scaleFactor; height: 62*scaleFactor
     Item {
         width: 33; height: 62; transform: Scale { xScale: drive.scaleFactor; yScale: xScale }
@@ -27,6 +29,13 @@ Item {
             Behavior on y { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
         }
         Image { anchors.fill: parent; sourceSize: Qt.size(99,186); source: "../assets/icons/apollosong-captive-storage.svg" }
+        MediaDeckUsbCSocket {
+            id: rearSocket
+            objectName: "portableStorageRearSocket"
+            visible: drive.rearReceptacle
+            width: 33; height: 8; fillMode: Image.PreserveAspectFit
+            x: (parent.width-width)/2; y: -mouthEntry
+        }
         Rectangle {
             objectName: "portableStorageSlider"
             x: 5; y: drive.extended ? 31 : 22; width: 23; height: 8; radius: 1.5

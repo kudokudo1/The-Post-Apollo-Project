@@ -9,6 +9,8 @@ Scope {
     property bool observeHostUsbStorage: false
     property var hostUsbStorageOutput: null
     readonly property var hostStorageObserver: hostStorage
+    readonly property var spawnedUsbWindows: spawnedStorage.instances
+    readonly property var portableUsbRows: hostStorage.rearRows.concat(spawnedUsbWindows.map(window=>window.rearPort).filter(row=>!!row))
     ApolloSongUsbStorageDesktop {
         id: hostStorage
         workingMode: workspace.workOn(workspace.hostUsbStorageOutput)
@@ -328,26 +330,21 @@ Scope {
         }
     }
     Variants {
+        id: spawnedStorage
         model: workspace.units.filter(unit => unit.type === "usb-c-storage")
-        MediaDeckUsbCStorageLead {
+        ApolloSongPortableUsbStorage {
+            id: body
             required property var modelData
-            cordId: modelData.id
-            desktopWorkLayer: !!modelData.desktopResumed
-            desktopParked: !!modelData.desktopRow
-            desktopPark: modelData.type === "usb-c-storage" ? null : pose=>workspace.parkGear(modelData,pose)
-            desktopDrop: (pose,p,allowed)=>workspace.dropDesktop(modelData,pose,p,allowed)
-            workspaceManaged: true
-            workspaceWorking: workspace.workOn(modelData.screen)
-            sourceScreen: modelData.screen
-            hardwareScale: workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
-            registry: !modelData.desktopRow && workspace.onDeckOutput(sourceScreen) ? workspace.deck.digitalCordRegistry : null
-            cordsVisible: workspaceLooseEligible || !!modelData.desktopRow || !!modelData.desktopResumed && workspace.workOn(sourceScreen)
-                || workspace.deck?.cordsVisible !== false
-            layoutRosterFrozen: workspace.layoutRosterBusy
-            firstLooseAngle: 0
-            secondLooseAngle: 180
-            initialA: Qt.point(modelData.position.x + 21, modelData.position.y + 8)
-            initialB: Qt.point(modelData.position.x + 65, modelData.position.y + 56)
+            // Factory storage has no observed backing device. It is the
+            // same standalone front/rear plug body, not a captive lead.
+            property QtObject bodyState: ApolloSongPortableUsbState {
+                deviceId:body.modelData.id
+                position:body.modelData.position
+                output:body.modelData.screen
+            }
+            unit:bodyState
+            workingMode:workspace.workOn(modelData.screen)
+            registry:workspace.onDeckOutput(modelData.screen) ? workspace.deck?.digitalCordRegistry ?? null : null
         }
     }
     Variants {

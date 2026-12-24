@@ -9392,6 +9392,7 @@ PanelWindow {
     }
     MediaDeckTypedCordRegistry {
         id: digitalCordBank
+        portableVisualRows: deck.desktopGearWorkspace?.portableUsbRows ?? []
         cordPaintOccluders: deck.detachedReceiverCordSolids
         cordShadowCasters: deck.cordShadowCasters
         rows: [deck.digitalCordPort(recorderUsbC, "px7"), deck.digitalCordPort(mixerUsbC, "px6")]

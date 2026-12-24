@@ -6,6 +6,12 @@ import "ApolloSongGearCatalog.js" as Catalog
 Scope {
     id: workspace
     property var deck: null
+    property bool observeHostUsbStorage: false
+    property var hostUsbStorageOutput: null
+    ApolloSongUsbStorageDesktop {
+        observing: workspace.observeHostUsbStorage
+        output: workspace.hostUsbStorageOutput
+    }
     property var units: []
     property int nextSerial: 1
     property var pendingPose: null

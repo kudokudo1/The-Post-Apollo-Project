@@ -40,11 +40,19 @@ ShellRoot {
             const face=witness.find(deck.contentItem,"mediaDeckOpticalSidecarHousing");
             const spin=deck.opticalSpindleSeat;
             if(!face?.opticalControlsReady || !spin || !deck.opticalOpen) return;
+            if(!deck.opticalBlankDisc) {
+                deck.opticalBlankDisc={kind:"data-cdr",caption:"DATA CD-R",diameter:spin.fullDiameter,
+                    artwork:Quickshell.shellPath("assets/media/data-cdr-blank.svg")};
+                return;
+            }
             const pad=witness.find(face,"mediaDeckOpticalNumpad"), enter=witness.find(face,"mediaDeckOpticalNumpadEnter");
             const t=witness.find(face,"mediaDeckOpticalNumpadKeyT"), cue=witness.find(face,"mediaDeckOpticalCueBank");
             const sw=witness.find(face,"mediaDeckOpticalUnassignedSwitch");
+            const readout=witness.find(face,"mediaDeckOpticalReadout"),
+                main=witness.find(face,"mediaDeckOpticalMainDisplay"), secondary=witness.find(face,"mediaDeckOpticalSecondaryDisplay");
+            const seven=witness.find(face,"mediaDeckOpticalNumpadKey7"), nine=witness.find(face,"mediaDeckOpticalNumpadKey9");
             const keys=["rewind5","forward5","stop","toggle"].map(key=>witness.find(face,"mediaDeckOpticalFaceKey_"+key));
-            if(!pad||!enter||!t||!cue||!sw||keys.some(key=>!key)) return;
+            if(!pad||!enter||!t||!cue||!sw||!readout||!main||!secondary||!seven||!nine||keys.some(key=>!key)) return;
             const transport=keys.map(key=>witness.rect(key,face));
             if(!transport.every(a=>witness.within(a,face))) return witness.fail("transport left face");
             const bottomGap=face.height-transport[0].y-transport[0].height;
@@ -56,6 +64,18 @@ ShellRoot {
                 if(!witness.within(e,face)||Math.abs(e.x-key.x)>.1||Math.abs(e.y-key.y-key.height-2-pad.enterDrop)>.75
                         ||transport.some(a=>witness.overlaps(a,e))) return witness.fail("Enter clearance/alignment " + JSON.stringify([e,key,pad.enterDrop,face.width,face.height,transport]));
             }
+            if(!readout.visible || !main.visible || !secondary.visible || !cue.visible || !pad.visible)
+                return witness.fail("reference control rows missing at normal width");
+            const readRect=witness.rect(readout,face), mainRect=witness.rect(main,face), secRect=witness.rect(secondary,face);
+            const first=witness.rect(seven,face), last=witness.rect(nine,face);
+            const keySpan=(last.x+last.width-first.x)/face.width;
+            if (keySpan<.225 || keySpan>.255 || Math.abs(spin.fullDiameter/face.width-.675)>.02)
+                return witness.fail("reference proportion mismatch "+JSON.stringify([keySpan,spin.fullDiameter,face.width]));
+            if(!witness.within(readRect,face)||!witness.within(mainRect,face)||!witness.within(secRect,face)
+                ||witness.overlaps(mainRect,secRect)||readRect.y<mediaBottom+3
+                ||cue.y<readRect.y+readRect.height+3 || transport.some(a=>witness.overlaps(a,readRect))
+                ||readout.statusText!=="DATA CD-R / NO PLAYBACK" || readout.timeText!=="" || readout.trackText!=="")
+                return witness.fail("actual recessed display fit/owner status "+JSON.stringify([readRect,mainRect,secRect,readout.statusText]));
             if(cue.visible) {
                 const extra=["mediaDeckOpticalCueKey1","mediaDeckOpticalCueKey2","mediaDeckOpticalCueKey3","mediaDeckOpticalCueDial0","mediaDeckOpticalCueDial1"].map(name=>witness.find(cue,name));
                 if(extra.some(item=>!item||item.enabled)||!extra.every(item=>witness.within(witness.rect(item,face),face))
@@ -66,7 +86,7 @@ ShellRoot {
             }
             if(sw.visible&&(sw.enabled||!witness.within(witness.rect(sw,face),face)||witness.rect(sw,face).x+witness.rect(sw,face).width>transport[0].x))
                 return witness.fail("unassigned switch fit");
-            console.info("OPTICAL_FACE_SPACING_GEOMETRY",JSON.stringify([deck.panelWidth,face.width,face.height,spin.fullDiameter,pad.visible,pad.enterDrop,pad.physicalDigitSize,bottomGap,cue.visible,cue.layout.size,sw.visible]));
+            console.info("OPTICAL_FACE_SPACING_GEOMETRY",JSON.stringify([deck.panelWidth,face.width,face.height,spin.fullDiameter,pad.visible,pad.enterDrop,pad.physicalDigitSize,bottomGap,cue.visible,cue.layout.size,sw.visible,keySpan,readRect,mainRect,secRect,spin.seatedDiscRect]));
             witness.saving=true;
             if(!face.grabToImage(image=>{
                 if(!image.saveToFile(Quickshell.env("PA_OPTICAL_CAPTURE")+"/face-"+deck.panelWidth+".png")) return witness.fail("image save");

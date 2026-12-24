@@ -15266,17 +15266,14 @@ PanelWindow {
                     onCanSeatChanged: if (!canSeat && !awaitingSeat && externalMedia
                             && !deck.awaitingParkedLibrary) deck.resetOpticalDiscPreview()
                 }
-                HiFiScreenText {
-                    x: deck.opticalBlankDisc?.kind === "voice-o-graph" ? 76
-                        : Math.max(76,opticalEngraving.x+opticalEngraving.width+2)
-                    y: deck.opticalBlankDisc?.kind === "voice-o-graph" ? opticalHousing.height - 54 : 14
-                    width: Math.max(0,parent.width-x-10)
-                    text: deck.opticalBlankDisc ? deck.opticalBlankDisc.caption + " / NO PLAYBACK" : opticalTakePort.notice || (opticalTakePort.media
+                // Existing exact owner status, now presented in the recessed
+                // control section. In very short faces the old header remains
+                // the safe fallback rather than covering a disc or control.
+                readonly property string opticalFaceStatus: deck.opticalBlankDisc ? deck.opticalBlankDisc.caption + " / NO PLAYBACK" : opticalTakePort.notice || (opticalTakePort.media
                         ? (opticalTakePort.state === "play" ? "OPTICAL DISC PLAYING" : "OPTICAL DISC SEATED / PRESS PLAY")
                         : opticalTakePort.busy ? "CHECKING EXACT OPTICAL DISC" : "") || tinyVideo.feedback || (tinyVideo.selected
                         ? ((tinyVideo.playing ? "DVD PLAYING / SILENT" : tinyVideo.paused ? "DVD PAUSED"
-                            : "DVD SEATED / PRESS PLAY") + (opticalSpindle.scrubTicket
-                                ? "  " + opticalHousing.dvdElapsed : ""))
+                            : "DVD SEATED / PRESS PLAY"))
                         : tinyVideo.starting ? "CHOOSING LOCAL MP4"
                         : tinyVideo.media ? "DRAG DVD TO SPINDLE"
                         : deck.opticalAudioIntent ? "PREPARING OPTICAL / NO AUTOPLAY"
@@ -15285,9 +15282,49 @@ PanelWindow {
                                 ? " / BLANK SOURCE" : " / SOURCE ONLY")
                         : opticalTransport.notice || (opticalTransport.seat || opticalTransport.pending
                             ? opticalTransport.status : ""))
+                readonly property string opticalFaceTrack: deck.opticalBlankDisc ? "" : tinyVideo.selected ? (tinyVideo.media?.name ?? "")
+                    : opticalTakePort.media ? (opticalTakePort.ticket?.[1] === (opticalTakePort.media.shelfSource?.uri ?? opticalTakePort.media.ref)
+                        && opticalTakePort.ticket?.[2] === opticalTakePort.media.identity
+                        ? (opticalTakePort.media.caption ?? opticalTakePort.media.name ?? "") : "")
+                    : opticalTransport.seat && opticalMpd.opticalLoadedMatches(opticalTransport.seat)
+                        ? (opticalTransport.seat.title ?? "") : ""
+                readonly property string opticalFaceTime: {
+                    if (deck.opticalBlankDisc) return "";
+                    if (tinyVideo.selected) return opticalSpindle.scrubTicket ? opticalHousing.dvdElapsed : "";
+                    if (opticalTakePort.media || !opticalTransport.activeSeat) return "";
+                    const session=opticalMpd.snapshot?.session;
+                    if (session?.observed!==true || session.ownedByController!==true) return "";
+                    const elapsed=CassetteState.seconds(session.elapsed), duration=CassetteState.seconds(session.duration);
+                    return duration>0 && elapsed>=0 ? deck.opticalUsbTime(Math.min(elapsed,duration)*1000) : "";
+                }
+                HiFiScreenText {
+                    objectName: "mediaDeckOpticalCompactReadout"
+                    visible: !opticalFaceReadout.visible
+                    x: deck.opticalBlankDisc?.kind === "voice-o-graph" ? 76
+                        : Math.max(76,opticalEngraving.x+opticalEngraving.width+2)
+                    y: deck.opticalBlankDisc?.kind === "voice-o-graph" ? opticalHousing.height-54 : 14
+                    width: Math.max(0,parent.width-x-10)
+                    text: opticalHousing.opticalFaceStatus
+                        + (opticalHousing.opticalFaceTime ? "  "+opticalHousing.opticalFaceTime : "")
+                    textFormat: Text.PlainText
                     font.pixelSize: 9
                     color: Colors.cyan
                     elide: Text.ElideRight
+                }
+                MediaDeckOpticalReadout {
+                    id: opticalFaceReadout
+                    objectName: "mediaDeckOpticalReadout"
+                    readonly property var layout: Px9Numeric.readoutLane(opticalHousing.width,
+                        opticalFaceNumpad.visible ? opticalFaceNumpad.x+opticalFaceNumpad.width : 4,
+                        opticalFaceKeys.y-opticalFaceKeys.transportLift,opticalFaceKeys.mediaBottom,opticalFaceKeys.receiptHeight,
+                        opticalFaceNumpad.visible ? opticalFaceNumpad.physicalDigitSize : 0)
+                    x: layout.x; y: layout.y; width: layout.width; height: Math.max(0,layout.height)
+                    secondaryWidth: layout.secondaryWidth
+                    visible: opticalHousing.opticalControlsReady && layout.fits
+                    housingPalette: deck.housingMaterial
+                    statusText: opticalHousing.opticalFaceStatus
+                    trackText: opticalHousing.opticalFaceTrack
+                    timeText: opticalHousing.opticalFaceTime
                 }
                 Item {
                     id: opticalFaceKeys
@@ -15408,7 +15445,8 @@ PanelWindow {
                     readonly property var layout: Px9Numeric.cueLane(opticalHousing.width,
                         opticalFaceNumpad.visible ? opticalFaceNumpad.x+opticalFaceNumpad.width : 4,
                         opticalFaceKeys.y-opticalFaceKeys.transportLift,opticalFaceKeys.mediaBottom,
-                        opticalFaceKeys.receiptHeight,opticalFaceNumpad.visible ? opticalFaceNumpad.physicalDigitSize : 0)
+                        opticalFaceKeys.receiptHeight,opticalFaceNumpad.visible ? opticalFaceNumpad.physicalDigitSize : 0,
+                        opticalFaceReadout.visible ? opticalFaceReadout.height+4 : 0)
                     x: layout.x; y: layout.y; spacing: layout.gap
                     visible: opticalHousing.opticalControlsReady && layout.fits
                     enabled: false

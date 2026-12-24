@@ -6,7 +6,7 @@ function method(name) {
  for(let i=left;i<source.length;i++){if(source[i]==="{")depth++; if(source[i]==="}"&&--depth===0)return source.slice(start,i+1);}
  throw Error("missing method");
 }
-const c={controlsReady:true,antennaSeated:true,collarLocked:true,desktopParked:false,attachedToHiFi:true,shaftRaised:false,statusOpen:true,workspaceArt:false,
+const c={controlsReady:true,antennaSeated:true,collarLocked:true,desktopParked:false,attachedToHiFi:true,shaftRaised:false,statusOpen:true,workspaceArt:false,socketWorkspaceReady:false,
  bands:["AUTO","2.4 GHz","5 GHz","6 GHz"],bandIndex:0,pitchStops:[0,-24,24,48],elbowSweep:-9,elbowPitch:0,tuningRequested(){events++}, closeStatus(){this.statusOpen=false}};
 let events=0;
 Object.defineProperties(c,{tuningAllowed:{get:()=>c.controlsReady&&c.antennaSeated&&!c.collarLocked&&!c.desktopParked},preferredBand:{get:()=>c.bands[c.bandIndex]}});

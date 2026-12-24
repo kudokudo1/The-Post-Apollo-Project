@@ -3862,6 +3862,7 @@ PanelWindow {
         Region {
             x: Math.floor(contextWifiAntenna.x); y: Math.floor(contextWifiAntenna.y)
             width: !deck.contextTrayDetached && contextWifiAntenna.controlsReady
+                && !contextWifiAntenna.workspaceOwnsMountedInput
                 ? Math.ceil(contextWifiAntenna.width) : 0
             height: Math.ceil(contextWifiAntenna.height)
             intersection: Intersection.Combine
@@ -6992,7 +6993,7 @@ PanelWindow {
             extraInput: [contextTrayOpener,rightSidePanelKey,sideMixerKey,receiverBayKey,
                          contextWifiAntenna,trayPictureBypass,trayDisplaySelector].map(
                 item => item.enabled && item.parent === shadowHost
-                    && (item !== contextWifiAntenna || item.controlsReady)
+                    && (item !== contextWifiAntenna || (item.controlsReady && !item.workspaceOwnsMountedInput))
                     ? Qt.rect(item.x,item.y,(item === contextWifiAntenna || item === trayDisplaySelector) ? item.width
                         : item === contextTrayOpener ? deck.contextTrayOpenerExposed
                         : item === trayPictureBypass ? deck.contextSwitchBypassOutset : deck.sideKeyOverhang,item.height)

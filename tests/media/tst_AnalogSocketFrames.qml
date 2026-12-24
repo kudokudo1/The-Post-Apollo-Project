@@ -42,8 +42,8 @@ Item {
                         compare(normalize(antennaFrame.angle-degrees),90);
                         fuzzyCompare(antennaFrame.point.x,x+scale*(54*c-71*s),.001);
                         fuzzyCompare(antennaFrame.point.y,90+scale*(54*s+71*c),.001);
-                        fuzzyCompare(antennaTip.x-antennaFrame.point.x,scale*(.85*c-.70*s),.001);
-                        fuzzyCompare(antennaTip.y-antennaFrame.point.y,scale*(.85*s+.70*c),.001);
+                        fuzzyCompare(antennaTip.x-antennaFrame.point.x,scale*.85*c,.001);
+                        fuzzyCompare(antennaTip.y-antennaFrame.point.y,scale*.85*s,.001);
                     }
         }
     }

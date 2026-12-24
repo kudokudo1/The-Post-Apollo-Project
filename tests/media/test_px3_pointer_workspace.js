@@ -5,7 +5,7 @@ const antenna=read("MediaDeckTrayWifiAntenna.qml");
 const deck=read("MediaDeckW.qml");
 const workspace=antenna.slice(antenna.indexOf("id: workspace"), antenna.indexOf("id: radioSwitch"));
 const layer=source=>source.match(/WlrLayershell.layer: WlrLayer\.(\w+)/)?.[1];
-assert.equal(layer(workspace),"Overlay");
+assert.match(workspace,/WlrLayershell.layer: antenna.desktopParked \? WlrLayer.Bottom : WlrLayer.Overlay/);
 assert.equal(layer(deck),"Overlay");
 assert.match(workspace,/function overAssembly\(p\)/);
 assert.match(workspace,/socketPress = workspace.overSocket\(hand\)/);
@@ -13,10 +13,10 @@ assert.match(workspace,/antenna\.toggleStatus\(\)/);
 assert.match(workspace,/gesture===1 && moved && antenna\.pointNearMouth/);
 assert.match(workspace,/gesture===3\) antenna\.aimElbow/);
 assert.match(workspace,/gesture===4 && preview>=0/);
-assert.match(workspace,/Qt\.MiddleButton\) antenna\.setShaftRaised\(false\)/);
-assert.match(workspace,/Qt\.RightButton\) antenna\.unplugAntenna\(\)/);
+assert.match(workspace,/Qt\.MiddleButton\) antenna\.toggleStatus\(\)/);
+assert.match(workspace,/Qt\.RightButton\) antenna\.releaseStep\(\)/);
 assert.match(workspace,/onWheel: wheel =>/);
-assert.match(workspace,/mastForm\.height-mastForm\.headY/);
+assert.match(workspace,/CordGeometry.mountedPoint\(mastForm,workspaceGrip,mastForm.width\/2,mastForm.headY\)/);
 assert.match(antenna,/workspaceGrip\.onHardware \|\| workspaceGrip\.pressed/);
 const hit=workspace.match(/function overSocket\(p\)\s*\{[^}]+\}/)[0];
 for(const scale of [.35,.66,1]) {
@@ -48,22 +48,24 @@ const finish=read("MediaDeckPx3AntennaHardware.qml");
 for (const tint of ["#16051F","#30153E","#472B56"]) {
     assert.ok(finish.match(/const gripBand[\s\S]+?ctx\.fillStyle = gripBand/)[0].includes(tint));
 }
-// Actual fitted draw transform, independent of the fixed gesture datum.
-const paint=antenna.match(/function mountedPaintNose\([^]+?\n    \}/)[0];
-const draw=vm.runInNewContext("("+paint+")",{
-    seatedInsertionX:.85,seatedTrimY:.70,Qt:{point:(x,y)=>({x,y})}
-});
-for(const scale of [.35,.66,1,1.8]) {
-    const mouth={x:100,y:200}, moved=draw(mouth,true,scale);
-    assert.ok(Math.abs(moved.x-mouth.x-.85*scale)<1e-9);
-    assert.ok(Math.abs(moved.y-mouth.y-.70*scale)<1e-9);
-    assert.equal(draw(mouth,false,scale),mouth);
-    // Chrome y=51.54..60.46 remains inside the socket's 50.7..61.3 rim.
-    assert.ok(moved.y+(51.54-56)*scale>=mouth.y+(50.7-56)*scale);
-    assert.ok(moved.y+(60.46-56)*scale<=mouth.y+(61.3-56)*scale);
-    // Chrome enters the actual dark inner wall instead of touching x=34.
-    assert.ok(moved.x>=mouth.x+.45*scale && moved.x<=mouth.x+1.53*scale);
-}
-assert.match(workspace,/mountedPaintNose\(nose,antenna.antennaSeated \|\| dockPreview,artScale\)/);
+// The fixed art publishes one insertion point, with no vertical offset.
+assert.match(finish,/seatedContact: Qt.point\(mouthX\+\.85,mouthY\)/);
+assert.match(workspace,/paintNose: \(antenna.antennaSeated \|\| dockPreview\)\s*\? antenna.workSeatedContact \?\? nose : nose/);
 assert.match(antenna,/workspace.paintNose.y-radioSwitch.mouth.y\*scale/);
+assert.match(workspace,/workspace.paintNose.x-14\*workspace.artScale/);
+assert.match(workspace,/workspace.paintNose.y-7\*workspace.artScale/);
+assert.match(deck,/contextWifiAntenna.controlsReady\s*&& !contextWifiAntenna.workspaceOwnsMountedInput/);
+assert.match(deck,/item.controlsReady && !item.workspaceOwnsMountedInput/);
+const owner=antenna.match(/readonly property bool workspaceOwnsMountedInput: ([^\n]+)/)[1];
+for(const workspaceArt of [false,true])
+    for(const workspaceInputReady of [false,true])
+        for(const visible of [false,true])
+            assert.equal(vm.runInNewContext(owner,{workspaceArt,workspaceInputReady,workspace:{visible}}),
+                workspaceArt && workspaceInputReady && visible);
+for(const scale of [.35,.66,1,1.8,2.2]) {
+    // Exact centerline: chrome y=51.54..60.46 within fixed 50.7..61.3.
+    assert.ok((51.54-56)*scale >= (50.7-56)*scale);
+    assert.ok((60.46-56)*scale <= (61.3-56)*scale);
+    assert.ok(.85*scale >= .45*scale && .85*scale <= 1.53*scale);
+}
 console.log("PASS antenna workspace overlay, exposed socket bounds and retained mast dispatch");

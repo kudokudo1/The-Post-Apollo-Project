@@ -16,6 +16,7 @@ import QtQuick.Window
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
+import Quickshell.Networking
 import "../services/media"
 import "../components/MediaCassetteDeckState.js" as CassetteState
 import "../components/MediaCassettePhysical.js" as PhysicalCassette
@@ -76,7 +77,15 @@ PanelWindow {
             .some(([detached,face])=>detached && face?.visible === true
                 && face.hasExactOriginOn?.(output) === true);
     }
-    readonly property bool hifiInternetIntent: contextWifiAntenna.internetIntentEnabled
+    // Observe the host's existing uplink, without claiming it proves internet
+    // reachability or selecting/changing its physical network interfaces.
+    readonly property bool hifiHostUplinkObserved: (Networking.devices?.values ?? []).some(device =>
+        device && (device.type === DeviceType.Ethernet || device.type === DeviceType.Wifi)
+        && (device.connected === true || (device.type === DeviceType.Wifi
+            && !!device.networks?.values?.some(network => network?.connected === true))))
+    readonly property bool hifiWiredLinked: digitalCordBank.hifiHostEthernetLinked
+    readonly property bool hifiWiredIntent: hifiWiredLinked && hifiHostUplinkObserved
+    readonly property bool hifiInternetIntent: contextWifiAntenna.internetIntentEnabled || hifiWiredIntent
     readonly property bool hifiInternetReady: deckInternetLease.ready
     MediaDeckInternetLease {
         id:deckInternetLease
@@ -2092,7 +2101,7 @@ PanelWindow {
             : catalogSource === "direct-stream" ? "DIRECT STREAM"
             : catalogSource === "local-mpd" ? "LIBRARY" : "YOUTUBE";
         if (catalogSource!=="local-mpd" && !hifiInternetReady) {
-            browserStatus="HI-FI INTERNET OFF / RAISE ANTENNA";
+            browserStatus="HI-FI INTERNET OFF / RAISE ANTENNA OR CONNECT CPU++";
             return;
         }
         if (splitRadioView || splitLibraryView) {
@@ -15290,7 +15299,7 @@ PanelWindow {
             rotation: 180
             visible: opticalSignalMount.visible && x >= opticalHdmiOut.x + opticalHdmiOut.width + 5
                 && (!!deck.opticalNativeHardware || opticalSignalMount.y + y + deck.dragScreenTop >= 0)
-            Accessible.name: "PX-9 Ethernet connector (physical fit only)"
+            Accessible.name: "PX-9 Ethernet connector (connect CPU++ for Hi-Fi network access)"
         }
         // Preserve the existing continuous engraved rim (inset 1.25)
         // beneath the sockets. The turned outer mounting ledge starts at
@@ -16007,9 +16016,11 @@ PanelWindow {
             visible: x + width <= parent.width - 7
             verticalAlignment: Text.AlignVCenter
             horizontalAlignment: Text.AlignRight
-            text: contextWifiAntenna.label
+            text: deck.hifiWiredLinked ? (deck.hifiWiredIntent
+                ? (deck.hifiInternetReady ? "WIRED ACCESS" : "WIRED WAIT")
+                : (deck.hifiInternetReady ? contextWifiAntenna.label : "NO UPLINK")) : contextWifiAntenna.label
             font.pixelSize: 8
-            color: contextWifiAntenna.enforcementReady && contextWifiAntenna.internetIntentEnabled
+            color: deck.hifiInternetReady
                 ? Colors.cyan : "#898390"
         }
         HiFiJackFixedCollar {
@@ -16761,7 +16772,7 @@ PanelWindow {
         z: contextTray.z + .01
         visible: fittingX>=0 && deck.trayPortRevealed(fittingX,width) && !!deck.screen
             && (!!deck.contextNativeOwner || y+height+deck.dragScreenTop<=deck.screen.height)
-        Accessible.name: "PX-3 Ethernet connector (physical fit only)"
+        Accessible.name: "PX-3 Ethernet connector (connect CPU++ for Hi-Fi network access)"
     }
 
     // HDMI proof is independent of USB and the analog Tray monitor.
@@ -16812,6 +16823,7 @@ PanelWindow {
         }
         enforcementReady: true
         ownedAccessReady: deck.hifiInternetReady
+        wiredAccessReady: deck.hifiWiredIntent && deck.hifiInternetReady
         readonly property var nativeOwner: deck.contextNativeOwner
         readonly property bool parked: !nativeOwner && !deck.contextTrayDetached
             && !deck.contextTrayMenuOpen && contextTrayMotion.progress <= 0

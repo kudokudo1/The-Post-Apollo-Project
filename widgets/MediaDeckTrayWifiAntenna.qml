@@ -96,6 +96,7 @@ Item {
     property bool enforcementReady: false
     property bool attachedToHiFi: false
     property bool ownedAccessReady: false
+    property bool wiredAccessReady: false
     property bool shaftRaised: false
     // A seated antenna begins mechanically locked. Unlocking changes no
     // access state; eject and tuning are separate deliberate operations.
@@ -768,12 +769,13 @@ Item {
         }
         GohuText {
             x: 9; y: 26; width: parent.width - 18
-            text: !antenna.enforcementReady ? "Hi-Fi internet controls are not wired yet."
+            text: antenna.wiredAccessReady ? "Hi-Fi access allowed via CPU++ cable."
+                : !antenna.enforcementReady ? "Hi-Fi internet controls are not wired yet."
                 : !antenna.attachedToHiFi ? "Dock Control Tray to enable Hi-Fi access."
                 : !antenna.antennaSeated ? "Plug the antenna into its collar."
                 : !antenna.shaftRaised ? "Hi-Fi internet is disabled."
                 : antenna.ownedAccessReady ? "Hi-Fi internet access is allowed."
-                : "Waiting for the Hi-Fi internet connection."
+                : "Waiting for Hi-Fi access permission."
             wrapMode: Text.Wrap
             color: Colors.white; font.pixelSize: 10
         }

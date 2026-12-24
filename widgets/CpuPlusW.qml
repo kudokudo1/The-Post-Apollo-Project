@@ -1041,7 +1041,7 @@ PanelWindow {
         z: 3
     }
 
-    // Physical observer jack only. Signals will own any real network path.
+    // Host uplink endpoint; the Hi-Fi scope owns actual internet admission.
     readonly property var ethernetPatchPort: {
         const output = cpuPlusWindow.screen;
         const mouth = CordGeometry.mountedSocketFrame(cpuEthernetJack,cpuEthernetJack.contactCenter,

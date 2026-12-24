@@ -29,7 +29,7 @@ Scope {
         if (!peer) return false;
         if (command.running) {
             if (command.action !== "status" || deferred || !ticket
-                    || !["play","pause","stop","eject"].includes(action)) return false;
+                    || !["play","pause","stop","rewind5","forward5","eject"].includes(action)) return false;
             deferred = {action, peer, ticket};
             return true;
         }
@@ -50,7 +50,7 @@ Scope {
         if (!media || !ticket || busy || !!deferred) return false;
         if (action === "play") return state !== "play";
         if (action === "pause") return state === "play";
-        return action === "stop" && (state === "pause" || state === "play");
+        return ["stop","rewind5","forward5"].includes(action) && (state === "pause" || state === "play");
     }
     Timer {
         interval: 800; repeat: true

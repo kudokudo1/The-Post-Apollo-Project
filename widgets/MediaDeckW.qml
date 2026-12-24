@@ -10329,6 +10329,8 @@ PanelWindow {
                 MediaDeckSidecarScreenGlass {
                     anchors.fill: parent
                     anchors.margins: 7
+                    topCut: 4
+                    bottomCut: 0
                     lit: deck.activeScreenGlassPreview
                 }
                 Item {
@@ -11026,6 +11028,8 @@ PanelWindow {
             MediaDeckSidecarScreenGlass {
                 anchors.fill: parent
                 anchors.margins: 5
+                topCut: 4
+                bottomCut: 4
                 lit: deck.activeScreenGlassPreview
             }
             HiFiScreenText {

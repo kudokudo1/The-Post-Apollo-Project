@@ -1,9 +1,12 @@
 import QtQuick
+import QtQuick.Shapes
 import "../components"
 
 Item {
     id: glass
     objectName: "mediaDeckGlassWash"
+    property real topCut: 0
+    property real bottomCut: 0
     property color borderInk: Colors.cyan
     property real borderStrength: 0.68
     property color backing: "transparent"
@@ -14,17 +17,20 @@ Item {
                        borderInk.a * borderStrength * alpha);
     }
 
-    Rectangle {
+    MediaDeckGlassFaceShape {
+        topCut: glass.topCut; bottomCut: glass.bottomCut
         anchors.fill: parent
-        color: glass.backing
-        visible: color.a > 0
+        fillColor: glass.backing
+        visible: fillColor.a > 0
     }
-    Rectangle {
+    MediaDeckGlassFaceShape {
+        topCut: glass.topCut; bottomCut: glass.bottomCut
         id: faceEmission
         anchors.fill: parent
         // Source for the hash, not a second visible coat of ink.
         visible: false
-        gradient: Gradient {
+        fillGradient: LinearGradient {
+            x1: 0; y1: 0; x2: 0; y2: glass.height
             GradientStop { position: 0; color: glass.emission(0.21) }
             GradientStop { position: 0.34; color: glass.emission(0.075) }
             GradientStop { position: 0.66; color: glass.emission(0.058) }

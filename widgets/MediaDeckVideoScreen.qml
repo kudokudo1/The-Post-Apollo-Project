@@ -310,15 +310,14 @@ Item {
             live: preview.pictureGradeActive
             visible: false
         }
-        ShaderEffect {
+        MediaDeckPictureGradeEffect {
             id: gradedSurface
             objectName: "mediaDeckGradedVideoSurface"
             parent: surface.parent
             width: surface.width; height: surface.height
             visible: preview.pictureGradeActive
-            property var source: gradeInput
-            property vector3d grade: preview.displayGrade
-            fragmentShader: Qt.resolvedUrl("../assets/shaders/media-deck-picture-grade.frag.qsb")
+            source: gradeInput
+            grade: preview.displayGrade
         }
         Loader {
             anchors.fill: parent

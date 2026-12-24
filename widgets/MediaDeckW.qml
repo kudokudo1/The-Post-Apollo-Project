@@ -3251,17 +3251,25 @@ PanelWindow {
     readonly property string contextTrayDisplayRelationship: contextTrayDisplayPosition === 1 ? "SOLO" : "LINKED"
     readonly property bool contextTrayDisplaySolo: contextTrayHasPictureInput && contextTrayDisplayPosition === 1
     property bool contextTrayGradeBypass: false
+    // The same two color settings can be previewed on the tray's own
+    // display even without a disc. They do not grant a video connection.
     readonly property vector3d contextTrayActiveGrade: contextTrayGradeBypass ? Qt.vector3d(0,0,0)
-        : contextTrayHasPictureInput ? (contextTrayDisplaySolo ? contextTraySoloGrade : contextTrayLinkedGrade)
-        : Qt.vector3d(0,0,0)
+        : contextTrayDisplayPosition === 1 ? contextTraySoloGrade : contextTrayLinkedGrade
+    readonly property bool contextTrayLocalPictureReady: contextTrayMenuOpen && contextTrayMotion.ready
+        && contextTrayGlass.visible && contextTrayGlass.width > 0 && contextTrayGlass.height > 0
+        && !contextTrayCompassOpen && !contextTrayAudioPickerOpen
+        && !tinyVideo.traySpanning && !tinyVideo.trayOnlyPresenting
+    readonly property bool contextTrayLocalGradeActive: contextTrayLocalPictureReady
+        && tinyVideo.pictureGradeSupported && (contextTrayActiveGrade.x !== 0
+            || contextTrayActiveGrade.y !== 0 || contextTrayActiveGrade.z !== 0)
     function setTrayPictureGrade(channel,value) {
         if (!trayPictureFaders.canAdjust
                 || channel<0 || channel>2 || !Number.isFinite(value)) return;
         const old = contextTrayActiveGrade;
         const level = Math.max(-100,Math.min(100,value));
         const next = Qt.vector3d(channel===0 ? level : old.x,channel===1 ? level : old.y,channel===2 ? level : old.z);
-        if (contextTrayDisplaySolo) contextTraySoloGrade = next;
-        else if (contextTrayHasPictureInput) contextTrayLinkedGrade = next;
+        if (contextTrayDisplayPosition === 1) contextTraySoloGrade = next;
+        else if (contextTrayDisplayPosition === 0) contextTrayLinkedGrade = next;
     }
     readonly property bool contextTrayCanPresentVideo: contextTrayOutside && contextTrayMotion.ready
         && !contextTrayDetached && !contextTrayDetachQueued && !contextTrayCompassOpen
@@ -16324,9 +16332,10 @@ PanelWindow {
             // absent, bypassed, or behind the audio picker.
             visible: width >= 31
             adjustmentAvailable: !deck.contextTrayGradeBypass && !deck.contextTrayAudioPickerOpen
-                && contextTrayCanPresentVideo && width >= 31 && tinyVideo.pictureGradeSupported
-                && (tinyVideo.trayOnlyPresenting || tinyVideo.traySpanning)
-            solo: deck.contextTrayDisplaySolo
+                && width >= 31 && tinyVideo.pictureGradeSupported
+                && (deck.contextTrayLocalPictureReady || (contextTrayCanPresentVideo
+                    && (tinyVideo.trayOnlyPresenting || tinyVideo.traySpanning)))
+            solo: deck.contextTrayDisplayPosition === 1
             grade: deck.contextTrayActiveGrade
             material: deck.sliderPlastic
             onAdjust: (channel,value) => deck.setTrayPictureGrade(channel,value)
@@ -16371,14 +16380,25 @@ PanelWindow {
                 highlight: deck.housingMaterial.highlight
                 pixelSize: 10
             }
+            // Only picture content gets graded. The etched title, glass,
+            // controls and output picker stay in their original material layers.
+            Item {
+                id: contextTrayPictureContent
+                objectName: "mediaDeckTrayLocalPicture"
+                anchors.fill: parent
+                layer.enabled: deck.contextTrayLocalGradeActive
+                layer.effect: MediaDeckPictureGradeEffect { grade: deck.contextTrayActiveGrade }
+            }
             Item {
                 id: contextMenuMount
+                parent: contextTrayPictureContent
                 anchors.fill: parent
                 anchors.bottomMargin: contextMenuActionHint.height
                 clip: true
             }
             HiFiScreenText {
                 id: contextMenuActionHint
+                parent: contextTrayPictureContent
                 objectName: "mediaDeckContextMenuActionHint"
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 7; bottomMargin: 0 }
                 height: 14
@@ -16404,6 +16424,8 @@ PanelWindow {
                     anchors.fill: parent
                     allowed: deck.contextTrayRcaSourceReady
                     selectedStill: deck.cameraCompositeStillSource
+                    layer.enabled: deck.contextTrayLocalGradeActive && showing
+                    layer.effect: MediaDeckPictureGradeEffect { grade: deck.contextTrayActiveGrade }
                 }
                 Loader {
                     anchors.fill: parent
@@ -16416,6 +16438,7 @@ PanelWindow {
                 }
             }
             HiFiScreenText {
+                parent: contextTrayPictureContent
                 anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
                 visible: !deck.contextTrayVisualizer && !tinyVideo.traySpanning && !tinyVideo.trayOnlyPresenting
                     && !trayCameraStill.showing
@@ -16429,6 +16452,7 @@ PanelWindow {
                 font.pixelSize: 11
             }
             Column {
+                parent: contextTrayPictureContent
                 objectName: "mediaDeckTrayVisualizerPage"
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 7 }
                 spacing: 3
@@ -17916,7 +17940,7 @@ PanelWindow {
                     deckOpen: (deck.menuOpen && width >= 72 && height >= 65)
                         || (deck.opticalDetached && opticalHousing.opticalControlsReady)
                     trayOnly: deck.contextTrayDisplaySolo
-                    displayGrade: deck.contextTrayActiveGrade
+                    displayGrade: deck.contextTrayHasPictureInput ? deck.contextTrayActiveGrade : Qt.vector3d(0,0,0)
                     hdmiMonitorAvailable: deck.contextTrayHdmiLinked && deck.contextTrayCanPresentVideo
                     trayOnlyAperture: trayOnly && deck.contextTrayCanPresentVideo ? contextVideoAperture : null
                     adjacentAperture: deck.contextTrayHasPictureInput && !trayOnly && deck.contextTrayCanPresentVideo

@@ -45,10 +45,68 @@ def payload(size, animated, bundle=None):
 
 ALIASES = ("default", "arrow", "top_left_arrow", "left-arrow")
 
+# Original SC8I role art, separate from the accepted SC10J idle pointer.
+ROLE_BUNDLE = BUNDLE.with_name("soul-cursor-roles.zip")
+ROLE_BUNDLE_SHA256 = "3888b67017a0ea4bb9c6841181b0fbdb2b7509ebf809fc63349b49e8fc4c7132"
+ROLE_SIZES = (24, 32, 48, 64, 72, 96, 128, 144, 192, 288)
+ROLE_ALIASES = {'1529c7a4d1f2306d9d5e4f3e3b18e0c0': (),
+ 'crosshair': ('cross', 'tcross'),
+ 'e-resize': ('right_side',),
+ 'ew-resize': ('028006030e0e7ebffc7f7070c0600140',
+               'col-resize',
+               'h_double_arrow',
+               'sb_h_double_arrow',
+               'size_hor'),
+ 'grab': ('9141b49c8149039304290b508d208c40', 'openhand'),
+ 'grabbing': ('05e88622050804100c20044008402080', 'closedhand'),
+ 'move': ('all-scroll', 'fleur', 'size_all'),
+ 'n-resize': ('top_side',),
+ 'nesw-resize': ('bottom_left_corner', 'size_bdiag', 'top_right_corner'),
+ 'not-allowed': ('crossed_circle', 'forbidden', 'no-drop'),
+ 'ns-resize': ('00008160000006810000408080010102',
+               'row-resize',
+               'sb_v_double_arrow',
+               'size_ver',
+               'v_double_arrow'),
+ 'nwse-resize': ('bottom_right_corner', 'size_fdiag', 'top_left_corner'),
+ 'pointer': ('9d800788f1b08800ae810202380a0822',
+             'e29285e634086352946a0e7090d73106',
+             'hand',
+             'hand1',
+             'hand2'),
+ 's-resize': ('bottom_side',),
+ 'text': ('ibeam', 'xterm'),
+ 'vertical-text': (),
+ 'w-resize': ('left_side',),
+ 'wait': ('left_ptr_watch', 'progress', 'watch')}
+
+def role_payloads(builder):
+    archive = ROLE_BUNDLE
+    if not archive.is_file() or archive.stat().st_size > 8 * 1024 * 1024:
+        raise ValueError("CURSOR_ROLE_BUNDLE_MISSING_OR_OVERSIZED")
+    raw = archive.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != ROLE_BUNDLE_SHA256:
+        raise ValueError("CURSOR_ROLE_BUNDLE_HASH_MISMATCH")
+    expected = [(size, size, size, size//2, size//2, 0) for size in ROLE_SIZES]
+    exact_size = 16 + sum(48 + 4*size*size for size in ROLE_SIZES)
+    data = {}
+    import io
+    with zipfile.ZipFile(io.BytesIO(raw)) as source:
+        if sorted(source.namelist()) != sorted(name + ".xcursor" for name in ROLE_ALIASES):
+            raise ValueError("INVALID_CURSOR_ROLE_BUNDLE")
+        for name in ROLE_ALIASES:
+            entry = source.getinfo(name + ".xcursor")
+            if entry.file_size != exact_size:
+                raise ValueError("INVALID_CURSOR_ROLE_FRAME_SIZE")
+            data[name] = source.read(entry)
+            builder.validate_cursor_bytes(data[name], expected)
+    return data
+
+
 
 def theme_index(fallback):
     return ("[Icon Theme]\nName=Post Apollo Soul\n"
-            "Comment=SC10J 75 percent\nInherits=" + fallback + "\n").encode("utf-8")
+            "Comment=SC10J 75 percent with original SC8I roles\nInherits=" + fallback + "\n").encode("utf-8")
 
 
 def package_name(fallback, size, animated):
@@ -57,8 +115,8 @@ def package_name(fallback, size, animated):
         raise ValueError("INVALID_CURSOR_VARIANT")
     # Include both package format and pinned artwork content. A different
     # fallback or asset revision must never silently reuse an old theme.
-    identity = b"SC10J-package-v1\0" + theme_index(fallback) + b"\0" + key.encode() + b"\0" + HASHES[key].encode()
-    return "PostApollo-Soul-v1-" + hashlib.sha256(identity).hexdigest()[:48]
+    identity = b"SC10J-SC8I-package-v2\0" + theme_index(fallback) + b"\0" + key.encode() + b"\0" + HASHES[key].encode() + b"\0" + ROLE_BUNDLE_SHA256.encode()
+    return "PostApollo-Soul-v2-" + hashlib.sha256(identity).hexdigest()[:48]
 
 
 def checked_stat(path, kind):
@@ -79,20 +137,28 @@ def verified_bytes(path, expected_size):
         return stream.read(expected_size + 1)
 
 
-def verify_existing(output, fallback, data):
+def verify_existing(output, fallback, data, roles):
     # Never overwrite or repair an existing directory automatically.
     checked_stat(output, stat.S_ISDIR)
     cursors = output / "cursors"
     checked_stat(cursors, stat.S_ISDIR)
     if {p.name for p in output.iterdir()} != {"cursors", "index.theme"}:
         raise ValueError("EXISTING_CURSOR_PACKAGE_MISMATCH")
-    if {p.name for p in cursors.iterdir()} != {"left_ptr", *ALIASES}:
+    if {p.name for p in cursors.iterdir()} != {"left_ptr", *ALIASES, *roles, *(alias for values in ROLE_ALIASES.values() for alias in values)}:
         raise ValueError("EXISTING_CURSOR_PACKAGE_MISMATCH")
     index = theme_index(fallback)
     if verified_bytes(output / "index.theme", len(index)) != index:
         raise ValueError("EXISTING_CURSOR_PACKAGE_MISMATCH")
     if verified_bytes(cursors / "left_ptr", len(data)) != data:
         raise ValueError("EXISTING_CURSOR_PACKAGE_MISMATCH")
+    for name, raw in roles.items():
+        if verified_bytes(cursors / name, len(raw)) != raw:
+            raise ValueError("EXISTING_CURSOR_PACKAGE_MISMATCH")
+        for alias in ROLE_ALIASES[name]:
+            link = cursors / alias
+            info = link.lstat()
+            if not stat.S_ISLNK(info.st_mode) or info.st_uid != os.getuid() or os.readlink(link) != name:
+                raise ValueError("EXISTING_CURSOR_PACKAGE_MISMATCH")
     for alias in ALIASES:
         link = cursors / alias
         info = link.lstat()
@@ -105,10 +171,11 @@ def install(output, fallback, size, animated, builder, bundle=None, reuse=False)
         raise ValueError("INVALID_THEME_PARAMETERS")
     output = Path(output).absolute()
     data = payload(size, animated, bundle)
+    roles = role_payloads(builder)
     if output.exists() or output.is_symlink():
         if not reuse:
             raise ValueError("OUTPUT_EXISTS")
-        verify_existing(output, fallback, data)
+        verify_existing(output, fallback, data, roles)
         return
     with tempfile.TemporaryDirectory(prefix=".soul-install-", dir=output.parent) as tmp:
         theme = Path(tmp) / "theme"
@@ -122,5 +189,9 @@ def install(output, fallback, size, animated, builder, bundle=None, reuse=False)
         builder.validate_cursor(target, expected)
         for alias in ALIASES:
             (cursors / alias).symlink_to("left_ptr")
+        for name, raw in roles.items():
+            (cursors / name).write_bytes(raw)
+            for alias in ROLE_ALIASES[name]:
+                (cursors / alias).symlink_to(name)
         (theme / "index.theme").write_bytes(theme_index(fallback))
         builder.publish_new_directory(theme, output)

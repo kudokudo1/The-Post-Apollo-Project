@@ -173,7 +173,8 @@ def bundle_installer():
 
 
 def bundle_available():
-    return bundle_installer().BUNDLE.is_file()
+    installer = bundle_installer()
+    return installer.BUNDLE.is_file() and installer.ROLE_BUNDLE.is_file()
 
 
 def package(icons, original, size, animated):

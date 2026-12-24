@@ -476,12 +476,19 @@ PanelWindow {
             last = {x:end.x+first.x-start.x, y:end.y+first.y-start.y};
         }
         const welded=Cord.weldMovingEnds(r,first,last,firstContact?.axis,lastContact?.axis);
-        // Give the cable room to roll around a held reversal, after the
-        // coalesced route has been joined to this exact visible plug frame.
-        // A pending or native-window weld still owns its original seats.
+        // A backward-facing shoulder is the same material when released.
+        // Keep its rounded lay at a visible parked end instead of restoring
+        // the sharp cubic when capture retires. Unheld loose heads still use
+        // their coalesced paint frame, not an uncommitted grip or socket.
         const oneFixed=(a.hasClaim && !a.pulled) !== (b.hasClaim && !b.pulled);
-        return captured && oneFixed && firstContact?.axis && lastContact?.axis
-            ? Cord.softenReversedShoulder(welded,firstContact,lastContact,outputWidth,outputHeight)
+        const settledPair=!captured && a.paintHead && b.paintHead
+            && !a.nativeWeldMoving && !b.nativeWeldMoving;
+        const start=firstContact ?? (settledPair && presentedFrame?.first
+            ? {point:Cord.routeEndpoint(welded,false),axis:presentedFrame.first.axis} : null);
+        const end=lastContact ?? (settledPair && presentedFrame?.second
+            ? {point:Cord.routeEndpoint(welded,true),axis:presentedFrame.second.axis} : null);
+        return (captured || settledPair) && oneFixed && start?.point && end?.point && start.axis && end.axis
+            ? Cord.softenReversedShoulder(welded,start,end,outputWidth,outputHeight)
             : welded;
     }
     // Paint the same reserved curve under the rocker, including while

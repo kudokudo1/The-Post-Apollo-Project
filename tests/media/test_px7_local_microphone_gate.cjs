@@ -72,3 +72,11 @@ assert.match(deck,/mouse.button === Qt.RightButton\) toggleMicrophone\(\)/);
 assert.match(deck,/else if \(mouse.button === Qt.LeftButton\) openRecordSource\(\)/);
 assert.doesNotMatch(capture+live,/wpctl.*set-mute|audio\.muted\s*=|set-default/);
 console.log("PX7_LOCAL_MIC_GATE_PASS local memo, normal/typed record, live stop, non-mic independence, input state");
+
+// The composed orb presentation consumes the same policy as legacy controls.
+const composedLive = fs.readFileSync(path.join(__dirname,"../../widgets/MediaDeckPx7Live.qml"),"utf8");
+const orbLive = composedLive.slice(composedLive.indexOf("id: liveFace"));
+assert.match(orbLive,/text: live\.liveStatusText/);
+assert.match(orbLive,/color: !live\.microphoneEnabled \? Colors\.red/);
+assert.match(orbLive,/label: live\.feedActionLabel/);
+assert.match(orbLive,/available: live\.feedActionAvailable/);

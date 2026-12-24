@@ -214,12 +214,10 @@ Item {
         GohuText {
             width: parent.width
             height: liveFace.band*.53
-            text: live.failure || (live.phase === "live" ? "REC FADER / USE HEADPHONES"
-                : !live.target ? "ENABLE THE PX-6 MIX FIRST"
-                : !live.recMuted ? "MUTE REC BEFORE ENABLING" : "MIC → PX-6 REC / STARTS MUTED")
+            text: live.liveStatusText
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            color: live.failure ? Colors.orange : Colors.cyan
+            color: !live.microphoneEnabled ? Colors.red : live.failure ? Colors.orange : Colors.cyan
             font.pixelSize: Math.max(6,Math.min(9,height*.67))
             elide: Text.ElideRight
         }
@@ -238,10 +236,10 @@ Item {
             width: parent.width
             y: parent.height-liveFace.band
             height: liveFace.band*.75
-            label: live.working ? "DISABLE FEED" : "ENABLE FEED"
+            label: live.feedActionLabel
             Accessible.name: live.working ? "Disable PX-7 live microphone feed"
                                           : "Enable selected microphone to the muted PX-6 REC channel"
-            available: live.allowed && (live.working || (!!live.chosen && live.target && live.recMuted))
+            available: live.feedActionAvailable
             onTriggered: live.toggleFeed()
         }
     }

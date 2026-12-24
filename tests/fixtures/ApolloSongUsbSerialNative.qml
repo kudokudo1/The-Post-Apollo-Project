@@ -45,13 +45,13 @@ ShellRoot {
                 const flange=test.find(b,"serialDE9MountingFlange"),face=test.find(b,"serialDE9Face");
                 const rim=test.find(b,"serialDE9CollarRim");
                 test.need(rim && rim.width>flange.width && rim.width<b.sleeveWidth,"raised cyan perimeter stays within head");
-                const lip=test.find(b,"serialDE9LowerMoldedLip");
-                test.need(!!lip && lip.width<b.sleeveWidth && lip.y<flange.y+flange.height
-                    && lip.y+lip.height>flange.y+flange.height && lip.y+lip.height<face.y+face.height,
-                    "cyan molded return wraps under plate within original contact datum");
                 test.need(!!flange && flange.width>face.width && flange.y<face.y
                     && flange.y+flange.height<face.y+face.height,"separate broad mounting flange behind projecting D shell");
+                test.need(!test.find(b,"serialDE9LowerMoldedLip"),"continuous lower lip removed");
                 for(let i=0;i<2;i++){
+                    const corner=test.find(b,"serialDE9InnerCorner"+i);
+                    test.need(corner && corner.width<face.width && corner.height<face.height
+                        && corner.x>0 && corner.y>0,"isolated inside-mouth cyan corner "+i);
                     test.need(!!test.find(b,"serialDE9Thumbscrew"+i),"two fasteners");
                     test.need(!!test.find(b,"serialDE9ScrewMount"+i),"two distinct mounting collars");
                 }

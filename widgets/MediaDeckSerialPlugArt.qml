@@ -118,31 +118,6 @@ Item {
             GradientStop {position:1;color:"#318997"}
         }
     }
-    // The bottom of the molding wraps under the stamped plate. The
-    // slight return face makes the cyan body feel like a physical lip,
-    // not a luminous edge. The projecting D-shell and screws paint later.
-    Shape {
-        id:lowerLip
-        objectName:"serialDE9LowerMoldedLip"
-        visible:art.serialEnd
-        x:art.width*.026;y:55.6*art.s
-        width:art.width*.948;height:4.8*art.s
-        ShapePath {
-            strokeColor:"#285761";strokeWidth:.6*art.s
-            fillGradient:LinearGradient {
-                x1:0;y1:0;x2:0;y2:lowerLip.height
-                GradientStop {position:0;color:"#64bec5"}
-                GradientStop {position:.35;color:"#479eaa"}
-                GradientStop {position:.72;color:"#285f70"}
-                GradientStop {position:1;color:"#1e4656"}
-            }
-            startX:0;startY:0
-            PathLine {x:lowerLip.width;y:0}
-            PathLine {x:lowerLip.width-1.6*art.s;y:lowerLip.height}
-            PathLine {x:1.6*art.s;y:lowerLip.height}
-            PathLine {x:0;y:0}
-        }
-    }
     Item {
         id: flange
         objectName:"serialDE9MountingFlange"
@@ -239,6 +214,30 @@ Item {
                 PathLine {x:dInsert.width*.83;y:dInsert.height}
                 PathLine {x:dInsert.width*.17;y:dInsert.height}
                 PathLine {x:0;y:0}
+            }
+        }
+        // Two little molded corner returns inside the D-mouth. Follow
+        // the bevel into its lower angle, then turn inward briefly. The
+        // silver flange stays uninterrupted; the center of the dark
+        // insert and all nine contacts remain visible.
+        Repeater {
+            model:2
+            Shape {
+                id:corner
+                required property int index
+                objectName:"serialDE9InnerCorner"+index
+                x:dInsert.x;y:dInsert.y;width:dInsert.width;height:dInsert.height
+                readonly property bool leftCorner:index===0
+                function mx(f){return width*(leftCorner?f:1-f)}
+                ShapePath {
+                    fillColor:"transparent"
+                    strokeColor:"#5ac3cc";strokeWidth:1.25*art.s
+                    joinStyle:ShapePath.MiterJoin
+                    capStyle:ShapePath.FlatCap
+                    startX:corner.mx(.137);startY:corner.height*.73
+                    PathLine {x:corner.mx(.185);y:corner.height-.85*art.s}
+                    PathLine {x:corner.mx(.31);y:corner.height-.85*art.s}
+                }
             }
         }
         Repeater {

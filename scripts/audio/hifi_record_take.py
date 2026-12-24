@@ -291,13 +291,35 @@ def vorbis_available():
     return ogg_encoder_available("libvorbis", "ogg")
 
 
-# Fixed, explicit formats for the two ordinary writable PX-7 discs.
-# These encode the captured PCM only, never another source or higher fidelity.
+# Fixed typed FFmpeg outputs, including uncompressed PCM AIFF.
+# They encode the captured PCM only, never another source or higher fidelity.
+# The extra profiles below are backend capability candidates; no blank stock
+# or UI authority is established by encoder availability.
 COMPRESSED_PROFILES = {
     "flac": ("flac", "flac", ["-compression_level", "5"]),
     "mp3": ("libmp3lame", "mp3", ["-b:a", "320k"]),
     "aac": ("aac", "ipod", ["-profile:a", "aac_low", "-b:a", "256k"]),
+    "aiff": ("pcm_s16be", "aiff", []),
+    "alac": ("alac", "ipod", ["-sample_fmt", "s16p"]),
+    "wma2": ("wmav2", "asf", ["-b:a", "192k"]),
 }
+
+
+# Logical mode is distinct from the exact encoded stream and container.
+# A descriptive ALAC suffix separates its private output from AAC/M4A.
+# Receipt kinds refer to file evidence only, not allocated physical stock.
+EXTRA_TYPED_OUTPUTS = {
+    "aiff": ("pcm_s16be", "aiff", "aiff", "aiff", "px7-aiff-recorded"),
+    "alac": ("alac", "m4a", "alac.m4a", "mov", "px7-alac-recorded"),
+    "wma2": ("wmav2", "asf", "wma", "asf", "px7-wma2-recorded"),
+}
+
+
+def compressed_output(mode):
+    extra = EXTRA_TYPED_OUTPUTS.get(mode)
+    if extra:
+        return extra[:3]
+    return mode, "m4a" if mode == "aac" else mode, "m4a" if mode == "aac" else mode
 
 
 def compressed_available(codec):
@@ -394,15 +416,17 @@ def encode_compressed(codec, source, output, guard_parent, cancelled, frames):
     try:
         media = json.loads(subprocess.check_output(
             [MEDIA_PROBE, "-v", "error", "-show_entries",
-             "stream=codec_name,codec_type,sample_rate,channels,bits_per_raw_sample,profile:format=format_name,duration",
+             "stream=codec_name,codec_type,sample_rate,channels,bits_per_raw_sample,bits_per_sample,bit_rate,profile:format=format_name,duration",
              "-of", "json", output], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             timeout=4, preexec_fn=guard_parent))
         [audio] = media["streams"]
         kind = media["format"]
-        expected_container = "m4a" if codec == "aac" else container
+        expected_codec, expected_container, _ = compressed_output(codec)
         if expected_container not in kind["format_name"].split(",") or (audio["codec_type"], audio["codec_name"], audio["sample_rate"], audio["channels"]) != (
-                "audio", codec, str(RATE), CHANNELS
-        ) or (codec == "aac" and audio.get("profile") != "LC") or (codec == "flac" and audio.get("bits_per_raw_sample") != "16") \
+                "audio", expected_codec, str(RATE), CHANNELS
+        ) or (codec == "aac" and audio.get("profile") != "LC") or (codec in ("flac", "alac") and audio.get("bits_per_raw_sample") != "16") \
+                or (codec == "aiff" and audio.get("bits_per_sample") != 16) \
+                or (codec == "wma2" and audio.get("bit_rate") != "192000") \
                 or abs(float(kind["duration"]) - frames / RATE) >= .15:
             raise ValueError
     except (KeyError, TypeError, ValueError, subprocess.SubprocessError):
@@ -492,16 +516,15 @@ def main():
     mode.add_argument("--opus-capability", action="store_true")
     mode.add_argument("--vorbis-capability", action="store_true")
     mode.add_argument("--atrac-capability", action="store_true")
-    mode.add_argument("--flac-capability", action="store_true")
-    mode.add_argument("--mp3-capability", action="store_true")
-    mode.add_argument("--aac-capability", action="store_true")
+    for encoded_mode in COMPRESSED_PROFILES:
+        mode.add_argument("--" + encoded_mode + "-capability", action="store_true")
     for cd_mode in CD_WAV_MODES:
         mode.add_argument("--" + cd_mode + "-capability", action="store_true")
     mode.add_argument("--meter-take")
     mode.add_argument("--trash-take")
     parser.add_argument("--take-identity")
     parser.add_argument("--directory", type=Path, required=True)
-    parser.add_argument("--format", choices=("wav", "opus", "atrac1", "vorbis", "flac", "mp3", "aac", *CD_WAV_MODES), action="append", default=[])
+    parser.add_argument("--format", choices=("wav", "opus", "atrac1", "vorbis", *COMPRESSED_PROFILES, *CD_WAV_MODES), action="append", default=[])
     parser.add_argument("--channel-mode", choices=("stereo", "mono"), default="stereo")
     args = parser.parse_args()
     if args.channel_mode != "stereo" and not args.record_patch:
@@ -716,7 +739,7 @@ def main():
                 raise ValueError(f"{label} SOURCE CHANGED BEFORE STOP")
             end_child(child)
             child = None
-            extension = CD_WAV_MODES[args.format][0] if cd_wav else "opus" if opus else "ogg" if vorbis else "m4a" if args.format == "aac" else args.format if compressed else "aea"
+            extension = CD_WAV_MODES[args.format][0] if cd_wav else "opus" if opus else "ogg" if vorbis else compressed_output(args.format)[2] if compressed else "aea"
             if not cd_wav:
                 fd, encoded = tempfile.mkstemp(prefix=".take-", suffix="." + extension, dir=folder)
                 os.close(fd)
@@ -746,7 +769,7 @@ def main():
             Path(encoded).unlink()
             encoded = None
             emit(state="saved", take=final.as_uri(), seconds=round(frames / RATE, 2),
-                 format=("wav" if cd_wav else "ogg" if opus or vorbis else "m4a" if args.format == "aac" else args.format if compressed else "aea"), codec="pcm_s16le" if cd_wav else args.format, path=str(final), identity=take_identity(final.lstat()))
+                 format=("wav" if cd_wav else "ogg" if opus or vorbis else compressed_output(args.format)[1] if compressed else "aea"), codec="pcm_s16le" if cd_wav else compressed_output(args.format)[0] if compressed else args.format, path=str(final), identity=take_identity(final.lstat()))
             return 0
         if frames == 0:
             if microphone and stop:

@@ -42,7 +42,7 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None, channel_mode=Non
             return real_popen([sys.executable, "-c",
                                "import os,time\nwhile True: os.write(1,b'\\x00\\x20\\x00\\x10'*960);time.sleep(.02)"],
                               **kwargs)
-        if argv[0] == encoder and ("libopus" in argv or "libvorbis" in argv or "flac" in argv or "libmp3lame" in argv or "aac" in argv):
+        if argv[0] == encoder and ("libopus" in argv or "libvorbis" in argv or "flac" in argv or "libmp3lame" in argv or "aac" in argv or "pcm_s16be" in argv or "alac" in argv or "wmav2" in argv):
             if channel_mode is not None:
                 # Witness the real private PCM staging input, before lossy coding.
                 with wave.open(str(argv[argv.index("-i") + 1]), "rb") as raw:
@@ -157,6 +157,39 @@ def test(encoder, intent=b"stop\n", *, mode="opus", fault=None, channel_mode=Non
             reply=subprocess.run(command+["--play-lease",str(file),event["identity"]],input=b"",capture_output=True,check=True)
             assert json.loads(reply.stdout)["kind"]=="dataplay-aac"
             assert subprocess.run(command+["--verify",str(file),"0:0:0:0:0"],capture_output=True).returncode!=0
+        elif mode in ("aiff","alac","wma2"):
+            codec, container, extension, _, kind = take.EXTRA_TYPED_OUTPUTS[mode]
+            assert file.name.endswith("."+extension) and (event["codec"],event["format"])==(codec,container)
+            assert event["path"]==str(file) and event["identity"]==take.take_identity(file.stat())
+            assert len(verified)>=2 and take.recent_takes(folder)==([], {})
+            probe=json.loads(subprocess.check_output(["/usr/bin/ffprobe","-v","error","-show_streams","-show_format","-of","json",str(file)]))
+            [audio]=probe["streams"]
+            assert container in probe["format"]["format_name"].split(",")
+            assert (audio["codec_name"],audio["sample_rate"],audio["channels"])==(codec,"48000",2)
+            assert abs(float(probe["format"]["duration"])-event["seconds"])<.15
+            decoded=subprocess.check_output(["/usr/bin/ffmpeg","-nostdin","-v","error","-i",str(file),"-c:a","pcm_s16le","-f","s16le","-"])
+            assert abs(len(decoded)/(48000*4)-event["seconds"])<.15
+            if mode in ("aiff","alac"):
+                expected=(6144,6144) if channel_mode=="mono" else (8192,4096)
+                assert decoded and all(pair==expected for pair in struct.iter_unpack("<hh",decoded)), "lossless typed source samples"
+            if mode=="aiff":
+                assert audio["bits_per_sample"]==16
+            elif mode=="alac":
+                assert audio["bits_per_raw_sample"]=="16"
+                # The DataPlay AAC owner may not consume an ALAC/M4A file.
+                source=str(ROOT/"scripts/media/hifi_minidisc_source.py")
+                assert subprocess.run([sys.executable,"-B",source,"--verify",str(file),event["identity"]],capture_output=True).returncode!=0
+            else:
+                assert audio["bit_rate"]=="192000"
+            lease=str(ROOT/"scripts/audio/hifi_voice_replay_lease.py")
+            command=[sys.executable,"-B",lease,str(folder),str(file),event["identity"]]
+            reply=subprocess.run(command+[mode],input=b"",capture_output=True,check=True)
+            proof=json.loads(reply.stdout)
+            assert (proof["kind"],proof["codec"],proof["format"],proof["identity"])==(kind,codec,container,event["identity"])
+            for wrong in ("opus","flac","aac","aiff","alac","wma2"):
+                if wrong != mode:
+                    assert subprocess.run(command+[wrong],input=b"",capture_output=True).returncode==1
+            assert subprocess.run(command[:-1]+["0:0:0:0:0",mode],input=b"",capture_output=True).returncode==1
         elif mode in ("data-cdr-wav", "mini-cdr-wav"):
             from hifi_cd_wav_profile import CD_WAV_MODES, valid_name
             extension, kind = CD_WAV_MODES[mode]

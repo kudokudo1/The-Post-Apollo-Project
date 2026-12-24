@@ -32,9 +32,9 @@ The proposed homes below are design starting points, not settled art or capabili
 
 | Format | Proposed form / why | Read and record next steps |
 | --- | --- | --- |
-| AIFF / AIF / AIFC | Studio audio disc; commonly uncompressed PCM for editing and mastering. | Verify AIFF/AIFF-C stream; qualify PCM playback and optional recording. |
-| WMA | Legacy audio file disc; older Windows collections. | Identify actual WMA variant and reject unsupported/protected media; qualify read first, then supported recording only if useful. |
-| ALAC | Lossless audio disc; preserves samples, often inside M4A. | Distinguish ALAC from AAC within M4A; qualify playback and lossless recording. |
+| AIFF / AIF / AIFC | Studio audio disc; commonly uncompressed PCM for editing and mastering. | AIFF backend candidate: real 16-bit/48 kHz stereo big-endian PCM encoder and exact private playback lease qualified with synthetic PCM; dedicated stock/UI and AIFF-C variants remain unqualified. |
+| WMA | Legacy audio file disc; older Windows collections. | WMA2 backend candidate: actual WMAv2/ASF 192 kbps, 48 kHz stereo encoder and exact private lease qualified with synthetic PCM. Other WMA variants and stock/UI remain unqualified. |
+| ALAC | Lossless audio disc; preserves samples, often inside M4A. | ALAC backend candidate: 16-bit/48 kHz stereo bit-exact PCM round-trip through distinct private .alac.m4a and exact lease. AAC/DataPlay rejects it; stock/UI still pending. |
 | DSD / DSF / DFF | SACD-inspired carrier; high-rate one-bit audio. | Playback candidate only: verify format and qualify decoded PCM playback separately from native DSD output. Native DSD capture would require a different acquisition path; do not label PCM conversion as DSD recording. |
 | APE | Lossless audio disc; Monkey's Audio collections. | Verify decoder and playback; evaluate writing separately without assuming an encoder. |
 | 3GA | Mobile recording media; older phone audio. | Inspect 3GPP container and actual AMR/AAC or other codec. Qualify a supported decoder before proposing any recording profile. |
@@ -43,7 +43,7 @@ The proposed homes below are design starting points, not settled art or capabili
 | AC3 | PX-9 / Apollo Mixer multichannel audio carrier; Dolby Digital surround. | Qualify decoding, channel layout, and actual mixer route. Encoding and passthrough are separate follow-ons. |
 | RA | Legacy RealAudio media; archival/streaming collections. | Identify codec/container and qualify local read. Separate from AC3; no automatic URL fetch or recording promise. |
 
-M4A is a container, not a separate audio codec or an eleventh fixed audio-disc type. Unverified M4A uses neutral file presentation; only an exact AAC proof can identify existing DataPlay compatibility. ALAC within M4A remains a candidate. Existing Library catalog indexing of AIFF, WMA, ALAC, APE, AAC and M4A does not prove native playback.
+M4A is a container, not a separate audio codec or an eleventh fixed audio-disc type. Unverified M4A uses neutral file presentation; only an exact AAC proof can identify existing DataPlay compatibility. ALAC within M4A has a qualified recorder-backend candidate, but no physical stock or transport UI assignment. Existing Library catalog indexing of AIFF, WMA, ALAC, APE, AAC and M4A does not prove native playback.
 
 ## Other media belong in different instruments
 
@@ -75,4 +75,6 @@ M4A is a container, not a separate audio codec or an eleventh fixed audio-disc t
 - `scripts/media/shelf_media_source.py` – exact Shelf MP3 source verification.
 - `services/prism/PrismAtlas.js`, `widgets/MediaDeckW.qml`, and `widgets/ShelfExplorerLayout.qml` – guide entry and selected-file education; neither guide nor artwork is a transport credential.
 
-Suggested order: AIFF/ALAC first for practical studio and lossless collections; build the PX-9 virtual writer/copy/conversion/engraving path in parallel with PX-7 capture profiles; WMA compatibility next; DSD read qualification and the remaining legacy readers independently. Handle playlists and score/event documents as their own reference and instrument lanes, not as fake sampled-audio discs.
+The three qualified backend candidates are not yet seated writable media. Existing CD-R/Mini CD-R WAV, FLAC, MP3 and DataPlay AAC stock do not gain new codec identities. Choose dedicated artwork and physical stock before enabling their UI. No automatic fallback to generic WAV.
+
+Suggested order: select AIFF/ALAC stock for practical studio and lossless collections; build the PX-9 virtual writer/copy/conversion/engraving path in parallel with PX-7 capture profiles; WMA compatibility next; DSD read qualification and the remaining legacy readers independently. Handle playlists and score/event documents as their own reference and instrument lanes, not as fake sampled-audio discs.

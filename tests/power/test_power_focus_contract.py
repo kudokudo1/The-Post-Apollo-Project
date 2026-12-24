@@ -22,6 +22,9 @@ class PowerFocus(unittest.TestCase):
         self.assertIn("interval: 180", SOURCE)
         self.assertIn("onTriggered: powerWindow.keyboardFocusBoost = false", SOURCE)
         self.assertIn("keyboardFocusRelease.stop()", SOURCE)
+    def test_dock_art_owned_outside_transient_window_data(self):
+        self.assertIn("property Item hostedDockArea: Item {", SOURCE)
+        self.assertIn("parent: powerWindow.dockHost ?? powerWindow.contentItem", SOURCE)
     def test_destructive_confirmation_guard_preserved(self):
         guard=SOURCE.split("if (confirmShutdown || confirmReboot) {",1)[1].split("if (!menuOpen)",1)[0]
         self.assertIn("event.key === Qt.Key_Escape",guard)

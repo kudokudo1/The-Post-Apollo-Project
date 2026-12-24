@@ -18,7 +18,7 @@ jobs:
       - name: Install isolated Qt and Quickshell
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git quickshell qt6-qpa-plugins libqt6svg6 qml6-module-qtquick-effects qml6-module-qt5compat-graphicaleffects python3 coreutils xvfb xauth libgl1-mesa-dri
+          apt-get install -y --no-install-recommends ca-certificates git quickshell qt6-qpa-plugins libqt6svg6 qml6-module-qtquick-effects qml6-module-qt5compat-graphicaleffects python3 coreutils sway dbus util-linux passwd qt6-wayland libgl1-mesa-dri
       - uses: actions/checkout@v4
       - name: Source contracts
         run: python3 -B tests/power/test_power_focus_contract.py
@@ -27,12 +27,27 @@ jobs:
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
-          trap 'rm -rf -- "$work"' EXIT
+          compositor=""
+          cleanup() { if [ -n "$compositor" ]; then kill "$compositor" 2>/dev/null || true; wait "$compositor" 2>/dev/null || true; fi; rm -rf -- "$work"; }
+          trap cleanup EXIT
+          useradd -M -d "$work/home" -s /bin/bash powerfixture
           mkdir -m 700 "$work/home" "$work/runtime" "$work/cache" "$work/config"
           ln -s "$PWD/modules" "$work/config/modules"
           ln -s "$PWD/components" "$work/config/components"
           ln -s "$PWD/assets" "$work/config/assets"
           ln -s "$PWD/services" "$work/config/services"
           cp tests/power/PowerMappedFocusNative.qml "$work/config/shell.qml"
-          timeout --signal=TERM --kill-after=3s 45s xvfb-run -a env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config" QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl QSG_RENDER_LOOP=basic LIBGL_ALWAYS_SOFTWARE=1 quickshell --no-color -p "$work/config/shell.qml" 2>&1 | tee "$work/power.log"
+          printf 'output HEADLESS-1 resolution 1024x768\nseat seat0 fallback true\n' > "$work/sway.conf"
+          chmod 755 "$work"
+          chown -R powerfixture:powerfixture "$work/home" "$work/runtime" "$work/cache" "$work/config"
+          # Exercise real layer-shell mapping, not the X11 approximation.
+          runuser -u powerfixture -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway -c "$work/sway.conf" >"$work/sway.log" 2>&1 &
+          compositor=$!
+          for n in $(seq 1 100); do
+            socket="$(find "$work/runtime" -maxdepth 1 -type s -name 'wayland-*' -printf '%f\n' | head -n1)"
+            if [ -n "$socket" ]; then break; fi
+            sleep 0.1
+          done
+          if [ -z "${socket:-}" ]; then cat "$work/sway.log"; exit 1; fi
+          timeout --signal=TERM --kill-after=3s 45s runuser -u powerfixture -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config" WAYLAND_DISPLAY="$socket" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software quickshell --no-color -p "$work/config/shell.qml" 2>&1 | tee "$work/power.log"
           grep -F "POWER_FOCUS_PASS" "$work/power.log"

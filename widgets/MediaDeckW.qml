@@ -14790,7 +14790,9 @@ PanelWindow {
         objectName: "mediaDeckPx5SaveCardMouth"
         parent: deck.contentItem
         x: deckFrame.x + deck.housingCornerCut + 7
-        y: deckFrame.y - (height - chassisInset)
+        // Sink two more pixels: the raised bed extends four above
+        // the rail; roughly half the combined assembly enters the hull.
+        y: deckFrame.y - (height - chassisInset) + 2
         z: deckFrame.z + .03
         width: 67
         height: 9
@@ -14816,6 +14818,7 @@ PanelWindow {
         point: px5SaveCardMouth.visible ? deck.outputSocketPoint(px5SaveCardMouth,
             px5SaveCardMouth.width/2,px5SaveCardMouth.openingTop+px5SaveCardMouth.openingDepth/2) : null,
         storageOwner:deck,
+        storageLabel:deck.deckModelName,
         admitStorage: card=>deck.admitSaveCardStorage(card),
         releaseStorage: card=>deck.releaseSaveCardStorage(card),
         openStorageView: card=>deck.openSaveCardStorageView(card)

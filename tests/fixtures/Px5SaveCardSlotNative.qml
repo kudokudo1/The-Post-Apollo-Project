@@ -68,6 +68,7 @@ ShellRoot {
             const socket=deck.saveCardVisualSocket;
             if (witness.phase===6) {
                 const card=cardLoader.item;
+                witness.require(card.assignedLabel===deck.deckModelName,"host closure lost same card label");
                 witness.require(!card.visuallySeated && !card.storageMounted && !deck.saveCardStorageMounted
                     && deck.saveCardStorageRows.length===0,"closing host retained a card grant");
                 witness.require(card.visible && card.looseLayerState.layer==="bottom","closed card must survive and return to desktop layer");
@@ -82,7 +83,12 @@ ShellRoot {
                 witness.require(mouth.parent===deck.contentItem && mouth.outwardUp,"slot is not outward-up on the deck");
                 witness.require(mouth.openingWidth===61 && mouth.width===67 && mouth.height===9,"mouth has wrong SD fit");
                 witness.require(mouth.x>=frame.x+deck.housingCornerCut && mouth.x+mouth.width<frame.x+frame.width/2,"slot not inside top left");
-                witness.require(mouth.y<frame.y && mouth.y+mouth.height<=frame.y+5,"slot collides with title");
+                witness.require(Math.abs(mouth.y+mouth.height-frame.y-6)<.1,"combined slot assembly not half-recessed");
+                const title=find(deck.contentItem,"mediaDeckEngravedTitle");
+                if (title?.visible) {
+                    const titleTop=title.mapToItem(deck.contentItem,0,0).y;
+                    witness.require(mouth.y+mouth.height<=titleTop+1,"slot collides with title: "+titleTop);
+                }
                 witness.require(Qt.colorEqual(mouth.inlayInk,Components.Colors.blue),"storage inlay not blue");
                 witness.require(!deck.saveCardStorageMounted && deck.saveCardStorageRows.length===0,"unseated card exposes storage");
                 witness.require(socket.point.y>=25,"fixture needs visible card edge");
@@ -103,6 +109,7 @@ ShellRoot {
                 witness.require(card.visuallySeated && card.cardGrip.height===16,"not seated/clipped after real drag");
                 witness.require(Math.abs(card.cardPosition.x+30-socket.point.x)<.1 && Math.abs(card.cardPosition.y+16-socket.point.y)<.1,"visual fit lost mount datum");
                 if (!deck.saveCardStorageRows.some(row=>row.title==="Fixture Radio") || !deck.saveCardStorageRows.some(row=>row.title==="Fixture Silent Track")) return;
+                witness.require(card.assignedLabel===deck.deckModelName,"accepted card label not assigned");
                 witness.require(card.storageMounted && deck.saveCardStorageMounted && deck.saveCardStorageRows.some(row=>row.title==="Saved position" && row.detail==="120, 30"),"confirmed storage owner records missing");
                 witness.require(!JSON.stringify(deck.saveCardStorageRows).includes("/test-only"),"raw library path leaked");
                 witness.require(!deck.releaseSaveCardStorage({}) && !deck.openSaveCardStorageView({}),"wrong card revoked or reopened view");
@@ -126,6 +133,7 @@ ShellRoot {
             case 4: {
                 const card=cardLoader.item;
                 witness.require(!card.visuallySeated && card.cardGrip.height===76,"right-click failed to eject");
+                witness.require(card.assignedLabel===deck.deckModelName,"eject lost exact assigned card label");
                 witness.require(!card.storageMounted && !deck.saveCardStorageMounted && !deck.saveCardStorageViewOpen && deck.saveCardStorageRows.length===0,"ejected card retained data view");
                 // Reinsert and verify a disappearing host independently
                 // revokes access (the actual pointer insertion/eject was

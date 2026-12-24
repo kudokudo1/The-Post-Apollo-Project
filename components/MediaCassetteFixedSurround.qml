@@ -7,6 +7,7 @@ Shape {
     id: insert
     objectName: "mediaDeckCassetteFixedSurround"
     enabled: false // paint only; the existing door latches own all input
+    clip: true // keep the stroked outer contour inside its own pocket, not the lip
     required property Item leftCover
     required property Item rightCover
     required property color plastic

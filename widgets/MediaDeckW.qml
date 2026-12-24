@@ -2994,6 +2994,32 @@ PanelWindow {
     readonly property real sidecarRestTop: deckFrame.y + deckFrame.height
         - deck.contentInset - sidecarChassisHeight
     readonly property int sidecarHardwareInset: 16
+    // Attached movement owns no device/route. Bounds use the actual output
+    // and stable peer home lanes (never a mutually recursive live preview).
+    readonly property real attachedScreenBottom: Math.max(0,shadowOutputHeight-dragScreenTop-4)
+    readonly property real sidecarTopReach: Math.ceil(47*sharedJackScale)+8
+    readonly property real sidecarBottomReach: Math.ceil(speakerModuleHeight)+sidecarHardwareInset+8
+    readonly property real recorderBottomReach: Math.max(sidecarBottomReach,recorderCassetteExitWidth>0
+        ? 28+recorderCassetteExitWidth*px7Cassette.sourceBounds.height/Math.max(1,px7Cassette.sourceBounds.width):0)
+    function sideRailRange(kind) {
+        const upper=kind==="optical"||kind==="context",left=kind==="context"||kind==="recorder";
+        const upperHome=left?contextTrayOuterTop:opticalTop;
+        const upperHeight=left?contextTrayOuterHeight:opticalHeight;
+        const lowerHome=sidecarRestTop, lowerHeight=sidecarChassisHeight;
+        const upperOpen=left?contextTraySurfaceReserved&&!contextTrayDetached:opticalOpen&&!opticalDetached;
+        const lowerOpen=left?recorderSurfaceReserved&&!px7Detached:mixerSurfaceReserved&&!px6Detached;
+        const keyboardOpen=left?keyboardShowing&&!px1Detached:px2Showing&&!px2Detached;
+        const shared=ConnectedRail.sharedGap(upperHome,upperHeight,lowerHome,sidecarTopReach);
+        const home=upper?upperHome:lowerHome, height=upper?upperHeight:lowerHeight;
+        const budget=Math.min(160,Math.max(0,height*.65));
+        const top=upper ? (left?0:Math.max(usbReceptacleHeight,OpticalPorts.hdmiOverhead-dragScreenTop))
+            : upperOpen?lowerHome-shared:sidecarTopReach;
+        const reach=upper?sidecarTopReach:(left?recorderBottomReach:sidecarBottomReach);
+        let bottom=attachedScreenBottom-reach;
+        if(upper&&lowerOpen)bottom=Math.min(bottom,upperHome+upperHeight+shared);
+        if(keyboardOpen)bottom=Math.min(bottom,keyboardNormalTop-reach);
+        return ConnectedRail.verticalRoom(home,height,top,bottom,budget);
+    }
     readonly property int sideMixerShadowLeft: 4
     readonly property int sidecarPad: sideMixerGap + sideMixerShadowLeft
     readonly property int recorderPad: sidecarPad + Math.max(recorderModeKeyOverhang, recorderRockerOverhang)
@@ -3088,7 +3114,7 @@ PanelWindow {
     readonly property real physicalDiscFullDiameter: opticalWidth >= 148 && opticalHeight >= 144
         ? opticalSpindle.fullDiameter : opticalSpindle.referenceFullDiameter
     readonly property int opticalTuckedEdge: mixerTuckedEdge
-    readonly property int opticalRevealGap: Math.round(opticalDockGap * opticalMotion.progress)
+    readonly property int opticalRevealGap: opticalConnectedRail.effectiveGap
     readonly property int opticalRevealCableRoom: Math.round(opticalCableClearance * opticalMotion.progress)
     readonly property int opticalSurfaceRoom: !opticalCanOpen ? 0 : opticalOpen || opticalMotion.progress > 0
         ? opticalDockGap + opticalWidth + opticalCableClearance : opticalTuckedEdge + mixerKeyOverhang
@@ -3201,7 +3227,7 @@ PanelWindow {
         Math.max(0, restingChassisLeft - sideKeyOverhang))
     readonly property real contextTraySwitchEdge: contextTrayOutside
         ? contextTray.x : deckFrame.x - contextTrayTuckedEdge
-    readonly property int contextTrayGuideGap: contextTrayOutside ? Math.round(sideMixerGap * contextTrayMotion.progress) : 0
+    readonly property int contextTrayGuideGap: contextTrayOutside ? contextConnectedRail.effectiveGap : 0
     property bool contextTrayManualOpen: false
     property bool contextTrayCompassOpen: false
     readonly property var contextTrayCompassTools: ["source","tesseract","prism","soul"]
@@ -3529,12 +3555,12 @@ PanelWindow {
         ? Math.max(0, restingChassisLeft - Math.max(castLeft, sideKeyOverhang,
             receiverSocketOverhang, rightSidePanelWidth + recorderPad, contextTrayLeftEnvelope))
         : chassisLeft - surfaceLeft
-    readonly property int deckSurfaceOrigin: Math.min(Math.max(0, normalDeckSurfaceOrigin - recorderConnectedRail.extraRoom),
+    readonly property int deckSurfaceOrigin: Math.min(Math.max(0, normalDeckSurfaceOrigin - Math.max(recorderConnectedRail.extraRoom,contextConnectedRail.extraRoom)),
         keyboardShowing && !px1Detached ? Math.floor(keyboardLeftOnOutput - px1OutwardPaintRoom) : normalDeckSurfaceOrigin,
         px2Showing && !px2Detached ? Math.floor(px2LeftOnOutput) : normalDeckSurfaceOrigin)
     // Do not treat the transparent, preallocated pixels as hardware room.
     readonly property int hardwarePaintRight: panelWidth + chassisLeft - deckSurfaceOrigin + surfaceRight
-    readonly property real normalSurfaceWidth: hardwarePaintRight + mixerConnectedRail.extraRoom + Math.max(0,
+    readonly property real normalSurfaceWidth: hardwarePaintRight + Math.max(mixerConnectedRail.extraRoom,opticalConnectedRail.extraRoom) + Math.max(0,
         rightSidePanelCanOpen ? recorderChassisLeft - chassisLeft : 0,
         contextTrayOutside ? contextTrayTargetLeft - chassisLeft : 0)
     // Sample the default full-open dock geometry, rather than growing the
@@ -3557,6 +3583,10 @@ PanelWindow {
             ? Math.ceil(opticalSignalMount.y+opticalSignalMount.height
                 + Math.max(opticalLineOut.height,opticalUsbC.height)+1) : 0,
         recorderFullTapeRoom ? Math.ceil(px7Cassette.y + px7Cassette.height) : 0,
+        mixerSurfaceReserved&&!px6Detached?Math.min(attachedScreenBottom,sideMixerReveal.y+sideMixerReveal.height+sidecarBottomReach):0,
+        recorderSurfaceReserved&&!px7Detached?Math.min(attachedScreenBottom,rightSidePanel.y+rightSidePanel.height+recorderBottomReach):0,
+        opticalOpen&&!opticalDetached?Math.min(attachedScreenBottom,opticalReveal.y+opticalReveal.height+sidecarTopReach):0,
+        contextTraySurfaceReserved&&!contextTrayDetached?Math.min(attachedScreenBottom,contextTray.y+contextTray.height+sidecarTopReach):0,
         px7MiniDisc.ready ? Math.ceil(px7MiniDisc.y+px7MiniDisc.height+1) : 0)
     // Hold the historic closed-Receiver instrument scale through the slide.
     // Only its physical seam, not its reserved animation surface, moves the seat.
@@ -3571,8 +3601,8 @@ PanelWindow {
     // belongs to the bay, not to the current cartridge receipt.
     readonly property real keyboardEjectClearTop: rightSidePanelCanOpen ? Math.max(
         keyboardNormalTop + Math.ceil(speakerModuleHeight) + 12,
-        recorderCassetteExitBottom > 0 ? Math.ceil(recorderCassetteExitBottom) + 8 : 0,
-        px7MiniDisc.ready ? Math.ceil(px7MiniDisc.y + px7MiniDisc.height) + 8 : 0)
+        recorderCassetteExitBottom > 0 ? Math.ceil(recorderCassetteExitBottom-recorderConnectedRail.effectiveTravel) + 8 : 0,
+        px7MiniDisc.ready ? Math.ceil(px7MiniDisc.y + px7MiniDisc.height - recorderConnectedRail.effectiveTravel) + 8 : 0)
         : keyboardNormalTop
     // Same future mount, whether the upper sidecars happen to be open today.
     // PX-1 begins under PX-7 and may extend inward. Its lever clearance is
@@ -3612,7 +3642,7 @@ PanelWindow {
     readonly property real keyboardFitSpan: keyboardLegacyLane >= 400 ? keyboardLegacyLane : keyboardSpan
     readonly property real keyboardClosedEjectTop: rightSidePanelCanOpen ? Math.max(
         keyboardClosedTop + Math.ceil(speakerModuleHeight) + 12,
-        recorderCassetteExitWidth > 0 ? Math.ceil(px7Cassette.y - receiverOuterGrowth + 20
+        recorderCassetteExitWidth > 0 ? Math.ceil(px7Cassette.y - recorderConnectedRail.effectiveTravel - receiverOuterGrowth + 20
             + recorderCassetteExitWidth * px7Cassette.sourceBounds.height
                 / Math.max(1, px7Cassette.sourceBounds.width)) + 8 : 0)
         : keyboardClosedTop
@@ -3658,12 +3688,12 @@ PanelWindow {
     readonly property real px2HomePanelLeft: px2LeftOnOutput - deckSurfaceOrigin
     readonly property real px2PanelLeft: px2HomePanelLeft
         + (!px2Detached && px2Showing ? px2RailGrip.side : 0)
-    readonly property real px1OutwardPaintRoom: Math.max(0,Math.min(112,keyboardLeftOnOutput-instrumentOutputPadding,
+    readonly property real px1OutwardPaintRoom: Math.max(0,Math.min(180,keyboardLeftOnOutput-instrumentOutputPadding,
         keyboardDirectSeat ? Infinity : keyboardLeftOnOutput-(keyboardPlanLeft+keyboardReservedExitWidth)))
     readonly property real px1ConnectedSideLimit: ConnectedRail.outwardLimit(keyboardLeftOnOutput,
-        keyboardHomeInstrumentLeft, keyboardPaintedWithLever, shadowOutputWidth, instrumentOutputPadding, -1, 112)
+        keyboardHomeInstrumentLeft, keyboardPaintedWithLever, shadowOutputWidth, instrumentOutputPadding, -1, 180)
     readonly property real px2ConnectedSideLimit: ConnectedRail.outwardLimit(px2LeftOnOutput,
-        px2HomePanelLeft, px2PaintedWithLever, shadowOutputWidth, instrumentOutputPadding, 1, 112)
+        px2HomePanelLeft, px2PaintedWithLever, shadowOutputWidth, instrumentOutputPadding, 1, 180)
 
     // A tight preferred seat no longer tucks either instrument or disables its opener.
     readonly property bool keyboardPreviewFits: menuOpen
@@ -3695,7 +3725,15 @@ PanelWindow {
         // home seat, even if that lower module is currently tucked/extended.
         const peerStop = reservePeer && lowerRailLanesOverlap && home < peerHome
             ? peerHome - 22 : keyboardUsableBottom;
-        return Math.max(0, Math.min(160, Math.floor(Math.min(keyboardUsableBottom,peerStop) - home - height)));
+        return Math.max(0, Math.min(240, Math.floor(Math.min(keyboardUsableBottom,peerStop) - home - height)));
+    }
+    function lowerRailMinimum(home,recorder) {
+        // Lower arms cannot pass through PX0 or orphan a cartridge/speaker
+        // lane. Preserve the existing home when no safe room above it exists.
+        const clear=recorder&&recorderSurfaceReserved?keyboardEjectClearTop
+            : keyboardNormalTop;
+        const minTop=Math.max(deckFrame.y+deckFrame.height+6,clear+keyboardTab.height);
+        return -Math.max(0,Math.min(160,Math.floor(home-minTop)));
     }
     readonly property real px1DockY: px1HomeDockY + (!px1Detached && keyboardShowing ? px1RailGrip.travel : 0)
     readonly property real px2DockY: px2HomeDockY + (!px2Detached && px2Showing ? px2RailGrip.travel : 0)
@@ -3704,7 +3742,22 @@ PanelWindow {
     implicitHeight: Math.max(normalSurfaceHeight, px2BodyFits ? px2DockY
         + (px2Showing ? px2PanelHeight : 0) : 0, keyboardPreviewFits ? px1DockY
         + (keyboardShowing ? keyboardInstrumentHeight : 0) : 0)
+    property int railMaskRevision:0
+    Instantiator {
+        model:18*8
+        delegate: Region {
+            required property int index
+            readonly property int armIndex:Math.floor(index/8)
+            readonly property var arm: {const revision=deck.railMaskRevision;return armIndex<16?sideDockArms.itemAt(armIndex):armIndex===16?px1PrimaryDock:px2PrimaryDock;}
+            readonly property var box:arm?.dragSegments[index%8]??null
+            x:box?.x??0;y:box?.y??0;width:box?.width??0;height:box?.height??0
+            intersection:Intersection.Combine
+        }
+        onObjectAdded:(index,object)=>deckRailInputMask.regions.push(object)
+        onObjectRemoved:(index,object)=>{deckRailInputMask.regions=Array.from(deckRailInputMask.regions).filter(region=>region!==object);}
+    }
     mask: Region {
+        id: deckRailInputMask
         x: deck.framePaintLeft
         y: deck.castTop
         width: deck.menuOpen ? deckFrame.width : 0
@@ -3724,6 +3777,16 @@ PanelWindow {
             width: mixerConnectedRail.enabled ? mixerConnectedRail.width : 0
             height: mixerConnectedRail.height
             intersection: Intersection.Combine
+        }
+        Region {
+            x: opticalConnectedRail.x; y: opticalConnectedRail.y
+            width: opticalConnectedRail.enabled?opticalConnectedRail.width:0; height:opticalConnectedRail.height
+            intersection:Intersection.Combine
+        }
+        Region {
+            x: contextConnectedRail.x; y: contextConnectedRail.y
+            width: contextConnectedRail.enabled?contextConnectedRail.width:0; height:contextConnectedRail.height
+            intersection:Intersection.Combine
         }
         Region {
             x: recorderConnectedRail.x; y: recorderConnectedRail.y
@@ -6750,7 +6813,10 @@ PanelWindow {
     }
     // Paired noninteractive slide guides, with their ends buried under both shells.
     Repeater {
+        id: sideDockArms
         model: 16
+        onItemAdded: deck.railMaskRevision++
+        onItemRemoved: deck.railMaskRevision++
         delegate: MediaDeckDockArm {
             id: recorderSlideLink
             required property int index
@@ -6760,6 +6826,8 @@ PanelWindow {
             readonly property bool mixerSide: index >= 4 && !opticalSide && !contextSide
             readonly property bool extendsRight: mixerSide || opticalSide
             readonly property Item panel: contextSide ? contextTray : opticalSide ? opticalReveal : mixerSide ? sideMixerReveal : rightSidePanel
+            dragOwner: contextSide ? contextConnectedRail : opticalSide ? opticalConnectedRail : mixerSide ? mixerConnectedRail : recorderConnectedRail
+            readonly property real fixedBodyTop: contextSide ? deck.contextTrayOuterTop : opticalSide ? deck.opticalTop : deck.sidecarRestTop
             parent: opticalSide ? opticalDockGuides : deck.contentItem
             gap: contextSide ? deck.contextTrayGuideGap : opticalSide ? deck.opticalRevealGap
                 : mixerSide ? deck.mixerRevealGap : deck.recorderRevealGap
@@ -6778,9 +6846,10 @@ PanelWindow {
             thickness: companion ? companionThickness : mainThickness
             readonly property real railLeft: (extendsRight ? panel.x - gap : panel.x + panel.width) - seatOverlap
             readonly property real railY: bodyTop + (!lower ? edgeInset : bodyHeight - edgeInset - thickness)
-            dockPoint: Qt.point(extendsRight ? railLeft : railLeft + gap + seatOverlap * 2, railY)
+            readonly property real fixedRailY: fixedBodyTop+(!lower?edgeInset:bodyHeight-edgeInset-thickness)
+            dockPoint: Qt.point(extendsRight ? railLeft : railLeft+gap+seatOverlap*2,fixedRailY)
             modulePoint: Qt.point(extendsRight ? railLeft + gap + seatOverlap * 2 : railLeft, railY)
-            // The gap closes over the hardware. It never joins the input mask.
+            // The buried seats remain passive; only exposed metal adds input.
             visible: ((opticalSide || contextSide) ? panel.visible : panel.status === Loader.Ready)
                 && !!deck.nativeDockGuideFit(gap, bodyHeight)
         }
@@ -7270,7 +7339,7 @@ PanelWindow {
         width: deck.mixerRevealWidth
         height: deck.sidecarChassisHeight
         x: deckFrame.x + deckFrame.width + deck.mixerRevealGap
-        y: deck.sidecarRestTop
+        y: deck.sidecarRestTop + mixerConnectedRail.effectiveTravel
         clip: true
         active: deck.sideMixerCanOpen || deck.px6Detached
         sourceComponent: Item {
@@ -7300,7 +7369,7 @@ PanelWindow {
         id: rightSidePanel
         objectName: "mediaDeckRightSidePanel"
         x: deckFrame.x - width - deck.recorderRevealGap
-        y: deck.sidecarRestTop
+        y: deck.sidecarRestTop + recorderConnectedRail.effectiveTravel
         width: deck.recorderRevealWidth
         height: deck.sidecarChassisHeight
         clip: true
@@ -7336,6 +7405,8 @@ PanelWindow {
         objectName: "mediaDeckPx6ConnectedRailGrip"
         moduleName: "PX-6"
         stockGap: deck.sideMixerGap
+        readonly property var range: deck.sideRailRange("mixer")
+        minimumTravel: range.minimum; travelLimit: range.maximum
         slideProgress: deck.mixerSlide
         surfaceReserved: deck.mixerSurfaceReserved
         outputRoom: deck.shadowOutputWidth - deck.visualChassisLeft - deck.panelWidth - deck.surfaceRight
@@ -7345,7 +7416,7 @@ PanelWindow {
         width: nameplate.width
         height: nameplate.height
         z: deckFrame.z + .2
-        visible: deck.menuOpen && deck.mixerControlsReady && !deck.px6Detached && extraRoom > 0 && width > 0 && height > 0
+        visible: deck.menuOpen && deck.mixerControlsReady && !deck.px6Detached && (extraRoom>0||minimumTravel<0||travelLimit>0||minimumSide<0) && width > 0 && height > 0
         enabled: visible && !plugDragLayer.owner
     }
     MediaDeckConnectedSideGrip {
@@ -7354,6 +7425,8 @@ PanelWindow {
         moduleName: "PX-7"
         sideDirection: -1
         stockGap: deck.sideMixerGap
+        readonly property var range: deck.sideRailRange("recorder")
+        minimumTravel: range.minimum; travelLimit: range.maximum
         slideProgress: deck.recorderSlide
         surfaceReserved: deck.recorderSurfaceReserved
         outputRoom: Math.min(deck.restingChassisLeft,deck.recorderChassisLeft)
@@ -7364,8 +7437,49 @@ PanelWindow {
         width: nameplate.width
         height: nameplate.height
         z: deckFrame.z + .2
-        visible: deck.menuOpen && deck.recorderControlsReady && !deck.px7Detached && extraRoom > 0 && width > 0 && height > 0
+        visible: deck.menuOpen && deck.recorderControlsReady && !deck.px7Detached && (extraRoom>0||minimumTravel<0||travelLimit>0||minimumSide<0) && width > 0 && height > 0
         enabled: visible && !plugDragLayer.owner
+    }
+
+    MediaDeckConnectedSideGrip {
+        id: opticalConnectedRail
+        objectName: "mediaDeckPx9ConnectedRailGrip"
+        moduleName: "PX-9"
+        stockGap: deck.opticalDockGap
+        slideProgress: opticalMotion.progress
+        surfaceReserved: deck.opticalCanOpen && (deck.opticalOpen||opticalMotion.progress>0)
+        outputRoom: deck.shadowOutputWidth-deck.visualChassisLeft-deck.panelWidth-deck.surfaceRight
+        readonly property var range: deck.sideRailRange("optical")
+        minimumTravel: range.minimum; travelLimit: range.maximum
+        readonly property rect nameplate: opticalHousing.nativeMoveGrip
+        x: opticalReveal.x+opticalBoard.x+nameplate.x
+        y: opticalReveal.y+deck.usbReceptacleHeight+nameplate.y
+        width: nameplate.width; height: nameplate.height
+        z: deckFrame.z+.2
+        visible: deck.menuOpen&&opticalMotion.ready&&!deck.opticalDetached&&width>0&&height>0
+            && (extraRoom>0||minimumTravel<0||travelLimit>0||minimumSide<0)
+        enabled: visible&&!plugDragLayer.owner
+    }
+    MediaDeckConnectedSideGrip {
+        id: contextConnectedRail
+        objectName: "mediaDeckPx3ConnectedRailGrip"
+        moduleName: "PX-3"; sideDirection:-1
+        stockGap: deck.sideMixerGap
+        slideProgress: contextTrayMotion.progress
+        surfaceReserved: deck.contextTraySurfaceReserved
+        outputRoom: deck.visualChassisLeft-deck.contextTrayWidth-deck.contextTrayAccessoryReach
+        readonly property var range: deck.sideRailRange("context")
+        minimumTravel: range.minimum; travelLimit: range.maximum
+        readonly property var nameplate: {
+            const tracked=contextTray.x+contextTray.y+contextTrayTitle.x+contextTrayTitle.y;
+            return Number.isFinite(tracked)?CordGeometry.mountedPoint(contextTrayTitle,deck.contentItem,0,0):null;
+        }
+        x: nameplate?.x??0; y: nameplate?.y??0
+        width: contextTrayTitle.width; height: contextTrayTitle.height
+        z: deckFrame.z+.2
+        visible: deck.menuOpen&&deck.contextTrayOutside&&contextTrayMotion.ready&&!deck.contextTrayDetached
+            && width>0&&height>0&&(extraRoom>0||minimumTravel<0||travelLimit>0||minimumSide<0)
+        enabled: visible&&!plugDragLayer.owner
     }
 
     // Docked hardware clips at the Hi-Fi edge. Moving the real mount keeps
@@ -15113,7 +15227,7 @@ PanelWindow {
         id: opticalReveal
         objectName: "mediaDeckOpticalSidecar"
         x: deckFrame.x + deckFrame.width + deck.opticalRevealGap
-        y: deck.opticalTop - deck.usbReceptacleHeight
+        y: deck.opticalTop - deck.usbReceptacleHeight + opticalConnectedRail.effectiveTravel
         // The cable-routing gutter reserves surface space, but casts no shadow.
         readonly property int solidRevealWidth: Math.round(deck.opticalTuckedEdge
             + (deck.opticalWidth - deck.opticalTuckedEdge) * opticalMotion.progress)
@@ -16169,7 +16283,7 @@ PanelWindow {
         x: deck.contextTrayOutside ? deckFrame.x - width - deck.contextTrayGuideGap
             : Math.round(deckFrame.x - deck.contextTrayTuckedEdge
                 + (deck.contentInset + deck.contextTrayTuckedEdge) * contextTrayMotion.progress)
-        y: deck.contextTrayOutside ? deck.contextTrayOuterTop
+        y: deck.contextTrayOutside ? deck.contextTrayOuterTop + contextConnectedRail.effectiveTravel
             : Math.max(deck.opticalTop, deckFrame.y + deckFrame.managedBodyTop)
         width: Math.round(deck.contextTrayTuckedEdge
             + (deck.contextTrayShellWidth - deck.contextTrayTuckedEdge) * contextTrayMotion.progress)
@@ -17477,7 +17591,8 @@ PanelWindow {
         id: px1PrimaryDock
         followSeat: true
         objectName: "mediaDeckPx1PrimaryHiFiDock"
-        extension: px1RailGrip.travel
+        dragOwner: px1RailGrip
+        extension: Math.max(0,px1RailGrip.travel)
         side: -px1RailGrip.side
         controller: keyboardPreview
         receivingWidth: deck.keyboardPaintedCaseWidth
@@ -17489,7 +17604,8 @@ PanelWindow {
         id: px2PrimaryDock
         followSeat: true
         objectName: "mediaDeckPx2PrimaryHiFiDock"
-        extension: px2RailGrip.travel
+        dragOwner: px2RailGrip
+        extension: Math.max(0,px2RailGrip.travel)
         side: px2RailGrip.side
         controller: px2Panel
         // Outside the Hi-Fi speaker, but inside the chassis wall.
@@ -17535,9 +17651,11 @@ PanelWindow {
         showGripArt: false
         sideDirection: -1
         sideLimit: deck.px1ConnectedSideLimit
+        minimumSide: -Math.max(0,Math.floor((deck.instrumentGap-4)/2))
+        minimumTravel: deck.lowerRailMinimum(deck.px1HomeDockY,true)
         travelLimit: deck.lowerRailTravelLimit(deck.px1HomeDockY,deck.keyboardInstrumentHeight,
             deck.px2HomeDockY,deck.px2BodyFits)
-        visible: px1PrimaryDock.visible && (travelLimit > 0 || sideLimit > 0)
+        visible: px1PrimaryDock.visible && (travelLimit > 0 || sideLimit > 0 || minimumTravel<0 || minimumSide<0)
             && width > 0 && height > 0
         enabled: visible && !plugDragLayer.owner && !(keyboardPreview.item?.heldNote ?? false)
     }
@@ -17555,9 +17673,11 @@ PanelWindow {
         z: px2Panel.z + .2
         showGripArt: false
         sideLimit: deck.px2ConnectedSideLimit
+        minimumSide: -Math.max(0,Math.floor((deck.instrumentGap-4)/2))
+        minimumTravel: deck.lowerRailMinimum(deck.px2HomeDockY,false)
         travelLimit: deck.lowerRailTravelLimit(deck.px2HomeDockY,deck.px2PanelHeight,
             deck.px1HomeDockY,deck.keyboardPreviewFits)
-        visible: px2PrimaryDock.visible && (travelLimit > 0 || sideLimit > 0)
+        visible: px2PrimaryDock.visible && (travelLimit > 0 || sideLimit > 0 || minimumTravel<0 || minimumSide<0)
             && width > 0 && height > 0
         enabled: visible && !plugDragLayer.owner
     }

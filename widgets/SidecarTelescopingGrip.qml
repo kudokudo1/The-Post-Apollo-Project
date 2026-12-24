@@ -1,23 +1,26 @@
 import QtQuick
 
-// A session-only, one-axis rail control. The owner supplies a real painted
+// A session-only, signed two-axis connected rail control. The owner supplies a real painted
 // seat and the available travel; this grip never detaches or moves the case.
 MediaDeckNameplateGrip {
     id: grip
     required property real travelLimit
+    property real minimumTravel: 0
+    property real minimumSide: 0
+    property bool railDragging: false
     property bool showGripArt: true
     property real activationDistance: 5
     property real sideLimit: 0
     property int sideDirection: 1
     property real requestedSide: 0
     property real previewSide: -1
-    readonly property real side: clampSide(previewSide >= 0 ? previewSide : requestedSide)
-    function clampSide(value) { return Math.round(Math.max(0,Math.min(sideLimit,value))); }
+    readonly property real side: clampSide(moved ? previewSide : requestedSide)
+    function clampSide(value) { return Math.round(Math.max(minimumSide,Math.min(sideLimit,value))); }
     property real pressX: 0
     property real pressSide: 0
     property real requestedTravel: 0
     property real previewTravel: -1
-    readonly property real travel: clamp(previewTravel >= 0 ? previewTravel : requestedTravel)
+    readonly property real travel: clamp(moved ? previewTravel : requestedTravel)
     property real pressY: 0
     property real pressTravel: 0
     property bool moved: false
@@ -25,17 +28,19 @@ MediaDeckNameplateGrip {
     height: 12
     activeFocusOnTab: enabled
     Accessible.role: Accessible.Slider
-    function clamp(value) { return Math.round(Math.max(0,Math.min(travelLimit,value))); }
+    function clamp(value) { return Math.round(Math.max(minimumTravel,Math.min(travelLimit,value))); }
     function sceneY(mouse) { return mapToItem(null,mouse.x,mouse.y).y; }
     function sceneX(mouse) { return mapToItem(null,mouse.x,mouse.y).x; }
-    function update(mouse) {
-        const dy = sceneY(mouse) - pressY;
-        const dx = sideLimit > 0 ? (sceneX(mouse) - pressX) * sideDirection : 0;
-        if (!moved && Math.hypot(dx,dy) < activationDistance) return;
-        previewSide = clampSide(pressSide + dx);
-        moved = true;
-        previewTravel = clamp(pressTravel + dy);
+    function updateAt(point) {
+        if (!railDragging) return;
+        const dy=point.y-pressY;
+        const dx=(sideLimit>0 || minimumSide<0) ? (point.x-pressX)*sideDirection:0;
+        if (!moved && Math.hypot(dx,dy)<activationDistance) return;
+        previewSide=clampSide(pressSide+dx);
+        previewTravel=clamp(pressTravel+dy);
+        moved=true;
     }
+    function update(mouse) { updateAt(Qt.point(sceneX(mouse),sceneY(mouse))); }
     Keys.onDownPressed: requestedTravel = clamp(travel + 8)
     Keys.onUpPressed: requestedTravel = clamp(travel - 8)
     Keys.onPressed: event => {
@@ -45,23 +50,24 @@ MediaDeckNameplateGrip {
             event.accepted = true;
         }
     }
-    function beginDrag(mouse) {
-        pressX = sceneX(mouse);
-        pressSide = side;
-        pressY = sceneY(mouse);
-        pressTravel = travel;
-        moved = false;
+    Keys.onLeftPressed: requestedSide = clampSide(side - 8 * sideDirection)
+    Keys.onRightPressed: requestedSide = clampSide(side + 8 * sideDirection)
+    function beginAt(point) {
+        if (railDragging || !enabled) return false;
+        pressX=point.x; pressSide=side; pressY=point.y; pressTravel=travel;
+        moved=false; railDragging=true; return true;
     }
+    function beginDrag(mouse) { return beginAt(Qt.point(sceneX(mouse),sceneY(mouse))); }
     onPositionChanged: mouse => { if (pressed) update(mouse); }
-    function finishDrag(mouse) {
-        update(mouse);
-        if (moved) { requestedTravel = previewTravel; requestedSide = previewSide; }
-        previewSide = -1;
-        previewTravel = -1;
-        moved = false;
+    function finishAt(point) {
+        if (!railDragging) return;
+        updateAt(point);
+        if (moved) { requestedTravel=previewTravel; requestedSide=previewSide; }
+        moved=false; previewSide=-1; previewTravel=-1; railDragging=false;
     }
-    function cancelDrag() { previewTravel = -1; previewSide = -1; moved = false; }
-    onPressed: mouse => beginDrag(mouse)
+    function finishDrag(mouse) { finishAt(Qt.point(sceneX(mouse),sceneY(mouse))); }
+    function cancelDrag() { moved=false; previewTravel=-1; previewSide=-1; railDragging=false; }
+    onPressed: mouse => { if (!beginDrag(mouse)) mouse.accepted=false; }
     onReleased: mouse => finishDrag(mouse)
     onCanceled: cancelDrag()
     onEnabledChanged: if (!enabled) cancelDrag()

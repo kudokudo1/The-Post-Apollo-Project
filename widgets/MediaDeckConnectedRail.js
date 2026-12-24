@@ -32,3 +32,39 @@ function pairCenter(preferred, outputWidth, gap, padding, paintedWidth) {
     const half = gap / 2 + paintedWidth + padding;
     return Math.max(half, Math.min(preferred, outputWidth - half));
 }
+
+// Conservative signed travel bounded by the actual native viewport and a
+// neighboring physical lane. Existing requested offsets are never rewritten.
+function verticalRoom(home,height,minTop,maxBottom,budget) {
+    if (![home,height,minTop,maxBottom,budget].every(Number.isFinite)||height<=0||budget<0)
+        return {minimum:0,maximum:0};
+    return {minimum:-Math.max(0,Math.min(budget,Math.floor(home-minTop))),
+        maximum:Math.max(0,Math.min(budget,Math.floor(maxBottom-home-height)))};
+}
+// Split the reserved inter-module corridor. Both grips may move toward one
+// another without recursively depending on the other's live preview.
+function sharedGap(upperTop,upperHeight,lowerTop,clearance) {
+    if (![upperTop,upperHeight,lowerTop,clearance].every(Number.isFinite)) return 0;
+    return Math.max(0,Math.floor((lowerTop-upperTop-upperHeight-clearance)/2));
+}
+// Small native input islands follow the actual rotated exposed metal strip.
+// Exclude the buried seat at each end; never reserve the bounding square.
+function exposedSegments(dock,module,thickness,horizontal,inset,count=8) {
+    if (!dock||!module||!Number.isFinite(thickness)||thickness<=0) return [];
+    let a=dock,b=module;
+    if(horizontal&&a.x>b.x){a=module;b=dock;}
+    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+    if(!Number.isFinite(len)||len<=inset*2)return [];
+    const ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
+    const off=horizontal?thickness/2:0,half=thickness/2;
+    const result=[];
+    for(let i=0;i<count;i++) {
+        const lo=inset+(len-2*inset)*i/count,hi=inset+(len-2*inset)*(i+1)/count;
+        const corners=[];
+        for(const d of [lo,hi])for(const h of [off-half,off+half])corners.push({x:a.x+ux*d+nx*h,y:a.y+uy*d+ny*h});
+        const left=Math.floor(Math.min(...corners.map(p=>p.x))),top=Math.floor(Math.min(...corners.map(p=>p.y)));
+        const right=Math.ceil(Math.max(...corners.map(p=>p.x))),bottom=Math.ceil(Math.max(...corners.map(p=>p.y)));
+        result.push({x:left,y:top,width:right-left,height:bottom-top});
+    }
+    return result;
+}

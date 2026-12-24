@@ -20,12 +20,18 @@ for (const x of [-96,-42,0,42,96]) for(const y of [8,24,140]){
     assert.ok(Math.abs(a.length*Math.cos(t)-y)<1e-9);
     assert.ok(a.addedLength >= 0);
 }
+const room=rail.verticalRoom(200,100,40,450,160);
+assert.equal(room.minimum,-160);assert.equal(room.maximum,150);
+assert.equal(rail.sharedGap(20,100,170,30),10);
+assert.equal(rail.sharedGap(20,100,150,30),0);
+const islands=rail.exposedSegments({x:0,y:0},{x:50,y:30},12,true,4);
+assert.equal(islands.length,8);assert.ok(islands.every(box=>box.width>0&&box.height>0&&box.width<30&&box.height<30));
 const deck=source("MediaDeckW.qml");
 assert.match(deck,/side: -px1RailGrip.side/);
 assert.match(deck,/side: px2RailGrip.side/);
 assert.match(deck,/dockLocal: Qt.rect\(deck.keyboardInstrumentLeft, deck.px1DockY,/);
 assert.match(deck,/dockLocal: Qt.rect\(deck.px2PanelLeft, deck.px2DockY,/);
 assert.match(deck,/keyboardHomeInstrumentLeft < px2HomePanelLeft/);
-assert.match(deck,/extension: px1RailGrip.travel/);
-assert.match(deck,/extension: px2RailGrip.travel/);
+assert.match(deck,/extension: Math\.max\(0,px1RailGrip.travel\)/);
+assert.match(deck,/extension: Math\.max\(0,px2RailGrip.travel\)/);
 console.log("PASS shared connected rail bounds, projected endpoints, and lower host binding");

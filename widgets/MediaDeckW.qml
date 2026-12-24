@@ -9987,8 +9987,8 @@ PanelWindow {
                 width: modelData ? 14 : 5
                 height: width
                 readonly property real centerX: modelData
-                    ? Math.max(moduleFace.width * 0.338,
-                        Math.min(moduleFace.width * 0.5 - 11, moduleNameEtch.x + moduleNameEtch.pixelSize * 2.65))
+                    ? Math.min(moduleFace.width * 0.5 - 11,
+                        Math.max(moduleFace.width * 0.338, moduleNameEtch.x + moduleNameEtch.pixelSize * 2.65) + 3)
                     : moduleFace.width * 0.5
                 x: Math.round(centerX - width / 2)
                 readonly property real centerY: modelData

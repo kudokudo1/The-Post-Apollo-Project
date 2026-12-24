@@ -236,8 +236,8 @@ Item {
                 }
             }
         }
-        // The two trimmed outermost corner points are molded cyan,
-        // not silver. Keep this tiny return on the original mouth datum.
+        // Recolor the lowest remaining outer metal corner points.
+        // The two trimmed tip pixels stay outside the shell, transparent.
         Repeater {
             model:2
             Rectangle {
@@ -245,10 +245,10 @@ Item {
                 objectName:"serialDE9CyanCornerTip"+index
                 width:1.3*art.s;height:1.2*art.s
                 x:dShell.width*(index===0?.16:.84)-width/2
-                y:dShell.height-1.25*art.s
-                color:"#5ac3cc"
-                // Match the old subdued metal-tip value, not full cyan ink.
-                opacity:.64
+                y:dShell.height-2.7*art.s
+                // Cyan at the original metal-point luminance, replacing
+                // the metal pigment rather than blending a brighter overlay.
+                color:"#3a7d83"
             }
         }
         Shape {

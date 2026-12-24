@@ -16953,9 +16953,20 @@ PanelWindow {
             }
         }
     }
+    MediaDeckInstrumentCapCustody { id: keyboardCaps }
+    Connections {
+        target: deck
+        function onKeyboardShowingChanged() {
+            if (!deck.keyboardShowing && !deck.px2Showing) keyboardCaps.cancel();
+        }
+        function onPx2ShowingChanged() {
+            if (!deck.keyboardShowing && !deck.px2Showing) keyboardCaps.cancel();
+        }
+    }
     // Same instrument as PX-1; this remains a visual controller preview.
     MediaDeckPx2Preview {
         id: px2Panel
+        capCustody: keyboardCaps
         material: deck.housingMaterial
         lighting: deck.plasticSceneLight
         z: 13
@@ -17100,6 +17111,7 @@ PanelWindow {
         width: deck.px1Detached ? deck.px1NativeWidth : deck.keyboardInstrumentWidth
         height: deck.px1Detached ? deck.px1NativeHeight : deck.keyboardInstrumentHeight
         sourceComponent: MediaDeckKeyboardPreview {
+            capCustody: keyboardCaps
             mirroredLayout: true
             material: deck.housingMaterial
             lighting: deck.plasticSceneLight
@@ -17119,11 +17131,12 @@ PanelWindow {
         height: instrument?.sideTabInput.height ?? 0
         enabled: showing && !!instrument
         visible: enabled
-        acceptedButtons: Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         cursorShape: Qt.PointingHandCursor
         activeFocusOnTab: true
         Accessible.role: Accessible.CheckBox
         Accessible.name: "Keyboard side lever, visual preview"
+        Accessible.description: "Middle-click or Menu key to restore both keyboards' factory caps."
         Accessible.checked: instrument?.sideLeverDown ?? false
         function toggle() {
             if (enabled) instrument.sideLeverDown = !instrument.sideLeverDown;
@@ -17131,10 +17144,15 @@ PanelWindow {
         Accessible.onPressAction: toggle()
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) toggle(); }
         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) toggle(); }
-        onClicked: toggle()
+        Keys.onMenuPressed: event => { if (!event.isAutoRepeat) keyboardCaps.reset(); }
+        onClicked: mouse => {
+            if (mouse.button === Qt.MiddleButton) keyboardCaps.reset();
+            else if (mouse.button === Qt.LeftButton) toggle();
+        }
     }
     LowerInstrumentLever {
         id: keyboardLeverInput
+        objectName: "mediaDeckPx1CapResetLever"
         parent: deck.px1NativeOwner?.accessoryHost ?? deck.contentItem
         instrument: keyboardPreview.item
         dockedPanel: keyboardPreview
@@ -17142,6 +17160,7 @@ PanelWindow {
     }
     LowerInstrumentLever {
         id: px2LeverInput
+        objectName: "mediaDeckPx2CapResetLever"
         parent: deck.px2NativeOwner?.accessoryHost ?? deck.contentItem
         instrument: px2Panel
         dockedPanel: px2Panel

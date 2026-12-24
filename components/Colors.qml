@@ -11,6 +11,7 @@ QtObject {
     readonly property color cyan: "#55CFCA"
     readonly property color blue: "#5B5FD4"
     readonly property color magenta: "#C74EC7"
+    readonly property color rose: "#C94375"
     readonly property color purple: "#A879ED"
     readonly property color white: "#DCF3FA"
     readonly property color black: "#1B0623"

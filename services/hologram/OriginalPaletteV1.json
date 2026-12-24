@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "original-post-apollo",
+  "revision": 0,
+  "palette": {
+    "red": "#D16041",
+    "orange": "#ED981A",
+    "yellow": "#F2BE4E",
+    "green": "#9ECE6A",
+    "omnitrix": "#00F782",
+    "cyan": "#55CFCA",
+    "blue": "#5B5FD4",
+    "magenta": "#C74EC7",
+    "purple": "#A879ED",
+    "white": "#DCF3FA",
+    "black": "#1B0623",
+    "dark": "#16051F"
+  }
+}

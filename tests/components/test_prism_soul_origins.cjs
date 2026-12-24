@@ -123,8 +123,9 @@ test("Artifact preserves the operator-final author text and supports future chap
     assert.equal(policy.blocks(c.text).map(b => b.text).join("\n\n"), c.text.replace(/^#{2,3} /gm, ""));
     e.chapters[0].text = "modified";
     assert.notEqual(policy.artifact().chapters[0].text, "modified");
-    assert.equal(policy.subjectIds().length, 14);
-    assert.equal(new Set(policy.subjectIds()).size, 14);
+    assert.equal(policy.subjectIds().length, 15);
+    assert.equal(new Set(policy.subjectIds()).size, 15);
+    assert.ok(policy.subjectIds().includes("rose"));
     assert.deepEqual(policy.subjectIds().slice(-2), ["prism", "artifact"]);
     for (const id of policy.subjectIds()) {
         const item = policy.subject(id);
@@ -140,7 +141,11 @@ test("Artifact preserves the operator-final author text and supports future chap
 test("subject navigation and local geometry remain independent", () => {
     const reader = read("widgets/PrismSoulReader.qml");
     const prism = read("widgets/ProjectorW.qml");
-    assert.match(reader, /model: Origins.subjectIds\(\).slice\(0, 12\)/);
+    assert.match(reader, /colorSubjects: Origins.subjectIds\(\).slice\(0, -2\)/);
+    assert.match(reader, /model: subjectRow.colorSubjects/);
+    assert.match(reader, /tileCount: colorSubjects.length \+ 2/);
+    assert.match(reader, /reader.subjectId === "rose" \? \[\["Rose", String\(Colors.rose\).toUpperCase\(\)\]\]/);
+    assert.match(read("components/PrismContext.js"),/row\("rose", "MAGENTA FAMILY"/);
     assert.match(reader, /PrismButton\s*\{[\s\S]*?reader.selectSubject\("prism"\)[\s\S]*?SoulButton\s*\{[\s\S]*?objectName: "prismSoulArtifact"[\s\S]*?onLeftClicked: reader.toggleArtifact\(\)[\s\S]*?onRightClicked: reader.returnFromArtifact\(\)/);
     assert.match(reader, /visible: reader.sizeLevel === 0\s+enabled: visible && !reader.tesseractOpen/);
     assert.match(reader, /SectionFrame\s*\{[\s\S]*?id: readingFrame[\s\S]*?id: heading[\s\S]*?id: soulControl[\s\S]*?id: cube[\s\S]*?id: divider[\s\S]*?id: reading/);

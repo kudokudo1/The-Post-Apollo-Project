@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 import "hub"
+import "ApolloSongGearCatalog.js" as Gear
 import "../services/hub/ApolloHubLayout.js" as Layout
 import qs.services.hub
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
@@ -15,6 +16,27 @@ PanelWindow {
     property var knowledgeReferenceOpener: null
     property bool menuOpen: false
     property bool editMode: false
+    property bool gearDrawerOpen: false
+    property bool gearAvailable: false
+    property var gearSpawnRequest: null
+    property string gearNotice: ""
+    function requestGear(type) {
+        if (!menuOpen || !gearDrawerOpen || !gearAvailable || !Gear.get(type)
+                || typeof gearSpawnRequest !== "function") return false;
+        if (gearSpawnRequest(type) !== true) {
+            gearNotice = "No free gear space or workspace busy. Try again when ready.";
+            return false;
+        }
+        // The gear exists on the desktop, not inside this overlay.
+        gearDrawerOpen = false;
+        menuOpen = false;
+        return true;
+    }
+    function toggleGearDrawer() {
+        if (!menuOpen) return;
+        gearDrawerOpen = !gearDrawerOpen;
+        gearNotice = "";
+    }
     // Do not let Hub mode shortcuts consume typing in the B7 editor.
     property bool todoInputFocused: false
     property bool notesInputFocused: false
@@ -127,6 +149,7 @@ PanelWindow {
         menuOpen && keyboardActive
         && (!relationshipFocusModeActive || relationshipFocused)
         && !modeNameInput.activeFocus
+        && !gearDrawerOpen
         && !modulePickerOpen
         && !transferPickerOpen
         && !todoInputFocused
@@ -207,6 +230,7 @@ PanelWindow {
         return index >= 0 && requestSizeTick(sizeTicks[index]);
     }
     function handleEscape() {
+        if (gearDrawerOpen) { gearDrawerOpen = false; return; }
         if (!hubChrome.dismissMenus())
             menuOpen = false;
     }
@@ -606,6 +630,8 @@ PanelWindow {
     }
     onMenuOpenChanged: {
         if (!menuOpen) {
+            gearDrawerOpen = false;
+            gearNotice = "";
             cancelPendingRemoval();
             closeModulePicker();
             closeTransferPicker();
@@ -789,8 +815,9 @@ PanelWindow {
         // Cancel the picker even if focus moves off the search/list.
         sequence: "Esc"
         context: Qt.WindowShortcut
-        enabled: hub.menuOpen && (hub.modulePickerOpen || hub.transferPickerOpen)
+        enabled: hub.menuOpen && (hub.modulePickerOpen || hub.transferPickerOpen || hub.gearDrawerOpen)
         onActivated: {
+            hub.gearDrawerOpen = false;
             hub.closeModulePicker();
             hub.closeTransferPicker();
         }
@@ -816,15 +843,29 @@ PanelWindow {
         onManagedCloseRequested: hub.menuOpen = false
         managedBodyItem: hubColumn
         managedHeaderExtras: Component {
-            ActionButton {
-                trackLabelGlowLocally: true
-                id: editButton
-                implicitWidth: 85
-                width: 85
+            Row {
+                spacing: 5
+                width: implicitWidth
                 height: 32
-                label: hub.editMode ? "VIEW" : "EDIT"
-                selected: hub.editMode
-                onLeftClicked: hub.editMode = !hub.editMode
+                ActionButton {
+                    trackLabelGlowLocally: true
+                    objectName: "apolloHubGearDrawerButton"
+                    width: 85
+                    height: 32
+                    label: hub.gearDrawerOpen ? "GEAR −" : "GEAR +"
+                    selected: hub.gearDrawerOpen
+                    onLeftClicked: hub.toggleGearDrawer()
+                }
+                ActionButton {
+                    trackLabelGlowLocally: true
+                    id: editButton
+                    implicitWidth: 85
+                    width: 85
+                    height: 32
+                    label: hub.editMode ? "VIEW" : "EDIT"
+                    selected: hub.editMode
+                    onLeftClicked: hub.editMode = !hub.editMode
+                }
             }
         }
 
@@ -912,6 +953,21 @@ PanelWindow {
                                           && hub.selectedSubModeIndex === index
                         onLeftClicked: hub.selectSubMode(index)
                     }
+                }
+            }
+
+            Loader {
+                id: gearDrawer
+                objectName: "apolloHubGearDrawer"
+                width: parent.width
+                active: hub.menuOpen && hub.gearDrawerOpen
+                visible: active
+                height: active && item
+                    ? Math.min(item.preferredHeight, Math.max(64, hubColumn.height/2)) : 0
+                sourceComponent: ApolloHubGearDrawer {
+                    available: hub.gearAvailable
+                    notice: hub.gearNotice
+                    onGearRequested: type => hub.requestGear(type)
                 }
             }
 
@@ -1078,8 +1134,9 @@ PanelWindow {
                 // The shared chrome already reserves its header and divider.
                 height: Math.max(100, hubColumn.height - modeStrip.height
                                  - subStrip.height - editRow.height
-                                 - statusFooter.height
-                                 - (hub.editMode ? 4 : 3) * hubColumn.spacing)
+                                 - statusFooter.height - gearDrawer.height
+                                 - (hub.editMode ? 4 : 3) * hubColumn.spacing
+                                 - (gearDrawer.visible ? hubColumn.spacing : 0))
                 contentWidth: width
                 contentHeight: tileFlow.height
                 clip: true

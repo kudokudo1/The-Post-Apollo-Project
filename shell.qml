@@ -1652,6 +1652,13 @@ PanelWindow {
 
         ApolloHubW {
             id: apolloHubWindow
+            // Catalog view only: the same shell-owned factory used by Mixer.
+            gearAvailable: apolloSongGear.loadedDesktopGear && !apolloSongGear.layoutRosterBusy
+            gearSpawnRequest: type => {
+                if (!apolloSongGear.spawn(type,apolloHubWindow.screen,null)) return false;
+                shellRoot.cordsVisible = true;
+                return true;
+            }
             knowledgeReferenceOpener: function(value) { return projectorEntry.openKnowledgeReference(value); }
             TesseractBackend.SpatialWidgetRegistration {
                 registry: sharedWidgetRegistry

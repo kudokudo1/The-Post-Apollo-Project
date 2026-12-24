@@ -167,7 +167,8 @@ assert 'label: "✖"' not in close_button
 import re
 
 for path, source, count in (
-    ("widgets/ApolloHubW.qml", window, 14),
+    ("widgets/ApolloHubW.qml", window, 15),
+    ("widgets/hub/ApolloHubGearDrawer.qml", (ROOT / "widgets/hub/ApolloHubGearDrawer.qml").read_text(encoding="utf-8"), 1),
     ("widgets/hub/ApolloHubTile.qml", tile, 7),
 ):
     actions = len(re.findall(r"\bActionButton\s*\{", source))
@@ -344,7 +345,7 @@ for token in (
     'contentHeight: tileFlow.height',
     'clip: true',
     'event.key === Qt.Key_Escape',
-    'enabled: hub.menuOpen && (hub.modulePickerOpen || hub.transferPickerOpen)',
+    'enabled: hub.menuOpen && (hub.modulePickerOpen || hub.transferPickerOpen || hub.gearDrawerOpen)',
     'hub.closeModulePicker();',
     'hub.closeTransferPicker();',
     'hub.modulePickerChoices.availableCount === 1',
@@ -1908,3 +1909,14 @@ for stale_reference in ("streamsView.state", "data.generation"):
 
 # Launchers and widget backends are unchanged in this first stage.
 print("ApolloHubW foundation source contracts passed")
+
+# The gear drawer is independent of persisted tile layouts and only forwards
+# explicit catalog choices to the existing ApolloSong workspace.
+gear_drawer = (ROOT / "widgets/hub/ApolloHubGearDrawer.qml").read_text(encoding="utf-8")
+assert "model: Gear.entries" in gear_drawer
+assert "ApolloSongGearWorkspace" not in gear_drawer
+assert "active: hub.menuOpen && hub.gearDrawerOpen" in window
+assert "!Gear.get(type)" in window
+assert "gearSpawnRequest(type)" in window
+assert "apolloSongGear.spawn(type,apolloHubWindow.screen,null)" in shell
+assert shell.count("ApolloSongGearWorkspace {") == 1

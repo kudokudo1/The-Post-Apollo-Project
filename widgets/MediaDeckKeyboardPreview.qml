@@ -412,6 +412,9 @@ Item {
         property bool round: false
         readonly property var cap: bed.capAt(slotIndex)
         readonly property bool compactFace: bed.sequencerLayout
+        readonly property bool circularPaint: compactFace || round
+        readonly property real paintedDiameter: Math.min(width,height)
+        readonly property real pocketInset: circularPaint ? 4 : 3
         readonly property bool returning: bed.capInHand?.index === slotIndex
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
@@ -427,15 +430,20 @@ Item {
             event.accepted=true;
         }
         MoldedShoulder {
-            anchors.fill: parent
-            radius: aux.round ? width / 2 : 8
+            objectName: "mediaDeckUtilityShoulder_" + aux.slotIndex
+            width: aux.compactFace ? aux.paintedDiameter : aux.width
+            height: aux.compactFace ? aux.paintedDiameter : aux.height
+            anchors.centerIn: parent
+            radius: aux.circularPaint ? width / 2 : 8
             softRise: true
         }
         Rectangle {
             id: capPocket
-            anchors.fill: parent
-            anchors.margins: aux.round ? 4.0 : 3.0
-            radius: aux.compactFace ? 4 : Math.min(width,height) / 2
+            objectName: "mediaDeckUtilitySocket_" + aux.slotIndex
+            width: (aux.compactFace ? aux.paintedDiameter : aux.width) - 2 * aux.pocketInset
+            height: (aux.compactFace ? aux.paintedDiameter : aux.height) - 2 * aux.pocketInset
+            anchors.centerIn: parent
+            radius: Math.min(width,height) / 2
             border.color: aux.returning ? bed.cyan : "transparent"
             // A narrow pocket, not an outer drop shadow. Leave a slightly
             // wider strip below the cap so the near-flush top has height.
@@ -447,11 +455,14 @@ Item {
         }
         Rectangle {
             id: capTop
-            anchors.fill: capPocket
-            anchors.leftMargin: .85; anchors.rightMargin: .85
-            anchors.topMargin: .65; anchors.bottomMargin: 1.75
+            objectName: "mediaDeckUtilityCapFace_" + aux.slotIndex
+            readonly property real faceDiameter: Math.min(capPocket.width - 1.7, capPocket.height - 2.4)
+            width: aux.compactFace ? faceDiameter : capPocket.width - 1.7
+            height: aux.compactFace ? faceDiameter : capPocket.height - 2.4
+            x: capPocket.x + (capPocket.width - width) / 2
+            y: capPocket.y + .65
             visible: !!aux.cap
-            radius: aux.compactFace ? 3 : Math.min(width,height) / 2
+            radius: Math.min(width,height) / 2
             border.color: capMouse.pressed || aux.activeFocus ? bed.cyan
                 : aux.compactFace ? "#69646f" : Qt.tint(bed.shell.edge,Qt.alpha(bed.shell.recess,.30))
             gradient: Gradient {
@@ -462,7 +473,7 @@ Item {
             }
             KeyMoldGrain {
                 anchors.fill: parent; anchors.margins: 2
-                circularClip: aux.round
+                circularClip: aux.circularPaint
             }
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter

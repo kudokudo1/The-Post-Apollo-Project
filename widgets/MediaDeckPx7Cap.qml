@@ -51,11 +51,14 @@ Canvas {
             const n=direction(pts[0],pts[1],pts[2]) || direction(pts[0],pts[2],pts[3]);
             if (!n || n.z<0) continue;
             const light=Math.max(0,-.43*n.x-.58*n.y+.67*n.z);
-            const spec=Math.pow(light,13)*.17;
+            // A narrow cool reflection from the surrounding glass, only
+            // on upward-lit bevel stations. Keep the low face neutral.
+            const spec=Math.pow(light,13)*.125;
+            const reflected=j>=4 ? Math.max(0,-n.y)*light*.048 : 0;
             const rgb=palette[Math.min(j-1,palette.length-1)];
             const ink=Qt.rgba(Math.min(1,rgb[0]*(.43+.66*light)+spec),
-                Math.min(1,rgb[1]*(.43+.66*light)+spec),
-                Math.min(1,rgb[2]*(.43+.66*light)+spec),1);
+                Math.min(1,rgb[1]*(.43+.66*light)+spec+reflected*.45),
+                Math.min(1,rgb[2]*(.43+.66*light)+spec+reflected),1);
             faces.push({pts,z:pts.reduce((sum,p)=>sum+p.z,0)/4,ink});
         }
     }
@@ -92,8 +95,8 @@ Canvas {
             [.85,.689],[1,.703],[.995,.738],[.944,.764],[.836,.794],[.67,.812],
             [.43,.826],[0,.833]
         ].map(([width,depth])=>[width,depth-travel]),
-            [[.15,.12,.20],[.46,.43,.53],[.24,.20,.31],
-            [.43,.40,.51],[.57,.55,.67],[.47,.44,.56],[.34,.31,.43]],0,neutral);
+            [[.15,.12,.20],[.43,.41,.50],[.25,.21,.32],
+            [.42,.40,.50],[.54,.53,.65],[.46,.44,.56],[.34,.32,.43]],0,neutral);
         draw(c,faces);
         const screwDepth=cap.capFaceDepth-.047;
         const screwRadius=Math.max(.7,project(r*.013,0,screwDepth).x);

@@ -15786,27 +15786,41 @@ PanelWindow {
                                 available: !!receipt
                                 interactive: available
                                 acceptedButtons: Qt.LeftButton
-                                label: action==="rewind5" ? "⏮" : action==="forward5" ? "⏭"
-                                    : action==="pause" ? "Ⅱ" : action==="play" ? "▶" : "■"
-                                labelPixelSize: Math.max(8, Math.floor(width*.43))
+                                readonly property string transportSymbol: action==="rewind5" ? "rewind"
+                                    : action==="forward5" ? "forward" : action
+                                readonly property color transportInk: action==="play" ? Colors.omnitrix
+                                    : action==="pause" ? Colors.yellow : action==="stop" ? Colors.red
+                                    : action==="forward5" ? Colors.green : Colors.white
+                                label: actionName; showLabel: false
                                 contentPadding: 1
                                 plasticMaterial: opticalFaceKeys.capMaterial
                                 raisedUnavailableMoldedCap: true
                                 moldedStateRimOnly: true
-                                accentColor: Colors.cyan
+                                accentColor: transportInk
                                 idleFillColor: opticalFaceKeys.capMaterial.base
                                 idleBorderColor: opticalFaceKeys.capMaterial.edge
-                                idleForegroundColor: Colors.cyan
-                                hoverForegroundColor: Colors.yellow
+                                idleForegroundColor: transportInk
+                                hoverForegroundColor: Colors.orange
                                 hoverBorderColor: opticalFaceKeys.capMaterial.edge
-                                hoverContentGlowColor: Colors.yellow
+                                hoverContentGlowColor: Colors.orange
                                 pressedBorderColor: opticalFaceKeys.capMaterial.edge
                                 pressedForegroundColor: Colors.magenta
                                 selectedForegroundColor: Colors.magenta
                                 contentGlowEnabled: true
                                 contentGlowRadius: 2
                                 contentGlowSamples: 5
-                                trackLabelGlowLocally: true
+                                contentGlowSource: px9TransportGlyph
+                                trackCustomGlowLocally: true
+                                MediaTransportGlyph {
+                                    id: px9TransportGlyph
+                                    objectName: "mediaDeckPx9TransportGlyph"
+                                    anchors.centerIn: parent
+                                    width: Math.min(27,Math.max(0,parent.width-3))
+                                    height: Math.min(23,Math.max(0,parent.height-2))
+                                    symbol: px9TransportKey.transportSymbol
+                                    ink: px9TransportKey.foregroundColor
+                                    stopColor: px9TransportKey.available ? Colors.red : Colors.black
+                                }
                                 // Preserve exact press-time media ownership;
                                 // a changed action/receipt cancels activation.
                                 onPressStateChanged: down => {

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "widgets"
+import "components"
 ShellRoot {
     id: witness
     property int phase: 0
@@ -56,6 +57,12 @@ ShellRoot {
             const seven=witness.find(face,"mediaDeckOpticalNumpadKey7"), nine=witness.find(face,"mediaDeckOpticalNumpadKey9");
             const keys=["rewind5","forward5","stop","toggle"].map(key=>witness.find(face,"mediaDeckOpticalFaceKey_"+key));
             if(!pad||!enter||!t||!cue||!sw||!meter||!readout||!main||!secondary||!level||legends.some(k=>!k)||!seven||!nine||keys.some(key=>!key)) return;
+            const glyphs=keys.map(k=>witness.find(k,"mediaDeckPx9TransportGlyph"));
+            const expectedInks=[Colors.white,Colors.green,Colors.red,Colors.omnitrix];
+            if(glyphs.some((g,i)=>!g || g.symbol!==["rewind","forward","stop","play"][i]
+                     || !Qt.colorEqual(keys[i].transportInk,expectedInks[i]) || !Qt.colorEqual(g.ink,Colors.black)
+                     || keys[i].effectiveContentGlowOpacity!==0))
+                return witness.fail("shared transport glyph/state unavailable");
             const transport=keys.map(key=>witness.rect(key,face));
             if(!transport.every(a=>witness.within(a,face))) return witness.fail("transport left face");
             const bottomGap=face.height-transport[0].y-transport[0].height;

@@ -36,7 +36,7 @@ function domeRecordBlock(disc, voiceClaim) {
     if (!disc) return "DOME / NO DISC SEATED";
     if (disc.kind === "voice-o-graph")
         return voiceClaim?.disc === disc ? "" : "VOICE-O-GRAPH / BLANK NOT READY";
-    if (disc.kind === "voice-o-graph-opus" || disc.kind === "px7-flac-recorded" || disc.kind === "px7-mp3-recorded" || disc.kind === "px7-data-cdr-recorded" || disc.kind === "px7-mini-cdr-recorded" || disc.kind === "px7-ogg-vorbis" || disc.kind === "take")
+    if (disc.kind === "voice-o-graph-opus" || disc.kind === "px7-flac-recorded" || disc.kind === "px7-mp3-recorded" || disc.kind === "px7-data-cdr-recorded" || disc.kind === "px7-mini-cdr-recorded" || disc.kind === "px7-ogg-vorbis" || ["px7-aiff-recorded","px7-alac-recorded","px7-wma2-recorded"].includes(disc.kind) || disc.kind === "take")
         return "DOME / DISC ALREADY RECORDED";
     if (exampleFor(disc.kind)) return "EXAMPLE DISC / NO RECORDING";
     return "DOME / TOP DISC IS NOT WRITABLE";
@@ -53,12 +53,15 @@ function cycleExact(stack, delta, from, to) {
     return Object.freeze(delta === 1 ? stack.slice(1).concat(stack[0])
         : [from].concat(stack.slice(0, -1)));
 }
-// The three 120 mm examples are a local PX-7 stock class, not a
+// The 120 mm examples are a local PX-7 stock class, not a
 // source/codec whitelist and never an Optical/Library disc.
 const glassExamples=Object.freeze([
     Object.freeze({kind:"px7-flac-example",art:"px7-flac-example-blank.svg",caption:"BLANK FLAC / SACD-STYLE"}),
     Object.freeze({kind:"px7-mp3-example",art:"px7-mp3-example-blank.svg",caption:"BLANK GOLD MP3 CD-R"}),
-    Object.freeze({kind:"px7-ogg-example",art:"px7-ogg-example-blank.svg",caption:"BLANK OGG VORBIS CD-R"})
+    Object.freeze({kind:"px7-ogg-example",art:"px7-ogg-example-blank.svg",caption:"BLANK OGG VORBIS CD-R"}),
+    Object.freeze({kind:"px7-aiff-example",art:"px7-aiff-provisional.svg",caption:"BLANK AIFF"}),
+    Object.freeze({kind:"px7-alac-example",art:"px7-alac-provisional.svg",caption:"BLANK ALAC"}),
+    Object.freeze({kind:"px7-wma2-example",art:"px7-wma2-provisional.svg",caption:"BLANK WMA2"})
 ]);
 function exampleFor(kind) {
     return glassExamples.find(row=>row.kind===kind) ?? null;
@@ -66,7 +69,7 @@ function exampleFor(kind) {
 // One ordinary lower-mouth stock class for actual seated receipts and
 // the shared eject key. Voice-O-Graph remains a top-only instrument.
 function lowerMouthDiscKind(kind) {
-    return ["take","mini-cdr","data-cdr","px7-ogg-vorbis","px7-flac-recorded","px7-mp3-recorded","px7-data-cdr-recorded","px7-mini-cdr-recorded"].includes(kind) || !!exampleFor(kind);
+    return ["take","mini-cdr","data-cdr","px7-ogg-vorbis","px7-flac-recorded","px7-mp3-recorded","px7-data-cdr-recorded","px7-mini-cdr-recorded","px7-aiff-recorded","px7-alac-recorded","px7-wma2-recorded"].includes(kind) || !!exampleFor(kind);
 }
 function exampleKeys() {
     return glassExamples.map(row=>"stock:"+row.kind);

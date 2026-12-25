@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify one explicitly selected Shelf MP3 or folder cassette, read-only."""
+"""Verify one explicitly selected Shelf audio disc or folder cassette, read-only."""
 from contextlib import ExitStack
 from decimal import Decimal, InvalidOperation
 import json
@@ -38,10 +38,17 @@ def fingerprint(info):
     return ":".join(str(x) for x in (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
 
 
-def inspect_mp3(path, folder, expected):
+# Match the existing Optical local-audio family; no new codec or network route.
+AUDIO_FORMATS = {".mp3": ("mp3", "mp3"), ".flac": ("flac", "flac"),
+                 ".wav": ("wav", "wav"), ".ogg": ("ogg", "ogg"), ".oga": ("ogg", "ogg")}
+
+
+def inspect_audio(path, folder, expected):
     target, origin = clean(path), clean(folder)
-    if target.parent != origin or target.suffix.lower() != ".mp3":
-        raise ValueError("MP3 must be the selected direct child")
+    profile = AUDIO_FORMATS.get(target.suffix.lower())
+    if target.parent != origin or not profile:
+        raise ValueError("Audio must be the selected direct child")
+    demux, format_name = profile
     with ExitStack() as stack:
         fd = open_absolute(stack, target)
         info = os.fstat(fd)
@@ -50,20 +57,41 @@ def inspect_mp3(path, folder, expected):
         exact = fingerprint(info)
         if isinstance(expected, str):
             if exact != expected:
-                raise ValueError("MP3 changed")
+                raise ValueError("Shelf audio changed")
         elif expected != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns):
             raise ValueError("Shelf selection changed")
-        # Decode one frame through a fixed local MP3 demuxer, never playback.
-        subprocess.run(["/usr/bin/ffmpeg", "-nostdin", "-v", "error", "-xerror",
-                        "-protocol_whitelist", "file", "-f", "mp3", "-i", f"/proc/self/fd/{fd}",
-                        "-map", "0:a:0", "-frames:a", "1", "-f", "null", "-"],
-                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        # Decode one frame through a fixed local audio demuxer, never playback.
+        decoded = subprocess.run(["/usr/bin/ffmpeg", "-nostdin", "-v", "error", "-xerror",
+                        "-protocol_whitelist", "file", "-f", demux, "-i", f"/proc/self/fd/{fd}",
+                        "-map", "0:a:0", "-frames:a", "1", "-t", "0.1", "-ac", "2", "-ar", "48000", "-f", "s16le", "-"],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                        pass_fds=(fd,), check=True, timeout=5)
-        cover = cover_from_fd(fd, ['-f','mp3']) if not isinstance(expected,str) else None
+        if not 4 <= len(decoded.stdout) <= 19200:
+            raise ValueError("Shelf audio did not decode an actual frame")
+        # Preserve the separately defined Opus/cartridge routes: Ogg here is
+        # Vorbis, FLAC is FLAC, and WAV is PCM. Do not make an extension proof.
+        if format_name != "mp3":
+            probe = subprocess.run(["/usr/bin/ffprobe", "-v", "error", "-protocol_whitelist", "file",
+                                    "-f", demux, "-select_streams", "a:0", "-show_entries", "stream=codec_name",
+                                    "-of", "json", f"/proc/self/fd/{fd}"],
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                   pass_fds=(fd,), check=True, timeout=5)
+            streams = json.loads(probe.stdout).get("streams", [])
+            codec = streams[0].get("codec_name", "") if len(streams) == 1 else ""
+            if not (codec == "flac" if format_name == "flac" else codec == "vorbis" if format_name == "ogg" else codec.startswith("pcm_")):
+                raise ValueError("Unsupported Shelf audio codec")
+        cover = cover_from_fd(fd, ["-f",demux]) if not isinstance(expected,str) else None
         check = open_absolute(stack, target)
         if fingerprint(os.fstat(fd)) != exact or fingerprint(os.fstat(check)) != exact:
-            raise ValueError("MP3 changed")
-        return {"path":str(target), "uri":target.as_uri(), "folder":str(origin), "name":target.name, "identity":exact, "bytes":info.st_size, "coverPng":cover or ""}
+            raise ValueError("Shelf audio changed")
+        return {"path":str(target), "uri":target.as_uri(), "folder":str(origin), "name":target.name, "identity":exact, "bytes":info.st_size, "coverPng":cover or "", "format":format_name}
+
+
+def inspect_mp3(path, folder, expected):
+    # Retain the old operation as strictly MP3; new callers opt into audio.
+    if clean(path).suffix.lower() != ".mp3":
+        raise ValueError("MP3 must be the selected direct child")
+    return inspect_audio(path, folder, expected)
 
 
 def inspect_tape(path, expected=None, parent=None, *, desktop_proof=False):
@@ -94,9 +122,9 @@ if __name__ == "__main__":
             epoch_ns = Decimal(modified) * 1_000_000_000
             if epoch_ns != int(epoch_ns):
                 raise ValueError("invalid timestamp")
-            result = inspect_mp3(path,folder,(int(dev),int(ino),int(size),int(epoch_ns)))
+            result = inspect_audio(path,folder,(int(dev),int(ino),int(size),int(epoch_ns)))
         elif len(sys.argv) == 5 and sys.argv[1] == "cd-recheck":
-            result = inspect_mp3(*sys.argv[2:])
+            result = inspect_audio(*sys.argv[2:])
         elif len(sys.argv) == 6 and sys.argv[1] == "tape-selected":
             result = inspect_tape(sys.argv[2],sys.argv[4]+":"+sys.argv[5],sys.argv[3],desktop_proof=True)
         elif len(sys.argv) == 4 and sys.argv[1] == "tape-exact":

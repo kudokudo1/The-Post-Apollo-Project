@@ -2,6 +2,8 @@
 
 Working inventory, December 24, 2026. Baseline: main `c15a2de05` (#5398 recording profiles and #5399 optical geometry); the format-guide change adds education, not transport or file authority. Use this list to finish each medium independently and update the corresponding guide when a user-visible path is qualified.
 
+For source, channel, mix and output responsibilities rather than format support, see [audio routing and ownership](hifi-audio-routing-ownership.md).
+
 ## Instrument responsibilities
 
 PX-7 specializes in **real-time audio capture and recording**, including the exact media profiles below. PX-9 is the **optical media reader and writer** by intended design: it owns reading/playback and should eventually write, copy, convert and engrave compatible discs. PX-9 is not merely a player. The current verified typed optical admission and playback do not yet qualify every intended PX-9 writing operation; implement and verify the writer separately. Physical optical burning is a distinct capability from writing a Post Apollo virtual disc or its backing file.
@@ -18,21 +20,21 @@ PX-7 specializes in **real-time audio capture and recording**, including the exa
 | Voice-O-Graph / Opus record | PX-7 conditional capture from seated blank, subject to clearance and encoder availability. |
 | ATRAC1 MiniDisc | Conditional lower-port recording with available local ATRAC1 encoder; verified local AEA playback. |
 | DataPlay / AAC | Orange/cyan/magenta artwork; verified local AAC playback and conditional AAC-LC recording into M4A (256 kbps target, 48 kHz stereo). An empty blank has no recorded audio. |
-| MP3, FLAC, WAV, Ogg optical discs | PX-9 typed indexed optical audio admission. The separate Shelf-to-CD admission currently accepts MP3 only. |
+| MP3, FLAC, WAV, Ogg optical discs | PX-9 typed indexed optical audio admission. The separate Shelf media path now issues exact selected local MP3, FLAC, PCM WAV and Vorbis Ogg/OGA discs through the private Optical owner. WAV uses the existing miniature disc; others use full CD geometry. Mounted Shelf issuance and separate private MPD stopped cue / explicit Play passed with synthetic silence. Live user-library acceptance remains pending. |
 | MP4 DVD / Blu-ray-style artwork | Existing video and artwork paths; the picture alone does not prove a particular video container is playable. |
 | Folder cassette | Existing exact folder and saved-take reference mechanism; not microphone recording or M3U/PLS import. |
 
 These are virtual media backed by files and exact owner receipts, not claims about writing physical hardware. A conditional profile still needs the correct blank, available encoder, permitted input, and valid output route. The installed encoder, native fixture, and live daily-session acceptance are separate observations. Do not claim access to media just because it is listed or illustrated.
 
-## Ten audio-media candidates without dedicated carrier artwork
+## Ten audio-media candidates without final dedicated carrier artwork
 
 The proposed homes below are design starting points, not settled art or capability. Complete one row through real use before declaring it supported.
 
 | Format | Proposed form / why | Read and record next steps |
 | --- | --- | --- |
-| AIFF / AIF / AIFC | Studio audio disc; commonly uncompressed PCM for editing and mastering. | Verify AIFF/AIFF-C stream; qualify PCM playback and optional recording. |
-| WMA | Legacy audio file disc; older Windows collections. | Identify actual WMA variant and reject unsupported/protected media; qualify read first, then supported recording only if useful. |
-| ALAC | Lossless audio disc; preserves samples, often inside M4A. | Distinguish ALAC from AAC within M4A; qualify playback and lossless recording. |
+| AIFF / AIF / AIFC | Studio audio disc; commonly uncompressed PCM for editing and mastering. | AIFF provisional PX-7 stock: real 16-bit/48 kHz stereo big-endian PCM and exact private playback lease; final art, AIFF-C variants and other instrument admission remain unqualified. |
+| WMA | Legacy audio file disc; older Windows collections. | WMA2 provisional PX-7 stock: actual WMAv2/ASF 192 kbps, 48 kHz stereo and exact private lease. Other WMA variants, final art and other instrument admission remain unqualified. |
+| ALAC | Lossless audio disc; preserves samples, often inside M4A. | ALAC provisional PX-7 stock: 16-bit/48 kHz stereo bit-exact PCM round-trip through distinct private .alac.m4a and exact lease. AAC/DataPlay rejects it; final art and other instrument admission remain unqualified. |
 | DSD / DSF / DFF | SACD-inspired carrier; high-rate one-bit audio. | Playback candidate only: verify format and qualify decoded PCM playback separately from native DSD output. Native DSD capture would require a different acquisition path; do not label PCM conversion as DSD recording. |
 | APE | Lossless audio disc; Monkey's Audio collections. | Verify decoder and playback; evaluate writing separately without assuming an encoder. |
 | 3GA | Mobile recording media; older phone audio. | Inspect 3GPP container and actual AMR/AAC or other codec. Qualify a supported decoder before proposing any recording profile. |
@@ -41,7 +43,7 @@ The proposed homes below are design starting points, not settled art or capabili
 | AC3 | PX-9 / Apollo Mixer multichannel audio carrier; Dolby Digital surround. | Qualify decoding, channel layout, and actual mixer route. Encoding and passthrough are separate follow-ons. |
 | RA | Legacy RealAudio media; archival/streaming collections. | Identify codec/container and qualify local read. Separate from AC3; no automatic URL fetch or recording promise. |
 
-M4A is a container, not a separate audio codec or an eleventh fixed audio-disc type. Unverified M4A uses neutral file presentation; only an exact AAC proof can identify existing DataPlay compatibility. ALAC within M4A remains a candidate. Existing Library catalog indexing of AIFF, WMA, ALAC, APE, AAC and M4A does not prove native playback.
+M4A is a container, not a separate audio codec or an eleventh fixed audio-disc type. Unverified M4A uses neutral file presentation; only an exact AAC proof can identify existing DataPlay compatibility. ALAC within M4A has its own provisional PX-7 stock and exact recorder receipt, not a generic M4A transport grant. Existing Library catalog indexing of AIFF, WMA, ALAC, APE, AAC and M4A does not prove native playback.
 
 ## Other media belong in different instruments
 
@@ -70,7 +72,15 @@ M4A is a container, not a separate audio codec or an eleventh fixed audio-disc t
 - `components/MediaFormatArtwork.js` – existing artwork conventions, separate from decoder admission.
 - `scripts/media/hifi_minidisc_source.py` – typed local AAC/ATRAC source verification and playback lease.
 - `scripts/media/owned_library_catalog.py` and `scripts/media/media_controller.py` – indexed library route and narrower typed optical admission.
-- `scripts/media/shelf_media_source.py` – exact Shelf MP3 source verification.
+- `scripts/media/shelf_media_source.py` – exact Shelf selected local MP3, FLAC, PCM WAV and Vorbis Ogg/OGA source verification.
 - `services/prism/PrismAtlas.js`, `widgets/MediaDeckW.qml`, and `widgets/ShelfExplorerLayout.qml` – guide entry and selected-file education; neither guide nor artwork is a transport credential.
 
-Suggested order: AIFF/ALAC first for practical studio and lossless collections; build the PX-9 virtual writer/copy/conversion/engraving path in parallel with PX-7 capture profiles; WMA compatibility next; DSD read qualification and the remaining legacy readers independently. Handle playlists and score/event documents as their own reference and instrument lanes, not as fake sampled-audio discs.
+AIFF, ALAC and WMA2 now have independent provisional 120 mm PX-7 stock using one neutral silhouette and explicit type labels. Final artwork is still undecided. An isolated mounted fixture selected and issued each blank, fed it through the real lower port, clicked Record/Stop against the real encoder with private synthetic silent PCM, ejected the exact filled receipt, and checked its private replay lease. No actual live input or speaker output was used. Existing CD-R/Mini CD-R WAV, FLAC, MP3 and DataPlay AAC identities remain separate. No automatic fallback to generic WAV.
+
+Suggested order: choose final AIFF/ALAC/WMA2 artwork; build the PX-9 virtual writer/copy/conversion/engraving path in parallel with PX-7 capture profiles; WMA compatibility next; DSD read qualification and the remaining legacy readers independently. Handle playlists and score/event documents as their own reference and instrument lanes, not as fake sampled-audio discs.
+
+### PX-9 virtual writer foundation (backend-only pilot)
+
+`scripts/media/optical_disc_write.py` proves an exact, explicitly selected local 48 kHz stereo PCM16 WAV copy into one compatible virtual Data CD-R. It requires a caller-owned private destination, a unique current blank instance and a current-blank witness serialized by that owner. It stages and verifies bytes, refuses duplicate writes, commits without replacing anything, and returns a distinct PX-9 backing receipt. `reopen_written` checks that receipt and returns a read-only descriptor. It does not burn a hardware disc, acquire a microphone, convert audio, grant a file browser or start playback.
+
+The existing `opticalBlankDisc` in `MediaDeckW.qml` currently represents mechanical custody only; `canDropOpticalDisc` refuses another drop while the blank is seated. There is no agreed WRITE control or source-transfer action on that face. The next integration needs a genuine explicit write action, exact Shelf selection grant, current seat generation, canonical Optical owner serialization, and receipt replacement/ejection/reseating through the existing loose-media/Shelf custody. The existing `OpticalTakeLease` read owner currently handles ordinary recorder WAV or exact selected Shelf MP3, FLAC, PCM WAV and Vorbis Ogg/OGA, not this new receipt. No UI or live service connects this pilot; the unit test uses only synthetic silence and verifies reopen, not live playback or visual custody.

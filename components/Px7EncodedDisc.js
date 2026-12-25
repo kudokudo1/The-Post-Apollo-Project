@@ -6,7 +6,10 @@ const profiles=Object.freeze([
     Object.freeze({blank:"px7-flac-example",filled:"px7-flac-recorded",stockId:"stock:px7-flac-example",mode:"flac",codec:"flac",format:"flac",extension:".flac",art:"flac-apollo-disc.svg",label:"FLAC"}),
     Object.freeze({blank:"px7-mp3-example",filled:"px7-mp3-recorded",stockId:"stock:px7-mp3-example",mode:"mp3",codec:"mp3",format:"mp3",extension:".mp3",art:"mp3-apollo-disc.svg",label:"MP3"}),
     Object.freeze({blank:"data-cdr",filled:"px7-data-cdr-recorded",stockId:"stock:data-cdr",mode:"data-cdr-wav",codec:"pcm_s16le",format:"wav",extension:".data-cdr.wav",art:"data-cdr-blank.svg",label:"DATA CD-R / WAV",diameterRatio:1}),
-    Object.freeze({blank:"mini-cdr",filled:"px7-mini-cdr-recorded",stockId:"stock:mini-cdr",mode:"mini-cdr-wav",codec:"pcm_s16le",format:"wav",extension:".mini-cdr.wav",art:"mini-cdr-blank.svg",label:"MINI CD-R / WAV",diameterRatio:2/3})
+    Object.freeze({blank:"mini-cdr",filled:"px7-mini-cdr-recorded",stockId:"stock:mini-cdr",mode:"mini-cdr-wav",codec:"pcm_s16le",format:"wav",extension:".mini-cdr.wav",art:"mini-cdr-blank.svg",label:"MINI CD-R / WAV",diameterRatio:2/3}),
+    Object.freeze({blank:"px7-aiff-example",filled:"px7-aiff-recorded",stockId:"stock:px7-aiff-example",mode:"aiff",codec:"pcm_s16be",format:"aiff",extension:".aiff",art:"px7-aiff-provisional.svg",label:"AIFF",provisional:true}),
+    Object.freeze({blank:"px7-alac-example",filled:"px7-alac-recorded",stockId:"stock:px7-alac-example",mode:"alac",codec:"alac",format:"m4a",extension:".alac.m4a",art:"px7-alac-provisional.svg",label:"ALAC",provisional:true}),
+    Object.freeze({blank:"px7-wma2-example",filled:"px7-wma2-recorded",stockId:"stock:px7-wma2-example",mode:"wma2",codec:"wmav2",format:"asf",extension:".wma",art:"px7-wma2-provisional.svg",label:"WMA2",provisional:true})
 ]);
 function profileForKind(kind) { return profiles.find(p=>p.blank===kind || p.filled===kind) ?? null; }
 function diameterFor(p,full) { return full*(p?.diameterRatio ?? 1); }
@@ -23,7 +26,7 @@ function isFilled(disc) {
     const p=profileForKind(disc?.kind);
     return !!p && Object.isFrozen(disc) && disc.kind===p.filled && disc.stockId===p.stockId
         && disc.identity===p.stockId && disc.codec===p.codec && disc.format===p.format
-        && (!p.diameterRatio || disc.mode===p.mode)
+        && (!(p.diameterRatio || p.provisional) || disc.mode===p.mode)
         && /^[0-9]+(?::[0-9]+){4}$/.test(disc.fileIdentity) && fileUri(disc.ref,p) && disc.number===0;
 }
 function fill(exact,captured,proof,artwork) {

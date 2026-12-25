@@ -10,5 +10,8 @@ const samples=Object.freeze([
     {id:"blank-dataplay",title:"BLANK DATAPLAY",art:"dataplay-blank.svg",tier:"PHYSICAL STOCK / NO AUDIO",note:"One empty cartridge. Set it out, then slide it into the lower cartridge slot. Real AAC capture requires an available local encoder and permitted input. No playback until recorded."},
     {id:"data",title:"DATA CD-R",art:"data-cdr-blank.svg",tier:"WAV CAPTURE / NO BURN",note:"Seat the exact 120 mm Data CD-R. Records private 48 kHz stereo PCM WAV; virtual backing, not optical burning."},
     {id:"mini-cdr",title:"MINI CD-R",art:"mini-cdr-blank.svg",tier:"WAV CAPTURE / NO BURN",note:"Seat the exact 80 mm Mini CD-R for private PCM WAV, not an ATRAC MiniDisc and not an optical burn."},
+    {id:"aiff",title:"AIFF / PCM",art:"px7-aiff-provisional.svg",tier:"PROVISIONAL STOCK / CONDITIONAL CAPTURE",note:"Seat the exact provisional AIFF disc for 16-bit, 48 kHz stereo big-endian PCM. Final artwork pending."},
+    {id:"alac",title:"ALAC / LOSSLESS",art:"px7-alac-provisional.svg",tier:"PROVISIONAL STOCK / CONDITIONAL CAPTURE",note:"Seat the exact provisional ALAC disc for bit-exact lossless 16-bit, 48 kHz stereo in M4A. Separate from AAC DataPlay."},
+    {id:"wma",title:"WMA2 / ASF",art:"px7-wma2-provisional.svg",tier:"PROVISIONAL STOCK / CONDITIONAL CAPTURE",note:"Seat the exact provisional WMA2 disc for WMAv2 at 192 kbps, 48 kHz stereo in ASF. Other WMA versions are not qualified."},
     {id:"folder",title:"FOLDER CASSETTE",art:"mp3-apollo-cassette-front.svg",tier:"REFERENCE RACK",note:"The lower port and Tapes hold exact folders and saved-take references, not direct recording."}
 ].map(Object.freeze));

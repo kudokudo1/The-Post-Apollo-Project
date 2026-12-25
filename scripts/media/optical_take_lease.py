@@ -17,7 +17,7 @@ import wave
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "audio"))
 from hifi_record_take import TAKE_NAME, is_private_take, take_identity
 from headless_mpd import properties
-from shelf_media_source import clean, fingerprint, inspect_mp3, open_absolute
+from shelf_media_source import clean, fingerprint, inspect_audio, open_absolute
 
 
 class OpticalTakeLease:
@@ -46,7 +46,7 @@ class OpticalTakeLease:
             return False
         try:
             opened = os.fstat(self.fd)
-            if self.media_kind == "shelf-mp3":
+            if self.media_kind == "shelf-audio":
                 with ExitStack() as stack:
                     current = os.fstat(open_absolute(stack, self.source))
                     return (stat.S_ISREG(opened.st_mode) and stat.S_ISREG(current.st_mode)
@@ -104,19 +104,24 @@ class OpticalTakeLease:
         return self.ticket
 
     def seat_shelf_mp3(self, path, folder, identity):
+        if clean(path).suffix.lower() != ".mp3":
+            raise ValueError("SHELF MP3 REQUIRED")
+        return self.seat_shelf_audio(path, folder, identity)
+
+    def seat_shelf_audio(self, path, folder, identity):
         if not self.can_seat() or self.backend.queue():
             raise ValueError("OPTICAL BUSY")
         self._private_dir(self.runtime)
         # Revalidate the exact user-selected file with the fixed local decoder.
         # This opens one file, not an MPD music directory or a network URL.
-        inspect_mp3(path, folder, identity)
-        self.source, self.identity, self.media_kind = clean(path), identity, "shelf-mp3"
+        verified = inspect_audio(path, folder, identity)
+        self.source, self.identity, self.media_kind = clean(path), identity, "shelf-audio"
         try:
             with ExitStack() as stack:
                 self.fd = os.dup(open_absolute(stack, self.source))
             if not self._exact():
-                raise ValueError("SHELF MP3 CHANGED")
-            return self._cue("mp3")
+                raise ValueError("SHELF AUDIO CHANGED")
+            return self._cue(verified["format"])
         except BaseException:
             self.eject()
             raise

@@ -2,8 +2,8 @@ const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/
 const root=path.join(__dirname,'../..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const examples=vm.runInNewContext(read('components/Px7FormatExamples.js')+'\nsamples');
-assert.deepEqual(Array.from(examples.filter(x=>x.tier.endsWith('CAPTURE')),x=>x.id),['wav','opus','ogg','flac','mp3','atrac']);
-assert.equal(examples.length,11);
+assert.deepEqual(Array.from(examples.filter(x=>x.tier.endsWith('CAPTURE')),x=>x.id),['wav','opus','ogg','flac','mp3','atrac','aiff','alac','wma']);
+assert.equal(examples.length,14);
 assert.equal(examples.find(x=>x.id==='aac').tier,'CAPTURE / PLAYBACK');
 for(const x of examples) assert.ok(x.note && fs.existsSync(path.join(root,'assets/media',x.art)));
 const reference={};vm.runInNewContext(read('components/MediaFormatReference.js'),reference);
@@ -37,4 +37,4 @@ for (const [take,cart] of [[{playing:true},{}],[{replayPaused:true},{}],[{},{pla
     vm.runInNewContext(close,ctx);
     assert.equal(ctx.px7ExamplesOpen,false);
 }
-console.log('PASS eleven illustrated rows plus reference guide, exact recordable tiers, no audio actions');
+console.log('PASS fourteen illustrated rows plus reference guide, exact recordable tiers, no audio actions');

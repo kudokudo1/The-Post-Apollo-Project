@@ -29,7 +29,7 @@ vm.runInNewContext(
     extracted("                function ejectFront(","                function selectFront("),c);
 c.ejectedTakeDisc={parkFrontExact:c.parkFrontExact};
 const keys=scope.exampleKeys();
-assert.equal(keys.join(","),"stock:px7-flac-example,stock:px7-mp3-example,stock:px7-ogg-example");
+assert.equal(keys.join(","),"stock:px7-flac-example,stock:px7-mp3-example,stock:px7-ogg-example,stock:px7-aiff-example,stock:px7-alac-example,stock:px7-wma2-example");
 for(const key of keys) {
     const row=scope.exampleFor(key.slice(6));
     const r=scope.makeExample(key,120,row.art);
@@ -56,11 +56,13 @@ for(const key of keys) {
     deck.px7SeatedDiscs=c.px7SeatedDiscs;
     assert.equal(c.ejectFront(key,r),false,"cannot dispense while seated");
     const stockArt=read("assets/media/"+row.art);
-    assert.match(stockArt,/NO AUDIO/);
+    assert.match(stockArt,/NO AUDIO|PROVISIONAL STOCK/);
     assert.match(stockArt,/fill-rule="evenodd"/);
 }
-assert.equal(calls.length,3);
+assert.equal(calls.length,6);
+const neutral=["aiff","alac","wma2"].map(mode=>read("assets/media/px7-"+mode+"-provisional.svg").replaceAll(mode.toUpperCase(),"FORMAT"));
+assert.ok(neutral.every(svg=>svg===neutral[0]),"one neutral silhouette with only label changes");
 assert.match(code,/availableStock: \[miniStock,dataStock,voiceStock\]\.concat\(exampleStock\)/);
 assert.match(code,/exampleDiscSeated: !!Px7DiscStack.exampleFor\(deck.px7TopSeat\?\.kind\)/);
 assert.match(read("widgets/MediaDeckTakeCapture.qml"),/canRecord: captureSourceReady && !domeRecordMode && !exampleDiscSeated/);
-console.log("PX-7 three examples: exact stock -> park -> seat, duplicate refused, no codec permission");
+console.log("PX-7 six examples: exact stock -> park -> seat, duplicate refused, no codec permission");

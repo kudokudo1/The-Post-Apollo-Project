@@ -972,10 +972,10 @@ Item {
                         onTriggered: root.dvdRequested(root.selectedEntry)
                     }
                     HardwareKey {
-                        visible: !root.filesView && /\.mp3$/i.test(root.selectedEntry?.name || "")
+                        visible: !root.filesView && Formats.audioSeatAllowed(root.selectedEntry?.name)
                         objectName: "shelfSetOutCd"; label: "SET OUT CD"; wide: true; accentColor: Colors.cyan
-                        accessibleLabel: "Set the selected MP3 out from the Shelf top slot as a CD"
-                        available: root.cdAvailable && !root.scanning
+                        accessibleLabel: "Set the selected audio file out from the Shelf top slot as a disc"
+                        available: root.cdAvailable && !root.scanning && !!Formats.supportedLocalMediaFormat(root.selectedEntry)
                         onTriggered: root.cdRequested(root.selectedEntry)
                     }
                     HardwareKey {

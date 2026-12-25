@@ -478,7 +478,10 @@ Item {
     }
     function validEncodedMode(blank) {
         return !!blank && (["flac","mp3"].includes(blank.mode) ? blank.codec===blank.mode && blank.format===blank.mode
-            : ["data-cdr-wav","mini-cdr-wav"].includes(blank.mode) && blank.codec==="pcm_s16le" && blank.format==="wav");
+            : ["data-cdr-wav","mini-cdr-wav"].includes(blank.mode) ? blank.codec==="pcm_s16le" && blank.format==="wav"
+            : blank.mode==="aiff" ? blank.codec==="pcm_s16be" && blank.format==="aiff" && blank.extension===".aiff"
+            : blank.mode==="alac" ? blank.codec==="alac" && blank.format==="m4a" && blank.extension===".alac.m4a"
+            : blank.mode==="wma2" && blank.codec==="wmav2" && blank.format==="asf" && blank.extension===".wma");
     }
     function startEncodedCapture(blank) {
         if (!canEncodedRecord || blank!==seatedEncodedBlank || !validEncodedMode(blank)) return false;
@@ -499,7 +502,7 @@ Item {
                     || !domeRecordMode || blank.disc!==domeRecordTop) return false;
         } else if (format==="vorbis") {
             if (!blank || !canOggRecord || blank!==seatedOggBlank || blank.disc!==domeRecordTop) return false;
-        } else if (["flac","mp3","data-cdr-wav","mini-cdr-wav"].includes(format)) {
+        } else if (["flac","mp3","data-cdr-wav","mini-cdr-wav","aiff","alac","wma2"].includes(format)) {
             if (!blank || !canEncodedRecord || blank!==seatedEncodedBlank || blank.disc!==domeRecordTop
                     || blank.mode!==format || !validEncodedMode(blank)) return false;
         } else if (format==="aac") {
@@ -511,7 +514,7 @@ Item {
         capturedVoiceOGraphBlank=format==="opus" ? blank : null;
         capturedMiniDiscBlank=format==="atrac1" ? blank : null;
         capturedOggBlank=format==="vorbis" ? blank : null;
-        capturedEncodedBlank=["flac","mp3","data-cdr-wav","mini-cdr-wav"].includes(format) ? blank : null;
+        capturedEncodedBlank=["flac","mp3","data-cdr-wav","mini-cdr-wav","aiff","alac","wma2"].includes(format) ? blank : null;
         capturedDataPlayBlank=format==="aac" ? blank : null;
         const mic = recordSource === "mic";
         const patched = recordSource === "px6";

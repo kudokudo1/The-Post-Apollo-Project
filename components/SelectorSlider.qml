@@ -18,6 +18,8 @@ Rectangle {
     // Optional full-scale paint for semantic horizontal tracks (e.g. picture
     // grading). No control geometry, range, detents or owner changes.
     property Gradient horizontalTrackGradient: null
+    // Preserve the gradient's absolute value scale while hiding the unused rail.
+    property bool horizontalTrackGradientFill: false
     property bool horizontalTrackNeutralMark: false
     property color verticalGrooveGlowColor: "transparent"
     property color horizontalTickColor: railInk
@@ -1541,21 +1543,29 @@ Rectangle {
             anchors.fill: parent
             active: !!slider.horizontalTrackGradient && horizontalTrack.visible
             sourceComponent: Item {
-                Rectangle {
-                    id: semanticRail
-                    objectName: "selectorHorizontalSemanticTrack"
-                    x: horizontalTrack.lead
-                    y: Math.round((parent.height-height)/2)
-                    width: horizontalTrack.travel
-                    height: 3
-                    radius: 1
-                    antialiasing: true
-                    color: "transparent"
-                    gradient: slider.horizontalTrackGradient
-                    // The molded rail/grip remain visible in bypass. No colored
-                    // active scale is implied when the owner cannot adjust.
-                    visible: !!slider.horizontalTrackGradient && horizontalTrack.visible && slider.enabledSlider
-                        && !slider.unpoweredMoldedSlider && width > 0
+                Item {
+                    objectName: "selectorHorizontalSemanticClip"
+                    width: slider.horizontalTrackGradientFill
+                        ? horizontalTrack.lead + Math.max(0,Math.min(horizontalTrack.travel,horizontalTrack.logicalX))
+                        : parent.width
+                    height: parent.height
+                    clip: slider.horizontalTrackGradientFill
+                    Rectangle {
+                        id: semanticRail
+                        objectName: "selectorHorizontalSemanticTrack"
+                        x: horizontalTrack.lead
+                        y: Math.round((parent.height-height)/2)
+                        width: horizontalTrack.travel
+                        height: 3
+                        radius: 1
+                        antialiasing: true
+                        color: "transparent"
+                        gradient: slider.horizontalTrackGradient
+                        // The molded rail/grip remain visible in bypass. No colored
+                        // active scale is implied when the owner cannot adjust.
+                        visible: !!slider.horizontalTrackGradient && horizontalTrack.visible && slider.enabledSlider
+                            && !slider.unpoweredMoldedSlider && width > 0
+                    }
                 }
                 Rectangle {
                     objectName: "selectorHorizontalNeutralMark"

@@ -54,8 +54,9 @@ Item {
                     // keep the actual horizontal STEP mapping and range.
                     slimHorizontalMetalTrack: true
                     insetPlastic: panel.material
-                    // Continuous unfilled scales: a bipolar value is
-                    // never a progress bar from its negative endpoint.
+                    // Hue is a cyclic position, never a level. Saturation
+                    // and brightness fill to the cap on the fixed scale.
+                    horizontalTrackGradientFill: strip.index !== 0
                     horizontalTrackGradient: Gradient {
                         orientation: Gradient.Horizontal
                         GradientStop { position: 0; color: panel.scaleColor(strip.index,0) }

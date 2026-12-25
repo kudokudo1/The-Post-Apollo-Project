@@ -4328,14 +4328,34 @@ PanelWindow {
     }
     QtObject {
         id: patchGeometry
-        property var candidate: []
-        onCandidateChanged: patchSockets.publishGeometry(candidate)
+        // Separate reactive geometry owners, not ten registries. An anchor
+        // movement invalidates only its affected bank; unrelated banks keep
+        // their current descriptors. Routes and claims still read exclusively
+        // from patchSockets, which receives the final ordered snapshot.
+        readonly property var jackRows: deck.patchRows_jack()
+        readonly property var stockRows: deck.patchRows_stock()
+        readonly property var receiverRightRows: deck.patchRows_receiverRight()
+        readonly property var receiverLeftRows: deck.patchRows_receiverLeft()
+        readonly property var speakerRows: deck.patchRows_speaker()
+        readonly property var recorderRows: deck.patchRows_recorder()
+        readonly property var mixerRows: deck.patchRows_mixer()
+        readonly property var trayRows: deck.patchRows_tray()
+        readonly property var mixerInputRows: deck.patchRows_mixerInput()
+        readonly property var opticalRows: deck.patchRows_optical()
+        property var candidate: null
+        onCandidateChanged: patchSockets.publishGeometry(deck.visiblePatchSockets(candidate))
     }
     Binding {
         target: patchGeometry
         property: "candidate"
-        value: deck.visiblePatchSockets()
-        // Publish one coherent snapshot after the layout's child anchors
+        value: ({presented: deck.menuOpen && !!deck.screen,
+            banks: [patchGeometry.jackRows, patchGeometry.stockRows,
+                patchGeometry.receiverRightRows, patchGeometry.receiverLeftRows, patchGeometry.speakerRows,
+                patchGeometry.recorderRows, patchGeometry.mixerRows, patchGeometry.trayRows,
+                patchGeometry.mixerInputRows, patchGeometry.opticalRows],
+            external: [deck.apolloPatchSocket, deck.weatherPatchSocket, deck.appControlPatchSocket],
+            widgetRows: deck.widgetPatchSockets})
+        // Compose and copy rows only after the layout's child anchors
         // settle, rather than re-solving every attached cord between writes.
         // The final frame invalidates the same anchors as the slide. Wait
         // through its layout pass too; only publish ordered, real changes.
@@ -4400,8 +4420,8 @@ PanelWindow {
         return point && (point.x!==witnessedLip.x || point.y!==witnessedLip.y)
             ? Qt.point(point.x-witnessedLip.x,point.y-witnessedLip.y) : null;
     }
-    function visiblePatchSockets() {
-        if (!deck.menuOpen || !deck.screen) return [];
+    function patchRows_jack() {
+        if (!menuOpen || !screen) return [];
         const rows = jackGestures().filter(grip => grip.housing !== hifiSpeaker)
             .map(grip => {
                 const home = grip.housing.objectName;
@@ -4428,6 +4448,11 @@ PanelWindow {
                     role: deck.patchSocketRole(grip.housing, grip),
                     occupant: deck.unpluggedJacks[home] ? "" : home};
             });
+        return rows;
+    }
+    function patchRows_stock() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         if (hifiLibraryCord.homeRow) rows.push(Object.assign({}, hifiLibraryCord.homeRow, {
             occupant: hifiLibraryCord.endpointA.socketKey === hifiLibraryCord.initialSocket
                 ? hifiLibraryCord.firstId : ""
@@ -4453,6 +4478,11 @@ PanelWindow {
                 occupant: link.endpointB.socketKey === link.secondInitialSocket ? link.secondId : ""
             }));
         }
+        return rows;
+    }
+    function patchRows_receiverRight() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         for (let i = 0; i < receiverInputSocketCount; ++i) {
             const pose=receiverSocketBank.socketPose(i);
             const point=pose?.point;
@@ -4467,8 +4497,18 @@ PanelWindow {
                     ? recorderApolloCord.secondId : deckOutLeaseOwner.socket === "receiver:in-" + (i + 1)
                         ? hifiFreePlug.objectName : ""});
         }
+        return rows;
+    }
+    function patchRows_receiverLeft() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         for (let i = 0; i < receiverSocketCount; ++i)
             rows.push(receiverLeftSocketBank.patchRow(i));
+        return rows;
+    }
+    function patchRows_speaker() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         if (hifiSpeakerAux.visible) {
             const home = hifiSpeaker.objectName;
             rows.push({id: "hifi:speaker-aux", role: "out", home,
@@ -4483,6 +4523,11 @@ PanelWindow {
                     dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height * .9),
                 speakerLip: paintedJackLip(hifiSpeakerAux), angle: 0, visible: true, occupant: unpluggedJacks[home] ? "" : home});
         }
+        return rows;
+    }
+    function patchRows_recorder() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         for (const socket of [recorderTopPatchOne, recorderTopPatchTwo]) {
             if (!socket.visible && !px7Detached) continue;
             const frame = analogSocketFrame(socket,socket.acquisitionPoint);
@@ -4495,6 +4540,11 @@ PanelWindow {
                 seatedBodyDepth: dockedSidecarBodyDepth(sharedJackScale, px7Detached),
                 visible: !!actual && socket.visible && recorderControlsReady, occupant: ""});
         }
+        return rows;
+    }
+    function patchRows_mixer() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         for (const socket of [mixerAuxOut, mixerCueOut, mixerMixOut, mixerCueMonitorIn]) {
             const cueOut = socket === mixerCueOut;
             // A covered factory home still owns its seated plug. Publish its
@@ -4516,6 +4566,11 @@ PanelWindow {
                 visible: !!actual && socket.visible && mixerControlsReady && (!monitorIn || !!cueMonitorRoute.available),
                 speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }
+        return rows;
+    }
+    function patchRows_tray() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         if (trayPatchIn) {
             const frame = analogSocketFrame(trayPatchIn,trayPatchIn.acquisitionPoint);
             const actual = frame?.point;
@@ -4525,6 +4580,11 @@ PanelWindow {
                 visible:!!actual && trayPatchIn.visible && trayAudio.presented,
                 painted:!!actual && trayPatchIn.visible, occupant:""});
         }
+        return rows;
+    }
+    function patchRows_mixerInput() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         if (mixerPatchIn) {
             const frame = analogSocketFrame(mixerPatchIn,mixerPatchIn.acquisitionPoint);
             const actual = frame?.point;
@@ -4536,6 +4596,11 @@ PanelWindow {
                 visible:!!actual && mixerPatchIn.visible && mixerControlsReady,
                 painted:!!actual && mixerPatchIn.visible, occupant:""});
         }
+        return rows;
+    }
+    function patchRows_optical() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         // Internal sockets carry a paint-only provider for exact fitted
         // cords. The provider survives closed row disposal; it is not a
         // hidden registry row or an invitation to snap into the launcher.
@@ -4551,11 +4616,15 @@ PanelWindow {
                     ? Qt.point(margins.left + deckFrame.x + deckFrame.width - 4,p.y) : null,
                 retreatAxis:Qt.point(1,0)});
         }
-        const ownedRows = rows.map(row => Object.assign({}, row, {coverProvider: deck}));
-        if (apolloPatchSocket) ownedRows.push(apolloPatchSocket);
-        if (weatherPatchSocket) ownedRows.push(weatherPatchSocket);
-        if (appControlPatchSocket) ownedRows.push(appControlPatchSocket);
-        for (const socket of widgetPatchSockets) ownedRows.push(socket);
+        return rows;
+    }
+    function visiblePatchSockets(snapshot) {
+        if (!snapshot?.presented) return [];
+        const ownedRows=[];
+        for (const bank of snapshot.banks)
+            for (const row of bank) ownedRows.push(Object.assign({},row,{coverProvider:deck}));
+        for (const row of snapshot.external) if (row) ownedRows.push(row);
+        for (const row of snapshot.widgetRows) ownedRows.push(row);
         return ownedRows;
     }
     property var unpluggedJacks: ({})

@@ -8,6 +8,8 @@ Scope {
     property var media: null
     property var ticket: null
     property string state: "stop"
+    property int positionMs: -1
+    property int durationMs: 0
     property string notice: ""
     property var deferred: null
     readonly property bool busy: command.running && command.action !== "status"
@@ -22,29 +24,34 @@ Scope {
         ticket = null;
         media = null;
         if (abandoned) ejectResolved(exact,false);
-        state = "stop";
+        state = "stop";positionMs=-1;durationMs=0;
         notice = "OPTICAL OWNER CHANGED";
     }
-    function invoke(action, disc = null) {
+    function invoke(action, disc = null, cueMs = null) {
         if (!peer) return false;
         if (command.running) {
             if (command.action !== "status" || deferred || !ticket
-                    || !["play","pause","stop","rewind5","forward5","eject"].includes(action)) return false;
-            deferred = {action, peer, ticket};
+                    || !["play","pause","stop","rewind5","forward5","seek-cue","eject"].includes(action)) return false;
+            deferred = action==="seek-cue" ? {action,peer,ticket,cueMs} : {action,peer,ticket};
             return true;
         }
         const file = disc?.shelfSource;
         const args = action === "seat" ? (file ? {action:"seat-shelf-audio", path:file.path,
             folder:file.folder, identity:file.identity} : {action, uri:disc?.ref, identity:disc?.identity})
-            : {action, ticket};
+            : action==="seek-cue" ? {action,ticket,positionMs:cueMs} : {action, ticket};
         if (action === "seat" ? !!media || !(args.uri || args.path) || !args.identity : !ticket) return false;
         command.action = action;
         command.peer = peer;
+        command.requestTicket = action==="seat" ? "" : JSON.stringify(ticket);
         command.disc = action === "eject" ? media : disc;
         if (action !== "status") notice = "";
         command.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/optical_take_client.py"),
             peer,JSON.stringify(args)]);
         return true;
+    }
+    function seekCue(expected,ms) {
+        if(!expected||expected!==ticket||!canRun("rewind5")||!Number.isInteger(ms)||ms<0||ms>=durationMs)return false;
+        return invoke("seek-cue",null,ms);
     }
     function canRun(action) {
         if (!media || !ticket || busy || !!deferred) return false;
@@ -61,6 +68,7 @@ Scope {
         id: command
         property string action
         property string peer
+        property string requestTicket
         property var disc
         stdout: StdioCollector { id: receipt }
         onExited: code => {
@@ -68,7 +76,9 @@ Scope {
             try { row = JSON.parse(receipt.text); } catch (_) {}
             const current = peer === port.peer;
             const result = row?.result;
-            const ok = code === 0 && row?.ok === true && current;
+            const exactTicket=action==="seat" || command.requestTicket===JSON.stringify(port.ticket)
+                && (action==="eject" ? result?.ticket===null : command.requestTicket===JSON.stringify(result?.ticket));
+            const ok = code === 0 && row?.ok === true && current && exactTicket;
             if (action === "seat") {
                 const exact = ok && result?.ticket?.[1] === (disc.shelfSource?.uri ?? disc.ref)
                     && result?.ticket?.[2] === disc.identity && result.state === "stop";
@@ -80,12 +90,15 @@ Scope {
                 port.seatResolved(disc,exact);
             } else if (ok) {
                 port.state = result.state;
+                const measured=Number.isInteger(result.positionMs)&&Number.isInteger(result.durationMs)
+                    && result.positionMs>=0 && result.positionMs<=result.durationMs && result.durationMs>0;
+                port.positionMs=measured?result.positionMs:-1;port.durationMs=measured?result.durationMs:0;
                 if (action === "status" && port.deferred) {
                     const next = port.deferred;
                     port.deferred = null;
                     Qt.callLater(() => {
                         if (next.peer === port.peer && next.ticket === port.ticket)
-                            port.invoke(next.action);
+                            port.invoke(next.action,null,next.cueMs);
                     });
                 }
                 if (action === "eject") {
@@ -104,7 +117,7 @@ Scope {
                     port.media = null;
                     if (abandoned) port.ejectResolved(exact,false);
                     port.ticket = null;
-                    port.state = "stop";
+                    port.state = "stop";port.positionMs=-1;port.durationMs=0;
                 }
             }
         }

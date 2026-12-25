@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "audio"))
 from hifi_record_take import TAKE_NAME, is_private_take, take_identity
 from headless_mpd import properties
 from shelf_media_source import clean, fingerprint, inspect_audio, open_absolute
+from optical_cue_position import seek_owned
 
 
 class OpticalTakeLease:
@@ -163,6 +164,12 @@ class OpticalTakeLease:
             self.backend.transport("seek_relative", -5 if action == "rewind5" else 5)
         elif state["state"] in ("play", "pause"):
             self.backend.transport(action)
+
+    def seek_cue(self,ticket,position_ms):
+        if not self.ticket or self.ticket!=ticket or not self._exact() or len(self.backend.queue())!=1:
+            raise ValueError("NOT THE ACTIVE OPTICAL TAKE")
+        return seek_owned(self.backend,self.queue_id,position_ms,
+            lambda state:self._exact() and self._queue_matches() and self._is_current(state))
 
     def expire_if_changed(self):
         if self.ticket and not self._exact():

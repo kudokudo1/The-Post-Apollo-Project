@@ -13,6 +13,8 @@ Item {
     property bool mounted: false
     property real enterDrop: 0
     property real gridBaseHeight: height
+    readonly property real enterBaseY: grid.y+grid.height+(mounted ? 2 : 4)
+    readonly property real enterHeight: mounted ? grid.capHeight*grid.enterRatio : 20
     readonly property real physicalDigitSize: Math.min(grid.capWidth,grid.capHeight)
     property bool cueAvailable: false
     signal cueRequested(int index)
@@ -24,8 +26,10 @@ Item {
     }
     // Keep the M badge's molded shape and individual sockets, but finish
     // the keypad in the shared Post Apollo Black plastic.
-    readonly property var capMaterial: Object.assign(Colors.forestPlastic("post-apollo-black"),
-        {deepIconCut: true})
+    property var originalMaterial: Colors.forestPlastic("post-apollo-black")
+    property color capAlloy: Colors.black
+    readonly property var capMaterial: Colors.hifiBrushedKeyMaterial(originalMaterial,capAlloy)
+    readonly property real columnSpread: mounted ? Math.max(0,Math.min(3,grid.x-1)) : 0
     function input(key) {
         digits=Entry.press(digits,key);
         feedback="";
@@ -115,12 +119,14 @@ Item {
             delegate: Item {
                 id: cell
                 required property string modelData
+                required property int index
                 width: grid.capWidth
                 height: grid.capHeight
                 Cap {
                     id: gridCap
                     objectName: "mediaDeckOpticalNumpadKey" + legend
                     anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: -pad.columnSpread*(2-cell.index%3)/2
                     footprint: Math.min(cell.width,cell.height)
                     legend: cell.modelData === "" ? "T" : cell.modelData === "0" ? "O" : cell.modelData
                     spokenLegend: cell.modelData === "" ? "T, unassigned"
@@ -133,9 +139,9 @@ Item {
     }
     Item {
         id: enterRow
-        x: grid.x; y: grid.y+grid.height+(pad.mounted ? 2 + pad.enterDrop : 4)
+        x: grid.x; y: pad.enterBaseY+(pad.mounted ? pad.enterDrop : 0)
         width: pad.width-2*x
-        height: pad.mounted ? grid.capHeight * grid.enterRatio : 20
+        height: pad.enterHeight
         Cap {
             id: enterCap
             objectName: "mediaDeckOpticalNumpadEnter"
@@ -147,7 +153,7 @@ Item {
             width: 18 * enterWidth / Math.max(1,footprint)
             height: 18
             scale: footprint / 18
-            x: (grid.capWidth-digitSize)/2 + (enterWidth-width)/2
+            x: (grid.capWidth-digitSize)/2 + (enterWidth-width)/2-pad.columnSpread
             footprint: parent.height
             legend: "↵"
             spokenLegend: "Enter number"

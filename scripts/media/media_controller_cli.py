@@ -111,6 +111,9 @@ def main() -> int:
     seek = subs.add_parser("seek")
     seek.add_argument("seconds", type=int, help="Relative seconds, e.g. -5 or +5")
     exact_target(seek)
+    cue_seek=subs.add_parser("optical-cue-seek")
+    cue_seek.add_argument("milliseconds",type=int)
+    exact_target(cue_seek)
     remove = subs.add_parser("queue-remove")
     remove.add_argument("queue_id")
     args = parser.parse_args()
@@ -141,6 +144,11 @@ def main() -> int:
     elif op == "queue_remove":
         data = {"queueId": args.queue_id}
 
+    if op == "optical_cue_seek":
+        if not args.owned_optical or not args.owned_optical_peer:
+            parser.error("Cue seek requires the exact Optical owner")
+        data={"positionMs":args.milliseconds}
+
     if op == "queue_play":
         data = {"queueId": args.queue_id, "ref": ref(args.file)}
     if op in ("library_folder_set", "library_favorite_play", "library_cassette_eject", "library_cassette_play"):
@@ -161,7 +169,7 @@ def main() -> int:
             parser.error("Expected controller owner and generation must be supplied together")
         data["expectedController"] = {
             "ownerEpoch": args.expect_owner_epoch, "generation": args.expect_generation}
-    if (op in ("play", "pause", "stop", "seek_relative", "library_cassette_eject") or (op == "load" and args.optical_seat)) and any(x is not None for x in
+    if (op in ("play", "pause", "stop", "seek_relative", "library_cassette_eject", "optical_cue_seek") or (op == "load" and args.optical_seat)) and any(x is not None for x in
                             (args.expect_queue_id, args.expect_stage_id, args.expect_source, args.expect_media_id)):
         if not (args.expect_queue_id or args.expect_stage_id) or not args.expect_source or not args.expect_media_id:
             parser.error("Expected target requires exact queue or stage ID, source and media ID")
@@ -175,9 +183,11 @@ def main() -> int:
         if "expectedController" not in data or (op != "load" and "expectedLoaded" not in data):
             parser.error("Optical transport requires its exact controller and media identity")
         data["opticalSeat"] = True
-    elif op not in ("play", "library_cassette_eject") and "expectedLoaded" in data:
+    elif op not in ("play", "library_cassette_eject", "optical_cue_seek") and "expectedLoaded" in data:
         parser.error("Exact non-Play targets require the optical seat guard")
 
+    if op == "optical_cue_seek" and ("expectedController" not in data or "queueId" not in data.get("expectedLoaded",{})):
+        parser.error("Cue seek requires exact current Optical item and owner")
     if op == "library_cassette_play" and "expectedController" not in data:
         parser.error("Cassette play requires the exact Library owner")
     if op == "library_cassette_eject" and ("expectedController" not in data

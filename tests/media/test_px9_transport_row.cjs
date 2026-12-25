@@ -15,3 +15,9 @@ for(let w=148;w<=340;w++){
  assert.ok(size>=19);
 }
 console.log("PASS four permanent square caps, separate USB row, exact press-time action and receipt");
+
+assert.match(row,/MediaTransportGlyph\s*\{[\s\S]*?symbol: px9TransportKey.transportSymbol/);
+assert.match(row,/action==="play" \? Colors.omnitrix[\s\S]*?action==="pause" \? Colors.yellow : action==="stop" \? Colors.red[\s\S]*?action==="forward5" \? Colors.green : Colors.white/);
+assert.match(row,/stopColor: px9TransportKey.available \? Colors.red : Colors.black/);
+assert.match(row,/contentGlowSource: px9TransportGlyph/);
+console.log("PASS exact shared geometric transport icon and owner-available color semantics");

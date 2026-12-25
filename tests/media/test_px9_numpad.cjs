@@ -104,12 +104,15 @@ for (const [state,color] of [["idle","cyan"],["hover","yellow"],["pressed","mage
 assert.doesNotMatch(q,/Colors\.orange|capAmber/);
 assert.match(q,/contentGlowEnabled: true/,"illuminate the legend");
 assert.match(q,/objectName: "opticalKeyUnderglow"[\s\S]*?keyCap\.plasticFaceTop \+ keyCap\.artworkFaceHeight[\s\S]*?visible: keyCap\.available[\s\S]*?keyCap\.contentGlowColor/,"the same state illuminates below the cap only, including the unassigned T");
-console.log("PASS Post Apollo Black caps with reactive legends and under-cap light, no orange face");
+assert.match(q,/Colors.hifiBrushedKeyMaterial\(originalMaterial,capAlloy\)/);
+assert.match(q,/anchors.horizontalCenterOffset: -pad.columnSpread\*\(2-cell.index%3\)\/2/);
+console.log("PASS shared Shift brushed caps with reactive legends and under-cap light; left/middle spread only");
 
 // Enter is below T with its left edge, taller and wider than a digit.
 // Use spare vertical cell room before compressing the four rows.
 assert.match(q,/Math\.min\(capWidth, \(pad\.gridBaseHeight-16\)\/\(4\+enterRatio\)\)/);
-assert.match(q,/height: pad\.mounted \? grid\.capHeight \* grid\.enterRatio : 20/);
+assert.match(q,/enterHeight: mounted \? grid\.capHeight\*grid\.enterRatio : 20/);
+assert.match(q,/height: pad\.enterHeight/);
 assert.match(q,/x: \(grid\.capWidth-digitSize\)\/2 \+ \(enterWidth-width\)\/2/);
 for (let w=41.5;w<=89.5;w++) for(let h=62;h<=126;h++) {
     const capW=(w-12)/3, ratio=1.2+.4*Math.max(0,Math.min(1,(h-62)/64));
@@ -119,7 +122,7 @@ for (let w=41.5;w<=89.5;w++) for(let h=62;h<=126;h++) {
     assert.ok(enterW>key && ratio>1);
 }
 console.log("PASS Enter follows T's left edge, is bigger, and T remains unassigned");
-const spacing=vm.runInNewContext(read("components/Px9NumericEntry.js")+"\n({mountedLane,transportLift,cueLane,readoutLane})");
+const spacing=vm.runInNewContext(read("components/Px9NumericEntry.js")+"\n({mountedLane,transportLift,cueLane,readoutLane,stereoLane})");
 let roomy=0, compact=0, cueCount=0;
 for(let w=148;w<=340;w+=4) for(let h=144;h<=440;h+=4){
     const d=Math.floor(Math.min(195,w*.675,h-64));
@@ -167,6 +170,15 @@ assert.ok(actualReadout.fits && actualReadout.secondaryWidth>0);
 assert.ok(actualReadout.y/417>.65 && actualReadout.y/417<.68);
 assert.ok(spacing.cueLane(289,standard.x+standard.width,353,269.775,0,(standard.width-12)/3,actualReadout.height+4).fits);
 console.log("PASS standard keypad 24% span; recessed paired screens below full media envelope and separate cues");
+const alignedCue=spacing.cueLane(289,standard.x+standard.width,353,269.775,0,(standard.width-12)/3,actualReadout.height+4,30);
+assert.ok(alignedCue.aligned&&alignedCue.size===30);
+assert.equal(alignedCue.x+5*30+4*4,281);
+assert.equal(alignedCue.x+30+4,281-4*30-3*4);
+const stereo=spacing.stereoLane(289,actualReadout.y,184.96,145.95,247.65);
+assert.ok(stereo.fits && stereo.y+stereo.height<=actualReadout.y-3);
+assert.ok(Math.hypot(stereo.x-184.96,stereo.y-145.95)>247.65/2);
+console.log("PASS cue columns align to four transport caps; separate cold stereo meter clears larger disc tangent");
+
 
 // Extract the actual new face-only projections. Current-source owner proof
 // is required before showing a title/clock from any underlying player.

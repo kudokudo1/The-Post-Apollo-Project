@@ -213,6 +213,11 @@ PanelWindow {
         observing: deck.opticalOpen || deck.opticalOwnerProbed
         musicFolder: deck.libraryFolderState?.activeFolder || ""
     }
+    MediaDeckOpticalLineControl {
+        id: opticalLineControl
+        observing: opticalHousing.opticalControlsReady && !tinyVideo.selected && managedOptical.ready
+        peer: managedOptical.peer
+    }
     property bool opticalOwnerProbed: false
     readonly property bool opticalSameCatalog: !!managedOptical.musicFolder
         && opticalMpd.snapshot?.libraryFolder?.activeFolder === managedOptical.musicFolder
@@ -10947,7 +10952,7 @@ PanelWindow {
                             anchors.fill: parent
                             symbol: ""
                             compactMaterial: deck.plasticMaterial
-                            compactCapColor: Qt.darker(mixerFace.anodizedBlack, 1.16)
+                            compactCapColor: Colors.hifiBrushedKeyBase(mixerFace.anodizedBlack)
                             compactInnerEdgeHighlight: deck.housingMaterial.highlight
                             compactStateSpill: true
                             compactBrushedMetal: true
@@ -11084,7 +11089,7 @@ PanelWindow {
                 onActivatedByDevice: device => deck.mixerPhysicalShiftArmed = device === "pointer" && deck.mixerShiftLatched
                 symbol: "four-point-star"
                 compactMaterial: deck.plasticMaterial
-                compactCapColor: Qt.darker(mixerFace.anodizedBlack, 1.16)
+                compactCapColor: Colors.hifiBrushedKeyBase(mixerFace.anodizedBlack)
                 compactInnerEdgeHighlight: deck.housingMaterial.highlight
                 compactStateSpill: true
                 compactBrushedMetal: true
@@ -15471,6 +15476,69 @@ PanelWindow {
                     : chassisHovered ? deck.externalHoverOrange : Colors.cyan
                 readonly property bool faceMediaBusy: !!deck.opticalEjectStage || !!deck.opticalAudioIntent
                     || opticalDiscPickup.landing || !opticalControlsReady
+                // Three session cues belong to the exact optical seat,
+                // never PX0 playback or a newly inserted disc. Zero is a
+                // valid recorded cue; -1 is the only unset value.
+                property var cueSlots: [-1,-1,-1]
+                readonly property string cueOwnerTicket: deck.opticalBlankDisc ? ""
+                    : tinyVideo.selected ? (tinyVideo.cueSeatTicket ? "dvd:"+tinyVideo.cueSeatTicket : "")
+                    : opticalTakePort.media && opticalTakePort.ticket ? "take:"+opticalTakePort.peer+":"+JSON.stringify(opticalTakePort.ticket)
+                    : opticalTransport.seat && opticalMpd.opticalLoadedMatches(opticalTransport.seat)
+                        ? "library:"+JSON.stringify([opticalTransport.seat.route,opticalTransport.seat.epoch,
+                            opticalTransport.seat.queueId,opticalTransport.seat.ref]) : ""
+                onCueOwnerTicketChanged: cueSlots=[-1,-1,-1]
+                readonly property var cueObservation: {
+                    if(!cueOwnerTicket || faceMediaBusy)return null;
+                    if(tinyVideo.selected)return tinyVideo.scrubTicket && tinyVideo.scrubDuration>0
+                        ? {positionMs:Math.round(tinyVideo.scrubPosition),durationMs:Math.round(tinyVideo.scrubDuration)} : null;
+                    if(opticalTakePort.media)return ["play","pause"].includes(opticalTakePort.state)
+                        && opticalTakePort.positionMs>=0 && opticalTakePort.durationMs>0
+                        ? {positionMs:opticalTakePort.positionMs,durationMs:opticalTakePort.durationMs} : null;
+                    if(!opticalMpd.opticalCurrentMatches(opticalTransport.seat))return null;
+                    const observed=opticalMpd.snapshot?.session;
+                    const elapsed=CassetteState.seconds(observed?.elapsed),duration=CassetteState.seconds(observed?.duration);
+                    return elapsed>=0&&duration>0&&elapsed<=duration
+                        ? {positionMs:Math.round(elapsed*1000),durationMs:Math.round(duration*1000)} : null;
+                }
+                function cueSaved(index) {return !!cueOwnerTicket && Number.isInteger(cueSlots[index]) && cueSlots[index]>=0;}
+                function cueCanSet() {return !!cueObservation && cueObservation.positionMs>=0 && cueObservation.positionMs<cueObservation.durationMs;}
+                function cueCanJump(index) {
+                    if(!cueSaved(index)||!cueObservation||cueSlots[index]>=cueObservation.durationMs)return false;
+                    if(tinyVideo.selected)return !!tinyVideo.scrubTicket;
+                    if(opticalTakePort.media)return opticalTakePort.canRun("rewind5");
+                    return opticalTransport.canRun("rewind5") && opticalMpd.ownedOpticalRoute;
+                }
+                function setCue(index,expected) {
+                    if(!Number.isInteger(index)||index<0||index>=3||!expected||expected!==cueOwnerTicket||!cueCanSet())return false;
+                    const next=cueSlots.slice();next[index]=cueObservation.positionMs;cueSlots=next;return true;
+                }
+                function jumpCue(index,expected) {
+                    if(!expected||expected!==cueOwnerTicket||!cueCanJump(index))return false;
+                    const ms=cueSlots[index];
+                    if(tinyVideo.selected)return tinyVideo.seekOwnedDvd(tinyVideo.scrubTicket,ms/tinyVideo.scrubDuration);
+                    if(opticalTakePort.media)return opticalTakePort.seekCue(opticalTakePort.ticket,ms);
+                    return opticalMpd.seekOpticalCue(opticalTransport.seat,ms);
+                }
+                function dialTicket(index) {
+                    if(faceMediaBusy || deck.opticalBlankDisc)return "";
+                    if(index===0)return tinyVideo.selected && tinyVideo.varispeedTicket
+                        ? "dvd-rate:"+tinyVideo.varispeedTicket : "";
+                    if(tinyVideo.selected)return tinyVideo.sourceLineTicket ? "dvd-line:"+tinyVideo.sourceLineTicket : "";
+                    return opticalLineControl.ticket ? "mpd-line:"+opticalLineControl.ticket : "";
+                }
+                function dialValue(index) {
+                    if(index===0)return tinyVideo.selected && tinyVideo.varispeedTicket ? (Math.log(tinyVideo.playbackRate)/Math.log(2)+1)/2 : -1;
+                    if(tinyVideo.selected)return tinyVideo.sourceLineTicket ? tinyVideo.sourceLineLevel/100 : -1;
+                    return opticalLineControl.ticket ? opticalLineControl.level/100 : -1;
+                }
+                function runDial(index,exact,value) {
+                    if(!exact||exact!==dialTicket(index)||!Number.isFinite(value))return false;
+                    const normalized=Math.max(0,Math.min(1,value));
+                    if(index===0)return tinyVideo.setVarispeed(tinyVideo.varispeedTicket,Math.round(Math.pow(2,normalized*2-1)*100)/100);
+                    const percent=Math.round(normalized*100);
+                    return tinyVideo.selected ? tinyVideo.setSourceLineLevel(tinyVideo.sourceLineTicket,percent)
+                        : opticalLineControl.setLevel(opticalLineControl.ticket,percent);
+                }
                 function faceIntent(action) {
                     if (faceMediaBusy || deck.opticalBlankDisc) return null;
                     if (opticalTakePort.media)
@@ -15539,6 +15607,8 @@ PanelWindow {
                 MediaDeckOpticalNumpad {
                     id: opticalFaceNumpad
                     mounted: true
+                    originalMaterial: deck.plasticMaterial
+                    capAlloy: opticalMetal.alloy
                     readonly property var lane: Px9Numeric.mountedLane(opticalHousing.width,
                         opticalHousing.height-34-(opticalUsbReceiptRow.visible ? opticalUsbReceiptRow.height+2+opticalFaceKeys.transportLift : 0),opticalSpindle.pickupLowerEdge,
                         opticalSpindle.x+opticalSpindle.spindleCenter.x,
@@ -15549,11 +15619,15 @@ PanelWindow {
                     x: lane.x ?? 0; y: lane.y ?? 0
                     width: lane.width ?? 0; height: lane.height ?? 0
                     gridBaseHeight: lane.gridHeight ?? height
-                    enterDrop: lane.enterDrop ?? 0
+                    enterDrop: opticalCueBank.visible && opticalCueBank.layout.aligned
+                        ? Math.max(0,Math.min(lane.enterDrop ?? 0,
+                            opticalCueBank.y+(opticalCueBank.height-enterHeight)/2-y-enterBaseY))
+                        : lane.enterDrop ?? 0
                     onVisibleChanged: if (!visible) { digits=""; feedback=""; }
                 }
                 MediaDeckOpticalSpindle {
                     id: opticalSpindle
+                    sceneLight: deck.plasticSceneLight
                     rotorUnderlapHost: opticalRotorUnderlap.visible ? opticalRotorUnderlap : null
                     nominalRulerWidth: deck.opticalCoreWidth
                     x: 8; y: 30
@@ -15685,6 +15759,9 @@ PanelWindow {
                                 ? " / BLANK SOURCE" : " / SOURCE ONLY")
                         : opticalTransport.notice || (opticalTransport.seat || opticalTransport.pending
                             ? opticalTransport.status : ""))
+                // Short ink only; retain the complete owner status for accessibility.
+                readonly property string opticalFaceShortStatus: deck.opticalBlankDisc?.kind === "data-cdr" ? "CD-R BLK"
+                    : deck.opticalBlankDisc?.kind === "mini-cdr" ? "MCD-R BLK" : opticalFaceStatus
                 readonly property string opticalFaceTrack: deck.opticalBlankDisc ? "" : tinyVideo.selected ? (tinyVideo.media?.name ?? "")
                     : opticalTakePort.media ? (opticalTakePort.ticket?.[1] === (opticalTakePort.media.shelfSource?.uri ?? opticalTakePort.media.ref)
                         && opticalTakePort.ticket?.[2] === opticalTakePort.media.identity
@@ -15694,7 +15771,8 @@ PanelWindow {
                 readonly property string opticalFaceTime: {
                     if (deck.opticalBlankDisc) return "";
                     if (tinyVideo.selected) return opticalSpindle.scrubTicket ? opticalHousing.dvdElapsed : "";
-                    if (opticalTakePort.media || !opticalTransport.activeSeat) return "";
+                    if(opticalTakePort.media)return opticalTakePort.positionMs>=0?deck.opticalUsbTime(opticalTakePort.positionMs):"";
+                    if (!opticalTransport.activeSeat) return "";
                     const session=opticalMpd.snapshot?.session;
                     if (session?.observed!==true || session.ownedByController!==true) return "";
                     const elapsed=CassetteState.seconds(session.elapsed), duration=CassetteState.seconds(session.duration);
@@ -15707,7 +15785,10 @@ PanelWindow {
                         : Math.max(76,opticalEngraving.x+opticalEngraving.width+2)
                     y: deck.opticalBlankDisc?.kind === "voice-o-graph" ? opticalHousing.height-54 : 14
                     width: Math.max(0,parent.width-x-10)
-                    text: opticalHousing.opticalFaceStatus
+                    text: opticalHousing.opticalFaceShortStatus
+                        + (opticalHousing.opticalFaceTime ? "  "+opticalHousing.opticalFaceTime : "")
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: opticalHousing.opticalFaceStatus
                         + (opticalHousing.opticalFaceTime ? "  "+opticalHousing.opticalFaceTime : "")
                     textFormat: Text.PlainText
                     font.pixelSize: 9
@@ -15726,8 +15807,20 @@ PanelWindow {
                     visible: opticalHousing.opticalControlsReady && layout.fits
                     housingPalette: deck.housingMaterial
                     statusText: opticalHousing.opticalFaceStatus
+                    displayStatusText: opticalHousing.opticalFaceShortStatus
                     trackText: opticalHousing.opticalFaceTrack
                     timeText: opticalHousing.opticalFaceTime
+                    varispeedText: opticalHousing.dialTicket(0) ? tinyVideo.playbackRate.toFixed(2)+"×" : ""
+                    lineLevelText: opticalHousing.dialTicket(1) ? Math.round(opticalHousing.dialValue(1)*100)+"%" : ""
+                }
+                MediaDeckOpticalStereoMeter {
+                    id: opticalStereoMeter
+                    readonly property var layout: Px9Numeric.stereoLane(opticalHousing.width,opticalFaceReadout.y,
+                        opticalSpindle.x+opticalSpindle.spindleCenter.x,opticalSpindle.y+opticalSpindle.spindleCenter.y,
+                        opticalSpindle.fullDiameter*(opticalSpindle.fitsVoicePostcard(opticalSpindle.fullDiameter*1.27) ? 1.27 : 1))
+                    x: layout.x; y: layout.y; width: layout.width; height: Math.max(0,layout.height)
+                    visible: opticalHousing.opticalControlsReady && opticalFaceReadout.visible && layout.fits
+                    housingPalette: deck.housingMaterial
                 }
                 Item {
                     id: opticalFaceKeys
@@ -15767,27 +15860,42 @@ PanelWindow {
                                 available: !!receipt
                                 interactive: available
                                 acceptedButtons: Qt.LeftButton
-                                label: action==="rewind5" ? "⏮" : action==="forward5" ? "⏭"
-                                    : action==="pause" ? "Ⅱ" : action==="play" ? "▶" : "■"
-                                labelPixelSize: Math.max(8, Math.floor(width*.43))
+                                readonly property string transportSymbol: action==="rewind5" ? "rewind"
+                                    : action==="forward5" ? "forward" : action
+                                readonly property color transportInk: action==="play" ? Colors.omnitrix
+                                    : action==="pause" ? Colors.yellow : action==="stop" ? Colors.red
+                                    : action==="forward5" ? Colors.green : Colors.white
+                                label: actionName; showLabel: false
                                 contentPadding: 1
-                                plasticMaterial: opticalFaceKeys.capMaterial
+                                plasticMaterial: action==="rewind5" || action==="forward5"
+                                    ? Colors.hifiBrushedKeyMaterial(deck.plasticMaterial,opticalMetal.alloy) : opticalFaceKeys.capMaterial
                                 raisedUnavailableMoldedCap: true
                                 moldedStateRimOnly: true
-                                accentColor: Colors.cyan
-                                idleFillColor: opticalFaceKeys.capMaterial.base
-                                idleBorderColor: opticalFaceKeys.capMaterial.edge
-                                idleForegroundColor: Colors.cyan
-                                hoverForegroundColor: Colors.yellow
-                                hoverBorderColor: opticalFaceKeys.capMaterial.edge
-                                hoverContentGlowColor: Colors.yellow
-                                pressedBorderColor: opticalFaceKeys.capMaterial.edge
+                                accentColor: transportInk
+                                idleFillColor: plasticMaterial.base
+                                idleBorderColor: plasticMaterial.edge
+                                idleForegroundColor: transportInk
+                                hoverForegroundColor: Colors.orange
+                                hoverBorderColor: plasticMaterial.edge
+                                hoverContentGlowColor: Colors.orange
+                                pressedBorderColor: plasticMaterial.edge
                                 pressedForegroundColor: Colors.magenta
                                 selectedForegroundColor: Colors.magenta
                                 contentGlowEnabled: true
                                 contentGlowRadius: 2
                                 contentGlowSamples: 5
-                                trackLabelGlowLocally: true
+                                contentGlowSource: px9TransportGlyph
+                                trackCustomGlowLocally: true
+                                MediaTransportGlyph {
+                                    id: px9TransportGlyph
+                                    objectName: "mediaDeckPx9TransportGlyph"
+                                    anchors.centerIn: parent
+                                    width: Math.min(27,Math.max(0,parent.width-3))
+                                    height: Math.min(23,Math.max(0,parent.height-2))
+                                    symbol: px9TransportKey.transportSymbol
+                                    ink: px9TransportKey.foregroundColor
+                                    stopColor: px9TransportKey.available ? Colors.red : Colors.black
+                                }
                                 // Preserve exact press-time media ownership;
                                 // a changed action/receipt cancels activation.
                                 onPressStateChanged: down => {
@@ -15810,8 +15918,8 @@ PanelWindow {
                     Item {
                         id: opticalUnassignedSwitch
                         objectName: "mediaDeckOpticalUnassignedSwitch"
-                        width: 16; height: Math.min(18,opticalFaceKeys.keySize)
-                        x: opticalTransportBank.x-width-5; y: opticalTransportBank.y+(opticalTransportBank.height-height)/2
+                        width: Math.min(24,opticalFaceKeys.keySize*.8); height: Math.max(6,opticalFaceKeys.keySize*.42)
+                        x: opticalTransportBank.x-opticalFaceKeys.keyGap-(opticalFaceKeys.keySize+width)/2; y: opticalTransportBank.y+(opticalTransportBank.height-height)/2
                         visible: opticalHousing.opticalControlsReady && x>=0
                             && (!opticalFaceNumpad.visible || opticalFaceKeys.x+x >= opticalFaceNumpad.x+opticalFaceNumpad.width+2)
                         enabled: false
@@ -15821,8 +15929,8 @@ PanelWindow {
                             anchors.fill: parent; radius: 2; color: "#211923"; border.color: "#514458"
                             Rectangle {
                                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 3 }
-                                height: parent.height*.46; radius: 1
-                                color: Qt.darker(Colors.orange,1.5); border.color: Qt.darker(Colors.orange,2)
+                                height: Math.max(1,parent.height-6); radius: 1
+                                color: Qt.darker(Colors.orange,1.35); border.color: Qt.darker(Colors.orange,2)
                             }
                         }
                     }
@@ -15839,9 +15947,8 @@ PanelWindow {
                         visible: !opticalUsbInbox.receipt && width > 8
                     }
                 }
-                // Additional cue caps and the exact shared PX-2 dial artwork.
-                // Keep these unassigned, and only expose them when the chassis has
-                // real space between the protected spindle envelope and transport.
+                // Session cues and source-owner dials within the protected
+                // physical envelope. Unset or stale cue dots are dark.
                 Row {
                     id: opticalCueBank
                     objectName: "mediaDeckOpticalCueBank"
@@ -15849,10 +15956,10 @@ PanelWindow {
                         opticalFaceNumpad.visible ? opticalFaceNumpad.x+opticalFaceNumpad.width : 4,
                         opticalFaceKeys.y-opticalFaceKeys.transportLift,opticalFaceKeys.mediaBottom,
                         opticalFaceKeys.receiptHeight,opticalFaceNumpad.visible ? opticalFaceNumpad.physicalDigitSize : 0,
-                        opticalFaceReadout.visible ? opticalFaceReadout.height+4 : 0)
+                        opticalFaceReadout.visible ? opticalFaceReadout.height+4 : 0,opticalFaceKeys.keySize)
                     x: layout.x; y: layout.y; spacing: layout.gap
                     visible: opticalHousing.opticalControlsReady && layout.fits
-                    enabled: false
+                    enabled: visible
                     Repeater {
                         model: ["1","2","3"]
                         ActionButton {
@@ -15861,14 +15968,27 @@ PanelWindow {
                             objectName: "mediaDeckOpticalCueKey"+modelData
                             width: Math.max(0,opticalCueBank.layout.size); height: width
                             label: modelData; showLabel: false
-                            available: false; interactive: false
+                            readonly property int cueIndex:Number(modelData)-1
+                            readonly property bool saved:opticalHousing.cueSaved(cueIndex)
+                            property string pressedCueOwner:""
+                            available:opticalHousing.cueCanSet()||opticalHousing.cueCanJump(cueIndex)
+                            interactive:available;enabled:available
+                            acceptedButtons:Qt.LeftButton|Qt.MiddleButton
+                            onPressStateChanged:down=>{if(down)pressedCueOwner=opticalHousing.cueOwnerTicket;}
+                            onClicked:mouse=>{
+                                const exact=pressedCueOwner;pressedCueOwner="";
+                                if(mouse.button===Qt.MiddleButton)opticalHousing.setCue(cueIndex,exact);
+                                else if(mouse.button===Qt.LeftButton)opticalHousing.jumpCue(cueIndex,exact);
+                            }
                             plasticMaterial: opticalFaceKeys.capMaterial
                             raisedUnavailableMoldedCap: true
                             moldedStateRimOnly: true
                             idleFillColor: opticalFaceKeys.capMaterial.base
                             idleBorderColor: opticalFaceKeys.capMaterial.edge
                             idleForegroundColor: Colors.cyan
-                            Accessible.name: "PX-9 cue " + modelData + ", unassigned"
+                            Accessible.name: "PX-9 cue " + modelData + (saved?", saved":", unset")
+                            Accessible.description: "Middle click records current position; left click jumps to saved position"
+                            Accessible.onPressAction:if(opticalHousing.cueCanJump(cueIndex))opticalHousing.jumpCue(cueIndex,opticalHousing.cueOwnerTicket)
                             GohuText {
                                 // A readable cold engraved number is not a lit/available action.
                                 anchors.centerIn: parent
@@ -15877,6 +15997,13 @@ PanelWindow {
                                 text: opticalCueKey.modelData
                                 font.pixelSize: Math.max(8,Math.floor(opticalCueKey.width*.48))
                                 color: Qt.alpha(Colors.cyan,.65)
+                            }
+                            Rectangle {
+                                objectName:"mediaDeckOpticalCueSavedDot"
+                                anchors.horizontalCenter:parent.horizontalCenter
+                                anchors.bottom:parent.bottom;anchors.bottomMargin:3
+                                width:3;height:3;radius:1.5
+                                color:Colors.cyan;visible:opticalCueKey.saved
                             }
                         }
                     }
@@ -15887,16 +16014,69 @@ PanelWindow {
                             required property color modelData
                             objectName: "mediaDeckOpticalCueDial"+index
                             width: Math.max(0,opticalCueBank.layout.size); height: width
-                            Accessible.role: Accessible.Graphic
-                            Accessible.name: "PX-9 dial " + (index+1) + ", unassigned"
+                            id: opticalDial
+                            readonly property string receipt: opticalHousing.dialTicket(index)
+                            enabled: !!receipt
+                            readonly property real confirmed: opticalHousing.dialValue(index)
+                            property string gestureReceipt: ""
+                            property real pickupValue: -1
+                            property real pickupY: 0
+                            property real previewValue: -1
+                            onReceiptChanged: if(gestureReceipt!==receipt)gestureReceipt=""
+                            activeFocusOnTab:!!receipt
+                            Keys.onUpPressed:opticalHousing.runDial(index,receipt,confirmed+.05)
+                            Keys.onDownPressed:opticalHousing.runDial(index,receipt,confirmed-.05)
+                            readonly property string dialName:index===0?"Varispeed":"Line level"
+                            Accessible.role: Accessible.Slider
+                            Accessible.name: "PX-9 "+dialName
+                            Accessible.description: index===0 ? (receipt ? tinyVideo.pitchTreatment : "Unavailable on current source")
+                                : (receipt ? "PX-9 source output only" : "No verified audio owner")
                             MediaDeckKeyboardDial {
                                 anchors.centerIn: parent
                                 width: 58; height: 58
                                 scale: parent.width/58
+                                opticalTreatment: true
                                 modeInk: parent.modelData
+                                opticalValue: opticalDial.gestureReceipt ? opticalDial.previewValue : opticalDial.confirmed
+                            }
+                            MouseArea {
+                                anchors.fill:parent
+                                enabled:!!opticalDial.receipt
+                                hoverEnabled:enabled
+                                preventStealing:true
+                                cursorShape:Qt.SizeVerCursor
+                                onPressed:mouse=>{
+                                    opticalDial.forceActiveFocus();
+                                    opticalDial.gestureReceipt=opticalDial.receipt;
+                                    opticalDial.pickupValue=opticalDial.confirmed;
+                                    opticalDial.previewValue=opticalDial.confirmed;
+                                    opticalDial.pickupY=mouse.y;
+                                }
+                                onPositionChanged:mouse=>{
+                                    if(pressed && opticalDial.gestureReceipt)
+                                        opticalDial.previewValue=Math.max(0,Math.min(1,opticalDial.pickupValue+(opticalDial.pickupY-mouse.y)/100));
+                                }
+                                onReleased:mouse=>{
+                                    if(opticalDial.gestureReceipt && opticalDial.previewValue!==opticalDial.pickupValue)
+                                        opticalHousing.runDial(opticalDial.index,opticalDial.gestureReceipt,opticalDial.previewValue);
+                                    opticalDial.gestureReceipt="";
+                                }
+                                onCanceled:opticalDial.gestureReceipt=""
+                                onWheel:event=>{
+                                    opticalHousing.runDial(opticalDial.index,opticalDial.receipt,opticalDial.confirmed+Math.sign(event.angleDelta.y)*.05);
+                                    event.accepted=true;
+                                }
                             }
                         }
                     }
+                }
+                GohuText {
+                    objectName:"mediaDeckOpticalCueLegend"
+                    visible:opticalCueBank.visible && opticalCueBank.y-opticalFaceReadout.y-opticalFaceReadout.height>=height+1
+                    x:opticalCueBank.x;y:opticalCueBank.y-height-1
+                    width:3*opticalCueBank.layout.size+2*opticalCueBank.spacing;height:7
+                    text:"CUE";font.pixelSize:7;color:Qt.alpha(Colors.cyan,.6)
+                    horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter
                 }
                 // A received file exposes its own operations above the
                 // permanent transport row, never replacing any of its keys.

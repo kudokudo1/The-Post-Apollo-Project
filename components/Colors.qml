@@ -51,6 +51,12 @@ QtObject {
         }
     }
 
+    // PX6 Shift and PX9 entry/jog caps share the same dark brushed alloy.
+    function hifiBrushedKeyBase(alloy=black) { return Qt.darker(alloy,1.16); }
+    function hifiBrushedKeyMaterial(material,alloy=black) {
+        return Object.assign({},material,{base:hifiBrushedKeyBase(alloy),brushedMetal:true,deepIconCut:true});
+    }
+
     // Subject palette; execution and warning state colors remain caller-owned.
     function resourceColor(subject) {
         switch (String(subject).toUpperCase()) {

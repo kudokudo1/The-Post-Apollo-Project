@@ -5,8 +5,12 @@ import "../components"
 // rim lighting belong to the calling chassis.
 Canvas {
     property real cornerCut: 10
+    property bool circularFace: false
+    onCircularFaceChanged: requestPaint()
     onCornerCutChanged: requestPaint()
     property color alloy: Colors.black
+    // Preserve the original sidecar color name for existing cap consumers.
+    readonly property color anodizedBlack: alloy
     onAlloyChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
@@ -14,6 +18,10 @@ Canvas {
     function outline(ctx, w, h, inset) {
         const corner = cornerCut;
         ctx.beginPath();
+        if (circularFace) {
+            ctx.arc(w/2,h/2,Math.max(0,Math.min(w,h)/2-inset),0,Math.PI*2);
+            return;
+        }
         ctx.moveTo(corner, inset);
         ctx.lineTo(w - corner, inset);
         ctx.lineTo(w - inset, corner);
@@ -28,7 +36,7 @@ Canvas {
     onPaint: {
         const ctx = getContext("2d");
         ctx.reset();
-        if (width <= 2 * cornerCut || height <= 2 * cornerCut)
+        if (width<=0 || height<=0 || (!circularFace && (width <= 2 * cornerCut || height <= 2 * cornerCut)))
             return;
         const w = width, h = height;
         const metal = alloy;

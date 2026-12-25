@@ -20,6 +20,7 @@ import time
 from dedicated_hifi_gain import (CONFIG_NAME, OUTPUT_NAME, WEATHER_OUTPUT_NAME, DECK_RADIO_OUTPUT_NAME, OPTICAL_OUTPUT_NAME, SOCKET_NAME, MPD,
                                  DedicatedHifiGain, HifiGainError, dedicated_config)
 from headless_mpd import MediaBackendError, MpdBackend
+from optical_cue_position import position as optical_position, seek_owned as seek_optical_owned
 from direct_stream_source import DirectHttpsStreamSource
 from radio_stream_relay import RadioStreamRelay
 from media_controller import MediaController
@@ -90,10 +91,11 @@ class OwnedLocalController(MediaController):
     def exchange_optical_take(self, args):
         lease = self.optical_take
         action = args.get("action")
-        if not lease or action not in ("seat", "seat-shelf-mp3", "seat-shelf-audio", "status", "play", "pause", "stop", "rewind5", "forward5", "eject"):
+        if not lease or action not in ("seat", "seat-shelf-mp3", "seat-shelf-audio", "status", "play", "pause", "stop", "rewind5", "forward5", "seek-cue", "eject"):
             raise MediaBackendError("OPTICAL_TAKE_UNAVAILABLE", "Prepare a fresh Optical Line Out for PX-7 discs")
         expected = ({"action", "uri", "identity"} if action == "seat" else
-                    {"action", "path", "folder", "identity"} if action in ("seat-shelf-mp3", "seat-shelf-audio") else {"action", "ticket"})
+                    {"action", "path", "folder", "identity"} if action in ("seat-shelf-mp3", "seat-shelf-audio") else
+                    {"action", "ticket", "positionMs"} if action == "seek-cue" else {"action", "ticket"})
         if set(args) != expected:
             raise MediaBackendError("INVALID_REQUEST", "Exact recorder disc arguments required")
         try:
@@ -115,11 +117,15 @@ class OwnedLocalController(MediaController):
                     lease.play(lease.ticket)
                 elif action in ("pause", "stop", "rewind5", "forward5"):
                     lease.transport(lease.ticket, action)
+                elif action == "seek-cue":
+                    lease.seek_cue(lease.ticket,args["positionMs"])
                 elif action == "eject":
                     lease.eject()
             self.optical_take_deadline = time.monotonic() + 6
             state = lease.backend.observe() if lease.ticket else {"state":"stop"}
-            return {"ticket": list(lease.ticket) if lease.ticket else None, "state":state["state"]}
+            current_position=optical_position(state) if lease.ticket and lease._is_current(state) and lease._exact() else None
+            return {"ticket": list(lease.ticket) if lease.ticket else None, "state":state["state"],
+                    **(current_position or {"positionMs":None,"durationMs":None})}
         except (OSError, ValueError, EOFError, subprocess.SubprocessError) as exc:
             raise MediaBackendError("OPTICAL_TAKE_REFUSED", str(exc) if type(exc) is ValueError
                                     else "THE EXACT PX-7 TAKE COULD NOT BE OPENED") from None
@@ -214,6 +220,30 @@ class OwnedLocalController(MediaController):
             "queueId": loaded["queueId"], "ref": loaded["ref"]}})
         return {"loaded": loaded, **result}
 
+    def seek_library_optical_cue(self,args):
+        if (self.optical_take is None or self.optical_take.ticket or self.dedicated_gain is None
+                or set(args)!={"expectedController","expectedLoaded","positionMs"}
+                or args["expectedController"]!={"ownerEpoch":self.owner_epoch,"generation":self.generation}
+                or type(args["expectedController"].get("generation")) is not int):
+            raise MediaBackendError("STALE_OPTICAL_CUE", "Exact Optical owner required")
+        target=args["expectedLoaded"]
+        own=self.owned_active
+        if (not isinstance(target,dict) or set(target)!={"queueId","ref"} or not own
+                or own.get("queueId")!=target["queueId"] or own.get("ref")!=target["ref"]
+                or not self.loaded or self.loaded.get("queueId")!=target["queueId"]
+                or self.loaded.get("ref")!=target["ref"] or target["ref"].get("source")!="local-mpd"):
+            raise MediaBackendError("STALE_OPTICAL_CUE", "Exact seated active media required")
+        backend=self._verify_current_ownership()
+        def matches(state):
+            current=state.get("current") or {}
+            return current.get("ref")==target["ref"] and self._queue_matches(backend,own)
+        try:
+            actual=seek_optical_owned(backend,target["queueId"],args["positionMs"],matches)
+        except ValueError as exc:
+            raise MediaBackendError("OPTICAL_CUE_REFUSED",str(exc)) from None
+        self._advance()
+        return {"commandIssued":True,"session":self._session(),**actual}
+
     def dispatch(self, op, args=None):
         args = {} if args is None else args
         if not isinstance(args, dict):
@@ -224,7 +254,12 @@ class OwnedLocalController(MediaController):
             return self.play_library_cassette(args)
         if op == "optical_take":
             return self.exchange_optical_take(args)
-        if self.optical_take and self.optical_take.ticket and op not in ("health", "sources", "snapshot"):
+        if op == "optical_cue_seek":
+            return self.seek_library_optical_cue(args)
+        # The seated take exclusively owns playback, not the private MPD
+        # software line level. Gain still requires the exact owner epoch
+        # in MediaController and never touches any other queue or sink.
+        if self.optical_take and self.optical_take.ticket and op not in ("health", "sources", "snapshot", "hifi_gain_read", "hifi_gain_set"):
             raise MediaBackendError("OPTICAL_TAKE_SEATED", "Eject the PX-7 disc first")
         ref = args.get("ref") or {}
         if (not isinstance(ref, dict)

@@ -119,11 +119,33 @@ function transportLift(caseHeight,keySize,mediaBottom,receiptHeight) {
 
 // Cue controls are independent passive hardware; they fit between the
 // reserved media envelope and the transport/USB receipt, alongside Enter.
-function cueLane(caseWidth, keypadRight, transportTop, mediaBottom, receiptHeight, digitSize, readoutHeight=0) {
-    const x=Math.max(8,keypadRight+4), gap=4;
+function cueLane(caseWidth, keypadRight, transportTop, mediaBottom, receiptHeight, digitSize, readoutHeight=0, transportKeySize=0) {
+    let x=Math.max(8,keypadRight+4), gap=4;
     const y=Math.ceil(mediaBottom+4)+readoutHeight;
     const width=Math.max(0,caseWidth-8-x);
     const room=Math.floor(transportTop-receiptHeight-y-4);
-    const size=Math.floor(Math.min(34,(width-4*gap)/5,room));
-    return {x,y,width,size,gap,fits:size>=Math.max(22,digitSize+2)};
+    let size=Math.floor(Math.min(34,(width-4*gap)/5,room));
+    const minimum=Math.max(22,digitSize+2);
+    // Last four cue/dial caps share the playback bank's four columns.
+    // Retain the prior safe layout if a compact chassis cannot align them.
+    const aligned=transportKeySize>=minimum && transportKeySize<=size;
+    if (aligned) {
+        size=transportKeySize;
+        x=caseWidth-8-5*size-4*gap;
+    }
+    return {x,y,width,size,gap,aligned,fits:size>=minimum};
+}
+
+
+// Small passive L/R window beneath the right disc tangent, never within
+// the largest admitted circle or the existing readout bank.
+function stereoLane(caseWidth,readoutTop,spindleX,spindleY,diameter) {
+    const width=18,x=caseWidth-8-width,r=diameter/2;
+    if (![caseWidth,readoutTop,spindleX,spindleY,diameter].every(Number.isFinite)
+            || x<spindleX || r<=0) return {x,width,y:0,height:0,fits:false};
+    const dx=x-spindleX;
+    const bottom=spindleY+Math.sqrt(Math.max(0,r*r-dx*dx));
+    const y=Math.ceil(bottom+3);
+    const height=Math.min(29,Math.floor(readoutTop-y-3));
+    return {x,y,width,height,fits:height>=16};
 }

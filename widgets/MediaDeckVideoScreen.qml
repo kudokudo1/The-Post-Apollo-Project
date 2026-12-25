@@ -15,6 +15,12 @@ Item {
     property int epoch: 0
     property string feedback: ""
     readonly property string ticket: selected ? JSON.stringify([epoch,media?.identity ?? ""]) : ""
+    // A physical disc can remain seated after STOP invalidates its active
+    // playback ticket. Session cue memory tracks the seat generation, while
+    // the actual seek still demands the renewed playing/paused scrub ticket.
+    property int cueSeatGeneration: 0
+    onSelectedChanged: cueSeatGeneration++
+    readonly property string cueSeatTicket: selected ? JSON.stringify([cueSeatGeneration,media?.identity ?? ""]) : ""
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property bool paused: player.playbackState === MediaPlayer.PausedState
     // Only the verified, loaded DVD that owns this preview can seek.
@@ -33,6 +39,28 @@ Item {
     // This is the existing DVD player's audio, not a desktop monitor or
     // a second decoder. No sound device is attached without an exact HDMI
     // seat, a separate output choice, and the verified Play operation.
+    // PX9 source control, separate from the receiving PX3 monitor's gain.
+    readonly property bool exactPlayingSource: selected && !starting && !!media?.uri
+        && String(player.source)===media.uri && (playing || paused)
+    readonly property string varispeedTicket: exactPlayingSource ? ticket : ""
+    readonly property real playbackRate: player.playbackRate
+    readonly property string pitchTreatment: player.pitchCompensationAvailability===MediaPlayer.PitchCompensationAvailability.Available
+        ? (player.pitchCompensation ? "pitch preserved" : "pitch follows rate")
+        : player.pitchCompensationAvailability===MediaPlayer.PitchCompensationAvailability.AlwaysOn
+            ? "pitch preserved by backend" : "backend pitch behavior"
+    function setVarispeed(expected,rate) {
+        if(!expected||expected!==varispeedTicket||!Number.isFinite(rate)||rate<.5||rate>2)return false;
+        if(player.pitchCompensationAvailability===MediaPlayer.PitchCompensationAvailability.Available)
+            player.pitchCompensation=false;
+        player.playbackRate=rate;
+        return Math.abs(player.playbackRate-rate)<.001;
+    }
+    property int sourceLineLevel: 100
+    readonly property string sourceLineTicket: exactPlayingSource && hdmiMonitorAttached ? ticket : ""
+    function setSourceLineLevel(expected,percent) {
+        if(!expected||expected!==sourceLineTicket||!Number.isInteger(percent)||percent<0||percent>100)return false;
+        sourceLineLevel=percent;return true;
+    }
     property bool hdmiMonitorAvailable: false
     property bool hdmiMonitorChoosing: false
     property string hdmiMonitorDeviceId: ""
@@ -78,7 +106,13 @@ Item {
         return true;
     }
     onHdmiMonitorCanChooseChanged: if (!hdmiMonitorCanChoose) disconnectHdmiMonitor()
-    onTicketChanged: if (hdmiMonitorDeviceId) disconnectHdmiMonitor()
+    onTicketChanged: {
+        if (hdmiMonitorDeviceId) disconnectHdmiMonitor();
+        sourceLineLevel=100;
+        player.playbackRate=1;
+        if(player.pitchCompensationAvailability===MediaPlayer.PitchCompensationAvailability.Available)
+            player.pitchCompensation=true;
+    }
     onHdmiMonitorDeviceChanged: if (hdmiMonitorDeviceId && !hdmiMonitorDevice) disconnectHdmiMonitor()
 
     MediaDevices { id: hdmiDevices }
@@ -86,7 +120,7 @@ Item {
         id: hdmiAudio
         objectName: "mediaDeckDvdHdmiAudio"
         muted: !preview.hdmiMonitorAttached || !preview.playing || preview.hdmiMonitorMuted
-        volume: preview.hdmiMonitorGain / 100
+        volume: preview.hdmiMonitorGain * preview.sourceLineLevel / 10000
     }
     property Item adjacentAperture: null
     property bool trayOnly: false

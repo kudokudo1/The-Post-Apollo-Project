@@ -4,6 +4,7 @@ No device nodes, contents, filesystem labels, serial numbers or mount actions.
 """
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -113,20 +114,45 @@ def inventory(root=Path("/sys/block"), mountinfo=Path("/proc/self/mountinfo")):
     return {"version": 1, "ok": True, "devices": devices}
 
 
+WATCH_INTERVAL_SECONDS = 3.0
+WATCH_REPLAY_INTERVALS = 3
+
+
+def watch_packets(census=inventory, parent_id=os.getppid, pause=time.sleep):
+    """Replay complete snapshots on the existing cadence and retire with the owner."""
+    owner = parent_id()
+    previous = None
+    quiet = 0
+    while owner > 1 and parent_id() == owner:
+        snapshot = json.dumps(census(), separators=(",", ":"), sort_keys=True)
+        if parent_id() != owner:
+            return
+        # A Quickshell reload/rebound parser can miss a change-only packet.
+        # Replay every three existing intervals (nine seconds) so a still
+        # plugged drive is rediscovered even if its mount state is unchanged.
+        # No extra scans or access to the storage device are introduced.
+        if snapshot != previous or quiet >= WATCH_REPLAY_INTERVALS - 1:
+            previous, quiet = snapshot, 0
+            yield snapshot
+        else:
+            quiet += 1
+        # A previous shell can die while an unchanged watcher sleeps. Do
+        # not leave a permanent orphan waiting for the next physical change.
+        pause(WATCH_INTERVAL_SECONDS)
+
+
 def main():
     if sys.argv[1:] not in (["--watch"], ["--once"]):
         return 2
-    previous = None
-    while True:
-        snapshot = json.dumps(inventory(), separators=(",", ":"), sort_keys=True)
-        if snapshot != previous:
+    if sys.argv[1:] == ["--once"]:
+        print(json.dumps(inventory(), separators=(",", ":"), sort_keys=True), flush=True)
+        return 0
+    try:
+        for snapshot in watch_packets():
             print(snapshot, flush=True)
-            previous = snapshot
-        if sys.argv[1:] == ["--once"]:
-            return 0
-        # One low-frequency local metadata census; no elevated or per-device
-        # polling, no file-system traversal. The process blocks between reads.
-        time.sleep(3.0)
+    except BrokenPipeError:
+        return 0  # the owner closed its receiving pipe
+    return 0
 
 
 if __name__ == "__main__":

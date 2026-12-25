@@ -605,6 +605,16 @@ PanelWindow {
     // Kudo-approved first-use activation. Once requested, the resident shared
     // owner keeps a bounded in-memory session history of its existing scans.
     // Never create a new acquisition, timer, or competing history source.
+    readonly property string cpuFluoroscopeTrendKey: menuOpen
+        ? (cpuFluoroscopeObservation.selectedKind || "") + ":" + (cpuFluoroscopeObservation.selectedId || "") : ""
+    onCpuFluoroscopeTrendKeyChanged: syncCpuFluoroscopeTrend()
+    function syncCpuFluoroscopeTrend() {
+        const telemetry=systemTelemetry;
+        if (!telemetry || !telemetry.observationHistoryBank || typeof telemetry.selectObservationTrend !== "function") return;
+        if (telemetry.selectObservationTrend(menuOpen ? cpuFluoroscopeObservation.selectedKind || "" : "",
+                menuOpen ? cpuFluoroscopeObservation.selectedId || "" : ""))
+            cpuFluoroscopeHistoryRevision++;
+    }
     property bool cpuFluoroscopeHistoryRequested: false
     property int cpuFluoroscopeHistoryRevision: 0
     function enableCpuFluoroscopeHistory() {
@@ -613,6 +623,7 @@ PanelWindow {
                 || telemetry.monitorSettlement || telemetry.loading
                 || typeof telemetry.configureObservationHistory !== "function") return;
         telemetry.configureObservationHistory(128, 6000);
+        syncCpuFluoroscopeTrend();
     }
     Connections {
         target: cpuPlusWindow.systemTelemetry
@@ -628,16 +639,29 @@ PanelWindow {
                 Qt.callLater(cpuPlusWindow.enableCpuFluoroscopeHistory);
         }
     }
-    readonly property var cpuFluoroscopePoints: {
-        // An empty history remains an empty screen.
+    readonly property var cpuFluoroscopeFrame: {
         const telemetry = systemTelemetry;
         const metric = cpuFluoroscopeObservation.metric;
-        if (!menuOpen || !metric || !telemetry || !telemetry.observationHistoryBank)
-            return [];
+        const kind = cpuFluoroscopeObservation.selectedKind || "";
         const revision = cpuFluoroscopeHistoryRevision;
-        return revision >= 0 && typeof telemetry.readObservationHistory === "function"
-            ? FluoroscopePolicy.percentTrace(telemetry.readObservationHistory(), metric) : [];
+        if (!menuOpen || !telemetry || !telemetry.observationHistoryBank || revision<0)
+            return FluoroscopePolicy.traceFrame([],metric,kind);
+        const rows=metric && typeof telemetry.readObservationHistory === "function" ? telemetry.readObservationHistory()
+            : kind && typeof telemetry.readObservationTrend === "function"
+                ? telemetry.readObservationTrend(kind,cpuFluoroscopeObservation.selectedId) : [];
+        return FluoroscopePolicy.traceFrame(rows,metric,kind);
     }
+    readonly property var cpuFluoroscopePoints: cpuFluoroscopeFrame.points
+    // System is an observation domain, not a health verdict. Its chassis
+    // stays whole-system white; actual selected resource sets trace/value ink.
+    readonly property color cpuFluoroscopeSemanticColor:
+        selectedModeIndex===3 ? Colors.white : cpuHeaderColor
+    readonly property color cpuFluoroscopeSignalColor:
+        cpuFluoroscopeObservation.state==="offline" ? Colors.red
+        : cpuFluoroscopeObservation.state==="stalled" ? Colors.yellow
+        : selectedModeIndex===3
+            ? (cpuFluoroscopeObservation.evidence ? Colors.resourceColor((selectedMonitorEntry() || {}).category || "SYSTEM") : Colors.white)
+            : selectedModeIndex===2 && cpuFluoroscopeObservation.evidence ? monitorEntryAccent(selectedMonitorEntry()) : cpuHeaderColor
     function refreshCpuMenu() {
         refreshSharedMonitors();
         if(activeMemoryPane) activeMemoryPane.refresh();
@@ -748,13 +772,13 @@ PanelWindow {
 
         if (entry._thermalRecord) {
             if (entry.sensorKind === "fan") {
-                if (entry.rpmAvailable === false)
+                if (entry.rpmAvailable === false || entry.rpmReadAvailable === false)
                     return "RPM N/A";
 
                 return Number(entry.rpm || 0).toFixed(0) + " RPM";
             }
 
-            return Number(entry.tempC || 0).toFixed(1) + "°C";
+            return entry.tempAvailable === false ? "TEMP N/A" : Number(entry.tempC || 0).toFixed(1) + "°C";
         }
 
         return String(entry.metric || entry.secondary || "");
@@ -809,13 +833,14 @@ PanelWindow {
         if (entry._thermalRecord) {
             if (entry.sensorKind === "fan") {
                 const rpm =
-                    entry.rpmAvailable === false
+                    (entry.rpmAvailable === false || entry.rpmReadAvailable === false)
                     ? "RPM N/A"
                     : Number(entry.rpm || 0).toFixed(0) + " RPM";
 
                 return rpm + " • " + String(entry.chip || "FAN");
             }
 
+            if (entry.tempAvailable === false) return "TEMP N/A • " + String(entry.chip || "SENSOR");
             const c = Number(entry.tempC || 0);
             const f = (c * 9 / 5) + 32;
 
@@ -1281,7 +1306,10 @@ PanelWindow {
             width: 186
             height: 100
             powered: cpuPlusWindow.menuOpen
-            semanticColor: cpuPlusWindow.cpuHeaderColor
+            semanticColor: cpuPlusWindow.cpuFluoroscopeSemanticColor
+            signalColor: cpuPlusWindow.cpuFluoroscopeSignalColor
+            calibrationText: cpuPlusWindow.cpuFluoroscopeFrame.axis
+            diagnosticsOpen: !!cpuPlusWindow.activeMemoryPane && cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen
             diagnosticState: cpuPlusWindow.cpuFluoroscopeObservation.state
             evidenceAvailable: cpuPlusWindow.cpuFluoroscopeObservation.evidence
             telemetryLabel: cpuPlusWindow.cpuFluoroscopeObservation.label
@@ -1814,16 +1842,19 @@ PanelWindow {
                         }
                     }
 
-                    GohuText {
+                    SystemSlashText {
                         width: parent.width
+                        useSlashInk:false
+                        useDataInk:true
+                        halo:false
 
-                        text:
+                        plainValue:
                             cpuPlusWindow.monitorIdentityMetric(
                                 selectedMonitorIdentity.entry
                             )
 
                         font.pixelSize: 10
-                        color: Colors.white
+                        color: cpuPlusWindow.monitorEntryAccent(selectedMonitorIdentity.entry)
                         opacity: 0.92
                         elide: Text.ElideRight
                     }
@@ -3214,8 +3245,8 @@ PanelWindow {
                                 SystemSlashText {
                                     width: parent.width
                                     useSlashInk: false
-                                    useDataInk: monitorRowButton.semanticSystemReadout && !monitorRowButton.isPressed
-                                    dataSeparatorInk: monitorRowButton.separatorInk
+                                    useDataInk: !monitorRowButton.isPressed
+                                    dataSeparatorInk: ""
                                     halo: monitorRowButton.dataInViewport
                                     haloColor: monitorRowButton.dataAccent
                                     plainValue: cpuPlusWindow.monitorEntryMetric(monitorRowButton.modelData)

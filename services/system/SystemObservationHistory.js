@@ -86,3 +86,55 @@ function snapshot(bank) {
     }
     return result;
 }
+
+// One selected-source channel in the same owner bank. It cannot retain an
+// inventory, process records or paths. Changing selection drops old values.
+function validTrend(kind,id) {
+    if (typeof id !== "string" || id.length > 160 || !id || /[\x00-\x1f\x7f]/.test(id)) return false;
+    return (kind==="temperature" && id.startsWith("thermal:"))
+        || (kind==="fan" && id.startsWith("fan:"))
+        || (kind==="gpu" && id.startsWith("system:gpu:"))
+        || (kind==="disk" && id.startsWith("system:disk:"))
+        || (kind==="network" && id.startsWith("system:net:"));
+}
+function selectTrend(bank,kind,id) {
+    if (!bank) return false;
+    if (!validTrend(kind,id)) {
+        if (!bank.trend) return false;
+        bank.trend=null;
+        return true;
+    }
+    if (bank.trend?.kind===kind && bank.trend?.id===id) return false;
+    bank.trend={kind:kind,id:id,rows:[]};
+    return true;
+}
+function selectedTrendValue(payload,trend) {
+    if (!payload || !trend) return null;
+    const rows=trend.kind==="temperature"?payload.thermal:trend.kind==="fan"?payload.fans:payload.system;
+    if (!Array.isArray(rows)) return null;
+    const exact=rows.filter(row=>row && row.id===trend.id);
+    if (exact.length!==1) return null;
+    const row=exact[0], valid = v=>typeof v==="number" && Number.isFinite(v);
+    if (trend.kind==="temperature")
+        return row.tempAvailable===true && valid(row.tempC) && row.tempC>=-273.15 && row.tempC<=1000 ? row.tempC : null;
+    if (trend.kind==="fan")
+        return row.rpmAvailable===true && row.rpmReadAvailable===true && valid(row.rpm) && row.rpm>=0 && row.rpm<=100000 ? row.rpm : null;
+    if (trend.kind==="gpu")
+        return valid(row.usage) && row.usage>=0 && row.usage<=100 ? row.usage : null;
+    const a=trend.kind==="disk"?row.traceReadBps:row.traceRxBps;
+    const b=trend.kind==="disk"?row.traceWriteBps:row.traceTxBps;
+    return valid(a)&&valid(b)&&a>=0&&b>=0&&a+b<=1e15 ? a+b : null;
+}
+function appendTrend(bank,payload) {
+    if (!bank?.trend || !Number.isSafeInteger(bank.lastSequence) || !Number.isFinite(bank.lastAtMs)) return;
+    const trend=bank.trend, rows=trend.rows, previous=rows[rows.length-1];
+    const row={sequence:bank.lastSequence,atMs:bank.lastAtMs,
+        gapBefore:!!previous&&(bank.lastSequence!==previous.sequence+1||bank.lastAtMs-previous.atMs>bank.maxGapMs),
+        outcome:"success",value:selectedTrendValue(payload,trend)};
+    if (rows.length>=bank.capacity) rows.shift();
+    rows.push(row);
+}
+function trendSnapshot(bank,kind,id) {
+    const trend=bank?.trend;
+    return trend&&trend.kind===kind&&trend.id===id ? trend.rows.map(row=>Object.assign({},row)) : [];
+}

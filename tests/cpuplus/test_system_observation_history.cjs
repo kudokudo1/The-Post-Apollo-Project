@@ -5,7 +5,7 @@ const fs=require("node:fs"),path=require("node:path");
 const root=path.resolve(__dirname,"../../services/system");
 const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 const Ring=new Function(read("CircularHistory.js")+"\nreturn {create,append,snapshot};")();
-const api=new Function("Ring",read("SystemObservationHistory.js").replace(/^\.import[^\n]*\n/m,"")+"\nreturn {create,append,snapshot};")(Ring);
+const api=new Function("Ring",read("SystemObservationHistory.js").replace(/^\.import[^\n]*\n/m,"")+"\nreturn {create,append,snapshot,selectTrend,appendTrend,trendSnapshot};")(Ring);
 const observation=(sequence,atMs=sequence*1000,extra={})=>({sequence,atMs,outcome:"success",mode:"WATCH",
     values:{cpuPercent:12,memoryPercent:52,swapPercent:0,rootStoragePercent:55,collectorCpuMs:34,collectorWallMs:194},...extra});
 test("reject invalid configuration and nonmonotonic or duplicate observations",()=>{
@@ -62,4 +62,22 @@ test("one million events retain only fixed scalar slots, no external payload",()
     assert.equal(api.snapshot(bank)[0].mode,null);
     assert.ok(!JSON.stringify(bank).includes("untrusted payload"));
     assert.ok(!JSON.stringify(bank).includes("not retained"));
+});
+
+test("selected device history admits only exact verified measurements, bounded lifetime",()=>{
+    const b=api.create(3,1500);
+    assert.equal(api.selectTrend(b,"temperature","thermal:fixture"),true);
+    for(let i=1;i<=5;i++){
+        api.append(b,observation(i));
+        api.appendTrend(b,{thermal:[{id:"thermal:fixture",tempC:i,tempAvailable:i!==4},{id:"thermal:other",tempC:80,tempAvailable:true}]});
+    }
+    assert.deepEqual(api.trendSnapshot(b,"temperature","thermal:fixture").map(x=>x.value),[3,null,5]);
+    assert.deepEqual(api.trendSnapshot(b,"temperature","thermal:other"),[]);
+    assert.equal(api.selectTrend(b,"network","system:net:fixture"),true);
+    api.append(b,observation(6));
+    api.appendTrend(b,{system:[{id:"system:net:fixture",traceRxBps:40,traceTxBps:2}]});
+    assert.equal(api.trendSnapshot(b,"network","system:net:fixture")[0].value,42);
+    assert.deepEqual(api.trendSnapshot(b,"temperature","thermal:fixture"),[]);
+    assert.equal(api.selectTrend(b,"",""),true);
+    assert.equal(b.trend,null);
 });

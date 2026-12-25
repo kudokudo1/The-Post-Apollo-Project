@@ -20,6 +20,8 @@ Item {
     property string signalIdentity: ""
     // Explicit artwork study, never a measurement. Off by default.
     property bool illustrativePreview: false
+    property string calibrationText: ""
+    property bool diagnosticsOpen: false
     property bool diagnosticEnabled: false
     property bool refreshEnabled: false
     signal diagnosticRequested()
@@ -157,15 +159,26 @@ Item {
                 border(22,59,116,15,4)
             }
         }
-        Text {
+        SystemSlashText {
             x: 35
             y: 69
             width: 116
             height: 15
-            text: root.railText
-            color: root.semanticColor
-            font.family: "monospace"
+            plainValue: root.railText
+            color: root.signalColor
+            useDataInk: true
+            halo: false
             font.pixelSize: 8
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        GohuText {
+            x: 35; y: 29; width: 116; height: 9
+            visible: root.powered && !root.illustrativePreview && root.calibrationText.length > 0
+            text: root.calibrationText
+            color: Colors.white
+            font.pixelSize: 7
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
@@ -223,14 +236,34 @@ Item {
             objectName: "fluoroscopeDiagnosticsCuff"
             x: 17; y: 37; width: 15; height: 35
             enabled: root.powered && root.diagnosticEnabled
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            Accessible.role: Accessible.Button
+            Accessible.name: "Diagnostics"
+            Accessible.onPressAction: if (enabled) root.diagnosticRequested()
+            Rectangle {
+                anchors.centerIn: parent
+                width: 2; height: 20; radius: 1
+                visible: parent.enabled && (parent.containsMouse || parent.pressed || root.diagnosticsOpen)
+                color: parent.pressed || root.diagnosticsOpen ? Colors.magenta : Colors.orange
+            }
             onClicked: root.diagnosticRequested()
         }
         MouseArea {
             objectName: "fluoroscopeRefreshCuff"
             x: 154; y: 37; width: 15; height: 35
             enabled: root.powered && root.refreshEnabled
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            Accessible.role: Accessible.Button
+            Accessible.name: "Refresh / rescan"
+            Accessible.onPressAction: if (enabled) root.refreshRequested()
+            Rectangle {
+                anchors.centerIn: parent
+                width: 2; height: 20; radius: 1
+                visible: parent.enabled && (parent.containsMouse || parent.pressed)
+                color: parent.pressed ? Colors.magenta : Colors.orange
+            }
             onClicked: root.refreshRequested()
         }
     }

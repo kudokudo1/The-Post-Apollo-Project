@@ -2,7 +2,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const root=path.resolve(__dirname,"..","..");
 const source=fs.readFileSync(path.join(root,"widgets/cpuplus/CpuPlusFluoroscopePolicy.js"),"utf8");
-const p=new Function(source.replace(/^\.pragma library\n/,"")+"\nreturn {plan,percentTrace};")();
+const p=new Function(source.replace(/^\.pragma library\n/,"")+"\nreturn {plan,percentTrace,traceFrame};")();
 const plan=(mode,memory=null,count=null,entry=null,cpu=null,thermal=0,system="ALL",network=null)=>p.plan(mode,memory,count,entry,cpu,thermal,system,network);
 test("actual contextual labels without false zeros",()=>{
     assert.equal(plan(0).evidence,false);
@@ -43,4 +43,17 @@ test("first use enables existing recorder only; routes exact existing actions",(
     assert.match(cpu,/onDiagnosticRequested:[\s\S]*?activeMemoryPane.scanDiagnosticsOpen = !cpuPlusWindow.activeMemoryPane.scanDiagnosticsOpen/);
     assert.match(cpu,/onRefreshRequested: cpuPlusWindow.refreshCpuMenu\(\)/);
     assert.doesNotMatch(cpu,/illustrativePreview:/);
+});
+
+test("calibrated selected observed thermal, fan and rate traces",()=>{
+    const row=(value,atMs,gapBefore=false)=>({outcome:"success",value,atMs,gapBefore});
+    const t=p.traceFrame([row(0,1000),row(50,2000),row(100,4000)],"","temperature");
+    assert.equal(t.axis,"0–100°C // 3s");
+    assert.deepEqual(t.points,[{x:25,y:57},{x:25+110/3,y:43.5},{x:135,y:30}]);
+    assert.equal(p.traceFrame([row(-20,1000),row(125,2000)],"","temperature").axis,"-25–125°C // 1s");
+    assert.equal(p.traceFrame([row(0,1000),row(2300,2000)],"","fan").upper,2500);
+    assert.equal(p.traceFrame([row(0,1000),row(2048,2000)],"","network").axis,"RX+TX 0–2 KiB/s // 1s");
+    assert.deepEqual(p.traceFrame([row(10,1000),row(null,2000)],"","temperature").points,[]);
+    assert.deepEqual(p.traceFrame([row(10,1000),row(30,2000,true)],"","temperature").points,[]);
+    assert.equal(plan(2,null,null,{id:"thermal:fixture",tempC:0,tempAvailable:false}).evidence,false);
 });

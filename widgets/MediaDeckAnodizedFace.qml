@@ -9,6 +9,8 @@ Canvas {
     onCircularFaceChanged: requestPaint()
     onCornerCutChanged: requestPaint()
     property color alloy: Colors.black
+    // Preserve the original sidecar color name for existing cap consumers.
+    readonly property color anodizedBlack: alloy
     onAlloyChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()

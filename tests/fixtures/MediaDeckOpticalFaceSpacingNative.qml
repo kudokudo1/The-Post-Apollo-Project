@@ -63,6 +63,23 @@ ShellRoot {
                      || !Qt.colorEqual(keys[i].transportInk,expectedInks[i]) || !Qt.colorEqual(g.ink,Colors.black)
                      || keys[i].effectiveContentGlowOpacity!==0))
                 return witness.fail("shared transport glyph/state unavailable");
+            const shift=witness.find(deck.contentItem,"mediaDeckPx6ShiftKey");
+            const digitKeys=["7","8","9","4","5","6","1","2","3","T","O","C"].map(k=>witness.find(pad,"mediaDeckOpticalNumpadKey"+k));
+            if(!shift||digitKeys.some(k=>!k)) return witness.fail("Shift material witness unavailable");
+            if(!Qt.colorEqual(pad.capMaterial.base,shift.compactCapColor) || !pad.capMaterial.brushedMetal
+                || !witness.find(shift,"mediaDeckTransportBrushedCap")
+                || [keys[0],keys[1],enter,...digitKeys].some(k=>!witness.find(k,"mediaDeckActionBrushedCap")
+                    || !Qt.colorEqual(k.plasticMaterial.base,shift.compactCapColor))
+                || keys.slice(2).some(k=>k.plasticMaterial.brushedMetal))
+                return witness.fail("exact shared Shift cap material "+JSON.stringify([String(pad.capMaterial.base),String(shift.compactCapColor)]));
+            const capWidth=(pad.width-12)/3, size=pad.physicalDigitSize;
+            if(Math.abs(pad.columnSpread-3)>.1
+                || digitKeys.some((k,i)=>{
+                    const r=witness.rect(k,face),c=i%3,row=Math.floor(i/3);
+                    return Math.abs(r.x-(pad.x+4+c*(capWidth+2)+(capWidth-size)/2-pad.columnSpread*(2-c)/2))>.2
+                        || Math.abs(r.y-(pad.y+4+row*(size+2)))>.2
+                        || Math.abs(r.width-size)>.2 ||Math.abs(r.height-size)>.2;
+                })) return witness.fail("numeric column displacement/size/row changed");
             const transport=keys.map(key=>witness.rect(key,face));
             if(!transport.every(a=>witness.within(a,face))) return witness.fail("transport left face");
             const bottomGap=face.height-transport[0].y-transport[0].height;

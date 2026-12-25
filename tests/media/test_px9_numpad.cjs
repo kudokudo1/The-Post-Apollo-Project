@@ -104,7 +104,9 @@ for (const [state,color] of [["idle","cyan"],["hover","yellow"],["pressed","mage
 assert.doesNotMatch(q,/Colors\.orange|capAmber/);
 assert.match(q,/contentGlowEnabled: true/,"illuminate the legend");
 assert.match(q,/objectName: "opticalKeyUnderglow"[\s\S]*?keyCap\.plasticFaceTop \+ keyCap\.artworkFaceHeight[\s\S]*?visible: keyCap\.available[\s\S]*?keyCap\.contentGlowColor/,"the same state illuminates below the cap only, including the unassigned T");
-console.log("PASS Post Apollo Black caps with reactive legends and under-cap light, no orange face");
+assert.match(q,/Colors.hifiBrushedKeyMaterial\(originalMaterial,capAlloy\)/);
+assert.match(q,/anchors.horizontalCenterOffset: -pad.columnSpread\*\(2-cell.index%3\)\/2/);
+console.log("PASS shared Shift brushed caps with reactive legends and under-cap light; left/middle spread only");
 
 // Enter is below T with its left edge, taller and wider than a digit.
 // Use spare vertical cell room before compressing the four rows.

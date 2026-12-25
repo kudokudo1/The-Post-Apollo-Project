@@ -10947,7 +10947,7 @@ PanelWindow {
                             anchors.fill: parent
                             symbol: ""
                             compactMaterial: deck.plasticMaterial
-                            compactCapColor: Qt.darker(mixerFace.anodizedBlack, 1.16)
+                            compactCapColor: Colors.hifiBrushedKeyBase(mixerFace.anodizedBlack)
                             compactInnerEdgeHighlight: deck.housingMaterial.highlight
                             compactStateSpill: true
                             compactBrushedMetal: true
@@ -11084,7 +11084,7 @@ PanelWindow {
                 onActivatedByDevice: device => deck.mixerPhysicalShiftArmed = device === "pointer" && deck.mixerShiftLatched
                 symbol: "four-point-star"
                 compactMaterial: deck.plasticMaterial
-                compactCapColor: Qt.darker(mixerFace.anodizedBlack, 1.16)
+                compactCapColor: Colors.hifiBrushedKeyBase(mixerFace.anodizedBlack)
                 compactInnerEdgeHighlight: deck.housingMaterial.highlight
                 compactStateSpill: true
                 compactBrushedMetal: true
@@ -15539,6 +15539,8 @@ PanelWindow {
                 MediaDeckOpticalNumpad {
                     id: opticalFaceNumpad
                     mounted: true
+                    originalMaterial: deck.plasticMaterial
+                    capAlloy: opticalMetal.alloy
                     readonly property var lane: Px9Numeric.mountedLane(opticalHousing.width,
                         opticalHousing.height-34-(opticalUsbReceiptRow.visible ? opticalUsbReceiptRow.height+2+opticalFaceKeys.transportLift : 0),opticalSpindle.pickupLowerEdge,
                         opticalSpindle.x+opticalSpindle.spindleCenter.x,
@@ -15793,17 +15795,18 @@ PanelWindow {
                                     : action==="forward5" ? Colors.green : Colors.white
                                 label: actionName; showLabel: false
                                 contentPadding: 1
-                                plasticMaterial: opticalFaceKeys.capMaterial
+                                plasticMaterial: action==="rewind5" || action==="forward5"
+                                    ? Colors.hifiBrushedKeyMaterial(deck.plasticMaterial,opticalMetal.alloy) : opticalFaceKeys.capMaterial
                                 raisedUnavailableMoldedCap: true
                                 moldedStateRimOnly: true
                                 accentColor: transportInk
-                                idleFillColor: opticalFaceKeys.capMaterial.base
-                                idleBorderColor: opticalFaceKeys.capMaterial.edge
+                                idleFillColor: plasticMaterial.base
+                                idleBorderColor: plasticMaterial.edge
                                 idleForegroundColor: transportInk
                                 hoverForegroundColor: Colors.orange
-                                hoverBorderColor: opticalFaceKeys.capMaterial.edge
+                                hoverBorderColor: plasticMaterial.edge
                                 hoverContentGlowColor: Colors.orange
-                                pressedBorderColor: opticalFaceKeys.capMaterial.edge
+                                pressedBorderColor: plasticMaterial.edge
                                 pressedForegroundColor: Colors.magenta
                                 selectedForegroundColor: Colors.magenta
                                 contentGlowEnabled: true

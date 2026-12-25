@@ -639,9 +639,21 @@ Rectangle {
                     clip: true
                     PlasticGrain {
                         anchors.fill: parent; anchors.margins: 1
+                        visible: actionButton.plasticMaterial?.brushedMetal !== true
                         circularClip: actionButton.circularMoldedFace
                         capsuleClip: actionButton.capsuleMoldedFace
                         strength: 0.11; density: 0.075; mottleStrength: 0.040
+                    }
+                    Loader {
+                        anchors.fill: parent; anchors.margins: 2
+                        active: actionButton.plasticMaterial?.brushedMetal === true
+                        sourceComponent: HifiBrushedCapTexture {
+                            objectName: "mediaDeckActionBrushedCap"
+                            metal: moldedCap.color
+                            engaged: actionButton.pressed || actionButton.effectiveSelected
+                            hovered: actionButton.hovered
+                            circular: actionButton.circularMoldedFace
+                        }
                     }
                     Loader {
                         id: moldedRimGlow

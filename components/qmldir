@@ -124,6 +124,7 @@ MediaCassettePhysicalFace 1.0 MediaCassettePhysicalFace.qml
 MediaDeckCartridgeMouth 1.0 MediaDeckCartridgeMouth.qml
 MediaDeckOpticalNumpad 1.0 MediaDeckOpticalNumpad.qml
 PlaybackTransportKey 1.0 PlaybackTransportKey.qml
+HifiBrushedCapTexture 1.0 HifiBrushedCapTexture.qml
 DockAnalogClockFace 1.0 DockAnalogClockFace.qml
 MediaCassetteTransport 1.0 MediaCassetteTransport.qml
 MediaCassetteDoor 1.0 MediaCassetteDoor.qml

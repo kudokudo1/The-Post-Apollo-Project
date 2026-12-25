@@ -23,8 +23,22 @@ Canvas {
     // hide the arc where it would double back through its own overmold.
     property var startGrip: null
     property var endGrip: null
-    onStartGripChanged: if (visible) requestPaint()
-    onEndGripChanged: if (visible) requestPaint()
+    // Absolute frame identities can change for every mounted instrument
+    // during a rigid movement. Only the local clipping inputs can dirty
+    // this texture; unused frame metadata never changes painted pixels.
+    property string gripPaintKey: "[]"
+    Binding {
+        target: cable; property: "gripPaintKey"; delayed: true
+        value: JSON.stringify([cable.gripClipKey(cable.startGrip),cable.gripClipKey(cable.endGrip)])
+    }
+    onGripPaintKeyChanged: if (visible) requestPaint()
+    function gripClipKey(frame) {
+        if (!frame?.front || !(frame.length>0 && frame.span>0)) return null;
+        const shield=frame.previewRubberShield;
+        return [frame.front.x-x,frame.front.y-y,frame.axis.x,frame.axis.y,
+            frame.span,frame.length,frame.depth,frame.scale,
+            shield ? [shield.near,shield.far,shield.half] : null];
+    }
     property real endScale: 1
     property real startScale: 1
     property point pathShift: Qt.point(0, 0)
@@ -57,10 +71,25 @@ Canvas {
     property var extraPaintSolids: []
     property string panelShadowKey: "[]"
     onPanelShadowKeyChanged: if (visible) requestPaint()
-    onHiddenByCaseChanged: requestPaint()
-    onHiddenCaseCornerChanged: requestPaint()
-    onHiddenCaseApertureChanged: requestPaint()
-    onExtraPaintSolidsChanged: requestPaint()
+    // Empty/off-crop solids may be reallocated on all cords when a panel
+    // moves. Preserve the exact same punch-out geometry for intersecting
+    // solids while excluding paint that cannot reach this canvas.
+    function solidClipKey(face,corner,aperture) {
+        if (!face || face.width<=0 || face.height<=0) return null;
+        if (face.x+pathShift.x>=width+1 || face.y+pathShift.y>=height+1
+                || face.x+face.width+pathShift.x<=-1 || face.y+face.height+pathShift.y<=-1) return null;
+        const cut=aperture && aperture.width>0 && aperture.height>0
+            ? [aperture.x,aperture.y,aperture.width,aperture.height] : null;
+        return [face.x,face.y,face.width,face.height,corner,cut];
+    }
+    property string solidPaintKey: "[]"
+    Binding {
+        target: cable; property: "solidPaintKey"; delayed: true
+        value: JSON.stringify([
+            cable.solidClipKey(cable.hiddenByCase,cable.hiddenCaseCorner,cable.hiddenCaseAperture),
+            ...cable.extraPaintSolids.map(s=>cable.solidClipKey(s.face,s.corner,null)).filter(s=>s!==null)])
+    }
+    onSolidPaintKeyChanged: if (visible) requestPaint()
     onStartScaleChanged: requestPaint()
     visible: !!run
 
@@ -355,7 +384,7 @@ Canvas {
         hideGrip(endGrip);
 
         function maskSolid(cut, corner, aperture) {
-            if (!cut || cut.width <= 0 || cut.height <= 0) return;
+            if (!solidClipKey(cut,corner,aperture)) return;
             // This Canvas can be above the deck on a different Wayland layer.
             // Punch out the physical chamfered hull, not its transparent bounds.
             const l = cut.x, t = cut.y, r = l + cut.width, b = t + cut.height;

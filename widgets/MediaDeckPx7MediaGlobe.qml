@@ -443,24 +443,9 @@ Item {
         GlassRibbon { words: globe.discTitle; sign: 1; vertical: -1 }
         GlassRibbon { words: globe.discHint; sign: 1; vertical: 1; inkColor: globe.hintInkColor }
         GlassRibbon { words: globe.tapeTitle; sign: -1; vertical: -1 }
-        RotorCanvas {
-            onPaint: {
-                const c=getContext("2d"),r=globe.apertureRadius;
-                if (!start(c,r)) return;
-                // Grazing reflection follows curvature across the fixed
-                // silhouette rather than painting another floating circle.
-                const glint=c.createRadialGradient(0,0,r*.63,0,0,r);
-                glint.addColorStop(0,"transparent");
-                glint.addColorStop(.54,"#007e96aa");
-                glint.addColorStop(.88,"#31677690");
-                glint.addColorStop(.98,"#617988a5");
-                glint.addColorStop(1,"#bd150d20");
-                c.fillStyle=glint;c.fillRect(-r,-r,r*2,r*2);
-                c.beginPath();c.arc(0,0,r*.955,3.62,5.36);
-                c.strokeStyle=Qt.alpha(globe.capInk,.34);c.lineWidth=Math.max(.65,r*.009);c.stroke();
-                c.beginPath();c.arc(0,0,r*.914,.53,1.34);
-                c.strokeStyle="#487c84a1";c.stroke();
-            }
+        MediaDeckPx7OrbGrazingRim {
+            apertureRadius: globe.apertureRadius
+            capInk: globe.capInk
         }
         MediaDeckPx7TrashFeedback {
             anchors.fill: parent

@@ -145,7 +145,9 @@ test('deck keeps a mounted bay and separates physical cassette from observed tra
     assert.match(loader,/media: deck\.physicalTapeA \? deck\.physicalTapeAMedia : deck\.cassetteView/);
     assert.match(bay,/readonly property bool loaded: !!media/);
     assert.match(bay,/id: cassetteLoader\s*\n[\s\S]*?active: bay\.loaded && bay\.visible\s*\n\s*sourceComponent: MediaCassetteArtwork/);
-    assert.match(deck,/id: empressAudioRail\s*objectName: "mediaDeckEmpressAudioRail"[\s\S]*?visible: deck\.transportMode === "mpris"\s*enabled: visible/);
+    // The same rail may also show the exact eligible Weather RCA owner. Its
+    // input remains disabled when neither Empress nor that scoped route exists.
+    assert.match(deck,/id: empressAudioRail\s*objectName: "mediaDeckEmpressAudioRail"[^}]*?anchors\s*\{[^}]*\}[\s\S]*?visible: deck\.transportMode === "mpris" \|\| \(deck\.weatherBrowserVisible\s*&& px9RcaAudio\.eligible && px9RcaAudio\.sourceKind==="weather"\)\s*enabled: visible/);
     assert.doesNotMatch(cassette, /id:\s*empressAudioRail|objectName:\s*"mediaDeckEmpressAudio_/);
 });
 
@@ -167,7 +169,12 @@ test('lid pivots outward from the fixed upper edge and only animates reels for o
     assert.match(door,/axis\.x: 1; axis\.y: 0; axis\.z: 0/);
     assert.match(door,/^\s*angle: door\.angle$/m);
     assert.match(door,/color: "transparent"; border\.color: Qt\.alpha\(door\.ink/);
-    assert.match(bay,/hingeY: bay\.rearEdgeY < 0 \|\| bay\.mechanismScale <= 0 \? 9/);
+    // The stationary hinge is projected into the actual door plane, not
+    // necessarily the mechanism plane (square covers retain case geometry).
+    assert.match(bay,/function rearOnPlane\(planeY, planeHeight, scale\)\s*\{\s*return rearEdgeY < 0 \|\| scale <= 0 \? 9\s*: \(rearEdgeY - planeY - planeHeight \* \(1 - scale\) \/ 2\) \/ scale;/);
+    assert.match(bay,/hingeY: bay\.rearOnPlane\(doorPlane\.y,doorPlane\.height,doorPlane\.scale\)/);
+    assert.match(bay,/pocketHinge: bay\.rearOnPlane\(plane\.y,plane\.height,plane\.scale\)/);
+    assert.match(bay,/lidScale: flatPane && squarePane \? fitScale : mechanismScale/);
     assert.match(bay,/mechanismScale: physicalCassette\?\.scale \?\? fitScale/);
     assert.match(bay,/engaged: loaded && playbackActive && lidClosed/);
     assert.match(bay,/onPlaybackActiveChanged: if \(playbackActive && !physicalCassette\) lidOpen = false/);

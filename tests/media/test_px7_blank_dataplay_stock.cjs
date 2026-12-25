@@ -30,7 +30,7 @@ Object.defineProperties(c,{
 });
 vm.runInNewContext(chunk("    function useDataPlayStock(","    function canRecord(")
   +chunk("    function canPlay(","    function play(")
-  +chunk("    function eject(","    function returnOptical(")
+  +chunk("    function canEjectLoaded(","    function returnOptical(")
   +chunk("    function canSeat(","    function interruptOwnedCapture()"),c);
 assert.equal(c.useDataPlayStock(),true);
 const exact=c.dataPortable.token;
@@ -68,6 +68,15 @@ const second=c.dataPortable.token;
 c.portable.pose={x:c.portOnOutput.x+(c.portOnOutput.width-mini.width)/2,y:c.portOnOutput.y-mini.height*.8,width:mini.width,height:mini.height};
 c.finishPx7CartridgeDrop(true,c.portable);
 assert.equal(c.loaded,mini);assert.equal(c.dataPortable.token,second);
+assert.equal(c.canEjectLoaded(second),false,"wrong typed receipt cannot eject the seated cartridge");
+assert.equal(c.eject(second),false);
+for (const field of ["ready","mechanismClear"]) {
+    c[field]=false;assert.equal(c.canEjectLoaded(mini),false);c[field]=true;
+}
+c.portable.desktopResumeHold={};assert.equal(c.canEjectLoaded(mini),false);c.portable.desktopResumeHold=null;
+c.portable.portableGrabActive=true;assert.equal(c.canEjectLoaded(mini),false);c.portable.portableGrabActive=false;
+assert.equal(c.canEjectLoaded(mini),true);
+
 c.recording=true;assert.equal(c.eject(),false);assert.equal(c.loaded,mini);c.recording=false;
 c.pending={op:"recorded"};assert.equal(c.eject(),false);assert.equal(c.loaded,mini);c.pending=null;
 assert.equal(c.eject(),true);assert.equal(c.portable.token,mini);assert.equal(c.dataPortable.token,second);

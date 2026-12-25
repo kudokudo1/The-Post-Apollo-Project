@@ -4328,14 +4328,34 @@ PanelWindow {
     }
     QtObject {
         id: patchGeometry
-        property var candidate: []
-        onCandidateChanged: patchSockets.publishGeometry(candidate)
+        // Separate reactive geometry owners, not ten registries. An anchor
+        // movement invalidates only its affected bank; unrelated banks keep
+        // their current descriptors. Routes and claims still read exclusively
+        // from patchSockets, which receives the final ordered snapshot.
+        readonly property var jackRows: deck.patchRows_jack()
+        readonly property var stockRows: deck.patchRows_stock()
+        readonly property var receiverRightRows: deck.patchRows_receiverRight()
+        readonly property var receiverLeftRows: deck.patchRows_receiverLeft()
+        readonly property var speakerRows: deck.patchRows_speaker()
+        readonly property var recorderRows: deck.patchRows_recorder()
+        readonly property var mixerRows: deck.patchRows_mixer()
+        readonly property var trayRows: deck.patchRows_tray()
+        readonly property var mixerInputRows: deck.patchRows_mixerInput()
+        readonly property var opticalRows: deck.patchRows_optical()
+        property var candidate: null
+        onCandidateChanged: patchSockets.publishGeometry(deck.visiblePatchSockets(candidate))
     }
     Binding {
         target: patchGeometry
         property: "candidate"
-        value: deck.visiblePatchSockets()
-        // Publish one coherent snapshot after the layout's child anchors
+        value: ({presented: deck.menuOpen && !!deck.screen,
+            banks: [patchGeometry.jackRows, patchGeometry.stockRows,
+                patchGeometry.receiverRightRows, patchGeometry.receiverLeftRows, patchGeometry.speakerRows,
+                patchGeometry.recorderRows, patchGeometry.mixerRows, patchGeometry.trayRows,
+                patchGeometry.mixerInputRows, patchGeometry.opticalRows],
+            external: [deck.apolloPatchSocket, deck.weatherPatchSocket, deck.appControlPatchSocket],
+            widgetRows: deck.widgetPatchSockets})
+        // Compose and copy rows only after the layout's child anchors
         // settle, rather than re-solving every attached cord between writes.
         // The final frame invalidates the same anchors as the slide. Wait
         // through its layout pass too; only publish ordered, real changes.
@@ -4400,8 +4420,8 @@ PanelWindow {
         return point && (point.x!==witnessedLip.x || point.y!==witnessedLip.y)
             ? Qt.point(point.x-witnessedLip.x,point.y-witnessedLip.y) : null;
     }
-    function visiblePatchSockets() {
-        if (!deck.menuOpen || !deck.screen) return [];
+    function patchRows_jack() {
+        if (!menuOpen || !screen) return [];
         const rows = jackGestures().filter(grip => grip.housing !== hifiSpeaker)
             .map(grip => {
                 const home = grip.housing.objectName;
@@ -4428,6 +4448,11 @@ PanelWindow {
                     role: deck.patchSocketRole(grip.housing, grip),
                     occupant: deck.unpluggedJacks[home] ? "" : home};
             });
+        return rows;
+    }
+    function patchRows_stock() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         if (hifiLibraryCord.homeRow) rows.push(Object.assign({}, hifiLibraryCord.homeRow, {
             occupant: hifiLibraryCord.endpointA.socketKey === hifiLibraryCord.initialSocket
                 ? hifiLibraryCord.firstId : ""
@@ -4453,6 +4478,11 @@ PanelWindow {
                 occupant: link.endpointB.socketKey === link.secondInitialSocket ? link.secondId : ""
             }));
         }
+        return rows;
+    }
+    function patchRows_receiverRight() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         for (let i = 0; i < receiverInputSocketCount; ++i) {
             const pose=receiverSocketBank.socketPose(i);
             const point=pose?.point;
@@ -4467,8 +4497,18 @@ PanelWindow {
                     ? recorderApolloCord.secondId : deckOutLeaseOwner.socket === "receiver:in-" + (i + 1)
                         ? hifiFreePlug.objectName : ""});
         }
+        return rows;
+    }
+    function patchRows_receiverLeft() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         for (let i = 0; i < receiverSocketCount; ++i)
             rows.push(receiverLeftSocketBank.patchRow(i));
+        return rows;
+    }
+    function patchRows_speaker() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         if (hifiSpeakerAux.visible) {
             const home = hifiSpeaker.objectName;
             rows.push({id: "hifi:speaker-aux", role: "out", home,
@@ -4483,6 +4523,11 @@ PanelWindow {
                     dragScreenTop + hifiSpeakerAux.y + hifiSpeakerAux.height * .9),
                 speakerLip: paintedJackLip(hifiSpeakerAux), angle: 0, visible: true, occupant: unpluggedJacks[home] ? "" : home});
         }
+        return rows;
+    }
+    function patchRows_recorder() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         for (const socket of [recorderTopPatchOne, recorderTopPatchTwo]) {
             if (!socket.visible && !px7Detached) continue;
             const frame = analogSocketFrame(socket,socket.acquisitionPoint);
@@ -4495,6 +4540,11 @@ PanelWindow {
                 seatedBodyDepth: dockedSidecarBodyDepth(sharedJackScale, px7Detached),
                 visible: !!actual && socket.visible && recorderControlsReady, occupant: ""});
         }
+        return rows;
+    }
+    function patchRows_mixer() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         for (const socket of [mixerAuxOut, mixerCueOut, mixerMixOut, mixerCueMonitorIn]) {
             const cueOut = socket === mixerCueOut;
             // A covered factory home still owns its seated plug. Publish its
@@ -4516,6 +4566,11 @@ PanelWindow {
                 visible: !!actual && socket.visible && mixerControlsReady && (!monitorIn || !!cueMonitorRoute.available),
                 speakerClear: !cueOut && !monitorIn && socket !== mixerMixOut && socket.speakerClear, occupant: ""});
         }
+        return rows;
+    }
+    function patchRows_tray() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         if (trayPatchIn) {
             const frame = analogSocketFrame(trayPatchIn,trayPatchIn.acquisitionPoint);
             const actual = frame?.point;
@@ -4525,6 +4580,11 @@ PanelWindow {
                 visible:!!actual && trayPatchIn.visible && trayAudio.presented,
                 painted:!!actual && trayPatchIn.visible, occupant:""});
         }
+        return rows;
+    }
+    function patchRows_mixerInput() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         if (mixerPatchIn) {
             const frame = analogSocketFrame(mixerPatchIn,mixerPatchIn.acquisitionPoint);
             const actual = frame?.point;
@@ -4536,6 +4596,11 @@ PanelWindow {
                 visible:!!actual && mixerPatchIn.visible && mixerControlsReady,
                 painted:!!actual && mixerPatchIn.visible, occupant:""});
         }
+        return rows;
+    }
+    function patchRows_optical() {
+        if (!menuOpen || !screen) return [];
+        const rows=[];
         // Internal sockets carry a paint-only provider for exact fitted
         // cords. The provider survives closed row disposal; it is not a
         // hidden registry row or an invitation to snap into the launcher.
@@ -4551,11 +4616,15 @@ PanelWindow {
                     ? Qt.point(margins.left + deckFrame.x + deckFrame.width - 4,p.y) : null,
                 retreatAxis:Qt.point(1,0)});
         }
-        const ownedRows = rows.map(row => Object.assign({}, row, {coverProvider: deck}));
-        if (apolloPatchSocket) ownedRows.push(apolloPatchSocket);
-        if (weatherPatchSocket) ownedRows.push(weatherPatchSocket);
-        if (appControlPatchSocket) ownedRows.push(appControlPatchSocket);
-        for (const socket of widgetPatchSockets) ownedRows.push(socket);
+        return rows;
+    }
+    function visiblePatchSockets(snapshot) {
+        if (!snapshot?.presented) return [];
+        const ownedRows=[];
+        for (const bank of snapshot.banks)
+            for (const row of bank) ownedRows.push(Object.assign({},row,{coverProvider:deck}));
+        for (const row of snapshot.external) if (row) ownedRows.push(row);
+        for (const row of snapshot.widgetRows) ownedRows.push(row);
         return ownedRows;
     }
     property var unpluggedJacks: ({})
@@ -8415,13 +8484,21 @@ PanelWindow {
             return canEjectPx7MagazineCassette(tape)
                 ? {mode:"cassette", receipt:tape, atMouth:!!mouth, output:screen} : null;
         }
+        // A seated typed cartridge owns the same real lower mouth. Its
+        // existing exact loose-cartridge ejection is independent of dome
+        // browsing; never fall through to stock while that seat is busy.
+        if (px7MiniDisc.hasCart) {
+            const exact=px7MiniDisc.loaded;
+            return px7MiniDisc.canEjectLoaded(exact)
+                ? {mode:"mounted-cartridge",receipt:exact,output:px7MiniDisc.output} : null;
+        }
         const menu=px7TopMenu;
         if ((!menuOpen && !px7Detached) || !rightSidePanelOpen || !recorderControlsReady
                 || !recorderTakeBrowserOpen || px7TapeRackView || !menu
                 || !menu.visible || menu.lidRaised || !menu.glassSettled || menu.closeStackPending
                 || menu.tapeReelBusy() || !menu.canBrowse || menu.slide < 1
                 || recorderInputPickerOpen || recorderOutputPickerOpen
-                || px7TopHover || px7TopLanding || px7MiniDisc.hasCart || !px7TopIdle()) return null;
+                || px7TopHover || px7TopLanding || !px7TopIdle()) return null;
         const seated=px7TopSeat;
         if (!seated && menu.canSetOutCartridge(menu.frontCartridge))
             return {mode:"cartridge-stock",receipt:menu.frontCartridge,menu,entry:menu.frontEntry};
@@ -8439,6 +8516,7 @@ PanelWindow {
                 || pressed.entry!==current.entry || pressed.atMouth!==current.atMouth
                 || pressed.output!==current.output) return false;
         if (current.mode==="cassette") return ejectPx7MagazineCassette(current.receipt);
+        if (current.mode==="mounted-cartridge") return px7MiniDisc.eject(current.receipt);
         if (current.mode==="seated") return current.menu.ejectSeatedExact(current.receipt);
         if (current.mode==="cartridge-stock") return current.menu.setOutCartridge(current.entry);
         return current.menu.ejectFront(current.entry,current.receipt);
@@ -13207,6 +13285,16 @@ PanelWindow {
                             opacity: .59
                         }
                     }
+                    Loader {
+                        anchors.fill: parent
+                        active: takeMenu.orbPreviewEnabled
+                        visible: !takeMenu.orbShowing
+                        sourceComponent: MediaDeckPx7OrbGrazingRim {
+                            apertureRadius: takeReel.wellRadius
+                            capInk: reelHubFeedback.rimInk
+                            opacity: .85
+                        }
+                    }
                     // The hinged cover uses the same opaque plunger as the
                     // closed globe, on both disc and cassette sides. Input
                     // remains owned by menuHub / mirrorLatch, not the painter.
@@ -14026,7 +14114,8 @@ PanelWindow {
                     x: outputFace.bands.upper.x; y: outputFace.bands.upper.y
                     width: outputFace.bands.upper.width; height: outputFace.bands.upper.height
                     clip: true; spacing: 2
-                    Text {
+                    MediaDeckPx7OrbCurvedText {
+                        surfaceProjection:titleProjection
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         id: outputTitle
@@ -14066,7 +14155,8 @@ PanelWindow {
                             Accessible.onPressAction: deck.chooseRecorderOutput(modelData.deviceId)
                             Keys.onReturnPressed: deck.chooseRecorderOutput(modelData.deviceId)
                             Keys.onSpacePressed: deck.chooseRecorderOutput(modelData.deviceId)
-                            Text {
+                            MediaDeckPx7OrbCurvedText {
+                                surfaceProjection:rowProjection
                                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 4 }
                                 text: (outputRow.selected ? "› " : "  ") + outputRow.modelData.label
                                 color: outputRow.selected ? Colors.cyan : "#ded1e6"
@@ -14075,10 +14165,13 @@ PanelWindow {
                             }
                             MouseArea {
                                 id: outputClick
-                                anchors.fill: parent
+                                x:rowProjection.frame?.bounds?.x ?? 0
+                                y:rowProjection.frame?.bounds?.y ?? 0
+                                width:rowProjection.frame?.bounds?.width ?? parent.width
+                                height:rowProjection.frame?.bounds?.height ?? parent.height
                                 hoverEnabled: true
                                 enabled:rowProjection.projected
-                                containmentMask: QtObject { function contains(point) { return outputRow.orbContains(point); } }
+                                containmentMask: QtObject { function contains(point: point): bool { return outputRow.orbContains(Qt.point(point.x+outputClick.x,point.y+outputClick.y)); } }
                                 onClicked: deck.chooseRecorderOutput(outputRow.modelData.deviceId)
                             }
                         }
@@ -14092,7 +14185,8 @@ PanelWindow {
                     spacing: height>=37 ? 2 : 1
                     readonly property real textHeight: Math.min(13,Math.max(7,Math.floor(height*.25)))
                     readonly property real faderHeight: Math.max(0,Math.min(19,height-2*textHeight-2*spacing))
-                    Text {
+                    MediaDeckPx7OrbCurvedText {
+                        surfaceProjection:gainInkProjection
                         id: outputGainInk
                         objectName: "mediaDeckPx7OutputVolumeLabel"
                         transform: MediaDeckPx7OrbSurfaceTransform { id:gainInkProjection; targetItem:outputGainInk; surface:outputFace.orbSurface }
@@ -14128,7 +14222,8 @@ PanelWindow {
                         Accessible.name: "PX-7 playback volume"
                         Accessible.description: "Adjusts the selected PX-7 playback owner's gain, not system volume or mute."
                     }
-                    Text {
+                    MediaDeckPx7OrbCurvedText {
+                        surfaceProjection:outputBackProjection
                         id: outputBack
                         objectName: "mediaDeckPx7OutputPickerBack"
                         transform: MediaDeckPx7OrbSurfaceTransform { id:outputBackProjection; targetItem:outputBack; surface:outputFace.orbSurface }
@@ -14284,7 +14379,8 @@ PanelWindow {
                             Accessible.onPressAction: choose()
                             Keys.onReturnPressed: choose()
                             Keys.onSpacePressed: choose()
-                            Text {
+                            MediaDeckPx7OrbCurvedText {
+                                surfaceProjection:inputProjection
                                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 4 }
                                 text: (inputChoice.current ? "› " : "  ") + inputChoice.modelData
                                 color: inputChoice.current ? Colors.cyan : "#ded1e6"
@@ -14294,15 +14390,19 @@ PanelWindow {
                             }
                             MouseArea {
                                 id: inputClick
-                                anchors.fill: parent
+                                x:inputProjection.frame?.bounds?.x ?? 0
+                                y:inputProjection.frame?.bounds?.y ?? 0
+                                width:inputProjection.frame?.bounds?.width ?? parent.width
+                                height:inputProjection.frame?.bounds?.height ?? parent.height
                                 hoverEnabled: true
                                 enabled: recorderTab.enabled && inputProjection.projected
-                                containmentMask: QtObject { function contains(point) { return inputChoice.orbContains(point); } }
+                                containmentMask: QtObject { function contains(point: point): bool { return inputChoice.orbContains(Qt.point(point.x+inputClick.x,point.y+inputClick.y)); } }
                                 onClicked: inputChoice.choose()
                             }
                         }
                     }
-                    Text {
+                    MediaDeckPx7OrbCurvedText {
+                        surfaceProjection:backProjection
                         id: inputBack
                         objectName: "mediaDeckRecorderInputPickerBack"
                         transform: MediaDeckPx7OrbSurfaceTransform { id: backProjection; targetItem:inputBack; surface:recorderInputFace.orbSurface }
@@ -14445,7 +14545,8 @@ PanelWindow {
             Accessible.role: Accessible.Button
             Accessible.name: ejectTarget?.mode === "cassette"
                 ? "Eject cassette " + ejectTarget.receipt.label
-                : ejectTarget ? "Eject current CD" : "Eject"
+                : ejectTarget?.mode === "mounted-cartridge" ? "Eject " + ejectTarget.receipt.name
+                : ejectTarget ? "Eject current disc" : "Eject"
             Accessible.onPressAction: deck.executePx7PhysicalEject(ejectTarget)
             onPressStateChanged: down => { if (down) pressedTarget = ejectTarget; }
             onLeftClicked: {

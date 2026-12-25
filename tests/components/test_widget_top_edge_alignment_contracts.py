@@ -20,7 +20,8 @@ finance = source("widgets/FinanceW.qml")
 shell = source("shell.qml")
 
 # These are compositor-relative QML coordinates, not a claim of live pixel
-# measurements. All five visible top edges are 9px when anchored to the output.
+# measurements. The nominal top edges remain 9px when anchored to the output;
+# Hi-Fi reserves its actual molded top-opener depth when larger.
 assert "property int panelTopMargin: 0" in hospital
 assert "property int topGlowGutter: 9" in hospital
 assert "anchors.topMargin: root.frameInset" in hospital
@@ -45,10 +46,20 @@ assert "implicitHeight: frameHeight + frameTopInset + glowGutter" in time
 assert "{ width: 432, height: 790 }" in time
 
 assert "property int panelTopMargin: 9" in deck
-# The Wayland surface starts above the visible chassis to draw its shadow.
-# The subtract/add pair keeps the actual deck top at panelTopMargin.
-assert "        top: panelTopMargin - castTop" in deck
-assert "readonly property int castTop: Math.max(0, Math.min(14, panelTopMargin))" in deck
+# The Wayland surface starts above the visible chassis to draw its shadow and
+# fully exposed molded opener. The subtract/add pair keeps the actual deck top
+# at the effective requested position, and never clips the 10px opener.
+assert "readonly property int closeTopTabDepth: 10" in deck
+assert "readonly property int effectivePanelTop: Math.max(panelTopMargin, closeTopTabDepth)" in deck
+assert "        top: effectivePanelTop - castTop" in deck
+assert "readonly property int castTop: Math.max(closeTopTabDepth, Math.min(14, panelTopMargin))" in deck
+for requested_top in (0, 9, 10, 14, 21, 140):
+    effective_top = max(requested_top, 10)
+    cast_top = max(10, min(14, requested_top))
+    margin = effective_top - cast_top
+    assert margin >= 0 and cast_top >= 10
+    assert margin + cast_top == effective_top
+    assert effective_top == max(requested_top, 10)
 deck_frame = re.search(r"(?m)^    WindowPanelFrame \{\n(?P<body>[\s\S]*?)^    \}", deck)
 assert deck_frame is not None
 frame = deck_frame["body"]
@@ -66,15 +77,17 @@ assert ': mode === "medium" ? 850 : 700' in weather_size
 assert "readonly property int chassisTopInset: 9" in weather
 assert "        top: chassisTopInset" in weather
 assert "        right: chassisRightMargin" in weather
-# The external collar adds only a left gutter to the transparent window.
-# The visible frame is still right-aligned, and the input mask starts at it
-# rather than occupying the reserved gutter.
-assert "implicitWidth: menuOpen ? frameWidth + socketLeftGutter : 0" in weather
-assert "viewportWidth - chassisRightMargin - socketLeftGutter" in weather
+# Physical connector collars reserve both exterior gutters. The frame width
+# must subtract the same gutters added to the surface, and its top and mask
+# remain independent of the extra horizontal space.
+assert "readonly property int rcaRightGutter: Math.max(8,50 - chassisRightMargin)" in weather
+assert "implicitWidth: menuOpen ? frameWidth + socketLeftGutter + rcaRightGutter : 0" in weather
+assert "viewportWidth - chassisRightMargin - socketLeftGutter - rcaRightGutter" in weather
 frame = weather.split("id: stationBackground", 1)[1].split("// Full chassis fill", 1)[0]
 assert "width: weatherStation.frameWidth" in frame
 assert "height: weatherStation.frameHeight" in frame
 assert "anchors.right: parent.right" in frame
+assert "anchors.rightMargin: weatherStation.rcaRightGutter" in frame
 assert "anchors.bottom: parent.bottom" in frame
 assert "visible: weatherStation.menuOpen" in frame
 assert "mask: Region {\n        x: stationBackground.x" in weather

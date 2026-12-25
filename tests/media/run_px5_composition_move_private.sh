@@ -20,7 +20,7 @@ trap "kill $p 2>/dev/null || true" EXIT
 for ((i=0;i<100;i++)); do [[ -S "$run/wayland-1" ]] && break; sleep .05; done
 export WAYLAND_DISPLAY=wayland-1
 export PA_PX5_PRIVATE_POINTER=HEADLESS_TEST_ONLY
-PA_MOVE_TICK=${PA_MOVE_TICK:-67} qs --no-color -p "$run/shell.qml" >"$run/qs.log" 2>&1 & q=$!
+PA_MOVE_TICK=${PA_MOVE_TICK:-67} PA_MOVE_CORDS=${PA_MOVE_CORDS:-0} qs --no-color -p "$run/shell.qml" >"$run/qs.log" 2>&1 & q=$!
 trap "kill $q $p 2>/dev/null || true" EXIT
 for ((i=0;i<120;i++)); do if rg -q "PX5_MOVE_STATE" "$run/qs.log"; then break; fi; sleep .25; done
 rg "PX5_MOVE_STATE" "$run/qs.log" || { tail -35 "$run/qs.log"; exit 1; }

@@ -69,7 +69,7 @@ Item {
             }
         }
         function sample(item,t) {
-            waitForRendering(item);
+            waitForRendering(panel);
             const image=grabImage(panel);
             const point=item.mapToItem(panel,Math.round((item.width-1)*t),1);
             const value=image.pixel(Math.round(point.x),Math.round(point.y));
@@ -98,13 +98,34 @@ Item {
             verify(green[1]>green[0]*2 && green[1]>green[2]*2,"actual hue green stop");
             verify(red[0]>red[1]*2 && red[0]>red[2]*2,"actual hue neutral swatch");
             verify(blue[2]>blue[0]*2 && blue[2]>blue[1]*2,"actual hue blue stop");
+            const inactiveS=sample(scales[1],.9), inactiveB=sample(scales[2],.9);
+            // The unused portion should be the genuine unpowered/recessed rail,
+            // not another bright gradient or a rescaled full-color gradient.
+            panel.adjustmentAvailable=false;
+            compare(sample(scales[1],.9),inactiveS);
+            compare(sample(scales[2],.9),inactiveB);
+            panel.adjustmentAvailable=true;
+            panel.grade=Qt.vector3d(0,100,100);
             const muted=sample(scales[1],.1), vivid=sample(scales[1],.9);
             verify(muted[0]-muted[1]<40 && vivid[0]-vivid[1]>160,"desaturated to vivid");
-            panel.grade=Qt.vector3d(40,0,0); wait(20);
+            panel.grade=Qt.vector3d(40,100,100); wait(20);
             const changed=sample(scales[1],.9);
             verify(changed[2]>vivid[2]+120,"saturation really follows selected hue shift");
             const dark=sample(scales[2],.1), light=sample(scales[2],.9);
             verify(dark[0]<70 && light[0]>200 && dark[0]===dark[1] && light[0]===light[2],"dark to bright");
+            for (const level of [-100,-50,0,50,100]) {
+                panel.grade=Qt.vector3d(40,level,level);
+                for (const fader of [sat,bri]) {
+                    const track=named(fader,"selectorHorizontalTrack");
+                    const clip=named(fader,"selectorHorizontalSemanticClip");
+                    verify(clip.clip);
+                    verify(Math.abs(clip.width-(track.lead+track.travel*(level+100)/200))<.1);
+                    compare(named(fader,"selectorHorizontalSemanticTrack").width,track.travel);
+                }
+                const hueClip=named(hue,"selectorHorizontalSemanticClip");
+                verify(!hueClip.clip);
+                compare(hueClip.width,named(hue,"selectorHorizontalTrack").width);
+            }
             panel.solo=true;
             compare(hue.accentColor,Components.Colors.cyan);
             verify(scales.every(s=>s.visible),"solo keeps semantic paint");

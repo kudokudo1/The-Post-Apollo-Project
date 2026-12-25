@@ -18,6 +18,11 @@ ShellRoot {
             need(find(fader,"selectorHorizontalNeutralMark")?.visible===expected,
                 "semantic neutral marker "+i);
             need(find(fader,"selectorMetalHorizontalCut")?.visible,"molded rail lost "+i);
+            const track=find(fader,"selectorHorizontalTrack");
+            const clip=find(fader,"selectorHorizontalSemanticClip");
+            need(!!clip && clip.clip===(i!==0),"wrong hue/fill policy "+i);
+            need(Math.abs(clip.width-(i===0 ? track.width : track.lead+track.logicalX))<.1,
+                "semantic paint not tied to actual grip "+i);
         }
     }
     Timer { id: sequence; running:true; repeat:true; interval:200
@@ -33,6 +38,7 @@ ShellRoot {
                 test.need(test.find(root,"mediaDeckContextTrayGrip")?.text==="PX//3","wrong visible PX3 bezel");
                 deck.setTrayPictureGrade(0,35); deck.setTrayPictureGrade(1,-40); deck.setTrayPictureGrade(2,25);
                 test.need(picture.layer.enabled && deck.contextTrayActiveGrade.x===35,"grade HI-FI idle display");
+                test.semanticRails(faders,true);
                 deck.setContextTraySource(3); test.phase++;
             } else if (test.phase===1) {
                 if (!soul?.visible) return;

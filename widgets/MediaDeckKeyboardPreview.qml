@@ -52,6 +52,7 @@ Item {
         return cap?.action==="note" ? UtilityCaps.noteLabel(cap.noteIndex,cap.accidental,previewOctave)
             : cap?.label ?? "";
     }
+    function capEngraving(cap) { return cap?.engraving ?? capLabel(cap); }
     function capCompactInk(cap) { return cap?.origin==="px2" && cap.family!=="note" && cap.family!=="dial"; }
     function capLegendInk(cap) {
         return cap?.label==="REC" ? "#ff8e9c" : cap?.family==="mode" ? bed.cyan : Colors.white;
@@ -150,9 +151,18 @@ Item {
                     [0,5,3,5],[1,3,1,6],[2,3,2,6],[3,3,3,6]
                 ];
                 for(let c=1;c<17;c++) rules.push([c,2,c,3]);
-                for(let c=4;c<17;c++) rules.push([c,4,c,6]);
-                for(const c of [4.5,5.5,7,8.5,10,11.5,12.5,14,15.5])
-                    rules.push([c,3,c,4]);
+                if (bed.sequencerLayout) {
+                    // Neutral middle strip has no sockets yet; retain the
+                    // full bottom natural row and separate grouped sharps.
+                    rules.push([3,5,17,5]);
+                    for(let c=4;c<17;c++) rules.push([c,5,c,6]);
+                    for(const c of [4.5,5.5,7,8.5,10,11.5,12.5,14,15.5])
+                        rules.push([c,4,c,5]);
+                } else {
+                    for(let c=4;c<17;c++) rules.push([c,4,c,6]);
+                    for(const c of [4.5,5.5,7,8.5,10,11.5,12.5,14,15.5])
+                        rules.push([c,3,c,4]);
+                }
                 function strokeGrooves(offset, ink, thickness) {
                     ctx.beginPath();
                     for (const r of rules) {
@@ -373,8 +383,10 @@ Item {
                 model: bed.whiteCount
                 delegate: KeyCap {
                     required property int index
-                    x: index * parent.pitch + 2; y: face.cellHeight+2
-                    width: parent.pitch - 4; height: 2*face.cellHeight-4
+                    x: index * parent.pitch + 2
+                    y: (bed.sequencerLayout ? 2 : 1)*face.cellHeight+2
+                    width: parent.pitch - 4
+                    height: (bed.sequencerLayout ? 1 : 2)*face.cellHeight-4
                     slotIndex: 32+index
                     label: parent.noteLabel(index,false)
                     accidental: false
@@ -387,8 +399,10 @@ Item {
                     required property int index
                     required property int modelData
                     slotIndex: 46+index
-                    x: (modelData + 1) * parent.pitch - width / 2; y: (face.cellHeight-height)/2
-                    width: 30; height: 29
+                    x: (modelData + 1) * parent.pitch - width / 2
+                    y: (bed.sequencerLayout ? face.cellHeight : 0)+(face.cellHeight-height)/2
+                    width: bed.sequencerLayout ? 34 : 30
+                    height: bed.sequencerLayout ? 34 : 29
                     label: parent.noteLabel(modelData,true)
                     accidental: true
                 }
@@ -410,14 +424,15 @@ Item {
             x: Math.max(0,Math.min(face.width-width,carryingHover.point.position.x+9))
             y: Math.max(0,Math.min(face.height-height,carryingHover.point.position.y+9))
             color: bed.carriedCap?.family==="dial" ? Qt.tint("#9c8da5",Qt.alpha(bed.dialInks[bed.carriedCap.inkIndex],.57))
-                : bed.carriedCap?.fit==="key-small" ? Qt.tint(bed.shell.recess,Qt.alpha(Colors.magenta,.38)) : bed.shell.base
+                : bed.carriedCap?.fit==="key-small" && bed.carriedCap?.origin==="px1"
+                    ? Qt.tint(bed.shell.recess,Qt.alpha(Colors.magenta,.38)) : bed.shell.base
             border.color: Colors.orange
             KeyMoldGrain { anchors.fill: parent; anchors.margins: 2; circularClip: bed.carriedCap?.fit!=="key2" }
             GohuText {
                 anchors.fill: parent
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                text: bed.capLabel(bed.carriedCap)
+                text: bed.capEngraving(bed.carriedCap)
                 font.pixelSize: Math.min(9,Math.max(6,parent.width/4))
                 color: Colors.white
                 elide: Text.ElideRight
@@ -681,7 +696,7 @@ Item {
                 anchors.fill: parent
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                text: bed.capLabel(aux.cap)
+                text: bed.capEngraving(aux.cap)
                 font.pixelSize: text.length>4 ? 7 : text.length>3 ? 8 : 10
                 color: bed.capLegendInk(aux.cap)
             }
@@ -727,7 +742,11 @@ Item {
         activationContext: installedCap
         onContextTriggered: bed.operateCap(slotIndex)
         readonly property bool held: pressed
-        readonly property bool compactPad: bed.sequencerLayout && !accidental
+        readonly property bool compactPad: bed.sequencerLayout
+        readonly property bool legacyAccidental: accidental && !compactPad
+        // The original PX-1 small part retains its pigment if swapped; the
+        // PX-2 factory small part shares the dark circular pad material.
+        readonly property bool pinkSmallPart: installedCap?.fit==="key-small" && installedCap?.origin==="px1"
         readonly property real padDiameter: Math.min(34, width - 10, height - 10)
         readonly property real keyTravel: 4
         objectName: "mediaDeckKeyboardKey " + label
@@ -745,28 +764,28 @@ Item {
                 MoldedShoulder {
                     // Naturals rise from their tile. On accidentals the
                     // same plastic rises around the smaller dark insert.
-                    width: key.accidental ? 32 : key.compactPad ? key.padDiameter + 6 : parent.width - 4
-                    height: key.accidental || key.compactPad ? width : parent.height - 4
+                    width: key.legacyAccidental ? 32 : key.compactPad ? key.padDiameter + 6 : parent.width - 4
+                    height: key.legacyAccidental || key.compactPad ? width : parent.height - 4
                     anchors.centerIn: parent
-                    radius: key.accidental || key.compactPad ? 5 : 10
+                    radius: key.legacyAccidental || key.compactPad ? 5 : 10
                     visible: !!key.installedCap
                     softRise: true
                 }
                 Rectangle {
                     objectName: "mediaDeckKeyboardNoteCollar"
-                    width: key.accidental ? 25 : key.compactPad ? key.padDiameter + 3 : parent.width - 6
-                    height: key.accidental || key.compactPad ? width : parent.height - 6
-                    radius: key.accidental || key.compactPad ? width / 2 : 11
+                    width: key.legacyAccidental ? 25 : key.compactPad ? key.padDiameter + 3 : parent.width - 6
+                    height: key.legacyAccidental || key.compactPad ? width : parent.height - 6
+                    radius: key.legacyAccidental || key.compactPad ? width / 2 : 11
                     anchors.centerIn: parent
-                    visible: !!key.installedCap && (key.accidental || key.compactPad)
+                    visible: !!key.installedCap && (key.legacyAccidental || key.compactPad)
                     color: Qt.darker(bed.shell.recess,1.15)
                     border.color: Qt.alpha(bed.shell.edge,.68)
                     border.width: 1
                 }
                 Rectangle {
                     objectName: "mediaDeckEmptyNoteTileSocket_"+key.slotIndex
-                    width: key.accidental ? 32 : key.compactPad ? key.padDiameter+6 : parent.width-4
-                    height: key.accidental || key.compactPad ? width : parent.height-4
+                    width: key.legacyAccidental ? 32 : key.compactPad ? key.padDiameter+6 : parent.width-4
+                    height: key.legacyAccidental || key.compactPad ? width : parent.height-4
                     anchors.centerIn: parent; radius: 5
                     color: bed.shell.recess; border.color: bed.shell.edge
                     visible: !key.installedCap
@@ -782,15 +801,15 @@ Item {
                     objectName: "mediaDeckKeyboardNoteCap"
                     visible: !!key.installedCap
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: (key.accidental ? 3 : key.compactPad ? (parent.height-height)/2-1 : 5)
+                    y: (key.legacyAccidental ? 3 : key.compactPad ? (parent.height-height)/2-1 : 5)
                         + (key.held ? (key.compactPad ? 1.5 : key.keyTravel) : 0)
-                    width: key.accidental ? 20 : key.compactPad ? key.padDiameter : parent.width - 12
-                    height: key.accidental || key.compactPad ? width : parent.height - 15
-                    radius: key.accidental || key.compactPad ? width / 2 : 13
+                    width: key.legacyAccidental ? 20 : key.compactPad ? key.padDiameter : parent.width - 12
+                    height: key.legacyAccidental || key.compactPad ? width : parent.height - 15
+                    radius: key.legacyAccidental || key.compactPad ? width / 2 : 13
                     border.width: 1
                     border.color: key.held ? Colors.magenta : key.hovered ? Colors.orange
-                        : key.accidental ? Qt.alpha(bed.shell.highlight,.39) : Qt.alpha(bed.shell.edge,.40)
-                    readonly property color pigment: key.accidental
+                        : key.legacyAccidental ? Qt.alpha(bed.shell.highlight,.39) : Qt.alpha(bed.shell.edge,.40)
+                    readonly property color pigment: key.pinkSmallPart
                         ? Qt.tint(bed.shell.recess,Qt.alpha(Colors.magenta,.38))
                         : bed.capCompactInk(key.installedCap) ? (key.installedCap.family==="mode" ? "#625e6a" : "#504d57") : bed.shell.base
                     gradient: Gradient {
@@ -800,21 +819,21 @@ Item {
                         GradientStop { position: 1; color: Qt.darker(cap.pigment,1.17) }
                     }
                     KeyMoldGrain {
-                        anchors.fill: parent; anchors.margins: key.accidental ? 1 : 3
-                        circularClip: key.accidental || key.compactPad
+                        anchors.fill: parent; anchors.margins: key.legacyAccidental ? 1 : 3
+                        circularClip: key.legacyAccidental || key.compactPad
                     }
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: key.accidental ? 1.75 : 2.25; width: parent.width * .54; height: 1.2
+                        y: key.legacyAccidental ? 1.75 : 2.25; width: parent.width * .54; height: 1.2
                         radius: height/2
-                        color: Qt.alpha(bed.shell.highlight,key.accidental ? .42 : .54)
+                        color: Qt.alpha(bed.shell.highlight,key.legacyAccidental ? .42 : .54)
                         visible: !key.held
                     }
                     GohuText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: key.compactPad ? (parent.height-height)/2 : parent.height-height-7
-                        visible: key.installedCap?.action!=="note" || key.installedCap?.stamped === true || key.compactPad
-                        text: key.installedLabel
+                        visible: key.installedCap?.action!=="note" || !!key.installedCap?.engraving || key.installedCap?.stamped === true || key.compactPad
+                        text: bed.capEngraving(key.installedCap)
                         color: key.held ? Colors.black : bed.capLegendInk(key.installedCap)
                         font.pixelSize: key.compactPad ? 9 : 11
                     }

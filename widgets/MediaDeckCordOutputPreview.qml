@@ -17,6 +17,9 @@ PanelWindow {
     required property bool cordsVisible
     required property int heldEnd
     property bool sameOutputHeadOverlay: false
+    property color rubberEdge: "#16051F"
+    property color rubberLight: "#432354"
+    property var rubberRoundJacket: null
     readonly property var frame: sameOutputHeadOverlay && sourceOutput && sourceOutput === targetOutput
         ? {x:0,y:0,width:sourceOutput.width,height:sourceOutput.height}
         : OutputProjection.frame(sourceOutput,targetOutput)
@@ -40,6 +43,9 @@ PanelWindow {
 
     MediaDeckRubberLead {
         z: -1
+        cordRubberEdge:preview.rubberEdge
+        cordRubberLight:preview.rubberLight
+        cordRoundJacket:preview.rubberRoundJacket
         cordsVisible: preview.cordsVisible
         x: preview.crop && preview.frame ? preview.crop.x-preview.frame.x : 0
         y: preview.crop && preview.frame ? preview.crop.y-preview.frame.y : 0

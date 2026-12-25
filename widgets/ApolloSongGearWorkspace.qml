@@ -10,6 +10,7 @@ Scope {
     property var hostUsbStorageOutput: null
     readonly property var hostStorageObserver: hostStorage
     readonly property var spawnedUsbWindows: spawnedStorage.instances
+    readonly property var spawnedSerialCords: spawnedSerial.instances
     readonly property var portableUsbRows: hostStorage.rearRows.concat(spawnedUsbWindows.map(window=>window.rearPort).filter(row=>!!row))
     ApolloSongUsbStorageDesktop {
         id: hostStorage
@@ -353,6 +354,32 @@ Scope {
             unit:bodyState
             workingMode:workspace.workOn(modelData.screen)
             registry:workspace.onDeckOutput(modelData.screen) ? workspace.deck?.digitalCordRegistry ?? null : null
+        }
+    }
+    Variants {
+        id:spawnedSerial
+        model: workspace.units.filter(unit => unit.type === "usb-c-rs232")
+        MediaDeckUsbSerialLead {
+            required property var modelData
+            cordId:modelData.id
+            desktopWorkLayer:!!modelData.desktopResumed
+            desktopParked:!!modelData.desktopRow
+            desktopPark:pose=>workspace.parkGear(modelData,pose)
+            desktopDrop:(pose,p,allowed)=>workspace.dropDesktop(modelData,pose,p,allowed)
+            workspaceManaged:true
+            workspaceWorking:workspace.workOn(modelData.screen)
+            cordsVisible:workspaceLooseEligible || !!modelData.desktopRow
+                || !!modelData.desktopResumed && workspace.workOn(sourceScreen)
+                || workspace.deck?.cordsVisible !== false
+            layoutRosterFrozen:workspace.layoutRosterBusy
+            sourceScreen:modelData.screen
+            hardwareScale:workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
+            initialA:modelData.layoutEnds?.[0] ? Qt.point(modelData.layoutEnds[0].x,modelData.layoutEnds[0].y)
+                : Qt.point(modelData.position.x+17,modelData.position.y+50)
+            initialB:modelData.layoutEnds?.[1] ? Qt.point(modelData.layoutEnds[1].x,modelData.layoutEnds[1].y)
+                : Qt.point(modelData.position.x+78,modelData.position.y+50)
+            firstLooseAngle:modelData.layoutEnds?.[0]?.angle ?? 180
+            secondLooseAngle:modelData.layoutEnds?.[1]?.angle ?? 180
         }
     }
     Variants {

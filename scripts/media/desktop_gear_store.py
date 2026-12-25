@@ -9,7 +9,7 @@ import re
 import sys
 import tempfile
 
-KINDS = {"analog", "analog-mode", "usb-c", "hdmi", "ethernet", "rca:right", "rca:video", "rca:left",
+KINDS = {"analog", "analog-mode", "usb-c", "usb-c-rs232", "hdmi", "ethernet", "rca:right", "rca:video", "rca:left",
          "microphone", "speaker", "antenna"}
 ONE = {"microphone", "speaker", "antenna"}
 LIMIT = 32

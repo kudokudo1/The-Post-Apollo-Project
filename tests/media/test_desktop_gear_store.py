@@ -35,7 +35,7 @@ class DesktopGear(unittest.TestCase):
 
     def test_restart_reposition_and_resume_exact_objects(self):
         originals=[self.item(kind,i+1) for i,kind in enumerate(
-            ["analog","hdmi","usb-c","ethernet","rca:video","speaker","microphone","antenna"])]
+            ["analog","hdmi","usb-c","usb-c-rs232","ethernet","rca:video","speaker","microphone","antenna"])]
         self.assertEqual(self.invoke("load"),[])
         for row in originals:
             self.assertIn(row,self.invoke("park",row=row,expected=None))
@@ -50,7 +50,7 @@ class DesktopGear(unittest.TestCase):
 
     def test_desktop_record_cannot_contain_socket_or_permissions(self):
         for field in ("socket","route","internet","stream","data"):
-            for kind in ("hdmi","microphone","antenna"):
+            for kind in ("hdmi","usb-c-rs232","microphone","antenna"):
                 row=self.item(kind); row["ends"][0][field]="tray:hdmi"
                 self.invoke("park",row=row,expected=None,refused=True)
         row=self.item("antenna")

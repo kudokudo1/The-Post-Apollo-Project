@@ -48,13 +48,14 @@ ShellRoot {
             const pad=witness.find(face,"mediaDeckOpticalNumpad"), enter=witness.find(face,"mediaDeckOpticalNumpadEnter");
             const t=witness.find(face,"mediaDeckOpticalNumpadKeyT"), cue=witness.find(face,"mediaDeckOpticalCueBank");
             const sw=witness.find(face,"mediaDeckOpticalUnassignedSwitch");
+            const meter=witness.find(face,"mediaDeckOpticalStereoMeter");
             const readout=witness.find(face,"mediaDeckOpticalReadout"),
                 main=witness.find(face,"mediaDeckOpticalMainDisplay"), secondary=witness.find(face,"mediaDeckOpticalSecondaryDisplay"),
                 level=witness.find(face,"mediaDeckOpticalLineLevelDisplay");
             const legends=["MainDisplay","Varispeed","LineLevel"].map(k=>witness.find(face,"mediaDeckOptical"+k+"Legend"));
             const seven=witness.find(face,"mediaDeckOpticalNumpadKey7"), nine=witness.find(face,"mediaDeckOpticalNumpadKey9");
             const keys=["rewind5","forward5","stop","toggle"].map(key=>witness.find(face,"mediaDeckOpticalFaceKey_"+key));
-            if(!pad||!enter||!t||!cue||!sw||!readout||!main||!secondary||!level||legends.some(k=>!k)||!seven||!nine||keys.some(key=>!key)) return;
+            if(!pad||!enter||!t||!cue||!sw||!meter||!readout||!main||!secondary||!level||legends.some(k=>!k)||!seven||!nine||keys.some(key=>!key)) return;
             const transport=keys.map(key=>witness.rect(key,face));
             if(!transport.every(a=>witness.within(a,face))) return witness.fail("transport left face");
             const bottomGap=face.height-transport[0].y-transport[0].height;
@@ -91,8 +92,21 @@ ShellRoot {
                     ||extra.some(item=>transport.some(a=>witness.overlaps(a,witness.rect(item,face))))
                     ||(pad.visible&&extra.some(item=>witness.overlaps(witness.rect(item,face),witness.rect(enter,face))))
                     ||[0,1,2].some(i=>witness.find(extra[i],"mediaDeckOpticalCueNumber")?.text!==String(i+1))
-                    ||!witness.find(extra[3],"mediaDeckKeyboardDialProudCap")) return witness.fail("cue control fit or authority");
+                    ||!witness.find(extra[3],"mediaDeckKeyboardDialProudCap")
+                    ||!witness.find(extra[3],"mediaDeckOpticalDialInsetMetal")
+                    ||!witness.find(extra[4],"mediaDeckOpticalDialInsetMetal")) return witness.fail("cue control fit or authority");
             }
+            if(!cue.layout.aligned || !sw.visible || sw.width<=sw.height || !meter.visible || meter.measured)
+                return witness.fail("reference switch/meter/aligned row not available");
+            const cueRects=["mediaDeckOpticalCueKey1","mediaDeckOpticalCueKey2","mediaDeckOpticalCueKey3","mediaDeckOpticalCueDial0","mediaDeckOpticalCueDial1"].map(n=>witness.rect(witness.find(cue,n),face));
+            const swRect=witness.rect(sw,face), eRect=witness.rect(enter,face), mRect=witness.rect(meter,face);
+            const cx=spin.x+spin.spindleCenter.x, cy=spin.y+spin.spindleCenter.y;
+            if (transport.some((r,i)=>Math.abs(r.x-cueRects[i+1].x)>.1 || Math.abs(r.width-cueRects[i+1].width)>.1)
+              || Math.abs(swRect.x+swRect.width/2-cueRects[0].x-cueRects[0].width/2)>.2
+              || Math.abs(eRect.y+eRect.height/2-cueRects[0].y-cueRects[0].height/2)>.75
+              || !witness.within(mRect,face)||witness.overlaps(mRect,readRect)
+              ||Math.hypot(mRect.x-cx,mRect.y-cy)<spin.fullDiameter*1.27/2)
+                return witness.fail("actual reference alignment/clearance "+JSON.stringify([cueRects,transport,swRect,eRect,mRect,cx,cy]));
             if(sw.visible&&(sw.enabled||!witness.within(witness.rect(sw,face),face)||witness.rect(sw,face).x+witness.rect(sw,face).width>transport[0].x))
                 return witness.fail("unassigned switch fit");
             console.info("OPTICAL_FACE_SPACING_GEOMETRY",JSON.stringify([deck.panelWidth,face.width,face.height,spin.fullDiameter,pad.visible,pad.enterDrop,pad.physicalDigitSize,bottomGap,cue.visible,cue.layout.size,sw.visible,keySpan,readRect,mainRect,secRect,spin.seatedDiscRect]));

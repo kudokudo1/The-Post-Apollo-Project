@@ -6,6 +6,9 @@ Item {
     id: dial
     required property color modeInk
     property bool capInstalled: true
+    // Only the optical hardware uses its inset brushed collar and rounded
+    // colored inner knob. Existing PX1/2 removable lids remain unchanged.
+    property bool opticalTreatment: false
     // Same stepped stack as the PX-6 selector at rest. The PX-1's
     // colored lid is continuous: no engraved rotary index or split.
     readonly property real rimDiameter: 58
@@ -19,11 +22,21 @@ Item {
         objectName: "mediaDeckKeyboardDialFixedCollar"
         anchors.centerIn: parent
         width: dial.rimDiameter-4; height: width; radius: width/2
-        border.color: "#938a9e"
+        border.color: dial.opticalTreatment ? "#342939" : "#938a9e"
         gradient: Gradient {
-            GradientStop { position: 0; color: "#635b70" }
-            GradientStop { position: .52; color: "#5e566a" }
-            GradientStop { position: 1; color: "#554d62" }
+            GradientStop { position: 0; color: dial.opticalTreatment ? "#382f3e" : "#635b70" }
+            GradientStop { position: .52; color: dial.opticalTreatment ? "#211925" : "#5e566a" }
+            GradientStop { position: 1; color: dial.opticalTreatment ? "#4c4052" : "#554d62" }
+        }
+    }
+    Loader {
+        anchors.centerIn: parent
+        width: dial.rimDiameter-7; height: width
+        active: dial.opticalTreatment
+        sourceComponent: MediaDeckAnodizedFace {
+            objectName: "mediaDeckOpticalDialInsetMetal"
+            circularFace: true
+            alloy: "#362b3d"
         }
     }
     Rectangle {
@@ -58,7 +71,7 @@ Item {
         width: dial.centerDiameter; height: width
         Rectangle {
             objectName: "mediaDeckKeyboardDialCapWall"
-            x: (parent.width-width)/2; y: 1.25
+            x: (parent.width-width)/2; y: dial.opticalTreatment ? 2.0 : 1.25
             width: parent.width-1.6; height: width; radius: width/2
             border.width: .65; border.color: "#392b3d"
             gradient: Gradient {
@@ -69,10 +82,18 @@ Item {
         }
         Rectangle {
             objectName: "mediaDeckKeyboardDialProudCap"
-            x: (parent.width-width)/2; y: (parent.height-height)/2-1.8
+            x: (parent.width-width)/2; y: (parent.height-height)/2-(dial.opticalTreatment ? 1.1 : 1.8)
             width: parent.width-1.6; height: width; radius: width/2
             color: Qt.tint("#9c8da5",Qt.alpha(dial.modeInk,.57))
             border.width: .55; border.color: Qt.tint("#9d879f",Qt.alpha(dial.modeInk,.26))
+            gradient: dial.opticalTreatment ? roundedCap : null
+            Gradient {
+                id: roundedCap
+                GradientStop { position: 0; color: Qt.lighter(Qt.tint("#726a7c",Qt.alpha(dial.modeInk,.63)),1.35) }
+                GradientStop { position: .22; color: Qt.tint("#81778b",Qt.alpha(dial.modeInk,.65)) }
+                GradientStop { position: .66; color: Qt.tint("#6c6174",Qt.alpha(dial.modeInk,.65)) }
+                GradientStop { position: 1; color: Qt.darker(Qt.tint("#6c6174",Qt.alpha(dial.modeInk,.65)),1.42) }
+            }
             PlasticGrain {
                 objectName: "mediaDeckKeyboardMoldedGrain"
                 anchors.fill: parent; anchors.margins: .5; circularClip: true

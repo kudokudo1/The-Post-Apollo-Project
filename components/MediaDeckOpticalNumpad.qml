@@ -13,6 +13,8 @@ Item {
     property bool mounted: false
     property real enterDrop: 0
     property real gridBaseHeight: height
+    readonly property real enterBaseY: grid.y+grid.height+(mounted ? 2 : 4)
+    readonly property real enterHeight: mounted ? grid.capHeight*grid.enterRatio : 20
     readonly property real physicalDigitSize: Math.min(grid.capWidth,grid.capHeight)
     property bool cueAvailable: false
     signal cueRequested(int index)
@@ -133,9 +135,9 @@ Item {
     }
     Item {
         id: enterRow
-        x: grid.x; y: grid.y+grid.height+(pad.mounted ? 2 + pad.enterDrop : 4)
+        x: grid.x; y: pad.enterBaseY+(pad.mounted ? pad.enterDrop : 0)
         width: pad.width-2*x
-        height: pad.mounted ? grid.capHeight * grid.enterRatio : 20
+        height: pad.enterHeight
         Cap {
             id: enterCap
             objectName: "mediaDeckOpticalNumpadEnter"

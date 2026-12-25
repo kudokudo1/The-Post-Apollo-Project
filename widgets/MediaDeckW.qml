@@ -15549,7 +15549,10 @@ PanelWindow {
                     x: lane.x ?? 0; y: lane.y ?? 0
                     width: lane.width ?? 0; height: lane.height ?? 0
                     gridBaseHeight: lane.gridHeight ?? height
-                    enterDrop: lane.enterDrop ?? 0
+                    enterDrop: opticalCueBank.visible && opticalCueBank.layout.aligned
+                        ? Math.max(0,Math.min(lane.enterDrop ?? 0,
+                            opticalCueBank.y+(opticalCueBank.height-enterHeight)/2-y-enterBaseY))
+                        : lane.enterDrop ?? 0
                     onVisibleChanged: if (!visible) { digits=""; feedback=""; }
                 }
                 MediaDeckOpticalSpindle {
@@ -15736,6 +15739,15 @@ PanelWindow {
                     trackText: opticalHousing.opticalFaceTrack
                     timeText: opticalHousing.opticalFaceTime
                 }
+                MediaDeckOpticalStereoMeter {
+                    id: opticalStereoMeter
+                    readonly property var layout: Px9Numeric.stereoLane(opticalHousing.width,opticalFaceReadout.y,
+                        opticalSpindle.x+opticalSpindle.spindleCenter.x,opticalSpindle.y+opticalSpindle.spindleCenter.y,
+                        opticalSpindle.fullDiameter*(opticalSpindle.fitsVoicePostcard(opticalSpindle.fullDiameter*1.27) ? 1.27 : 1))
+                    x: layout.x; y: layout.y; width: layout.width; height: Math.max(0,layout.height)
+                    visible: opticalHousing.opticalControlsReady && opticalFaceReadout.visible && layout.fits
+                    housingPalette: deck.housingMaterial
+                }
                 Item {
                     id: opticalFaceKeys
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8; bottomMargin: 4 }
@@ -15817,8 +15829,8 @@ PanelWindow {
                     Item {
                         id: opticalUnassignedSwitch
                         objectName: "mediaDeckOpticalUnassignedSwitch"
-                        width: 16; height: Math.min(18,opticalFaceKeys.keySize)
-                        x: opticalTransportBank.x-width-5; y: opticalTransportBank.y+(opticalTransportBank.height-height)/2
+                        width: Math.min(24,opticalFaceKeys.keySize*.8); height: Math.max(6,opticalFaceKeys.keySize*.42)
+                        x: opticalTransportBank.x-opticalFaceKeys.keyGap-(opticalFaceKeys.keySize+width)/2; y: opticalTransportBank.y+(opticalTransportBank.height-height)/2
                         visible: opticalHousing.opticalControlsReady && x>=0
                             && (!opticalFaceNumpad.visible || opticalFaceKeys.x+x >= opticalFaceNumpad.x+opticalFaceNumpad.width+2)
                         enabled: false
@@ -15828,8 +15840,8 @@ PanelWindow {
                             anchors.fill: parent; radius: 2; color: "#211923"; border.color: "#514458"
                             Rectangle {
                                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 3 }
-                                height: parent.height*.46; radius: 1
-                                color: Qt.darker(Colors.orange,1.5); border.color: Qt.darker(Colors.orange,2)
+                                height: Math.max(1,parent.height-6); radius: 1
+                                color: Qt.darker(Colors.orange,1.35); border.color: Qt.darker(Colors.orange,2)
                             }
                         }
                     }
@@ -15856,7 +15868,7 @@ PanelWindow {
                         opticalFaceNumpad.visible ? opticalFaceNumpad.x+opticalFaceNumpad.width : 4,
                         opticalFaceKeys.y-opticalFaceKeys.transportLift,opticalFaceKeys.mediaBottom,
                         opticalFaceKeys.receiptHeight,opticalFaceNumpad.visible ? opticalFaceNumpad.physicalDigitSize : 0,
-                        opticalFaceReadout.visible ? opticalFaceReadout.height+4 : 0)
+                        opticalFaceReadout.visible ? opticalFaceReadout.height+4 : 0,opticalFaceKeys.keySize)
                     x: layout.x; y: layout.y; spacing: layout.gap
                     visible: opticalHousing.opticalControlsReady && layout.fits
                     enabled: false
@@ -15900,6 +15912,7 @@ PanelWindow {
                                 anchors.centerIn: parent
                                 width: 58; height: 58
                                 scale: parent.width/58
+                                opticalTreatment: true
                                 modeInk: parent.modelData
                             }
                         }

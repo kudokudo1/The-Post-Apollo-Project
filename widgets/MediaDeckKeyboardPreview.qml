@@ -506,6 +506,7 @@ Item {
     component Dial: MediaDeckKeyboardDial {
         id: rotary
         required property int slotIndex
+        chassisPalette: bed.shell
         readonly property var installedCap: bed.capAt(slotIndex)
         capInstalled: !!installedCap
         modeInk: installedCap ? bed.dialInks[installedCap.inkIndex] : Colors.white

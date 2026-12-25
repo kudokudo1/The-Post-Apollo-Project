@@ -53,3 +53,29 @@ with tempfile.TemporaryDirectory() as d:
     shutil.rmtree(b); shutil.rmtree(new); assert snap()==[]
     assert not mod.inventory(root/'missing',mount)['ok']
 print('USB_STORAGE_INVENTORY_PASS synthetic USB attach, multi-LUN, mount/unknown, unplug and new identity')
+
+# No second census or per-media poll for a replay. An unchanged snapshot
+# arrives every three existing intervals, a mount change arrives immediately.
+packet = {'version':1,'ok':True,'devices':[{'id':'a'*64,'mountState':'mounted'}]}
+owner = [42]
+reads = []; slept = []
+def census():
+    reads.append(1)
+    return packet
+watch = mod.watch_packets(census, lambda: owner[0], slept.append)
+first = next(watch); assert len(reads)==1 and len(slept)==0
+assert next(watch)==first and len(reads)==4 and slept==[3.0]*3
+packet = {**packet,'devices':[{'id':'a'*64,'mountState':'unmounted'}]}
+assert next(watch)!=first and len(reads)==5
+owner[0]=1
+try: next(watch)
+except StopIteration: pass
+else: raise AssertionError('orphan watcher continued')
+assert len(reads)==5
+# An owner loss during the one metadata census must not send a stale packet.
+def orphan_during_census():
+    owner[0]=1
+    return packet
+owner[0]=42
+assert list(mod.watch_packets(orphan_during_census,lambda:owner[0],lambda _:None))==[]
+print('USB_STORAGE_WATCH_REPLAY_PASS unchanged replay, immediate changes, owner exit and no extra scans')

@@ -37,18 +37,25 @@ Scope {
             && !ids.has(row.id) && !!ids.add(row.id))) { markUnknown(); return false; }
         const before=units;
         const next=before.filter(unit=>ids.has(unit.deviceId));
+        const created=[];
         for (const row of packet.devices) {
             let unit=next.find(p=>p.deviceId===row.id);
             if (!unit) {
                 unit=device.createObject(observer,{deviceId:row.id,position:origin(next.length,next)});
-                if (!unit) { markUnknown(); return false; }
+                if (!unit) {
+                    for (const staged of created) staged.destroy();
+                    markUnknown(); return false;
+                }
+                created.push(unit);
                 next.push(unit);
             }
             unit.mountState=row.mountState;
             unit.presentKnown=true;
         }
         for (const window of visualWindows) if (!ids.has(window.unit.deviceId)) window.retireRear();
-        units=next;
+        // A full replay refreshes mount/presence in place. Do not replace
+        // the model or its native windows for an unchanged exact roster.
+        if (next.length!==before.length || next.some((unit,i)=>unit!==before[i])) units=next;
         inventoryKnown=true;
         for (const unit of before) if (!ids.has(unit.deviceId)) unit.destroy();
         return true;

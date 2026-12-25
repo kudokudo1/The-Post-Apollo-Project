@@ -80,6 +80,21 @@ ShellRoot {
                         || Math.abs(r.y-(pad.y+4+row*(size+2)))>.2
                         || Math.abs(r.width-size)>.2 ||Math.abs(r.height-size)>.2;
                 })) return witness.fail("numeric column displacement/size/row changed");
+            const light=witness.find(face,"mediaDeckOpticalDiscLight"),
+                upper=witness.find(face,"mediaDeckOpticalUpperFingerPocket"),
+                lower=witness.find(face,"mediaDeckOpticalLowerFingerPocket");
+            if (!light?.item || !upper || !lower) return;
+            if (!light.active || Math.abs(light.rotation+spin.displayedAngle)>.001
+                || Math.abs(light.width-spin.seatedDiscRect.width)>.001
+                || [upper,lower].some(p=>Math.abs(p.width-spin.fullDiameter*.202)>.001 || p.height!==p.width))
+                return witness.fail("stationary lighting or existing recess geometry");
+            // Private synthetic art, no motor command: counter-rotation must
+            // hold when authored rotor art is turned by its display angle.
+            const originalSpin=spin.spindleAngle;
+            spin.spindleAngle=originalSpin+30;
+            if(Math.abs(light.rotation+spin.displayedAngle)>.001)
+                return witness.fail("disc lighting rotates with label");
+            spin.spindleAngle=originalSpin;
             const transport=keys.map(key=>witness.rect(key,face));
             if(!transport.every(a=>witness.within(a,face))) return witness.fail("transport left face");
             const bottomGap=face.height-transport[0].y-transport[0].height;

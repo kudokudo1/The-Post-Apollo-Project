@@ -43,6 +43,25 @@ It is not a directive to replace all QML shadows or normalize every widget.
   source-attached text/icon effects. Do not replace it with unguarded
   `layer.effect: DropShadow` during cleanup.
 
+## Two-light material model // operator direction (2026-12-25)
+
+The primary light is strong, broad and face-on, as if the monitor itself
+illuminates the instrument. A weaker directional secondary light shines from
+off-screen above and to the right. The secondary light provides material
+depth, grazing reflections and directional cast shadows; it must not replace
+the frontal exposure or make ordinary labels illegible.
+
+For recesses, the near wall takes a crisp dark inward edge while the opposite
+outside lip catches a narrower light highlight. Fade the two catches into
+the untouched chassis rather than drawing a complete bright circular stroke.
+For rotating hardware, scene lighting remains in room coordinates while
+authored labels and the moving material rotate. Do not repaint or recolor
+the original media artwork to fake the light.
+
+The PX9 disc and two finger recesses are the initial bounded application.
+Other instruments remain unchanged pending their own material and geometry
+review, and verified signal/interaction state remains independent of lighting.
+
 ## Red action face // operator decision (2026-11-26)
 
 For ordinary filled red-accent `ActionButton` controls, the default face

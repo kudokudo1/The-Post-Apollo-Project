@@ -13,6 +13,8 @@ Item {
     property color highlight: "#907B9D"
     property color recess: "#0B0610"
     property color ink: "#55CFCA"
+    property var sceneLight: null
+    readonly property real secondaryAngle: Math.atan2(sceneLight?.y ?? -.82,sceneLight?.x ?? .57)
     property string discKind: ""
     property real portableDiameter: 0
     property real hubRetract: 0
@@ -134,18 +136,57 @@ Item {
 
     // Two cutouts in the case, not a round tray under the disc. They remain
     // visible at diagonal tangents when the full-size disc is seated.
-    component FingerPocket: Rectangle {
+    component FingerPocket: Canvas {
         width: bay.fullDiameter * .202
         height: width
-        radius: width / 2
         antialiasing: true
-        border.width: 1
-        border.color: Qt.alpha(bay.highlight,.34)
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.darker(bay.recess,1.25) }
-            GradientStop { position: .24; color: bay.recess }
-            GradientStop { position: .78; color: Qt.tint(bay.plastic,Qt.alpha(bay.highlight,.17)) }
-            GradientStop { position: 1; color: Qt.tint(bay.plastic,Qt.alpha(bay.highlight,.46)) }
+        readonly property color faceInk: bay.plastic
+        readonly property color wallInk: bay.recess
+        readonly property color rimInk: bay.highlight
+        readonly property real lampAngle: bay.secondaryAngle
+        onLampAngleChanged: requestPaint()
+        onFaceInkChanged: requestPaint()
+        onWallInkChanged: requestPaint()
+        onRimInkChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onAvailableChanged: if (available) requestPaint()
+        onPaint: {
+            const c=getContext("2d"); c.reset();
+            const cx=width/2,cy=height/2,r=Math.min(cx,cy);
+            if (r<3) return;
+            // A concave well: the high wall is dark near the upper-right
+            // lamp, with a broad, soft transition to the opposite face.
+            c.save();
+            c.beginPath(); c.arc(cx,cy,r-.5,0,Math.PI*2); c.clip();
+            const lx=Math.cos(lampAngle),ly=Math.sin(lampAngle);
+            const cavity=c.createLinearGradient(cx+r*lx,cy+r*ly,cx-r*lx,cy-r*ly);
+            cavity.addColorStop(0,Qt.darker(wallInk,1.45));
+            cavity.addColorStop(.39,wallInk);
+            cavity.addColorStop(.73,Qt.tint(faceInk,Qt.alpha(wallInk,.32)));
+            cavity.addColorStop(1,Qt.tint(faceInk,Qt.alpha(rimInk,.25)));
+            c.fillStyle=cavity; c.fillRect(0,0,width,height);
+            const shading=c.createRadialGradient(cx+r*.66*lx,cy+r*.66*ly,0,cx+r*.66*lx,cy+r*.66*ly,r*1.35);
+            shading.addColorStop(0,Qt.alpha(Colors.black,.48));
+            shading.addColorStop(.54,Qt.alpha(Colors.black,.22));
+            shading.addColorStop(1,"transparent");
+            c.fillStyle=shading;c.fillRect(0,0,width,height);
+            c.restore();
+            // Two distinct directional edge catches, never a full outline.
+            // The dark wall is inset; the white glint sits on the outer lip.
+            function lip(rad,angle,ink,strength,lineWidth) {
+                const n=64,step=Math.PI*2/n;
+                c.lineWidth=lineWidth;
+                for (let i=0;i<n;i++) {
+                    const theta=(i+.5)*step;
+                    const light=Math.pow(Math.max(0,Math.cos(theta-angle)),1.7);
+                    if (light<.025) continue;
+                    c.strokeStyle=Qt.alpha(ink,strength*light);
+                    c.beginPath();c.arc(cx,cy,rad,i*step,(i+1.08)*step);c.stroke();
+                }
+            }
+            lip(r-1.7,lampAngle,"#08030c",.92,1.3);
+            lip(r-.65,lampAngle+Math.PI,Qt.tint(Colors.white,Qt.alpha(rimInk,.18)),.77,1.05);
         }
     }
     FingerPocket {
@@ -717,6 +758,63 @@ Item {
             onLoaded: if ("undersideLipEnabled" in item) item.undersideLipEnabled = false
         }
 
+        // Keep the monitor and off-screen lamp in room coordinates while
+        // the artwork and spindle rotate. No replacement label, no extra
+        // disc geometry, and no pointer surface; noncircular postcards retain
+        // their own authored material.
+        Loader {
+            objectName: "mediaDeckOpticalDiscLight"
+            x: discPlane.x; y: discPlane.y
+            width: discPlane.width; height: discPlane.height
+            rotation: -bay.displayedAngle
+            active: discPlane.status===Loader.Ready && discPlane.item!==null
+                && (discPlane.item.status===undefined || discPlane.item.status===Image.Ready)
+                && bay.discKind!=="voice-o-graph"
+            sourceComponent: Canvas {
+                readonly property real angle: bay.secondaryAngle
+                readonly property bool secondary: !!bay.sceneLight
+                onAngleChanged: requestPaint()
+                onSecondaryChanged: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                onAvailableChanged: if (available) requestPaint()
+                onPaint: {
+                    const c=getContext("2d"); c.reset();
+                    const cx=width/2,cy=height/2,r=Math.min(cx,cy);
+                    if (r<3) return;
+                    c.save();
+                    c.beginPath();c.arc(cx,cy,r-.5,0,Math.PI*2);
+                    c.moveTo(cx+r*.125,cy);
+                    c.arc(cx,cy,r*.125,0,Math.PI*2,true);c.clip();
+                    // Strong broad front fill is the primary light. The
+                    // existing art already supplies its pigment and diffuse
+                    // exposure; this low-opacity finish supplies gloss only.
+                    const frontal=c.createRadialGradient(cx,cy,r*.2,cx,cy,r);
+                    frontal.addColorStop(0,Qt.rgba(1,1,1,.047));
+                    frontal.addColorStop(.67,Qt.rgba(1,1,1,.039));
+                    frontal.addColorStop(1,Qt.rgba(1,1,1,.012));
+                    c.fillStyle=frontal;c.fillRect(0,0,width,height);
+                    if (secondary) {
+                        const lx=Math.cos(angle),ly=Math.sin(angle);
+                        const sheen=c.createLinearGradient(cx-r*lx,cy-r*ly,cx+r*lx,cy+r*ly);
+                        sheen.addColorStop(0,"transparent");
+                        sheen.addColorStop(.52,"transparent");
+                        sheen.addColorStop(.82,Qt.rgba(.88,.94,1,.025));
+                        sheen.addColorStop(1,Qt.rgba(.88,.94,1,.081));
+                        c.fillStyle=sheen;c.fillRect(0,0,width,height);
+                        c.lineWidth=.65;
+                        const step=Math.PI*2/64;
+                        for(let i=0;i<64;i++) {
+                            const intensity=Math.pow(Math.max(0,Math.cos((i+.5)*step-angle)),2);
+                            if(intensity<.03) continue;
+                            c.strokeStyle=Qt.rgba(.88,.94,1,.27*intensity);
+                            c.beginPath();c.arc(cx,cy,r-1.1,i*step,(i+1.05)*step);c.stroke();
+                        }
+                    }
+                    c.restore();
+                }
+            }
+        }
         Rectangle {
             objectName: "mediaDeckOpticalCenterSpindle"
             x: bay.spindleCenter.x - width / 2

@@ -15559,6 +15559,7 @@ PanelWindow {
                 }
                 MediaDeckOpticalSpindle {
                     id: opticalSpindle
+                    sceneLight: deck.plasticSceneLight
                     rotorUnderlapHost: opticalRotorUnderlap.visible ? opticalRotorUnderlap : null
                     nominalRulerWidth: deck.opticalCoreWidth
                     x: 8; y: 30

@@ -13213,6 +13213,16 @@ PanelWindow {
                             opacity: .59
                         }
                     }
+                    Loader {
+                        anchors.fill: parent
+                        active: takeMenu.orbPreviewEnabled
+                        visible: !takeMenu.orbShowing
+                        sourceComponent: MediaDeckPx7OrbGrazingRim {
+                            apertureRadius: takeReel.wellRadius
+                            capInk: reelHubFeedback.rimInk
+                            opacity: .85
+                        }
+                    }
                     // The hinged cover uses the same opaque plunger as the
                     // closed globe, on both disc and cassette sides. Input
                     // remains owned by menuHub / mirrorLatch, not the painter.

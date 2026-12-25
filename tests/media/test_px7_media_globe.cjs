@@ -235,3 +235,14 @@ for(const r of [68,75,95,110,135]) {
  assert.ok(h*.13+band<=h/2-cap+1e-9);
  assert.ok(h*.13+.74*h-band>=h/2+cap-1e-9);
 }
+
+// A raised shell uses the closed globe's exact outer reflection, not its
+// opaque body. Both retain the same physical aperture and cap.
+const grazing=fs.readFileSync(path.join(widgets,"MediaDeckPx7OrbGrazingRim.qml"),"utf8");
+assert.match(body,/MediaDeckPx7OrbGrazingRim\s*\{\s*apertureRadius: globe.apertureRadius/);
+assert.match(deck,/visible: !takeMenu.orbShowing\s*sourceComponent: MediaDeckPx7OrbGrazingRim\s*\{\s*apertureRadius: takeReel.wellRadius/);
+assert.match(grazing,/createRadialGradient\(0,0,r\*\.63,0,0,r\)/);
+assert.match(grazing,/addColorStop\(0,"transparent"\)[\s\S]*addColorStop\(\.54,"#007e96aa"\)/);
+assert.equal((grazing.match(/fillRect\(/g)||[]).length,1);
+assert.doesNotMatch(grazing,/MouseArea|PointerHandler/);
+console.log("PX-7 raised and closed glass share transparent grazing rim without copying the opaque body");

@@ -7,7 +7,7 @@ ShellRoot {
     TestEvent {id:pointer}
     MediaDeckW {
         id:deck; menuOpen:true; selectedOutput:Quickshell.screens[0]
-        panelWidth:Number(Quickshell.env("PA_SIDE_WIDTH")||"360");panelLeftMargin:550
+        panelWidth:Number(Quickshell.env("PA_SIDE_WIDTH")||"360");sizeTick:Quickshell.env("PA_SIDE_WIDTH")==="360"?0:67;panelLeftMargin:550
         splitHifiPlayers:false;rightSidePanelOpen:true;recorderLiveMode:false
         anchors.top:true;anchors.left:true
     }
@@ -18,7 +18,9 @@ ShellRoot {
         const transform=row.transform[0], frame=transform?.frame;
         need(frame?.outline?.length===32 && transform.surfaceOpacity>.9,"missing real spherical perimeter");
         const p=[frame.outline[0],frame.outline[4],frame.outline[8]];
-        need(Math.abs(p[1].y-(p[0].y+p[2].y)/2)>.05,"flat painted edge");
+        need(Math.abs(p[1].y-(p[0].y+p[2].y)/2)>.5,"menu edge did not commit to curve");
+        const ink=find(row,"mediaDeckPx7OrbCurvedInk");
+        need(ink?.curved && ink.glyphs.length>2,"actual labels lack separate native graphic tangents");
         need(frame.screen.every(p=>Math.hypot(p.x,p.y)>cap+.75),"side row touches cap");
         need(transform.contains(Qt.point(row.width/2,row.height/2)),"real native center lost curved hit");
     }
@@ -35,6 +37,7 @@ ShellRoot {
             if(phase===1){
                 const face=menu.activeMicrophoneMenu;
                 if(!menu.orbMicMode||!face?.enabled)return;
+                need(deck.modelWidth===Number(Quickshell.env("PA_SIDE_WIDTH")||"360"),"wrong actual deck width");
                 need(!!face.orbSurface,"actual Mic menu lacks shared spherical skin");
                 const rows=[0,1,2].map(i=>find(face,"mediaDeckRecorderInputChoice_"+i));
                 if(rows.some(row=>!row))return;

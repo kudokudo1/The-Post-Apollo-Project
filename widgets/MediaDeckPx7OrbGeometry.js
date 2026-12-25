@@ -270,12 +270,17 @@ function rememberRestState(previous, face, rotation) {
 // Side controls ride the same curved outer skin as GlassRibbon. Their
 // QQuickItem geometry is kept in the existing ArtPlane coordinate system;
 // invert its perspective so native Qt hit mapping and its painted tangent
-// share one physical transform. Near the cap .90 keeps the former .60
-// plane's useful scale; the spherical edge naturally recedes.
+// share one physical transform. Lay menu distances out as radial arc
+// lengths on the sphere instead of flattening them into an orthographic
+// XY patch. The center retains the useful scale while peripheral rows
+// wrap visibly around the same shell; no separate fake lens or clipping.
 function curvedMenuPoint(surface,u,v) {
     if (!surface?.camera || !surface.plane || !(surface.radius>0)) return null;
-    const p=glassInkPoint(surface.camera,surface.radius,1,u*.90,v*.90);
-    if (!p) return null;
+    const shell=surface.radius*.96, rho=Math.hypot(u,v);
+    const arc=rho/surface.radius*1.08;
+    const gain=rho>1e-7 ? shell*Math.sin(arc)/rho : shell*1.08/surface.radius;
+    const p=viewVertex(surface.camera,u*gain,v*gain,shell*Math.cos(arc));
+    if (p.z<=shell*shell/surface.camera.focal) return null;
     const plane=shelfLocalPoint(surface.plane,p.x,p.y);
     return plane ? {x:plane.x,y:plane.y,screenX:p.x,screenY:p.y,margin:p.z-(surface.radius*.96)**2/surface.camera.focal} : null;
 }
@@ -301,8 +306,28 @@ function curvedMenuFrame(surface,u,v,w,h) {
     };
     const x=w/2,y=h/2;
     if (!edge(-x,-y,x,-y) || !edge(x,-y,x,y) || !edge(x,y,-x,y) || !edge(-x,y,-x,-y)) return null;
+    const left=Math.min(...outline.map(p=>p.x)),right=Math.max(...outline.map(p=>p.x));
+    const top=Math.min(...outline.map(p=>p.y)),bottom=Math.max(...outline.map(p=>p.y));
     return {a,b,d,e,tx:x+c.x-u-a*x-b*y,ty:y+c.y-v-d*x-e*y,outline,screen,
+        bounds:{x:left,y:top,width:right-left,height:bottom-top},
         opacity:Math.max(0,Math.min(1,clearance/(surface.radius*.08)))};
+}
+// Resolve a glyph or small ink segment through the *same* row tangent
+// inverse, then give the ink its own local tangent on the continuous shell.
+function curvedMenuChildFrame(surface,parent,u,v,pw,ph,x,y,w,h) {
+    if (!parent || ![u,v,pw,ph,x,y,w,h].every(Number.isFinite)) return null;
+    const det=parent.a*parent.e-parent.b*parent.d;
+    if (Math.abs(det)<1e-7) return null;
+    function local(px,py) {
+        const p=curvedMenuPoint(surface,u+px-pw/2,v+py-ph/2);
+        if (!p) return null;
+        const dx=p.x-u+pw/2-parent.tx,dy=p.y-v+ph/2-parent.ty;
+        return {x:(parent.e*dx-parent.b*dy)/det,y:(parent.a*dy-parent.d*dx)/det};
+    }
+    const cx=x+w/2,cy=y+h/2,c=local(cx,cy),dx=local(cx+.6,cy),dy=local(cx,cy+.6);
+    if (!c || !dx || !dy) return null;
+    const a=(dx.x-c.x)/.6,b=(dy.x-c.x)/.6,d=(dx.y-c.y)/.6,e=(dy.y-c.y)/.6;
+    return {a,b,d,e,tx:c.x-x-a*w/2-b*h/2,ty:c.y-y-d*w/2-e*h/2};
 }
 function curvedMenuContains(points,x,y) {
     if (!points || points.length<3) return false;

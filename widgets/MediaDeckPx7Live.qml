@@ -212,8 +212,10 @@ Item {
         readonly property real guard: live.controlsHost?.capClearance ?? 0
         readonly property real band: Math.max(0,height/2-guard)
         readonly property var orbSurface:live.controlsHost?.orbSurface ?? null
-        GohuText {
+        MediaDeckPx7OrbCurvedText {
             id: liveStatusInk
+            surfaceProjection:statusProjection
+            font.family:"GohuFont 11 Nerd Font Mono"
             transform: MediaDeckPx7OrbSurfaceTransform { id: statusProjection; targetItem:liveStatusInk; surface:liveFace.orbSurface }
             opacity: statusProjection.surfaceOpacity
             width: parent.width

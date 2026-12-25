@@ -14029,7 +14029,8 @@ PanelWindow {
                     x: outputFace.bands.upper.x; y: outputFace.bands.upper.y
                     width: outputFace.bands.upper.width; height: outputFace.bands.upper.height
                     clip: true; spacing: 2
-                    Text {
+                    MediaDeckPx7OrbCurvedText {
+                        surfaceProjection:titleProjection
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         id: outputTitle
@@ -14069,7 +14070,8 @@ PanelWindow {
                             Accessible.onPressAction: deck.chooseRecorderOutput(modelData.deviceId)
                             Keys.onReturnPressed: deck.chooseRecorderOutput(modelData.deviceId)
                             Keys.onSpacePressed: deck.chooseRecorderOutput(modelData.deviceId)
-                            Text {
+                            MediaDeckPx7OrbCurvedText {
+                                surfaceProjection:rowProjection
                                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 4 }
                                 text: (outputRow.selected ? "› " : "  ") + outputRow.modelData.label
                                 color: outputRow.selected ? Colors.cyan : "#ded1e6"
@@ -14078,10 +14080,13 @@ PanelWindow {
                             }
                             MouseArea {
                                 id: outputClick
-                                anchors.fill: parent
+                                x:rowProjection.frame?.bounds?.x ?? 0
+                                y:rowProjection.frame?.bounds?.y ?? 0
+                                width:rowProjection.frame?.bounds?.width ?? parent.width
+                                height:rowProjection.frame?.bounds?.height ?? parent.height
                                 hoverEnabled: true
                                 enabled:rowProjection.projected
-                                containmentMask: QtObject { function contains(point) { return outputRow.orbContains(point); } }
+                                containmentMask: QtObject { function contains(point: point): bool { return outputRow.orbContains(Qt.point(point.x+outputClick.x,point.y+outputClick.y)); } }
                                 onClicked: deck.chooseRecorderOutput(outputRow.modelData.deviceId)
                             }
                         }
@@ -14095,7 +14100,8 @@ PanelWindow {
                     spacing: height>=37 ? 2 : 1
                     readonly property real textHeight: Math.min(13,Math.max(7,Math.floor(height*.25)))
                     readonly property real faderHeight: Math.max(0,Math.min(19,height-2*textHeight-2*spacing))
-                    Text {
+                    MediaDeckPx7OrbCurvedText {
+                        surfaceProjection:gainInkProjection
                         id: outputGainInk
                         objectName: "mediaDeckPx7OutputVolumeLabel"
                         transform: MediaDeckPx7OrbSurfaceTransform { id:gainInkProjection; targetItem:outputGainInk; surface:outputFace.orbSurface }
@@ -14131,7 +14137,8 @@ PanelWindow {
                         Accessible.name: "PX-7 playback volume"
                         Accessible.description: "Adjusts the selected PX-7 playback owner's gain, not system volume or mute."
                     }
-                    Text {
+                    MediaDeckPx7OrbCurvedText {
+                        surfaceProjection:outputBackProjection
                         id: outputBack
                         objectName: "mediaDeckPx7OutputPickerBack"
                         transform: MediaDeckPx7OrbSurfaceTransform { id:outputBackProjection; targetItem:outputBack; surface:outputFace.orbSurface }
@@ -14287,7 +14294,8 @@ PanelWindow {
                             Accessible.onPressAction: choose()
                             Keys.onReturnPressed: choose()
                             Keys.onSpacePressed: choose()
-                            Text {
+                            MediaDeckPx7OrbCurvedText {
+                                surfaceProjection:inputProjection
                                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 4 }
                                 text: (inputChoice.current ? "› " : "  ") + inputChoice.modelData
                                 color: inputChoice.current ? Colors.cyan : "#ded1e6"
@@ -14297,15 +14305,19 @@ PanelWindow {
                             }
                             MouseArea {
                                 id: inputClick
-                                anchors.fill: parent
+                                x:inputProjection.frame?.bounds?.x ?? 0
+                                y:inputProjection.frame?.bounds?.y ?? 0
+                                width:inputProjection.frame?.bounds?.width ?? parent.width
+                                height:inputProjection.frame?.bounds?.height ?? parent.height
                                 hoverEnabled: true
                                 enabled: recorderTab.enabled && inputProjection.projected
-                                containmentMask: QtObject { function contains(point) { return inputChoice.orbContains(point); } }
+                                containmentMask: QtObject { function contains(point: point): bool { return inputChoice.orbContains(Qt.point(point.x+inputClick.x,point.y+inputClick.y)); } }
                                 onClicked: inputChoice.choose()
                             }
                         }
                     }
-                    Text {
+                    MediaDeckPx7OrbCurvedText {
+                        surfaceProjection:backProjection
                         id: inputBack
                         objectName: "mediaDeckRecorderInputPickerBack"
                         transform: MediaDeckPx7OrbSurfaceTransform { id: backProjection; targetItem:inputBack; surface:recorderInputFace.orbSurface }

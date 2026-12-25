@@ -6,11 +6,12 @@ MouseArea {
     required property string label
     property bool available: true
     property var orbSurface: null
-    transform: MediaDeckPx7OrbSurfaceTransform { id: surfaceProjection; targetItem:action; surface:action.orbSurface }
-    opacity: surfaceProjection.surfaceOpacity
-    function orbContains(point) { return surfaceProjection.contains(point); }
+    transform: MediaDeckPx7OrbSurfaceTransform { id: actionProjection; targetItem:action; surface:action.orbSurface }
+    opacity: actionProjection.surfaceOpacity
+    function orbContains(point) { return actionProjection.contains(point); }
+    containmentMask: QtObject { function contains(point: point): bool { return action.orbContains(point); } }
     signal triggered()
-    enabled: available && surfaceProjection.projected
+    enabled: available && actionProjection.projected
     hoverEnabled: enabled
     acceptedButtons: Qt.LeftButton
     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -21,8 +22,9 @@ MouseArea {
     Keys.onSpacePressed: if (enabled) triggered()
     Keys.onReturnPressed: if (enabled) triggered()
     onClicked: triggered()
-    Text {
+    MediaDeckPx7OrbCurvedText {
         id: ink
+        surfaceProjection:actionProjection
         anchors.fill: parent
         text: action.label
         horizontalAlignment: Text.AlignHCenter

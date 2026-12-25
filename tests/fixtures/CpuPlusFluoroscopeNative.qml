@@ -22,6 +22,15 @@ ShellRoot {
         property int refreshCalls: 0
         property var acquisitionAccounting: ({attempts:0})
         property var history: []
+        property string trendKind: ""
+        property string trendId: ""
+        property var trendRows: []
+        function selectObservationTrend(kind,id) {
+            if (trendKind===kind && trendId===id) return false
+            trendKind=kind; trendId=id; trendRows=[]
+            return true
+        }
+        function readObservationTrend(kind,id) { return kind===trendKind&&id===trendId ? trendRows : [] }
         signal refreshed()
         function configureObservationHistory(capacity, gap) {
             if (monitorSettlement || loading || observationHistoryBank || capacity!==128 || gap!==6000) return false
@@ -89,6 +98,29 @@ ShellRoot {
                 break
             case 6:
                 if(!root.check(telemetry.configureCalls===1 && telemetry.observationHistoryBank.capacity===128,"single bounded session recorder retained"))return
+                telemetry.thermalRows=[{id:"thermal:fixture",sensorKind:"temperature",_thermalRecord:true,tempC:42,tempAvailable:true}]
+                root.owner.selectedModeIndex=2
+                break
+            case 7:
+                if(!root.check(f.railText==="TEMP // 42.0°C" && f.calibrationText==="NO HISTORY" && telemetry.trendKind==="temperature" && !f.canTrace,"thermal exact selected cold start "+[f.railText,f.calibrationText,telemetry.trendKind]))return
+                telemetry.trendRows=[{atMs:1000,outcome:"success",value:10},{atMs:2000,outcome:"success",value:70},{atMs:3000,outcome:"success",value:42}]
+                telemetry.refreshed()
+                break
+            case 8:
+                if(!root.check(f.canTrace && f.signalPoints.length===3 && f.signalPoints[1].y<f.signalPoints[0].y && f.calibrationText==="0–100°C // 2s","actual calibrated thermal"))return
+                root.owner.selectedModeIndex=3
+                break
+            case 9:
+                if(!root.check(f.semanticColor.toString()==="#dcf3fa" && f.signalColor.toString()==="#ed981a" && telemetry.trendKind==="" && f.railText==="CPU // 37%","neutral whole system, actual CPU subject "+[f.semanticColor,f.signalColor,f.railText]))return
+                root.owner.systemSubMode="MEMORY"
+                break
+            case 10:
+                if(!root.check(f.diagnosticEnabled && root.owner.activeMemoryPane && !f.diagnosticsOpen,"memory diagnostics cuff enabled"))return
+                const left=root.find(f,"fluoroscopeDiagnosticsCuff")
+                if(!root.check(pointer.mouseClick(left,left.width/2,left.height/2,Qt.LeftButton,Qt.NoModifier,0),"diagnostic cuff click"))return
+                break
+            case 11:
+                if(!root.check(f.diagnosticsOpen && root.owner.activeMemoryPane.scanDiagnosticsOpen,"actual existing memory diagnostics toggle"))return
                 console.info("CPU_FLUOROSCOPE_NATIVE_PASS")
                 Qt.callLater(()=>Qt.exit(0))
                 break

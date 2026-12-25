@@ -70,7 +70,51 @@ def main():
                 assert result.returncode==0 and 'PX9_LINE_QML_PASS' in result.stdout+result.stderr
             finally:service.shutdown()
         assert gain.read()==33 and other.read()==62 and lease.ticket==tuple(seat['ticket'])
-        ctrl.exchange_optical_take({'action':'eject','ticket':seat['ticket']})
+        def take_action(action,**args):
+            return ctrl.exchange_optical_take({'action':action,'ticket':seat['ticket'],**args})
+        def refused(fn):
+            try:fn()
+            except MediaBackendError:pass
+            else:raise AssertionError('unsafe or stale cue seek admitted')
+        refused(lambda:take_action('seek-cue',positionMs=1200)) # never starts from stop
+        take_action('play');time.sleep(.25);take_action('pause')
+        observed=take_action('status')
+        assert observed['state']=='pause' and observed['durationMs']>=3900
+        refused(lambda:ctrl.exchange_optical_take({'action':'seek-cue','ticket':['wrong'],'positionMs':1000}))
+        refused(lambda:take_action('seek-cue',positionMs=99999))
+        moved=take_action('seek-cue',positionMs=1800)
+        assert moved['state']=='pause' and abs(moved['positionMs']-1800)<300
+        take_action('stop');refused(lambda:take_action('seek-cue',positionMs=1200));take_action('eject')
         assert not lease.ticket and backend.queue()==[] and take.exists()
+        indexed=root/'music'/'fixture-silence.wav'
+        with wave.open(str(indexed),'wb') as w:
+            w.setparams((2,2,48000,0,'NONE','not compressed'));w.writeframes(bytes(48000*4*5))
+        backend.command('update')
+        f.wait_for(lambda:bool(backend.command('find','file',indexed.name)))
+        stamp=lambda:{'ownerEpoch':ctrl.owner_epoch,'generation':ctrl.generation}
+        ref={'source':'local-mpd','kind':'track','id':indexed.name}
+        loaded=ctrl.dispatch('load',{'opticalSeat':True,'ref':ref,'expectedController':stamp()})['loaded']
+        target={'queueId':loaded['queueId'],'ref':ref}
+        def transport(action):return ctrl.dispatch(action,{'opticalSeat':True,'expectedController':stamp(),'expectedLoaded':target})
+        def seek(ms,expected=None):return ctrl.dispatch('optical_cue_seek',{'positionMs':ms,'expectedController':expected or stamp(),'expectedLoaded':target})
+        refused(lambda:seek(1200));transport('play');time.sleep(.25);transport('pause')
+        stale=stamp();result=seek(2100)
+        assert result['session']['state']=='pause' and abs(result['positionMs']-2100)<300
+        refused(lambda:seek(1300,stale));refused(lambda:seek(9000))
+        # Exact CLI (same command used by HeadlessMediaController) on the
+        # private current owner; no shared/library or unverified peer fallback.
+        dest.unlink() # previous disposable server closed; reuse only this fixture socket
+        with HiFiServer(str(dest),ctrl) as service:
+            thread=threading.Thread(target=service.serve_forever,daemon=True);thread.start()
+            try:
+                expect=stamp();args=['/usr/bin/python3','-B',str(repo/'scripts/media/media_controller_cli.py'),
+                    '--owned-optical','--owned-optical-peer',f'{os.getpid()}:{birth_ticks(os.getpid())}',
+                    '--expect-owner-epoch',expect['ownerEpoch'],'--expect-generation',str(expect['generation']),
+                    'optical-cue-seek','1200','--expect-queue-id',target['queueId'],'--expect-source','local-mpd','--expect-media-id',indexed.name]
+                packet=json.loads(subprocess.check_output(args,text=True))
+                assert packet['ok'] and packet['result']['session']['state']=='pause' and abs(packet['result']['positionMs']-1200)<300
+            finally:service.shutdown()
+        transport('stop');refused(lambda:seek(1200));assert other.read()==62
+        print('PX9_CUE_NATIVE_PASS absolute paused private take and indexed optical seek; stale/stopped/other denied')
         print('PX9_LINE_NATIVE_PASS exact optical software gain, independent owner unchanged, silent private take preserved; no MPD varispeed command')
 if __name__=='__main__':main()

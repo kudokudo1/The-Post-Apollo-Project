@@ -15476,6 +15476,49 @@ PanelWindow {
                     : chassisHovered ? deck.externalHoverOrange : Colors.cyan
                 readonly property bool faceMediaBusy: !!deck.opticalEjectStage || !!deck.opticalAudioIntent
                     || opticalDiscPickup.landing || !opticalControlsReady
+                // Three session cues belong to the exact optical seat,
+                // never PX0 playback or a newly inserted disc. Zero is a
+                // valid recorded cue; -1 is the only unset value.
+                property var cueSlots: [-1,-1,-1]
+                readonly property string cueOwnerTicket: deck.opticalBlankDisc ? ""
+                    : tinyVideo.selected ? (tinyVideo.cueSeatTicket ? "dvd:"+tinyVideo.cueSeatTicket : "")
+                    : opticalTakePort.media && opticalTakePort.ticket ? "take:"+opticalTakePort.peer+":"+JSON.stringify(opticalTakePort.ticket)
+                    : opticalTransport.seat && opticalMpd.opticalLoadedMatches(opticalTransport.seat)
+                        ? "library:"+JSON.stringify([opticalTransport.seat.route,opticalTransport.seat.epoch,
+                            opticalTransport.seat.queueId,opticalTransport.seat.ref]) : ""
+                onCueOwnerTicketChanged: cueSlots=[-1,-1,-1]
+                readonly property var cueObservation: {
+                    if(!cueOwnerTicket || faceMediaBusy)return null;
+                    if(tinyVideo.selected)return tinyVideo.scrubTicket && tinyVideo.scrubDuration>0
+                        ? {positionMs:Math.round(tinyVideo.scrubPosition),durationMs:Math.round(tinyVideo.scrubDuration)} : null;
+                    if(opticalTakePort.media)return ["play","pause"].includes(opticalTakePort.state)
+                        && opticalTakePort.positionMs>=0 && opticalTakePort.durationMs>0
+                        ? {positionMs:opticalTakePort.positionMs,durationMs:opticalTakePort.durationMs} : null;
+                    if(!opticalMpd.opticalCurrentMatches(opticalTransport.seat))return null;
+                    const observed=opticalMpd.snapshot?.session;
+                    const elapsed=CassetteState.seconds(observed?.elapsed),duration=CassetteState.seconds(observed?.duration);
+                    return elapsed>=0&&duration>0&&elapsed<=duration
+                        ? {positionMs:Math.round(elapsed*1000),durationMs:Math.round(duration*1000)} : null;
+                }
+                function cueSaved(index) {return !!cueOwnerTicket && Number.isInteger(cueSlots[index]) && cueSlots[index]>=0;}
+                function cueCanSet() {return !!cueObservation && cueObservation.positionMs>=0 && cueObservation.positionMs<cueObservation.durationMs;}
+                function cueCanJump(index) {
+                    if(!cueSaved(index)||!cueObservation||cueSlots[index]>=cueObservation.durationMs)return false;
+                    if(tinyVideo.selected)return !!tinyVideo.scrubTicket;
+                    if(opticalTakePort.media)return opticalTakePort.canRun("rewind5");
+                    return opticalTransport.canRun("rewind5") && opticalMpd.ownedOpticalRoute;
+                }
+                function setCue(index,expected) {
+                    if(!Number.isInteger(index)||index<0||index>=3||!expected||expected!==cueOwnerTicket||!cueCanSet())return false;
+                    const next=cueSlots.slice();next[index]=cueObservation.positionMs;cueSlots=next;return true;
+                }
+                function jumpCue(index,expected) {
+                    if(!expected||expected!==cueOwnerTicket||!cueCanJump(index))return false;
+                    const ms=cueSlots[index];
+                    if(tinyVideo.selected)return tinyVideo.seekOwnedDvd(tinyVideo.scrubTicket,ms/tinyVideo.scrubDuration);
+                    if(opticalTakePort.media)return opticalTakePort.seekCue(opticalTakePort.ticket,ms);
+                    return opticalMpd.seekOpticalCue(opticalTransport.seat,ms);
+                }
                 function dialTicket(index) {
                     if(faceMediaBusy || deck.opticalBlankDisc)return "";
                     if(index===0)return tinyVideo.selected && tinyVideo.varispeedTicket
@@ -15728,7 +15771,8 @@ PanelWindow {
                 readonly property string opticalFaceTime: {
                     if (deck.opticalBlankDisc) return "";
                     if (tinyVideo.selected) return opticalSpindle.scrubTicket ? opticalHousing.dvdElapsed : "";
-                    if (opticalTakePort.media || !opticalTransport.activeSeat) return "";
+                    if(opticalTakePort.media)return opticalTakePort.positionMs>=0?deck.opticalUsbTime(opticalTakePort.positionMs):"";
+                    if (!opticalTransport.activeSeat) return "";
                     const session=opticalMpd.snapshot?.session;
                     if (session?.observed!==true || session.ownedByController!==true) return "";
                     const elapsed=CassetteState.seconds(session.elapsed), duration=CassetteState.seconds(session.duration);
@@ -15903,9 +15947,8 @@ PanelWindow {
                         visible: !opticalUsbInbox.receipt && width > 8
                     }
                 }
-                // Additional cue caps and two source-owner dials. The cue
-                // caps remain unassigned; only real supported dial routes
-                // may admit input within the protected physical envelope.
+                // Session cues and source-owner dials within the protected
+                // physical envelope. Unset or stale cue dots are dark.
                 Row {
                     id: opticalCueBank
                     objectName: "mediaDeckOpticalCueBank"
@@ -15925,14 +15968,27 @@ PanelWindow {
                             objectName: "mediaDeckOpticalCueKey"+modelData
                             width: Math.max(0,opticalCueBank.layout.size); height: width
                             label: modelData; showLabel: false
-                            available: false; interactive: false; enabled: false
+                            readonly property int cueIndex:Number(modelData)-1
+                            readonly property bool saved:opticalHousing.cueSaved(cueIndex)
+                            property string pressedCueOwner:""
+                            available:opticalHousing.cueCanSet()||opticalHousing.cueCanJump(cueIndex)
+                            interactive:available;enabled:available
+                            acceptedButtons:Qt.LeftButton|Qt.MiddleButton
+                            onPressStateChanged:down=>{if(down)pressedCueOwner=opticalHousing.cueOwnerTicket;}
+                            onClicked:mouse=>{
+                                const exact=pressedCueOwner;pressedCueOwner="";
+                                if(mouse.button===Qt.MiddleButton)opticalHousing.setCue(cueIndex,exact);
+                                else if(mouse.button===Qt.LeftButton)opticalHousing.jumpCue(cueIndex,exact);
+                            }
                             plasticMaterial: opticalFaceKeys.capMaterial
                             raisedUnavailableMoldedCap: true
                             moldedStateRimOnly: true
                             idleFillColor: opticalFaceKeys.capMaterial.base
                             idleBorderColor: opticalFaceKeys.capMaterial.edge
                             idleForegroundColor: Colors.cyan
-                            Accessible.name: "PX-9 cue " + modelData + ", unassigned"
+                            Accessible.name: "PX-9 cue " + modelData + (saved?", saved":", unset")
+                            Accessible.description: "Middle click records current position; left click jumps to saved position"
+                            Accessible.onPressAction:if(opticalHousing.cueCanJump(cueIndex))opticalHousing.jumpCue(cueIndex,opticalHousing.cueOwnerTicket)
                             GohuText {
                                 // A readable cold engraved number is not a lit/available action.
                                 anchors.centerIn: parent
@@ -15941,6 +15997,13 @@ PanelWindow {
                                 text: opticalCueKey.modelData
                                 font.pixelSize: Math.max(8,Math.floor(opticalCueKey.width*.48))
                                 color: Qt.alpha(Colors.cyan,.65)
+                            }
+                            Rectangle {
+                                objectName:"mediaDeckOpticalCueSavedDot"
+                                anchors.horizontalCenter:parent.horizontalCenter
+                                anchors.bottom:parent.bottom;anchors.bottomMargin:3
+                                width:3;height:3;radius:1.5
+                                color:Colors.cyan;visible:opticalCueKey.saved
                             }
                         }
                     }
@@ -16006,6 +16069,14 @@ PanelWindow {
                             }
                         }
                     }
+                }
+                GohuText {
+                    objectName:"mediaDeckOpticalCueLegend"
+                    visible:opticalCueBank.visible && opticalCueBank.y-opticalFaceReadout.y-opticalFaceReadout.height>=height+1
+                    x:opticalCueBank.x;y:opticalCueBank.y-height-1
+                    width:3*opticalCueBank.layout.size+2*opticalCueBank.spacing;height:7
+                    text:"CUE";font.pixelSize:7;color:Qt.alpha(Colors.cyan,.6)
+                    horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter
                 }
                 // A received file exposes its own operations above the
                 // permanent transport row, never replacing any of its keys.

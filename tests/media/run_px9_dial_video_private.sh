@@ -21,5 +21,5 @@ export WAYLAND_DISPLAY=wayland-1 PA_OPTICAL_CAPTURE="$run"
 ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=black:s=160x120:r=24 -t 12 -an -c:v libx264 "$run/fixture.mp4"
 export PA_PX9_DVD_ROW=$(PYTHONPATH="$run/scripts/media" python3 -B -c "from hifi_choose_video import exact; import json,sys; print(json.dumps(exact(sys.argv[1])))" "$run/fixture.mp4")
 timeout 45s qs --no-color -p "$run/shell.qml" >"$run/result.log" 2>&1 || { tail -60 "$run/result.log"; exit 1; }
-rg "PX9_DVD_RATE_CLOCK|PX9_DVD_DIAL_NATIVE_PASS" "$run/result.log"
+rg "PX9_DVD_RATE_CLOCK|PX9_DVD_CUE_NATIVE_PASS|PX9_DVD_DIAL_NATIVE_PASS" "$run/result.log"
 ' native "$run"

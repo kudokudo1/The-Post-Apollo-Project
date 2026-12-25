@@ -15,6 +15,12 @@ Item {
     property int epoch: 0
     property string feedback: ""
     readonly property string ticket: selected ? JSON.stringify([epoch,media?.identity ?? ""]) : ""
+    // A physical disc can remain seated after STOP invalidates its active
+    // playback ticket. Session cue memory tracks the seat generation, while
+    // the actual seek still demands the renewed playing/paused scrub ticket.
+    property int cueSeatGeneration: 0
+    onSelectedChanged: cueSeatGeneration++
+    readonly property string cueSeatTicket: selected ? JSON.stringify([cueSeatGeneration,media?.identity ?? ""]) : ""
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property bool paused: player.playbackState === MediaPlayer.PausedState
     // Only the verified, loaded DVD that owns this preview can seek.

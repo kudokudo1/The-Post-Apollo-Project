@@ -436,6 +436,11 @@ Scope {
         return ["pause","stop","rewind5","forward5"].includes(action)
             && opticalCurrentMatches(lease) && (action !== "pause" || playbackState === "play");
     }
+    function seekOpticalCue(lease,positionMs) {
+        if(!ownedOpticalRoute||!canOpticalTransport("rewind5",lease)||!Number.isInteger(positionMs)||positionMs<0)return false;
+        return startRequest("optical-cue-seek",[positionMs],ownerStamp(snapshot),
+            {stageId:"",queueId:lease.queueId,source:lease.ref.source,id:lease.ref.id},false,false);
+    }
     function opticalTransport(action,lease) {
         if (!canOpticalTransport(action,lease)) return false;
         const seconds = action === "rewind5" ? ["-5"] : action === "forward5" ? ["5"] : [];

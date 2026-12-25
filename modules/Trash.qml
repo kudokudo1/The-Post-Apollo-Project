@@ -1890,7 +1890,7 @@ PanelWindow {
                         label: modelData
                         labelPixelSize: 10
                         accentColor: modelData === "BURN"
-                                     ? Colors.red : Colors.cyan
+                                     ? Colors.red : modelData === "ARCHIVE" ? Colors.blue : Colors.cyan
                         selected: trashLauncher.activeMode
                                   === modelData.toLowerCase()
                         available: !trashLauncher.busy
@@ -2419,7 +2419,7 @@ PanelWindow {
                             GohuText {
                                 width: Math.max(80, parent.width - 200)
                                 height: parent.height
-                                color: Colors.yellow
+                                color: Colors.blue
                                 font.pixelSize: 12
                                 verticalAlignment: Text.AlignVCenter
                                 elide: Text.ElideRight
@@ -2477,7 +2477,7 @@ PanelWindow {
                                     width: Math.max(95, parent.width * 0.39)
                                     height: parent.height
                                     font.pixelSize: trashLauncher.chassisSize === "compact" ? 11 : 14
-                                    color: Colors.yellow
+                                    color: Colors.blue
                                     verticalAlignment: Text.AlignVCenter
                                     elide: Text.ElideRight
                                     text: "ARCHIVE // CAPACITY"
@@ -2761,7 +2761,7 @@ PanelWindow {
                                                      || modelData.kind === "EVENT HISTORY"
                                             label: "SAVE COPY"
                                             labelPixelSize: 9
-                                            accentColor: Colors.cyan
+                                            accentColor: Colors.blue
                                             available: !trashLauncher.researchBusy
                                                        && !trashLauncher.archiveBusy
                                                        && trashLauncher.researchBurnId === ""
@@ -2837,7 +2837,7 @@ PanelWindow {
                                             accentColor: trashLauncher.snapshotRecordId
                                                          === String(modelData.id)
                                                          && trashLauncher.snapshotWitness !== ""
-                                                         ? Colors.green : Colors.magenta
+                                                         ? Colors.green : Colors.blue
                                             available: !trashLauncher.snapshotBusy
                                                        && !trashLauncher.researchBusy
                                                        && !trashLauncher.archiveBusy

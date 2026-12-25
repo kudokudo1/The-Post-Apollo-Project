@@ -160,7 +160,7 @@ Column {
         }
     }
     IdentityCenterLocalActionButton {
-        role: "manage"
+        role: "archive"
         width: 170
         height: 28
         visible: !editor.useSharedArchiveControl
@@ -260,7 +260,7 @@ Column {
                         portfolioRow.modelData.id, portfolioName.text)
                 }
                 IdentityCenterLocalActionButton {
-                    role: "manage"
+                    role: portfolioRow.modelData.archived ? "manage" : "archive"
                     width: 128
                     height: 30
                     label: portfolioRow.modelData.archived ? "RESTORE"

@@ -151,7 +151,7 @@ Column {
         }
     }
     IdentityCenterLocalActionButton {
-        role: "manage"
+        role: "archive"
         width: 170
         height: 27
         visible: !editor.useSharedContext
@@ -280,7 +280,7 @@ Column {
         spacing: 6
         visible: !editor.useSharedArchiveControl
         IdentityCenterLocalActionButton {
-            role: "manage"
+            role: "archive"
             width: 174
             height: 28
             label: editor.showArchivedUnits ? "HIDE ARCHIVED UNITS"
@@ -380,7 +380,7 @@ Column {
                         unitRow.modelData.id, unitName.text)
                 }
                 IdentityCenterLocalActionButton {
-                    role: "manage"
+                    role: unitRow.modelData.archived ? "manage" : "archive"
                     width: 128
                     height: 30
                     label: unitRow.modelData.archived ? "RESTORE"

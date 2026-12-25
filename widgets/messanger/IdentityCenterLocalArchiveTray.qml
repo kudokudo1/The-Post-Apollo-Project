@@ -181,14 +181,14 @@ Column {
     Rectangle {
         width: parent.width
         height: 1
-        color: Colors.yellow
+        color: Colors.blue
         opacity: 0.55
     }
     Text {
         objectName: "orgArchiveTrayTitle"
         width: parent.width
         text: "ARCHIVE TRAY // " + tray.archivedCount + " ARCHIVED RECORDS"
-        color: Colors.yellow
+        color: Colors.blue
         font.pixelSize: 12
         font.bold: true
         wrapMode: Text.WordWrap
@@ -204,7 +204,7 @@ Column {
     }
     IdentityCenterLocalActionButton {
         objectName: "orgArchiveTrayToggle"
-        role: "manage"
+        role: "archive"
         width: 188
         height: 29
         label: tray.expanded ? "CLOSE ARCHIVE TRAY"
@@ -239,13 +239,13 @@ Column {
             Rectangle {
                 width: parent.width
                 height: 1
-                color: Colors.yellow
+                color: Colors.blue
                 opacity: 0.25
             }
             Text {
                 width: parent.width
                 text: "ARCHIVED // " + archivedRow.modelData.label
-                color: Colors.yellow
+                color: Colors.blue
                 font.pixelSize: 10
                 font.bold: true
                 wrapMode: Text.WordWrap

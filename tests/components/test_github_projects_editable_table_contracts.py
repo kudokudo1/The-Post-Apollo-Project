@@ -190,8 +190,8 @@ for rule in (
     "pressedForegroundColor: Colors.white",
     "selectedForegroundColor: Colors.white",
     "keyboardSelectedForegroundColor: Colors.white",
-    "idleBorderColor: Colors.orange",
-    "selectedBorderColor: Colors.orange",
+    "idleBorderColor: Colors.blue",
+    "selectedBorderColor: Colors.blue",
     "height: 26",
     "onTriggered: root.triggered()",
 ):

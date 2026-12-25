@@ -2,8 +2,8 @@
 
 // Pure presentation/read policy. No commands, mutations or additional timers.
 function signalPercent(strength) {
-    if (typeof strength !== "number" || !isFinite(strength)) return 0;
-    return Math.round(Math.max(0, Math.min(1, strength)) * 100);
+    if (typeof strength !== "number" || !isFinite(strength) || strength < 0 || strength > 1) return -1;
+    return Math.round(strength * 100);
 }
 
 function validInterface(name) {
@@ -25,9 +25,27 @@ function ethernetMbps(raw) {
 }
 
 function ethernetStatus(raw) {
-    const line = String(raw || "").split(/\r?\n/).find(line => line.includes(":ethernet:"));
-    if (!line) return {name: "", connected: false};
-    const parts = line.split(":");
-    const name = validInterface(parts[0]) ? parts[0] : "";
-    return {name: name, connected: !!name && parts[2] === "connected"};
+    const rows = String(raw || "").split(/\r?\n/).map(line=>line.split(":"))
+        .filter(parts=>parts[1] === "ethernet" && validInterface(parts[0]));
+    // Show an observed connected wired interface before a disconnected one.
+    const parts=rows.find(row=>row[2]==="connected") || rows[0];
+    return parts ? {name:parts[0],connected:parts[2]==="connected"} : {name:"",connected:false};
+}
+
+// This is a link estimate, never inferred Internet throughput.
+function speedLabel(raw, connected) {
+    const speed=Number(raw);
+    return connected && isFinite(speed) && speed>0 && speed<=100000
+        ? String(Math.round(speed))+" Mb/s" : "-- Mb/s";
+}
+
+// Select an existing connected observation before an idle interface. Both
+// the dock and Hub use this same ordering, so a bitrate cannot describe a
+// different device than the name and signal displayed by Hub.
+function preferredDevice(devices,type) {
+    if (!devices) return null;
+    const candidates=devices.filter(device=>device && device.type===type);
+    return candidates.find(device=>device.connected===true ||
+        !!device.networks?.values?.some(network=>network && network.connected===true))
+        || candidates[0] || null;
 }

@@ -151,7 +151,7 @@ for needle in (
     'label: root.armed ? "CONFIRM" : "ARCHIVE"',
     "trackLabelGlowLocally: true",
     "idleForegroundColor: Colors.white",
-    "idleContentGlowColor: Colors.orange",
+    "idleContentGlowColor: Colors.blue",
 ):
     require(ARCHIVE, needle, "ARCHIVE markup and glow identity")
 

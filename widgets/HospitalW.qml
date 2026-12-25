@@ -3153,6 +3153,7 @@ PanelWindow {
 
         property string label: ""
         property bool selected: false
+        property color idleAccent: Colors.cyan
 
         signal triggered()
 
@@ -3172,7 +3173,7 @@ PanelWindow {
             ? Colors.magenta
             : hovered || selected
             ? Colors.orange
-            : Colors.cyan
+            : modeTab.idleAccent
 
         GohuText {
             anchors.centerIn: parent
@@ -3185,7 +3186,7 @@ PanelWindow {
                 ? Colors.magenta
                 : modeTab.hovered
                 ? Colors.orange
-                : Colors.cyan
+                : modeTab.idleAccent
 
             layer.enabled: !modeTab.pressed
             layer.effect: DropShadow {
@@ -3202,7 +3203,7 @@ PanelWindow {
                     ? Colors.magenta
                     : modeTab.hovered
                     ? Colors.orange
-                    : Colors.cyan
+                    : modeTab.idleAccent
                 transparentBorder: true
             }
         }
@@ -4211,6 +4212,7 @@ PanelWindow {
                 HospitalModeTab {
                     width: (parent.width - 60) / 7
                     label: "ARCHIVE"
+                    idleAccent: Colors.blue
                     selected: root.operationsSurface === "archive"
                     onTriggered: root.openArchive()
                 }

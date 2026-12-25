@@ -258,7 +258,7 @@ Column {
         wrapMode: Text.WordWrap
     }
     IdentityCenterLocalActionButton {
-        role: "manage"
+        role: "archive"
         objectName: "localShowArchivedRecords"
         width: 188
         height: 29

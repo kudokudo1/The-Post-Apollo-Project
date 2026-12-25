@@ -158,7 +158,16 @@ class TrashBottomLeftLauncherTests(unittest.TestCase):
         chrome = (ROOT / "components/WidgetChrome.qml").read_text()
         self.assertIn("managed: true", TRASH)
         self.assertNotIn("ResizeCubeButton {", TRASH)
-        self.assertIn("onResizeStepRequested: delta => root.stepSize(delta)", chrome)
+        # Shared chrome now gives a physically hosted tray its own
+        # controls. Trash has no such opt-in, so the standard cube must
+        # still dispatch resize steps through the exact guarded route.
+        frame = (ROOT / "components/WindowPanelFrame.qml").read_text()
+        self.assertIn("property Item managedContextControlsHost: null", frame)
+        self.assertIn("contextualControlsHost: panelFrame.managedContextControlsHost", frame)
+        self.assertNotRegex(TRASH, r"\bmanagedContextControlsHost\s*:")
+        self.assertIn("readonly property bool useLocalTrayTools: contextualControlsHost?.localPopupActions === true", chrome)
+        self.assertIn("onResizeStepRequested: delta => { if (!root.useLocalTrayTools) root.stepSize(delta); }", chrome)
+        self.assertIn("return requestResizeProgress(nextResizeStop(delta, tesseractResizeProgress, tesseractResizeStops));", chrome)
         self.assertIn("sizeOptions: trashLauncher.chassisSizes.map", TRASH)
         self.assertIn("onManagedSizeRequested: level => trashLauncher.requestChassisSize(level)", TRASH)
         self.assertIn("onManagedResizeProgressRequested: tick => trashLauncher.requestSizeTick(tick)", TRASH)

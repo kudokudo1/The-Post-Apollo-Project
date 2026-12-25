@@ -335,7 +335,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "ARCHIVE // RECEPTION HISTORY"
                     font.pixelSize: 12
-                    color: Colors.cyan
+                    color: Colors.blue
                     elide: Text.ElideRight
                 }
 

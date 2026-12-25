@@ -19,6 +19,9 @@ for name in (
     "DeviceType.Ethernet",
     "activeWifiNetwork",
     "network.connected === true",
+    "NetworkReadPolicy.preferredDevice(networkDevices,DeviceType.Wifi)",
+    "NetworkReadPolicy.preferredDevice(networkDevices,DeviceType.Ethernet)",
+    "wifiConnected: Networking.wifiEnabled === true",
     "readonly property var networkSnapshot: NetworkPolicy.snapshot({",
     "wifiSignal: activeWifiNetwork ? activeWifiNetwork.signalStrength : null",
     "ethernetConnected:",
@@ -62,7 +65,8 @@ assert "readonly property real observedWifiLinkMbps:" in dock
 assert "root.wifiEnabled && root.active" in dock
 assert "root.linkSpeed" in dock
 assert dock.count('id: wifiLinkProcess') == 1
-assert dock.count('interval: 500') == 1
+assert 'interval: 2000' in dock
+assert 'interval: 500\n' not in dock  # no obsolete fast poll; watchdog is 5000 ms
 assert "ApolloHubLiveBridge {" in shell
 assert "liveBridge: apolloHubLive" in shell
 assert "systemSnapshot: SystemPolicy.snapshot(" in bridge

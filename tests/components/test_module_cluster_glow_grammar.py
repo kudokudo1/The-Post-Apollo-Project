@@ -215,7 +215,7 @@ assert "root.networkGlowColor.a * networkDock.contentGlowOpacity" in network
 assert 'layer.effect: DropShadow' in network  # Qt supplies the source texture
 assert 'source: networkIconRow' not in network
 assert 'anchors.fill: networkIconRow' not in network
-assert "color: Colors.cyan" in network  # fixed Ethernet pulse, unchanged
+assert "color: root.ethernetConnected ? Colors.cyan : Colors.white" in network  # wired status pulse
 for item, expected in (
     ("networkOpen", '"("'),
     ("networkClose", '")"'),
@@ -225,8 +225,10 @@ for item, expected in (
     assert "color: Colors.white" in block, item
     assert "layer.effect: DropShadow {" in block, item
 
-assert 'text: root.signalPercent + "%"' in network
-assert 'text: root.linkSpeed + " Mb/s"' in network
+assert 'root.signalKnown ? root.signalPercent + "%" : "--"' in network
+assert 'root.ethernetMode ? (root.ethernetConnected ? "LINK" : "DOWN")' in network
+assert "NetworkReadPolicy.speedLabel(root.linkSpeed,root.wifiEnabled && !!root.active)" in network
+assert "NetworkReadPolicy.speedLabel(root.ethernetSpeed,root.ethernetConnected)" in network
 assert "Layout.preferredWidth: 65" in network
 assert "Layout.alignment: Qt.AlignVCenter" in network
 assert "root.networkColor" in network

@@ -12,6 +12,7 @@ ActionButton {
         role === "danger" ? Colors.red
         : role === "refresh" ? Colors.green
         : role === "save" ? Colors.green
+        : role === "archive" ? Colors.blue
         : role === "manage" ? Colors.yellow
         : role === "add" ? Colors.magenta
         : role === "primary" ? Colors.orange

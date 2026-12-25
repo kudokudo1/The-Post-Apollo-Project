@@ -162,7 +162,7 @@ Column {
         }
     }
     IdentityCenterLocalActionButton {
-        role: "manage"
+        role: "archive"
         width: 175
         height: 28
         visible: !editor.useSharedArchiveControl
@@ -258,7 +258,7 @@ Column {
                     onTriggered: directoryStore.renameOrganization(orgRow.modelData.id, orgName.text)
                 }
                 IdentityCenterLocalActionButton {
-                    role: "manage"
+                    role: orgRow.modelData.archived ? "manage" : "archive"
                     width: 128
                     height: 30
                     label: orgRow.modelData.archived ? "RESTORE"
@@ -371,7 +371,7 @@ Column {
                                 orgRow.modelData.id, branchRow.modelData.id, branchName.text)
                         }
                         IdentityCenterLocalActionButton {
-                            role: "manage"
+                            role: branchRow.modelData.archived ? "manage" : "archive"
                             width: 124
                             height: 28
                             label: branchRow.modelData.archived ? "RESTORE"

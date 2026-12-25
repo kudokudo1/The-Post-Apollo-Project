@@ -17,7 +17,7 @@ Item {
         available: root.enabledAction
         selected: root.armed
         label: root.armed ? "CONFIRM" : "ARCHIVE"
-        // Retain orange/white archive identity while the changing text
+        // Retain blue/white archive identity while the changing text
         // and its sampled glow stay in the same local coordinate space.
         trackLabelGlowLocally: true
         labelPixelSize: 10
@@ -25,8 +25,8 @@ Item {
         contentPadding: 2
 
         // Persistent white lettering, including hover, press and confirmation.
-        // Black fill preserves contrast; orange marks the archive action.
-        accentColor: Colors.orange
+        // Black fill preserves contrast; blue marks the archive action.
+        accentColor: Colors.blue
         idleForegroundColor: Colors.white
         hoverForegroundColor: Colors.white
         pressedForegroundColor: Colors.white
@@ -39,20 +39,20 @@ Item {
         selectedFillColor: Colors.black
         keyboardSelectedFillColor: Colors.black
 
-        idleBorderColor: Colors.orange
-        hoverBorderColor: Colors.orange
-        pressedBorderColor: Colors.orange
-        selectedBorderColor: Colors.orange
-        keyboardSelectedBorderColor: Colors.orange
+        idleBorderColor: Colors.blue
+        hoverBorderColor: Colors.blue
+        pressedBorderColor: Colors.blue
+        selectedBorderColor: Colors.blue
+        keyboardSelectedBorderColor: Colors.blue
 
-        idleContentGlowColor: Colors.orange
-        hoverContentGlowColor: Colors.orange
-        pressedContentGlowColor: Colors.orange
-        selectedContentGlowColor: Colors.orange
-        idleSoftGlowColor: Colors.orange
-        hoverSoftGlowColor: Colors.orange
-        pressedSoftGlowColor: Colors.orange
-        selectedSoftGlowColor: Colors.orange
+        idleContentGlowColor: Colors.blue
+        hoverContentGlowColor: Colors.blue
+        pressedContentGlowColor: Colors.blue
+        selectedContentGlowColor: Colors.blue
+        idleSoftGlowColor: Colors.blue
+        hoverSoftGlowColor: Colors.blue
+        pressedSoftGlowColor: Colors.blue
+        selectedSoftGlowColor: Colors.blue
 
         onTriggered: root.triggered()
     }

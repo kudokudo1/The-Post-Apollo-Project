@@ -201,7 +201,7 @@ Rectangle {
                 height: 26
                 label: "ARCHIVE"
                 labelPixelSize: 9
-                accentColor: Colors.magenta
+                accentColor: Colors.blue
                 available: card.archiveAvailable
                 onClicked: card.archiveRequested()
             }
@@ -305,7 +305,7 @@ Rectangle {
                 width: parent.width
                 text: "ARCHIVE HISTORY // SOURCE-NATIVE SNAPSHOTS"
                 font.pixelSize: 10
-                color: Colors.magenta
+                color: Colors.blue
             }
 
             Repeater {

@@ -9,16 +9,16 @@ ROLE = (Q / "IdentityCenterLocalActionButton.qml").read_text()
 PANE = (Q / "IdentityCenterSettingsSections.qml").read_text()
 FILE_ROLES = {
     "IdentityCenterLocalOrganizationEditor.qml":
-        ["refresh","add","navigate","manage","save","manage","danger","danger","navigate","save","manage","danger","danger","navigate","add"],
+        ["refresh","add","navigate","archive","save",'orgRow.modelData.archived ? "manage" : "archive"',"danger","danger","navigate","save",'branchRow.modelData.archived ? "manage" : "archive"',"danger","danger","navigate","add"],
     "IdentityCenterLocalPortfolioEditor.qml":
-        ["refresh","add","manage","save","manage","danger","danger","navigate","danger","add"],
+        ["refresh","add","archive","save",'portfolioRow.modelData.archived ? "manage" : "archive"',"danger","danger","navigate","danger","add"],
     "IdentityCenterLocalStructureEditor.qml":
-        ["refresh","navigate","manage","navigate","add","manage","save","manage","danger","danger","navigate"],
+        ["refresh","navigate","archive","navigate","add","archive","save",'unitRow.modelData.archived ? "manage" : "archive"',"danger","danger","navigate"],
     "IdentityCenterLocalRelationshipModifiers.qml":
         ["navigate","navigate","navigate","navigate","navigate","navigate","navigate",
          "primary","navigate","refresh","danger"],
     "IdentityCenterLocalRecordsSearch.qml":
-        ["danger","manage","navigate","primary"],
+        ["danger","archive","navigate","primary"],
     "IdentityCenterLocalRefreshAll.qml": ["refresh"],
     "IdentityCenterLocalOrgBackup.qml":
         ["manage","navigate","neutral","refresh","danger"],
@@ -43,6 +43,7 @@ class SemanticOrganizationColors(unittest.TestCase):
             'role === "refresh" ? Colors.green',
             'role === "save" ? Colors.green',
             'role === "manage" ? Colors.yellow',
+            'role === "archive" ? Colors.blue',
             'role === "primary" ? Colors.orange',
             'role === "add" ? Colors.magenta',
             'role === "focus" ? Colors.magenta',
@@ -69,7 +70,8 @@ class SemanticOrganizationColors(unittest.TestCase):
     def test_each_existing_action_has_a_reviewed_role(self):
         for path, expected in FILE_ROLES.items():
             source = (Q / path).read_text()
-            actual = re.findall(r'^\s*role: "([^"]+)"', source, re.M)
+            actual = [r[1:-1] if re.fullmatch(r'"[^"]+"', r) else r
+                      for r in re.findall(r'^\s*role: (.+)$', source, re.M)]
             self.assertEqual(actual, expected, path)
             self.assertEqual(
                 source.count("IdentityCenterLocalActionButton {"),

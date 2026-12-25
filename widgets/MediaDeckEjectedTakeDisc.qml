@@ -75,14 +75,6 @@ PanelWindow {
             discFall.running ? discFall.to : token.y,token.width,token.height)
     readonly property rect looseInputRect: visible && disc && pilePickable && !inDiscTransfer
         && !liftGrip.pressed ? Qt.rect(token.x,token.y,token.width,token.height) : Qt.rect(0,0,0,0)
-    readonly property var discBands: [[.025,.16],[.16,.31],[.31,.5],[.5,.69],[.69,.84],[.84,.975]]
-    function discBandRect(face, top, bottom, floorY) {
-        const inner=Math.max(Math.abs(top-.5),Math.abs(bottom-.5));
-        const half=Math.sqrt(Math.max(0,.25-inner*inner));
-        const y=Math.max(Math.ceil(face.y+face.height*top),floorY);
-        return Qt.rect(Math.ceil(face.x+face.width*(.5-half)),y,Math.floor(face.width*2*half),
-            Math.max(0,Math.ceil(face.y+face.height*bottom)+1-y));
-    }
     function planFall(exitPoint,d, pileCenter = null) {
         if (!output || !exitPoint || ![exitPoint.x,exitPoint.y,d].every(Number.isFinite)
                 || d < 32 || d > output.width-16 || d > output.height-16) return null;
@@ -281,37 +273,41 @@ PanelWindow {
         easing.type:Easing.OutQuad
     }
 
-    // A banded approximation of a circle keeps transparent corners and
-    // everything else click-through, without reserving the screen.
-    component DiscInputBand: Region {
-        required property real topFraction
-        required property real bottomFraction
-        property bool forMount: false
-        readonly property rect face: forMount ? (layer.mountGrip?.rect ?? Qt.rect(0,0,0,0))
-            : Qt.rect(token.x,token.y,token.width,token.height)
-        readonly property bool enabledForFace: layer.visible && (forMount ? !!layer.mountGrip
-            : !!layer.disc && (layer.pilePickable || discGrip.pressed) && (!layer.inDiscTransfer || discGrip.pressed)
-                && (layer.disc.kind!=="shelf-file" || layer.upwardMouthY<=0))
-        readonly property rect band: layer.discBandRect(face,topFraction,bottomFraction,
-            forMount ? 0 : Math.ceil(layer.downwardMouthY))
-        x: band.x; y: band.y
-        width: enabledForFace ? band.width : 0
-        height: enabledForFace ? band.height : 0
-        intersection: Intersection.Combine
+    // Use the compositor's native ellipse, not an inscribed polygon of
+    // rectangular bands. The latter leaves visible rim pixels click-through.
+    // The same silhouette is used for mounted faces and their loose occluders.
+    component DiscInputFace: Region {
+        id: faceRegion
+        required property rect face
+        property bool activeFace: true
+        property real floorY: 0
+        property real ceilingY: 0
+        shape: RegionShape.Ellipse
+        x: Math.round(face.x); y: Math.round(face.y)
+        width: activeFace ? Math.round(face.width) : 0
+        height: activeFace ? Math.round(face.height) : 0
+        Region {
+            x: 0; y: 0
+            width: faceRegion.floorY > 0 ? layer.width : 0
+            height: Math.ceil(faceRegion.floorY)
+            intersection: Intersection.Subtract
+        }
+        Region {
+            x: 0; y: Math.floor(faceRegion.ceilingY)
+            width: faceRegion.ceilingY > 0 ? layer.width : 0
+            height: faceRegion.ceilingY > 0 ? Math.max(0,layer.height-y) : 0
+            intersection: Intersection.Subtract
+        }
     }
-    // A newer transparent lift window must not grab through the visible
-    // loose disc. Subtract the exact same input bands it offers itself.
     Instantiator {
         model: layer.mountGrip && !layer.disc && !liftGrip.pressed
-            ? layer.mountedOccluders.length * layer.discBands.length : 0
-        delegate: Region {
+            ? layer.mountedOccluders.length : 0
+        delegate: DiscInputFace {
             required property int index
-            readonly property int bandIndex: index % layer.discBands.length
-            readonly property var peer: layer.mountedOccluders[Math.floor(index/layer.discBands.length)]
-            readonly property rect band: peer ? layer.discBandRect(peer.looseInputRect,
-                layer.discBands[bandIndex][0], layer.discBands[bandIndex][1],
-                Math.ceil(peer.downwardMouthY)) : Qt.rect(0,0,0,0)
-            x: band.x; y: band.y; width: band.width; height: band.height
+            readonly property var peer: layer.mountedOccluders[index]
+            face: peer?.looseInputRect ?? Qt.rect(0,0,0,0)
+            floorY: peer?.downwardMouthY ?? 0
+            ceilingY: peer?.upwardMouthY ?? 0
             intersection: Intersection.Subtract
         }
         onObjectAdded: (index,object) => inputMask.regions.push(object)
@@ -321,18 +317,18 @@ PanelWindow {
     }
     mask: Region {
         id: inputMask
-        DiscInputBand { topFraction: .025; bottomFraction: .16 }
-        DiscInputBand { topFraction: .16; bottomFraction: .31 }
-        DiscInputBand { topFraction: .31; bottomFraction: .5 }
-        DiscInputBand { topFraction: .5; bottomFraction: .69 }
-        DiscInputBand { topFraction: .69; bottomFraction: .84 }
-        DiscInputBand { topFraction: .84; bottomFraction: .975 }
-        DiscInputBand { forMount: true; topFraction: .025; bottomFraction: .16 }
-        DiscInputBand { forMount: true; topFraction: .16; bottomFraction: .31 }
-        DiscInputBand { forMount: true; topFraction: .31; bottomFraction: .5 }
-        DiscInputBand { forMount: true; topFraction: .5; bottomFraction: .69 }
-        DiscInputBand { forMount: true; topFraction: .69; bottomFraction: .84 }
-        DiscInputBand { forMount: true; topFraction: .84; bottomFraction: .975 }
+        DiscInputFace {
+            face: Qt.rect(token.x,token.y,token.width,token.height)
+            activeFace: layer.visible && !!layer.disc
+                && (layer.pilePickable || discGrip.pressed) && (!layer.inDiscTransfer || discGrip.pressed)
+                && (layer.disc.kind!=="shelf-file" || layer.upwardMouthY<=0)
+            floorY: layer.downwardMouthY
+            ceilingY: layer.upwardMouthY
+        }
+        DiscInputFace {
+            face: layer.mountGrip?.rect ?? Qt.rect(0,0,0,0)
+            activeFace: layer.visible && !!layer.mountGrip
+        }
         Region {
             x: layer.mountedCutout.x; y: layer.mountedCutout.y
             width: layer.mountGrip && !layer.disc && !liftGrip.pressed ? layer.mountedCutout.width : 0

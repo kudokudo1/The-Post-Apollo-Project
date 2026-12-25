@@ -38,7 +38,7 @@ Item {
         width: parent.width-(tile.smallTile?10:7)
         height: tile.longTile ? parent.height-10 : width
         radius: tile.longTile ? 11 : width/2
-        readonly property color ink: tile.smallTile ? Qt.tint(tile.shell.recess,Qt.alpha(Colors.magenta,.38))
+        readonly property color ink: tile.smallTile && tile.cap?.origin==="px1" ? Qt.tint(tile.shell.recess,Qt.alpha(Colors.magenta,.38))
             : tile.cap?.origin==="px2"&&tile.cap?.family!=="note" ? (tile.cap.family==="mode"?"#625e6a":"#504d57") : tile.shell.base
         border.color: tile.active ? Colors.magenta : Qt.alpha(tile.shell.edge,.8)
         gradient: Gradient {
@@ -50,7 +50,7 @@ Item {
             anchors.fill: parent; anchors.margins: 2
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
             font.pixelSize: text.length>5?7:10; elide:Text.ElideRight
-            text: tile.cap?.label ?? ""
+            text: tile.cap?.engraving ?? tile.cap?.label ?? ""
             color: tile.cap?.label==="REC"?"#ff8e9c":tile.cap?.family==="mode"?Colors.cyan:Colors.white
         }
     }

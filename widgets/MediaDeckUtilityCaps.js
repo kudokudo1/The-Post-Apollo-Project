@@ -54,9 +54,15 @@ function instrumentCaps(instrument) {
     for (let n=0;n<naturalCount;n++)
         rows.push({label:noteLabel(n,false,0),family:"note",action:"note",noteIndex:n,
             accidental:false,stamped:n%7===4,fit:px2?"key1":"key2",span:px2?1:2});
-    for (const n of accidentals)
-        rows.push({label:noteLabel(n,true,0),family:"note",action:"note",noteIndex:n,
-            accidental:true,stamped:false,fit:"key-small",span:1});
+    for (const [number,n] of accidentals.entries()) {
+        const sharp={label:noteLabel(n,true,0),family:"note",action:"note",noteIndex:n,
+            accidental:true,stamped:false,fit:"key-small",span:1};
+        // PX-2 borrows the ten numeric legends of OP-XY's sharp keys.
+        // The exact note receipt/action stays unchanged; alternate numeric
+        // context is not implemented until a real sequencer owns that action.
+        if (px2) sharp.engraving=String((number+1)%10);
+        rows.push(sharp);
+    }
     for (const [index,label] of ["CYAN","GREEN","WHITE","ORANGE"].entries())
         rows.push({label:label+" DIAL",family:"dial",action:"unrouted",inkIndex:index,
             fit:"dial",span:0});

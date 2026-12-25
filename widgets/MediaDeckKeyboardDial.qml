@@ -10,6 +10,9 @@ Item {
     // colored inner knob. Existing PX1/2 removable lids remain unchanged.
     property bool opticalTreatment: false
     property real opticalValue: -1
+    // PX-1/PX-2 tile hosts use a carved seam rather than a second platform.
+    // The optical knob remains a distinct physical collar.
+    property var chassisPalette: null
     // Same stepped stack as the PX-6 selector at rest. The PX-1's
     // colored lid is continuous: no engraved rotary index or split.
     readonly property real rimDiameter: 58
@@ -17,12 +20,14 @@ Item {
     Rectangle {
         anchors.centerIn: parent
         width: dial.rimDiameter; height: width; radius: width/2
+        visible: !dial.chassisPalette || dial.opticalTreatment
         color: "#110918"; border.color: "#554d62"
     }
     Rectangle {
         objectName: "mediaDeckKeyboardDialFixedCollar"
         anchors.centerIn: parent
         width: dial.rimDiameter-4; height: width; radius: width/2
+        visible: !dial.chassisPalette || dial.opticalTreatment
         border.color: dial.opticalTreatment ? "#342939" : "#938a9e"
         gradient: Gradient {
             GradientStop { position: 0; color: dial.opticalTreatment ? "#382f3e" : "#635b70" }
@@ -38,6 +43,36 @@ Item {
             objectName: "mediaDeckOpticalDialInsetMetal"
             circularFace: true
             alloy: "#362b3d"
+        }
+    }
+    Canvas {
+        objectName: "mediaDeckKeyboardDialCarvedSeam"
+        anchors.centerIn: parent
+        width: dial.rimDiameter; height: width
+        visible: !!dial.chassisPalette && !dial.opticalTreatment
+        readonly property color grooveInk: dial.chassisPalette?.recess ?? "transparent"
+        readonly property color grooveReflection: Qt.alpha(dial.chassisPalette?.highlight ?? "transparent", .14)
+        onGrooveInkChanged: requestPaint()
+        onGrooveReflectionChanged: requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            const ctx=getContext("2d");
+            ctx.reset();
+            // Exact face divider groove grammar: 2.05px dark cut and
+            // .78px-offset low-alpha reflected edge. No platform fill:
+            // the original tile surface itself remains fully visible.
+            function groove(offset, ink) {
+                ctx.beginPath();
+                ctx.arc(width/2+offset,height/2+offset,
+                    Math.min(width,height)/2-2.05,0,Math.PI*2);
+                ctx.strokeStyle=ink;
+                ctx.lineWidth=2.05;
+                ctx.stroke();
+            }
+            groove(.78,grooveReflection);
+            groove(0,grooveInk);
         }
     }
     Rectangle {

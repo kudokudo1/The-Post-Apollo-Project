@@ -247,3 +247,19 @@ assert.equal(policy.parse(JSON.stringify(errDoc)).ok, true,
     "pre-note journal remains loadable");
 
 console.log("ANGEL_OBSERVATION_POLICY_PASS");
+
+// Card display projection is strictly narrower than the committed journal.
+{
+    const sample=copy(policy.emptyDocument());
+    sample.nextId=2;
+    sample.observations=[{id:"a1",digits:"0022",observedAtMs:1793802120000,
+        ...context("manual"),note:"SYNTHETIC PRIVATE NOTE",errMarked:true}];
+    const before=JSON.stringify(sample), rows=policy.saveCardRows(sample);
+    assert.equal(rows.length,2);
+    assert.deepEqual(copy(rows[1]),{title:"0022",detail:"2:22 PM / MANUAL / ERR",section:false});
+    assert.ok(Object.isFrozen(rows)&&Object.isFrozen(rows[1]));
+    assert.ok(!JSON.stringify(rows).includes("SYNTHETIC PRIVATE NOTE"));
+    assert.equal(JSON.stringify(sample),before);
+    sample.observations[0].digits="wrong";
+    assert.equal(policy.saveCardRows(sample).length,0);
+}

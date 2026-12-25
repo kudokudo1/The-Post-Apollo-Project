@@ -6,6 +6,9 @@ Item {
     id: dial
     required property color modeInk
     property bool capInstalled: true
+    // PX-1/PX-2 tile hosts can opt into a carved seam rather than a
+    // second plastic platform. Other instrument callers retain their ring.
+    property var chassisPalette: null
     // Same stepped stack as the PX-6 selector at rest. The PX-1's
     // colored lid is continuous: no engraved rotary index or split.
     readonly property real rimDiameter: 58
@@ -13,17 +16,49 @@ Item {
     Rectangle {
         anchors.centerIn: parent
         width: dial.rimDiameter; height: width; radius: width/2
+        visible: !dial.chassisPalette
         color: "#110918"; border.color: "#554d62"
     }
     Rectangle {
         objectName: "mediaDeckKeyboardDialFixedCollar"
         anchors.centerIn: parent
         width: dial.rimDiameter-4; height: width; radius: width/2
+        visible: !dial.chassisPalette
         border.color: "#938a9e"
         gradient: Gradient {
             GradientStop { position: 0; color: "#635b70" }
             GradientStop { position: .52; color: "#5e566a" }
             GradientStop { position: 1; color: "#554d62" }
+        }
+    }
+    Canvas {
+        objectName: "mediaDeckKeyboardDialCarvedSeam"
+        anchors.centerIn: parent
+        width: dial.rimDiameter; height: width
+        visible: !!dial.chassisPalette
+        readonly property color grooveInk: dial.chassisPalette?.recess ?? "transparent"
+        readonly property color grooveReflection: Qt.alpha(dial.chassisPalette?.highlight ?? "transparent", .14)
+        onGrooveInkChanged: requestPaint()
+        onGrooveReflectionChanged: requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            const ctx=getContext("2d");
+            ctx.reset();
+            // Exact face divider groove grammar: 2.05px dark cut and
+            // .78px-offset low-alpha reflected edge. No platform fill:
+            // the original tile surface itself remains fully visible.
+            function groove(offset, ink) {
+                ctx.beginPath();
+                ctx.arc(width/2+offset,height/2+offset,
+                    Math.min(width,height)/2-2.05,0,Math.PI*2);
+                ctx.strokeStyle=ink;
+                ctx.lineWidth=2.05;
+                ctx.stroke();
+            }
+            groove(.78,grooveReflection);
+            groove(0,grooveInk);
         }
     }
     Rectangle {

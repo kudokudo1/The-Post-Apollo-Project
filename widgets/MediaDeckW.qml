@@ -213,6 +213,11 @@ PanelWindow {
         observing: deck.opticalOpen || deck.opticalOwnerProbed
         musicFolder: deck.libraryFolderState?.activeFolder || ""
     }
+    MediaDeckOpticalLineControl {
+        id: opticalLineControl
+        observing: opticalHousing.opticalControlsReady && !tinyVideo.selected && managedOptical.ready
+        peer: managedOptical.peer
+    }
     property bool opticalOwnerProbed: false
     readonly property bool opticalSameCatalog: !!managedOptical.musicFolder
         && opticalMpd.snapshot?.libraryFolder?.activeFolder === managedOptical.musicFolder
@@ -15471,6 +15476,26 @@ PanelWindow {
                     : chassisHovered ? deck.externalHoverOrange : Colors.cyan
                 readonly property bool faceMediaBusy: !!deck.opticalEjectStage || !!deck.opticalAudioIntent
                     || opticalDiscPickup.landing || !opticalControlsReady
+                function dialTicket(index) {
+                    if(faceMediaBusy || deck.opticalBlankDisc)return "";
+                    if(index===0)return tinyVideo.selected && tinyVideo.varispeedTicket
+                        ? "dvd-rate:"+tinyVideo.varispeedTicket : "";
+                    if(tinyVideo.selected)return tinyVideo.sourceLineTicket ? "dvd-line:"+tinyVideo.sourceLineTicket : "";
+                    return opticalLineControl.ticket ? "mpd-line:"+opticalLineControl.ticket : "";
+                }
+                function dialValue(index) {
+                    if(index===0)return tinyVideo.selected && tinyVideo.varispeedTicket ? (Math.log(tinyVideo.playbackRate)/Math.log(2)+1)/2 : -1;
+                    if(tinyVideo.selected)return tinyVideo.sourceLineTicket ? tinyVideo.sourceLineLevel/100 : -1;
+                    return opticalLineControl.ticket ? opticalLineControl.level/100 : -1;
+                }
+                function runDial(index,exact,value) {
+                    if(!exact||exact!==dialTicket(index)||!Number.isFinite(value))return false;
+                    const normalized=Math.max(0,Math.min(1,value));
+                    if(index===0)return tinyVideo.setVarispeed(tinyVideo.varispeedTicket,Math.round(Math.pow(2,normalized*2-1)*100)/100);
+                    const percent=Math.round(normalized*100);
+                    return tinyVideo.selected ? tinyVideo.setSourceLineLevel(tinyVideo.sourceLineTicket,percent)
+                        : opticalLineControl.setLevel(opticalLineControl.ticket,percent);
+                }
                 function faceIntent(action) {
                     if (faceMediaBusy || deck.opticalBlankDisc) return null;
                     if (opticalTakePort.media)
@@ -15741,6 +15766,8 @@ PanelWindow {
                     displayStatusText: opticalHousing.opticalFaceShortStatus
                     trackText: opticalHousing.opticalFaceTrack
                     timeText: opticalHousing.opticalFaceTime
+                    varispeedText: opticalHousing.dialTicket(0) ? tinyVideo.playbackRate.toFixed(2)+"×" : ""
+                    lineLevelText: opticalHousing.dialTicket(1) ? Math.round(opticalHousing.dialValue(1)*100)+"%" : ""
                 }
                 MediaDeckOpticalStereoMeter {
                     id: opticalStereoMeter
@@ -15876,9 +15903,9 @@ PanelWindow {
                         visible: !opticalUsbInbox.receipt && width > 8
                     }
                 }
-                // Additional cue caps and the exact shared PX-2 dial artwork.
-                // Keep these unassigned, and only expose them when the chassis has
-                // real space between the protected spindle envelope and transport.
+                // Additional cue caps and two source-owner dials. The cue
+                // caps remain unassigned; only real supported dial routes
+                // may admit input within the protected physical envelope.
                 Row {
                     id: opticalCueBank
                     objectName: "mediaDeckOpticalCueBank"
@@ -15889,7 +15916,7 @@ PanelWindow {
                         opticalFaceReadout.visible ? opticalFaceReadout.height+4 : 0,opticalFaceKeys.keySize)
                     x: layout.x; y: layout.y; spacing: layout.gap
                     visible: opticalHousing.opticalControlsReady && layout.fits
-                    enabled: false
+                    enabled: visible
                     Repeater {
                         model: ["1","2","3"]
                         ActionButton {
@@ -15898,7 +15925,7 @@ PanelWindow {
                             objectName: "mediaDeckOpticalCueKey"+modelData
                             width: Math.max(0,opticalCueBank.layout.size); height: width
                             label: modelData; showLabel: false
-                            available: false; interactive: false
+                            available: false; interactive: false; enabled: false
                             plasticMaterial: opticalFaceKeys.capMaterial
                             raisedUnavailableMoldedCap: true
                             moldedStateRimOnly: true
@@ -15924,14 +15951,58 @@ PanelWindow {
                             required property color modelData
                             objectName: "mediaDeckOpticalCueDial"+index
                             width: Math.max(0,opticalCueBank.layout.size); height: width
-                            Accessible.role: Accessible.Graphic
-                            Accessible.name: "PX-9 dial " + (index+1) + ", unassigned"
+                            id: opticalDial
+                            readonly property string receipt: opticalHousing.dialTicket(index)
+                            enabled: !!receipt
+                            readonly property real confirmed: opticalHousing.dialValue(index)
+                            property string gestureReceipt: ""
+                            property real pickupValue: -1
+                            property real pickupY: 0
+                            property real previewValue: -1
+                            onReceiptChanged: if(gestureReceipt!==receipt)gestureReceipt=""
+                            activeFocusOnTab:!!receipt
+                            Keys.onUpPressed:opticalHousing.runDial(index,receipt,confirmed+.05)
+                            Keys.onDownPressed:opticalHousing.runDial(index,receipt,confirmed-.05)
+                            readonly property string dialName:index===0?"Varispeed":"Line level"
+                            Accessible.role: Accessible.Slider
+                            Accessible.name: "PX-9 "+dialName
+                            Accessible.description: index===0 ? (receipt ? tinyVideo.pitchTreatment : "Unavailable on current source")
+                                : (receipt ? "PX-9 source output only" : "No verified audio owner")
                             MediaDeckKeyboardDial {
                                 anchors.centerIn: parent
                                 width: 58; height: 58
                                 scale: parent.width/58
                                 opticalTreatment: true
                                 modeInk: parent.modelData
+                                opticalValue: opticalDial.gestureReceipt ? opticalDial.previewValue : opticalDial.confirmed
+                            }
+                            MouseArea {
+                                anchors.fill:parent
+                                enabled:!!opticalDial.receipt
+                                hoverEnabled:enabled
+                                preventStealing:true
+                                cursorShape:Qt.SizeVerCursor
+                                onPressed:mouse=>{
+                                    opticalDial.forceActiveFocus();
+                                    opticalDial.gestureReceipt=opticalDial.receipt;
+                                    opticalDial.pickupValue=opticalDial.confirmed;
+                                    opticalDial.previewValue=opticalDial.confirmed;
+                                    opticalDial.pickupY=mouse.y;
+                                }
+                                onPositionChanged:mouse=>{
+                                    if(pressed && opticalDial.gestureReceipt)
+                                        opticalDial.previewValue=Math.max(0,Math.min(1,opticalDial.pickupValue+(opticalDial.pickupY-mouse.y)/100));
+                                }
+                                onReleased:mouse=>{
+                                    if(opticalDial.gestureReceipt && opticalDial.previewValue!==opticalDial.pickupValue)
+                                        opticalHousing.runDial(opticalDial.index,opticalDial.gestureReceipt,opticalDial.previewValue);
+                                    opticalDial.gestureReceipt="";
+                                }
+                                onCanceled:opticalDial.gestureReceipt=""
+                                onWheel:event=>{
+                                    opticalHousing.runDial(opticalDial.index,opticalDial.receipt,opticalDial.confirmed+Math.sign(event.angleDelta.y)*.05);
+                                    event.accepted=true;
+                                }
                             }
                         }
                     }

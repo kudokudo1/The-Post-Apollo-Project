@@ -9,6 +9,7 @@ Item {
     // Only the optical hardware uses its inset brushed collar and rounded
     // colored inner knob. Existing PX1/2 removable lids remain unchanged.
     property bool opticalTreatment: false
+    property real opticalValue: -1
     // Same stepped stack as the PX-6 selector at rest. The PX-1's
     // colored lid is continuous: no engraved rotary index or split.
     readonly property real rimDiameter: 58
@@ -93,6 +94,13 @@ Item {
                 GradientStop { position: .22; color: Qt.tint("#81778b",Qt.alpha(dial.modeInk,.65)) }
                 GradientStop { position: .66; color: Qt.tint("#6c6174",Qt.alpha(dial.modeInk,.65)) }
                 GradientStop { position: 1; color: Qt.darker(Qt.tint("#6c6174",Qt.alpha(dial.modeInk,.65)),1.42) }
+            }
+            // A physically useful index appears only on a verified optical
+            // dial. PX1/2 continuous removable cap art remains unchanged.
+            Item {
+                anchors.fill: parent; visible:dial.opticalTreatment && dial.opticalValue>=0
+                rotation:-135+270*Math.max(0,Math.min(1,dial.opticalValue))
+                Rectangle {anchors.horizontalCenter:parent.horizontalCenter;y:3;width:1.8;height:5.5;radius:.7;color:"#c9c6cf"}
             }
             PlasticGrain {
                 objectName: "mediaDeckKeyboardMoldedGrain"

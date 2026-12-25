@@ -2,7 +2,7 @@ import QtQuick
 import "../components"
 
 // Passive optical-owner readback. The legends are engraved on the chassis,
-// never drawn inside the apertures. Auxiliary pockets have no measured owner.
+// never drawn inside the apertures. Auxiliary pockets light only for exact owner readback.
 Item {
     id: readout
     required property var housingPalette
@@ -10,6 +10,8 @@ Item {
     property string displayStatusText: statusText
     required property string trackText
     required property string timeText
+    property string varispeedText: ""
+    property string lineLevelText: ""
     required property real secondaryWidth
     property real gap: 5
     readonly property bool active: statusText.length>0 || trackText.length>0 || timeText.length>0
@@ -121,8 +123,13 @@ Item {
         width: readout.auxiliaryWidth
         height: readout.pocketHeight
         visible: readout.auxiliaryFit
-        Accessible.role: Accessible.Graphic
-        Accessible.name: "Varispeed display, unassigned"
+        powered: !!readout.varispeedText
+        Accessible.role: Accessible.StaticText
+        Accessible.name: "Varispeed " + (readout.varispeedText || "unavailable")
+        MediaDeckScreenText {
+            anchors.centerIn:parent;visible:secondary.powered
+            text:readout.varispeedText;font.pixelSize:9;color:Colors.cyan
+        }
     }
     Pocket {
         id: lineLevel
@@ -132,7 +139,12 @@ Item {
         width: readout.auxiliaryWidth
         height: readout.pocketHeight
         visible: readout.auxiliaryFit
-        Accessible.role: Accessible.Graphic
-        Accessible.name: "Line level display, unassigned"
+        powered: !!readout.lineLevelText
+        Accessible.role: Accessible.StaticText
+        Accessible.name: "Line level " + (readout.lineLevelText || "unavailable")
+        MediaDeckScreenText {
+            anchors.centerIn:parent;visible:lineLevel.powered
+            text:readout.lineLevelText;font.pixelSize:9;color:Colors.cyan
+        }
     }
 }

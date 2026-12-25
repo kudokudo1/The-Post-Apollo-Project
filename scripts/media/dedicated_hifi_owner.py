@@ -224,7 +224,10 @@ class OwnedLocalController(MediaController):
             return self.play_library_cassette(args)
         if op == "optical_take":
             return self.exchange_optical_take(args)
-        if self.optical_take and self.optical_take.ticket and op not in ("health", "sources", "snapshot"):
+        # The seated take exclusively owns playback, not the private MPD
+        # software line level. Gain still requires the exact owner epoch
+        # in MediaController and never touches any other queue or sink.
+        if self.optical_take and self.optical_take.ticket and op not in ("health", "sources", "snapshot", "hifi_gain_read", "hifi_gain_set"):
             raise MediaBackendError("OPTICAL_TAKE_SEATED", "Eject the PX-7 disc first")
         ref = args.get("ref") or {}
         if (not isinstance(ref, dict)

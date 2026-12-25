@@ -49,10 +49,12 @@ ShellRoot {
             const t=witness.find(face,"mediaDeckOpticalNumpadKeyT"), cue=witness.find(face,"mediaDeckOpticalCueBank");
             const sw=witness.find(face,"mediaDeckOpticalUnassignedSwitch");
             const readout=witness.find(face,"mediaDeckOpticalReadout"),
-                main=witness.find(face,"mediaDeckOpticalMainDisplay"), secondary=witness.find(face,"mediaDeckOpticalSecondaryDisplay");
+                main=witness.find(face,"mediaDeckOpticalMainDisplay"), secondary=witness.find(face,"mediaDeckOpticalSecondaryDisplay"),
+                level=witness.find(face,"mediaDeckOpticalLineLevelDisplay");
+            const legends=["MainDisplay","Varispeed","LineLevel"].map(k=>witness.find(face,"mediaDeckOptical"+k+"Legend"));
             const seven=witness.find(face,"mediaDeckOpticalNumpadKey7"), nine=witness.find(face,"mediaDeckOpticalNumpadKey9");
             const keys=["rewind5","forward5","stop","toggle"].map(key=>witness.find(face,"mediaDeckOpticalFaceKey_"+key));
-            if(!pad||!enter||!t||!cue||!sw||!readout||!main||!secondary||!seven||!nine||keys.some(key=>!key)) return;
+            if(!pad||!enter||!t||!cue||!sw||!readout||!main||!secondary||!level||legends.some(k=>!k)||!seven||!nine||keys.some(key=>!key)) return;
             const transport=keys.map(key=>witness.rect(key,face));
             if(!transport.every(a=>witness.within(a,face))) return witness.fail("transport left face");
             const bottomGap=face.height-transport[0].y-transport[0].height;
@@ -64,9 +66,16 @@ ShellRoot {
                 if(!witness.within(e,face)||Math.abs(e.x-key.x)>.1||Math.abs(e.y-key.y-key.height-2-pad.enterDrop)>.75
                         ||transport.some(a=>witness.overlaps(a,e))) return witness.fail("Enter clearance/alignment " + JSON.stringify([e,key,pad.enterDrop,face.width,face.height,transport]));
             }
-            if(!readout.visible || !main.visible || !secondary.visible || !cue.visible || !pad.visible)
+            if(!readout.visible || !main.visible || !secondary.visible || !level.visible || !cue.visible || !pad.visible)
                 return witness.fail("reference control rows missing at normal width");
             const readRect=witness.rect(readout,face), mainRect=witness.rect(main,face), secRect=witness.rect(secondary,face);
+            const levelRect=witness.rect(level,face);
+            if (!witness.within(levelRect,face) || witness.overlaps(mainRect,levelRect) || witness.overlaps(secRect,levelRect)
+                || secondary.powered || level.powered || !main.powered
+                || legends.map(k=>k.text).join("|")!=="TRACK  INDEX  MIN  SEC|VARISPEED|LINE LEVEL"
+                || legends.some((k,i)=> !k.visible || k.parent!==readout
+                    || witness.overlaps(witness.rect(k,face),[mainRect,secRect,levelRect][i])))
+                return witness.fail("external legend/three distinct screen apertures");
             const first=witness.rect(seven,face), last=witness.rect(nine,face);
             const keySpan=(last.x+last.width-first.x)/face.width;
             if (keySpan<.225 || keySpan>.255 || Math.abs(spin.fullDiameter/face.width-.675)>.02)

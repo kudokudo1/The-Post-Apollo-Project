@@ -15685,6 +15685,9 @@ PanelWindow {
                                 ? " / BLANK SOURCE" : " / SOURCE ONLY")
                         : opticalTransport.notice || (opticalTransport.seat || opticalTransport.pending
                             ? opticalTransport.status : ""))
+                // Short ink only; retain the complete owner status for accessibility.
+                readonly property string opticalFaceShortStatus: deck.opticalBlankDisc?.kind === "data-cdr" ? "CD-R BLK"
+                    : deck.opticalBlankDisc?.kind === "mini-cdr" ? "MCD-R BLK" : opticalFaceStatus
                 readonly property string opticalFaceTrack: deck.opticalBlankDisc ? "" : tinyVideo.selected ? (tinyVideo.media?.name ?? "")
                     : opticalTakePort.media ? (opticalTakePort.ticket?.[1] === (opticalTakePort.media.shelfSource?.uri ?? opticalTakePort.media.ref)
                         && opticalTakePort.ticket?.[2] === opticalTakePort.media.identity
@@ -15707,7 +15710,10 @@ PanelWindow {
                         : Math.max(76,opticalEngraving.x+opticalEngraving.width+2)
                     y: deck.opticalBlankDisc?.kind === "voice-o-graph" ? opticalHousing.height-54 : 14
                     width: Math.max(0,parent.width-x-10)
-                    text: opticalHousing.opticalFaceStatus
+                    text: opticalHousing.opticalFaceShortStatus
+                        + (opticalHousing.opticalFaceTime ? "  "+opticalHousing.opticalFaceTime : "")
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: opticalHousing.opticalFaceStatus
                         + (opticalHousing.opticalFaceTime ? "  "+opticalHousing.opticalFaceTime : "")
                     textFormat: Text.PlainText
                     font.pixelSize: 9
@@ -15726,6 +15732,7 @@ PanelWindow {
                     visible: opticalHousing.opticalControlsReady && layout.fits
                     housingPalette: deck.housingMaterial
                     statusText: opticalHousing.opticalFaceStatus
+                    displayStatusText: opticalHousing.opticalFaceShortStatus
                     trackText: opticalHousing.opticalFaceTrack
                     timeText: opticalHousing.opticalFaceTime
                 }

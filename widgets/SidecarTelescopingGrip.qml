@@ -13,14 +13,13 @@ MediaDeckNameplateGrip {
     property real sideLimit: 0
     property int sideDirection: 1
     property real requestedSide: 0
-    property real previewSide: -1
-    readonly property real side: clampSide(moved ? previewSide : requestedSide)
+    property point previewPose: Qt.point(-1,-1)
+    readonly property real side: clampSide(moved ? previewPose.x : requestedSide)
     function clampSide(value) { return Math.round(Math.max(minimumSide,Math.min(sideLimit,value))); }
     property real pressX: 0
     property real pressSide: 0
     property real requestedTravel: 0
-    property real previewTravel: -1
-    readonly property real travel: clamp(moved ? previewTravel : requestedTravel)
+    readonly property real travel: clamp(moved ? previewPose.y : requestedTravel)
     property real pressY: 0
     property real pressTravel: 0
     property bool moved: false
@@ -36,8 +35,8 @@ MediaDeckNameplateGrip {
         const dy=point.y-pressY;
         const dx=(sideLimit>0 || minimumSide<0) ? (point.x-pressX)*sideDirection:0;
         if (!moved && Math.hypot(dx,dy)<activationDistance) return;
-        previewSide=clampSide(pressSide+dx);
-        previewTravel=clamp(pressTravel+dy);
+        const pose=Qt.point(clampSide(pressSide+dx),clamp(pressTravel+dy));
+        if (previewPose!==pose) previewPose=pose;
         moved=true;
     }
     function update(mouse) { updateAt(Qt.point(sceneX(mouse),sceneY(mouse))); }
@@ -62,8 +61,8 @@ MediaDeckNameplateGrip {
     function finishAt(point) {
         if (!railDragging) return;
         updateAt(point);
-        if (moved) { requestedTravel=previewTravel; requestedSide=previewSide; }
-        moved=false; previewSide=-1; previewTravel=-1; railDragging=false;
+        if (moved) { requestedTravel=previewPose.y; requestedSide=previewPose.x; }
+        moved=false; previewPose=Qt.point(-1,-1); railDragging=false;
     }
     function finishDrag(mouse) { finishAt(Qt.point(sceneX(mouse),sceneY(mouse))); }
     function cancelDrag() { moved=false; previewTravel=-1; previewSide=-1; railDragging=false; }

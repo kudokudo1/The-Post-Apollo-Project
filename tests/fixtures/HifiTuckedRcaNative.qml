@@ -12,7 +12,7 @@ ShellRoot {
         selectedOutput:Quickshell.screens[0];panelLeftMargin:720;panelTopMargin:120;panelWidth:520
         cordsVisible:true;splitHifiPlayers:false
     }
-    property int phase:0; property int ticks:0; property bool stepping:false
+    property int phase:0; property int ticks:0; property int coverWaits:0; property bool stepping:false
     property var originalClaims:null;property var analog:null;property var placed:null
     property point parkedBefore;property point seamBefore
     function need(ok,why){if(!ok)throw Error(why)}
@@ -51,6 +51,10 @@ ShellRoot {
                 proof.parkedBefore=proof.placed.endpointB.restSeat;
                 deck.contextTrayManualOpen=false;proof.phase++;return;
             case 4:
+                // Layout settles before the coalesced presentation commit.
+                // Allow one additional 250 ms observation for the new paint.
+                if (!(proof.placed.endpointA.hasClaim && !proof.placed.endpointA.paintHead && !proof.placed.factoryTailTucked
+                    && proof.placed.endpointB.paintHead && proof.placed.route) && ++proof.coverWaits < 2) return;
                 proof.need(proof.placed.endpointA.hasClaim && !proof.placed.endpointA.paintHead && !proof.placed.factoryTailTucked
                     && proof.placed.endpointB.paintHead && proof.placed.route,"placed remote mate remains visible and connected to the covered seam");
                 proof.need(proof.near(proof.placed.endpointB.restSeat,proof.parkedBefore),"placed mate does not move with chassis");
@@ -67,7 +71,7 @@ ShellRoot {
             case 6:
                 if(!cords.every(c=>c.endpointA.fitted))return;
                 proof.need(proof.near(proof.placed.endpointB.restSeat,proof.parkedBefore) && cords.every(c=>c.endpointA.hasClaim && c.route),"same claims reopen; manually placed mate preserved");
-                console.info("HIFI_RCA_TUCK_NATIVE_PASS");Qt.quit();return;
+                console.info("HIFI_RCA_TUCK_NATIVE_PASS", "extra-cover-frames="+proof.coverWaits);Qt.quit();return;
             }
         } catch(e){console.error("HIFI_RCA_TUCK_NATIVE_FAIL",proof.phase,String(e));Qt.exit(1)}finally{proof.stepping=false}
     }

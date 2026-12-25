@@ -65,8 +65,8 @@ Item {
             startX:art.width*.40; startY:10*art.s
             PathLine { x:art.width*.60; y:10*art.s }
             PathQuad { x:art.width*(art.serialEnd?.86:.94); y:21*art.s; controlX:art.width*.72; controlY:10*art.s }
-            PathLine { x:art.width*(art.serialEnd?.86:.94); y:art.serialEnd?43*art.s:53.01*art.s }
-            PathLine { x:art.width*(art.serialEnd?.14:.06); y:art.serialEnd?43*art.s:53.01*art.s }
+            PathLine { x:art.width*(art.serialEnd?.86:.94); y:art.serialEnd?43*art.s:art.seated?art.height:53.01*art.s }
+            PathLine { x:art.width*(art.serialEnd?.14:.06); y:art.serialEnd?43*art.s:art.seated?art.height:53.01*art.s }
             PathLine { x:art.width*(art.serialEnd?.14:.06); y:21*art.s }
             PathQuad { x:art.width*.40; y:10*art.s; controlX:art.width*.28; controlY:10*art.s }
         }
@@ -80,7 +80,7 @@ Item {
     // Modern reversible USB-C male: same measured 27x62 housing nose,
     // width ratio and rounded silver shell as the shared USB-C connector.
     Item {
-        visible: !art.serialEnd
+        visible: !art.serialEnd && !art.seated
         objectName:"serialUsbCMetalPlug"
         anchors.horizontalCenter:parent.horizontalCenter
         y:art.height*.817; width:art.width*.64; height:art.height*.183

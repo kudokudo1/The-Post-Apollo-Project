@@ -373,6 +373,10 @@ Scope {
                 || workspace.deck?.cordsVisible !== false
             layoutRosterFrozen:workspace.layoutRosterBusy
             sourceScreen:modelData.screen
+            // The adapter itself filters to visual-session-only rows.
+            // Never supply a registry to saved desktop gear.
+            visualRegistry:!modelData.desktopRow && workspace.onDeckOutput(sourceScreen)
+                ? workspace.deck.digitalCordRegistry : null
             hardwareScale:workspace.onDeckOutput(sourceScreen) ? workspace.deck.baseJackScale : .8
             initialA:modelData.layoutEnds?.[0] ? Qt.point(modelData.layoutEnds[0].x,modelData.layoutEnds[0].y)
                 : Qt.point(modelData.position.x+17,modelData.position.y+50)

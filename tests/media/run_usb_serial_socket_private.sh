@@ -36,8 +36,17 @@ for ((i=0;i<200;i++)); do
  kill -0 "$q" 2>/dev/null || break
  sleep .04
 done
+for ((i=0;i<200;i++)); do
+ if rg -q "USB_SERIAL_BOTH_MATED_READY" "$run/result.log" 2>/dev/null; then
+  if command -v grim >/dev/null; then grim -g "400,245 220x175" "$run/both.png" || true; fi
+  break
+ fi
+ kill -0 "$q" 2>/dev/null || break
+ sleep .04
+done
 wait "$q" || { tail -60 "$run/result.log"; exit 1; }
 rg "USB_SERIAL_SOCKET_NATIVE_PASS" "$run/result.log" || { tail -60 "$run/result.log"; exit 1; }
 ' native "$run"
 if [[ -n ${1:-} && -s "$run/preview.png" ]]; then cp "$run/preview.png" "$1"; fi
 if [[ -n ${2:-} && -s "$run/mated.png" ]]; then cp "$run/mated.png" "$2"; fi
+if [[ -n ${3:-} && -s "$run/both.png" ]]; then cp "$run/both.png" "$3"; fi

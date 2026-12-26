@@ -16882,9 +16882,15 @@ PanelWindow {
 
         Item {
             id: contextNetworkStatus
-            parent: contextTrayChassis
-            x: Math.max(8,parent.width-width-11); y:4; width:59; height:19
-            visible: x+width<=parent.width-7
+            objectName: "mediaDeckPx3NetworkStatusHud"
+            // A display HUD: the connection owner remains the scoped antenna.
+            // Keep it outside the picture grade and away from the outer chassis.
+            parent: contextTrayGlass.contentItem
+            anchors.top: parent.top; anchors.right: parent.right
+            anchors.topMargin: 1; anchors.rightMargin: 2
+            width: Math.min(59,Math.max(0,parent.width-4)); height:19
+            z: 4
+            visible: parent.width>=59 && parent.height>=height+2
             readonly property bool wiredStatus: deck.hifiWiredLinked
                 && (deck.hifiWiredIntent || !deck.hifiInternetReady)
             readonly property string statusText: wiredStatus ? (deck.hifiWiredIntent
@@ -16904,11 +16910,18 @@ PanelWindow {
             }
             NetworkSatelliteIcon {
                 objectName: "mediaDeckPx3WirelessSatelliteStatus"
+                id: px3SatelliteInk
                 visible: !contextNetworkStatus.wiredStatus
                 stateName: contextWifiAntenna.wirelessIconState
                 glyphSize:12; slotSize:17
                 width:Math.min(parent.width,implicitWidth);height:parent.height
                 anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
+            }
+            TextHashGlow {
+                objectName: "mediaDeckPx3WirelessStatusHash"
+                requestedVisible: px3SatelliteInk.visible && contextNetworkStatus.visible
+                safeSource: requestedVisible ? px3SatelliteInk : null
+                foregroundColor: px3SatelliteInk.satelliteInk
             }
             HoverHandler { id:networkStatusHover }
             QQC.ToolTip.visible: networkStatusHover.hovered

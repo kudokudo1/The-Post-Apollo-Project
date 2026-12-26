@@ -153,6 +153,19 @@ Item {
             : "SLIDE BLANK DATAPLAY UP / NO AUDIO";
         return true;
     }
+    function liftGlassStock(key,center,pointer) {
+        if (!canSetOutGlassStock(key) || !center || !pointer
+                || ![center.x,center.y,pointer.x,pointer.y].every(Number.isFinite)) return null;
+        const mini=key==="stock:blank-minidisc";
+        const token=mini ? Disc.blank(pixelsPerMm) : Disc.blankDataPlay(pixelsPerMm);
+        const target=looseFor(token);
+        const anchor=Qt.point(center.x-token.width/2,center.y-token.height/2);
+        if (anchor.x<0 || anchor.y<0 || anchor.x+token.width>output.width
+                || anchor.y+token.height>output.height || !target.takeOut(token,anchor,pointer)) return null;
+        status=mini ? (encoderAvailable ? "SLIDE BLANK UP TO LOAD" : "ATRAC1 ENCODER UNAVAILABLE")
+            : "SLIDE BLANK DATAPLAY UP / NO AUDIO";
+        return target;
+    }
     function canRecord() {
         return !formatBlocked && ready && mechanismClear && transportIdle && !!recordableBlank && !pending
             && (dataPlayBlank ? dataPlayEncoderAvailable && captureOwner?.canDataPlayRecord === true

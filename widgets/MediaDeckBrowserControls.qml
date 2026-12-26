@@ -27,6 +27,7 @@ Item {
     readonly property url empressPlayerIcon:
         AppSourceIcon.resolve(empressPlayer,empressDesktopApps,name => Quickshell.iconPath(name,true))
     readonly property url empressGenericIcon: Quickshell.iconPath("applications-multimedia",true)
+        || Quickshell.iconPath("applications-multimedia-symbolic",true)
     readonly property bool empressCanCycle: empressMode && empressAdapter.availablePlayers.length > 0
     readonly property bool empressCanOpenPicker: empressMode && !!empressPicker?.canOpenPlayerPicker
     property bool moldedKeys: false

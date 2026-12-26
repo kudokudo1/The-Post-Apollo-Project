@@ -4,6 +4,9 @@ on:
     paths:
       - "widgets/MediaDeckW.qml"
       - "widgets/MediaDeckActiveScreenGlass.qml"
+      - "widgets/MediaDeckGlassFaceShape.qml"
+      - "widgets/MediaDeckSubduedScreenGlass.qml"
+      - "widgets/MediaDeckSidecarScreenGlass.qml"
       - "components/TextHashGlow.qml"
       - "tests/fixtures/MediaDeckActiveGlassNative.qml"
       - ".github/workflows/hifi-active-screen-glass.yml"

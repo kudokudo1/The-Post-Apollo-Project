@@ -14,7 +14,10 @@ Shape {
     ShapePath {
         id: paint
         strokeWidth: -1
-        fillColor: "transparent"
+        // Qt can omit a transparent gradient path when embedded in a
+        // composed scene. A nontransparent base keeps the gradient visible;
+        // explicit solid/transparent backing consumers still override it.
+        fillColor: "white"
         startX: face.clippedTop; startY: 0
         PathLine { x: face.width - face.clippedTop; y: 0 }
         PathLine { x: face.width; y: face.clippedTop }

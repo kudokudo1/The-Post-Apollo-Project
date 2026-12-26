@@ -8766,8 +8766,12 @@ PanelWindow {
             && sideRecorderCapture.phase==="idle"
         pixelsPerMm:deck.physicalDiscFullDiameter/120
         portOnOutput: {
-            const home=deck.px7TapeScreenPoint(Qt.point(-deck.recorderMouthTapeInset,3));
-            return Qt.rect(home.x,home.y,width,height);
+            // Follow the actual docked opening through slides, rail travel,
+            // and chassis repositioning. mapToItem alone does not observe
+            // the intervening transforms in a QML property binding.
+            const home=CordGeometry.mountedPoint(px7MiniDisc,deck.contentItem,0,0);
+            return home ? Qt.rect(home.x+deck.margins.left,home.y+deck.dragScreenTop,width,height)
+                : Qt.rect(0,0,0,0);
         }
         captureOwner:sideRecorderCapture
         externalMouthReceipt:deck.px7LowerEjectReceipt

@@ -4,9 +4,11 @@ import Quickshell.Wayland
 import "widgets"
 ShellRoot {
  id: test
- MediaDeckW { id: deck; menuOpen:true; selectedOutput:Quickshell.screens[0]; panelWidth:360; panelLeftMargin:500; splitHifiPlayers:false; rightSidePanelOpen:true; anchors.top:true; anchors.left:true }
+ MediaDeckW { id: deck; menuOpen:true; selectedOutput:Quickshell.screens[0]; panelWidth:360; panelLeftMargin:500; splitHifiPlayers:false; rightSidePanelOpen:false; anchors.top:true; anchors.left:true }
  property int ticks:0
  property int phase:0
+ property bool opened:false
+ property rect tuckedSlot
  property var looseOwner:null
  property var firstSurface:null
  property var firstReceipt:null
@@ -79,7 +81,17 @@ ShellRoot {
         timer.running=false;console.info("PX7_LOWER_DISC_NATIVE_PASS");Qt.exit(0);return;
      }
      const panel=test.find(deck.contentItem,"mediaDeckRightSidePanel"), mouth=test.find(deck.contentItem,"mediaDeckPx7MiniDisc");
-     if (!panel?.item || !mouth?.ready || !deck.px7LowerDiscIntakeReady) return;
+     if (!panel?.item || !mouth || !deck.screen) return;
+     if (!test.opened) {
+         if (test.ticks<15) return;
+         test.tuckedSlot=mouth.portOnOutput;
+         deck.rightSidePanelOpen=true; test.opened=true; return;
+     }
+     if (!mouth.ready || !deck.px7LowerDiscIntakeReady) return;
+     const actual=mouth.mapToItem(deck.contentItem,0,0);
+     const live=Qt.point(actual.x+deck.margins.left,actual.y+deck.dragScreenTop);
+     console.info("PX7_MOUTH_POSE",test.tuckedSlot,mouth.portOnOutput,live);
+     if (Math.abs(live.x-mouth.portOnOutput.x)>.01 || Math.abs(live.y-mouth.portOnOutput.y)>.01) throw Error("stale PX7 mouth target after opening");
      const full=panel.item.recorderDiscWellDiameter, slot=mouth.portOnOutput;
      if (slot.x<0) { deck.layoutPositionOutput=deck.screen.name; deck.panelLeftMargin=650; return; }
      const owner=test.findOwner(deck,new Set())??test.findOwner(deck.contentItem,new Set());
@@ -89,11 +101,13 @@ ShellRoot {
      if (!(full>48 && slot.width>32)) throw Error("no physical disc room");
      const mini=Object.freeze({kind:"mini-cdr",identity:"stock:mini-cdr",ref:"",number:0,diameter:full*2/3,artwork:Qt.resolvedUrl("assets/media/mini-cdr-blank.svg")});
      const screen=deck.screen;
-     function feed(disc) {
+     function feed(disc, at) {
        const d=disc.diameter;
        const surface={disc,parkedOutput:screen,parkedRect:Qt.rect(0,0,d,d),discGrabOffset:Qt.point(d/2,d/2),retireExact:exact=>{if(surface.disc!==exact)return false;surface.disc=null;return true;}};
-       return deck.offerPx7LowerDisc(surface,disc,Qt.point(slot.x+slot.width/2,slot.y+d/2),true);
+       return deck.offerPx7LowerDisc(surface,disc,at ?? Qt.point(slot.x+slot.width/2,slot.y+d/2),true);
      }
+     const ghost=Qt.point(slot.x+slot.width/2+172,slot.y+mini.diameter/2);
+     if (feed(mini,ghost) || deck.px7TopSeat) throw Error("accepted disc at ghost location over PX5");
      if (!feed(mini) || deck.px7TopSeat!==mini || deck.recorderTakeBrowserOpen) throw Error("closed dome reciprocal mini loading failed");
      const ordinary=Object.freeze({kind:"data-cdr",identity:"stock:data-cdr",ref:"",number:0,diameter:full,artwork:Qt.resolvedUrl("assets/media/data-cdr-blank.svg")});
      if (slot.width+.01<full || !feed(ordinary) || deck.px7TopSeat!==ordinary) throw Error("full ordinary disc failed at measured throat");

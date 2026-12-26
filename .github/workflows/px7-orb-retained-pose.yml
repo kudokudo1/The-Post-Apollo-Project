@@ -5,6 +5,8 @@ on:
       - 'widgets/MediaDeckW.qml'
       - 'widgets/MediaDeckPx7OrbGeometry.js'
       - 'widgets/MediaDeckPx7MediaGlobe.qml'
+      - 'components/Px7DiscStack.js'
+      - 'tests/media/test_px7_open_media_pick.cjs'
       - 'widgets/MediaDeckPx7OpenTapeRack.qml'
       - 'tests/media/test_px7_open_tape_hatch.cjs'
       - 'tests/media/test_px7_globe_pointer.py'
@@ -25,6 +27,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: node tests/media/test_px7_open_tape_hatch.cjs
+      - run: node tests/media/test_px7_open_media_pick.cjs
       - name: Install headless Qt runtime libraries
         run: |
           sudo apt-get update -qq

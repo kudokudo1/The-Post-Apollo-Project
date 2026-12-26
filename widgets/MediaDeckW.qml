@@ -5805,6 +5805,23 @@ PanelWindow {
         const p = item.mapToItem(contentItem,x,y);
         return Qt.point(p.x+margins.left,p.y+dragScreenTop);
     }
+    function px7ExposedStockGrip() {
+        const menu=px7TopMenu, media=menu?.frontMedia;
+        if (!px7TopReady || media?.mode!=="cartridge-stock" || !menu.canSetOutCartridge(media.entry)) return null;
+        const local=menu.stockCenter(media.entry), center=px7TopPointFor(menu,local.x,local.y,false);
+        if (!center) return null;
+        const size=menu.cartridgeSize(media.entry), pose=menu.discProjection;
+        const w=Math.abs(pose.a)*size.width+Math.abs(pose.c)*size.height;
+        const h=Math.abs(pose.b)*size.width+Math.abs(pose.d)*size.height;
+        if (![w,h].every(Number.isFinite) || w<2 || h<2) return null;
+        return Object.freeze({media,center,output:screen,rect:Qt.rect(center.x-w/2,center.y-h/2,w,h)});
+    }
+    function px7ExposedStockAt(ticket,pointer) {
+        const menu=px7TopMenu;
+        if (!px7TopReady || !ticket || ticket.output!==screen || !menu.sameFrontMedia(ticket.media)) return false;
+        const origin=px7TopPointFor(menu,0,0,false);
+        return !!origin && menu.frontMediaHit(Qt.point(pointer.x-origin.x,pointer.y-origin.y))===menu.frontMedia;
+    }
     function px7TopPoint() {
         const menu=px7TopMenu;
         return menu ? px7TopPointFor(menu,menu.width/2,menu.discCenterY) : null;
@@ -8771,6 +8788,9 @@ PanelWindow {
             return Qt.rect(home.x,home.y,width,height);
         }
         captureOwner:sideRecorderCapture
+        glassStockGrip:deck.px7ExposedStockGrip()
+        glassStockAt:(ticket,pointer)=>deck.px7ExposedStockAt(ticket,pointer)
+        glassStockEject:ticket=>deck.px7TopMenu?.ejectFrontMedia(ticket.media) ?? false
         externalMouthReceipt:deck.px7LowerEjectReceipt
         ejectExternalMouth: exact=>deck.ejectPx7LowerDisc(exact)
         formatBlocked:deck.px7SpecialMediaConflict || deck.px7DomeOwnsTop
@@ -13782,70 +13802,6 @@ PanelWindow {
                         }
                         wheel.accepted=delta!==0;
                         if (wheel.accepted) takeMenu.wheelSurface(delta);
-                    }
-                }
-                // An exposed square stock carrier is a real top item,
-                // not a decorative backing disc. Retain its exact identity
-                // through the press and hand off to its own loose surface.
-                MouseArea {
-                    id: exposedCartridge
-                    objectName: "mediaDeckPx7ExposedCartridge"
-                    anchors.fill: parent
-                    z: 2
-                    enabled: (deck.px7TopReady && takeMenu.frontMedia?.mode==="cartridge-stock"
-                        && takeMenu.canSetOutCartridge(takeMenu.frontMedia.entry)) || pressed
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    preventStealing: true
-                    hoverEnabled: enabled
-                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                    property var heldMedia: null
-                    property var lifted: null
-                    property point start
-                    property bool triedLift: false
-                    containmentMask: QtObject {
-                        function contains(point: point): bool {
-                            return takeMenu.frontMediaHit(point)?.mode==="cartridge-stock";
-                        }
-                    }
-                    function outputPoint(p) {
-                        return deck.px7TopPointFor(takeMenu,p.x,p.y,false);
-                    }
-                    onPressed: mouse => {
-                        const p=Qt.point(mouse.x,mouse.y);
-                        heldMedia=takeMenu.frontMediaHit(p);
-                        if (heldMedia?.mode!=="cartridge-stock") { mouse.accepted=false; return; }
-                        start=p; triedLift=false; lifted=null;
-                    }
-                    onPositionChanged: mouse => {
-                        if (!pressed || !(pressedButtons & Qt.LeftButton)) return;
-                        const at=Qt.point(mouse.x,mouse.y);
-                        if (!triedLift && Math.hypot(at.x-start.x,at.y-start.y)>=Math.max(9,Qt.styleHints?.startDragDistance ?? 9)) {
-                            triedLift=true;
-                            if (takeMenu.sameFrontMedia(heldMedia) && takeMenu.canSetOutCartridge(heldMedia.entry)) {
-                                const center=outputPoint(takeMenu.stockCenter(heldMedia.entry));
-                                const down=outputPoint(start);
-                                if (center && down) lifted=px7MiniDisc.liftGlassStock(heldMedia.entry,center,down);
-                            }
-                        }
-                        if (lifted) {
-                            const pointer=outputPoint(at);
-                            if (pointer) lifted.move(pointer);
-                        }
-                    }
-                    onReleased: mouse => {
-                        if (lifted) {
-                            const pointer=outputPoint(Qt.point(mouse.x,mouse.y));
-                            if (pointer) lifted.move(pointer);
-                            // Initial pickup parks the carrier. A fresh grab
-                            // may load it into one of the compatible ports.
-                            lifted.finish(false);
-                        } else if (mouse.button===Qt.RightButton && Math.hypot(mouse.x-start.x,mouse.y-start.y)<=5
-                                && takeMenu.sameFrontMedia(heldMedia)) takeMenu.ejectFrontMedia(heldMedia);
-                        heldMedia=null; lifted=null;
-                    }
-                    onCanceled: {
-                        if (lifted) lifted.finish(false);
-                        heldMedia=null; lifted=null;
                     }
                 }
                 // Opening the lid moves the glass away from the well. While

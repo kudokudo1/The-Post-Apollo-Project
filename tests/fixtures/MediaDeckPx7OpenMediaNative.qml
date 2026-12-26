@@ -65,13 +65,14 @@ ShellRoot {
                 test.phase=10; return;
             case 10: {
                 if (!menu.topHardwareReady || !deck.px7TopReady) return;
-                const surface=test.find(menu,"mediaDeckPx7ExposedCartridge");
+                const surface=mouth.glassStockSurface;
                 const at=menu.stockCenter(menu.frontCartridge);
-                test.need(surface?.enabled && menu.frontMediaHit(at)?.entry==="stock:blank-dataplay",
+                test.need(surface?.effectiveMountedGrip.width>0 && menu.frontMediaHit(at)?.entry==="stock:blank-dataplay",
                     "open dome square DataPlay face not pickable");
                 test.need(menu.frontMediaHit(Qt.point(menu.width/2,menu.height*.17))===null,
                     "backing ring steals top cartridge hit");
-                pointer.mouseClick(surface,at.x,at.y,Qt.RightButton,Qt.NoModifier,0);
+                const r=surface.effectiveMountedGrip;
+                pointer.mouseClick(surface.contentItem,r.x+r.width/2,r.y+r.height/2,Qt.RightButton,Qt.NoModifier,0);
                 test.phase=11;return;
             }
             case 11:
@@ -81,19 +82,26 @@ ShellRoot {
                 test.phase=12;return;
             case 12: {
                 if (!menu.topHardwareReady) return;
-                const surface=test.find(menu,"mediaDeckPx7ExposedCartridge");
+                const surface=mouth.glassStockSurface;
                 const at=menu.stockCenter(menu.frontCartridge);
-                test.need(surface?.enabled && menu.frontMediaHit(at)?.entry==="stock:blank-minidisc",
+                test.need(surface?.effectiveMountedGrip.width>0 && menu.frontMediaHit(at)?.entry==="stock:blank-minidisc",
                     "last square MiniDisc not pickable");
-                const to=Qt.point(at.x+42,at.y+30);
-                pointer.mousePress(surface,at.x,at.y,Qt.LeftButton,Qt.NoModifier,0);
-                pointer.mouseMove(surface,to.x,to.y,20,Qt.LeftButton,Qt.NoModifier);
-                pointer.mouseRelease(surface,to.x,to.y,Qt.LeftButton,Qt.NoModifier,0);
+                const r=surface.effectiveMountedGrip;
+                const down=Qt.point(r.x+r.width/2,r.y+r.height/2);
+                const to=Qt.point(down.x+42,down.y+30);
+                pointer.mousePress(surface.contentItem,down.x,down.y,Qt.LeftButton,Qt.NoModifier,0);
+                console.info("PX7_OPEN_PRESS",surface.heldStock?.media.entry);
+                pointer.mouseMove(surface.contentItem,to.x,to.y,20,Qt.LeftButton,Qt.NoModifier);
+                console.info("PX7_OPEN_MOVE",surface.attempted,!!surface.lifted,!!mouth.looseSurfaces[0].token);
+                pointer.mouseRelease(surface.contentItem,to.x,to.y,Qt.LeftButton,Qt.NoModifier,0);
+                console.info("PX7_OPEN_RELEASE",!!mouth.looseSurfaces[0].token,mouth.looseSurfaces[0].transferring);
                 test.phase=13;return;
             }
             case 13:
                 test.need(!!mouth.looseSurfaces[0].token && !mouth.looseSurfaces[0].transferring
-                    && !menu.entries.includes("stock:blank-minidisc"),"last square carrier did not lift and park exactly");
+                    && !menu.entries.includes("stock:blank-minidisc"),"last square carrier did not lift and park exactly: token="+!!mouth.looseSurfaces[0].token
+                    +" transferring="+mouth.looseSurfaces[0].transferring
+                    +" inStock="+menu.entries.includes("stock:blank-minidisc"));
                 test.need(!mouth.loaded && !!mouth.looseSurfaces[1].token,
                     "first grab must not auto-seat or replace other carrier");
                 console.info("PX7_OPEN_MEDIA_NATIVE_PASS");Qt.quit();return;

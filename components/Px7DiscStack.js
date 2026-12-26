@@ -5,6 +5,19 @@
 function top(stack) {
     return stack[stack.length - 1] || null;
 }
+// One front-medium identity for the actual stack or browsing stock.
+// Backing rings cannot acquire an input grant simply by being visible.
+function frontMedia(stack, cartridge, entry, receipt) {
+    const seated=top(stack);
+    if (seated) return Object.freeze({mode:"seated",receipt:seated,entry:"",stack});
+    if (cartridge) return Object.freeze({mode:"cartridge-stock",receipt:cartridge,entry:cartridge,stack});
+    return receipt ? Object.freeze({mode:"front",receipt,entry,stack}) : null;
+}
+function sameFrontMedia(ticket, now) {
+    return !!ticket && !!now && ticket.mode===now.mode && ticket.receipt===now.receipt
+        && ticket.entry===now.entry && ticket.stack===now.stack;
+}
+
 function append(stack, receipt) {
     if (!receipt || !Object.isFrozen(receipt) || !receipt.identity
             || stack.some(disc => disc === receipt || disc.identity === receipt.identity)) return null;

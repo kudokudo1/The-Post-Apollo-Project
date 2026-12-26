@@ -5805,6 +5805,23 @@ PanelWindow {
         const p = item.mapToItem(contentItem,x,y);
         return Qt.point(p.x+margins.left,p.y+dragScreenTop);
     }
+    function px7ExposedStockGrip() {
+        const menu=px7TopMenu, media=menu?.frontMedia;
+        if (!px7TopReady || media?.mode!=="cartridge-stock" || !menu.canSetOutCartridge(media.entry)) return null;
+        const local=menu.stockCenter(media.entry), center=px7TopPointFor(menu,local.x,local.y,false);
+        if (!center) return null;
+        const size=menu.cartridgeSize(media.entry), pose=menu.discProjection;
+        const w=Math.abs(pose.a)*size.width+Math.abs(pose.c)*size.height;
+        const h=Math.abs(pose.b)*size.width+Math.abs(pose.d)*size.height;
+        if (![w,h].every(Number.isFinite) || w<2 || h<2) return null;
+        return Object.freeze({media,center,output:screen,rect:Qt.rect(center.x-w/2,center.y-h/2,w,h)});
+    }
+    function px7ExposedStockAt(ticket,pointer) {
+        const menu=px7TopMenu;
+        if (!px7TopReady || !ticket || ticket.output!==screen || !menu.sameFrontMedia(ticket.media)) return false;
+        const origin=px7TopPointFor(menu,0,0,false);
+        return !!origin && menu.frontMediaHit(Qt.point(pointer.x-origin.x,pointer.y-origin.y))===menu.frontMedia;
+    }
     function px7TopPoint() {
         const menu=px7TopMenu;
         return menu ? px7TopPointFor(menu,menu.width/2,menu.discCenterY) : null;
@@ -5843,10 +5860,11 @@ PanelWindow {
     }
     function px7TopMountedGrip(source) {
         if (source !== px7TopLiftSurface || !px7TopReady || px7TopEmpty || px7TopLanding || !px7TopIdle()) return null;
-        const exact = px7TopSeat ?? px7TopMenu?.visibleTopReceipt;
+        const media=px7TopMenu?.frontMedia;
+        const exact=media?.mode==="seated" || media?.mode==="front" ? media.receipt : null;
         // A file can go stale while seated. It cannot play, but its bare
         // disc can still be lifted rather than concealing the stack forever.
-        if ((!px7TopSeat && !px7TopFits(exact))
+        if (!exact || (!px7TopSeat && !px7TopFits(exact))
                 || !Number.isFinite(exact?.diameter) || !ejectedTakeDisc.freeForTopLift(source,exact)) return null;
         const pin=px7TopPoint(), d=exact.diameter;
         if (!pin || pin.x - d/2 < 0 || pin.y - d/2 < 0
@@ -8770,6 +8788,9 @@ PanelWindow {
             return Qt.rect(home.x,home.y,width,height);
         }
         captureOwner:sideRecorderCapture
+        glassStockGrip:deck.px7ExposedStockGrip()
+        glassStockAt:(ticket,pointer)=>deck.px7ExposedStockAt(ticket,pointer)
+        glassStockEject:ticket=>deck.px7TopMenu?.ejectFrontMedia(ticket.media) ?? false
         externalMouthReceipt:deck.px7LowerEjectReceipt
         ejectExternalMouth: exact=>deck.ejectPx7LowerDisc(exact)
         formatBlocked:deck.px7SpecialMediaConflict || deck.px7DomeOwnsTop
@@ -12489,6 +12510,37 @@ PanelWindow {
                 readonly property var exampleStock: Px7DiscStack.exampleKeys()
                 readonly property var cartridgeStock: ["stock:blank-minidisc","stock:blank-dataplay"]
                 readonly property string frontCartridge: cartridgeStock.includes(frontEntry) ? frontEntry : ""
+                // A single identity for the front painted medium. Backing
+                // rims are stock, never an independent overlapping grab.
+                readonly property var frontMedia: Px7DiscStack.frontMedia(deck.px7SeatedDiscs,
+                    frontCartridge,frontEntry,visibleTopReceipt)
+                function sameFrontMedia(ticket) { return Px7DiscStack.sameFrontMedia(ticket,frontMedia); }
+                function frontMediaHit(point) {
+                    const media=frontMedia;
+                    if (!media || deck.px7TapeRackView || orbSettingsMode || slide<1
+                            || Math.hypot(point.x-width/2,point.y-height/2)>takeReel.wellRadius)
+                        return null;
+                    if (orbShowing)
+                        return recorderMediaGlobe.item?.topMediaHit(point) ? media : null;
+                    if (media.mode==="cartridge-stock")
+                        return cartridgeFaceHit(media.entry,point) ? media : null;
+                    const pose=discProjection,r=width/2,dx=point.x-r-pose.x,dy=point.y-r-pose.y;
+                    const det=pose.a*pose.d-pose.b*pose.c;
+                    if (Math.abs(det)<.0001) return null;
+                    const x=(pose.d*dx-pose.c*dy)/det,y=(pose.a*dy-pose.b*dx)/det;
+                    return Math.hypot(x,y-(discCenterY-r))<=media.receipt.diameter/2 ? media : null;
+                }
+                function ejectFrontMedia(ticket) {
+                    if (!sameFrontMedia(ticket)) return false;
+                    if (ticket.mode==="cartridge-stock") return setOutCartridge(ticket.entry);
+                    if (ticket.mode==="seated") return ejectSeatedExact(ticket.receipt);
+                    return ejectFront(ticket.entry,ticket.receipt);
+                }
+                function stockCenter(entry) {
+                    const m=discProjection,r=width/2;
+                    const y=discCenterY-r+cartridgeShelfOffset(cartridgeSize(entry));
+                    return Qt.point(r+m.x+m.c*y,r+m.y+m.d*y);
+                }
                 function cartridgeArtwork(entry) {
                     return Qt.resolvedUrl(entry === cartridgeStock[0] ? "../assets/media/atrac1-apollo-minidisc.svg"
                         : "../assets/media/dataplay-blank.svg");
@@ -12523,7 +12575,8 @@ PanelWindow {
                 }
                 function canSetOutCartridge(entry) {
                     return !!entry && entry === frontCartridge && !deck.px7TopSeat && canBrowse && slide >= 1
-                        && !deck.px7TapeRackView && !lidRaised && glassSettled
+                        && !deck.px7TapeRackView && glassSettled && !closeStackPending
+                        && !orbSettingsMode && !tapeReelBusy() && !deck.px7TopHover && !deck.px7TopLanding
                         && px7MiniDisc.canSetOutGlassStock(entry);
                 }
                 function setOutCartridge(entry) {
@@ -13339,12 +13392,12 @@ PanelWindow {
                             microphoneMenu: inputPickerGeometry
                             microphoneMounted: recorderMediaGlobe.enabled && takeMenu.orbMicMode
                                 && !domeTrackball.rolling && !takeMenu.lidRaised && recorderTab.enabled
-                            disc: deck.px7TopSeat ?? (deck.px7TopEmpty ? null : takeMenu.visibleTopReceipt)
+                            disc: takeMenu.frontMedia?.mode==="cartridge-stock" ? null : takeMenu.frontMedia?.receipt ?? null
                             backingDiscs: deck.px7TopSeat || !deck.px7TopEmpty || takeMenu.frontCartridge
                                 ? takeMenu.globeBacking(!!deck.px7TopSeat) : []
                             cartridge: {
-                                const exact=takeMenu.frontCartridge;
-                                if (!exact || deck.px7TopSeat) return null;
+                                const exact=takeMenu.frontMedia?.mode==="cartridge-stock" ? takeMenu.frontMedia.entry : "";
+                                if (!exact) return null;
                                 const size=takeMenu.cartridgeSize(exact);
                                 return {artwork:takeMenu.cartridgeArtwork(exact),width:size.width,height:size.height,
                                     offset:takeMenu.cartridgeShelfOffset(size)};
@@ -13608,49 +13661,30 @@ PanelWindow {
                         && !takeMenu.closeStackPending && !takeMenu.tapeReelBusy()) || pressed
                     acceptedButtons: Qt.RightButton | Qt.MiddleButton
                     property point start
-                    property string pressedEntry: ""
-                    property var pressedReceipt: null
-                    property var pressedBrowseReceipt: null
-                    property string pressedCartridge: ""
-                    property bool startedOnDisc: false
+                    property var pressedMedia: null
                     property bool moved: false
                     function radial(point) { return Math.hypot(point.x-width/2, point.y-height/2); }
-                    function discHit(point) {
-                        if (deck.px7TapeRackView || takeMenu.orbSettingsMode) return false;
-                        if (takeMenu.orbShowing)
-                            return !!recorderMediaGlobe.item?.topMediaHit(point);
-                        if (takeMenu.frontCartridge && !deck.px7TopSeat)
-                            return takeMenu.cartridgeFaceHit(takeMenu.frontCartridge,point);
-                        if (deck.px7TopEmpty) return false;
-                        const disc=deck.px7TopSeat ?? takeMenu.visibleTopReceipt;
-                        return !!disc && radial(point) <= disc.diameter/2;
-                    }
-                    function onDisc() { return discHit(start); }
+                    function discHit(point) { return !!takeMenu.frontMediaHit(point); }
                     containmentMask: QtObject {
                         function contains(point: point): bool {
-                            const r=domeGestures.radial(point);
-                            return r <= takeReel.wellRadius-.6;
+                            return domeGestures.radial(point) <= takeReel.wellRadius-.6;
                         }
                     }
                     onPressed: mouse => {
                         start=Qt.point(mouse.x,mouse.y);
                         moved=false;
-                        startedOnDisc=onDisc();
-                        pressedCartridge=startedOnDisc && !deck.px7TopSeat ? takeMenu.frontCartridge : "";
-                        pressedReceipt=deck.px7TopSeat;
-                        pressedBrowseReceipt=takeMenu.visibleTopReceipt;
-                        pressedEntry=takeMenu.frontEntry;
+                        pressedMedia=takeMenu.frontMediaHit(start);
                     }
                     onPositionChanged: mouse => {
                         if (pressed && Math.hypot(mouse.x-start.x,mouse.y-start.y)>5) moved=true;
                     }
+                    onCanceled: pressedMedia=null
                     onClicked: mouse => {
+                        const ticket=pressedMedia; pressedMedia=null;
                         if (moved || !takeMenu.glassSettled || takeMenu.lidRaised || takeMenu.tapeReelBusy()) return;
                         if (mouse.button===Qt.MiddleButton) takeMenu.toggleLidFromCap();
-                        else if (!startedOnDisc) takeMenu.rollCarrier();
-                        else if (pressedCartridge) takeMenu.setOutCartridge(pressedCartridge);
-                        else if (pressedReceipt) takeMenu.ejectSeatedExact(pressedReceipt);
-                        else if (!deck.px7TopSeat) takeMenu.ejectFront(pressedEntry,pressedBrowseReceipt);
+                        else if (!ticket) takeMenu.rollCarrier();
+                        else takeMenu.ejectFrontMedia(ticket);
                     }
                 }
                 MouseArea {

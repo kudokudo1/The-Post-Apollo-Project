@@ -12,6 +12,11 @@ Item {
     // reader yields its existing right-click to the exact stack owner.
     property var externalMouthReceipt:null
     property var ejectExternalMouth:null
+    property var glassStockGrip:null
+    property var glassStockAt:null
+    property var glassStockEject:null
+    readonly property var glassStockSurface: glassStockOwner
+
     property var workOnOutput:null
     required property var output
     required property bool ready
@@ -152,6 +157,19 @@ Item {
         status=mini ? (encoderAvailable ? "SLIDE BLANK UP TO LOAD" : "ATRAC1 ENCODER UNAVAILABLE")
             : "SLIDE BLANK DATAPLAY UP / NO AUDIO";
         return true;
+    }
+    function liftGlassStock(key,center,pointer) {
+        if (!canSetOutGlassStock(key) || !center || !pointer
+                || ![center.x,center.y,pointer.x,pointer.y].every(Number.isFinite)) return null;
+        const mini=key==="stock:blank-minidisc";
+        const token=mini ? Disc.blank(pixelsPerMm) : Disc.blankDataPlay(pixelsPerMm);
+        const target=looseFor(token);
+        const anchor=Qt.point(center.x-token.width/2,center.y-token.height/2);
+        if (anchor.x<0 || anchor.y<0 || anchor.x+token.width>output.width
+                || anchor.y+token.height>output.height || !target.takeOut(token,anchor,pointer)) return null;
+        status=mini ? (encoderAvailable ? "SLIDE BLANK UP TO LOAD" : "ATRAC1 ENCODER UNAVAILABLE")
+            : "SLIDE BLANK DATAPLAY UP / NO AUDIO";
+        return target;
     }
     function canRecord() {
         return !formatBlocked && ready && mechanismClear && transportIdle && !!recordableBlank && !pending
@@ -410,6 +428,50 @@ Item {
         mediaNoun:"PX-7 DataPlay"
         onPoseDragged: reader.previewCartridge(dataPortable)
         onPoseReleased: commit => reader.finishPx7CartridgeDrop(commit,dataPortable)
+    }
+    // An exposed square carrier has its own native rectangular input
+    // surface, independent of the hinged glass and round-only lift mask.
+    // This surface owns the grab until release; its actual loose owner
+    // receives the exact stock only after crossing the drag threshold.
+    MediaDeckLooseCassette {
+        id: glassStockOwner
+        objectName:"mediaDeckPx7ExposedCartridge"
+        output:reader.output
+        warm:reader.ready
+        receiptValid:payload=>false
+        mediaNoun:"PX-7 exposed cartridge"
+        mountedGrip:reader.glassStockGrip?.rect ?? Qt.rect(0,0,0,0)
+        property var heldStock:null
+        property var lifted:null
+        property point start
+        property bool attempted:false
+        onMountedPressed: (pointer,button) => {
+            const ticket=reader.glassStockGrip;
+            heldStock=reader.glassStockAt?.(ticket,pointer) ? ticket : null;
+            start=pointer; lifted=null;attempted=false;
+        }
+        onMountedMoved: pointer => {
+            if (!heldStock) return;
+            if (!attempted && Math.hypot(pointer.x-start.x,pointer.y-start.y)>=Math.max(9,Qt.styleHints?.startDragDistance ?? 9)) {
+                attempted=true;
+                if (reader.glassStockAt?.(heldStock,start))
+                    lifted=reader.liftGlassStock(heldStock.media.entry,heldStock.center,start);
+            }
+            if (lifted) lifted.move(pointer);
+        }
+        onMountedReleased: (pointer,button) => {
+            if (lifted) {
+                lifted.move(pointer);
+                lifted.finish(false);
+            } else if (button===Qt.RightButton && heldStock
+                    && Math.hypot(pointer.x-start.x,pointer.y-start.y)<=5
+                    && reader.glassStockAt?.(heldStock,pointer)) reader.glassStockEject?.(heldStock);
+            heldStock=null;lifted=null;
+        }
+        onMountedCanceled: {
+            if (lifted) lifted.finish(false);
+            heldStock=null;lifted=null;
+        }
     }
     // The native mouth must remain independently hittable when either
     // loose cartridge is parked on a different workspace layer.

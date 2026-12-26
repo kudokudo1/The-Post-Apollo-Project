@@ -210,7 +210,8 @@ for(const q of [orb.identity(),orb.axis(1,0,0,.38),orb.axis(0,1,0,-.45),orb.axis
 }
 assert.equal(orb.shelfLocalPoint(orb.shelfCamera(orb.reverseHome(),1,100,.265),0,0),null);
 assert.match(body,/function topMediaHit\(point\)[\s\S]*?shelfLocalPoint\(front,sx,sy\)[\s\S]*?cartridge.offset\*cartridgeScale[\s\S]*?layer.item!==disc[\s\S]*?layer.top/);
-assert.match(deck,/function discHit\(point\)[\s\S]*?recorderMediaGlobe.item\?\.topMediaHit\(point\)/);
+assert.match(deck,/function frontMediaHit\(point\)[\s\S]*?recorderMediaGlobe.item\?\.topMediaHit\(point\)/);
+assert.match(deck,/function discHit\(point\) \{ return !!takeMenu.frontMediaHit\(point\); \}/);
 console.log("PX-7 projected media: inverse round and cartridge hit plane agrees with the visible face");
 
 const capPainter=fs.readFileSync(path.join(widgets,"MediaDeckPx7Cap.qml"),"utf8");

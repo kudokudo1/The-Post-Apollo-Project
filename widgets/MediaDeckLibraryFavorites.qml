@@ -6,6 +6,9 @@ Item {
     id: store
     visible: false
     property bool active: false
+    property string storageDirectory: Quickshell.dataDir
+    property bool cardBacked: false
+    onStorageDirectoryChanged: { ready=false; tracks=[]; pending=null; errorText="" }
     property bool ready: false
     property string errorText: ""
     property var tracks: []
@@ -56,7 +59,7 @@ Item {
 
     function toggle(item) {
         const validated = entry(item);
-        if (!ready || pending || !validated) return false;
+        if (!active || !storageDirectory || !ready || pending || !validated) return false;
         const removed = tracks.some(row => row.path === validated.path);
         if (!removed && tracks.length >= 100) {
             failure("LIBRARY FAVORITES FULL / REMOVE A SONG FIRST");
@@ -73,14 +76,15 @@ Item {
 
     FileView {
         id: file
-        path: store.active ? Quickshell.dataDir + "/hi-fi-library-favorites.json" : ""
-        preload: store.active
+        path: store.active && store.storageDirectory ? store.storageDirectory + "/hi-fi-library-favorites.json" : ""
+        preload: store.active && !!store.storageDirectory
+        blockLoading: store.cardBacked; blockWrites: store.cardBacked
         watchChanges: false
         atomicWrites: true
         printErrors: false
-        onLoaded: store.read(text())
+        onLoaded: if (store.active && store.storageDirectory) store.read(text())
         onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound) store.ready = true;
+            if (store.active && store.storageDirectory && error === FileViewError.FileNotFound) store.ready = true;
             else store.errorText = "LIBRARY FAVORITES FILE UNREADABLE";
         }
         onSaved: {

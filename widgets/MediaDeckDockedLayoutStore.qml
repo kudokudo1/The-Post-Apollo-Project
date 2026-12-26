@@ -7,10 +7,13 @@ import Quickshell.Io
 Scope {
     id: store
     property bool enabled: false
+    property string storageDirectory: Quickshell.dataDir
+    property bool cardBacked: false
+    onStorageDirectoryChanged: { saved=null; pending=null; state="loading" }
     property string state: "loading"
     property var saved: null
     property var pending: null
-    readonly property bool writable: state === "empty" || state === "ready"
+    readonly property bool writable: !!storageDirectory && (state === "empty" || state === "ready")
     function exact(v,keys) {
         return v && typeof v === "object" && !Array.isArray(v)
             && Object.keys(v).sort().join(",") === keys;
@@ -38,14 +41,15 @@ Scope {
     }
     FileView {
         id: file
-        path: store.enabled ? Quickshell.dataDir + "/hi-fi-docked-layout-v1.json" : ""
+        path: store.enabled && store.storageDirectory ? store.storageDirectory + "/hi-fi-docked-layout-v1.json" : ""
         preload: true
         watchChanges: false
         atomicWrites: true
-        blockWrites: false
+        blockLoading: store.cardBacked
+        blockWrites: store.cardBacked
         printErrors: false
         onLoaded: {
-            if (store.state !== "loading") return;
+            if (!store.enabled || !store.storageDirectory || store.state !== "loading") return;
             try {
                 const raw = text();
                 const data = raw.length <= 2048 ? JSON.parse(raw) : null;
@@ -54,7 +58,7 @@ Scope {
             } catch (_) { store.state = "invalid"; }
         }
         onLoadFailed: error => {
-            if (store.state === "loading")
+            if (store.enabled && store.storageDirectory && store.state === "loading")
                 store.state = error === FileViewError.FileNotFound ? "empty" : "error";
         }
         onSaved: {

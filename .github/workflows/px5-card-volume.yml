@@ -1,0 +1,24 @@
+name: PX-5 durable SD volume
+on:
+  pull_request:
+    paths:
+      - 'widgets/MediaDeckW.qml'
+      - 'widgets/MediaDeckPx5CardVolume.qml'
+      - 'widgets/ApolloSongSaveCardInventory.qml'
+      - 'widgets/MediaDeckLibraryFavorites.qml'
+      - 'widgets/MediaDeckDockedLayoutStore.qml'
+      - 'widgets/ApolloSongLooseSaveCard.qml'
+      - 'services/media/Px5CardVolume.py'
+      - 'tests/media/test_px5_card_volume.py'
+      - 'tests/media/test_px5_sd_storage.cjs'
+      - 'tests/media/test_save_card_pilot.js'
+      - '.github/workflows/px5-card-volume.yml'
+permissions:
+  contents: read
+jobs:
+  storage-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/media/test_px5_card_volume.py
+      - run: node tests/media/test_px5_sd_storage.cjs && node tests/media/test_save_card_pilot.js

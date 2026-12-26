@@ -33,7 +33,11 @@ QtObject {
     function active(unit) { return !!unit && activeCards.includes(unit); }
     function association(unit) {
         const receipt = exact(unit) ? associations[unit.receiptId] : null;
-        return receipt?.unit === unit ? receipt : null;
+        if (receipt?.unit === unit) return receipt;
+        // The volume manifest is the durable assignment. Its exact card is
+        // recognizable even after the shell recreates session QObjects.
+        const slot=exact(unit) ? slots.find(s=>s.volumeReceiptId && s.volumeReceiptId===unit.receiptId) : null;
+        return slot ? Object.freeze({unit,storageKey:slot.storageKey,label:slot.storageLabel}) : null;
     }
     function poseFor(unit) {
         const pose=exact(unit) ? poses[unit.receiptId] : null;
@@ -71,7 +75,13 @@ QtObject {
         // Reissue the same returned physical receipt on its own output.
         // No second identity is created while that card is back in stock.
         let unit=returnedCards.find(card=>card.screen===screen);
+        const durable=slots.find(slot=>slot.screen===screen && slot.volumeReceiptId
+            && !activeCards.some(card=>card.receiptId===slot.volumeReceiptId));
+        if (durable) unit=returnedCards.find(card=>card.receiptId===durable.volumeReceiptId);
         if (unit) returnedCards=returnedCards.filter(card=>card!==unit);
+        else if (durable) unit=receiptFactory.createObject(inventory,{
+            serial:durable.volumeReceiptId,initialScreen:screen,
+            initialPosition:Qt.point(landing.x,landing.y)});
         else unit=receiptFactory.createObject(inventory,{
             serial:"save-card:"+nextSerial++,initialScreen:screen,
             initialPosition:Qt.point(landing.x,landing.y)});
@@ -91,6 +101,8 @@ QtObject {
                 || typeof slot.storageKey!=="string" || !slot.storageKey
                 || typeof slot.storageLabel!=="string" || !slot.storageLabel
                 || !slot.storageOwner || !slot.allowedOperations?.includes("read")) return false;
+        if (slot.volumeReceiptId && unit.receiptId!==slot.volumeReceiptId) return false;
+        if (unit.receiptId.startsWith("save-card:volume:") && unit.receiptId!==slot.volumeReceiptId) return false;
         const assigned=association(unit);
         if (assigned && assigned.storageKey!==slot.storageKey) return false;
         // One logical device database per exact card, and one card per

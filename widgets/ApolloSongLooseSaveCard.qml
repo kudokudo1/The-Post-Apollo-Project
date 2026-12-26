@@ -185,7 +185,7 @@ PanelWindow {
         pointerSpace: window.contentItem
         pickerAvailable: true
         Accessible.name: window.visuallySeated
-            ? (window.storageMounted ? (window.assignedLabel || "Storage") + " card. Left click to view read-only storage; pull up or right click to eject."
+            ? (window.storageMounted ? (window.assignedLabel || "Storage") + (storageHost?.allowedOperations?.includes("write") ? " card. Left click to view mounted storage; pull up or right click to eject." : " card. Left click to view read-only storage; pull up or right click to eject.")
                 : "Seated SAVE card. Pull up or right click to release.")
             : "Loose SAVE card. Drag to seat, right click to return."
         onPullArmed: {

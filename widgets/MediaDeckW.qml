@@ -10676,6 +10676,7 @@ PanelWindow {
                     anchors.fill: px6ScreenContent
                     ready: deck.mixerControlsReady && px6Screen.visible
                     routes: deck.px6RouteDraft
+                    masterOwner: deck.px6ChannelSurface
                     onPageChanged: mixerRouteDraft.cuePickerOpen = page === "cue-out"
                     rangeFloor: deck.mixerMeterRangeFloor
                     brightness: deck.mixerMeterBrightness
@@ -10906,6 +10907,7 @@ PanelWindow {
                     onPressed: mouse => {
                         px6FaceControls.forceActiveFocus(Qt.MouseFocusReason);
                         previousAngle = pointerAngle(mouse);
+                        px6Menu.beginRingGesture();
                     }
                     onPositionChanged: mouse => {
                         if (!pressed) return;
@@ -10917,8 +10919,8 @@ PanelWindow {
                         }
                         previousAngle = nextAngle;
                     }
-                    onReleased: previousAngle = NaN
-                    onCanceled: previousAngle = NaN
+                    onReleased: { previousAngle = NaN; px6Menu.endRingGesture(); }
+                    onCanceled: { previousAngle = NaN; px6Menu.endRingGesture(); }
                 }
 
                 QtObject {

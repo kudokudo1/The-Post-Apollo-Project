@@ -12,6 +12,39 @@ Item {
     signal rangeEdited(int value)
     signal brightnessEdited(int value)
     property string page: "home"
+    property var masterOwner: null
+    readonly property bool masterAvailable: masterOwner?.masterAvailable === true
+    readonly property real masterVolume: masterAvailable ? masterOwner.masterVolume : -1
+    property bool masterReadoutActive: false
+    property string masterGestureTicket: ""
+    function beginRingGesture() {
+        if (page !== "home") return;
+        rotationCarry = 0;
+        masterGestureTicket = masterAvailable ? masterOwner.masterTicket : "";
+    }
+    function endRingGesture() {
+        masterGestureTicket = "";
+    }
+    function turnMaster(turns) {
+        masterReadoutActive = true;
+        masterTimeout.restart();
+        if (!masterAvailable || !masterGestureTicket
+                || masterGestureTicket !== masterOwner.masterTicket
+                || !Number.isFinite(masterVolume) || masterVolume < 0 || masterVolume > 1)
+            return;
+        const next = Math.max(0,Math.min(1,Math.round((masterVolume+turns*.02)*100)/100));
+        if (next !== masterVolume) masterOwner.requestMasterVolume(next,masterGestureTicket);
+    }
+    onPageChanged: if (page !== "home") {
+        masterReadoutActive = false;
+        masterGestureTicket = "";
+        masterTimeout.stop();
+    }
+    Timer {
+        id: masterTimeout
+        interval: 2300
+        onTriggered: menu.masterReadoutActive = false
+    }
     property var routes: null
     property string routeFamily: page.startsWith("cue") ? "cue"
         : page.startsWith("aux") ? "aux" : ""
@@ -24,7 +57,7 @@ Item {
     readonly property var floors: [-54, -42, -30, -24]
     readonly property var levels: [35, 65, 100]
     readonly property var meterRows: ["RANGE", "BRIGHT", "SOURCE"]
-    visible: ready && page !== "home"
+    visible: ready && (page !== "home" || masterReadoutActive)
     z: 3
     clip: true
 
@@ -125,6 +158,9 @@ Item {
     }
     function reset() {
         page = "home";
+        masterReadoutActive = false;
+        masterGestureTicket = "";
+        masterTimeout.stop();
         meterIndex = 0;
         draftIndex = 0;
         routeIndex = 0;
@@ -137,14 +173,24 @@ Item {
         page = "system";
     }
     function back() {
-        if (!ready || page === "home") return;
+        if (!ready) return;
+        if (page === "home") {
+            masterReadoutActive = false;
+            masterTimeout.stop();
+            return;
+        }
         rotationCarry = 0;
         if (routeFamily) { backRoute(); return; }
         page = page === "range" || page === "brightness" || page === "source" ? "meter"
             : page === "meter" ? "system" : "home";
     }
     function select() {
-        if (!ready || page === "home") return false;
+        if (!ready) return false;
+        if (page === "home") {
+            masterReadoutActive = false;
+            masterTimeout.stop();
+            return false;
+        }
         rotationCarry = 0;
         if (routeFamily) { selectRoute(); return true; }
         if (page === "system") { page = "meter"; return true; }
@@ -160,7 +206,7 @@ Item {
         return true;
     }
     function ringTurn(delta) {
-        if (!ready || page === "home") return;
+        if (!ready) return;
         // Accumulate the existing annular pointer rotation; a small click
         // wobble does not move a row or accidentally apply a setting.
         const step = 22;
@@ -168,6 +214,7 @@ Item {
         const turns = Math.trunc(rotationCarry / step);
         if (!turns) return;
         rotationCarry -= turns * step;
+        if (page === "home") { turnMaster(turns); return; }
         function wrap(value, length) { return ((value % length) + length) % length; }
         if (routeEditable) routeValue = Math.max(0, Math.min(100, routeValue + turns * 10));
         else if (routeFamily && routeSelectable > 0) routeIndex = wrap(routeIndex + turns, routeSelectable);
@@ -179,6 +226,7 @@ Item {
     Rectangle { anchors.fill: parent; color: "#160d20" }
     GohuText {
         objectName: "mediaDeckPx6SystemMenuTitle"
+        visible: !menu.masterReadoutActive
         x: 1
         y: 0
         width: parent.width - 2
@@ -225,6 +273,12 @@ Item {
                 elide: Text.ElideRight
             }
         }
+    }
+    MediaDeckPx6MasterReadout {
+        anchors.fill: parent
+        visible: menu.page === "home" && menu.masterReadoutActive
+        volume: menu.masterVolume
+        available: menu.masterAvailable
     }
     MouseArea {
         objectName: "mediaDeckPx6ScreenBack"

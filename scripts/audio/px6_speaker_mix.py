@@ -95,6 +95,10 @@ class SpeakerMix:
                         for strip in STRIPS
                     }
                     if all(self._wired(entries, strip) for strip in STRIPS):
+                        # New session starts neutral, as the historical raw
+                        # main monitor did. No default/output hardware write.
+                        self.command("wpctl", "set-volume", str(self.speaker[0]), "1.0")
+                        self.command("wpctl", "set-mute", str(self.speaker[0]), "0")
                         if self.session is None:
                             self._publish()
                         return self
@@ -127,7 +131,13 @@ class SpeakerMix:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 port = self.mix_endpoint()
+                master = node(self.graph(), self.speaker_name, "Audio/Sink")
+                capability = ({"kind": "main-monitor-volume", "epoch": self.epoch,
+                               "id": self.speaker[0], "serial": str(port.serial)}
+                              if signature(master) == self.speaker
+                              and props(master).get("monitor.channel-volumes") is True else None)
                 json.dump({"version": 1, "prefix": self.prefix, "output": output,
+                           "master": capability,
                            "audioOutputs": {"px6:main-mix-out": {
                                "epoch": self.epoch, "kind": "stereo-sink-monitor",
                                "name": port.name, "serial": str(port.serial), "id": self.speaker[0]}},
@@ -143,9 +153,12 @@ class SpeakerMix:
 
     def _create_sink(self, name):
         label = "PX-6 " + name.removeprefix(self.prefix).upper()
+        # Only the main sum's monitor follows its normalized master volume.
+        # Strip input monitors remain raw, preserving the existing pre-fader CUE.
+        monitor_volume = "monitor.channel-volumes=true " if name == self.speaker_name else ""
         self.command("pw-cli", "create-node", "adapter", "{ factory.name=support.null-audio-sink "
                 f'node.name={name} node.description="{label}" media.class=Audio/Sink object.linger=true '
-                "node.virtual=true priority.session=0 audio.position=[ FL FR ] }")
+                + monitor_volume + "node.virtual=true priority.session=0 audio.position=[ FL FR ] }")
         created = signature(node(self.graph(), name, "Audio/Sink"))
         self.stack.callback(self._destroy, name, created)
         return created

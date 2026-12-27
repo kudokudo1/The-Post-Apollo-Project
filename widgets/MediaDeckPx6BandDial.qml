@@ -6,6 +6,8 @@ import "MediaDeckPx6EqPreview.js" as EqPreview
 Item {
     id: dial
     required property int gain
+    property int requestedGain: gain
+    property bool live: false
     required property color accent
     required property string label
     required property bool inputAvailable
@@ -183,7 +185,7 @@ Item {
         }
 
         onPressed: event => {
-            accumulatedGain = dial.gain;
+            accumulatedGain = dial.requestedGain;
             previousVector = vectorAt(event);
             angularSampleValid = Math.hypot(previousVector.x, previousVector.y) >= deadRadius;
             dial.forceActiveFocus(Qt.MouseFocusReason);
@@ -220,14 +222,14 @@ Item {
         onDoubleClicked: dial.request(0)
     }
     activeFocusOnTab: inputAvailable
-    Keys.onUpPressed: request(gain + 1)
-    Keys.onRightPressed: request(gain + 1)
-    Keys.onDownPressed: request(gain - 1)
-    Keys.onLeftPressed: request(gain - 1)
+    Keys.onUpPressed: request(requestedGain + 1)
+    Keys.onRightPressed: request(requestedGain + 1)
+    Keys.onDownPressed: request(requestedGain - 1)
+    Keys.onLeftPressed: request(requestedGain - 1)
     Keys.onPressed: event => { if (event.key === Qt.Key_Home) { request(0); event.accepted = true; } }
     Accessible.role: Accessible.Dial
     Accessible.name: label
-    Accessible.description: gain + " dB, preset only; audio unchanged."
-    Accessible.onIncreaseAction: request(gain + 1)
-    Accessible.onDecreaseAction: request(gain - 1)
+    Accessible.description: gain + (live?" dB, confirmed equalizer gain.":" dB, preset only; audio unchanged.")
+    Accessible.onIncreaseAction: request(requestedGain + 1)
+    Accessible.onDecreaseAction: request(requestedGain - 1)
 }

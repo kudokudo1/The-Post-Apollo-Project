@@ -198,14 +198,15 @@ Item {
     property int routeIndex: 0
     property int auxChannel: 0
     property int routeValue: 0
-    // Draft-only parameters are distinct from the actual fader and routes.
+    // Track conditioning is separate from FX, fader and routes; compressor remains dry.
     property var trackPresets: ({})
     property var eqPresets: ({})
     property string trackChannel: ""
     property string trackMode: ""
     property string trackEqBand: "high"
     readonly property bool trackPage: page === "track" && Track.valid(trackChannel)
-    readonly property var trackSelection: Track.describe(trackPresets,trackChannel,trackMode)
+    readonly property bool trackLive: !!fxOwner?.trackReadback(trackChannel) && ["filter","gain","pan","eq"].includes(trackMode)
+    readonly property var trackSelection: Track.describe(trackLive?{[trackChannel]:fxOwner.trackReadback(trackChannel)}:trackPresets,trackChannel,trackMode)
     readonly property var trackEqSelection: Eq.describe(Track.channels,eqPresets,trackChannel+"/"+trackEqBand)
     function trackInspect(channel) {
         if (!ready || !Track.valid(channel)) return;
@@ -494,8 +495,15 @@ Item {
             return;
         }
         if (trackPage) {
-            if (trackMode !== "eq")
-                trackPresets = Track.edit(trackPresets,trackChannel,trackMode,turns);
+            if (trackMode !== "eq"){
+                if(trackLive){
+                    const prior=fxOwner.trackIntent(trackChannel);
+                    if(prior){
+                        const before={[trackChannel]:prior},next=Track.edit(before,trackChannel,trackMode,turns);
+                        if(next!==before)fxOwner.requestTrackParameter(trackChannel,trackMode,next[trackChannel][trackMode]);
+                    }
+                }else trackPresets = Track.edit(trackPresets,trackChannel,trackMode,turns);
+            }
             return;
         }
         if (routeEditable) routeValue = Math.max(0, Math.min(100, routeValue + turns * 10));
@@ -604,11 +612,11 @@ Item {
     }
     Component {
         id: trackEqComponent
-        MediaDeckPx6EqReadout { selection: menu.trackEqSelection }
+        MediaDeckPx6EqReadout { selection: menu.trackEqSelection; live:menu.trackLive }
     }
     Component {
         id: trackOtherComponent
-        MediaDeckPx6TrackReadout { selection: menu.trackSelection }
+        MediaDeckPx6TrackReadout { selection: menu.trackSelection; live:menu.trackLive }
     }
     MediaDeckPx6MasterReadout {
         anchors.fill: parent

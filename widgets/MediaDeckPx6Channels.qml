@@ -24,6 +24,8 @@ Item {
     property bool showEqPresets: false
     property bool eqBypassed: false
     property var eqPresets: ({})
+    property var eqIntentPresets: eqPresets
+    property var eqLiveChannels: []
     signal eqEdited(string key, int db)
     property bool trackShift: false
     property bool trackNavigationEnabled: false
@@ -175,7 +177,7 @@ Item {
     readonly property real screenRowHeight: readout.height / (channels.length + (patchTicket ? 2 : 1))
 
     // Temporary home-screen readout only. Menus retain priority and no
-    // EQ projection survives a hidden/unavailable home or FX bypass.
+    // EQ projection survives a hidden/unavailable home or an explicit EQ gate.
     property string inspectedEqKey: ""
     readonly property var eqSelection: EqPreview.describe(channels,eqPresets,inspectedEqKey)
     readonly property bool eqReadoutActive: !!eqSelection && showEqPresets && !eqBypassed
@@ -295,6 +297,7 @@ Item {
         anchors.fill: parent
         visible: bank.eqReadoutActive
         selection: bank.eqSelection
+        live: bank.eqLiveChannels.includes(bank.eqSelection?.channel)
     }
 
     property var mountedStrips: ({})
@@ -383,7 +386,7 @@ Item {
             y: 0
             color: bank.eqBypassed ? "#776b80" : "#a79ab1"
             font.pixelSize: 7
-            text: bank.eqBypassed ? "EQ PRESET / OFF" : "EQ PRESET / DRY"
+            text: bank.eqBypassed ? "EQ PRESET / OFF" : !bank.eqLiveChannels.length ? "EQ PRESET / DRY" : bank.channels.every(c=>bank.eqLiveChannels.includes(c)) ? "EQ / LIVE" : "EQ / MIXED"
         }
         Repeater {
             model: bank.channels
@@ -405,8 +408,10 @@ Item {
                         y: eqDeck.labelGap + index * eqDeck.rowPitch
                         inputAvailable: eqDeck.enabled && !bank.eqBypassed
                         gain: EqPreview.setting(bank.eqPresets,parent.channel,modelData.id)
+                        requestedGain: EqPreview.setting(bank.eqIntentPresets,parent.channel,modelData.id)
+                        live: bank.eqLiveChannels.includes(parent.channel)
                         accent: modelData.mark
-                        label: parent.channel + " " + modelData.id + " EQ preset"
+                        label: parent.channel + " " + modelData.id + (live?" EQ":" EQ preset")
                         onInspected: held => {
                             bank.inspectEq(key, held);
                             if (held) bank.trackBandInspected(parent.channel, modelData.id);

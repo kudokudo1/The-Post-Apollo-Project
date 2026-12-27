@@ -1,4 +1,4 @@
-"""Native, session-owned FX II insert processing with stable strip streams.
+"""Native, session-owned track conditioning and FX II with stable strip streams.
 
 One pw-cli client owns the graph instances and exact links. The original
 strip capture/playback names and fader remain; MAIN's processing is before
@@ -19,6 +19,10 @@ FX1_TAG="post-apollo.px6.fx1"
 MODES=("filter","distortion","tremolo")
 TARGETS=STRIPS+("main",)
 DEFAULTS={"cutoff":50,"resonance":0,"distortion":0,"tremolo":50}
+TRACKS=STRIPS[:6]
+TRACK_DEFAULTS={"gain":0,"pan":50,"filter":0,"low":0,"mid":0,"high":0}
+TRACK_CUTOFFS=(20,31,50,63,80,100,125,160,250,400,630,1000,1600,2500,4000,6300,8000,10000,12500,16000,20000)
+TRACK_EQ={"low":("bq_lowshelf",100.0,.707),"mid":("bq_peaking",1000.0,1.0),"high":("bq_highshelf",8000.0,.707)}
 NODE="PipeWire:Interface:Node"
 LINK="PipeWire:Interface:Link"
 
@@ -59,7 +63,37 @@ def mixer_gains(index=1):
     return {f"result{side}:Gain {i}":float(i==index) for side in ("L","R") for i in range(1,9)}
 
 
-def config(stem):
+def normalize_track(settings):
+    if not isinstance(settings,dict) or set(settings)!=set(TRACK_DEFAULTS):
+        raise ValueError("EXACT TRACK SETTINGS REQUIRED")
+    for key,value in settings.items():
+        lo,hi=(0,100) if key=="pan" else (-len(TRACK_CUTOFFS),len(TRACK_CUTOFFS)) if key=="filter" else (-18,18)
+        if type(value) is not int or not lo<=value<=hi:
+            raise ValueError("TRACK PARAMETER OUT OF RANGE")
+    return dict(settings)
+
+
+def track_profile(settings):
+    settings=normalize_track(settings)
+    gain=10**(settings["gain"]/20)
+    pan=settings["pan"]/100
+    filt=settings["filter"];filter_index=2 if filt<0 else 3 if filt>0 else 1
+    conditioning=any(settings[key] for key in ("gain","filter","low","mid","high"))
+    result={}
+    for side in ("L","R"):
+        result[f"trim{side}:Mult"]=gain
+        result[f"pan{side}:Mult"]=min(1,2*(1-pan) if side=="L" else 2*pan)
+        for i in range(1,9):
+            result[f"trkFilterMix{side}:Gain {i}"]=float(i==filter_index)
+            result[f"trkCondition{side}:Gain {i}"]=float(i==(2 if conditioning else 1))
+        if filt<0:result[f"trkLP{side}:Freq"]=TRACK_CUTOFFS[len(TRACK_CUTOFFS)+filt]
+        elif filt>0:result[f"trkHP{side}:Freq"]=TRACK_CUTOFFS[filt-1]
+        for band in TRACK_EQ:
+            result[f"eq{band.capitalize()}{side}:Gain"]=settings[band]
+    return result
+
+
+def config(stem, *, track=False):
     nodes=[];links=[]
     def stage(name,label,control=None):
         row={"type":"builtin","name":name,"label":label}
@@ -69,6 +103,28 @@ def config(stem):
     stage("lfo","sine",{"Freq":2.0,"Ampl":.4,"Offset":.6,"Phase":0})
     for side in ("L","R"):
         stage("src"+side,"copy")
+        if track:
+            stage("ingress"+side,"copy")
+            stage("trim"+side,"linear",{"Mult":1.0,"Add":0.0})
+            stage("trkLP"+side,"bq_lowpass",{"Freq":20000.0,"Q":.707,"Gain":0.0})
+            stage("trkHP"+side,"bq_highpass",{"Freq":20.0,"Q":.707,"Gain":0.0})
+            stage("trkFilterMix"+side,"mixer",{f"Gain {i}":float(i==1) for i in range(1,9)})
+            stage("trkCondition"+side,"mixer",{f"Gain {i}":float(i==1) for i in range(1,9)})
+            stage("pan"+side,"linear",{"Mult":1.0,"Add":0.0})
+            for band,(label,frequency,q) in TRACK_EQ.items():
+                stage("eq"+band.capitalize()+side,label,{"Freq":frequency,"Q":q,"Gain":0.0})
+            link("ingress"+side+":Out","trim"+side+":In")
+            link("ingress"+side+":Out","trkCondition"+side+":In 1")
+            link("trim"+side+":Out","trkFilterMix"+side+":In 1")
+            link("trim"+side+":Out","trkLP"+side+":In")
+            link("trim"+side+":Out","trkHP"+side+":In")
+            link("trkLP"+side+":Out","trkFilterMix"+side+":In 2")
+            link("trkHP"+side+":Out","trkFilterMix"+side+":In 3")
+            link("trkFilterMix"+side+":Out","eqLow"+side+":In")
+            link("eqLow"+side+":Out","eqMid"+side+":In")
+            link("eqMid"+side+":Out","eqHigh"+side+":In")
+            link("eqHigh"+side+":Out","trkCondition"+side+":In 2")
+            link("trkCondition"+side+":Out","src"+side+":In")
         stage("low"+side,"bq_lowpass",{"Freq":600.0,"Q":.707,"Gain":0.0})
         stage("high"+side,"bq_highpass",{"Freq":600.0,"Q":.707,"Gain":0.0})
         stage("trem"+side,"mult")
@@ -81,9 +137,11 @@ def config(stem):
         link("drive"+side+":Out","clip"+side+":In")
         for i,name in enumerate(("src","low","high","trem","clip"),1):
             link(name+side+":Out","result"+side+":In "+str(i))
+        if track:link("result"+side+":Out","pan"+side+":In")
     base={"node.autoconnect":False,"node.dont-fallback":True,"node.dont-reconnect":True,
           "node.passive":True,"audio.channels":2,"audio.position":["FL","FR"]}
-    graph={"nodes":nodes,"links":links,"inputs":["srcL:In","srcR:In"],"outputs":["resultL:Out","resultR:Out"]}
+    graph={"nodes":nodes,"links":links,"inputs":["ingressL:In","ingressR:In"] if track else ["srcL:In","srcR:In"],
+           "outputs":["panL:Out","panR:Out"] if track else ["resultL:Out","resultR:Out"]}
     controls={row["name"]+":"+key:value for row in nodes for key,value in row.get("control",{}).items()}
     return {"filter.graph":graph,
             "capture.props":{"node.name":stem+"-capture","media.class":"Stream/Input/Audio","stream.capture.sink":True,**base},
@@ -133,6 +191,7 @@ class NativeInsertRack:
         self.token=uuid4().hex;self.stack=ExitStack();self.process=None
         self.pins={};self.expected={};self.active_target=None;self.active_mode=None;self.active_index=1
         self.enabled=False;self.settings=dict(DEFAULTS)
+        self.track_settings={t:dict(TRACK_DEFAULTS) for t in self.targets if t in TRACKS}
 
     def stem(self,target):
         return self.mix.prefix+"main-insert" if target=="main" else self.mix.input_name(target)
@@ -184,7 +243,7 @@ class NativeInsertRack:
             self.process=subprocess.Popen(["/usr/bin/pw-cli"],stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,text=True)
             self.stack.callback(SpeakerMix._stop,self.process)
             for target in self.targets:
-                graph,expected=config(self.stem(target));self.expected[target]=expected
+                graph,expected=config(self.stem(target),track=target in self.track_settings);self.expected[target]=expected
                 self._emit("load-module libpipewire-module-filter-chain "+json.dumps(graph,separators=(",",":")))
             deadline=time.monotonic()+5
             while True:
@@ -265,6 +324,15 @@ class NativeInsertRack:
         if not self.ready():raise ValueError("FX II READBACK LOST")
         return {"target":target,"mode":mode,"enabled":enabled,"active":active,"settings":dict(settings)}
 
+    def apply_track(self,target,settings):
+        if target not in self.track_settings:raise ValueError("TRACK PROCESSOR UNAVAILABLE")
+        settings=normalize_track(settings)
+        if not self.ready():raise ValueError("TRACK OWNER OR CONTROL CHANGED")
+        self._set(target,track_profile(settings))
+        self.track_settings[target]=settings
+        if not self.ready():raise ValueError("TRACK EXACT READBACK LOST")
+        return dict(settings)
+
     def recover_dry(self):
         """Restore only our own exact processing controls after tampering.
         Never reconnect or overwrite a foreign route.
@@ -272,7 +340,7 @@ class NativeInsertRack:
         if not self.ready_links():raise ValueError("FX II LINK OWNER LOST")
         for target in self.targets:
             capture,_,_=self.read_target(self.mix.graph(),target)
-            _,expected=config(self.stem(target))
+            _,expected=config(self.stem(target),track=target in self.track_settings)
             # First retire the processed branch, then restore bounded controls.
             for settings in (mixer_gains(),expected):
                 params=[v for pair in settings.items() for v in pair]
@@ -286,6 +354,7 @@ class NativeInsertRack:
             self.expected[target]=expected
         self.active_target=self.active_mode=None;self.active_index=1;self.enabled=False
         self.settings=dict(DEFAULTS)
+        self.track_settings={t:dict(TRACK_DEFAULTS) for t in self.track_settings}
         if not self.ready():raise ValueError("FX II DRY RESTORE LOST")
         return True
 

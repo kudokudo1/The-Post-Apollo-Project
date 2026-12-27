@@ -1,7 +1,7 @@
 .pragma library
 
-// Controller-only draft parameters. No audio-processing authority.
-// EQ settings remain owned by the eighteen physical band controls.
+// Controller-side parameter policy only; the exact native owner applies live requests.
+// EQ editing remains with the eighteen physical band controls.
 const pages = Object.freeze(["filter","eq","compressor","gain","pan"]);
 const channels = Object.freeze(["recorder","library","radio","weather","empress","system"]);
 const labels = Object.freeze(["REC","LIB","RAD","WX","EMP","SYS"]);

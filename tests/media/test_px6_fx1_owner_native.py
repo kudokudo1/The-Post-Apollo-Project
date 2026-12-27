@@ -41,7 +41,7 @@ def main():
         for _ in range(20):block.tofile(stream)
     recording=runtime/'room-main.raw'
     def no_effect():return not any(props(x).get('node.name','').startswith(PREFIX+'fx1-') or props(x).get(TAG) for x in f.graph())
-    with ExitStack() as stack,SpeakerMix(session=Session(),insert_targets=STRIPS+("main",) if os.environ.get("PA_TEST_FX2_LIVE")=="1" or os.environ.get("PA_TEST_INSERT_ALL")=="1" else ()) as mix:
+    with ExitStack() as stack,SpeakerMix(session=Session(),insert_targets=STRIPS+("main",) if os.environ.get("PA_TEST_FX2_LIVE")=="1" or os.environ.get("PA_TEST_TRACK_LIVE")=="1" or os.environ.get("PA_TEST_INSERT_ALL")=="1" else ()) as mix:
         f.command('pw-cli','create-node','adapter','{ factory.name=support.null-audio-sink node.name=fixture-fx-physical media.class=Audio/Sink object.linger=true audio.position=[ FL FR ] }')
         physical=f.eventually_endpoint('fixture-fx-physical')
         spk=stack.enter_context(SpeakerOutput(mix,physical.serial));mix._publish(output=str(physical.serial))
@@ -79,7 +79,7 @@ def main():
         state=command('status');assert not state['enabled'] and not state['active'] and state['return']==.5 and not any(state['sends'].values())
         command('enabled',True,epoch='0'*32,ok=False);assert no_effect()
         command('send',1.2,'lib',ok=False);assert no_effect()
-        if os.environ.get("PA_TEST_FX1_LIVE") == "1" or os.environ.get("PA_TEST_FX2_LIVE") == "1":
+        if any(os.environ.get(key)=="1" for key in ("PA_TEST_FX1_LIVE","PA_TEST_FX2_LIVE","PA_TEST_TRACK_LIVE")):
             os.link(runtime / "mix.json", runtime / "px6-speaker-mix.json")
             config=runtime/"sway-fx.conf"
             config.write_text("xwayland disable\noutput HEADLESS-1 mode --custom 1800x1440\nseat seat0 fallback true\n")
@@ -95,13 +95,13 @@ def main():
             env.pop("SWAYSOCK",None)
             shell_root=runtime/"fx-mounted-entry";shell_root.mkdir()
             for folder in ("assets","components","doc","modules","scripts","services","widgets"):(shell_root/folder).symlink_to(repo/folder,target_is_directory=True)
-            shell=shell_root/"shell.qml";shell.write_bytes((repo/"tests/fixtures"/("MediaDeckPx6FxTwoLiveNative.qml" if os.environ.get("PA_TEST_FX2_LIVE")=="1" else "MediaDeckPx6FxOneNative.qml")).read_bytes())
+            shell=shell_root/"shell.qml";shell.write_bytes((repo/"tests/fixtures"/("MediaDeckPx6TrackLiveNative.qml" if os.environ.get("PA_TEST_TRACK_LIVE")=="1" else "MediaDeckPx6FxTwoLiveNative.qml" if os.environ.get("PA_TEST_FX2_LIVE")=="1" else "MediaDeckPx6FxOneNative.qml")).read_bytes())
             mounted_log=runtime/"mounted.log"
             with mounted_log.open("w") as log:
                 process=subprocess.Popen(["/usr/bin/qs","--no-color","-p",str(shell)],env=env,stdout=log,stderr=subprocess.STDOUT,text=True)
                 watch(process,40)
             out,err=mounted_log.read_text(),""
-            marker="PX6_FX_TWO_LIVE_NATIVE_PASS" if os.environ.get("PA_TEST_FX2_LIVE")=="1" else "PX6_FX_ONE_NATIVE_PASS"
+            marker="PX6_TRACK_LIVE_NATIVE_PASS" if os.environ.get("PA_TEST_TRACK_LIVE")=="1" else "PX6_FX_TWO_LIVE_NATIVE_PASS" if os.environ.get("PA_TEST_FX2_LIVE")=="1" else "PX6_FX_ONE_NATIVE_PASS"
             assert process.returncode==0 and marker in out+err,(out+err)[-10000:]+(runtime/"sway-fx.log").read_text()[-4000:]
             print(next(line for line in (out+err).splitlines() if marker in line),flush=True)
             f.wait_for(no_effect)

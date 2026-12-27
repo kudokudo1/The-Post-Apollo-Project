@@ -2840,9 +2840,17 @@ PanelWindow {
         if(fxOneOwner.insertAvailable && fxOneOwner.requestedValue("insert","",fxOneOwner.insertState).enabled)
             fxOneOwner.bypassInsert();
     }
-    // Presets belong to the deck, not the asynchronously unloaded PX-6 face.
-    // No audio backend currently consumes them.
+    // Keep dry-color fallback presets separate from actual owner readback.
+    // A new owner never automatically adopts stale draft settings.
     property var mixerEqPresets: ({})
+    readonly property var mixerEqReadback: Object.assign({},mixerEqPresets,fxOneOwner.trackEqReadbacks)
+    readonly property var mixerEqIntent: Object.assign({},mixerEqPresets,fxOneOwner.trackEqIntents)
+    function editMixerEq(key,value){
+        const parts=key.split("/");
+        if(parts.length!==2||!["low","mid","high"].includes(parts[1]))return;
+        if(fxOneOwner.trackReadback(parts[0]))fxOneOwner.requestTrackParameter(parts[0],parts[1],value);
+        else mixerEqPresets=Object.assign({},mixerEqPresets,{[key]:value});
+    }
     // Native hosts are created only after a detach request.
     property bool pxNativeDetachAvailable: false
     property bool px6Detached: false
@@ -10748,7 +10756,7 @@ PanelWindow {
                     anchors.fill: px6ScreenContent
                     ready: deck.mixerControlsReady && px6Screen.visible
                     routes: deck.px6RouteDraft
-                    eqPresets: deck.mixerEqPresets
+                    eqPresets: deck.mixerEqReadback
                     fxAvailable: !deck.mixerFxBypassed
                     masterOwner: deck.px6ChannelSurface
                     tempoOwner: deck.tempoOwner
@@ -11243,8 +11251,10 @@ PanelWindow {
                 sourceComponent: MediaDeckPx6Channels {
                     keepHardwareVisible: true
                     showEqPresets: true
-                    eqBypassed: deck.mixerFxBypassed
-                    eqPresets: deck.mixerEqPresets
+                    // Track conditioning is independent of the FX I/II bank bypass.
+                    eqPresets: deck.mixerEqReadback
+                    eqIntentPresets: deck.mixerEqIntent
+                    eqLiveChannels: fxOneOwner.trackChannels
                     trackShift: deck.mixerShiftLatched || px6FaceControls.shiftKeyHeld
                     trackNavigationEnabled: px6Menu.ready
                     fxSendContext: px6Menu.fxPage && px6Menu.fxAvailable
@@ -11262,7 +11272,7 @@ PanelWindow {
                         px6Menu.trackInspect(channel);
                     }
                     onTrackBandInspected: (channel,band) => px6Menu.inspectTrackEqBand(channel,band)
-                    onEqEdited: (key, db) => deck.mixerEqPresets = Object.assign({}, deck.mixerEqPresets, {[key]: db})
+                    onEqEdited: (key, db) => deck.editMixerEq(key,db)
                     monitoring: deck.menuOpen && deck.mixerControlsReady
                     patchActive: deck.px6PatchLinked
                     libraryPeer: ownedMpd.permittedRoute ? ownedMpd.ownedHifiPeer : ""

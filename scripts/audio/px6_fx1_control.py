@@ -1,4 +1,4 @@
-"""The explicit PX6 speaker session owns optional FX I and FX II controls.
+"""The explicit PX6 speaker session owns FX and track audio controls.
 
 No UI lifetime lease: closing a screen does not retire sound; owner/route loss,
 explicit bypass, or a zero-send/zero-return state does. Never writes defaults.
@@ -15,7 +15,7 @@ import time
 from uuid import uuid4
 from px6_fx1_reverb import OwnedFx1Reverb, ROOMS
 from px6_speaker_mix import STRIPS
-from px6_insert_rack import DEFAULTS as INSERT_DEFAULTS, MODES as INSERT_MODES, normalize as normalize_insert
+from px6_insert_rack import DEFAULTS as INSERT_DEFAULTS, MODES as INSERT_MODES, normalize as normalize_insert, normalize_track
 
 DEFAULT_RETURN = .5
 DEFAULT_PRESET = "MEDIUM"
@@ -43,6 +43,7 @@ class Fx1Control:
             except (ValueError,RuntimeError,OSError,KeyError,subprocess.SubprocessError):self.mix.insert_rack_failed=True
         self.insert_state={"target":"main","mode":"filter","enabled":False,"active":False,
                            "settings":dict(INSERT_DEFAULTS),"error":""}
+        self.track_error=""
 
     def __enter__(self):
         self.listener=socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET)
@@ -92,7 +93,11 @@ class Fx1Control:
                 "preset":self.preset,"return":self.return_level,"sends":dict(self.sends),"error":self.error,
                 "insert":dict(self.insert_state,available=self.insert_available,
                               targets=list(self.rack.targets) if self.insert_available else [],
-                              modes=list(INSERT_MODES) if self.insert_available else [])}
+                              modes=list(INSERT_MODES) if self.insert_available else []),
+                "tracks":{"available":self.insert_available and bool(self.rack.track_settings),
+                          "targets":list(self.rack.track_settings) if self.insert_available else [],
+                          "settings":{key:dict(value) for key,value in self.rack.track_settings.items()} if self.insert_available else {},
+                          "error":self.track_error}}
 
     def verify_effect(self,snapshot=None):
         if self.effect is None:return False
@@ -128,6 +133,7 @@ class Fx1Control:
 
     def retire_insert(self):
         self.insert_state.update(enabled=False,active=False,error="FX II control or route lost")
+        self.track_error="Track processor control or route lost"
         if self.rack is None:return
         try:
             self.rack.recover_dry()
@@ -153,6 +159,18 @@ class Fx1Control:
             self.retire_insert();raise ValueError("FX II route unavailable")
         return self.status()
 
+    def request_track(self,target,settings):
+        if not self.insert_available or target not in self.rack.track_settings:
+            raise ValueError("TRACK PROCESSING UNAVAILABLE")
+        settings=normalize_track(settings)
+        try:
+            self.rack.apply_track(target,settings)
+            self.track_error=""
+            self.publish()
+        except (ValueError,RuntimeError,OSError,KeyError,subprocess.SubprocessError):
+            self.retire_insert();raise ValueError("Track processor unavailable")
+        return self.status()
+
     def request(self,raw):
         data=json.loads(raw)
         if type(data) is not dict or data.get("epoch")!=self.mix.epoch:
@@ -160,6 +178,7 @@ class Fx1Control:
         op=data.get("op");base={"epoch","op"}
         if op=="status" and set(data)==base:return self.status()
         if op=="insert" and set(data)==base|{"value"}:return self.request_insert(data["value"])
+        if op=="track" and set(data)==base|{"value","track"}:return self.request_track(data["track"],data["value"])
         if op=="enabled" and set(data)==base|{"value"} and type(data["value"]) is bool:self.enabled=data["value"]
         elif op=="preset" and set(data)==base|{"value"} and isinstance(data["value"],str) and data["value"] in ROOMS:self.preset=data["value"]
         elif op=="send" and set(data)==base|{"track","value"} and isinstance(data["track"],str) and data["track"] in self.sends:self.sends[data["track"]]=normalized(data["value"])

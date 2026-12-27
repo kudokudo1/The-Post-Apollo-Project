@@ -71,11 +71,16 @@ ShellRoot {
                 pointer.mouseRelease(ring,ring.width-2,r,Qt.LeftButton,Qt.NoModifier,20);
             } else if(witness.phase===3) {
                 require(disp.visible&&value.text==="NO MIX"&&fakeMaster.calls===witness.called,"missing owner unavailable; no fallback");
-                pointer.mouseClick(shift,shift.width/2,shift.height/2,Qt.LeftButton,Qt.NoModifier,20);
+                pointer.mousePress(shift,shift.width/2,shift.height/2,Qt.LeftButton,Qt.NoModifier,20);
             } else if(witness.phase===4) {
-                require(deck.mixerPhysicalShiftArmed,"physical Shift arms before Selector");
-                pointer.mouseClick(select,select.width/2,select.height/2,Qt.LeftButton,Qt.NoModifier,20);
+                require(shift.pressed,"physical Shift pointer must reach actual pressed key "+JSON.stringify({visible:shift.visible,enabled:shift.enabled,available:shift.available,hovered:shift.hovered,position:shift.mapToItem(deck.contentItem,shift.width/2,shift.height/2),size:[shift.width,shift.height],deckSize:[deck.contentItem.width,deck.contentItem.height]}));
+                pointer.mouseRelease(shift,shift.width/2,shift.height/2,Qt.LeftButton,Qt.NoModifier,20);
             } else if(witness.phase===5) {
+                require(deck.mixerPhysicalShiftArmed,"physical Shift arms before Selector");
+                pointer.mousePress(select,select.width/2,select.height/2,Qt.LeftButton,Qt.NoModifier,20);
+            } else if(witness.phase===6) {
+                pointer.mouseRelease(select,select.width/2,select.height/2,Qt.LeftButton,Qt.NoModifier,20);
+            } else if(witness.phase===7) {
                 require(menu.page==="system"&&!disp.visible,"real Shift + Select unchanged");
                 menu.reset();
                 console.info("PX6_MASTER_UI_NATIVE_PASS",deck.panelWidth,menu.width,menu.height,fakeMaster.calls);

@@ -29,6 +29,13 @@ ShellRoot {
             if(++proof.ticks>60)throw Error("timeout");
             const antenna=proof.find(deck.contentItem,"mediaDeckTrayWifiAntenna"),icon=proof.find(deck.contentItem,"mediaDeckPx3WirelessSatelliteStatus");
             if(!antenna?.controlsReady||!icon?.visible)return;
+            const screen=proof.find(deck.contentItem,"mediaDeckContextTrayScreen");
+            const hud=proof.find(deck.contentItem,"mediaDeckPx3NetworkStatusHud");
+            const hash=proof.find(hud,"mediaDeckPx3WirelessStatusHash");
+            proof.require(screen && hud && hud.parent===screen.contentItem,"HUD must live inside the screen pocket, not on the chassis");
+            const bounds=hud.mapToItem(screen,0,0);
+            proof.require(bounds.x>=screen.inset && bounds.y>=screen.inset && bounds.x+hud.width<=screen.width-screen.inset && bounds.y+hud.height<=screen.height-screen.bottomInset,"HUD fits active glass area");
+            proof.require(hash && hash.safeSource===icon && hash.requestedVisible,"HUD samples the original satellite glyphs for screen hash glow");
             switch(proof.phase){
             case 0:
                 antenna.radio=fakeRadio;antenna.enforcementReady=true;antenna.attachedToHiFi=true;

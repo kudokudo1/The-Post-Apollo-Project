@@ -1,4 +1,4 @@
-"""The current explicit PX6 speaker session is the only FX1 controller.
+"""The explicit PX6 speaker session owns optional FX I and FX II controls.
 
 No UI lifetime lease: closing a screen does not retire sound; owner/route loss,
 explicit bypass, or a zero-send/zero-return state does. Never writes defaults.
@@ -15,6 +15,7 @@ import time
 from uuid import uuid4
 from px6_fx1_reverb import OwnedFx1Reverb, ROOMS
 from px6_speaker_mix import STRIPS
+from px6_insert_rack import DEFAULTS as INSERT_DEFAULTS, MODES as INSERT_MODES, normalize as normalize_insert
 
 DEFAULT_RETURN = .5
 DEFAULT_PRESET = "MEDIUM"
@@ -35,6 +36,13 @@ class Fx1Control:
         self.effect=None;self.enabled=False;self.preset=DEFAULT_PRESET;self.return_level=DEFAULT_RETURN
         self.sends={strip:0.0 for strip in STRIPS}
         self.applied={};self.applied_return=0.0;self.error=""
+        self.rack=getattr(mix,"insert_rack",None)
+        self.insert_available=False
+        if self.rack is not None:
+            try:self.insert_available=self.rack.ready() or self.rack.recover_dry()
+            except (ValueError,RuntimeError,OSError,KeyError,subprocess.SubprocessError):self.mix.insert_rack_failed=True
+        self.insert_state={"target":"main","mode":"filter","enabled":False,"active":False,
+                           "settings":dict(INSERT_DEFAULTS),"error":""}
 
     def __enter__(self):
         self.listener=socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET)
@@ -81,7 +89,10 @@ class Fx1Control:
 
     def status(self,ok=True):
         return {"ok":ok,"epoch":self.mix.epoch,"enabled":self.enabled,"active":self.effect is not None,
-                "preset":self.preset,"return":self.return_level,"sends":dict(self.sends),"error":self.error}
+                "preset":self.preset,"return":self.return_level,"sends":dict(self.sends),"error":self.error,
+                "insert":dict(self.insert_state,available=self.insert_available,
+                              targets=list(self.rack.targets) if self.insert_available else [],
+                              modes=list(INSERT_MODES) if self.insert_available else [])}
 
     def verify_effect(self,snapshot=None):
         if self.effect is None:return False
@@ -115,12 +126,40 @@ class Fx1Control:
             print("PX-6 FX1:",str(exc),file=sys.stderr,flush=True)
             self.release_effect();self.enabled=False;self.error="FX1 route unavailable";raise ValueError(self.error)
 
+    def retire_insert(self):
+        self.insert_state.update(enabled=False,active=False,error="FX II control or route lost")
+        if self.rack is None:return
+        try:
+            self.rack.recover_dry()
+            self.insert_available=True
+            self.insert_state.update(settings=dict(INSERT_DEFAULTS))
+        except (ValueError,RuntimeError,OSError,KeyError,subprocess.SubprocessError):
+            self.insert_available=False;self.mix.insert_rack_failed=True
+        try:self.publish()
+        except OSError:pass
+
+    def request_insert(self,request):
+        if not self.insert_available or type(request) is not dict or set(request)!={"target","mode","settings","enabled"}:
+            raise ValueError("FX II owner unavailable or invalid request")
+        target,mode=request["target"],request["mode"]
+        if target not in self.rack.targets or mode not in INSERT_MODES or type(request["enabled"]) is not bool:
+            raise ValueError("FX II target or mode unavailable")
+        settings=normalize_insert(request["settings"])
+        try:
+            result=self.rack.apply(target,mode,settings,request["enabled"])
+            self.insert_state=dict(result,error="")
+            self.publish()
+        except (ValueError,RuntimeError,OSError,KeyError,subprocess.SubprocessError):
+            self.retire_insert();raise ValueError("FX II route unavailable")
+        return self.status()
+
     def request(self,raw):
         data=json.loads(raw)
         if type(data) is not dict or data.get("epoch")!=self.mix.epoch:
             raise ValueError("FX1 owner changed")
         op=data.get("op");base={"epoch","op"}
         if op=="status" and set(data)==base:return self.status()
+        if op=="insert" and set(data)==base|{"value"}:return self.request_insert(data["value"])
         if op=="enabled" and set(data)==base|{"value"} and type(data["value"]) is bool:self.enabled=data["value"]
         elif op=="preset" and set(data)==base|{"value"} and isinstance(data["value"],str) and data["value"] in ROOMS:self.preset=data["value"]
         elif op=="send" and set(data)==base|{"track","value"} and isinstance(data["track"],str) and data["track"] in self.sends:self.sends[data["track"]]=normalized(data["value"])
@@ -136,6 +175,7 @@ class Fx1Control:
         return self.status()
 
     def tick(self,snapshot=None):
+        if self.insert_available and not self.rack.ready(snapshot):self.retire_insert()
         if self.effect is not None and not self.verify_effect(snapshot):
             self.release_effect();self.enabled=False;self.error="FX1 route lost"
             try:self.publish()

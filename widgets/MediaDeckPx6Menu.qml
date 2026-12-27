@@ -4,7 +4,7 @@ import "MediaDeckPx6TrackDraft.js" as Track
 import "MediaDeckPx6EqPreview.js" as Eq
 import "MediaDeckPx6FxTwoDraft.js" as Insert
 
-// Navigation and draft controls; actual FX I and input mode only use
+// Navigation and draft controls; actual FX and input mode only use
 // explicit requests through their exact existing audio owners.
 Item {
     id: menu
@@ -89,8 +89,27 @@ Item {
     property bool fxFreezeLatched: false
     property bool fxFreezeKeyboardHeld: false
     readonly property bool fxFreezeMode: fxTwoMode === "freeze"
-    readonly property bool fxTwoDisplayEnabled: fxFreezeMode
+    readonly property string fxTwoBackendTarget: fxTwoTarget ? (fxOwner?.trackKeys?.[fxTwoTarget]??"") : "main"
+    readonly property bool fxTwoLive: fxOwner?.insertAvailable===true
+        && fxOwner.insertModes.includes(fxTwoMode) && fxOwner.insertTargets.includes(fxTwoBackendTarget)
+    readonly property bool fxTwoMatch: fxTwoLive && fxOwner.insertState.mode===fxTwoMode
+        && fxOwner.insertState.target===fxTwoBackendTarget
+    readonly property bool fxTwoActualEnabled: fxTwoMatch && fxOwner.insertState.enabled
+    readonly property bool fxTwoActualActive: fxTwoMatch && fxOwner.insertState.active
+    readonly property bool fxTwoDisplayEnabled: fxTwoLive ? fxTwoActualEnabled : fxFreezeMode
         ? fxFreezeLatched || fxFreezeKeyboardHeld : fxTwoDraftEnabled
+    readonly property bool fxTwoTransition: fxOwner?.insertAvailable===true && fxOwner.insertState.enabled && !fxTwoMatch
+    function fxTwoIntent(){return fxOwner?.insertAvailable ? fxOwner.requestedValue("insert","",fxOwner.insertState):null;}
+    function fxTwoApply(settings,enabled){
+        if(!fxTwoLive)return false;
+        return fxOwner.request("insert",{target:fxTwoBackendTarget,mode:fxTwoMode,settings,enabled});
+    }
+    function fxTwoSelectOwner(){
+        const intent=fxTwoIntent();
+        if(!intent?.enabled)return;
+        fxTwoMode=intent.mode;
+        fxTwoTarget=Object.keys(fxOwner.trackKeys).find(key=>fxOwner.trackKeys[key]===intent.target)??"";
+    }
     function clearFxFreeze() {
         fxFreezeLatched = false;
         fxFreezeKeyboardHeld = false;
@@ -111,14 +130,21 @@ Item {
     property string fxTwoTarget: ""
     property string fxTwoFilterParameter: "cutoff"
     property var fxTwoDrafts: ({})
-    readonly property var fxTwoSelection: Insert.describe(fxTwoDrafts,fxTwoMode,fxTwoFilterParameter)
+    readonly property var fxTwoSelection: Insert.describe(fxTwoLive?fxOwner.insertState.settings:fxTwoDrafts,fxTwoMode,fxTwoFilterParameter)
     function openFxTwo(shifted) {
         if (!ready || !fxAvailable) return;
+        if(!fxTwoPage && fxOwner?.insertAvailable)fxTwoSelectOwner();
+        const prior=fxTwoIntent();
         if (shifted && fxTwoPage) {
             fxTwoMode = Insert.next(fxTwoMode);
             fxTwoFilterParameter = "cutoff";
+            if(prior){
+                if(fxTwoLive)fxTwoApply(prior.settings,prior.enabled);
+                else if(prior.enabled)fxOwner.bypassInsert();
+            }
         } else if (!shifted) {
-            if (fxFreezeMode) {
+            if(fxTwoLive)fxTwoApply(prior.settings,!prior.enabled);
+            else if (fxFreezeMode) {
                 if (!fxFreezeKeyboardHeld) fxFreezeLatched = !fxFreezeLatched;
             } else fxTwoDraftEnabled = !fxTwoDraftEnabled;
         }
@@ -127,7 +153,9 @@ Item {
     }
     function pickFxTwoTarget(channel) {
         if (!ready || !fxAvailable || !fxTwoPage || !Track.valid(channel))return;
+        const prior=fxTwoIntent();
         fxTwoTarget = fxTwoTarget === channel ? "" : channel;
+        if(prior && fxTwoLive)fxTwoApply(prior.settings,prior.enabled);
         rotationCarry = 0;
     }
     onFxAvailableChanged: if (!fxAvailable && (fxPage || fxTwoPage)) reset()
@@ -438,7 +466,11 @@ Item {
         if (tempoPage) { if(tempoOwner)tempoOwner.setBpm(tempoOwner.bpm+turns); return; }
         if (clockPage) { clockChoiceIndex=wrap(clockChoiceIndex+turns,clockChoices.length); return; }
         if (fxTwoPage) {
-            fxTwoDrafts = Insert.edit(fxTwoDrafts,fxTwoMode,fxTwoFilterParameter,turns);
+            const prior=fxTwoIntent();
+            if(fxTwoLive && prior){
+                const next=Insert.edit(prior.settings,fxTwoMode,fxTwoFilterParameter,turns);
+                if(next!==prior.settings)fxTwoApply(next,prior.enabled);
+            }else fxTwoDrafts = Insert.edit(fxTwoDrafts,fxTwoMode,fxTwoFilterParameter,turns);
             return;
         }
         if (fxPage) {
@@ -544,8 +576,12 @@ Item {
         anchors.fill: parent
         visible: menu.fxTwoPage
         dryEnabled: menu.fxTwoDisplayEnabled
+        liveAvailable: menu.fxTwoLive
+        actualEnabled: menu.fxTwoActualEnabled
+        actualActive: menu.fxTwoActualActive
+        switching: menu.fxTwoTransition
         selection: menu.fxTwoSelection
-        targetTrack: Track.channels.indexOf(menu.fxTwoTarget)
+        targetTrack: menu.fxTwoTarget==="patch"?-2:Track.channels.indexOf(menu.fxTwoTarget)
     }
     MediaDeckPx6FxOneReadout {
         anchors.fill: parent

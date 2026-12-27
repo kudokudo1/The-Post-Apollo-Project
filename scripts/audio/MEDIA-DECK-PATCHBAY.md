@@ -283,3 +283,41 @@ confirmed complementary gains. A route change, foreign link/control, or
 unplug ends that matrix only; adjacent sources, system device and master
 gain are not changed. The same process receives bounded balance requests
 and returns actual readback; no extra idle polling worker or plugin install.
+
+### PX-6 FX II // exact native insert rack
+
+An explicitly started PX-6 speaker session now uses one shared native
+filter-chain client for the six regular strips, PATCH and MAIN. Each strip
+retains its own exact ingress and playback stream (including the existing
+fader/mute). A private pre-MAIN sum receives the dry strip outputs and FX I
+return, then supplies the canonical MAIN monitor through the MAIN insert.
+The normalized master remains on that canonical monitor, and pre-fader CUE
+still uses each raw ingress monitor. No hardware or desktop default gain is
+written. An existing session must be stopped and explicitly restarted to
+obtain the new processing capability; `--legacy-dry` selects the prior
+direct loopbacks if desired.
+
+FX II accepts one declared target and one supported mode at a time. FILTER
+uses bounded native low-pass/high-pass biquads: the center cutoff position
+has unity dry bypass, lower positions are low-pass, upper positions are
+high-pass; resonance is bounded Q. TREMOLO is one stereo-phase-coherent sine
+LFO, with 80% modulation depth and rate from 0.5 to 12 Hz. DISTORTION is
+explicit hard clipping with four bounded drive/ceiling pairs, not a modeled
+analog or proprietary TX-6 algorithm. Crusher, compressor, and Freeze are
+not implemented by this stock rack and do not gain audio authority.
+
+The existing FX I request socket and owner tick also service FX II exact
+target/mode/settings requests and confirmed readback. No independent client
+or always-running UI worker is added. Target changes restore the former
+insert to unity dry; invalid/stale requests are refused. Foreign control
+mutation is refused and only the exact owned rack may restore its own dry
+baseline. A lost native link/identity fails the explicit session closed.
+The existing numeric playback meters are admitted only as passive
+peak observers pinned to the exact strip playback serial; arbitrary
+additional output routes are not treated as part of the insert.
+
+A disposable indicative two-second CPU sample over the native workers
+and private PipeWire/WirePlumber processes observed legacy 8 workers
+(including physical output), 0% idle / 1% all seven active, versus rack
+2 workers, 2% idle / 3% active of one CPU core. This is a small but
+nonzero processing overhead; not a host-wide performance guarantee.

@@ -14,7 +14,7 @@ import subprocess
 import time
 
 from media_deck_patch import links, ports, props
-from px6_speaker_mix import SpeakerMix, node, signature
+from px6_speaker_mix import SpeakerMix, STRIPS, node, signature
 from px6_source_assignment import plan_source_assignments
 
 LIVE_PREFIX = "post-apollo-px6-"
@@ -121,7 +121,7 @@ class SpeakerOutput:
             if signature(exact_sink(entries, self.serial, fixture=self.mix.session.fixture)) != self.dest:
                 return False
             speaker = node(entries, self.mix.speaker_name, "Audio/Sink")
-            if signature(speaker) != self.mix.speaker:
+            if signature(speaker) != self.mix.speaker or not self.mix.native_main_ready(entries):
                 return False
             capture = node(entries, self.recv_name, "Stream/Input/Audio")
             stream = node(entries, self.send_name, "Stream/Output/Audio")
@@ -155,6 +155,7 @@ class PinnedSources:
     def _plan(self, entries):
         owned = [self.mix.speaker[1], *(s[1] for s in self.mix.capture.values()),
                  *(s[1] for s in self.mix.playback.values())]
+        if self.mix.insert_rack is not None:owned.extend([self.mix.sum[1],*self.mix.insert_rack.owned_serials()])
         output = {}
         for source in plan_source_assignments(entries, self.pins, owned_serials=owned):
             sink = node(entries, self.mix.input_name(source.strip), "Audio/Sink")
@@ -214,6 +215,7 @@ def main():
                         help="optional explicit STRIP:SERIAL pin for an unattached playback stream")
     parser.add_argument("--output-serial", type=int, help="explicit PipeWire serial, never the default alias")
     parser.add_argument("--enable", action="store_true", help="create the mix while this process stays open")
+    parser.add_argument("--legacy-dry",action="store_true",help="use original direct loopbacks without FX II processing")
     args = parser.parse_args()
     if args.list == args.enable or (args.list and args.source) or (args.enable and (args.output_serial is None or args.output_serial < 1)):
         parser.error("use --list, or --enable --output-serial SERIAL")
@@ -235,7 +237,7 @@ def main():
     from px6_fx1_control import Fx1Control
     from hifi_deck_out import Graph
     try:
-        with (session.exclusive(), SpeakerMix(session=session) as mix,
+        with (session.exclusive(), SpeakerMix(session=session,insert_targets=() if args.legacy_dry else STRIPS+("main",)) as mix,
               SpeakerOutput(mix, args.output_serial) as speaker, PinnedSources(mix, args.source) as inputs, ExitStack() as optional):
             mix._publish(output=str(args.output_serial))
             print("PX-6 connected. Choose a PX-6 input in each source's output settings.", flush=True)

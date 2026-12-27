@@ -326,6 +326,8 @@ PanelWindow {
         id: fxOneOwner
         epoch: deck.px6ChannelSurface?.audioOutputEpoch("px6:main-mix-out") || ""
         observing: (deck.menuOpen && deck.sideMixerOpen) || deck.px6Detached
+        onAvailableChanged: deck.applyFxBypassIfOwned()
+        onInsertAvailableChanged: deck.applyFxBypassIfOwned()
     }
     // The accepted cord selects the source; no player, default device, or
     // existing PX-6 strip is changed by discovering or preparing a socket.
@@ -2829,10 +2831,15 @@ PanelWindow {
     readonly property alias tempoOwner: instrumentTempo
     MediaDeckTempoOwner { id: instrumentTempo }
     signal mixerSelectActivated()
-    // Scope is only the PX-6 FX bank. Bypass explicitly retires the owned FX I wet graph.
+    // Scope is only the PX-6 FX bank. Bypass returns its owned effects to dry.
     property bool mixerFxBypassed: false
-    onMixerFxBypassedChanged: if(mixerFxBypassed && fxOneOwner.available)
-        fxOneOwner.request("enabled",false)
+    onMixerFxBypassedChanged: applyFxBypassIfOwned()
+    function applyFxBypassIfOwned(){
+        if(!mixerFxBypassed || !fxOneOwner.available)return;
+        if(fxOneOwner.requestedValue("enabled","",fxOneOwner.enabled))fxOneOwner.request("enabled",false);
+        if(fxOneOwner.insertAvailable && fxOneOwner.requestedValue("insert","",fxOneOwner.insertState).enabled)
+            fxOneOwner.bypassInsert();
+    }
     // Presets belong to the deck, not the asynchronously unloaded PX-6 face.
     // No audio backend currently consumes them.
     property var mixerEqPresets: ({})
@@ -7241,7 +7248,7 @@ PanelWindow {
         hoverInk: deck.externalHoverOrange
         pressInk: Colors.magenta
         Accessible.name: "PX-6 Effects"
-        Accessible.description: bypassed ? "FX controls bypassed; settings retained" : "FX controls enabled (no processor assigned)"
+        Accessible.description: bypassed ? "FX controls bypassed; settings retained" : fxOneOwner.available ? "Owned FX controls enabled" : "FX controls enabled (dry preview)"
         onEnabledChanged: if (!enabled && activeFocus) controlKeys.forceActiveFocus(Qt.OtherFocusReason)
         onBypassRequested: next => deck.mixerFxBypassed = next
     }
@@ -11143,7 +11150,7 @@ PanelWindow {
                             available: deck.mixerControlsReady && px6FxStack.visible && (px6Menu.tempoPage || !deck.mixerFxBypassed)
                             enabled: available
                             accessibleLabel: px6Menu.tempoPage ? (fxSlot.index===0?"Tap tempo":"Restart beat") : "PX-6 FX " + fxSlot.modelData
-                                + (deck.mixerFxBypassed ? " (bypassed)" : fxSlot.index === 0 ? (fxOneOwner.available ? " (reverb)" : " (reverb dry preview)") : " (insert dry preview)")
+                                + (deck.mixerFxBypassed ? " (bypassed)" : fxSlot.index === 0 ? (fxOneOwner.available ? " (reverb)" : " (reverb dry preview)") : (px6Menu.fxTwoLive ? " (owned insert)" : " (insert dry preview)"))
                             freezeKeyboardMode: fxSlot.index === 1 && available && px6Menu.fxFreezeMode && !px6Menu.tempoPage
                                 && !deck.mixerShiftLatched && !px6FaceControls.shiftKeyHeld
                             onFreezeHeld: down => px6Menu.setFxFreezeKeyboard(down)
@@ -11242,6 +11249,7 @@ PanelWindow {
                     trackNavigationEnabled: px6Menu.ready
                     fxSendContext: px6Menu.fxPage && px6Menu.fxAvailable
                     fxTwoSelectContext: px6Menu.fxTwoPage && px6Menu.fxAvailable
+                    fxTwoLive: px6Menu.fxTwoLive
                     onFxTwoTargetRequested: channel => px6Menu.pickFxTwoTarget(channel)
                     fxSendLive: px6Menu.fxLiveOwner
                     onFxSendHeld: (channel,down) => {

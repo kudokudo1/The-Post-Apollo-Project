@@ -24,6 +24,35 @@ Item {
     readonly property string error: available ? snapshot.error : "FX I OWNER UNAVAILABLE"
     readonly property var sends: available ? snapshot.sends : ({})
     function sendLevel(track) { return sends[trackKeys[track]??track]??0; }
+    readonly property var insertState: available && validInsert(snapshot.insert) ? snapshot.insert : null
+    readonly property bool insertAvailable: insertState?.available===true
+    readonly property var insertTargets: insertAvailable?insertState.targets:[]
+    readonly property var insertModes: insertAvailable?insertState.modes:[]
+    function validInsertSettings(settings){
+        if(!settings || Object.keys(settings).length!==4)return false;
+        return ["cutoff","resonance","distortion","tremolo"].every(key=>
+            Number.isInteger(settings[key])&&settings[key]>=0&&settings[key]<=(key==="distortion"?3:99));
+    }
+    function validInsert(value){
+        const targets=["main",...Object.values(trackKeys)],modes=["filter","distortion","tremolo"];
+        return !!value && typeof value.available==="boolean" && typeof value.enabled==="boolean"
+            && typeof value.active==="boolean" && (!value.active || value.enabled&&value.available)
+            && Array.isArray(value.targets) && Array.isArray(value.modes)
+            && value.targets.every(t=>targets.includes(t)) && value.modes.every(m=>modes.includes(m))
+            && targets.includes(value.target) && modes.includes(value.mode)
+            && (!value.available || value.targets.includes(value.target)&&value.modes.includes(value.mode))
+            && validInsertSettings(value.settings) && typeof value.error==="string";
+    }
+    function insertRequestValid(value){
+        return insertAvailable && !!value && Object.keys(value).length===4
+            && insertTargets.includes(value.target) && insertModes.includes(value.mode)
+            && typeof value.enabled==="boolean" && validInsertSettings(value.settings);
+    }
+    function bypassInsert(){
+        if(!insertAvailable)return false;
+        const prior=requestedValue("insert","",insertState);
+        return request("insert",{target:prior.target,mode:prior.mode,settings:prior.settings,enabled:false});
+    }
     function valid(data) {
         return data?.ok===true && data.epoch===epoch && /^[a-f0-9]{32}$/.test(epoch)
             && typeof data.enabled==="boolean" && typeof data.active==="boolean"
@@ -60,7 +89,8 @@ Item {
         if(!available)return false;
         const key=op==="send" ? trackKeys[track]??track : "";
         if(op==="enabled" ? typeof value!=="boolean" : op==="preset" ? !presets.includes(value)
-            : op==="return" ? !normalized(value) : op==="send" ? !Object.values(trackKeys).includes(key)||!normalized(value) : true)return false;
+            : op==="return" ? !normalized(value) : op==="send" ? !Object.values(trackKeys).includes(key)||!normalized(value)
+            : op==="insert" ? !insertRequestValid(value) : true)return false;
         const intent=op==="send" ? {epoch,op,track:key,value} : {epoch,op,value};
         pending=Object.assign({},pending,{[op+":"+key]:intent});
         idleWorker.stop();

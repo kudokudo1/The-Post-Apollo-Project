@@ -1,8 +1,8 @@
 import QtQuick
 import "../components"
 
-// FX II controller preview. The graphs depict selected presets/settings,
-// not measured signals or processing. One insert target, never a send.
+// FX II actual readback where admitted, explicit dry previews otherwise.
+// The diagrams depict parameters, not a measured signal. One insert target.
 Item {
     id:plate
     objectName: "mediaDeckPx6FxTwoReadout"
@@ -10,13 +10,24 @@ Item {
     required property var selection
     required property int targetTrack
     readonly property string mode: selection?.mode??"filter"
-    readonly property string targetText: targetTrack<0?"MAIN":["I","II","III","IV","V","VI"][targetTrack]
-    readonly property string mark: dryEnabled?"+":"~"
+    readonly property string targetText: targetTrack===-2?"PATCH":targetTrack<0?"MAIN":["I","II","III","IV","V","VI"][targetTrack]
+    property bool liveAvailable:false
+    property bool actualEnabled:false
+    property bool actualActive:false
+    property bool switching:false
+    readonly property string status: switching ? "WAIT" : !liveAvailable ? (dryEnabled?"DRY*":"DRY") : actualActive ? "LIVE" : actualEnabled ? "ARM" : "OFF"
+    readonly property string mark: actualActive?"+":"~"
+    readonly property int cutoff:selection?.cutoff??50
+    readonly property real cutoffHz:cutoff<50?40*Math.pow(20000/40,cutoff/49):cutoff>50?20*Math.pow(20000/20,(cutoff-51)/48):0
+    readonly property string filterKind:cutoff<50?"LP":cutoff>50?"HP":"BYP"
+    readonly property real tremoloHz:.5+11.5*Math.pow((selection?.tremolo??50)/99,2)
     readonly property string code: ({filter:"FLT",crusher:"CRU",distortion:"DST",tremolo:"TRM",freeze:"FRZ"})[mode]??"FLT"
     readonly property int tiny: width<40?6:8
     clip:true
     Accessible.role: Accessible.Indicator
-    Accessible.name: "FX II "+mode+", "+targetText+", dry preset "+(dryEnabled?"enabled":"off")+", no audio effect"
+    Accessible.name: "FX II "+mode+", "+targetText+", "+(liveAvailable ? status+
+        (mode==="filter"?", "+filterKind+(cutoffHz?", "+Math.round(cutoffHz)+" Hz":""):mode==="tremolo"?", "+tremoloHz.toFixed(1)+" Hz, 80 percent depth":", hard clip "+selection?.preset)
+        : "dry preview "+(dryEnabled?"enabled":"off")+", no audio effect")
     Rectangle {
         id:header
         width:parent.width
@@ -219,10 +230,10 @@ Item {
         objectName:"mediaDeckPx6FxTwoFooter"
         anchors.bottom:parent.bottom
         width:parent.width
-        text:plate.mode==="filter"?"DRY"
-            :plate.mode==="tremolo"?String(plate.selection?.tremolo??0)+" DRY"
-            :plate.mode==="freeze"?((plate.selection?.freeze??0)>0?"+":"")+String(plate.selection?.freeze??0)+" DRY"
-            :(plate.selection?.preset??"")+" DRY"
+        text:plate.mode==="filter"?(plate.liveAvailable?plate.filterKind+" "+plate.status:plate.status)
+            :plate.mode==="tremolo"?(plate.liveAvailable?plate.tremoloHz.toFixed(1)+"Hz "+plate.status:String(plate.selection?.tremolo??0)+" "+plate.status)
+            :plate.mode==="freeze"?((plate.selection?.freeze??0)>0?"+":"")+String(plate.selection?.freeze??0)+" "+plate.status
+            :(plate.selection?.preset??"")+" "+plate.status
         horizontalAlignment:Text.AlignHCenter
         color:Qt.alpha(Colors.cyan,.87)
         font.pixelSize:plate.tiny

@@ -17,7 +17,7 @@ from audio_io_owner import OUTPUT_PROVIDERS
 from hifi_deck_out import publish_owned_audio_output
 from px6_patch_input import connect, plan
 from px6_patch_split import SplitMatrix, TAG, props
-from px6_speaker_mix import PREFIX, SpeakerMix, node
+from px6_speaker_mix import PREFIX, STRIPS, SpeakerMix, node
 from px6_speaker_session import SpeakerOutput
 
 def main():
@@ -50,7 +50,7 @@ def main():
     second = sink("fixture-second-source")
     lib, cd, alt = (220, 330), (440, 660), (550, 770)
 
-    with ExitStack() as stack, SpeakerMix(session=Session()) as mix, SpeakerOutput(mix, physical.serial) as spk:
+    with ExitStack() as stack, SpeakerMix(session=Session(),insert_targets=STRIPS+("main",) if os.environ.get("PA_TEST_INSERT_ALL")=="1" else ()) as mix, SpeakerOutput(mix, physical.serial) as spk:
         mix._publish(output=str(physical.serial))
         for port, endpoint in ((source, optical), (alternative, second)):
             if port == alternative:

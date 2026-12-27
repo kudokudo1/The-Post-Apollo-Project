@@ -62,7 +62,7 @@ ShellRoot {
                 require(!deck.mixerShiftLatched&&menu.fxTwoPage,"unshifted freeze");
                 click(fx);
             } else if(witness.phase===3) {
-                require(menu.fxFreezeLatched&&menu.fxTwoDisplayEnabled&&display.mark==="+"&&!menu.fxFreezeKeyboardHeld,"mouse remains latched after release");
+                require(menu.fxFreezeLatched&&menu.fxTwoDisplayEnabled&&display.mark==="~"&&display.dryEnabled&&!menu.fxFreezeKeyboardHeld,"mouse remains latched after release");
                 click(rec);
             } else if(witness.phase===4) {
                 require(display.targetText==="I"&&menu.fxFreezeLatched,"exact single track while freeze latched");

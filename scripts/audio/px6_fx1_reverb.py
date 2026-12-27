@@ -163,18 +163,19 @@ class OwnedFx1Reverb:
 
     def plan(self,entries):
         capture=self._owned(entries,"send","Audio/Sink");wet=self._owned(entries,"return","Stream/Output/Audio")
-        main=node(entries,self.mix.speaker_name,"Audio/Sink")
-        if signature(main)!=self.mix.speaker:raise ValueError("MAIN owner changed")
+        main=node(entries,self.mix.sum_name,"Audio/Sink")
+        canonical=node(entries,self.mix.speaker_name,"Audio/Sink")
+        if signature(main)!=self.mix.sum or signature(canonical)!=self.mix.speaker or not self.mix.native_main_ready(entries):raise ValueError("MAIN owner changed")
         aux=exact_channels(entries,capture["id"],"in",[f"AUX{i}" for i in range(2*len(self.strips))])
         output=ports(entries,wet["id"],"out");main_in=ports(entries,main["id"],"in")
         steps=[];pins=[signature(capture),signature(wet),signature(main)]
         for i,strip in enumerate(self.strips):
             src=node(entries,self.mix.input_name(strip)+"-playback","Stream/Output/Audio")
             if signature(src)!=self.mix.playback[strip] or not self.mix._wired(entries,strip):raise ValueError("FX1 strip owner changed")
-            if reachable(entries,main["id"],src["id"]) or reachable(entries,capture["id"],src["id"]):raise ValueError("FX1 feedback")
+            if any(reachable(entries,n,src["id"]) for n in (main["id"],canonical["id"],capture["id"])):raise ValueError("FX1 feedback")
             pins.append(signature(src));outgoing=ports(entries,src["id"],"out")
             for j,ch in enumerate(CHANNELS):steps.append((src["id"],outgoing[ch],capture["id"],aux[f"AUX{2*i+j}"]))
-        if reachable(entries,main["id"],wet["id"]) or reachable(entries,main["id"],capture["id"]):raise ValueError("FX1 return feedback")
+        if any(reachable(entries,n,d) for n in (main["id"],canonical["id"]) for d in (wet["id"],capture["id"])):raise ValueError("FX1 return feedback")
         for ch in CHANNELS:steps.append((wet["id"],output[ch],main["id"],main_in[ch]))
         edges={item["id"]:item for item in entries if item.get("type")=="PipeWire:Interface:Link" and item.get("info")
                and (item["info"].get("input-node-id")==capture["id"] or item["info"].get("output-node-id")==wet["id"])}

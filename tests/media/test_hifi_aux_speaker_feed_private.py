@@ -11,7 +11,7 @@ from test_optical_io_native import AUDIO, MEDIA, OWNER_START
 from hifi_owner_identity import birth_ticks
 from media_controller_cli import send
 from px6_patch_input import connect, plan
-from px6_speaker_mix import PREFIX, SpeakerMix
+from px6_speaker_mix import PREFIX, STRIPS, SpeakerMix
 from px6_speaker_session import SpeakerOutput
 
 # Only the private graph admission changes. Start the actual flagged owner.
@@ -51,7 +51,7 @@ def main():
         wav.setparams((2,2,48000,0,"NONE","not compressed"))
         wav.writeframes(raw.read_bytes())
 
-    with ExitStack() as stack, SpeakerMix(session=Session()) as mix, SpeakerOutput(mix, px6_target.serial) as px6:
+    with ExitStack() as stack, SpeakerMix(session=Session(),insert_targets=STRIPS+("main",) if os.environ.get("PA_TEST_INSERT_ALL")=="1" else ()) as mix, SpeakerOutput(mix, px6_target.serial) as px6:
         mix._publish(output=str(px6_target.serial))
         def monitor(endpoint,label):
             path=root/(label+".pcm")

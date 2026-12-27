@@ -2,7 +2,7 @@ const {test}=require("node:test"), assert=require("node:assert/strict"), fs=requ
 const read=f=>fs.readFileSync(path.join(__dirname,"../..",f),"utf8");
 const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entries,evidenceLinks,coverage};")();
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeHistory,channelIds,channelDescription,channelValueText};")();
-const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation};")();
+const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation};")();
 const sources=[
     ["cherry-development-runtime","cherryRuntimeOutcome","CHERRY_RUNTIME","NOT_MOUNTED","RUNNING","ENDING","CLOSED","NOT_MOUNTED"],
     ["hyper-voice-session","voiceSessionPhase","VOICE_SESSION","IDLE","LISTENING","THINKING","PAUSED"],
@@ -14,7 +14,12 @@ const sources=[
     ["connections-broker","connectionsBrokerStatus","CREDENTIAL_PROBE","NOT CHECKED","CHECKING","SERVICE_ACQUIRED"],
     ["git-journal-client","gitJournalState","GIT_JOURNAL","NOT_MOUNTED","LOAD_NOT_REQUESTED","LOAD_REQUESTED","ERROR_REPORTED","NOT_MOUNTED"],
     ["widget-geometry-store","widgetGeometryStorage","GEOMETRY_STORE","loading","ready","saving","error"],
-    ["sway-output-observer","swayOutputStatus","OUTPUT_OBSERVER","idle","reading","sampled","unavailable"]
+    ["sway-output-observer","swayOutputStatus","OUTPUT_OBSERVER","idle","reading","sampled","unavailable"],
+    ["weather-cache-store","weatherCacheStorage","WX_CACHE","loading","ready","saving","unsupported","error","empty"],
+    ["weather-place-cache-store","weatherPlaceCacheStorage","WX_PLACE_CACHE","loading","ready","saving","unsupported","error","empty"],
+    ["weather-history-store","weatherHistoryStorage","WX_HISTORY","loading","ready","saving","unsupported","error","empty"],
+    ["weather-event-archive-store","weatherEventArchiveStorage","WX_EVENT_ARCHIVE","loading","ready","saving","unsupported","error","empty"],
+    ["weather-dossier-archive-store","weatherDossierStorage","WX_DOSSIER_ARCHIVE","loading","ready","saving","unsupported","error","empty"]
 ];
 test("every additional subject is in the existing menu and has bounded, filtered activity only",()=>{
     const registry=C.entries();
@@ -75,7 +80,12 @@ test("source contract traces from resident owners to actual dock, subject, activ
         connectionsBrokerStatus:"TomographReports.OwnerReports.brokerStatus",
         gitJournalState:'gitHost.window ? gitHost.window.tomographJournalState : "NOT_MOUNTED"',
         widgetGeometryStorage:"widgetGeometryStore.storageState",
-        swayOutputStatus:"swayOutputObserver.status"
+        swayOutputStatus:"swayOutputObserver.status",
+        weatherCacheStorage:"weatherPersistentCache.storageState",
+        weatherPlaceCacheStorage:"weatherPlaceCache.storageState",
+        weatherHistoryStorage:"weatherLiveHistory.storageState",
+        weatherEventArchiveStorage:"weatherEventArchive.storageState",
+        weatherDossierStorage:"weatherDossierArchive.storageState"
     };
     for(const [channel,owner] of Object.entries(bindings)){
         assert.ok(shell.includes(channel+": "+owner));
@@ -118,4 +128,63 @@ test("infrastructure status does not initialize a probe, load or writer",()=>{
     assert.match(git,/tomographJournalState: operationJournalService.reviewAvailability !== "AVAILABLE"/);
     assert.match(git,/operationJournalService.storageError \? "ERROR_REPORTED"/);
     assert.doesNotMatch(read("widgets/TomographW.qml"),/\.ensureLoaded\(|\.checkAvailability\(|\.refresh\(\)|\.save\(.*widgetGeometry/);
+});
+
+test("weather cache and archival stores stay distinct from each other and from acquisition",()=>{
+    const observe=O.weatherStorageObservation;
+    assert.equal(observe("weather-cache-store","ready","error","saving","unsupported","empty").activity,"STORE READY");
+    assert.equal(observe("weather-place-cache-store","ready","error","saving","unsupported","empty").health,"OWNER REPORTS STORAGE ERROR");
+    assert.equal(observe("weather-history-store","ready","error","saving","unsupported","empty").activity,"STORE SAVING");
+    assert.equal(observe("weather-event-archive-store","ready","error","saving","unsupported","empty").health,"OWNER REPORTS UNSUPPORTED FORMAT");
+    assert.equal(observe("weather-dossier-archive-store","ready","error","saving","unsupported","empty").activity,"STORE EMPTY");
+    assert.equal(observe("weather-service","ready","error","saving","unsupported","empty"),null);
+    assert.equal(observe("weather-place-cache-store","ready",null,"saving","unsupported","empty"),null);
+    assert.equal(observe("weather-place-cache-store","ready","private coordinates","saving","unsupported","empty"),null);
+    const w=read("widgets/TomographW.qml");
+    assert.match(w,/weatherStorageObservation\(modelData.id/);
+    assert.doesNotMatch(w,/weatherPlaceCache\.document|weatherDossierArchive\.document|weatherHistoryStorage\.document/);
+});
+
+test("the actual Tomograph menu JS selects each new subject and exposes its overview and activity lane",()=>{
+    const vm=require("node:vm");
+    const source=read("widgets/TomographW.qml");
+    const extract=name=>{
+        const start=source.indexOf("    function "+name+"(");
+        assert.ok(start>=0,name);
+        const end=source.indexOf("\n    }",start);
+        assert.ok(end>start,name);
+        return source.slice(start,end+6);
+    };
+    const context=vm.createContext({
+        Catalog:C,
+        Observation:O,
+        root:{cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
+          voiceCoordinatorState:"TALK",weatherRadioPhase:"ready",weatherRadioBusy:false,
+          weatherRadioPlayback:"play",applicationAudioLoading:true,connectionsBrokerStatus:"SERVICE_ACQUIRED",
+          gitJournalState:"LOAD_REQUESTED",widgetGeometryStorage:"saving",swayOutputStatus:"sampled",
+          weatherCacheStorage:"ready",weatherPlaceCacheStorage:"empty",weatherHistoryStorage:"saving",
+          weatherEventArchiveStorage:"error",weatherDossierStorage:"unsupported"},
+        selectedServiceId:"",
+        historyView:false,
+        resourcesView:false,
+        historyFilter:"ALL"
+    });
+    context.Catalog=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entries,evidenceLinks,find};")();
+    vm.runInContext("function selectHistoryFilter(filter){historyFilter=filter;}\n"+["chooseSubject","chooseMode","observationText"].map(extract).join("\n"),context);
+    for(const [id,,lane] of sources){
+        context.chooseSubject(id);
+        assert.equal(context.selectedServiceId,id);
+        assert.equal(context.historyFilter,lane);
+        context.chooseMode("ACTIVITY");
+        assert.equal(context.historyView,true);
+        assert.equal(context.selectedServiceId,id);
+        context.chooseMode("OVERVIEW");
+        assert.equal(context.historyView,false);
+        const rendered=context.observationText(context.Catalog.find(id));
+        assert.match(rendered,/INSTANCE \/\/ /);
+        assert.match(rendered,/ACTIVITY \/\/ /);
+        assert.doesNotMatch(rendered,/INSTANCE \/ ACTIVITY \/ HEALTH \/\/ UNKNOWN/);
+    }
+    context.chooseSubject("unknown-subject");
+    assert.equal(context.selectedServiceId,"weather-dossier-archive-store");
 });

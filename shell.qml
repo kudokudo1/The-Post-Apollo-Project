@@ -2662,6 +2662,11 @@ PanelWindow {
         gitJournalState: gitHost.window ? gitHost.window.tomographJournalState : "NOT_MOUNTED"
         widgetGeometryStorage: widgetGeometryStore.storageState
         swayOutputStatus: swayOutputObserver.status
+        weatherCacheStorage: weatherPersistentCache.storageState
+        weatherPlaceCacheStorage: weatherPlaceCache.storageState
+        weatherHistoryStorage: weatherLiveHistory.storageState
+        weatherEventArchiveStorage: weatherEventArchive.storageState
+        weatherDossierStorage: weatherDossierArchive.storageState
         killEnabled: KillBackend.KillStore.collectionEnabled
         snapshotLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.snapshotLoading : null
         miniLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.miniProbeLoading : null

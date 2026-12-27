@@ -175,6 +175,11 @@ PanelWindow {
     property var gitJournalState: null
     property var widgetGeometryStorage: null
     property var swayOutputStatus: null
+    property var weatherCacheStorage: null
+    property var weatherPlaceCacheStorage: null
+    property var weatherHistoryStorage: null
+    property var weatherEventArchiveStorage: null
+    property var weatherDossierStorage: null
     property var killEnabled: null
     property var snapshotLoading: null
     property var miniLoading: null
@@ -321,6 +326,11 @@ PanelWindow {
         recordActivity("gitJournalState", root.gitJournalState);
         recordActivity("widgetGeometryStorage", root.widgetGeometryStorage);
         recordActivity("swayOutputStatus", root.swayOutputStatus);
+        recordActivity("weatherCacheStorage", root.weatherCacheStorage);
+        recordActivity("weatherPlaceCacheStorage", root.weatherPlaceCacheStorage);
+        recordActivity("weatherHistoryStorage", root.weatherHistoryStorage);
+        recordActivity("weatherEventArchiveStorage", root.weatherEventArchiveStorage);
+        recordActivity("weatherDossierStorage", root.weatherDossierStorage);
         recordActivity("killEnabled", root.killEnabled);
         recordActivity("snapshotLoading", root.snapshotLoading);
         recordActivity("miniLoading", root.miniLoading);
@@ -370,6 +380,11 @@ PanelWindow {
     onGitJournalStateChanged: recordActivity("gitJournalState", root.gitJournalState)
     onWidgetGeometryStorageChanged: recordActivity("widgetGeometryStorage", root.widgetGeometryStorage)
     onSwayOutputStatusChanged: recordActivity("swayOutputStatus", root.swayOutputStatus)
+    onWeatherCacheStorageChanged: recordActivity("weatherCacheStorage", root.weatherCacheStorage)
+    onWeatherPlaceCacheStorageChanged: recordActivity("weatherPlaceCacheStorage", root.weatherPlaceCacheStorage)
+    onWeatherHistoryStorageChanged: recordActivity("weatherHistoryStorage", root.weatherHistoryStorage)
+    onWeatherEventArchiveStorageChanged: recordActivity("weatherEventArchiveStorage", root.weatherEventArchiveStorage)
+    onWeatherDossierStorageChanged: recordActivity("weatherDossierStorage", root.weatherDossierStorage)
     onKillEnabledChanged: recordActivity("killEnabled", root.killEnabled)
     onSnapshotLoadingChanged: recordActivity("snapshotLoading", root.snapshotLoading)
     onMiniLoadingChanged: recordActivity("miniLoading", root.miniLoading)
@@ -414,7 +429,9 @@ PanelWindow {
             root.voiceSessionPhase, root.voiceCoordinatorState, root.weatherRadioPhase,
             root.weatherRadioBusy, root.weatherRadioPlayback, root.applicationAudioLoading)
             || Observation.infrastructureObservation(modelData.id, root.connectionsBrokerStatus,
-                root.gitJournalState, root.widgetGeometryStorage, root.swayOutputStatus);
+                root.gitJournalState, root.widgetGeometryStorage, root.swayOutputStatus)
+            || Observation.weatherStorageObservation(modelData.id, root.weatherCacheStorage,
+                root.weatherPlaceCacheStorage, root.weatherHistoryStorage, root.weatherEventArchiveStorage, root.weatherDossierStorage);
         if (added) return "INSTANCE // " + added.instance + "\nACTIVITY // " + added.activity + "\nHEALTH // " + added.health;
         if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";
         if(modelData.id==="weather-service" && typeof root.weatherLoading==="boolean" && typeof root.weatherAqiLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.weatherLoading?"WEATHER ACQUIRING":"WEATHER NOT ACQUIRING")+" / "+(root.weatherAqiLoading?"AQI ACQUIRING":"AQI NOT ACQUIRING")+"\nHEALTH // UNKNOWN";

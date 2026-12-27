@@ -143,3 +143,14 @@ function infrastructureObservation(id, brokerStatus, journalState, geometryState
             swayStatus === "unavailable" ? "LAST SAMPLE UNAVAILABLE" : "UNKNOWN");
     return null;
 }
+
+// Weather's source collectors and five persistent owners are distinct.
+// Only the storage lifecycle is reported, not payloads, counts or resource use.
+function weatherStorageObservation(id, cache, placeCache, history, events, dossiers) {
+    const state = id === "weather-cache-store" ? cache : id === "weather-place-cache-store" ? placeCache
+        : id === "weather-history-store" ? history : id === "weather-event-archive-store" ? events
+        : id === "weather-dossier-archive-store" ? dossiers : null;
+    if (!["loading","ready","empty","saving","unsupported","error"].includes(state)) return null;
+    return {instance:"SHELL WEATHER STORE CONNECTED",activity:"STORE " + state.toUpperCase(),
+        health:state === "error" ? "OWNER REPORTS STORAGE ERROR" : state === "unsupported" ? "OWNER REPORTS UNSUPPORTED FORMAT" : "UNKNOWN"};
+}

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import "../components"
+import "MediaDeckPx6EqPreview.js" as EqPreview
 
 Item {
     id: dial
@@ -9,10 +10,13 @@ Item {
     required property string label
     required property bool inputAvailable
     signal edited(int value)
+    signal inspected(bool held)
     readonly property int minGain: -18
     readonly property int maxGain: 18
     function request(value) {
-        if (inputAvailable) edited(Math.max(minGain, Math.min(maxGain, Math.round(value))));
+        if (!inputAvailable) return;
+        inspected(mouse.pressed);
+        edited(Math.max(minGain, Math.min(maxGain, Math.round(value))));
     }
 
     // The wall and its ink floor use the same continuous cut shape.
@@ -99,7 +103,7 @@ Item {
                 id: marker
                 objectName: "mediaDeckPx6BandDialIndexInk"
                 anchors.fill: parent
-                rotation: dial.gain / dial.maxGain * 132
+                rotation: EqPreview.dialAngle(dial.gain,dial.maxGain)
                 opacity: dial.inputAvailable ? 1 : .42
 
                 readonly property real center: width / 2
@@ -183,6 +187,7 @@ Item {
             previousVector = vectorAt(event);
             angularSampleValid = Math.hypot(previousVector.x, previousVector.y) >= deadRadius;
             dial.forceActiveFocus(Qt.MouseFocusReason);
+            dial.inspected(true);
         }
         onPositionChanged: event => {
             if (!pressed) return;
@@ -204,8 +209,14 @@ Item {
             previousVector = next;
             angularSampleValid = true;
         }
-        onReleased: angularSampleValid = false
-        onCanceled: angularSampleValid = false
+        onReleased: {
+            angularSampleValid = false;
+            if (dial.inputAvailable) dial.inspected(false);
+        }
+        onCanceled: {
+            angularSampleValid = false;
+            if (dial.inputAvailable) dial.inspected(false);
+        }
         onDoubleClicked: dial.request(0)
     }
     activeFocusOnTab: inputAvailable

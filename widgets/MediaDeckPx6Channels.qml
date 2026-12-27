@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import "../components"
 import "../services/media/MprisExactStreamSelection.js" as Exact
+import "MediaDeckPx6EqPreview.js" as EqPreview
 
 Item {
     id: bank
@@ -156,6 +157,36 @@ Item {
             : ["library", "radio", "weather", "empress", "system"]) : []
     readonly property real screenRowHeight: readout.height / (channels.length + (patchTicket ? 2 : 1))
 
+    // Temporary home-screen readout only. Menus retain priority and no
+    // EQ projection survives a hidden/unavailable home or FX bypass.
+    property string inspectedEqKey: ""
+    readonly property var eqSelection: EqPreview.describe(channels,eqPresets,inspectedEqKey)
+    readonly property bool eqReadoutActive: !!eqSelection && showEqPresets && !eqBypassed
+        && monitoring && eqDeck.visible && !!readout?.visible
+    function clearEqInspection() {
+        eqReadoutTimer?.stop();
+        inspectedEqKey = "";
+    }
+    function inspectEq(key, held) {
+        if (!showEqPresets || eqBypassed || !monitoring || !readout.visible
+                || !eqDeck.enabled || !EqPreview.describe(channels,eqPresets,key)) return;
+        inspectedEqKey = key;
+        if (held) eqReadoutTimer.stop();
+        else eqReadoutTimer.restart();
+    }
+    onMonitoringChanged: if (!monitoring) clearEqInspection()
+    onEqBypassedChanged: if (eqBypassed) clearEqInspection()
+    onShowEqPresetsChanged: if (!showEqPresets) clearEqInspection()
+    Connections {
+        target: bank.readout
+        function onVisibleChanged() { if (!bank.readout.visible) bank.clearEqInspection(); }
+    }
+    Timer {
+        id: eqReadoutTimer
+        interval: 2300
+        onTriggered: bank.clearEqInspection()
+    }
+
     Item {
         id: standaloneReadout
         width: bank.screenWidth
@@ -169,7 +200,7 @@ Item {
         y: Math.round(bank.channels.length * bank.screenRowHeight)
         width: parent.width
         height: bank.screenRowHeight
-        visible: bank.showHardware && height >= 8
+        visible: bank.showHardware && !bank.eqReadoutActive && height >= 8
         clip: true
         Accessible.role: Accessible.Indicator
         Accessible.name: "Microphone input: " + bank.microphoneStatus
@@ -196,7 +227,7 @@ Item {
         y: Math.round((bank.channels.length + 1) * bank.screenRowHeight)
         width: parent.width
         height: parent.height - y
-        visible: bank.showHardware && bank.patchTicket !== "" && height >= 8
+        visible: bank.showHardware && !bank.eqReadoutActive && bank.patchTicket !== "" && height >= 8
         Accessible.role: Accessible.Button
         Accessible.name: "Patch In: " + (bank.patchActive ? "adjust level or mute" : "unpatched")
         Accessible.onPressAction: {
@@ -240,6 +271,13 @@ Item {
                 font.pixelSize: 7
             }
         }
+    }
+
+    MediaDeckPx6EqReadout {
+        parent: bank.readout
+        anchors.fill: parent
+        visible: bank.eqReadoutActive
+        selection: bank.eqSelection
     }
 
     property var mountedStrips: ({})
@@ -322,6 +360,7 @@ Item {
         readonly property real rowPitch: Math.max(slotHeight, Math.min(preferredRowPitch, maxRowPitch))
         visible: bank.showHardware && bank.showEqPresets && bank.jackAligned && slotHeight >= 12 && radiusLimit >= 10
         enabled: bank.monitoring && visible
+        onVisibleChanged: if (!visible) bank.clearEqInspection()
         GohuText {
             x: Math.max(0, bank.firstJackCenter - eqDeck.radiusLimit / 2)
             y: 0
@@ -348,9 +387,10 @@ Item {
                         height: eqDeck.slotHeight
                         y: eqDeck.labelGap + index * eqDeck.rowPitch
                         inputAvailable: eqDeck.enabled && !bank.eqBypassed
-                        gain: bank.eqPresets[key] ?? 0
+                        gain: EqPreview.setting(bank.eqPresets,parent.channel,modelData.id)
                         accent: modelData.mark
                         label: parent.channel + " " + modelData.id + " EQ preset"
+                        onInspected: held => bank.inspectEq(key, held)
                         onEdited: value => bank.eqEdited(key, value)
                     }
                 }
@@ -647,7 +687,7 @@ Item {
             readonly property real rowHeight: bank.screenRowHeight
             y: Math.round(strip.index * rowHeight)
             height: Math.round(rowHeight * (strip.index + 1)) - y
-            visible: bank.showHardware && height >= 8
+            visible: bank.showHardware && !bank.eqReadoutActive && height >= 8
             clip: true
 
             GohuText {

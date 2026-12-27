@@ -14,6 +14,35 @@ Item {
     signal rangeEdited(int value)
     signal brightnessEdited(int value)
     property string page: "home"
+    property bool fxAvailable: false
+    readonly property bool fxPage: page === "fx-i"
+    property bool fxDraftEnabled: false
+    readonly property var fxPresets: ["DRONE","LIGHT","SMALL","MEDIUM","LARGE"]
+    property int fxPresetIndex: 0
+    property var fxDraftSends: ({})
+    property string fxHeldChannel: ""
+    readonly property var fxSendLevels: Track.channels.map(channel=>fxDraftSends[channel]??0)
+    function openFxOne(shifted) {
+        if (!ready || !fxAvailable) return;
+        if (!shifted) fxDraftEnabled = !fxDraftEnabled;
+        fxHeldChannel = "";
+        rotationCarry = 0;
+        page = "fx-i";
+    }
+    function holdFxTrack(channel,down) {
+        if (!down) {
+            if (fxHeldChannel === channel) {
+                fxHeldChannel = "";
+                rotationCarry = 0;
+            }
+            return;
+        }
+        if (!fxPage || !fxAvailable || !Track.valid(channel) || fxHeldChannel) return;
+        fxHeldChannel = channel;
+        rotationCarry = 0;
+    }
+    onFxPageChanged: if (!fxPage) fxHeldChannel = ""
+    onFxAvailableChanged: if (!fxAvailable && fxPage) reset()
     property var routes: null
     property string routeFamily: page.startsWith("cue") ? "cue"
         : page.startsWith("aux") ? "aux" : ""
@@ -197,6 +226,7 @@ Item {
         if (!ready || page === "home") return false;
         rotationCarry = 0;
         if (routeFamily) { selectRoute(); return true; }
+        if (fxPage) return true;
         if (trackPage) {
             if (trackMode === "eq") {
                 const order = ["high","mid","low"];
@@ -238,6 +268,13 @@ Item {
         if (!turns) return;
         rotationCarry -= turns * step;
         function wrap(value, length) { return ((value % length) + length) % length; }
+        if (fxPage) {
+            if (fxHeldChannel) {
+                const value=Math.max(0,Math.min(100,(fxDraftSends[fxHeldChannel]??0)+turns*2));
+                fxDraftSends=Object.assign({},fxDraftSends,{[fxHeldChannel]:value});
+            } else fxPresetIndex=wrap(fxPresetIndex+turns,fxPresets.length);
+            return;
+        }
         if (trackPage) {
             if (trackMode !== "eq")
                 trackPresets = Track.edit(trackPresets,trackChannel,trackMode,turns);
@@ -255,7 +292,7 @@ Item {
     Rectangle { anchors.fill: parent; color: "#160d20" }
     GohuText {
         objectName: "mediaDeckPx6SystemMenuTitle"
-        visible: !menu.trackPage
+        visible: !menu.trackPage && !menu.fxPage
         x: 1
         y: 0
         width: parent.width - 2
@@ -302,6 +339,15 @@ Item {
                 elide: Text.ElideRight
             }
         }
+    }
+    MediaDeckPx6FxOneReadout {
+        anchors.fill: parent
+        visible: menu.fxPage
+        dryEnabled: menu.fxDraftEnabled
+        presetIndex: menu.fxPresetIndex
+        preset: menu.fxPresets[menu.fxPresetIndex]
+        heldTrack: Track.channels.indexOf(menu.fxHeldChannel)
+        sends: menu.fxSendLevels
     }
     Loader {
         anchors.fill: parent

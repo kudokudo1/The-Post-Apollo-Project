@@ -2658,6 +2658,10 @@ PanelWindow {
         weatherRadioBusy: weatherStationWindow.tomographRadioBusy
         weatherRadioPlayback: weatherStationWindow.tomographRadioPlayback
         applicationAudioLoading: team6AudioOwner.loading
+        connectionsBrokerStatus: TomographReports.OwnerReports.brokerStatus
+        gitJournalState: gitHost.window ? gitHost.window.tomographJournalState : "NOT_MOUNTED"
+        widgetGeometryStorage: widgetGeometryStore.storageState
+        swayOutputStatus: swayOutputObserver.status
         killEnabled: KillBackend.KillStore.collectionEnabled
         snapshotLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.snapshotLoading : null
         miniLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.miniProbeLoading : null

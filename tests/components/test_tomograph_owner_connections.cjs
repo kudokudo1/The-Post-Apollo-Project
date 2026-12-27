@@ -2,7 +2,7 @@ const {test}=require("node:test"), assert=require("node:assert/strict"), fs=requ
 const read=f=>fs.readFileSync(path.join(__dirname,"../..",f),"utf8");
 const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entries,evidenceLinks,coverage};")();
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeHistory,channelIds,channelDescription,channelValueText};")();
-const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation};")();
+const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation};")();
 const sources=[
     ["cherry-development-runtime","cherryRuntimeOutcome","CHERRY_RUNTIME","NOT_MOUNTED","RUNNING","ENDING","CLOSED","NOT_MOUNTED"],
     ["hyper-voice-session","voiceSessionPhase","VOICE_SESSION","IDLE","LISTENING","THINKING","PAUSED"],
@@ -10,7 +10,11 @@ const sources=[
     ["weather-radio-owner","weatherRadioPhase","WEATHER_RADIO","shared","starting","ready","unavailable"],
     ["weather-radio-owner","weatherRadioBusy","WEATHER_RADIO",false,true,false],
     ["weather-radio-owner","weatherRadioPlayback","WEATHER_RADIO","idle","play","pause","idle"],
-    ["hub-application-audio","applicationAudioLoading","APP_AUDIO",false,true,false]
+    ["hub-application-audio","applicationAudioLoading","APP_AUDIO",false,true,false],
+    ["connections-broker","connectionsBrokerStatus","CREDENTIAL_PROBE","NOT CHECKED","CHECKING","SERVICE_ACQUIRED"],
+    ["git-journal-client","gitJournalState","GIT_JOURNAL","NOT_MOUNTED","LOAD_NOT_REQUESTED","LOAD_REQUESTED","ERROR_REPORTED","NOT_MOUNTED"],
+    ["widget-geometry-store","widgetGeometryStorage","GEOMETRY_STORE","loading","ready","saving","error"],
+    ["sway-output-observer","swayOutputStatus","OUTPUT_OBSERVER","idle","reading","sampled","unavailable"]
 ];
 test("every additional subject is in the existing menu and has bounded, filtered activity only",()=>{
     const registry=C.entries();
@@ -67,7 +71,11 @@ test("source contract traces from resident owners to actual dock, subject, activ
         weatherRadioPhase:"weatherStationWindow.tomographRadioPhase",
         weatherRadioBusy:"weatherStationWindow.tomographRadioBusy",
         weatherRadioPlayback:"weatherStationWindow.tomographRadioPlayback",
-        applicationAudioLoading:"team6AudioOwner.loading"
+        applicationAudioLoading:"team6AudioOwner.loading",
+        connectionsBrokerStatus:"TomographReports.OwnerReports.brokerStatus",
+        gitJournalState:'gitHost.window ? gitHost.window.tomographJournalState : "NOT_MOUNTED"',
+        widgetGeometryStorage:"widgetGeometryStore.storageState",
+        swayOutputStatus:"swayOutputObserver.status"
     };
     for(const [channel,owner] of Object.entries(bindings)){
         assert.ok(shell.includes(channel+": "+owner));
@@ -83,4 +91,31 @@ test("source contract traces from resident owners to actual dock, subject, activ
     assert.match(weather,/tomographRadioBusy: ownedWeatherRadio.busy/);
     assert.match(weather,/tomographRadioPlayback: ownedWeatherRadio.deckObservation.state/);
     assert.doesNotMatch(w,/Process\s*\{|Timer\s*\{|FileView\s*\{|pendingTranscript|reviewedText|runtimeIdentity|sinkInputs/);
+});
+
+test("infrastructure status does not initialize a probe, load or writer",()=>{
+    const observe=O.infrastructureObservation;
+    for(const status of ["NOT CHECKED","CHECKING","SERVICE_ACQUIRED","SERVICE_NOT_RUNNING","DBUS_PROBE_TOOL_MISSING","SESSION_BUS_UNAVAILABLE","UNEXPECTED_DBUS_RESPONSE","UNVERIFIED"])
+        assert.equal(observe("connections-broker",status).health,"UNKNOWN");
+    assert.equal(observe("connections-broker","private key"),null);
+    assert.equal(observe("git-journal-client",null,"NOT_MOUNTED").activity,"NOT MOUNTED");
+    assert.equal(observe("git-journal-client",null,"LOAD_REQUESTED").health,"UNKNOWN");
+    assert.equal(observe("git-journal-client",null,"ERROR_REPORTED").health,"OWNER REPORTS JOURNAL ERROR");
+    assert.equal(observe("git-journal-client",null,"private repository"),null);
+    assert.equal(observe("widget-geometry-store",null,null,"ready").health,"UNKNOWN");
+    assert.equal(observe("widget-geometry-store",null,null,"unsupported").health,"OWNER REPORTS UNSUPPORTED FORMAT");
+    assert.equal(observe("widget-geometry-store",null,null,"/private/file"),null);
+    assert.equal(observe("sway-output-observer",null,null,null,"sampled").health,"UNKNOWN");
+    assert.equal(observe("sway-output-observer",null,null,null,"unavailable").health,"LAST SAMPLE UNAVAILABLE");
+    assert.equal(observe("sway-output-observer",null,null,null,"private output"),null);
+    const registry=read("services/connections/ConnectionsRegistry.qml"),mailbox=read("services/tomograph/OwnerReports.qml");
+    assert.match(registry,/onTomographBrokerStatusChanged: publishTomographBrokerStatus\(\)/);
+    assert.match(registry,/publishBrokerStatus\(tomographBrokerStatus\)/);
+    assert.match(registry,/tomographBrokerStatus: ConnectionsBroker.status/);
+    assert.match(mailbox,/readonly property var brokerStatus: _brokerStatus/);
+    assert.doesNotMatch(mailbox,/Process\s*\{|Timer\s*\{|FileView\s*\{|ConnectionsBroker\.checkAvailability/);
+    const git=read("widgets/GitW.qml");
+    assert.match(git,/tomographJournalState: operationJournalService.reviewAvailability !== "AVAILABLE"/);
+    assert.match(git,/operationJournalService.storageError \? "ERROR_REPORTED"/);
+    assert.doesNotMatch(read("widgets/TomographW.qml"),/\.ensureLoaded\(|\.checkAvailability\(|\.refresh\(\)|\.save\(.*widgetGeometry/);
 });

@@ -51,7 +51,17 @@ Scope {
         TomographReports.OwnerReports.publishConnections(summary.publicSources, summary.keyRequired, summary.unverifiedAccounts);
     }
     onSummaryChanged: publishTomographSummary()
-    Component.onCompleted: publishTomographSummary()
+    // The existing registry already observes the broker status. Preserve
+    // its standalone fixture/import boundary, and export only this token.
+    readonly property string tomographBrokerStatus: ConnectionsBroker.status
+    function publishTomographBrokerStatus() {
+        TomographReports.OwnerReports.publishBrokerStatus(tomographBrokerStatus);
+    }
+    onTomographBrokerStatusChanged: publishTomographBrokerStatus()
+    Component.onCompleted: {
+        publishTomographSummary();
+        publishTomographBrokerStatus();
+    }
 
     function entry(id) {
         return ConnectionPolicy.find(rows, id);

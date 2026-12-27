@@ -4,6 +4,10 @@ function create() {
     return { slots: new Array(256), start: 0, size: 0, sequence: 0, last: Object.create(null) };
 }
 function valid(id, value) {
+    if (id === "connectionsBrokerStatus") return ["NOT CHECKED","CHECKING","SERVICE_ACQUIRED","SERVICE_NOT_RUNNING","DBUS_PROBE_TOOL_MISSING","SESSION_BUS_UNAVAILABLE","UNEXPECTED_DBUS_RESPONSE","UNVERIFIED"].includes(value);
+    if (id === "gitJournalState") return ["NOT_MOUNTED","REVIEW_UNAVAILABLE","ERROR_REPORTED","LOAD_REQUESTED","LOAD_NOT_REQUESTED"].includes(value);
+    if (id === "widgetGeometryStorage") return ["loading","ready","empty","saving","unsupported","error"].includes(value);
+    if (id === "swayOutputStatus") return ["idle","reading","sampled","unavailable"].includes(value);
     if (id === "cherryRuntimeOutcome") return ["NOT_MOUNTED","NEW","STARTING","RUNNING","ENDING","CLOSED","UNKNOWN_HOLD","UNREAPED"].includes(value);
     if (id === "voiceSessionPhase") return ["IDLE","LISTENING","THINKING","SPEAKING","PAUSED","CLOSING","HELD"].includes(value);
     if (id === "voiceCoordinatorState") return ["IDLE","TALK","TRANSCRIBE","READ","HELD","REVOKING","TRANSITIONING","RESOLVING_REPLY"].includes(value);
@@ -73,6 +77,10 @@ function stepEvent(bank, sequence, direction) {
 
 // Fixed service mapping; filtering never moves or removes physical slots.
 function serviceFor(id) {
+    if (id === "connectionsBrokerStatus") return "CREDENTIAL_PROBE";
+    if (id === "gitJournalState") return "GIT_JOURNAL";
+    if (id === "widgetGeometryStorage") return "GEOMETRY_STORE";
+    if (id === "swayOutputStatus") return "OUTPUT_OBSERVER";
     if (id === "cherryRuntimeOutcome") return "CHERRY_RUNTIME";
     if (id === "voiceSessionPhase") return "VOICE_SESSION";
     if (id === "voiceCoordinatorState") return "VOICE_MODES";
@@ -101,7 +109,7 @@ function serviceFor(id) {
     if (["soundBusy","soundLoaded"].includes(id)) return "SOUND";
     return "";
 }
-function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO"]; }
+function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO","CREDENTIAL_PROBE","GIT_JOURNAL","GEOMETRY_STORE","OUTPUT_OBSERVER"]; }
 function matches(row, filter) {
     return !!row && filters().includes(filter) && (filter==="ALL" || serviceFor(row.id)===filter);
 }
@@ -278,7 +286,7 @@ function channelLabel(id) {
 
  // Fixed channel identities are independent of data updates and time windows.
 function channelIds(filter) {
-    return ["voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
+    return ["voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading","connectionsBrokerStatus","gitJournalState","widgetGeometryStorage","swayOutputStatus"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
 }
 function graphTrack(model,id) {
     const t=model.tracks.find(t=>t.id===id);
@@ -354,6 +362,10 @@ function displayChannels(ids, requested, showAll) {
 }
 function channelDescription(id) {
     const descriptions={
+        connectionsBrokerStatus:"Broker's existing capability-probe result; no credential unlock, grant or new probe.",
+        gitJournalState:"Git's current journal client availability and load request report; not evidence of a successful read or durable write.",
+        widgetGeometryStorage:"Shell-owned widget geometry store reports its storage state; no saved coordinates or records.",
+        swayOutputStatus:"Sway output observer reports request state; not live output or placement proof.",
         cherryRuntimeOutcome:"Cherry development loader's reported runtime outcome; not whole-Forest process health.",
         voiceSessionPhase:"Reported conversational audio session phase; no transcript or model request content.",
         voiceCoordinatorState:"Reported Cherry audio coordination mode or transition; does not grant audio custody.",

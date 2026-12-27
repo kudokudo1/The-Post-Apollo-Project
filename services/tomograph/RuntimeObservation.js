@@ -123,3 +123,23 @@ function instrumentObservation(id, runtime, session, coordinator, radioPhase, ra
         return result("HUB AUDIO OWNER CONNECTED",audioLoading ? "REFRESH LOADING" : "NO REFRESH LOADING REPORTED");
     return null;
 }
+
+// Existing infrastructure owners report only their scalar state. Never check
+// the keyring, load a journal, read coordinates or take a compositor sample.
+function infrastructureObservation(id, brokerStatus, journalState, geometryState, swayStatus) {
+    const result = (instance,activity,health) => ({instance,activity,health:health || "UNKNOWN"});
+    if (id === "connections-broker" && ["NOT CHECKED","CHECKING","SERVICE_ACQUIRED","SERVICE_NOT_RUNNING",
+            "DBUS_PROBE_TOOL_MISSING","SESSION_BUS_UNAVAILABLE","UNEXPECTED_DBUS_RESPONSE","UNVERIFIED"].includes(brokerStatus))
+        return result("REGISTRY REPORTED","CAPABILITY PROBE / " + brokerStatus);
+    if (id === "git-journal-client" && ["NOT_MOUNTED","REVIEW_UNAVAILABLE","ERROR_REPORTED","LOAD_REQUESTED","LOAD_NOT_REQUESTED"].includes(journalState))
+        return result(journalState === "NOT_MOUNTED" ? "GIT LAZY HOST" : "GIT JOURNAL CLIENT CONNECTED",
+            journalState === "NOT_MOUNTED" ? "NOT MOUNTED" : journalState,
+            journalState === "ERROR_REPORTED" ? "OWNER REPORTS JOURNAL ERROR" : "UNKNOWN");
+    if (id === "widget-geometry-store" && ["loading","ready","empty","saving","unsupported","error"].includes(geometryState))
+        return result("SHELL GEOMETRY STORE CONNECTED","STORE " + geometryState.toUpperCase(),
+            geometryState === "error" ? "OWNER REPORTS STORAGE ERROR" : geometryState === "unsupported" ? "OWNER REPORTS UNSUPPORTED FORMAT" : "UNKNOWN");
+    if (id === "sway-output-observer" && ["idle","reading","sampled","unavailable"].includes(swayStatus))
+        return result("SHELL OUTPUT OBSERVER CONNECTED",swayStatus.toUpperCase(),
+            swayStatus === "unavailable" ? "LAST SAMPLE UNAVAILABLE" : "UNKNOWN");
+    return null;
+}

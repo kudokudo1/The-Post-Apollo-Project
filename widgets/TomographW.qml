@@ -171,6 +171,10 @@ PanelWindow {
     property var weatherRadioBusy: null
     property var weatherRadioPlayback: null
     property var applicationAudioLoading: null
+    property var connectionsBrokerStatus: null
+    property var gitJournalState: null
+    property var widgetGeometryStorage: null
+    property var swayOutputStatus: null
     property var killEnabled: null
     property var snapshotLoading: null
     property var miniLoading: null
@@ -313,6 +317,10 @@ PanelWindow {
         recordActivity("weatherRadioBusy", root.weatherRadioBusy);
         recordActivity("weatherRadioPlayback", root.weatherRadioPlayback);
         recordActivity("applicationAudioLoading", root.applicationAudioLoading);
+        recordActivity("connectionsBrokerStatus", root.connectionsBrokerStatus);
+        recordActivity("gitJournalState", root.gitJournalState);
+        recordActivity("widgetGeometryStorage", root.widgetGeometryStorage);
+        recordActivity("swayOutputStatus", root.swayOutputStatus);
         recordActivity("killEnabled", root.killEnabled);
         recordActivity("snapshotLoading", root.snapshotLoading);
         recordActivity("miniLoading", root.miniLoading);
@@ -358,6 +366,10 @@ PanelWindow {
     onWeatherRadioBusyChanged: recordActivity("weatherRadioBusy", root.weatherRadioBusy)
     onWeatherRadioPlaybackChanged: recordActivity("weatherRadioPlayback", root.weatherRadioPlayback)
     onApplicationAudioLoadingChanged: recordActivity("applicationAudioLoading", root.applicationAudioLoading)
+    onConnectionsBrokerStatusChanged: recordActivity("connectionsBrokerStatus", root.connectionsBrokerStatus)
+    onGitJournalStateChanged: recordActivity("gitJournalState", root.gitJournalState)
+    onWidgetGeometryStorageChanged: recordActivity("widgetGeometryStorage", root.widgetGeometryStorage)
+    onSwayOutputStatusChanged: recordActivity("swayOutputStatus", root.swayOutputStatus)
     onKillEnabledChanged: recordActivity("killEnabled", root.killEnabled)
     onSnapshotLoadingChanged: recordActivity("snapshotLoading", root.snapshotLoading)
     onMiniLoadingChanged: recordActivity("miniLoading", root.miniLoading)
@@ -400,7 +412,9 @@ PanelWindow {
     function observationText(modelData) {
         const added = Observation.instrumentObservation(modelData.id, root.cherryRuntimeOutcome,
             root.voiceSessionPhase, root.voiceCoordinatorState, root.weatherRadioPhase,
-            root.weatherRadioBusy, root.weatherRadioPlayback, root.applicationAudioLoading);
+            root.weatherRadioBusy, root.weatherRadioPlayback, root.applicationAudioLoading)
+            || Observation.infrastructureObservation(modelData.id, root.connectionsBrokerStatus,
+                root.gitJournalState, root.widgetGeometryStorage, root.swayOutputStatus);
         if (added) return "INSTANCE // " + added.instance + "\nACTIVITY // " + added.activity + "\nHEALTH // " + added.health;
         if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";
         if(modelData.id==="weather-service" && typeof root.weatherLoading==="boolean" && typeof root.weatherAqiLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.weatherLoading?"WEATHER ACQUIRING":"WEATHER NOT ACQUIRING")+" / "+(root.weatherAqiLoading?"AQI ACQUIRING":"AQI NOT ACQUIRING")+"\nHEALTH // UNKNOWN";

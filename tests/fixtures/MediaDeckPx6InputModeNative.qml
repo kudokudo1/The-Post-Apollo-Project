@@ -56,7 +56,7 @@ ShellRoot {
                 menu.ringTurn(-22);
                 pointer.mouseClick(select,select.width/2,select.height/2,Qt.LeftButton,Qt.NoModifier,20);
             } else if (witness.phase === 4) {
-                require(deck.px6PatchInputMode==="mono"&&!deck.px6PatchLinked&&!panel.visible,"mono request without route stays unlinked");
+                require(deck.px6PatchInputMode==="mono"&&!deck.px6PatchLinked&&!panel.visible,"mono request without a physical route stays unlinked");
                 menu.openInputMode();
                 require(panel.mode==="MONO"&&panel.status==="NO LINK"&&panel.visible,"actual mono requested, no fabricated link");
                 menu.ringTurn(-22);

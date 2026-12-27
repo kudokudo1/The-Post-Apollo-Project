@@ -209,3 +209,24 @@ function policyMediaObservation(id, reports) {
         : values.includes("WARNING") ? "OWNER POLICY REPORTS WARNING ALERT" : "UNKNOWN";
     return {instance:"EXISTING OWNER CONNECTED",activity,health};
 }
+
+// Existing widget-owned workflow flags. No controls, records or authority.
+function workflowOwnerObservation(id, reports) {
+    const definitions = {
+        "hospital-doctor-runtime": [["hospitalRuntimeOperating","OPERATING"],["hospitalRuntimeRefreshing","REFRESHING"],["hospitalRuntimeCancelling","CANCELLING"],["hospitalRuntimeQuickRunning","QUICK OPERATION"],["hospitalRuntimeFeedbackRunning","FEEDBACK"]],
+        "hospital-persistent-dispatch": [["hospitalDispatchBusy","DISPATCH"]],
+        "hospital-room-report-reader": [["hospitalReportLoading","REPORT LIST"]],
+        "hospital-report-catalog": [["hospitalReportCatalogLoading","REPORT CATALOG"]],
+        "hospital-assignment-service": [["hospitalAssignmentLoading","LIST"],["hospitalAssignmentWriting","WRITE"],["hospitalAssignmentOrchestrating","ORCHESTRATION"]],
+        "time-machine-save-bridge": [["timeMachineSaveBusy","SAVE BRIDGE"]],
+        "time-machine-capture": [["timeMachineCaptureBusy","CAPTURE"]],
+        "time-machine-store": [["timeMachineStoreBusy","STORE"]],
+        "time-machine-review": [["timeMachineResolverBusy","RESOLVER"],["timeMachineMoveReviewBusy","MOVE REVIEW"],["timeMachineLocalPreviewBusy","LOCAL PREVIEW"],["timeMachineV2ReviewBusy","V2 REVIEW"],["timeMachineConfirmationBusy","CONFIRMATION"]],
+        "time-machine-restore": [["timeMachineApplyBusy","APPLY ONE"],["timeMachineAutoRestoreBusy","AUTO RESTORE"]],
+    };
+    if (!Object.prototype.hasOwnProperty.call(definitions,id)) return null;
+    const rows=definitions[id];
+    if (!rows.every(row=>typeof reports[row[0]] === "boolean")) return null;
+    const activity=rows.map(row=>row[1]+" / "+(reports[row[0]] ? "FLAG SET" : "FLAG CLEAR")).join(" / ");
+    return {instance:"EXISTING WIDGET OWNER CONNECTED",activity,health:"UNKNOWN"};
+}

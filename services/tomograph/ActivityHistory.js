@@ -4,6 +4,27 @@ function create() {
     return { slots: new Array(256), start: 0, size: 0, sequence: 0, last: Object.create(null) };
 }
 function valid(id, value) {
+    if (id === "timeMachineAutoRestoreBusy") return typeof value === "boolean";
+    if (id === "timeMachineApplyBusy") return typeof value === "boolean";
+    if (id === "timeMachineConfirmationBusy") return typeof value === "boolean";
+    if (id === "timeMachineV2ReviewBusy") return typeof value === "boolean";
+    if (id === "timeMachineLocalPreviewBusy") return typeof value === "boolean";
+    if (id === "timeMachineMoveReviewBusy") return typeof value === "boolean";
+    if (id === "timeMachineResolverBusy") return typeof value === "boolean";
+    if (id === "timeMachineStoreBusy") return typeof value === "boolean";
+    if (id === "timeMachineCaptureBusy") return typeof value === "boolean";
+    if (id === "timeMachineSaveBusy") return typeof value === "boolean";
+    if (id === "hospitalAssignmentOrchestrating") return typeof value === "boolean";
+    if (id === "hospitalAssignmentWriting") return typeof value === "boolean";
+    if (id === "hospitalAssignmentLoading") return typeof value === "boolean";
+    if (id === "hospitalReportCatalogLoading") return typeof value === "boolean";
+    if (id === "hospitalReportLoading") return typeof value === "boolean";
+    if (id === "hospitalDispatchBusy") return typeof value === "boolean";
+    if (id === "hospitalRuntimeFeedbackRunning") return typeof value === "boolean";
+    if (id === "hospitalRuntimeQuickRunning") return typeof value === "boolean";
+    if (id === "hospitalRuntimeCancelling") return typeof value === "boolean";
+    if (id === "hospitalRuntimeRefreshing") return typeof value === "boolean";
+    if (id === "hospitalRuntimeOperating") return typeof value === "boolean";
     if (id === "forestResidencyStatus") return ["NOT_CHECKED","CHECKING","OBSERVED","UNAVAILABLE","STALE"].includes(value);
     if (id === "forestInventoryStatus") return ["NOT_CHECKED","CHECKING","REACHABLE","UNAVAILABLE"].includes(value);
     if (id === "forestPreferencesStatus") return ["NOT_LOADED","LOADING","SAVING","READY","FAILED"].includes(value);
@@ -102,6 +123,27 @@ function stepEvent(bank, sequence, direction) {
 
 // Fixed service mapping; filtering never moves or removes physical slots.
 function serviceFor(id) {
+    if (id === "timeMachineAutoRestoreBusy") return "TIME_RESTORE";
+    if (id === "timeMachineApplyBusy") return "TIME_RESTORE";
+    if (id === "timeMachineConfirmationBusy") return "TIME_REVIEW";
+    if (id === "timeMachineV2ReviewBusy") return "TIME_REVIEW";
+    if (id === "timeMachineLocalPreviewBusy") return "TIME_REVIEW";
+    if (id === "timeMachineMoveReviewBusy") return "TIME_REVIEW";
+    if (id === "timeMachineResolverBusy") return "TIME_REVIEW";
+    if (id === "timeMachineStoreBusy") return "TIME_STORE";
+    if (id === "timeMachineCaptureBusy") return "TIME_CAPTURE";
+    if (id === "timeMachineSaveBusy") return "TIME_SAVE";
+    if (id === "hospitalAssignmentOrchestrating") return "HOSPITAL_ASSIGNMENT";
+    if (id === "hospitalAssignmentWriting") return "HOSPITAL_ASSIGNMENT";
+    if (id === "hospitalAssignmentLoading") return "HOSPITAL_ASSIGNMENT";
+    if (id === "hospitalReportCatalogLoading") return "HOSPITAL_REPORT_CATALOG";
+    if (id === "hospitalReportLoading") return "HOSPITAL_REPORT";
+    if (id === "hospitalDispatchBusy") return "HOSPITAL_DISPATCH";
+    if (id === "hospitalRuntimeFeedbackRunning") return "HOSPITAL_RUNTIME";
+    if (id === "hospitalRuntimeQuickRunning") return "HOSPITAL_RUNTIME";
+    if (id === "hospitalRuntimeCancelling") return "HOSPITAL_RUNTIME";
+    if (id === "hospitalRuntimeRefreshing") return "HOSPITAL_RUNTIME";
+    if (id === "hospitalRuntimeOperating") return "HOSPITAL_RUNTIME";
     if (id === "forestResidencyStatus") return "FOREST_RESIDENCY";
     if (id === "forestInventoryStatus") return "FOREST_INVENTORY";
     if (id === "forestPreferencesStatus") return "FOREST_PREFS";
@@ -162,7 +204,7 @@ function serviceFor(id) {
     if (["soundBusy","soundLoaded"].includes(id)) return "SOUND";
     return "";
 }
-function filters() { return ["ALL","FOREST_RESIDENCY","FOREST_INVENTORY","FOREST_PREFS","HIFI_DESKTOP_MEDIA","HIFI_LAYOUT","HIFI_CUE","PRESSURE_ALERT","NOTIFY_HEALTH","TELEMETRY_HEALTH","FINANCE_SEC_PRICE","FINANCE_SEC_DOCUMENT","FINANCE_SEC","FINANCE_CRAWL","FINANCE_MARKET","FINANCE_BUDGET","SOCIAL_ACCOUNT","SOCIAL_IDENTITY","TASK_STARTUP","UPDATE_OFFERS","DISPLAY_SETTINGS","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO","CREDENTIAL_PROBE","GIT_JOURNAL","GEOMETRY_STORE","OUTPUT_OBSERVER","WX_CACHE","WX_PLACE_CACHE","WX_HISTORY","WX_EVENT_ARCHIVE","WX_DOSSIER_ARCHIVE"]; }
+function filters() { return ["ALL","TIME_RESTORE","TIME_REVIEW","TIME_STORE","TIME_CAPTURE","TIME_SAVE","HOSPITAL_ASSIGNMENT","HOSPITAL_REPORT_CATALOG","HOSPITAL_REPORT","HOSPITAL_DISPATCH","HOSPITAL_RUNTIME","FOREST_RESIDENCY","FOREST_INVENTORY","FOREST_PREFS","HIFI_DESKTOP_MEDIA","HIFI_LAYOUT","HIFI_CUE","PRESSURE_ALERT","NOTIFY_HEALTH","TELEMETRY_HEALTH","FINANCE_SEC_PRICE","FINANCE_SEC_DOCUMENT","FINANCE_SEC","FINANCE_CRAWL","FINANCE_MARKET","FINANCE_BUDGET","SOCIAL_ACCOUNT","SOCIAL_IDENTITY","TASK_STARTUP","UPDATE_OFFERS","DISPLAY_SETTINGS","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO","CREDENTIAL_PROBE","GIT_JOURNAL","GEOMETRY_STORE","OUTPUT_OBSERVER","WX_CACHE","WX_PLACE_CACHE","WX_HISTORY","WX_EVENT_ARCHIVE","WX_DOSSIER_ARCHIVE"]; }
 function matches(row, filter) {
     return !!row && filters().includes(filter) && (filter==="ALL" || serviceFor(row.id)===filter);
 }
@@ -339,7 +381,7 @@ function channelLabel(id) {
 
  // Fixed channel identities are independent of data updates and time windows.
 function channelIds(filter) {
-    return ["displaySettingsBusy","forestResidencyStatus","forestInventoryStatus","forestPreferencesStatus","hifiDesktopMediaBusy","hifiLayoutStorage","hifiCuePhase","resourceStorageAlert","resourceMemoryAlert","notificationFavoritesHealth","notificationPolicyHealth","notificationHistoryHealth","telemetryNoticeHealth","financeSecPriceState","financeSecDocumentState","financeSecState","financeCrawlState","financeMarketState","financeBudgetState","socialAccountStorage","socialIdentityStorage","taskStartupRoute","updateOfferActivity","voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading","connectionsBrokerStatus","gitJournalState","widgetGeometryStorage","swayOutputStatus","weatherCacheStorage","weatherPlaceCacheStorage","weatherHistoryStorage","weatherEventArchiveStorage","weatherDossierStorage"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
+    return ["displaySettingsBusy","timeMachineAutoRestoreBusy","timeMachineApplyBusy","timeMachineConfirmationBusy","timeMachineV2ReviewBusy","timeMachineLocalPreviewBusy","timeMachineMoveReviewBusy","timeMachineResolverBusy","timeMachineStoreBusy","timeMachineCaptureBusy","timeMachineSaveBusy","hospitalAssignmentOrchestrating","hospitalAssignmentWriting","hospitalAssignmentLoading","hospitalReportCatalogLoading","hospitalReportLoading","hospitalDispatchBusy","hospitalRuntimeFeedbackRunning","hospitalRuntimeQuickRunning","hospitalRuntimeCancelling","hospitalRuntimeRefreshing","hospitalRuntimeOperating","forestResidencyStatus","forestInventoryStatus","forestPreferencesStatus","hifiDesktopMediaBusy","hifiLayoutStorage","hifiCuePhase","resourceStorageAlert","resourceMemoryAlert","notificationFavoritesHealth","notificationPolicyHealth","notificationHistoryHealth","telemetryNoticeHealth","financeSecPriceState","financeSecDocumentState","financeSecState","financeCrawlState","financeMarketState","financeBudgetState","socialAccountStorage","socialIdentityStorage","taskStartupRoute","updateOfferActivity","voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading","connectionsBrokerStatus","gitJournalState","widgetGeometryStorage","swayOutputStatus","weatherCacheStorage","weatherPlaceCacheStorage","weatherHistoryStorage","weatherEventArchiveStorage","weatherDossierStorage"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
 }
 function graphTrack(model,id) {
     const t=model.tracks.find(t=>t.id===id);
@@ -438,6 +480,27 @@ function channelDescription(id) {
         forestPreferencesStatus:"Existing local preference owner lifecycle only; no preferences, model identities, or runtime authority.",
         forestInventoryStatus:"Existing explicit inventory observation status; not inference readiness or a fresh scan.",
         forestResidencyStatus:"Existing residency observation status, including expiry; not model identities, resource use, or permission.",
+        hospitalRuntimeOperating:"Selected Hospital runtime owner flags only; not a roster, clinical records, process IDs or proof of live authority.",
+        hospitalRuntimeRefreshing:"Selected Hospital runtime owner flags only; not a roster, clinical records, process IDs or proof of live authority.",
+        hospitalRuntimeCancelling:"Selected Hospital runtime owner flags only; not a roster, clinical records, process IDs or proof of live authority.",
+        hospitalRuntimeQuickRunning:"Selected Hospital runtime owner flags only; not a roster, clinical records, process IDs or proof of live authority.",
+        hospitalRuntimeFeedbackRunning:"Selected Hospital runtime owner flags only; not a roster, clinical records, process IDs or proof of live authority.",
+        hospitalDispatchBusy:"Existing dispatch busy flag only; no room, session, message, specialist, result or command.",
+        hospitalReportLoading:"Existing room report-list loading flag only; no reports, counts, identities or new read.",
+        hospitalReportCatalogLoading:"Existing report catalog loading flag only; no catalog rows or receipt content.",
+        hospitalAssignmentLoading:"Existing assignment read/write/orchestration flags only; no assignment content, operation names, permissions or dispatch.",
+        hospitalAssignmentWriting:"Existing assignment read/write/orchestration flags only; no assignment content, operation names, permissions or dispatch.",
+        hospitalAssignmentOrchestrating:"Existing assignment read/write/orchestration flags only; no assignment content, operation names, permissions or dispatch.",
+        timeMachineSaveBusy:"Existing Save Bridge workflow busy flag only; no save actions, checkpoint content, geometry or keys.",
+        timeMachineCaptureBusy:"Existing capture workflow busy flag only; no windows, display topology, paths or capture action.",
+        timeMachineStoreBusy:"Existing checkpoint-store operation busy flag only; no stored records or operation details.",
+        timeMachineResolverBusy:"Distinct existing resolver, move review, local preview, V2 review and confirmation operation flags; not authority, applied geometry or checkpoint content.",
+        timeMachineMoveReviewBusy:"Distinct existing resolver, move review, local preview, V2 review and confirmation operation flags; not authority, applied geometry or checkpoint content.",
+        timeMachineLocalPreviewBusy:"Distinct existing resolver, move review, local preview, V2 review and confirmation operation flags; not authority, applied geometry or checkpoint content.",
+        timeMachineV2ReviewBusy:"Distinct existing resolver, move review, local preview, V2 review and confirmation operation flags; not authority, applied geometry or checkpoint content.",
+        timeMachineConfirmationBusy:"Distinct existing resolver, move review, local preview, V2 review and confirmation operation flags; not authority, applied geometry or checkpoint content.",
+        timeMachineApplyBusy:"Existing single-apply and automatic restore operation flags, not success, launch permission or desktop state.",
+        timeMachineAutoRestoreBusy:"Existing single-apply and automatic restore operation flags, not success, launch permission or desktop state.",
         weatherCacheStorage:"The existing persistent weather cache's storage state; not a live provider request or record contents.",
         weatherPlaceCacheStorage:"The existing per-place cache's storage state; no coordinates or location records.",
         weatherHistoryStorage:"The bounded live-history writer's storage state; no weather observations or historical payloads.",

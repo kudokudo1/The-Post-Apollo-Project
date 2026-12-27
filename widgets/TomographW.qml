@@ -202,6 +202,27 @@ PanelWindow {
     property var forestPreferencesStatus: null
     property var forestInventoryStatus: null
     property var forestResidencyStatus: null
+    property var hospitalRuntimeOperating: null
+    property var hospitalRuntimeRefreshing: null
+    property var hospitalRuntimeCancelling: null
+    property var hospitalRuntimeQuickRunning: null
+    property var hospitalRuntimeFeedbackRunning: null
+    property var hospitalDispatchBusy: null
+    property var hospitalReportLoading: null
+    property var hospitalReportCatalogLoading: null
+    property var hospitalAssignmentLoading: null
+    property var hospitalAssignmentWriting: null
+    property var hospitalAssignmentOrchestrating: null
+    property var timeMachineSaveBusy: null
+    property var timeMachineCaptureBusy: null
+    property var timeMachineStoreBusy: null
+    property var timeMachineResolverBusy: null
+    property var timeMachineMoveReviewBusy: null
+    property var timeMachineLocalPreviewBusy: null
+    property var timeMachineV2ReviewBusy: null
+    property var timeMachineConfirmationBusy: null
+    property var timeMachineApplyBusy: null
+    property var timeMachineAutoRestoreBusy: null
     property var weatherDossierStorage: null
     property var killEnabled: null
     property var snapshotLoading: null
@@ -376,6 +397,27 @@ PanelWindow {
         recordActivity("forestPreferencesStatus", root.forestPreferencesStatus);
         recordActivity("forestInventoryStatus", root.forestInventoryStatus);
         recordActivity("forestResidencyStatus", root.forestResidencyStatus);
+        recordActivity("hospitalRuntimeOperating", root.hospitalRuntimeOperating);
+        recordActivity("hospitalRuntimeRefreshing", root.hospitalRuntimeRefreshing);
+        recordActivity("hospitalRuntimeCancelling", root.hospitalRuntimeCancelling);
+        recordActivity("hospitalRuntimeQuickRunning", root.hospitalRuntimeQuickRunning);
+        recordActivity("hospitalRuntimeFeedbackRunning", root.hospitalRuntimeFeedbackRunning);
+        recordActivity("hospitalDispatchBusy", root.hospitalDispatchBusy);
+        recordActivity("hospitalReportLoading", root.hospitalReportLoading);
+        recordActivity("hospitalReportCatalogLoading", root.hospitalReportCatalogLoading);
+        recordActivity("hospitalAssignmentLoading", root.hospitalAssignmentLoading);
+        recordActivity("hospitalAssignmentWriting", root.hospitalAssignmentWriting);
+        recordActivity("hospitalAssignmentOrchestrating", root.hospitalAssignmentOrchestrating);
+        recordActivity("timeMachineSaveBusy", root.timeMachineSaveBusy);
+        recordActivity("timeMachineCaptureBusy", root.timeMachineCaptureBusy);
+        recordActivity("timeMachineStoreBusy", root.timeMachineStoreBusy);
+        recordActivity("timeMachineResolverBusy", root.timeMachineResolverBusy);
+        recordActivity("timeMachineMoveReviewBusy", root.timeMachineMoveReviewBusy);
+        recordActivity("timeMachineLocalPreviewBusy", root.timeMachineLocalPreviewBusy);
+        recordActivity("timeMachineV2ReviewBusy", root.timeMachineV2ReviewBusy);
+        recordActivity("timeMachineConfirmationBusy", root.timeMachineConfirmationBusy);
+        recordActivity("timeMachineApplyBusy", root.timeMachineApplyBusy);
+        recordActivity("timeMachineAutoRestoreBusy", root.timeMachineAutoRestoreBusy);
         recordActivity("weatherDossierStorage", root.weatherDossierStorage);
         recordActivity("killEnabled", root.killEnabled);
         recordActivity("snapshotLoading", root.snapshotLoading);
@@ -453,6 +495,27 @@ PanelWindow {
     onForestPreferencesStatusChanged: recordActivity("forestPreferencesStatus", root.forestPreferencesStatus)
     onForestInventoryStatusChanged: recordActivity("forestInventoryStatus", root.forestInventoryStatus)
     onForestResidencyStatusChanged: recordActivity("forestResidencyStatus", root.forestResidencyStatus)
+    onHospitalRuntimeOperatingChanged: recordActivity("hospitalRuntimeOperating", root.hospitalRuntimeOperating)
+    onHospitalRuntimeRefreshingChanged: recordActivity("hospitalRuntimeRefreshing", root.hospitalRuntimeRefreshing)
+    onHospitalRuntimeCancellingChanged: recordActivity("hospitalRuntimeCancelling", root.hospitalRuntimeCancelling)
+    onHospitalRuntimeQuickRunningChanged: recordActivity("hospitalRuntimeQuickRunning", root.hospitalRuntimeQuickRunning)
+    onHospitalRuntimeFeedbackRunningChanged: recordActivity("hospitalRuntimeFeedbackRunning", root.hospitalRuntimeFeedbackRunning)
+    onHospitalDispatchBusyChanged: recordActivity("hospitalDispatchBusy", root.hospitalDispatchBusy)
+    onHospitalReportLoadingChanged: recordActivity("hospitalReportLoading", root.hospitalReportLoading)
+    onHospitalReportCatalogLoadingChanged: recordActivity("hospitalReportCatalogLoading", root.hospitalReportCatalogLoading)
+    onHospitalAssignmentLoadingChanged: recordActivity("hospitalAssignmentLoading", root.hospitalAssignmentLoading)
+    onHospitalAssignmentWritingChanged: recordActivity("hospitalAssignmentWriting", root.hospitalAssignmentWriting)
+    onHospitalAssignmentOrchestratingChanged: recordActivity("hospitalAssignmentOrchestrating", root.hospitalAssignmentOrchestrating)
+    onTimeMachineSaveBusyChanged: recordActivity("timeMachineSaveBusy", root.timeMachineSaveBusy)
+    onTimeMachineCaptureBusyChanged: recordActivity("timeMachineCaptureBusy", root.timeMachineCaptureBusy)
+    onTimeMachineStoreBusyChanged: recordActivity("timeMachineStoreBusy", root.timeMachineStoreBusy)
+    onTimeMachineResolverBusyChanged: recordActivity("timeMachineResolverBusy", root.timeMachineResolverBusy)
+    onTimeMachineMoveReviewBusyChanged: recordActivity("timeMachineMoveReviewBusy", root.timeMachineMoveReviewBusy)
+    onTimeMachineLocalPreviewBusyChanged: recordActivity("timeMachineLocalPreviewBusy", root.timeMachineLocalPreviewBusy)
+    onTimeMachineV2ReviewBusyChanged: recordActivity("timeMachineV2ReviewBusy", root.timeMachineV2ReviewBusy)
+    onTimeMachineConfirmationBusyChanged: recordActivity("timeMachineConfirmationBusy", root.timeMachineConfirmationBusy)
+    onTimeMachineApplyBusyChanged: recordActivity("timeMachineApplyBusy", root.timeMachineApplyBusy)
+    onTimeMachineAutoRestoreBusyChanged: recordActivity("timeMachineAutoRestoreBusy", root.timeMachineAutoRestoreBusy)
     onWeatherDossierStorageChanged: recordActivity("weatherDossierStorage", root.weatherDossierStorage)
     onKillEnabledChanged: recordActivity("killEnabled", root.killEnabled)
     onSnapshotLoadingChanged: recordActivity("snapshotLoading", root.snapshotLoading)
@@ -527,6 +590,29 @@ PanelWindow {
                 hifiCuePhase: root.hifiCuePhase,
                 hifiLayoutStorage: root.hifiLayoutStorage,
                 hifiDesktopMediaBusy: root.hifiDesktopMediaBusy,
+            })
+            || Observation.workflowOwnerObservation(modelData.id, {
+                hospitalRuntimeOperating: root.hospitalRuntimeOperating,
+                hospitalRuntimeRefreshing: root.hospitalRuntimeRefreshing,
+                hospitalRuntimeCancelling: root.hospitalRuntimeCancelling,
+                hospitalRuntimeQuickRunning: root.hospitalRuntimeQuickRunning,
+                hospitalRuntimeFeedbackRunning: root.hospitalRuntimeFeedbackRunning,
+                hospitalDispatchBusy: root.hospitalDispatchBusy,
+                hospitalReportLoading: root.hospitalReportLoading,
+                hospitalReportCatalogLoading: root.hospitalReportCatalogLoading,
+                hospitalAssignmentLoading: root.hospitalAssignmentLoading,
+                hospitalAssignmentWriting: root.hospitalAssignmentWriting,
+                hospitalAssignmentOrchestrating: root.hospitalAssignmentOrchestrating,
+                timeMachineSaveBusy: root.timeMachineSaveBusy,
+                timeMachineCaptureBusy: root.timeMachineCaptureBusy,
+                timeMachineStoreBusy: root.timeMachineStoreBusy,
+                timeMachineResolverBusy: root.timeMachineResolverBusy,
+                timeMachineMoveReviewBusy: root.timeMachineMoveReviewBusy,
+                timeMachineLocalPreviewBusy: root.timeMachineLocalPreviewBusy,
+                timeMachineV2ReviewBusy: root.timeMachineV2ReviewBusy,
+                timeMachineConfirmationBusy: root.timeMachineConfirmationBusy,
+                timeMachineApplyBusy: root.timeMachineApplyBusy,
+                timeMachineAutoRestoreBusy: root.timeMachineAutoRestoreBusy,
             });
         if (added) return "INSTANCE // " + added.instance + "\nACTIVITY // " + added.activity + "\nHEALTH // " + added.health;
         if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";

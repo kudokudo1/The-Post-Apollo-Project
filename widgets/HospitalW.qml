@@ -20,6 +20,17 @@ import Qt5Compat.GraphicalEffects
 PanelWindow {
     id: root
 
+    readonly property bool tomographHospitalRuntimeOperating: doctorRuntimeService.operating
+    readonly property bool tomographHospitalRuntimeRefreshing: doctorRuntimeService.refreshing
+    readonly property bool tomographHospitalRuntimeCancelling: doctorRuntimeService.cancelling
+    readonly property bool tomographHospitalRuntimeQuickRunning: doctorRuntimeService.quickRunning
+    readonly property bool tomographHospitalRuntimeFeedbackRunning: doctorRuntimeService.feedbackRunning
+    readonly property bool tomographHospitalDispatchBusy: persistentDispatchService.busy
+    readonly property bool tomographHospitalReportLoading: roomReportService.loading
+    readonly property bool tomographHospitalReportCatalogLoading: roomReportCatalogService.loading
+    readonly property bool tomographHospitalAssignmentLoading: assignmentService.loading
+    readonly property bool tomographHospitalAssignmentWriting: assignmentService.writing
+    readonly property bool tomographHospitalAssignmentOrchestrating: assignmentService.orchestrating
     property bool menuOpen: false
     // Cherry receives only the exclusive broker, never the raw recorder.
     property bool cherryMicrophoneEnabled: false

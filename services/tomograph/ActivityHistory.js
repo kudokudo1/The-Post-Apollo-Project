@@ -4,6 +4,40 @@ function create() {
     return { slots: new Array(256), start: 0, size: 0, sequence: 0, last: Object.create(null) };
 }
 function valid(id, value) {
+    if (id === "githubRepoReviewBusy") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "githubRepoProfileBusy") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "githubPullsBusy") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "githubIssuesBusy") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "githubProjectsBusy") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "githubWorkflowAction") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "githubWorkflowFactory") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "githubWorkflowInspector") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "githubWorkflowEvidence") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "githubWorkflowRefresh") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitTransferBusy") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitTransferPreview") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitConflictBusy") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitConflictLoading") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitRecoveryBusy") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitSnapshotBusy") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitBranchAction") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitBranchRefresh") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitChangesAction") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitChangesHunk") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitChangesPreview") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitChangesRefresh") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitBlameBusy") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitHistoryAction") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitHistoryReflog") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitHistoryQuery") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitHistoryDiff") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitHistoryDetail") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitHistoryRefresh") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitRepositoryAction") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitRepositoryRefresh") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitControlAction") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitRefreshRead") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
+    if (id === "gitDiscovery") return ["NOT_MOUNTED","SET","CLEAR"].includes(value);
     if (id === "socialBrowserInspectionBusy") return typeof value === "boolean";
     if (id === "socialExternalHeaderPhase") return ["IDLE","PROBING","RELEASING","REDOCKING","ADMITTING","ACTIVE","REVOKING","RESTORING","HOLD"].includes(value);
     if (id === "companyVectorBridgeState") return ["DISABLED","WIRE_BOUND","NOT_BOUND","OPTIONAL_BRIDGE_UNAVAILABLE"].includes(value);
@@ -155,6 +189,40 @@ function stepEvent(bank, sequence, direction) {
 
 // Fixed service mapping; filtering never moves or removes physical slots.
 function serviceFor(id) {
+    if (id === "githubRepoReviewBusy") return "GITHUB_REPO_PROFILE";
+    if (id === "githubRepoProfileBusy") return "GITHUB_REPO_PROFILE";
+    if (id === "githubPullsBusy") return "GITHUB_WORK_ITEMS";
+    if (id === "githubIssuesBusy") return "GITHUB_WORK_ITEMS";
+    if (id === "githubProjectsBusy") return "GITHUB_PROJECTS";
+    if (id === "githubWorkflowAction") return "GITHUB_WORKFLOW";
+    if (id === "githubWorkflowFactory") return "GITHUB_WORKFLOW";
+    if (id === "githubWorkflowInspector") return "GITHUB_WORKFLOW";
+    if (id === "githubWorkflowEvidence") return "GITHUB_WORKFLOW";
+    if (id === "githubWorkflowRefresh") return "GITHUB_WORKFLOW";
+    if (id === "gitTransferBusy") return "GIT_TRANSFER";
+    if (id === "gitTransferPreview") return "GIT_TRANSFER";
+    if (id === "gitConflictBusy") return "GIT_CONFLICT";
+    if (id === "gitConflictLoading") return "GIT_CONFLICT";
+    if (id === "gitRecoveryBusy") return "GIT_RECOVERY";
+    if (id === "gitSnapshotBusy") return "GIT_SNAPSHOT";
+    if (id === "gitBranchAction") return "GIT_BRANCH_WORKSPACE";
+    if (id === "gitBranchRefresh") return "GIT_BRANCH_WORKSPACE";
+    if (id === "gitChangesAction") return "GIT_CHANGES";
+    if (id === "gitChangesHunk") return "GIT_CHANGES";
+    if (id === "gitChangesPreview") return "GIT_CHANGES";
+    if (id === "gitChangesRefresh") return "GIT_CHANGES";
+    if (id === "gitBlameBusy") return "GIT_BLAME";
+    if (id === "gitHistoryAction") return "GIT_HISTORY";
+    if (id === "gitHistoryReflog") return "GIT_HISTORY";
+    if (id === "gitHistoryQuery") return "GIT_HISTORY";
+    if (id === "gitHistoryDiff") return "GIT_HISTORY";
+    if (id === "gitHistoryDetail") return "GIT_HISTORY";
+    if (id === "gitHistoryRefresh") return "GIT_HISTORY";
+    if (id === "gitRepositoryAction") return "GIT_REPOSITORY";
+    if (id === "gitRepositoryRefresh") return "GIT_REPOSITORY";
+    if (id === "gitControlAction") return "GIT_CONTROL";
+    if (id === "gitRefreshRead") return "GIT_CONTROL";
+    if (id === "gitDiscovery") return "GIT_CONTROL";
     if (id === "socialBrowserInspectionBusy") return "SOCIAL_BROWSER_READ";
     if (id === "socialExternalHeaderPhase") return "SOCIAL_HEADER";
     if (id === "companyVectorBridgeState") return "COMPANY_BRIDGE";
@@ -268,7 +336,7 @@ function serviceFor(id) {
     if (["soundBusy","soundLoaded"].includes(id)) return "SOUND";
     return "";
 }
-function filters() { return ["ALL","SOCIAL_BROWSER_READ","SOCIAL_HEADER","COMPANY_BRIDGE","COMPANY_HUB","COMPANY_VECTOR","TRASH_RESEARCH","TRASH_ARCHIVE","TRASH_GIO","CAMERA_OWNER","SHELF_EDIT","SHELF_FILES","SHELF_MEDIA","APP_REMOTE","APP_FILES","HIFI_CONTROLLERS","HIFI_OPTICAL","HIFI_RADIO","HIFI_LIBRARY","CORD_LAYOUT","HARDWARE_NAMES","AUDIO_OUTPUT","NETWORK_INTERNET","NETWORK_LINK","TIME_RESTORE","TIME_REVIEW","TIME_STORE","TIME_CAPTURE","TIME_SAVE","HOSPITAL_ASSIGNMENT","HOSPITAL_REPORT_CATALOG","HOSPITAL_REPORT","HOSPITAL_DISPATCH","HOSPITAL_RUNTIME","FOREST_RESIDENCY","FOREST_INVENTORY","FOREST_PREFS","HIFI_DESKTOP_MEDIA","HIFI_LAYOUT","HIFI_CUE","PRESSURE_ALERT","NOTIFY_HEALTH","TELEMETRY_HEALTH","FINANCE_SEC_PRICE","FINANCE_SEC_DOCUMENT","FINANCE_SEC","FINANCE_CRAWL","FINANCE_MARKET","FINANCE_BUDGET","SOCIAL_ACCOUNT","SOCIAL_IDENTITY","TASK_STARTUP","UPDATE_OFFERS","DISPLAY_SETTINGS","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO","CREDENTIAL_PROBE","GIT_JOURNAL","GEOMETRY_STORE","OUTPUT_OBSERVER","WX_CACHE","WX_PLACE_CACHE","WX_HISTORY","WX_EVENT_ARCHIVE","WX_DOSSIER_ARCHIVE"]; }
+function filters() { return ["ALL","GITHUB_REPO_PROFILE","GITHUB_WORK_ITEMS","GITHUB_PROJECTS","GITHUB_WORKFLOW","GIT_TRANSFER","GIT_CONFLICT","GIT_RECOVERY","GIT_SNAPSHOT","GIT_BRANCH_WORKSPACE","GIT_CHANGES","GIT_BLAME","GIT_HISTORY","GIT_REPOSITORY","GIT_CONTROL","SOCIAL_BROWSER_READ","SOCIAL_HEADER","COMPANY_BRIDGE","COMPANY_HUB","COMPANY_VECTOR","TRASH_RESEARCH","TRASH_ARCHIVE","TRASH_GIO","CAMERA_OWNER","SHELF_EDIT","SHELF_FILES","SHELF_MEDIA","APP_REMOTE","APP_FILES","HIFI_CONTROLLERS","HIFI_OPTICAL","HIFI_RADIO","HIFI_LIBRARY","CORD_LAYOUT","HARDWARE_NAMES","AUDIO_OUTPUT","NETWORK_INTERNET","NETWORK_LINK","TIME_RESTORE","TIME_REVIEW","TIME_STORE","TIME_CAPTURE","TIME_SAVE","HOSPITAL_ASSIGNMENT","HOSPITAL_REPORT_CATALOG","HOSPITAL_REPORT","HOSPITAL_DISPATCH","HOSPITAL_RUNTIME","FOREST_RESIDENCY","FOREST_INVENTORY","FOREST_PREFS","HIFI_DESKTOP_MEDIA","HIFI_LAYOUT","HIFI_CUE","PRESSURE_ALERT","NOTIFY_HEALTH","TELEMETRY_HEALTH","FINANCE_SEC_PRICE","FINANCE_SEC_DOCUMENT","FINANCE_SEC","FINANCE_CRAWL","FINANCE_MARKET","FINANCE_BUDGET","SOCIAL_ACCOUNT","SOCIAL_IDENTITY","TASK_STARTUP","UPDATE_OFFERS","DISPLAY_SETTINGS","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO","CREDENTIAL_PROBE","GIT_JOURNAL","GEOMETRY_STORE","OUTPUT_OBSERVER","WX_CACHE","WX_PLACE_CACHE","WX_HISTORY","WX_EVENT_ARCHIVE","WX_DOSSIER_ARCHIVE"]; }
 function matches(row, filter) {
     return !!row && filters().includes(filter) && (filter==="ALL" || serviceFor(row.id)===filter);
 }
@@ -445,7 +513,7 @@ function channelLabel(id) {
 
  // Fixed channel identities are independent of data updates and time windows.
 function channelIds(filter) {
-    return ["displaySettingsBusy","socialBrowserInspectionBusy","socialExternalHeaderPhase","companyVectorBridgeState","companyHubStorage","companyVectorSidecarStatus","trashResearchBusy","trashSnapshotBusy","trashArchiveChainBusy","trashArchiveV2Busy","trashArchiveBusy","trashGioBusy","cameraZoomWebBusy","cameraCommandBusy","shelfFileEditRunning","shelfFileBrowseBusy","shelfMediaBrowseBusy","appRemoteScan","appFileSearch","appFileScan","hifiSharedMpdBusy","hifiOpticalMpdBusy","hifiRadioMpdBusy","hifiOwnedMpdBusy","hifiOpticalPhase","hifiRadioPhase","hifiLibraryPhase","apolloCordLayoutLoading","hardwareNameplateBusy","audioOutputPolicy","networkInternetPolicy","networkEthernetLink","networkWifiLink","timeMachineAutoRestoreBusy","timeMachineApplyBusy","timeMachineConfirmationBusy","timeMachineV2ReviewBusy","timeMachineLocalPreviewBusy","timeMachineMoveReviewBusy","timeMachineResolverBusy","timeMachineStoreBusy","timeMachineCaptureBusy","timeMachineSaveBusy","hospitalAssignmentOrchestrating","hospitalAssignmentWriting","hospitalAssignmentLoading","hospitalReportCatalogLoading","hospitalReportLoading","hospitalDispatchBusy","hospitalRuntimeFeedbackRunning","hospitalRuntimeQuickRunning","hospitalRuntimeCancelling","hospitalRuntimeRefreshing","hospitalRuntimeOperating","forestResidencyStatus","forestInventoryStatus","forestPreferencesStatus","hifiDesktopMediaBusy","hifiLayoutStorage","hifiCuePhase","resourceStorageAlert","resourceMemoryAlert","notificationFavoritesHealth","notificationPolicyHealth","notificationHistoryHealth","telemetryNoticeHealth","financeSecPriceState","financeSecDocumentState","financeSecState","financeCrawlState","financeMarketState","financeBudgetState","socialAccountStorage","socialIdentityStorage","taskStartupRoute","updateOfferActivity","voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading","connectionsBrokerStatus","gitJournalState","widgetGeometryStorage","swayOutputStatus","weatherCacheStorage","weatherPlaceCacheStorage","weatherHistoryStorage","weatherEventArchiveStorage","weatherDossierStorage"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
+    return ["displaySettingsBusy","githubRepoReviewBusy","githubRepoProfileBusy","githubPullsBusy","githubIssuesBusy","githubProjectsBusy","githubWorkflowAction","githubWorkflowFactory","githubWorkflowInspector","githubWorkflowEvidence","githubWorkflowRefresh","gitTransferBusy","gitTransferPreview","gitConflictBusy","gitConflictLoading","gitRecoveryBusy","gitSnapshotBusy","gitBranchAction","gitBranchRefresh","gitChangesAction","gitChangesHunk","gitChangesPreview","gitChangesRefresh","gitBlameBusy","gitHistoryAction","gitHistoryReflog","gitHistoryQuery","gitHistoryDiff","gitHistoryDetail","gitHistoryRefresh","gitRepositoryAction","gitRepositoryRefresh","gitControlAction","gitRefreshRead","gitDiscovery","socialBrowserInspectionBusy","socialExternalHeaderPhase","companyVectorBridgeState","companyHubStorage","companyVectorSidecarStatus","trashResearchBusy","trashSnapshotBusy","trashArchiveChainBusy","trashArchiveV2Busy","trashArchiveBusy","trashGioBusy","cameraZoomWebBusy","cameraCommandBusy","shelfFileEditRunning","shelfFileBrowseBusy","shelfMediaBrowseBusy","appRemoteScan","appFileSearch","appFileScan","hifiSharedMpdBusy","hifiOpticalMpdBusy","hifiRadioMpdBusy","hifiOwnedMpdBusy","hifiOpticalPhase","hifiRadioPhase","hifiLibraryPhase","apolloCordLayoutLoading","hardwareNameplateBusy","audioOutputPolicy","networkInternetPolicy","networkEthernetLink","networkWifiLink","timeMachineAutoRestoreBusy","timeMachineApplyBusy","timeMachineConfirmationBusy","timeMachineV2ReviewBusy","timeMachineLocalPreviewBusy","timeMachineMoveReviewBusy","timeMachineResolverBusy","timeMachineStoreBusy","timeMachineCaptureBusy","timeMachineSaveBusy","hospitalAssignmentOrchestrating","hospitalAssignmentWriting","hospitalAssignmentLoading","hospitalReportCatalogLoading","hospitalReportLoading","hospitalDispatchBusy","hospitalRuntimeFeedbackRunning","hospitalRuntimeQuickRunning","hospitalRuntimeCancelling","hospitalRuntimeRefreshing","hospitalRuntimeOperating","forestResidencyStatus","forestInventoryStatus","forestPreferencesStatus","hifiDesktopMediaBusy","hifiLayoutStorage","hifiCuePhase","resourceStorageAlert","resourceMemoryAlert","notificationFavoritesHealth","notificationPolicyHealth","notificationHistoryHealth","telemetryNoticeHealth","financeSecPriceState","financeSecDocumentState","financeSecState","financeCrawlState","financeMarketState","financeBudgetState","socialAccountStorage","socialIdentityStorage","taskStartupRoute","updateOfferActivity","voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading","connectionsBrokerStatus","gitJournalState","widgetGeometryStorage","swayOutputStatus","weatherCacheStorage","weatherPlaceCacheStorage","weatherHistoryStorage","weatherEventArchiveStorage","weatherDossierStorage"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
 }
 function graphTrack(model,id) {
     const t=model.tracks.find(t=>t.id===id);
@@ -597,6 +665,40 @@ function channelDescription(id) {
         companyVectorBridgeState:"Existing optional bridge enabled/wire-bound projection; no geometry, native child PID, launch intent, input admission or pixel verification.",
         socialExternalHeaderPhase:"Existing header transition phase, including HOLD; no external window identifiers, identity, geometry or operation.",
         socialBrowserInspectionBusy:"Existing read-only browser-inspection busy flag; no authentication state, account, browser identity, host window or new inspection.",
+        gitDiscovery:"Existing cold Git repository discovery, settled refresh and action flags; no repository path, command, credentials or new request.",
+        gitRefreshRead:"Existing cold Git repository discovery, settled refresh and action flags; no repository path, command, credentials or new request.",
+        gitControlAction:"Existing cold Git repository discovery, settled refresh and action flags; no repository path, command, credentials or new request.",
+        gitRepositoryRefresh:"Existing repository view refresh and action flags only; no remotes, paths, action names or permission.",
+        gitRepositoryAction:"Existing repository view refresh and action flags only; no remotes, paths, action names or permission.",
+        gitHistoryRefresh:"Existing history, detail, diff, query, reflog and action flags only; no revision, commit, diff, query, or write content.",
+        gitHistoryDetail:"Existing history, detail, diff, query, reflog and action flags only; no revision, commit, diff, query, or write content.",
+        gitHistoryDiff:"Existing history, detail, diff, query, reflog and action flags only; no revision, commit, diff, query, or write content.",
+        gitHistoryQuery:"Existing history, detail, diff, query, reflog and action flags only; no revision, commit, diff, query, or write content.",
+        gitHistoryReflog:"Existing history, detail, diff, query, reflog and action flags only; no revision, commit, diff, query, or write content.",
+        gitHistoryAction:"Existing history, detail, diff, query, reflog and action flags only; no revision, commit, diff, query, or write content.",
+        gitBlameBusy:"Existing blame read busy flag; no author, file, line or commit data.",
+        gitChangesRefresh:"Existing changes refresh, preview, hunk and action flags only; no diff, file, stage or write action.",
+        gitChangesPreview:"Existing changes refresh, preview, hunk and action flags only; no diff, file, stage or write action.",
+        gitChangesHunk:"Existing changes refresh, preview, hunk and action flags only; no diff, file, stage or write action.",
+        gitChangesAction:"Existing changes refresh, preview, hunk and action flags only; no diff, file, stage or write action.",
+        gitBranchRefresh:"Existing branch-workspace refresh/action flags only; no branch name, repository path or operation authority.",
+        gitBranchAction:"Existing branch-workspace refresh/action flags only; no branch name, repository path or operation authority.",
+        gitSnapshotBusy:"Existing repository snapshot busy flag only; no checkpoint, repository or snapshot content.",
+        gitRecoveryBusy:"Existing recovery owner busy flag only; no journal record, recovery target or restore action.",
+        gitConflictLoading:"Existing conflict editor loading and operation flags only; no conflict payload or file content.",
+        gitConflictBusy:"Existing conflict editor loading and operation flags only; no conflict payload or file content.",
+        gitTransferPreview:"Existing transfer preview and operation flags only; no source/target, patch or transfer receipt.",
+        gitTransferBusy:"Existing transfer preview and operation flags only; no source/target, patch or transfer receipt.",
+        githubWorkflowRefresh:"Existing workflow refresh, evidence, inspector, factory and operation flags only; no repository, run, logs, credentials or new workflow action.",
+        githubWorkflowEvidence:"Existing workflow refresh, evidence, inspector, factory and operation flags only; no repository, run, logs, credentials or new workflow action.",
+        githubWorkflowInspector:"Existing workflow refresh, evidence, inspector, factory and operation flags only; no repository, run, logs, credentials or new workflow action.",
+        githubWorkflowFactory:"Existing workflow refresh, evidence, inspector, factory and operation flags only; no repository, run, logs, credentials or new workflow action.",
+        githubWorkflowAction:"Existing workflow refresh, evidence, inspector, factory and operation flags only; no repository, run, logs, credentials or new workflow action.",
+        githubProjectsBusy:"Existing projects owner busy flag only; no project, organization, records or provider call.",
+        githubIssuesBusy:"Existing issue and pull request list flags only; no records, comments, repository names or new read.",
+        githubPullsBusy:"Existing issue and pull request list flags only; no records, comments, repository names or new read.",
+        githubRepoProfileBusy:"Existing profile and review owner busy flags only; no repository identity, contents, profile or authority.",
+        githubRepoReviewBusy:"Existing profile and review owner busy flags only; no repository identity, contents, profile or authority.",
         weatherCacheStorage:"The existing persistent weather cache's storage state; not a live provider request or record contents.",
         weatherPlaceCacheStorage:"The existing per-place cache's storage state; no coordinates or location records.",
         weatherHistoryStorage:"The bounded live-history writer's storage state; no weather observations or historical payloads.",

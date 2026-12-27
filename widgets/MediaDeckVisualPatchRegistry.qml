@@ -74,13 +74,13 @@ QtObject {
 
     function audioSourceFor(input) {
         const source = audioCableFor(input);
-        // Only the verified capture owner currently folds real PCM.
-        // Never silently pass stereo to a monitor when MONO was selected.
+        // The verified PX-7 capture owner folds PCM; PX-6 has its own
+        // explicit tip-mono link owner. Other monitors still refuse mono.
         return source && (source.mode === "stereo"
-            || (source.mode === "mono" && input === "px7:patch-1")) ? source : null;
+            || (source.mode === "mono" && ["px7:patch-1","px6:patch-in"].includes(input))) ? source : null;
     }
     function unsupportedMonoFor(input) {
-        return input !== "px7:patch-1" && audioCableFor(input)?.mode === "mono";
+        return !["px7:patch-1","px6:patch-in"].includes(input) && audioCableFor(input)?.mode === "mono";
     }
 
     function current(id) {

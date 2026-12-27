@@ -5,6 +5,7 @@ ShellRoot {
  id: root
  property int phase: 0
  property int ticks: 0
+ onPhaseChanged: console.info("PX6_PATCH_PHASE",phase)
  property point dockPoint
  MediaDeckW {
     id: deck
@@ -37,9 +38,9 @@ ShellRoot {
       const registry = deck.patchRegistry;
       const row = registry.current(dest), neighbor = registry.current("px6:main-mix-out");
       if (++root.ticks > 150) {
-        root.fail("timeout " + root.phase + " socket=" + JSON.stringify(row)
+        root.fail("timeout " + root.phase + " socket=" + JSON.stringify([row?.id,row?.visible,row?.role,row?.point,registry.current(out)?.visible])
                   + " speaker=" + deck.px6ChannelSurface?.patchTicket
-                  + " linked=" + deck.px6PatchLinked);
+                  + " linked=" + deck.px6PatchLinked + " requested=" + deck.px6PatchInputMode + " active=" + deck.px6PatchActiveMode);
         return;
       }
       switch(root.phase) {
@@ -67,14 +68,27 @@ ShellRoot {
         root.phase++;
         return;
        case 2:
-        if (!deck.px6PatchLinked) return;
+        if (!deck.px6PatchLinked || deck.px6PatchActiveMode!=="stereo") return;
         if (!deck.px6ChannelSurface.patchActive) return root.fail("readout never enabled");
+        deck.px6PatchInputMode="mono";
+        root.phase=4;return;
+       case 4:
+        if (deck.px6PatchActiveMode!=="mono") return;
+        if (!cable.endpointA.hasClaim || !cable.endpointB.hasClaim) return root.fail("mode lost physical seat");
+        deck.px6PatchInputMode="stereo";
+        root.phase=5;return;
+       case 5:
+        if (deck.px6PatchActiveMode!=="stereo") return;
+        cable.channelMode="mono";
+        root.phase=6;return;
+       case 6:
+        if (deck.px6PatchActiveMode!=="mono") return;
         registry.detach(cable.secondId);
         cable.endpointB.socketKey = "";
-        root.phase++;
+        root.phase=3;
         return;
        case 3:
-        if (deck.px6PatchLinked || deck.px6PatchRequest) return;
+        if (deck.px6PatchLinked || deck.px6PatchRequest || deck.px6PatchActiveMode) return;
         console.info("PX6_PATCH_IN_UI_PASS", deck.screen.width); Qt.exit(0);
       }
     }

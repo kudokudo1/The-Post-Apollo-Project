@@ -10,6 +10,13 @@ bridge = importlib.import_module("px6_patch_input")
 
 
 class SpeakerTicket(unittest.TestCase):
+    def test_unknown_or_split_mode_refuses_before_owner_lookup(self):
+        with patch.object(bridge,"resolve_output") as resolve:
+            for mode in ("split", "fake", None):
+                with self.assertRaisesRegex(ValueError,"MODE UNAVAILABLE"):
+                    bridge.plan([], "optical:line-out", "a"*32, mode=mode)
+            resolve.assert_not_called()
+
     def test_wrongSelectedSpeakerAndOldPatchStreamStopBeforeLinkPlanning(self):
         producer = Mock(node_id=33, local_speaker_serial="196")
         manifest = {"output":"112", "strips":{"patch":{"id":41,"serial":"81"}}}

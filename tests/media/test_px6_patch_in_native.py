@@ -95,6 +95,18 @@ def main():
             mix.set_strip("patch", gain=.65)
             audible = min(measure(cd))
             assert 250 < audible < 5000 and min(measure(lib)) > 1500, audible
+        # Different frequencies are diagnostic signals, not music. The
+        # physical tip's waveform must appear on both patch speaker lanes;
+        # the ring's waveform must not leak into either one.
+        mix.set_strip("patch", gain=1)
+        with connect(f.graph, source, first_epoch, mode="mono") as valid:
+            assert valid() and spk.ready()
+            assert min(measure((cd[0],cd[0]))) > 1500, measure((cd[0],cd[0]))
+            assert max(measure((cd[1],cd[1]))) < 250 and min(measure(lib)) > 1500
+            assert max(measure(alt)) < 250
+            mix.set_strip("patch", muted=True)
+            assert max(measure((cd[0],cd[0]))) < 250 and min(measure(lib)) > 1500
+            mix.set_strip("patch", muted=False)
             fcntl.flock(first_lock, fcntl.LOCK_UN)
             try:
                 valid()
@@ -102,7 +114,7 @@ def main():
                 pass
             else:
                 raise AssertionError("lost owner accepted")
-        assert max(measure(cd)) < 250 and min(measure(lib)) > 1500
+        assert max(measure((cd[0],cd[0]))) < 250 and min(measure(lib)) > 1500
         mix.set_strip("patch", gain=1)
         with connect(f.graph, alternative, second_epoch):
             assert min(measure(alt)) > 1500 and min(measure(lib)) > 1500
@@ -111,9 +123,12 @@ def main():
         if os.environ.get("PA_TEST_WIDGET_IO") == "1":
             fcntl.flock(first_lock, fcntl.LOCK_EX)
             os.link(runtime / "mix.json", runtime / "px6-speaker-mix.json")
-            for width, height in [(1366, 980), (1800, 1440)]:
-                run_widget(runtime, width, height, first_epoch)
-    print("PX6_PATCH_IN_STEREO_PASS")
+            sizes=[(1366,980),(1800,1440)]
+            only=os.environ.get("PA_TEST_WIDGET_WIDTH")
+            for width,height in sizes:
+                if not only or str(width)==only:
+                    run_widget(runtime,width,height,first_epoch)
+    print("PX6_PATCH_IN_STEREO_MONO_PASS")
 def run_widget(runtime, width, height, epoch):
     config = runtime / "sway-test.conf"
     config.write_text(f"xwayland disable\noutput HEADLESS-1 mode --custom {width}x{height}\nseat seat0 fallback true\n")
@@ -136,7 +151,12 @@ def run_widget(runtime, width, height, epoch):
             (shell_root / folder).symlink_to(ROOT / folder, target_is_directory=True)
         shell = shell_root / "shell.qml"
         shell.write_bytes(Path(__file__).with_name("Px6PatchInNative.qml").read_bytes())
-        qs = subprocess.run(["/usr/bin/qs","--no-color","-p",str(shell)], env=env, capture_output=True, text=True, timeout=24)
+        try:
+            qs = subprocess.run(["/usr/bin/qs","--no-color","-p",str(shell)],env=env,capture_output=True,text=True,timeout=37)
+        except subprocess.TimeoutExpired as exc:
+            print((exc.stdout or b"").decode(errors="replace")[-8000:],file=sys.stderr)
+            print((exc.stderr or b"").decode(errors="replace")[-12000:],file=sys.stderr)
+            raise
         output = qs.stdout + qs.stderr
         assert qs.returncode == 0 and f"PX6_PATCH_IN_UI_PASS {width}" in output, output[-10000:]
         print(next(line for line in output.splitlines() if "PX6_PATCH_IN_UI_PASS " in line), flush=True)

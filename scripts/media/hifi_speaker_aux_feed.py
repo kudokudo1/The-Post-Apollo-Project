@@ -89,13 +89,16 @@ class SpeakerAuxFeed:
             # Accept only the exact live PX-6 lease, not a copied/foreign tag,
             # a generic monitor reader, or an arbitrary second destination.
             from px6_patch_input import TAG as PATCH_TAG, exact_links, plan
-            route = plan(entries, PORT, self.epoch)
             token = props(aux[0]).get(PATCH_TAG)
-            if (not isinstance(token, str) or not re.fullmatch(r"[a-f0-9]{32}", token)
-                    or route.source != bus["id"] or not exact_links(entries, route, token)
-                    or len(aux) != 2
-                    or {(n["info"]["output-port-id"], n["info"]["input-port-id"]) for n in aux}
-                       != set(route.pairs)):
+            if not isinstance(token, str) or not re.fullmatch(r"[a-f0-9]{32}", token) or len(aux) != 2:
+                raise ValueError("Unverified PX-6 AUX consumer")
+            observed = {(n["info"]["output-port-id"], n["info"]["input-port-id"]) for n in aux}
+            # Accept only either exact authorized stereo or tip-mono map.
+            # Never permit an arbitrary fanout or foreign link process.
+            def matches(mode):
+                route = plan(entries, PORT, self.epoch, mode=mode)
+                return route.source == bus["id"] and observed == set(route.pairs) and exact_links(entries, route, token)
+            if not any(matches(mode) for mode in ("stereo", "mono")):
                 raise ValueError("Unverified PX-6 AUX consumer")
             written = [n for n in written if n not in aux]
         written_pairs={(n["info"]["output-port-id"],n["info"]["input-port-id"]) for n in written}

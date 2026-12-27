@@ -308,8 +308,14 @@ PanelWindow {
     // The accepted cord selects the source; no player, default device, or
     // existing PX-6 strip is changed by discovering or preparing a socket.
     readonly property var px6PatchSource: patchSockets.audioSourceFor("px6:patch-in")
-    readonly property string px6PatchRequest: px6PatchSource
-        ? JSON.stringify([px6PatchSource.wire, px6PatchSource.port, px6PatchSource.epoch]) : ""
+    // Physical PATCH IN remains one collar. Cable mono cannot provide an
+    // independent ring/right signal even when the receiver requests stereo.
+    property string px6PatchInputMode: "stereo"
+    readonly property string px6PatchEffectiveMode: px6PatchSource
+        && ["mono","stereo"].includes(px6PatchInputMode)
+        ? (px6PatchSource.mode === "mono" || px6PatchInputMode === "mono" ? "mono" : "stereo") : ""
+    readonly property string px6PatchRequest: px6PatchEffectiveMode
+        ? JSON.stringify([px6PatchSource.wire, px6PatchSource.port, px6PatchSource.epoch, px6PatchEffectiveMode]) : ""
     readonly property string px6PatchSpeakerReadback: px6ChannelSurface?.patchTicket || ""
     property string px6PatchSpeaker: ""
     onPx6PatchSpeakerReadbackChanged:
@@ -320,15 +326,16 @@ PanelWindow {
     property bool px6PatchReady: false
     readonly property bool px6PatchLinked: px6PatchProcess.running
         && PatchIntent.usable(px6PatchIntent,px6PatchInFlight,px6PatchReady)
+    readonly property string px6PatchActiveMode: px6PatchLinked ? px6PatchEffectiveMode : ""
     function refreshPx6Patch() {
         const intent = PatchIntent.next(px6PatchAttempt,px6PatchIntent,px6PatchInFlight);
         if (!intent || px6PatchProcess.running) return;
         px6PatchReady = false;
         px6PatchAttempt = px6PatchInFlight = intent;
         const [source, speaker] = JSON.parse(intent);
-        const [,port,epoch] = JSON.parse(source);
+        const [,port,epoch,mode] = JSON.parse(source);
         px6PatchProcess.exec(["/usr/bin/python3", "-B",
-            Quickshell.shellPath("scripts/audio/px6_patch_input.py"), port, epoch, speaker]);
+            Quickshell.shellPath("scripts/audio/px6_patch_input.py"), port, epoch, speaker, mode]);
     }
     onPx6PatchIntentChanged: {
         if (!px6PatchRequest) px6PatchAttempt = "";

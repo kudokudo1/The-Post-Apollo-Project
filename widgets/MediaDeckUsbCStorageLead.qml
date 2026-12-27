@@ -6,6 +6,16 @@ import QtQuick
 MediaDeckApolloSongCord {
     id: storage
     property var registry: null
+    // A session-only rear socket may disappear while this storage pigtail
+    // is seated. Its exact retirement event is not a temporary fixed-port
+    // hide: park just the matching end at the former mouth, as USB-C does.
+    Connections {
+        target: storage.registry
+        function onPortableVisualSocketRetired(key, head, seat, angle) {
+            storage.endpointA?.retirePortableSocket(key,head,seat,angle);
+            storage.endpointB?.retirePortableSocket(key,head,seat,angle);
+        }
+    }
     readonly property string deviceId: cordId
     readonly property string connectorKind: "usb-c"
     layoutConnector: "usb-c-storage"

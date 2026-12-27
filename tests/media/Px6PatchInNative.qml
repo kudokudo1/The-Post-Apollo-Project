@@ -40,6 +40,7 @@ ShellRoot {
     initialA: Qt.point(320,120)
     initialB: Qt.point(420,120)
  }
+ function find(i,n){if(!i)return null;if(i.objectName===n)return i;for(const c of i.children??[]){const f=find(c,n);if(f)return f;}return null;}
  function fail(text) { console.error("PX6_PATCH_IN_UI_FAIL " + text); Qt.exit(1); }
  Timer {
     interval: 110
@@ -86,12 +87,18 @@ ShellRoot {
        case 2:
         if (!deck.px6PatchLinked || deck.px6PatchActiveMode!=="stereo") return;
         if (!deck.px6ChannelSurface.patchActive) return root.fail("readout never enabled");
-        deck.px6PatchInputMode="mono";
+        const menu=root.find(deck.contentItem,"mediaDeckPx6SystemMenu");
+        if(!menu?.ready)return;
+        menu.openInputMode();menu.inputIndex=2;menu.select();
+        if(deck.px6PatchInputMode!=="stereo"||menu.inputStatus!=="NOT WIRED")return root.fail("split wrongly admitted");
+        menu.inputIndex=0;menu.select();
         root.phase=4;return;
        case 4:
         if (deck.px6PatchActiveMode!=="mono") return;
         if (!cable.endpointA.hasClaim || !cable.endpointB.hasClaim) return root.fail("mode lost physical seat");
-        deck.px6PatchInputMode="stereo";
+        const menu=root.find(deck.contentItem,"mediaDeckPx6SystemMenu");
+        if(!menu?.ready)return;
+        menu.openInputMode();menu.inputIndex=1;menu.select();
         root.phase=5;return;
        case 5:
         if (deck.px6PatchActiveMode!=="stereo") return;

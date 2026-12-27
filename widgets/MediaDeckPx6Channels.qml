@@ -26,6 +26,7 @@ Item {
     property bool fxSendContext: false
     property bool fxTwoSelectContext: false
     signal fxTwoTargetRequested(string channel)
+    property bool fxSendLive: false
     signal fxSendHeld(string channel, bool down)
     signal fxSendPointer(string channel, var grip, point position)
     readonly property bool showHardware: monitoring || keepHardwareVisible
@@ -614,7 +615,7 @@ Item {
             compactChannelPreviewInk: muteFeedback.previewInk
             MediaDeckMuteFeedback { id: muteFeedback; muted: strip.muted }
             accessibleLabel: (fxSending ? "Hold FX I send " : fxSelecting ? "Select FX II insert " : navigating ? "Track settings " : strip.muted ? "Unmute " : "Mute ") + strip.label
-            Accessible.description: fxSending ? "Hold and rotate the selector to adjust the dry reverb send; does not mute" : fxSelecting ? "Select this insert target or tap it again for MAIN; dry preview" : navigating ? "Inspect this track’s dry parameter settings" : bank.mixing ? "Mutes only this channel in the PX-6 speaker mix"
+            Accessible.description: fxSending ? "Hold and rotate the selector to adjust the "+(bank.fxSendLive?"owned":"dry")+" reverb send; does not mute" : fxSelecting ? "Select this insert target or tap it again for MAIN; dry preview" : navigating ? "Inspect this track’s dry parameter settings" : bank.mixing ? "Mutes only this channel in the PX-6 speaker mix"
                 : strip.system ? "Mutes the current default output device" : "Mutes only this playback stream"
 
             pinActivation: true

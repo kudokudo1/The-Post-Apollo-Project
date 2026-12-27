@@ -5,6 +5,7 @@ import "widgets"
 ShellRoot {
     id:witness
     TestEvent {id:pointer}
+    readonly property bool live: Quickshell.env("PA_TEST_FX1_LIVE") === "1"
     property int phase:0
     property int ticks:0
     property int muteRequests:0
@@ -46,7 +47,7 @@ ShellRoot {
             const fx=witness.find(deck.contentItem,"mediaDeckPx6FxKeyI");
             const shift=witness.find(deck.contentItem,"mediaDeckPx6ShiftKey");
             const display=witness.find(menu,"mediaDeckPx6FxOneReadout");
-            if(!rec||!radio||!menu||!ring||!fx||!shift||!display)return;
+            if(!rec||!radio||!menu||!ring||!fx||!shift||!display||(witness.live&&!deck.px6FxOne.available))return;
             if(witness.phase===0) {
                 require(menu.page==="home"&&!menu.fxDraftEnabled,"default off");
                 witness.observedKey=rec;
@@ -55,31 +56,44 @@ ShellRoot {
             } else if(witness.phase===1) {
                 require(menu.fxPage&&display.visible&&display.mark==="~"&&!menu.fxDraftEnabled,"Shift FX opens dry off reverb");
                 menu.ringTurn(22);
-                require(menu.fxPresetIndex===1&&display.preset==="LIGHT","preset selector");
+                if(!witness.live)require(menu.fxPresetIndex===1&&display.preset==="LIGHT","preset selector");
                 click(fx);
             } else if(witness.phase===2) {
-                require(menu.fxDraftEnabled&&display.mark==="+"&&rec.fxSending&&!rec.navigating,"dry toggle distinct");
+                if(witness.live && (!deck.px6FxOne.enabled||deck.px6FxOne.preset!=="LARGE"))return;
+                require((witness.live?menu.fxEffectEnabled:menu.fxDraftEnabled)&&display.mark==="~"&&rec.fxSending&&!rec.navigating,"zero send remains dry");
                 pointer.mousePress(rec,rec.width/2,rec.height/2,Qt.LeftButton,Qt.NoModifier,20);
             } else if(witness.phase===3) {
                 require(menu.fxHeldChannel==="recorder"&&display.heldTrack===0&&rec.fxPressCaptured,"real track holding");
                 moveHeld(rec,ring,ring.width/2,2);
                 moveHeld(rec,ring,ring.width-2,ring.height/2);
             } else if(witness.phase===4) {
-                require((menu.fxDraftSends.recorder??0)>0&&display.sends[0]===menu.fxDraftSends.recorder,
+                if(witness.live && !deck.px6FxOne.active)return;
+                require((witness.live ? deck.px6FxOne.sendLevel("recorder") : menu.fxDraftSends.recorder??0)>0&&display.sends[0]===(witness.live?Math.round(deck.px6FxOne.sendLevel("recorder")*100):menu.fxDraftSends.recorder),
                     "held actual pointer enters+rotates physical ring "+JSON.stringify(menu.fxDraftSends));
-                require(menu.fxPresetIndex===1&&!menu.fxDraftSends.radio,"send only, exact channel");
+                require((witness.live?deck.px6FxOne.preset==="LARGE"&&deck.px6FxOne.sendLevel("radio")===0&&display.mark==="+":menu.fxPresetIndex===1&&!menu.fxDraftSends.radio),"send only, exact channel");
                 pointer.mouseMove(rec,rec.width/2,rec.height/2,20,Qt.LeftButton,Qt.NoModifier);
                 pointer.mouseRelease(rec,rec.width/2,rec.height/2,Qt.LeftButton,Qt.NoModifier,20);
             } else if(witness.phase===5) {
                 require(!menu.fxHeldChannel&&!rec.fxPressCaptured&&witness.muteRequests===0,"release never mutes, returns preset");
+                click(shift);
+                require(display.showReturn,"Shift makes return page");
+                menu.ringTurn(22);
+            } else if(witness.phase===8) {
+                if(witness.live&&Math.abs(deck.px6FxOne.returnLevel-.52)>.0001)return;
+                require(display.returnPercent===52,"return readback");
+                click(shift);
                 click(fx);
+                witness.phase=8;
             } else if(witness.phase===6) {
+                witness.phase=8;return;
+            } else if(witness.phase===9) {
+                if(witness.live&&deck.px6FxOne.enabled)return;
                 require(!menu.fxDraftEnabled&&display.mark==="~","FX off tilde");
                 deck.mixerFxBypassed=true;
-            } else if(witness.phase===7) {
+            } else if(witness.phase===10) {
                 require(!menu.fxPage&&!rec.fxSending&&!fx.available,"bypass retires contextual input");
                 require(witness.muteRequests===0,"zero mute actions during FX chord");
-                console.info("PX6_FX_ONE_NATIVE_PASS",deck.panelWidth,menu.width,menu.height,menu.fxDraftSends.recorder);
+                console.info("PX6_FX_ONE_NATIVE_PASS",deck.panelWidth,menu.width,menu.height,witness.live?deck.px6FxOne.sendLevel("recorder"):menu.fxDraftSends.recorder);
                 Qt.exit(0);return;
             }
             witness.phase++;

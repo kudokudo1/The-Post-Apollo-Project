@@ -230,3 +230,26 @@ function workflowOwnerObservation(id, reports) {
     const activity=rows.map(row=>row[1]+" / "+(reports[row[0]] ? "FLAG SET" : "FLAG CLEAR")).join(" / ");
     return {instance:"EXISTING WIDGET OWNER CONNECTED",activity,health:"UNKNOWN"};
 }
+
+// Existing connectivity policy and independent media owner states; no authority.
+function connectivityMediaObservation(id, reports) {
+    const definitions = {
+        "network-link-policy": [["networkWifiLink","WI-FI",["unknown","up","down","PAUSED"]],["networkEthernetLink","ETHERNET",["unknown","up","down","PAUSED"]]],
+        "network-internet-policy": [["networkInternetPolicy","LAST POLICY",["unknown","reachable","impaired","NO_VERIFIED_LINK"]]],
+        "audio-output-policy": [["audioOutputPolicy","LAST POLICY",["unknown","up","down"]]],
+        "hardware-nameplate-cache": [["hardwareNameplateBusy","CACHE WORK",["boolean"]]],
+        "apollo-song-layout": [["apolloCordLayoutLoading","LAYOUT WORK",["boolean"]]],
+        "hifi-managed-library": [["hifiLibraryPhase","OWNER PHASE",["NOT_OBSERVING","RESTARTING","STARTING","idle","starting","ready","unavailable","existing-unverified","UNKNOWN"]]],
+        "hifi-managed-radio": [["hifiRadioPhase","OWNER PHASE",["NOT_OBSERVING","RESTARTING","STARTING","idle","starting","ready","unavailable","existing-unverified","UNKNOWN"]]],
+        "hifi-managed-optical": [["hifiOpticalPhase","OWNER PHASE",["NOT_OBSERVING","RESTARTING","STARTING","idle","starting","ready","unavailable","existing-unverified","UNKNOWN"]]],
+        "hifi-headless-media-controllers": [["hifiOwnedMpdBusy","OWNED LIBRARY",["boolean"]],["hifiRadioMpdBusy","SPLIT RADIO",["boolean"]],["hifiOpticalMpdBusy","OPTICAL",["boolean"]],["hifiSharedMpdBusy","SHARED",["boolean"]]],
+    };
+    if (!Object.prototype.hasOwnProperty.call(definitions,id)) return null;
+    const rows=definitions[id];
+    const values=rows.map(row=>reports[row[0]]);
+    if (!rows.every((row,i)=>row[2][0] === "boolean"
+            ? typeof values[i] === "boolean" : row[2].includes(values[i]))) return null;
+    const activity=rows.map((row,i)=>row[1]+" / "+(typeof values[i] === "boolean"
+        ? values[i] ? "BUSY FLAG SET" : "BUSY FLAG CLEAR" : values[i].toUpperCase())).join(" / ");
+    return {instance:"EXISTING OWNER CONNECTED",activity,health:"UNKNOWN"};
+}

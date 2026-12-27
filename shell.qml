@@ -2715,6 +2715,19 @@ PanelWindow {
         timeMachineConfirmationBusy: timewWindow.machineConfirmationBusy
         timeMachineApplyBusy: timewWindow.machineApplyBusy
         timeMachineAutoRestoreBusy: timewWindow.machineAutoRestoreBusy
+        networkWifiLink: sharedNetworkDock.tomographWifiLink
+        networkEthernetLink: sharedNetworkDock.tomographEthernetLink
+        networkInternetPolicy: sharedNetworkDock.tomographInternetPolicy
+        audioOutputPolicy: sharedVolumeDock.tomographOutputPolicy
+        hardwareNameplateBusy: sharedHardwareNameplates.busy
+        apolloCordLayoutLoading: apolloSongLayouts.loading
+        hifiLibraryPhase: sharedMediaDock.systemMonitorDeck.tomographLibraryPhase
+        hifiRadioPhase: sharedMediaDock.systemMonitorDeck.tomographRadioPhase
+        hifiOpticalPhase: sharedMediaDock.systemMonitorDeck.tomographOpticalPhase
+        hifiOwnedMpdBusy: sharedMediaDock.systemMonitorDeck.tomographOwnedMpdBusy
+        hifiRadioMpdBusy: sharedMediaDock.systemMonitorDeck.tomographRadioMpdBusy
+        hifiOpticalMpdBusy: sharedMediaDock.systemMonitorDeck.tomographOpticalMpdBusy
+        hifiSharedMpdBusy: sharedMediaDock.systemMonitorDeck.tomographSharedMpdBusy
         killEnabled: KillBackend.KillStore.collectionEnabled
         snapshotLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.snapshotLoading : null
         miniLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.miniProbeLoading : null

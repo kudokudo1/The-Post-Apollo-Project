@@ -282,3 +282,32 @@ function workspaceOwnerObservation(id, reports) {
     const mounted = !values.every(value=>value === "NOT_MOUNTED");
     return {instance:mounted ? "EXISTING OWNER CONNECTED" : "OWNER NOT MOUNTED",activity,health:"UNKNOWN"};
 }
+
+// Cold GitW owner flags, never a request, repo identity or permission.
+function gitOwnerObservation(id, reports) {
+    const definitions = {
+        "git-control-reader": [["gitDiscovery","DISCOVERY"],["gitRefreshRead","REFRESH"],["gitControlAction","ACTION"]],
+        "git-repository-owner": [["gitRepositoryRefresh","REFRESH"],["gitRepositoryAction","ACTION"]],
+        "git-history-owner": [["gitHistoryRefresh","REFRESH"],["gitHistoryDetail","DETAIL"],["gitHistoryDiff","DIFF"],["gitHistoryQuery","QUERY"],["gitHistoryReflog","REFLOG"],["gitHistoryAction","ACTION"]],
+        "git-blame-owner": [["gitBlameBusy","BLAME"]],
+        "git-changes-owner": [["gitChangesRefresh","REFRESH"],["gitChangesPreview","PREVIEW"],["gitChangesHunk","HUNK"],["gitChangesAction","ACTION"]],
+        "git-branch-workspace": [["gitBranchRefresh","REFRESH"],["gitBranchAction","ACTION"]],
+        "git-repository-snapshot": [["gitSnapshotBusy","SNAPSHOT"]],
+        "git-operation-recovery": [["gitRecoveryBusy","RECOVERY"]],
+        "git-conflict-editor": [["gitConflictLoading","LOAD"],["gitConflictBusy","OPERATION"]],
+        "git-change-transfer": [["gitTransferPreview","PREVIEW"],["gitTransferBusy","TRANSFER"]],
+        "github-workflow-owner": [["githubWorkflowRefresh","REFRESH"],["githubWorkflowEvidence","EVIDENCE"],["githubWorkflowInspector","INSPECTOR"],["githubWorkflowFactory","FACTORY"],["githubWorkflowAction","ACTION"]],
+        "github-projects-owner": [["githubProjectsBusy","PROJECTS"]],
+        "github-work-items-owner": [["githubIssuesBusy","ISSUES"],["githubPullsBusy","PULLS"]],
+        "github-repository-profile": [["githubRepoProfileBusy","PROFILE"],["githubRepoReviewBusy","REVIEW"]],
+    };
+    if (!Object.prototype.hasOwnProperty.call(definitions,id)) return null;
+    const rows=definitions[id];
+    const values=rows.map(row=>reports[row[0]]);
+    if (!values.every(value=>["NOT_MOUNTED","SET","CLEAR"].includes(value))) return null;
+    if (values.every(value=>value === "NOT_MOUNTED"))
+        return {instance:"GIT LAZY HOST",activity:"NOT MOUNTED",health:"UNKNOWN"};
+    if (values.includes("NOT_MOUNTED")) return null;
+    const activity=rows.map((row,i)=>row[1]+" / FLAG "+values[i]).join(" / ");
+    return {instance:"EXISTING GIT OWNER CONNECTED",activity,health:"UNKNOWN"};
+}

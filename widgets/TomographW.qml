@@ -255,6 +255,40 @@ PanelWindow {
     property var companyVectorBridgeState: null
     property var socialExternalHeaderPhase: null
     property var socialBrowserInspectionBusy: null
+    property var gitDiscovery: null
+    property var gitRefreshRead: null
+    property var gitControlAction: null
+    property var gitRepositoryRefresh: null
+    property var gitRepositoryAction: null
+    property var gitHistoryRefresh: null
+    property var gitHistoryDetail: null
+    property var gitHistoryDiff: null
+    property var gitHistoryQuery: null
+    property var gitHistoryReflog: null
+    property var gitHistoryAction: null
+    property var gitBlameBusy: null
+    property var gitChangesRefresh: null
+    property var gitChangesPreview: null
+    property var gitChangesHunk: null
+    property var gitChangesAction: null
+    property var gitBranchRefresh: null
+    property var gitBranchAction: null
+    property var gitSnapshotBusy: null
+    property var gitRecoveryBusy: null
+    property var gitConflictLoading: null
+    property var gitConflictBusy: null
+    property var gitTransferPreview: null
+    property var gitTransferBusy: null
+    property var githubWorkflowRefresh: null
+    property var githubWorkflowEvidence: null
+    property var githubWorkflowInspector: null
+    property var githubWorkflowFactory: null
+    property var githubWorkflowAction: null
+    property var githubProjectsBusy: null
+    property var githubIssuesBusy: null
+    property var githubPullsBusy: null
+    property var githubRepoProfileBusy: null
+    property var githubRepoReviewBusy: null
     property var weatherDossierStorage: null
     property var killEnabled: null
     property var snapshotLoading: null
@@ -482,6 +516,40 @@ PanelWindow {
         recordActivity("companyVectorBridgeState", root.companyVectorBridgeState);
         recordActivity("socialExternalHeaderPhase", root.socialExternalHeaderPhase);
         recordActivity("socialBrowserInspectionBusy", root.socialBrowserInspectionBusy);
+        recordActivity("gitDiscovery", root.gitDiscovery);
+        recordActivity("gitRefreshRead", root.gitRefreshRead);
+        recordActivity("gitControlAction", root.gitControlAction);
+        recordActivity("gitRepositoryRefresh", root.gitRepositoryRefresh);
+        recordActivity("gitRepositoryAction", root.gitRepositoryAction);
+        recordActivity("gitHistoryRefresh", root.gitHistoryRefresh);
+        recordActivity("gitHistoryDetail", root.gitHistoryDetail);
+        recordActivity("gitHistoryDiff", root.gitHistoryDiff);
+        recordActivity("gitHistoryQuery", root.gitHistoryQuery);
+        recordActivity("gitHistoryReflog", root.gitHistoryReflog);
+        recordActivity("gitHistoryAction", root.gitHistoryAction);
+        recordActivity("gitBlameBusy", root.gitBlameBusy);
+        recordActivity("gitChangesRefresh", root.gitChangesRefresh);
+        recordActivity("gitChangesPreview", root.gitChangesPreview);
+        recordActivity("gitChangesHunk", root.gitChangesHunk);
+        recordActivity("gitChangesAction", root.gitChangesAction);
+        recordActivity("gitBranchRefresh", root.gitBranchRefresh);
+        recordActivity("gitBranchAction", root.gitBranchAction);
+        recordActivity("gitSnapshotBusy", root.gitSnapshotBusy);
+        recordActivity("gitRecoveryBusy", root.gitRecoveryBusy);
+        recordActivity("gitConflictLoading", root.gitConflictLoading);
+        recordActivity("gitConflictBusy", root.gitConflictBusy);
+        recordActivity("gitTransferPreview", root.gitTransferPreview);
+        recordActivity("gitTransferBusy", root.gitTransferBusy);
+        recordActivity("githubWorkflowRefresh", root.githubWorkflowRefresh);
+        recordActivity("githubWorkflowEvidence", root.githubWorkflowEvidence);
+        recordActivity("githubWorkflowInspector", root.githubWorkflowInspector);
+        recordActivity("githubWorkflowFactory", root.githubWorkflowFactory);
+        recordActivity("githubWorkflowAction", root.githubWorkflowAction);
+        recordActivity("githubProjectsBusy", root.githubProjectsBusy);
+        recordActivity("githubIssuesBusy", root.githubIssuesBusy);
+        recordActivity("githubPullsBusy", root.githubPullsBusy);
+        recordActivity("githubRepoProfileBusy", root.githubRepoProfileBusy);
+        recordActivity("githubRepoReviewBusy", root.githubRepoReviewBusy);
         recordActivity("weatherDossierStorage", root.weatherDossierStorage);
         recordActivity("killEnabled", root.killEnabled);
         recordActivity("snapshotLoading", root.snapshotLoading);
@@ -612,6 +680,40 @@ PanelWindow {
     onCompanyVectorBridgeStateChanged: recordActivity("companyVectorBridgeState", root.companyVectorBridgeState)
     onSocialExternalHeaderPhaseChanged: recordActivity("socialExternalHeaderPhase", root.socialExternalHeaderPhase)
     onSocialBrowserInspectionBusyChanged: recordActivity("socialBrowserInspectionBusy", root.socialBrowserInspectionBusy)
+    onGitDiscoveryChanged: recordActivity("gitDiscovery", root.gitDiscovery)
+    onGitRefreshReadChanged: recordActivity("gitRefreshRead", root.gitRefreshRead)
+    onGitControlActionChanged: recordActivity("gitControlAction", root.gitControlAction)
+    onGitRepositoryRefreshChanged: recordActivity("gitRepositoryRefresh", root.gitRepositoryRefresh)
+    onGitRepositoryActionChanged: recordActivity("gitRepositoryAction", root.gitRepositoryAction)
+    onGitHistoryRefreshChanged: recordActivity("gitHistoryRefresh", root.gitHistoryRefresh)
+    onGitHistoryDetailChanged: recordActivity("gitHistoryDetail", root.gitHistoryDetail)
+    onGitHistoryDiffChanged: recordActivity("gitHistoryDiff", root.gitHistoryDiff)
+    onGitHistoryQueryChanged: recordActivity("gitHistoryQuery", root.gitHistoryQuery)
+    onGitHistoryReflogChanged: recordActivity("gitHistoryReflog", root.gitHistoryReflog)
+    onGitHistoryActionChanged: recordActivity("gitHistoryAction", root.gitHistoryAction)
+    onGitBlameBusyChanged: recordActivity("gitBlameBusy", root.gitBlameBusy)
+    onGitChangesRefreshChanged: recordActivity("gitChangesRefresh", root.gitChangesRefresh)
+    onGitChangesPreviewChanged: recordActivity("gitChangesPreview", root.gitChangesPreview)
+    onGitChangesHunkChanged: recordActivity("gitChangesHunk", root.gitChangesHunk)
+    onGitChangesActionChanged: recordActivity("gitChangesAction", root.gitChangesAction)
+    onGitBranchRefreshChanged: recordActivity("gitBranchRefresh", root.gitBranchRefresh)
+    onGitBranchActionChanged: recordActivity("gitBranchAction", root.gitBranchAction)
+    onGitSnapshotBusyChanged: recordActivity("gitSnapshotBusy", root.gitSnapshotBusy)
+    onGitRecoveryBusyChanged: recordActivity("gitRecoveryBusy", root.gitRecoveryBusy)
+    onGitConflictLoadingChanged: recordActivity("gitConflictLoading", root.gitConflictLoading)
+    onGitConflictBusyChanged: recordActivity("gitConflictBusy", root.gitConflictBusy)
+    onGitTransferPreviewChanged: recordActivity("gitTransferPreview", root.gitTransferPreview)
+    onGitTransferBusyChanged: recordActivity("gitTransferBusy", root.gitTransferBusy)
+    onGithubWorkflowRefreshChanged: recordActivity("githubWorkflowRefresh", root.githubWorkflowRefresh)
+    onGithubWorkflowEvidenceChanged: recordActivity("githubWorkflowEvidence", root.githubWorkflowEvidence)
+    onGithubWorkflowInspectorChanged: recordActivity("githubWorkflowInspector", root.githubWorkflowInspector)
+    onGithubWorkflowFactoryChanged: recordActivity("githubWorkflowFactory", root.githubWorkflowFactory)
+    onGithubWorkflowActionChanged: recordActivity("githubWorkflowAction", root.githubWorkflowAction)
+    onGithubProjectsBusyChanged: recordActivity("githubProjectsBusy", root.githubProjectsBusy)
+    onGithubIssuesBusyChanged: recordActivity("githubIssuesBusy", root.githubIssuesBusy)
+    onGithubPullsBusyChanged: recordActivity("githubPullsBusy", root.githubPullsBusy)
+    onGithubRepoProfileBusyChanged: recordActivity("githubRepoProfileBusy", root.githubRepoProfileBusy)
+    onGithubRepoReviewBusyChanged: recordActivity("githubRepoReviewBusy", root.githubRepoReviewBusy)
     onWeatherDossierStorageChanged: recordActivity("weatherDossierStorage", root.weatherDossierStorage)
     onKillEnabledChanged: recordActivity("killEnabled", root.killEnabled)
     onSnapshotLoadingChanged: recordActivity("snapshotLoading", root.snapshotLoading)
@@ -745,6 +847,42 @@ PanelWindow {
                 companyVectorBridgeState: root.companyVectorBridgeState,
                 socialExternalHeaderPhase: root.socialExternalHeaderPhase,
                 socialBrowserInspectionBusy: root.socialBrowserInspectionBusy,
+            })
+            || Observation.gitOwnerObservation(modelData.id, {
+                gitDiscovery: root.gitDiscovery,
+                gitRefreshRead: root.gitRefreshRead,
+                gitControlAction: root.gitControlAction,
+                gitRepositoryRefresh: root.gitRepositoryRefresh,
+                gitRepositoryAction: root.gitRepositoryAction,
+                gitHistoryRefresh: root.gitHistoryRefresh,
+                gitHistoryDetail: root.gitHistoryDetail,
+                gitHistoryDiff: root.gitHistoryDiff,
+                gitHistoryQuery: root.gitHistoryQuery,
+                gitHistoryReflog: root.gitHistoryReflog,
+                gitHistoryAction: root.gitHistoryAction,
+                gitBlameBusy: root.gitBlameBusy,
+                gitChangesRefresh: root.gitChangesRefresh,
+                gitChangesPreview: root.gitChangesPreview,
+                gitChangesHunk: root.gitChangesHunk,
+                gitChangesAction: root.gitChangesAction,
+                gitBranchRefresh: root.gitBranchRefresh,
+                gitBranchAction: root.gitBranchAction,
+                gitSnapshotBusy: root.gitSnapshotBusy,
+                gitRecoveryBusy: root.gitRecoveryBusy,
+                gitConflictLoading: root.gitConflictLoading,
+                gitConflictBusy: root.gitConflictBusy,
+                gitTransferPreview: root.gitTransferPreview,
+                gitTransferBusy: root.gitTransferBusy,
+                githubWorkflowRefresh: root.githubWorkflowRefresh,
+                githubWorkflowEvidence: root.githubWorkflowEvidence,
+                githubWorkflowInspector: root.githubWorkflowInspector,
+                githubWorkflowFactory: root.githubWorkflowFactory,
+                githubWorkflowAction: root.githubWorkflowAction,
+                githubProjectsBusy: root.githubProjectsBusy,
+                githubIssuesBusy: root.githubIssuesBusy,
+                githubPullsBusy: root.githubPullsBusy,
+                githubRepoProfileBusy: root.githubRepoProfileBusy,
+                githubRepoReviewBusy: root.githubRepoReviewBusy,
             });
         if (added) return "INSTANCE // " + added.instance + "\nACTIVITY // " + added.activity + "\nHEALTH // " + added.health;
         if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";

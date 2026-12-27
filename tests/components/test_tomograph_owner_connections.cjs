@@ -2,8 +2,42 @@ const {test}=require("node:test"), assert=require("node:assert/strict"), fs=requ
 const read=f=>fs.readFileSync(path.join(__dirname,"../..",f),"utf8");
 const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entries,evidenceLinks,coverage};")();
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeHistory,channelIds,channelDescription,channelValueText};")();
-const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation,additionalOwnerObservation,policyMediaObservation,workflowOwnerObservation,connectivityMediaObservation,workspaceOwnerObservation};")();
+const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation,additionalOwnerObservation,policyMediaObservation,workflowOwnerObservation,connectivityMediaObservation,workspaceOwnerObservation,gitOwnerObservation};")();
 const sources=[
+    ["github-repository-profile","githubRepoReviewBusy","GITHUB_REPO_PROFILE","NOT_MOUNTED","SET","CLEAR"],
+    ["github-repository-profile","githubRepoProfileBusy","GITHUB_REPO_PROFILE","NOT_MOUNTED","SET","CLEAR"],
+    ["github-work-items-owner","githubPullsBusy","GITHUB_WORK_ITEMS","NOT_MOUNTED","SET","CLEAR"],
+    ["github-work-items-owner","githubIssuesBusy","GITHUB_WORK_ITEMS","NOT_MOUNTED","SET","CLEAR"],
+    ["github-projects-owner","githubProjectsBusy","GITHUB_PROJECTS","NOT_MOUNTED","SET","CLEAR"],
+    ["github-workflow-owner","githubWorkflowAction","GITHUB_WORKFLOW","NOT_MOUNTED","SET","CLEAR"],
+    ["github-workflow-owner","githubWorkflowFactory","GITHUB_WORKFLOW","NOT_MOUNTED","SET","CLEAR"],
+    ["github-workflow-owner","githubWorkflowInspector","GITHUB_WORKFLOW","NOT_MOUNTED","SET","CLEAR"],
+    ["github-workflow-owner","githubWorkflowEvidence","GITHUB_WORKFLOW","NOT_MOUNTED","SET","CLEAR"],
+    ["github-workflow-owner","githubWorkflowRefresh","GITHUB_WORKFLOW","NOT_MOUNTED","SET","CLEAR"],
+    ["git-change-transfer","gitTransferBusy","GIT_TRANSFER","NOT_MOUNTED","SET","CLEAR"],
+    ["git-change-transfer","gitTransferPreview","GIT_TRANSFER","NOT_MOUNTED","SET","CLEAR"],
+    ["git-conflict-editor","gitConflictBusy","GIT_CONFLICT","NOT_MOUNTED","SET","CLEAR"],
+    ["git-conflict-editor","gitConflictLoading","GIT_CONFLICT","NOT_MOUNTED","SET","CLEAR"],
+    ["git-operation-recovery","gitRecoveryBusy","GIT_RECOVERY","NOT_MOUNTED","SET","CLEAR"],
+    ["git-repository-snapshot","gitSnapshotBusy","GIT_SNAPSHOT","NOT_MOUNTED","SET","CLEAR"],
+    ["git-branch-workspace","gitBranchAction","GIT_BRANCH_WORKSPACE","NOT_MOUNTED","SET","CLEAR"],
+    ["git-branch-workspace","gitBranchRefresh","GIT_BRANCH_WORKSPACE","NOT_MOUNTED","SET","CLEAR"],
+    ["git-changes-owner","gitChangesAction","GIT_CHANGES","NOT_MOUNTED","SET","CLEAR"],
+    ["git-changes-owner","gitChangesHunk","GIT_CHANGES","NOT_MOUNTED","SET","CLEAR"],
+    ["git-changes-owner","gitChangesPreview","GIT_CHANGES","NOT_MOUNTED","SET","CLEAR"],
+    ["git-changes-owner","gitChangesRefresh","GIT_CHANGES","NOT_MOUNTED","SET","CLEAR"],
+    ["git-blame-owner","gitBlameBusy","GIT_BLAME","NOT_MOUNTED","SET","CLEAR"],
+    ["git-history-owner","gitHistoryAction","GIT_HISTORY","NOT_MOUNTED","SET","CLEAR"],
+    ["git-history-owner","gitHistoryReflog","GIT_HISTORY","NOT_MOUNTED","SET","CLEAR"],
+    ["git-history-owner","gitHistoryQuery","GIT_HISTORY","NOT_MOUNTED","SET","CLEAR"],
+    ["git-history-owner","gitHistoryDiff","GIT_HISTORY","NOT_MOUNTED","SET","CLEAR"],
+    ["git-history-owner","gitHistoryDetail","GIT_HISTORY","NOT_MOUNTED","SET","CLEAR"],
+    ["git-history-owner","gitHistoryRefresh","GIT_HISTORY","NOT_MOUNTED","SET","CLEAR"],
+    ["git-repository-owner","gitRepositoryAction","GIT_REPOSITORY","NOT_MOUNTED","SET","CLEAR"],
+    ["git-repository-owner","gitRepositoryRefresh","GIT_REPOSITORY","NOT_MOUNTED","SET","CLEAR"],
+    ["git-control-reader","gitControlAction","GIT_CONTROL","NOT_MOUNTED","SET","CLEAR"],
+    ["git-control-reader","gitRefreshRead","GIT_CONTROL","NOT_MOUNTED","SET","CLEAR"],
+    ["git-control-reader","gitDiscovery","GIT_CONTROL","NOT_MOUNTED","SET","CLEAR"],
     ["social-browser-inspection","socialBrowserInspectionBusy","SOCIAL_BROWSER_READ",false,true,false],
     ["social-external-header","socialExternalHeaderPhase","SOCIAL_HEADER","IDLE","PROBING","RELEASING","REDOCKING","ADMITTING","ACTIVE","REVOKING","RESTORING","HOLD"],
     ["company-vector-bridge","companyVectorBridgeState","COMPANY_BRIDGE","DISABLED","WIRE_BOUND","NOT_BOUND","OPTIONAL_BRIDGE_UNAVAILABLE"],
@@ -146,6 +180,40 @@ test("source contract traces from resident owners to actual dock, subject, activ
     assert.match(w,/sourceComponent: TomographActivityTimeline[\s\S]*?filter: root.historyFilter/);
     assert.match(w,/selectHistoryFilter\(id === "" \|\| id === "tomograph-self" \? "ALL" : Catalog.evidenceLinks\(id\).activity/);
     const bindings={
+        githubRepoReviewBusy:"gitHost.window ? (gitHost.window.tomographGithubRepoReviewBusy ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        githubRepoProfileBusy:"gitHost.window ? (gitHost.window.tomographGithubRepoProfileBusy ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        githubPullsBusy:"gitHost.window ? (gitHost.window.tomographGithubPullsBusy ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        githubIssuesBusy:"gitHost.window ? (gitHost.window.tomographGithubIssuesBusy ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        githubProjectsBusy:"gitHost.window ? (gitHost.window.tomographGithubProjectsBusy ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        githubWorkflowAction:"gitHost.window ? (gitHost.window.tomographGithubWorkflowAction ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        githubWorkflowFactory:"gitHost.window ? (gitHost.window.tomographGithubWorkflowFactory ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        githubWorkflowInspector:"gitHost.window ? (gitHost.window.tomographGithubWorkflowInspector ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        githubWorkflowEvidence:"gitHost.window ? (gitHost.window.tomographGithubWorkflowEvidence ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        githubWorkflowRefresh:"gitHost.window ? (gitHost.window.tomographGithubWorkflowRefresh ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitTransferBusy:"gitHost.window ? (gitHost.window.tomographGitTransferBusy ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitTransferPreview:"gitHost.window ? (gitHost.window.tomographGitTransferPreview ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitConflictBusy:"gitHost.window ? (gitHost.window.tomographGitConflictBusy ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitConflictLoading:"gitHost.window ? (gitHost.window.tomographGitConflictLoading ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitRecoveryBusy:"gitHost.window ? (gitHost.window.tomographGitRecoveryBusy ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitSnapshotBusy:"gitHost.window ? (gitHost.window.tomographGitSnapshotBusy ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitBranchAction:"gitHost.window ? (gitHost.window.tomographGitBranchAction ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitBranchRefresh:"gitHost.window ? (gitHost.window.tomographGitBranchRefresh ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitChangesAction:"gitHost.window ? (gitHost.window.tomographGitChangesAction ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitChangesHunk:"gitHost.window ? (gitHost.window.tomographGitChangesHunk ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitChangesPreview:"gitHost.window ? (gitHost.window.tomographGitChangesPreview ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitChangesRefresh:"gitHost.window ? (gitHost.window.tomographGitChangesRefresh ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitBlameBusy:"gitHost.window ? (gitHost.window.tomographGitBlameBusy ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitHistoryAction:"gitHost.window ? (gitHost.window.tomographGitHistoryAction ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitHistoryReflog:"gitHost.window ? (gitHost.window.tomographGitHistoryReflog ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitHistoryQuery:"gitHost.window ? (gitHost.window.tomographGitHistoryQuery ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitHistoryDiff:"gitHost.window ? (gitHost.window.tomographGitHistoryDiff ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitHistoryDetail:"gitHost.window ? (gitHost.window.tomographGitHistoryDetail ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitHistoryRefresh:"gitHost.window ? (gitHost.window.tomographGitHistoryRefresh ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitRepositoryAction:"gitHost.window ? (gitHost.window.tomographGitRepositoryAction ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitRepositoryRefresh:"gitHost.window ? (gitHost.window.tomographGitRepositoryRefresh ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitControlAction:"gitHost.window ? (gitHost.window.tomographGitControlAction ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitRefreshRead:"gitHost.window ? (gitHost.window.tomographGitRefreshRead ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        gitDiscovery:"gitHost.window ? (gitHost.window.tomographGitDiscovery ? \"SET\" : \"CLEAR\") : \"NOT_MOUNTED\"",
         socialBrowserInspectionBusy:"messagingWindow.browserWindowInspectionBusy",
         socialExternalHeaderPhase:"messagingWindow.tomographExternalHeaderPhase",
         companyVectorBridgeState:"companyNetworkWindow.tomographVectorBridgeState",
@@ -310,7 +378,7 @@ test("the actual Tomograph menu JS selects each new subject and exposes its over
     const context=vm.createContext({
         Catalog:C,
         Observation:O,
-        root:{socialBrowserInspectionBusy:true,socialExternalHeaderPhase:"PROBING",companyVectorBridgeState:"WIRE_BOUND",companyHubStorage:"loading",companyVectorSidecarStatus:"RUNTIME NOT CHECKED",trashResearchBusy:true,trashSnapshotBusy:true,trashArchiveChainBusy:true,trashArchiveV2Busy:true,trashArchiveBusy:true,trashGioBusy:true,cameraZoomWebBusy:true,cameraCommandBusy:true,shelfFileEditRunning:true,shelfFileBrowseBusy:true,shelfMediaBrowseBusy:true,appRemoteScan:"BUSY",appFileSearch:"BUSY",appFileScan:"BUSY",hifiSharedMpdBusy:true,hifiOpticalMpdBusy:true,hifiRadioMpdBusy:true,hifiOwnedMpdBusy:true,hifiOpticalPhase:"RESTARTING",hifiRadioPhase:"RESTARTING",hifiLibraryPhase:"RESTARTING",apolloCordLayoutLoading:true,hardwareNameplateBusy:true,audioOutputPolicy:"up",networkInternetPolicy:"reachable",networkEthernetLink:"up",networkWifiLink:"up",timeMachineAutoRestoreBusy:true,timeMachineApplyBusy:true,timeMachineConfirmationBusy:true,timeMachineV2ReviewBusy:true,timeMachineLocalPreviewBusy:true,timeMachineMoveReviewBusy:true,timeMachineResolverBusy:true,timeMachineStoreBusy:true,timeMachineCaptureBusy:true,timeMachineSaveBusy:true,hospitalAssignmentOrchestrating:true,hospitalAssignmentWriting:true,hospitalAssignmentLoading:true,hospitalReportCatalogLoading:true,hospitalReportLoading:true,hospitalDispatchBusy:true,hospitalRuntimeFeedbackRunning:true,hospitalRuntimeQuickRunning:true,hospitalRuntimeCancelling:true,hospitalRuntimeRefreshing:true,hospitalRuntimeOperating:true,forestResidencyStatus:"CHECKING",forestInventoryStatus:"CHECKING",forestPreferencesStatus:"LOADING",hifiDesktopMediaBusy:true,hifiLayoutStorage:"loading",hifiCuePhase:"starting",resourceStorageAlert:"NO_ACTIVE_ALERT",resourceMemoryAlert:"NO_ACTIVE_ALERT",notificationFavoritesHealth:"healthy",notificationPolicyHealth:"healthy",notificationHistoryHealth:"healthy",telemetryNoticeHealth:"healthy",financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
+        root:{githubRepoReviewBusy:"SET",githubRepoProfileBusy:"SET",githubPullsBusy:"SET",githubIssuesBusy:"SET",githubProjectsBusy:"SET",githubWorkflowAction:"SET",githubWorkflowFactory:"SET",githubWorkflowInspector:"SET",githubWorkflowEvidence:"SET",githubWorkflowRefresh:"SET",gitTransferBusy:"SET",gitTransferPreview:"SET",gitConflictBusy:"SET",gitConflictLoading:"SET",gitRecoveryBusy:"SET",gitSnapshotBusy:"SET",gitBranchAction:"SET",gitBranchRefresh:"SET",gitChangesAction:"SET",gitChangesHunk:"SET",gitChangesPreview:"SET",gitChangesRefresh:"SET",gitBlameBusy:"SET",gitHistoryAction:"SET",gitHistoryReflog:"SET",gitHistoryQuery:"SET",gitHistoryDiff:"SET",gitHistoryDetail:"SET",gitHistoryRefresh:"SET",gitRepositoryAction:"SET",gitRepositoryRefresh:"SET",gitControlAction:"SET",gitRefreshRead:"SET",gitDiscovery:"SET",socialBrowserInspectionBusy:true,socialExternalHeaderPhase:"PROBING",companyVectorBridgeState:"WIRE_BOUND",companyHubStorage:"loading",companyVectorSidecarStatus:"RUNTIME NOT CHECKED",trashResearchBusy:true,trashSnapshotBusy:true,trashArchiveChainBusy:true,trashArchiveV2Busy:true,trashArchiveBusy:true,trashGioBusy:true,cameraZoomWebBusy:true,cameraCommandBusy:true,shelfFileEditRunning:true,shelfFileBrowseBusy:true,shelfMediaBrowseBusy:true,appRemoteScan:"BUSY",appFileSearch:"BUSY",appFileScan:"BUSY",hifiSharedMpdBusy:true,hifiOpticalMpdBusy:true,hifiRadioMpdBusy:true,hifiOwnedMpdBusy:true,hifiOpticalPhase:"RESTARTING",hifiRadioPhase:"RESTARTING",hifiLibraryPhase:"RESTARTING",apolloCordLayoutLoading:true,hardwareNameplateBusy:true,audioOutputPolicy:"up",networkInternetPolicy:"reachable",networkEthernetLink:"up",networkWifiLink:"up",timeMachineAutoRestoreBusy:true,timeMachineApplyBusy:true,timeMachineConfirmationBusy:true,timeMachineV2ReviewBusy:true,timeMachineLocalPreviewBusy:true,timeMachineMoveReviewBusy:true,timeMachineResolverBusy:true,timeMachineStoreBusy:true,timeMachineCaptureBusy:true,timeMachineSaveBusy:true,hospitalAssignmentOrchestrating:true,hospitalAssignmentWriting:true,hospitalAssignmentLoading:true,hospitalReportCatalogLoading:true,hospitalReportLoading:true,hospitalDispatchBusy:true,hospitalRuntimeFeedbackRunning:true,hospitalRuntimeQuickRunning:true,hospitalRuntimeCancelling:true,hospitalRuntimeRefreshing:true,hospitalRuntimeOperating:true,forestResidencyStatus:"CHECKING",forestInventoryStatus:"CHECKING",forestPreferencesStatus:"LOADING",hifiDesktopMediaBusy:true,hifiLayoutStorage:"loading",hifiCuePhase:"starting",resourceStorageAlert:"NO_ACTIVE_ALERT",resourceMemoryAlert:"NO_ACTIVE_ALERT",notificationFavoritesHealth:"healthy",notificationPolicyHealth:"healthy",notificationHistoryHealth:"healthy",telemetryNoticeHealth:"healthy",financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
           voiceCoordinatorState:"TALK",weatherRadioPhase:"ready",weatherRadioBusy:false,
           weatherRadioPlayback:"play",applicationAudioLoading:true,connectionsBrokerStatus:"SERVICE_ACQUIRED",
           gitJournalState:"LOAD_REQUESTED",widgetGeometryStorage:"saving",swayOutputStatus:"sampled",
@@ -472,4 +540,18 @@ test("file and optional workspace owners preserve unmounted, distinct roles and 
     assert.match(coverage,/tomographHubStorage: hubStore.state/);
     assert.match(social,/tomographExternalHeaderPhase: headerOwner.phase/);
     assert.doesNotMatch(read("widgets/TomographW.qml"),/browserActiveIdentityId|archiveRows|cameraCleanupQueueCount|selectedPath|fileEntries|remoteEntries|frameRect|bridgeObject/);
+});
+
+test("cold Git owners distinguish unmounted and do not expose repository contents or authority",()=>{
+    const obs=O.gitOwnerObservation;
+    const inactive={gitDiscovery:"NOT_MOUNTED",gitRefreshRead:"NOT_MOUNTED",gitControlAction:"NOT_MOUNTED"};
+    assert.equal(obs("git-control-reader",inactive).activity,"NOT MOUNTED");
+    assert.equal(obs("git-control-reader",{gitDiscovery:"SET",gitRefreshRead:"CLEAR",gitControlAction:"CLEAR"}).health,"UNKNOWN");
+    assert.equal(obs("git-control-reader",{...inactive,gitDiscovery:"SET"}),null);
+    assert.equal(obs("git-blame-owner",{gitBlameBusy:"private file"}),null);
+    assert.equal(obs("github-work-items-owner",{githubIssuesBusy:"SET",githubPullsBusy:"CLEAR"}).health,"UNKNOWN");
+    assert.equal(obs("git-conflict-editor",{gitConflictLoading:"SET",gitConflictBusy:"CLEAR"}).health,"UNKNOWN");
+    assert.match(read("widgets/GitW.qml"),/tomographGitRefreshRead: gitService.refreshReadBusy/);
+    assert.match(read("widgets/GitW.qml"),/tomographGithubPullsBusy: githubWorkItemsService.pullsBusy/);
+    assert.doesNotMatch(read("widgets/TomographW.qml"),/repoRoot|originUrl|repositoryPath|selectedRunStatus|localJournalLoadRequested|\.execute\(|\.refresh\(\)/);
 });

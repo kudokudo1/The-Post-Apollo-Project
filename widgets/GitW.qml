@@ -2768,6 +2768,40 @@ PanelWindow {
             : ""
     }
 
+    readonly property bool tomographGitDiscovery: gitService.discoveringRepos
+    readonly property bool tomographGitRefreshRead: gitService.refreshReadBusy
+    readonly property bool tomographGitControlAction: gitService.actionBusy
+    readonly property bool tomographGitRepositoryRefresh: repositoryService.refreshing
+    readonly property bool tomographGitRepositoryAction: repositoryService.actionBusy
+    readonly property bool tomographGitHistoryRefresh: historyService.refreshing
+    readonly property bool tomographGitHistoryDetail: historyService.detailBusy
+    readonly property bool tomographGitHistoryDiff: historyService.diffBusy
+    readonly property bool tomographGitHistoryQuery: historyService.queryBusy
+    readonly property bool tomographGitHistoryReflog: historyService.reflogBusy
+    readonly property bool tomographGitHistoryAction: historyService.actionBusy
+    readonly property bool tomographGitBlameBusy: blameService.busy
+    readonly property bool tomographGitChangesRefresh: changesService.refreshing
+    readonly property bool tomographGitChangesPreview: changesService.previewBusy
+    readonly property bool tomographGitChangesHunk: changesService.hunkBusy
+    readonly property bool tomographGitChangesAction: changesService.actionBusy
+    readonly property bool tomographGitBranchRefresh: branchWorkspaceService.refreshing
+    readonly property bool tomographGitBranchAction: branchWorkspaceService.actionBusy
+    readonly property bool tomographGitSnapshotBusy: repositorySnapshotService.busy
+    readonly property bool tomographGitRecoveryBusy: operationRecoveryService.busy
+    readonly property bool tomographGitConflictLoading: conflictEditorService.loading
+    readonly property bool tomographGitConflictBusy: conflictEditorService.busy
+    readonly property bool tomographGitTransferPreview: changeTransferService.previewBusy
+    readonly property bool tomographGitTransferBusy: changeTransferService.transferBusy
+    readonly property bool tomographGithubWorkflowRefresh: githubService.refreshing
+    readonly property bool tomographGithubWorkflowEvidence: githubService.evidenceRunsBusy
+    readonly property bool tomographGithubWorkflowInspector: githubService.inspectorBusy
+    readonly property bool tomographGithubWorkflowFactory: githubService.factoryBusy
+    readonly property bool tomographGithubWorkflowAction: githubService.actionBusy
+    readonly property bool tomographGithubProjectsBusy: githubProjectsService.busy
+    readonly property bool tomographGithubIssuesBusy: githubWorkItemsService.issuesBusy
+    readonly property bool tomographGithubPullsBusy: githubWorkItemsService.pullsBusy
+    readonly property bool tomographGithubRepoProfileBusy: repositoryProfileService.busy
+    readonly property bool tomographGithubRepoReviewBusy: repositoryProfileService.reviewBusy
     readonly property bool localJournalLoadRequested: operationJournalService.loadRequested
     // The retained client owns its writer and load request; do not expose
     // repository, journal record, receipt, error text or review authority.

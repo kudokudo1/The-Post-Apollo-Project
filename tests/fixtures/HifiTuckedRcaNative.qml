@@ -28,6 +28,14 @@ ShellRoot {
             const cords=deck.trayRcaCordOwners;
             if(cords.length!==3||cords.some(c=>!c))return;
             if(!deck.layoutMotionSettled)return;
+            // Route paint is coalesced after the physical socket update.
+            // Observe the committed revision, regardless of whether that
+            // revision contains a valid route. Never wait on expected paint.
+            if(proof.phase===4 || proof.phase===6) {
+                const relevant=proof.phase===4 ? [proof.placed] : cords;
+                console.info("RCA_PHASE",proof.phase,JSON.stringify(relevant.map(c=>[c.endpointA.hasClaim,c.endpointA.paintHead,c.factoryTailTucked,c.endpointB.paintHead,!!c.route,c.paintPoseKey,c.presentedFrame?.key,c.endpointB.restSeat,c.endpointB.parked])));
+                if(relevant.some(c=>c.paintPoseKey && c.presentedFrame?.key!==c.paintPoseKey))return;
+            }
             switch(proof.phase){
             case 0:
                 if(!cords.every(c=>c.endpointA.fitted && c.endpointA.paintHead && c.endpointB.paintHead && c.route))return;

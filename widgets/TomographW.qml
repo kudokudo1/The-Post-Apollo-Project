@@ -164,6 +164,13 @@ PanelWindow {
     readonly property var catalogRows: Catalog.orderedEntries(Catalog.entries())
     property string voiceState: ""
     property var voiceBusy: null
+    property var cherryRuntimeOutcome: null
+    property var voiceSessionPhase: null
+    property var voiceCoordinatorState: null
+    property var weatherRadioPhase: null
+    property var weatherRadioBusy: null
+    property var weatherRadioPlayback: null
+    property var applicationAudioLoading: null
     property var killEnabled: null
     property var snapshotLoading: null
     property var miniLoading: null
@@ -299,6 +306,13 @@ PanelWindow {
         activityBank = History.create();
         recordActivity("voiceState", root.voiceState);
         recordActivity("voiceBusy", root.voiceBusy);
+        recordActivity("cherryRuntimeOutcome", root.cherryRuntimeOutcome);
+        recordActivity("voiceSessionPhase", root.voiceSessionPhase);
+        recordActivity("voiceCoordinatorState", root.voiceCoordinatorState);
+        recordActivity("weatherRadioPhase", root.weatherRadioPhase);
+        recordActivity("weatherRadioBusy", root.weatherRadioBusy);
+        recordActivity("weatherRadioPlayback", root.weatherRadioPlayback);
+        recordActivity("applicationAudioLoading", root.applicationAudioLoading);
         recordActivity("killEnabled", root.killEnabled);
         recordActivity("snapshotLoading", root.snapshotLoading);
         recordActivity("miniLoading", root.miniLoading);
@@ -337,6 +351,13 @@ PanelWindow {
     }
     onVoiceStateChanged: recordActivity("voiceState", root.voiceState)
     onVoiceBusyChanged: recordActivity("voiceBusy", root.voiceBusy)
+    onCherryRuntimeOutcomeChanged: recordActivity("cherryRuntimeOutcome", root.cherryRuntimeOutcome)
+    onVoiceSessionPhaseChanged: recordActivity("voiceSessionPhase", root.voiceSessionPhase)
+    onVoiceCoordinatorStateChanged: recordActivity("voiceCoordinatorState", root.voiceCoordinatorState)
+    onWeatherRadioPhaseChanged: recordActivity("weatherRadioPhase", root.weatherRadioPhase)
+    onWeatherRadioBusyChanged: recordActivity("weatherRadioBusy", root.weatherRadioBusy)
+    onWeatherRadioPlaybackChanged: recordActivity("weatherRadioPlayback", root.weatherRadioPlayback)
+    onApplicationAudioLoadingChanged: recordActivity("applicationAudioLoading", root.applicationAudioLoading)
     onKillEnabledChanged: recordActivity("killEnabled", root.killEnabled)
     onSnapshotLoadingChanged: recordActivity("snapshotLoading", root.snapshotLoading)
     onMiniLoadingChanged: recordActivity("miniLoading", root.miniLoading)
@@ -377,6 +398,10 @@ PanelWindow {
     readonly property var subjectRows: [{id:"",label:"ALL SERVICES"},{id:"tomograph-self",label:"TOMOGRAPH"}].concat(catalogRows)
     readonly property string subjectLabel: selectedService ? selectedService.label : selectedServiceId === "tomograph-self" ? "TOMOGRAPH" : "ALL SERVICES"
     function observationText(modelData) {
+        const added = Observation.instrumentObservation(modelData.id, root.cherryRuntimeOutcome,
+            root.voiceSessionPhase, root.voiceCoordinatorState, root.weatherRadioPhase,
+            root.weatherRadioBusy, root.weatherRadioPlayback, root.applicationAudioLoading);
+        if (added) return "INSTANCE // " + added.instance + "\nACTIVITY // " + added.activity + "\nHEALTH // " + added.health;
         if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";
         if(modelData.id==="weather-service" && typeof root.weatherLoading==="boolean" && typeof root.weatherAqiLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.weatherLoading?"WEATHER ACQUIRING":"WEATHER NOT ACQUIRING")+" / "+(root.weatherAqiLoading?"AQI ACQUIRING":"AQI NOT ACQUIRING")+"\nHEALTH // UNKNOWN";
         if(modelData.id==="system-telemetry" && typeof root.systemLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.systemLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";

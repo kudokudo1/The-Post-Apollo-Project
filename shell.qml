@@ -2651,6 +2651,13 @@ PanelWindow {
         soundLoaded: TomographReports.OwnerReports.soundLoaded
         voiceState: hyperVoiceReader.tomographVoiceState
         voiceBusy: hyperVoiceReader.tomographVoiceBusy
+        cherryRuntimeOutcome: hyperVoiceReader.tomographCherryRuntimeOutcome
+        voiceSessionPhase: hyperVoiceReader.tomographVoiceSessionPhase
+        voiceCoordinatorState: hyperVoiceReader.tomographVoiceCoordinatorState
+        weatherRadioPhase: weatherStationWindow.tomographRadioPhase
+        weatherRadioBusy: weatherStationWindow.tomographRadioBusy
+        weatherRadioPlayback: weatherStationWindow.tomographRadioPlayback
+        applicationAudioLoading: team6AudioOwner.loading
         killEnabled: KillBackend.KillStore.collectionEnabled
         snapshotLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.snapshotLoading : null
         miniLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.miniProbeLoading : null

@@ -37,5 +37,5 @@ test("self-accounting is bounded, read-only and distinguishes total from retaine
     assert.equal(s.usage.heapBytes,null);
     s.usage.occupiedSlots=0;
     assert.equal(H.resourceUsage(b).usage.occupiedSlots,256);
-    assert.match(read("widgets/TomographW.qml"),/selfReader: function\(\) \{ return History.resourceUsage\(root.activityBank\); \}/);
+    assert.match(read("widgets/TomographW.qml"),/selfReader: function\(\) \{ return root.readSelfAccounting\(\); \}/);
 });

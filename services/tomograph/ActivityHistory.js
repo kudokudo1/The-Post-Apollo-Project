@@ -4,6 +4,13 @@ function create() {
     return { slots: new Array(256), start: 0, size: 0, sequence: 0, last: Object.create(null) };
 }
 function valid(id, value) {
+    if (id === "cherryRuntimeOutcome") return ["NOT_MOUNTED","NEW","STARTING","RUNNING","ENDING","CLOSED","UNKNOWN_HOLD","UNREAPED"].includes(value);
+    if (id === "voiceSessionPhase") return ["IDLE","LISTENING","THINKING","SPEAKING","PAUSED","CLOSING","HELD"].includes(value);
+    if (id === "voiceCoordinatorState") return ["IDLE","TALK","TRANSCRIBE","READ","HELD","REVOKING","TRANSITIONING","RESOLVING_REPLY"].includes(value);
+    if (id === "weatherRadioPhase") return ["shared","starting","ready","unavailable"].includes(value);
+    if (id === "weatherRadioBusy") return typeof value === "boolean";
+    if (id === "weatherRadioPlayback") return ["idle","play","pause"].includes(value);
+    if (id === "applicationAudioLoading") return typeof value === "boolean";
     if (id === "knowledgeOutcome") return ["RUNNING","DRAINING","READY","FAILED","INVALID_RESPONSE","CANCELLED","TIMED_OUT"].includes(value);
     if (["connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts"].includes(id)) return Number.isSafeInteger(value) && value>=0;
     if (["soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading"].includes(id)) return typeof value === "boolean";
@@ -66,6 +73,13 @@ function stepEvent(bank, sequence, direction) {
 
 // Fixed service mapping; filtering never moves or removes physical slots.
 function serviceFor(id) {
+    if (id === "cherryRuntimeOutcome") return "CHERRY_RUNTIME";
+    if (id === "voiceSessionPhase") return "VOICE_SESSION";
+    if (id === "voiceCoordinatorState") return "VOICE_MODES";
+    if (id === "weatherRadioPhase") return "WEATHER_RADIO";
+    if (id === "weatherRadioBusy") return "WEATHER_RADIO";
+    if (id === "weatherRadioPlayback") return "WEATHER_RADIO";
+    if (id === "applicationAudioLoading") return "APP_AUDIO";
     if (id === "knowledgeOutcome") return "KNOWLEDGE";
     if (id==="voiceState" || id==="voiceBusy") return "VOICE";
     if (id==="killEnabled") return "KILL";
@@ -87,7 +101,7 @@ function serviceFor(id) {
     if (["soundBusy","soundLoaded"].includes(id)) return "SOUND";
     return "";
 }
-function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE"]; }
+function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO"]; }
 function matches(row, filter) {
     return !!row && filters().includes(filter) && (filter==="ALL" || serviceFor(row.id)===filter);
 }
@@ -264,7 +278,7 @@ function channelLabel(id) {
 
  // Fixed channel identities are independent of data updates and time windows.
 function channelIds(filter) {
-    return ["voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
+    return ["voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
 }
 function graphTrack(model,id) {
     const t=model.tracks.find(t=>t.id===id);
@@ -340,6 +354,13 @@ function displayChannels(ids, requested, showAll) {
 }
 function channelDescription(id) {
     const descriptions={
+        cherryRuntimeOutcome:"Cherry development loader's reported runtime outcome; not whole-Forest process health.",
+        voiceSessionPhase:"Reported conversational audio session phase; no transcript or model request content.",
+        voiceCoordinatorState:"Reported Cherry audio coordination mode or transition; does not grant audio custody.",
+        weatherRadioPhase:"Weather-owned radio controller phase, not a station identity.",
+        weatherRadioBusy:"Weather radio owner reports work in progress, not measured resource usage.",
+        weatherRadioPlayback:"Bounded Weather-owned deck playback state; not proof of audible output.",
+        applicationAudioLoading:"Hub's existing application-audio owner reports its refresh loading flag.",
         voiceState:"Speech synthesis lifecycle reported by Hyper Voice.",
         voiceBusy:"Whether the speech owner reports work in progress.",
         killEnabled:"Whether process collection is admitted; not proof that a collector is running.",
@@ -386,6 +407,7 @@ function channelValueText(id, value) {
     if(typeof value==="string")return value||"No issue reported";
     if(typeof value==="boolean"){
         const labels={
+            weatherRadioBusy:["No work reported","Busy"],applicationAudioLoading:["Not refreshing","Refreshing"],
             voiceBusy:["Not busy","Busy"],killEnabled:["Collection disabled","Collection enabled"],
             snapshotLoading:["Not loading","Loading"],miniLoading:["Not loading","Loading"],
             diagnosticBusy:["Not busy","Busy"],diagnosticFaulted:["No fault reported","Fault reported"],

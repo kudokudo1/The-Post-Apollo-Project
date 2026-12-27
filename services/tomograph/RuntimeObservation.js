@@ -100,3 +100,26 @@ function knowledgeObservation(id, outcome) {
     if (id !== "knowledge-execution" || !["RUNNING","DRAINING","READY","FAILED","INVALID_RESPONSE","CANCELLED","TIMED_OUT"].includes(outcome)) return null;
     return {instance:"OWNER REPORTED",activity:outcome,health:["FAILED","INVALID_RESPONSE","TIMED_OUT"].includes(outcome)?"LAST REQUEST FAILED":"UNKNOWN"};
 }
+
+// Narrow readouts from existing mounted owners. No operation is requested here.
+function instrumentObservation(id, runtime, session, coordinator, radioPhase, radioBusy, radioPlayback, audioLoading) {
+    const result = (instance,activity,health) => ({instance, activity, health:health || "UNKNOWN"});
+    if (id === "cherry-development-runtime"
+            && ["NOT_MOUNTED","NEW","STARTING","RUNNING","ENDING","CLOSED","UNKNOWN_HOLD","UNREAPED"].includes(runtime))
+        return result(runtime === "NOT_MOUNTED" ? "CHERRY DEVELOPMENT LOADER" : "CHERRY DEVELOPMENT INSTANCE REPORTED",
+            runtime === "NOT_MOUNTED" ? "NOT MOUNTED" : runtime,
+            ["UNKNOWN_HOLD","UNREAPED"].includes(runtime) ? "OWNER REPORTS RETIREMENT HOLD" : "UNKNOWN");
+    if (id === "hyper-voice-session"
+            && ["IDLE","LISTENING","THINKING","SPEAKING","PAUSED","CLOSING","HELD"].includes(session))
+        return result("CHERRY SESSION CONNECTED",session);
+    if (id === "hyper-voice-mode-coordinator"
+            && ["IDLE","TALK","TRANSCRIBE","READ","HELD","REVOKING","TRANSITIONING","RESOLVING_REPLY"].includes(coordinator))
+        return result("CHERRY COORDINATOR CONNECTED",coordinator);
+    if (id === "weather-radio-owner" && ["shared","starting","ready","unavailable"].includes(radioPhase)
+            && typeof radioBusy === "boolean" && ["idle","play","pause"].includes(radioPlayback))
+        return result("WEATHER OWNER CONNECTED",radioPhase.toUpperCase()
+            + " / " + (radioBusy ? "BUSY" : "NO BUSY FLAG REPORTED") + " / DECK " + radioPlayback.toUpperCase());
+    if (id === "hub-application-audio" && typeof audioLoading === "boolean")
+        return result("HUB AUDIO OWNER CONNECTED",audioLoading ? "REFRESH LOADING" : "NO REFRESH LOADING REPORTED");
+    return null;
+}

@@ -4,7 +4,7 @@ const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entr
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {filters};")();
 test("only audited services expose evidence shortcuts",()=>{
     const rows=C.entries();
-    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,19);
+    assert.equal(rows.filter(r=>C.evidenceLinks(r.id).activity).length,24);
     assert.equal(rows.filter(r=>C.evidenceLinks(r.id).resource).length,6);
     for(const row of rows){
         const e=C.evidenceLinks(row.id);
@@ -19,7 +19,7 @@ test("shortcuts navigate only, resource read remains manual",()=>{
     assert.match(w,/root.chooseSubject\(modelData.id\)/);
     assert.match(w,/root.chooseMode\(modelData.label\)/);
     assert.match(w,/selectHistoryFilter\(id ===/);
-    assert.match(w,/RESOURCE ACCOUNTING \/\/ /);
+    assert.match(w,/Resource measurements have not been connected for this subject/);
     assert.doesNotMatch(w,/resourceReader\(\)/);
 });
 
@@ -54,7 +54,7 @@ test("storage owner observations reject content and preserve unknown health",()=
     assert.equal(O.storageObservation("apollo-hub-notes-store",null,"unsupported",false).health,"OWNER REPORTS UNSUPPORTED FORMAT");
     assert.equal(O.storageObservation("apollo-hub-store","ready","ready",true),null);
     assert.equal(C.evidenceLinks("apollo-hub-store").activity,"HUB");
-    assert.equal(H.filters().length,20);
+    assert.equal(H.filters().length,25);
 });
 
 test("place storage is observed without location or sound activation",()=>{

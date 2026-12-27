@@ -13,7 +13,7 @@ function entries() {
         "source": "services/speech/HyperVoiceService.qml",
         "kind": "Widget-owned",
         "owner": "Cherry / modules/HyperVoice.qml",
-        "detail": "On-demand speech synthesis; eSpeak NG subprocess.",
+        "detail": "On-demand speech synthesis owner; engine selection is outside this observation.",
         "relationships": [
             {
                 "label": "Cherry",
@@ -220,7 +220,12 @@ function entries() {
         "owner": "Consumer mapping not yet audited",
         "detail": "Shared sound library; explicit user actions invoke bounded host.",
         "relationships": []
-    }
+    },
+    {"id":"cherry-development-runtime","label":"Cherry Development Runtime","domain":"Forest","source":"services/forest/ForestRuntimeProcess.qml","kind":"Widget-owned loader","owner":"Cherry / developmentRuntimeLoader","detail":"Cherry development runtime mount and reported lifecycle only. Other Forest instances and resource usage are not observed.","relationships":[{"label":"Cherry development loader","source":"modules/HyperVoice.qml","marker":"id: developmentRuntimeLoader"},{"label":"Shell scalar observation","source":"shell.qml","marker":"cherryRuntimeOutcome: hyperVoiceReader.tomographCherryRuntimeOutcome"}]},
+    {"id":"hyper-voice-session","label":"Hyper Voice Session","domain":"Speech","source":"services/speech/HyperVoiceSession.qml","kind":"Widget-owned","owner":"Cherry / voiceSession","detail":"Conversational audio interaction phase only. No transcript, original request or provider authority.","relationships":[{"label":"Cherry session","source":"modules/HyperVoice.qml","marker":"Speech.HyperVoiceSession {"},{"label":"Shell scalar observation","source":"shell.qml","marker":"voiceSessionPhase: hyperVoiceReader.tomographVoiceSessionPhase"}]},
+    {"id":"hyper-voice-mode-coordinator","label":"Hyper Voice Modes","domain":"Speech","source":"services/speech/HyperVoiceModeCoordinator.qml","kind":"Widget-owned","owner":"Cherry / compactAudioCoordinator","detail":"Reported TALK, TRANSCRIBE, READ or coordination transition; not an audio lease or proof of playback.","relationships":[{"label":"Cherry coordinator","source":"modules/HyperVoice.qml","marker":"Speech.HyperVoiceModeCoordinator {"},{"label":"Shell scalar observation","source":"shell.qml","marker":"voiceCoordinatorState: hyperVoiceReader.tomographVoiceCoordinatorState"}]},
+    {"id":"weather-radio-owner","label":"Weather Radio","domain":"Media","source":"services/media/WeatherRadioOwner.qml","kind":"Widget-owned","owner":"Weather Station / ownedWeatherRadio","detail":"Reports owner phase, operation busy flag, and bounded deck state. No station metadata, peer or proof of audible output.","relationships":[{"label":"Weather Station owner","source":"widgets/weather/WeatherStationW.qml","marker":"MediaServices.WeatherRadioOwner { id: ownedWeatherRadio }"},{"label":"Deck view","source":"shell.qml","marker":"weatherRadioStatus: weatherStationWindow.weatherRadioStatus"}]},
+    {"id":"hub-application-audio","label":"Hub Application Audio","domain":"Audio","source":"services/audio/ApplicationAudioService.qml","kind":"Shell-owned instance","owner":"shell.qml / team6AudioOwner","detail":"Existing Hub audio-owner refresh/loading flag only. Other instances, stream identities, audio contents and resource measurements are outside this observation.","relationships":[{"label":"Shell owner","source":"shell.qml","marker":"id: team6AudioOwner"},{"label":"Hub stream gate","source":"shell.qml","marker":"audioOwner: team6AudioOwner"}]}
 ];
 }
 function find(id) {
@@ -241,6 +246,7 @@ function relationshipText(row) {
 function evidenceLinks(id) {
     const activity = {
         "knowledge-execution":"KNOWLEDGE",
+        "cherry-development-runtime":"CHERRY_RUNTIME", "hyper-voice-session":"VOICE_SESSION", "hyper-voice-mode-coordinator":"VOICE_MODES", "weather-radio-owner":"WEATHER_RADIO", "hub-application-audio":"APP_AUDIO",
         "space-service":"SPACE","weather-service":"WEATHER","system-telemetry":"SYSTEM","hyper-voice":"VOICE", "process-telemetry":"TELEMETRY",
         "cpuplus-diagnostics":"DIAG", "kill-store":"KILL",
         "memory-operation":"MEMORY", "notifications-service":"NOTIFY", "alarm-service":"ALARM", "apollo-hub-todo-store":"TODO", "apollo-hub-notes-store":"NOTES", "place-registry":"PLACE", "spatial-widget-registry":"SPATIAL", "favorites-service":"FAVORITES", "apollo-hub-store":"HUB", "connections-registry":"CONNECT", "sound-library-service":"SOUND"

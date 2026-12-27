@@ -40,6 +40,10 @@ PanelWindow {
         };
     }
     readonly property var weatherRadioStatus: ownedWeatherRadio.deckObservation
+    // Passive observation of the already-owned radio; no station or peer identifiers.
+    readonly property string tomographRadioPhase: ownedWeatherRadio.phase
+    readonly property bool tomographRadioBusy: ownedWeatherRadio.busy
+    readonly property string tomographRadioPlayback: ownedWeatherRadio.deckObservation.state
     readonly property QtObject weatherRadioTransport: ownedWeatherRadio.deckControlPort
     function attachVerifiedWeatherWx() { return ownedWeatherRadio.attachWxPatch(); }
     function detachVerifiedWeatherWx() { return ownedWeatherRadio.detachWxPatch(); }

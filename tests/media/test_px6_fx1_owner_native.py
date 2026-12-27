@@ -10,7 +10,7 @@ import sys
 import time
 import wave
 import test_socket_defined_audio_patch as f
-from px6_speaker_mix import PREFIX,SpeakerMix
+from px6_speaker_mix import PREFIX,STRIPS,SpeakerMix
 from px6_speaker_session import SpeakerOutput
 from px6_fx1_control import Fx1Control
 from px6_fx1_reverb import RATE,ROOMS,TAG,write_room_ir
@@ -41,7 +41,7 @@ def main():
         for _ in range(20):block.tofile(stream)
     recording=runtime/'room-main.raw'
     def no_effect():return not any(props(x).get('node.name','').startswith(PREFIX+'fx1-') or props(x).get(TAG) for x in f.graph())
-    with ExitStack() as stack,SpeakerMix(session=Session()) as mix:
+    with ExitStack() as stack,SpeakerMix(session=Session(),insert_targets=STRIPS+("main",) if os.environ.get("PA_TEST_FX2_LIVE")=="1" or os.environ.get("PA_TEST_INSERT_ALL")=="1" else ()) as mix:
         f.command('pw-cli','create-node','adapter','{ factory.name=support.null-audio-sink node.name=fixture-fx-physical media.class=Audio/Sink object.linger=true audio.position=[ FL FR ] }')
         physical=f.eventually_endpoint('fixture-fx-physical')
         spk=stack.enter_context(SpeakerOutput(mix,physical.serial));mix._publish(output=str(physical.serial))
@@ -56,7 +56,15 @@ def main():
         def watch(process,timeout=10):
             deadline=time.monotonic()+timeout
             while process.poll() is None and time.monotonic()<deadline:
-                snapshot=mix.graph();assert spk.ready(snapshot);owner.tick(snapshot);time.sleep(.03)
+                snapshot=mix.graph()
+                if not spk.ready(snapshot):
+                    if mix.insert_rack:
+                        for target in mix.insert_rack.targets:
+                            try:mix.insert_rack.read_target(snapshot,target)
+                            except (ValueError,RuntimeError,KeyError) as exc:
+                                print("INSERT_TARGET_DIAGNOSTIC",target,exc,flush=True)
+                    raise AssertionError("private speaker no longer exact")
+                owner.tick(snapshot);time.sleep(.03)
             try:return process.communicate(timeout=.2)
             except subprocess.TimeoutExpired:
                 SpeakerMix._stop(process);out,err=process.communicate();raise AssertionError((out,err))
@@ -71,11 +79,11 @@ def main():
         state=command('status');assert not state['enabled'] and not state['active'] and state['return']==.5 and not any(state['sends'].values())
         command('enabled',True,epoch='0'*32,ok=False);assert no_effect()
         command('send',1.2,'lib',ok=False);assert no_effect()
-        if os.environ.get("PA_TEST_FX1_LIVE") == "1":
+        if os.environ.get("PA_TEST_FX1_LIVE") == "1" or os.environ.get("PA_TEST_FX2_LIVE") == "1":
             os.link(runtime / "mix.json", runtime / "px6-speaker-mix.json")
             config=runtime/"sway-fx.conf"
             config.write_text("xwayland disable\noutput HEADLESS-1 mode --custom 1800x1440\nseat seat0 fallback true\n")
-            env=dict(os.environ,WLR_BACKENDS="headless",WLR_RENDERER="pixman",WLR_LIBINPUT_NO_DEVICES="1",WLR_HEADLESS_OUTPUTS="1",QT_QPA_PLATFORM="wayland",QT_QUICK_BACKEND="software",POST_APOLLO_PX6_SPEAKER_MIX="1",PA_PX6_FX_WIDTH="520")
+            env=dict(os.environ,WLR_BACKENDS="headless",WLR_RENDERER="pixman",WLR_LIBINPUT_NO_DEVICES="1",WLR_HEADLESS_OUTPUTS="1",QT_QPA_PLATFORM="wayland",QT_QUICK_BACKEND="software",POST_APOLLO_PX6_SPEAKER_MIX="1",PA_PX6_FX_WIDTH=os.environ.get("PA_PX6_FX_WIDTH","520"))
             for key in ("DISPLAY","WAYLAND_DISPLAY","WAYLAND_SOCKET","SWAYSOCK"):env.pop(key,None)
             compositor=runtime/"sway-private";shutil.copyfile("/usr/bin/sway",compositor);compositor.chmod(0o755)
             comp=subprocess.Popen([str(compositor),"--unsupported-gpu","-c",str(config)],stdout=stack.enter_context((runtime/"sway-fx.log").open("wb")),stderr=subprocess.STDOUT,env=env)
@@ -87,14 +95,15 @@ def main():
             env.pop("SWAYSOCK",None)
             shell_root=runtime/"fx-mounted-entry";shell_root.mkdir()
             for folder in ("assets","components","doc","modules","scripts","services","widgets"):(shell_root/folder).symlink_to(repo/folder,target_is_directory=True)
-            shell=shell_root/"shell.qml";shell.write_bytes((repo/"tests/fixtures/MediaDeckPx6FxOneNative.qml").read_bytes())
+            shell=shell_root/"shell.qml";shell.write_bytes((repo/"tests/fixtures"/("MediaDeckPx6FxTwoLiveNative.qml" if os.environ.get("PA_TEST_FX2_LIVE")=="1" else "MediaDeckPx6FxOneNative.qml")).read_bytes())
             mounted_log=runtime/"mounted.log"
             with mounted_log.open("w") as log:
                 process=subprocess.Popen(["/usr/bin/qs","--no-color","-p",str(shell)],env=env,stdout=log,stderr=subprocess.STDOUT,text=True)
-                watch(process,30)
+                watch(process,40)
             out,err=mounted_log.read_text(),""
-            assert process.returncode==0 and "PX6_FX_ONE_NATIVE_PASS" in out+err,(out+err)[-10000:]+(runtime/"sway-fx.log").read_text()[-4000:]
-            print(next(line for line in (out+err).splitlines() if "PX6_FX_ONE_NATIVE_PASS" in line),flush=True)
+            marker="PX6_FX_TWO_LIVE_NATIVE_PASS" if os.environ.get("PA_TEST_FX2_LIVE")=="1" else "PX6_FX_ONE_NATIVE_PASS"
+            assert process.returncode==0 and marker in out+err,(out+err)[-10000:]+(runtime/"sway-fx.log").read_text()[-4000:]
+            print(next(line for line in (out+err).splitlines() if marker in line),flush=True)
             f.wait_for(no_effect)
             return
         # Actual production QML owner and its coalescing command bridge.

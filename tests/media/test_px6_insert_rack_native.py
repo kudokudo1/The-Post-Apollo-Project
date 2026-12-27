@@ -131,6 +131,11 @@ def main():
             assert result["active"]
             request("enabled",False)
             print("PX6_INSERT_SHARED_CONTROL_PASS",flush=True)
+        with ExitStack() as rogue:
+            f.start(rogue,f.cat_args("-r","unexpected-insert-observer"))
+            wire((mix.input_name("lib")+"-playback","output_FL"),("unexpected-insert-observer","input_FL"))
+            assert not rack.ready_links(),"arbitrary observer admitted as numeric peak"
+        f.wait_for(rack.ready_links)
         print("PX6_INSERT_SESSION_NATIVE_PASS",targets,initial,low,high,main_filtered,quiet,flush=True)
     f.wait_for(lambda:not any(props(x).get(TAG) for x in f.graph()))
 if __name__=="__main__":main()

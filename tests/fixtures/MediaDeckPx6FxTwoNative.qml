@@ -99,7 +99,7 @@ ShellRoot {
                 require(!deck.mixerShiftLatched&&menu.fxTwoPage,"leave Shift latch without changing target");
                 click(fx);
             } else if(witness.phase===13) {
-                require(menu.fxTwoDraftEnabled&&display.mark==="+"&&display.targetText==="III"&&menu.fxTwoMode==="tremolo","regular FX II toggle only dry draft");
+                require(menu.fxTwoDraftEnabled&&display.mark==="~"&&display.dryEnabled&&display.targetText==="III"&&menu.fxTwoMode==="tremolo","regular FX II toggle only dry draft");
                 click(fx);
             } else if(witness.phase===14) {
                 require(!menu.fxTwoDraftEnabled&&display.mark==="~","FX II off");

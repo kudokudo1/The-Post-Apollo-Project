@@ -10,7 +10,7 @@ import test_socket_defined_audio_patch as harness
 from hifi_deck_out import Graph
 from px6_cue_private import OwnedCue
 from px6_cue_control import CueControl
-from px6_speaker_mix import PREFIX, SpeakerMix
+from px6_speaker_mix import PREFIX, STRIPS, SpeakerMix
 from px6_speaker_session import LIVE_PREFIX, SpeakerOutput
 
 
@@ -60,7 +60,7 @@ def main():
             for ch in ("FL","FR"):
                 wire((name, "monitor_"), (client, "input_"), ch)
         sources = [(440, 660), (997, 1199)]
-        with SpeakerMix(session=Session()) as mix, SpeakerOutput(mix, main_endpoint.serial) as main_out:
+        with SpeakerMix(session=Session(),insert_targets=STRIPS+("main",) if os.environ.get("PA_TEST_INSERT_ALL")=="1" else ()) as mix, SpeakerOutput(mix, main_endpoint.serial) as main_out:
             for strip, frequencies in zip(("lib","rec"), sources):
                 path = runtime / (strip + ".raw")
                 harness.make_tone(path, *frequencies)

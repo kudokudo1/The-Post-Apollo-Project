@@ -312,3 +312,12 @@ or always-running UI worker is added. Target changes restore the former
 insert to unity dry; invalid/stale requests are refused. Foreign control
 mutation is refused and only the exact owned rack may restore its own dry
 baseline. A lost native link/identity fails the explicit session closed.
+The existing numeric playback meters are admitted only as passive
+peak observers pinned to the exact strip playback serial; arbitrary
+additional output routes are not treated as part of the insert.
+
+A disposable indicative two-second CPU sample over the native workers
+and private PipeWire/WirePlumber processes observed legacy 8 workers
+(including physical output), 0% idle / 1% all seven active, versus rack
+2 workers, 2% idle / 3% active of one CPU core. This is a small but
+nonzero processing overhead; not a host-wide performance guarantee.

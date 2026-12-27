@@ -106,6 +106,25 @@ def same(expected,actual):
     return all(key in actual and math.isclose(value,actual[key],rel_tol=2e-6,abs_tol=2e-6) for key,value in expected.items())
 
 
+def exact_peak_tap(entries,edge,playback):
+    """Existing numeric playback meter is an exact passive observer, not
+    a competing signal route. Admit no arbitrary recorder or output node.
+    """
+    info=edge["info"]
+    if info.get("output-node-id")!=playback["id"] or props(edge).get("link.passive") is not True:
+        return False
+    matches=[x for x in entries if x.get("type")==NODE and x["id"]==info.get("input-node-id")]
+    if len(matches)!=1:return False
+    meter=matches[0];p=props(meter)
+    required={"node.dont-fallback":True,"node.dont-reconnect":True,"node.dont-move":True,
+              "node.passive":True,"stream.monitor":True,"stream.capture.sink":False,"resample.peaks":True}
+    if p.get("node.name")!="post-apollo-playback-meter" or p.get("application.name")!="pw-cat" or p.get("media.class")!="Stream/Input/Audio" or p.get("node.rate")!="1/16000":
+        return False
+    if str(p.get("target.object"))!=str(signature(playback)[1]) or any(p.get(k) is not v for k,v in required.items()):
+        return False
+    return not any(x.get("type")==LINK and x.get("info",{}).get("output-node-id")==meter["id"] for x in entries)
+
+
 class NativeInsertRack:
     def __init__(self,mix,targets):
         self.mix=mix;self.targets=tuple(targets)
@@ -156,6 +175,8 @@ class NativeInsertRack:
         if target!="main" and len(wet)==1:
             edges=[x for x in edges if not (x["info"].get("output-node-id")==playback["id"] and
                    x["info"].get("input-node-id")==wet[0]["id"] and isinstance(props(x).get(FX1_TAG),str))]
+        if target!="main":
+            edges=[x for x in edges if not exact_peak_tap(entries,x,playback)]
         return capture,playback,(signature(capture),signature(playback),src,dst,port_pins),steps,edges
 
     def __enter__(self):
@@ -194,7 +215,10 @@ class NativeInsertRack:
         capture,playback,pins,steps,edges=self._plan(snapshot,target)
         actual={(x["info"]["output-port-id"],x["info"]["input-port-id"]) for x in edges}
         desired={(a,b) for _,a,_,b in steps}
-        if pins!=self.pins[target] or actual!=desired or len(edges)!=len(desired) or any(props(x).get(TAG)!=self.token for x in edges):
+        owned_clients={x["id"] for x in snapshot if x.get("type")=="PipeWire:Interface:Client"
+                       and str(props(x).get("pipewire.sec.pid"))==str(self.process.pid)}
+        if pins!=self.pins[target] or actual!=desired or len(edges)!=len(desired) or any(
+                props(x).get(TAG)!=self.token or props(x).get("client.id") not in owned_clients for x in edges):
             raise ValueError("FX II EXACT LINK OR STREAM IDENTITY CHANGED")
         return capture,playback,observed_controls(capture)
 

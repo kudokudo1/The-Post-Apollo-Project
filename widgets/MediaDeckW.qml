@@ -320,6 +320,12 @@ PanelWindow {
     property bool sysApolloSongHomeOccupied: true
     property bool wxApolloSongHomeOccupied: true
     readonly property var px6ChannelSurface: sideMixerReveal.item?.channelSurface ?? null
+    readonly property var px6FxOne: fxOneOwner
+    MediaDeckPx6FxOneOwner {
+        id: fxOneOwner
+        epoch: deck.px6ChannelSurface?.audioOutputEpoch("px6:main-mix-out") || ""
+        observing: (deck.menuOpen && deck.sideMixerOpen) || deck.px6Detached
+    }
     // The accepted cord selects the source; no player, default device, or
     // existing PX-6 strip is changed by discovering or preparing a socket.
     readonly property var px6PatchSource: patchSockets.audioSourceFor("px6:patch-in")
@@ -2782,8 +2788,10 @@ PanelWindow {
     }
     // The ordinary Select press still has no assigned action.
     signal mixerSelectActivated()
-    // Scope is only the PX-6 FX bank. The mixer has no DSP stage yet.
+    // Scope is only the PX-6 FX bank. Bypass explicitly retires the owned FX I wet graph.
     property bool mixerFxBypassed: false
+    onMixerFxBypassedChanged: if(mixerFxBypassed && fxOneOwner.available)
+        fxOneOwner.request("enabled",false)
     // Presets belong to the deck, not the asynchronously unloaded PX-6 face.
     // No audio backend currently consumes them.
     property var mixerEqPresets: ({})
@@ -10689,9 +10697,14 @@ PanelWindow {
                     routes: deck.px6RouteDraft
                     eqPresets: deck.mixerEqPresets
                     fxAvailable: !deck.mixerFxBypassed
+                    fxOwner: fxOneOwner
+                    fxReturnShift: deck.mixerShiftLatched || px6FaceControls.shiftKeyHeld
                     inputSeat: deck.patchRegistry.reservedBy("px6:patch-in")
-                    inputActiveMode: deck.px6PatchLinked ? "stereo" : ""
-                    inputMonoRequested: deck.patchRegistry.unsupportedMonoFor("px6:patch-in")
+                    inputRequestedMode: deck.px6PatchInputMode
+                    inputActiveMode: deck.px6PatchActiveMode
+                    inputSupportedModes: ["stereo","mono"]
+                    inputMonoRequested: false
+                    onInputFormatRequested: mode=>deck.px6PatchInputMode=mode
                     onPageChanged: mixerRouteDraft.cuePickerOpen = page === "cue-out"
                     rangeFloor: deck.mixerMeterRangeFloor
                     brightness: deck.mixerMeterBrightness
@@ -11077,7 +11090,7 @@ PanelWindow {
                             available: deck.mixerControlsReady && px6FxStack.visible && !deck.mixerFxBypassed
                             enabled: available
                             accessibleLabel: "PX-6 FX " + fxSlot.modelData
-                                + (deck.mixerFxBypassed ? " (bypassed)" : fxSlot.index === 0 ? " (reverb dry preview)" : " (insert dry preview)")
+                                + (deck.mixerFxBypassed ? " (bypassed)" : fxSlot.index === 0 ? (fxOneOwner.available ? " (reverb)" : " (reverb dry preview)") : " (insert dry preview)")
                             onTriggered: if (available) {
                                 const shifted = deck.mixerShiftLatched || px6FaceControls.shiftKeyHeld;
                                 deck.mixerPhysicalShiftArmed = false;
@@ -11168,6 +11181,7 @@ PanelWindow {
                     fxSendContext: px6Menu.fxPage && px6Menu.fxAvailable
                     fxTwoSelectContext: px6Menu.fxTwoPage && px6Menu.fxAvailable
                     onFxTwoTargetRequested: channel => px6Menu.pickFxTwoTarget(channel)
+                    fxSendLive: px6Menu.fxLiveOwner
                     onFxSendHeld: (channel,down) => {
                         px6Dial.fxHeldAngle = NaN;
                         px6Menu.holdFxTrack(channel,down);

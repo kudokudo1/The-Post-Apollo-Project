@@ -48,6 +48,41 @@ Item {
             && insertTargets.includes(value.target) && insertModes.includes(value.mode)
             && typeof value.enabled==="boolean" && validInsertSettings(value.settings);
     }
+    readonly property var trackState: available && validTrackState(snapshot.tracks)?snapshot.tracks:null
+    readonly property bool tracksAvailable: trackState?.available===true
+    readonly property var trackChannels: tracksAvailable?Object.keys(trackKeys).filter(k=>trackState.targets.includes(trackKeys[k])):[]
+    function validTrackSettings(settings){
+        if(!settings||Object.keys(settings).length!==6)return false;
+        return ["gain","pan","filter","low","mid","high"].every(key=>{
+            const value=settings[key],lo=key==="pan"?0:key==="filter"?-21:-18,hi=key==="pan"?100:key==="filter"?21:18;
+            return Number.isInteger(value)&&value>=lo&&value<=hi;
+        });
+    }
+    function validTrackState(value){
+        const targets=Object.values(trackKeys).filter(k=>k!=="patch");
+        return !!value&&typeof value.available==="boolean"&&Array.isArray(value.targets)
+            && value.targets.every(t=>targets.includes(t))&&new Set(value.targets).size===value.targets.length
+            && !!value.settings&&Object.keys(value.settings).length===value.targets.length
+            && value.targets.every(t=>validTrackSettings(value.settings[t]))
+            && typeof value.error==="string"&&(!value.available||value.targets.length>0);
+    }
+    function trackReadback(track){return tracksAvailable?trackState.settings[trackKeys[track]??track]??null:null;}
+    function trackIntent(track){const actual=trackReadback(track);return actual?requestedValue("track",track,actual):null;}
+    function requestTrackParameter(track,key,value){
+        const prior=trackIntent(track);
+        if(!prior||!["gain","pan","filter","low","mid","high"].includes(key))return false;
+        return request("track",Object.assign({},prior,{[key]:value}),track);
+    }
+    readonly property var trackEqReadbacks: {
+        const result={};
+        for(const channel of trackChannels){const settings=trackReadback(channel);for(const band of ["low","mid","high"])result[channel+"/"+band]=settings[band];}
+        return result;
+    }
+    readonly property var trackEqIntents: {
+        const result={};
+        for(const channel of trackChannels){const settings=trackIntent(channel);for(const band of ["low","mid","high"])result[channel+"/"+band]=settings[band];}
+        return result;
+    }
     function bypassInsert(){
         if(!insertAvailable)return false;
         const prior=requestedValue("insert","",insertState);
@@ -79,19 +114,19 @@ Item {
     // Relative physical detents use the current queued intent when one
     // exists. Only the confirmed snapshot is displayed as audio readback.
     function requestedValue(op,track,fallback) {
-        const key=op==="send" ? trackKeys[track]??track : "";
+        const key=op==="send"||op==="track" ? trackKeys[track]??track : "";
         const queued=pending[op+":"+key];
         if(queued?.epoch===epoch)return queued.value;
-        if(inFlight?.epoch===epoch && inFlight.op===op && (op!=="send" || inFlight.track===key))return inFlight.value;
+        if(inFlight?.epoch===epoch && inFlight.op===op && ((op!=="send"&&op!=="track") || inFlight.track===key))return inFlight.value;
         return fallback;
     }
     function request(op, value, track="") {
         if(!available)return false;
-        const key=op==="send" ? trackKeys[track]??track : "";
+        const key=op==="send"||op==="track" ? trackKeys[track]??track : "";
         if(op==="enabled" ? typeof value!=="boolean" : op==="preset" ? !presets.includes(value)
             : op==="return" ? !normalized(value) : op==="send" ? !Object.values(trackKeys).includes(key)||!normalized(value)
-            : op==="insert" ? !insertRequestValid(value) : true)return false;
-        const intent=op==="send" ? {epoch,op,track:key,value} : {epoch,op,value};
+            : op==="insert" ? !insertRequestValid(value) : op==="track" ? !trackReadback(key)||!validTrackSettings(value) : true)return false;
+        const intent=op==="send"||op==="track" ? {epoch,op,track:key,value} : {epoch,op,value};
         pending=Object.assign({},pending,{[op+":"+key]:intent});
         idleWorker.stop();
         if(!worker.running && !stopping)startWorker();

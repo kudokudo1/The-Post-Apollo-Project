@@ -321,3 +321,43 @@ and private PipeWire/WirePlumber processes observed legacy 8 workers
 (including physical output), 0% idle / 1% all seven active, versus rack
 2 workers, 2% idle / 3% active of one CPU core. This is a small but
 nonzero processing overhead; not a host-wide performance guarantee.
+
+### PX-6 per-track conditioning // exact native readback
+
+A newly started native rack supplies the six regular track processors
+(REC, LIB, RAD, WX, EMP, SYS); PATCH remains its existing separate input
+strip. Each track owns software trim ±18 dB, the existing signed filter
+cutoff choices (negative LP, positive HP, zero off), and three-band EQ
+gain ±18 dB. The chosen Post Apollo EQ baseline is a 100 Hz low shelf,
+1 kHz mid bell (Q 1), 8 kHz high shelf; shelf Q .707. These are our
+documented settings, not asserted proprietary TX-6 frequencies.
+A post-insert stereo PAN/balance uses unity at center, attenuates the
+opposite lane toward either endpoint and never invents a second signal.
+
+Order: raw ingress (pre-CUE) → software trim → signed filter → EQ →
+selected FX II insert → stereo balance → existing fader/mute →
+post-fader FX I sends and pre-MAIN sum → MAIN master/output. Neutral
+trim/filter/EQ uses an exact direct path, with center balance unity.
+Trim is not a physical microphone preamp or the existing fader, and
+positive trim/EQ may consume headroom. Native signal verification is
+at the private 48 kHz graph; the actual cutoff parameter remains bounded
+by the selected list and the graph's available audio bandwidth.
+
+The same FX owner socket accepts one exact track/complete bounded
+settings request and returns verified readback. Rapid physical detents
+coalesce per track without using pending intent as the displayed value;
+draft controls from an old/no-rack session never automatically become
+live. Track gain, EQ, filter and balance stay independent when the
+FX I/II bank is bypassed. The compressor page remains a clearly dry
+preview. Foreign route/control mutation refuses further changes and
+restores only the exact owner's neutral rack where possible; confirmed
+track readbacks reflect that reset.
+
+Indicative isolated two-second sample with the conditioning extension:
+legacy 8 workers (including speaker) 0.5% idle / 1.5% all seven active
+of one CPU core; native rack 2 workers 5% idle / 5% active. Stock graph
+branches still compute inside an explicitly running session even when
+their output is bypassed, so this is meaningful additional DSP work.
+No rack runs by opening the instrument alone. The original
+`--legacy-dry` explicit session fallback remains available; optimization
+of the internal optional processing path is separate from exact custody.

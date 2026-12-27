@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Send one bounded FX1 intent to the already-running, same-user owner."""
+"""Send a bounded FX/track intent to the already-running, same-user owner."""
 import json
 import os
 from pathlib import Path

@@ -1,18 +1,19 @@
 import QtQuick
 import "../components"
 
-// Schematic track draft parameters, never measured signal or applied DSP.
+// Schematic track parameters: confirmed native readback where admitted, dry otherwise.
 Item {
     id: plate
     objectName: "mediaDeckPx6TrackReadout"
     required property var selection
+    property bool live: false
     readonly property int fontSmall: width<40?6:8
     readonly property string mode: selection?.page??""
     readonly property string heading: ({filter:"FLT",compressor:"COMP",gain:"GAIN",pan:"PAN"})[mode]??""
     readonly property real headerHeight: Math.max(12,Math.min(17,height*.21))
     clip: true
     Accessible.role: Accessible.Indicator
-    Accessible.name: selection ? selection.label+" track "+selection.track+" "+heading+" "+selection.pretty+" dry preset only" : ""
+    Accessible.name: selection ? selection.label+" track "+selection.track+" "+heading+" "+selection.pretty+(live?" confirmed native "+(mode==="gain"?"software trim":mode==="pan"?"stereo balance":"filter"):" dry preset only") : ""
     GohuText {
         text: plate.heading
         x: 0; y: 1
@@ -127,8 +128,8 @@ Item {
         id: footer
         anchors.bottom: parent.bottom
         width: parent.width
-        text: plate.mode==="filter" ? (plate.selection?.filter??"OFF")+" / DRY"
-            : plate.mode==="pan" ? "L C R / DRY" : "DRY"
+        text: plate.mode==="filter" ? (plate.selection?.filter??"OFF")+" / "+(plate.live?"LIVE":"DRY")
+            : plate.mode==="pan" ? (plate.live?"BAL / LIVE":"L C R / DRY") : plate.live?"LIVE":"DRY"
         horizontalAlignment: Text.AlignHCenter
         color: Qt.alpha(Colors.cyan,.8)
         font.pixelSize: plate.fontSmall

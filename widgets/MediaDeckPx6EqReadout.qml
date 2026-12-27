@@ -2,13 +2,14 @@ import QtQuick
 import "../components"
 import "MediaDeckPx6EqPreview.js" as Preset
 
-// TX-6-inspired brief readout of the existing dry three-band knobs.
-// The small graphic depicts three stored settings by band, not an
-// actual measured frequency response or a claim of active processing.
+// TX-6-inspired brief readout of the three-band knobs.
+// The diagram depicts band settings, not measured frequency response.
+// LIVE is an exact confirmed owner setting; DRY remains a local preview.
 Item {
     id: page
     objectName: "mediaDeckPx6EqReadout"
     property var selection: null
+    property bool live: false
     readonly property bool compact: width < 42
     readonly property int miniSize: width < 34 ? 6 : 8
     readonly property real trackHeight: Math.max(9,Math.min(16,Math.round(height*.20)))
@@ -18,7 +19,7 @@ Item {
     clip: true
     Accessible.role: Accessible.Indicator
     Accessible.name: selection ? "Track "+selection.track+" "+selection.label+" "
-        +selection.band.toUpperCase()+" "+selection.valueText+" / EQ preset only, audio unchanged" : ""
+        +selection.band.toUpperCase()+" "+selection.valueText+(live?" / confirmed EQ": " / EQ preset only, audio unchanged") : ""
     Row {
         id: bandHeader
         y: 1
@@ -153,7 +154,7 @@ Item {
         objectName:"mediaDeckPx6EqDryLabel"
         anchors.bottom:parent.bottom
         width:parent.width
-        text:page.compact?"DRY":"EQ DRY"
+        text:page.live?(page.compact?"LIVE":"EQ LIVE"):(page.compact?"DRY":"EQ DRY")
         horizontalAlignment:Text.AlignHCenter
         color:Qt.alpha(Colors.cyan,.78)
         font.pixelSize:page.miniSize

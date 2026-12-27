@@ -99,8 +99,9 @@ ShellRoot {
                 pointer.mouseClick(radio,radio.width/2,radio.height/2,Qt.LeftButton,Qt.NoModifier,20);
                 deck.mixerFxBypassed=true;
             } else if(witness.phase===9) {
-                require(!eq.visible&&!dial.inputAvailable&&bank.inspectedEqKey==="","FX bypass clears readout and disables EQ");
+                require(eq.visible&&dial.inputAvailable&&bank.inspectedEqKey==="radio/low","FX bank bypass leaves independent track EQ available");
                 require(deck.mixerEqPresets["radio/low"]===-4,"inspection never overwrites values");
+                radio.request(-2);require(deck.mixerEqPresets["radio/low"]===-2,"EQ remains editable while FX bank bypassed");
                 console.info("PX6_EQ_CONTEXT_NATIVE_PASS",deck.panelWidth,eq.width,eq.height);
                 Qt.exit(0);return;
             }

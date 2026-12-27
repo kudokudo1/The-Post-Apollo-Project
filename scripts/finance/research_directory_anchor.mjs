@@ -1,6 +1,6 @@
 // FinanceW Research M10d: Linux-only read-only directory descriptor prototype.
 // This module cannot create folders, rename files, write, unlock or retry.
-// It is NOT wired to the existing M2 writer or FinanceW UI.
+// The explicit read bridge may opt in; the M2 writer remains separate.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -44,7 +44,7 @@ function secureFile(fd) {
  * The /proc/self/fd spelling serves as a Linux descriptor-relative handle.
  * This is a prototype requiring independent review, not a writer grant.
  */
-export function openResearchDirectoryAnchor(target) {
+export function openResearchDirectoryAnchor(target, {allowMissing=false}={}) {
   const parts=validateTarget(target);
   if (process.platform!=="linux") refuse("LINUX_ONLY");
   // Require Linux procfs instead of silently falling back to unsafe paths.
@@ -55,7 +55,13 @@ export function openResearchDirectoryAnchor(target) {
     for (const component of parts) {
       let next;
       try {next=fs.openSync(procChild(fd,component),DIRECTORY_FLAGS);}
-      catch {refuse("STORAGE_PATH_UNAVAILABLE");}
+      catch(e) {
+        // An absent component is the ordinary first-use empty store. Only
+        // the explicit reader opts in; symlinks, unsafe modes and other
+        // failures never become an empty successful response.
+        if (allowMissing === true && e.code === "ENOENT") return null;
+        refuse("STORAGE_PATH_UNAVAILABLE");
+      }
       fs.closeSync(fd);
       fd=next;
     }

@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "scripts/finance/research_directory_anchor.mjs"
+      - "scripts/finance/research_investigation_read_bridge.mjs"
+      - "tests/finance/test_research_investigation_read_bridge.mjs"
       - "tests/finance/test_research_m10d_directory_anchor.mjs"
       - "scripts/finance/RESEARCH_INVESTIGATIONS_M10D_README.md"
       - ".github/workflows/finance-research-dirfd-m10d.yml"
@@ -34,5 +36,6 @@ jobs:
           set -eu
           node --check scripts/finance/research_directory_anchor.mjs
           node tests/finance/test_research_m10d_directory_anchor.mjs
+          node tests/finance/test_research_investigation_read_bridge.mjs
           node tests/finance/test_research_m10c_write_intent.mjs
           node tests/finance/test_research_m10b_recovery_probe.mjs

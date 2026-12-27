@@ -101,6 +101,70 @@ try {
   assert.equal(response.stdout,"");
   assert.match(response.stderr,/READ_UNAVAILABLE/);
   assert.equal(fs.readFileSync(file,"utf8"),"{bad JSON","must not repair corrupted store");
+  // M10e: actual executable must refuse a substituted path, and the
+  // default read path must stay pinned even during ancestor replacement.
+  const moved = path.join(base,"moved");
+  const decoy = path.join(base,"decoy");
+  const finance = path.join(base,"post-apollo");
+  const decoyDir = path.join(decoy,"finance","research-investigations");
+  fs.mkdirSync(decoyDir,{recursive:true,mode:0o700});
+  fs.writeFileSync(path.join(decoyDir,"investigations.json"),
+    JSON.stringify({...expected,revision:99})+"\n",{mode:0o600});
+  fs.writeFileSync(file,JSON.stringify(expected)+"\n",{mode:0o600});
+  const originalOpen = fs.openSync;
+  const oldData = process.env.XDG_DATA_HOME;
+  let swapped = false;
+  process.env.XDG_DATA_HOME = base;
+  try {
+    fs.openSync = function(p,...args) {
+      if (!swapped && /^\/proc\/self\/fd\/\d+\/research-investigations$/.test(String(p))) {
+        swapped = true;
+        fs.renameSync(finance,moved);
+        fs.symlinkSync(decoy,finance,"dir");
+      }
+      return originalOpen.call(fs,p,...args);
+    };
+    assert.deepEqual(JSON.parse(performRead(REQUEST).slice(RESULT_PREFIX.length)),expected);
+    assert.equal(swapped,true,"default bridge uses descriptor-relative traversal");
+  } finally {
+    fs.openSync = originalOpen;
+    if (oldData === undefined) delete process.env.XDG_DATA_HOME;
+    else process.env.XDG_DATA_HOME = oldData;
+  }
+  response=cli(REQUEST);
+  assert.equal(response.status,1,"fresh read must refuse symlinked ancestor");
+  assert.equal(response.stdout,"");
+  assert.match(response.stderr,/READ_UNAVAILABLE/);
+  fs.unlinkSync(finance);
+  fs.renameSync(moved,finance);
+  const decoyFile=path.join(decoyDir,"investigations.json");
+  fs.unlinkSync(file);
+  fs.symlinkSync(decoyFile,file);
+  response=cli(REQUEST);
+  assert.equal(response.status,1,"file symlink must not expose decoy");
+  assert.equal(response.stdout,"");
+  fs.unlinkSync(file);
+  fs.linkSync(decoyFile,file);
+  response=cli(REQUEST);
+  assert.equal(response.status,1,"hardlinked data must not expose decoy");
+  assert.equal(response.stdout,"");
+  fs.unlinkSync(file);
+  fs.writeFileSync(file,JSON.stringify(expected)+"\n",{mode:0o644});
+  response=cli(REQUEST);
+  assert.equal(response.status,1,"unsafe document permissions refuse");
+  assert.equal(response.stdout,"");
+  fs.chmodSync(file,0o600);
+  fs.chmodSync(dir,0o755);
+  response=cli(REQUEST);
+  assert.equal(response.status,1,"unsafe directory permissions refuse");
+  assert.equal(response.stdout,"");
+  fs.chmodSync(dir,0o700);
+  fs.unlinkSync(file);
+  response=cli(REQUEST);
+  assert.equal(response.status,0,response.stderr);
+  assert.equal(JSON.parse(response.stdout.slice(RESULT_PREFIX.length)).revision,0);
+  assert.equal(fs.existsSync(file),false,"missing file never created");
+  console.log("Finance Research M10e: actual pinned read, decoy refusal and no-create PASS");
   console.log("Finance Research M4 read bridge: PASS");
 } finally {
   fs.rmSync(base,{recursive:true,force:true});

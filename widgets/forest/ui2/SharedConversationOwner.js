@@ -13,6 +13,7 @@ function createOwner(host, binding, verifyRecipient, currentDraftRevision, devel
     const clients=new Map();
     let epoch=1; // development re-arms only after known success within the session budget
     let closed=false, started=false;
+    let stoppedEpoch=null;
     function verified(view) {
         try { return verifyRecipient(view,fixed)===true; } catch (_) { return false; }
     }
@@ -66,7 +67,14 @@ function createOwner(host, binding, verifyRecipient, currentDraftRevision, devel
         if(!guard.permitsDraft(token,fixed,revision,current))return false;
         return request.submit(fixed.model,draft,epoch);
     }
-    function stop(token){return permits(token)&&request.stop();}
+    function stop(token){
+        if(!permits(token))return false;
+        // An explicit STOP closes this development conversation even when
+        // the provider completion wins the race. Preserve that completion,
+        // but never arm a new epoch behind a requested stop.
+        if(development===true && request.state().canStop)stoppedEpoch=epoch;
+        return request.stop();
+    }
     function end(token){
         if(!permits(token))return false;
         closed=true;guard.close();clients.clear();request.withdraw();return true;
@@ -81,7 +89,7 @@ function createOwner(host, binding, verifyRecipient, currentDraftRevision, devel
         fault:function(h,e,c){return !closed&&request.fault(h,e,c);},
         receive:function(h,e,c,s){
             if(closed||h!==host||!request.receive(e,c,s))return false;
-            if(development===true && e===epoch && e<4 && s.status==="DEVELOPMENT_COMPLETE"
+            if(development===true && e===epoch && e<4 && stoppedEpoch!==e && s.status==="DEVELOPMENT_COMPLETE"
                     && request.state().status==="DEVELOPMENT_COMPLETE"){
                 const prior=projection.snapshot().rows;
                 // Reserve a full-size next input under the B2 total budget.
@@ -90,7 +98,7 @@ function createOwner(host, binding, verifyRecipient, currentDraftRevision, devel
                 if(bytes>12288)return true;
                 const original=request;
                 Qt.callLater(function(){
-                    if(closed||request!==original||epoch!==e)return;
+                    if(closed||request!==original||epoch!==e||stoppedEpoch===e)return;
                     projection=Projection.createProjection(prior,true);
                     request=Request.createLocalRequestOwner();
                     epoch=e+1;

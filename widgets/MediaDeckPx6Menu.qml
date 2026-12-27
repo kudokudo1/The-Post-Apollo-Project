@@ -18,7 +18,31 @@ Item {
     property int routeIndex: 0
     property int auxChannel: 0
     property int routeValue: 0
+    property int systemIndex: 0
     property int meterIndex: 0
+    // One real physical Patch In; the six built-in strips are not jacks.
+    property string inputSeat: ""
+    property string inputRequestedMode: "stereo"
+    property string inputActiveMode: ""
+    property var inputSupportedModes: ["stereo"]
+    property bool inputMonoRequested: false
+    signal inputFormatRequested(string mode)
+    property int inputIndex: 1
+    readonly property var inputModes: ["MONO", "STEREO", "SPLIT"]
+    readonly property string inputChoice: inputModes[inputIndex].toLowerCase()
+    readonly property bool inputChoiceSupported: inputSupportedModes.includes(inputChoice)
+    readonly property string inputStatus: !inputChoiceSupported ? "NOT WIRED"
+        : inputMonoRequested ? "MONO BLOCKED"
+        : inputActiveMode === inputChoice ? "LINKED" : "NO LINK"
+    onInputSeatChanged: {
+        if (ready && inputSeat) openInputMode();
+    }
+    function openInputMode() {
+        if (!ready) return;
+        inputIndex = Math.max(0, inputModes.indexOf(inputRequestedMode.toUpperCase()));
+        rotationCarry = 0;
+        page = "input-mode";
+    }
     property int draftIndex: 0
     property real rotationCarry: 0
     readonly property var floors: [-54, -42, -30, -24]
@@ -125,6 +149,7 @@ Item {
     }
     function reset() {
         page = "home";
+        systemIndex = 0;
         meterIndex = 0;
         draftIndex = 0;
         routeIndex = 0;
@@ -132,6 +157,7 @@ Item {
     }
     function openSystem() {
         if (!ready) return;
+        systemIndex = 0;
         meterIndex = 0;
         rotationCarry = 0;
         page = "system";
@@ -141,13 +167,25 @@ Item {
         rotationCarry = 0;
         if (routeFamily) { backRoute(); return; }
         page = page === "range" || page === "brightness" || page === "source" ? "meter"
-            : page === "meter" ? "system" : "home";
+            : page === "meter" || page === "input-mode" ? "system" : "home";
     }
     function select() {
         if (!ready || page === "home") return false;
         rotationCarry = 0;
         if (routeFamily) { selectRoute(); return true; }
-        if (page === "system") { page = "meter"; return true; }
+        if (page === "system") {
+            if (systemIndex === 1) openInputMode();
+            else page = "meter";
+            return true;
+        }
+        if (page === "input-mode") {
+            // Only existing stereo is supported. No fake mode, link, or DSP.
+            if (inputChoiceSupported && !inputMonoRequested) {
+                inputFormatRequested(inputChoice);
+                back();
+            }
+            return true;
+        }
         if (page === "meter") {
             page = ["range", "brightness", "source"][meterIndex];
             if (page === "range") draftIndex = Math.max(0, floors.indexOf(rangeFloor));
@@ -171,6 +209,8 @@ Item {
         function wrap(value, length) { return ((value % length) + length) % length; }
         if (routeEditable) routeValue = Math.max(0, Math.min(100, routeValue + turns * 10));
         else if (routeFamily && routeSelectable > 0) routeIndex = wrap(routeIndex + turns, routeSelectable);
+        if (page === "system") systemIndex = wrap(systemIndex + turns, 2);
+        if (page === "input-mode") inputIndex = wrap(inputIndex + turns, inputModes.length);
         if (page === "meter") meterIndex = wrap(meterIndex + turns, meterRows.length);
         if (page === "range") draftIndex = wrap(draftIndex + turns, floors.length);
         if (page === "brightness") draftIndex = wrap(draftIndex + turns, levels.length);
@@ -183,14 +223,14 @@ Item {
         y: 0
         width: parent.width - 2
         text: menu.routeFamily ? menu.routeTitle : menu.page === "system" ? "SYSTEM" : menu.page === "meter" ? "METER"
-            : menu.page === "range" ? "RANGE" : menu.page === "brightness" ? "BRIGHT" : "SOURCE"
+            : menu.page === "input-mode" ? "IN MODE" : menu.page === "range" ? "RANGE" : menu.page === "brightness" ? "BRIGHT" : "SOURCE"
         color: Colors.cyan
         font.pixelSize: menu.width < 42 ? 7 : 8
         elide: Text.ElideRight
     }
     Repeater {
         model: menu.routeFamily ? menu.visibleRouteRows
-            : menu.page === "system" ? ["METER"]
+            : menu.page === "system" ? ["METER", "INPUT MODE"]
             : menu.page === "meter" ? menu.meterRows
             : menu.page === "range" ? [menu.floors[menu.draftIndex] + " dB", "PUSH SAVE"]
             : menu.page === "brightness" ? [menu.levels[menu.draftIndex] + "%", "PUSH SAVE"]
@@ -202,7 +242,7 @@ Item {
             readonly property bool routeStatusRow: menu.routeRoot && index === 3
             readonly property bool chosen: (menu.routeFamily && !routeStatusRow && menu.routeSelectable > 0
                 && index + menu.routeOffset === menu.routeIndex)
-                || (menu.page === "system" && index === 0)
+                || (menu.page === "system" && index === menu.systemIndex)
                 || (menu.page === "meter" && index === menu.meterIndex)
                 || ((menu.page === "range" || menu.page === "brightness") && index === 0)
             x: 0
@@ -225,6 +265,14 @@ Item {
                 elide: Text.ElideRight
             }
         }
+    }
+    MediaDeckPx6InputReadout {
+        anchors.fill: parent
+        anchors.topMargin: 10
+        visible: menu.page === "input-mode"
+        selection: menu.inputIndex
+        mode: menu.inputModes[menu.inputIndex]
+        status: menu.inputStatus
     }
     MouseArea {
         objectName: "mediaDeckPx6ScreenBack"

@@ -209,3 +209,105 @@ function policyMediaObservation(id, reports) {
         : values.includes("WARNING") ? "OWNER POLICY REPORTS WARNING ALERT" : "UNKNOWN";
     return {instance:"EXISTING OWNER CONNECTED",activity,health};
 }
+
+// Existing widget-owned workflow flags. No controls, records or authority.
+function workflowOwnerObservation(id, reports) {
+    const definitions = {
+        "hospital-doctor-runtime": [["hospitalRuntimeOperating","OPERATING"],["hospitalRuntimeRefreshing","REFRESHING"],["hospitalRuntimeCancelling","CANCELLING"],["hospitalRuntimeQuickRunning","QUICK OPERATION"],["hospitalRuntimeFeedbackRunning","FEEDBACK"]],
+        "hospital-persistent-dispatch": [["hospitalDispatchBusy","DISPATCH"]],
+        "hospital-room-report-reader": [["hospitalReportLoading","REPORT LIST"]],
+        "hospital-report-catalog": [["hospitalReportCatalogLoading","REPORT CATALOG"]],
+        "hospital-assignment-service": [["hospitalAssignmentLoading","LIST"],["hospitalAssignmentWriting","WRITE"],["hospitalAssignmentOrchestrating","ORCHESTRATION"]],
+        "time-machine-save-bridge": [["timeMachineSaveBusy","SAVE BRIDGE"]],
+        "time-machine-capture": [["timeMachineCaptureBusy","CAPTURE"]],
+        "time-machine-store": [["timeMachineStoreBusy","STORE"]],
+        "time-machine-review": [["timeMachineResolverBusy","RESOLVER"],["timeMachineMoveReviewBusy","MOVE REVIEW"],["timeMachineLocalPreviewBusy","LOCAL PREVIEW"],["timeMachineV2ReviewBusy","V2 REVIEW"],["timeMachineConfirmationBusy","CONFIRMATION"]],
+        "time-machine-restore": [["timeMachineApplyBusy","APPLY ONE"],["timeMachineAutoRestoreBusy","AUTO RESTORE"]],
+    };
+    if (!Object.prototype.hasOwnProperty.call(definitions,id)) return null;
+    const rows=definitions[id];
+    if (!rows.every(row=>typeof reports[row[0]] === "boolean")) return null;
+    const activity=rows.map(row=>row[1]+" / "+(reports[row[0]] ? "FLAG SET" : "FLAG CLEAR")).join(" / ");
+    return {instance:"EXISTING WIDGET OWNER CONNECTED",activity,health:"UNKNOWN"};
+}
+
+// Existing connectivity policy and independent media owner states; no authority.
+function connectivityMediaObservation(id, reports) {
+    const definitions = {
+        "network-link-policy": [["networkWifiLink","WI-FI",["unknown","up","down","PAUSED"]],["networkEthernetLink","ETHERNET",["unknown","up","down","PAUSED"]]],
+        "network-internet-policy": [["networkInternetPolicy","LAST POLICY",["unknown","reachable","impaired","NO_VERIFIED_LINK"]]],
+        "audio-output-policy": [["audioOutputPolicy","LAST POLICY",["unknown","up","down"]]],
+        "hardware-nameplate-cache": [["hardwareNameplateBusy","CACHE WORK",["boolean"]]],
+        "apollo-song-layout": [["apolloCordLayoutLoading","LAYOUT WORK",["boolean"]]],
+        "hifi-managed-library": [["hifiLibraryPhase","OWNER PHASE",["NOT_OBSERVING","RESTARTING","STARTING","idle","starting","ready","unavailable","existing-unverified","UNKNOWN"]]],
+        "hifi-managed-radio": [["hifiRadioPhase","OWNER PHASE",["NOT_OBSERVING","RESTARTING","STARTING","idle","starting","ready","unavailable","existing-unverified","UNKNOWN"]]],
+        "hifi-managed-optical": [["hifiOpticalPhase","OWNER PHASE",["NOT_OBSERVING","RESTARTING","STARTING","idle","starting","ready","unavailable","existing-unverified","UNKNOWN"]]],
+        "hifi-headless-media-controllers": [["hifiOwnedMpdBusy","OWNED LIBRARY",["boolean"]],["hifiRadioMpdBusy","SPLIT RADIO",["boolean"]],["hifiOpticalMpdBusy","OPTICAL",["boolean"]],["hifiSharedMpdBusy","SHARED",["boolean"]]],
+    };
+    if (!Object.prototype.hasOwnProperty.call(definitions,id)) return null;
+    const rows=definitions[id];
+    const values=rows.map(row=>reports[row[0]]);
+    if (!rows.every((row,i)=>row[2][0] === "boolean"
+            ? typeof values[i] === "boolean" : row[2].includes(values[i]))) return null;
+    const activity=rows.map((row,i)=>row[1]+" / "+(typeof values[i] === "boolean"
+        ? values[i] ? "BUSY FLAG SET" : "BUSY FLAG CLEAR" : values[i].toUpperCase())).join(" / ");
+    return {instance:"EXISTING OWNER CONNECTED",activity,health:"UNKNOWN"};
+}
+
+// Existing file, workspace and optional companion owner activity only.
+function workspaceOwnerObservation(id, reports) {
+    const definitions = {
+        "appcontrol-file-owner": [["appFileScan","BROWSE",["NOT_MOUNTED","BUSY","CLEAR"]],["appFileSearch","SEARCH",["NOT_MOUNTED","BUSY","CLEAR"]]],
+        "appcontrol-remote-owner": [["appRemoteScan","INVENTORY",["NOT_MOUNTED","BUSY","CLEAR"]]],
+        "shelf-media-browser": [["shelfMediaBrowseBusy","BROWSE",["boolean"]]],
+        "shelf-ordinary-browser": [["shelfFileBrowseBusy","BROWSE",["boolean"]]],
+        "shelf-file-edit": [["shelfFileEditRunning","ATTACHED EDIT WORKER",["boolean"]]],
+        "camera-workflow": [["cameraCommandBusy","CAMERA COMMAND",["boolean"]],["cameraZoomWebBusy","ZOOM WEB HELPER",["boolean"]]],
+        "trash-gio-owner": [["trashGioBusy","GIO REQUEST",["boolean"]]],
+        "trash-archive-workflows": [["trashArchiveBusy","SOURCE INDEX",["boolean"]],["trashArchiveV2Busy","COPY INDEX",["boolean"]],["trashArchiveChainBusy","CHAIN AUDIT",["boolean"]],["trashSnapshotBusy","SNAPSHOT REQUEST",["boolean"]]],
+        "trash-research-owner": [["trashResearchBusy","RESEARCH COPY",["boolean"]]],
+        "company-vector-sidecar": [["companyVectorSidecarStatus","SIDECAR STATUS",["NOT_MOUNTED","RUNTIME NOT CHECKED","LAUNCHING","CLOSING","STARTED / NATIVE WINDOW UNVERIFIED","CLOSED","NOT INSTALLED","LAUNCH FAILED","HOST QT UNVERIFIED","QTLOCATION BUNDLE UNVERIFIED","HOST RUNTIME UNVERIFIED","RUNTIME IDENTITY REFUSED","EXITED / CHECK NATIVE INSTALL"]]],
+        "company-hub-store": [["companyHubStorage","STORE",["NOT_MOUNTED","loading","ready","saving","error"]]],
+        "company-vector-bridge": [["companyVectorBridgeState","BRIDGE",["DISABLED","WIRE_BOUND","NOT_BOUND","OPTIONAL_BRIDGE_UNAVAILABLE"]]],
+        "social-external-header": [["socialExternalHeaderPhase","HEADER PHASE",["IDLE","PROBING","RELEASING","REDOCKING","ADMITTING","ACTIVE","REVOKING","RESTORING","HOLD"]]],
+        "social-browser-inspection": [["socialBrowserInspectionBusy","INSPECTION",["boolean"]]],
+    };
+    if (!Object.prototype.hasOwnProperty.call(definitions,id)) return null;
+    const rows=definitions[id];
+    const values=rows.map(row=>reports[row[0]]);
+    if (!rows.every((row,i)=>row[2][0] === "boolean"
+            ? typeof values[i] === "boolean" : row[2].includes(values[i]))) return null;
+    const activity=rows.map((row,i)=>row[1]+" / "+(typeof values[i] === "boolean"
+        ? values[i] ? "FLAG SET" : "FLAG CLEAR" : values[i].toUpperCase())).join(" / ");
+    const mounted = !values.every(value=>value === "NOT_MOUNTED");
+    return {instance:mounted ? "EXISTING OWNER CONNECTED" : "OWNER NOT MOUNTED",activity,health:"UNKNOWN"};
+}
+
+// Cold GitW owner flags, never a request, repo identity or permission.
+function gitOwnerObservation(id, reports) {
+    const definitions = {
+        "git-control-reader": [["gitDiscovery","DISCOVERY"],["gitRefreshRead","REFRESH"],["gitControlAction","ACTION"]],
+        "git-repository-owner": [["gitRepositoryRefresh","REFRESH"],["gitRepositoryAction","ACTION"]],
+        "git-history-owner": [["gitHistoryRefresh","REFRESH"],["gitHistoryDetail","DETAIL"],["gitHistoryDiff","DIFF"],["gitHistoryQuery","QUERY"],["gitHistoryReflog","REFLOG"],["gitHistoryAction","ACTION"]],
+        "git-blame-owner": [["gitBlameBusy","BLAME"]],
+        "git-changes-owner": [["gitChangesRefresh","REFRESH"],["gitChangesPreview","PREVIEW"],["gitChangesHunk","HUNK"],["gitChangesAction","ACTION"]],
+        "git-branch-workspace": [["gitBranchRefresh","REFRESH"],["gitBranchAction","ACTION"]],
+        "git-repository-snapshot": [["gitSnapshotBusy","SNAPSHOT"]],
+        "git-operation-recovery": [["gitRecoveryBusy","RECOVERY"]],
+        "git-conflict-editor": [["gitConflictLoading","LOAD"],["gitConflictBusy","OPERATION"]],
+        "git-change-transfer": [["gitTransferPreview","PREVIEW"],["gitTransferBusy","TRANSFER"]],
+        "github-workflow-owner": [["githubWorkflowRefresh","REFRESH"],["githubWorkflowEvidence","EVIDENCE"],["githubWorkflowInspector","INSPECTOR"],["githubWorkflowFactory","FACTORY"],["githubWorkflowAction","ACTION"]],
+        "github-projects-owner": [["githubProjectsBusy","PROJECTS"]],
+        "github-work-items-owner": [["githubIssuesBusy","ISSUES"],["githubPullsBusy","PULLS"]],
+        "github-repository-profile": [["githubRepoProfileBusy","PROFILE"],["githubRepoReviewBusy","REVIEW"]],
+    };
+    if (!Object.prototype.hasOwnProperty.call(definitions,id)) return null;
+    const rows=definitions[id];
+    const values=rows.map(row=>reports[row[0]]);
+    if (!values.every(value=>["NOT_MOUNTED","SET","CLEAR"].includes(value))) return null;
+    if (values.every(value=>value === "NOT_MOUNTED"))
+        return {instance:"GIT LAZY HOST",activity:"NOT MOUNTED",health:"UNKNOWN"};
+    if (values.includes("NOT_MOUNTED")) return null;
+    const activity=rows.map((row,i)=>row[1]+" / FLAG "+values[i]).join(" / ");
+    return {instance:"EXISTING GIT OWNER CONNECTED",activity,health:"UNKNOWN"};
+}

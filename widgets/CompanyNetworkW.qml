@@ -145,6 +145,13 @@ PanelWindow {
         return VectorViewportPolicy.within(candidate, root.width, root.height)
             ? candidate : Qt.rect(0, 0, 0, 0);
     }
+    readonly property string tomographVectorSidecarStatus: coverageLoader.item
+        ? coverageLoader.item.tomographVectorSidecarStatus : "NOT_MOUNTED"
+    readonly property string tomographHubStorage: coverageLoader.item
+        ? coverageLoader.item.tomographHubStorage : "NOT_MOUNTED"
+    readonly property string tomographVectorBridgeState: !vectorBridgeOptIn ? "DISABLED"
+        : vectorBridgeLink.wireBound ? "WIRE_BOUND"
+        : vectorBridgeLink.status === "OPTIONAL_BRIDGE_UNAVAILABLE" ? "OPTIONAL_BRIDGE_UNAVAILABLE" : "NOT_BOUND"
     readonly property string vectorBridgeStatus: vectorBridgeLink.status
     readonly property bool vectorBridgeWireBound: vectorBridgeLink.wireBound
 

@@ -2694,6 +2694,93 @@ PanelWindow {
         forestPreferencesStatus: forestWindow.tomographForestPreferencesStatus
         forestInventoryStatus: forestWindow.tomographForestInventoryStatus
         forestResidencyStatus: forestWindow.tomographForestResidencyStatus
+        hospitalRuntimeOperating: hospitalWindow.tomographHospitalRuntimeOperating
+        hospitalRuntimeRefreshing: hospitalWindow.tomographHospitalRuntimeRefreshing
+        hospitalRuntimeCancelling: hospitalWindow.tomographHospitalRuntimeCancelling
+        hospitalRuntimeQuickRunning: hospitalWindow.tomographHospitalRuntimeQuickRunning
+        hospitalRuntimeFeedbackRunning: hospitalWindow.tomographHospitalRuntimeFeedbackRunning
+        hospitalDispatchBusy: hospitalWindow.tomographHospitalDispatchBusy
+        hospitalReportLoading: hospitalWindow.tomographHospitalReportLoading
+        hospitalReportCatalogLoading: hospitalWindow.tomographHospitalReportCatalogLoading
+        hospitalAssignmentLoading: hospitalWindow.tomographHospitalAssignmentLoading
+        hospitalAssignmentWriting: hospitalWindow.tomographHospitalAssignmentWriting
+        hospitalAssignmentOrchestrating: hospitalWindow.tomographHospitalAssignmentOrchestrating
+        timeMachineSaveBusy: timewWindow.machineSaveBridgeBusy
+        timeMachineCaptureBusy: timewWindow.machineCaptureBusy
+        timeMachineStoreBusy: timewWindow.machineStoreBusy
+        timeMachineResolverBusy: timewWindow.machineResolverBusy
+        timeMachineMoveReviewBusy: timewWindow.machineMoveReviewBusy
+        timeMachineLocalPreviewBusy: timewWindow.machineM5PreviewBusy
+        timeMachineV2ReviewBusy: timewWindow.machineV2ReviewBusy
+        timeMachineConfirmationBusy: timewWindow.machineConfirmationBusy
+        timeMachineApplyBusy: timewWindow.machineApplyBusy
+        timeMachineAutoRestoreBusy: timewWindow.machineAutoRestoreBusy
+        networkWifiLink: sharedNetworkDock.tomographWifiLink
+        networkEthernetLink: sharedNetworkDock.tomographEthernetLink
+        networkInternetPolicy: sharedNetworkDock.tomographInternetPolicy
+        audioOutputPolicy: sharedVolumeDock.tomographOutputPolicy
+        hardwareNameplateBusy: sharedHardwareNameplates.busy
+        apolloCordLayoutLoading: apolloSongLayouts.loading
+        hifiLibraryPhase: sharedMediaDock.systemMonitorDeck.tomographLibraryPhase
+        hifiRadioPhase: sharedMediaDock.systemMonitorDeck.tomographRadioPhase
+        hifiOpticalPhase: sharedMediaDock.systemMonitorDeck.tomographOpticalPhase
+        hifiOwnedMpdBusy: sharedMediaDock.systemMonitorDeck.tomographOwnedMpdBusy
+        hifiRadioMpdBusy: sharedMediaDock.systemMonitorDeck.tomographRadioMpdBusy
+        hifiOpticalMpdBusy: sharedMediaDock.systemMonitorDeck.tomographOpticalMpdBusy
+        hifiSharedMpdBusy: sharedMediaDock.systemMonitorDeck.tomographSharedMpdBusy
+        appFileScan: appControlHost.window ? (appControlHost.window.fileScanLoading ? "BUSY" : "CLEAR") : "NOT_MOUNTED"
+        appFileSearch: appControlHost.window ? (appControlHost.window.fileSearchLoading ? "BUSY" : "CLEAR") : "NOT_MOUNTED"
+        appRemoteScan: appControlHost.window ? (appControlHost.window.remoteScanLoading ? "BUSY" : "CLEAR") : "NOT_MOUNTED"
+        shelfMediaBrowseBusy: shelfWindow.tomographMediaBrowseBusy
+        shelfFileBrowseBusy: shelfWindow.tomographFileBrowseBusy
+        shelfFileEditRunning: shelfWindow.tomographFileEditRunning
+        cameraCommandBusy: cameraWindow.busy
+        cameraZoomWebBusy: cameraWindow.zoomWebBusy
+        trashGioBusy: trashWindow.busy
+        trashArchiveBusy: trashWindow.archiveBusy
+        trashArchiveV2Busy: trashWindow.archiveV2Busy
+        trashArchiveChainBusy: trashWindow.archiveChainBusy
+        trashSnapshotBusy: trashWindow.snapshotBusy
+        trashResearchBusy: trashWindow.researchBusy
+        companyVectorSidecarStatus: companyNetworkWindow.tomographVectorSidecarStatus
+        companyHubStorage: companyNetworkWindow.tomographHubStorage
+        companyVectorBridgeState: companyNetworkWindow.tomographVectorBridgeState
+        socialExternalHeaderPhase: messagingWindow.tomographExternalHeaderPhase
+        socialBrowserInspectionBusy: messagingWindow.browserWindowInspectionBusy
+        gitDiscovery: gitHost.window ? (gitHost.window.tomographGitDiscovery ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitRefreshRead: gitHost.window ? (gitHost.window.tomographGitRefreshRead ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitControlAction: gitHost.window ? (gitHost.window.tomographGitControlAction ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitRepositoryRefresh: gitHost.window ? (gitHost.window.tomographGitRepositoryRefresh ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitRepositoryAction: gitHost.window ? (gitHost.window.tomographGitRepositoryAction ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitHistoryRefresh: gitHost.window ? (gitHost.window.tomographGitHistoryRefresh ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitHistoryDetail: gitHost.window ? (gitHost.window.tomographGitHistoryDetail ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitHistoryDiff: gitHost.window ? (gitHost.window.tomographGitHistoryDiff ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitHistoryQuery: gitHost.window ? (gitHost.window.tomographGitHistoryQuery ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitHistoryReflog: gitHost.window ? (gitHost.window.tomographGitHistoryReflog ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitHistoryAction: gitHost.window ? (gitHost.window.tomographGitHistoryAction ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitBlameBusy: gitHost.window ? (gitHost.window.tomographGitBlameBusy ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitChangesRefresh: gitHost.window ? (gitHost.window.tomographGitChangesRefresh ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitChangesPreview: gitHost.window ? (gitHost.window.tomographGitChangesPreview ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitChangesHunk: gitHost.window ? (gitHost.window.tomographGitChangesHunk ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitChangesAction: gitHost.window ? (gitHost.window.tomographGitChangesAction ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitBranchRefresh: gitHost.window ? (gitHost.window.tomographGitBranchRefresh ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitBranchAction: gitHost.window ? (gitHost.window.tomographGitBranchAction ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitSnapshotBusy: gitHost.window ? (gitHost.window.tomographGitSnapshotBusy ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitRecoveryBusy: gitHost.window ? (gitHost.window.tomographGitRecoveryBusy ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitConflictLoading: gitHost.window ? (gitHost.window.tomographGitConflictLoading ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitConflictBusy: gitHost.window ? (gitHost.window.tomographGitConflictBusy ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitTransferPreview: gitHost.window ? (gitHost.window.tomographGitTransferPreview ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        gitTransferBusy: gitHost.window ? (gitHost.window.tomographGitTransferBusy ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        githubWorkflowRefresh: gitHost.window ? (gitHost.window.tomographGithubWorkflowRefresh ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        githubWorkflowEvidence: gitHost.window ? (gitHost.window.tomographGithubWorkflowEvidence ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        githubWorkflowInspector: gitHost.window ? (gitHost.window.tomographGithubWorkflowInspector ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        githubWorkflowFactory: gitHost.window ? (gitHost.window.tomographGithubWorkflowFactory ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        githubWorkflowAction: gitHost.window ? (gitHost.window.tomographGithubWorkflowAction ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        githubProjectsBusy: gitHost.window ? (gitHost.window.tomographGithubProjectsBusy ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        githubIssuesBusy: gitHost.window ? (gitHost.window.tomographGithubIssuesBusy ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        githubPullsBusy: gitHost.window ? (gitHost.window.tomographGithubPullsBusy ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        githubRepoProfileBusy: gitHost.window ? (gitHost.window.tomographGithubRepoProfileBusy ? "SET" : "CLEAR") : "NOT_MOUNTED"
+        githubRepoReviewBusy: gitHost.window ? (gitHost.window.tomographGithubRepoReviewBusy ? "SET" : "CLEAR") : "NOT_MOUNTED"
         killEnabled: KillBackend.KillStore.collectionEnabled
         snapshotLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.snapshotLoading : null
         miniLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.miniProbeLoading : null

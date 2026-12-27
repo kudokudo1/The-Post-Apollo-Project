@@ -67,6 +67,15 @@ DockButton {
             (networkInternetHealthProducer.reachabilityState || {}).lastSampleMs || 0)
     })
 
+    // Last existing notification-policy observations, not new probes.
+    readonly property string tomographWifiLink: networkPollPaused ? "PAUSED"
+        : (networkLinkProducer.linkState.wifi || {}).stable || "unknown"
+    readonly property string tomographEthernetLink: networkPollPaused ? "PAUSED"
+        : (networkLinkProducer.linkState.ethernet || {}).stable || "unknown"
+    readonly property string tomographInternetPolicy: networkInternetHealthProducer.localLinkAvailable
+        ? (networkInternetHealthProducer.reachabilityState || {}).stable || "unknown"
+        : "NO_VERIFIED_LINK"
+
     contentGlowEnabled: false
 
     // Modulate shadow COLOR alpha; the source layer never changes opacity.

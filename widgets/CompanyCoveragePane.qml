@@ -14,6 +14,8 @@ import "CompanyCities50.js" as CityData
 // All company coverage, partner, workforce and client data remains absent.
 Item {
     id: root
+    readonly property string tomographVectorSidecarStatus: vectorController.status
+    readonly property string tomographHubStorage: hubStore.state
 
     property string regionKey: "lower48"
     property string selectedCode: ""

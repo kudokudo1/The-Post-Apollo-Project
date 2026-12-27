@@ -47,6 +47,21 @@ PanelWindow {
     readonly property string tomographCuePhase: cueMonitorRoute.phase
     readonly property string tomographLayoutStorage: dockedLayout.enabled ? dockedLayout.state : "DISABLED"
     readonly property bool tomographDesktopMediaBusy: desktopMediaStore.busy
+    // State of each existing owner, not player identity or a fresh request.
+    function tomographPlayerPhase(player) {
+        if (!player.observing) return "NOT_OBSERVING";
+        if (player.restarting) return "RESTARTING";
+        if (player.starting) return "STARTING";
+        return ["idle","starting","ready","unavailable","existing-unverified"].includes(player.state)
+            ? player.state : "UNKNOWN";
+    }
+    readonly property string tomographLibraryPhase: tomographPlayerPhase(managedLibrary)
+    readonly property string tomographRadioPhase: tomographPlayerPhase(managedRadio)
+    readonly property string tomographOpticalPhase: tomographPlayerPhase(managedOptical)
+    readonly property bool tomographOwnedMpdBusy: ownedMpd.busy
+    readonly property bool tomographRadioMpdBusy: splitRadioMpd.busy
+    readonly property bool tomographOpticalMpdBusy: opticalMpd.busy
+    readonly property bool tomographSharedMpdBusy: sharedMpd.busy
     // Local H6 visual draft: apply the active material to PX-0 and opened PX-3.
     // Explicit 0 restores the original subdued face; nothing is persisted.
     property bool activeScreenGlassPreview: Quickshell.env("POST_APOLLO_HIFI_ACTIVE_GLASS_PREVIEW") !== "0"
@@ -308,8 +323,14 @@ PanelWindow {
     // The accepted cord selects the source; no player, default device, or
     // existing PX-6 strip is changed by discovering or preparing a socket.
     readonly property var px6PatchSource: patchSockets.audioSourceFor("px6:patch-in")
-    readonly property string px6PatchRequest: px6PatchSource
-        ? JSON.stringify([px6PatchSource.wire, px6PatchSource.port, px6PatchSource.epoch]) : ""
+    // Physical PATCH IN remains one collar. Cable mono cannot provide an
+    // independent ring/right signal even when the receiver requests stereo.
+    property string px6PatchInputMode: "stereo"
+    readonly property string px6PatchEffectiveMode: px6PatchSource
+        && ["mono","stereo"].includes(px6PatchInputMode)
+        ? (px6PatchSource.mode === "mono" || px6PatchInputMode === "mono" ? "mono" : "stereo") : ""
+    readonly property string px6PatchRequest: px6PatchEffectiveMode
+        ? JSON.stringify([px6PatchSource.wire, px6PatchSource.port, px6PatchSource.epoch, px6PatchEffectiveMode]) : ""
     readonly property string px6PatchSpeakerReadback: px6ChannelSurface?.patchTicket || ""
     property string px6PatchSpeaker: ""
     onPx6PatchSpeakerReadbackChanged:
@@ -318,17 +339,20 @@ PanelWindow {
     property string px6PatchAttempt: ""
     property string px6PatchInFlight: ""
     property bool px6PatchReady: false
+    property string px6PatchLastStatus: ""
     readonly property bool px6PatchLinked: px6PatchProcess.running
         && PatchIntent.usable(px6PatchIntent,px6PatchInFlight,px6PatchReady)
+    readonly property string px6PatchActiveMode: px6PatchLinked ? px6PatchEffectiveMode : ""
     function refreshPx6Patch() {
         const intent = PatchIntent.next(px6PatchAttempt,px6PatchIntent,px6PatchInFlight);
         if (!intent || px6PatchProcess.running) return;
         px6PatchReady = false;
+        px6PatchLastStatus = "";
         px6PatchAttempt = px6PatchInFlight = intent;
         const [source, speaker] = JSON.parse(intent);
-        const [,port,epoch] = JSON.parse(source);
+        const [,port,epoch,mode] = JSON.parse(source);
         px6PatchProcess.exec(["/usr/bin/python3", "-B",
-            Quickshell.shellPath("scripts/audio/px6_patch_input.py"), port, epoch, speaker]);
+            Quickshell.shellPath("scripts/audio/px6_patch_input.py"), port, epoch, speaker, mode]);
     }
     onPx6PatchIntentChanged: {
         if (!px6PatchRequest) px6PatchAttempt = "";
@@ -344,8 +368,10 @@ PanelWindow {
         id: px6PatchProcess
         stdout: SplitParser {
             onRead: line => {
-                if (deck.px6PatchIntent && deck.px6PatchIntent === deck.px6PatchInFlight)
+                if (deck.px6PatchIntent && deck.px6PatchIntent === deck.px6PatchInFlight) {
+                    deck.px6PatchLastStatus = line;
                     deck.px6PatchReady = line === "PATCH IN READY";
+                }
             }
         }
         onExited: {
@@ -444,8 +470,9 @@ PanelWindow {
     // This is a paint-only host declaration; it creates no closed socket.
     function cordCoverFor(socketId) {
         if (!menuOpen || !screen || externalCordChassis.width <= 0) return null;
-        if (socketId === "tray:hdmi" && !contextTrayMenuOpen && !contextTrayDetached
-                && contextTrayMotion.progress < .995)
+        const trayRca=/^tray:rca:(right|video|left)$/.test(socketId);
+        if ((trayRca && !contextTrayMotion.ready || socketId === "tray:hdmi" && !contextTrayMenuOpen
+                && contextTrayMotion.progress < .995) && !contextTrayDetached)
             return {owner: deck, screen, face: externalCordChassis, edge: "left",
                     corner: externalCordChassisCorner};
         if (socketId.startsWith("receiver:")) {
@@ -5564,7 +5591,7 @@ PanelWindow {
     function wheelSeatedPx7(menu,receipt,event) {
         if (!menu || menu !== px7TopMenu || !receipt || px7TopHover || px7TopLanding
                 || px7TapeRackView || !menu.glassSettled
-                || receipt !== (px7TopSeat ?? (menu.lidRaised ? menu.visibleTopReceipt : null))
+                || receipt !== menu.frontMedia?.receipt || menu.frontMedia.mode === "cartridge-stock"
                 || !turnExposedDisc(receipt,event)) return false;
         if (!menu.lidRaised && receipt === px7TopSeat && receipt.kind === "take")
             menu.takePort?.seekMountedTakeByWheel(receipt,mountedWheelStep(event));
@@ -9805,6 +9832,9 @@ PanelWindow {
                 && point.x < screen.width && point.y < screen.height;
             return {key:"tray:rca:"+channel,kind:"rca:"+channel,role:channel==="video" ? "in" : "",visible:exposed,
                 seat:point ?? Qt.point(-1,-1),angle:mouth?.angle ?? 0,accepting:contextTrayMotion.ready,
+                coverProvider: contextNativeOwner ? null : deck,
+                launcherFace: contextNativeOwner ? null : deck.closedCordLauncherFace,
+                launcherOwner: contextNativeOwner ? null : deck.internalCordLauncherOwner,
                 // A head seated in this docked collar must paint over the
                 // metal in the collar's own scene, not under the deck layer.
                 nativeHeadSeat: !contextNativeOwner && exposed
@@ -9812,7 +9842,11 @@ PanelWindow {
                 paintedJointOwner:deck, paintedJointItem:socket};
         });
     }
+    // The three exact owned instances share the same factory rail. Their
+    // identity remains available even while all three are tucked.
+    readonly property var trayRcaCordOwners: Array.from({length:trayRcaLeads.count},(_,i)=>trayRcaLeads.objectAt(i))
     Instantiator {
+        id: trayRcaLeads
         model: deck.trayRcaChannels
         delegate: MediaDeckRcaLead {
             required property var modelData
@@ -9822,7 +9856,10 @@ PanelWindow {
             sourceScreen: deck.screen
             registry: digitalCordBank
             hardwareScale: deck.sharedJackScale
-            cordsVisible: deck.cordsVisible && contextTrayRcaMount.visible
+            // The stock hanger hides with its actual collar; a manually
+            // placed or fitted remote head remains where its owner put it.
+            tuckUntouchedFactoryTail: true
+            cordsVisible: deck.cordsVisible
         }
     }
     function opticalUsbPort() {
@@ -13393,7 +13430,7 @@ PanelWindow {
                             orientation: takeMenu.orbDisplayedRotation
                             capPressPhase: reelHubFeedback.hubTravelPhase
                             settledFace: takeMenu.orbInMotion ? "" : takeMenu.orbRestFace
-                            discAngle: takeMenu.lensAngle*180/Math.PI
+                            discAngle: (takeMenu.seatedHandAngle + takeMenu.lensAngle)*180/Math.PI
                             cassetteTargetReady: deck.px7TapeRackView && !takeMenu.orbInMotion && !takeMenu.orbSettingsMode
                             cassetteTargetHover: !!deck.px7PlaylistHover
                             outputMenu: outputPickerGeometry
@@ -13803,9 +13840,9 @@ PanelWindow {
                     onCanceled: finishRoll(false)
                     onWheel: wheel => {
                         const delta=wheel.pixelDelta.y!==0 ? wheel.pixelDelta.y*3 : wheel.angleDelta.y;
-                        const receipt=deck.px7TopSeat;
+                        const media=takeMenu.frontMediaHit(Qt.point(wheel.x,wheel.y));
+                        const receipt=media?.mode !== "cartridge-stock" ? media?.receipt : null;
                         if (receipt && !takeMenu.lidRaised && !takeMenu.orbSettingsMode
-                                && Math.hypot(wheel.x-width/2,wheel.y-takeMenu.discCenterY)<=receipt.diameter/2
                                 && deck.wheelSeatedPx7(takeMenu,receipt,wheel)) {
                             wheel.accepted=true;
                             return;
@@ -13819,7 +13856,7 @@ PanelWindow {
                 // accepts a wheel over its real face without grabbing clicks.
                 MouseArea {
                     objectName: "mediaDeckPx7ExposedWheel"
-                    readonly property var receipt: deck.px7TopSeat
+                    readonly property var receipt: takeMenu.frontMedia?.mode !== "cartridge-stock" ? takeMenu.frontMedia?.receipt : null
                     width: receipt?.diameter ?? 0
                     height: width
                     x: takeMenu.width / 2 - width / 2

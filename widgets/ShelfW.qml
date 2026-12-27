@@ -13,6 +13,9 @@ import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 PanelWindow {
     id: root
     objectName: "shelfWindow"
+    readonly property bool tomographMediaBrowseBusy: shelfFiles.scanLoading
+    readonly property bool tomographFileBrowseBusy: ordinaryFiles.scanLoading
+    readonly property bool tomographFileEditRunning: fileEditProcess.running
     property bool menuOpen: false
     property int sizeTick: 0
     // Keep the media cradle and general file browser independent.

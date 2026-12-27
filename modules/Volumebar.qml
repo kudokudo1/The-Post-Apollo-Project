@@ -85,7 +85,9 @@ DockButton {
 
     // Observe the exact default-sink ready flag already used by this dock.
     // This does not query, redirect or control the audio graph.
+    readonly property string tomographOutputPolicy: (outputHealthNotice.state || {}).stable || "unknown"
     AudioOutputHealthNotificationProducer {
+        id: outputHealthNotice
         outputReady: root.ready
     }
 

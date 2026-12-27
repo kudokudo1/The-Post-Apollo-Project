@@ -202,6 +202,93 @@ PanelWindow {
     property var forestPreferencesStatus: null
     property var forestInventoryStatus: null
     property var forestResidencyStatus: null
+    property var hospitalRuntimeOperating: null
+    property var hospitalRuntimeRefreshing: null
+    property var hospitalRuntimeCancelling: null
+    property var hospitalRuntimeQuickRunning: null
+    property var hospitalRuntimeFeedbackRunning: null
+    property var hospitalDispatchBusy: null
+    property var hospitalReportLoading: null
+    property var hospitalReportCatalogLoading: null
+    property var hospitalAssignmentLoading: null
+    property var hospitalAssignmentWriting: null
+    property var hospitalAssignmentOrchestrating: null
+    property var timeMachineSaveBusy: null
+    property var timeMachineCaptureBusy: null
+    property var timeMachineStoreBusy: null
+    property var timeMachineResolverBusy: null
+    property var timeMachineMoveReviewBusy: null
+    property var timeMachineLocalPreviewBusy: null
+    property var timeMachineV2ReviewBusy: null
+    property var timeMachineConfirmationBusy: null
+    property var timeMachineApplyBusy: null
+    property var timeMachineAutoRestoreBusy: null
+    property var networkWifiLink: null
+    property var networkEthernetLink: null
+    property var networkInternetPolicy: null
+    property var audioOutputPolicy: null
+    property var hardwareNameplateBusy: null
+    property var apolloCordLayoutLoading: null
+    property var hifiLibraryPhase: null
+    property var hifiRadioPhase: null
+    property var hifiOpticalPhase: null
+    property var hifiOwnedMpdBusy: null
+    property var hifiRadioMpdBusy: null
+    property var hifiOpticalMpdBusy: null
+    property var hifiSharedMpdBusy: null
+    property var appFileScan: null
+    property var appFileSearch: null
+    property var appRemoteScan: null
+    property var shelfMediaBrowseBusy: null
+    property var shelfFileBrowseBusy: null
+    property var shelfFileEditRunning: null
+    property var cameraCommandBusy: null
+    property var cameraZoomWebBusy: null
+    property var trashGioBusy: null
+    property var trashArchiveBusy: null
+    property var trashArchiveV2Busy: null
+    property var trashArchiveChainBusy: null
+    property var trashSnapshotBusy: null
+    property var trashResearchBusy: null
+    property var companyVectorSidecarStatus: null
+    property var companyHubStorage: null
+    property var companyVectorBridgeState: null
+    property var socialExternalHeaderPhase: null
+    property var socialBrowserInspectionBusy: null
+    property var gitDiscovery: null
+    property var gitRefreshRead: null
+    property var gitControlAction: null
+    property var gitRepositoryRefresh: null
+    property var gitRepositoryAction: null
+    property var gitHistoryRefresh: null
+    property var gitHistoryDetail: null
+    property var gitHistoryDiff: null
+    property var gitHistoryQuery: null
+    property var gitHistoryReflog: null
+    property var gitHistoryAction: null
+    property var gitBlameBusy: null
+    property var gitChangesRefresh: null
+    property var gitChangesPreview: null
+    property var gitChangesHunk: null
+    property var gitChangesAction: null
+    property var gitBranchRefresh: null
+    property var gitBranchAction: null
+    property var gitSnapshotBusy: null
+    property var gitRecoveryBusy: null
+    property var gitConflictLoading: null
+    property var gitConflictBusy: null
+    property var gitTransferPreview: null
+    property var gitTransferBusy: null
+    property var githubWorkflowRefresh: null
+    property var githubWorkflowEvidence: null
+    property var githubWorkflowInspector: null
+    property var githubWorkflowFactory: null
+    property var githubWorkflowAction: null
+    property var githubProjectsBusy: null
+    property var githubIssuesBusy: null
+    property var githubPullsBusy: null
+    property var githubRepoProfileBusy: null
+    property var githubRepoReviewBusy: null
     property var weatherDossierStorage: null
     property var killEnabled: null
     property var snapshotLoading: null
@@ -376,6 +463,93 @@ PanelWindow {
         recordActivity("forestPreferencesStatus", root.forestPreferencesStatus);
         recordActivity("forestInventoryStatus", root.forestInventoryStatus);
         recordActivity("forestResidencyStatus", root.forestResidencyStatus);
+        recordActivity("hospitalRuntimeOperating", root.hospitalRuntimeOperating);
+        recordActivity("hospitalRuntimeRefreshing", root.hospitalRuntimeRefreshing);
+        recordActivity("hospitalRuntimeCancelling", root.hospitalRuntimeCancelling);
+        recordActivity("hospitalRuntimeQuickRunning", root.hospitalRuntimeQuickRunning);
+        recordActivity("hospitalRuntimeFeedbackRunning", root.hospitalRuntimeFeedbackRunning);
+        recordActivity("hospitalDispatchBusy", root.hospitalDispatchBusy);
+        recordActivity("hospitalReportLoading", root.hospitalReportLoading);
+        recordActivity("hospitalReportCatalogLoading", root.hospitalReportCatalogLoading);
+        recordActivity("hospitalAssignmentLoading", root.hospitalAssignmentLoading);
+        recordActivity("hospitalAssignmentWriting", root.hospitalAssignmentWriting);
+        recordActivity("hospitalAssignmentOrchestrating", root.hospitalAssignmentOrchestrating);
+        recordActivity("timeMachineSaveBusy", root.timeMachineSaveBusy);
+        recordActivity("timeMachineCaptureBusy", root.timeMachineCaptureBusy);
+        recordActivity("timeMachineStoreBusy", root.timeMachineStoreBusy);
+        recordActivity("timeMachineResolverBusy", root.timeMachineResolverBusy);
+        recordActivity("timeMachineMoveReviewBusy", root.timeMachineMoveReviewBusy);
+        recordActivity("timeMachineLocalPreviewBusy", root.timeMachineLocalPreviewBusy);
+        recordActivity("timeMachineV2ReviewBusy", root.timeMachineV2ReviewBusy);
+        recordActivity("timeMachineConfirmationBusy", root.timeMachineConfirmationBusy);
+        recordActivity("timeMachineApplyBusy", root.timeMachineApplyBusy);
+        recordActivity("timeMachineAutoRestoreBusy", root.timeMachineAutoRestoreBusy);
+        recordActivity("networkWifiLink", root.networkWifiLink);
+        recordActivity("networkEthernetLink", root.networkEthernetLink);
+        recordActivity("networkInternetPolicy", root.networkInternetPolicy);
+        recordActivity("audioOutputPolicy", root.audioOutputPolicy);
+        recordActivity("hardwareNameplateBusy", root.hardwareNameplateBusy);
+        recordActivity("apolloCordLayoutLoading", root.apolloCordLayoutLoading);
+        recordActivity("hifiLibraryPhase", root.hifiLibraryPhase);
+        recordActivity("hifiRadioPhase", root.hifiRadioPhase);
+        recordActivity("hifiOpticalPhase", root.hifiOpticalPhase);
+        recordActivity("hifiOwnedMpdBusy", root.hifiOwnedMpdBusy);
+        recordActivity("hifiRadioMpdBusy", root.hifiRadioMpdBusy);
+        recordActivity("hifiOpticalMpdBusy", root.hifiOpticalMpdBusy);
+        recordActivity("hifiSharedMpdBusy", root.hifiSharedMpdBusy);
+        recordActivity("appFileScan", root.appFileScan);
+        recordActivity("appFileSearch", root.appFileSearch);
+        recordActivity("appRemoteScan", root.appRemoteScan);
+        recordActivity("shelfMediaBrowseBusy", root.shelfMediaBrowseBusy);
+        recordActivity("shelfFileBrowseBusy", root.shelfFileBrowseBusy);
+        recordActivity("shelfFileEditRunning", root.shelfFileEditRunning);
+        recordActivity("cameraCommandBusy", root.cameraCommandBusy);
+        recordActivity("cameraZoomWebBusy", root.cameraZoomWebBusy);
+        recordActivity("trashGioBusy", root.trashGioBusy);
+        recordActivity("trashArchiveBusy", root.trashArchiveBusy);
+        recordActivity("trashArchiveV2Busy", root.trashArchiveV2Busy);
+        recordActivity("trashArchiveChainBusy", root.trashArchiveChainBusy);
+        recordActivity("trashSnapshotBusy", root.trashSnapshotBusy);
+        recordActivity("trashResearchBusy", root.trashResearchBusy);
+        recordActivity("companyVectorSidecarStatus", root.companyVectorSidecarStatus);
+        recordActivity("companyHubStorage", root.companyHubStorage);
+        recordActivity("companyVectorBridgeState", root.companyVectorBridgeState);
+        recordActivity("socialExternalHeaderPhase", root.socialExternalHeaderPhase);
+        recordActivity("socialBrowserInspectionBusy", root.socialBrowserInspectionBusy);
+        recordActivity("gitDiscovery", root.gitDiscovery);
+        recordActivity("gitRefreshRead", root.gitRefreshRead);
+        recordActivity("gitControlAction", root.gitControlAction);
+        recordActivity("gitRepositoryRefresh", root.gitRepositoryRefresh);
+        recordActivity("gitRepositoryAction", root.gitRepositoryAction);
+        recordActivity("gitHistoryRefresh", root.gitHistoryRefresh);
+        recordActivity("gitHistoryDetail", root.gitHistoryDetail);
+        recordActivity("gitHistoryDiff", root.gitHistoryDiff);
+        recordActivity("gitHistoryQuery", root.gitHistoryQuery);
+        recordActivity("gitHistoryReflog", root.gitHistoryReflog);
+        recordActivity("gitHistoryAction", root.gitHistoryAction);
+        recordActivity("gitBlameBusy", root.gitBlameBusy);
+        recordActivity("gitChangesRefresh", root.gitChangesRefresh);
+        recordActivity("gitChangesPreview", root.gitChangesPreview);
+        recordActivity("gitChangesHunk", root.gitChangesHunk);
+        recordActivity("gitChangesAction", root.gitChangesAction);
+        recordActivity("gitBranchRefresh", root.gitBranchRefresh);
+        recordActivity("gitBranchAction", root.gitBranchAction);
+        recordActivity("gitSnapshotBusy", root.gitSnapshotBusy);
+        recordActivity("gitRecoveryBusy", root.gitRecoveryBusy);
+        recordActivity("gitConflictLoading", root.gitConflictLoading);
+        recordActivity("gitConflictBusy", root.gitConflictBusy);
+        recordActivity("gitTransferPreview", root.gitTransferPreview);
+        recordActivity("gitTransferBusy", root.gitTransferBusy);
+        recordActivity("githubWorkflowRefresh", root.githubWorkflowRefresh);
+        recordActivity("githubWorkflowEvidence", root.githubWorkflowEvidence);
+        recordActivity("githubWorkflowInspector", root.githubWorkflowInspector);
+        recordActivity("githubWorkflowFactory", root.githubWorkflowFactory);
+        recordActivity("githubWorkflowAction", root.githubWorkflowAction);
+        recordActivity("githubProjectsBusy", root.githubProjectsBusy);
+        recordActivity("githubIssuesBusy", root.githubIssuesBusy);
+        recordActivity("githubPullsBusy", root.githubPullsBusy);
+        recordActivity("githubRepoProfileBusy", root.githubRepoProfileBusy);
+        recordActivity("githubRepoReviewBusy", root.githubRepoReviewBusy);
         recordActivity("weatherDossierStorage", root.weatherDossierStorage);
         recordActivity("killEnabled", root.killEnabled);
         recordActivity("snapshotLoading", root.snapshotLoading);
@@ -453,6 +627,93 @@ PanelWindow {
     onForestPreferencesStatusChanged: recordActivity("forestPreferencesStatus", root.forestPreferencesStatus)
     onForestInventoryStatusChanged: recordActivity("forestInventoryStatus", root.forestInventoryStatus)
     onForestResidencyStatusChanged: recordActivity("forestResidencyStatus", root.forestResidencyStatus)
+    onHospitalRuntimeOperatingChanged: recordActivity("hospitalRuntimeOperating", root.hospitalRuntimeOperating)
+    onHospitalRuntimeRefreshingChanged: recordActivity("hospitalRuntimeRefreshing", root.hospitalRuntimeRefreshing)
+    onHospitalRuntimeCancellingChanged: recordActivity("hospitalRuntimeCancelling", root.hospitalRuntimeCancelling)
+    onHospitalRuntimeQuickRunningChanged: recordActivity("hospitalRuntimeQuickRunning", root.hospitalRuntimeQuickRunning)
+    onHospitalRuntimeFeedbackRunningChanged: recordActivity("hospitalRuntimeFeedbackRunning", root.hospitalRuntimeFeedbackRunning)
+    onHospitalDispatchBusyChanged: recordActivity("hospitalDispatchBusy", root.hospitalDispatchBusy)
+    onHospitalReportLoadingChanged: recordActivity("hospitalReportLoading", root.hospitalReportLoading)
+    onHospitalReportCatalogLoadingChanged: recordActivity("hospitalReportCatalogLoading", root.hospitalReportCatalogLoading)
+    onHospitalAssignmentLoadingChanged: recordActivity("hospitalAssignmentLoading", root.hospitalAssignmentLoading)
+    onHospitalAssignmentWritingChanged: recordActivity("hospitalAssignmentWriting", root.hospitalAssignmentWriting)
+    onHospitalAssignmentOrchestratingChanged: recordActivity("hospitalAssignmentOrchestrating", root.hospitalAssignmentOrchestrating)
+    onTimeMachineSaveBusyChanged: recordActivity("timeMachineSaveBusy", root.timeMachineSaveBusy)
+    onTimeMachineCaptureBusyChanged: recordActivity("timeMachineCaptureBusy", root.timeMachineCaptureBusy)
+    onTimeMachineStoreBusyChanged: recordActivity("timeMachineStoreBusy", root.timeMachineStoreBusy)
+    onTimeMachineResolverBusyChanged: recordActivity("timeMachineResolverBusy", root.timeMachineResolverBusy)
+    onTimeMachineMoveReviewBusyChanged: recordActivity("timeMachineMoveReviewBusy", root.timeMachineMoveReviewBusy)
+    onTimeMachineLocalPreviewBusyChanged: recordActivity("timeMachineLocalPreviewBusy", root.timeMachineLocalPreviewBusy)
+    onTimeMachineV2ReviewBusyChanged: recordActivity("timeMachineV2ReviewBusy", root.timeMachineV2ReviewBusy)
+    onTimeMachineConfirmationBusyChanged: recordActivity("timeMachineConfirmationBusy", root.timeMachineConfirmationBusy)
+    onTimeMachineApplyBusyChanged: recordActivity("timeMachineApplyBusy", root.timeMachineApplyBusy)
+    onTimeMachineAutoRestoreBusyChanged: recordActivity("timeMachineAutoRestoreBusy", root.timeMachineAutoRestoreBusy)
+    onNetworkWifiLinkChanged: recordActivity("networkWifiLink", root.networkWifiLink)
+    onNetworkEthernetLinkChanged: recordActivity("networkEthernetLink", root.networkEthernetLink)
+    onNetworkInternetPolicyChanged: recordActivity("networkInternetPolicy", root.networkInternetPolicy)
+    onAudioOutputPolicyChanged: recordActivity("audioOutputPolicy", root.audioOutputPolicy)
+    onHardwareNameplateBusyChanged: recordActivity("hardwareNameplateBusy", root.hardwareNameplateBusy)
+    onApolloCordLayoutLoadingChanged: recordActivity("apolloCordLayoutLoading", root.apolloCordLayoutLoading)
+    onHifiLibraryPhaseChanged: recordActivity("hifiLibraryPhase", root.hifiLibraryPhase)
+    onHifiRadioPhaseChanged: recordActivity("hifiRadioPhase", root.hifiRadioPhase)
+    onHifiOpticalPhaseChanged: recordActivity("hifiOpticalPhase", root.hifiOpticalPhase)
+    onHifiOwnedMpdBusyChanged: recordActivity("hifiOwnedMpdBusy", root.hifiOwnedMpdBusy)
+    onHifiRadioMpdBusyChanged: recordActivity("hifiRadioMpdBusy", root.hifiRadioMpdBusy)
+    onHifiOpticalMpdBusyChanged: recordActivity("hifiOpticalMpdBusy", root.hifiOpticalMpdBusy)
+    onHifiSharedMpdBusyChanged: recordActivity("hifiSharedMpdBusy", root.hifiSharedMpdBusy)
+    onAppFileScanChanged: recordActivity("appFileScan", root.appFileScan)
+    onAppFileSearchChanged: recordActivity("appFileSearch", root.appFileSearch)
+    onAppRemoteScanChanged: recordActivity("appRemoteScan", root.appRemoteScan)
+    onShelfMediaBrowseBusyChanged: recordActivity("shelfMediaBrowseBusy", root.shelfMediaBrowseBusy)
+    onShelfFileBrowseBusyChanged: recordActivity("shelfFileBrowseBusy", root.shelfFileBrowseBusy)
+    onShelfFileEditRunningChanged: recordActivity("shelfFileEditRunning", root.shelfFileEditRunning)
+    onCameraCommandBusyChanged: recordActivity("cameraCommandBusy", root.cameraCommandBusy)
+    onCameraZoomWebBusyChanged: recordActivity("cameraZoomWebBusy", root.cameraZoomWebBusy)
+    onTrashGioBusyChanged: recordActivity("trashGioBusy", root.trashGioBusy)
+    onTrashArchiveBusyChanged: recordActivity("trashArchiveBusy", root.trashArchiveBusy)
+    onTrashArchiveV2BusyChanged: recordActivity("trashArchiveV2Busy", root.trashArchiveV2Busy)
+    onTrashArchiveChainBusyChanged: recordActivity("trashArchiveChainBusy", root.trashArchiveChainBusy)
+    onTrashSnapshotBusyChanged: recordActivity("trashSnapshotBusy", root.trashSnapshotBusy)
+    onTrashResearchBusyChanged: recordActivity("trashResearchBusy", root.trashResearchBusy)
+    onCompanyVectorSidecarStatusChanged: recordActivity("companyVectorSidecarStatus", root.companyVectorSidecarStatus)
+    onCompanyHubStorageChanged: recordActivity("companyHubStorage", root.companyHubStorage)
+    onCompanyVectorBridgeStateChanged: recordActivity("companyVectorBridgeState", root.companyVectorBridgeState)
+    onSocialExternalHeaderPhaseChanged: recordActivity("socialExternalHeaderPhase", root.socialExternalHeaderPhase)
+    onSocialBrowserInspectionBusyChanged: recordActivity("socialBrowserInspectionBusy", root.socialBrowserInspectionBusy)
+    onGitDiscoveryChanged: recordActivity("gitDiscovery", root.gitDiscovery)
+    onGitRefreshReadChanged: recordActivity("gitRefreshRead", root.gitRefreshRead)
+    onGitControlActionChanged: recordActivity("gitControlAction", root.gitControlAction)
+    onGitRepositoryRefreshChanged: recordActivity("gitRepositoryRefresh", root.gitRepositoryRefresh)
+    onGitRepositoryActionChanged: recordActivity("gitRepositoryAction", root.gitRepositoryAction)
+    onGitHistoryRefreshChanged: recordActivity("gitHistoryRefresh", root.gitHistoryRefresh)
+    onGitHistoryDetailChanged: recordActivity("gitHistoryDetail", root.gitHistoryDetail)
+    onGitHistoryDiffChanged: recordActivity("gitHistoryDiff", root.gitHistoryDiff)
+    onGitHistoryQueryChanged: recordActivity("gitHistoryQuery", root.gitHistoryQuery)
+    onGitHistoryReflogChanged: recordActivity("gitHistoryReflog", root.gitHistoryReflog)
+    onGitHistoryActionChanged: recordActivity("gitHistoryAction", root.gitHistoryAction)
+    onGitBlameBusyChanged: recordActivity("gitBlameBusy", root.gitBlameBusy)
+    onGitChangesRefreshChanged: recordActivity("gitChangesRefresh", root.gitChangesRefresh)
+    onGitChangesPreviewChanged: recordActivity("gitChangesPreview", root.gitChangesPreview)
+    onGitChangesHunkChanged: recordActivity("gitChangesHunk", root.gitChangesHunk)
+    onGitChangesActionChanged: recordActivity("gitChangesAction", root.gitChangesAction)
+    onGitBranchRefreshChanged: recordActivity("gitBranchRefresh", root.gitBranchRefresh)
+    onGitBranchActionChanged: recordActivity("gitBranchAction", root.gitBranchAction)
+    onGitSnapshotBusyChanged: recordActivity("gitSnapshotBusy", root.gitSnapshotBusy)
+    onGitRecoveryBusyChanged: recordActivity("gitRecoveryBusy", root.gitRecoveryBusy)
+    onGitConflictLoadingChanged: recordActivity("gitConflictLoading", root.gitConflictLoading)
+    onGitConflictBusyChanged: recordActivity("gitConflictBusy", root.gitConflictBusy)
+    onGitTransferPreviewChanged: recordActivity("gitTransferPreview", root.gitTransferPreview)
+    onGitTransferBusyChanged: recordActivity("gitTransferBusy", root.gitTransferBusy)
+    onGithubWorkflowRefreshChanged: recordActivity("githubWorkflowRefresh", root.githubWorkflowRefresh)
+    onGithubWorkflowEvidenceChanged: recordActivity("githubWorkflowEvidence", root.githubWorkflowEvidence)
+    onGithubWorkflowInspectorChanged: recordActivity("githubWorkflowInspector", root.githubWorkflowInspector)
+    onGithubWorkflowFactoryChanged: recordActivity("githubWorkflowFactory", root.githubWorkflowFactory)
+    onGithubWorkflowActionChanged: recordActivity("githubWorkflowAction", root.githubWorkflowAction)
+    onGithubProjectsBusyChanged: recordActivity("githubProjectsBusy", root.githubProjectsBusy)
+    onGithubIssuesBusyChanged: recordActivity("githubIssuesBusy", root.githubIssuesBusy)
+    onGithubPullsBusyChanged: recordActivity("githubPullsBusy", root.githubPullsBusy)
+    onGithubRepoProfileBusyChanged: recordActivity("githubRepoProfileBusy", root.githubRepoProfileBusy)
+    onGithubRepoReviewBusyChanged: recordActivity("githubRepoReviewBusy", root.githubRepoReviewBusy)
     onWeatherDossierStorageChanged: recordActivity("weatherDossierStorage", root.weatherDossierStorage)
     onKillEnabledChanged: recordActivity("killEnabled", root.killEnabled)
     onSnapshotLoadingChanged: recordActivity("snapshotLoading", root.snapshotLoading)
@@ -527,6 +788,101 @@ PanelWindow {
                 hifiCuePhase: root.hifiCuePhase,
                 hifiLayoutStorage: root.hifiLayoutStorage,
                 hifiDesktopMediaBusy: root.hifiDesktopMediaBusy,
+            })
+            || Observation.workflowOwnerObservation(modelData.id, {
+                hospitalRuntimeOperating: root.hospitalRuntimeOperating,
+                hospitalRuntimeRefreshing: root.hospitalRuntimeRefreshing,
+                hospitalRuntimeCancelling: root.hospitalRuntimeCancelling,
+                hospitalRuntimeQuickRunning: root.hospitalRuntimeQuickRunning,
+                hospitalRuntimeFeedbackRunning: root.hospitalRuntimeFeedbackRunning,
+                hospitalDispatchBusy: root.hospitalDispatchBusy,
+                hospitalReportLoading: root.hospitalReportLoading,
+                hospitalReportCatalogLoading: root.hospitalReportCatalogLoading,
+                hospitalAssignmentLoading: root.hospitalAssignmentLoading,
+                hospitalAssignmentWriting: root.hospitalAssignmentWriting,
+                hospitalAssignmentOrchestrating: root.hospitalAssignmentOrchestrating,
+                timeMachineSaveBusy: root.timeMachineSaveBusy,
+                timeMachineCaptureBusy: root.timeMachineCaptureBusy,
+                timeMachineStoreBusy: root.timeMachineStoreBusy,
+                timeMachineResolverBusy: root.timeMachineResolverBusy,
+                timeMachineMoveReviewBusy: root.timeMachineMoveReviewBusy,
+                timeMachineLocalPreviewBusy: root.timeMachineLocalPreviewBusy,
+                timeMachineV2ReviewBusy: root.timeMachineV2ReviewBusy,
+                timeMachineConfirmationBusy: root.timeMachineConfirmationBusy,
+                timeMachineApplyBusy: root.timeMachineApplyBusy,
+                timeMachineAutoRestoreBusy: root.timeMachineAutoRestoreBusy,
+            })
+            || Observation.connectivityMediaObservation(modelData.id, {
+                networkWifiLink: root.networkWifiLink,
+                networkEthernetLink: root.networkEthernetLink,
+                networkInternetPolicy: root.networkInternetPolicy,
+                audioOutputPolicy: root.audioOutputPolicy,
+                hardwareNameplateBusy: root.hardwareNameplateBusy,
+                apolloCordLayoutLoading: root.apolloCordLayoutLoading,
+                hifiLibraryPhase: root.hifiLibraryPhase,
+                hifiRadioPhase: root.hifiRadioPhase,
+                hifiOpticalPhase: root.hifiOpticalPhase,
+                hifiOwnedMpdBusy: root.hifiOwnedMpdBusy,
+                hifiRadioMpdBusy: root.hifiRadioMpdBusy,
+                hifiOpticalMpdBusy: root.hifiOpticalMpdBusy,
+                hifiSharedMpdBusy: root.hifiSharedMpdBusy,
+            })
+            || Observation.workspaceOwnerObservation(modelData.id, {
+                appFileScan: root.appFileScan,
+                appFileSearch: root.appFileSearch,
+                appRemoteScan: root.appRemoteScan,
+                shelfMediaBrowseBusy: root.shelfMediaBrowseBusy,
+                shelfFileBrowseBusy: root.shelfFileBrowseBusy,
+                shelfFileEditRunning: root.shelfFileEditRunning,
+                cameraCommandBusy: root.cameraCommandBusy,
+                cameraZoomWebBusy: root.cameraZoomWebBusy,
+                trashGioBusy: root.trashGioBusy,
+                trashArchiveBusy: root.trashArchiveBusy,
+                trashArchiveV2Busy: root.trashArchiveV2Busy,
+                trashArchiveChainBusy: root.trashArchiveChainBusy,
+                trashSnapshotBusy: root.trashSnapshotBusy,
+                trashResearchBusy: root.trashResearchBusy,
+                companyVectorSidecarStatus: root.companyVectorSidecarStatus,
+                companyHubStorage: root.companyHubStorage,
+                companyVectorBridgeState: root.companyVectorBridgeState,
+                socialExternalHeaderPhase: root.socialExternalHeaderPhase,
+                socialBrowserInspectionBusy: root.socialBrowserInspectionBusy,
+            })
+            || Observation.gitOwnerObservation(modelData.id, {
+                gitDiscovery: root.gitDiscovery,
+                gitRefreshRead: root.gitRefreshRead,
+                gitControlAction: root.gitControlAction,
+                gitRepositoryRefresh: root.gitRepositoryRefresh,
+                gitRepositoryAction: root.gitRepositoryAction,
+                gitHistoryRefresh: root.gitHistoryRefresh,
+                gitHistoryDetail: root.gitHistoryDetail,
+                gitHistoryDiff: root.gitHistoryDiff,
+                gitHistoryQuery: root.gitHistoryQuery,
+                gitHistoryReflog: root.gitHistoryReflog,
+                gitHistoryAction: root.gitHistoryAction,
+                gitBlameBusy: root.gitBlameBusy,
+                gitChangesRefresh: root.gitChangesRefresh,
+                gitChangesPreview: root.gitChangesPreview,
+                gitChangesHunk: root.gitChangesHunk,
+                gitChangesAction: root.gitChangesAction,
+                gitBranchRefresh: root.gitBranchRefresh,
+                gitBranchAction: root.gitBranchAction,
+                gitSnapshotBusy: root.gitSnapshotBusy,
+                gitRecoveryBusy: root.gitRecoveryBusy,
+                gitConflictLoading: root.gitConflictLoading,
+                gitConflictBusy: root.gitConflictBusy,
+                gitTransferPreview: root.gitTransferPreview,
+                gitTransferBusy: root.gitTransferBusy,
+                githubWorkflowRefresh: root.githubWorkflowRefresh,
+                githubWorkflowEvidence: root.githubWorkflowEvidence,
+                githubWorkflowInspector: root.githubWorkflowInspector,
+                githubWorkflowFactory: root.githubWorkflowFactory,
+                githubWorkflowAction: root.githubWorkflowAction,
+                githubProjectsBusy: root.githubProjectsBusy,
+                githubIssuesBusy: root.githubIssuesBusy,
+                githubPullsBusy: root.githubPullsBusy,
+                githubRepoProfileBusy: root.githubRepoProfileBusy,
+                githubRepoReviewBusy: root.githubRepoReviewBusy,
             });
         if (added) return "INSTANCE // " + added.instance + "\nACTIVITY // " + added.activity + "\nHEALTH // " + added.health;
         if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";

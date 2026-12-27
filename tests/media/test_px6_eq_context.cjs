@@ -25,7 +25,7 @@ assert.equal(JSON.stringify(data),before);
 const bank=fs.readFileSync(path.join(root,"MediaDeckPx6Channels.qml"),"utf8");
 const dial=fs.readFileSync(path.join(root,"MediaDeckPx6BandDial.qml"),"utf8");
 const readout=fs.readFileSync(path.join(root,"MediaDeckPx6EqReadout.qml"),"utf8");
-assert.match(bank,/onInspected: held => bank.inspectEq\(key, held\)/);
+assert.match(bank,/onInspected: held => \{\s*bank.inspectEq\(key, held\);\s*if \(held\) bank.trackBandInspected\(parent.channel, modelData.id\);\s*\}/);
 assert.match(bank,/onEdited: value => bank.eqEdited\(key, value\)/);
 assert.match(bank,/gain: EqPreview.setting\(bank.eqPresets,parent.channel,modelData.id\)/);
 assert.match(dial,/rotation: EqPreview.dialAngle\(dial.gain,dial.maxGain\)/);

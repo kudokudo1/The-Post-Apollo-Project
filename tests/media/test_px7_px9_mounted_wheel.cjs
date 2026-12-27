@@ -17,7 +17,7 @@ const dvd=Object.freeze({identity:"dvd1"}), source={}, screen={};
 const player={position:2400,duration:12000};
 const tinyVideo={media:dvd,scrubTicket:"dvd-ticket"};
 const exact={receipt:dvd,output:screen};
-const DiscWheel=vm.runInNewContext(read("widgets/MediaDeckLooseDiscWheel.js").replace(".pragma library","")
+const DiscWheel=vm.runInNewContext(read("widgets/MediaDeckLooseDiscWheel.js").replace(".pragma library","").replace(/^\.import.*$/m,"")
     +"\n({delta,mountedAngle,turnMounted})");
 const c={physicalTop:wav,faceOpen:true,replayPaused:true,playing:false,openedWaveIdentity:wav.identity,
     playbackTake:wav.ref,physicalWav:wav.ref,canSeekKey:true,take:wav.ref,player,scrubTicket:"dvd-ticket",
@@ -58,7 +58,7 @@ assert.equal(c.wheelMountedDvd(source,exact,{...wheel,buttons:1}),false);
 assert.equal(DiscWheel.mountedAngle(dvd),40);
 const blank=Object.freeze({kind:"mini-cdr",diameter:100});
 let seeks=0;
-const menu={glassSettled:true,lidRaised:false,takePort:{seekMountedTakeByWheel:()=>{seeks++;return true;}}};
+const menu={get frontMedia(){return {mode:c.px7TopSeat?"seated":"front",receipt:c.px7TopSeat??this.visibleTopReceipt}},glassSettled:true,lidRaised:false,takePort:{seekMountedTakeByWheel:()=>{seeks++;return true;}}};
 c.px7TopMenu=menu;c.px7TopSeat=wav;
 assert.equal(c.wheelSeatedPx7(menu,wav,wheel),true);
 assert.equal(DiscWheel.mountedAngle(wav),20);assert.equal(seeks,1);
@@ -76,8 +76,8 @@ const dome=fn(deck,"                    id: domeTrackball","                // K
 const handler=fn(dome,"                    onWheel: wheel => {","\n                }")
     .replace(/^\s*onWheel:/,"");
 let rolls=0, turns=0;
-const scope={width:120,deck:{px7TopSeat:wav,wheelSeatedPx7:()=>{turns++;return true;}},
-    takeMenu:{discCenterY:60,lidRaised:false,glassSettled:true,wheelSurface:()=>rolls++,
+const scope={width:120,Qt:{point:(x,y)=>({x,y})},deck:{px7TopSeat:wav,wheelSeatedPx7:()=>{turns++;return true;}},
+    takeMenu:{frontMediaHit:point=>point.x<110 && scope.deck.px7TopSeat ? {mode:"seated",receipt:scope.deck.px7TopSeat} : null,discCenterY:60,lidRaised:false,glassSettled:true,wheelSurface:()=>rolls++,
         takePort:{}}};
 const gesture=vm.runInNewContext(handler,scope);
 gesture(wheel);assert.deepEqual([turns,rolls,wheel.accepted],[1,0,true]);

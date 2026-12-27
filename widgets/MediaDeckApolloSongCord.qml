@@ -109,6 +109,13 @@ PanelWindow {
     property bool firstOutputPicker: false
     property bool traceRequested: false
     property bool factoryHangsStraight: false
+    // A stock hanger is still part of its factory instrument until a hand
+    // actually parks or connects its loose mate. Only that untouched tail
+    // may retract under an explicitly covered factory socket.
+    property bool tuckUntouchedFactoryTail: false
+    readonly property bool factoryTailTucked: tuckUntouchedFactoryTail && !captured
+        && !!initialSocket && a.socketKey===initialSocket && a.hasClaim && !a.fitted
+        && !b.socketKey && !b.parked && !b.looseHome && !b.pulled
     // Legacy connector bindings are accepted but do not expose a closed seat.
     property bool allowCoveredPickup: false
     property var coveredLauncherFor: null
@@ -488,7 +495,7 @@ PanelWindow {
             ? Math.max(Cord.inlineBerthLength,lay) : lay;
     }
     function routeKey(first, second, tension) {
-        return !insideOneLauncher && first && second && paintHeads
+        return !insideOneLauncher && !factoryTailTucked && first && second && paintHeads
             && (a.paintHead || b.paintHead || (known(first) && known(second)))
             ? [first.point.x,first.point.y,first.axis.x,first.axis.y,
                second.point.x,second.point.y,second.axis.x,second.axis.y,tension,paintLayLength(first,second)].join("|")
@@ -990,7 +997,8 @@ PanelWindow {
         height: hitBox.height
         // Remap based on paint intent, not inherited Qt window visibility.
         readonly property bool paintHead: lead.paintHeads
-            && (grip.active || (pickedOrPaintable && (!socketKey || !!fitted)))
+            && (grip.active || (pickedOrPaintable && (!socketKey || !!fitted)
+                && (isFirst || !lead.factoryTailTucked)))
         visible: paintHead
         readonly property bool pickedOrPaintable: pulled || (parked || !!looseHome || !!savedLoosePose || !!fitted)
             && x+width>0 && x<lead.outputWidth && y+height>0 && y<lead.outputHeight

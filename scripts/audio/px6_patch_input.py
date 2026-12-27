@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Feed the extra PX-6 strip from an exact owned stereo socket claim."""
+"""Feed the extra PX-6 strip from an exact owned stereo or tip-mono socket claim."""
 from contextlib import contextmanager
 from dataclasses import dataclass
 import json
@@ -27,7 +27,9 @@ class Route:
     output: str
 
 
-def plan(entries, port, epoch, expected_speaker=None):
+def plan(entries, port, epoch, expected_speaker=None, mode="stereo"):
+    if mode not in ("stereo", "mono"):
+        raise ValueError("PATCH IN MODE UNAVAILABLE")
     if port == DESTINATION:
         raise ValueError("PATCH IN CANNOT FEED ITS OWN MIX")
     producer = resolve_output(entries, port, epoch, for_px6_patch=True)
@@ -67,7 +69,10 @@ def plan(entries, port, epoch, expected_speaker=None):
         if current not in seen:
             seen.add(current)
             pending.extend(downstream.get(current, ()))
-    return Route(producer.node_id, target["id"], tuple((outgoing[ch], incoming[ch]) for ch in CHANNELS), output)
+    # TRS mono uses the single physical tip/left signal on both mixer
+    # channels. This is not an automatic sum of a stereo source's two pins.
+    pairs = tuple((outgoing[ch if mode == "stereo" else "FL"], incoming[ch]) for ch in CHANNELS)
+    return Route(producer.node_id, target["id"], pairs, output)
 
 
 def exact_links(entries, route, token):
@@ -79,9 +84,9 @@ def exact_links(entries, route, token):
 
 
 @contextmanager
-def connect(read_graph, port, epoch, expected_speaker=None):
+def connect(read_graph, port, epoch, expected_speaker=None, mode="stereo"):
     snapshot = read_graph()
-    route = plan(snapshot, port, epoch, expected_speaker)
+    route = plan(snapshot, port, epoch, expected_speaker, mode)
     if any(b in {y for _, y in route.pairs} for _, b in links(snapshot).values()):
         raise ValueError("PATCH IN ALREADY HAS A SOURCE")
     token = uuid4().hex
@@ -89,7 +94,7 @@ def connect(read_graph, port, epoch, expected_speaker=None):
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
     def valid():
         snapshot = read_graph()
-        return child.poll() is None and plan(snapshot, port, epoch, expected_speaker) == route and exact_links(snapshot, route, token)
+        return child.poll() is None and plan(snapshot, port, epoch, expected_speaker, mode) == route and exact_links(snapshot, route, token)
     try:
         child.stdin.write("".join(f"create-link {route.source} {a} {route.target} {b} "
                                   f"{{ object.linger=false {TAG}={token} }}\n" for a,b in route.pairs))
@@ -97,7 +102,7 @@ def connect(read_graph, port, epoch, expected_speaker=None):
         deadline = time.monotonic() + 1.5
         while not valid():
             if time.monotonic() >= deadline or child.poll() is not None:
-                raise ValueError("EXACT PATCH IN STEREO LINK DID NOT VERIFY")
+                raise ValueError("EXACT PATCH IN LINK DID NOT VERIFY")
             time.sleep(.05)
         yield valid
     finally:
@@ -112,9 +117,10 @@ def connect(read_graph, port, epoch, expected_speaker=None):
 
 
 def main():
-    if len(sys.argv) not in (3,4):
+    if len(sys.argv) not in (3,4,5):
         raise ValueError("PATCH IN REQUIRES ONE OWNED SOURCE")
-    expected = json.loads(sys.argv[3]) if len(sys.argv) == 4 else None
+    expected = json.loads(sys.argv[3]) if len(sys.argv) >= 4 else None
+    mode = sys.argv[4] if len(sys.argv) == 5 else "stereo"
     if expected is not None and (not isinstance(expected, list) or len(expected) != 3
             or type(expected[0]) is not int or expected[0] <= 0
             or any(not isinstance(s, str) or not re.fullmatch(r"[1-9][0-9]{0,19}",s)
@@ -129,7 +135,7 @@ def main():
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, stop)
     try:
-        with connect(read, *sys.argv[1:3], expected) as valid:
+        with connect(read, *sys.argv[1:3], expected, mode) as valid:
             print("PATCH IN READY", flush=True)
             while valid():
                 time.sleep(.4)

@@ -1807,6 +1807,7 @@ PanelWindow {
                 // The pending mount publishes them here when ready.
                 appControlWindow: appControlHost.window
                 systemTelemetry: sharedSystemTelemetry
+                forestCapacityReport: forestWindow.passiveCapacityReport
                 hardwareNameplates: sharedHardwareNameplates
                 fanControl: sharedFanControl
                 // The existing Network dock does the probing. CPU++ only
@@ -2694,6 +2695,7 @@ PanelWindow {
         forestPreferencesStatus: forestWindow.tomographForestPreferencesStatus
         forestInventoryStatus: forestWindow.tomographForestInventoryStatus
         forestResidencyStatus: forestWindow.tomographForestResidencyStatus
+        forestCapacityReport: forestWindow.passiveCapacityReport
         hospitalRuntimeOperating: hospitalWindow.tomographHospitalRuntimeOperating
         hospitalRuntimeRefreshing: hospitalWindow.tomographHospitalRuntimeRefreshing
         hospitalRuntimeCancelling: hospitalWindow.tomographHospitalRuntimeCancelling

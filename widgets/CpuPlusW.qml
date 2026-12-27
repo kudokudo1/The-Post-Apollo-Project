@@ -57,6 +57,8 @@ PanelWindow {
     property var appControlWindow
     property var dockClockAngles: null
     required property var systemTelemetry
+    // Existing Forest manual diagnostic owner, borrowed without a refresh path.
+    property var forestCapacityReport: null
     property bool systemDetailSubscribed: true
     property double systemDetailMinimumAttempt: 0
     readonly property bool systemDetailSettled: !!systemTelemetry
@@ -3533,6 +3535,7 @@ PanelWindow {
                 }
                 CpuPlusResourceDiagnosticsPane {
                     subject: cpuResourceDiagnosticsLoader.resourceSubject
+                    forestCapacityReport: cpuPlusWindow.forestCapacityReport
                     anchors.top: parent.top
                     anchors.topMargin: identityTab.visible && resourceBay.width < 220 ? identityTab.height + 4 : 0
                     anchors.left: parent.left

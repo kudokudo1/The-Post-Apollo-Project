@@ -16,6 +16,8 @@ with tempfile.TemporaryDirectory(prefix="cpu-diag-native-") as temporary:
     config.mkdir()
     shutil.copytree(ROOT / "components", config / "components")
     shutil.copytree(ROOT / "services/diagnostics", config / "services/diagnostics")
+    (config / "services/forest").mkdir()
+    shutil.copy2(ROOT / "services/forest/ForestCapacityPolicy.js", config / "services/forest/ForestCapacityPolicy.js")
     destination = config / "widgets/cpuplus"
     destination.mkdir(parents=True)
     for name in ("CpuPlusMemoryActuatorPane.qml",

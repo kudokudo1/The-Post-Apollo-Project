@@ -21,6 +21,7 @@ PanelWindow {
     readonly property var tomographForestPreferencesStatus: fixtureOnly ? null : preferenceStore.status
     readonly property var tomographForestInventoryStatus: fixtureOnly ? null : localInventory.status
     readonly property var tomographForestResidencyStatus: fixtureOnly ? null : modelResidency.status
+    readonly property var passiveCapacityReport: fixtureOnly ? null : forestDiagnosticsPopup.passiveCapacityReport
     property alias forestPromptInput: sendGate.editor
     readonly property var modelWorkspace: modelPopup
 

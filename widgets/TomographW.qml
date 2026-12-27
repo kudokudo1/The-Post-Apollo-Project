@@ -8,6 +8,7 @@ import "WidgetPositionPolicy.js" as PositionPolicy
 import "../services/tomograph/ServiceCatalog.js" as Catalog
 import "../services/tomograph/RuntimeObservation.js" as Observation
 import "../services/tomograph/ActivityHistory.js" as History
+import "../services/forest/ForestCapacityPolicy.js" as CapacityPolicy
 
 PanelWindow {
     id: root
@@ -202,6 +203,7 @@ PanelWindow {
     property var forestPreferencesStatus: null
     property var forestInventoryStatus: null
     property var forestResidencyStatus: null
+    property var forestCapacityReport: null
     property var hospitalRuntimeOperating: null
     property var hospitalRuntimeRefreshing: null
     property var hospitalRuntimeCancelling: null
@@ -884,6 +886,11 @@ PanelWindow {
                 githubRepoProfileBusy: root.githubRepoProfileBusy,
                 githubRepoReviewBusy: root.githubRepoReviewBusy,
             });
+        if (modelData.id === "forest-capacity-diagnostic") {
+            const report = root.forestCapacityReport;
+            return (report ? "INSTANCE // FOREST DIAGNOSTIC OWNER" : "INSTANCE // UNKNOWN")
+                + "\n" + CapacityPolicy.passiveReadout(report).join("\n") + "\nHEALTH // UNKNOWN";
+        }
         if (added) return "INSTANCE // " + added.instance + "\nACTIVITY // " + added.activity + "\nHEALTH // " + added.health;
         if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";
         if(modelData.id==="weather-service" && typeof root.weatherLoading==="boolean" && typeof root.weatherAqiLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.weatherLoading?"WEATHER ACQUIRING":"WEATHER NOT ACQUIRING")+" / "+(root.weatherAqiLoading?"AQI ACQUIRING":"AQI NOT ACQUIRING")+"\nHEALTH // UNKNOWN";

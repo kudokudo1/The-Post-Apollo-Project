@@ -1,6 +1,7 @@
 import QtQuick
 import qs.services.diagnostics
 import "../../services/diagnostics/DiagnosticCalibration.js" as Calibration
+import "../../services/forest/ForestCapacityPolicy.js" as CapacityPolicy
 import "../../components"
 
 // One resource workspace, one existing session owner. No telemetry reader or
@@ -9,6 +10,7 @@ Item {
     id: root
     objectName: "cpuplusResourceDiagnosticsPane"
     required property string subject
+    property var forestCapacityReport: null
     readonly property color subjectColor: Colors.resourceColor(subject)
     readonly property var instrumentKinds: Calibration.workshopSubjectKinds(subject)
     readonly property bool informationOpen: resourceInfoButton.informationOpen
@@ -64,6 +66,16 @@ Item {
             width: parent.width
             height: 1
             color: root.subjectColor
+        }
+        GohuText {
+            objectName: "cpuplusForestCapacityObservation"
+            width: parent.width
+            visible: root.subject === "SYSTEM" && root.forestCapacityReport !== null
+            height: visible ? implicitHeight : 0
+            text: CapacityPolicy.passiveReadout(root.forestCapacityReport).join("\n")
+            color: Colors.cyan
+            font.pixelSize: 10
+            wrapMode: Text.Wrap
         }
         // Mirror MEMORY DIAG: status on the left, square selectors on
         // the right. The three readout lines and selector height share

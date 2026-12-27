@@ -41,6 +41,7 @@ Item {
     readonly property string lastObservedLocalTime: capacity.lastObservedLocalTime
     readonly property bool checking: capacity.scanning
     readonly property var snapshot: capacity.data
+    readonly property var passiveCapacityReport: CapacityPolicy.passiveReport(capacity.status, capacity.data)
     function checkNow() {
         // The only P2C request for the selected model is this operator click.
         // Switching Tree cannot reinterpret prior report as a new model.

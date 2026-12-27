@@ -6,6 +6,7 @@ Rectangle {
     id: menu
     property string selectedModelName: ""
     property bool checkEnabled: false
+    readonly property var passiveCapacityReport: capacityView.passiveCapacityReport
     signal closeRequested()
     color: "#110319"
     border.width: 1

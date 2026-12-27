@@ -320,3 +320,30 @@ function captureExit(s,code,status) {
     }
     return _finish(n);
 }
+
+// Passive, deliberately smaller cross-widget view of the existing P2C CHECK.
+// No model/version/DRM identity, raw data, command, authority or refresh handle.
+function passiveReport(status, data) {
+    if (!["NOT_CHECKED","CHECKING","OBSERVED","STALE","UNAVAILABLE"].includes(status))
+        return null;
+    const safe = value => typeof value === "string" && /^(0|[1-9][0-9]{0,15})$/.test(value)
+        && Number.isSafeInteger(Number(value)) ? value : "?";
+    const report = {status:status,hostRam:"?",cpuVisible:"?",cpuAffinity:"?"};
+    if (status === "OBSERVED" && data) {
+        report.hostRam = safe(data.hostRam);
+        report.cpuVisible = safe(data.cpuVisible);
+        report.cpuAffinity = safe(data.cpuAffinity);
+    }
+    return report;
+}
+function passiveReadout(report) {
+    const safe = report && passiveReport(report.status,report);
+    if (!safe) return ["FOREST P2C // NO OWNER REPORT"];
+    const lines = ["FOREST P2C // " + safe.status + " / EXPLICIT CHECK"];
+    if (safe.status === "OBSERVED") {
+        lines.push("HOST MEM AVAILABLE // " + safe.hostRam + " MiB");
+        lines.push("CPU THREADS // VISIBLE " + safe.cpuVisible + " / AFFINITY " + safe.cpuAffinity);
+    }
+    lines.push("DIAGNOSTIC ONLY // NOT RESOURCE ADMISSION");
+    return lines;
+}

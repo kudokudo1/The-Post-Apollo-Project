@@ -223,3 +223,46 @@ changing playback state, the queue or the desktop default. A replacement
 device or reopened deck never silently re-arms it. A verified connection can
 stay in place when the deck folds away. The receiver-only choice still stops
 at its Receiver input and does not borrow this speaker route.
+
+### PX-6 FX I // owned stereo room send and return
+
+FX I is an optional child of the existing explicitly selected PX-6 speaker
+session, never a default sink or new player. A new owner starts OFF, all seven
+post-fader strip sends at zero, and a normalized wet return preset at 50%.
+The room defaults to MEDIUM. It creates no filter graph until explicitly enabled
+and at least one send and the return are nonzero. Bypass, zero return, all sends
+zero, loss of any exact source/return/control receipt, or session exit retire
+only the wet graph. Opening or closing a display is not an audio mutation.
+
+One native PipeWire filter-chain owns the fourteen AUX input lanes (two per
+REC/LIB/RAD/WX/EMP/SYS/PATCH), a stereo send sum, two convolver channels and one
+stereo wet return. The post-fader sends fan out only from exact owned strip
+playback streams; the effect returns once to the existing MAIN sum, before
+its master monitor/output. Dry source and pre-fader CUE paths remain unchanged.
+The owner verifies exact process/node/port identities, tagged link pairs and
+all gain readbacks; MAIN and the effect return may never become input sends.
+No graph or extra polling exists while the effect is inactive beyond the
+existing speaker session's control tick. The same-user local command socket
+accepts only an exact current session epoch and bounded preset/send/return/
+enabled requests and emits owner readback, not optimistic screen values.
+
+The fixed LIGHT/SMALL/MEDIUM/LARGE/DRONE presets use locally generated,
+deterministic **wet-only** stereo reflection/decay kernels, bounded from
+0.32 to 2.2 seconds, not an external recording or a musical drone. The sparse
+measurement response is separate from these room presets. This is not a claim
+of TX-6 algorithm or sonic equivalence; actual room taste remains for operator
+review. Multiple loud strips still require normal gain staging; no limiter or
+compressor is silently inserted. The existing session must be restarted in the
+normal explicit manner to expose this new owner. No automatic activation or
+hardware configuration is introduced. The separately reusable UI adapter
+`MediaDeckPx6FxOneOwner` consumes that exact epoch/readback; visible screen
+controls need an explicit binding to it.
+
+Native qualification (disposable graph, no audio hardware):
+- `bash tests/media/run_px6_fx1_private.sh` — exact seven-lane zero/send/return,
+  known four-reflection impulse response, per-strip mute, feedback refusal and
+  teardown.
+- `bash tests/media/run_px6_fx1_owner_private.sh` — real generated room kernels,
+  same-user command/QML request roundtrip, preset replacement, active/bypass/
+  zero-return, foreign gain and exact link-loss retirement, dry continuity and
+  selected speaker readiness.

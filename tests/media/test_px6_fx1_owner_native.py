@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 import time
 import wave
@@ -70,6 +71,32 @@ def main():
         state=command('status');assert not state['enabled'] and not state['active'] and state['return']==.5 and not any(state['sends'].values())
         command('enabled',True,epoch='0'*32,ok=False);assert no_effect()
         command('send',1.2,'lib',ok=False);assert no_effect()
+        if os.environ.get("PA_TEST_FX1_LIVE") == "1":
+            os.link(runtime / "mix.json", runtime / "px6-speaker-mix.json")
+            config=runtime/"sway-fx.conf"
+            config.write_text("xwayland disable\noutput HEADLESS-1 mode --custom 1800x1440\nseat seat0 fallback true\n")
+            env=dict(os.environ,WLR_BACKENDS="headless",WLR_RENDERER="pixman",WLR_LIBINPUT_NO_DEVICES="1",WLR_HEADLESS_OUTPUTS="1",QT_QPA_PLATFORM="wayland",QT_QUICK_BACKEND="software",POST_APOLLO_PX6_SPEAKER_MIX="1",PA_PX6_FX_WIDTH="520")
+            for key in ("DISPLAY","WAYLAND_DISPLAY","WAYLAND_SOCKET","SWAYSOCK"):env.pop(key,None)
+            compositor=runtime/"sway-private";shutil.copyfile("/usr/bin/sway",compositor);compositor.chmod(0o755)
+            comp=subprocess.Popen([str(compositor),"--unsupported-gpu","-c",str(config)],stdout=stack.enter_context((runtime/"sway-fx.log").open("wb")),stderr=subprocess.STDOUT,env=env)
+            stack.callback(SpeakerMix._stop,comp)
+            env["WAYLAND_DISPLAY"]=f.wait_for(lambda:next((p.name for p in runtime.glob("wayland-*") if p.is_socket()),None))
+            time.sleep(.4)
+            assert comp.poll() is None,(runtime/"sway-fx.log").read_text()
+            env["QT_WAYLAND_SHELL_INTEGRATION"]="xdg-shell"
+            env.pop("SWAYSOCK",None)
+            shell_root=runtime/"fx-mounted-entry";shell_root.mkdir()
+            for folder in ("assets","components","doc","modules","scripts","services","widgets"):(shell_root/folder).symlink_to(repo/folder,target_is_directory=True)
+            shell=shell_root/"shell.qml";shell.write_bytes((repo/"tests/fixtures/MediaDeckPx6FxOneNative.qml").read_bytes())
+            mounted_log=runtime/"mounted.log"
+            with mounted_log.open("w") as log:
+                process=subprocess.Popen(["/usr/bin/qs","--no-color","-p",str(shell)],env=env,stdout=log,stderr=subprocess.STDOUT,text=True)
+                watch(process,30)
+            out,err=mounted_log.read_text(),""
+            assert process.returncode==0 and "PX6_FX_ONE_NATIVE_PASS" in out+err,(out+err)[-10000:]+(runtime/"sway-fx.log").read_text()[-4000:]
+            print(next(line for line in (out+err).splitlines() if "PX6_FX_ONE_NATIVE_PASS" in line),flush=True)
+            f.wait_for(no_effect)
+            return
         # Actual production QML owner and its coalescing command bridge.
         shell_root=runtime/'fx-owner-entry';shell_root.mkdir()
         for folder in ('assets','components','doc','modules','scripts','services','widgets'):(shell_root/folder).symlink_to(repo/folder,target_is_directory=True)

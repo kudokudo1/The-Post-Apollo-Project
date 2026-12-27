@@ -47,6 +47,15 @@ Item {
     property var inFlight: null
     property bool started: false
     property bool stopping: false
+    // Relative physical detents use the current queued intent when one
+    // exists. Only the confirmed snapshot is displayed as audio readback.
+    function requestedValue(op,track,fallback) {
+        const key=op==="send" ? trackKeys[track]??track : "";
+        const queued=pending[op+":"+key];
+        if(queued?.epoch===epoch)return queued.value;
+        if(inFlight?.epoch===epoch && inFlight.op===op && (op!=="send" || inFlight.track===key))return inFlight.value;
+        return fallback;
+    }
     function request(op, value, track="") {
         if(!available)return false;
         const key=op==="send" ? trackKeys[track]??track : "";

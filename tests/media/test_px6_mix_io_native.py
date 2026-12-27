@@ -10,6 +10,7 @@ import time
 import test_socket_defined_audio_patch as f
 from media_deck_patch import Socket, StereoPatchbay, read_sockets
 from px6_speaker_mix import PREFIX, SpeakerMix
+from px6_speaker_session import SpeakerOutput
 
 def main():
     f.assert_private_graph()
@@ -34,6 +35,12 @@ def main():
     labels = ("px7:patch-1", "fixture:second-in", "fixture:other-in")
     names = dict(zip(labels, [PREFIX + x for x in ("record-in", "second-in", "other-in")]))
     with ExitStack() as stack, SpeakerMix(session=Session()) as mix:
+        physical_name="fixture-master-physical"
+        f.command("pw-cli","create-node","adapter","{ factory.name=support.null-audio-sink "
+                  f"node.name={physical_name} media.class=Audio/Sink object.linger=true audio.position=[ FL FR ] }}")
+        physical=f.eventually_endpoint(physical_name)
+        spk=stack.enter_context(SpeakerOutput(mix,physical.serial))
+        mix._publish(output=str(physical.serial))
         recordings = {}
         for label, name in names.items():
             f.command("pw-cli", "create-node", "adapter", "{ factory.name=support.null-audio-sink "
@@ -42,6 +49,11 @@ def main():
             client = name + "-read"
             f.start(stack, f.cat_args("-r", client), stdout=stack.enter_context(path.open("wb")))
             wire((name, "monitor_"), (client, "input_"))
+        for label,name in (("physical",physical_name),("pre",mix.input_name("lib"))):
+            path=recordings[label]=runtime/(label+".raw")
+            client="master-witness-"+label
+            f.start(stack,f.cat_args("-r",client),stdout=stack.enter_context(path.open("wb")))
+            wire((name,"monitor_"),(client,"input_"))
         source = PREFIX + "original-take"
         f.start(stack, f.cat_args("-p", source), stdin=stack.enter_context(tone.open("rb")))
         wire((source, "output_"), (mix.input_name("lib"), "playback_"))
@@ -66,6 +78,50 @@ def main():
 
         assert min(measure(labels[0])) > 1500 and min(measure(labels[1])) > 1500
         assert max(measure(labels[2])) < 150
+        # Application-facing owner write, measured at both typed MAIN
+        # fanouts, the explicit speaker and the untouched raw pre-CUE tap.
+        master=mix.speaker[0]
+        physical_id=spk.dest[0]
+        volume=lambda ident:f.command("wpctl","get-volume",str(ident)).strip()
+        physical_before=volume(physical_id)
+        strip_before=volume(mix.playback["lib"][0])
+        pre_before=measure("pre")
+        assert min(measure("physical"))>1500 and min(pre_before)>1500
+        manifest=json.loads((runtime/"mix.json").read_text())
+        assert manifest["master"]["kind"]=="main-monitor-volume" and manifest["master"]["id"]==master
+        shell_root=runtime/"master-entry";shell_root.mkdir()
+        repo=Path(__file__).resolve().parents[2]
+        for folder in ("assets","components","doc","modules","scripts","services","widgets"):
+            (shell_root/folder).symlink_to(repo/folder,target_is_directory=True)
+        shell=shell_root/"shell.qml"
+        shell.write_bytes(Path(__file__).with_name("Px6MasterOwnerNative.qml").read_bytes())
+        published=runtime/"px6-speaker-mix.json"
+        env=dict(os.environ,QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",POST_APOLLO_PX6_SPEAKER_MIX="1")
+        def qml_master(target, absent=False):
+            published.unlink(missing_ok=True)
+            if absent:
+                published.write_text(json.dumps({k:v for k,v in manifest.items() if k!="master"}))
+            else:
+                os.link(runtime/"mix.json",published)
+            result=subprocess.run(["/usr/bin/qs","--no-color","-p",str(shell)],
+                        env=dict(env,PA_MASTER_TARGET=str(target),PA_MASTER_ABSENT=str(int(absent))),
+                        capture_output=True,text=True,timeout=12)
+            output=result.stdout+result.stderr
+            marker="PX6_MASTER_OWNER_UNAVAILABLE_PASS" if absent else "PX6_MASTER_OWNER_PASS"
+            assert result.returncode==0 and marker in output,output[-7000:]
+            print(next(line for line in output.splitlines() if marker in line),flush=True)
+        qml_master(.5,absent=True)
+        assert volume(master)=="Volume: 1.00"
+        qml_master(.5)
+        assert volume(master)=="Volume: 0.50"
+        for label in (*labels[:2],"physical"):
+            scores=measure(label)
+            assert max(scores)<4500 and min(scores)>200,(label,scores)
+        assert min(measure("pre"))>1500 and max(measure(labels[2]))<150
+        assert volume(physical_id)==physical_before and volume(mix.playback["lib"][0])==strip_before
+        qml_master(1)
+        assert min(measure(labels[0]))>1500 and min(measure("physical"))>1500
+        assert spk.ready()
         mix.set_strip("lib", muted=True)
         assert max(measure(labels[0])) < 150 and max(measure(labels[1])) < 150
         mix.set_strip("lib", muted=False)
@@ -79,7 +135,6 @@ def main():
             raise AssertionError("PX-6 output fed its own strip")
         patch.detach("second-listener")
         assert max(measure(labels[1])) < 150
-        mix._publish(output=str(f.eventually_endpoint(names[labels[2]]).serial))
         script = Path(__file__).resolve().parents[2] / "scripts/audio/hifi_record_take.py"
         takes = runtime / "takes"
         args = [sys.executable, str(script), "--record-patch", output]
@@ -96,6 +151,7 @@ def main():
         with wave.open(str(next(takes.glob("*.wav"))), "rb") as take:
             assert min(f.measure(take.readframes(take.getnframes())[-19200:], frequencies)) > 1500
         if os.environ.get("PA_TEST_WIDGET_IO") == "1":
+            (runtime / "px6-speaker-mix.json").unlink(missing_ok=True)
             os.link(runtime / "mix.json", runtime / "px6-speaker-mix.json")
             desktop = runtime / "sway.conf"
             desktop.write_text("xwayland disable\noutput HEADLESS-1 mode --custom 1800x1440\nseat seat0 fallback true\n")

@@ -122,6 +122,8 @@ PanelWindow {
     property real huntMouseVY: 0
     property string captureMode: "region"
     // Read Social's active identity and provider alias metadata, not login state.
+    readonly property string tomographSocialIdentityStorage: SocialIdentityStore.storageState
+    readonly property string tomographSocialAccountStorage: SocialAccountDetailsStore.state
     readonly property var zoomSocialIdentity: SocialIdentityStore.snapshot
     readonly property string zoomIdentityId: String(zoomSocialIdentity.activeId || "")
     readonly property var zoomAccountNames:

@@ -44,6 +44,9 @@ import "MediaDeckLooseDiscWheel.js" as DiscWheel
 // three structural sections. Hardware artwork/controls come later.
 PanelWindow {
     id: deck
+    readonly property string tomographCuePhase: cueMonitorRoute.phase
+    readonly property string tomographLayoutStorage: dockedLayout.enabled ? dockedLayout.state : "DISABLED"
+    readonly property bool tomographDesktopMediaBusy: desktopMediaStore.busy
     // Local H6 visual draft: apply the active material to PX-0 and opened PX-3.
     // Explicit 0 restores the original subdued face; nothing is persisted.
     property bool activeScreenGlassPreview: Quickshell.env("POST_APOLLO_HIFI_ACTIVE_GLASS_PREVIEW") !== "0"

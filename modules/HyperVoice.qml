@@ -652,6 +652,15 @@ Scope {
     // object, its request text, or execution methods.
     readonly property string tomographVoiceState: speech.state
     readonly property bool tomographVoiceBusy: speech.busy
+    // Only Cherry's existing development loader; never an aggregate Forest claim.
+    readonly property string tomographCherryRuntimeOutcome: developmentRuntimeLoader.item
+        ? developmentRuntimeLoader.item.outcome : "NOT_MOUNTED"
+    readonly property string tomographVoiceSessionPhase: voiceSession.phase
+    readonly property string tomographVoiceCoordinatorState: compactAudioCoordinator.held ? "HELD"
+        : compactAudioCoordinator.revoking ? "REVOKING"
+        : compactAudioCoordinator.transitioning ? "TRANSITIONING"
+        : compactAudioCoordinator.resolvingReply ? "RESOLVING_REPLY"
+        : compactAudioCoordinator.mode || "IDLE"
     // Retain the original process outside the compact view until retirement.
     Loader {
         id: developmentRuntimeLoader

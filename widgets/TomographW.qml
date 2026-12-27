@@ -164,6 +164,45 @@ PanelWindow {
     readonly property var catalogRows: Catalog.orderedEntries(Catalog.entries())
     property string voiceState: ""
     property var voiceBusy: null
+    property var cherryRuntimeOutcome: null
+    property var voiceSessionPhase: null
+    property var voiceCoordinatorState: null
+    property var weatherRadioPhase: null
+    property var weatherRadioBusy: null
+    property var weatherRadioPlayback: null
+    property var applicationAudioLoading: null
+    property var connectionsBrokerStatus: null
+    property var gitJournalState: null
+    property var widgetGeometryStorage: null
+    property var swayOutputStatus: null
+    property var weatherCacheStorage: null
+    property var weatherPlaceCacheStorage: null
+    property var weatherHistoryStorage: null
+    property var weatherEventArchiveStorage: null
+    property var displaySettingsBusy: null
+    property var updateOfferActivity: null
+    property var taskStartupRoute: null
+    property var socialIdentityStorage: null
+    property var socialAccountStorage: null
+    property var financeBudgetState: null
+    property var financeMarketState: null
+    property var financeCrawlState: null
+    property var financeSecState: null
+    property var financeSecDocumentState: null
+    property var financeSecPriceState: null
+    property var telemetryNoticeHealth: null
+    property var notificationHistoryHealth: null
+    property var notificationPolicyHealth: null
+    property var notificationFavoritesHealth: null
+    property var resourceMemoryAlert: null
+    property var resourceStorageAlert: null
+    property var hifiCuePhase: null
+    property var hifiLayoutStorage: null
+    property var hifiDesktopMediaBusy: null
+    property var forestPreferencesStatus: null
+    property var forestInventoryStatus: null
+    property var forestResidencyStatus: null
+    property var weatherDossierStorage: null
     property var killEnabled: null
     property var snapshotLoading: null
     property var miniLoading: null
@@ -299,6 +338,45 @@ PanelWindow {
         activityBank = History.create();
         recordActivity("voiceState", root.voiceState);
         recordActivity("voiceBusy", root.voiceBusy);
+        recordActivity("cherryRuntimeOutcome", root.cherryRuntimeOutcome);
+        recordActivity("voiceSessionPhase", root.voiceSessionPhase);
+        recordActivity("voiceCoordinatorState", root.voiceCoordinatorState);
+        recordActivity("weatherRadioPhase", root.weatherRadioPhase);
+        recordActivity("weatherRadioBusy", root.weatherRadioBusy);
+        recordActivity("weatherRadioPlayback", root.weatherRadioPlayback);
+        recordActivity("applicationAudioLoading", root.applicationAudioLoading);
+        recordActivity("connectionsBrokerStatus", root.connectionsBrokerStatus);
+        recordActivity("gitJournalState", root.gitJournalState);
+        recordActivity("widgetGeometryStorage", root.widgetGeometryStorage);
+        recordActivity("swayOutputStatus", root.swayOutputStatus);
+        recordActivity("weatherCacheStorage", root.weatherCacheStorage);
+        recordActivity("weatherPlaceCacheStorage", root.weatherPlaceCacheStorage);
+        recordActivity("weatherHistoryStorage", root.weatherHistoryStorage);
+        recordActivity("weatherEventArchiveStorage", root.weatherEventArchiveStorage);
+        recordActivity("displaySettingsBusy", root.displaySettingsBusy);
+        recordActivity("updateOfferActivity", root.updateOfferActivity);
+        recordActivity("taskStartupRoute", root.taskStartupRoute);
+        recordActivity("socialIdentityStorage", root.socialIdentityStorage);
+        recordActivity("socialAccountStorage", root.socialAccountStorage);
+        recordActivity("financeBudgetState", root.financeBudgetState);
+        recordActivity("financeMarketState", root.financeMarketState);
+        recordActivity("financeCrawlState", root.financeCrawlState);
+        recordActivity("financeSecState", root.financeSecState);
+        recordActivity("financeSecDocumentState", root.financeSecDocumentState);
+        recordActivity("financeSecPriceState", root.financeSecPriceState);
+        recordActivity("telemetryNoticeHealth", root.telemetryNoticeHealth);
+        recordActivity("notificationHistoryHealth", root.notificationHistoryHealth);
+        recordActivity("notificationPolicyHealth", root.notificationPolicyHealth);
+        recordActivity("notificationFavoritesHealth", root.notificationFavoritesHealth);
+        recordActivity("resourceMemoryAlert", root.resourceMemoryAlert);
+        recordActivity("resourceStorageAlert", root.resourceStorageAlert);
+        recordActivity("hifiCuePhase", root.hifiCuePhase);
+        recordActivity("hifiLayoutStorage", root.hifiLayoutStorage);
+        recordActivity("hifiDesktopMediaBusy", root.hifiDesktopMediaBusy);
+        recordActivity("forestPreferencesStatus", root.forestPreferencesStatus);
+        recordActivity("forestInventoryStatus", root.forestInventoryStatus);
+        recordActivity("forestResidencyStatus", root.forestResidencyStatus);
+        recordActivity("weatherDossierStorage", root.weatherDossierStorage);
         recordActivity("killEnabled", root.killEnabled);
         recordActivity("snapshotLoading", root.snapshotLoading);
         recordActivity("miniLoading", root.miniLoading);
@@ -337,6 +415,45 @@ PanelWindow {
     }
     onVoiceStateChanged: recordActivity("voiceState", root.voiceState)
     onVoiceBusyChanged: recordActivity("voiceBusy", root.voiceBusy)
+    onCherryRuntimeOutcomeChanged: recordActivity("cherryRuntimeOutcome", root.cherryRuntimeOutcome)
+    onVoiceSessionPhaseChanged: recordActivity("voiceSessionPhase", root.voiceSessionPhase)
+    onVoiceCoordinatorStateChanged: recordActivity("voiceCoordinatorState", root.voiceCoordinatorState)
+    onWeatherRadioPhaseChanged: recordActivity("weatherRadioPhase", root.weatherRadioPhase)
+    onWeatherRadioBusyChanged: recordActivity("weatherRadioBusy", root.weatherRadioBusy)
+    onWeatherRadioPlaybackChanged: recordActivity("weatherRadioPlayback", root.weatherRadioPlayback)
+    onApplicationAudioLoadingChanged: recordActivity("applicationAudioLoading", root.applicationAudioLoading)
+    onConnectionsBrokerStatusChanged: recordActivity("connectionsBrokerStatus", root.connectionsBrokerStatus)
+    onGitJournalStateChanged: recordActivity("gitJournalState", root.gitJournalState)
+    onWidgetGeometryStorageChanged: recordActivity("widgetGeometryStorage", root.widgetGeometryStorage)
+    onSwayOutputStatusChanged: recordActivity("swayOutputStatus", root.swayOutputStatus)
+    onWeatherCacheStorageChanged: recordActivity("weatherCacheStorage", root.weatherCacheStorage)
+    onWeatherPlaceCacheStorageChanged: recordActivity("weatherPlaceCacheStorage", root.weatherPlaceCacheStorage)
+    onWeatherHistoryStorageChanged: recordActivity("weatherHistoryStorage", root.weatherHistoryStorage)
+    onWeatherEventArchiveStorageChanged: recordActivity("weatherEventArchiveStorage", root.weatherEventArchiveStorage)
+    onDisplaySettingsBusyChanged: recordActivity("displaySettingsBusy", root.displaySettingsBusy)
+    onUpdateOfferActivityChanged: recordActivity("updateOfferActivity", root.updateOfferActivity)
+    onTaskStartupRouteChanged: recordActivity("taskStartupRoute", root.taskStartupRoute)
+    onSocialIdentityStorageChanged: recordActivity("socialIdentityStorage", root.socialIdentityStorage)
+    onSocialAccountStorageChanged: recordActivity("socialAccountStorage", root.socialAccountStorage)
+    onFinanceBudgetStateChanged: recordActivity("financeBudgetState", root.financeBudgetState)
+    onFinanceMarketStateChanged: recordActivity("financeMarketState", root.financeMarketState)
+    onFinanceCrawlStateChanged: recordActivity("financeCrawlState", root.financeCrawlState)
+    onFinanceSecStateChanged: recordActivity("financeSecState", root.financeSecState)
+    onFinanceSecDocumentStateChanged: recordActivity("financeSecDocumentState", root.financeSecDocumentState)
+    onFinanceSecPriceStateChanged: recordActivity("financeSecPriceState", root.financeSecPriceState)
+    onTelemetryNoticeHealthChanged: recordActivity("telemetryNoticeHealth", root.telemetryNoticeHealth)
+    onNotificationHistoryHealthChanged: recordActivity("notificationHistoryHealth", root.notificationHistoryHealth)
+    onNotificationPolicyHealthChanged: recordActivity("notificationPolicyHealth", root.notificationPolicyHealth)
+    onNotificationFavoritesHealthChanged: recordActivity("notificationFavoritesHealth", root.notificationFavoritesHealth)
+    onResourceMemoryAlertChanged: recordActivity("resourceMemoryAlert", root.resourceMemoryAlert)
+    onResourceStorageAlertChanged: recordActivity("resourceStorageAlert", root.resourceStorageAlert)
+    onHifiCuePhaseChanged: recordActivity("hifiCuePhase", root.hifiCuePhase)
+    onHifiLayoutStorageChanged: recordActivity("hifiLayoutStorage", root.hifiLayoutStorage)
+    onHifiDesktopMediaBusyChanged: recordActivity("hifiDesktopMediaBusy", root.hifiDesktopMediaBusy)
+    onForestPreferencesStatusChanged: recordActivity("forestPreferencesStatus", root.forestPreferencesStatus)
+    onForestInventoryStatusChanged: recordActivity("forestInventoryStatus", root.forestInventoryStatus)
+    onForestResidencyStatusChanged: recordActivity("forestResidencyStatus", root.forestResidencyStatus)
+    onWeatherDossierStorageChanged: recordActivity("weatherDossierStorage", root.weatherDossierStorage)
     onKillEnabledChanged: recordActivity("killEnabled", root.killEnabled)
     onSnapshotLoadingChanged: recordActivity("snapshotLoading", root.snapshotLoading)
     onMiniLoadingChanged: recordActivity("miniLoading", root.miniLoading)
@@ -377,6 +494,41 @@ PanelWindow {
     readonly property var subjectRows: [{id:"",label:"ALL SERVICES"},{id:"tomograph-self",label:"TOMOGRAPH"}].concat(catalogRows)
     readonly property string subjectLabel: selectedService ? selectedService.label : selectedServiceId === "tomograph-self" ? "TOMOGRAPH" : "ALL SERVICES"
     function observationText(modelData) {
+        const added = Observation.instrumentObservation(modelData.id, root.cherryRuntimeOutcome,
+            root.voiceSessionPhase, root.voiceCoordinatorState, root.weatherRadioPhase,
+            root.weatherRadioBusy, root.weatherRadioPlayback, root.applicationAudioLoading)
+            || Observation.infrastructureObservation(modelData.id, root.connectionsBrokerStatus,
+                root.gitJournalState, root.widgetGeometryStorage, root.swayOutputStatus)
+            || Observation.weatherStorageObservation(modelData.id, root.weatherCacheStorage,
+                root.weatherPlaceCacheStorage, root.weatherHistoryStorage, root.weatherEventArchiveStorage, root.weatherDossierStorage)
+            || Observation.additionalOwnerObservation(modelData.id, {
+                forestPreferencesStatus: root.forestPreferencesStatus,
+                forestInventoryStatus: root.forestInventoryStatus,
+                forestResidencyStatus: root.forestResidencyStatus,
+                displaySettingsBusy: root.displaySettingsBusy,
+                updateOfferActivity: root.updateOfferActivity,
+                taskStartupRoute: root.taskStartupRoute,
+                socialIdentityStorage: root.socialIdentityStorage,
+                socialAccountStorage: root.socialAccountStorage,
+                financeBudgetState: root.financeBudgetState,
+                financeMarketState: root.financeMarketState,
+                financeCrawlState: root.financeCrawlState,
+                financeSecState: root.financeSecState,
+                financeSecDocumentState: root.financeSecDocumentState,
+                financeSecPriceState: root.financeSecPriceState,
+            })
+            || Observation.policyMediaObservation(modelData.id, {
+                telemetryNoticeHealth: root.telemetryNoticeHealth,
+                notificationHistoryHealth: root.notificationHistoryHealth,
+                notificationPolicyHealth: root.notificationPolicyHealth,
+                notificationFavoritesHealth: root.notificationFavoritesHealth,
+                resourceMemoryAlert: root.resourceMemoryAlert,
+                resourceStorageAlert: root.resourceStorageAlert,
+                hifiCuePhase: root.hifiCuePhase,
+                hifiLayoutStorage: root.hifiLayoutStorage,
+                hifiDesktopMediaBusy: root.hifiDesktopMediaBusy,
+            });
+        if (added) return "INSTANCE // " + added.instance + "\nACTIVITY // " + added.activity + "\nHEALTH // " + added.health;
         if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";
         if(modelData.id==="weather-service" && typeof root.weatherLoading==="boolean" && typeof root.weatherAqiLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.weatherLoading?"WEATHER ACQUIRING":"WEATHER NOT ACQUIRING")+" / "+(root.weatherAqiLoading?"AQI ACQUIRING":"AQI NOT ACQUIRING")+"\nHEALTH // UNKNOWN";
         if(modelData.id==="system-telemetry" && typeof root.systemLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.systemLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";

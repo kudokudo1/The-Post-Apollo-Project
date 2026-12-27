@@ -4,6 +4,42 @@ function create() {
     return { slots: new Array(256), start: 0, size: 0, sequence: 0, last: Object.create(null) };
 }
 function valid(id, value) {
+    if (id === "forestResidencyStatus") return ["NOT_CHECKED","CHECKING","OBSERVED","UNAVAILABLE","STALE"].includes(value);
+    if (id === "forestInventoryStatus") return ["NOT_CHECKED","CHECKING","REACHABLE","UNAVAILABLE"].includes(value);
+    if (id === "forestPreferencesStatus") return ["NOT_LOADED","LOADING","SAVING","READY","FAILED"].includes(value);
+    if (id === "hifiDesktopMediaBusy") return typeof value === "boolean";
+    if (id === "hifiLayoutStorage") return ["DISABLED","loading","empty","ready","saving","invalid","error"].includes(value);
+    if (id === "hifiCuePhase") return ["off","starting","live","lost"].includes(value);
+    if (id === "resourceStorageAlert") return ["UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"].includes(value);
+    if (id === "resourceMemoryAlert") return ["UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"].includes(value);
+    if (id === "notificationFavoritesHealth") return ["unknown","healthy","failed"].includes(value);
+    if (id === "notificationPolicyHealth") return ["unknown","healthy","failed"].includes(value);
+    if (id === "notificationHistoryHealth") return ["unknown","healthy","failed"].includes(value);
+    if (id === "telemetryNoticeHealth") return ["unknown","healthy","failed"].includes(value);
+    if (id === "financeSecPriceState") return ["NOT_MOUNTED","idle","loading","ready","failed","busy","setup"].includes(value);
+    if (id === "financeSecDocumentState") return ["NOT_MOUNTED","idle","loading","ready","failed","busy"].includes(value);
+    if (id === "financeSecState") return ["NOT_MOUNTED","idle","loading","ready","failed","setup"].includes(value);
+    if (id === "financeCrawlState") return ["NOT_MOUNTED","idle","loading","ready","failed","missing"].includes(value);
+    if (id === "financeMarketState") return ["NOT_MOUNTED","idle","loading","ready","failed"].includes(value);
+    if (id === "financeBudgetState") return ["NOT_MOUNTED","idle","loading","ready","failed"].includes(value);
+    if (id === "socialAccountStorage") return ["loading","ready","saving","error"].includes(value);
+    if (id === "socialIdentityStorage") return ["loading","ready","empty","saving","unsupported","error"].includes(value);
+    if (id === "taskStartupRoute") return ["CHECKING","LEGACY","SQLITE","BLOCKED"].includes(value);
+    if (id === "updateOfferActivity") return ["IDLE","SCANNING","DEFERRING","SCAN_AND_DEFER"].includes(value);
+    if (id === "displaySettingsBusy") return typeof value === "boolean";
+    if (["weatherCacheStorage","weatherPlaceCacheStorage","weatherHistoryStorage","weatherEventArchiveStorage","weatherDossierStorage"].includes(id))
+        return ["loading","ready","empty","saving","unsupported","error"].includes(value);
+    if (id === "connectionsBrokerStatus") return ["NOT CHECKED","CHECKING","SERVICE_ACQUIRED","SERVICE_NOT_RUNNING","DBUS_PROBE_TOOL_MISSING","SESSION_BUS_UNAVAILABLE","UNEXPECTED_DBUS_RESPONSE","UNVERIFIED"].includes(value);
+    if (id === "gitJournalState") return ["NOT_MOUNTED","REVIEW_UNAVAILABLE","ERROR_REPORTED","LOAD_REQUESTED","LOAD_NOT_REQUESTED"].includes(value);
+    if (id === "widgetGeometryStorage") return ["loading","ready","empty","saving","unsupported","error"].includes(value);
+    if (id === "swayOutputStatus") return ["idle","reading","sampled","unavailable"].includes(value);
+    if (id === "cherryRuntimeOutcome") return ["NOT_MOUNTED","NEW","STARTING","RUNNING","ENDING","CLOSED","UNKNOWN_HOLD","UNREAPED"].includes(value);
+    if (id === "voiceSessionPhase") return ["IDLE","LISTENING","THINKING","SPEAKING","PAUSED","CLOSING","HELD"].includes(value);
+    if (id === "voiceCoordinatorState") return ["IDLE","TALK","TRANSCRIBE","READ","HELD","REVOKING","TRANSITIONING","RESOLVING_REPLY"].includes(value);
+    if (id === "weatherRadioPhase") return ["shared","starting","ready","unavailable"].includes(value);
+    if (id === "weatherRadioBusy") return typeof value === "boolean";
+    if (id === "weatherRadioPlayback") return ["idle","play","pause"].includes(value);
+    if (id === "applicationAudioLoading") return typeof value === "boolean";
     if (id === "knowledgeOutcome") return ["RUNNING","DRAINING","READY","FAILED","INVALID_RESPONSE","CANCELLED","TIMED_OUT"].includes(value);
     if (["connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts"].includes(id)) return Number.isSafeInteger(value) && value>=0;
     if (["soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading"].includes(id)) return typeof value === "boolean";
@@ -66,6 +102,45 @@ function stepEvent(bank, sequence, direction) {
 
 // Fixed service mapping; filtering never moves or removes physical slots.
 function serviceFor(id) {
+    if (id === "forestResidencyStatus") return "FOREST_RESIDENCY";
+    if (id === "forestInventoryStatus") return "FOREST_INVENTORY";
+    if (id === "forestPreferencesStatus") return "FOREST_PREFS";
+    if (id === "hifiDesktopMediaBusy") return "HIFI_DESKTOP_MEDIA";
+    if (id === "hifiLayoutStorage") return "HIFI_LAYOUT";
+    if (id === "hifiCuePhase") return "HIFI_CUE";
+    if (id === "resourceStorageAlert") return "PRESSURE_ALERT";
+    if (id === "resourceMemoryAlert") return "PRESSURE_ALERT";
+    if (id === "notificationFavoritesHealth") return "NOTIFY_HEALTH";
+    if (id === "notificationPolicyHealth") return "NOTIFY_HEALTH";
+    if (id === "notificationHistoryHealth") return "NOTIFY_HEALTH";
+    if (id === "telemetryNoticeHealth") return "TELEMETRY_HEALTH";
+    if (id === "financeSecPriceState") return "FINANCE_SEC_PRICE";
+    if (id === "financeSecDocumentState") return "FINANCE_SEC_DOCUMENT";
+    if (id === "financeSecState") return "FINANCE_SEC";
+    if (id === "financeCrawlState") return "FINANCE_CRAWL";
+    if (id === "financeMarketState") return "FINANCE_MARKET";
+    if (id === "financeBudgetState") return "FINANCE_BUDGET";
+    if (id === "socialAccountStorage") return "SOCIAL_ACCOUNT";
+    if (id === "socialIdentityStorage") return "SOCIAL_IDENTITY";
+    if (id === "taskStartupRoute") return "TASK_STARTUP";
+    if (id === "updateOfferActivity") return "UPDATE_OFFERS";
+    if (id === "displaySettingsBusy") return "DISPLAY_SETTINGS";
+    if (id === "weatherCacheStorage") return "WX_CACHE";
+    if (id === "weatherPlaceCacheStorage") return "WX_PLACE_CACHE";
+    if (id === "weatherHistoryStorage") return "WX_HISTORY";
+    if (id === "weatherEventArchiveStorage") return "WX_EVENT_ARCHIVE";
+    if (id === "weatherDossierStorage") return "WX_DOSSIER_ARCHIVE";
+    if (id === "connectionsBrokerStatus") return "CREDENTIAL_PROBE";
+    if (id === "gitJournalState") return "GIT_JOURNAL";
+    if (id === "widgetGeometryStorage") return "GEOMETRY_STORE";
+    if (id === "swayOutputStatus") return "OUTPUT_OBSERVER";
+    if (id === "cherryRuntimeOutcome") return "CHERRY_RUNTIME";
+    if (id === "voiceSessionPhase") return "VOICE_SESSION";
+    if (id === "voiceCoordinatorState") return "VOICE_MODES";
+    if (id === "weatherRadioPhase") return "WEATHER_RADIO";
+    if (id === "weatherRadioBusy") return "WEATHER_RADIO";
+    if (id === "weatherRadioPlayback") return "WEATHER_RADIO";
+    if (id === "applicationAudioLoading") return "APP_AUDIO";
     if (id === "knowledgeOutcome") return "KNOWLEDGE";
     if (id==="voiceState" || id==="voiceBusy") return "VOICE";
     if (id==="killEnabled") return "KILL";
@@ -87,7 +162,7 @@ function serviceFor(id) {
     if (["soundBusy","soundLoaded"].includes(id)) return "SOUND";
     return "";
 }
-function filters() { return ["ALL","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE"]; }
+function filters() { return ["ALL","FOREST_RESIDENCY","FOREST_INVENTORY","FOREST_PREFS","HIFI_DESKTOP_MEDIA","HIFI_LAYOUT","HIFI_CUE","PRESSURE_ALERT","NOTIFY_HEALTH","TELEMETRY_HEALTH","FINANCE_SEC_PRICE","FINANCE_SEC_DOCUMENT","FINANCE_SEC","FINANCE_CRAWL","FINANCE_MARKET","FINANCE_BUDGET","SOCIAL_ACCOUNT","SOCIAL_IDENTITY","TASK_STARTUP","UPDATE_OFFERS","DISPLAY_SETTINGS","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO","CREDENTIAL_PROBE","GIT_JOURNAL","GEOMETRY_STORE","OUTPUT_OBSERVER","WX_CACHE","WX_PLACE_CACHE","WX_HISTORY","WX_EVENT_ARCHIVE","WX_DOSSIER_ARCHIVE"]; }
 function matches(row, filter) {
     return !!row && filters().includes(filter) && (filter==="ALL" || serviceFor(row.id)===filter);
 }
@@ -264,7 +339,7 @@ function channelLabel(id) {
 
  // Fixed channel identities are independent of data updates and time windows.
 function channelIds(filter) {
-    return ["voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
+    return ["displaySettingsBusy","forestResidencyStatus","forestInventoryStatus","forestPreferencesStatus","hifiDesktopMediaBusy","hifiLayoutStorage","hifiCuePhase","resourceStorageAlert","resourceMemoryAlert","notificationFavoritesHealth","notificationPolicyHealth","notificationHistoryHealth","telemetryNoticeHealth","financeSecPriceState","financeSecDocumentState","financeSecState","financeCrawlState","financeMarketState","financeBudgetState","socialAccountStorage","socialIdentityStorage","taskStartupRoute","updateOfferActivity","voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading","connectionsBrokerStatus","gitJournalState","widgetGeometryStorage","swayOutputStatus","weatherCacheStorage","weatherPlaceCacheStorage","weatherHistoryStorage","weatherEventArchiveStorage","weatherDossierStorage"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
 }
 function graphTrack(model,id) {
     const t=model.tracks.find(t=>t.id===id);
@@ -340,6 +415,45 @@ function displayChannels(ids, requested, showAll) {
 }
 function channelDescription(id) {
     const descriptions={
+        displaySettingsBusy:"Existing display settings operation busy flag; no display data or action.",
+        updateOfferActivity:"Existing offer scan/defer child activity only; no offer tokens, packages or update action.",
+        taskStartupRoute:"Existing one-shot storage route selection, not provider availability or write authority.",
+        socialIdentityStorage:"Local identity storage state only; not identity contents, authentication or credentials.",
+        socialAccountStorage:"Local account alias metadata storage lifecycle only; no account names, credentials or sign-in status.",
+        financeBudgetState:"Existing Finance reader lifecycle only; no records, requests, amounts, credentials, or activation.",
+        financeMarketState:"Existing Finance reader lifecycle only; no records, requests, amounts, credentials, or activation.",
+        financeCrawlState:"Existing Finance reader lifecycle only; no records, requests, amounts, credentials, or activation.",
+        financeSecState:"Existing Finance reader lifecycle only; no records, requests, amounts, credentials, or activation.",
+        financeSecDocumentState:"Existing Finance reader lifecycle only; no records, requests, amounts, credentials, or activation.",
+        financeSecPriceState:"Existing Finance reader lifecycle only; no records, requests, amounts, credentials, or activation.",
+        telemetryNoticeHealth:"Existing completed-sample health policy; not a new sample or current hardware health.",
+        notificationHistoryHealth:"Last observed storage outcome per history, policy and favorites; not a new load or save.",
+        notificationPolicyHealth:"Last observed storage outcome per history, policy and favorites; not a new load or save.",
+        notificationFavoritesHealth:"Last observed storage outcome per history, policy and favorites; not a new load or save.",
+        resourceMemoryAlert:"Existing sustained notification policy state; not utilization, capacity or live pressure measurement.",
+        resourceStorageAlert:"Existing sustained notification policy state; not utilization, capacity or live pressure measurement.",
+        hifiCuePhase:"Existing CUE lease phase only; no output device or track content, no lease action.",
+        hifiLayoutStorage:"Existing presentation storage lifecycle only, without geometry or display identifiers.",
+        hifiDesktopMediaBusy:"Existing explicit bridge request busy flag only; no file paths, contents, receipts or placement.",
+        forestPreferencesStatus:"Existing local preference owner lifecycle only; no preferences, model identities, or runtime authority.",
+        forestInventoryStatus:"Existing explicit inventory observation status; not inference readiness or a fresh scan.",
+        forestResidencyStatus:"Existing residency observation status, including expiry; not model identities, resource use, or permission.",
+        weatherCacheStorage:"The existing persistent weather cache's storage state; not a live provider request or record contents.",
+        weatherPlaceCacheStorage:"The existing per-place cache's storage state; no coordinates or location records.",
+        weatherHistoryStorage:"The bounded live-history writer's storage state; no weather observations or historical payloads.",
+        weatherEventArchiveStorage:"The Weather event archive's storage state; no events, identifiers or records.",
+        weatherDossierStorage:"The Weather dossier archive's storage state; no reports, paths or dossier content.",
+        connectionsBrokerStatus:"Broker's existing capability-probe result; no credential unlock, grant or new probe.",
+        gitJournalState:"Git's current journal client availability and load request report; not evidence of a successful read or durable write.",
+        widgetGeometryStorage:"Shell-owned widget geometry store reports its storage state; no saved coordinates or records.",
+        swayOutputStatus:"Sway output observer reports request state; not live output or placement proof.",
+        cherryRuntimeOutcome:"Cherry development loader's reported runtime outcome; not whole-Forest process health.",
+        voiceSessionPhase:"Reported conversational audio session phase; no transcript or model request content.",
+        voiceCoordinatorState:"Reported Cherry audio coordination mode or transition; does not grant audio custody.",
+        weatherRadioPhase:"Weather-owned radio controller phase, not a station identity.",
+        weatherRadioBusy:"Weather radio owner reports work in progress, not measured resource usage.",
+        weatherRadioPlayback:"Bounded Weather-owned deck playback state; not proof of audible output.",
+        applicationAudioLoading:"Hub's existing application-audio owner reports its refresh loading flag.",
         voiceState:"Speech synthesis lifecycle reported by Hyper Voice.",
         voiceBusy:"Whether the speech owner reports work in progress.",
         killEnabled:"Whether process collection is admitted; not proof that a collector is running.",
@@ -386,6 +500,7 @@ function channelValueText(id, value) {
     if(typeof value==="string")return value||"No issue reported";
     if(typeof value==="boolean"){
         const labels={
+            weatherRadioBusy:["No work reported","Busy"],applicationAudioLoading:["Not refreshing","Refreshing"],
             voiceBusy:["Not busy","Busy"],killEnabled:["Collection disabled","Collection enabled"],
             snapshotLoading:["Not loading","Loading"],miniLoading:["Not loading","Loading"],
             diagnosticBusy:["Not busy","Busy"],diagnosticFaulted:["No fault reported","Fault reported"],

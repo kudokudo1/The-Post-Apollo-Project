@@ -13,6 +13,14 @@ Scope {
         storage: PressurePolicy.initial()
     })
 
+    // Existing alert policy state, not a live utilization estimate.
+    function alertLevel(value) {
+        return !value.lastSampleMs ? "UNKNOWN" : value.sent === 2 ? "CRITICAL"
+            : value.sent === 1 ? "WARNING" : "NO_ACTIVE_ALERT";
+    }
+    readonly property string memoryAlertLevel: alertLevel(metricStates.memory)
+    readonly property string storageAlertLevel: alertLevel(metricStates.storage)
+
     function publish(kind, event, metrics, observedMs) {
         const recovered = event === "recovered";
         const critical = event === "critical";

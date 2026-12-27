@@ -25,6 +25,18 @@ PanelWindow {
     property bool relationshipFocused: false
     signal keyboardOwnershipRequested()
 
+    readonly property string tomographFinanceBudgetState: financeBudget.state
+
+    readonly property string tomographFinanceMarketState: marketService.state
+
+    readonly property string tomographFinanceCrawlState: crawlService.state
+
+    readonly property string tomographFinanceSecState: secService.state
+
+    readonly property string tomographFinanceSecDocumentState: secDocumentService.state
+
+    readonly property string tomographFinanceSecPriceState: secPriceService.state
+
     FinanceServices.FinanceOpeningHistoryService {
         id: openingHistory
         sourceKey: financeBudget.snapshot ? financeBudget.snapshot.sourceKey : ""

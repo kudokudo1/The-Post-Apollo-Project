@@ -1,0 +1,300 @@
+const {test}=require("node:test"), assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
+const read=f=>fs.readFileSync(path.join(__dirname,"../..",f),"utf8");
+const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entries,evidenceLinks,coverage};")();
+const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeHistory,channelIds,channelDescription,channelValueText};")();
+const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation,additionalOwnerObservation,policyMediaObservation};")();
+const sources=[
+    ["forest-residency","forestResidencyStatus","FOREST_RESIDENCY","NOT_CHECKED","CHECKING","OBSERVED","UNAVAILABLE","STALE"],
+    ["forest-inventory","forestInventoryStatus","FOREST_INVENTORY","NOT_CHECKED","CHECKING","REACHABLE","UNAVAILABLE"],
+    ["forest-preferences","forestPreferencesStatus","FOREST_PREFS","NOT_LOADED","LOADING","SAVING","READY","FAILED"],
+    ["hifi-desktop-media-bridge","hifiDesktopMediaBusy","HIFI_DESKTOP_MEDIA",false,true,false],
+    ["hifi-layout-store","hifiLayoutStorage","HIFI_LAYOUT","DISABLED","loading","empty","ready","saving","invalid","error"],
+    ["hifi-cue-route","hifiCuePhase","HIFI_CUE","off","starting","live","lost"],
+    ["resource-pressure-producer","resourceStorageAlert","PRESSURE_ALERT","UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"],
+    ["resource-pressure-producer","resourceMemoryAlert","PRESSURE_ALERT","UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"],
+    ["notification-persistence-health","notificationFavoritesHealth","NOTIFY_HEALTH","unknown","healthy","failed"],
+    ["notification-persistence-health","notificationPolicyHealth","NOTIFY_HEALTH","unknown","healthy","failed"],
+    ["notification-persistence-health","notificationHistoryHealth","NOTIFY_HEALTH","unknown","healthy","failed"],
+    ["telemetry-health-producer","telemetryNoticeHealth","TELEMETRY_HEALTH","unknown","healthy","failed"],
+    ["finance-sec-price","financeSecPriceState","FINANCE_SEC_PRICE","NOT_MOUNTED","idle","loading","ready","failed","busy","setup"],
+    ["finance-sec-document","financeSecDocumentState","FINANCE_SEC_DOCUMENT","NOT_MOUNTED","idle","loading","ready","failed","busy"],
+    ["finance-sec","financeSecState","FINANCE_SEC","NOT_MOUNTED","idle","loading","ready","failed","setup"],
+    ["finance-crawl","financeCrawlState","FINANCE_CRAWL","NOT_MOUNTED","idle","loading","ready","failed","missing"],
+    ["finance-market","financeMarketState","FINANCE_MARKET","NOT_MOUNTED","idle","loading","ready","failed"],
+    ["finance-budget","financeBudgetState","FINANCE_BUDGET","NOT_MOUNTED","idle","loading","ready","failed"],
+    ["social-account-details-store","socialAccountStorage","SOCIAL_ACCOUNT","loading","ready","saving","error"],
+    ["social-identity-store","socialIdentityStorage","SOCIAL_IDENTITY","loading","ready","empty","saving","unsupported","error"],
+    ["task-production-startup-gate","taskStartupRoute","TASK_STARTUP","CHECKING","LEGACY","SQLITE","BLOCKED"],
+    ["software-update-offers","updateOfferActivity","UPDATE_OFFERS","IDLE","SCANNING","DEFERRING","SCAN_AND_DEFER"],
+    ["sway-display-settings","displaySettingsBusy","DISPLAY_SETTINGS",false,true,false],
+    ["cherry-development-runtime","cherryRuntimeOutcome","CHERRY_RUNTIME","NOT_MOUNTED","RUNNING","ENDING","CLOSED","NOT_MOUNTED"],
+    ["hyper-voice-session","voiceSessionPhase","VOICE_SESSION","IDLE","LISTENING","THINKING","PAUSED"],
+    ["hyper-voice-mode-coordinator","voiceCoordinatorState","VOICE_MODES","IDLE","TALK","REVOKING","IDLE"],
+    ["weather-radio-owner","weatherRadioPhase","WEATHER_RADIO","shared","starting","ready","unavailable"],
+    ["weather-radio-owner","weatherRadioBusy","WEATHER_RADIO",false,true,false],
+    ["weather-radio-owner","weatherRadioPlayback","WEATHER_RADIO","idle","play","pause","idle"],
+    ["hub-application-audio","applicationAudioLoading","APP_AUDIO",false,true,false],
+    ["connections-broker","connectionsBrokerStatus","CREDENTIAL_PROBE","NOT CHECKED","CHECKING","SERVICE_ACQUIRED"],
+    ["git-journal-client","gitJournalState","GIT_JOURNAL","NOT_MOUNTED","LOAD_NOT_REQUESTED","LOAD_REQUESTED","ERROR_REPORTED","NOT_MOUNTED"],
+    ["widget-geometry-store","widgetGeometryStorage","GEOMETRY_STORE","loading","ready","saving","error"],
+    ["sway-output-observer","swayOutputStatus","OUTPUT_OBSERVER","idle","reading","sampled","unavailable"],
+    ["weather-cache-store","weatherCacheStorage","WX_CACHE","loading","ready","saving","unsupported","error","empty"],
+    ["weather-place-cache-store","weatherPlaceCacheStorage","WX_PLACE_CACHE","loading","ready","saving","unsupported","error","empty"],
+    ["weather-history-store","weatherHistoryStorage","WX_HISTORY","loading","ready","saving","unsupported","error","empty"],
+    ["weather-event-archive-store","weatherEventArchiveStorage","WX_EVENT_ARCHIVE","loading","ready","saving","unsupported","error","empty"],
+    ["weather-dossier-archive-store","weatherDossierStorage","WX_DOSSIER_ARCHIVE","loading","ready","saving","unsupported","error","empty"]
+];
+test("every additional subject is in the existing menu and has bounded, filtered activity only",()=>{
+    const registry=C.entries();
+    const bank=H.create();
+    let now=100;
+    for(const [id,channel,lane,...values] of sources){
+        assert.ok(registry.find(r=>r.id===id));
+        assert.deepEqual(C.coverage(id),{activity:true,resources:false,comparison:false});
+        assert.deepEqual(C.evidenceLinks(id),{activity:lane,resource:""});
+        assert.ok(H.channelIds(lane).includes(channel));
+        assert.notEqual(H.channelDescription(channel),"No channel description available.");
+        for(const bad of [null,{},[],"private transcript","/private/path",1,NaN]){
+            assert.equal(H.append(bank,channel,bad,now++),false);
+        }
+        for(const v of values) {
+            assert.equal(H.append(bank,channel,v,now++),true);
+            assert.equal(H.append(bank,channel,v,now++),false);
+        }
+        const model=H.timeHistory(bank,lane,now,10000);
+        assert.equal(model.marks.filter(m=>m.id===channel).length,values.length);
+        assert.ok(model.marks.every(m=>m.lane===lane));
+    }
+    assert.equal(H.channelValueText("applicationAudioLoading",false),"Not refreshing");
+});
+test("new overview readouts preserve unknown health and reject absent or invented reports",()=>{
+    const observe=O.instrumentObservation;
+    assert.equal(observe("cherry-development-runtime","NOT_MOUNTED").activity,"NOT MOUNTED");
+    assert.equal(observe("cherry-development-runtime","RUNNING").health,"UNKNOWN");
+    assert.equal(observe("cherry-development-runtime","UNKNOWN_HOLD").health,"OWNER REPORTS RETIREMENT HOLD");
+    assert.equal(observe("cherry-development-runtime","private worker PID"),null);
+    assert.equal(observe("hyper-voice-session",null,"THINKING").health,"UNKNOWN");
+    assert.equal(observe("hyper-voice-session",null,"private request"),null);
+    assert.equal(observe("hyper-voice-mode-coordinator",null,null,"READ").activity,"READ");
+    assert.equal(observe("hyper-voice-mode-coordinator",null,null,"private text"),null);
+    assert.equal(observe("weather-radio-owner",null,null,null,"ready",false,"play").activity,"READY / NO BUSY FLAG REPORTED / DECK PLAY");
+    assert.equal(observe("weather-radio-owner",null,null,null,"ready",null,"play"),null);
+    assert.equal(observe("weather-radio-owner",null,null,null,"ready",false,"private station"),null);
+    assert.equal(observe("hub-application-audio",null,null,null,null,null,null,true).activity,"REFRESH LOADING");
+    assert.equal(observe("hub-application-audio",null,null,null,null,null,null,null),null);
+    assert.equal(observe("unregistered","RUNNING"),null);
+});
+test("source contract traces from resident owners to actual dock, subject, activity, and overview controls",()=>{
+    const w=read("widgets/TomographW.qml"), shell=read("shell.qml");
+    assert.match(shell,/TomographDock\s*\{[\s\S]*?onToggleRequested: tomographWindow.toggle\(\)/);
+    assert.match(w,/root.menuOpen \? root.subjectRows : \[\]/);
+    assert.match(w,/onLeftClicked: root.chooseSubject\(modelData.id\)/);
+    assert.match(w,/sourceComponent: TomographSubjectOverview[\s\S]*?observationText: root.selectedService \? root.observationText/);
+    assert.match(w,/sourceComponent: TomographActivityTimeline[\s\S]*?filter: root.historyFilter/);
+    assert.match(w,/selectHistoryFilter\(id === "" \|\| id === "tomograph-self" \? "ALL" : Catalog.evidenceLinks\(id\).activity/);
+    const bindings={
+        forestResidencyStatus:"forestWindow.tomographForestResidencyStatus",
+        forestInventoryStatus:"forestWindow.tomographForestInventoryStatus",
+        forestPreferencesStatus:"forestWindow.tomographForestPreferencesStatus",
+        hifiDesktopMediaBusy:"sharedMediaDock.systemMonitorDeck.tomographDesktopMediaBusy",
+        hifiLayoutStorage:"sharedMediaDock.systemMonitorDeck.tomographLayoutStorage",
+        hifiCuePhase:"sharedMediaDock.systemMonitorDeck.tomographCuePhase",
+        resourceStorageAlert:"resourcePressureNotice.storageAlertLevel",
+        resourceMemoryAlert:"resourcePressureNotice.memoryAlertLevel",
+        notificationFavoritesHealth:"notificationsHealthNotice.state.favorites || \"unknown\"",
+        notificationPolicyHealth:"notificationsHealthNotice.state.policy || \"unknown\"",
+        notificationHistoryHealth:"notificationsHealthNotice.state.history || \"unknown\"",
+        telemetryNoticeHealth:"telemetryHealthNotice.state.health",
+        financeSecPriceState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecPriceState : \"NOT_MOUNTED\"",
+        financeSecDocumentState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecDocumentState : \"NOT_MOUNTED\"",
+        financeSecState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecState : \"NOT_MOUNTED\"",
+        financeCrawlState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceCrawlState : \"NOT_MOUNTED\"",
+        financeMarketState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceMarketState : \"NOT_MOUNTED\"",
+        financeBudgetState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceBudgetState : \"NOT_MOUNTED\"",
+        socialAccountStorage:"cameraWindow.tomographSocialAccountStorage",
+        socialIdentityStorage:"cameraWindow.tomographSocialIdentityStorage",
+        taskStartupRoute:"ApolloHubTodoStore.startupRouteR3p7",
+        updateOfferActivity:"softwareUpdateOffers.tomographActivity",
+        displaySettingsBusy:"swayDisplaySettings.busy",
+        cherryRuntimeOutcome:"hyperVoiceReader.tomographCherryRuntimeOutcome",
+        voiceSessionPhase:"hyperVoiceReader.tomographVoiceSessionPhase",
+        voiceCoordinatorState:"hyperVoiceReader.tomographVoiceCoordinatorState",
+        weatherRadioPhase:"weatherStationWindow.tomographRadioPhase",
+        weatherRadioBusy:"weatherStationWindow.tomographRadioBusy",
+        weatherRadioPlayback:"weatherStationWindow.tomographRadioPlayback",
+        applicationAudioLoading:"team6AudioOwner.loading",
+        connectionsBrokerStatus:"TomographReports.OwnerReports.brokerStatus",
+        gitJournalState:'gitHost.window ? gitHost.window.tomographJournalState : "NOT_MOUNTED"',
+        widgetGeometryStorage:"widgetGeometryStore.storageState",
+        swayOutputStatus:"swayOutputObserver.status",
+        weatherCacheStorage:"weatherPersistentCache.storageState",
+        weatherPlaceCacheStorage:"weatherPlaceCache.storageState",
+        weatherHistoryStorage:"weatherLiveHistory.storageState",
+        weatherEventArchiveStorage:"weatherEventArchive.storageState",
+        weatherDossierStorage:"weatherDossierArchive.storageState"
+    };
+    for(const [channel,owner] of Object.entries(bindings)){
+        assert.ok(shell.includes(channel+": "+owner));
+        assert.ok(w.includes("property var "+channel+": null"));
+        assert.ok(w.includes('recordActivity("'+channel+'", root.'+channel+')'));
+        assert.ok(w.includes("on"+channel[0].toUpperCase()+channel.slice(1)+"Changed: recordActivity"));
+    }
+    const v=read("modules/HyperVoice.qml"), weather=read("widgets/weather/WeatherStationW.qml");
+    assert.match(v,/tomographCherryRuntimeOutcome: developmentRuntimeLoader.item\s*\? developmentRuntimeLoader.item.outcome : "NOT_MOUNTED"/);
+    assert.match(v,/tomographVoiceSessionPhase: voiceSession.phase/);
+    assert.match(v,/tomographVoiceCoordinatorState: compactAudioCoordinator.held/);
+    assert.match(weather,/tomographRadioPhase: ownedWeatherRadio.phase/);
+    assert.match(weather,/tomographRadioBusy: ownedWeatherRadio.busy/);
+    assert.match(weather,/tomographRadioPlayback: ownedWeatherRadio.deckObservation.state/);
+    assert.doesNotMatch(w,/Process\s*\{|Timer\s*\{|FileView\s*\{|pendingTranscript|reviewedText|runtimeIdentity|sinkInputs/);
+});
+
+test("infrastructure status does not initialize a probe, load or writer",()=>{
+    const observe=O.infrastructureObservation;
+    for(const status of ["NOT CHECKED","CHECKING","SERVICE_ACQUIRED","SERVICE_NOT_RUNNING","DBUS_PROBE_TOOL_MISSING","SESSION_BUS_UNAVAILABLE","UNEXPECTED_DBUS_RESPONSE","UNVERIFIED"])
+        assert.equal(observe("connections-broker",status).health,"UNKNOWN");
+    assert.equal(observe("connections-broker","private key"),null);
+    assert.equal(observe("git-journal-client",null,"NOT_MOUNTED").activity,"NOT MOUNTED");
+    assert.equal(observe("git-journal-client",null,"LOAD_REQUESTED").health,"UNKNOWN");
+    assert.equal(observe("git-journal-client",null,"ERROR_REPORTED").health,"OWNER REPORTS JOURNAL ERROR");
+    assert.equal(observe("git-journal-client",null,"private repository"),null);
+    assert.equal(observe("widget-geometry-store",null,null,"ready").health,"UNKNOWN");
+    assert.equal(observe("widget-geometry-store",null,null,"unsupported").health,"OWNER REPORTS UNSUPPORTED FORMAT");
+    assert.equal(observe("widget-geometry-store",null,null,"/private/file"),null);
+    assert.equal(observe("sway-output-observer",null,null,null,"sampled").health,"UNKNOWN");
+    assert.equal(observe("sway-output-observer",null,null,null,"unavailable").health,"LAST SAMPLE UNAVAILABLE");
+    assert.equal(observe("sway-output-observer",null,null,null,"private output"),null);
+    const registry=read("services/connections/ConnectionsRegistry.qml"),mailbox=read("services/tomograph/OwnerReports.qml");
+    assert.match(registry,/onTomographBrokerStatusChanged: publishTomographBrokerStatus\(\)/);
+    assert.match(registry,/publishBrokerStatus\(tomographBrokerStatus\)/);
+    assert.match(registry,/tomographBrokerStatus: ConnectionsBroker.status/);
+    assert.match(mailbox,/readonly property var brokerStatus: _brokerStatus/);
+    assert.doesNotMatch(mailbox,/Process\s*\{|Timer\s*\{|FileView\s*\{|ConnectionsBroker\.checkAvailability/);
+    const git=read("widgets/GitW.qml");
+    assert.match(git,/tomographJournalState: operationJournalService.reviewAvailability !== "AVAILABLE"/);
+    assert.match(git,/operationJournalService.storageError \? "ERROR_REPORTED"/);
+    assert.doesNotMatch(read("widgets/TomographW.qml"),/\.ensureLoaded\(|\.checkAvailability\(|\.refresh\(\)|\.save\(.*widgetGeometry/);
+});
+
+test("weather cache and archival stores stay distinct from each other and from acquisition",()=>{
+    const observe=O.weatherStorageObservation;
+    assert.equal(observe("weather-cache-store","ready","error","saving","unsupported","empty").activity,"STORE READY");
+    assert.equal(observe("weather-place-cache-store","ready","error","saving","unsupported","empty").health,"OWNER REPORTS STORAGE ERROR");
+    assert.equal(observe("weather-history-store","ready","error","saving","unsupported","empty").activity,"STORE SAVING");
+    assert.equal(observe("weather-event-archive-store","ready","error","saving","unsupported","empty").health,"OWNER REPORTS UNSUPPORTED FORMAT");
+    assert.equal(observe("weather-dossier-archive-store","ready","error","saving","unsupported","empty").activity,"STORE EMPTY");
+    assert.equal(observe("weather-service","ready","error","saving","unsupported","empty"),null);
+    assert.equal(observe("weather-place-cache-store","ready",null,"saving","unsupported","empty"),null);
+    assert.equal(observe("weather-place-cache-store","ready","private coordinates","saving","unsupported","empty"),null);
+    const w=read("widgets/TomographW.qml");
+    assert.match(w,/weatherStorageObservation\(modelData.id/);
+    assert.doesNotMatch(w,/weatherPlaceCache\.document|weatherDossierArchive\.document|weatherHistoryStorage\.document/);
+});
+
+test("the actual Tomograph menu JS selects each new subject and exposes its overview and activity lane",()=>{
+    const vm=require("node:vm");
+    const source=read("widgets/TomographW.qml");
+    const extract=name=>{
+        const start=source.indexOf("    function "+name+"(");
+        assert.ok(start>=0,name);
+        const end=source.indexOf("\n    }",start);
+        assert.ok(end>start,name);
+        return source.slice(start,end+6);
+    };
+    const context=vm.createContext({
+        Catalog:C,
+        Observation:O,
+        root:{forestResidencyStatus:"CHECKING",forestInventoryStatus:"CHECKING",forestPreferencesStatus:"LOADING",hifiDesktopMediaBusy:true,hifiLayoutStorage:"loading",hifiCuePhase:"starting",resourceStorageAlert:"NO_ACTIVE_ALERT",resourceMemoryAlert:"NO_ACTIVE_ALERT",notificationFavoritesHealth:"healthy",notificationPolicyHealth:"healthy",notificationHistoryHealth:"healthy",telemetryNoticeHealth:"healthy",financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
+          voiceCoordinatorState:"TALK",weatherRadioPhase:"ready",weatherRadioBusy:false,
+          weatherRadioPlayback:"play",applicationAudioLoading:true,connectionsBrokerStatus:"SERVICE_ACQUIRED",
+          gitJournalState:"LOAD_REQUESTED",widgetGeometryStorage:"saving",swayOutputStatus:"sampled",
+          weatherCacheStorage:"ready",weatherPlaceCacheStorage:"empty",weatherHistoryStorage:"saving",
+          weatherEventArchiveStorage:"error",weatherDossierStorage:"unsupported"},
+        selectedServiceId:"",
+        historyView:false,
+        resourcesView:false,
+        historyFilter:"ALL"
+    });
+    context.Catalog=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entries,evidenceLinks,find};")();
+    vm.runInContext("function selectHistoryFilter(filter){historyFilter=filter;}\n"+["chooseSubject","chooseMode","observationText"].map(extract).join("\n"),context);
+    for(const [id,,lane] of sources){
+        context.chooseSubject(id);
+        assert.equal(context.selectedServiceId,id);
+        assert.equal(context.historyFilter,lane);
+        context.chooseMode("ACTIVITY");
+        assert.equal(context.historyView,true);
+        assert.equal(context.selectedServiceId,id);
+        context.chooseMode("OVERVIEW");
+        assert.equal(context.historyView,false);
+        const rendered=context.observationText(context.Catalog.find(id));
+        assert.match(rendered,/INSTANCE \/\/ /);
+        assert.match(rendered,/ACTIVITY \/\/ /);
+        assert.doesNotMatch(rendered,/INSTANCE \/ ACTIVITY \/ HEALTH \/\/ UNKNOWN/);
+    }
+    context.chooseSubject("unknown-subject");
+    assert.equal(context.selectedServiceId,"weather-dossier-archive-store");
+});
+
+test("new owner lifecycle states never claim permission, read private data, or initialize services",()=>{
+    const observe=O.additionalOwnerObservation;
+    assert.equal(observe("finance-budget",{financeBudgetState:"NOT_MOUNTED"}).instance,"FINANCE LAZY HOST");
+    assert.equal(observe("finance-market",{financeMarketState:"ready"}).health,"UNKNOWN");
+    assert.equal(observe("finance-sec",{financeSecState:"setup"}).activity,"SETUP");
+    assert.equal(observe("finance-sec-price",{financeSecPriceState:"setup"}).health,"UNKNOWN");
+    assert.equal(observe("finance-budget",{financeBudgetState:"private amount"}),null);
+    assert.equal(observe("social-identity-store",{socialIdentityStorage:"unsupported"}).health,"OWNER REPORTS UNSUPPORTED FORMAT");
+    assert.equal(observe("social-account-details-store",{socialAccountStorage:"private alias"}),null);
+    assert.equal(observe("task-production-startup-gate",{taskStartupRoute:"SQLITE"}).health,"UNKNOWN");
+    assert.equal(observe("task-production-startup-gate",{taskStartupRoute:"BLOCKED"}).health,"OWNER REPORTS STORAGE ROUTE BLOCKED");
+    assert.equal(observe("software-update-offers",{updateOfferActivity:"SCANNING"}).health,"UNKNOWN");
+    assert.equal(observe("sway-display-settings",{displaySettingsBusy:true}).health,"UNKNOWN");
+    assert.equal(observe("sway-display-settings",{displaySettingsBusy:"true"}),null);
+    const fin=read("widgets/FinanceW.qml"),cam=read("widgets/CameraW.qml"), updates=read("services/notifications/SoftwareUpdateOfferNotificationProducer.qml");
+    assert.match(fin,/tomographFinanceBudgetState: financeBudget.state/);
+    assert.match(fin,/tomographFinanceSecPriceState: secPriceService.state/);
+    assert.match(cam,/tomographSocialIdentityStorage: SocialIdentityStore.storageState/);
+    assert.match(cam,/tomographSocialAccountStorage: SocialAccountDetailsStore.state/);
+    assert.match(updates,/tomographActivity: scanProcess.running/);
+    assert.match(read("services/hub/ApolloHubTodoStore.qml"),/startupRouteR3p7: startupGate.route/);
+});
+
+test("notification and Hi-Fi projections preserve policy meaning and refuse private or absent states",()=>{
+    const O2=O.policyMediaObservation;
+    assert.equal(O2("telemetry-health-producer",{telemetryNoticeHealth:"healthy"}).health,"UNKNOWN");
+    assert.equal(O2("telemetry-health-producer",{telemetryNoticeHealth:"failed"}).health,"OWNER REPORTS ERROR");
+    assert.equal(O2("notification-persistence-health",{notificationHistoryHealth:"healthy",notificationPolicyHealth:"failed",notificationFavoritesHealth:"unknown"}).health,"OWNER REPORTS ERROR");
+    assert.equal(O2("notification-persistence-health",{notificationHistoryHealth:"healthy",notificationPolicyHealth:"failed"}),null);
+    assert.equal(O2("resource-pressure-producer",{resourceMemoryAlert:"UNKNOWN",resourceStorageAlert:"NO_ACTIVE_ALERT"}).health,"UNKNOWN");
+    assert.equal(O2("resource-pressure-producer",{resourceMemoryAlert:"WARNING",resourceStorageAlert:"CRITICAL"}).health,"OWNER POLICY REPORTS CRITICAL ALERT");
+    assert.equal(O2("resource-pressure-producer",{resourceMemoryAlert:95,resourceStorageAlert:"UNKNOWN"}),null);
+    assert.equal(O2("hifi-cue-route",{hifiCuePhase:"live"}).health,"UNKNOWN");
+    assert.equal(O2("hifi-cue-route",{hifiCuePhase:"lost"}).health,"OWNER REPORTS ROUTE LOST");
+    assert.equal(O2("hifi-layout-store",{hifiLayoutStorage:"DISABLED"}).health,"UNKNOWN");
+    assert.equal(O2("hifi-layout-store",{hifiLayoutStorage:"invalid"}).health,"OWNER REPORTS INVALID LAYOUT");
+    assert.equal(O2("hifi-desktop-media-bridge",{hifiDesktopMediaBusy:true}).health,"UNKNOWN");
+    assert.equal(O2("hifi-desktop-media-bridge",{hifiDesktopMediaBusy:"/private/file"}),null);
+    const deck=read("widgets/MediaDeckW.qml"),pressure=read("services/notifications/ResourcePressureNotificationProducer.qml");
+    assert.match(deck,/tomographCuePhase: cueMonitorRoute.phase/);
+    assert.match(deck,/tomographLayoutStorage: dockedLayout.enabled \? dockedLayout.state : "DISABLED"/);
+    assert.match(deck,/tomographDesktopMediaBusy: desktopMediaStore.busy/);
+    const snippet=pressure.slice(pressure.indexOf("    function alertLevel("),pressure.indexOf("    readonly property string memoryAlertLevel:"));
+    const report=new Function(snippet+";return alertLevel;")();
+    assert.equal(report({lastSampleMs:0,sent:0}),"UNKNOWN");
+    assert.equal(report({lastSampleMs:123,sent:0}),"NO_ACTIVE_ALERT");
+    assert.equal(report({lastSampleMs:123,sent:1}),"WARNING");
+    assert.equal(report({lastSampleMs:123,sent:2}),"CRITICAL");
+});
+
+test("Forest existing owners distinguish preference, inventory and residency from permission",()=>{
+    const observe=O.additionalOwnerObservation;
+    assert.equal(observe("forest-preferences",{forestPreferencesStatus:"READY"}).health,"UNKNOWN");
+    assert.equal(observe("forest-preferences",{forestPreferencesStatus:"FAILED"}).health,"OWNER REPORTS ERROR");
+    assert.equal(observe("forest-inventory",{forestInventoryStatus:"REACHABLE"}).health,"UNKNOWN");
+    assert.equal(observe("forest-residency",{forestResidencyStatus:"STALE"}).activity,"STALE");
+    assert.equal(observe("forest-residency",{forestResidencyStatus:"private model"}),null);
+    assert.equal(observe("forest-inventory",{forestInventoryStatus:null}),null);
+    const forest=read("widgets/ForestW.qml");
+    assert.match(forest,/tomographForestPreferencesStatus: fixtureOnly \? null : preferenceStore.status/);
+    assert.match(forest,/tomographForestInventoryStatus: fixtureOnly \? null : localInventory.status/);
+    assert.match(forest,/tomographForestResidencyStatus: fixtureOnly \? null : modelResidency.status/);
+});

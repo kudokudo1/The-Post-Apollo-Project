@@ -9,6 +9,14 @@ QtObject {
     property var _sound: null
     property var _knowledge: null
     property var _knowledgeAccounting: null
+    property var _brokerStatus: null
+    readonly property var brokerStatus: _brokerStatus
+    function publishBrokerStatus(value) {
+        if (!["NOT CHECKED","CHECKING","SERVICE_ACQUIRED","SERVICE_NOT_RUNNING",
+            "DBUS_PROBE_TOOL_MISSING","SESSION_BUS_UNAVAILABLE","UNEXPECTED_DBUS_RESPONSE","UNVERIFIED"].includes(value)
+                || _brokerStatus === value) return;
+        _brokerStatus = value;
+    }
     function publishKnowledgeAccounting(value) {
         const copy=KnowledgeAccounting.normalize(value);
         if(copy) _knowledgeAccounting=copy;

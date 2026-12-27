@@ -9,7 +9,7 @@ class TomographCatalog(unittest.TestCase):
     def test_source_records(self):
         source = (ROOT / "services/tomograph/ServiceCatalog.js").read_text()
         rows = json.loads(re.search(r"return (\[.*?\]);", source, re.S).group(1))
-        self.assertEqual(len(rows), 19)
+        self.assertEqual(len(rows), 53)
         self.assertEqual(len({row["id"] for row in rows}), len(rows))
         for row in rows:
             self.assertTrue((ROOT / row["source"]).is_file())
@@ -35,9 +35,13 @@ class TomographCatalog(unittest.TestCase):
 
     def test_view_is_read_only(self):
         source = (ROOT / "widgets/TomographW.qml").read_text()
-        self.assertIn("PARTIAL INVENTORY", source)
+        overview = (ROOT / "widgets/TomographSubjectOverview.qml").read_text()
+        inventory = (ROOT / "widgets/TomographSourceInventory.qml").read_text()
+        self.assertIn("A curated list of monitored subjects", overview)
+        self.assertIn("These are source files, not running services", inventory)
         self.assertIn("Catalog.find(selectedServiceId)", source)
-        self.assertIn("Catalog.relationshipText(root.selectedService)", source)
+        self.assertIn("Catalog.relationshipText(root.subject)", overview)
+        self.assertIn("sourceComponent: TomographSubjectOverview", source)
         self.assertIn("Observation.describe(modelData.id, root.voiceState, root.voiceBusy,", source)
         self.assertIn("INSTANCE / ACTIVITY / HEALTH // UNKNOWN",
                       (ROOT / "services/tomograph/RuntimeObservation.js").read_text())

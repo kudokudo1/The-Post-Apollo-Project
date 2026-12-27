@@ -907,18 +907,22 @@ PanelWindow {
 
     // Sustained RAM/root-filesystem pressure from the SAME existing samples.
     ResourcePressureNotificationProducer {
+        id: resourcePressureNotice
         telemetry: sharedSystemTelemetry
     }
 
     // Monitor health uses actual completed CPU++ observations, not optimistic
     // errorText clearing at the start of a refresh.
     CpuPlusTelemetryHealthNotificationProducer {
+        id: telemetryHealthNotice
         telemetry: sharedSystemTelemetry
     }
 
     // Notifications storage outcomes observe its existing FileView statuses;
     // there is no second persistence backend.
-    NotificationsPersistenceHealthProducer {}
+    NotificationsPersistenceHealthProducer {
+        id: notificationsHealthNotice
+    }
 
     // Read-only Silverblue/Git update offers. Actions are gated by an
     // explicit reviewer terminal; never authorize a background OS update.
@@ -2651,6 +2655,45 @@ PanelWindow {
         soundLoaded: TomographReports.OwnerReports.soundLoaded
         voiceState: hyperVoiceReader.tomographVoiceState
         voiceBusy: hyperVoiceReader.tomographVoiceBusy
+        cherryRuntimeOutcome: hyperVoiceReader.tomographCherryRuntimeOutcome
+        voiceSessionPhase: hyperVoiceReader.tomographVoiceSessionPhase
+        voiceCoordinatorState: hyperVoiceReader.tomographVoiceCoordinatorState
+        weatherRadioPhase: weatherStationWindow.tomographRadioPhase
+        weatherRadioBusy: weatherStationWindow.tomographRadioBusy
+        weatherRadioPlayback: weatherStationWindow.tomographRadioPlayback
+        applicationAudioLoading: team6AudioOwner.loading
+        connectionsBrokerStatus: TomographReports.OwnerReports.brokerStatus
+        gitJournalState: gitHost.window ? gitHost.window.tomographJournalState : "NOT_MOUNTED"
+        widgetGeometryStorage: widgetGeometryStore.storageState
+        swayOutputStatus: swayOutputObserver.status
+        weatherCacheStorage: weatherPersistentCache.storageState
+        weatherPlaceCacheStorage: weatherPlaceCache.storageState
+        weatherHistoryStorage: weatherLiveHistory.storageState
+        weatherEventArchiveStorage: weatherEventArchive.storageState
+        weatherDossierStorage: weatherDossierArchive.storageState
+        displaySettingsBusy: swayDisplaySettings.busy
+        updateOfferActivity: softwareUpdateOffers.tomographActivity
+        taskStartupRoute: ApolloHubTodoStore.startupRouteR3p7
+        socialIdentityStorage: cameraWindow.tomographSocialIdentityStorage
+        socialAccountStorage: cameraWindow.tomographSocialAccountStorage
+        financeBudgetState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceBudgetState : "NOT_MOUNTED"
+        financeMarketState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceMarketState : "NOT_MOUNTED"
+        financeCrawlState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceCrawlState : "NOT_MOUNTED"
+        financeSecState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecState : "NOT_MOUNTED"
+        financeSecDocumentState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecDocumentState : "NOT_MOUNTED"
+        financeSecPriceState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecPriceState : "NOT_MOUNTED"
+        telemetryNoticeHealth: telemetryHealthNotice.state.health
+        notificationHistoryHealth: notificationsHealthNotice.state.history || "unknown"
+        notificationPolicyHealth: notificationsHealthNotice.state.policy || "unknown"
+        notificationFavoritesHealth: notificationsHealthNotice.state.favorites || "unknown"
+        resourceMemoryAlert: resourcePressureNotice.memoryAlertLevel
+        resourceStorageAlert: resourcePressureNotice.storageAlertLevel
+        hifiCuePhase: sharedMediaDock.systemMonitorDeck.tomographCuePhase
+        hifiLayoutStorage: sharedMediaDock.systemMonitorDeck.tomographLayoutStorage
+        hifiDesktopMediaBusy: sharedMediaDock.systemMonitorDeck.tomographDesktopMediaBusy
+        forestPreferencesStatus: forestWindow.tomographForestPreferencesStatus
+        forestInventoryStatus: forestWindow.tomographForestInventoryStatus
+        forestResidencyStatus: forestWindow.tomographForestResidencyStatus
         killEnabled: KillBackend.KillStore.collectionEnabled
         snapshotLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.snapshotLoading : null
         miniLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.miniProbeLoading : null

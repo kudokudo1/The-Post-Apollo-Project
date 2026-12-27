@@ -10,6 +10,8 @@ import qs.services.notifications
 Scope {
     id: producer
 
+    readonly property string tomographActivity: scanProcess.running ? (deferProcess.running ? "SCAN_AND_DEFER" : "SCANNING") : deferProcess.running ? "DEFERRING" : "IDLE"
+
     property var offers: ({})
     property var sessionSeen: ({})
     property string deferKind: ""

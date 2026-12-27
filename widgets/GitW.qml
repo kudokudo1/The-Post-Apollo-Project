@@ -2769,6 +2769,11 @@ PanelWindow {
     }
 
     readonly property bool localJournalLoadRequested: operationJournalService.loadRequested
+    // The retained client owns its writer and load request; do not expose
+    // repository, journal record, receipt, error text or review authority.
+    readonly property string tomographJournalState: operationJournalService.reviewAvailability !== "AVAILABLE"
+        ? "REVIEW_UNAVAILABLE" : operationJournalService.storageError ? "ERROR_REPORTED"
+        : operationJournalService.loadRequested ? "LOAD_REQUESTED" : "LOAD_NOT_REQUESTED"
     readonly property bool localJournalReviewDemand:
         menuOpen && activePage === "git" && gitView === "operations"
     onLocalJournalReviewDemandChanged: if (localJournalReviewDemand)

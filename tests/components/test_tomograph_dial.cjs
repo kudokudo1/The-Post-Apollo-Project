@@ -118,8 +118,8 @@ test("time view is demand loaded and its clock does not sample owners",()=>{
 
 test("graph identities are independent of report arrivals and display clock",()=>{
     const b=p.create(), ids=Array.from(p.channelIds("ALL"));
-    assert.equal(ids.length,36);
-    assert.equal(new Set(ids).size,36);
+    assert.equal(ids.length,76);
+    assert.equal(new Set(ids).size,76);
     assert.deepEqual(Array.from(p.channelIds("SOUND")),["soundBusy","soundLoaded"]);
     assert.equal(p.graphTrack(p.timeHistory(b,"SOUND",5000,5000),"soundLoaded").segments.length,0);
     p.append(b,"soundLoaded",true,1000);
@@ -533,12 +533,12 @@ test("GUI7 curated inventory is sorted and coverage never implies complete disco
     const sorted=context.orderedEntries(original);
     assert.equal(sorted.length,original.length);
     assert.equal(sorted[0].label,"Alarm Service");
-    assert.equal(original[0].label,"Space Weather");
+    assert.equal(original[0].label,"Knowledge Execution");
     const totals=context.coverageSummary(sorted);
-    assert.equal(totals.catalogued,18);
-    assert.equal(totals.activity,18);
-    assert.equal(totals.resources,5);
-    assert.equal(totals.comparison,4);
+    assert.equal(totals.catalogued,53);
+    assert.equal(totals.activity,53);
+    assert.equal(totals.resources,6);
+    assert.equal(totals.comparison,5);
     assert.equal(totals.totalServices,null);
     assert.equal(context.coverage("tomograph-self").comparison,true);
     assert.equal(context.coverage("sound-library-service").resources,false);
@@ -549,11 +549,11 @@ test("GUI8 selected channel is stable and all channels remain explicitly availab
     const context=vm.createContext({});
     vm.runInContext(read("services/tomograph/ActivityHistory.js"),context);
     const ids=context.channelIds("ALL");
-    assert.equal(ids.length,36);
+    assert.equal(ids.length,76);
     assert.equal(context.displayChannels(ids,"",false).length,1);
     assert.equal(context.selectedChannel(ids,"soundLoaded"),"soundLoaded");
     assert.equal(context.displayChannels(ids,"soundLoaded",false)[0],"soundLoaded");
-    assert.equal(context.displayChannels(ids,"soundLoaded",true).length,36);
+    assert.equal(context.displayChannels(ids,"soundLoaded",true).length,76);
     const filtered=context.channelIds("SOUND");
     assert.equal(context.selectedChannel(filtered,"miniLoading"),"soundBusy");
     assert.equal(context.displayChannels([],"",false).length,0);
@@ -629,7 +629,7 @@ test("GUI11a source audit enumerates pinned definitions without claiming live se
     assert.equal(rows.length,35);
     assert.equal(rows.reduce((n,x)=>n+x.files,0),977);
     assert.equal(rows.reduce((n,x)=>n+x.definitions,0),296);
-    assert.equal(rows.reduce((n,x)=>n+x.registered,0),18);
+    assert.equal(rows.reduce((n,x)=>n+x.registered,0),42);
     assert.equal(new Set(rows.flatMap(x=>x.paths.map(y=>y.path))).size,296);
     assert.equal(rows.find(x=>x.domain==="hospital").definitions,46);
     assert.equal(rows.find(x=>x.domain==="hospital").registered,0);

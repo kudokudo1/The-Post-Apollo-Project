@@ -100,3 +100,112 @@ function knowledgeObservation(id, outcome) {
     if (id !== "knowledge-execution" || !["RUNNING","DRAINING","READY","FAILED","INVALID_RESPONSE","CANCELLED","TIMED_OUT"].includes(outcome)) return null;
     return {instance:"OWNER REPORTED",activity:outcome,health:["FAILED","INVALID_RESPONSE","TIMED_OUT"].includes(outcome)?"LAST REQUEST FAILED":"UNKNOWN"};
 }
+
+// Narrow readouts from existing mounted owners. No operation is requested here.
+function instrumentObservation(id, runtime, session, coordinator, radioPhase, radioBusy, radioPlayback, audioLoading) {
+    const result = (instance,activity,health) => ({instance, activity, health:health || "UNKNOWN"});
+    if (id === "cherry-development-runtime"
+            && ["NOT_MOUNTED","NEW","STARTING","RUNNING","ENDING","CLOSED","UNKNOWN_HOLD","UNREAPED"].includes(runtime))
+        return result(runtime === "NOT_MOUNTED" ? "CHERRY DEVELOPMENT LOADER" : "CHERRY DEVELOPMENT INSTANCE REPORTED",
+            runtime === "NOT_MOUNTED" ? "NOT MOUNTED" : runtime,
+            ["UNKNOWN_HOLD","UNREAPED"].includes(runtime) ? "OWNER REPORTS RETIREMENT HOLD" : "UNKNOWN");
+    if (id === "hyper-voice-session"
+            && ["IDLE","LISTENING","THINKING","SPEAKING","PAUSED","CLOSING","HELD"].includes(session))
+        return result("CHERRY SESSION CONNECTED",session);
+    if (id === "hyper-voice-mode-coordinator"
+            && ["IDLE","TALK","TRANSCRIBE","READ","HELD","REVOKING","TRANSITIONING","RESOLVING_REPLY"].includes(coordinator))
+        return result("CHERRY COORDINATOR CONNECTED",coordinator);
+    if (id === "weather-radio-owner" && ["shared","starting","ready","unavailable"].includes(radioPhase)
+            && typeof radioBusy === "boolean" && ["idle","play","pause"].includes(radioPlayback))
+        return result("WEATHER OWNER CONNECTED",radioPhase.toUpperCase()
+            + " / " + (radioBusy ? "BUSY" : "NO BUSY FLAG REPORTED") + " / DECK " + radioPlayback.toUpperCase());
+    if (id === "hub-application-audio" && typeof audioLoading === "boolean")
+        return result("HUB AUDIO OWNER CONNECTED",audioLoading ? "REFRESH LOADING" : "NO REFRESH LOADING REPORTED");
+    return null;
+}
+
+// Existing infrastructure owners report only their scalar state. Never check
+// the keyring, load a journal, read coordinates or take a compositor sample.
+function infrastructureObservation(id, brokerStatus, journalState, geometryState, swayStatus) {
+    const result = (instance,activity,health) => ({instance,activity,health:health || "UNKNOWN"});
+    if (id === "connections-broker" && ["NOT CHECKED","CHECKING","SERVICE_ACQUIRED","SERVICE_NOT_RUNNING",
+            "DBUS_PROBE_TOOL_MISSING","SESSION_BUS_UNAVAILABLE","UNEXPECTED_DBUS_RESPONSE","UNVERIFIED"].includes(brokerStatus))
+        return result("REGISTRY REPORTED","CAPABILITY PROBE / " + brokerStatus);
+    if (id === "git-journal-client" && ["NOT_MOUNTED","REVIEW_UNAVAILABLE","ERROR_REPORTED","LOAD_REQUESTED","LOAD_NOT_REQUESTED"].includes(journalState))
+        return result(journalState === "NOT_MOUNTED" ? "GIT LAZY HOST" : "GIT JOURNAL CLIENT CONNECTED",
+            journalState === "NOT_MOUNTED" ? "NOT MOUNTED" : journalState,
+            journalState === "ERROR_REPORTED" ? "OWNER REPORTS JOURNAL ERROR" : "UNKNOWN");
+    if (id === "widget-geometry-store" && ["loading","ready","empty","saving","unsupported","error"].includes(geometryState))
+        return result("SHELL GEOMETRY STORE CONNECTED","STORE " + geometryState.toUpperCase(),
+            geometryState === "error" ? "OWNER REPORTS STORAGE ERROR" : geometryState === "unsupported" ? "OWNER REPORTS UNSUPPORTED FORMAT" : "UNKNOWN");
+    if (id === "sway-output-observer" && ["idle","reading","sampled","unavailable"].includes(swayStatus))
+        return result("SHELL OUTPUT OBSERVER CONNECTED",swayStatus.toUpperCase(),
+            swayStatus === "unavailable" ? "LAST SAMPLE UNAVAILABLE" : "UNKNOWN");
+    return null;
+}
+
+// Weather's source collectors and five persistent owners are distinct.
+// Only the storage lifecycle is reported, not payloads, counts or resource use.
+function weatherStorageObservation(id, cache, placeCache, history, events, dossiers) {
+    const state = id === "weather-cache-store" ? cache : id === "weather-place-cache-store" ? placeCache
+        : id === "weather-history-store" ? history : id === "weather-event-archive-store" ? events
+        : id === "weather-dossier-archive-store" ? dossiers : null;
+    if (!["loading","ready","empty","saving","unsupported","error"].includes(state)) return null;
+    return {instance:"SHELL WEATHER STORE CONNECTED",activity:"STORE " + state.toUpperCase(),
+        health:state === "error" ? "OWNER REPORTS STORAGE ERROR" : state === "unsupported" ? "OWNER REPORTS UNSUPPORTED FORMAT" : "UNKNOWN"};
+}
+
+// Existing owner states; no new acquisition, content or authorization.
+function additionalOwnerObservation(id, reports) {
+    const definitions = {
+        "forest-preferences": ["forestPreferencesStatus",["NOT_LOADED","LOADING","SAVING","READY","FAILED"],"Resident Forest owner"],
+        "forest-inventory": ["forestInventoryStatus",["NOT_CHECKED","CHECKING","REACHABLE","UNAVAILABLE"],"Resident Forest owner"],
+        "forest-residency": ["forestResidencyStatus",["NOT_CHECKED","CHECKING","OBSERVED","UNAVAILABLE","STALE"],"Resident Forest owner"],
+        "sway-display-settings": ["displaySettingsBusy",["boolean"],"Shell-owned instance"],
+        "software-update-offers": ["updateOfferActivity",["IDLE","SCANNING","DEFERRING","SCAN_AND_DEFER"],"Shell-owned instance"],
+        "task-production-startup-gate": ["taskStartupRoute",["CHECKING","LEGACY","SQLITE","BLOCKED"],"Shared owner projection"],
+        "social-identity-store": ["socialIdentityStorage",["loading","ready","empty","saving","unsupported","error"],"Shared singleton"],
+        "social-account-details-store": ["socialAccountStorage",["loading","ready","saving","error"],"Shared singleton"],
+        "finance-budget": ["financeBudgetState",["NOT_MOUNTED","idle","loading","ready","failed"],"Lazy owner projection"],
+        "finance-market": ["financeMarketState",["NOT_MOUNTED","idle","loading","ready","failed"],"Lazy owner projection"],
+        "finance-crawl": ["financeCrawlState",["NOT_MOUNTED","idle","loading","ready","failed","missing"],"Lazy owner projection"],
+        "finance-sec": ["financeSecState",["NOT_MOUNTED","idle","loading","ready","failed","setup"],"Lazy owner projection"],
+        "finance-sec-document": ["financeSecDocumentState",["NOT_MOUNTED","idle","loading","ready","failed","busy"],"Lazy owner projection"],
+        "finance-sec-price": ["financeSecPriceState",["NOT_MOUNTED","idle","loading","ready","failed","busy","setup"],"Lazy owner projection"],
+    };
+    if (!Object.prototype.hasOwnProperty.call(definitions,id)) return null;
+    const [channel, allowed, instance] = definitions[id];
+    const value = reports[channel];
+    if (allowed[0] === "boolean" ? typeof value !== "boolean" : !allowed.includes(value)) return null;
+    const health = value === "FAILED" || value === "failed" || value === "error" ? "OWNER REPORTS ERROR"
+        : value === "unsupported" ? "OWNER REPORTS UNSUPPORTED FORMAT"
+        : value === "BLOCKED" ? "OWNER REPORTS STORAGE ROUTE BLOCKED" : "UNKNOWN";
+    const activity = typeof value === "boolean" ? (value ? "OPERATION BUSY" : "NO BUSY FLAG REPORTED")
+        : value === "NOT_MOUNTED" ? "NOT MOUNTED" : value.toUpperCase();
+    return {instance:value === "NOT_MOUNTED" ? "FINANCE LAZY HOST" : instance.toUpperCase(),activity,health};
+}
+
+// Notification policy outcomes and Hi-Fi owner lifecycle, not new measurement.
+function policyMediaObservation(id, reports) {
+    const definitions = {
+        "telemetry-health-producer": [["telemetryNoticeHealth",["unknown","healthy","failed"]]],
+        "notification-persistence-health": [["notificationHistoryHealth",["unknown","healthy","failed"]],["notificationPolicyHealth",["unknown","healthy","failed"]],["notificationFavoritesHealth",["unknown","healthy","failed"]]],
+        "resource-pressure-producer": [["resourceMemoryAlert",["UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"]],["resourceStorageAlert",["UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"]]],
+        "hifi-cue-route": [["hifiCuePhase",["off","starting","live","lost"]]],
+        "hifi-layout-store": [["hifiLayoutStorage",["DISABLED","loading","empty","ready","saving","invalid","error"]]],
+        "hifi-desktop-media-bridge": [["hifiDesktopMediaBusy",["boolean"]]],
+    };
+    if (!Object.prototype.hasOwnProperty.call(definitions,id)) return null;
+    const rows = definitions[id];
+    const values = rows.map(row=>reports[row[0]]);
+    if (!rows.every((row,i)=>row[1][0] === "boolean"
+            ? typeof values[i] === "boolean" : row[1].includes(values[i]))) return null;
+    const text = value=>typeof value === "boolean" ? (value ? "BUSY" : "NO BUSY FLAG REPORTED") : value.toUpperCase();
+    const activity = rows.map((row,i)=>row[0].replace(/([a-z0-9])([A-Z])/g,"$1 $2").toUpperCase()+" / "+text(values[i])).join(" / ");
+    const health = values.includes("failed") || values.includes("error") ? "OWNER REPORTS ERROR"
+        : values.includes("invalid") ? "OWNER REPORTS INVALID LAYOUT"
+        : values.includes("lost") ? "OWNER REPORTS ROUTE LOST"
+        : values.includes("CRITICAL") ? "OWNER POLICY REPORTS CRITICAL ALERT"
+        : values.includes("WARNING") ? "OWNER POLICY REPORTS WARNING ALERT" : "UNKNOWN";
+    return {instance:"EXISTING OWNER CONNECTED",activity,health};
+}

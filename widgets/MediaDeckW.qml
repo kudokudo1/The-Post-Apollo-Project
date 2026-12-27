@@ -10650,6 +10650,7 @@ PanelWindow {
                     anchors.fill: px6ScreenContent
                     ready: deck.mixerControlsReady && px6Screen.visible
                     routes: deck.px6RouteDraft
+                    eqPresets: deck.mixerEqPresets
                     inputSeat: deck.patchRegistry.reservedBy("px6:patch-in")
                     inputActiveMode: deck.px6PatchLinked ? "stereo" : ""
                     inputMonoRequested: deck.patchRegistry.unsupportedMonoFor("px6:patch-in")
@@ -11072,6 +11073,7 @@ PanelWindow {
                 onTriggered: if (available) {
                     forceActiveFocus(Qt.MouseFocusReason);
                     deck.mixerShiftLatched = !deck.mixerShiftLatched;
+                    if (!deck.mixerShiftLatched && px6Menu.trackPage) px6Menu.reset();
                 }
                 onActivatedByDevice: device => deck.mixerPhysicalShiftArmed = device === "pointer" && deck.mixerShiftLatched
                 symbol: "four-point-star"
@@ -11097,6 +11099,13 @@ PanelWindow {
                     showEqPresets: true
                     eqBypassed: deck.mixerFxBypassed
                     eqPresets: deck.mixerEqPresets
+                    trackShift: deck.mixerShiftLatched || px6FaceControls.shiftKeyHeld
+                    trackNavigationEnabled: px6Menu.ready
+                    onTrackInspectRequested: channel => {
+                        deck.mixerPhysicalShiftArmed = false;
+                        px6Menu.trackInspect(channel);
+                    }
+                    onTrackBandInspected: (channel,band) => px6Menu.inspectTrackEqBand(channel,band)
                     onEqEdited: (key, db) => deck.mixerEqPresets = Object.assign({}, deck.mixerEqPresets, {[key]: db})
                     monitoring: deck.menuOpen && deck.mixerControlsReady
                     patchActive: deck.px6PatchLinked

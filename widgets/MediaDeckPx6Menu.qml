@@ -1,5 +1,7 @@
 import QtQuick
 import "../components"
+import "MediaDeckPx6TrackDraft.js" as Track
+import "MediaDeckPx6EqPreview.js" as Eq
 
 // Navigation, meter display, and draft controls only. This screen has
 // no authority to apply a route or change a mixer gain.
@@ -18,6 +20,28 @@ Item {
     property int routeIndex: 0
     property int auxChannel: 0
     property int routeValue: 0
+    // Draft-only parameters are distinct from the actual fader and routes.
+    property var trackPresets: ({})
+    property var eqPresets: ({})
+    property string trackChannel: ""
+    property string trackMode: ""
+    property string trackEqBand: "high"
+    readonly property bool trackPage: page === "track" && Track.valid(trackChannel)
+    readonly property var trackSelection: Track.describe(trackPresets,trackChannel,trackMode)
+    readonly property var trackEqSelection: Eq.describe(Track.channels,eqPresets,trackChannel+"/"+trackEqBand)
+    function trackInspect(channel) {
+        if (!ready || !Track.valid(channel)) return;
+        trackMode = trackPage && trackChannel === channel ? Track.nextPage(trackMode) : Track.pages[0];
+        trackChannel = channel;
+        trackEqBand = "high";
+        rotationCarry = 0;
+        page = "track";
+    }
+    function inspectTrackEqBand(channel,band) {
+        if (!trackPage || trackMode !== "eq" || !Track.valid(channel) || !Eq.bands.includes(band)) return;
+        trackChannel = channel;
+        trackEqBand = band;
+    }
     property int systemIndex: 0
     property int meterIndex: 0
     // One real physical Patch In; the six built-in strips are not jacks.
@@ -173,6 +197,13 @@ Item {
         if (!ready || page === "home") return false;
         rotationCarry = 0;
         if (routeFamily) { selectRoute(); return true; }
+        if (trackPage) {
+            if (trackMode === "eq") {
+                const order = ["high","mid","low"];
+                trackEqBand = order[(order.indexOf(trackEqBand)+1)%order.length];
+            }
+            return true;
+        }
         if (page === "system") {
             if (systemIndex === 1) openInputMode();
             else page = "meter";
@@ -207,6 +238,11 @@ Item {
         if (!turns) return;
         rotationCarry -= turns * step;
         function wrap(value, length) { return ((value % length) + length) % length; }
+        if (trackPage) {
+            if (trackMode !== "eq")
+                trackPresets = Track.edit(trackPresets,trackChannel,trackMode,turns);
+            return;
+        }
         if (routeEditable) routeValue = Math.max(0, Math.min(100, routeValue + turns * 10));
         else if (routeFamily && routeSelectable > 0) routeIndex = wrap(routeIndex + turns, routeSelectable);
         if (page === "system") systemIndex = wrap(systemIndex + turns, 2);
@@ -219,6 +255,7 @@ Item {
     Rectangle { anchors.fill: parent; color: "#160d20" }
     GohuText {
         objectName: "mediaDeckPx6SystemMenuTitle"
+        visible: !menu.trackPage
         x: 1
         y: 0
         width: parent.width - 2
@@ -265,6 +302,19 @@ Item {
                 elide: Text.ElideRight
             }
         }
+    }
+    Loader {
+        anchors.fill: parent
+        active: menu.trackPage
+        sourceComponent: menu.trackMode === "eq" ? trackEqComponent : trackOtherComponent
+    }
+    Component {
+        id: trackEqComponent
+        MediaDeckPx6EqReadout { selection: menu.trackEqSelection }
+    }
+    Component {
+        id: trackOtherComponent
+        MediaDeckPx6TrackReadout { selection: menu.trackSelection }
     }
     MediaDeckPx6InputReadout {
         anchors.fill: parent

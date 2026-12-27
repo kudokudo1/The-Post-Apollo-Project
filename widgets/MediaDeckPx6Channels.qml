@@ -19,6 +19,10 @@ Item {
     property bool eqBypassed: false
     property var eqPresets: ({})
     signal eqEdited(string key, int db)
+    property bool trackShift: false
+    property bool trackNavigationEnabled: false
+    signal trackInspectRequested(string channel)
+    signal trackBandInspected(string channel, string band)
     readonly property bool showHardware: monitoring || keepHardwareVisible
     property string libraryPeer: ""
     property string radioPeer: ""
@@ -390,7 +394,10 @@ Item {
                         gain: EqPreview.setting(bank.eqPresets,parent.channel,modelData.id)
                         accent: modelData.mark
                         label: parent.channel + " " + modelData.id + " EQ preset"
-                        onInspected: held => bank.inspectEq(key, held)
+                        onInspected: held => {
+                            bank.inspectEq(key, held);
+                            if (held) bank.trackBandInspected(parent.channel, modelData.id);
+                        }
                         onEdited: value => bank.eqEdited(key, value)
                     }
                 }
@@ -579,9 +586,10 @@ Item {
             height: Math.min(faderDeck.preferredMuteHeight, previousHeight)
             width: Math.min(25, previousHeight - 6, Math.max(0, strip.width - 1))
             visible: strip.height >= 65
-            available: !!target
+            readonly property bool navigating: bank.trackNavigationEnabled && bank.trackShift
+            available: navigating || !!target
             enabled: interactive
-            readonly property bool interactive: visible && strip.canToggleMute
+            readonly property bool interactive: visible && (navigating || strip.canToggleMute)
             readonly property var target: strip.muteTarget
             signal toggleRequested(var requestedTarget, bool previousMuted)
 
@@ -597,14 +605,16 @@ Item {
             compactChannelInk: muteFeedback.stateInk
             compactChannelPreviewInk: muteFeedback.previewInk
             MediaDeckMuteFeedback { id: muteFeedback; muted: strip.muted }
-            accessibleLabel: (strip.muted ? "Unmute " : "Mute ") + strip.label
-            Accessible.description: bank.mixing ? "Mutes only this channel in the PX-6 speaker mix"
+            accessibleLabel: (navigating ? "Track settings " : strip.muted ? "Unmute " : "Mute ") + strip.label
+            Accessible.description: navigating ? "Inspect this track’s dry parameter settings" : bank.mixing ? "Mutes only this channel in the PX-6 speaker mix"
                 : strip.system ? "Mutes the current default output device" : "Mutes only this playback stream"
 
             pinActivation: true
-            activationContext: interactive ? Object.freeze({target: target, muted: strip.muted}) : null
+            activationContext: interactive ? Object.freeze({target: target, muted: strip.muted, navigating: navigating}) : null
             onContextTriggered: context => {
-                if (interactive && context === activationContext) toggleRequested(context.target, context.muted);
+                if (!interactive || context !== activationContext) return;
+                if (context.navigating) bank.trackInspectRequested(strip.modelData);
+                else toggleRequested(context.target, context.muted);
             }
             onToggleRequested: (ticket, previousMuted) => strip.toggleMute(ticket, previousMuted)
         }

@@ -6,6 +6,7 @@ import "MediaDeckPx7OrbGeometry.js" as Orb
 // Paint only: the recorder and cassette still own their exact media.
 Item {
     id: globe
+    objectName: "mediaDeckPx7MediaGlobe"
     required property real apertureRadius
     required property var orientation
     readonly property real centerCapRadius: fixedCap.projectedOuterRadius
@@ -55,7 +56,7 @@ Item {
             const diameter=Math.min(item.diameter,apertureRadius*1.76);
             const printed=diameter>occluded+.25;
             occluded=Math.max(occluded,diameter);
-            return {item,diameter,depth,bottom:.16+k*depth,top:.16+(k+1)*depth,printed};
+            return {item,diameter,depth,bottom:.16+k*depth,top:.16+(k+1)*depth,printed,front:k===discs.length-1 && !!disc};
         }).reverse();
     }
     readonly property real cartridgeScale: cartridge ? Math.min(1,apertureRadius*.87 /
@@ -253,7 +254,8 @@ Item {
                     width: parent.modelData.diameter*.967
                     height: width
                     source:parent.modelData.item.artwork ?? ""
-                    rotation: parent.modelData.item===globe.disc ? globe.discAngle : 0
+                    objectName: parent.modelData.front ? "mediaDeckPx7GlobeFrontArtwork" : "mediaDeckPx7GlobeBackingArtwork"
+                    rotation: parent.modelData.front ? globe.discAngle : 0
                     sourceSize: Qt.size(420,420)
                     mipmap: true
                     fillMode:Image.PreserveAspectFit

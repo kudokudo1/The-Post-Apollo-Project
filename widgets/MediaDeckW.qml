@@ -5564,7 +5564,7 @@ PanelWindow {
     function wheelSeatedPx7(menu,receipt,event) {
         if (!menu || menu !== px7TopMenu || !receipt || px7TopHover || px7TopLanding
                 || px7TapeRackView || !menu.glassSettled
-                || receipt !== (px7TopSeat ?? (menu.lidRaised ? menu.visibleTopReceipt : null))
+                || receipt !== menu.frontMedia?.receipt || menu.frontMedia.mode === "cartridge-stock"
                 || !turnExposedDisc(receipt,event)) return false;
         if (!menu.lidRaised && receipt === px7TopSeat && receipt.kind === "take")
             menu.takePort?.seekMountedTakeByWheel(receipt,mountedWheelStep(event));
@@ -13346,7 +13346,7 @@ PanelWindow {
                             orientation: takeMenu.orbDisplayedRotation
                             capPressPhase: reelHubFeedback.hubTravelPhase
                             settledFace: takeMenu.orbInMotion ? "" : takeMenu.orbRestFace
-                            discAngle: takeMenu.lensAngle*180/Math.PI
+                            discAngle: (takeMenu.seatedHandAngle + takeMenu.lensAngle)*180/Math.PI
                             cassetteTargetReady: deck.px7TapeRackView && !takeMenu.orbInMotion && !takeMenu.orbSettingsMode
                             cassetteTargetHover: !!deck.px7PlaylistHover
                             outputMenu: outputPickerGeometry
@@ -13756,9 +13756,9 @@ PanelWindow {
                     onCanceled: finishRoll(false)
                     onWheel: wheel => {
                         const delta=wheel.pixelDelta.y!==0 ? wheel.pixelDelta.y*3 : wheel.angleDelta.y;
-                        const receipt=deck.px7TopSeat;
+                        const media=takeMenu.frontMediaHit(Qt.point(wheel.x,wheel.y));
+                        const receipt=media?.mode !== "cartridge-stock" ? media?.receipt : null;
                         if (receipt && !takeMenu.lidRaised && !takeMenu.orbSettingsMode
-                                && Math.hypot(wheel.x-width/2,wheel.y-takeMenu.discCenterY)<=receipt.diameter/2
                                 && deck.wheelSeatedPx7(takeMenu,receipt,wheel)) {
                             wheel.accepted=true;
                             return;
@@ -13772,7 +13772,7 @@ PanelWindow {
                 // accepts a wheel over its real face without grabbing clicks.
                 MouseArea {
                     objectName: "mediaDeckPx7ExposedWheel"
-                    readonly property var receipt: deck.px7TopSeat
+                    readonly property var receipt: takeMenu.frontMedia?.mode !== "cartridge-stock" ? takeMenu.frontMedia?.receipt : null
                     width: receipt?.diameter ?? 0
                     height: width
                     x: takeMenu.width / 2 - width / 2

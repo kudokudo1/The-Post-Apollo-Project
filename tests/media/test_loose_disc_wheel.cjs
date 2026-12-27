@@ -1,8 +1,10 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),p=require("node:path");
 const read=f=>fs.readFileSync(p.join(__dirname,"../..",f),"utf8");
-const m=vm.runInNewContext(read("widgets/MediaDeckLooseDiscWheel.js").replace(".pragma library","")+"\n({round,delta,faceHit,turn,angleOf})");
+const EncodedDisc=vm.runInNewContext(read("components/Px7EncodedDisc.js").replace(".pragma library","")+"\n({profileForKind,profiles})");
+const m=vm.runInNewContext(read("widgets/MediaDeckLooseDiscWheel.js").replace(".pragma library","").replace(/^\.import.*$/m,"")+"\n({round,delta,faceHit,turn,angleOf})",{EncodedDisc});
 for (const kind of ["take","mini-cdr","data-cdr","voice-o-graph","voice-o-graph-opus","dvd","library"])
  assert.ok(m.round(Object.freeze({kind})));
+for (const p of EncodedDisc.profiles) assert.ok(m.round({kind:p.blank}) && m.round({kind:p.filled}));
 assert.ok(!m.round({kind:"dataplay"})&&!m.round({kind:"tape"}));
 assert.ok(!m.round({kind:"shelf-file",artwork:"file:///aac-apollo-dataplay-orange.svg"}));
 assert.ok(m.round({kind:"shelf-file",artwork:"file:///mp4-apollo-disc.svg"}));
@@ -16,6 +18,6 @@ const q=read("widgets/MediaDeckEjectedTakeDisc.qml");
 const wheel=q.match(/            onWheel: wheel => \{[^]*?\n            \}/)[0];
 assert.match(wheel,/desktopSaveIdle && !wheel.buttons/);assert.match(wheel,/DiscWheel.faceHit/);
 assert.doesNotMatch(wheel,/token\.[xy]|discReleased|\b(?:play|seek|load)\s*\(/);
-assert.match(q,/onDiscChanged: looseFaceAngle=DiscWheel.angleOf\(disc\)/);
+assert.match(q,/onDiscChanged: \{\s*looseFaceAngle=DiscWheel.angleOf\(disc\)/);
 assert.match(q,/transformOrigin: Item.Center\n[ ]+rotation: layer.looseFaceAngle/);
 console.log("PASS owned parked-disc wheel precision, face center, typed exclusions, exact receipt pose and no transport");

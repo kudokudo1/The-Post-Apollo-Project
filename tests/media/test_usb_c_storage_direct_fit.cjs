@@ -25,5 +25,12 @@ assert.equal(canFit(scope.firstId),false);assert.equal(canFit(scope.secondId),tr
 assert.match(drive,/!storage\.driveSeated/);
 assert.match(drive,/storage\.canFit\(head\)\s*\? storage\.registry\?\.commit/);
 assert.match(read("MediaDeckUsbCStorageArt.qml"),/width: 27 \* \.64; height: 62 \* \.183/);
+// Both exact heads share the same retirement entry, which itself guards
+// socket/head identity and current claim before parking. No global release.
+const retired=vm.runInNewContext('('+drive.match(/function onPortableVisualSocketRetired\([\s\S]*?\n        }/)[0]+')', {
+  storage:{endpointA:{retirePortableSocket:(...args)=>retiredCalls.push(['a',...args])},endpointB:{retirePortableSocket:(...args)=>retiredCalls.push(['b',...args])}}
+});
+const retiredCalls=[]; retired('rear','stick:b',usb.seat,180);
+assert.deepEqual(retiredCalls,[['a','rear','stick:b',usb.seat,180],['b','rear','stick:b',usb.seat,180]]);
 assert.doesNotMatch(drive,/publishDataPair|Process\s*\{|dataRole/);
 console.log('PASS direct extended drive and captive USB-C tip share existing typed claims; occupied/wrong-type/retracted targets refuse; no data authority');

@@ -19,6 +19,15 @@ Item {
     property bool eqBypassed: false
     property var eqPresets: ({})
     signal eqEdited(string key, int db)
+    property bool trackShift: false
+    property bool trackNavigationEnabled: false
+    signal trackInspectRequested(string channel)
+    signal trackBandInspected(string channel, string band)
+    property bool fxSendContext: false
+    property bool fxTwoSelectContext: false
+    signal fxTwoTargetRequested(string channel)
+    signal fxSendHeld(string channel, bool down)
+    signal fxSendPointer(string channel, var grip, point position)
     readonly property bool showHardware: monitoring || keepHardwareVisible
     property string libraryPeer: ""
     property string radioPeer: ""
@@ -390,7 +399,10 @@ Item {
                         gain: EqPreview.setting(bank.eqPresets,parent.channel,modelData.id)
                         accent: modelData.mark
                         label: parent.channel + " " + modelData.id + " EQ preset"
-                        onInspected: held => bank.inspectEq(key, held)
+                        onInspected: held => {
+                            bank.inspectEq(key, held);
+                            if (held) bank.trackBandInspected(parent.channel, modelData.id);
+                        }
                         onEdited: value => bank.eqEdited(key, value)
                     }
                 }
@@ -579,9 +591,13 @@ Item {
             height: Math.min(faderDeck.preferredMuteHeight, previousHeight)
             width: Math.min(25, previousHeight - 6, Math.max(0, strip.width - 1))
             visible: strip.height >= 65
-            available: !!target
+            readonly property bool fxSending: bank.fxSendContext
+            readonly property bool fxSelecting: bank.fxTwoSelectContext
+            readonly property bool navigating: !fxSending && !fxSelecting && bank.trackNavigationEnabled && bank.trackShift
+            property bool fxPressCaptured: false
+            available: fxSending || fxSelecting || navigating || !!target
             enabled: interactive
-            readonly property bool interactive: visible && strip.canToggleMute
+            readonly property bool interactive: visible && (fxSending || fxSelecting || navigating || strip.canToggleMute)
             readonly property var target: strip.muteTarget
             signal toggleRequested(var requestedTarget, bool previousMuted)
 
@@ -597,14 +613,31 @@ Item {
             compactChannelInk: muteFeedback.stateInk
             compactChannelPreviewInk: muteFeedback.previewInk
             MediaDeckMuteFeedback { id: muteFeedback; muted: strip.muted }
-            accessibleLabel: (strip.muted ? "Unmute " : "Mute ") + strip.label
-            Accessible.description: bank.mixing ? "Mutes only this channel in the PX-6 speaker mix"
+            accessibleLabel: (fxSending ? "Hold FX I send " : fxSelecting ? "Select FX II insert " : navigating ? "Track settings " : strip.muted ? "Unmute " : "Mute ") + strip.label
+            Accessible.description: fxSending ? "Hold and rotate the selector to adjust the dry reverb send; does not mute" : fxSelecting ? "Select this insert target or tap it again for MAIN; dry preview" : navigating ? "Inspect this track’s dry parameter settings" : bank.mixing ? "Mutes only this channel in the PX-6 speaker mix"
                 : strip.system ? "Mutes the current default output device" : "Mutes only this playback stream"
 
             pinActivation: true
-            activationContext: interactive ? Object.freeze({target: target, muted: strip.muted}) : null
+            reportHeldPointerMotion: fxSending && fxPressCaptured
+            onPressStateChanged: down => {
+                if (down && fxSending) {
+                    fxPressCaptured = true;
+                    bank.fxSendHeld(strip.modelData,true);
+                } else if (!down && fxPressCaptured) {
+                    fxPressCaptured = false;
+                    bank.fxSendHeld(strip.modelData,false);
+                }
+            }
+            onHeldPointerMoved: position => {
+                if (fxSending && fxPressCaptured) bank.fxSendPointer(strip.modelData,muteKey,position);
+            }
+            activationContext: interactive ? Object.freeze({target: target, muted: strip.muted, navigating: navigating, fxSending: fxSending, fxSelecting: fxSelecting}) : null
             onContextTriggered: context => {
-                if (interactive && context === activationContext) toggleRequested(context.target, context.muted);
+                if (!interactive || context !== activationContext) return;
+                if (context.fxSending) return;
+                if (context.fxSelecting) bank.fxTwoTargetRequested(strip.modelData);
+                else if (context.navigating) bank.trackInspectRequested(strip.modelData);
+                else toggleRequested(context.target, context.muted);
             }
             onToggleRequested: (ticket, previousMuted) => strip.toggleMute(ticket, previousMuted)
         }

@@ -10687,6 +10687,8 @@ PanelWindow {
                     anchors.fill: px6ScreenContent
                     ready: deck.mixerControlsReady && px6Screen.visible
                     routes: deck.px6RouteDraft
+                    eqPresets: deck.mixerEqPresets
+                    fxAvailable: !deck.mixerFxBypassed
                     inputSeat: deck.patchRegistry.reservedBy("px6:patch-in")
                     inputActiveMode: deck.px6PatchLinked ? "stereo" : ""
                     inputMonoRequested: deck.patchRegistry.unsupportedMonoFor("px6:patch-in")
@@ -10715,6 +10717,21 @@ PanelWindow {
                 visible: width >= 24
                 enabled: deck.mixerControlsReady && visible
                 property real angle: -37
+                property real fxHeldAngle: NaN
+                function followFxHeldPointer(channel, grip, position) {
+                    if (!enabled || !px6Menu.fxPage || px6Menu.fxHeldChannel !== channel) {
+                        fxHeldAngle = NaN; return;
+                    }
+                    const local = grip.mapToItem(px6Dial,position.x,position.y);
+                    if (!px6DialCircle.contains(local)) { fxHeldAngle = NaN; return; }
+                    const next = Math.atan2(local.y-height/2,local.x-width/2)*180/Math.PI;
+                    if (Number.isFinite(fxHeldAngle)) {
+                        const delta = ((next-fxHeldAngle+540)%360)-180;
+                        angle = ((angle+delta+540)%360)-180;
+                        px6Menu.ringTurn(delta);
+                    }
+                    fxHeldAngle = next;
+                }
                 MediaDeckControlLight {
                     id: selectorLight
                     available: px6Dial.enabled
@@ -10918,7 +10935,7 @@ PanelWindow {
                         return Math.hypot(dx, dy) < 4 ? NaN : Math.atan2(dy, dx) * 180 / Math.PI;
                     }
                     onPressed: mouse => {
-                        px6FaceControls.forceActiveFocus(Qt.MouseFocusReason);
+                        if (!px6Menu.fxHeldChannel) px6FaceControls.forceActiveFocus(Qt.MouseFocusReason);
                         previousAngle = pointerAngle(mouse);
                     }
                     onPositionChanged: mouse => {
@@ -11060,7 +11077,18 @@ PanelWindow {
                             available: deck.mixerControlsReady && px6FxStack.visible && !deck.mixerFxBypassed
                             enabled: available
                             accessibleLabel: "PX-6 FX " + fxSlot.modelData
-                                + (deck.mixerFxBypassed ? " (bypassed)" : " (unassigned)")
+                                + (deck.mixerFxBypassed ? " (bypassed)" : fxSlot.index === 0 ? " (reverb dry preview)" : " (insert dry preview)")
+                            onTriggered: if (available) {
+                                const shifted = deck.mixerShiftLatched || px6FaceControls.shiftKeyHeld;
+                                deck.mixerPhysicalShiftArmed = false;
+                                if (fxSlot.index === 0) {
+                                    if (shifted) deck.mixerShiftLatched = false;
+                                    px6Menu.openFxOne(shifted);
+                                } else {
+                                    // Keep Shift latched for repeated FX II cycling.
+                                    px6Menu.openFxTwo(shifted);
+                                }
+                            }
                         }
                         MediaDeckFxBadge {
                             id: fxBadge
@@ -11109,6 +11137,7 @@ PanelWindow {
                 onTriggered: if (available) {
                     forceActiveFocus(Qt.MouseFocusReason);
                     deck.mixerShiftLatched = !deck.mixerShiftLatched;
+                    if (!deck.mixerShiftLatched && px6Menu.trackPage) px6Menu.reset();
                 }
                 onActivatedByDevice: device => deck.mixerPhysicalShiftArmed = device === "pointer" && deck.mixerShiftLatched
                 symbol: "four-point-star"
@@ -11134,6 +11163,21 @@ PanelWindow {
                     showEqPresets: true
                     eqBypassed: deck.mixerFxBypassed
                     eqPresets: deck.mixerEqPresets
+                    trackShift: deck.mixerShiftLatched || px6FaceControls.shiftKeyHeld
+                    trackNavigationEnabled: px6Menu.ready
+                    fxSendContext: px6Menu.fxPage && px6Menu.fxAvailable
+                    fxTwoSelectContext: px6Menu.fxTwoPage && px6Menu.fxAvailable
+                    onFxTwoTargetRequested: channel => px6Menu.pickFxTwoTarget(channel)
+                    onFxSendHeld: (channel,down) => {
+                        px6Dial.fxHeldAngle = NaN;
+                        px6Menu.holdFxTrack(channel,down);
+                    }
+                    onFxSendPointer: (channel,grip,position) => px6Dial.followFxHeldPointer(channel,grip,position)
+                    onTrackInspectRequested: channel => {
+                        deck.mixerPhysicalShiftArmed = false;
+                        px6Menu.trackInspect(channel);
+                    }
+                    onTrackBandInspected: (channel,band) => px6Menu.inspectTrackEqBand(channel,band)
                     onEqEdited: (key, db) => deck.mixerEqPresets = Object.assign({}, deck.mixerEqPresets, {[key]: db})
                     monitoring: deck.menuOpen && deck.mixerControlsReady
                     patchActive: deck.px6PatchLinked

@@ -1,5 +1,8 @@
 import QtQuick
 import "../components"
+import "MediaDeckPx6TrackDraft.js" as Track
+import "MediaDeckPx6EqPreview.js" as Eq
+import "MediaDeckPx6FxTwoDraft.js" as Insert
 
 // Navigation, meter display, and draft controls only. This screen has
 // no authority to apply a route or change a mixer gain.
@@ -12,12 +15,85 @@ Item {
     signal rangeEdited(int value)
     signal brightnessEdited(int value)
     property string page: "home"
+    property bool fxAvailable: false
+    readonly property bool fxPage: page === "fx-i"
+    property bool fxDraftEnabled: false
+    readonly property var fxPresets: ["DRONE","LIGHT","SMALL","MEDIUM","LARGE"]
+    property int fxPresetIndex: 0
+    property var fxDraftSends: ({})
+    property string fxHeldChannel: ""
+    readonly property var fxSendLevels: Track.channels.map(channel=>fxDraftSends[channel]??0)
+    function openFxOne(shifted) {
+        if (!ready || !fxAvailable) return;
+        if (!shifted) fxDraftEnabled = !fxDraftEnabled;
+        fxHeldChannel = "";
+        rotationCarry = 0;
+        page = "fx-i";
+    }
+    function holdFxTrack(channel,down) {
+        if (!down) {
+            if (fxHeldChannel === channel) {
+                fxHeldChannel = "";
+                rotationCarry = 0;
+            }
+            return;
+        }
+        if (!fxPage || !fxAvailable || !Track.valid(channel) || fxHeldChannel) return;
+        fxHeldChannel = channel;
+        rotationCarry = 0;
+    }
+    onFxPageChanged: if (!fxPage) fxHeldChannel = ""
+    // FX II is one insert target, distinct from FX I's six send amounts.
+    readonly property bool fxTwoPage: page === "fx-ii"
+    property bool fxTwoDraftEnabled: false
+    property string fxTwoMode: Insert.effects[0]
+    property string fxTwoTarget: ""
+    property string fxTwoFilterParameter: "cutoff"
+    property var fxTwoDrafts: ({})
+    readonly property var fxTwoSelection: Insert.describe(fxTwoDrafts,fxTwoMode,fxTwoFilterParameter)
+    function openFxTwo(shifted) {
+        if (!ready || !fxAvailable) return;
+        if (shifted && fxTwoPage) {
+            fxTwoMode = Insert.next(fxTwoMode);
+            fxTwoFilterParameter = "cutoff";
+        } else if (!shifted) fxTwoDraftEnabled = !fxTwoDraftEnabled;
+        rotationCarry=0;
+        page="fx-ii";
+    }
+    function pickFxTwoTarget(channel) {
+        if (!ready || !fxAvailable || !fxTwoPage || !Track.valid(channel))return;
+        fxTwoTarget = fxTwoTarget === channel ? "" : channel;
+        rotationCarry = 0;
+    }
+    onFxAvailableChanged: if (!fxAvailable && (fxPage || fxTwoPage)) reset()
     property var routes: null
     property string routeFamily: page.startsWith("cue") ? "cue"
         : page.startsWith("aux") ? "aux" : ""
     property int routeIndex: 0
     property int auxChannel: 0
     property int routeValue: 0
+    // Draft-only parameters are distinct from the actual fader and routes.
+    property var trackPresets: ({})
+    property var eqPresets: ({})
+    property string trackChannel: ""
+    property string trackMode: ""
+    property string trackEqBand: "high"
+    readonly property bool trackPage: page === "track" && Track.valid(trackChannel)
+    readonly property var trackSelection: Track.describe(trackPresets,trackChannel,trackMode)
+    readonly property var trackEqSelection: Eq.describe(Track.channels,eqPresets,trackChannel+"/"+trackEqBand)
+    function trackInspect(channel) {
+        if (!ready || !Track.valid(channel)) return;
+        trackMode = trackPage && trackChannel === channel ? Track.nextPage(trackMode) : Track.pages[0];
+        trackChannel = channel;
+        trackEqBand = "high";
+        rotationCarry = 0;
+        page = "track";
+    }
+    function inspectTrackEqBand(channel,band) {
+        if (!trackPage || trackMode !== "eq" || !Track.valid(channel) || !Eq.bands.includes(band)) return;
+        trackChannel = channel;
+        trackEqBand = band;
+    }
     property int systemIndex: 0
     property int meterIndex: 0
     // One real physical Patch In; the six built-in strips are not jacks.
@@ -173,6 +249,19 @@ Item {
         if (!ready || page === "home") return false;
         rotationCarry = 0;
         if (routeFamily) { selectRoute(); return true; }
+        if (fxTwoPage) {
+            if (fxTwoMode === "filter")
+                fxTwoFilterParameter = fxTwoFilterParameter === "cutoff" ? "resonance" : "cutoff";
+            return true;
+        }
+        if (fxPage) return true;
+        if (trackPage) {
+            if (trackMode === "eq") {
+                const order = ["high","mid","low"];
+                trackEqBand = order[(order.indexOf(trackEqBand)+1)%order.length];
+            }
+            return true;
+        }
         if (page === "system") {
             if (systemIndex === 1) openInputMode();
             else page = "meter";
@@ -207,6 +296,22 @@ Item {
         if (!turns) return;
         rotationCarry -= turns * step;
         function wrap(value, length) { return ((value % length) + length) % length; }
+        if (fxTwoPage) {
+            fxTwoDrafts = Insert.edit(fxTwoDrafts,fxTwoMode,fxTwoFilterParameter,turns);
+            return;
+        }
+        if (fxPage) {
+            if (fxHeldChannel) {
+                const value=Math.max(0,Math.min(100,(fxDraftSends[fxHeldChannel]??0)+turns*2));
+                fxDraftSends=Object.assign({},fxDraftSends,{[fxHeldChannel]:value});
+            } else fxPresetIndex=wrap(fxPresetIndex+turns,fxPresets.length);
+            return;
+        }
+        if (trackPage) {
+            if (trackMode !== "eq")
+                trackPresets = Track.edit(trackPresets,trackChannel,trackMode,turns);
+            return;
+        }
         if (routeEditable) routeValue = Math.max(0, Math.min(100, routeValue + turns * 10));
         else if (routeFamily && routeSelectable > 0) routeIndex = wrap(routeIndex + turns, routeSelectable);
         if (page === "system") systemIndex = wrap(systemIndex + turns, 2);
@@ -219,6 +324,7 @@ Item {
     Rectangle { anchors.fill: parent; color: "#160d20" }
     GohuText {
         objectName: "mediaDeckPx6SystemMenuTitle"
+        visible: !menu.trackPage && !menu.fxPage && !menu.fxTwoPage
         x: 1
         y: 0
         width: parent.width - 2
@@ -265,6 +371,35 @@ Item {
                 elide: Text.ElideRight
             }
         }
+    }
+    MediaDeckPx6FxTwoReadout {
+        anchors.fill: parent
+        visible: menu.fxTwoPage
+        dryEnabled: menu.fxTwoDraftEnabled
+        selection: menu.fxTwoSelection
+        targetTrack: Track.channels.indexOf(menu.fxTwoTarget)
+    }
+    MediaDeckPx6FxOneReadout {
+        anchors.fill: parent
+        visible: menu.fxPage
+        dryEnabled: menu.fxDraftEnabled
+        presetIndex: menu.fxPresetIndex
+        preset: menu.fxPresets[menu.fxPresetIndex]
+        heldTrack: Track.channels.indexOf(menu.fxHeldChannel)
+        sends: menu.fxSendLevels
+    }
+    Loader {
+        anchors.fill: parent
+        active: menu.trackPage
+        sourceComponent: menu.trackMode === "eq" ? trackEqComponent : trackOtherComponent
+    }
+    Component {
+        id: trackEqComponent
+        MediaDeckPx6EqReadout { selection: menu.trackEqSelection }
+    }
+    Component {
+        id: trackOtherComponent
+        MediaDeckPx6TrackReadout { selection: menu.trackSelection }
     }
     MediaDeckPx6InputReadout {
         anchors.fill: parent

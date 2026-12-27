@@ -179,6 +179,17 @@ PanelWindow {
     property var weatherPlaceCacheStorage: null
     property var weatherHistoryStorage: null
     property var weatherEventArchiveStorage: null
+    property var displaySettingsBusy: null
+    property var updateOfferActivity: null
+    property var taskStartupRoute: null
+    property var socialIdentityStorage: null
+    property var socialAccountStorage: null
+    property var financeBudgetState: null
+    property var financeMarketState: null
+    property var financeCrawlState: null
+    property var financeSecState: null
+    property var financeSecDocumentState: null
+    property var financeSecPriceState: null
     property var weatherDossierStorage: null
     property var killEnabled: null
     property var snapshotLoading: null
@@ -330,6 +341,17 @@ PanelWindow {
         recordActivity("weatherPlaceCacheStorage", root.weatherPlaceCacheStorage);
         recordActivity("weatherHistoryStorage", root.weatherHistoryStorage);
         recordActivity("weatherEventArchiveStorage", root.weatherEventArchiveStorage);
+        recordActivity("displaySettingsBusy", root.displaySettingsBusy);
+        recordActivity("updateOfferActivity", root.updateOfferActivity);
+        recordActivity("taskStartupRoute", root.taskStartupRoute);
+        recordActivity("socialIdentityStorage", root.socialIdentityStorage);
+        recordActivity("socialAccountStorage", root.socialAccountStorage);
+        recordActivity("financeBudgetState", root.financeBudgetState);
+        recordActivity("financeMarketState", root.financeMarketState);
+        recordActivity("financeCrawlState", root.financeCrawlState);
+        recordActivity("financeSecState", root.financeSecState);
+        recordActivity("financeSecDocumentState", root.financeSecDocumentState);
+        recordActivity("financeSecPriceState", root.financeSecPriceState);
         recordActivity("weatherDossierStorage", root.weatherDossierStorage);
         recordActivity("killEnabled", root.killEnabled);
         recordActivity("snapshotLoading", root.snapshotLoading);
@@ -384,6 +406,17 @@ PanelWindow {
     onWeatherPlaceCacheStorageChanged: recordActivity("weatherPlaceCacheStorage", root.weatherPlaceCacheStorage)
     onWeatherHistoryStorageChanged: recordActivity("weatherHistoryStorage", root.weatherHistoryStorage)
     onWeatherEventArchiveStorageChanged: recordActivity("weatherEventArchiveStorage", root.weatherEventArchiveStorage)
+    onDisplaySettingsBusyChanged: recordActivity("displaySettingsBusy", root.displaySettingsBusy)
+    onUpdateOfferActivityChanged: recordActivity("updateOfferActivity", root.updateOfferActivity)
+    onTaskStartupRouteChanged: recordActivity("taskStartupRoute", root.taskStartupRoute)
+    onSocialIdentityStorageChanged: recordActivity("socialIdentityStorage", root.socialIdentityStorage)
+    onSocialAccountStorageChanged: recordActivity("socialAccountStorage", root.socialAccountStorage)
+    onFinanceBudgetStateChanged: recordActivity("financeBudgetState", root.financeBudgetState)
+    onFinanceMarketStateChanged: recordActivity("financeMarketState", root.financeMarketState)
+    onFinanceCrawlStateChanged: recordActivity("financeCrawlState", root.financeCrawlState)
+    onFinanceSecStateChanged: recordActivity("financeSecState", root.financeSecState)
+    onFinanceSecDocumentStateChanged: recordActivity("financeSecDocumentState", root.financeSecDocumentState)
+    onFinanceSecPriceStateChanged: recordActivity("financeSecPriceState", root.financeSecPriceState)
     onWeatherDossierStorageChanged: recordActivity("weatherDossierStorage", root.weatherDossierStorage)
     onKillEnabledChanged: recordActivity("killEnabled", root.killEnabled)
     onSnapshotLoadingChanged: recordActivity("snapshotLoading", root.snapshotLoading)
@@ -431,7 +464,20 @@ PanelWindow {
             || Observation.infrastructureObservation(modelData.id, root.connectionsBrokerStatus,
                 root.gitJournalState, root.widgetGeometryStorage, root.swayOutputStatus)
             || Observation.weatherStorageObservation(modelData.id, root.weatherCacheStorage,
-                root.weatherPlaceCacheStorage, root.weatherHistoryStorage, root.weatherEventArchiveStorage, root.weatherDossierStorage);
+                root.weatherPlaceCacheStorage, root.weatherHistoryStorage, root.weatherEventArchiveStorage, root.weatherDossierStorage)
+            || Observation.additionalOwnerObservation(modelData.id, {
+                displaySettingsBusy: root.displaySettingsBusy,
+                updateOfferActivity: root.updateOfferActivity,
+                taskStartupRoute: root.taskStartupRoute,
+                socialIdentityStorage: root.socialIdentityStorage,
+                socialAccountStorage: root.socialAccountStorage,
+                financeBudgetState: root.financeBudgetState,
+                financeMarketState: root.financeMarketState,
+                financeCrawlState: root.financeCrawlState,
+                financeSecState: root.financeSecState,
+                financeSecDocumentState: root.financeSecDocumentState,
+                financeSecPriceState: root.financeSecPriceState,
+            });
         if (added) return "INSTANCE // " + added.instance + "\nACTIVITY // " + added.activity + "\nHEALTH // " + added.health;
         if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";
         if(modelData.id==="weather-service" && typeof root.weatherLoading==="boolean" && typeof root.weatherAqiLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.weatherLoading?"WEATHER ACQUIRING":"WEATHER NOT ACQUIRING")+" / "+(root.weatherAqiLoading?"AQI ACQUIRING":"AQI NOT ACQUIRING")+"\nHEALTH // UNKNOWN";

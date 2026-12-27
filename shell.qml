@@ -2667,6 +2667,17 @@ PanelWindow {
         weatherHistoryStorage: weatherLiveHistory.storageState
         weatherEventArchiveStorage: weatherEventArchive.storageState
         weatherDossierStorage: weatherDossierArchive.storageState
+        displaySettingsBusy: swayDisplaySettings.busy
+        updateOfferActivity: softwareUpdateOffers.tomographActivity
+        taskStartupRoute: ApolloHubTodoStore.startupRouteR3p7
+        socialIdentityStorage: cameraWindow.tomographSocialIdentityStorage
+        socialAccountStorage: cameraWindow.tomographSocialAccountStorage
+        financeBudgetState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceBudgetState : "NOT_MOUNTED"
+        financeMarketState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceMarketState : "NOT_MOUNTED"
+        financeCrawlState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceCrawlState : "NOT_MOUNTED"
+        financeSecState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecState : "NOT_MOUNTED"
+        financeSecDocumentState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecDocumentState : "NOT_MOUNTED"
+        financeSecPriceState: financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecPriceState : "NOT_MOUNTED"
         killEnabled: KillBackend.KillStore.collectionEnabled
         snapshotLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.snapshotLoading : null
         miniLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.miniProbeLoading : null

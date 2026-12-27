@@ -2,8 +2,19 @@ const {test}=require("node:test"), assert=require("node:assert/strict"), fs=requ
 const read=f=>fs.readFileSync(path.join(__dirname,"../..",f),"utf8");
 const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entries,evidenceLinks,coverage};")();
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeHistory,channelIds,channelDescription,channelValueText};")();
-const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation};")();
+const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation,additionalOwnerObservation};")();
 const sources=[
+    ["finance-sec-price","financeSecPriceState","FINANCE_SEC_PRICE","NOT_MOUNTED","idle","loading","ready","failed","busy","setup"],
+    ["finance-sec-document","financeSecDocumentState","FINANCE_SEC_DOCUMENT","NOT_MOUNTED","idle","loading","ready","failed","busy"],
+    ["finance-sec","financeSecState","FINANCE_SEC","NOT_MOUNTED","idle","loading","ready","failed","setup"],
+    ["finance-crawl","financeCrawlState","FINANCE_CRAWL","NOT_MOUNTED","idle","loading","ready","failed","missing"],
+    ["finance-market","financeMarketState","FINANCE_MARKET","NOT_MOUNTED","idle","loading","ready","failed"],
+    ["finance-budget","financeBudgetState","FINANCE_BUDGET","NOT_MOUNTED","idle","loading","ready","failed"],
+    ["social-account-details-store","socialAccountStorage","SOCIAL_ACCOUNT","loading","ready","saving","error"],
+    ["social-identity-store","socialIdentityStorage","SOCIAL_IDENTITY","loading","ready","empty","saving","unsupported","error"],
+    ["task-production-startup-gate","taskStartupRoute","TASK_STARTUP","CHECKING","LEGACY","SQLITE","BLOCKED"],
+    ["software-update-offers","updateOfferActivity","UPDATE_OFFERS","IDLE","SCANNING","DEFERRING","SCAN_AND_DEFER"],
+    ["sway-display-settings","displaySettingsBusy","DISPLAY_SETTINGS",false,true,false],
     ["cherry-development-runtime","cherryRuntimeOutcome","CHERRY_RUNTIME","NOT_MOUNTED","RUNNING","ENDING","CLOSED","NOT_MOUNTED"],
     ["hyper-voice-session","voiceSessionPhase","VOICE_SESSION","IDLE","LISTENING","THINKING","PAUSED"],
     ["hyper-voice-mode-coordinator","voiceCoordinatorState","VOICE_MODES","IDLE","TALK","REVOKING","IDLE"],
@@ -70,6 +81,17 @@ test("source contract traces from resident owners to actual dock, subject, activ
     assert.match(w,/sourceComponent: TomographActivityTimeline[\s\S]*?filter: root.historyFilter/);
     assert.match(w,/selectHistoryFilter\(id === "" \|\| id === "tomograph-self" \? "ALL" : Catalog.evidenceLinks\(id\).activity/);
     const bindings={
+        financeSecPriceState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecPriceState : \"NOT_MOUNTED\"",
+        financeSecDocumentState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecDocumentState : \"NOT_MOUNTED\"",
+        financeSecState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecState : \"NOT_MOUNTED\"",
+        financeCrawlState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceCrawlState : \"NOT_MOUNTED\"",
+        financeMarketState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceMarketState : \"NOT_MOUNTED\"",
+        financeBudgetState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceBudgetState : \"NOT_MOUNTED\"",
+        socialAccountStorage:"cameraWindow.tomographSocialAccountStorage",
+        socialIdentityStorage:"cameraWindow.tomographSocialIdentityStorage",
+        taskStartupRoute:"ApolloHubTodoStore.startupRouteR3p7",
+        updateOfferActivity:"softwareUpdateOffers.tomographActivity",
+        displaySettingsBusy:"swayDisplaySettings.busy",
         cherryRuntimeOutcome:"hyperVoiceReader.tomographCherryRuntimeOutcome",
         voiceSessionPhase:"hyperVoiceReader.tomographVoiceSessionPhase",
         voiceCoordinatorState:"hyperVoiceReader.tomographVoiceCoordinatorState",
@@ -158,7 +180,7 @@ test("the actual Tomograph menu JS selects each new subject and exposes its over
     const context=vm.createContext({
         Catalog:C,
         Observation:O,
-        root:{cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
+        root:{financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
           voiceCoordinatorState:"TALK",weatherRadioPhase:"ready",weatherRadioBusy:false,
           weatherRadioPlayback:"play",applicationAudioLoading:true,connectionsBrokerStatus:"SERVICE_ACQUIRED",
           gitJournalState:"LOAD_REQUESTED",widgetGeometryStorage:"saving",swayOutputStatus:"sampled",
@@ -187,4 +209,27 @@ test("the actual Tomograph menu JS selects each new subject and exposes its over
     }
     context.chooseSubject("unknown-subject");
     assert.equal(context.selectedServiceId,"weather-dossier-archive-store");
+});
+
+test("new owner lifecycle states never claim permission, read private data, or initialize services",()=>{
+    const observe=O.additionalOwnerObservation;
+    assert.equal(observe("finance-budget",{financeBudgetState:"NOT_MOUNTED"}).instance,"FINANCE LAZY HOST");
+    assert.equal(observe("finance-market",{financeMarketState:"ready"}).health,"UNKNOWN");
+    assert.equal(observe("finance-sec",{financeSecState:"setup"}).activity,"SETUP");
+    assert.equal(observe("finance-sec-price",{financeSecPriceState:"setup"}).health,"UNKNOWN");
+    assert.equal(observe("finance-budget",{financeBudgetState:"private amount"}),null);
+    assert.equal(observe("social-identity-store",{socialIdentityStorage:"unsupported"}).health,"OWNER REPORTS UNSUPPORTED FORMAT");
+    assert.equal(observe("social-account-details-store",{socialAccountStorage:"private alias"}),null);
+    assert.equal(observe("task-production-startup-gate",{taskStartupRoute:"SQLITE"}).health,"UNKNOWN");
+    assert.equal(observe("task-production-startup-gate",{taskStartupRoute:"BLOCKED"}).health,"OWNER REPORTS STORAGE ROUTE BLOCKED");
+    assert.equal(observe("software-update-offers",{updateOfferActivity:"SCANNING"}).health,"UNKNOWN");
+    assert.equal(observe("sway-display-settings",{displaySettingsBusy:true}).health,"UNKNOWN");
+    assert.equal(observe("sway-display-settings",{displaySettingsBusy:"true"}),null);
+    const fin=read("widgets/FinanceW.qml"),cam=read("widgets/CameraW.qml"), updates=read("services/notifications/SoftwareUpdateOfferNotificationProducer.qml");
+    assert.match(fin,/tomographFinanceBudgetState: financeBudget.state/);
+    assert.match(fin,/tomographFinanceSecPriceState: secPriceService.state/);
+    assert.match(cam,/tomographSocialIdentityStorage: SocialIdentityStore.storageState/);
+    assert.match(cam,/tomographSocialAccountStorage: SocialAccountDetailsStore.state/);
+    assert.match(updates,/tomographActivity: scanProcess.running/);
+    assert.match(read("services/hub/ApolloHubTodoStore.qml"),/startupRouteR3p7: startupGate.route/);
 });

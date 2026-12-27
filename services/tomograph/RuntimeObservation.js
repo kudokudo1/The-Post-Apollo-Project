@@ -154,3 +154,30 @@ function weatherStorageObservation(id, cache, placeCache, history, events, dossi
     return {instance:"SHELL WEATHER STORE CONNECTED",activity:"STORE " + state.toUpperCase(),
         health:state === "error" ? "OWNER REPORTS STORAGE ERROR" : state === "unsupported" ? "OWNER REPORTS UNSUPPORTED FORMAT" : "UNKNOWN"};
 }
+
+// Existing owner states; no new acquisition, content or authorization.
+function additionalOwnerObservation(id, reports) {
+    const definitions = {
+        "sway-display-settings": ["displaySettingsBusy",["boolean"],"Shell-owned instance"],
+        "software-update-offers": ["updateOfferActivity",["IDLE","SCANNING","DEFERRING","SCAN_AND_DEFER"],"Shell-owned instance"],
+        "task-production-startup-gate": ["taskStartupRoute",["CHECKING","LEGACY","SQLITE","BLOCKED"],"Shared owner projection"],
+        "social-identity-store": ["socialIdentityStorage",["loading","ready","empty","saving","unsupported","error"],"Shared singleton"],
+        "social-account-details-store": ["socialAccountStorage",["loading","ready","saving","error"],"Shared singleton"],
+        "finance-budget": ["financeBudgetState",["NOT_MOUNTED","idle","loading","ready","failed"],"Lazy owner projection"],
+        "finance-market": ["financeMarketState",["NOT_MOUNTED","idle","loading","ready","failed"],"Lazy owner projection"],
+        "finance-crawl": ["financeCrawlState",["NOT_MOUNTED","idle","loading","ready","failed","missing"],"Lazy owner projection"],
+        "finance-sec": ["financeSecState",["NOT_MOUNTED","idle","loading","ready","failed","setup"],"Lazy owner projection"],
+        "finance-sec-document": ["financeSecDocumentState",["NOT_MOUNTED","idle","loading","ready","failed","busy"],"Lazy owner projection"],
+        "finance-sec-price": ["financeSecPriceState",["NOT_MOUNTED","idle","loading","ready","failed","busy","setup"],"Lazy owner projection"],
+    };
+    if (!Object.prototype.hasOwnProperty.call(definitions,id)) return null;
+    const [channel, allowed, instance] = definitions[id];
+    const value = reports[channel];
+    if (allowed[0] === "boolean" ? typeof value !== "boolean" : !allowed.includes(value)) return null;
+    const health = value === "failed" || value === "error" ? "OWNER REPORTS ERROR"
+        : value === "unsupported" ? "OWNER REPORTS UNSUPPORTED FORMAT"
+        : value === "BLOCKED" ? "OWNER REPORTS STORAGE ROUTE BLOCKED" : "UNKNOWN";
+    const activity = typeof value === "boolean" ? (value ? "OPERATION BUSY" : "NO BUSY FLAG REPORTED")
+        : value === "NOT_MOUNTED" ? "NOT MOUNTED" : value.toUpperCase();
+    return {instance:value === "NOT_MOUNTED" ? "FINANCE LAZY HOST" : instance.toUpperCase(),activity,health};
+}

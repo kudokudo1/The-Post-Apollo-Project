@@ -545,7 +545,7 @@ Item {
             readonly property var target: strip.muteTarget
             signal toggleRequested(var requestedTarget, bool previousMuted)
 
-            symbol: "hush"
+            symbol: "four-point-star"
             compactMaterial: bank.insetPlastic ?? Colors.forestPlastic("post-apollo-black")
             compactCapColor: Qt.darker(Colors.black, 1.16)
             compactInnerEdgeHighlight: compactMaterial.highlight

@@ -10650,6 +10650,9 @@ PanelWindow {
                     anchors.fill: px6ScreenContent
                     ready: deck.mixerControlsReady && px6Screen.visible
                     routes: deck.px6RouteDraft
+                    inputSeat: deck.patchRegistry.reservedBy("px6:patch-in")
+                    inputActiveMode: deck.px6PatchLinked ? "stereo" : ""
+                    inputMonoRequested: deck.patchRegistry.unsupportedMonoFor("px6:patch-in")
                     onPageChanged: mixerRouteDraft.cuePickerOpen = page === "cue-out"
                     rangeFloor: deck.mixerMeterRangeFloor
                     brightness: deck.mixerMeterBrightness

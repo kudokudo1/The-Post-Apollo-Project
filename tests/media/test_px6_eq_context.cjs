@@ -1,0 +1,37 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const root=path.resolve(__dirname,"../../widgets");
+const source=fs.readFileSync(path.join(root,"MediaDeckPx6EqPreview.js"),"utf8").replace(/^\.pragma library/,"");
+const E=vm.runInNewContext(source+"\n({describe,setting,dialAngle,heightAt});");
+const channels=["recorder","library","radio","weather","empress","system"];
+const data={"recorder/high":9,"recorder/mid":-5,"recorder/low":3,"library/low":-18};
+const before=JSON.stringify(data);
+for(const [channel,track] of channels.map((c,i)=>[c,i+1]))for(const band of ["low","mid","high"]) {
+    const r=E.describe(channels,data,channel+"/"+band);
+    assert.equal(r.track,track);assert.equal(r.band,band);
+    assert.equal(r.value,data[channel+"/"+band]??0);assert.equal(r.angle,E.dialAngle(r.value));
+    assert.equal(r.gains[r.index],r.value);
+}
+assert.equal(E.describe(channels,data,"recorder/high").valueText,"+9 dB");
+assert.equal(E.describe(channels,data,"recorder/mid").valueText,"-5 dB");
+assert.equal(E.describe(channels,data,"system/low").valueText,"0 dB");
+assert.equal(E.describe(channels,data,"recorder/high").gains.join(","),"3,-5,9");
+assert.equal(E.describe(channels,data,"other/high"),null);
+assert.equal(E.describe(channels,data,"recorder/other"),null);
+assert.equal(E.setting({"recorder/high":Infinity},"recorder","high"),0);
+assert.equal(E.setting({"recorder/high":33},"recorder","high"),18);
+assert.equal(E.dialAngle(18),132);assert.equal(E.dialAngle(-18),-132);
+assert.equal(E.heightAt(0),.5);assert.ok(E.heightAt(18)<E.heightAt(0));assert.ok(E.heightAt(-18)>E.heightAt(0));
+assert.equal(JSON.stringify(data),before);
+const bank=fs.readFileSync(path.join(root,"MediaDeckPx6Channels.qml"),"utf8");
+const dial=fs.readFileSync(path.join(root,"MediaDeckPx6BandDial.qml"),"utf8");
+const readout=fs.readFileSync(path.join(root,"MediaDeckPx6EqReadout.qml"),"utf8");
+assert.match(bank,/onInspected: held => bank.inspectEq\(key, held\)/);
+assert.match(bank,/onEdited: value => bank.eqEdited\(key, value\)/);
+assert.match(bank,/gain: EqPreview.setting\(bank.eqPresets,parent.channel,modelData.id\)/);
+assert.match(dial,/rotation: EqPreview.dialAngle\(dial.gain,dial.maxGain\)/);
+assert.match(readout,/rotation:page.selection\?\.angle \?\? 0/);
+assert.match(readout,/\["I","II","III","IV","V","VI"\]/);
+assert.match(readout,/preset only, audio unchanged/);
+assert.match(readout,/text:page.compact\?"DRY":"EQ DRY"/);
+assert.match(bank,/function onVisibleChanged\(\) \{ if \(!bank.readout.visible\) bank.clearEqInspection\(\); \}/);
+console.log("PX6_EQ_PRESET_SOURCE_PASS all 18 gains, exact dial angle, Roman tracks, dry and menu gating");

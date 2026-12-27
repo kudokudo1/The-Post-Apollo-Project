@@ -56,11 +56,21 @@ class DevelopmentChatTests(unittest.TestCase):
         self.assertEqual(self.command("STEP_POLL"),"DONE")
         return self.command("TAKE",correlation=c)["snapshot"]
 
+    def complete(self, correlation, max_steps=128):
+        snapshots = []
+        for _ in range(max_steps):
+            snapshots.append(self.step(correlation))
+            if snapshots[-1]["status"] in ("DEVELOPMENT_COMPLETE", "DEVELOPMENT_FAILED"):
+                return snapshots
+        self.fail("Original turn did not terminate within step budget")
+
     def test_real_transport_only_after_attach_and_explicit_ephemeral_completion(self):
         c=self.begin()
-        snapshots=[self.step(c) for _ in range(4)]
-        self.assertEqual([s["status"] for s in snapshots],
-                         ["DEVELOPMENT_GENERATING"]*3+["DEVELOPMENT_COMPLETE"])
+        snapshots=self.complete(c)
+        self.assertEqual(snapshots[0]["status"], "DEVELOPMENT_GENERATING")
+        self.assertEqual(snapshots[1]["text"], "Hello")
+        self.assertTrue(snapshots[1]["provisional"])
+        self.assertEqual(snapshots[-1]["status"], "DEVELOPMENT_COMPLETE")
         self.assertEqual(snapshots[-1]["text"],"Hello Cherry")
         self.assertFalse(any(s["native_admitted"] for s in snapshots))
         self.assertEqual(snapshots[-1]["local_outcome"],"DEVELOPMENT_EPHEMERAL")
@@ -71,6 +81,48 @@ class DevelopmentChatTests(unittest.TestCase):
         self.assertEqual(body["model"],"Cherry:Tree")
         self.assertEqual(body["messages"],[{"role":"user","content":"A real arbitrary text prompt"}])
         self.assertEqual(self.command("CLOSE"),"DEVELOPMENT_EPHEMERAL")
+
+    def test_fragmented_response_preserves_exact_text_under_step_budget(self):
+        fragments = ["é" if n % 7 else "x" for n in range(400)]
+        FakeOllama.lines = [packet(fragment) for fragment in fragments] + [packet("", done=True)]
+        c = self.begin()
+        snapshots = self.complete(c, max_steps=20)
+        self.assertEqual(snapshots[1]["text"], fragments[0])
+        self.assertTrue(snapshots[1]["provisional"])
+        for earlier, later in zip(snapshots, snapshots[1:]):
+            self.assertTrue(later["text"].startswith(earlier["text"]))
+        self.assertEqual(snapshots[-1]["status"], "DEVELOPMENT_COMPLETE")
+        self.assertEqual(snapshots[-1]["text"], "".join(fragments))
+        self.assertEqual(len(FakeOllama.observed), 1)
+        self.assertEqual(self.command("CLOSE"), "DEVELOPMENT_EPHEMERAL")
+
+    def test_stop_interrupts_blocked_read_inside_batch(self):
+        stalled = threading.Event()
+        release = threading.Event()
+        def slow_stream():
+            yield packet("first")
+            yield packet("second")
+            stalled.set()
+            release.wait(5)
+            yield packet("forbidden-after-stop", done=True)
+        FakeOllama.lines = slow_stream()
+        c = self.begin()
+        try:
+            self.assertEqual(self.step(c)["text"], "")
+            self.assertEqual(self.step(c)["text"], "first")
+            self.assertEqual(self.command("STEP_BEGIN"), "PENDING")
+            self.assertTrue(stalled.wait(2))
+            self.assertTrue(self.command("STOP", correlation=c))
+            self.worker.pending.result(timeout=2)
+            self.assertEqual(self.command("STEP_POLL"), "DONE")
+            snapshot = self.command("TAKE", correlation=c)["snapshot"]
+            self.assertEqual(snapshot["status"], "DEVELOPMENT_FAILED")
+            self.assertEqual(snapshot["reason"], "OLLAMA_CANCELLED")
+            self.assertEqual(snapshot["text"], "")
+            self.assertEqual(len(FakeOllama.observed), 1)
+            self.assertEqual(self.command("CLOSE"), "UNKNOWN_HOLD")
+        finally:
+            release.set()
 
     def test_stop_before_dispatch_does_not_call_ollama(self):
         c=self.begin()
@@ -84,7 +136,7 @@ class DevelopmentChatTests(unittest.TestCase):
     def test_next_turn_rejects_stale_operations_and_stop_does_not_dispatch(self):
         c = self.begin()
         self.assertFalse(self.command("OBSERVE", epoch=2))
-        self.assertEqual([self.step(c)["status"] for _ in range(4)][-1],
+        self.assertEqual(self.complete(c)[-1]["status"],
                          "DEVELOPMENT_COMPLETE")
         self.assertTrue(self.command("OBSERVE", epoch=2))
         self.assertIsNone(self.command("TAKE", correlation=c))
@@ -165,7 +217,7 @@ class DevelopmentChatTests(unittest.TestCase):
             self.assertNotIn(token, tokens)
             tokens.append(token)
             self.assertTrue(self.command("ATTACH", correlation=token))
-            snapshots = [self.step(token) for _ in range(4)]
+            snapshots = self.complete(token)
             self.assertEqual(snapshots[-1]["status"], "DEVELOPMENT_COMPLETE")
             self.assertFalse(any(s["native_admitted"] for s in snapshots))
             history.append({"role": "user", "content": prompt})
@@ -192,7 +244,7 @@ class DevelopmentChatTests(unittest.TestCase):
             self.assertFalse(self.command("ATTACH", correlation=old))
         self.assertEqual(len(FakeOllama.observed), 4)
         self.assertTrue(self.command("ATTACH", correlation=fresh))
-        snapshots = [self.step(fresh) for _ in range(4)]
+        snapshots = self.complete(fresh)
         self.assertEqual(snapshots[-1]["status"], "DEVELOPMENT_COMPLETE")
         self.assertEqual(len(FakeOllama.observed), 5)
         self.assertEqual(FakeOllama.observed[-1][2]["messages"],

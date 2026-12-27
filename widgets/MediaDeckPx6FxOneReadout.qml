@@ -9,13 +9,19 @@ Item {
     required property string preset
     required property int heldTrack
     required property var sends
+    property bool liveAvailable:false
+    property bool effectEnabled:false
+    property bool effectActive:false
+    property bool showReturn:false
+    property int returnPercent:50
     readonly property bool sendPage: heldTrack>=0 && heldTrack<6
     readonly property int fontSmall: width<40?6:8
-    readonly property string mark: dryEnabled ? "+" : "~"
+    readonly property string mark: effectActive ? "+" : "~"
     readonly property string roman: sendPage ? ["I","II","III","IV","V","VI"][heldTrack] : "I"
     Accessible.role: Accessible.Indicator
-    Accessible.name: sendPage ? "FX I dry send track "+roman+" "+sends[heldTrack]+" percent"
-        : "FX I reverb "+preset+", draft "+(dryEnabled?"enabled":"off")+", no audio effect"
+    Accessible.name: showReturn ? "FX I return "+returnPercent+" percent"+(liveAvailable?"":" dry preview")
+        : sendPage ? "FX I "+(liveAvailable?"":"dry ")+"send track "+roman+" "+sends[heldTrack]+" percent"
+        : "FX I reverb "+preset+", "+(liveAvailable ? (effectActive?"active":effectEnabled?"armed dry":"off") : "dry preview, no audio effect")
     clip: true
     Rectangle {
         id: header
@@ -48,7 +54,7 @@ Item {
         id: heading
         y: header.height+1
         width: parent.width
-        text: plate.sendPage ? "FX I  "+(plate.sends[plate.heldTrack]??0)+"%" : "REV  "+plate.mark
+        text: plate.showReturn ? "RET "+plate.returnPercent+"%" : plate.sendPage ? "FX I  "+(plate.sends[plate.heldTrack]??0)+"%" : "REV  "+plate.mark
         color: Colors.white
         font.pixelSize: Math.max(7,Math.min(11,Math.floor(width/5)))
         elide: Text.ElideRight
@@ -67,12 +73,18 @@ Item {
             function onPresetIndexChanged() { diagram.requestPaint(); }
             function onHeldTrackChanged() { diagram.requestPaint(); }
             function onSendsChanged() { diagram.requestPaint(); }
+            function onShowReturnChanged(){diagram.requestPaint();}
+            function onReturnPercentChanged(){diagram.requestPaint();}
         }
         onPaint: {
             const ctx=getContext("2d");ctx.reset();
             const w=width,h=height;
             if(w<12||h<7)return;
-            if(plate.sendPage) {
+            if(plate.showReturn){
+                const bw=Math.max(6,w*.38),x=(w-bw)/2,bh=(h-2)*plate.returnPercent/100;
+                ctx.fillStyle=Qt.alpha(Colors.cyan,.18);ctx.fillRect(x,1,bw,h-2);
+                ctx.fillStyle=Colors.cyan;ctx.fillRect(x,h-1-bh,bw,bh);
+            }else if(plate.sendPage) {
                 const slot=w/6;
                 for(let i=0;i<6;i++){
                     const x=slot*(i+.5),bw=Math.max(2,slot*.58);
@@ -101,7 +113,8 @@ Item {
         id: footer
         anchors.bottom: parent.bottom
         width: parent.width
-        text: plate.sendPage ? "SEND DRY" : plate.preset+" DRY"
+        text: plate.showReturn ? (plate.liveAvailable?"RETURN":"RET DRY") : plate.sendPage ? (plate.liveAvailable?"SEND":"SEND DRY")
+            : plate.preset+(!plate.liveAvailable?" DRY":plate.effectActive?" LIVE":plate.effectEnabled?" ARM":" OFF")
         horizontalAlignment: Text.AlignHCenter
         color: Qt.alpha(Colors.cyan,.85)
         font.pixelSize: plate.fontSmall

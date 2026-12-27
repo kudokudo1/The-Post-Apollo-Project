@@ -4,8 +4,8 @@ import "MediaDeckPx6TrackDraft.js" as Track
 import "MediaDeckPx6EqPreview.js" as Eq
 import "MediaDeckPx6FxTwoDraft.js" as Insert
 
-// Navigation, meter display, and draft controls only. This screen has
-// no authority to apply a route or change a mixer gain.
+// Navigation and draft controls; actual FX I and input mode only use
+// explicit requests through their exact existing audio owners.
 Item {
     id: menu
     objectName: "mediaDeckPx6SystemMenu"
@@ -16,16 +16,29 @@ Item {
     signal brightnessEdited(int value)
     property string page: "home"
     property bool fxAvailable: false
+    property var fxOwner: null
+    property bool fxReturnShift: false
+    readonly property bool fxLiveOwner: fxOwner?.available===true
+    readonly property bool fxEffectEnabled: fxLiveOwner && fxOwner.enabled
+    readonly property bool fxEffectActive: fxLiveOwner && fxOwner.active
+    readonly property bool fxReturnPage: fxPage && fxReturnShift && !fxHeldChannel
+    property int fxDraftReturn: 50
+    readonly property int fxReturnPercent: fxLiveOwner ? Math.round(fxOwner.returnLevel*100) : fxDraftReturn
+    readonly property string fxDisplayedPreset: fxLiveOwner ? fxOwner.preset : fxPresets[fxPresetIndex]
+    readonly property int fxDisplayedPresetIndex: Math.max(0,fxPresets.indexOf(fxDisplayedPreset))
     readonly property bool fxPage: page === "fx-i"
     property bool fxDraftEnabled: false
     readonly property var fxPresets: ["DRONE","LIGHT","SMALL","MEDIUM","LARGE"]
     property int fxPresetIndex: 0
     property var fxDraftSends: ({})
     property string fxHeldChannel: ""
-    readonly property var fxSendLevels: Track.channels.map(channel=>fxDraftSends[channel]??0)
+    readonly property var fxSendLevels: Track.channels.map(channel=>fxLiveOwner ? Math.round(fxOwner.sendLevel(channel)*100) : fxDraftSends[channel]??0)
     function openFxOne(shifted) {
         if (!ready || !fxAvailable) return;
-        if (!shifted) fxDraftEnabled = !fxDraftEnabled;
+        if (!shifted) {
+            if(fxLiveOwner)fxOwner.request("enabled",!fxOwner.requestedValue("enabled","",fxOwner.enabled));
+            else fxDraftEnabled = !fxDraftEnabled;
+        }
         fxHeldChannel = "";
         rotationCarry = 0;
         page = "fx-i";
@@ -92,6 +105,39 @@ Item {
         rotationCarry = 0;
     }
     onFxAvailableChanged: if (!fxAvailable && (fxPage || fxTwoPage)) reset()
+    property var masterOwner: null
+    readonly property bool masterAvailable: masterOwner?.masterAvailable === true
+    readonly property real masterVolume: masterAvailable ? masterOwner.masterVolume : -1
+    property bool masterReadoutActive: false
+    property string masterGestureTicket: ""
+    function beginRingGesture() {
+        if (page !== "home") return;
+        rotationCarry = 0;
+        masterGestureTicket = masterAvailable ? masterOwner.masterTicket : "";
+    }
+    function endRingGesture() {
+        masterGestureTicket = "";
+    }
+    function turnMaster(turns) {
+        masterReadoutActive = true;
+        masterTimeout.restart();
+        if (!masterAvailable || !masterGestureTicket
+                || masterGestureTicket !== masterOwner.masterTicket
+                || !Number.isFinite(masterVolume) || masterVolume < 0 || masterVolume > 1)
+            return;
+        const next = Math.max(0,Math.min(1,Math.round((masterVolume+turns*.02)*100)/100));
+        if (next !== masterVolume) masterOwner.requestMasterVolume(next,masterGestureTicket);
+    }
+    onPageChanged: if (page !== "home") {
+        masterReadoutActive = false;
+        masterGestureTicket = "";
+        masterTimeout.stop();
+    }
+    Timer {
+        id: masterTimeout
+        interval: 2300
+        onTriggered: menu.masterReadoutActive = false
+    }
     property var routes: null
     property string routeFamily: page.startsWith("cue") ? "cue"
         : page.startsWith("aux") ? "aux" : ""
@@ -135,7 +181,7 @@ Item {
     readonly property bool inputChoiceSupported: inputSupportedModes.includes(inputChoice)
     readonly property string inputStatus: !inputChoiceSupported ? "NOT WIRED"
         : inputMonoRequested ? "MONO BLOCKED"
-        : inputActiveMode === inputChoice ? "LINKED" : "NO LINK"
+        : inputActiveMode === inputChoice ? "LINKED" : inputActiveMode ? inputActiveMode.toUpperCase()+" LIVE" : "NO LINK"
     onInputSeatChanged: {
         if (ready && inputSeat) openInputMode();
     }
@@ -150,7 +196,7 @@ Item {
     readonly property var floors: [-54, -42, -30, -24]
     readonly property var levels: [35, 65, 100]
     readonly property var meterRows: ["RANGE", "BRIGHT", "SOURCE"]
-    visible: ready && page !== "home"
+    visible: ready && (page !== "home" || masterReadoutActive)
     z: 3
     clip: true
 
@@ -251,6 +297,9 @@ Item {
     }
     function reset() {
         page = "home";
+        masterReadoutActive = false;
+        masterGestureTicket = "";
+        masterTimeout.stop();
         systemIndex = 0;
         meterIndex = 0;
         draftIndex = 0;
@@ -265,14 +314,24 @@ Item {
         page = "system";
     }
     function back() {
-        if (!ready || page === "home") return;
+        if (!ready) return;
+        if (page === "home") {
+            masterReadoutActive = false;
+            masterTimeout.stop();
+            return;
+        }
         rotationCarry = 0;
         if (routeFamily) { backRoute(); return; }
         page = page === "range" || page === "brightness" || page === "source" ? "meter"
             : page === "meter" || page === "input-mode" ? "system" : "home";
     }
     function select() {
-        if (!ready || page === "home") return false;
+        if (!ready) return false;
+        if (page === "home") {
+            masterReadoutActive = false;
+            masterTimeout.stop();
+            return false;
+        }
         rotationCarry = 0;
         if (routeFamily) { selectRoute(); return true; }
         if (fxTwoPage) {
@@ -295,7 +354,7 @@ Item {
             return true;
         }
         if (page === "input-mode") {
-            // Only existing stereo is supported. No fake mode, link, or DSP.
+            // Only attested backend modes are accepted; SPLIT stays unavailable.
             if (inputChoiceSupported && !inputMonoRequested) {
                 inputFormatRequested(inputChoice);
                 back();
@@ -314,7 +373,7 @@ Item {
         return true;
     }
     function ringTurn(delta) {
-        if (!ready || page === "home") return;
+        if (!ready) return;
         // Accumulate the existing annular pointer rotation; a small click
         // wobble does not move a row or accidentally apply a setting.
         const step = 22;
@@ -322,6 +381,7 @@ Item {
         const turns = Math.trunc(rotationCarry / step);
         if (!turns) return;
         rotationCarry -= turns * step;
+        if (page === "home") { turnMaster(turns); return; }
         function wrap(value, length) { return ((value % length) + length) % length; }
         if (fxTwoPage) {
             fxTwoDrafts = Insert.edit(fxTwoDrafts,fxTwoMode,fxTwoFilterParameter,turns);
@@ -329,9 +389,22 @@ Item {
         }
         if (fxPage) {
             if (fxHeldChannel) {
-                const value=Math.max(0,Math.min(100,(fxDraftSends[fxHeldChannel]??0)+turns*2));
-                fxDraftSends=Object.assign({},fxDraftSends,{[fxHeldChannel]:value});
-            } else fxPresetIndex=wrap(fxPresetIndex+turns,fxPresets.length);
+                if(fxLiveOwner){
+                    const base=fxOwner.requestedValue("send",fxHeldChannel,fxOwner.sendLevel(fxHeldChannel));
+                    fxOwner.request("send",Math.max(0,Math.min(1,base+turns*.02)),fxHeldChannel);
+                }else{
+                    const value=Math.max(0,Math.min(100,(fxDraftSends[fxHeldChannel]??0)+turns*2));
+                    fxDraftSends=Object.assign({},fxDraftSends,{[fxHeldChannel]:value});
+                }
+            }else if(fxReturnShift){
+                if(fxLiveOwner){
+                    const base=fxOwner.requestedValue("return","",fxOwner.returnLevel);
+                    fxOwner.request("return",Math.max(0,Math.min(1,base+turns*.02)));
+                }else fxDraftReturn=Math.max(0,Math.min(100,fxDraftReturn+turns*2));
+            }else if(fxLiveOwner){
+                const current=fxOwner.requestedValue("preset","",fxOwner.preset);
+                fxOwner.request("preset",fxPresets[wrap(Math.max(0,fxPresets.indexOf(current))+turns,fxPresets.length)]);
+            }else fxPresetIndex=wrap(fxPresetIndex+turns,fxPresets.length);
             return;
         }
         if (trackPage) {
@@ -351,7 +424,7 @@ Item {
     Rectangle { anchors.fill: parent; color: "#160d20" }
     GohuText {
         objectName: "mediaDeckPx6SystemMenuTitle"
-        visible: !menu.trackPage && !menu.fxPage && !menu.fxTwoPage
+        visible: !menu.trackPage && !menu.fxPage && !menu.fxTwoPage && !menu.masterReadoutActive
         x: 1
         y: 0
         width: parent.width - 2
@@ -410,8 +483,13 @@ Item {
         anchors.fill: parent
         visible: menu.fxPage
         dryEnabled: menu.fxDraftEnabled
-        presetIndex: menu.fxPresetIndex
-        preset: menu.fxPresets[menu.fxPresetIndex]
+        liveAvailable: menu.fxLiveOwner
+        effectEnabled: menu.fxEffectEnabled
+        effectActive: menu.fxEffectActive
+        presetIndex: menu.fxDisplayedPresetIndex
+        preset: menu.fxDisplayedPreset
+        showReturn: menu.fxReturnPage
+        returnPercent: menu.fxReturnPercent
         heldTrack: Track.channels.indexOf(menu.fxHeldChannel)
         sends: menu.fxSendLevels
     }
@@ -427,6 +505,12 @@ Item {
     Component {
         id: trackOtherComponent
         MediaDeckPx6TrackReadout { selection: menu.trackSelection }
+    }
+    MediaDeckPx6MasterReadout {
+        anchors.fill: parent
+        visible: menu.page === "home" && menu.masterReadoutActive
+        volume: menu.masterVolume
+        available: menu.masterAvailable
     }
     MediaDeckPx6InputReadout {
         anchors.fill: parent

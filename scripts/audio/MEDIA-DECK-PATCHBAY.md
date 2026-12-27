@@ -266,3 +266,20 @@ Native qualification (disposable graph, no audio hardware):
   same-user command/QML request roundtrip, preset replacement, active/bypass/
   zero-return, foreign gain and exact link-loss retirement, dry continuity and
   selected speaker readiness.
+
+### PX-6 PATCH IN // SPLIT
+
+The same physical TRS PATCH IN can request stereo, one-tip mono, or SPLIT.
+SPLIT requires a real two-channel source and does not invent a second strip.
+Tip and ring are independently weighted and mixed into one centered stereo
+pair before the existing patch fader; balance -1 is tip only, 0 is an
+equal half-weight sum, +1 is ring only. A mono cord still caps the effective
+input to mono; no split controls are acknowledged in that mode.
+
+The existing route process creates one local native filter-chain only for
+an exact selected SPLIT receipt. It validates the producer epoch, explicit
+speaker, target and both stream/port identities, four tagged links and
+confirmed complementary gains. A route change, foreign link/control, or
+unplug ends that matrix only; adjacent sources, system device and master
+gain are not changed. The same process receives bounded balance requests
+and returns actual readback; no extra idle polling worker or plugin install.

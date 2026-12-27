@@ -7,18 +7,13 @@ ShellRoot {
  property int phase: 0
  property int ticks: 0
  onPhaseChanged: console.info("PX6_PATCH_PHASE",phase)
- property point dockPoint
- property bool fixtureSourceAttested:false
- function retainFixtureSourceEpoch() {
-    if(!fixtureSourceAttested)return;
-    const registry=deck.patchRegistry, out="optical:line-out", epoch=Quickshell.env("PA_TEST_OPTICAL_EPOCH");
-    if (registry.current(out) && registry.current(out).audioEpoch!==epoch)
-        registry.rows=registry.rows.map(n=>n.id===out ? Object.assign({},n,{audioEpoch:epoch}) : n);
- }
  Connections {
-    target: deck.patchRegistry
-    function onRowsChanged(){root.retainFixtureSourceEpoch()}
+    target:deck
+    function onPx6PatchLastStatusChanged(){console.info("PX6_PATCH_WORKER",deck.px6PatchLastStatus)}
+    function onPx6PatchIntentChanged(){console.info("PX6_PATCH_INTENT",deck.px6PatchIntent)}
+    function onPx6SplitBalanceChanged(){console.info("PX6_PATCH_BALANCE",deck.px6SplitBalance)}
  }
+ property point dockPoint
  MediaDeckW {
     id: deck
     menuOpen: true
@@ -73,11 +68,13 @@ ShellRoot {
         // Seed the attested actual Optical producer already running on this
         // private PipeWire graph; the real registry and complete cord owner
         // must publish the pair themselves, not a test-supplied audio claim.
-        // This disposable provider uses an independently locked real audio
-        // export, not the deck's ordinary player process. Preserve its
-        // synthetic observation through actual geometry republication.
-        root.fixtureSourceAttested=true;
-        root.retainFixtureSourceEpoch();
+        // This disposable provider already exports its independently locked
+        // real audio node. Supply its observed epoch at the provider
+        // observation boundary, not by mutating each registry publication:
+        // split graph creation itself triggers many geometry republishes.
+        deck.opticalAudioOwner.observing=false;
+        deck.opticalAudioOwner.audioEpoch=Quickshell.env("PA_TEST_OPTICAL_EPOCH");
+        if(registry.current(out)?.audioEpoch!==deck.opticalAudioOwner.audioEpoch)return;
         if (!registry.attach(cable.firstId, out, "cable")) return root.fail("output claim");
         cable.endpointA.socketKey = out;
         if (deck.px6PatchRequest) return root.fail("one end armed");
@@ -101,12 +98,24 @@ ShellRoot {
         root.phase=5;return;
        case 5:
         if (deck.px6PatchActiveMode!=="stereo") return;
+        deck.px6PatchInputMode="split";
+        root.phase=7;return;
+       case 7:
+        if(!deck.px6SplitAvailable)return;
+        if(deck.px6SplitBalance!==0 || !cable.endpointA.hasClaim || !cable.endpointB.hasClaim)return root.fail("split not centered or claim lost");
+        if(!deck.requestPx6SplitBalance(.4)||!deck.requestPx6SplitBalance(.8))return root.fail("split balance denied");
+        root.phase=8;return;
+       case 8:
+        if(Math.abs(deck.px6SplitBalance-.8)>1e-5)return;
+        if(deck.px6PatchActiveMode!=="split" || !cable.endpointA.hasClaim || !cable.endpointB.hasClaim)return root.fail("split route changed while balancing");
+        if(deck.requestPx6SplitBalance(2))return root.fail("unbounded balance accepted");
         cable.channelMode="mono";
         root.phase=6;return;
        case 6:
         if (deck.px6PatchActiveMode!=="mono") return;
-        root.fixtureSourceAttested=false;
+        if(deck.px6SplitAvailable || deck.px6SplitBalance!==null || deck.requestPx6SplitBalance(0))return root.fail("split readback survived mono cap");
         registry.detach(cable.secondId);
+        deck.opticalAudioOwner.audioEpoch="";
         cable.endpointB.socketKey = "";
         root.phase=3;
         return;

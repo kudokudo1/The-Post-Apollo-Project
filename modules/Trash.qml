@@ -1431,8 +1431,8 @@ PanelWindow {
         }
         onRefused: function(reason) {
             trashLauncher.clearHospitalArm();
-            trashLauncher.hospitalOutcome = "HOSPITAL RESTORE REFUSED // "
-                + String(reason);
+            trashLauncher.hospitalOutcome = hospitalRestore.unresolvedOutcome
+                ? hospitalRestore.unknownHoldMessage : "HOSPITAL RESTORE REFUSED // " + String(reason);
             hospitalBin.refresh();
         }
     }
@@ -1994,8 +1994,9 @@ PanelWindow {
                 height: 20
                 visible: trashLauncher.activeMode === "trash"
                     && (!!trashLauncher.hospitalSelectedRoomId
-                        || !!hospitalBin.lastError)
-                text: hospitalBin.lastError
+                        || !!hospitalBin.lastError || hospitalRestore.unresolvedOutcome)
+                text: hospitalRestore.unresolvedOutcome ? hospitalRestore.unknownHoldMessage
+                    : hospitalBin.lastError
                     || trashLauncher.hospitalOutcome
                     || (hospitalRestore.lastError
                         || "HOSPITAL SOURCE // REVIEW HELD")
@@ -2012,7 +2013,7 @@ PanelWindow {
                 height: Math.max(90, trashBody.height - 262
                                  - (trashLauncher.confirmMode === "item" ? 46 : 0)
                                  - (trashLauncher.hospitalSelectedRoomId
-                                    || hospitalBin.lastError ? 20 : 0))
+                                    || hospitalBin.lastError || hospitalRestore.unresolvedOutcome ? 20 : 0))
 
                 ListView {
                     id: trashFileList

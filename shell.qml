@@ -2691,6 +2691,9 @@ PanelWindow {
         hifiCuePhase: sharedMediaDock.systemMonitorDeck.tomographCuePhase
         hifiLayoutStorage: sharedMediaDock.systemMonitorDeck.tomographLayoutStorage
         hifiDesktopMediaBusy: sharedMediaDock.systemMonitorDeck.tomographDesktopMediaBusy
+        forestPreferencesStatus: forestWindow.tomographForestPreferencesStatus
+        forestInventoryStatus: forestWindow.tomographForestInventoryStatus
+        forestResidencyStatus: forestWindow.tomographForestResidencyStatus
         killEnabled: KillBackend.KillStore.collectionEnabled
         snapshotLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.snapshotLoading : null
         miniLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.miniProbeLoading : null

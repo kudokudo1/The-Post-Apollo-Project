@@ -4,6 +4,9 @@ const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entr
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeHistory,channelIds,channelDescription,channelValueText};")();
 const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation,additionalOwnerObservation,policyMediaObservation};")();
 const sources=[
+    ["forest-residency","forestResidencyStatus","FOREST_RESIDENCY","NOT_CHECKED","CHECKING","OBSERVED","UNAVAILABLE","STALE"],
+    ["forest-inventory","forestInventoryStatus","FOREST_INVENTORY","NOT_CHECKED","CHECKING","REACHABLE","UNAVAILABLE"],
+    ["forest-preferences","forestPreferencesStatus","FOREST_PREFS","NOT_LOADED","LOADING","SAVING","READY","FAILED"],
     ["hifi-desktop-media-bridge","hifiDesktopMediaBusy","HIFI_DESKTOP_MEDIA",false,true,false],
     ["hifi-layout-store","hifiLayoutStorage","HIFI_LAYOUT","DISABLED","loading","empty","ready","saving","invalid","error"],
     ["hifi-cue-route","hifiCuePhase","HIFI_CUE","off","starting","live","lost"],
@@ -90,6 +93,9 @@ test("source contract traces from resident owners to actual dock, subject, activ
     assert.match(w,/sourceComponent: TomographActivityTimeline[\s\S]*?filter: root.historyFilter/);
     assert.match(w,/selectHistoryFilter\(id === "" \|\| id === "tomograph-self" \? "ALL" : Catalog.evidenceLinks\(id\).activity/);
     const bindings={
+        forestResidencyStatus:"forestWindow.tomographForestResidencyStatus",
+        forestInventoryStatus:"forestWindow.tomographForestInventoryStatus",
+        forestPreferencesStatus:"forestWindow.tomographForestPreferencesStatus",
         hifiDesktopMediaBusy:"sharedMediaDock.systemMonitorDeck.tomographDesktopMediaBusy",
         hifiLayoutStorage:"sharedMediaDock.systemMonitorDeck.tomographLayoutStorage",
         hifiCuePhase:"sharedMediaDock.systemMonitorDeck.tomographCuePhase",
@@ -198,7 +204,7 @@ test("the actual Tomograph menu JS selects each new subject and exposes its over
     const context=vm.createContext({
         Catalog:C,
         Observation:O,
-        root:{hifiDesktopMediaBusy:true,hifiLayoutStorage:"loading",hifiCuePhase:"starting",resourceStorageAlert:"NO_ACTIVE_ALERT",resourceMemoryAlert:"NO_ACTIVE_ALERT",notificationFavoritesHealth:"healthy",notificationPolicyHealth:"healthy",notificationHistoryHealth:"healthy",telemetryNoticeHealth:"healthy",financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
+        root:{forestResidencyStatus:"CHECKING",forestInventoryStatus:"CHECKING",forestPreferencesStatus:"LOADING",hifiDesktopMediaBusy:true,hifiLayoutStorage:"loading",hifiCuePhase:"starting",resourceStorageAlert:"NO_ACTIVE_ALERT",resourceMemoryAlert:"NO_ACTIVE_ALERT",notificationFavoritesHealth:"healthy",notificationPolicyHealth:"healthy",notificationHistoryHealth:"healthy",telemetryNoticeHealth:"healthy",financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
           voiceCoordinatorState:"TALK",weatherRadioPhase:"ready",weatherRadioBusy:false,
           weatherRadioPlayback:"play",applicationAudioLoading:true,connectionsBrokerStatus:"SERVICE_ACQUIRED",
           gitJournalState:"LOAD_REQUESTED",widgetGeometryStorage:"saving",swayOutputStatus:"sampled",
@@ -277,4 +283,18 @@ test("notification and Hi-Fi projections preserve policy meaning and refuse priv
     assert.equal(report({lastSampleMs:123,sent:0}),"NO_ACTIVE_ALERT");
     assert.equal(report({lastSampleMs:123,sent:1}),"WARNING");
     assert.equal(report({lastSampleMs:123,sent:2}),"CRITICAL");
+});
+
+test("Forest existing owners distinguish preference, inventory and residency from permission",()=>{
+    const observe=O.additionalOwnerObservation;
+    assert.equal(observe("forest-preferences",{forestPreferencesStatus:"READY"}).health,"UNKNOWN");
+    assert.equal(observe("forest-preferences",{forestPreferencesStatus:"FAILED"}).health,"OWNER REPORTS ERROR");
+    assert.equal(observe("forest-inventory",{forestInventoryStatus:"REACHABLE"}).health,"UNKNOWN");
+    assert.equal(observe("forest-residency",{forestResidencyStatus:"STALE"}).activity,"STALE");
+    assert.equal(observe("forest-residency",{forestResidencyStatus:"private model"}),null);
+    assert.equal(observe("forest-inventory",{forestInventoryStatus:null}),null);
+    const forest=read("widgets/ForestW.qml");
+    assert.match(forest,/tomographForestPreferencesStatus: fixtureOnly \? null : preferenceStore.status/);
+    assert.match(forest,/tomographForestInventoryStatus: fixtureOnly \? null : localInventory.status/);
+    assert.match(forest,/tomographForestResidencyStatus: fixtureOnly \? null : modelResidency.status/);
 });

@@ -199,6 +199,9 @@ PanelWindow {
     property var hifiCuePhase: null
     property var hifiLayoutStorage: null
     property var hifiDesktopMediaBusy: null
+    property var forestPreferencesStatus: null
+    property var forestInventoryStatus: null
+    property var forestResidencyStatus: null
     property var weatherDossierStorage: null
     property var killEnabled: null
     property var snapshotLoading: null
@@ -370,6 +373,9 @@ PanelWindow {
         recordActivity("hifiCuePhase", root.hifiCuePhase);
         recordActivity("hifiLayoutStorage", root.hifiLayoutStorage);
         recordActivity("hifiDesktopMediaBusy", root.hifiDesktopMediaBusy);
+        recordActivity("forestPreferencesStatus", root.forestPreferencesStatus);
+        recordActivity("forestInventoryStatus", root.forestInventoryStatus);
+        recordActivity("forestResidencyStatus", root.forestResidencyStatus);
         recordActivity("weatherDossierStorage", root.weatherDossierStorage);
         recordActivity("killEnabled", root.killEnabled);
         recordActivity("snapshotLoading", root.snapshotLoading);
@@ -444,6 +450,9 @@ PanelWindow {
     onHifiCuePhaseChanged: recordActivity("hifiCuePhase", root.hifiCuePhase)
     onHifiLayoutStorageChanged: recordActivity("hifiLayoutStorage", root.hifiLayoutStorage)
     onHifiDesktopMediaBusyChanged: recordActivity("hifiDesktopMediaBusy", root.hifiDesktopMediaBusy)
+    onForestPreferencesStatusChanged: recordActivity("forestPreferencesStatus", root.forestPreferencesStatus)
+    onForestInventoryStatusChanged: recordActivity("forestInventoryStatus", root.forestInventoryStatus)
+    onForestResidencyStatusChanged: recordActivity("forestResidencyStatus", root.forestResidencyStatus)
     onWeatherDossierStorageChanged: recordActivity("weatherDossierStorage", root.weatherDossierStorage)
     onKillEnabledChanged: recordActivity("killEnabled", root.killEnabled)
     onSnapshotLoadingChanged: recordActivity("snapshotLoading", root.snapshotLoading)
@@ -493,6 +502,9 @@ PanelWindow {
             || Observation.weatherStorageObservation(modelData.id, root.weatherCacheStorage,
                 root.weatherPlaceCacheStorage, root.weatherHistoryStorage, root.weatherEventArchiveStorage, root.weatherDossierStorage)
             || Observation.additionalOwnerObservation(modelData.id, {
+                forestPreferencesStatus: root.forestPreferencesStatus,
+                forestInventoryStatus: root.forestInventoryStatus,
+                forestResidencyStatus: root.forestResidencyStatus,
                 displaySettingsBusy: root.displaySettingsBusy,
                 updateOfferActivity: root.updateOfferActivity,
                 taskStartupRoute: root.taskStartupRoute,

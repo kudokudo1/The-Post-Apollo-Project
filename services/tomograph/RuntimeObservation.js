@@ -158,6 +158,9 @@ function weatherStorageObservation(id, cache, placeCache, history, events, dossi
 // Existing owner states; no new acquisition, content or authorization.
 function additionalOwnerObservation(id, reports) {
     const definitions = {
+        "forest-preferences": ["forestPreferencesStatus",["NOT_LOADED","LOADING","SAVING","READY","FAILED"],"Resident Forest owner"],
+        "forest-inventory": ["forestInventoryStatus",["NOT_CHECKED","CHECKING","REACHABLE","UNAVAILABLE"],"Resident Forest owner"],
+        "forest-residency": ["forestResidencyStatus",["NOT_CHECKED","CHECKING","OBSERVED","UNAVAILABLE","STALE"],"Resident Forest owner"],
         "sway-display-settings": ["displaySettingsBusy",["boolean"],"Shell-owned instance"],
         "software-update-offers": ["updateOfferActivity",["IDLE","SCANNING","DEFERRING","SCAN_AND_DEFER"],"Shell-owned instance"],
         "task-production-startup-gate": ["taskStartupRoute",["CHECKING","LEGACY","SQLITE","BLOCKED"],"Shared owner projection"],
@@ -174,7 +177,7 @@ function additionalOwnerObservation(id, reports) {
     const [channel, allowed, instance] = definitions[id];
     const value = reports[channel];
     if (allowed[0] === "boolean" ? typeof value !== "boolean" : !allowed.includes(value)) return null;
-    const health = value === "failed" || value === "error" ? "OWNER REPORTS ERROR"
+    const health = value === "FAILED" || value === "failed" || value === "error" ? "OWNER REPORTS ERROR"
         : value === "unsupported" ? "OWNER REPORTS UNSUPPORTED FORMAT"
         : value === "BLOCKED" ? "OWNER REPORTS STORAGE ROUTE BLOCKED" : "UNKNOWN";
     const activity = typeof value === "boolean" ? (value ? "OPERATION BUSY" : "NO BUSY FLAG REPORTED")

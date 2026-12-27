@@ -18,6 +18,9 @@ import "forest/ui2/CherryPreferenceAccess.js" as CherryPreferences
 // FOREST V0: self-contained visual workspace. No model, PX or Hospital calls.
 PanelWindow {
     id: root
+    readonly property var tomographForestPreferencesStatus: fixtureOnly ? null : preferenceStore.status
+    readonly property var tomographForestInventoryStatus: fixtureOnly ? null : localInventory.status
+    readonly property var tomographForestResidencyStatus: fixtureOnly ? null : modelResidency.status
     property alias forestPromptInput: sendGate.editor
     readonly property var modelWorkspace: modelPopup
 

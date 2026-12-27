@@ -24,6 +24,8 @@ Item {
     signal trackInspectRequested(string channel)
     signal trackBandInspected(string channel, string band)
     property bool fxSendContext: false
+    property bool fxTwoSelectContext: false
+    signal fxTwoTargetRequested(string channel)
     signal fxSendHeld(string channel, bool down)
     signal fxSendPointer(string channel, var grip, point position)
     readonly property bool showHardware: monitoring || keepHardwareVisible
@@ -590,11 +592,12 @@ Item {
             width: Math.min(25, previousHeight - 6, Math.max(0, strip.width - 1))
             visible: strip.height >= 65
             readonly property bool fxSending: bank.fxSendContext
-            readonly property bool navigating: !fxSending && bank.trackNavigationEnabled && bank.trackShift
+            readonly property bool fxSelecting: bank.fxTwoSelectContext
+            readonly property bool navigating: !fxSending && !fxSelecting && bank.trackNavigationEnabled && bank.trackShift
             property bool fxPressCaptured: false
-            available: fxSending || navigating || !!target
+            available: fxSending || fxSelecting || navigating || !!target
             enabled: interactive
-            readonly property bool interactive: visible && (fxSending || navigating || strip.canToggleMute)
+            readonly property bool interactive: visible && (fxSending || fxSelecting || navigating || strip.canToggleMute)
             readonly property var target: strip.muteTarget
             signal toggleRequested(var requestedTarget, bool previousMuted)
 
@@ -610,8 +613,8 @@ Item {
             compactChannelInk: muteFeedback.stateInk
             compactChannelPreviewInk: muteFeedback.previewInk
             MediaDeckMuteFeedback { id: muteFeedback; muted: strip.muted }
-            accessibleLabel: (fxSending ? "Hold FX I send " : navigating ? "Track settings " : strip.muted ? "Unmute " : "Mute ") + strip.label
-            Accessible.description: fxSending ? "Hold and rotate the selector to adjust the dry reverb send; does not mute" : navigating ? "Inspect this track’s dry parameter settings" : bank.mixing ? "Mutes only this channel in the PX-6 speaker mix"
+            accessibleLabel: (fxSending ? "Hold FX I send " : fxSelecting ? "Select FX II insert " : navigating ? "Track settings " : strip.muted ? "Unmute " : "Mute ") + strip.label
+            Accessible.description: fxSending ? "Hold and rotate the selector to adjust the dry reverb send; does not mute" : fxSelecting ? "Select this insert target or tap it again for MAIN; dry preview" : navigating ? "Inspect this track’s dry parameter settings" : bank.mixing ? "Mutes only this channel in the PX-6 speaker mix"
                 : strip.system ? "Mutes the current default output device" : "Mutes only this playback stream"
 
             pinActivation: true
@@ -628,11 +631,12 @@ Item {
             onHeldPointerMoved: position => {
                 if (fxSending && fxPressCaptured) bank.fxSendPointer(strip.modelData,muteKey,position);
             }
-            activationContext: interactive ? Object.freeze({target: target, muted: strip.muted, navigating: navigating, fxSending: fxSending}) : null
+            activationContext: interactive ? Object.freeze({target: target, muted: strip.muted, navigating: navigating, fxSending: fxSending, fxSelecting: fxSelecting}) : null
             onContextTriggered: context => {
                 if (!interactive || context !== activationContext) return;
                 if (context.fxSending) return;
-                if (context.navigating) bank.trackInspectRequested(strip.modelData);
+                if (context.fxSelecting) bank.fxTwoTargetRequested(strip.modelData);
+                else if (context.navigating) bank.trackInspectRequested(strip.modelData);
                 else toggleRequested(context.target, context.muted);
             }
             onToggleRequested: (ticket, previousMuted) => strip.toggleMute(ticket, previousMuted)

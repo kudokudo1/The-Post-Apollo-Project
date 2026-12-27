@@ -2,6 +2,7 @@ import QtQuick
 import "../components"
 import "MediaDeckPx6TrackDraft.js" as Track
 import "MediaDeckPx6EqPreview.js" as Eq
+import "MediaDeckPx6FxTwoDraft.js" as Insert
 
 // Navigation, meter display, and draft controls only. This screen has
 // no authority to apply a route or change a mixer gain.
@@ -42,7 +43,29 @@ Item {
         rotationCarry = 0;
     }
     onFxPageChanged: if (!fxPage) fxHeldChannel = ""
-    onFxAvailableChanged: if (!fxAvailable && fxPage) reset()
+    // FX II is one insert target, distinct from FX I's six send amounts.
+    readonly property bool fxTwoPage: page === "fx-ii"
+    property bool fxTwoDraftEnabled: false
+    property string fxTwoMode: Insert.effects[0]
+    property string fxTwoTarget: ""
+    property string fxTwoFilterParameter: "cutoff"
+    property var fxTwoDrafts: ({})
+    readonly property var fxTwoSelection: Insert.describe(fxTwoDrafts,fxTwoMode,fxTwoFilterParameter)
+    function openFxTwo(shifted) {
+        if (!ready || !fxAvailable) return;
+        if (shifted && fxTwoPage) {
+            fxTwoMode = Insert.next(fxTwoMode);
+            fxTwoFilterParameter = "cutoff";
+        } else if (!shifted) fxTwoDraftEnabled = !fxTwoDraftEnabled;
+        rotationCarry=0;
+        page="fx-ii";
+    }
+    function pickFxTwoTarget(channel) {
+        if (!ready || !fxAvailable || !fxTwoPage || !Track.valid(channel))return;
+        fxTwoTarget = fxTwoTarget === channel ? "" : channel;
+        rotationCarry = 0;
+    }
+    onFxAvailableChanged: if (!fxAvailable && (fxPage || fxTwoPage)) reset()
     property var routes: null
     property string routeFamily: page.startsWith("cue") ? "cue"
         : page.startsWith("aux") ? "aux" : ""
@@ -226,6 +249,11 @@ Item {
         if (!ready || page === "home") return false;
         rotationCarry = 0;
         if (routeFamily) { selectRoute(); return true; }
+        if (fxTwoPage) {
+            if (fxTwoMode === "filter")
+                fxTwoFilterParameter = fxTwoFilterParameter === "cutoff" ? "resonance" : "cutoff";
+            return true;
+        }
         if (fxPage) return true;
         if (trackPage) {
             if (trackMode === "eq") {
@@ -268,6 +296,10 @@ Item {
         if (!turns) return;
         rotationCarry -= turns * step;
         function wrap(value, length) { return ((value % length) + length) % length; }
+        if (fxTwoPage) {
+            fxTwoDrafts = Insert.edit(fxTwoDrafts,fxTwoMode,fxTwoFilterParameter,turns);
+            return;
+        }
         if (fxPage) {
             if (fxHeldChannel) {
                 const value=Math.max(0,Math.min(100,(fxDraftSends[fxHeldChannel]??0)+turns*2));
@@ -292,7 +324,7 @@ Item {
     Rectangle { anchors.fill: parent; color: "#160d20" }
     GohuText {
         objectName: "mediaDeckPx6SystemMenuTitle"
-        visible: !menu.trackPage && !menu.fxPage
+        visible: !menu.trackPage && !menu.fxPage && !menu.fxTwoPage
         x: 1
         y: 0
         width: parent.width - 2
@@ -339,6 +371,13 @@ Item {
                 elide: Text.ElideRight
             }
         }
+    }
+    MediaDeckPx6FxTwoReadout {
+        anchors.fill: parent
+        visible: menu.fxTwoPage
+        dryEnabled: menu.fxTwoDraftEnabled
+        selection: menu.fxTwoSelection
+        targetTrack: Track.channels.indexOf(menu.fxTwoTarget)
     }
     MediaDeckPx6FxOneReadout {
         anchors.fill: parent

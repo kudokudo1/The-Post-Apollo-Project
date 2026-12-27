@@ -11040,12 +11040,17 @@ PanelWindow {
                             available: deck.mixerControlsReady && px6FxStack.visible && !deck.mixerFxBypassed
                             enabled: available
                             accessibleLabel: "PX-6 FX " + fxSlot.modelData
-                                + (deck.mixerFxBypassed ? " (bypassed)" : fxSlot.index === 0 ? " (reverb dry preview)" : " (unassigned)")
-                            onTriggered: if (available && fxSlot.index === 0) {
+                                + (deck.mixerFxBypassed ? " (bypassed)" : fxSlot.index === 0 ? " (reverb dry preview)" : " (insert dry preview)")
+                            onTriggered: if (available) {
                                 const shifted = deck.mixerShiftLatched || px6FaceControls.shiftKeyHeld;
                                 deck.mixerPhysicalShiftArmed = false;
-                                if (shifted) deck.mixerShiftLatched = false;
-                                px6Menu.openFxOne(shifted);
+                                if (fxSlot.index === 0) {
+                                    if (shifted) deck.mixerShiftLatched = false;
+                                    px6Menu.openFxOne(shifted);
+                                } else {
+                                    // Keep Shift latched for repeated FX II cycling.
+                                    px6Menu.openFxTwo(shifted);
+                                }
                             }
                         }
                         MediaDeckFxBadge {
@@ -11124,6 +11129,8 @@ PanelWindow {
                     trackShift: deck.mixerShiftLatched || px6FaceControls.shiftKeyHeld
                     trackNavigationEnabled: px6Menu.ready
                     fxSendContext: px6Menu.fxPage && px6Menu.fxAvailable
+                    fxTwoSelectContext: px6Menu.fxTwoPage && px6Menu.fxAvailable
+                    onFxTwoTargetRequested: channel => px6Menu.pickFxTwoTarget(channel)
                     onFxSendHeld: (channel,down) => {
                         px6Dial.fxHeldAngle = NaN;
                         px6Menu.holdFxTrack(channel,down);

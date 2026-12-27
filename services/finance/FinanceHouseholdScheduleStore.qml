@@ -190,6 +190,7 @@ Scope {
                             accepted=true;
                             if (store.activeAction==="add_bill"
                                     || store.activeAction==="add_purchase"
+                                    || store.activeAction==="add_skip"
                                     || store.activeAction==="add_defer"
                                     || store.activeAction==="add_cadence")
                                 store.scheduleSaved();

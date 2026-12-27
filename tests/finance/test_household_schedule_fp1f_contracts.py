@@ -8,6 +8,9 @@ policy=(root/"widgets/FinanceHouseholdTimelinePolicy.js").read_text()
 timeline=(root/"widgets/FinanceHouseholdTimelinePane.qml").read_text()
 store=(root/"scripts/finance/household_schedule_store.py").read_text()
 assert "onScheduleUpdated: schedules.clearEditor()" in pane
+assert "onScheduleSaved: schedules.clearEditor()" in pane
+completion = bridge.split('if (store.activeAction==="add_bill"', 1)[1].split("store.scheduleSaved();", 1)[0]
+assert 'store.activeAction==="add_skip"' in completion
 assert 'property int editingRevision: -1' in pane
 assert 'scheduleStore.updateBill(' in pane
 assert 'scheduleStore.updatePurchase(' in pane

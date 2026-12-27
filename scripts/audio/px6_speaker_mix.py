@@ -45,12 +45,18 @@ def signature(item):
 class SpeakerMix:
     """Own the six fixed strips and one assignable input, not the desktop's default speaker."""
 
-    def __init__(self, *, session=None):
+    def __init__(self, *, session=None, insert_targets=()):
         if session is None:
             assert_private_graph()
         self.session = session
         self.prefix = session.prefix if session else PREFIX
         self.speaker_name = self.prefix + "speaker"
+        self.insert_targets=tuple(insert_targets)
+        if self.insert_targets and ("main" not in self.insert_targets or not set(self.insert_targets)<=set(STRIPS+("main",))
+                or len(set(self.insert_targets))!=len(self.insert_targets)):
+            raise ValueError("FX II requires declared tracks and MAIN")
+        self.sum_name=self.prefix+"pre-main" if self.insert_targets else self.speaker_name
+        self.sum=None;self.insert_rack=None;self.insert_rack_failed=False
         self.stack = ExitStack()
         self.capture = {}
         self.playback = {}
@@ -73,12 +79,14 @@ class SpeakerMix:
             if any(str(props(item).get("node.name", "")).startswith(self.prefix) for item in self.graph()):
                 raise RuntimeError("PX-6 fixture nodes already exist")
             self.speaker = self._create_sink(self.speaker_name)
+            self.sum=self._create_sink(self.sum_name) if self.insert_targets else self.speaker
             for strip in STRIPS:
                 name = self.input_name(strip)
                 self.capture[strip] = self._create_sink(name)
+                if strip in self.insert_targets:continue
                 process = subprocess.Popen([
                     "pw-loopback", "-n", name + "-send", "-m", "[ FL FR ]", "-l", "20",
-                    "-C", str(self.capture[strip][1]), "-P", str(self.speaker[1]),
+                    "-C", str(self.capture[strip][1]), "-P", str(self.sum[1]),
                     "-i", "{ node.name=" + name + "-capture stream.capture.sink=true "
                     "node.dont-reconnect=true node.dont-fallback=true node.passive=true }",
                     "-o", "{ node.name=" + name + "-playback "
@@ -86,6 +94,10 @@ class SpeakerMix:
                 ], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self.stack.callback(self._stop, process)
                 self.processes[strip] = process
+            if self.insert_targets:
+                from px6_insert_rack import NativeInsertRack
+                self.insert_rack=self.stack.enter_context(NativeInsertRack(self,self.insert_targets))
+                self.processes.update({target:self.insert_rack.process for target in self.insert_targets})
             deadline = time.monotonic() + 4
             while time.monotonic() < deadline:
                 try:
@@ -118,10 +130,11 @@ class SpeakerMix:
         snapshot = self.graph()
         if (self.speaker is None
                 or signature(node(snapshot, self.speaker_name, "Audio/Sink")) != self.speaker
+                or not self.native_main_ready(snapshot)
                 or not all(self._wired(snapshot, key) for key in STRIPS)):
             raise RuntimeError("exact PX-6 mix output unavailable")
         return Endpoint(self.speaker_name, self.speaker[1], monitor=True, fanout=True,
-                        upstream=tuple(ref[1] for ref in self.capture.values()))
+                        upstream=tuple(ref[1] for ref in self.capture.values())+(self.sum[1],) if self.insert_rack else tuple(ref[1] for ref in self.capture.values()))
 
     def _publish(self, *, output=None):
         manifest = (self.session.directory / "mix.json" if self.session else
@@ -181,14 +194,20 @@ class SpeakerMix:
                 process.kill()
                 process.wait(timeout=1)
 
+    def native_main_ready(self,snapshot):
+        return self.insert_rack is None or (not self.insert_rack_failed and self.insert_rack.ready_links(snapshot))
+
     def _wired(self, entries, strip):
         cap = signature(node(entries, self.input_name(strip), "Audio/Sink"))
-        speaker = signature(node(entries, self.speaker_name, "Audio/Sink"))
+        speaker = signature(node(entries, self.sum_name, "Audio/Sink"))
         recv = node(entries, self.input_name(strip) + "-capture", "Stream/Input/Audio")
         send = node(entries, self.input_name(strip) + "-playback", "Stream/Output/Audio")
-        if (cap != self.capture[strip] or speaker != self.speaker
+        if (cap != self.capture[strip] or speaker != self.sum
                 or signature(send) != self.playback[strip] or self.processes[strip].poll() is not None):
             return False
+        if self.insert_rack is not None and strip in self.insert_targets:
+            try:self.insert_rack.read_target(entries,strip)
+            except (ValueError,RuntimeError,KeyError):return False
         def port_pairs(source, target):
             by_id = {item["id"]: props(item) for item in entries
                      if item["type"] == "PipeWire:Interface:Port"}

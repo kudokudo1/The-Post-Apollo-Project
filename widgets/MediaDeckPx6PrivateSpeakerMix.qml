@@ -26,6 +26,7 @@ Item {
     property var recInputTicket: null
     property string outputSerial: ""
     property var manifestOutputs: ({})
+    property var masterReceipt: null
     FileView {
         id: manifestFile
         path: mix.privateFixture ? mix.runtime + "/px6-speaker-mix.json"
@@ -40,10 +41,11 @@ Item {
                 mix.manifest = own ? entry.strips : {};
                 mix.recInputTicket = own ? entry.inputs?.rec ?? null : null;
                 mix.manifestOutputs = own ? entry.audioOutputs || {} : {};
+                mix.masterReceipt = own ? entry.master ?? null : null;
                 mix.outputSerial = own ? Exact.serial(entry.output) : "";
-            } catch (_) { mix.manifest = {}; mix.liveManifest = false; mix.recInputTicket = null; mix.manifestOutputs = {}; mix.outputSerial = ""; }
+            } catch (_) { mix.manifest = {}; mix.liveManifest = false; mix.recInputTicket = null; mix.manifestOutputs = {}; mix.masterReceipt = null; mix.outputSerial = ""; }
         }
-        onLoadFailed: { mix.manifest = {}; mix.liveManifest = false; mix.recInputTicket = null; mix.manifestOutputs = {}; mix.outputSerial = ""; }
+        onLoadFailed: { mix.manifest = {}; mix.liveManifest = false; mix.recInputTicket = null; mix.manifestOutputs = {}; mix.masterReceipt = null; mix.outputSerial = ""; }
     }
     // Some file watchers only begin watching after a nonexistent parent
     // is created. Retry only while the sidecar is actually being used.
@@ -111,6 +113,32 @@ Item {
             && Exact.serial(s.properties?.["object.serial"]) === outputSerial);
         return n && requested && Exact.serial(outputSerial) && outputs.length === 1
             ? JSON.stringify([n.id, Exact.serial(n.properties?.["object.serial"]), outputSerial]) : "";
+    }
+    // The old raw sum-sink monitor ignores normal sink volume. Only a
+    // newly attested master-monitor-volume capability is safe to expose.
+    readonly property var masterNode: {
+        const row="px6:main-mix-out", port=manifestOutputs[row], proof=masterReceipt;
+        if (!requested || proof?.kind!=="main-monitor-volume" || proof.epoch!==audioOutputEpoch(row)
+                || !proof.epoch || proof.id!==port?.id || Exact.serial(proof.serial)!==Exact.serial(port?.serial)
+                || Object.keys(shortNames).some(key=>!liveNodes[key])) return null;
+        const output=routeSinks.filter(n=>n.ready && Exact.serial(n.properties?.["object.serial"])===outputSerial);
+        const matches=routeSinks.filter(n=>n.ready && n.id===proof.id
+            && n.properties?.["media.class"]==="Audio/Sink" && n.properties?.["node.name"]===prefix+"speaker"
+            && Exact.serial(n.properties?.["object.serial"])===Exact.serial(proof.serial)
+            && [true,"true"].includes(n.properties?.["monitor.channel-volumes"]));
+        return output.length===1 && matches.length===1 && matches[0]!==output[0] ? matches[0] : null;
+    }
+    readonly property string masterTicket: masterNode && outputSerial
+        ? JSON.stringify([masterReceipt.epoch,masterNode.id,Exact.serial(masterReceipt.serial),outputSerial]) : ""
+    readonly property bool masterAvailable: !!masterTicket && Number.isFinite(masterNode?.audio?.volume)
+        && masterNode.audio.volume>=0
+    readonly property real masterVolume: masterAvailable ? masterNode.audio.volume : -1
+    function requestMasterVolume(value, ticket=masterTicket) {
+        if (!masterAvailable || ticket!==masterTicket || typeof value!=="number" || !Number.isFinite(value)
+                || value<0 || value>1) return false;
+        // The exact virtual sum only, not the physical or default sink.
+        masterNode.audio.volume=value;
+        return true;
     }
     function nodeFor(channel) { return liveNodes[channel] ?? null; }
 }

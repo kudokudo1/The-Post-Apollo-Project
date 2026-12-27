@@ -15,6 +15,32 @@ Item {
     signal rangeEdited(int value)
     signal brightnessEdited(int value)
     property string page: "home"
+    property var tempoOwner: null
+    readonly property bool tempoPage: page === "tempo"
+    readonly property bool clockPage: page === "clock"
+    property bool tempoFromSystem: false
+    property int clockChoiceIndex: 0
+    readonly property var clockChoices: ["INT","USB","BLE"]
+    function openTempo(fromSystem) {
+        if (!ready || !tempoOwner) return false;
+        tempoFromSystem=fromSystem;
+        rotationCarry=0;
+        page="tempo";
+        return true;
+    }
+    function openClock() {
+        if (!ready || !tempoOwner) return false;
+        clockChoiceIndex=0;
+        rotationCarry=0;
+        page="clock";
+        return true;
+    }
+    function tempoFxKey(index) {
+        if (!ready || !tempoPage || !tempoOwner) return false;
+        if (index===0) tempoOwner.tapTempo();
+        else if (index===1) tempoOwner.restartBeat();
+        return index===0||index===1;
+    }
     property bool fxAvailable: false
     property var fxOwner: null
     property bool fxReturnShift: false
@@ -59,6 +85,28 @@ Item {
     // FX II is one insert target, distinct from FX I's six send amounts.
     readonly property bool fxTwoPage: page === "fx-ii"
     property bool fxTwoDraftEnabled: false
+    // Mouse latches this momentary preview; keyboard is press/release only.
+    property bool fxFreezeLatched: false
+    property bool fxFreezeKeyboardHeld: false
+    readonly property bool fxFreezeMode: fxTwoMode === "freeze"
+    readonly property bool fxTwoDisplayEnabled: fxFreezeMode
+        ? fxFreezeLatched || fxFreezeKeyboardHeld : fxTwoDraftEnabled
+    function clearFxFreeze() {
+        fxFreezeLatched = false;
+        fxFreezeKeyboardHeld = false;
+    }
+    function setFxFreezeKeyboard(down) {
+        if (!down) { fxFreezeKeyboardHeld=false; return; }
+        if (!ready || !fxAvailable || !fxFreezeMode) return;
+        // A deliberate keyboard hold takes over the mouse latch; release
+        // always returns Freeze to its inactive preview state.
+        fxFreezeLatched=false;
+        fxFreezeKeyboardHeld=true;
+        page="fx-ii";
+        rotationCarry=0;
+    }
+    onFxTwoPageChanged: if (!fxTwoPage) clearFxFreeze()
+    onFxFreezeModeChanged: if (!fxFreezeMode) clearFxFreeze()
     property string fxTwoMode: Insert.effects[0]
     property string fxTwoTarget: ""
     property string fxTwoFilterParameter: "cutoff"
@@ -69,7 +117,11 @@ Item {
         if (shifted && fxTwoPage) {
             fxTwoMode = Insert.next(fxTwoMode);
             fxTwoFilterParameter = "cutoff";
-        } else if (!shifted) fxTwoDraftEnabled = !fxTwoDraftEnabled;
+        } else if (!shifted) {
+            if (fxFreezeMode) {
+                if (!fxFreezeKeyboardHeld) fxFreezeLatched = !fxFreezeLatched;
+            } else fxTwoDraftEnabled = !fxTwoDraftEnabled;
+        }
         rotationCarry=0;
         page="fx-ii";
     }
@@ -79,6 +131,39 @@ Item {
         rotationCarry = 0;
     }
     onFxAvailableChanged: if (!fxAvailable && (fxPage || fxTwoPage)) reset()
+    property var masterOwner: null
+    readonly property bool masterAvailable: masterOwner?.masterAvailable === true
+    readonly property real masterVolume: masterAvailable ? masterOwner.masterVolume : -1
+    property bool masterReadoutActive: false
+    property string masterGestureTicket: ""
+    function beginRingGesture() {
+        if (page !== "home") return;
+        rotationCarry = 0;
+        masterGestureTicket = masterAvailable ? masterOwner.masterTicket : "";
+    }
+    function endRingGesture() {
+        masterGestureTicket = "";
+    }
+    function turnMaster(turns) {
+        masterReadoutActive = true;
+        masterTimeout.restart();
+        if (!masterAvailable || !masterGestureTicket
+                || masterGestureTicket !== masterOwner.masterTicket
+                || !Number.isFinite(masterVolume) || masterVolume < 0 || masterVolume > 1)
+            return;
+        const next = Math.max(0,Math.min(1,Math.round((masterVolume+turns*.02)*100)/100));
+        if (next !== masterVolume) masterOwner.requestMasterVolume(next,masterGestureTicket);
+    }
+    onPageChanged: if (page !== "home") {
+        masterReadoutActive = false;
+        masterGestureTicket = "";
+        masterTimeout.stop();
+    }
+    Timer {
+        id: masterTimeout
+        interval: 2300
+        onTriggered: menu.masterReadoutActive = false
+    }
     property var routes: null
     property string routeFamily: page.startsWith("cue") ? "cue"
         : page.startsWith("aux") ? "aux" : ""
@@ -144,7 +229,7 @@ Item {
     readonly property var floors: [-54, -42, -30, -24]
     readonly property var levels: [35, 65, 100]
     readonly property var meterRows: ["RANGE", "BRIGHT", "SOURCE"]
-    visible: ready && page !== "home"
+    visible: ready && (page !== "home" || masterReadoutActive)
     z: 3
     clip: true
 
@@ -245,6 +330,9 @@ Item {
     }
     function reset() {
         page = "home";
+        masterReadoutActive = false;
+        masterGestureTicket = "";
+        masterTimeout.stop();
         systemIndex = 0;
         meterIndex = 0;
         draftIndex = 0;
@@ -259,20 +347,45 @@ Item {
         page = "system";
     }
     function back() {
-        if (!ready || page === "home") return;
+        if (!ready) return;
+        if (page === "home") {
+            masterReadoutActive = false;
+            masterTimeout.stop();
+            return;
+        }
         rotationCarry = 0;
+        if (tempoPage || clockPage) {
+            page = clockPage || tempoFromSystem ? "system" : "home";
+            return;
+        }
         if (routeFamily) { backRoute(); return; }
         page = page === "range" || page === "brightness" || page === "source" ? "meter"
             : page === "input-balance" ? "input-mode"
             : page === "meter" || page === "input-mode" ? "system" : "home";
     }
     function select() {
-        if (!ready || page === "home") return false;
+        if (!ready) return false;
+        if (page === "home") {
+            masterReadoutActive = false;
+            masterTimeout.stop();
+            return openTempo(false);
+        }
+        if (tempoPage) {
+            if (tempoOwner) tempoOwner.toggle();
+            rotationCarry=0;
+            return true;
+        }
+        if (clockPage) {
+            // INT is the only real owner. USB/BLE and MIDI OUT are not
+            // attached, so a selector press cannot invent clock admission.
+            return true;
+        }
         rotationCarry = 0;
         if (routeFamily) { selectRoute(); return true; }
         if (fxTwoPage) {
             if (fxTwoMode === "filter")
                 fxTwoFilterParameter = fxTwoFilterParameter === "cutoff" ? "resonance" : "cutoff";
+            else if (fxFreezeMode) fxTwoDrafts = Insert.resetFreeze(fxTwoDrafts);
             return true;
         }
         if (fxPage) return true;
@@ -285,6 +398,8 @@ Item {
         }
         if (page === "system") {
             if (systemIndex === 1) openInputMode();
+            else if (systemIndex === 2) openTempo(true);
+            else if (systemIndex === 3) openClock();
             else page = "meter";
             return true;
         }
@@ -310,7 +425,7 @@ Item {
         return true;
     }
     function ringTurn(delta) {
-        if (!ready || page === "home") return;
+        if (!ready) return;
         // Accumulate the existing annular pointer rotation; a small click
         // wobble does not move a row or accidentally apply a setting.
         const step = 22;
@@ -318,7 +433,10 @@ Item {
         const turns = Math.trunc(rotationCarry / step);
         if (!turns) return;
         rotationCarry -= turns * step;
+        if (page === "home") { turnMaster(turns); return; }
         function wrap(value, length) { return ((value % length) + length) % length; }
+        if (tempoPage) { if(tempoOwner)tempoOwner.setBpm(tempoOwner.bpm+turns); return; }
+        if (clockPage) { clockChoiceIndex=wrap(clockChoiceIndex+turns,clockChoices.length); return; }
         if (fxTwoPage) {
             fxTwoDrafts = Insert.edit(fxTwoDrafts,fxTwoMode,fxTwoFilterParameter,turns);
             return;
@@ -350,7 +468,7 @@ Item {
         }
         if (routeEditable) routeValue = Math.max(0, Math.min(100, routeValue + turns * 10));
         else if (routeFamily && routeSelectable > 0) routeIndex = wrap(routeIndex + turns, routeSelectable);
-        if (page === "system") systemIndex = wrap(systemIndex + turns, 2);
+        if (page === "system") systemIndex = wrap(systemIndex + turns, tempoOwner ? 4 : 2);
         if (page === "input-mode") inputIndex = wrap(inputIndex + turns, inputModes.length);
         if(inputBalancePage && inputBalanceAvailable && Number.isFinite(inputBalanceIntent))
             inputBalanceRequested(Math.max(-1,Math.min(1,inputBalanceIntent+turns*.02)));
@@ -362,7 +480,7 @@ Item {
     Rectangle { anchors.fill: parent; color: "#160d20" }
     GohuText {
         objectName: "mediaDeckPx6SystemMenuTitle"
-        visible: !menu.trackPage && !menu.fxPage && !menu.fxTwoPage
+        visible: !menu.trackPage && !menu.fxPage && !menu.fxTwoPage && !menu.masterReadoutActive && !menu.tempoPage && !menu.clockPage
         x: 1
         y: 0
         width: parent.width - 2
@@ -374,7 +492,7 @@ Item {
     }
     Repeater {
         model: menu.routeFamily ? menu.visibleRouteRows
-            : menu.page === "system" ? ["METER", "INPUT MODE"]
+            : menu.page === "system" ? (menu.tempoOwner?["METER", "INPUT MODE", "TEMPO", "CLOCK"]:["METER", "INPUT MODE"])
             : menu.page === "meter" ? menu.meterRows
             : menu.page === "range" ? [menu.floors[menu.draftIndex] + " dB", "PUSH SAVE"]
             : menu.page === "brightness" ? [menu.levels[menu.draftIndex] + "%", "PUSH SAVE"]
@@ -410,10 +528,22 @@ Item {
             }
         }
     }
+    MediaDeckTempoReadout {
+        anchors.fill: parent
+        visible: menu.tempoPage
+        tempoOwner: menu.tempoOwner
+    }
+    MediaDeckTempoClockReadout {
+        anchors.fill: parent
+        visible: menu.clockPage
+        choice: menu.clockChoices[menu.clockChoiceIndex]
+        source: menu.tempoOwner?.clockSource ?? "INT"
+        midiOutAvailable: menu.tempoOwner?.midiOutAvailable === true
+    }
     MediaDeckPx6FxTwoReadout {
         anchors.fill: parent
         visible: menu.fxTwoPage
-        dryEnabled: menu.fxTwoDraftEnabled
+        dryEnabled: menu.fxTwoDisplayEnabled
         selection: menu.fxTwoSelection
         targetTrack: Track.channels.indexOf(menu.fxTwoTarget)
     }
@@ -443,6 +573,12 @@ Item {
     Component {
         id: trackOtherComponent
         MediaDeckPx6TrackReadout { selection: menu.trackSelection }
+    }
+    MediaDeckPx6MasterReadout {
+        anchors.fill: parent
+        visible: menu.page === "home" && menu.masterReadoutActive
+        volume: menu.masterVolume
+        available: menu.masterAvailable
     }
     MediaDeckPx6InputReadout {
         anchors.fill: parent

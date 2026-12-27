@@ -12,6 +12,12 @@ Item {
     property bool keepHardwareVisible: false
     property bool patchActive: false
     readonly property string patchTicket: speakerMix.patchTicket
+    readonly property string masterTicket: speakerMix.masterTicket
+    readonly property bool masterAvailable: speakerMix.masterAvailable
+    readonly property real masterVolume: speakerMix.masterVolume
+    function requestMasterVolume(value,ticket=masterTicket) {
+        return speakerMix.requestMasterVolume(value,ticket);
+    }
     readonly property var patchAudio: speakerMix.nodeFor("patch")?.audio ?? null
     property int meterRangeFloor: -42
     property int meterBrightness: 100

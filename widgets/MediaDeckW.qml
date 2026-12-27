@@ -2824,7 +2824,10 @@ PanelWindow {
             cueMonitorRoute.acceptedDrop(head, socket, cueMonitorLink, mixerRouteDraft);
         }
     }
-    // The ordinary Select press still has no assigned action.
+    // One local musical timing owner, shared by all instruments in this
+    // deck; independent of PX-6's async face and menu presentation.
+    readonly property alias tempoOwner: instrumentTempo
+    MediaDeckTempoOwner { id: instrumentTempo }
     signal mixerSelectActivated()
     // Scope is only the PX-6 FX bank. Bypass explicitly retires the owned FX I wet graph.
     property bool mixerFxBypassed: false
@@ -10635,7 +10638,12 @@ PanelWindow {
                 if (event.key !== Qt.Key_Shift || !shiftKeyHeld) return;
                 if (!event.isAutoRepeat) {
                     shiftKeyHeld = false;
-                    if (deck.mixerControlsReady) deck.mixerShiftLatched = !deck.mixerShiftLatched;
+                    if (deck.mixerControlsReady) {
+                        if (px6Menu.tempoPage || px6Menu.clockPage) {
+                            deck.mixerShiftLatched=false;
+                            px6Menu.reset();
+                        } else deck.mixerShiftLatched = !deck.mixerShiftLatched;
+                    }
                 }
                 event.accepted = true;
             }
@@ -10735,6 +10743,8 @@ PanelWindow {
                     routes: deck.px6RouteDraft
                     eqPresets: deck.mixerEqPresets
                     fxAvailable: !deck.mixerFxBypassed
+                    masterOwner: deck.px6ChannelSurface
+                    tempoOwner: deck.tempoOwner
                     fxOwner: fxOneOwner
                     fxReturnShift: deck.mixerShiftLatched || px6FaceControls.shiftKeyHeld
                     inputSeat: deck.patchRegistry.reservedBy("px6:patch-in")
@@ -10992,6 +11002,7 @@ PanelWindow {
                     onPressed: mouse => {
                         if (!px6Menu.fxHeldChannel) px6FaceControls.forceActiveFocus(Qt.MouseFocusReason);
                         previousAngle = pointerAngle(mouse);
+                        px6Menu.beginRingGesture();
                     }
                     onPositionChanged: mouse => {
                         if (!pressed) return;
@@ -11003,8 +11014,8 @@ PanelWindow {
                         }
                         previousAngle = nextAngle;
                     }
-                    onReleased: previousAngle = NaN
-                    onCanceled: previousAngle = NaN
+                    onReleased: { previousAngle = NaN; px6Menu.endRingGesture(); }
+                    onCanceled: { previousAngle = NaN; px6Menu.endRingGesture(); }
                 }
 
                 QtObject {
@@ -11114,7 +11125,7 @@ PanelWindow {
                         x: (px6FxStack.width - width) / 2
                         width: px6FxStack.keyDiameter
                         height: width
-                        PlaybackTransportKey {
+                        MediaDeckPx6FxKey {
                             id: fxKey
                             objectName: "mediaDeckPx6FxKey" + fxSlot.modelData
                             anchors.fill: parent
@@ -11129,11 +11140,15 @@ PanelWindow {
                             compactCircularCapInset: 1
                             // The lower socket edge covers the cap during its press.
                             clip: true
-                            available: deck.mixerControlsReady && px6FxStack.visible && !deck.mixerFxBypassed
+                            available: deck.mixerControlsReady && px6FxStack.visible && (px6Menu.tempoPage || !deck.mixerFxBypassed)
                             enabled: available
-                            accessibleLabel: "PX-6 FX " + fxSlot.modelData
+                            accessibleLabel: px6Menu.tempoPage ? (fxSlot.index===0?"Tap tempo":"Restart beat") : "PX-6 FX " + fxSlot.modelData
                                 + (deck.mixerFxBypassed ? " (bypassed)" : fxSlot.index === 0 ? (fxOneOwner.available ? " (reverb)" : " (reverb dry preview)") : " (insert dry preview)")
-                            onTriggered: if (available) {
+                            freezeKeyboardMode: fxSlot.index === 1 && available && px6Menu.fxFreezeMode && !px6Menu.tempoPage
+                                && !deck.mixerShiftLatched && !px6FaceControls.shiftKeyHeld
+                            onFreezeHeld: down => px6Menu.setFxFreezeKeyboard(down)
+                            onOrdinaryTriggered: if (available) {
+                                if (px6Menu.tempoFxKey(fxSlot.index)) return;
                                 const shifted = deck.mixerShiftLatched || px6FaceControls.shiftKeyHeld;
                                 deck.mixerPhysicalShiftArmed = false;
                                 if (fxSlot.index === 0) {
@@ -11191,8 +11206,13 @@ PanelWindow {
                 Accessible.checked: deck.mixerShiftLatched
                 onTriggered: if (available) {
                     forceActiveFocus(Qt.MouseFocusReason);
-                    deck.mixerShiftLatched = !deck.mixerShiftLatched;
-                    if (!deck.mixerShiftLatched && px6Menu.trackPage) px6Menu.reset();
+                    if (px6Menu.tempoPage || px6Menu.clockPage) {
+                        deck.mixerShiftLatched=false;
+                        px6Menu.reset();
+                    } else {
+                        deck.mixerShiftLatched = !deck.mixerShiftLatched;
+                        if (!deck.mixerShiftLatched && px6Menu.trackPage) px6Menu.reset();
+                    }
                 }
                 onActivatedByDevice: device => deck.mixerPhysicalShiftArmed = device === "pointer" && deck.mixerShiftLatched
                 symbol: "four-point-star"

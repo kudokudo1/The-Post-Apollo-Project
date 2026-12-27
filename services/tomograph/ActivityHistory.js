@@ -4,6 +4,25 @@ function create() {
     return { slots: new Array(256), start: 0, size: 0, sequence: 0, last: Object.create(null) };
 }
 function valid(id, value) {
+    if (id === "socialBrowserInspectionBusy") return typeof value === "boolean";
+    if (id === "socialExternalHeaderPhase") return ["IDLE","PROBING","RELEASING","REDOCKING","ADMITTING","ACTIVE","REVOKING","RESTORING","HOLD"].includes(value);
+    if (id === "companyVectorBridgeState") return ["DISABLED","WIRE_BOUND","NOT_BOUND","OPTIONAL_BRIDGE_UNAVAILABLE"].includes(value);
+    if (id === "companyHubStorage") return ["NOT_MOUNTED","loading","ready","saving","error"].includes(value);
+    if (id === "companyVectorSidecarStatus") return ["NOT_MOUNTED","RUNTIME NOT CHECKED","LAUNCHING","CLOSING","STARTED / NATIVE WINDOW UNVERIFIED","CLOSED","NOT INSTALLED","LAUNCH FAILED","HOST QT UNVERIFIED","QTLOCATION BUNDLE UNVERIFIED","HOST RUNTIME UNVERIFIED","RUNTIME IDENTITY REFUSED","EXITED / CHECK NATIVE INSTALL"].includes(value);
+    if (id === "trashResearchBusy") return typeof value === "boolean";
+    if (id === "trashSnapshotBusy") return typeof value === "boolean";
+    if (id === "trashArchiveChainBusy") return typeof value === "boolean";
+    if (id === "trashArchiveV2Busy") return typeof value === "boolean";
+    if (id === "trashArchiveBusy") return typeof value === "boolean";
+    if (id === "trashGioBusy") return typeof value === "boolean";
+    if (id === "cameraZoomWebBusy") return typeof value === "boolean";
+    if (id === "cameraCommandBusy") return typeof value === "boolean";
+    if (id === "shelfFileEditRunning") return typeof value === "boolean";
+    if (id === "shelfFileBrowseBusy") return typeof value === "boolean";
+    if (id === "shelfMediaBrowseBusy") return typeof value === "boolean";
+    if (id === "appRemoteScan") return ["NOT_MOUNTED","BUSY","CLEAR"].includes(value);
+    if (id === "appFileSearch") return ["NOT_MOUNTED","BUSY","CLEAR"].includes(value);
+    if (id === "appFileScan") return ["NOT_MOUNTED","BUSY","CLEAR"].includes(value);
     if (id === "hifiSharedMpdBusy") return typeof value === "boolean";
     if (id === "hifiOpticalMpdBusy") return typeof value === "boolean";
     if (id === "hifiRadioMpdBusy") return typeof value === "boolean";
@@ -136,6 +155,25 @@ function stepEvent(bank, sequence, direction) {
 
 // Fixed service mapping; filtering never moves or removes physical slots.
 function serviceFor(id) {
+    if (id === "socialBrowserInspectionBusy") return "SOCIAL_BROWSER_READ";
+    if (id === "socialExternalHeaderPhase") return "SOCIAL_HEADER";
+    if (id === "companyVectorBridgeState") return "COMPANY_BRIDGE";
+    if (id === "companyHubStorage") return "COMPANY_HUB";
+    if (id === "companyVectorSidecarStatus") return "COMPANY_VECTOR";
+    if (id === "trashResearchBusy") return "TRASH_RESEARCH";
+    if (id === "trashSnapshotBusy") return "TRASH_ARCHIVE";
+    if (id === "trashArchiveChainBusy") return "TRASH_ARCHIVE";
+    if (id === "trashArchiveV2Busy") return "TRASH_ARCHIVE";
+    if (id === "trashArchiveBusy") return "TRASH_ARCHIVE";
+    if (id === "trashGioBusy") return "TRASH_GIO";
+    if (id === "cameraZoomWebBusy") return "CAMERA_OWNER";
+    if (id === "cameraCommandBusy") return "CAMERA_OWNER";
+    if (id === "shelfFileEditRunning") return "SHELF_EDIT";
+    if (id === "shelfFileBrowseBusy") return "SHELF_FILES";
+    if (id === "shelfMediaBrowseBusy") return "SHELF_MEDIA";
+    if (id === "appRemoteScan") return "APP_REMOTE";
+    if (id === "appFileSearch") return "APP_FILES";
+    if (id === "appFileScan") return "APP_FILES";
     if (id === "hifiSharedMpdBusy") return "HIFI_CONTROLLERS";
     if (id === "hifiOpticalMpdBusy") return "HIFI_CONTROLLERS";
     if (id === "hifiRadioMpdBusy") return "HIFI_CONTROLLERS";
@@ -230,7 +268,7 @@ function serviceFor(id) {
     if (["soundBusy","soundLoaded"].includes(id)) return "SOUND";
     return "";
 }
-function filters() { return ["ALL","HIFI_CONTROLLERS","HIFI_OPTICAL","HIFI_RADIO","HIFI_LIBRARY","CORD_LAYOUT","HARDWARE_NAMES","AUDIO_OUTPUT","NETWORK_INTERNET","NETWORK_LINK","TIME_RESTORE","TIME_REVIEW","TIME_STORE","TIME_CAPTURE","TIME_SAVE","HOSPITAL_ASSIGNMENT","HOSPITAL_REPORT_CATALOG","HOSPITAL_REPORT","HOSPITAL_DISPATCH","HOSPITAL_RUNTIME","FOREST_RESIDENCY","FOREST_INVENTORY","FOREST_PREFS","HIFI_DESKTOP_MEDIA","HIFI_LAYOUT","HIFI_CUE","PRESSURE_ALERT","NOTIFY_HEALTH","TELEMETRY_HEALTH","FINANCE_SEC_PRICE","FINANCE_SEC_DOCUMENT","FINANCE_SEC","FINANCE_CRAWL","FINANCE_MARKET","FINANCE_BUDGET","SOCIAL_ACCOUNT","SOCIAL_IDENTITY","TASK_STARTUP","UPDATE_OFFERS","DISPLAY_SETTINGS","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO","CREDENTIAL_PROBE","GIT_JOURNAL","GEOMETRY_STORE","OUTPUT_OBSERVER","WX_CACHE","WX_PLACE_CACHE","WX_HISTORY","WX_EVENT_ARCHIVE","WX_DOSSIER_ARCHIVE"]; }
+function filters() { return ["ALL","SOCIAL_BROWSER_READ","SOCIAL_HEADER","COMPANY_BRIDGE","COMPANY_HUB","COMPANY_VECTOR","TRASH_RESEARCH","TRASH_ARCHIVE","TRASH_GIO","CAMERA_OWNER","SHELF_EDIT","SHELF_FILES","SHELF_MEDIA","APP_REMOTE","APP_FILES","HIFI_CONTROLLERS","HIFI_OPTICAL","HIFI_RADIO","HIFI_LIBRARY","CORD_LAYOUT","HARDWARE_NAMES","AUDIO_OUTPUT","NETWORK_INTERNET","NETWORK_LINK","TIME_RESTORE","TIME_REVIEW","TIME_STORE","TIME_CAPTURE","TIME_SAVE","HOSPITAL_ASSIGNMENT","HOSPITAL_REPORT_CATALOG","HOSPITAL_REPORT","HOSPITAL_DISPATCH","HOSPITAL_RUNTIME","FOREST_RESIDENCY","FOREST_INVENTORY","FOREST_PREFS","HIFI_DESKTOP_MEDIA","HIFI_LAYOUT","HIFI_CUE","PRESSURE_ALERT","NOTIFY_HEALTH","TELEMETRY_HEALTH","FINANCE_SEC_PRICE","FINANCE_SEC_DOCUMENT","FINANCE_SEC","FINANCE_CRAWL","FINANCE_MARKET","FINANCE_BUDGET","SOCIAL_ACCOUNT","SOCIAL_IDENTITY","TASK_STARTUP","UPDATE_OFFERS","DISPLAY_SETTINGS","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO","CREDENTIAL_PROBE","GIT_JOURNAL","GEOMETRY_STORE","OUTPUT_OBSERVER","WX_CACHE","WX_PLACE_CACHE","WX_HISTORY","WX_EVENT_ARCHIVE","WX_DOSSIER_ARCHIVE"]; }
 function matches(row, filter) {
     return !!row && filters().includes(filter) && (filter==="ALL" || serviceFor(row.id)===filter);
 }
@@ -407,7 +445,7 @@ function channelLabel(id) {
 
  // Fixed channel identities are independent of data updates and time windows.
 function channelIds(filter) {
-    return ["displaySettingsBusy","hifiSharedMpdBusy","hifiOpticalMpdBusy","hifiRadioMpdBusy","hifiOwnedMpdBusy","hifiOpticalPhase","hifiRadioPhase","hifiLibraryPhase","apolloCordLayoutLoading","hardwareNameplateBusy","audioOutputPolicy","networkInternetPolicy","networkEthernetLink","networkWifiLink","timeMachineAutoRestoreBusy","timeMachineApplyBusy","timeMachineConfirmationBusy","timeMachineV2ReviewBusy","timeMachineLocalPreviewBusy","timeMachineMoveReviewBusy","timeMachineResolverBusy","timeMachineStoreBusy","timeMachineCaptureBusy","timeMachineSaveBusy","hospitalAssignmentOrchestrating","hospitalAssignmentWriting","hospitalAssignmentLoading","hospitalReportCatalogLoading","hospitalReportLoading","hospitalDispatchBusy","hospitalRuntimeFeedbackRunning","hospitalRuntimeQuickRunning","hospitalRuntimeCancelling","hospitalRuntimeRefreshing","hospitalRuntimeOperating","forestResidencyStatus","forestInventoryStatus","forestPreferencesStatus","hifiDesktopMediaBusy","hifiLayoutStorage","hifiCuePhase","resourceStorageAlert","resourceMemoryAlert","notificationFavoritesHealth","notificationPolicyHealth","notificationHistoryHealth","telemetryNoticeHealth","financeSecPriceState","financeSecDocumentState","financeSecState","financeCrawlState","financeMarketState","financeBudgetState","socialAccountStorage","socialIdentityStorage","taskStartupRoute","updateOfferActivity","voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading","connectionsBrokerStatus","gitJournalState","widgetGeometryStorage","swayOutputStatus","weatherCacheStorage","weatherPlaceCacheStorage","weatherHistoryStorage","weatherEventArchiveStorage","weatherDossierStorage"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
+    return ["displaySettingsBusy","socialBrowserInspectionBusy","socialExternalHeaderPhase","companyVectorBridgeState","companyHubStorage","companyVectorSidecarStatus","trashResearchBusy","trashSnapshotBusy","trashArchiveChainBusy","trashArchiveV2Busy","trashArchiveBusy","trashGioBusy","cameraZoomWebBusy","cameraCommandBusy","shelfFileEditRunning","shelfFileBrowseBusy","shelfMediaBrowseBusy","appRemoteScan","appFileSearch","appFileScan","hifiSharedMpdBusy","hifiOpticalMpdBusy","hifiRadioMpdBusy","hifiOwnedMpdBusy","hifiOpticalPhase","hifiRadioPhase","hifiLibraryPhase","apolloCordLayoutLoading","hardwareNameplateBusy","audioOutputPolicy","networkInternetPolicy","networkEthernetLink","networkWifiLink","timeMachineAutoRestoreBusy","timeMachineApplyBusy","timeMachineConfirmationBusy","timeMachineV2ReviewBusy","timeMachineLocalPreviewBusy","timeMachineMoveReviewBusy","timeMachineResolverBusy","timeMachineStoreBusy","timeMachineCaptureBusy","timeMachineSaveBusy","hospitalAssignmentOrchestrating","hospitalAssignmentWriting","hospitalAssignmentLoading","hospitalReportCatalogLoading","hospitalReportLoading","hospitalDispatchBusy","hospitalRuntimeFeedbackRunning","hospitalRuntimeQuickRunning","hospitalRuntimeCancelling","hospitalRuntimeRefreshing","hospitalRuntimeOperating","forestResidencyStatus","forestInventoryStatus","forestPreferencesStatus","hifiDesktopMediaBusy","hifiLayoutStorage","hifiCuePhase","resourceStorageAlert","resourceMemoryAlert","notificationFavoritesHealth","notificationPolicyHealth","notificationHistoryHealth","telemetryNoticeHealth","financeSecPriceState","financeSecDocumentState","financeSecState","financeCrawlState","financeMarketState","financeBudgetState","socialAccountStorage","socialIdentityStorage","taskStartupRoute","updateOfferActivity","voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading","connectionsBrokerStatus","gitJournalState","widgetGeometryStorage","swayOutputStatus","weatherCacheStorage","weatherPlaceCacheStorage","weatherHistoryStorage","weatherEventArchiveStorage","weatherDossierStorage"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
 }
 function graphTrack(model,id) {
     const t=model.tracks.find(t=>t.id===id);
@@ -540,6 +578,25 @@ function channelDescription(id) {
         hifiRadioMpdBusy:"Four distinct existing non-snapshot command busy flags; no playback payload, route identifiers, queue, media path or request.",
         hifiOpticalMpdBusy:"Four distinct existing non-snapshot command busy flags; no playback payload, route identifiers, queue, media path or request.",
         hifiSharedMpdBusy:"Four distinct existing non-snapshot command busy flags; no playback payload, route identifiers, queue, media path or request.",
+        appFileScan:"Existing cold App Control file service scan/search flags only; no directories, queries, contents, activation or access grant.",
+        appFileSearch:"Existing cold App Control file service scan/search flags only; no directories, queries, contents, activation or access grant.",
+        appRemoteScan:"Existing cold remote inventory scan flag only; no hosts, account names, SSH parameters or connection action.",
+        shelfMediaBrowseBusy:"Existing descriptor-pinned media browse scan flag, distinct from ordinary files; no paths or records.",
+        shelfFileBrowseBusy:"Existing ordinary-file browse scan flag, distinct from media; no directory identity, paths or entries.",
+        shelfFileEditRunning:"Existing explicit edit worker running flag; no edit request, receipt, file path, filename or write authority.",
+        cameraCommandBusy:"Existing Camera command and Zoom web helper busy flags only. No recording status assertion, media data, paths, capture or browser control.",
+        cameraZoomWebBusy:"Existing Camera command and Zoom web helper busy flags only. No recording status assertion, media data, paths, capture or browser control.",
+        trashGioBusy:"Existing GIO Trash request busy flag only; no paths, revision, entries, recovery receipt, restore or destructive operation.",
+        trashArchiveBusy:"Existing independent index, copy index, chain audit and snapshot request flags only. No record bodies, copy identifiers, audit result, or snapshot authority.",
+        trashArchiveV2Busy:"Existing independent index, copy index, chain audit and snapshot request flags only. No record bodies, copy identifiers, audit result, or snapshot authority.",
+        trashArchiveChainBusy:"Existing independent index, copy index, chain audit and snapshot request flags only. No record bodies, copy identifiers, audit result, or snapshot authority.",
+        trashSnapshotBusy:"Existing independent index, copy index, chain audit and snapshot request flags only. No record bodies, copy identifiers, audit result, or snapshot authority.",
+        trashResearchBusy:"Existing managed research-copy request busy flag only. No content, IDs, burn scope, deletion or revision access.",
+        companyVectorSidecarStatus:"Existing loaded Company Coverage sidecar status, not native embedding or child authority; optional Coverage unmounted distinct.",
+        companyHubStorage:"Existing optional Coverage hub storage lifecycle; no locations, hub records, identities, permissions or new load.",
+        companyVectorBridgeState:"Existing optional bridge enabled/wire-bound projection; no geometry, native child PID, launch intent, input admission or pixel verification.",
+        socialExternalHeaderPhase:"Existing header transition phase, including HOLD; no external window identifiers, identity, geometry or operation.",
+        socialBrowserInspectionBusy:"Existing read-only browser-inspection busy flag; no authentication state, account, browser identity, host window or new inspection.",
         weatherCacheStorage:"The existing persistent weather cache's storage state; not a live provider request or record contents.",
         weatherPlaceCacheStorage:"The existing per-place cache's storage state; no coordinates or location records.",
         weatherHistoryStorage:"The bounded live-history writer's storage state; no weather observations or historical payloads.",

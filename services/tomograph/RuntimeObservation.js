@@ -253,3 +253,32 @@ function connectivityMediaObservation(id, reports) {
         ? values[i] ? "BUSY FLAG SET" : "BUSY FLAG CLEAR" : values[i].toUpperCase())).join(" / ");
     return {instance:"EXISTING OWNER CONNECTED",activity,health:"UNKNOWN"};
 }
+
+// Existing file, workspace and optional companion owner activity only.
+function workspaceOwnerObservation(id, reports) {
+    const definitions = {
+        "appcontrol-file-owner": [["appFileScan","BROWSE",["NOT_MOUNTED","BUSY","CLEAR"]],["appFileSearch","SEARCH",["NOT_MOUNTED","BUSY","CLEAR"]]],
+        "appcontrol-remote-owner": [["appRemoteScan","INVENTORY",["NOT_MOUNTED","BUSY","CLEAR"]]],
+        "shelf-media-browser": [["shelfMediaBrowseBusy","BROWSE",["boolean"]]],
+        "shelf-ordinary-browser": [["shelfFileBrowseBusy","BROWSE",["boolean"]]],
+        "shelf-file-edit": [["shelfFileEditRunning","ATTACHED EDIT WORKER",["boolean"]]],
+        "camera-workflow": [["cameraCommandBusy","CAMERA COMMAND",["boolean"]],["cameraZoomWebBusy","ZOOM WEB HELPER",["boolean"]]],
+        "trash-gio-owner": [["trashGioBusy","GIO REQUEST",["boolean"]]],
+        "trash-archive-workflows": [["trashArchiveBusy","SOURCE INDEX",["boolean"]],["trashArchiveV2Busy","COPY INDEX",["boolean"]],["trashArchiveChainBusy","CHAIN AUDIT",["boolean"]],["trashSnapshotBusy","SNAPSHOT REQUEST",["boolean"]]],
+        "trash-research-owner": [["trashResearchBusy","RESEARCH COPY",["boolean"]]],
+        "company-vector-sidecar": [["companyVectorSidecarStatus","SIDECAR STATUS",["NOT_MOUNTED","RUNTIME NOT CHECKED","LAUNCHING","CLOSING","STARTED / NATIVE WINDOW UNVERIFIED","CLOSED","NOT INSTALLED","LAUNCH FAILED","HOST QT UNVERIFIED","QTLOCATION BUNDLE UNVERIFIED","HOST RUNTIME UNVERIFIED","RUNTIME IDENTITY REFUSED","EXITED / CHECK NATIVE INSTALL"]]],
+        "company-hub-store": [["companyHubStorage","STORE",["NOT_MOUNTED","loading","ready","saving","error"]]],
+        "company-vector-bridge": [["companyVectorBridgeState","BRIDGE",["DISABLED","WIRE_BOUND","NOT_BOUND","OPTIONAL_BRIDGE_UNAVAILABLE"]]],
+        "social-external-header": [["socialExternalHeaderPhase","HEADER PHASE",["IDLE","PROBING","RELEASING","REDOCKING","ADMITTING","ACTIVE","REVOKING","RESTORING","HOLD"]]],
+        "social-browser-inspection": [["socialBrowserInspectionBusy","INSPECTION",["boolean"]]],
+    };
+    if (!Object.prototype.hasOwnProperty.call(definitions,id)) return null;
+    const rows=definitions[id];
+    const values=rows.map(row=>reports[row[0]]);
+    if (!rows.every((row,i)=>row[2][0] === "boolean"
+            ? typeof values[i] === "boolean" : row[2].includes(values[i]))) return null;
+    const activity=rows.map((row,i)=>row[1]+" / "+(typeof values[i] === "boolean"
+        ? values[i] ? "FLAG SET" : "FLAG CLEAR" : values[i].toUpperCase())).join(" / ");
+    const mounted = !values.every(value=>value === "NOT_MOUNTED");
+    return {instance:mounted ? "EXISTING OWNER CONNECTED" : "OWNER NOT MOUNTED",activity,health:"UNKNOWN"};
+}

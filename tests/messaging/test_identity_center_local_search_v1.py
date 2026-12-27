@@ -68,6 +68,12 @@ class UnifiedSearchContracts(unittest.TestCase):
         self.assertIn("model: editor.visibleSavedEntries", MODIFIER)
         self.assertIn("editor.describe(link)", MODIFIER)
 
+    def test_partial_search_does_not_claim_complete_absence(self):
+        self.assertIn("readonly property bool partialSearch: unavailableSources.length > 0", SEARCH)
+        self.assertIn("SEARCH INCOMPLETE //", SEARCH)
+        self.assertIn("No matches in currently available records.", SEARCH)
+        self.assertIn("No matching local records. Clear search or change a filter.", SEARCH)
+
     def test_no_auth_network_or_storage_behavior(self):
         self.assertIn('label: "SWITCH ORGANIZATION // UNAVAILABLE"', PANE)
         self.assertIn("interactive: false", PANE.split(

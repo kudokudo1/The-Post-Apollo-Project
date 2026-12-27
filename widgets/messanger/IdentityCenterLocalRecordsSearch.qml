@@ -22,9 +22,44 @@ Column {
     readonly property var matches: collectMatches()
     readonly property int matchCount: matches.length
     readonly property var visibleMatches: matches.slice(0, 60)
+    readonly property var unavailableSources: searchCoverage()
+    readonly property bool partialSearch: unavailableSources.length > 0
     signal recordFocused(string orgId, string unitKind, string category)
     spacing: 6
 
+    // A zero result from the available subset is not proof that no local
+    // record exists. Only count sources used by the current search scope.
+    function searchCoverage() {
+        const unavailable = [];
+        function inspect(label,store,key) {
+            if (!store || store.state !== "ready" || !store.saved
+                    || !Array.isArray(store.saved[key])) {
+                const state = store ? store.state : "";
+                unavailable.push(label + " (" +
+                    (state === "loading" || state === "saving" ? "busy" : "unavailable") + ")");
+            }
+        }
+        // Directory labels contribute to all four result types.
+        inspect("Organizations / Branches",directoryStore,"organizations");
+        if (scope === "all" || scope === "portfolios")
+            inspect("Portfolios",portfolioStore,"portfolios");
+        if (scope === "all" || scope === "units" || scope === "links")
+            inspect("Structure",structureStore,"units");
+        if (scope === "all" || scope === "links") {
+            inspect("Function / Location",functionLocationStore,"links");
+            inspect("Branch / Location",branchLocationStore,"links");
+            inspect("Reporting",reportingStore,"links");
+            inspect("Social Associations",socialLinksStore,"links");
+            const social = records(socialLinksStore,"links");
+            if (social.length > 0 && (!identitiesSnapshot || !identitiesSnapshot.writable
+                    || !Array.isArray(identitiesSnapshot.identities)))
+                unavailable.push("Social identity labels (unavailable)");
+            if (social.some(edge=>edge.serviceId !== null && edge.serviceId !== undefined)
+                    && (!accountDetailsStore || accountDetailsStore.state !== "ready"))
+                unavailable.push("Social account labels (unavailable)");
+        }
+        return unavailable;
+    }
     function records(store, key) {
         return store && store.state === "ready" && store.saved
             && Array.isArray(store.saved[key]) ? store.saved[key] : [];
@@ -306,16 +341,30 @@ Column {
     Text {
         width: parent.width
         visible: search.needle.length > 0
+        objectName: "localSearchMatchCount"
         text: search.matchCount + " MATCHES" +
+              (search.partialSearch ? " // PARTIAL" : "") +
               (search.matchCount > 60 ? " // SHOWING FIRST 60" : "")
         color: Colors.cyan
         font.pixelSize: 10
         wrapMode: Text.WordWrap
     }
     Text {
+        objectName: "localSearchCoverage"
+        width: parent.width
+        visible: search.needle.length > 0 && search.partialSearch
+        text: "SEARCH INCOMPLETE // " + search.unavailableSources.join(" · ")
+        color: Colors.orange
+        font.pixelSize: 10
+        wrapMode: Text.WordWrap
+    }
+    Text {
         width: parent.width
         visible: search.needle.length > 0 && search.matchCount === 0
-        text: "No matching local records. Clear search or change a filter."
+        objectName: "localSearchEmpty"
+        text: search.partialSearch
+            ? "No matches in currently available records."
+            : "No matching local records. Clear search or change a filter."
         color: Colors.white
         font.pixelSize: 10
         wrapMode: Text.WordWrap

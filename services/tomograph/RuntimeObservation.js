@@ -181,3 +181,28 @@ function additionalOwnerObservation(id, reports) {
         : value === "NOT_MOUNTED" ? "NOT MOUNTED" : value.toUpperCase();
     return {instance:value === "NOT_MOUNTED" ? "FINANCE LAZY HOST" : instance.toUpperCase(),activity,health};
 }
+
+// Notification policy outcomes and Hi-Fi owner lifecycle, not new measurement.
+function policyMediaObservation(id, reports) {
+    const definitions = {
+        "telemetry-health-producer": [["telemetryNoticeHealth",["unknown","healthy","failed"]]],
+        "notification-persistence-health": [["notificationHistoryHealth",["unknown","healthy","failed"]],["notificationPolicyHealth",["unknown","healthy","failed"]],["notificationFavoritesHealth",["unknown","healthy","failed"]]],
+        "resource-pressure-producer": [["resourceMemoryAlert",["UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"]],["resourceStorageAlert",["UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"]]],
+        "hifi-cue-route": [["hifiCuePhase",["off","starting","live","lost"]]],
+        "hifi-layout-store": [["hifiLayoutStorage",["DISABLED","loading","empty","ready","saving","invalid","error"]]],
+        "hifi-desktop-media-bridge": [["hifiDesktopMediaBusy",["boolean"]]],
+    };
+    if (!Object.prototype.hasOwnProperty.call(definitions,id)) return null;
+    const rows = definitions[id];
+    const values = rows.map(row=>reports[row[0]]);
+    if (!rows.every((row,i)=>row[1][0] === "boolean"
+            ? typeof values[i] === "boolean" : row[1].includes(values[i]))) return null;
+    const text = value=>typeof value === "boolean" ? (value ? "BUSY" : "NO BUSY FLAG REPORTED") : value.toUpperCase();
+    const activity = rows.map((row,i)=>row[0].replace(/([a-z0-9])([A-Z])/g,"$1 $2").toUpperCase()+" / "+text(values[i])).join(" / ");
+    const health = values.includes("failed") || values.includes("error") ? "OWNER REPORTS ERROR"
+        : values.includes("invalid") ? "OWNER REPORTS INVALID LAYOUT"
+        : values.includes("lost") ? "OWNER REPORTS ROUTE LOST"
+        : values.includes("CRITICAL") ? "OWNER POLICY REPORTS CRITICAL ALERT"
+        : values.includes("WARNING") ? "OWNER POLICY REPORTS WARNING ALERT" : "UNKNOWN";
+    return {instance:"EXISTING OWNER CONNECTED",activity,health};
+}

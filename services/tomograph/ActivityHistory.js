@@ -4,6 +4,15 @@ function create() {
     return { slots: new Array(256), start: 0, size: 0, sequence: 0, last: Object.create(null) };
 }
 function valid(id, value) {
+    if (id === "hifiDesktopMediaBusy") return typeof value === "boolean";
+    if (id === "hifiLayoutStorage") return ["DISABLED","loading","empty","ready","saving","invalid","error"].includes(value);
+    if (id === "hifiCuePhase") return ["off","starting","live","lost"].includes(value);
+    if (id === "resourceStorageAlert") return ["UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"].includes(value);
+    if (id === "resourceMemoryAlert") return ["UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"].includes(value);
+    if (id === "notificationFavoritesHealth") return ["unknown","healthy","failed"].includes(value);
+    if (id === "notificationPolicyHealth") return ["unknown","healthy","failed"].includes(value);
+    if (id === "notificationHistoryHealth") return ["unknown","healthy","failed"].includes(value);
+    if (id === "telemetryNoticeHealth") return ["unknown","healthy","failed"].includes(value);
     if (id === "financeSecPriceState") return ["NOT_MOUNTED","idle","loading","ready","failed","busy","setup"].includes(value);
     if (id === "financeSecDocumentState") return ["NOT_MOUNTED","idle","loading","ready","failed","busy"].includes(value);
     if (id === "financeSecState") return ["NOT_MOUNTED","idle","loading","ready","failed","setup"].includes(value);
@@ -90,6 +99,15 @@ function stepEvent(bank, sequence, direction) {
 
 // Fixed service mapping; filtering never moves or removes physical slots.
 function serviceFor(id) {
+    if (id === "hifiDesktopMediaBusy") return "HIFI_DESKTOP_MEDIA";
+    if (id === "hifiLayoutStorage") return "HIFI_LAYOUT";
+    if (id === "hifiCuePhase") return "HIFI_CUE";
+    if (id === "resourceStorageAlert") return "PRESSURE_ALERT";
+    if (id === "resourceMemoryAlert") return "PRESSURE_ALERT";
+    if (id === "notificationFavoritesHealth") return "NOTIFY_HEALTH";
+    if (id === "notificationPolicyHealth") return "NOTIFY_HEALTH";
+    if (id === "notificationHistoryHealth") return "NOTIFY_HEALTH";
+    if (id === "telemetryNoticeHealth") return "TELEMETRY_HEALTH";
     if (id === "financeSecPriceState") return "FINANCE_SEC_PRICE";
     if (id === "financeSecDocumentState") return "FINANCE_SEC_DOCUMENT";
     if (id === "financeSecState") return "FINANCE_SEC";
@@ -138,7 +156,7 @@ function serviceFor(id) {
     if (["soundBusy","soundLoaded"].includes(id)) return "SOUND";
     return "";
 }
-function filters() { return ["ALL","FINANCE_SEC_PRICE","FINANCE_SEC_DOCUMENT","FINANCE_SEC","FINANCE_CRAWL","FINANCE_MARKET","FINANCE_BUDGET","SOCIAL_ACCOUNT","SOCIAL_IDENTITY","TASK_STARTUP","UPDATE_OFFERS","DISPLAY_SETTINGS","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO","CREDENTIAL_PROBE","GIT_JOURNAL","GEOMETRY_STORE","OUTPUT_OBSERVER","WX_CACHE","WX_PLACE_CACHE","WX_HISTORY","WX_EVENT_ARCHIVE","WX_DOSSIER_ARCHIVE"]; }
+function filters() { return ["ALL","HIFI_DESKTOP_MEDIA","HIFI_LAYOUT","HIFI_CUE","PRESSURE_ALERT","NOTIFY_HEALTH","TELEMETRY_HEALTH","FINANCE_SEC_PRICE","FINANCE_SEC_DOCUMENT","FINANCE_SEC","FINANCE_CRAWL","FINANCE_MARKET","FINANCE_BUDGET","SOCIAL_ACCOUNT","SOCIAL_IDENTITY","TASK_STARTUP","UPDATE_OFFERS","DISPLAY_SETTINGS","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO","CREDENTIAL_PROBE","GIT_JOURNAL","GEOMETRY_STORE","OUTPUT_OBSERVER","WX_CACHE","WX_PLACE_CACHE","WX_HISTORY","WX_EVENT_ARCHIVE","WX_DOSSIER_ARCHIVE"]; }
 function matches(row, filter) {
     return !!row && filters().includes(filter) && (filter==="ALL" || serviceFor(row.id)===filter);
 }
@@ -315,7 +333,7 @@ function channelLabel(id) {
 
  // Fixed channel identities are independent of data updates and time windows.
 function channelIds(filter) {
-    return ["displaySettingsBusy","financeSecPriceState","financeSecDocumentState","financeSecState","financeCrawlState","financeMarketState","financeBudgetState","socialAccountStorage","socialIdentityStorage","taskStartupRoute","updateOfferActivity","voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading","connectionsBrokerStatus","gitJournalState","widgetGeometryStorage","swayOutputStatus","weatherCacheStorage","weatherPlaceCacheStorage","weatherHistoryStorage","weatherEventArchiveStorage","weatherDossierStorage"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
+    return ["displaySettingsBusy","hifiDesktopMediaBusy","hifiLayoutStorage","hifiCuePhase","resourceStorageAlert","resourceMemoryAlert","notificationFavoritesHealth","notificationPolicyHealth","notificationHistoryHealth","telemetryNoticeHealth","financeSecPriceState","financeSecDocumentState","financeSecState","financeCrawlState","financeMarketState","financeBudgetState","socialAccountStorage","socialIdentityStorage","taskStartupRoute","updateOfferActivity","voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading","connectionsBrokerStatus","gitJournalState","widgetGeometryStorage","swayOutputStatus","weatherCacheStorage","weatherPlaceCacheStorage","weatherHistoryStorage","weatherEventArchiveStorage","weatherDossierStorage"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
 }
 function graphTrack(model,id) {
     const t=model.tracks.find(t=>t.id===id);
@@ -402,6 +420,15 @@ function channelDescription(id) {
         financeSecState:"Existing Finance reader lifecycle only; no records, requests, amounts, credentials, or activation.",
         financeSecDocumentState:"Existing Finance reader lifecycle only; no records, requests, amounts, credentials, or activation.",
         financeSecPriceState:"Existing Finance reader lifecycle only; no records, requests, amounts, credentials, or activation.",
+        telemetryNoticeHealth:"Existing completed-sample health policy; not a new sample or current hardware health.",
+        notificationHistoryHealth:"Last observed storage outcome per history, policy and favorites; not a new load or save.",
+        notificationPolicyHealth:"Last observed storage outcome per history, policy and favorites; not a new load or save.",
+        notificationFavoritesHealth:"Last observed storage outcome per history, policy and favorites; not a new load or save.",
+        resourceMemoryAlert:"Existing sustained notification policy state; not utilization, capacity or live pressure measurement.",
+        resourceStorageAlert:"Existing sustained notification policy state; not utilization, capacity or live pressure measurement.",
+        hifiCuePhase:"Existing CUE lease phase only; no output device or track content, no lease action.",
+        hifiLayoutStorage:"Existing presentation storage lifecycle only, without geometry or display identifiers.",
+        hifiDesktopMediaBusy:"Existing explicit bridge request busy flag only; no file paths, contents, receipts or placement.",
         weatherCacheStorage:"The existing persistent weather cache's storage state; not a live provider request or record contents.",
         weatherPlaceCacheStorage:"The existing per-place cache's storage state; no coordinates or location records.",
         weatherHistoryStorage:"The bounded live-history writer's storage state; no weather observations or historical payloads.",

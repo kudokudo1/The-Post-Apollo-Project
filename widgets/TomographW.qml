@@ -190,6 +190,15 @@ PanelWindow {
     property var financeSecState: null
     property var financeSecDocumentState: null
     property var financeSecPriceState: null
+    property var telemetryNoticeHealth: null
+    property var notificationHistoryHealth: null
+    property var notificationPolicyHealth: null
+    property var notificationFavoritesHealth: null
+    property var resourceMemoryAlert: null
+    property var resourceStorageAlert: null
+    property var hifiCuePhase: null
+    property var hifiLayoutStorage: null
+    property var hifiDesktopMediaBusy: null
     property var weatherDossierStorage: null
     property var killEnabled: null
     property var snapshotLoading: null
@@ -352,6 +361,15 @@ PanelWindow {
         recordActivity("financeSecState", root.financeSecState);
         recordActivity("financeSecDocumentState", root.financeSecDocumentState);
         recordActivity("financeSecPriceState", root.financeSecPriceState);
+        recordActivity("telemetryNoticeHealth", root.telemetryNoticeHealth);
+        recordActivity("notificationHistoryHealth", root.notificationHistoryHealth);
+        recordActivity("notificationPolicyHealth", root.notificationPolicyHealth);
+        recordActivity("notificationFavoritesHealth", root.notificationFavoritesHealth);
+        recordActivity("resourceMemoryAlert", root.resourceMemoryAlert);
+        recordActivity("resourceStorageAlert", root.resourceStorageAlert);
+        recordActivity("hifiCuePhase", root.hifiCuePhase);
+        recordActivity("hifiLayoutStorage", root.hifiLayoutStorage);
+        recordActivity("hifiDesktopMediaBusy", root.hifiDesktopMediaBusy);
         recordActivity("weatherDossierStorage", root.weatherDossierStorage);
         recordActivity("killEnabled", root.killEnabled);
         recordActivity("snapshotLoading", root.snapshotLoading);
@@ -417,6 +435,15 @@ PanelWindow {
     onFinanceSecStateChanged: recordActivity("financeSecState", root.financeSecState)
     onFinanceSecDocumentStateChanged: recordActivity("financeSecDocumentState", root.financeSecDocumentState)
     onFinanceSecPriceStateChanged: recordActivity("financeSecPriceState", root.financeSecPriceState)
+    onTelemetryNoticeHealthChanged: recordActivity("telemetryNoticeHealth", root.telemetryNoticeHealth)
+    onNotificationHistoryHealthChanged: recordActivity("notificationHistoryHealth", root.notificationHistoryHealth)
+    onNotificationPolicyHealthChanged: recordActivity("notificationPolicyHealth", root.notificationPolicyHealth)
+    onNotificationFavoritesHealthChanged: recordActivity("notificationFavoritesHealth", root.notificationFavoritesHealth)
+    onResourceMemoryAlertChanged: recordActivity("resourceMemoryAlert", root.resourceMemoryAlert)
+    onResourceStorageAlertChanged: recordActivity("resourceStorageAlert", root.resourceStorageAlert)
+    onHifiCuePhaseChanged: recordActivity("hifiCuePhase", root.hifiCuePhase)
+    onHifiLayoutStorageChanged: recordActivity("hifiLayoutStorage", root.hifiLayoutStorage)
+    onHifiDesktopMediaBusyChanged: recordActivity("hifiDesktopMediaBusy", root.hifiDesktopMediaBusy)
     onWeatherDossierStorageChanged: recordActivity("weatherDossierStorage", root.weatherDossierStorage)
     onKillEnabledChanged: recordActivity("killEnabled", root.killEnabled)
     onSnapshotLoadingChanged: recordActivity("snapshotLoading", root.snapshotLoading)
@@ -477,6 +504,17 @@ PanelWindow {
                 financeSecState: root.financeSecState,
                 financeSecDocumentState: root.financeSecDocumentState,
                 financeSecPriceState: root.financeSecPriceState,
+            })
+            || Observation.policyMediaObservation(modelData.id, {
+                telemetryNoticeHealth: root.telemetryNoticeHealth,
+                notificationHistoryHealth: root.notificationHistoryHealth,
+                notificationPolicyHealth: root.notificationPolicyHealth,
+                notificationFavoritesHealth: root.notificationFavoritesHealth,
+                resourceMemoryAlert: root.resourceMemoryAlert,
+                resourceStorageAlert: root.resourceStorageAlert,
+                hifiCuePhase: root.hifiCuePhase,
+                hifiLayoutStorage: root.hifiLayoutStorage,
+                hifiDesktopMediaBusy: root.hifiDesktopMediaBusy,
             });
         if (added) return "INSTANCE // " + added.instance + "\nACTIVITY // " + added.activity + "\nHEALTH // " + added.health;
         if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";

@@ -31,7 +31,8 @@ assert 'systemTelemetry.errorText = "MONITOR: " + String(error);' in telemetry
 assert 'systemTelemetry.errorText = "MONITOR: acquisition timed out";' in telemetry
 assert telemetry.count("reportMonitorOutcome();") >= 2
 assert "CpuPlusTelemetryHealthNotificationProducer {" in shell
-assert "NotificationsPersistenceHealthProducer {}" in shell
+assert shell.count("NotificationsPersistenceHealthProducer {") == 1
+assert "NotificationsPersistenceHealthProducer {\n        id: notificationsHealthNotice" in shell
 assert "CpuPlusTelemetryHealthNotificationProducer 1.0 CpuPlusTelemetryHealthNotificationProducer.qml" in qm
 assert "NotificationsPersistenceHealthProducer 1.0 NotificationsPersistenceHealthProducer.qml" in qm
 assert "test_monitor_and_storage_health.py" in WORKFLOW.read_text()

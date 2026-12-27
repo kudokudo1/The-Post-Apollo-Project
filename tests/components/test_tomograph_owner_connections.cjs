@@ -2,8 +2,17 @@ const {test}=require("node:test"), assert=require("node:assert/strict"), fs=requ
 const read=f=>fs.readFileSync(path.join(__dirname,"../..",f),"utf8");
 const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entries,evidenceLinks,coverage};")();
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeHistory,channelIds,channelDescription,channelValueText};")();
-const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation,additionalOwnerObservation};")();
+const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation,additionalOwnerObservation,policyMediaObservation};")();
 const sources=[
+    ["hifi-desktop-media-bridge","hifiDesktopMediaBusy","HIFI_DESKTOP_MEDIA",false,true,false],
+    ["hifi-layout-store","hifiLayoutStorage","HIFI_LAYOUT","DISABLED","loading","empty","ready","saving","invalid","error"],
+    ["hifi-cue-route","hifiCuePhase","HIFI_CUE","off","starting","live","lost"],
+    ["resource-pressure-producer","resourceStorageAlert","PRESSURE_ALERT","UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"],
+    ["resource-pressure-producer","resourceMemoryAlert","PRESSURE_ALERT","UNKNOWN","NO_ACTIVE_ALERT","WARNING","CRITICAL"],
+    ["notification-persistence-health","notificationFavoritesHealth","NOTIFY_HEALTH","unknown","healthy","failed"],
+    ["notification-persistence-health","notificationPolicyHealth","NOTIFY_HEALTH","unknown","healthy","failed"],
+    ["notification-persistence-health","notificationHistoryHealth","NOTIFY_HEALTH","unknown","healthy","failed"],
+    ["telemetry-health-producer","telemetryNoticeHealth","TELEMETRY_HEALTH","unknown","healthy","failed"],
     ["finance-sec-price","financeSecPriceState","FINANCE_SEC_PRICE","NOT_MOUNTED","idle","loading","ready","failed","busy","setup"],
     ["finance-sec-document","financeSecDocumentState","FINANCE_SEC_DOCUMENT","NOT_MOUNTED","idle","loading","ready","failed","busy"],
     ["finance-sec","financeSecState","FINANCE_SEC","NOT_MOUNTED","idle","loading","ready","failed","setup"],
@@ -81,6 +90,15 @@ test("source contract traces from resident owners to actual dock, subject, activ
     assert.match(w,/sourceComponent: TomographActivityTimeline[\s\S]*?filter: root.historyFilter/);
     assert.match(w,/selectHistoryFilter\(id === "" \|\| id === "tomograph-self" \? "ALL" : Catalog.evidenceLinks\(id\).activity/);
     const bindings={
+        hifiDesktopMediaBusy:"sharedMediaDock.systemMonitorDeck.tomographDesktopMediaBusy",
+        hifiLayoutStorage:"sharedMediaDock.systemMonitorDeck.tomographLayoutStorage",
+        hifiCuePhase:"sharedMediaDock.systemMonitorDeck.tomographCuePhase",
+        resourceStorageAlert:"resourcePressureNotice.storageAlertLevel",
+        resourceMemoryAlert:"resourcePressureNotice.memoryAlertLevel",
+        notificationFavoritesHealth:"notificationsHealthNotice.state.favorites || \"unknown\"",
+        notificationPolicyHealth:"notificationsHealthNotice.state.policy || \"unknown\"",
+        notificationHistoryHealth:"notificationsHealthNotice.state.history || \"unknown\"",
+        telemetryNoticeHealth:"telemetryHealthNotice.state.health",
         financeSecPriceState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecPriceState : \"NOT_MOUNTED\"",
         financeSecDocumentState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecDocumentState : \"NOT_MOUNTED\"",
         financeSecState:"financeWidgetHost.window ? financeWidgetHost.window.tomographFinanceSecState : \"NOT_MOUNTED\"",
@@ -180,7 +198,7 @@ test("the actual Tomograph menu JS selects each new subject and exposes its over
     const context=vm.createContext({
         Catalog:C,
         Observation:O,
-        root:{financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
+        root:{hifiDesktopMediaBusy:true,hifiLayoutStorage:"loading",hifiCuePhase:"starting",resourceStorageAlert:"NO_ACTIVE_ALERT",resourceMemoryAlert:"NO_ACTIVE_ALERT",notificationFavoritesHealth:"healthy",notificationPolicyHealth:"healthy",notificationHistoryHealth:"healthy",telemetryNoticeHealth:"healthy",financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
           voiceCoordinatorState:"TALK",weatherRadioPhase:"ready",weatherRadioBusy:false,
           weatherRadioPlayback:"play",applicationAudioLoading:true,connectionsBrokerStatus:"SERVICE_ACQUIRED",
           gitJournalState:"LOAD_REQUESTED",widgetGeometryStorage:"saving",swayOutputStatus:"sampled",
@@ -232,4 +250,31 @@ test("new owner lifecycle states never claim permission, read private data, or i
     assert.match(cam,/tomographSocialAccountStorage: SocialAccountDetailsStore.state/);
     assert.match(updates,/tomographActivity: scanProcess.running/);
     assert.match(read("services/hub/ApolloHubTodoStore.qml"),/startupRouteR3p7: startupGate.route/);
+});
+
+test("notification and Hi-Fi projections preserve policy meaning and refuse private or absent states",()=>{
+    const O2=O.policyMediaObservation;
+    assert.equal(O2("telemetry-health-producer",{telemetryNoticeHealth:"healthy"}).health,"UNKNOWN");
+    assert.equal(O2("telemetry-health-producer",{telemetryNoticeHealth:"failed"}).health,"OWNER REPORTS ERROR");
+    assert.equal(O2("notification-persistence-health",{notificationHistoryHealth:"healthy",notificationPolicyHealth:"failed",notificationFavoritesHealth:"unknown"}).health,"OWNER REPORTS ERROR");
+    assert.equal(O2("notification-persistence-health",{notificationHistoryHealth:"healthy",notificationPolicyHealth:"failed"}),null);
+    assert.equal(O2("resource-pressure-producer",{resourceMemoryAlert:"UNKNOWN",resourceStorageAlert:"NO_ACTIVE_ALERT"}).health,"UNKNOWN");
+    assert.equal(O2("resource-pressure-producer",{resourceMemoryAlert:"WARNING",resourceStorageAlert:"CRITICAL"}).health,"OWNER POLICY REPORTS CRITICAL ALERT");
+    assert.equal(O2("resource-pressure-producer",{resourceMemoryAlert:95,resourceStorageAlert:"UNKNOWN"}),null);
+    assert.equal(O2("hifi-cue-route",{hifiCuePhase:"live"}).health,"UNKNOWN");
+    assert.equal(O2("hifi-cue-route",{hifiCuePhase:"lost"}).health,"OWNER REPORTS ROUTE LOST");
+    assert.equal(O2("hifi-layout-store",{hifiLayoutStorage:"DISABLED"}).health,"UNKNOWN");
+    assert.equal(O2("hifi-layout-store",{hifiLayoutStorage:"invalid"}).health,"OWNER REPORTS INVALID LAYOUT");
+    assert.equal(O2("hifi-desktop-media-bridge",{hifiDesktopMediaBusy:true}).health,"UNKNOWN");
+    assert.equal(O2("hifi-desktop-media-bridge",{hifiDesktopMediaBusy:"/private/file"}),null);
+    const deck=read("widgets/MediaDeckW.qml"),pressure=read("services/notifications/ResourcePressureNotificationProducer.qml");
+    assert.match(deck,/tomographCuePhase: cueMonitorRoute.phase/);
+    assert.match(deck,/tomographLayoutStorage: dockedLayout.enabled \? dockedLayout.state : "DISABLED"/);
+    assert.match(deck,/tomographDesktopMediaBusy: desktopMediaStore.busy/);
+    const snippet=pressure.slice(pressure.indexOf("    function alertLevel("),pressure.indexOf("    readonly property string memoryAlertLevel:"));
+    const report=new Function(snippet+";return alertLevel;")();
+    assert.equal(report({lastSampleMs:0,sent:0}),"UNKNOWN");
+    assert.equal(report({lastSampleMs:123,sent:0}),"NO_ACTIVE_ALERT");
+    assert.equal(report({lastSampleMs:123,sent:1}),"WARNING");
+    assert.equal(report({lastSampleMs:123,sent:2}),"CRITICAL");
 });

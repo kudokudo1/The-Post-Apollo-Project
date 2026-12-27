@@ -67,7 +67,9 @@ ShellRoot {
             }
             case 2:
                 if(!host.require(host.contains(tomograph.contentItem,"FOREST P2C") && host.contains(tomograph.contentItem,"NOT_CHECKED / EXPLICIT CHECK"),"native reported-state initial"))return
-                if(!host.require(host.contains(tomograph.contentItem,"ACTIVITY / NOT CONNECTED") && host.contains(tomograph.contentItem,"RESOURCES / NOT CONNECTED"),"overview only; no fabricated instrument coverage"))return
+                const activity = host.find(tomograph.contentItem,i=>i.label==="ACTIVITY / NOT CONNECTED" && i.available===false)
+                const resources = host.find(tomograph.contentItem,i=>i.label==="RESOURCES / NOT CONNECTED" && i.available===false)
+                if(!host.require(!!activity && !!resources,"overview only; disabled actual instrument buttons"))return
                 host.baselineSequence=tomograph.historySequence
                 host.projected=CapacityPolicy.passiveReport("OBSERVED",{hostRam:"12288",cpuVisible:"16",cpuAffinity:"8",model:{name:"PRIVATE"},gpuCards:[{card:"PRIVATE"}]})
                 host.phase=3;return

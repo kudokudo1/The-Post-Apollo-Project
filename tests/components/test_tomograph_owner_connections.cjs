@@ -2,8 +2,29 @@ const {test}=require("node:test"), assert=require("node:assert/strict"), fs=requ
 const read=f=>fs.readFileSync(path.join(__dirname,"../..",f),"utf8");
 const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entries,evidenceLinks,coverage};")();
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeHistory,channelIds,channelDescription,channelValueText};")();
-const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation,additionalOwnerObservation,policyMediaObservation};")();
+const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation,additionalOwnerObservation,policyMediaObservation,workflowOwnerObservation};")();
 const sources=[
+    ["time-machine-restore","timeMachineAutoRestoreBusy","TIME_RESTORE",false,true,false],
+    ["time-machine-restore","timeMachineApplyBusy","TIME_RESTORE",false,true,false],
+    ["time-machine-review","timeMachineConfirmationBusy","TIME_REVIEW",false,true,false],
+    ["time-machine-review","timeMachineV2ReviewBusy","TIME_REVIEW",false,true,false],
+    ["time-machine-review","timeMachineLocalPreviewBusy","TIME_REVIEW",false,true,false],
+    ["time-machine-review","timeMachineMoveReviewBusy","TIME_REVIEW",false,true,false],
+    ["time-machine-review","timeMachineResolverBusy","TIME_REVIEW",false,true,false],
+    ["time-machine-store","timeMachineStoreBusy","TIME_STORE",false,true,false],
+    ["time-machine-capture","timeMachineCaptureBusy","TIME_CAPTURE",false,true,false],
+    ["time-machine-save-bridge","timeMachineSaveBusy","TIME_SAVE",false,true,false],
+    ["hospital-assignment-service","hospitalAssignmentOrchestrating","HOSPITAL_ASSIGNMENT",false,true,false],
+    ["hospital-assignment-service","hospitalAssignmentWriting","HOSPITAL_ASSIGNMENT",false,true,false],
+    ["hospital-assignment-service","hospitalAssignmentLoading","HOSPITAL_ASSIGNMENT",false,true,false],
+    ["hospital-report-catalog","hospitalReportCatalogLoading","HOSPITAL_REPORT_CATALOG",false,true,false],
+    ["hospital-room-report-reader","hospitalReportLoading","HOSPITAL_REPORT",false,true,false],
+    ["hospital-persistent-dispatch","hospitalDispatchBusy","HOSPITAL_DISPATCH",false,true,false],
+    ["hospital-doctor-runtime","hospitalRuntimeFeedbackRunning","HOSPITAL_RUNTIME",false,true,false],
+    ["hospital-doctor-runtime","hospitalRuntimeQuickRunning","HOSPITAL_RUNTIME",false,true,false],
+    ["hospital-doctor-runtime","hospitalRuntimeCancelling","HOSPITAL_RUNTIME",false,true,false],
+    ["hospital-doctor-runtime","hospitalRuntimeRefreshing","HOSPITAL_RUNTIME",false,true,false],
+    ["hospital-doctor-runtime","hospitalRuntimeOperating","HOSPITAL_RUNTIME",false,true,false],
     ["forest-residency","forestResidencyStatus","FOREST_RESIDENCY","NOT_CHECKED","CHECKING","OBSERVED","UNAVAILABLE","STALE"],
     ["forest-inventory","forestInventoryStatus","FOREST_INVENTORY","NOT_CHECKED","CHECKING","REACHABLE","UNAVAILABLE"],
     ["forest-preferences","forestPreferencesStatus","FOREST_PREFS","NOT_LOADED","LOADING","SAVING","READY","FAILED"],
@@ -93,6 +114,27 @@ test("source contract traces from resident owners to actual dock, subject, activ
     assert.match(w,/sourceComponent: TomographActivityTimeline[\s\S]*?filter: root.historyFilter/);
     assert.match(w,/selectHistoryFilter\(id === "" \|\| id === "tomograph-self" \? "ALL" : Catalog.evidenceLinks\(id\).activity/);
     const bindings={
+        timeMachineAutoRestoreBusy:"timewWindow.machineAutoRestoreBusy",
+        timeMachineApplyBusy:"timewWindow.machineApplyBusy",
+        timeMachineConfirmationBusy:"timewWindow.machineConfirmationBusy",
+        timeMachineV2ReviewBusy:"timewWindow.machineV2ReviewBusy",
+        timeMachineLocalPreviewBusy:"timewWindow.machineM5PreviewBusy",
+        timeMachineMoveReviewBusy:"timewWindow.machineMoveReviewBusy",
+        timeMachineResolverBusy:"timewWindow.machineResolverBusy",
+        timeMachineStoreBusy:"timewWindow.machineStoreBusy",
+        timeMachineCaptureBusy:"timewWindow.machineCaptureBusy",
+        timeMachineSaveBusy:"timewWindow.machineSaveBridgeBusy",
+        hospitalAssignmentOrchestrating:"hospitalWindow.tomographHospitalAssignmentOrchestrating",
+        hospitalAssignmentWriting:"hospitalWindow.tomographHospitalAssignmentWriting",
+        hospitalAssignmentLoading:"hospitalWindow.tomographHospitalAssignmentLoading",
+        hospitalReportCatalogLoading:"hospitalWindow.tomographHospitalReportCatalogLoading",
+        hospitalReportLoading:"hospitalWindow.tomographHospitalReportLoading",
+        hospitalDispatchBusy:"hospitalWindow.tomographHospitalDispatchBusy",
+        hospitalRuntimeFeedbackRunning:"hospitalWindow.tomographHospitalRuntimeFeedbackRunning",
+        hospitalRuntimeQuickRunning:"hospitalWindow.tomographHospitalRuntimeQuickRunning",
+        hospitalRuntimeCancelling:"hospitalWindow.tomographHospitalRuntimeCancelling",
+        hospitalRuntimeRefreshing:"hospitalWindow.tomographHospitalRuntimeRefreshing",
+        hospitalRuntimeOperating:"hospitalWindow.tomographHospitalRuntimeOperating",
         forestResidencyStatus:"forestWindow.tomographForestResidencyStatus",
         forestInventoryStatus:"forestWindow.tomographForestInventoryStatus",
         forestPreferencesStatus:"forestWindow.tomographForestPreferencesStatus",
@@ -204,7 +246,7 @@ test("the actual Tomograph menu JS selects each new subject and exposes its over
     const context=vm.createContext({
         Catalog:C,
         Observation:O,
-        root:{forestResidencyStatus:"CHECKING",forestInventoryStatus:"CHECKING",forestPreferencesStatus:"LOADING",hifiDesktopMediaBusy:true,hifiLayoutStorage:"loading",hifiCuePhase:"starting",resourceStorageAlert:"NO_ACTIVE_ALERT",resourceMemoryAlert:"NO_ACTIVE_ALERT",notificationFavoritesHealth:"healthy",notificationPolicyHealth:"healthy",notificationHistoryHealth:"healthy",telemetryNoticeHealth:"healthy",financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
+        root:{timeMachineAutoRestoreBusy:true,timeMachineApplyBusy:true,timeMachineConfirmationBusy:true,timeMachineV2ReviewBusy:true,timeMachineLocalPreviewBusy:true,timeMachineMoveReviewBusy:true,timeMachineResolverBusy:true,timeMachineStoreBusy:true,timeMachineCaptureBusy:true,timeMachineSaveBusy:true,hospitalAssignmentOrchestrating:true,hospitalAssignmentWriting:true,hospitalAssignmentLoading:true,hospitalReportCatalogLoading:true,hospitalReportLoading:true,hospitalDispatchBusy:true,hospitalRuntimeFeedbackRunning:true,hospitalRuntimeQuickRunning:true,hospitalRuntimeCancelling:true,hospitalRuntimeRefreshing:true,hospitalRuntimeOperating:true,forestResidencyStatus:"CHECKING",forestInventoryStatus:"CHECKING",forestPreferencesStatus:"LOADING",hifiDesktopMediaBusy:true,hifiLayoutStorage:"loading",hifiCuePhase:"starting",resourceStorageAlert:"NO_ACTIVE_ALERT",resourceMemoryAlert:"NO_ACTIVE_ALERT",notificationFavoritesHealth:"healthy",notificationPolicyHealth:"healthy",notificationHistoryHealth:"healthy",telemetryNoticeHealth:"healthy",financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
           voiceCoordinatorState:"TALK",weatherRadioPhase:"ready",weatherRadioBusy:false,
           weatherRadioPlayback:"play",applicationAudioLoading:true,connectionsBrokerStatus:"SERVICE_ACQUIRED",
           gitJournalState:"LOAD_REQUESTED",widgetGeometryStorage:"saving",swayOutputStatus:"sampled",
@@ -297,4 +339,24 @@ test("Forest existing owners distinguish preference, inventory and residency fro
     assert.match(forest,/tomographForestPreferencesStatus: fixtureOnly \? null : preferenceStore.status/);
     assert.match(forest,/tomographForestInventoryStatus: fixtureOnly \? null : localInventory.status/);
     assert.match(forest,/tomographForestResidencyStatus: fixtureOnly \? null : modelResidency.status/);
+});
+
+test("Hospital and Time Machine report only existing workflow flags, not identity or authority",()=>{
+    const obs=O.workflowOwnerObservation;
+    const doctor={hospitalRuntimeOperating:true,hospitalRuntimeRefreshing:false,hospitalRuntimeCancelling:false,hospitalRuntimeQuickRunning:true,hospitalRuntimeFeedbackRunning:false};
+    assert.equal(obs("hospital-doctor-runtime",doctor).health,"UNKNOWN");
+    assert.match(obs("hospital-doctor-runtime",doctor).activity,/OPERATING \/ FLAG SET/);
+    assert.equal(obs("hospital-doctor-runtime",{...doctor,hospitalRuntimeOperating:"private worker"}),null);
+    assert.equal(obs("hospital-assignment-service",{hospitalAssignmentLoading:true,hospitalAssignmentWriting:false,hospitalAssignmentOrchestrating:false}).health,"UNKNOWN");
+    assert.equal(obs("hospital-persistent-dispatch",{hospitalDispatchBusy:false}).health,"UNKNOWN");
+    assert.equal(obs("time-machine-restore",{timeMachineApplyBusy:false,timeMachineAutoRestoreBusy:true}).health,"UNKNOWN");
+    assert.equal(obs("time-machine-review",{timeMachineResolverBusy:true}),null);
+    assert.equal(obs("time-machine-capture",{timeMachineCaptureBusy:false}).health,"UNKNOWN");
+    const hosp=read("widgets/HospitalW.qml"),time=read("widgets/TimeW.qml");
+    assert.match(hosp,/tomographHospitalRuntimeOperating: doctorRuntimeService.operating/);
+    assert.match(hosp,/tomographHospitalAssignmentOrchestrating: assignmentService.orchestrating/);
+    assert.match(time,/property bool machineAutoRestoreBusy: false/);
+    assert.match(time,/property bool machineV2ReviewBusy: false/);
+    const tm=read("widgets/TomographW.qml");
+    assert.doesNotMatch(tm,/activePid|lastActivityText|pendingBody|lastStatusPayload|machineSavedCheckpoints|machineStorePayload|\.machineRequest|\.machineCaptureProcess|\.dispatch\(/);
 });

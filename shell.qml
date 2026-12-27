@@ -2694,6 +2694,27 @@ PanelWindow {
         forestPreferencesStatus: forestWindow.tomographForestPreferencesStatus
         forestInventoryStatus: forestWindow.tomographForestInventoryStatus
         forestResidencyStatus: forestWindow.tomographForestResidencyStatus
+        hospitalRuntimeOperating: hospitalWindow.tomographHospitalRuntimeOperating
+        hospitalRuntimeRefreshing: hospitalWindow.tomographHospitalRuntimeRefreshing
+        hospitalRuntimeCancelling: hospitalWindow.tomographHospitalRuntimeCancelling
+        hospitalRuntimeQuickRunning: hospitalWindow.tomographHospitalRuntimeQuickRunning
+        hospitalRuntimeFeedbackRunning: hospitalWindow.tomographHospitalRuntimeFeedbackRunning
+        hospitalDispatchBusy: hospitalWindow.tomographHospitalDispatchBusy
+        hospitalReportLoading: hospitalWindow.tomographHospitalReportLoading
+        hospitalReportCatalogLoading: hospitalWindow.tomographHospitalReportCatalogLoading
+        hospitalAssignmentLoading: hospitalWindow.tomographHospitalAssignmentLoading
+        hospitalAssignmentWriting: hospitalWindow.tomographHospitalAssignmentWriting
+        hospitalAssignmentOrchestrating: hospitalWindow.tomographHospitalAssignmentOrchestrating
+        timeMachineSaveBusy: timewWindow.machineSaveBridgeBusy
+        timeMachineCaptureBusy: timewWindow.machineCaptureBusy
+        timeMachineStoreBusy: timewWindow.machineStoreBusy
+        timeMachineResolverBusy: timewWindow.machineResolverBusy
+        timeMachineMoveReviewBusy: timewWindow.machineMoveReviewBusy
+        timeMachineLocalPreviewBusy: timewWindow.machineM5PreviewBusy
+        timeMachineV2ReviewBusy: timewWindow.machineV2ReviewBusy
+        timeMachineConfirmationBusy: timewWindow.machineConfirmationBusy
+        timeMachineApplyBusy: timewWindow.machineApplyBusy
+        timeMachineAutoRestoreBusy: timewWindow.machineAutoRestoreBusy
         killEnabled: KillBackend.KillStore.collectionEnabled
         snapshotLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.snapshotLoading : null
         miniLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.miniProbeLoading : null

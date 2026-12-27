@@ -56,12 +56,15 @@ ShellRoot {
                 menu.ringTurn(-22);
                 pointer.mouseClick(select,select.width/2,select.height/2,Qt.LeftButton,Qt.NoModifier,20);
             } else if (witness.phase === 4) {
-                require(panel.mode==="MONO"&&panel.status==="NOT WIRED"&&panel.visible,"unsupported mono cannot confirm");
+                require(deck.px6PatchInputMode==="mono"&&!deck.px6PatchLinked&&!panel.visible,"mono request without route stays unlinked");
+                menu.openInputMode();
+                require(panel.mode==="MONO"&&panel.status==="NO LINK"&&panel.visible,"actual mono requested, no fabricated link");
                 menu.ringTurn(-22);
                 pointer.mouseClick(select,select.width/2,select.height/2,Qt.LeftButton,Qt.NoModifier,20);
             } else if (witness.phase === 5) {
-                require(panel.mode==="SPLIT"&&panel.status==="NOT WIRED"&&panel.visible,"unsupported split cannot confirm");
-                menu.reset();
+                require(menu.inputBalancePage&&panel.visible&&panel.status==="NO LINK"&&!panel.balanceReady&&deck.px6PatchInputMode==="split","split selected but no fabricated balance or route");
+                menu.ringTurn(44);require(deck.px6SplitBalance===null,"no link balance request denied");
+                menu.openInputMode();menu.inputIndex=1;menu.select();menu.reset();
                 require(deck.patchRegistry.attach("fixture-head","px6:patch-in","cable"),"exact physical reservation");
             } else if (witness.phase === 6) {
                 require(panel.visible&&menu.inputSeat==="fixture-head"&&panel.mode==="STEREO"&&!deck.px6PatchLinked,"actual seat opens same screen without asserting audio");

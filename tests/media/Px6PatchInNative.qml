@@ -86,9 +86,7 @@ ShellRoot {
         if (!deck.px6PatchLinked || deck.px6PatchActiveMode!=="stereo") return;
         if (!deck.px6ChannelSurface.patchActive) return root.fail("readout never enabled");
         if(!menu?.ready)return;
-        menu.openInputMode();menu.inputIndex=2;menu.select();
-        if(deck.px6PatchInputMode!=="stereo"||menu.inputStatus!=="NOT WIRED")return root.fail("split wrongly admitted");
-        menu.inputIndex=0;menu.select();
+        menu.openInputMode();menu.inputIndex=0;menu.select();
         root.phase=4;return;
        case 4:
         if (deck.px6PatchActiveMode!=="mono") return;
@@ -98,22 +96,25 @@ ShellRoot {
         root.phase=5;return;
        case 5:
         if (deck.px6PatchActiveMode!=="stereo") return;
-        deck.px6PatchInputMode="split";
+        menu.openInputMode();menu.inputIndex=2;menu.select();
+        if(!menu.inputBalancePage)return root.fail("split menu did not show balance");
         root.phase=7;return;
        case 7:
         if(!deck.px6SplitAvailable)return;
         if(deck.px6SplitBalance!==0 || !cable.endpointA.hasClaim || !cable.endpointB.hasClaim)return root.fail("split not centered or claim lost");
-        if(!deck.requestPx6SplitBalance(.4)||!deck.requestPx6SplitBalance(.8))return root.fail("split balance denied");
+        if(!menu.inputBalanceAvailable || menu.inputBalance!==0)return root.fail("split menu did not read center");
+        menu.ringTurn(440);menu.ringTurn(440);
         root.phase=8;return;
        case 8:
         if(Math.abs(deck.px6SplitBalance-.8)>1e-5)return;
+        if(Math.abs(menu.inputBalance-.8)>1e-5)return root.fail("balance readout stale");
         if(deck.px6PatchActiveMode!=="split" || !cable.endpointA.hasClaim || !cable.endpointB.hasClaim)return root.fail("split route changed while balancing");
         if(deck.requestPx6SplitBalance(2))return root.fail("unbounded balance accepted");
         cable.channelMode="mono";
         root.phase=6;return;
        case 6:
         if (deck.px6PatchActiveMode!=="mono") return;
-        if(deck.px6SplitAvailable || deck.px6SplitBalance!==null || deck.requestPx6SplitBalance(0))return root.fail("split readback survived mono cap");
+        if(deck.px6SplitAvailable || deck.px6SplitBalance!==null || deck.requestPx6SplitBalance(0)||menu.inputBalanceAvailable||menu.inputBalanceStatus!=="MONO LIVE")return root.fail("split readback survived mono cap");
         registry.detach(cable.secondId);
         deck.opticalAudioOwner.audioEpoch="";
         cable.endpointB.socketKey = "";

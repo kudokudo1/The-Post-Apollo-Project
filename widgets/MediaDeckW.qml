@@ -10740,7 +10740,11 @@ PanelWindow {
                     inputSeat: deck.patchRegistry.reservedBy("px6:patch-in")
                     inputRequestedMode: deck.px6PatchInputMode
                     inputActiveMode: deck.px6PatchActiveMode
-                    inputSupportedModes: ["stereo","mono"]
+                    inputSupportedModes: ["stereo","mono","split"]
+                    inputBalanceAvailable: deck.px6SplitAvailable
+                    inputBalance: deck.px6SplitBalance
+                    inputBalanceIntent: deck.px6SplitIntentValue
+                    onInputBalanceRequested: value=>deck.requestPx6SplitBalance(value)
                     inputMonoRequested: false
                     onInputFormatRequested: mode=>deck.px6PatchInputMode=mode
                     onPageChanged: mixerRouteDraft.cuePickerOpen = page === "cue-out"

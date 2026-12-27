@@ -66,7 +66,7 @@ ShellRoot {
                 host.phase=2;return
             }
             case 2:
-                if(!host.require(host.contains(tomograph.contentItem,"FOREST P2C // NOT_CHECKED"),"native reported-state initial"))return
+                if(!host.require(host.contains(tomograph.contentItem,"FOREST P2C") && host.contains(tomograph.contentItem,"NOT_CHECKED / EXPLICIT CHECK"),"native reported-state initial"))return
                 if(!host.require(host.contains(tomograph.contentItem,"ACTIVITY / NOT CONNECTED") && host.contains(tomograph.contentItem,"RESOURCES / NOT CONNECTED"),"overview only; no fabricated instrument coverage"))return
                 host.baselineSequence=tomograph.historySequence
                 host.projected=CapacityPolicy.passiveReport("OBSERVED",{hostRam:"12288",cpuVisible:"16",cpuAffinity:"8",model:{name:"PRIVATE"},gpuCards:[{card:"PRIVATE"}]})
@@ -78,7 +78,7 @@ ShellRoot {
                 host.phase=4;return
             case 4:
                 if(!host.require(readout.text.includes("STALE") && !readout.text.includes("12288"),"CPU++ expired hints clear"))return
-                if(!host.require(host.contains(tomograph.contentItem,"FOREST P2C // STALE") && !host.contains(tomograph.contentItem,"12288 MiB"),"Tomograph expired hints clear"))return
+                if(!host.require(host.contains(tomograph.contentItem,"FOREST P2C") && host.contains(tomograph.contentItem,"STALE / EXPLICIT CHECK") && !host.contains(tomograph.contentItem,"12288 MiB"),"Tomograph expired hints clear"))return
                 if(!host.require(tomograph.historySequence===host.baselineSequence,"no history written by capacity projection"))return
                 // Some other default owner statuses are undefined in fixture;
                 // the P2C projection itself never invokes recordActivity.

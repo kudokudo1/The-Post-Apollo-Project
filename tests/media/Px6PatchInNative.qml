@@ -57,6 +57,7 @@ ShellRoot {
                   + " attempt="+ deck.px6PatchAttempt + " inflight="+ deck.px6PatchInFlight + " worker="+ deck.px6PatchLastStatus);
         return;
       }
+      const menu=root.find(deck.contentItem,"mediaDeckPx6SystemMenu");
       switch(root.phase) {
        case 0:
         if (!deck.px6ChannelSurface?.patchTicket || !row?.visible || !neighbor?.visible || !registry.current(out)?.visible) return;
@@ -87,7 +88,6 @@ ShellRoot {
        case 2:
         if (!deck.px6PatchLinked || deck.px6PatchActiveMode!=="stereo") return;
         if (!deck.px6ChannelSurface.patchActive) return root.fail("readout never enabled");
-        const menu=root.find(deck.contentItem,"mediaDeckPx6SystemMenu");
         if(!menu?.ready)return;
         menu.openInputMode();menu.inputIndex=2;menu.select();
         if(deck.px6PatchInputMode!=="stereo"||menu.inputStatus!=="NOT WIRED")return root.fail("split wrongly admitted");
@@ -96,7 +96,6 @@ ShellRoot {
        case 4:
         if (deck.px6PatchActiveMode!=="mono") return;
         if (!cable.endpointA.hasClaim || !cable.endpointB.hasClaim) return root.fail("mode lost physical seat");
-        const menu=root.find(deck.contentItem,"mediaDeckPx6SystemMenu");
         if(!menu?.ready)return;
         menu.openInputMode();menu.inputIndex=1;menu.select();
         root.phase=5;return;

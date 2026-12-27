@@ -4,7 +4,8 @@
 // A single newline-terminated list request is enough; stdin need not close.
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { run } from "./research_investigation_store.mjs";
+import { rootDirectory } from "./research_investigation_store.mjs";
+import { openResearchDirectoryAnchor } from "./research_directory_anchor.mjs";
 import { validateCollection } from "./research_investigations.mjs";
 
 export const REQUEST = '{"action":"list"}\n';
@@ -23,9 +24,25 @@ function isExactDocument(doc) {
     && Object.prototype.hasOwnProperty.call(doc, "investigations")
     && doc.schemaVersion === 1
     && Number.isSafeInteger(doc.revision) && doc.revision >= 0
+    && doc.revision < Number.MAX_SAFE_INTEGER
     && validateCollection(doc.investigations);
 }
-export function performRead(raw, readStore = run) {
+// Only the existing explicit list bridge uses this pinned reader. The M2
+// writer, recovery probe, locks and write authority are not changed.
+function readAnchoredStore() {
+  const anchor = openResearchDirectoryAnchor(rootDirectory(), {allowMissing:true});
+  const empty = () => ({schemaVersion:1,revision:0,investigations:[]});
+  if (anchor === null) return empty();
+  try {
+    const raw = anchor.readFile("investigations.json");
+    if (raw === null) return empty();
+    let doc;
+    try { doc = JSON.parse(raw); } catch { refuse("READ_UNAVAILABLE"); }
+    if (!isExactDocument(doc)) refuse("READ_UNAVAILABLE");
+    return doc;
+  } finally { anchor.close(); }
+}
+export function performRead(raw, readStore = readAnchoredStore) {
   if (raw !== REQUEST) refuse("INVALID_REQUEST");
   const document = readStore({action:"list"});
   if (!isExactDocument(document)) refuse("INVALID_RESULT");

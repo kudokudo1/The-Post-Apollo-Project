@@ -28,6 +28,11 @@ assert 'signal removeRequested(' in pane
 assert 'readOneLine(process.stdin)' in bridge
 assert 'process.argv.length !== 2' in bridge
 assert 'readStore({action:"list"})' in bridge
+assert 'openResearchDirectoryAnchor(rootDirectory(), {allowMissing:true})' in bridge
+assert 'readStore = readAnchoredStore' in bridge
+assert 'anchor.readFile("investigations.json")' in bridge
+assert 'finally { anchor.close(); }' in bridge
+assert 'import { run }' not in bridge
 for text in (service,host):
     for banned in ('onCreateRequested:', 'onAttachRequested:', 'onRemoveRequested:',
                    'writeFile', 'Qt.openUrlExternally', 'FinanceW.qml',

@@ -114,6 +114,16 @@ def main():
             assert max(measured(routed))<250 and min(measured(received))>1500
             mix.set_strip("patch",muted=False)
         assert max(measured(routed))<250 and min(measured(received))>1500
+        with connect(f.graph,"hifi:speaker-aux",witness["epoch"],mode="mono") as valid:
+            assert valid() and px6.ready()
+            offset=routed.stat().st_size
+            f.wait_for(lambda:routed.stat().st_size>offset+64000)
+            with routed.open("rb") as pcm:
+                pcm.seek(-19200,2)
+                mono=pcm.read()
+            assert min(f.measure(mono,(pair[0],pair[0])))>1500
+            assert max(f.measure(mono,(pair[1],pair[1])))<250
+            assert min(measured(received))>1500
         assert json.loads(export.read_text())["audioOutputs"]["hifi:speaker-aux"]["epoch"]==witness["epoch"]
         # Add a deliberately foreign link in the disposable graph. Guard must
         # withdraw its own output, not delete the foreign source or stop MPD.

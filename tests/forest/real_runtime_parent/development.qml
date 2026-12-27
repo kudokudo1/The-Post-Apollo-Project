@@ -56,7 +56,7 @@ ShellRoot {
                 if(result.rows.length!==2*e||result.state.status!=="DEVELOPMENT_COMPLETE"
                     ||result.canSubmit||result.canStop){root.fail("display");return;}
                 for(let turn=1;turn<=e;turn++){
-                    if(result.rows[2*turn-2].body!=="Prompt "+turn||result.rows[2*turn-1].body!=="Answer "+turn){
+                    if(result.rows[2*turn-2].body!=="Prompt "+turn||result.rows[2*turn-1].body!=="Answer "+turn+(turn>1?"x".repeat(400):"")){
                         root.fail("history display");return;
                     }
                 }

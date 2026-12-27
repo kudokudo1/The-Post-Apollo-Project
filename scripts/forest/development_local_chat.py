@@ -6,12 +6,17 @@ The operator's existing Ollama service owns its own resource limits.
 """
 import secrets
 import threading
+import time
 
 from ollama_chat_transport import MAX_MESSAGE_BYTES, MAX_TOTAL_PROMPT_BYTES, prepare_chat_request, stream_chat, ChatRefusal
 
 MODEL = "Cherry:Tree"
 ENDPOINT = "http://127.0.0.1:11434"
 OUTCOME = "DEVELOPMENT_EPHEMERAL"
+# Bound a single STEP to available fragments; one fragment is not an IPC
+# transaction. Keep first text immediate, then coalesce fast deltas.
+MAX_STEP_EVENTS = 32
+STEP_WINDOW_NS = 100_000_000
 # Fixed transport reason codes only. Never relay prompts, provider bodies or exceptions.
 REASONS = frozenset({
     "OLLAMA_TIMEOUT", "OLLAMA_UNAVAILABLE", "OLLAMA_HTTP_ERROR",
@@ -144,22 +149,34 @@ class DevelopmentLocalRequestBridge:
                 self.generator = stream_chat(model=MODEL, messages=self.messages,
                     endpoint=ENDPOINT, expected_request=self.prepared,
                     cancel_event=self.cancel, owner_deadline_ns=self.deadline)
-            event = next(self.generator)
-            kind = event["event"]
-            if kind == "COMPLETE":
-                self._finish(bool(self.text) and event["text"] == self.text)
-            elif kind in ("STARTED", "DELTA"):
+            until = time.monotonic_ns() + STEP_WINDOW_NS
+            for _ in range(MAX_STEP_EVENTS):
+                event = next(self.generator)
+                kind = event["event"]
+                if kind == "COMPLETE":
+                    self._finish(bool(self.text) and event["text"] == self.text)
+                    return
+                if kind not in ("STARTED", "DELTA"):
+                    self._finish(False)
+                    return
+                first_text = not self.text and kind == "DELTA"
                 if kind == "DELTA":
                     self.text += event["text"]
                 if len(self.text.encode("utf-8")) > MAX_MESSAGE_BYTES or "\x00" in self.text:
                     self._finish(False, "DEVELOPMENT_RESPONSE_LIMIT")
                     return
-                with self.lock:
-                    if self.attached and not self.cancel.is_set():
-                        self._publish("DEVELOPMENT_GENERATING", self.text,
-                                      "UNKNOWN_HOLD", bool(self.text))
-            else:
+                # STARTED/first text should not wait behind further reads.
+                # All subsequent events remain subject to the same B2
+                # socket watchdog, cancellation and immutable request.
+                if kind == "STARTED" or first_text or self.cancel.is_set() or time.monotonic_ns() >= until:
+                    break
+            if self.cancel.is_set():
                 self._finish(False)
+                return
+            with self.lock:
+                if self.attached and not self.cancel.is_set():
+                    self._publish("DEVELOPMENT_GENERATING", self.text,
+                                  "UNKNOWN_HOLD", bool(self.text))
         except ChatRefusal as exc:
             self._finish(False, exc.code)
         except (StopIteration, ValueError, OSError):

@@ -19,8 +19,12 @@ class Peer(BaseHTTPRequestHandler):
             self.send_error(400)
             return
         observed.append((self.path, json.loads(self.rfile.read(n))))
-        body = b'{"model":"Cherry:Tree","message":{"role":"assistant","content":"READY"},"done":false}\n{"model":"Cherry:Tree","message":{"role":"assistant","content":""},"done":true}\n'
-        body = body.replace(b'"READY"', ('"Answer %d"' % len(observed)).encode("ascii"))
+        turn = len(observed)
+        # Three ordinary replies fragmented at provider packet boundaries.
+        # The old one-DELTA-per-STEP parent would exhaust its 1024 wire actions.
+        fragments = ["Answer %d" % turn] + (["x"] * 400 if turn > 1 else [])
+        body = b"".join((json.dumps({"model":"Cherry:Tree", "message":{"role":"assistant", "content":fragment}, "done":False})+"\n").encode() for fragment in fragments)
+        body += b'{"model":"Cherry:Tree","message":{"role":"assistant","content":""},"done":true}\n'
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson")
         self.send_header("Content-Length", str(len(body)))
@@ -50,7 +54,7 @@ with ThreadingHTTPServer(("127.0.0.1", 11434), Peer) as server:
             assert request["model"] == "Cherry:Tree"
             history.append({"role": "user", "content": "Prompt %d" % turn})
             assert request["messages"] == history
-            history.append({"role": "assistant", "content": "Answer %d" % turn})
+            history.append({"role": "assistant", "content": ("Answer %d" % turn) + ("x" * 400 if turn > 1 else "")})
     finally:
         server.shutdown()
         thread.join(2)

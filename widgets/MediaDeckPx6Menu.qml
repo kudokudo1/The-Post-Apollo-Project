@@ -15,6 +15,32 @@ Item {
     signal rangeEdited(int value)
     signal brightnessEdited(int value)
     property string page: "home"
+    property var tempoOwner: null
+    readonly property bool tempoPage: page === "tempo"
+    readonly property bool clockPage: page === "clock"
+    property bool tempoFromSystem: false
+    property int clockChoiceIndex: 0
+    readonly property var clockChoices: ["INT","USB","BLE"]
+    function openTempo(fromSystem) {
+        if (!ready || !tempoOwner) return false;
+        tempoFromSystem=fromSystem;
+        rotationCarry=0;
+        page="tempo";
+        return true;
+    }
+    function openClock() {
+        if (!ready || !tempoOwner) return false;
+        clockChoiceIndex=0;
+        rotationCarry=0;
+        page="clock";
+        return true;
+    }
+    function tempoFxKey(index) {
+        if (!ready || !tempoPage || !tempoOwner) return false;
+        if (index===0) tempoOwner.tapTempo();
+        else if (index===1) tempoOwner.restartBeat();
+        return index===0||index===1;
+    }
     property bool fxAvailable: false
     property var fxOwner: null
     property bool fxReturnShift: false
@@ -321,6 +347,10 @@ Item {
             return;
         }
         rotationCarry = 0;
+        if (tempoPage || clockPage) {
+            page = clockPage || tempoFromSystem ? "system" : "home";
+            return;
+        }
         if (routeFamily) { backRoute(); return; }
         page = page === "range" || page === "brightness" || page === "source" ? "meter"
             : page === "meter" || page === "input-mode" ? "system" : "home";
@@ -330,7 +360,17 @@ Item {
         if (page === "home") {
             masterReadoutActive = false;
             masterTimeout.stop();
-            return false;
+            return openTempo(false);
+        }
+        if (tempoPage) {
+            if (tempoOwner) tempoOwner.toggle();
+            rotationCarry=0;
+            return true;
+        }
+        if (clockPage) {
+            // INT is the only real owner. USB/BLE and MIDI OUT are not
+            // attached, so a selector press cannot invent clock admission.
+            return true;
         }
         rotationCarry = 0;
         if (routeFamily) { selectRoute(); return true; }
@@ -350,6 +390,8 @@ Item {
         }
         if (page === "system") {
             if (systemIndex === 1) openInputMode();
+            else if (systemIndex === 2) openTempo(true);
+            else if (systemIndex === 3) openClock();
             else page = "meter";
             return true;
         }
@@ -383,6 +425,8 @@ Item {
         rotationCarry -= turns * step;
         if (page === "home") { turnMaster(turns); return; }
         function wrap(value, length) { return ((value % length) + length) % length; }
+        if (tempoPage) { if(tempoOwner)tempoOwner.setBpm(tempoOwner.bpm+turns); return; }
+        if (clockPage) { clockChoiceIndex=wrap(clockChoiceIndex+turns,clockChoices.length); return; }
         if (fxTwoPage) {
             fxTwoDrafts = Insert.edit(fxTwoDrafts,fxTwoMode,fxTwoFilterParameter,turns);
             return;
@@ -414,7 +458,7 @@ Item {
         }
         if (routeEditable) routeValue = Math.max(0, Math.min(100, routeValue + turns * 10));
         else if (routeFamily && routeSelectable > 0) routeIndex = wrap(routeIndex + turns, routeSelectable);
-        if (page === "system") systemIndex = wrap(systemIndex + turns, 2);
+        if (page === "system") systemIndex = wrap(systemIndex + turns, tempoOwner ? 4 : 2);
         if (page === "input-mode") inputIndex = wrap(inputIndex + turns, inputModes.length);
         if (page === "meter") meterIndex = wrap(meterIndex + turns, meterRows.length);
         if (page === "range") draftIndex = wrap(draftIndex + turns, floors.length);
@@ -424,7 +468,7 @@ Item {
     Rectangle { anchors.fill: parent; color: "#160d20" }
     GohuText {
         objectName: "mediaDeckPx6SystemMenuTitle"
-        visible: !menu.trackPage && !menu.fxPage && !menu.fxTwoPage && !menu.masterReadoutActive
+        visible: !menu.trackPage && !menu.fxPage && !menu.fxTwoPage && !menu.masterReadoutActive && !menu.tempoPage && !menu.clockPage
         x: 1
         y: 0
         width: parent.width - 2
@@ -436,7 +480,7 @@ Item {
     }
     Repeater {
         model: menu.routeFamily ? menu.visibleRouteRows
-            : menu.page === "system" ? ["METER", "INPUT MODE"]
+            : menu.page === "system" ? (menu.tempoOwner?["METER", "INPUT MODE", "TEMPO", "CLOCK"]:["METER", "INPUT MODE"])
             : menu.page === "meter" ? menu.meterRows
             : menu.page === "range" ? [menu.floors[menu.draftIndex] + " dB", "PUSH SAVE"]
             : menu.page === "brightness" ? [menu.levels[menu.draftIndex] + "%", "PUSH SAVE"]
@@ -471,6 +515,18 @@ Item {
                 elide: Text.ElideRight
             }
         }
+    }
+    MediaDeckTempoReadout {
+        anchors.fill: parent
+        visible: menu.tempoPage
+        tempoOwner: menu.tempoOwner
+    }
+    MediaDeckTempoClockReadout {
+        anchors.fill: parent
+        visible: menu.clockPage
+        choice: menu.clockChoices[menu.clockChoiceIndex]
+        source: menu.tempoOwner?.clockSource ?? "INT"
+        midiOutAvailable: menu.tempoOwner?.midiOutAvailable === true
     }
     MediaDeckPx6FxTwoReadout {
         anchors.fill: parent

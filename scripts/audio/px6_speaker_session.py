@@ -113,10 +113,10 @@ class SpeakerOutput:
         if self.process is not None:
             SpeakerMix._stop(self.process)
 
-    def ready(self):
+    def ready(self, entries=None):
         if self.process is None or self.process.poll() is not None:
             return False
-        entries = self.mix.graph()
+        entries = self.mix.graph() if entries is None else entries
         try:
             if signature(exact_sink(entries, self.serial, fixture=self.mix.session.fixture)) != self.dest:
                 return False
@@ -232,6 +232,7 @@ def main():
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "media"))
     from px6_cue_control import CueControl
+    from px6_fx1_control import Fx1Control
     from hifi_deck_out import Graph
     try:
         with (session.exclusive(), SpeakerMix(session=session) as mix,
@@ -242,10 +243,17 @@ def main():
                 cue = optional.enter_context(CueControl(Graph(os.environ.copy()), mix, speaker))
             except OSError:
                 cue = None  # a stale or inaccessible CUE endpoint must not affect MAIN
-            while speaker.ready() and inputs.ready() and all(p.poll() is None for p in mix.processes.values()):
-                if cue is not None:
-                    cue.tick()
-                time.sleep(.25 if cue is not None and cue.client is not None else .5)
+            try:
+                fx1 = optional.enter_context(Fx1Control(mix))
+            except OSError:
+                fx1 = None  # optional FX must not affect the dry MAIN owner
+            while inputs.ready() and all(p.poll() is None for p in mix.processes.values()):
+                snapshot=session.graph()
+                if not speaker.ready(snapshot):break
+                if cue is not None:cue.tick()
+                if fx1 is not None:fx1.tick(snapshot)
+                busy=(cue is not None and cue.client is not None) or (fx1 is not None and fx1.client is not None)
+                time.sleep(.25 if busy else .5)
             raise RuntimeError("an input or output route disconnected; the PX-6 session was stopped")
     except KeyboardInterrupt:
         return

@@ -323,8 +323,14 @@ PanelWindow {
     // The accepted cord selects the source; no player, default device, or
     // existing PX-6 strip is changed by discovering or preparing a socket.
     readonly property var px6PatchSource: patchSockets.audioSourceFor("px6:patch-in")
-    readonly property string px6PatchRequest: px6PatchSource
-        ? JSON.stringify([px6PatchSource.wire, px6PatchSource.port, px6PatchSource.epoch]) : ""
+    // Physical PATCH IN remains one collar. Cable mono cannot provide an
+    // independent ring/right signal even when the receiver requests stereo.
+    property string px6PatchInputMode: "stereo"
+    readonly property string px6PatchEffectiveMode: px6PatchSource
+        && ["mono","stereo"].includes(px6PatchInputMode)
+        ? (px6PatchSource.mode === "mono" || px6PatchInputMode === "mono" ? "mono" : "stereo") : ""
+    readonly property string px6PatchRequest: px6PatchEffectiveMode
+        ? JSON.stringify([px6PatchSource.wire, px6PatchSource.port, px6PatchSource.epoch, px6PatchEffectiveMode]) : ""
     readonly property string px6PatchSpeakerReadback: px6ChannelSurface?.patchTicket || ""
     property string px6PatchSpeaker: ""
     onPx6PatchSpeakerReadbackChanged:
@@ -333,17 +339,20 @@ PanelWindow {
     property string px6PatchAttempt: ""
     property string px6PatchInFlight: ""
     property bool px6PatchReady: false
+    property string px6PatchLastStatus: ""
     readonly property bool px6PatchLinked: px6PatchProcess.running
         && PatchIntent.usable(px6PatchIntent,px6PatchInFlight,px6PatchReady)
+    readonly property string px6PatchActiveMode: px6PatchLinked ? px6PatchEffectiveMode : ""
     function refreshPx6Patch() {
         const intent = PatchIntent.next(px6PatchAttempt,px6PatchIntent,px6PatchInFlight);
         if (!intent || px6PatchProcess.running) return;
         px6PatchReady = false;
+        px6PatchLastStatus = "";
         px6PatchAttempt = px6PatchInFlight = intent;
         const [source, speaker] = JSON.parse(intent);
-        const [,port,epoch] = JSON.parse(source);
+        const [,port,epoch,mode] = JSON.parse(source);
         px6PatchProcess.exec(["/usr/bin/python3", "-B",
-            Quickshell.shellPath("scripts/audio/px6_patch_input.py"), port, epoch, speaker]);
+            Quickshell.shellPath("scripts/audio/px6_patch_input.py"), port, epoch, speaker, mode]);
     }
     onPx6PatchIntentChanged: {
         if (!px6PatchRequest) px6PatchAttempt = "";
@@ -359,8 +368,10 @@ PanelWindow {
         id: px6PatchProcess
         stdout: SplitParser {
             onRead: line => {
-                if (deck.px6PatchIntent && deck.px6PatchIntent === deck.px6PatchInFlight)
+                if (deck.px6PatchIntent && deck.px6PatchIntent === deck.px6PatchInFlight) {
+                    deck.px6PatchLastStatus = line;
                     deck.px6PatchReady = line === "PATCH IN READY";
+                }
             }
         }
         onExited: {
@@ -10677,6 +10688,9 @@ PanelWindow {
                     ready: deck.mixerControlsReady && px6Screen.visible
                     routes: deck.px6RouteDraft
                     masterOwner: deck.px6ChannelSurface
+                    inputSeat: deck.patchRegistry.reservedBy("px6:patch-in")
+                    inputActiveMode: deck.px6PatchLinked ? "stereo" : ""
+                    inputMonoRequested: deck.patchRegistry.unsupportedMonoFor("px6:patch-in")
                     onPageChanged: mixerRouteDraft.cuePickerOpen = page === "cue-out"
                     rangeFloor: deck.mixerMeterRangeFloor
                     brightness: deck.mixerMeterBrightness

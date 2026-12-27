@@ -1,0 +1,103 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Exact speaker-owner state. A screen may disappear without ending the effect;
+// command worker is only alive for a burst of explicit edits, not audio DSP.
+Item {
+    id: fx
+    visible: false
+    property string epoch: ""
+    property bool observing: false
+    readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR")
+    readonly property bool privateFixture: Quickshell.env("PA_PATCHBAY_PRIVATE")==="1"
+        && /^\/var\/tmp\/pa-patchbay\.[a-zA-Z0-9]+$/.test(runtime)
+        && Quickshell.env("PIPEWIRE_RUNTIME_DIR")===runtime
+    readonly property var trackKeys: ({recorder:"rec",library:"lib",radio:"rad",weather:"wx",empress:"emp",system:"sys",patch:"patch"})
+    readonly property var presets: ["DRONE","LIGHT","SMALL","MEDIUM","LARGE"]
+    property var snapshot: null
+    readonly property bool available: !!snapshot && snapshot.epoch===epoch
+    readonly property bool enabled: available && snapshot.enabled===true
+    readonly property bool active: available && snapshot.active===true
+    readonly property string preset: available ? snapshot.preset : "MEDIUM"
+    readonly property real returnLevel: available ? snapshot.return : 0.5
+    readonly property string error: available ? snapshot.error : "FX I OWNER UNAVAILABLE"
+    readonly property var sends: available ? snapshot.sends : ({})
+    function sendLevel(track) { return sends[trackKeys[track]??track]??0; }
+    function valid(data) {
+        return data?.ok===true && data.epoch===epoch && /^[a-f0-9]{32}$/.test(epoch)
+            && typeof data.enabled==="boolean" && typeof data.active==="boolean"
+            && (!data.active || data.enabled) && presets.includes(data.preset)
+            && normalized(data.return) && typeof data.error==="string"
+            && Object.values(trackKeys).every(key=>normalized(data.sends?.[key]));
+    }
+    function normalized(value) {return typeof value==="number" && Number.isFinite(value) && value>=0 && value<=1;}
+    function accept(data) { if(valid(data)) {snapshot=data;return true;} return false; }
+    FileView {
+        id: stateFile
+        path: /^[a-f0-9]{32}$/.test(fx.epoch) ? (fx.privateFixture ? fx.runtime+"/fx1-state.json"
+            : /^\/run\/user\/[1-9][0-9]*$/.test(fx.runtime) ? fx.runtime+"/post-apollo-px6/fx1-state.json" : "") : ""
+        watchChanges: path!==""
+        onFileChanged: reload()
+        onLoaded: {try {if(!fx.accept(JSON.parse(text())))fx.snapshot=null;}catch(_){fx.snapshot=null;}}
+        onLoadFailed: fx.snapshot=null
+    }
+    Timer { interval:1000;repeat:true;running:fx.observing && !fx.available && stateFile.path!=="";onTriggered:stateFile.reload() }
+    property var pending: ({})
+    property var inFlight: null
+    property bool started: false
+    property bool stopping: false
+    function request(op, value, track="") {
+        if(!available)return false;
+        const key=op==="send" ? trackKeys[track]??track : "";
+        if(op==="enabled" ? typeof value!=="boolean" : op==="preset" ? !presets.includes(value)
+            : op==="return" ? !normalized(value) : op==="send" ? !Object.values(trackKeys).includes(key)||!normalized(value) : true)return false;
+        const intent=op==="send" ? {epoch,op,track:key,value} : {epoch,op,value};
+        pending=Object.assign({},pending,{[op+":"+key]:intent});
+        idleWorker.stop();
+        if(!worker.running && !stopping)startWorker();
+        else dispatch();
+        return true;
+    }
+    function startWorker() {
+        started=false;
+        worker.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/audio/px6_fx1_client.py"),"--stream"]);
+    }
+    function dispatch() {
+        if(!started || inFlight || !available)return;
+        const key=Object.keys(pending)[0];
+        if(!key){idleWorker.restart();return;}
+        const next=Object.assign({},pending);inFlight=next[key];delete next[key];pending=next;
+        if(inFlight.epoch!==epoch){inFlight=null;Qt.callLater(dispatch);return;}
+        worker.write(JSON.stringify(inFlight)+"\n");
+    }
+    onEpochChanged: {
+        snapshot=null;pending={};inFlight=null;started=false;
+        if(worker.running){stopping=true;worker.running=false;}
+        idleWorker.stop();
+    }
+    onAvailableChanged: if(available)Qt.callLater(dispatch)
+    Timer {id:idleWorker;interval:350;repeat:false;onTriggered:if(!fx.inFlight&&!Object.keys(fx.pending).length&&worker.running){fx.stopping=true;worker.running=false;}}
+    Process {
+        id:worker
+        stdinEnabled:true
+        onStarted:{fx.started=true;fx.dispatch()}
+        stdout:SplitParser {
+            onRead:line=>{
+                const receipt=fx.inFlight;fx.inFlight=null;
+                if(!receipt||receipt.epoch!==fx.epoch)return;
+                try{
+                    const data=JSON.parse(line);
+                    if(!fx.accept(data)){fx.pending={};stateFile.reload();}
+                }catch(_){fx.pending={};stateFile.reload();}
+                Qt.callLater(fx.dispatch);
+            }
+        }
+        onExited:{
+            const intentional=fx.stopping;fx.stopping=false;fx.started=false;
+            if(fx.inFlight || !intentional)fx.pending={};
+            fx.inFlight=null;stateFile.reload();
+            if(Object.keys(fx.pending).length && fx.available)Qt.callLater(fx.startWorker);
+        }
+    }
+}

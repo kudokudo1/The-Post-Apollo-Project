@@ -1282,9 +1282,30 @@ PanelWindow {
         && dockedLayout.saved.output === screen.name
         && dockedLayout.saved.width === screen.width && dockedLayout.saved.height === screen.height
         && dockedLayout.saved.top === Math.round(desktopTopReservation)
+    property string px5StorageBaseDirectory: Quickshell.dataDir
+    MediaDeckPx5CardVolume {
+        id: px5Volume
+        baseDirectory: deck.px5StorageBaseDirectory
+        mounted: deck.saveCardStorageMounted
+    }
+    readonly property string px5StorageFolder: px5Volume.storageFolder
+    readonly property bool px5CardBacked: px5Volume.mode === "card"
+    onPx5StorageFolderChanged: {
+        favoriteStoreReady=false;
+        favoriteStations=[];
+        pendingFavoriteWrite=null;
+        pendingFavoriteStatus="";
+        sizeSaveTimer.stop();
+        if (px5CardBacked && px5StorageFolder) {
+            resizeTouched=false;
+            layoutRecoveryArmed=true;
+        }
+    }
     MediaDeckDockedLayoutStore {
         id: dockedLayout
-        enabled: deck.resizePreferencesStarted
+        enabled: deck.resizePreferencesStarted && !!deck.px5StorageFolder
+        storageDirectory: deck.px5StorageFolder
+        cardBacked: deck.px5CardBacked
         onStateChanged: Qt.callLater(deck.recoverDockedLayout)
     }
     onLayoutReadyChanged: if (layoutReady) Qt.callLater(recoverDockedLayout)
@@ -1395,8 +1416,10 @@ PanelWindow {
         resizeTouched = true;
         layoutRecoveryArmed = false;
         sizeTick = tick;
-        if (resizePreferencesStarted)
-            sizeSaveTimer.restart();
+        if (resizePreferencesStarted && px5StorageFolder) {
+            if (px5CardBacked) sizePreference.setText(JSON.stringify({version:1,tick:sizeTick})+"\n");
+            else sizeSaveTimer.restart();
+        }
         return true;
     }
     Component.onCompleted: if (menuOpen) {
@@ -1407,16 +1430,17 @@ PanelWindow {
     Timer {
         id: sizeSaveTimer
         interval: 350
-        onTriggered: sizePreference.setText(JSON.stringify({version: 1, tick: deck.sizeTick}) + "\n")
+        onTriggered: if (deck.px5StorageFolder) sizePreference.setText(JSON.stringify({version: 1, tick: deck.sizeTick}) + "\n")
     }
     FileView {
         id: sizePreference
-        path: deck.resizePreferencesStarted ? Quickshell.dataDir + "/hi-fi-deck-size.json" : ""
+        path: deck.resizePreferencesStarted && deck.px5StorageFolder ? deck.px5StorageFolder + "/hi-fi-deck-size.json" : ""
+        blockLoading: deck.px5CardBacked; blockWrites: deck.px5CardBacked
         watchChanges: false
         atomicWrites: true
         printErrors: false
         onLoaded: {
-            if (deck.resizeTouched)
+            if (deck.resizeTouched || !deck.px5StorageFolder)
                 return;
             const value = text();
             if (!value || value.length > 120)
@@ -1841,7 +1865,7 @@ PanelWindow {
     readonly property bool favoriteCandidateSaved: favoriteCandidateId !== ""
         && favoriteStationIds.has(favoriteCandidateId)
     readonly property var favoriteStationIds: new Set(favoriteStations.map(row => row.ref.id))
-    readonly property bool canToggleRadioFavorite: menuOpen && favoriteStoreReady
+    readonly property bool canToggleRadioFavorite: menuOpen && !!px5StorageFolder && favoriteStoreReady
         && !pendingFavoriteWrite && favoriteCandidateId !== ""
 
     function validFavoriteId(id) {
@@ -1900,14 +1924,15 @@ PanelWindow {
 
     FileView {
         id: favoriteFile
-        path: deck.favoritePreferencesStarted ? Quickshell.dataDir + "/hi-fi-radio-favorites.json" : ""
-        preload: deck.favoritePreferencesStarted
+        path: deck.favoritePreferencesStarted && deck.px5StorageFolder ? deck.px5StorageFolder + "/hi-fi-radio-favorites.json" : ""
+        preload: deck.favoritePreferencesStarted && !!deck.px5StorageFolder
+        blockLoading: deck.px5CardBacked; blockWrites: deck.px5CardBacked
         watchChanges: false
         atomicWrites: true
         printErrors: false
-        onLoaded: deck.acceptFavoriteFile(text())
+        onLoaded: if (deck.px5StorageFolder) deck.acceptFavoriteFile(text())
         onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound) deck.favoriteStoreReady = true;
+            if (deck.px5StorageFolder && error === FileViewError.FileNotFound) deck.favoriteStoreReady = true;
             else deck.favoriteStoreStatus = "FAVORITES FILE UNREADABLE";
         }
         onSaved: {
@@ -1925,7 +1950,10 @@ PanelWindow {
     }
     MediaDeckLibraryFavorites {
         id: libraryFavoriteStore
-        active: deck.favoritePreferencesStarted
+        objectName: "mediaDeckLibraryFavoriteStore"
+        active: deck.favoritePreferencesStarted && !!deck.px5StorageFolder
+        storageDirectory: deck.px5StorageFolder
+        cardBacked: deck.px5CardBacked
         onSaved: removed => deck.browserStatus = removed ? "SONG REMOVED FROM FAVORITES" : "SONG SAVED TO FAVORITES"
         onFailure: reason => deck.browserStatus = reason
     }
@@ -15200,7 +15228,7 @@ PanelWindow {
         enabled: false
         Accessible.role: Accessible.Graphic
         Accessible.name: "PX-5 SD storage slot"
-        Accessible.description: "Seating a SAVE card opens scoped read-only internal storage; ejecting revokes it."
+        Accessible.description: deck.px5CardBacked ? "Seat the dedicated PX-5 SD volume to read and write its storage; ejecting unmounts it." : "Seating a SAVE card opens scoped read-only internal storage; ejecting revokes it."
     }
     // Exact card lifecycle; this capability is not a signal, generic file
     // grant, storage-device mount, or an authority for other widgets.
@@ -15212,8 +15240,9 @@ PanelWindow {
             px5SaveCardMouth.width/2,px5SaveCardMouth.openingTop+px5SaveCardMouth.openingDepth/2) : null,
         storageOwner:deck,
         storageKey:"hi-fi:px5:storage",
+        volumeReceiptId:px5Volume.receiptId,
         storageLabel:deck.deckModelName,
-        allowedOperations:Object.freeze(["read"]),
+        allowedOperations:Object.freeze(deck.px5CardBacked ? ["read","write"] : ["read"]),
         admitStorage: card=>deck.admitSaveCardStorage(card),
         releaseStorage: card=>deck.releaseSaveCardStorage(card),
         openStorageView: card=>deck.openSaveCardStorageView(card)
@@ -15225,12 +15254,15 @@ PanelWindow {
         && desktopGearWorkspace?.ownsSaveCard?.(saveCardStorageLease.unit)===true
         && saveCardStorageLease.card?.visuallySeated && saveCardStorageLease.card?.visualSocketReady
         && saveCardStorageLease.card?.visualSocket?.storageOwner===deck
+        && (!px5CardBacked || saveCardStorageLease.unit.receiptId===px5Volume.receiptId)
     onSaveCardStorageMountedChanged: if (!saveCardStorageMounted) {
         saveCardStorageViewOpen=false;
         saveCardStorageLease=null;
     }
     function admitSaveCardStorage(card) {
         if (!card || saveCardStorageLease || !card.visuallySeated || !card.visualSocketReady
+                || px5Volume.mode==="blocked" || px5Volume.mode==="loading"
+                || (px5CardBacked && card.unit?.receiptId!==px5Volume.receiptId)
                 || !saveCardVisualSocket.visible || card.unit?.screen!==screen || card.screen!==screen
                 || card.visualSocket!==saveCardVisualSocket
                 || desktopGearWorkspace?.ownsSaveCard?.(card.unit)!==true) return false;
@@ -18944,6 +18976,8 @@ PanelWindow {
                            ? "ERROR: " + headless.errorText
                            : hifiSetup.visible && deck.dedicatedSetupOwner?.failure
                              ? deck.dedicatedSetupOwner.failure
+                             : (!deck.px5StorageFolder && (deck.libraryFavoritesView || deck.favoritesView))
+                             ? (px5Volume.mode === "blocked" ? "SD STORAGE MIGRATION / UNAVAILABLE" : "INSERT PX-5 STORAGE CARD")
                              : deck.libraryFavoritesView && libraryFavoriteStore.errorText ? libraryFavoriteStore.errorText
                              : deck.favoritesView && deck.favoriteStoreStatus ? deck.favoriteStoreStatus
                            : deck.browserStatus + " / " + headless.message)
@@ -18998,7 +19032,7 @@ PanelWindow {
                         anchors.margins: 6
                         spacing: 4
                         HiFiScreenText { width: parent.width; text: "PX-5 / INTERNAL STORAGE"; color: Colors.cyan; font.pixelSize: 13; elide: Text.ElideRight }
-                        HiFiScreenText { width: parent.width; text: "SD CARD / READ ONLY"; color: Colors.blue; font.pixelSize: 10 }
+                        HiFiScreenText { width: parent.width; text: deck.px5CardBacked ? "SD CARD / MOUNTED STORAGE" : "SD CARD / READ ONLY"; color: Colors.blue; font.pixelSize: 10 }
                         ListView {
                             objectName: "mediaDeckPx5StorageRows"
                             width: parent.width

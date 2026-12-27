@@ -7,6 +7,8 @@ import "widgets"
 ShellRoot {
     id: witness
     TestEvent { id: pointer }
+    readonly property string volumeFixture: Quickshell.env("PA_PX5_CARD_FIXTURE_DATA") || ""
+    readonly property bool mountedVolumeTest: !!volumeFixture
     MediaDeckW {
         id: deck
         menuOpen:false
@@ -17,6 +19,7 @@ ShellRoot {
         panelWidth:360
         panelLeftMargin:255
         panelTopMargin:Number(Quickshell.env("PA_SD_SLOT_TOP") || "145")
+        px5StorageBaseDirectory: witness.volumeFixture || Quickshell.dataDir
         splitHifiPlayers:false
         anchors.top:true; anchors.left:true
     }
@@ -39,6 +42,7 @@ ShellRoot {
     property var secondUnit: null
     property var firstWindow: null
     property real oldMouthX:0
+    property bool wroteCard: false
     function cardWindow(unit) {
         return fixtureWorkspace.saveCardWindows.find(window=>window.unit===unit) ?? null;
     }
@@ -100,10 +104,15 @@ ShellRoot {
                 }
                 witness.require(Qt.colorEqual(mouth.inlayInk,Components.Colors.blue),"storage inlay not blue");
                 witness.require(!deck.saveCardStorageMounted && deck.saveCardStorageRows.length===0,"unseated card exposes storage");
+                if (witness.mountedVolumeTest) {
+                    if (!deck.px5CardBacked) return;
+                    witness.require(!deck.px5StorageFolder && !deck.favoriteStoreReady && deck.favoriteStations.length===0,"card data visible while unmounted");
+                }
                 witness.require(socket.point.y>=25,"fixture needs visible card edge");
                 witness.require(fixtureWorkspace.summonSaveCard(deck.screen,
                     Qt.rect(socket.point.x-36,Math.max(6,socket.point.y-102),120,100)),"first card summon failed");
                 witness.firstUnit=witness.cardInventory.activeCards[0];
+                if (witness.mountedVolumeTest) witness.require(witness.firstUnit.receiptId===socket.volumeReceiptId,"persistent card identity not reissued");
                 witness.phase=1; return;
             case 1: {
                 const card=witness.cardWindow(witness.firstUnit);
@@ -138,6 +147,16 @@ ShellRoot {
                     && !witness.cardWindow(witness.secondUnit)?.visualSocketReady && !witness.cardWindow(witness.secondUnit)?.storageMounted,"second blank incorrectly accesses assigned owner");
                 witness.require(card.storageMounted && deck.saveCardStorageMounted && deck.saveCardStorageRows.some(row=>row.title==="Saved position" && row.detail==="120, 30"),"confirmed storage owner records missing");
                 witness.require(!JSON.stringify(deck.saveCardStorageRows).includes("/test-only"),"raw library path leaked");
+                if (witness.mountedVolumeTest) {
+                    const store=find(deck.contentItem,"mediaDeckLibraryFavoriteStore") || find(deck,"mediaDeckLibraryFavoriteStore");
+                    // The exact live QML store owns writes, not the card artwork.
+                    witness.require(deck.px5StorageFolder===witness.volumeFixture+"/save-card-volumes/"+socket.volumeReceiptId.split(":").pop(),"store not mounted on exact durable directory");
+                    witness.require(store && store.ready,"mounted store unavailable");
+                    if (!store.tracks.some(row=>row.title==="Written on Card")) {
+                        witness.require(store.toggle({folder:"/test-only",path:"/test-only/new.ogg",title:"Written on Card"}),"mounted store write rejected");
+                    } else console.info("PX5_CARD_VOLUME_RESTART_PASS",witness.firstUnit.receiptId);
+                    witness.wroteCard=true;
+                }
                 witness.require(!deck.releaseSaveCardStorage({}) && !deck.openSaveCardStorageView({}),"wrong card revoked or reopened view");
                 const close=find(deck.contentItem,"mediaDeckPx5StorageClose");
                 witness.require(close?.visible,"storage screen did not open");
@@ -171,6 +190,7 @@ ShellRoot {
                 witness.require(blankEngraving && !blankEngraving.visible && blankEngraving.text==="","blank card acquired an engraving");
                 witness.require(!witness.cardInventory.slotFor(witness.secondUnit),"eject permitted duplicate owner association");
                 witness.require(!card.storageMounted && !deck.saveCardStorageMounted && !deck.saveCardStorageViewOpen && deck.saveCardStorageRows.length===0,"ejected card retained data view");
+                if (witness.mountedVolumeTest) witness.require(!deck.px5StorageFolder && !deck.favoriteStoreReady && deck.favoriteStations.length===0,"eject retained storage source");
                 // Reinsert and verify a disappearing host independently
                 // revokes access (the actual pointer insertion/eject was
                 // already witnessed above).
@@ -180,6 +200,7 @@ ShellRoot {
             }
             case 5:
                 witness.require(deck.saveCardStorageMounted,"reinsert did not persist exact grant");
+                if (witness.mountedVolumeTest && !deck.saveCardStorageRows.some(row=>row.title==="Written on Card")) return;
                 deck.menuOpen=false;
                 witness.phase=6; return;
             }

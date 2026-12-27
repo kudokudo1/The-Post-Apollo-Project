@@ -2,8 +2,27 @@ const {test}=require("node:test"), assert=require("node:assert/strict"), fs=requ
 const read=f=>fs.readFileSync(path.join(__dirname,"../..",f),"utf8");
 const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entries,evidenceLinks,coverage};")();
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeHistory,channelIds,channelDescription,channelValueText};")();
-const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation,additionalOwnerObservation,policyMediaObservation,workflowOwnerObservation,connectivityMediaObservation};")();
+const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation,additionalOwnerObservation,policyMediaObservation,workflowOwnerObservation,connectivityMediaObservation,workspaceOwnerObservation};")();
 const sources=[
+    ["social-browser-inspection","socialBrowserInspectionBusy","SOCIAL_BROWSER_READ",false,true,false],
+    ["social-external-header","socialExternalHeaderPhase","SOCIAL_HEADER","IDLE","PROBING","RELEASING","REDOCKING","ADMITTING","ACTIVE","REVOKING","RESTORING","HOLD"],
+    ["company-vector-bridge","companyVectorBridgeState","COMPANY_BRIDGE","DISABLED","WIRE_BOUND","NOT_BOUND","OPTIONAL_BRIDGE_UNAVAILABLE"],
+    ["company-hub-store","companyHubStorage","COMPANY_HUB","NOT_MOUNTED","loading","ready","saving","error"],
+    ["company-vector-sidecar","companyVectorSidecarStatus","COMPANY_VECTOR","NOT_MOUNTED","RUNTIME NOT CHECKED","LAUNCHING","CLOSING","STARTED / NATIVE WINDOW UNVERIFIED","CLOSED","NOT INSTALLED","LAUNCH FAILED","HOST QT UNVERIFIED","QTLOCATION BUNDLE UNVERIFIED","HOST RUNTIME UNVERIFIED","RUNTIME IDENTITY REFUSED","EXITED / CHECK NATIVE INSTALL"],
+    ["trash-research-owner","trashResearchBusy","TRASH_RESEARCH",false,true,false],
+    ["trash-archive-workflows","trashSnapshotBusy","TRASH_ARCHIVE",false,true,false],
+    ["trash-archive-workflows","trashArchiveChainBusy","TRASH_ARCHIVE",false,true,false],
+    ["trash-archive-workflows","trashArchiveV2Busy","TRASH_ARCHIVE",false,true,false],
+    ["trash-archive-workflows","trashArchiveBusy","TRASH_ARCHIVE",false,true,false],
+    ["trash-gio-owner","trashGioBusy","TRASH_GIO",false,true,false],
+    ["camera-workflow","cameraZoomWebBusy","CAMERA_OWNER",false,true,false],
+    ["camera-workflow","cameraCommandBusy","CAMERA_OWNER",false,true,false],
+    ["shelf-file-edit","shelfFileEditRunning","SHELF_EDIT",false,true,false],
+    ["shelf-ordinary-browser","shelfFileBrowseBusy","SHELF_FILES",false,true,false],
+    ["shelf-media-browser","shelfMediaBrowseBusy","SHELF_MEDIA",false,true,false],
+    ["appcontrol-remote-owner","appRemoteScan","APP_REMOTE","NOT_MOUNTED","BUSY","CLEAR"],
+    ["appcontrol-file-owner","appFileSearch","APP_FILES","NOT_MOUNTED","BUSY","CLEAR"],
+    ["appcontrol-file-owner","appFileScan","APP_FILES","NOT_MOUNTED","BUSY","CLEAR"],
     ["hifi-headless-media-controllers","hifiSharedMpdBusy","HIFI_CONTROLLERS",false,true,false],
     ["hifi-headless-media-controllers","hifiOpticalMpdBusy","HIFI_CONTROLLERS",false,true,false],
     ["hifi-headless-media-controllers","hifiRadioMpdBusy","HIFI_CONTROLLERS",false,true,false],
@@ -127,6 +146,25 @@ test("source contract traces from resident owners to actual dock, subject, activ
     assert.match(w,/sourceComponent: TomographActivityTimeline[\s\S]*?filter: root.historyFilter/);
     assert.match(w,/selectHistoryFilter\(id === "" \|\| id === "tomograph-self" \? "ALL" : Catalog.evidenceLinks\(id\).activity/);
     const bindings={
+        socialBrowserInspectionBusy:"messagingWindow.browserWindowInspectionBusy",
+        socialExternalHeaderPhase:"messagingWindow.tomographExternalHeaderPhase",
+        companyVectorBridgeState:"companyNetworkWindow.tomographVectorBridgeState",
+        companyHubStorage:"companyNetworkWindow.tomographHubStorage",
+        companyVectorSidecarStatus:"companyNetworkWindow.tomographVectorSidecarStatus",
+        trashResearchBusy:"trashWindow.researchBusy",
+        trashSnapshotBusy:"trashWindow.snapshotBusy",
+        trashArchiveChainBusy:"trashWindow.archiveChainBusy",
+        trashArchiveV2Busy:"trashWindow.archiveV2Busy",
+        trashArchiveBusy:"trashWindow.archiveBusy",
+        trashGioBusy:"trashWindow.busy",
+        cameraZoomWebBusy:"cameraWindow.zoomWebBusy",
+        cameraCommandBusy:"cameraWindow.busy",
+        shelfFileEditRunning:"shelfWindow.tomographFileEditRunning",
+        shelfFileBrowseBusy:"shelfWindow.tomographFileBrowseBusy",
+        shelfMediaBrowseBusy:"shelfWindow.tomographMediaBrowseBusy",
+        appRemoteScan:"appControlHost.window ? (appControlHost.window.remoteScanLoading ? \"BUSY\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        appFileSearch:"appControlHost.window ? (appControlHost.window.fileSearchLoading ? \"BUSY\" : \"CLEAR\") : \"NOT_MOUNTED\"",
+        appFileScan:"appControlHost.window ? (appControlHost.window.fileScanLoading ? \"BUSY\" : \"CLEAR\") : \"NOT_MOUNTED\"",
         hifiSharedMpdBusy:"sharedMediaDock.systemMonitorDeck.tomographSharedMpdBusy",
         hifiOpticalMpdBusy:"sharedMediaDock.systemMonitorDeck.tomographOpticalMpdBusy",
         hifiRadioMpdBusy:"sharedMediaDock.systemMonitorDeck.tomographRadioMpdBusy",
@@ -272,7 +310,7 @@ test("the actual Tomograph menu JS selects each new subject and exposes its over
     const context=vm.createContext({
         Catalog:C,
         Observation:O,
-        root:{hifiSharedMpdBusy:true,hifiOpticalMpdBusy:true,hifiRadioMpdBusy:true,hifiOwnedMpdBusy:true,hifiOpticalPhase:"RESTARTING",hifiRadioPhase:"RESTARTING",hifiLibraryPhase:"RESTARTING",apolloCordLayoutLoading:true,hardwareNameplateBusy:true,audioOutputPolicy:"up",networkInternetPolicy:"reachable",networkEthernetLink:"up",networkWifiLink:"up",timeMachineAutoRestoreBusy:true,timeMachineApplyBusy:true,timeMachineConfirmationBusy:true,timeMachineV2ReviewBusy:true,timeMachineLocalPreviewBusy:true,timeMachineMoveReviewBusy:true,timeMachineResolverBusy:true,timeMachineStoreBusy:true,timeMachineCaptureBusy:true,timeMachineSaveBusy:true,hospitalAssignmentOrchestrating:true,hospitalAssignmentWriting:true,hospitalAssignmentLoading:true,hospitalReportCatalogLoading:true,hospitalReportLoading:true,hospitalDispatchBusy:true,hospitalRuntimeFeedbackRunning:true,hospitalRuntimeQuickRunning:true,hospitalRuntimeCancelling:true,hospitalRuntimeRefreshing:true,hospitalRuntimeOperating:true,forestResidencyStatus:"CHECKING",forestInventoryStatus:"CHECKING",forestPreferencesStatus:"LOADING",hifiDesktopMediaBusy:true,hifiLayoutStorage:"loading",hifiCuePhase:"starting",resourceStorageAlert:"NO_ACTIVE_ALERT",resourceMemoryAlert:"NO_ACTIVE_ALERT",notificationFavoritesHealth:"healthy",notificationPolicyHealth:"healthy",notificationHistoryHealth:"healthy",telemetryNoticeHealth:"healthy",financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
+        root:{socialBrowserInspectionBusy:true,socialExternalHeaderPhase:"PROBING",companyVectorBridgeState:"WIRE_BOUND",companyHubStorage:"loading",companyVectorSidecarStatus:"RUNTIME NOT CHECKED",trashResearchBusy:true,trashSnapshotBusy:true,trashArchiveChainBusy:true,trashArchiveV2Busy:true,trashArchiveBusy:true,trashGioBusy:true,cameraZoomWebBusy:true,cameraCommandBusy:true,shelfFileEditRunning:true,shelfFileBrowseBusy:true,shelfMediaBrowseBusy:true,appRemoteScan:"BUSY",appFileSearch:"BUSY",appFileScan:"BUSY",hifiSharedMpdBusy:true,hifiOpticalMpdBusy:true,hifiRadioMpdBusy:true,hifiOwnedMpdBusy:true,hifiOpticalPhase:"RESTARTING",hifiRadioPhase:"RESTARTING",hifiLibraryPhase:"RESTARTING",apolloCordLayoutLoading:true,hardwareNameplateBusy:true,audioOutputPolicy:"up",networkInternetPolicy:"reachable",networkEthernetLink:"up",networkWifiLink:"up",timeMachineAutoRestoreBusy:true,timeMachineApplyBusy:true,timeMachineConfirmationBusy:true,timeMachineV2ReviewBusy:true,timeMachineLocalPreviewBusy:true,timeMachineMoveReviewBusy:true,timeMachineResolverBusy:true,timeMachineStoreBusy:true,timeMachineCaptureBusy:true,timeMachineSaveBusy:true,hospitalAssignmentOrchestrating:true,hospitalAssignmentWriting:true,hospitalAssignmentLoading:true,hospitalReportCatalogLoading:true,hospitalReportLoading:true,hospitalDispatchBusy:true,hospitalRuntimeFeedbackRunning:true,hospitalRuntimeQuickRunning:true,hospitalRuntimeCancelling:true,hospitalRuntimeRefreshing:true,hospitalRuntimeOperating:true,forestResidencyStatus:"CHECKING",forestInventoryStatus:"CHECKING",forestPreferencesStatus:"LOADING",hifiDesktopMediaBusy:true,hifiLayoutStorage:"loading",hifiCuePhase:"starting",resourceStorageAlert:"NO_ACTIVE_ALERT",resourceMemoryAlert:"NO_ACTIVE_ALERT",notificationFavoritesHealth:"healthy",notificationPolicyHealth:"healthy",notificationHistoryHealth:"healthy",telemetryNoticeHealth:"healthy",financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
           voiceCoordinatorState:"TALK",weatherRadioPhase:"ready",weatherRadioBusy:false,
           weatherRadioPlayback:"play",applicationAudioLoading:true,connectionsBrokerStatus:"SERVICE_ACQUIRED",
           gitJournalState:"LOAD_REQUESTED",widgetGeometryStorage:"saving",swayOutputStatus:"sampled",
@@ -409,4 +447,29 @@ test("network/audio policy and independent Hi-Fi owners expose only last status 
     assert.match(deck,/tomographRadioMpdBusy: splitRadioMpd.busy/);
     assert.match(read("modules/Network.qml"),/tomographWifiLink: networkPollPaused/);
     assert.match(read("modules/Volumebar.qml"),/tomographOutputPolicy: \(outputHealthNotice.state/);
+});
+
+test("file and optional workspace owners preserve unmounted, distinct roles and private custody",()=>{
+    const observe=O.workspaceOwnerObservation;
+    assert.equal(observe("appcontrol-file-owner",{appFileScan:"NOT_MOUNTED",appFileSearch:"NOT_MOUNTED"}).instance,"OWNER NOT MOUNTED");
+    assert.equal(observe("appcontrol-file-owner",{appFileScan:"BUSY",appFileSearch:"CLEAR"}).health,"UNKNOWN");
+    assert.equal(observe("appcontrol-file-owner",{appFileScan:"/private/file",appFileSearch:"CLEAR"}),null);
+    assert.equal(observe("shelf-media-browser",{shelfMediaBrowseBusy:true}).health,"UNKNOWN");
+    assert.equal(observe("shelf-ordinary-browser",{shelfMediaBrowseBusy:true}),null);
+    assert.equal(observe("trash-archive-workflows",{trashArchiveBusy:true,trashArchiveV2Busy:false,trashArchiveChainBusy:true,trashSnapshotBusy:false}).health,"UNKNOWN");
+    assert.equal(observe("trash-research-owner",{trashResearchBusy:"private record"}),null);
+    assert.equal(observe("company-vector-sidecar",{companyVectorSidecarStatus:"NOT_MOUNTED"}).instance,"OWNER NOT MOUNTED");
+    assert.equal(observe("company-vector-sidecar",{companyVectorSidecarStatus:"STARTED / NATIVE WINDOW UNVERIFIED"}).health,"UNKNOWN");
+    assert.equal(observe("company-vector-bridge",{companyVectorBridgeState:"WIRE_BOUND"}).health,"UNKNOWN");
+    assert.equal(observe("social-external-header",{socialExternalHeaderPhase:"HOLD"}).health,"UNKNOWN");
+    assert.equal(observe("social-browser-inspection",{socialBrowserInspectionBusy:true}).health,"UNKNOWN");
+    const shelf=read("widgets/ShelfW.qml"),company=read("widgets/CompanyNetworkW.qml"),coverage=read("widgets/CompanyCoveragePane.qml"),social=read("widgets/messanger/MessagingW.qml");
+    assert.match(shelf,/tomographMediaBrowseBusy: shelfFiles.scanLoading/);
+    assert.match(shelf,/tomographFileBrowseBusy: ordinaryFiles.scanLoading/);
+    assert.match(shelf,/tomographFileEditRunning: fileEditProcess.running/);
+    assert.match(company,/tomographVectorSidecarStatus: coverageLoader.item/);
+    assert.match(coverage,/tomographVectorSidecarStatus: vectorController.status/);
+    assert.match(coverage,/tomographHubStorage: hubStore.state/);
+    assert.match(social,/tomographExternalHeaderPhase: headerOwner.phase/);
+    assert.doesNotMatch(read("widgets/TomographW.qml"),/browserActiveIdentityId|archiveRows|cameraCleanupQueueCount|selectedPath|fileEntries|remoteEntries|frameRect|bridgeObject/);
 });

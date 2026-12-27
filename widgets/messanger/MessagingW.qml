@@ -376,6 +376,7 @@ PanelWindow {
         && !appSelector.settingsOpen && !appSelector.phoneOpen && !appSelector.publisherOpen
         && !providerWebOpen && !providerDesktopManaged
     readonly property bool externalHeaderVisible: headerContextReady && headerOwner.layout.state === "V2"
+    readonly property string tomographExternalHeaderPhase: headerOwner.phase
     readonly property bool headerBusy: !headerOwner.maySwitch
     onHeaderContextReadyChanged: {
         if (!headerContextReady) {

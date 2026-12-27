@@ -2728,6 +2728,25 @@ PanelWindow {
         hifiRadioMpdBusy: sharedMediaDock.systemMonitorDeck.tomographRadioMpdBusy
         hifiOpticalMpdBusy: sharedMediaDock.systemMonitorDeck.tomographOpticalMpdBusy
         hifiSharedMpdBusy: sharedMediaDock.systemMonitorDeck.tomographSharedMpdBusy
+        appFileScan: appControlHost.window ? (appControlHost.window.fileScanLoading ? "BUSY" : "CLEAR") : "NOT_MOUNTED"
+        appFileSearch: appControlHost.window ? (appControlHost.window.fileSearchLoading ? "BUSY" : "CLEAR") : "NOT_MOUNTED"
+        appRemoteScan: appControlHost.window ? (appControlHost.window.remoteScanLoading ? "BUSY" : "CLEAR") : "NOT_MOUNTED"
+        shelfMediaBrowseBusy: shelfWindow.tomographMediaBrowseBusy
+        shelfFileBrowseBusy: shelfWindow.tomographFileBrowseBusy
+        shelfFileEditRunning: shelfWindow.tomographFileEditRunning
+        cameraCommandBusy: cameraWindow.busy
+        cameraZoomWebBusy: cameraWindow.zoomWebBusy
+        trashGioBusy: trashWindow.busy
+        trashArchiveBusy: trashWindow.archiveBusy
+        trashArchiveV2Busy: trashWindow.archiveV2Busy
+        trashArchiveChainBusy: trashWindow.archiveChainBusy
+        trashSnapshotBusy: trashWindow.snapshotBusy
+        trashResearchBusy: trashWindow.researchBusy
+        companyVectorSidecarStatus: companyNetworkWindow.tomographVectorSidecarStatus
+        companyHubStorage: companyNetworkWindow.tomographHubStorage
+        companyVectorBridgeState: companyNetworkWindow.tomographVectorBridgeState
+        socialExternalHeaderPhase: messagingWindow.tomographExternalHeaderPhase
+        socialBrowserInspectionBusy: messagingWindow.browserWindowInspectionBusy
         killEnabled: KillBackend.KillStore.collectionEnabled
         snapshotLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.snapshotLoading : null
         miniLoading: KillBackend.KillStore.telemetry ? KillBackend.KillStore.telemetry.miniProbeLoading : null

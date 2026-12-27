@@ -236,6 +236,25 @@ PanelWindow {
     property var hifiRadioMpdBusy: null
     property var hifiOpticalMpdBusy: null
     property var hifiSharedMpdBusy: null
+    property var appFileScan: null
+    property var appFileSearch: null
+    property var appRemoteScan: null
+    property var shelfMediaBrowseBusy: null
+    property var shelfFileBrowseBusy: null
+    property var shelfFileEditRunning: null
+    property var cameraCommandBusy: null
+    property var cameraZoomWebBusy: null
+    property var trashGioBusy: null
+    property var trashArchiveBusy: null
+    property var trashArchiveV2Busy: null
+    property var trashArchiveChainBusy: null
+    property var trashSnapshotBusy: null
+    property var trashResearchBusy: null
+    property var companyVectorSidecarStatus: null
+    property var companyHubStorage: null
+    property var companyVectorBridgeState: null
+    property var socialExternalHeaderPhase: null
+    property var socialBrowserInspectionBusy: null
     property var weatherDossierStorage: null
     property var killEnabled: null
     property var snapshotLoading: null
@@ -444,6 +463,25 @@ PanelWindow {
         recordActivity("hifiRadioMpdBusy", root.hifiRadioMpdBusy);
         recordActivity("hifiOpticalMpdBusy", root.hifiOpticalMpdBusy);
         recordActivity("hifiSharedMpdBusy", root.hifiSharedMpdBusy);
+        recordActivity("appFileScan", root.appFileScan);
+        recordActivity("appFileSearch", root.appFileSearch);
+        recordActivity("appRemoteScan", root.appRemoteScan);
+        recordActivity("shelfMediaBrowseBusy", root.shelfMediaBrowseBusy);
+        recordActivity("shelfFileBrowseBusy", root.shelfFileBrowseBusy);
+        recordActivity("shelfFileEditRunning", root.shelfFileEditRunning);
+        recordActivity("cameraCommandBusy", root.cameraCommandBusy);
+        recordActivity("cameraZoomWebBusy", root.cameraZoomWebBusy);
+        recordActivity("trashGioBusy", root.trashGioBusy);
+        recordActivity("trashArchiveBusy", root.trashArchiveBusy);
+        recordActivity("trashArchiveV2Busy", root.trashArchiveV2Busy);
+        recordActivity("trashArchiveChainBusy", root.trashArchiveChainBusy);
+        recordActivity("trashSnapshotBusy", root.trashSnapshotBusy);
+        recordActivity("trashResearchBusy", root.trashResearchBusy);
+        recordActivity("companyVectorSidecarStatus", root.companyVectorSidecarStatus);
+        recordActivity("companyHubStorage", root.companyHubStorage);
+        recordActivity("companyVectorBridgeState", root.companyVectorBridgeState);
+        recordActivity("socialExternalHeaderPhase", root.socialExternalHeaderPhase);
+        recordActivity("socialBrowserInspectionBusy", root.socialBrowserInspectionBusy);
         recordActivity("weatherDossierStorage", root.weatherDossierStorage);
         recordActivity("killEnabled", root.killEnabled);
         recordActivity("snapshotLoading", root.snapshotLoading);
@@ -555,6 +593,25 @@ PanelWindow {
     onHifiRadioMpdBusyChanged: recordActivity("hifiRadioMpdBusy", root.hifiRadioMpdBusy)
     onHifiOpticalMpdBusyChanged: recordActivity("hifiOpticalMpdBusy", root.hifiOpticalMpdBusy)
     onHifiSharedMpdBusyChanged: recordActivity("hifiSharedMpdBusy", root.hifiSharedMpdBusy)
+    onAppFileScanChanged: recordActivity("appFileScan", root.appFileScan)
+    onAppFileSearchChanged: recordActivity("appFileSearch", root.appFileSearch)
+    onAppRemoteScanChanged: recordActivity("appRemoteScan", root.appRemoteScan)
+    onShelfMediaBrowseBusyChanged: recordActivity("shelfMediaBrowseBusy", root.shelfMediaBrowseBusy)
+    onShelfFileBrowseBusyChanged: recordActivity("shelfFileBrowseBusy", root.shelfFileBrowseBusy)
+    onShelfFileEditRunningChanged: recordActivity("shelfFileEditRunning", root.shelfFileEditRunning)
+    onCameraCommandBusyChanged: recordActivity("cameraCommandBusy", root.cameraCommandBusy)
+    onCameraZoomWebBusyChanged: recordActivity("cameraZoomWebBusy", root.cameraZoomWebBusy)
+    onTrashGioBusyChanged: recordActivity("trashGioBusy", root.trashGioBusy)
+    onTrashArchiveBusyChanged: recordActivity("trashArchiveBusy", root.trashArchiveBusy)
+    onTrashArchiveV2BusyChanged: recordActivity("trashArchiveV2Busy", root.trashArchiveV2Busy)
+    onTrashArchiveChainBusyChanged: recordActivity("trashArchiveChainBusy", root.trashArchiveChainBusy)
+    onTrashSnapshotBusyChanged: recordActivity("trashSnapshotBusy", root.trashSnapshotBusy)
+    onTrashResearchBusyChanged: recordActivity("trashResearchBusy", root.trashResearchBusy)
+    onCompanyVectorSidecarStatusChanged: recordActivity("companyVectorSidecarStatus", root.companyVectorSidecarStatus)
+    onCompanyHubStorageChanged: recordActivity("companyHubStorage", root.companyHubStorage)
+    onCompanyVectorBridgeStateChanged: recordActivity("companyVectorBridgeState", root.companyVectorBridgeState)
+    onSocialExternalHeaderPhaseChanged: recordActivity("socialExternalHeaderPhase", root.socialExternalHeaderPhase)
+    onSocialBrowserInspectionBusyChanged: recordActivity("socialBrowserInspectionBusy", root.socialBrowserInspectionBusy)
     onWeatherDossierStorageChanged: recordActivity("weatherDossierStorage", root.weatherDossierStorage)
     onKillEnabledChanged: recordActivity("killEnabled", root.killEnabled)
     onSnapshotLoadingChanged: recordActivity("snapshotLoading", root.snapshotLoading)
@@ -667,6 +724,27 @@ PanelWindow {
                 hifiRadioMpdBusy: root.hifiRadioMpdBusy,
                 hifiOpticalMpdBusy: root.hifiOpticalMpdBusy,
                 hifiSharedMpdBusy: root.hifiSharedMpdBusy,
+            })
+            || Observation.workspaceOwnerObservation(modelData.id, {
+                appFileScan: root.appFileScan,
+                appFileSearch: root.appFileSearch,
+                appRemoteScan: root.appRemoteScan,
+                shelfMediaBrowseBusy: root.shelfMediaBrowseBusy,
+                shelfFileBrowseBusy: root.shelfFileBrowseBusy,
+                shelfFileEditRunning: root.shelfFileEditRunning,
+                cameraCommandBusy: root.cameraCommandBusy,
+                cameraZoomWebBusy: root.cameraZoomWebBusy,
+                trashGioBusy: root.trashGioBusy,
+                trashArchiveBusy: root.trashArchiveBusy,
+                trashArchiveV2Busy: root.trashArchiveV2Busy,
+                trashArchiveChainBusy: root.trashArchiveChainBusy,
+                trashSnapshotBusy: root.trashSnapshotBusy,
+                trashResearchBusy: root.trashResearchBusy,
+                companyVectorSidecarStatus: root.companyVectorSidecarStatus,
+                companyHubStorage: root.companyHubStorage,
+                companyVectorBridgeState: root.companyVectorBridgeState,
+                socialExternalHeaderPhase: root.socialExternalHeaderPhase,
+                socialBrowserInspectionBusy: root.socialBrowserInspectionBusy,
             });
         if (added) return "INSTANCE // " + added.instance + "\nACTIVITY // " + added.activity + "\nHEALTH // " + added.health;
         if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";

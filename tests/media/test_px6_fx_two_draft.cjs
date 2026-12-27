@@ -1,7 +1,7 @@
 const vm=require("node:vm"),fs=require("node:fs"),assert=require("node:assert/strict");
 const path=require("node:path"),root=path.resolve(__dirname,"../..");
 const js=fs.readFileSync(path.join(root,"widgets/MediaDeckPx6FxTwoDraft.js"),"utf8").replace(/^\.pragma library\s*/,"");
-const c=vm.createContext({});vm.runInContext(js+"\nthis.api={read,edit,next,describe};",c);
+const c=vm.createContext({});vm.runInContext(js+"\nthis.api={read,edit,next,describe,resetFreeze};",c);
 const a=c.api;
 let state={};
 assert.equal(a.describe(state,"filter","cutoff").cutoff,50);
@@ -15,6 +15,11 @@ for(const [mode,labels] of [["crusher",["SHAPE","BEND","CHIP","BIT"]],["distorti
 }
 state=a.edit(state,"tremolo","",10000);assert.equal(a.read(state,"tremolo"),99);
 assert.equal(a.read(a.edit(state,"tremolo","",-10000),"tremolo"),0);
-for(const [from,to] of [["filter","crusher"],["crusher","distortion"],["distortion","tremolo"],["tremolo","filter"]])assert.equal(a.next(from),to);
+for(const [from,to] of [["filter","crusher"],["crusher","distortion"],["distortion","tremolo"],["tremolo","freeze"],["freeze","filter"]])assert.equal(a.next(from),to);
 assert.strictEqual(a.edit(state,"compressor","",10),state);
-console.log("PX6 FX II draft bounds, four modes, separate CUT/RES, preset cycles PASS");
+assert.equal(a.read(state,"freeze"),0);
+state=a.edit(state,"freeze","",-1000);assert.equal(a.read(state,"freeze"),-50);
+state=a.edit(state,"freeze","",1000);assert.equal(a.read(state,"freeze"),50);
+state=a.resetFreeze(state);assert.equal(a.read(state,"freeze"),0);
+assert.equal(a.read(state,"cutoff"),99);
+console.log("PX6 FX II draft bounds, five modes, separate CUT/RES, preset cycles, freeze reset PASS");

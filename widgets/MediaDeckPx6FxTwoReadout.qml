@@ -12,7 +12,7 @@ Item {
     readonly property string mode: selection?.mode??"filter"
     readonly property string targetText: targetTrack<0?"MAIN":["I","II","III","IV","V","VI"][targetTrack]
     readonly property string mark: dryEnabled?"+":"~"
-    readonly property string code: ({filter:"FLT",crusher:"CRU",distortion:"DST",tremolo:"TRM"})[mode]??"FLT"
+    readonly property string code: ({filter:"FLT",crusher:"CRU",distortion:"DST",tremolo:"TRM",freeze:"FRZ"})[mode]??"FLT"
     readonly property int tiny: width<40?6:8
     clip:true
     Accessible.role: Accessible.Indicator
@@ -143,7 +143,34 @@ Item {
             ctx.lineWidth=.6;
             for(let y=1;y<h;y+=4){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
             ctx.strokeStyle=Colors.cyan;ctx.lineWidth=1;
-            if(plate.mode==="tremolo"){
+            if(plate.mode==="freeze"){
+                // Repeated schematic rows, never a captured signal.
+                const top=1, bottom=Math.max(4,h*.67),span=bottom-top;
+                ctx.strokeStyle=Qt.alpha(Colors.cyan,.55);
+                for(let row=0;row<4;row++){
+                    const y=top+span*row/3;
+                    ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();
+                }
+                for(let col=0;col<=8;col++){
+                    const x=w*col/8;
+                    ctx.beginPath();ctx.moveTo(w*.25+x*.5,top);ctx.lineTo(x,bottom);ctx.stroke();
+                }
+                ctx.strokeStyle=Colors.cyan;
+                ctx.beginPath();
+                for(let x=0;x<w;x++){
+                    const y=top+span*.4+Math.sin(x/w*Math.PI*8)*span*.22;
+                    if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+                }
+                ctx.stroke();
+                const y=h-2,start=5,end=w-5;
+                if(end>start){
+                    ctx.fillStyle=Qt.alpha(Colors.cyan,.7);
+                    for(let x=start;x<=end;x+=3)ctx.fillRect(x,y,1,1);
+                    ctx.fillStyle=Colors.cyan;ctx.fillRect(w/2,y-2,1,5);
+                    const x=start+(end-start)*(s.freeze+50)/100;
+                    ctx.fillStyle=Colors.yellow;ctx.fillRect(x-1,y-2,2,5);
+                }
+            }else if(plate.mode==="tremolo"){
                 const cycles=2+Math.round(s.tremolo/99*7);
                 ctx.beginPath();
                 for(let px=0;px<w;px++){
@@ -173,12 +200,28 @@ Item {
         }
     }
     GohuText {
+        visible:plate.mode==="freeze"
+        x:0; y:diagram.y+diagram.height-height
+        text:"−"
+        color:Colors.white
+        font.pixelSize:plate.tiny
+    }
+    GohuText {
+        visible:plate.mode==="freeze"
+        anchors.right:parent.right
+        y:diagram.y+diagram.height-height
+        text:"+"
+        color:Colors.white
+        font.pixelSize:plate.tiny
+    }
+    GohuText {
         id:footer
         objectName:"mediaDeckPx6FxTwoFooter"
         anchors.bottom:parent.bottom
         width:parent.width
         text:plate.mode==="filter"?"DRY"
             :plate.mode==="tremolo"?String(plate.selection?.tremolo??0)+" DRY"
+            :plate.mode==="freeze"?((plate.selection?.freeze??0)>0?"+":"")+String(plate.selection?.freeze??0)+" DRY"
             :(plate.selection?.preset??"")+" DRY"
         horizontalAlignment:Text.AlignHCenter
         color:Qt.alpha(Colors.cyan,.87)

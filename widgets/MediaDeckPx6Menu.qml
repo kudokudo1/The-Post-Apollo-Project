@@ -46,6 +46,28 @@ Item {
     // FX II is one insert target, distinct from FX I's six send amounts.
     readonly property bool fxTwoPage: page === "fx-ii"
     property bool fxTwoDraftEnabled: false
+    // Mouse latches this momentary preview; keyboard is press/release only.
+    property bool fxFreezeLatched: false
+    property bool fxFreezeKeyboardHeld: false
+    readonly property bool fxFreezeMode: fxTwoMode === "freeze"
+    readonly property bool fxTwoDisplayEnabled: fxFreezeMode
+        ? fxFreezeLatched || fxFreezeKeyboardHeld : fxTwoDraftEnabled
+    function clearFxFreeze() {
+        fxFreezeLatched = false;
+        fxFreezeKeyboardHeld = false;
+    }
+    function setFxFreezeKeyboard(down) {
+        if (!down) { fxFreezeKeyboardHeld=false; return; }
+        if (!ready || !fxAvailable || !fxFreezeMode) return;
+        // A deliberate keyboard hold takes over the mouse latch; release
+        // always returns Freeze to its inactive preview state.
+        fxFreezeLatched=false;
+        fxFreezeKeyboardHeld=true;
+        page="fx-ii";
+        rotationCarry=0;
+    }
+    onFxTwoPageChanged: if (!fxTwoPage) clearFxFreeze()
+    onFxFreezeModeChanged: if (!fxFreezeMode) clearFxFreeze()
     property string fxTwoMode: Insert.effects[0]
     property string fxTwoTarget: ""
     property string fxTwoFilterParameter: "cutoff"
@@ -56,7 +78,11 @@ Item {
         if (shifted && fxTwoPage) {
             fxTwoMode = Insert.next(fxTwoMode);
             fxTwoFilterParameter = "cutoff";
-        } else if (!shifted) fxTwoDraftEnabled = !fxTwoDraftEnabled;
+        } else if (!shifted) {
+            if (fxFreezeMode) {
+                if (!fxFreezeKeyboardHeld) fxFreezeLatched = !fxFreezeLatched;
+            } else fxTwoDraftEnabled = !fxTwoDraftEnabled;
+        }
         rotationCarry=0;
         page="fx-ii";
     }
@@ -252,6 +278,7 @@ Item {
         if (fxTwoPage) {
             if (fxTwoMode === "filter")
                 fxTwoFilterParameter = fxTwoFilterParameter === "cutoff" ? "resonance" : "cutoff";
+            else if (fxFreezeMode) fxTwoDrafts = Insert.resetFreeze(fxTwoDrafts);
             return true;
         }
         if (fxPage) return true;
@@ -375,7 +402,7 @@ Item {
     MediaDeckPx6FxTwoReadout {
         anchors.fill: parent
         visible: menu.fxTwoPage
-        dryEnabled: menu.fxTwoDraftEnabled
+        dryEnabled: menu.fxTwoDisplayEnabled
         selection: menu.fxTwoSelection
         targetTrack: Track.channels.indexOf(menu.fxTwoTarget)
     }

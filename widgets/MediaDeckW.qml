@@ -11059,7 +11059,7 @@ PanelWindow {
                         x: (px6FxStack.width - width) / 2
                         width: px6FxStack.keyDiameter
                         height: width
-                        PlaybackTransportKey {
+                        MediaDeckPx6FxKey {
                             id: fxKey
                             objectName: "mediaDeckPx6FxKey" + fxSlot.modelData
                             anchors.fill: parent
@@ -11078,7 +11078,10 @@ PanelWindow {
                             enabled: available
                             accessibleLabel: "PX-6 FX " + fxSlot.modelData
                                 + (deck.mixerFxBypassed ? " (bypassed)" : fxSlot.index === 0 ? " (reverb dry preview)" : " (insert dry preview)")
-                            onTriggered: if (available) {
+                            freezeKeyboardMode: fxSlot.index === 1 && available && px6Menu.fxFreezeMode
+                                && !deck.mixerShiftLatched && !px6FaceControls.shiftKeyHeld
+                            onFreezeHeld: down => px6Menu.setFxFreezeKeyboard(down)
+                            onOrdinaryTriggered: if (available) {
                                 const shifted = deck.mixerShiftLatched || px6FaceControls.shiftKeyHeld;
                                 deck.mixerPhysicalShiftArmed = false;
                                 if (fxSlot.index === 0) {

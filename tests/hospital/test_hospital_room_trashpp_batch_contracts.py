@@ -41,7 +41,12 @@ for marker in (
     'payload.action !== root.pendingAction',
     'payload.originalPreserved !== true',
     'payload.burnAllowed !== false',
-    'root.committed(payload)', 'root.refused(problem)'
+    'root.committed(payload)', 'root.refused(root.lastError)',
+    'active && nativeClientInstalled && !unresolvedOutcome',
+    'if (unresolvedOutcome)', 'originalHold.action = root.pendingAction',
+    'originalHold.room = root.pendingRoomId', 'originalHold.held = true',
+    'if (!root.unresolvedOutcome) root.lastError'
+
 ):
     check(marker,action,"PX exact owner transport")
 # The source-owned bin is a separate read-only Process, not GIO index.

@@ -22,13 +22,29 @@ Scope {
     property int pendingRevision: -1
     property string pendingDigest: ""
 
+    // A native failure after dispatch is not proof that PX did nothing.
+    // This fence is local to this service object's lifetime, NOT durable
+    // original-operation custody or an authenticated recovery provider.
+    readonly property bool unresolvedOutcome: originalHold.held
+    readonly property string unresolvedAction: originalHold.action
+    readonly property string unresolvedRoomId: originalHold.room
+    readonly property string unknownHoldMessage:
+        "HOSPITAL NATIVE HOLD // ORIGINAL " + (unresolvedAction || "ROOM")
+        + " OUTCOME UNKNOWN // NO RETRY"
+    QtObject {
+        id: originalHold
+        property bool held: false
+        property string action: ""
+        property string room: ""
+    }
+
     // Historical shared UI binding name. This is ONLY native transport
     // readiness, NEVER human approval or verified ownership. The C5-H2
     // issuer obtains independent protected Room state and interactive
     // approval, and PX alone commits a one-use signed grant.
     // Do not rely on the legacy user-UID PX preview to request consent.
     readonly property bool permissionReady:
-        active && nativeClientInstalled
+        active && nativeClientInstalled && !unresolvedOutcome
 
     signal committed(var receipt)
     signal refused(string reason)
@@ -36,8 +52,10 @@ Scope {
     onRoomIdChanged: {
         reviewReady = false;
         review = ({});
-        outcome = "";
-        lastError = "";
+        if (!unresolvedOutcome && !operating) {
+            outcome = "";
+            lastError = "";
+        }
     }
     onActiveChanged: {
         if (!active) {
@@ -52,7 +70,7 @@ Scope {
         "/usr/libexec/post-apollo/hospital/hospital-room-request"
 
     function probeNativeClient() {
-        if (!active || nativeProbe.running || operating)
+        if (!active || nativeProbe.running || operating || unresolvedOutcome)
             return false;
         nativeClientInstalled = false;
         try {
@@ -78,7 +96,7 @@ Scope {
             return false;
         reviewReady = false;
         review = ({});
-        lastError = "";
+        if (!unresolvedOutcome) lastError = "";
         loading = true;
         if (!nativeClientInstalled && !nativeProbe.running)
             probeNativeClient();
@@ -87,7 +105,7 @@ Scope {
         } catch (error) {
             loading = false;
             reviewReady = false;
-            lastError = "HOSPITAL BACKEND NOT READY // PROTECTED ROOM READER UNAVAILABLE";
+            if (!unresolvedOutcome) lastError = "HOSPITAL BACKEND NOT READY // PROTECTED ROOM READER UNAVAILABLE";
             return false;
         }
         return true;
@@ -100,6 +118,11 @@ Scope {
     // A missing/stale legacy PX review must not spoof or veto that authority.
     function execute(action, witness) {
         const room = String(roomId || "").trim();
+        if (unresolvedOutcome) {
+            lastError = unknownHoldMessage;
+            refused(lastError);
+            return false;
+        }
         if (!active || !nativeClientInstalled || operating
                 || executeProcess.running
                 || (action !== "TRASH" && action !== "RESTORE")
@@ -119,9 +142,9 @@ Scope {
             executeProcess.exec([nativeClientPath, action, room]);
             return true;
         } catch (error) {
-            operating = false;
-            lastError = "HOSPITAL BACKEND NOT READY // NATIVE REQUEST UNAVAILABLE";
-            refused(lastError);
+            // exec() threw after handing off to the process API; the
+            // UI has no authoritative proof that no operation was sent.
+            completion.unknown();
             return false;
         }
     }
@@ -180,15 +203,70 @@ Scope {
                     throw new Error("PX EXACT ROOM REVIEW MISMATCH");
                 root.review = payload;
                 root.reviewReady = true;
-                root.lastError = "";
+                if (!root.unresolvedOutcome) root.lastError = "";
             } catch (e) {
                 root.review = ({});
                 root.reviewReady = false;
-                root.lastError = "HOSPITAL BACKEND NOT READY // "
+                if (!root.unresolvedOutcome) root.lastError = "HOSPITAL BACKEND NOT READY // "
                     + (String(e).includes("PROTECTED ROOM REVIEW")
                        ? "PROTECTED ROOM REVIEW UNAVAILABLE"
                        : "PROTECTED REVIEW FORMAT REFUSED");
             }
+        }
+    }
+
+    // Internal completion logic shared by the actual native Process exit.
+    // Neither a malformed frame nor nonzero exit distinguishes no-effect
+    // from lost acknowledgement. Keep the first local action and Room;
+    // never replace it with a later selection or read-only refresh.
+    QtObject {
+        id: completion
+        function unknown() {
+            if (!root.operating || root.unresolvedOutcome)
+                return;
+            originalHold.action = root.pendingAction;
+            originalHold.room = root.pendingRoomId;
+            originalHold.held = true;
+            root.operating = false;
+            root.reviewReady = false;
+            root.review = ({});
+            root.lastError = root.unknownHoldMessage;
+            root.outcome = root.unknownHoldMessage;
+            root.refused(root.lastError);
+        }
+        function finish(code, status, result) {
+            if (!root.operating || root.unresolvedOutcome)
+                return;
+            let payload;
+            try {
+                if (Number(code) !== 0 || Number(status) !== 0)
+                    throw new Error("PROTECTED ISSUER OUTCOME UNVERIFIED");
+                payload = JSON.parse(result || "{}");
+                if (payload.schema !== "postapollo.connections.hospital-native-issuer-response.v1"
+                        || payload.status !== "COMMITTED"
+                        || payload.action !== root.pendingAction
+                        || payload.roomId !== root.pendingRoomId
+                        || !Number.isSafeInteger(payload.revision)
+                        || payload.revision <= 0
+                        || payload.originalPreserved !== true
+                        || payload.burnAllowed !== false)
+                    throw new Error("PROTECTED COMMIT RECEIPT IDENTITY MISMATCH");
+            } catch (e) {
+                unknown();
+                return;
+            }
+            root.operating = false;
+            root.pendingAction = "";
+            root.pendingRoomId = "";
+            root.pendingRevision = -1;
+            root.pendingDigest = "";
+            root.reviewReady = false;
+            root.review = ({});
+            root.lastError = "";
+            root.outcome = "PROTECTED PX // "
+                + (payload.action === "TRASH" ? "TRASHED" : "RESTORED")
+                + " // RECEIPT CONFIRMED";
+            root.committed(payload);
         }
     }
 
@@ -204,45 +282,9 @@ Scope {
         }
         onExited: function(code, status) {
             const result = executeProcess.outputText;
-            const err = executeProcess.errorText;
             executeProcess.outputText = "";
             executeProcess.errorText = "";
-            root.operating = false;
-            let payload = null;
-            let problem = "";
-            try {
-                if (Number(code) !== 0)
-                    throw new Error("PROTECTED ISSUER REFUSED OR NOT INSTALLED");
-                payload = JSON.parse(result || "{}");
-                if (payload.schema !== "postapollo.connections.hospital-native-issuer-response.v1"
-                        || payload.status !== "COMMITTED"
-                        || payload.action !== root.pendingAction
-                        || payload.roomId !== root.pendingRoomId
-                        || !Number.isSafeInteger(payload.revision)
-                        || payload.revision <= 0
-                        || payload.originalPreserved !== true
-                        || payload.burnAllowed !== false)
-                    throw new Error("PROTECTED COMMIT RECEIPT IDENTITY MISMATCH");
-            } catch (e) {
-                problem = "HOSPITAL NATIVE HOLD // " + String(e).slice(0,180);
-            }
-            root.pendingAction = "";
-            root.pendingRoomId = "";
-            root.pendingRevision = -1;
-            root.pendingDigest = "";
-            root.reviewReady = false;
-            root.review = ({});
-            if (problem) {
-                root.lastError = problem;
-                root.outcome = "REFUSED / UNKNOWN // REFRESH ROOM";
-                root.refused(problem);
-            } else {
-                root.lastError = "";
-                root.outcome = "PROTECTED PX // "
-                    + (payload.action === "TRASH" ? "TRASHED" : "RESTORED")
-                    + " // RECEIPT CONFIRMED";
-                root.committed(payload);
-            }
+            completion.finish(code, status, result);
         }
     }
 }

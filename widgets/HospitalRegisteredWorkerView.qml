@@ -783,7 +783,8 @@ Item {
                 }
                 GohuText {
                     width: parent.width
-                    text: root.lifecycleOutcome || roomLifecycle.lastError
+                    text: roomLifecycle.unresolvedOutcome ? roomLifecycle.unknownHoldMessage
+                        : root.lifecycleOutcome || roomLifecycle.lastError
                         || (roomLifecycle.reviewReady
                             ? "PX LEGACY PREVIEW // "
                                 + String(roomLifecycle.review.state)
@@ -796,7 +797,9 @@ Item {
                 }
                 GohuText {
                     width: parent.width
-                    text: roomLifecycle.permissionReady
+                    text: roomLifecycle.unresolvedOutcome
+                        ? "ORIGINAL OUTCOME UNRESOLVED // NO FURTHER ROOM REQUEST. AUTHENTICATED RECOVERY UNAVAILABLE."
+                        : roomLifecycle.permissionReady
                         ? "NATIVE REQUEST TRANSPORT INSTALLED // NOT AN APPROVAL."
                           + " ISSUER/PX RECHECK ROOM, RETENTION, OPERATOR AND SEAT."
                           + " NO GRANT IS STORED IN QML. BURN NOT SUPPORTED."

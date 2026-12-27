@@ -444,8 +444,9 @@ PanelWindow {
     // This is a paint-only host declaration; it creates no closed socket.
     function cordCoverFor(socketId) {
         if (!menuOpen || !screen || externalCordChassis.width <= 0) return null;
-        if (socketId === "tray:hdmi" && !contextTrayMenuOpen && !contextTrayDetached
-                && contextTrayMotion.progress < .995)
+        const trayRca=/^tray:rca:(right|video|left)$/.test(socketId);
+        if ((trayRca && !contextTrayMotion.ready || socketId === "tray:hdmi" && !contextTrayMenuOpen
+                && contextTrayMotion.progress < .995) && !contextTrayDetached)
             return {owner: deck, screen, face: externalCordChassis, edge: "left",
                     corner: externalCordChassisCorner};
         if (socketId.startsWith("receiver:")) {
@@ -9805,6 +9806,9 @@ PanelWindow {
                 && point.x < screen.width && point.y < screen.height;
             return {key:"tray:rca:"+channel,kind:"rca:"+channel,role:channel==="video" ? "in" : "",visible:exposed,
                 seat:point ?? Qt.point(-1,-1),angle:mouth?.angle ?? 0,accepting:contextTrayMotion.ready,
+                coverProvider: contextNativeOwner ? null : deck,
+                launcherFace: contextNativeOwner ? null : deck.closedCordLauncherFace,
+                launcherOwner: contextNativeOwner ? null : deck.internalCordLauncherOwner,
                 // A head seated in this docked collar must paint over the
                 // metal in the collar's own scene, not under the deck layer.
                 nativeHeadSeat: !contextNativeOwner && exposed
@@ -9812,7 +9816,11 @@ PanelWindow {
                 paintedJointOwner:deck, paintedJointItem:socket};
         });
     }
+    // The three exact owned instances share the same factory rail. Their
+    // identity remains available even while all three are tucked.
+    readonly property var trayRcaCordOwners: Array.from({length:trayRcaLeads.count},(_,i)=>trayRcaLeads.objectAt(i))
     Instantiator {
+        id: trayRcaLeads
         model: deck.trayRcaChannels
         delegate: MediaDeckRcaLead {
             required property var modelData
@@ -9822,7 +9830,10 @@ PanelWindow {
             sourceScreen: deck.screen
             registry: digitalCordBank
             hardwareScale: deck.sharedJackScale
-            cordsVisible: deck.cordsVisible && contextTrayRcaMount.visible
+            // The stock hanger hides with its actual collar; a manually
+            // placed or fitted remote head remains where its owner put it.
+            tuckUntouchedFactoryTail: true
+            cordsVisible: deck.cordsVisible
         }
     }
     function opticalUsbPort() {

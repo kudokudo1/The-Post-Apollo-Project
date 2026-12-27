@@ -20,6 +20,11 @@ on:
       - 'scripts/forest/session_journal_v0.py'
       - 'scripts/forest/shared_context_b6r1.py'
       - 'tests/forest/test_history_public_fixture_m4.py'
+      - 'tests/forest/log_cabin_rehearsal.py'
+      - 'tests/forest/test_log_cabin_rehearsal.py'
+      - 'scripts/forest/LOG_CABIN_RECOVERY_FIXTURE.md'
+      - 'scripts/forest/local_terminal_outbox_b4f.py'
+      - 'scripts/forest/recovery_inspect_b4d.py'
       - 'tests/forest/test_mind_integrated_continuity_m6.py'
       - 'scripts/forest/turn_bridge_b3.py'
       - 'scripts/forest/first_light_trial_host.py'
@@ -42,6 +47,11 @@ on:
     paths:
       - 'scripts/forest/history_public_fixture_m4.py'
       - 'tests/forest/test_history_public_fixture_m4.py'
+      - 'tests/forest/log_cabin_rehearsal.py'
+      - 'tests/forest/test_log_cabin_rehearsal.py'
+      - 'scripts/forest/LOG_CABIN_RECOVERY_FIXTURE.md'
+      - 'scripts/forest/local_terminal_outbox_b4f.py'
+      - 'scripts/forest/recovery_inspect_b4d.py'
       - 'scripts/forest/first_light_trial_host.py'
       - 'scripts/forest/first_light_delivery.py'
       - 'scripts/forest/turn_bridge_b3.py'
@@ -67,6 +77,8 @@ jobs:
           persist-credentials: false
       - name: M4 history and reopening
         run: python3 -B -m unittest discover -s tests/forest -p 'test_history_public_fixture_m4.py' -v
+      - name: Log Cabin isolated original-journal recovery rehearsal
+        run: python3 -B -m unittest discover -s tests/forest -p 'test_log_cabin_rehearsal.py' -v
       - name: M2 context regression
         run: python3 -B -m unittest discover -s tests/forest -p 'test_context_first_tree_m2.py' -v
       - name: B1 journal regression

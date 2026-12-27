@@ -324,6 +324,7 @@ PanelWindow {
     property string px6PatchAttempt: ""
     property string px6PatchInFlight: ""
     property bool px6PatchReady: false
+    property string px6PatchLastStatus: ""
     readonly property bool px6PatchLinked: px6PatchProcess.running
         && PatchIntent.usable(px6PatchIntent,px6PatchInFlight,px6PatchReady)
     readonly property string px6PatchActiveMode: px6PatchLinked ? px6PatchEffectiveMode : ""
@@ -331,6 +332,7 @@ PanelWindow {
         const intent = PatchIntent.next(px6PatchAttempt,px6PatchIntent,px6PatchInFlight);
         if (!intent || px6PatchProcess.running) return;
         px6PatchReady = false;
+        px6PatchLastStatus = "";
         px6PatchAttempt = px6PatchInFlight = intent;
         const [source, speaker] = JSON.parse(intent);
         const [,port,epoch,mode] = JSON.parse(source);
@@ -351,8 +353,10 @@ PanelWindow {
         id: px6PatchProcess
         stdout: SplitParser {
             onRead: line => {
-                if (deck.px6PatchIntent && deck.px6PatchIntent === deck.px6PatchInFlight)
+                if (deck.px6PatchIntent && deck.px6PatchIntent === deck.px6PatchInFlight) {
+                    deck.px6PatchLastStatus = line;
                     deck.px6PatchReady = line === "PATCH IN READY";
+                }
             }
         }
         onExited: {

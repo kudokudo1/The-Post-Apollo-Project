@@ -33,6 +33,60 @@ ShellRoot {
         if (host.controller && !host.exitSeen) host.end();
         else Qt.quit();
     }
+    // Force the completion-won STOP race without depending on provider
+    // scheduling. Use the actual owner, projection and deferred QML rearm.
+    function checkDevelopmentStopRace() {
+        const cases=[];
+        for(const intent of ["LATE_STOP", "ACK_STOP", "NORMAL"]){
+            const calls=[], correlation={}, view={};
+            const h={observe:function(e){calls.push(e);return true;},
+                submit:function(){return {accepted:true,correlation:correlation};},
+                attach:function(){return true;},stop:function(){return "PENDING";},
+                withdraw:function(){return true;},end:function(){calls.push("END");return true;}};
+            const o=SharedOwner.createOwner(h,{ownerId:"development-test",sessionId:intent,
+                treeKey:"CHERRY",revision:0,model:"Cherry:Tree"},
+                v=>v===view,v=>0,true);
+            const sub=o.client.subscribe(view), lease=o.client.acquire(sub);
+            if(!lease||!o.start()||!o.client.submit(lease,"Prompt",0)){
+                witness.fail("development race setup");return;
+            }
+            const generating={sequence:1,status:"DEVELOPMENT_GENERATING",text:"Re",
+                local_outcome:"UNKNOWN_HOLD",provisional:true,native_admitted:false};
+            const complete={sequence:2,status:"DEVELOPMENT_COMPLETE",text:"Reply",
+                local_outcome:"DEVELOPMENT_EPHEMERAL",provisional:false,native_admitted:false};
+            if(!o.transport.receive(h,1,correlation,generating)){
+                witness.fail("development generating");return;
+            }
+            if(intent!=="NORMAL"){
+                if(!o.client.stop(lease)){witness.fail("development stop gesture");return;}
+                if(o.transport.stopFinished(h,1,correlation,intent==="ACK_STOP")!==(intent==="ACK_STOP")){
+                    witness.fail("development stop acknowledgement");return;
+                }
+            }
+            if(!o.transport.receive(h,1,correlation,complete)){
+                witness.fail("development completion wins");return;
+            }
+            cases.push({intent:intent,owner:o,sub:sub,lease:lease,calls:calls});
+        }
+        // Run after all scheduled continuation callbacks (if any).
+        Qt.callLater(function(){
+            for(const c of cases){
+                const r=c.owner.client.read(c.sub,c.lease);
+                if(!r||r.rows.length!==2||r.rows[1].body!=="Reply"||r.canStop){
+                    witness.fail("development completed projection");return;
+                }
+                if(c.intent==="NORMAL"){
+                    if(!r.canSubmit||c.calls.join(",")!=="1,2"){
+                        witness.fail("normal development continuation");return;
+                    }
+                }else if(r.canSubmit||r.state.status!=="DEVELOPMENT_COMPLETE"||c.calls.join(",")!=="1"){
+                    witness.fail("stop race incorrectly rearmed");return;
+                }
+            }
+            console.info("CHERRY_DEV_STOP_COMPLETION_PASS exact completed reply retained; no successor after STOP");
+            Qt.quit();
+        });
+    }
     ForestRuntimeProcess {
         id: host
         privateDirectory: Quickshell.shellPath("private")
@@ -225,8 +279,11 @@ ShellRoot {
                     && retirementReceipt.nextTurnAllowed === false && !start(2)) {
                 console.info("CHERRY_RUNTIME_V2_HELD_PASS original process and no successor");
                 console.info("CHERRY_RUNTIME_PROCESS_PASS v1 held child, idle END, and explicit v2 reaped");
-            } else if (!witness.failed) witness.fail("v2 exit evidence");
-            Qt.quit();
+                witness.checkDevelopmentStopRace();
+            } else {
+                if (!witness.failed) witness.fail("v2 exit evidence");
+                Qt.quit();
+            }
         }
     }
     Timer { interval: 12000; running:true; onTriggered: { witness.fail("deadline"); Qt.quit(); } }

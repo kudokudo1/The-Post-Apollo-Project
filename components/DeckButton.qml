@@ -25,6 +25,9 @@ Item {
     signal triggered()
     signal activatedByDevice(string device)
     signal pressStateChanged(bool down)
+    // Optional physical held-pointer chord; the grip keeps its original grab.
+    property bool reportHeldPointerMotion: false
+    signal heldPointerMoved(point position)
     // Opt-in only for keys whose target can change while physically held.
     property bool pinActivation: false
     property var activationContext: null
@@ -245,6 +248,10 @@ Item {
             buttonRoot.forceActiveFocus();
             if (buttonRoot.shiftActivationEnabled) buttonRoot.armActivation("pointer", mouse.modifiers);
             else buttonRoot.armActivation("pointer");
+        }
+        onPositionChanged: mouse => {
+            if (pointer.pressed && buttonRoot.reportHeldPointerMotion)
+                buttonRoot.heldPointerMoved(Qt.point(mouse.x,mouse.y));
         }
         onCanceled: buttonRoot.cancelActivation("pointer")
         onReleased: if (buttonRoot.pinActivation)

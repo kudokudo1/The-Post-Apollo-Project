@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import select
 import sys
 import time
 
@@ -15,6 +16,7 @@ sys.path[:0] = [str(ROOT / "scripts/audio"), str(ROOT / "scripts/media")]
 from audio_io_owner import OUTPUT_PROVIDERS
 from hifi_deck_out import publish_owned_audio_output
 from px6_patch_input import connect, plan
+from px6_patch_split import SplitMatrix, TAG, props
 from px6_speaker_mix import PREFIX, SpeakerMix, node
 from px6_speaker_session import SpeakerOutput
 
@@ -99,6 +101,40 @@ def main():
         # physical tip's waveform must appear on both patch speaker lanes;
         # the ring's waveform must not leak into either one.
         mix.set_strip("patch", gain=1)
+        with SplitMatrix(f.graph,source,first_epoch) as matrix:
+            assert matrix.validate() and spk.ready()
+            both_tip=measure((cd[0],cd[0]));both_ring=measure((cd[1],cd[1]))
+            assert min(both_tip)>1500 and min(both_ring)>1500 and min(measure(lib))>1500,(both_tip,both_ring)
+            assert abs(matrix.set_balance(-1)+1)<1e-5
+            assert min(measure((cd[0],cd[0])))>min(both_tip)*1.8 and max(measure((cd[1],cd[1])))<250
+            assert abs(matrix.set_balance(1)-1)<1e-5
+            assert min(measure((cd[1],cd[1])))>min(both_ring)*1.8 and max(measure((cd[0],cd[0])))<250
+            assert abs(matrix.set_balance(0))<1e-5 and min(measure(lib))>1500
+            mix.set_strip("patch",muted=True)
+            assert max(measure((cd[0],cd[0])))<250 and max(measure((cd[1],cd[1])))<250 and min(measure(lib))>1500
+            mix.set_strip("patch",muted=False)
+            cap,_=matrix.readback()
+            f.command("pw-cli","set-param",str(cap["id"]),"Props",'{ params: [ "sumL:Gain 1" 0.25 ] }')
+            try:matrix.validate()
+            except ValueError:pass
+            else:raise AssertionError("foreign split control accepted")
+        f.wait_for(lambda:not any(props(x).get(TAG)==matrix.token for x in f.graph()))
+        assert max(measure((cd[0],cd[0])))<250 and max(measure((cd[1],cd[1])))<250
+        process=subprocess.Popen([sys.executable,"-B",str(ROOT/"scripts/audio/px6_patch_input.py"),source,first_epoch,
+                                  json.dumps([mix.playback["patch"][0],str(mix.playback["patch"][1]),str(physical.serial)]),"split"],
+                                 stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        try:
+            def line():
+                assert select.select([process.stdout],[],[],4)[0],"split worker no receipt"
+                return process.stdout.readline().strip()
+            assert line()=="PATCH IN READY"
+            # Text buffering may have the second line already in Python.
+            assert process.stdout.readline().strip()=="PATCH IN BALANCE 0"
+            process.stdin.write('{"balance":0.8}\n');process.stdin.flush()
+            assert abs(float(line().removeprefix("PATCH IN BALANCE "))-.8)<1e-5
+        finally:
+            SpeakerMix._stop(process)
+        print("PX6_PATCH_IN_SPLIT_PCM_PASS",flush=True)
         with connect(f.graph, source, first_epoch, mode="mono") as valid:
             assert valid() and spk.ready()
             assert min(measure((cd[0],cd[0]))) > 1500, measure((cd[0],cd[0]))

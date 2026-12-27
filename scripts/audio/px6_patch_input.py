@@ -6,6 +6,7 @@ import json
 import os
 import re
 import signal
+import select
 import subprocess
 import sys
 import time
@@ -135,6 +136,22 @@ def main():
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, stop)
     try:
+        if mode == "split":
+            from px6_patch_split import SplitMatrix, normalized_balance
+            with SplitMatrix(read,*sys.argv[1:3],expected) as matrix:
+                print("PATCH IN READY",flush=True)
+                print("PATCH IN BALANCE 0",flush=True)
+                while matrix.validate():
+                    if not select.select([sys.stdin],[],[],.4)[0]:continue
+                    line=sys.stdin.readline(128)
+                    if not line or len(line)>=128 or not line.endswith("\n"):
+                        raise ValueError("SPLIT COMMAND STREAM CLOSED OR INVALID")
+                    request=json.loads(line)
+                    if not isinstance(request,dict) or set(request)!={"balance"}:
+                        raise ValueError("INVALID SPLIT BALANCE COMMAND")
+                    value=matrix.set_balance(normalized_balance(request["balance"]))
+                    print("PATCH IN BALANCE "+str(value),flush=True)
+            raise ValueError("PATCH IN SPLIT SOURCE OR ROUTE LOST")
         with connect(read, *sys.argv[1:3], expected, mode) as valid:
             print("PATCH IN READY", flush=True)
             while valid():

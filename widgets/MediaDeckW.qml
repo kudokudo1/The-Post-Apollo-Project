@@ -223,6 +223,7 @@ PanelWindow {
         onEjected: exact => deck.finishOpticalEject(exact,true)
         onEjectFailed: deck.rejectOpticalEject()
     }
+    readonly property alias opticalAudioOwner: managedOptical
     PersistentHifiPlayer {
         id: managedOptical
         role: "optical"
@@ -333,8 +334,8 @@ PanelWindow {
     // independent ring/right signal even when the receiver requests stereo.
     property string px6PatchInputMode: "stereo"
     readonly property string px6PatchEffectiveMode: px6PatchSource
-        && ["mono","stereo"].includes(px6PatchInputMode)
-        ? (px6PatchSource.mode === "mono" || px6PatchInputMode === "mono" ? "mono" : "stereo") : ""
+        && ["mono","stereo","split"].includes(px6PatchInputMode)
+        ? (px6PatchSource.mode === "mono" || px6PatchInputMode === "mono" ? "mono" : px6PatchInputMode) : ""
     readonly property string px6PatchRequest: px6PatchEffectiveMode
         ? JSON.stringify([px6PatchSource.wire, px6PatchSource.port, px6PatchSource.epoch, px6PatchEffectiveMode]) : ""
     readonly property string px6PatchSpeakerReadback: px6ChannelSurface?.patchTicket || ""
@@ -349,6 +350,32 @@ PanelWindow {
     readonly property bool px6PatchLinked: px6PatchProcess.running
         && PatchIntent.usable(px6PatchIntent,px6PatchInFlight,px6PatchReady)
     readonly property string px6PatchActiveMode: px6PatchLinked ? px6PatchEffectiveMode : ""
+    // Balance belongs only to the exact currently linked SPLIT route.
+    // Readback is separate from pending knob intent; never promote a draft.
+    property var px6SplitBalance: null
+    property var px6SplitPending: null
+    property var px6SplitSent: null
+    property bool px6SplitBusy: false
+    readonly property var px6SplitIntentValue: px6SplitPending ?? px6SplitSent ?? px6SplitBalance
+    readonly property bool px6SplitAvailable: px6PatchActiveMode === "split"
+        && typeof px6SplitBalance === "number" && Number.isFinite(px6SplitBalance)
+    function requestPx6SplitBalance(value) {
+        if(!px6SplitAvailable || !Number.isFinite(value) || value < -1 || value > 1)return false;
+        px6SplitPending=value;
+        dispatchPx6SplitBalance();
+        return true;
+    }
+    function dispatchPx6SplitBalance() {
+        if(!px6SplitAvailable || px6SplitBusy || px6SplitPending===null)return;
+        const value=px6SplitPending;
+        px6SplitPending=null;
+        px6SplitSent=value;
+        px6SplitBusy=true;
+        px6PatchProcess.write(JSON.stringify({balance:value})+"\n");
+    }
+    function resetPx6SplitBalance(){
+        px6SplitBalance=null;px6SplitPending=null;px6SplitSent=null;px6SplitBusy=false;
+    }
     function refreshPx6Patch() {
         const intent = PatchIntent.next(px6PatchAttempt,px6PatchIntent,px6PatchInFlight);
         if (!intent || px6PatchProcess.running) return;
@@ -361,6 +388,7 @@ PanelWindow {
             Quickshell.shellPath("scripts/audio/px6_patch_input.py"), port, epoch, speaker, mode]);
     }
     onPx6PatchIntentChanged: {
+        resetPx6SplitBalance();
         if (!px6PatchRequest) px6PatchAttempt = "";
         if (px6PatchInFlight) {
             if (px6PatchInFlight !== px6PatchIntent) {
@@ -372,15 +400,25 @@ PanelWindow {
     }
     Process {
         id: px6PatchProcess
+        stdinEnabled:true
         stdout: SplitParser {
             onRead: line => {
                 if (deck.px6PatchIntent && deck.px6PatchIntent === deck.px6PatchInFlight) {
-                    deck.px6PatchLastStatus = line;
-                    deck.px6PatchReady = line === "PATCH IN READY";
+                    if(line.startsWith("PATCH IN BALANCE ") && deck.px6PatchActiveMode==="split"){
+                        const value=Number(line.slice("PATCH IN BALANCE ".length));
+                        if(Number.isFinite(value)&&value>=-1&&value<=1){
+                            deck.px6SplitBalance=value;deck.px6SplitSent=null;deck.px6SplitBusy=false;
+                            Qt.callLater(deck.dispatchPx6SplitBalance);
+                        }else px6PatchProcess.running=false;
+                    }else{
+                        deck.px6PatchLastStatus = line;
+                        deck.px6PatchReady = line === "PATCH IN READY";
+                    }
                 }
             }
         }
         onExited: {
+            deck.resetPx6SplitBalance();
             deck.px6PatchReady = false;
             deck.px6PatchInFlight = "";
             Qt.callLater(deck.refreshPx6Patch);
@@ -10702,7 +10740,11 @@ PanelWindow {
                     inputSeat: deck.patchRegistry.reservedBy("px6:patch-in")
                     inputRequestedMode: deck.px6PatchInputMode
                     inputActiveMode: deck.px6PatchActiveMode
-                    inputSupportedModes: ["stereo","mono"]
+                    inputSupportedModes: ["stereo","mono","split"]
+                    inputBalanceAvailable: deck.px6SplitAvailable
+                    inputBalance: deck.px6SplitBalance
+                    inputBalanceIntent: deck.px6SplitIntentValue
+                    onInputBalanceRequested: value=>deck.requestPx6SplitBalance(value)
                     inputMonoRequested: false
                     onInputFormatRequested: mode=>deck.px6PatchInputMode=mode
                     onPageChanged: mixerRouteDraft.cuePickerOpen = page === "cue-out"

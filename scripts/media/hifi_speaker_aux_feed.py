@@ -99,7 +99,16 @@ class SpeakerAuxFeed:
                 route = plan(entries, PORT, self.epoch, mode=mode)
                 return route.source == bus["id"] and observed == set(route.pairs) and exact_links(entries, route, token)
             if not any(matches(mode) for mode in ("stereo", "mono")):
-                raise ValueError("Unverified PX-6 AUX consumer")
+                from px6_patch_split import exact_split
+                try:
+                    route=plan(entries,PORT,self.epoch,mode="stereo")
+                    capture,_,_=exact_split(entries,route,token)
+                    incoming=audio_ports(entries,capture,"in")
+                    expected={(monitor[ch]["id"],incoming[ch]["id"]) for ch in CHANNELS}
+                    if route.source!=bus["id"] or observed!=expected:
+                        raise ValueError("Unverified PX-6 split AUX")
+                except (RuntimeError,ValueError):
+                    raise ValueError("Unverified PX-6 AUX consumer")
             written = [n for n in written if n not in aux]
         written_pairs={(n["info"]["output-port-id"],n["info"]["input-port-id"]) for n in written}
         if written and (len(written)!=len(written_pairs) or not self.owned

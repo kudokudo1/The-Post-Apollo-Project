@@ -116,6 +116,13 @@ Item {
     property var inputSupportedModes: ["stereo"]
     property bool inputMonoRequested: false
     signal inputFormatRequested(string mode)
+    property bool inputBalanceAvailable: false
+    property var inputBalance: null
+    property var inputBalanceIntent: null
+    signal inputBalanceRequested(real value)
+    readonly property bool inputBalancePage: page==="input-balance"
+    readonly property string inputBalanceStatus: inputBalanceAvailable ? "LINKED"
+        : inputActiveMode ? inputActiveMode.toUpperCase()+" LIVE" : "NO LINK"
     property int inputIndex: 1
     readonly property var inputModes: ["MONO", "STEREO", "SPLIT"]
     readonly property string inputChoice: inputModes[inputIndex].toLowerCase()
@@ -256,6 +263,7 @@ Item {
         rotationCarry = 0;
         if (routeFamily) { backRoute(); return; }
         page = page === "range" || page === "brightness" || page === "source" ? "meter"
+            : page === "input-balance" ? "input-mode"
             : page === "meter" || page === "input-mode" ? "system" : "home";
     }
     function select() {
@@ -281,13 +289,15 @@ Item {
             return true;
         }
         if (page === "input-mode") {
-            // Only attested backend modes are accepted; SPLIT stays unavailable.
+            // Each available format is requested through the exact patch owner.
             if (inputChoiceSupported && !inputMonoRequested) {
                 inputFormatRequested(inputChoice);
-                back();
+                if(inputChoice==="split")page="input-balance";
+                else back();
             }
             return true;
         }
+        if(inputBalancePage){back();return true;}
         if (page === "meter") {
             page = ["range", "brightness", "source"][meterIndex];
             if (page === "range") draftIndex = Math.max(0, floors.indexOf(rangeFloor));
@@ -342,6 +352,8 @@ Item {
         else if (routeFamily && routeSelectable > 0) routeIndex = wrap(routeIndex + turns, routeSelectable);
         if (page === "system") systemIndex = wrap(systemIndex + turns, 2);
         if (page === "input-mode") inputIndex = wrap(inputIndex + turns, inputModes.length);
+        if(inputBalancePage && inputBalanceAvailable && Number.isFinite(inputBalanceIntent))
+            inputBalanceRequested(Math.max(-1,Math.min(1,inputBalanceIntent+turns*.02)));
         if (page === "meter") meterIndex = wrap(meterIndex + turns, meterRows.length);
         if (page === "range") draftIndex = wrap(draftIndex + turns, floors.length);
         if (page === "brightness") draftIndex = wrap(draftIndex + turns, levels.length);
@@ -355,7 +367,7 @@ Item {
         y: 0
         width: parent.width - 2
         text: menu.routeFamily ? menu.routeTitle : menu.page === "system" ? "SYSTEM" : menu.page === "meter" ? "METER"
-            : menu.page === "input-mode" ? "IN MODE" : menu.page === "range" ? "RANGE" : menu.page === "brightness" ? "BRIGHT" : "SOURCE"
+            : menu.page === "input-mode" ? "IN MODE" : menu.inputBalancePage ? "BALANCE" : menu.page === "range" ? "RANGE" : menu.page === "brightness" ? "BRIGHT" : "SOURCE"
         color: Colors.cyan
         font.pixelSize: menu.width < 42 ? 7 : 8
         elide: Text.ElideRight
@@ -435,10 +447,12 @@ Item {
     MediaDeckPx6InputReadout {
         anchors.fill: parent
         anchors.topMargin: 10
-        visible: menu.page === "input-mode"
+        visible: menu.page === "input-mode" || menu.inputBalancePage
+        balanceMode: menu.inputBalancePage
+        balance: menu.inputBalanceAvailable?menu.inputBalance:null
         selection: menu.inputIndex
         mode: menu.inputModes[menu.inputIndex]
-        status: menu.inputStatus
+        status: menu.inputBalancePage?menu.inputBalanceStatus:menu.inputStatus
     }
     MouseArea {
         objectName: "mediaDeckPx6ScreenBack"

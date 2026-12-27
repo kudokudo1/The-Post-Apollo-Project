@@ -125,6 +125,20 @@ def main():
             assert max(f.measure(mono,(pair[1],pair[1])))<250
             assert min(measured(received))>1500
         assert json.loads(export.read_text())["audioOutputs"]["hifi:speaker-aux"]["epoch"]==witness["epoch"]
+        from px6_patch_split import SplitMatrix
+        with SplitMatrix(f.graph,"hifi:speaker-aux",witness["epoch"]) as matrix:
+            assert matrix.validate() and px6.ready()
+            assert min(measured(received))>1500
+            matrix.set_balance(-1)
+            offset=routed.stat().st_size
+            f.wait_for(lambda:routed.stat().st_size>offset+64000)
+            with routed.open("rb") as pcm:
+                pcm.seek(-19200,2);split=pcm.read()
+            assert min(f.measure(split,(pair[0],pair[0])))>1500
+            assert max(f.measure(split,(pair[1],pair[1])))<250
+            assert min(measured(received))>1500 and export.exists()
+            assert json.loads(export.read_text())["audioOutputs"]["hifi:speaker-aux"]["epoch"]==witness["epoch"]
+        assert max(measured(routed))<250 and min(measured(received))>1500
         # Add a deliberately foreign link in the disposable graph. Guard must
         # withdraw its own output, not delete the foreign source or stop MPD.
         f.start(stack,f.cat_args("-p","unowned-tone"),stdin=stack.enter_context(raw.open("rb")))

@@ -223,6 +223,19 @@ PanelWindow {
     property var timeMachineConfirmationBusy: null
     property var timeMachineApplyBusy: null
     property var timeMachineAutoRestoreBusy: null
+    property var networkWifiLink: null
+    property var networkEthernetLink: null
+    property var networkInternetPolicy: null
+    property var audioOutputPolicy: null
+    property var hardwareNameplateBusy: null
+    property var apolloCordLayoutLoading: null
+    property var hifiLibraryPhase: null
+    property var hifiRadioPhase: null
+    property var hifiOpticalPhase: null
+    property var hifiOwnedMpdBusy: null
+    property var hifiRadioMpdBusy: null
+    property var hifiOpticalMpdBusy: null
+    property var hifiSharedMpdBusy: null
     property var weatherDossierStorage: null
     property var killEnabled: null
     property var snapshotLoading: null
@@ -418,6 +431,19 @@ PanelWindow {
         recordActivity("timeMachineConfirmationBusy", root.timeMachineConfirmationBusy);
         recordActivity("timeMachineApplyBusy", root.timeMachineApplyBusy);
         recordActivity("timeMachineAutoRestoreBusy", root.timeMachineAutoRestoreBusy);
+        recordActivity("networkWifiLink", root.networkWifiLink);
+        recordActivity("networkEthernetLink", root.networkEthernetLink);
+        recordActivity("networkInternetPolicy", root.networkInternetPolicy);
+        recordActivity("audioOutputPolicy", root.audioOutputPolicy);
+        recordActivity("hardwareNameplateBusy", root.hardwareNameplateBusy);
+        recordActivity("apolloCordLayoutLoading", root.apolloCordLayoutLoading);
+        recordActivity("hifiLibraryPhase", root.hifiLibraryPhase);
+        recordActivity("hifiRadioPhase", root.hifiRadioPhase);
+        recordActivity("hifiOpticalPhase", root.hifiOpticalPhase);
+        recordActivity("hifiOwnedMpdBusy", root.hifiOwnedMpdBusy);
+        recordActivity("hifiRadioMpdBusy", root.hifiRadioMpdBusy);
+        recordActivity("hifiOpticalMpdBusy", root.hifiOpticalMpdBusy);
+        recordActivity("hifiSharedMpdBusy", root.hifiSharedMpdBusy);
         recordActivity("weatherDossierStorage", root.weatherDossierStorage);
         recordActivity("killEnabled", root.killEnabled);
         recordActivity("snapshotLoading", root.snapshotLoading);
@@ -516,6 +542,19 @@ PanelWindow {
     onTimeMachineConfirmationBusyChanged: recordActivity("timeMachineConfirmationBusy", root.timeMachineConfirmationBusy)
     onTimeMachineApplyBusyChanged: recordActivity("timeMachineApplyBusy", root.timeMachineApplyBusy)
     onTimeMachineAutoRestoreBusyChanged: recordActivity("timeMachineAutoRestoreBusy", root.timeMachineAutoRestoreBusy)
+    onNetworkWifiLinkChanged: recordActivity("networkWifiLink", root.networkWifiLink)
+    onNetworkEthernetLinkChanged: recordActivity("networkEthernetLink", root.networkEthernetLink)
+    onNetworkInternetPolicyChanged: recordActivity("networkInternetPolicy", root.networkInternetPolicy)
+    onAudioOutputPolicyChanged: recordActivity("audioOutputPolicy", root.audioOutputPolicy)
+    onHardwareNameplateBusyChanged: recordActivity("hardwareNameplateBusy", root.hardwareNameplateBusy)
+    onApolloCordLayoutLoadingChanged: recordActivity("apolloCordLayoutLoading", root.apolloCordLayoutLoading)
+    onHifiLibraryPhaseChanged: recordActivity("hifiLibraryPhase", root.hifiLibraryPhase)
+    onHifiRadioPhaseChanged: recordActivity("hifiRadioPhase", root.hifiRadioPhase)
+    onHifiOpticalPhaseChanged: recordActivity("hifiOpticalPhase", root.hifiOpticalPhase)
+    onHifiOwnedMpdBusyChanged: recordActivity("hifiOwnedMpdBusy", root.hifiOwnedMpdBusy)
+    onHifiRadioMpdBusyChanged: recordActivity("hifiRadioMpdBusy", root.hifiRadioMpdBusy)
+    onHifiOpticalMpdBusyChanged: recordActivity("hifiOpticalMpdBusy", root.hifiOpticalMpdBusy)
+    onHifiSharedMpdBusyChanged: recordActivity("hifiSharedMpdBusy", root.hifiSharedMpdBusy)
     onWeatherDossierStorageChanged: recordActivity("weatherDossierStorage", root.weatherDossierStorage)
     onKillEnabledChanged: recordActivity("killEnabled", root.killEnabled)
     onSnapshotLoadingChanged: recordActivity("snapshotLoading", root.snapshotLoading)
@@ -613,6 +652,21 @@ PanelWindow {
                 timeMachineConfirmationBusy: root.timeMachineConfirmationBusy,
                 timeMachineApplyBusy: root.timeMachineApplyBusy,
                 timeMachineAutoRestoreBusy: root.timeMachineAutoRestoreBusy,
+            })
+            || Observation.connectivityMediaObservation(modelData.id, {
+                networkWifiLink: root.networkWifiLink,
+                networkEthernetLink: root.networkEthernetLink,
+                networkInternetPolicy: root.networkInternetPolicy,
+                audioOutputPolicy: root.audioOutputPolicy,
+                hardwareNameplateBusy: root.hardwareNameplateBusy,
+                apolloCordLayoutLoading: root.apolloCordLayoutLoading,
+                hifiLibraryPhase: root.hifiLibraryPhase,
+                hifiRadioPhase: root.hifiRadioPhase,
+                hifiOpticalPhase: root.hifiOpticalPhase,
+                hifiOwnedMpdBusy: root.hifiOwnedMpdBusy,
+                hifiRadioMpdBusy: root.hifiRadioMpdBusy,
+                hifiOpticalMpdBusy: root.hifiOpticalMpdBusy,
+                hifiSharedMpdBusy: root.hifiSharedMpdBusy,
             });
         if (added) return "INSTANCE // " + added.instance + "\nACTIVITY // " + added.activity + "\nHEALTH // " + added.health;
         if(modelData.id==="space-service" && typeof root.spaceLoading==="boolean") return "INSTANCE // SHARED OWNER CONNECTED\nACTIVITY // "+(root.spaceLoading?"ACQUISITION IN PROGRESS":"NO ACQUISITION REPORTED")+"\nHEALTH // UNKNOWN";

@@ -47,6 +47,21 @@ PanelWindow {
     readonly property string tomographCuePhase: cueMonitorRoute.phase
     readonly property string tomographLayoutStorage: dockedLayout.enabled ? dockedLayout.state : "DISABLED"
     readonly property bool tomographDesktopMediaBusy: desktopMediaStore.busy
+    // State of each existing owner, not player identity or a fresh request.
+    function tomographPlayerPhase(player) {
+        if (!player.observing) return "NOT_OBSERVING";
+        if (player.restarting) return "RESTARTING";
+        if (player.starting) return "STARTING";
+        return ["idle","starting","ready","unavailable","existing-unverified"].includes(player.state)
+            ? player.state : "UNKNOWN";
+    }
+    readonly property string tomographLibraryPhase: tomographPlayerPhase(managedLibrary)
+    readonly property string tomographRadioPhase: tomographPlayerPhase(managedRadio)
+    readonly property string tomographOpticalPhase: tomographPlayerPhase(managedOptical)
+    readonly property bool tomographOwnedMpdBusy: ownedMpd.busy
+    readonly property bool tomographRadioMpdBusy: splitRadioMpd.busy
+    readonly property bool tomographOpticalMpdBusy: opticalMpd.busy
+    readonly property bool tomographSharedMpdBusy: sharedMpd.busy
     // Local H6 visual draft: apply the active material to PX-0 and opened PX-3.
     // Explicit 0 restores the original subdued face; nothing is persisted.
     property bool activeScreenGlassPreview: Quickshell.env("POST_APOLLO_HIFI_ACTIVE_GLASS_PREVIEW") !== "0"

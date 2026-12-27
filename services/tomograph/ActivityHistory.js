@@ -4,6 +4,19 @@ function create() {
     return { slots: new Array(256), start: 0, size: 0, sequence: 0, last: Object.create(null) };
 }
 function valid(id, value) {
+    if (id === "hifiSharedMpdBusy") return typeof value === "boolean";
+    if (id === "hifiOpticalMpdBusy") return typeof value === "boolean";
+    if (id === "hifiRadioMpdBusy") return typeof value === "boolean";
+    if (id === "hifiOwnedMpdBusy") return typeof value === "boolean";
+    if (id === "hifiOpticalPhase") return ["NOT_OBSERVING","RESTARTING","STARTING","idle","starting","ready","unavailable","existing-unverified","UNKNOWN"].includes(value);
+    if (id === "hifiRadioPhase") return ["NOT_OBSERVING","RESTARTING","STARTING","idle","starting","ready","unavailable","existing-unverified","UNKNOWN"].includes(value);
+    if (id === "hifiLibraryPhase") return ["NOT_OBSERVING","RESTARTING","STARTING","idle","starting","ready","unavailable","existing-unverified","UNKNOWN"].includes(value);
+    if (id === "apolloCordLayoutLoading") return typeof value === "boolean";
+    if (id === "hardwareNameplateBusy") return typeof value === "boolean";
+    if (id === "audioOutputPolicy") return ["unknown","up","down"].includes(value);
+    if (id === "networkInternetPolicy") return ["unknown","reachable","impaired","NO_VERIFIED_LINK"].includes(value);
+    if (id === "networkEthernetLink") return ["unknown","up","down","PAUSED"].includes(value);
+    if (id === "networkWifiLink") return ["unknown","up","down","PAUSED"].includes(value);
     if (id === "timeMachineAutoRestoreBusy") return typeof value === "boolean";
     if (id === "timeMachineApplyBusy") return typeof value === "boolean";
     if (id === "timeMachineConfirmationBusy") return typeof value === "boolean";
@@ -123,6 +136,19 @@ function stepEvent(bank, sequence, direction) {
 
 // Fixed service mapping; filtering never moves or removes physical slots.
 function serviceFor(id) {
+    if (id === "hifiSharedMpdBusy") return "HIFI_CONTROLLERS";
+    if (id === "hifiOpticalMpdBusy") return "HIFI_CONTROLLERS";
+    if (id === "hifiRadioMpdBusy") return "HIFI_CONTROLLERS";
+    if (id === "hifiOwnedMpdBusy") return "HIFI_CONTROLLERS";
+    if (id === "hifiOpticalPhase") return "HIFI_OPTICAL";
+    if (id === "hifiRadioPhase") return "HIFI_RADIO";
+    if (id === "hifiLibraryPhase") return "HIFI_LIBRARY";
+    if (id === "apolloCordLayoutLoading") return "CORD_LAYOUT";
+    if (id === "hardwareNameplateBusy") return "HARDWARE_NAMES";
+    if (id === "audioOutputPolicy") return "AUDIO_OUTPUT";
+    if (id === "networkInternetPolicy") return "NETWORK_INTERNET";
+    if (id === "networkEthernetLink") return "NETWORK_LINK";
+    if (id === "networkWifiLink") return "NETWORK_LINK";
     if (id === "timeMachineAutoRestoreBusy") return "TIME_RESTORE";
     if (id === "timeMachineApplyBusy") return "TIME_RESTORE";
     if (id === "timeMachineConfirmationBusy") return "TIME_REVIEW";
@@ -204,7 +230,7 @@ function serviceFor(id) {
     if (["soundBusy","soundLoaded"].includes(id)) return "SOUND";
     return "";
 }
-function filters() { return ["ALL","TIME_RESTORE","TIME_REVIEW","TIME_STORE","TIME_CAPTURE","TIME_SAVE","HOSPITAL_ASSIGNMENT","HOSPITAL_REPORT_CATALOG","HOSPITAL_REPORT","HOSPITAL_DISPATCH","HOSPITAL_RUNTIME","FOREST_RESIDENCY","FOREST_INVENTORY","FOREST_PREFS","HIFI_DESKTOP_MEDIA","HIFI_LAYOUT","HIFI_CUE","PRESSURE_ALERT","NOTIFY_HEALTH","TELEMETRY_HEALTH","FINANCE_SEC_PRICE","FINANCE_SEC_DOCUMENT","FINANCE_SEC","FINANCE_CRAWL","FINANCE_MARKET","FINANCE_BUDGET","SOCIAL_ACCOUNT","SOCIAL_IDENTITY","TASK_STARTUP","UPDATE_OFFERS","DISPLAY_SETTINGS","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO","CREDENTIAL_PROBE","GIT_JOURNAL","GEOMETRY_STORE","OUTPUT_OBSERVER","WX_CACHE","WX_PLACE_CACHE","WX_HISTORY","WX_EVENT_ARCHIVE","WX_DOSSIER_ARCHIVE"]; }
+function filters() { return ["ALL","HIFI_CONTROLLERS","HIFI_OPTICAL","HIFI_RADIO","HIFI_LIBRARY","CORD_LAYOUT","HARDWARE_NAMES","AUDIO_OUTPUT","NETWORK_INTERNET","NETWORK_LINK","TIME_RESTORE","TIME_REVIEW","TIME_STORE","TIME_CAPTURE","TIME_SAVE","HOSPITAL_ASSIGNMENT","HOSPITAL_REPORT_CATALOG","HOSPITAL_REPORT","HOSPITAL_DISPATCH","HOSPITAL_RUNTIME","FOREST_RESIDENCY","FOREST_INVENTORY","FOREST_PREFS","HIFI_DESKTOP_MEDIA","HIFI_LAYOUT","HIFI_CUE","PRESSURE_ALERT","NOTIFY_HEALTH","TELEMETRY_HEALTH","FINANCE_SEC_PRICE","FINANCE_SEC_DOCUMENT","FINANCE_SEC","FINANCE_CRAWL","FINANCE_MARKET","FINANCE_BUDGET","SOCIAL_ACCOUNT","SOCIAL_IDENTITY","TASK_STARTUP","UPDATE_OFFERS","DISPLAY_SETTINGS","VOICE","KILL","TELEMETRY","DIAG","MEMORY","NOTIFY","ALARM","TODO","NOTES","PLACE","SPATIAL","FAVORITES","HUB","CONNECT","SOUND","SYSTEM","WEATHER","SPACE","KNOWLEDGE","CHERRY_RUNTIME","VOICE_SESSION","VOICE_MODES","WEATHER_RADIO","APP_AUDIO","CREDENTIAL_PROBE","GIT_JOURNAL","GEOMETRY_STORE","OUTPUT_OBSERVER","WX_CACHE","WX_PLACE_CACHE","WX_HISTORY","WX_EVENT_ARCHIVE","WX_DOSSIER_ARCHIVE"]; }
 function matches(row, filter) {
     return !!row && filters().includes(filter) && (filter==="ALL" || serviceFor(row.id)===filter);
 }
@@ -381,7 +407,7 @@ function channelLabel(id) {
 
  // Fixed channel identities are independent of data updates and time windows.
 function channelIds(filter) {
-    return ["displaySettingsBusy","timeMachineAutoRestoreBusy","timeMachineApplyBusy","timeMachineConfirmationBusy","timeMachineV2ReviewBusy","timeMachineLocalPreviewBusy","timeMachineMoveReviewBusy","timeMachineResolverBusy","timeMachineStoreBusy","timeMachineCaptureBusy","timeMachineSaveBusy","hospitalAssignmentOrchestrating","hospitalAssignmentWriting","hospitalAssignmentLoading","hospitalReportCatalogLoading","hospitalReportLoading","hospitalDispatchBusy","hospitalRuntimeFeedbackRunning","hospitalRuntimeQuickRunning","hospitalRuntimeCancelling","hospitalRuntimeRefreshing","hospitalRuntimeOperating","forestResidencyStatus","forestInventoryStatus","forestPreferencesStatus","hifiDesktopMediaBusy","hifiLayoutStorage","hifiCuePhase","resourceStorageAlert","resourceMemoryAlert","notificationFavoritesHealth","notificationPolicyHealth","notificationHistoryHealth","telemetryNoticeHealth","financeSecPriceState","financeSecDocumentState","financeSecState","financeCrawlState","financeMarketState","financeBudgetState","socialAccountStorage","socialIdentityStorage","taskStartupRoute","updateOfferActivity","voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading","connectionsBrokerStatus","gitJournalState","widgetGeometryStorage","swayOutputStatus","weatherCacheStorage","weatherPlaceCacheStorage","weatherHistoryStorage","weatherEventArchiveStorage","weatherDossierStorage"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
+    return ["displaySettingsBusy","hifiSharedMpdBusy","hifiOpticalMpdBusy","hifiRadioMpdBusy","hifiOwnedMpdBusy","hifiOpticalPhase","hifiRadioPhase","hifiLibraryPhase","apolloCordLayoutLoading","hardwareNameplateBusy","audioOutputPolicy","networkInternetPolicy","networkEthernetLink","networkWifiLink","timeMachineAutoRestoreBusy","timeMachineApplyBusy","timeMachineConfirmationBusy","timeMachineV2ReviewBusy","timeMachineLocalPreviewBusy","timeMachineMoveReviewBusy","timeMachineResolverBusy","timeMachineStoreBusy","timeMachineCaptureBusy","timeMachineSaveBusy","hospitalAssignmentOrchestrating","hospitalAssignmentWriting","hospitalAssignmentLoading","hospitalReportCatalogLoading","hospitalReportLoading","hospitalDispatchBusy","hospitalRuntimeFeedbackRunning","hospitalRuntimeQuickRunning","hospitalRuntimeCancelling","hospitalRuntimeRefreshing","hospitalRuntimeOperating","forestResidencyStatus","forestInventoryStatus","forestPreferencesStatus","hifiDesktopMediaBusy","hifiLayoutStorage","hifiCuePhase","resourceStorageAlert","resourceMemoryAlert","notificationFavoritesHealth","notificationPolicyHealth","notificationHistoryHealth","telemetryNoticeHealth","financeSecPriceState","financeSecDocumentState","financeSecState","financeCrawlState","financeMarketState","financeBudgetState","socialAccountStorage","socialIdentityStorage","taskStartupRoute","updateOfferActivity","voiceState","voiceBusy","killEnabled","snapshotLoading","miniLoading","diagnosticBusy","diagnosticFaulted","archiveBusy","workflowBusy","memoryBusy","memoryWaiting","notificationActive","notificationHistoryEnabled","notificationStorage","alarmEnabled","alarmRinging","alarmStorage","todoStorage","notesStorage","notesAttachmentBusy","placeStorage","spatialRegistrations","favoriteMemberships","favoriteDetailMemberships","favoriteMonitorMemberships","favoriteTaskMemberships","hubLayoutIssue","connectionsPublicSources","connectionsKeyRequired","connectionsUnverifiedAccounts","soundBusy","soundLoaded","systemLoading","weatherLoading","weatherAqiLoading","spaceLoading","knowledgeOutcome","cherryRuntimeOutcome","voiceSessionPhase","voiceCoordinatorState","weatherRadioPhase","weatherRadioBusy","weatherRadioPlayback","applicationAudioLoading","connectionsBrokerStatus","gitJournalState","widgetGeometryStorage","swayOutputStatus","weatherCacheStorage","weatherPlaceCacheStorage","weatherHistoryStorage","weatherEventArchiveStorage","weatherDossierStorage"].filter(id=>filter==="ALL" || serviceFor(id)===filter);
 }
 function graphTrack(model,id) {
     const t=model.tracks.find(t=>t.id===id);
@@ -501,6 +527,19 @@ function channelDescription(id) {
         timeMachineConfirmationBusy:"Distinct existing resolver, move review, local preview, V2 review and confirmation operation flags; not authority, applied geometry or checkpoint content.",
         timeMachineApplyBusy:"Existing single-apply and automatic restore operation flags, not success, launch permission or desktop state.",
         timeMachineAutoRestoreBusy:"Existing single-apply and automatic restore operation flags, not success, launch permission or desktop state.",
+        networkWifiLink:"Last local Wi-Fi/Ethernet link policy observations; no network names, addresses, signal metrics, or new polling.",
+        networkEthernetLink:"Last local Wi-Fi/Ethernet link policy observations; no network names, addresses, signal metrics, or new polling.",
+        networkInternetPolicy:"Existing bounded external-probe policy observation only; not whole-Internet health, a gateway measurement or a new probe.",
+        audioOutputPolicy:"Last default-output readiness policy observation; no sink name, volume, control or new sample.",
+        hardwareNameplateBusy:"Existing presentation-cache worker busy flag only; no model, hardware handle, fingerprint or resource measurement.",
+        apolloCordLayoutLoading:"Existing cord layout worker/roster loading flag only; no cord positions, assignments or mutations.",
+        hifiLibraryPhase:"Role-specific managed library owner state; stopped observation is distinct from ready/idle. No peer, media path, track or start action.",
+        hifiRadioPhase:"Role-specific managed radio owner state; no peer, station, audio route or restart action.",
+        hifiOpticalPhase:"Role-specific managed optical owner state; no disc, file, peer or start action.",
+        hifiOwnedMpdBusy:"Four distinct existing non-snapshot command busy flags; no playback payload, route identifiers, queue, media path or request.",
+        hifiRadioMpdBusy:"Four distinct existing non-snapshot command busy flags; no playback payload, route identifiers, queue, media path or request.",
+        hifiOpticalMpdBusy:"Four distinct existing non-snapshot command busy flags; no playback payload, route identifiers, queue, media path or request.",
+        hifiSharedMpdBusy:"Four distinct existing non-snapshot command busy flags; no playback payload, route identifiers, queue, media path or request.",
         weatherCacheStorage:"The existing persistent weather cache's storage state; not a live provider request or record contents.",
         weatherPlaceCacheStorage:"The existing per-place cache's storage state; no coordinates or location records.",
         weatherHistoryStorage:"The bounded live-history writer's storage state; no weather observations or historical payloads.",

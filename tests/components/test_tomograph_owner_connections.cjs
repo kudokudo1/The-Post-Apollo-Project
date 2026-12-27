@@ -2,8 +2,21 @@ const {test}=require("node:test"), assert=require("node:assert/strict"), fs=requ
 const read=f=>fs.readFileSync(path.join(__dirname,"../..",f),"utf8");
 const C=new Function(read("services/tomograph/ServiceCatalog.js")+";return {entries,evidenceLinks,coverage};")();
 const H=new Function(read("services/tomograph/ActivityHistory.js")+";return {create,append,timeHistory,channelIds,channelDescription,channelValueText};")();
-const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation,additionalOwnerObservation,policyMediaObservation,workflowOwnerObservation};")();
+const O=new Function(read("services/tomograph/RuntimeObservation.js")+";return {instrumentObservation,infrastructureObservation,weatherStorageObservation,additionalOwnerObservation,policyMediaObservation,workflowOwnerObservation,connectivityMediaObservation};")();
 const sources=[
+    ["hifi-headless-media-controllers","hifiSharedMpdBusy","HIFI_CONTROLLERS",false,true,false],
+    ["hifi-headless-media-controllers","hifiOpticalMpdBusy","HIFI_CONTROLLERS",false,true,false],
+    ["hifi-headless-media-controllers","hifiRadioMpdBusy","HIFI_CONTROLLERS",false,true,false],
+    ["hifi-headless-media-controllers","hifiOwnedMpdBusy","HIFI_CONTROLLERS",false,true,false],
+    ["hifi-managed-optical","hifiOpticalPhase","HIFI_OPTICAL","NOT_OBSERVING","RESTARTING","STARTING","idle","starting","ready","unavailable","existing-unverified","UNKNOWN"],
+    ["hifi-managed-radio","hifiRadioPhase","HIFI_RADIO","NOT_OBSERVING","RESTARTING","STARTING","idle","starting","ready","unavailable","existing-unverified","UNKNOWN"],
+    ["hifi-managed-library","hifiLibraryPhase","HIFI_LIBRARY","NOT_OBSERVING","RESTARTING","STARTING","idle","starting","ready","unavailable","existing-unverified","UNKNOWN"],
+    ["apollo-song-layout","apolloCordLayoutLoading","CORD_LAYOUT",false,true,false],
+    ["hardware-nameplate-cache","hardwareNameplateBusy","HARDWARE_NAMES",false,true,false],
+    ["audio-output-policy","audioOutputPolicy","AUDIO_OUTPUT","unknown","up","down"],
+    ["network-internet-policy","networkInternetPolicy","NETWORK_INTERNET","unknown","reachable","impaired","NO_VERIFIED_LINK"],
+    ["network-link-policy","networkEthernetLink","NETWORK_LINK","unknown","up","down","PAUSED"],
+    ["network-link-policy","networkWifiLink","NETWORK_LINK","unknown","up","down","PAUSED"],
     ["time-machine-restore","timeMachineAutoRestoreBusy","TIME_RESTORE",false,true,false],
     ["time-machine-restore","timeMachineApplyBusy","TIME_RESTORE",false,true,false],
     ["time-machine-review","timeMachineConfirmationBusy","TIME_REVIEW",false,true,false],
@@ -114,6 +127,19 @@ test("source contract traces from resident owners to actual dock, subject, activ
     assert.match(w,/sourceComponent: TomographActivityTimeline[\s\S]*?filter: root.historyFilter/);
     assert.match(w,/selectHistoryFilter\(id === "" \|\| id === "tomograph-self" \? "ALL" : Catalog.evidenceLinks\(id\).activity/);
     const bindings={
+        hifiSharedMpdBusy:"sharedMediaDock.systemMonitorDeck.tomographSharedMpdBusy",
+        hifiOpticalMpdBusy:"sharedMediaDock.systemMonitorDeck.tomographOpticalMpdBusy",
+        hifiRadioMpdBusy:"sharedMediaDock.systemMonitorDeck.tomographRadioMpdBusy",
+        hifiOwnedMpdBusy:"sharedMediaDock.systemMonitorDeck.tomographOwnedMpdBusy",
+        hifiOpticalPhase:"sharedMediaDock.systemMonitorDeck.tomographOpticalPhase",
+        hifiRadioPhase:"sharedMediaDock.systemMonitorDeck.tomographRadioPhase",
+        hifiLibraryPhase:"sharedMediaDock.systemMonitorDeck.tomographLibraryPhase",
+        apolloCordLayoutLoading:"apolloSongLayouts.loading",
+        hardwareNameplateBusy:"sharedHardwareNameplates.busy",
+        audioOutputPolicy:"sharedVolumeDock.tomographOutputPolicy",
+        networkInternetPolicy:"sharedNetworkDock.tomographInternetPolicy",
+        networkEthernetLink:"sharedNetworkDock.tomographEthernetLink",
+        networkWifiLink:"sharedNetworkDock.tomographWifiLink",
         timeMachineAutoRestoreBusy:"timewWindow.machineAutoRestoreBusy",
         timeMachineApplyBusy:"timewWindow.machineApplyBusy",
         timeMachineConfirmationBusy:"timewWindow.machineConfirmationBusy",
@@ -246,7 +272,7 @@ test("the actual Tomograph menu JS selects each new subject and exposes its over
     const context=vm.createContext({
         Catalog:C,
         Observation:O,
-        root:{timeMachineAutoRestoreBusy:true,timeMachineApplyBusy:true,timeMachineConfirmationBusy:true,timeMachineV2ReviewBusy:true,timeMachineLocalPreviewBusy:true,timeMachineMoveReviewBusy:true,timeMachineResolverBusy:true,timeMachineStoreBusy:true,timeMachineCaptureBusy:true,timeMachineSaveBusy:true,hospitalAssignmentOrchestrating:true,hospitalAssignmentWriting:true,hospitalAssignmentLoading:true,hospitalReportCatalogLoading:true,hospitalReportLoading:true,hospitalDispatchBusy:true,hospitalRuntimeFeedbackRunning:true,hospitalRuntimeQuickRunning:true,hospitalRuntimeCancelling:true,hospitalRuntimeRefreshing:true,hospitalRuntimeOperating:true,forestResidencyStatus:"CHECKING",forestInventoryStatus:"CHECKING",forestPreferencesStatus:"LOADING",hifiDesktopMediaBusy:true,hifiLayoutStorage:"loading",hifiCuePhase:"starting",resourceStorageAlert:"NO_ACTIVE_ALERT",resourceMemoryAlert:"NO_ACTIVE_ALERT",notificationFavoritesHealth:"healthy",notificationPolicyHealth:"healthy",notificationHistoryHealth:"healthy",telemetryNoticeHealth:"healthy",financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
+        root:{hifiSharedMpdBusy:true,hifiOpticalMpdBusy:true,hifiRadioMpdBusy:true,hifiOwnedMpdBusy:true,hifiOpticalPhase:"RESTARTING",hifiRadioPhase:"RESTARTING",hifiLibraryPhase:"RESTARTING",apolloCordLayoutLoading:true,hardwareNameplateBusy:true,audioOutputPolicy:"up",networkInternetPolicy:"reachable",networkEthernetLink:"up",networkWifiLink:"up",timeMachineAutoRestoreBusy:true,timeMachineApplyBusy:true,timeMachineConfirmationBusy:true,timeMachineV2ReviewBusy:true,timeMachineLocalPreviewBusy:true,timeMachineMoveReviewBusy:true,timeMachineResolverBusy:true,timeMachineStoreBusy:true,timeMachineCaptureBusy:true,timeMachineSaveBusy:true,hospitalAssignmentOrchestrating:true,hospitalAssignmentWriting:true,hospitalAssignmentLoading:true,hospitalReportCatalogLoading:true,hospitalReportLoading:true,hospitalDispatchBusy:true,hospitalRuntimeFeedbackRunning:true,hospitalRuntimeQuickRunning:true,hospitalRuntimeCancelling:true,hospitalRuntimeRefreshing:true,hospitalRuntimeOperating:true,forestResidencyStatus:"CHECKING",forestInventoryStatus:"CHECKING",forestPreferencesStatus:"LOADING",hifiDesktopMediaBusy:true,hifiLayoutStorage:"loading",hifiCuePhase:"starting",resourceStorageAlert:"NO_ACTIVE_ALERT",resourceMemoryAlert:"NO_ACTIVE_ALERT",notificationFavoritesHealth:"healthy",notificationPolicyHealth:"healthy",notificationHistoryHealth:"healthy",telemetryNoticeHealth:"healthy",financeSecPriceState:"idle",financeSecDocumentState:"idle",financeSecState:"idle",financeCrawlState:"idle",financeMarketState:"idle",financeBudgetState:"idle",socialAccountStorage:"ready",socialIdentityStorage:"ready",taskStartupRoute:"LEGACY",updateOfferActivity:"SCANNING",displaySettingsBusy:true,cherryRuntimeOutcome:"RUNNING",voiceSessionPhase:"THINKING",
           voiceCoordinatorState:"TALK",weatherRadioPhase:"ready",weatherRadioBusy:false,
           weatherRadioPlayback:"play",applicationAudioLoading:true,connectionsBrokerStatus:"SERVICE_ACQUIRED",
           gitJournalState:"LOAD_REQUESTED",widgetGeometryStorage:"saving",swayOutputStatus:"sampled",
@@ -359,4 +385,28 @@ test("Hospital and Time Machine report only existing workflow flags, not identit
     assert.match(time,/property bool machineV2ReviewBusy: false/);
     const tm=read("widgets/TomographW.qml");
     assert.doesNotMatch(tm,/activePid|lastActivityText|pendingBody|lastStatusPayload|machineSavedCheckpoints|machineStorePayload|\.machineRequest|\.machineCaptureProcess|\.dispatch\(/);
+});
+
+test("network/audio policy and independent Hi-Fi owners expose only last status or busy flags",()=>{
+    const obs=O.connectivityMediaObservation;
+    assert.equal(obs("network-link-policy",{networkWifiLink:"PAUSED",networkEthernetLink:"up"}).health,"UNKNOWN");
+    assert.equal(obs("network-link-policy",{networkWifiLink:"private SSID",networkEthernetLink:"up"}),null);
+    assert.equal(obs("network-internet-policy",{networkInternetPolicy:"impaired"}).health,"UNKNOWN");
+    assert.equal(obs("audio-output-policy",{audioOutputPolicy:"down"}).health,"UNKNOWN");
+    assert.equal(obs("hifi-managed-library",{hifiLibraryPhase:"NOT_OBSERVING"}).activity,"OWNER PHASE / NOT_OBSERVING");
+    assert.equal(obs("hifi-managed-radio",{hifiRadioPhase:"ready"}).health,"UNKNOWN");
+    assert.equal(obs("hifi-managed-optical",{hifiOpticalPhase:"private peer"}),null);
+    assert.equal(obs("hifi-headless-media-controllers",{hifiOwnedMpdBusy:true,hifiRadioMpdBusy:false,hifiOpticalMpdBusy:false,hifiSharedMpdBusy:true}).health,"UNKNOWN");
+    const deck=read("widgets/MediaDeckW.qml");
+    const start=deck.indexOf("    function tomographPlayerPhase("),end=deck.indexOf("\n    }",start);
+    const phase=new Function(deck.slice(start,end+6)+";return tomographPlayerPhase;")();
+    assert.equal(phase({observing:false,state:"ready"}),"NOT_OBSERVING");
+    assert.equal(phase({observing:true,restarting:true,state:"ready"}),"RESTARTING");
+    assert.equal(phase({observing:true,starting:true,state:"idle"}),"STARTING");
+    assert.equal(phase({observing:true,state:"existing-unverified"}),"existing-unverified");
+    assert.equal(phase({observing:true,state:"private peer"}),"UNKNOWN");
+    assert.match(deck,/tomographLibraryPhase: tomographPlayerPhase\(managedLibrary\)/);
+    assert.match(deck,/tomographRadioMpdBusy: splitRadioMpd.busy/);
+    assert.match(read("modules/Network.qml"),/tomographWifiLink: networkPollPaused/);
+    assert.match(read("modules/Volumebar.qml"),/tomographOutputPolicy: \(outputHealthNotice.state/);
 });

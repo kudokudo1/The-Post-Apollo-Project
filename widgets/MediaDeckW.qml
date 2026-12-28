@@ -15661,8 +15661,10 @@ PanelWindow {
                     : chassisHovered ? deck.externalHoverOrange : Colors.cyan
                 readonly property bool faceMediaBusy: !!deck.opticalEjectStage || !!deck.opticalAudioIntent
                     || opticalDiscPickup.landing || !opticalControlsReady
-                // Remember positions by exact medium rather than active
-                // lease. A changed seat invalidates gesture authority only.
+                // Three session cues belong to the exact optical seat,
+                // never PX0 playback or a newly inserted disc. Zero is a
+                // valid recorded cue; -1 is the only unset value.
+                property var cueSlots: [-1,-1,-1]
                 readonly property string cueOwnerTicket: deck.opticalBlankDisc ? ""
                     : tinyVideo.selected ? (tinyVideo.cueSeatTicket ? "dvd:"+tinyVideo.cueSeatTicket : "")
                     : opticalTakePort.media && opticalTakePort.ticket ? "take:"+opticalTakePort.peer+":"+JSON.stringify(opticalTakePort.ticket)
@@ -15677,7 +15679,12 @@ PanelWindow {
                 onCueMediaKeyChanged: ++deck.opticalCueGestureGeneration
                 readonly property string cueGestureTicket: cueMediaKey && cueOwnerTicket
                     ? JSON.stringify([deck.opticalCueGestureGeneration,cueOwnerTicket,cueMediaKey]) : ""
-                readonly property var cueSlots: OpticalCues.slots(deck.opticalCueMemory,cueMediaKey)
+                // Positions are a projection of retained medium memory.
+                // The separate active ticket can disappear without erasing it.
+                Binding {
+                    target: opticalHousing; property: "cueSlots"
+                    value: OpticalCues.slots(deck.opticalCueMemory,opticalHousing.cueMediaKey)
+                }
                 readonly property var cueObservation: {
                     if(!cueGestureTicket || faceMediaBusy)return null;
                     if(tinyVideo.selected)return tinyVideo.scrubTicket && tinyVideo.scrubDuration>0

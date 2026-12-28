@@ -13,6 +13,10 @@ import sys
 import tempfile
 from urllib.parse import unquote, urlsplit
 import wave
+from dataclasses import asdict
+from uuid import uuid4
+from optical_disc_write import Blank, Selection, WrittenDisc, write_selected, reopen_written, TOKEN, IDENTITY
+from virtual_usb_storage import directory, private_child
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "audio"))
 from hifi_record_take import TAKE_NAME, is_private_take, take_identity
@@ -34,6 +38,8 @@ class OpticalTakeLease:
         self.identity = None
         self.prior_single = None
         self.media_kind = "take"
+        self.write_blank = None
+        self.written = None
 
     @staticmethod
     def _private_dir(path):
@@ -47,7 +53,7 @@ class OpticalTakeLease:
             return False
         try:
             opened = os.fstat(self.fd)
-            if self.media_kind == "shelf-audio":
+            if self.media_kind in ("shelf-audio", "written-cdr"):
                 with ExitStack() as stack:
                     current = os.fstat(open_absolute(stack, self.source))
                     return (stat.S_ISREG(opened.st_mode) and stat.S_ISREG(current.st_mode)
@@ -57,6 +63,79 @@ class OpticalTakeLease:
                 and take_identity(opened) == take_identity(current) == self.identity
         except OSError:
             return False
+
+    @property
+    def writer_root(self):
+        # Sibling, not recorder WAV inventory or transient MPD aliases.
+        return self.recorder_root.parent / "hi-fi-optical-discs"
+
+    def reserve_write(self):
+        if not self.can_seat() or self.backend.queue():
+            raise ValueError("OPTICAL BUSY")
+        self.write_blank = Blank(uuid4().hex)
+        self.written = None
+        return self.write_blank.instance
+
+    def write_cdr(self, instance, path, folder, identity):
+        blank = self.write_blank
+        if (not blank or blank.instance != instance or self.written
+                or not self.can_seat() or self.backend.queue()):
+            raise ValueError("EXACT UNWRITTEN DATA CD-R REQUIRED")
+        with directory(self.writer_root.parent) as parent:
+            with private_child(parent, self.writer_root.name) as dest:
+                try:
+                    receipt = write_selected(self.writer_root, Selection(path, folder, identity),
+                        blank, lambda: self.write_blank if self.can_seat() else None)
+                except (OSError,ValueError) as error:
+                    # If commit happened but fsync/readback failed, do not label
+                    # this carrier blank or permit a retry with a new token.
+                    try:
+                        os.stat(blank.instance+".data-cdr.wav",dir_fd=dest,follow_symlinks=False)
+                    except FileNotFoundError:
+                        raise error
+                    else:
+                        raise ValueError("CD-R COMMIT OUTCOME UNKNOWN") from None
+        self.written = receipt
+        return asdict(receipt)
+
+    def written_status(self, instance):
+        if not self.write_blank or self.write_blank.instance != instance:
+            raise ValueError("OPTICAL BLANK CHANGED")
+        if self.written:
+            os.close(reopen_written(self.writer_root,self.written))
+            return asdict(self.written)
+        try:
+            with directory(self.writer_root) as dest:
+                os.stat(instance+".data-cdr.wav",dir_fd=dest,follow_symlinks=False)
+        except FileNotFoundError:
+            return None
+        raise ValueError("CD-R COMMIT OUTCOME UNKNOWN")
+
+    def seat_written(self, receipt):
+        if not self.can_seat() or self.backend.queue():
+            raise ValueError("OPTICAL BUSY")
+        if not isinstance(receipt, dict) or set(receipt) != set(WrittenDisc.__dataclass_fields__):
+            raise ValueError("EXACT WRITTEN RECEIPT REQUIRED")
+        try:
+            blank = Blank(**receipt["blank"])
+            exact = WrittenDisc(**dict(receipt, blank=blank))
+            if (not isinstance(blank.instance,str) or not TOKEN.fullmatch(blank.instance)
+                    or not all(isinstance(getattr(exact,k),str) and IDENTITY.fullmatch(getattr(exact,k))
+                               for k in ("file_identity","source_identity"))
+                    or not isinstance(exact.sha256,str) or len(exact.sha256)!=64
+                    or type(exact.bytes) is not int):
+                raise ValueError("EXACT WRITTEN RECEIPT REQUIRED")
+        except (TypeError, KeyError):
+            raise ValueError("EXACT WRITTEN RECEIPT REQUIRED") from None
+        self._private_dir(self.runtime)
+        self.fd = reopen_written(self.writer_root, exact)
+        self.source = self.writer_root / (blank.instance + ".data-cdr.wav")
+        self.identity, self.media_kind = exact.file_identity, "written-cdr"
+        try:
+            return self._cue("wav")
+        except BaseException:
+            self.eject()
+            raise
 
     def _queue_matches(self):
         return any(str(row["queueId"]) == self.queue_id

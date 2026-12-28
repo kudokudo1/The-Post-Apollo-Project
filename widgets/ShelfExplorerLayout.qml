@@ -53,6 +53,9 @@ Item {
     property string cassetteFeedback: ""
     signal cassetteRequested(var folder)
     readonly property bool cassetteFolderSelected: filesView && selectedEntry?.kind==="d" && !selectedEntry.isParent
+    property bool writeCdrAvailable: false
+    property bool writeCdrVisible: false
+    signal writeCdrRequested(var row)
     property bool cdAvailable: false
     property string cdFeedback: ""
     signal cdRequested(var row)
@@ -973,10 +976,12 @@ Item {
                     }
                     HardwareKey {
                         visible: !root.filesView && Formats.audioSeatAllowed(root.selectedEntry?.name)
-                        objectName: "shelfSetOutCd"; label: "SET OUT CD"; wide: true; accentColor: Colors.cyan
-                        accessibleLabel: "Set the selected audio file out from the Shelf top slot as a disc"
-                        available: root.cdAvailable && !root.scanning && !!Formats.supportedLocalMediaFormat(root.selectedEntry)
-                        onTriggered: root.cdRequested(root.selectedEntry)
+                        objectName: root.writeCdrVisible && /\.wav$/i.test(root.selectedEntry?.name ?? "") ? "shelfWriteCdr" : "shelfSetOutCd"
+                        readonly property bool writingToOptical: objectName === "shelfWriteCdr"
+                        label: writingToOptical ? "WRITE CD-R" : "SET OUT CD"; wide: true; accentColor: writingToOptical ? Colors.yellow : Colors.cyan
+                        accessibleLabel: writingToOptical ? "Write the selected WAV to the seated PX-9 Data CD-R" : "Set the selected audio file out from the Shelf top slot as a disc"
+                        available: (writingToOptical ? root.writeCdrAvailable : root.cdAvailable) && !root.scanning && !!Formats.supportedLocalMediaFormat(root.selectedEntry)
+                        onTriggered: if (writingToOptical) root.writeCdrRequested(root.selectedEntry); else root.cdRequested(root.selectedEntry)
                     }
                     HardwareKey {
                         visible: !root.filesView && root.usbConnected

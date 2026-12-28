@@ -187,7 +187,7 @@ const trackSource=deck.slice(deck.indexOf("readonly property string opticalFaceT
 const clockSource=deck.slice(deck.indexOf("readonly property string opticalFaceTime:")+("readonly property string opticalFaceTime:").length,
     deck.indexOf('HiFiScreenText {\n                    objectName: "mediaDeckOpticalCompactReadout"')).trim();
 const readoutState={
-    deck:{opticalBlankDisc:null,opticalUsbTime:ms=>String(Math.floor(ms/1000))},
+    deck:{opticalBlankDisc:null,opticalWrittenDisc:null,get opticalPassiveDisc(){return this.opticalBlankDisc??this.opticalWrittenDisc;},opticalUsbTime:ms=>String(Math.floor(ms/1000))},
     tinyVideo:{selected:false,media:null},opticalSpindle:{scrubTicket:""},
     opticalHousing:{dvdElapsed:"12:34"},opticalTakePort:{media:null,ticket:null},
     opticalTransport:{seat:null,activeSeat:false},opticalMpd:{opticalLoadedMatches:()=>false,snapshot:null},
@@ -207,5 +207,7 @@ assert.equal(track(),"Local video");assert.equal(clock(),"","DVD without scrub r
 readoutState.opticalSpindle.scrubTicket="verified";
 assert.equal(clock(),"12:34");
 readoutState.deck.opticalBlankDisc={caption:"Blank"};
+assert.equal(track(),"");assert.equal(clock(),"");
+readoutState.deck.opticalBlankDisc=null;readoutState.deck.opticalWrittenDisc={caption:"Written"};
 assert.equal(track(),"");assert.equal(clock(),"");
 console.log("PASS exact optical owner projection; blank and unavailable data do not claim a track/time");

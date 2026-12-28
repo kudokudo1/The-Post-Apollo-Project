@@ -414,7 +414,7 @@ PanelWindow {
                     objectName: "mediaDeckDesktopTakeUnderside"
                     anchors.fill: parent
                     edgeColor: ["voice-o-graph","voice-o-graph-opus"].includes(layer.disc?.kind) ? "#221b26"
-                        : layer.disc?.kind === "data-cdr" ? "#3f354a" : "#30383b"
+                        : ["data-cdr","px9-data-cdr-written"].includes(layer.disc?.kind) ? "#3f354a" : "#30383b"
                 }
                 // The mouth clip, rim shadow and top-level drag pose stay
                 // fixed while the illustrated disc surface turns.
@@ -425,7 +425,7 @@ PanelWindow {
                     Image {
                         id: stockFace
                         objectName: visible ? "mediaDeckDesktopTakeArtwork" : ""
-                        readonly property int printPixels: ["data-cdr","voice-o-graph","voice-o-graph-opus"].includes(layer.disc?.kind) ? 360 : 300
+                        readonly property int printPixels: ["data-cdr","px9-data-cdr-written","voice-o-graph","voice-o-graph-opus"].includes(layer.disc?.kind) ? 360 : 300
                         visible: !!layer.disc?.artwork && layer.disc?.kind !== "take"
                         anchors.fill: parent
                         source: layer.disc?.artwork ?? ""
@@ -581,7 +581,12 @@ PanelWindow {
                 if (draggedDisc) layer.discReleased(layer.disc,Qt.point(-10000,-10000));
                 draggedDisc=false;
             }
-            onClicked: mouse => { if (mouse.button === Qt.RightButton) layer.disc = null; }
+            onClicked: mouse => {
+                // Written PX9 media has no recorder inventory fallback. Until
+                // a separate archive/export owner is qualified, never discard
+                // its only exact physical receipt via stock right-click.
+                if (mouse.button===Qt.RightButton && layer.disc?.kind!=="px9-data-cdr-written") layer.disc=null;
+            }
         }
     }
 }

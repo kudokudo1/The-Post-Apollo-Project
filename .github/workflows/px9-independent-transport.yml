@@ -5,6 +5,8 @@ on:
       - 'widgets/MediaDeckW.qml'
       - 'widgets/MediaDeckBrowserControls.qml'
       - 'tests/media/test_px9_independent_transport.cjs'
+      - 'widgets/MediaDeckOpticalCueMemory.js'
+      - 'tests/media/test_px9_disc_cue_memory.cjs'
       - '.github/workflows/px9-independent-transport.yml'
   workflow_dispatch:
 permissions:
@@ -15,4 +17,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify separate transport and existing physical controls
-        run: node --test tests/media/test_px9_independent_transport.cjs tests/media/test_px9_transport_row.cjs tests/media/test_px3_source_readout.cjs tests/media/test_px7_px9_mounted_wheel.cjs
+        run: node --test tests/media/test_px9_independent_transport.cjs tests/media/test_px9_transport_row.cjs tests/media/test_px3_source_readout.cjs tests/media/test_px7_px9_mounted_wheel.cjs tests/media/test_px9_disc_cue_memory.cjs

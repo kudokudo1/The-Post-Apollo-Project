@@ -63,3 +63,28 @@ Physical microphones, detachable speakers, and cords can exist as visual gear wi
 6. Qualify the selected microphone/output cases, mute/unplug/close/stop, independent streams, route loss, no fallback, and resource retirement using disposable nonmusical fixtures first; operator listening/visual acceptance is a separate checkpoint.
 
 **Existing verification pointers:** `tests/media/run_px6_mix_io_private.sh`, `tests/media/run_px6_cue_private.sh`, `tests/media/run_px7_live_feed_private.sh`, `tests/media/run_weather_radio_owned_native.sh`, `tests/run_apollo_mixer_aux_bus_native.sh`. Do not confuse a private test's support with a live session or create a route solely to verify its presentation.
+
+### PX-9 playback cue markers (distinct from PX-6 CUE routing)
+
+Three physical PX-9 cue keys remember playback positions for the exact medium
+in the current deck session. Middle-click records an observed position; left
+click seeks to that marker only under a fresh, currently valid playback
+lease. An ejected disc becomes cold and cannot seek. Re-seating the same
+exact medium recalls its three positions without starting playback; a
+different or changed file has a separate marker set. A stopped cue remains
+visible but cannot seek until the operator explicitly presses Play.
+
+DVD and private PX-7/Shelf audio use the existing local-file URI and five-field
+fingerprint (not title or file name). A written PX-9 private receipt can use
+the same exact lease identity. Indexed library discs without a full durable
+file receipt are restricted to their existing live route/owner epoch/queue
+identity; a newly created queue is not assumed to be that old disc. The
+position bank is bounded to 256 exact media without silently evicting an
+existing marker. It stores positions only, not an audio stream, output access,
+or permission to seek. No files are created, edited or moved by cue memory.
+
+This qualification is **session retention**, not cross-restart archive storage.
+PX-7's existing take-label store is scoped to its recorder inventory; PX-5
+card storage owns separate settings; neither is a generic PX-9 cue store.
+A durable exact-file cue index or shared media metadata owner, and stronger
+indexed-catalog lineage, require a separate storage design decision.

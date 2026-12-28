@@ -10667,7 +10667,7 @@ PanelWindow {
                 function onMixerControlsReadyChanged() {
                     if (!deck.mixerControlsReady) {
                         px6FaceControls.shiftKeyHeld = false;
-                        if (deck.mixerPhysicalShiftArmed) deck.mixerShiftLatched = false;
+                        deck.mixerShiftLatched = false;
                     }
                 }
             }
@@ -11262,6 +11262,8 @@ PanelWindow {
                     fxTwoLive: px6Menu.fxTwoLive
                     onFxTwoTargetRequested: channel => px6Menu.pickFxTwoTarget(channel)
                     fxSendLive: px6Menu.fxLiveOwner
+                    fxArmedChannel: px6Menu.fxArmedChannel
+                    onFxSendToggled: channel => px6Menu.toggleFxTrack(channel)
                     onFxSendHeld: (channel,down) => {
                         px6Dial.fxHeldAngle = NaN;
                         px6Menu.holdFxTrack(channel,down);

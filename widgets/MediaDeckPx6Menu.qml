@@ -44,6 +44,7 @@ Item {
     property bool fxAvailable: false
     property var fxOwner: null
     property bool fxReturnShift: false
+    readonly property string fxOwnerEpoch: fxOwner?.epoch ?? ""
     readonly property bool fxLiveOwner: fxOwner?.available===true
     readonly property bool fxEffectEnabled: fxLiveOwner && fxOwner.enabled
     readonly property bool fxEffectActive: fxLiveOwner && fxOwner.active
@@ -57,7 +58,21 @@ Item {
     readonly property var fxPresets: ["DRONE","LIGHT","SMALL","MEDIUM","LARGE"]
     property int fxPresetIndex: 0
     property var fxDraftSends: ({})
-    property string fxHeldChannel: ""
+    // Pointer click arms a send until another click; a physical hold remains
+    // temporary, including the existing drag-over-selector gesture.
+    property string fxArmedChannel: ""
+    property string fxMomentaryChannel: ""
+    readonly property string fxHeldChannel: fxMomentaryChannel || fxArmedChannel
+    function clearFxTrack() {
+        fxArmedChannel = "";
+        fxMomentaryChannel = "";
+        rotationCarry = 0;
+    }
+    function toggleFxTrack(channel) {
+        if (!ready || !fxPage || !fxAvailable || !Track.valid(channel)) return;
+        fxArmedChannel = fxArmedChannel === channel ? "" : channel;
+        rotationCarry = 0;
+    }
     readonly property var fxSendLevels: Track.channels.map(channel=>fxLiveOwner ? Math.round(fxOwner.sendLevel(channel)*100) : fxDraftSends[channel]??0)
     function openFxOne(shifted) {
         if (!ready || !fxAvailable) return;
@@ -65,23 +80,24 @@ Item {
             if(fxLiveOwner)fxOwner.request("enabled",!fxOwner.requestedValue("enabled","",fxOwner.enabled));
             else fxDraftEnabled = !fxDraftEnabled;
         }
-        fxHeldChannel = "";
-        rotationCarry = 0;
+        clearFxTrack();
         page = "fx-i";
     }
     function holdFxTrack(channel,down) {
         if (!down) {
-            if (fxHeldChannel === channel) {
-                fxHeldChannel = "";
+            if (fxMomentaryChannel === channel) {
+                fxMomentaryChannel = "";
                 rotationCarry = 0;
             }
             return;
         }
-        if (!fxPage || !fxAvailable || !Track.valid(channel) || fxHeldChannel) return;
-        fxHeldChannel = channel;
+        if (!ready || !fxPage || !fxAvailable || !Track.valid(channel) || fxMomentaryChannel) return;
+        fxMomentaryChannel = channel;
         rotationCarry = 0;
     }
-    onFxPageChanged: if (!fxPage) fxHeldChannel = ""
+    onFxPageChanged: if (!fxPage) clearFxTrack()
+    onFxLiveOwnerChanged: clearFxTrack()
+    onFxOwnerEpochChanged: clearFxTrack()
     // FX II is one insert target, distinct from FX I's six send amounts.
     readonly property bool fxTwoPage: page === "fx-ii"
     property bool fxTwoDraftEnabled: false

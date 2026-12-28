@@ -19,7 +19,11 @@ trap "kill $p 2>/dev/null || true" EXIT
 for ((i=0;i<100;i++)); do [[ -S "$run/wayland-1" ]] && break; sleep .05; done
 export WAYLAND_DISPLAY=wayland-1 PA_PX6_EQ_CAPTURE="$run"
 for width in 360 520; do
- PA_PX6_FX_WIDTH=$width timeout 40s qs --no-color -p "$run/shell.qml" >"$run/$width.log" 2>&1 || { tail -60 "$run/$width.log"; exit 1; }
+ mkdir -p "$run/config-$width/quickshell"
+ cp "$run/shell.qml" "$run/shell-$width.qml"
+ export XDG_CONFIG_HOME="$run/config-$width"
+ unset QS_CONFIG_NAME QS_CONFIG_PATH QS_MANIFEST
+ PA_PX6_FX_WIDTH=$width timeout 40s qs --no-color -p "$run/shell-$width.qml" >"$run/$width.log" 2>&1 || { tail -60 "$run/$width.log"; exit 1; }
  rg "PX6_FX_ONE_NATIVE_PASS" "$run/$width.log"
 done
 ' native "$run"

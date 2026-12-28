@@ -15699,10 +15699,15 @@ PanelWindow {
                     return elapsed>=0&&duration>0&&elapsed<=duration
                         ? {positionMs:Math.round(elapsed*1000),durationMs:Math.round(duration*1000)} : null;
                 }
-                function cueSaved(index) {return !!cueGestureTicket && Number.isInteger(cueSlots[index]) && cueSlots[index]>=0;}
+                function cuePosition(index) {
+                    // Action reads the current exact medium directly; it never
+                    // trusts a previous frame's projected display array.
+                    return OpticalCues.slots(deck.opticalCueMemory,cueMediaKey)[index];
+                }
+                function cueSaved(index) {const ms=cuePosition(index);return !!cueGestureTicket && Number.isInteger(ms) && ms>=0;}
                 function cueCanSet() {return !!cueObservation && cueObservation.positionMs>=0 && cueObservation.positionMs<cueObservation.durationMs;}
                 function cueCanJump(index) {
-                    if(!cueSaved(index)||!cueObservation||cueSlots[index]>=cueObservation.durationMs)return false;
+                    if(!cueSaved(index)||!cueObservation||cuePosition(index)>=cueObservation.durationMs)return false;
                     if(tinyVideo.selected)return !!tinyVideo.scrubTicket;
                     if(opticalTakePort.media)return opticalTakePort.canRun("rewind5");
                     return opticalTransport.canRun("rewind5") && opticalMpd.ownedOpticalRoute;
@@ -15716,7 +15721,7 @@ PanelWindow {
                 }
                 function jumpCue(index,expected) {
                     if(!expected||expected!==cueGestureTicket||!cueCanJump(index))return false;
-                    const ms=cueSlots[index];
+                    const ms=cuePosition(index);
                     if(tinyVideo.selected)return tinyVideo.seekOwnedDvd(tinyVideo.scrubTicket,ms/tinyVideo.scrubDuration);
                     if(opticalTakePort.media)return opticalTakePort.seekCue(opticalTakePort.ticket,ms);
                     return opticalMpd.seekOpticalCue(opticalTransport.seat,ms);

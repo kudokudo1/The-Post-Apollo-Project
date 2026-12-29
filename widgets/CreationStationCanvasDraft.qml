@@ -1,6 +1,7 @@
 import QtQuick
 import "CreationStationNegativeRecipe.js" as Negative
 import "CreationStationTextureRecipe.js" as TextureRecipe
+import "../components/SurfaceContourGeometry.js" as Contour
 
 // One temporary Canvas assembly document for all four views. Each independently
 // registered shape owns its geometry and preview recipe; no live widget authority.
@@ -29,6 +30,10 @@ QtObject {
     readonly property int centerY: selectedShape.centerY
     readonly property int cornerRadius: selectedShape.cornerRadius
     readonly property int chamferCut: selectedShape.chamferCut
+    readonly property bool ellipse: selectedShape.ellipse===true
+    readonly property int polygonSides: selectedShape.polygonSides||0
+    readonly property int maxPolygonSides: Contour.maxSides
+    readonly property int lastPolygonSides: selectedShape.lastPolygonSides||6
     readonly property int lastRadius: selectedShape.lastRadius
     readonly property int lastChamfer: selectedShape.lastChamfer
     readonly property var appliedTexture: selectedShape.appliedTexture
@@ -37,11 +42,11 @@ QtObject {
     readonly property string selectedPositiveId: selectedShape.selectedPositiveId
     readonly property var selectedPositiveLayer: positiveLayers.find(layer=>layer.id===selectedPositiveId)||null
     readonly property int selectedPositiveIndex: positiveLayers.findIndex(layer=>layer.id===selectedPositiveId)
-    readonly property var negativeHoles: selectedShape.negativeHoles
+    readonly property var negativeHoles: Negative.normalize(selectedShape.negativeHoles)||[]
     readonly property string selectedNegativeId: selectedShape.selectedNegativeId
     readonly property var selectedNegativeHole: negativeHoles.find(h=>h.id===selectedNegativeId)||null
     readonly property int maxRadius: Math.floor(Math.min(logicalWidth,logicalHeight)/2)
-    readonly property string cornerMode: chamferCut>0?"chamfered":cornerRadius>0?"rounded":"square"
+    readonly property string cornerMode: ellipse?"ellipse":polygonSides>0?"polygon":chamferCut>0?"chamfered":cornerRadius>0?"rounded":"square"
     readonly property var bounds: {
         const left=Math.min(...shapes.map(s=>s.centerX-s.logicalWidth/2));
         const right=Math.max(...shapes.map(s=>s.centerX+s.logicalWidth/2));
@@ -52,7 +57,7 @@ QtObject {
     }
     function newShape(id,width,height,x,y) {
         return {id:id,logicalWidth:width,logicalHeight:height,centerX:x,centerY:y,
-            cornerRadius:0,chamferCut:0,lastRadius:24,lastChamfer:24,
+            cornerRadius:0,chamferCut:0,lastRadius:24,lastChamfer:24,ellipse:false,polygonSides:0,lastPolygonSides:6,
             appliedTexture:null,textureEnabled:false,positiveLayers:[],selectedPositiveId:"base",negativeHoles:[],selectedNegativeId:""};
     }
     function selectShape(id) {
@@ -95,7 +100,7 @@ QtObject {
         return updateSelected({negativeHoles:remaining,selectedNegativeId:remaining.length?remaining[remaining.length-1].id:""})
     }
     function setNegativeParameter(key,value) {
-        if(!selectedNegativeHole||!["kind","centerX","centerY","width","height","radius"].includes(key)) return false
+        if(!selectedNegativeHole||!["kind","centerX","centerY","width","height","radius","cut"].includes(key)) return false
         const next=negativeHoles.map(h=>h.id===selectedNegativeId?Object.assign({},h,{[key]:value}):h)
         const valid=Negative.normalize(next)
         if(!valid) return false
@@ -119,7 +124,7 @@ QtObject {
         if(selectedPositiveIndex<0)return false;
         const id=selectedPositiveId;
         const remaining=positiveLayers.filter(layer=>layer.id!==id);
-        return updateSelected({positiveLayers:remaining,selectedPositiveId:"base",negativeHoles:[],selectedNegativeId:""});
+        return updateSelected({positiveLayers:remaining,selectedPositiveId:"base"});
     }
     function movePositiveLayer(direction) {
         if(direction!==-1&&direction!==1)return false;
@@ -181,13 +186,19 @@ QtObject {
     }
     function setRadius(value) {
         if(!Number.isInteger(value)||value<0||value>maxRadius) return false;
-        return updateSelected({chamferCut:0,cornerRadius:value,lastRadius:value>0?value:lastRadius});
+        return updateSelected({ellipse:false,polygonSides:0,chamferCut:0,cornerRadius:value,lastRadius:value>0?value:lastRadius});
     }
     function setChamfer(value) {
         if(!Number.isInteger(value)||value<0||value>maxRadius) return false;
-        return updateSelected({cornerRadius:0,chamferCut:value,lastChamfer:value>0?value:lastChamfer});
+        return updateSelected({ellipse:false,polygonSides:0,cornerRadius:0,chamferCut:value,lastChamfer:value>0?value:lastChamfer});
+    }
+    function setPolygonSides(value) {
+        if(!Contour.validSides(value))return false;
+        return updateSelected({ellipse:false,polygonSides:value,lastPolygonSides:value,cornerRadius:0,chamferCut:0});
     }
     function chooseCorners(mode) {
+        if(mode==="ellipse")return updateSelected({ellipse:true,polygonSides:0,cornerRadius:0,chamferCut:0});
+        if(mode==="polygon")return setPolygonSides(lastPolygonSides);
         if(mode==="square") return setRadius(0);
         if(mode==="rounded") return setRadius(Math.max(1,Math.min(lastRadius,maxRadius)));
         if(mode==="chamfered") return setChamfer(Math.max(1,Math.min(lastChamfer,maxRadius)));

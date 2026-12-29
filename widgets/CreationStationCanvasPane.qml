@@ -57,11 +57,15 @@ Item {
                         width:pane.draft.baseShape.logicalWidth*previewArea.previewScale
                         height:pane.draft.baseShape.logicalHeight*previewArea.previewScale
                         negativeHoles:pane.draft.baseShape.negativeHoles
+                        ellipseClip:pane.draft.baseShape.ellipse===true
+                        polygonClipSides:pane.draft.baseShape.polygonSides||0
                         appearanceRevision:[pane.draft.baseShape,pane.look?.sections,pane.lookPalette]
                         readonly property real radius:baseFrame.radius
                         readonly property real chamferCut:baseFrame.chamferCut
                         readonly property real effectiveChamferCut:baseFrame.effectiveChamferCut
                         readonly property bool chamfered:baseFrame.chamfered
+                        readonly property bool elliptical:baseFrame.elliptical
+                        readonly property int effectivePolygonSides:baseFrame.effectivePolygonSides
                         SurfaceFrame {
                             id:baseFrame
                             objectName:"creationStationCanvasFormatFrame_base"
@@ -69,6 +73,8 @@ Item {
                             visible:!pane.look
                             radius:pane.draft.baseShape.cornerRadius*previewArea.previewScale
                             chamferCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
+                            ellipse:specimen.ellipseClip
+                            polygonSides:specimen.polygonClipSides
                             fillColor:Colors.dark
                             borderColor:Format.borderColor(pane.draft.baseShape,Colors.white)
                             borderWidth:Format.borderWidth(pane.draft.baseShape,previewArea.previewScale,1)
@@ -88,6 +94,8 @@ Item {
                                 anchors.fill:parent
                                 shapeId:"base"
                                 layers:pane.draft.baseShape.positiveLayers
+                                ellipse:specimen.elliptical
+                                polygonSides:specimen.effectivePolygonSides
                                 cornerRadius:specimen.radius
                                 chamferCut:specimen.effectiveChamferCut
                             }
@@ -112,6 +120,8 @@ Item {
                                 formatScale:previewArea.previewScale
                                 radius:pane.draft.baseShape.cornerRadius*previewArea.previewScale
                                 cornerCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
+                                ellipseContour:specimen.ellipseClip
+                                polygonContourSides:specimen.polygonClipSides
                                 textureRecipe:pane.draft.baseShape.textureEnabled?pane.draft.baseShape.appliedTexture:null
                             }
                         }
@@ -121,6 +131,8 @@ Item {
                             visible:!!pane.look && !!pane.lookPalette
                             shapeId:"base"
                             layers:visible?pane.draft.baseShape.positiveLayers:[]
+                            ellipse:specimen.elliptical
+                            polygonSides:specimen.effectivePolygonSides
                             cornerRadius:Math.max(0,specimen.radius-1)
                             chamferCut:Math.max(0,specimen.effectiveChamferCut-(2-Math.SQRT2))
                         }
@@ -150,17 +162,23 @@ Item {
                                 width:shape.logicalWidth*previewArea.previewScale
                                 height:shape.logicalHeight*previewArea.previewScale
                                 negativeHoles:shape.negativeHoles
+                                ellipseClip:shape.ellipse===true
+                                polygonClipSides:shape.polygonSides||0
                                 appearanceRevision:shape
                                 readonly property real radius:extraFrame.radius
                                 readonly property real chamferCut:extraFrame.chamferCut
                                 readonly property real effectiveChamferCut:extraFrame.effectiveChamferCut
                                 readonly property bool chamfered:extraFrame.chamfered
+                                readonly property bool elliptical:extraFrame.elliptical
+                                readonly property int effectivePolygonSides:extraFrame.effectivePolygonSides
                                 SurfaceFrame {
                                     id:extraFrame
                                     objectName:"creationStationCanvasFormatFrame_"+extraShape.shape.id
                                     anchors.fill:parent
                                     radius:shape.cornerRadius*previewArea.previewScale
                                     chamferCut:shape.chamferCut*previewArea.previewScale
+                                    ellipse:extraShape.ellipseClip
+                                    polygonSides:extraShape.polygonClipSides
                                     fillColor:Colors.dark
                                     borderColor:Format.borderColor(extraShape.shape,Colors.white)
                                     borderWidth:Format.borderWidth(extraShape.shape,previewArea.previewScale,1)
@@ -180,6 +198,8 @@ Item {
                                         anchors.fill:parent
                                         shapeId:extraShape.shape.id
                                         layers:extraShape.shape.positiveLayers
+                                        ellipse:extraShape.elliptical
+                                        polygonSides:extraShape.effectivePolygonSides
                                         cornerRadius:extraShape.radius
                                         chamferCut:extraShape.effectiveChamferCut
                                     }
@@ -203,7 +223,7 @@ Item {
                     anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
                     horizontalAlignment:Text.AlignHCenter
                     font.pixelSize:10;color:Colors.cyan
-                    text:(pane.draft.selectedShapeId==="base"?"BASE":pane.draft.selectedShapeId.toUpperCase())+" // "+pane.draft.logicalWidth+" × "+pane.draft.logicalHeight+(pane.draft.cornerMode==="chamfered"?" // CUT "+pane.draft.chamferCut:" // R "+pane.draft.cornerRadius)
+                    text:(pane.draft.selectedShapeId==="base"?"BASE":pane.draft.selectedShapeId.toUpperCase())+" // "+pane.draft.logicalWidth+" × "+pane.draft.logicalHeight+(pane.draft.cornerMode==="ellipse"?" // ELLIPSE":pane.draft.cornerMode==="polygon"?" // "+pane.draft.polygonSides+" SIDES":pane.draft.cornerMode==="chamfered"?" // CUT "+pane.draft.chamferCut:" // R "+pane.draft.cornerRadius)
                         +(pane.draft.selectedShapeId!=="base"?" // "+pane.draft.centerX+", "+pane.draft.centerY:"")+" // "+Math.round(previewArea.previewScale*100)+"%"
                 }
             }
@@ -317,14 +337,14 @@ Item {
                             Row {
                                 width:parent.width;height:24;spacing:5
                                 Repeater {
-                                    model:[{id:"rounded",label:"Radius"},{id:"chamfered",label:"Chamfered"}]
+                                    model:[{id:"rounded",label:"Radius"},{id:"chamfered",label:"Chamfered"},{id:"ellipse",label:"Ellipse"},{id:"polygon",label:"Polygon"}]
                                     ModeButton {
                                         required property var modelData
                                         objectName:"creationStationCanvasCorner_"+modelData.id
-                                        width:(parent.width-parent.spacing)/2;height:parent.height
+                                        width:(parent.width-3*parent.spacing)/4;height:parent.height
                                         textOnly:true;bordered:false;labelFontSize:10
                                         labelText:modelData.label
-                                        selected:modelData.id==="rounded"?pane.draft.cornerMode!=="chamfered":pane.draft.cornerMode==="chamfered"
+                                        selected:modelData.id==="rounded"?["square","rounded"].includes(pane.draft.cornerMode):pane.draft.cornerMode===modelData.id
                                         activeFocusOnTab:visible&&enabled
                                         keyboardActive:activeFocus;keyboardSelected:activeFocus
                                         Accessible.name:modelData.label
@@ -339,13 +359,13 @@ Item {
                                 Item {
                                     id: row
                                     required property var modelData
-                                    readonly property string controlId:modelData.id==="corner"?(pane.draft.cornerMode==="chamfered"?"cut":"radius"):modelData.id
-                                    readonly property string controlLabel:controlId==="cut"?"Cut":modelData.label
+                                    readonly property string controlId:modelData.id==="corner"?(pane.draft.cornerMode==="polygon"?"sides":pane.draft.cornerMode==="chamfered"?"cut":"radius"):modelData.id
+                                    readonly property string controlLabel:controlId==="sides"?"Sides":controlId==="cut"?"Cut":modelData.label
                                     readonly property bool offsetControl:controlId==="x"||controlId==="y"
-                                    readonly property int value:controlId==="width"?pane.draft.logicalWidth:controlId==="height"?pane.draft.logicalHeight:controlId==="x"?pane.draft.centerX:controlId==="y"?pane.draft.centerY:controlId==="cut"?pane.draft.chamferCut:pane.draft.cornerRadius
-                                    readonly property int minimum:controlId==="width"?pane.draft.minWidth:controlId==="height"?pane.draft.minHeight:controlId==="x"?-pane.draft.maxOffsetX:controlId==="y"?-pane.draft.maxOffsetY:controlId==="cut"?1:0
-                                    readonly property int maximum:modelData.id==="width"?pane.draft.maxWidth:modelData.id==="height"?pane.draft.maxHeight:controlId==="x"?pane.draft.maxOffsetX:controlId==="y"?pane.draft.maxOffsetY:pane.draft.maxRadius
-                                    visible:!offsetControl||pane.draft.selectedShapeId!=="base"
+                                    readonly property int value:controlId==="width"?pane.draft.logicalWidth:controlId==="height"?pane.draft.logicalHeight:controlId==="x"?pane.draft.centerX:controlId==="y"?pane.draft.centerY:controlId==="sides"?pane.draft.polygonSides:controlId==="cut"?pane.draft.chamferCut:pane.draft.cornerRadius
+                                    readonly property int minimum:controlId==="width"?pane.draft.minWidth:controlId==="height"?pane.draft.minHeight:controlId==="x"?-pane.draft.maxOffsetX:controlId==="y"?-pane.draft.maxOffsetY:controlId==="sides"?3:controlId==="cut"?1:0
+                                    readonly property int maximum:modelData.id==="width"?pane.draft.maxWidth:modelData.id==="height"?pane.draft.maxHeight:controlId==="x"?pane.draft.maxOffsetX:controlId==="y"?pane.draft.maxOffsetY:controlId==="sides"?pane.draft.maxPolygonSides:pane.draft.maxRadius
+                                    visible:(!offsetControl||pane.draft.selectedShapeId!=="base")&&(modelData.id!=="corner"||pane.draft.cornerMode!=="ellipse")
                                     width:parent.width;height:visible?25:0
                                     GohuText {
                                         width:45;height:parent.height
@@ -368,6 +388,7 @@ Item {
                                             if(row.offsetControl) pane.draft.setOffset(row.controlId,value);
                                             else if(row.controlId==="radius") pane.draft.setRadius(value);
                                             else if(row.controlId==="cut") pane.draft.setChamfer(value);
+                                            else if(row.controlId==="sides") pane.draft.setPolygonSides(value);
                                             else pane.draft.setDimension(row.controlId,value);
                                         }
                                     }

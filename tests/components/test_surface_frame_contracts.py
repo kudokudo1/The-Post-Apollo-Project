@@ -61,13 +61,17 @@ for needle in (
     "readonly property bool chamfered: effectiveChamferCut>0",
     "component ChamferContour: Shape",
     "surfaceFrame.effectiveChamferCut-(2-Math.SQRT2)*inset",
-    'color: surfaceFrame.chamfered ? "transparent" : surfaceFrame.fillColor',
-    "border.width: surfaceFrame.chamfered ? 0 : surfaceFrame.borderWidth",
+    'color: (surfaceFrame.chamfered || surfaceFrame.customContour) ? "transparent" : surfaceFrame.fillColor',
+    "border.width: (surfaceFrame.chamfered || surfaceFrame.customContour) ? 0 : surfaceFrame.borderWidth",
     "active:surfaceFrame.chamfered && fillLayer.visible",
     "active:surfaceFrame.chamfered && frameVisual.visible",
     "clip: surfaceFrame.clipContent",
 ):
     require(COMPONENT,needle,"opt-in structural chamfer")
 assert COMPONENT.count("PathLine {")==8
+for needle in ("property bool ellipse: false", "property int polygonSides: 0",
+               "component CurvedContour: Canvas", "active:surfaceFrame.customContour && fillLayer.visible",
+               "active:surfaceFrame.customContour && frameVisual.visible", "Contour.path(ctx,width,height,isEllipse,sides,actualWidth/2)"):
+    require(COMPONENT,needle,"opt-in independent ellipse/polygon contour")
 
 print("Surface frame contracts: PASS")

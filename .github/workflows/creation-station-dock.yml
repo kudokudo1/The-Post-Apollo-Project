@@ -19,6 +19,7 @@ on:
       - 'widgets/CreationStationPositivePane.qml'
       - 'widgets/CreationStationPositiveRenderer.qml'
       - 'components/SurfaceFrame.qml'
+      - 'components/SurfaceContourGeometry.js'
       - 'widgets/CreationStationCatalogReader.qml'
       - 'scripts/hologram/creation_catalog_read.py'
       - 'scripts/hologram/creation_archive.py'
@@ -77,6 +78,8 @@ on:
       - 'tests/components/test_creation_station_machine_qt.py'
       - 'tests/components/test_creation_station_library_qt.py'
       - 'tests/components/test_creation_station_canvas_qt.py'
+      - 'tests/components/test_creation_station_canvas_contours_qt.py'
+      - 'tests/components/test_surface_contour_geometry.cjs'
       - 'tests/components/test_creation_station_canvas_assembly_qt.py'
       - 'tests/components/test_creation_station_canvas_positive_qt.py'
       - 'tests/components/test_creation_station_canvas_negative_qt.py'
@@ -121,6 +124,8 @@ jobs:
           python3 tests/hologram/test_authoring_palette_archive.py
           python3 tests/components/test_creation_station_archive_qt.py
           python3 tests/components/test_creation_station_canvas_qt.py
+          node --test tests/components/test_surface_contour_geometry.cjs
+          python3 tests/components/test_creation_station_canvas_contours_qt.py
           python3 tests/components/test_creation_station_canvas_assembly_qt.py
           python3 tests/components/test_creation_station_canvas_positive_qt.py
           python3 tests/components/test_creation_station_canvas_negative_qt.py

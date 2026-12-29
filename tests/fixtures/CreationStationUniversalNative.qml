@@ -163,24 +163,24 @@ ShellRoot {
                 h.step++;return;
             case 24:
                 if(!h.require(get("SizeSpecimen").authoredStateColors===null&&h.click(get("State_idle"))
-                    &&h.click(get("Plane_rim"))&&h.click(get("Ink_blue"))
-                    &&Qt.colorEqual(get("SizeSpecimen").softGlowColor,p.paletteDraft.colorFor("blue")),
-                    "size independent rim glow"))return;
+                    &&h.click(get("Plane_rim"))&&h.click(get("Ink_blue")),"size independent rim edit"))return;
+                pointer.mouseMove(get("Family_size"),get("Family_size").width/2,14,0,Qt.NoButton,Qt.NoModifier);
+                console.info("UNIVERSAL_SIZE_STATE",get("SizeSpecimen").authoredPaintState,JSON.stringify(p.stateDraft.size),String(get("SizeSpecimen").softGlowColor),p.paletteDraft.colorFor("blue"));
+                if(!h.require(Qt.colorEqual(get("SizeSpecimen").softGlowColor,p.paletteDraft.colorFor("blue")),"size actual rim glow"))return;
                 if(!h.require(select("help"),"help family independent"))return;
                 h.step++;return;
             case 25:
                 if(!h.require(get("HelpSpecimen").authoredStateColors===null&&h.click(get("State_idle"))
-                    &&h.click(get("Plane_glow"))&&h.click(get("Ink_green"))
-                    &&Qt.colorEqual(get("HelpSpecimen").contentGlowColor,p.paletteDraft.colorFor("green")),
-                    "help actual art glow"))return;
+                    &&h.click(get("Plane_glow"))&&h.click(get("Ink_green")),"help art glow edit"))return;
+                pointer.mouseMove(get("Family_help"),get("Family_help").width/2,14,0,Qt.NoButton,Qt.NoModifier);
+                if(!h.require(Qt.colorEqual(get("HelpSpecimen").contentGlowColor,p.paletteDraft.colorFor("green")),"help actual art glow"))return;
                 if(!h.require(select("mode"),"mode family independent"))return;
                 h.step++;return;
             case 26:
                 if(!h.require(get("ModeSpecimen").authoredStateColors===null&&get("ModeSpecimen").border.width===0
-                    &&h.click(get("State_idle"))&&h.click(get("Plane_border"))&&h.click(get("Ink_green"))
-                    &&get("ModeSpecimen").border.width===1
-                    &&Qt.colorEqual(get("ModeSpecimen").border.color,p.paletteDraft.colorFor("green")),
-                    "mode independent authored border without altering default"))return;
+                    &&h.click(get("State_idle"))&&h.click(get("Plane_border"))&&h.click(get("Ink_green")),"mode independent border edit"))return;
+                pointer.mouseMove(get("Family_mode"),get("Family_mode").width/2,14,0,Qt.NoButton,Qt.NoModifier);
+                if(!h.require(get("ModeSpecimen").border.width===1&&Qt.colorEqual(get("ModeSpecimen").border.color,p.paletteDraft.colorFor("green")),"mode actual authored border"))return;
                 if(!h.require(h.click(h.find(s,"creationStationMachineMode_action")),"switch mode without losing draft"))return;
                 h.step++;return;
             case 27:

@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
-from PySide6.QtCore import QObject, QUrl, Qt, QPoint
+from PySide6.QtCore import QObject, QUrl, Qt, QPoint, QRectF
 from PySide6.QtGui import QImage, QPainter, QGuiApplication
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtQml import QQmlComponent, QQmlEngine
@@ -41,6 +41,32 @@ for x,y in [(139/6,421/6-27),(222/6,405/6-27),(288/6,389/6-27),
     alpha=image.pixelColor(round((x-18)*10),round((y+15)*10)).alpha()
     assert alpha==0,(x,y,alpha)
 print("PASS: real Qt SVG slot and chair interiors are transparent")
+# The mounted Image requests 3x oversampling and displays the aspect-fit SVG
+# at 48px. Test the final raster, not only enlarged linework.
+raster=QImage(144,144,QImage.Format_ARGB32)
+raster.fill(Qt.transparent)
+painter=QPainter(raster)
+painter.setRenderHint(QPainter.Antialiasing)
+renderer.render(painter,QRectF((144-144*77/128)/2,0,144*77/128,144))
+painter.end()
+small=raster.scaled(48,48,Qt.IgnoreAspectRatio,Qt.SmoothTransformation)
+ink={"orange":0., "magenta":0., "cyan":0., "gray":0.}
+for y in range(48):
+    for x in range(48):
+        c=small.pixelColor(x,y)
+        r,g,b,a=c.red(),c.green(),c.blue(),c.alpha()
+        category=("orange" if r>g*1.25 and g>b*1.7 else
+                  "magenta" if r>g*1.4 and b>g*1.45 else
+                  "cyan" if g>r*1.25 and b>r*1.25 else
+                  "gray" if max(r,g,b)-min(r,g,b)<45 and 95<r<200 else None)
+        if category:
+            ink[category]+=a/255
+        if x<8 or x>=40:
+            assert a==0, (x,y,a)
+assert ink["orange"]>45 and ink["magenta"]>68 and ink["cyan"]>110, ink
+assert ink["gray"]>28, ink
+print("PASS: 48px oversampled color ink and transparent margins",ink)
+
 
 with tempfile.TemporaryDirectory(prefix="creation-station-qt-") as temp:
     stub=Path(temp)/"Quickshell";stub.mkdir()

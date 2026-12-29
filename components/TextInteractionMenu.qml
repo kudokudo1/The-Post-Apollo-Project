@@ -8,6 +8,9 @@ Item {
     id: root
     property var textTarget: null
     property bool allowCopyWhole: false
+    // A proved plain-source spaced editor uses a rich document only for
+    // native line metrics. Copy through its exact plain companion.
+    property var copySelection: null
     // The source owner supplies a destination callback only after admission.
     // No clipboard, service import, save, send, or global route is owned here.
     property var selectedTextDraftHandoff: null
@@ -117,7 +120,10 @@ Item {
         Action {
             text: "COPY"
             enabled: root.hasSelection
-            onTriggered: if (root.hasSelection) root.textTarget.copy()
+            onTriggered: if (root.hasSelection) {
+                if (typeof root.copySelection === "function") root.copySelection();
+                else root.textTarget.copy();
+            }
         }
         Action {
             text: "PASTE"

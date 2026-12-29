@@ -77,8 +77,42 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert abs(rail.mapToScene(QPointF(0,rail.height())).y()-body.mapToScene(QPointF(0,body.height())).y())<.1
     assert content.findChild(QObject,"creationStationMagickEffectsSections") is None and content.property("modeId")=="textures"
     assert texture.property("selected") and not effects.property("selected")
+    texture_sections=find(content,"creationStationMagickTextureSections")
+    texture_rail=find(texture_sections,"creationStationTextureModeRail")
+    texture_ids=("build","draw","import","generate","info")
+    texture_labels=("Build","Draw","Import","Generate","Info")
+    texture_controls=[find(texture_sections,"creationStationTextureMode_"+mode) for mode in texture_ids]
+    assert texture_rail.mapToScene(QPointF(0,0)).y()==content.mapToScene(QPointF(0,0)).y()
+    for control,label in zip(texture_controls,texture_labels):
+        assert control.property("labelText")==label
+        assert control.height()==28 and control.property("labelFontSize")==10
+        assert control.property("textOnly") and not control.property("bordered")
+    def verify_texture(mode):
+        assert frame.property("selectedTextureModeId")==mode
+        for other,control in zip(texture_ids,texture_controls):
+            assert control.property("selected")==(other==mode)
+            assert (texture_sections.findChild(QObject,"creationStationTextureContent_"+other) is not None)==(other==mode)
+        editor=find(texture_sections,"creationStationTextureContent_"+mode)
+        assert editor.property("modeId")==mode and editor.childItems()==[]
+        assert editor.mapToScene(QPointF(0,0)).y()>=texture_rail.mapToScene(QPointF(0,texture_rail.height())).y()+8
+        assert editor.mapToScene(QPointF(0,editor.height())).y()<=rail.mapToScene(QPointF(0,0)).y()-8+.1
+        assert doc(draft)==state
+    verify_texture("build")
+    for mode,control in zip(texture_ids[1:],texture_controls[1:]):
+        click(control);verify_texture(mode)
+    assert not frame.selectTextureMode("invalid")
+    window.setProperty("workshopWidth",300);QTest.qWait(100)
+    assert texture_rail.property("contentWidth")>texture_rail.width()
+    texture_controls[0].forceActiveFocus();QTest.qWait(50)
+    texture_controls[-1].forceActiveFocus();QTest.qWait(50)
+    assert texture_rail.property("contentX")>0
+    QTest.keyClick(window,Qt.Key_Space);QTest.qWait(70)
+    verify_texture("info")
+    window.setProperty("workshopWidth",860);QTest.qWait(100)
     click(effects)
     assert content.property("modeId")=="effects" and effects.property("selected") and not texture.property("selected")
+    assert content.findChild(QObject,"creationStationMagickTextureSections") is None
+    assert not frame.selectTextureMode("build")
     sections=find(content,"creationStationMagickEffectsSections")
     fx_rail=find(sections,"creationStationEffectModeRail")
     fx_ids=("animation","sound","glow","glitter")
@@ -146,6 +180,8 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert frame.property("selectedMagickModeId")=="textures"
     assert content.findChild(QObject,"creationStationMagickEffectsSections") is None
     assert not frame.selectMagickMode("invalid")
+    assert frame.property("selectedTextureModeId")=="info"
+    assert find(content,"creationStationTextureMode_info").property("selected")
     click(effects)
     assert frame.property("selectedEffectModeId")=="glitter"
     assert find(frame,"creationStationEffectMode_glitter").property("selected")
@@ -167,6 +203,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert music.findChild(QObject,"creationStationPalettePane") is None
     assert not music.selectMagickMode("effects")
     assert not music.selectEffectMode("sound")
+    assert not music.selectTextureMode("build")
     assert window.property("creationOpen")
     frame.forceActiveFocus()
     QTest.keyClick(window,Qt.Key_Escape)
@@ -176,4 +213,4 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert frame.property("selectedEffectModeId")=="glitter"
     assert doc(draft)==state
     window.close()
-print("PASS: native compact Magick Textures/FX/Fonts/Icons switching, selectable Animation/Sound/Glow/Glitter blank editors, independent selection, Palette draft and other views preserved, Music blank, close/Escape")
+print("PASS: native compact Magick Textures/FX/Fonts/Icons switching, selectable Texture Build/Draw/Import/Generate/Info and FX blank editors, independent selection, Palette draft and other views preserved, Music blank, close/Escape")

@@ -34,6 +34,22 @@ ProjectorPanelFrame {
         selectedMagickModeId=modeId;
         return true;
     }
+    readonly property var textureModes: [
+        {id: "build", label: "Build"},
+        {id: "draw", label: "Draw"},
+        {id: "import", label: "Import"},
+        {id: "generate", label: "Generate"},
+        {id: "info", label: "Info"}
+    ]
+    property string selectedTextureModeId: "build"
+    function selectTextureMode(modeId) {
+        if (!modeRailEnabled || selectedModeId !== "textures"
+                || selectedMagickModeId !== "textures"
+                || !textureModes.some(mode => mode.id === modeId))
+            return false;
+        selectedTextureModeId = modeId;
+        return true;
+    }
     readonly property var effectModes: [
         {id: "animation", label: "Animation"},
         {id: "sound", label: "Sound"},
@@ -495,6 +511,15 @@ ProjectorPanelFrame {
                     sourceComponent: CreationStationFontCatalog {
                         selectedFamily: surface.selectedFontFamily
                         onFamilySelected: family => surface.selectedFontFamily = family
+                    }
+                }
+                Loader {
+                    anchors.fill: parent
+                    active: surface.menuOpen && surface.selectedMagickModeId === "textures"
+                    sourceComponent: CreationStationTexturePane {
+                        modes: surface.textureModes
+                        selectedModeId: surface.selectedTextureModeId
+                        onModeRequested: modeId => surface.selectTextureMode(modeId)
                     }
                 }
                 // Separate selectable FX editors. Navigation alone carries no

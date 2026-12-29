@@ -11,6 +11,7 @@ on:
       - 'scripts/hologram/creation_catalog_read.py'
       - 'services/hologram/catalog/**'
       - 'widgets/CreationStationEffectsPane.qml'
+      - 'widgets/CreationStationTexturePane.qml'
       - 'widgets/MusicCreationStationSurface.qml'
       - 'components/ProjectorPanelFrame.qml'
       - 'components/ModeButton.qml'

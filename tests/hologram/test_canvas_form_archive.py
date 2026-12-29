@@ -52,6 +52,19 @@ with tempfile.TemporaryDirectory(prefix="form-owner-") as path:
     invalid["assembly"]["shapes"][1]["selectedNegativeId"]="negative-1"
     rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_IDENTITIES")
     revised=copy.deepcopy(doc);revised["assembly"]["shapes"][1]["logicalWidth"]=360
+    # V2 records from the first immutable revision stay byte-exact.
+    fmt=revised["assembly"]["shapes"][0]["format"]
+    fmt.update(version=3,subheaders=[
+        dict(id="subheader-1",title="Detail // ☀",placement="top",size=12,gap=4,divider=True),
+        dict(id="subheader-3",title="Bottom note",placement="bottom",size=28,gap=0,divider=False)])
+    for value in ("", "   ", "\uFEFF", "A\nB", "A\x7fB", "🌟"*33):
+        invalid=copy.deepcopy(revised);invalid["assembly"]["shapes"][0]["format"]["subheaders"][0]["title"]=value
+        rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_SUBHEADERS")
+    for mutate in (lambda rows:rows.append(copy.deepcopy(rows[0])),
+                   lambda rows:rows[0].update(size=29),lambda rows:rows[0].update(gap=True),
+                   lambda rows:rows[0].update(placement="middle"),lambda rows:rows.clear()):
+        invalid=copy.deepcopy(revised);mutate(invalid["assembly"]["shapes"][0]["format"]["subheaders"])
+        rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_SUBHEADERS")
     second_saved=owner.run(path,request(first,source=ref,draft=revised))
     r2=second_saved["published"]
     assert r2["revision"]==2 and owner.run(path,{"operation":"open","ref":ref})["document"]["assembly"]==doc["assembly"]

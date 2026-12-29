@@ -188,5 +188,111 @@ with tempfile.TemporaryDirectory(prefix="creation-format-native-") as temp:
     click(find(tools,"creationStationFormatReset"))
     assert actual.property("borderColor")==QColor("#55CFCA") and actual.property("borderWidth")==1
     assert value(draft,"baseShape").get("format") is None and frame.property("lookSaveBlock")==""
+    # Independent, exact v3 subheaders leave the main v2 appearance alone.
+    assert draft.setDimension("height",300)
+    click(find(tools,"creationStationFormatHeader_top"))
+    click(find(tools,"creationStationFormatDividerToggle"))
+    v2=value(draft,"baseShape")["format"]
+    click(find(tools,"creationStationFormatPage_Subheaders"))
+    subtools=find(tools,"creationStationCanvasSubheaderPane")
+    before=crop(specimen)
+    click(find(subtools,"creationStationFormatSubheaderAdd"))
+    r=value(draft,"baseShape")["format"]
+    assert r["version"]==3 and len(r["subheaders"])==1
+    assert {k:v for k,v in r.items() if k not in ("version","subheaders")}=={k:v for k,v in v2.items() if k!="version"}
+    def first_objects():
+        obj=find(frame,"creationStationFormatSubheader_base_subheader-1")
+        return obj,find(obj,"creationStationFormatSubheader_base_subheader-1_title")
+    first,first_title=first_objects()
+    assert first.isVisible() and first_title.property("text")=="SUBHEADER 1" and crop(specimen)!=before
+    main=find(frame,"creationStationFormatHeading_base");rule=find(frame,"creationStationFormatDivider_base")
+    main_y=main.mapToScene(QPointF(0,0)).y();rule_y=rule.mapToScene(QPointF(0,0)).y()
+    assert first.mapToScene(QPointF(0,0)).y()>=rule_y+rule.height()
+    edit=find(subtools,"creationStationFormatSubheaderTitle");click(edit)
+    QTest.keyClick(window,Qt.Key_A,Qt.ControlModifier)
+    for key in (Qt.Key_D,Qt.Key_E,Qt.Key_T,Qt.Key_A,Qt.Key_I,Qt.Key_L):
+        QTest.keyClick(window,key)
+    entered=edit.property("text");assert entered.lower()=="detail",entered
+    before=crop(specimen)
+    QTest.keyClick(window,Qt.Key_Return);QTest.qWait(140)
+    assert value(draft,"baseShape")["format"]["subheaders"][0]["title"]==entered
+    first,first_title=first_objects()
+    assert first_title.property("text")==entered and crop(specimen)!=before
+    first_y=first.y()
+    gap=find(subtools,"creationStationFormatSubheader_gap");click(gap,gap.width()*.7)
+    first,first_title=first_objects()
+    assert value(draft,"baseShape")["format"]["subheaders"][0]["gap"]>4 and first.y()>first_y
+    size=find(subtools,"creationStationFormatSubheader_size")
+    font_size=first_title.property("font").pixelSize();click(size,size.width()*.75)
+    first,first_title=first_objects()
+    assert first_title.property("font").pixelSize()>font_size
+    click(find(subtools,"creationStationFormatSubheaderDivider"))
+    first,first_title=first_objects()
+    first_line=find(first,"creationStationFormatSubheader_base_subheader-1_divider")
+    assert first_line.isVisible() and first_line.height()>0
+    samples=[pixel(first_line,first_line.width()/2,y) for y in (-.5,0,.5,1)]
+    assert first_line.property("color") in samples,([s.getRgb() for s in samples],first_line.property("color").getRgb(),first_line.height())
+    assert main.mapToScene(QPointF(0,0)).y()==main_y and rule.mapToScene(QPointF(0,0)).y()==rule_y
+    # The same real NegativeSurface masks subheader ink, not just the
+    # underlying material. Put a disposable cut across the line midpoint.
+    line_color=first_line.property("color")
+    line_center=first_line.mapToScene(QPointF(first_line.width()/2,first_line.height()/2))
+    origin=specimen.mapToScene(QPointF(0,0))
+    assert draft.addPositiveLayer("#314159") and draft.addNegativeHole()
+    assert draft.setNegativeParameter("centerY",round((line_center.y()-origin.y())/specimen.height()*1000))
+    assert draft.setNegativeParameter("width",300) and draft.setNegativeParameter("height",200)
+    QTest.qWait(260)
+    assert specimen.property("ready")
+    assert window.grabWindow().pixelColor(round(line_center.x()),round(line_center.y()))!=line_color
+    assert draft.removeNegativeHole() and draft.removePositiveLayer()
+    QTest.qWait(160)
+    first_record=value(draft,"baseShape")["format"]["subheaders"][0]
+    click(find(subtools,"creationStationFormatSubheaderAdd"))
+    click(find(subtools,"creationStationFormatSubheaderPlacement_bottom"))
+    first,first_title=first_objects()
+    second=find(frame,"creationStationFormatSubheader_base_subheader-2")
+    assert second.isVisible() and second.y()>first.y()+first.height()
+    assert value(draft,"baseShape")["format"]["subheaders"][0]==first_record
+    click(find(subtools,"creationStationFormatSubheaderSelect_subheader-1"))
+    assert subtools.property("selectedId")=="subheader-1"
+    assert not subtools.edit({"title":"\n"}) and not subtools.edit({"size":29})
+    full=value(draft,"baseShape")["format"]
+    # Form preview uses the same actual renderer with exact titles.
+    click(find(frame,"creationStationMode_textures"))
+    click(find(frame,"creationStationMagickMode_textures"))
+    click(find(frame,"creationStationTexturePreview_form"))
+    form=find(frame,"creationStationTextureGeometryPreview")
+    form_title=find(form,"creationStationFormatSubheader_base_subheader-1_title")
+    assert form_title.property("text")==entered and form_title.isVisible()
+    click(find(frame,"creationStationMode_surface"))
+    click(find(frame,"creationStationCanvasMode_shape"));click(find(frame,"creationStationCanvasAddShape"))
+    click(find(frame,"creationStationCanvasMode_format"))
+    tools=find(frame,"creationStationCanvasFormatPane")
+    click(find(tools,"creationStationFormatPage_Subheaders"));subtools=find(tools,"creationStationCanvasSubheaderPane")
+    assert len(value(subtools,"rows"))==0
+    click(find(subtools,"creationStationFormatSubheaderAdd"))
+    assert value(draft,"selectedShape")["format"]["subheaders"][0]["title"]=="SUBHEADER 1"
+    assert value(draft,"baseShape")["format"]==full
+    click(find(tools,"creationStationFormatShape_base"))
+    assert value(subtools,"rows")==full["subheaders"]
+    click(find(subtools,"creationStationFormatSubheaderSelect_subheader-2"));click(find(subtools,"creationStationFormatSubheaderRemove"))
+    click(find(subtools,"creationStationFormatSubheaderRemove"))
+    assert value(draft,"baseShape")["format"]==v2
+    assert value(draft,"shapes")[1]["format"]["version"]==3
+    alternate_id=value(draft,"shapes")[1]["id"]
+    click(find(tools,"creationStationFormatShape_"+alternate_id))
+    for _ in range(5):click(find(subtools,"creationStationFormatSubheaderAdd"))
+    assert len(value(subtools,"rows"))==6
+    assert not find(subtools,"creationStationFormatSubheaderAdd").property("enabled")
+    assert not subtools.add() and not subtools.edit({"title":"🌟"*33})
+    assert draft.setDimension("height",60) and draft.chooseCorners("ellipse")
+    QTest.qWait(160)
+    compact=value(draft,"selectedShape")["format"]
+    assert sum(find(frame,"creationStationFormatSubheader_"+alternate_id+"_subheader-"+str(n)).isVisible() for n in range(1,7))<6
+    assert draft.setDimension("height",300)
+    QTest.qWait(160)
+    assert value(draft,"selectedShape")["format"]==compact
+    assert all(find(frame,"creationStationFormatSubheader_"+alternate_id+"_subheader-"+str(n)).isVisible() for n in range(1,7))
+    print("PASS: subheader pointer Add/Select/Remove, native keyboard text, size/gap/placement/divider pixels, exact v2 return and independent shape/Form preview")
     window.close()
 print("PASS: actual Format border width/ink pixels, shared heading size/gap, seven distinct divider patterns, repeat size and count, four endpoints, native Prism glow, selected independent shapes, Positive/Negative composition, Original defaults and unsupported durable-save refusal")

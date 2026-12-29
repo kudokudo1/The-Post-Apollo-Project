@@ -9,6 +9,7 @@ on:
       - 'widgets/CreationStationCanvasPane.qml'
       - 'widgets/CreationStationCanvasFormatPolicy.js'
       - 'widgets/CreationStationCanvasFormatPane.qml'
+      - 'widgets/CreationStationCanvasSubheaderPane.qml'
       - 'widgets/CreationStationCanvasFormatDecoration.qml'
       - 'widgets/CreationStationLookSpecimen.qml'
       - 'components/WidgetHashText.qml'

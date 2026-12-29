@@ -21,7 +21,8 @@ SectionFrame {
         if(!next)return false;
         return draft.updateSelected({format:Format.isDefault(next)?null:next});
     }
-    property bool detailPage:false
+    property string pageId:"Basic"
+    readonly property bool detailPage:pageId==="Detail"
     Column {
         anchors.fill:parent
         spacing:3
@@ -32,16 +33,16 @@ SectionFrame {
         Row {
             width:parent.width;height:24;spacing:3
             Repeater {
-                model:["Basic","Detail"]
+                model:["Basic","Detail","Subheaders"]
                 ModeButton {
                     required property string modelData
                     objectName:"creationStationFormatPage_"+modelData
-                    width:(parent.width-parent.spacing)/2;height:24
+                    width:(parent.width-2*parent.spacing)/3;height:24
                     textOnly:true;bordered:false;labelFontSize:10;labelText:modelData
-                    selected:pane.detailPage===(modelData==="Detail")
-                    onTriggered:pane.detailPage=modelData==="Detail"
+                    selected:pane.pageId===modelData
+                    onTriggered:pane.pageId=modelData
                     activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
-                    Keys.onReturnPressed:pane.detailPage=modelData==="Detail"
+                    Keys.onReturnPressed:pane.pageId=modelData
                 }
             }
         }
@@ -68,7 +69,7 @@ SectionFrame {
             }
         }
         Column {
-            visible:!pane.detailPage
+            visible:pane.pageId==="Basic"
             width:parent.width;spacing:3
         Item {
             width:parent.width;height:25
@@ -309,6 +310,11 @@ SectionFrame {
                 }
             }
             NeonScrollBar {id:detailScrollRail;flickable:details;orientation:Qt.Vertical;geometryMode:"viewport"}
+        }
+        CreationStationCanvasSubheaderPane {
+            visible:pane.pageId==="Subheaders"
+            width:parent.width;height:Math.max(0,pane.contentItem.height-y)
+            formatPane:pane
         }
     }
 }

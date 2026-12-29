@@ -2,9 +2,25 @@
 
 // Pure display-color math for one shared HSV state. Coordinates are in a
 // unit-radius field, y positive down; all mappings are geometry-only.
-var shapes = Object.freeze(["square","circle","triangle"]);
+var shapes = Object.freeze(["square","circle","triangle","star"]);
 var q = Math.SQRT1_2;
 var k = Math.sqrt(3)/2;
+var starValley = .32;
+// Four axis tips, four diagonal valleys. Stretch the disk radially to
+// that polygon, preserving direction and relative radius. The inverse
+// uses the same boundary distance so every S/V pair is representable.
+function starRadius(x,y) {
+    var d=Math.hypot(x,y);
+    if(d===0) return 1;
+    var hi=Math.max(Math.abs(x),Math.abs(y))/d;
+    var lo=Math.min(Math.abs(x),Math.abs(y))/d;
+    return 1/(hi+(1-starValley)*lo/starValley);
+}
+function starHalfWidth(y) {
+    y=Math.abs(y);
+    return y<=starValley ? 1-(1-starValley)*y/starValley
+         : starValley*Math.max(0,1-y)/(1-starValley);
+}
 function clamp(v,a,b) { return Math.max(a,Math.min(b,v)); }
 function unit(v) { return clamp(v,0,1); }
 function hueTurn(h) { return ((h % 1)+1)%1; }
@@ -34,11 +50,12 @@ function pointFor(shape,s,v) {
     s=unit(s);v=unit(v);
     var x=2*s-1,y=1-2*v;
     if(shape==="square") return {x:x*q,y:y*q};
-    if(shape==="circle") {
+    if(shape==="circle"||shape==="star") {
         // Radial square-to-disk mapping; boundary and inverse are continuous.
         // Every SV pair has a position (unlike a hue/saturation disk).
         var d=Math.sqrt(x*x+y*y), m=Math.max(Math.abs(x),Math.abs(y));
-        return d===0?{x:0,y:0}:{x:x*m/d,y:y*m/d};
+        var radius=shape==="star"?starRadius(x,y):1;
+        return d===0?{x:0,y:0}:{x:x*m/d*radius,y:y*m/d*radius};
     }
     if(shape==="triangle") {
         // Vertices: white (-k,-.5), hue (+k,-.5), black (0,1).
@@ -54,10 +71,10 @@ function svAt(shape,x,y,clampDrag,blackS) {
         if(!clampDrag&&(Math.abs(x)>q+eps||Math.abs(y)>q+eps)) return null;
         return {s:unit((x/q+1)/2),v:unit((1-y/q)/2)};
     }
-    if(shape==="circle") {
-        var d=Math.sqrt(x*x+y*y);
-        if(!clampDrag&&d>1+eps) return null;
-        var m=Math.max(Math.abs(x),Math.abs(y)), r=Math.min(d,1);
+    if(shape==="circle"||shape==="star") {
+        var d=Math.sqrt(x*x+y*y), boundary=shape==="star"?starRadius(x,y):1;
+        if(!clampDrag&&d>boundary+eps) return null;
+        var m=Math.max(Math.abs(x),Math.abs(y)), r=Math.min(d/boundary,1);
         if(m===0) return {s:.5,v:.5};
         return {s:unit((x*r/m+1)/2),v:unit((1-y*r/m)/2)};
     }

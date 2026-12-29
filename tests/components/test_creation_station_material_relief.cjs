@@ -82,6 +82,12 @@ test("3D Shape and Form clip actual XY mesh and strand geometry with authored bo
         const center=[f.vertices.reduce((a,v)=>a+v.x,0)/3,f.vertices.reduce((a,v)=>a+v.y,0)/3];
         assert.ok(!d.holes.some(h=>relief.contains(h.poly,center)));
     }
+    const recessed=relief.buildAssembly(layer,{...settings,height:-75},full);
+    assert.ok(recessed.elements.filter(e=>e.kind==="facet").some(e=>e.vertices.some(v=>v.z<-.1)));
+    assert.ok(recessed.elements.every(e=>e.vertices.every(v=>v.z<=0)));
+    const grooves=relief.buildAssembly({...layer,pattern:"fibers",density:650},{...settings,height:-90},full);
+    assert.equal(grooves.strands.length,0);
+    assert.ok(grooves.elements.some(e=>e.vertices.some(v=>v.z<-.1)));
     const f=relief.buildAssembly({...layer,pattern:"fibers",density:650},{...settings,height:90},full);
     assert.ok(f.strands.length>100);
     for(const e of f.elements.filter(e=>e.kind==="strand")){
@@ -123,4 +129,34 @@ test("liquid and material fields are continuous actual height with smooth shared
     assert.ok(shallow.points.flat().every(p=>p.z===0));
     assert.ok(Math.max(...crumpled.points.flat().map(p=>p.z))>.35);
     assert.notDeepEqual(copy(relief.buildScene({...paper,scale:65},{...settings,height:95}).points),copy(crumpled.points));
+});
+
+test("signed height mirrors real relief and normals, zero is flat, negative fibers are grooves",()=>{
+    const raised=relief.buildScene(layer,{...settings,height:70});
+    const sunk=relief.buildScene(layer,{...settings,height:-70});
+    const flat=relief.buildScene(layer,{...settings,height:0});
+    assert.ok(Math.min(...sunk.points.flat().map(p=>p.z))<-.3);
+    for(let j=0;j<raised.points.length;j++)for(let i=0;i<raised.points[j].length;i++){
+        assert.equal(sunk.points[j][i].z,-raised.points[j][i].z);
+        assert.equal(flat.points[j][i].z,0);
+    }
+    const normals=new Map();
+    for(const el of raised.elements.filter(e=>e.smoothNormals))
+        el.vertices.forEach((v,i)=>normals.set(v.x+","+v.y,el.smoothNormals[i]));
+    for(const el of sunk.elements.filter(e=>e.smoothNormals))el.vertices.forEach((v,i)=>{
+        const n=normals.get(v.x+","+v.y),m=el.smoothNormals[i];
+        assert.ok(Math.abs(n.x+m.x)<1e-8&&Math.abs(n.y+m.y)<1e-8&&Math.abs(n.z-m.z)<1e-8);
+    });
+    assert.ok(sunk.elements.every(e=>e.vertices.every(v=>v.z<=0)));
+    const fibers={...layer,pattern:"fibers",density:850,angle:48,bend:600};
+    const grooves=relief.buildScene(fibers,{...settings,height:-85});
+    assert.equal(grooves.strands.length,0);
+    assert.ok(Math.min(...grooves.points.flat().map(p=>p.z))<-.35);
+    assert.ok(Math.max(...grooves.points.flat().map(p=>p.z))>-.01);
+    assert.equal(relief.buildScene(fibers,{...settings,height:0}).strands.length,0);
+    assert.ok(relief.buildScene(fibers,{...settings,height:85}).strands.length>100);
+    assert.equal(relief.buildScene(layer,{...settings,height:-101}),null);
+    const noDensity=relief.buildScene({...layer,density:0},{...settings,height:-100});
+    assert.ok(noDensity.points.flat().every(v=>v.z===0));
+    assert.ok(noDensity.elements.every(e=>e.vertices.every(v=>v.z>=-.065)));
 });

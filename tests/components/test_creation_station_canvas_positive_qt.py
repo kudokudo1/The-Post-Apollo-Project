@@ -62,6 +62,10 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     def layers():return records()[0]["positiveLayers"]
     def sample(item,x=None,y=None):
         QTest.qWait(80)
+        for _ in range(20):
+            if item.property("ready") is not False:break
+            QTest.qWait(50)
+        assert item.property("ready") is not False
         p=item.mapToScene(QPointF(item.width()/2 if x is None else x,item.height()/2 if y is None else y))
         return window.grabWindow().pixelColor(round(p.x()),round(p.y()))
     background=sample(specimen);corner=sample(specimen,1,1)

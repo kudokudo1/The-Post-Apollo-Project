@@ -196,6 +196,8 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
         row=visual_find(listing,"creationStationCatalogEntry_"+key)
         assert row is not None,key
         click(row)
+        assert draft.property("catalogTargetKey")==key
+        click(find(frame,"creationStationPaletteCatalogLoad"))
         assert draft.property("selectedCatalogKey")==key
     open_catalog("user:custom-set")
     assert variant(draft.property("customSwatches"))==saved["swatches"]

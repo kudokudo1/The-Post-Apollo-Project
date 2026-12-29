@@ -74,6 +74,32 @@ class Authoring(unittest.TestCase):
                         "sourceRef":None,"extraCount":0,"expected":self.read()["archiveReceipt"]})
         self.assertEqual(new["published"]["domain"],"colors")
         self.assertEqual(owner.run(str(self.path),{"operation":"state"})["state"]["format"],2)
+    def test_added_swatches_keep_verified_source_and_exact_edited_ink(self):
+        source=archive.run({"operation":"save","id":"source","draft":self.semantic,"sourceKind":"original",
+                           "sourceRef":None,"extraCount":0,"expected":None})
+        pinned=bundled.run({"operation":"inspect","id":"dracula-oss"})
+        first_color=list(pinned["entry"]["swatches"].values())[0].upper()
+        doc=copy.deepcopy(self.doc)
+        doc["swatches"][0]["origin"]={"kind":"bundled","catalogId":"dracula-oss","catalogSha256":pinned["catalogSha256"],
+            "entrySha256":pinned["entrySha256"],"swatchId":"source-0","hex":first_color}
+        doc["swatches"][1]["label"]="Red";doc["swatches"][1]["origin"]={"kind":"user","ref":source["published"],
+            "swatchId":"red","hex":self.semantic["palette"]["red"]}
+        invalid=copy.deepcopy(doc);invalid["swatches"][0]["origin"]["hex"]="#FFFFFF"
+        state_before=(self.path/"state.json").read_bytes()
+        with self.assertRaisesRegex(owner.Rejected,"SWATCH_SOURCE_CHANGED"):self.save(invalid,target="invalid")
+        self.assertEqual((self.path/"state.json").read_bytes(),state_before)
+        saved=self.save(doc)
+        self.assertEqual(saved["document"]["swatches"],doc["swatches"])
+        updated=copy.deepcopy(saved["document"]);updated["swatches"][0]["hex"]="#FEDCBA"
+        updated["swatches"].append({"id":"custom-8","hex":"#ABCDEF","label":"Copied","origin":{
+            "kind":"authoring","ref":saved["published"],"swatchId":"custom-7","hex":"#123456"}})
+        updated["nextCustomSwatch"]=9
+        revised=self.save(updated,source=saved["published"])
+        self.assertEqual(revised["document"]["swatches"],updated["swatches"])
+        corrupted=copy.deepcopy(revised["document"]);del corrupted["swatches"][0]["origin"]
+        with self.assertRaisesRegex(owner.Rejected,"SWATCH_ORIGIN_CHANGED"):self.save(corrupted,source=revised["published"])
+        self.assertEqual(owner.run(str(self.path),{"operation":"open","ref":revised["published"]})["document"],revised["document"])
+
     def test_authoring_first_save_resumes_only_lock(self):
         self.path.mkdir(parents=True,mode=0o700)
         fd=os.open(self.path/"owner.lock",os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)

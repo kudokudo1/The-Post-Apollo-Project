@@ -20,7 +20,7 @@ ShellRoot {
                 swatches:[{name:"Muted",hex:"#102030"},{name:"Light",hex:"#E0D0C0"}]}]})
         }
     }
-    property int phase:-5
+    property int phase:-9
     property string customId:""
     property string customHex:""
     property bool waiting:false
@@ -57,6 +57,25 @@ ShellRoot {
             if(h.waiting){driver.restart();return;}
             const draft=surface.paletteDraftLoader.item;
             switch(h.phase++) {
+            case -9:
+                if(!h.check(h.click("creationStationPaletteCatalogNew")&&draft.draftDirty&&draft.sourceName==="New Palette", "actual New creates independent clean canonical draft"))return;
+                break;
+            case -8:
+                if(!h.check(h.click("creationStationPaletteCatalogDiscard")&&!draft.draftDirty&&draft.sourceName==="Original Post Apollo"
+                    && h.click("creationStationCatalogEntry_bundled:fixture")&&draft.catalogTargetKey==="bundled:fixture"
+                    && draft.selectedCatalogKey==="original", "actual Discard and row selection without load"))return;
+                break;
+            case -7:
+                if(!h.check(h.click("creationStationPaletteCatalogAdd")&&draft.customSwatches.length===2&&draft.draftDirty
+                    &&draft.customSwatches[0].hex==="#102030"&&draft.customSwatches[0].origin.entrySha256==="b".repeat(64)
+                    &&draft.sourceKind==="original"&&draft.undoEdit()&&draft.customSwatches.length===0
+                    &&draft.redoEdit()&&draft.customSwatches.length===2,"actual Add, exact source identity, independent global undo/redo"))return;
+                break;
+            case -6:
+                if(!h.check(!h.find(surface,"creationStationPaletteCatalogLoad").enabled&&!draft.loadCatalogTarget()
+                    &&h.click("creationStationPaletteCatalogDiscard")&&!draft.draftDirty&&draft.customSwatches.length===0
+                    &&!draft.canUndoEdit,"dirty Load refusal, explicit Discard clears history"))return;
+                break;
             case -5:
                 if(!h.check(h.click("creationStationSwatch_orange"),"select third color; compare idle faces"))return;
                 break;
@@ -112,7 +131,7 @@ ShellRoot {
                 break;
             case 5:
                 if(!h.check(h.click("creationStationRemoveSwatch")&&!draft.draftDirty
-                        && h.click("creationStationCatalogEntry_bundled:fixture"),"remove custom; choose imported palette"))return;
+                        && h.click("creationStationCatalogEntry_bundled:fixture")&&h.click("creationStationPaletteCatalogLoad"),"remove custom; choose and load imported palette"))return;
                 break;
             case 6:
                 if(!h.check(draft.selectedRole==="source-0"&&h.capture("imported","creationStationSwatchArt_source-0",true),"imported exact dark"))return;

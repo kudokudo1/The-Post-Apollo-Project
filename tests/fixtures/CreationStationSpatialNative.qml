@@ -90,6 +90,8 @@ ShellRoot {
                 if(!sourceEntry) return;
                 if(!h.require(pointer.mouseClick(sourceEntry,sourceEntry.width/2,sourceEntry.height/2,Qt.LeftButton,Qt.NoModifier,0),
                     "pinned palette pointer press"))return;
+                const load=h.find(cf,"creationStationPaletteCatalogLoad");
+                if(!h.require(!!load&&pointer.mouseClick(load,load.width/2,load.height/2,Qt.LeftButton,Qt.NoModifier,0),"explicit palette Load"))return;
                 h.phase=10;break;
             }
             case 10:{

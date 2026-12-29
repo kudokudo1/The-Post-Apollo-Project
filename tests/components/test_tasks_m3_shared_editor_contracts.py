@@ -72,12 +72,38 @@ assert "singleLine: true" in EDITOR
 assert "readonly property Item entryInput: entryPrompt.editor" in EDITOR
 assert "onEditingEscape: {" in EDITOR
 prompt = (ROOT / "components/PromptTextEditor.qml").read_text(encoding="utf-8")
-# Both prompt modes consume Escape, blur, then emit the caller event.
-assert prompt.count("Keys.onEscapePressed: function(event) {") == 2
-for handler in prompt.split("Keys.onEscapePressed: function(event) {")[1:]:
-    body = handler.split("}", 1)[0]
-    assert body.index("event.accepted = true;") < body.index("prompt.releaseInputFocus();") < body.index("prompt.editingEscape();")
+# Both prompt modes retain consume -> blur -> caller event semantics.
+# The compact TextInput is the actual opt-in native owner, not a second
+# handler embedded in the multiline wrapper (which would double dispatch).
+compact = (ROOT / "components/PromptCompactInput.qml").read_text(encoding="utf-8")
+handler = "Keys.onEscapePressed: function(event) {"
+assert prompt.count(handler) == 1
+multiline = prompt.split(handler, 1)[1].split("}", 1)[0]
+assert multiline.index("event.accepted = true;") < multiline.index(
+    "prompt.releaseInputFocus();") < multiline.index("prompt.editingEscape();")
+assert 'readonly property Item editor: singleLine && compactLoader.item ? compactLoader.item : field' in prompt
 assert "if (editor.activeFocus) editor.focus = false;" in prompt
+
+# An unopted compact query does not consume Escape; Tasks opts in through
+# PromptTextEditor and receives exactly one explicit native signal.
+assert compact.count(handler) == 1
+assert "property bool captureEscape: false" in compact
+assert "signal escapeRequested()" in compact
+native_escape = compact.split(handler, 1)[1].split("\n    }", 1)[0]
+assert "if (!input.captureEscape)" in native_escape
+assert native_escape.index("if (!input.captureEscape)") < native_escape.index(
+    "event.accepted = false;") < native_escape.index("return;") < native_escape.index(
+    "event.accepted = true;") < native_escape.index("input.escapeRequested();")
+assert native_escape.count("input.escapeRequested();") == 1
+loader = prompt.split("id: compactLoader", 1)[1].split("\n    Connections {", 1)[0]
+assert "active: prompt.singleLine" in loader
+assert 'source: active ? Qt.resolvedUrl("PromptCompactInput.qml") : ""' in loader
+assert "item.captureEscape = true;" in loader
+connection = prompt.split("target: compactLoader.item", 1)[1]
+assert connection.count("function onEscapeRequested() {") == 1
+relay = connection.split("function onEscapeRequested() {", 1)[1].split("}", 1)[0]
+assert relay.index("prompt.releaseInputFocus();") < relay.index("prompt.editingEscape();")
+assert relay.count("prompt.editingEscape();") == 1
 # Escape is a two-step local focus transition: prompt blur, then panel close.
 # Hub's shared editor retains its normal focus release; no close signal exists.
 assert "signal entryEscapeReleased()" in EDITOR

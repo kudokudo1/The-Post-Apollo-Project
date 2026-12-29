@@ -7,6 +7,9 @@ Item {
     id: halo
     required property Text labelItem
     property real strength: 1.0
+    // Opt-in monochrome halo; ordinary Prism consumers keep the same spectrum.
+    property bool solidColorEnabled: false
+    property color solidColor: Colors.cyan
     readonly property int padding: 5
     readonly property var palette: [
         Colors.orange, Colors.yellow, Colors.green, Colors.cyan,
@@ -45,6 +48,8 @@ Item {
             target: halo
             function onStrengthChanged() { raster.requestPaint() }
             function onPaletteChanged() { raster.requestPaint() }
+            function onSolidColorEnabledChanged() { raster.requestPaint() }
+            function onSolidColorChanged() { raster.requestPaint() }
         }
         onPaint: {
             const c=getContext("2d")
@@ -69,7 +74,7 @@ Item {
             const recipe=Artwork.prismGeometry()
             for (let i=0;i<recipe.spectrumStops.length;i++)
                 gradient.addColorStop(recipe.spectrumStops[i],halo.palette[recipe.spectrumIndices[i]])
-            c.strokeStyle=gradient
+            c.strokeStyle=halo.solidColorEnabled ? halo.solidColor : gradient
             c.lineJoin="round"
             const widths=[8,6,4,2,1]
             const alphas=[0.035,0.06,0.12,0.22,0.36]

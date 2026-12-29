@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Native existing Qt-local font inventory and session-only display preview."""
 import os
+import json
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -194,7 +197,7 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert sample.property("color")==effects_sample.property("color")==settings.property("chosenColor")
     bold=find(tools,"creationStationFontControl_bold")
     italic=find(tools,"creationStationFontControl_italic")
-    click(bold)
+    bold.forceActiveFocus();QTest.qWait(50);click(bold)
     italic.forceActiveFocus()
     QTest.keyClick(window,Qt.Key_Return);QTest.qWait(70)
     assert settings.property("bold") and settings.property("italic")
@@ -204,9 +207,45 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert ("Bold" if info.bold() else "Regular") in resolved.property("text")
     assert ("Italic" if info.italic() else "Upright") in resolved.property("text")
     assert ("(fallback)" in resolved.property("text"))==(not info.bold() or not info.italic())
+    # Separate halo color affects only the real spectral/solid stroke;
+    # font foreground, family, size, weight and intensity are unchanged.
+    assert settings.property("glowColorRole")=="default" and not effects_glow.property("solidColorEnabled")
+    text_ink=sample.property("color")
+    font_query=sample.property("font").toString()
+    plain_before=crop(sample)
+    QTest.qWait(200)
+    spectral=crop(effects_sample)
+    red=find(tools,"creationStationFontGlowColor_red")
+    red.forceActiveFocus();QTest.qWait(50);click(red)
+    assert settings.property("glowColorRole")=="red" and red.property("selected")
+    assert effects_glow.property("solidColorEnabled") and effects_glow.property("solidColor")==settings.property("chosenGlowColor")
+    red_ink=crop(effects_sample)
+    assert red_ink!=spectral and crop(sample)==plain_before
+    assert sample.property("color")==effects_sample.property("color")==text_ink
+    assert sample.property("font").toString()==font_query and effects_sample.property("font").toString()==font_query
+    green=find(tools,"creationStationFontGlowColor_green")
+    green.forceActiveFocus();QTest.qWait(50)
+    QTest.keyClick(window,Qt.Key_Return);QTest.qWait(70)
+    assert settings.property("glowColorRole")=="green" and green.property("selected")
+    green_ink=crop(effects_sample)
+    assert green_ink!=red_ink and crop(sample)==plain_before
+    assert sum(green_ink.pixelColor(x,y).green()>red_ink.pixelColor(x,y).green()+8
+               for x in range(green_ink.width()) for y in range(green_ink.height()))>5
+    assert settings.property("glow")==100 and effects_glow.property("strength")==1
+    assert sample.property("color")==effects_sample.property("color")==text_ink
+    assert not settings.setGlowColor("invalid")
+    prism=find(tools,"creationStationFontGlowColor_default")
+    prism.forceActiveFocus();QTest.qWait(50);click(prism)
+    assert not effects_glow.property("solidColorEnabled")
+    QTest.qWait(200)
+    assert crop(effects_sample)!=green_ink and crop(sample)==plain_before
+    assert effects_glow.property("palette") is not None
+    # Select a non-default color again to exercise retention across views.
+    green.forceActiveFocus();QTest.qWait(50);click(green)
     glow_slider=find(tools,"creationStationFontControl_glow")
     glow_plain=crop(sample)
     glow_effect=crop(effects_sample)
+    glow_slider.forceActiveFocus();QTest.qWait(50)
     click(glow_slider,1)
     assert settings.property("glow")==0 and effects_glow.property("strength")==0
     assert crop(sample)==glow_plain, "glow must not change plain foreground"
@@ -215,6 +254,15 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert not settings.setColor("invalid") and not settings.toggleStyle("unknown")
     window.setProperty("workshopWidth",300);QTest.qWait(100)
     assert tools.property("contentWidth")>tools.width()
+    first_color=find(tools,"creationStationFontColor_default")
+    first_color.forceActiveFocus();QTest.qWait(70)
+    old_x=tools.property("contentX")
+    p=first_color.mapToScene(QPointF(first_color.width()/2,first_color.height()/2))
+    QTest.mouseMove(window,QPoint(round(p.x()),round(p.y())))
+    event=QWheelEvent(p,p,QPoint(),QPoint(0,-120),Qt.NoButton,Qt.NoModifier,Qt.ScrollPhase.NoScrollPhase,False)
+    QCoreApplication.sendEvent(window,event);QTest.qWait(120)
+    assert tools.property("contentX")>old_x, "wheel over actual color control scrolls shared rail"
+    assert settings.property("colorRole")=="magenta" and settings.property("glowColorRole")=="green"
     italic.forceActiveFocus();QTest.qWait(70)
     assert tools.property("contentX")>0
     window.setProperty("workshopWidth",1120);QTest.qWait(100)
@@ -231,6 +279,8 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert sample.property("font").pixelSize()==selected_size
     assert sample.property("font").bold() and sample.property("font").italic()
     assert find(catalog,"creationStationFontEffectsGlow").property("strength")==0
+    assert find(catalog,"creationStationFontEffectsGlow").property("solidColorEnabled")
+    assert find(catalog,"creationStationFontEffectsGlow").property("solidColor")==settings.property("chosenGlowColor")
     assert sample.property("color")==settings.property("chosenColor")
     assert find(catalog,"creationStationFontEffectsSample").property("font").family()==families[1]
     # Existing focused keyboard activation restores the system default.
@@ -241,6 +291,73 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert catalog.property("previewFamily")==""
     assert QFontInfo(sample.property("font")).family()==default
     assert QFontInfo(find(catalog,"creationStationFontEffectsSample").property("font")).family()==default
+    # The exact shared Palette owner supplies every visible color, not
+    # a duplicate hard-coded list. A same-ID RGB edit updates both previews.
+    effects_sample=find(catalog,"creationStationFontEffectsSample")
+    effects_glow=find(catalog,"creationStationFontEffectsGlow")
+    tools=find(catalog,"creationStationFontControls")
+    def choices():
+        return [item["id"] for item in variant(settings.property("colorChoices"))]
+    assert choices()==["default"]+variant(palette.property("swatchNames"))
+    assert palette.selectRole("magenta")
+    old_color=sample.property("color")
+    assert palette.editHsv(.18,.99,.82);QTest.qWait(100)
+    assert settings.property("colorRole")=="magenta"
+    assert sample.property("color").name().upper()==palette.colorFor("magenta")
+    assert sample.property("color")!=old_color and effects_sample.property("color")==sample.property("color")
+    assert palette.resetSelectedSwatch();QTest.qWait(70)
+    # Custom swatch joins both picker models and is editable live.
+    assert palette.selectRole("blue")
+    custom=palette.addSwatch();QTest.qWait(100)
+    assert custom in choices()
+    def choose_swatch(prefix,which):
+        button=find(tools,prefix+which)
+        button.forceActiveFocus();QTest.qWait(50);click(button)
+    choose_swatch("creationStationFontColor_",custom)
+    choose_swatch("creationStationFontGlowColor_",custom)
+    slider=find(tools,"creationStationFontControl_glow");slider.forceActiveFocus();QTest.qWait(50)
+    click(slider,slider.width()*.6)
+    assert effects_glow.property("strength")>0
+    before_plain=crop(sample);before_effect=crop(effects_sample)
+    assert palette.editHsv(.83,.9,.95);QTest.qWait(200)
+    assert settings.property("colorRole")==settings.property("glowColorRole")==custom
+    assert sample.property("color").name().upper()==palette.colorFor(custom)
+    assert effects_sample.property("color")==sample.property("color")==effects_glow.property("solidColor")
+    assert crop(sample)!=before_plain and crop(effects_sample)!=before_effect
+    assert palette.removeSelectedSwatch();QTest.qWait(100)
+    assert custom not in choices()
+    assert settings.property("colorRole")==settings.property("glowColorRole")=="default"
+    assert not effects_glow.property("solidColorEnabled")
+    # Source-only catalog palettes expose only the actual source swatches.
+    snapshot=subprocess.check_output([sys.executable,"-B",str(ROOT/"scripts/hologram/creation_catalog_read.py")],text=True)
+    window.setProperty("paletteCatalogJson",snapshot);QTest.qWait(100)
+    assert palette.selectCatalogEntry("bundled:dracula-oss");QTest.qWait(100)
+    assert choices()==["default"]+variant(palette.property("swatchNames"))
+    assert "magenta" not in choices() and "source-0" in choices()
+    choose_swatch("creationStationFontColor_","source-0")
+    choose_swatch("creationStationFontGlowColor_","source-0")
+    assert sample.property("color").name().upper()==palette.colorFor("source-0")
+    other=next(item["key"] for item in variant(palette.property("catalogEntries"))
+               if item["kind"]=="bundled" and item["id"]!="dracula-oss")
+    assert palette.selectCatalogEntry(other);QTest.qWait(100)
+    assert "source-0" in choices()
+    assert settings.property("colorRole")==settings.property("glowColorRole")=="default", "same numeric source ID is not a shared identity"
+    picture={"kind":"hologram-picture-color-source-v1",
+             "generator":{"id":"local-rgb-histogram","version":1,"decoder":"Pillow","decoderVersion":"13.0.0"},
+             "source":{"imageSha256":"a"*64,"format":"PNG","width":10,"height":10,
+                       "sampleWidth":10,"sampleHeight":10,"visibleSamples":100},
+             "previewSha256":"b"*64,"swatches":[{"id":"s01","color":"#123456"},{"id":"s02","color":"#654321"}]}
+    assert window.importArchivePicture(json.dumps(picture));QTest.qWait(100)
+    assert choices()==["default","picture-s01","picture-s02"]
+    choose_swatch("creationStationFontColor_","picture-s01")
+    choose_swatch("creationStationFontGlowColor_","picture-s02")
+    assert sample.property("color").name().upper()=="#123456"
+    assert effects_glow.property("solidColor").name().upper()=="#654321"
+    assert palette.selectRole("picture-s02") and palette.editHsv(.1,.8,.65);QTest.qWait(100)
+    assert effects_glow.property("solidColor").name().upper()==palette.colorFor("picture-s02")
+    assert sample.property("color").name().upper()=="#123456"
+    assert sample.property("font").pixelSize()==selected_size
+    assert sample.property("font").bold() and sample.property("font").italic()
     for mode in ("icons","textures"):
         click(find(frame,"creationStationMagickMode_"+mode))
         assert frame.findChild(QObject,"creationStationFontCatalog") is None
@@ -256,4 +373,4 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert frame.findChild(QObject,"creationStationFontCatalog") is None
     assert app.font().toString()==initial
     window.close()
-print("PASS: native Qt family inventory + actual default, row wheel and scrollbar, pointer/keyboard selection, real font sample size/color/bold/italic/glow and rendered pixels, independent modes/session selection and unchanged application font")
+print("PASS: native Qt family inventory + actual default, row wheel and scrollbar, pointer/keyboard selection, real font sample size/color/bold/italic/glow and independent halo-color rendered pixels, live canonical/custom/bundled/picture palette identities and fallback, independent modes/session selection and unchanged application font")

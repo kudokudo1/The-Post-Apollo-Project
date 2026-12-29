@@ -30,7 +30,7 @@ ProjectorPanelFrame {
     property string selectedFontFamily: ""
     property Loader fontDraftLoader: Loader {
         active: surface.modeRailEnabled
-        sourceComponent: CreationStationFontDraft {}
+        sourceComponent: CreationStationFontDraft { paletteDraft: surface.paletteDraftLoader.item }
     }
     function selectMagickMode(modeId) {
         if (!modeRailEnabled || selectedModeId !== "textures"

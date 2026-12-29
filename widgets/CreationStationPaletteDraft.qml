@@ -19,6 +19,11 @@ QtObject {
         .concat(catalogSnapshot && catalogSnapshot.ok===true && Array.isArray(catalogSnapshot.user)
             ? catalogSnapshot.user.map(entry=>Object.assign({key:"user:"+entry.id},entry)) : [])
     property string selectedCatalogKey: "original"
+    property string catalogTargetKey: "original"
+    readonly property var catalogTarget: catalogEntries.find(entry=>entry.key===catalogTargetKey)||null
+    property var discardBaseline: null
+    readonly property int maxExtraSwatches: 128
+    readonly property int maxAuthoringBytes: 16384
     property string sourceKind: "original"
     property string sourceName: "Original Post Apollo"
     property var sourceReceipt: null
@@ -82,13 +87,24 @@ QtObject {
         return validated.ok ? validated.document : null;
     }
     function selectCatalogEntry(key) {
-        if(key===selectedCatalogKey) return true;
         if(draftDirty || gestureBefore!==null) {
             catalogNotice="UNSAVED DRAFT // SWITCH REFUSED";
             return false;
         }
+        if(key===selectedCatalogKey) {catalogTargetKey=key;return true;}
+        const candidate=catalogDraft(key);
+        if(!candidate) return false;
+        installCatalogDraft(candidate,key,false);
+        return true;
+    }
+    function chooseCatalogEntry(key) {
+        if(!catalogEntries.some(entry=>entry.key===key))return false;
+        catalogTargetKey=key;catalogNotice="";return true;
+    }
+    function loadCatalogTarget() { return !!catalogTarget&&selectCatalogEntry(catalogTargetKey); }
+    function catalogDraft(key) {
         const entry=catalogEntries.find(candidate=>candidate.key===key);
-        if(!entry) return false;
+        if(!entry) return null;
         let next=originalDraft(), extras=[], receipt=null, authorRef=null;
         let kind=entry.kind, name=entry.name, sequence=1;
         if(entry.kind==="bundled") {
@@ -140,19 +156,93 @@ QtObject {
             next=normalized.document; receipt=record.source.receipt; kind=record.source.kind;
             name=record.source.name; sequence=record.nextCustomSwatch; authorRef=entry.ref;
         } else if(entry.kind!=="original") return false;
-        document=next;
-        customSwatches=extras;
-        customSwatchIds=extras.map(swatch=>swatch.id);
-        sourceKind=kind;
-        sourceName=name;
-        sourceReceipt=receipt;
-        authoringRef=authorRef;
-        nextCustomSwatch=sequence;
+        return {document:next,extras:extras,kind:kind,name:name,receipt:receipt,authorRef:authorRef,sequence:sequence,entry:entry};
+    }
+    function installCatalogDraft(candidate,key,created) {
+        document=candidate.document;
+        customSwatches=candidate.extras;
+        customSwatchIds=customSwatches.map(swatch=>swatch.id);
+        sourceKind=candidate.kind;
+        sourceName=candidate.name;
+        sourceReceipt=candidate.receipt;
+        authoringRef=candidate.authorRef;
+        nextCustomSwatch=candidate.sequence;
         selectedCatalogKey=key;
+        if(key.length)catalogTargetKey=key;
         catalogNotice="";
-        captureOpeningBaseline(false);
-        selectRole(extras.length?extras[0].id:railRoleOrder[0]);
+        selectedRole=customSwatches.length?customSwatches[0].id:railRoleOrder[0];
+        captureOpeningBaseline(created);
+        draftDirty=created;
+        selectRole(selectedRole);
+    }
+    function newPaletteDraft() {
+        if(draftDirty||gestureBefore!==null) {catalogNotice="UNSAVED DRAFT // NEW REFUSED";return false;}
+        const candidate=catalogDraft("original"); if(!candidate)return false;
+        candidate.name="New Palette";
+        installCatalogDraft(candidate,"",true);
         return true;
+    }
+    function rememberDiscardBaseline() {
+        discardBaseline={document:document,extras:customSwatches.map(s=>Object.assign({},s)),kind:sourceKind,
+            name:sourceName,receipt:sourceReceipt,authorRef:authoringRef,sequence:nextCustomSwatch,key:selectedCatalogKey,
+            selected:selectedRole,hsvValues:swatchHsv};
+    }
+    function discardCatalogDraft() {
+        if(!discardBaseline||gestureBefore!==null)return false;
+        const prior=discardBaseline, target=catalogTargetKey;
+        installCatalogDraft(prior,prior.key,false);
+        if(catalogEntries.some(e=>e.key===target))catalogTargetKey=target;
+        swatchHsv=Object.assign({},prior.hsvValues);
+        channelBaselines=Object.assign({},prior.hsvValues);
+        selectRole(prior.selected);
+        rememberDiscardBaseline();
+        return true;
+    }
+    function sourceColors(candidate) {
+        const entry=candidate.entry, kind=entry.kind;
+        let rows=[];
+        if(kind==="original"||kind==="user"||(kind==="authoring"&&!(["bundled","picture"].includes(candidate.kind)))) {
+            rows=railRoleOrder.map(id=>({id:id,label:id.toUpperCase(),hex:candidate.document.palette[id]}));
+        }
+        rows=rows.concat(candidate.extras.map(row=>({id:row.id,label:row.label||("COLOR "+row.id.slice(7)),hex:row.hex})));
+        return rows.map(row=>{
+            let origin={kind:kind,swatchId:row.id,hex:row.hex};
+            if(kind==="bundled") {
+                origin.catalogId=candidate.receipt.catalogId;
+                origin.catalogSha256=candidate.receipt.catalogSha256;
+                origin.entrySha256=candidate.receipt.entrySha256;
+            } else if(kind==="user"||kind==="authoring")origin.ref=entry.ref;
+            return {label:row.label,hex:row.hex,origin:origin};
+        });
+    }
+    function addCatalogTarget() {
+        if(gestureBefore!==null||!catalogTarget)return false;
+        const candidate=catalogDraft(catalogTargetKey); if(!candidate)return false;
+        const incoming=sourceColors(candidate);
+        if(!incoming.length||customSwatches.length+incoming.length>maxExtraSwatches||nextCustomSwatch+incoming.length>2147483647) {
+            catalogNotice="PALETTE CAPACITY // ADD REFUSED";return false;
+        }
+        const additions=incoming.map((row,index)=>Object.assign({id:"custom-"+(nextCustomSwatch+index)},row));
+        const combined=customSwatches.concat(additions);
+        const preview=Object.assign({},authoringDocument(),{swatches:combined,nextCustomSwatch:nextCustomSwatch+incoming.length});
+        // Conservative UTF-8 bound; never create an Add draft knowingly too large to archive.
+        if(!fitsAuthoring(preview)) {
+            catalogNotice="ARCHIVE CAPACITY // ADD REFUSED";return false;
+        }
+        const before=editSnapshot();
+        let colors=Object.assign({},swatchBaselines),values=Object.assign({},swatchHsv),channels=Object.assign({},channelBaselines);
+        for(const row of additions) {
+            colors[row.id]=row.hex;values[row.id]=ColorMath.fromHex(row.hex,0);channels[row.id]=values[row.id];
+        }
+        nextCustomSwatch+=additions.length;
+        customSwatches=combined;customSwatchIds=combined.map(row=>row.id);
+        swatchBaselines=colors;swatchHsv=values;channelBaselines=channels;
+        selectRole(additions[0].id);draftDirty=true;catalogNotice="SOURCE SWATCHES ADDED // UNSAVED";
+        recordEdit(before);return true;
+    }
+    function fitsAuthoring(preview) {
+        try {return encodeURIComponent(canonicalJson(preview)).replace(/%[0-9A-Fa-f]{2}/g,"x").length<=maxAuthoringBytes-256;}
+        catch (_) {return false;}
     }
     function validPictureCandidate(preview) {
         return !!preview && preview.kind==="hologram-picture-color-source-v1"
@@ -213,6 +303,7 @@ QtObject {
         gestureBefore=null;
         undoActions=[];
         redoActions=[];
+        if(!newSourceDraft) rememberDiscardBaseline();
     }
     function editSnapshot() {
         return {palette:Object.assign({},document.palette),
@@ -366,7 +457,7 @@ QtObject {
                 || canonicalJson(Object.assign({},JSON.parse(JSON.stringify(saved)),{id:submitted.draft.id,revision:submitted.draft.revision}))
                     !==canonicalJson(submitted.draft)) return false;
         authoringRef=ref;
-        selectedCatalogKey="user:"+ref.id;
+        selectedCatalogKey="user:"+ref.id;catalogTargetKey=selectedCatalogKey;
         draftDirty=false; catalogNotice="";
         captureOpeningBaseline(false,true);
         return true;
@@ -391,7 +482,7 @@ QtObject {
                 || result.published.domain!=="colors") return false;
         document=normalized.document;
         sourceKind="user"; sourceName=result.displayName ?? document.id; sourceReceipt=result.published; authoringRef=null;
-        selectedCatalogKey="user:"+document.id; draftDirty=false; catalogNotice="";
+        selectedCatalogKey="user:"+document.id;catalogTargetKey=selectedCatalogKey; draftDirty=false; catalogNotice="";
         captureOpeningBaseline(false,true);
         return true;
     }
@@ -411,6 +502,7 @@ QtObject {
         authoringRef=null;
         customSwatches=[];customSwatchIds=[];nextCustomSwatch=1;
         selectedCatalogKey=isOriginal?"original":"";
+        if(isOriginal)catalogTargetKey="original";
         draftDirty=false;catalogNotice="";
         captureOpeningBaseline(false,acknowledgeExactDraft===true);
         selectRole(railRoleOrder.includes(selectedRole)?selectedRole:railRoleOrder[0]);
@@ -427,10 +519,14 @@ QtObject {
         return extra && extra.label ? extra.label : "COLOR "+name.slice(7);
     }
     function addSwatch() {
-        if (gestureBefore!==null) return "";
+        if (gestureBefore!==null||customSwatches.length>=maxExtraSwatches||nextCustomSwatch>=2147483647) return "";
         const before=editSnapshot();
-        const id="custom-"+nextCustomSwatch++;
+        const id="custom-"+nextCustomSwatch;
         const next=customSwatches.concat([{id:id,hex:selectedHex}]);
+        if(!fitsAuthoring(Object.assign({},authoringDocument(),{swatches:next,nextCustomSwatch:nextCustomSwatch+1}))) {
+            catalogNotice="ARCHIVE CAPACITY // ADD REFUSED";return "";
+        }
+        nextCustomSwatch++;
         customSwatches=next;
         swatchBaselines=Object.assign({},swatchBaselines,{[id]:selectedHex});
         swatchHsv=Object.assign({},swatchHsv,{[id]:Object.assign({},hsv)});

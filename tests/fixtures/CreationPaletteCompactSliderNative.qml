@@ -33,6 +33,18 @@ ShellRoot {
             const draft=surface.paletteDraftLoader.item;
             if(!h.check(!!pane&&!!draft,"mount"))return;
             if(h.phase===0 || h.phase===1) {
+                const catalog=h.find(pane,"creationStationCatalog");
+                const listing=h.find(pane,"creationStationCatalogList");
+                const actions=h.find(pane,"creationStationPaletteCatalogActions");
+                const status=h.find(pane,"creationStationCatalogStatus");
+                const top=actions.mapToItem(catalog,0,0).y;
+                if(!h.check(listing.height>20 && listing.mapToItem(catalog,0,listing.height).y<=top
+                    && actions.mapToItem(catalog,0,actions.height).y<=status.mapToItem(catalog,0,0).y,
+                    "compact list, rail, status remain distinct "+[listing.height,listing.mapToItem(catalog,0,listing.height).y,top,actions.mapToItem(catalog,0,actions.height).y,status.mapToItem(catalog,0,0).y,pane.height,catalog.height]))return;
+                for(const id of ["New","Add","Discard","Load"]) {
+                    const button=h.find(pane,"creationStationPaletteCatalog"+id);
+                    if(!h.check(button&&button.width>=30&&button.height===20,"compact catalog action "+id))return;
+                }
                 // Same real chassis as the existing PySide6 fixture.
                 // Brightness starts at zero after a prior field drag.
                 draft.selectRole("orange");draft.editHsv(.19,.24,0);

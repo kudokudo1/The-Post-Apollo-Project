@@ -53,6 +53,8 @@ Item {
             anchors.right:parent.right
             width:28;height:parent.height;textOnly:true;bordered:false
             labelText:"+";labelFontSize:15
+            enabled:draft.customSwatches.length<draft.maxExtraSwatches&&draft.gestureBefore===null
+            opacity:enabled?1:.35
             Accessible.name:"Duplicate selected color as a new draft swatch"
             activeFocusOnTab:visible&&enabled
             keyboardActive:activeFocus;keyboardSelected:activeFocus
@@ -198,14 +200,14 @@ Item {
                     objectName:"creationStationCatalogStatus"
                     anchors.bottom:parent.bottom
                     width:parent.width;height:12
-                    text:draft.catalogReadState==="loading" ? "READING CATALOG…" : draft.catalogReadState==="unavailable"&&!draft.draftDirty ? "CATALOG UNAVAILABLE // ORIGINAL" : draft.catalogStateLabel
+                    text:draft.catalogNotice.length ? draft.catalogNotice : draft.catalogReadState==="loading" ? "READING CATALOG…" : draft.catalogReadState==="unavailable"&&!draft.draftDirty ? "CATALOG UNAVAILABLE // ORIGINAL" : draft.catalogStateLabel
                     color:draft.draftDirty?Colors.orange:Colors.cyan;font.pixelSize:8;elide:Text.ElideRight
                 }
                 ListView {
                     id: catalogList
                     objectName:"creationStationCatalogList"
                     anchors.top:catalogTitle.bottom;anchors.topMargin:2
-                    anchors.bottom:catalogStatus.top;anchors.bottomMargin:2
+                    anchors.bottom:catalogActions.top;anchors.bottomMargin:2
                     anchors.left:parent.left;anchors.right:parent.right
                     anchors.rightMargin:catalogRail.visible?catalogRail.reservedExtent:0
                     model:draft.catalogEntries
@@ -219,20 +221,35 @@ Item {
                         width:catalogList.width;height:24
                         textOnly:true;bordered:false;labelFontSize:10
                         labelText:modelData.name
-                        selected:draft.selectedCatalogKey===modelData.key
+                        selected:draft.catalogTargetKey===modelData.key
                         activeFocusOnTab:visible&&enabled
                         keyboardActive:activeFocus;keyboardSelected:activeFocus
                         Accessible.name:modelData.name+" // "+modelData.kind
                         onActiveFocusChanged:if(activeFocus) catalogList.positionViewAtIndex(index,ListView.Contain)
                         function choose() {
-                            if(draft.selectCatalogEntry(modelData.key))
-                                Qt.callLater(()=>swatchScroll.revealSelection());
+                            draft.chooseCatalogEntry(modelData.key);
                         }
                         Keys.onReturnPressed:choose()
                         Keys.onSpacePressed:choose()
                         onTriggered:choose()
                         onWheel:wheel=>catalogRail.handleWheel(wheel)
                     }
+                }
+                CreationStationCatalogActions {
+                    id:catalogActions
+                    objectName:"creationStationPaletteCatalogActions"
+                    anchors.left:parent.left;anchors.right:parent.right
+                    anchors.bottom:catalogStatus.top;anchors.bottomMargin:2
+                    actionPrefix:"creationStationPaletteCatalog"
+                    compact:catalogSection.height<125
+                    newAvailable:!draft.draftDirty&&draft.gestureBefore===null
+                    addAvailable:!!draft.catalogTarget&&draft.gestureBefore===null
+                    discardAvailable:draft.draftDirty&&draft.gestureBefore===null
+                    loadAvailable:!!draft.catalogTarget&&!draft.draftDirty&&draft.gestureBefore===null
+                    onNewRequested:if(draft.newPaletteDraft())Qt.callLater(()=>swatchScroll.revealSelection())
+                    onAddRequested:if(draft.addCatalogTarget())Qt.callLater(()=>swatchScroll.revealSelection())
+                    onDiscardRequested:if(draft.discardCatalogDraft())Qt.callLater(()=>swatchScroll.revealSelection())
+                    onLoadRequested:if(draft.loadCatalogTarget())Qt.callLater(()=>swatchScroll.revealSelection())
                 }
                 NeonScrollBar {
                     id: catalogRail

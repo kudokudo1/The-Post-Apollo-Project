@@ -98,8 +98,15 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     catalog=required(pane,"creationStationCatalog")
     assert abs(rail.width()-pane.width())<.1
     assert rail.mapToScene(QPointF(0,0)).y()>catalog.mapToScene(QPointF(0,catalog.height())).y()
+    def select_entry(key,load=True):
+        listing=required(pane,"creationStationCatalogList")
+        index=next(i for i,e in enumerate(val(draft,"catalogEntries")) if e["key"]==key)
+        listing.positionViewAtIndex(index,4);QTest.qWait(70)
+        click(required(pane,"creationStationCatalogEntry_"+key))
+        assert draft.property("catalogTargetKey")==key
+        if load:click(required(pane,"creationStationPaletteCatalogLoad"))
     assert [e["key"] for e in val(draft,"catalogEntries")]==["original"]+["bundled:"+i for i in expected_ids]+["user:test-user-preset"], [e["key"] for e in val(draft,"catalogEntries")]
-    click(required(pane,"creationStationCatalogEntry_bundled:dracula-oss"))
+    select_entry("bundled:dracula-oss")
     assert draft.property("selectedCatalogKey")=="bundled:dracula-oss"
     assert draft.property("selectedHex")=="#282A36"
     assert [s["label"] for s in val(draft,"customSwatches")]==[s["name"] for s in fixture["bundled"][0]["swatches"]]
@@ -110,7 +117,7 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     assert find(pane,"creationStationSwatch_red") is None
     assert val(draft,"sourceReceipt")["entrySha256"]==fixture["bundled"][0]["entrySha256"]
     assert not draft.property("draftDirty")
-    click(required(pane,"creationStationCatalogEntry_bundled:catppuccin-latte"))
+    select_entry("bundled:catppuccin-latte")
     assert draft.property("selectedCatalogKey")=="bundled:catppuccin-latte"
     assert len(val(draft,"customSwatches"))==26 and len(val(draft,"swatchNames"))==26
     # Long actual source palette: wheel over swatches, trackpad horizontal
@@ -155,19 +162,35 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     assert catalog_list.property("contentY")>0
     window.setProperty("workshopHeight",450);QTest.qWait(100)
     catalog_list.setProperty("contentY",0);QTest.qWait(100)
-    click(required(pane,"creationStationCatalogEntry_original"))
+    select_entry("original")
     assert val(draft,"customSwatches")==[] and draft.property("selectedCatalogKey")=="original"
     assert len(val(draft,"swatchNames"))==13 and find(pane,"creationStationSwatch_red") is not None
     # Latest actual user document is an editable draft, retaining its exact
     # source receipt; a declined switch must not discard any draft edits.
-    click(required(pane,"creationStationCatalogEntry_user:test-user-preset"))
+    select_entry("user:test-user-preset")
     assert draft.property("selectedCatalogKey")=="user:test-user-preset"
     assert draft.property("selectedRole")=="red" and draft.property("selectedHex")=="#123456"
     assert val(draft,"sourceReceipt")==state["published"]
+    # Explicit Add does not load the chosen catalog row or map semantic colors.
+    original=val(draft,"document"); select_entry("bundled:dracula-oss",False)
+    assert val(draft,"document")==original and draft.property("selectedCatalogKey")=="user:test-user-preset"
+    click(required(pane,"creationStationPaletteCatalogAdd"))
+    added=val(draft,"customSwatches")
+    assert len(added)==12 and [a["hex"] for a in added]==[s["hex"] for s in fixture["bundled"][0]["swatches"]]
+    assert added[0]["origin"]["entrySha256"]==fixture["bundled"][0]["entrySha256"]
+    assert val(draft,"document")==original and draft.property("draftDirty")
+    assert draft.undoEdit() and not val(draft,"customSwatches") and draft.redoEdit() and val(draft,"customSwatches")==added
+    click(required(pane,"creationStationPaletteCatalogDiscard"))
+    assert val(draft,"document")==original and not val(draft,"customSwatches") and not draft.property("canUndoEdit")
+    click(required(pane,"creationStationPaletteCatalogNew"))
+    assert draft.property("sourceName")=="New Palette" and draft.property("draftDirty") and val(draft,"document")["palette"]==seed["palette"]
+    click(required(pane,"creationStationPaletteCatalogDiscard"))
+    assert val(draft,"document")==original and draft.property("selectedCatalogKey")=="user:test-user-preset"
     assert draft.editHsv(.2,.7,.8)
     edited=val(draft,"document")
     assert edited["palette"]["red"]!="#123456" and draft.property("draftDirty")
-    click(required(pane,"creationStationCatalogEntry_original"))
+    select_entry("original",False)
+    assert not required(pane,"creationStationPaletteCatalogLoad").isEnabled() and not draft.loadCatalogTarget()
     assert draft.property("selectedCatalogKey")=="user:test-user-preset" and val(draft,"document")==edited
     assert "SWITCH REFUSED" in draft.property("catalogNotice")
     click(required(frame,"creationStationMode_actions"))
@@ -191,7 +214,7 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     frame=required(window,"creationStationWidgetFrame")
     pane=required(frame,"creationStationPalettePane")
     draft=required(frame,"creationStationPaletteDraft")
-    click(required(pane,"creationStationCatalogEntry_bundled:dracula-oss"))
+    select_entry("bundled:dracula-oss")
     pane=required(frame,"creationStationPalettePane")
     click(required(pane,"creationStationAddSwatch"))
     assert len(val(draft,"swatchNames"))==13 and draft.property("selectedRole")=="custom-1"
@@ -205,7 +228,8 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     edited_source=val(draft,"customSwatches")
     assert edited_source[0]["label"]=="Background"
     assert val(draft,"document")["palette"]==seed["palette"]
-    click(required(pane,"creationStationCatalogEntry_bundled:catppuccin-latte"))
+    select_entry("bundled:catppuccin-latte",False)
+    assert not required(pane,"creationStationPaletteCatalogLoad").isEnabled() and not draft.loadCatalogTarget()
     assert val(draft,"customSwatches")==edited_source
     assert draft.property("selectedCatalogKey")=="bundled:dracula-oss"
     assert "SWITCH REFUSED" in draft.property("catalogNotice")

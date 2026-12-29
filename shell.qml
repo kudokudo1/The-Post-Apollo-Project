@@ -112,6 +112,16 @@ PanelWindow {
     //
     // Keep the live shell stable while files change. Apply updates with an
     // explicit process restart instead of in-process hot reload.
+    Binding {
+        target: SelectedTextDraftRouter
+        property: "notesDestination"
+        value: function(text) { return tasksWindow.openSelectedTextDraft(text); }
+    }
+    Binding {
+        target: SelectedTextDraftRouter
+        property: "cherryDestination"
+        value: function(text) { return hyperVoiceReader.openSelectedTextDraft(text); }
+    }
     Component.onCompleted: {
         Quickshell.watchFiles = false;
         // Preserve one warm collector, now independent of widget visibility.

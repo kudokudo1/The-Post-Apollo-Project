@@ -386,6 +386,29 @@ Item {
         searchInput.focus = false;
     }
 
+    function beginSelectedTextDraft(text) {
+        // Do not replace any editor, including an existing clean note.
+        if (!visible || !writable || editorOpen || folderEdit !== "" || graphOpen
+                || pendingOpenId !== "" || typeof text !== "string" || !text.length
+                || text.length > notesStore.maxBodyLength
+                || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text)) {
+            feedback = "SELECTION NOT OPENED // FINISH EXISTING DRAFT OR RETRY";
+            return false;
+        }
+        newNote();
+        if (!editorOpen || openedId !== "") return false;
+        titleInput.text = "Selected text";
+        bodyInput.text = text;
+        if (bodyInput.text !== text) {
+            clearEditor();
+            feedback = "SELECTION NOT OPENED // EXACT TEXT NOT RETAINED";
+            return false;
+        }
+        feedback = "UNSAVED // SELECTED TEXT";
+        Qt.callLater(function() { if (notesMini.visible && notesMini.editorOpen && openedId === "")
+            bodyInput.forceActiveFocus(); });
+        return true;
+    }
     function newNote() {
         if (!writable || editorOpen || folderEdit !== "")
             return;
@@ -1514,6 +1537,7 @@ Item {
 
                 TextEdit {
                     id: bodyInput
+                    objectName: "notesSelectedTextDraftBody"
                     Loader {
                         anchors.fill: parent
                         active: notesMini.fullNotebookMode && bodyInput.enabled

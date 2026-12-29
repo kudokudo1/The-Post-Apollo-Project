@@ -18,12 +18,12 @@ owner=(ROOT/"widgets/CreationStationW.qml").read_text()
 assert "menuOpen: creationStationWindow.menuOpen" in shell
 assert "onToggleRequested: creationStationWindow.toggle()" in shell
 assert "id: creationStationWindow" in shell
-assert "projectorWindow.positionLeft + projectorWindow.implicitWidth + 8" in shell
-assert "outputWidth - leftOffset - 12" in owner
+assert "projectorWindow.positionLeft + projectorWindow.implicitWidth + 8" not in shell
+assert "dockDefaultReserve: 464" in owner
 assert "Math.min(880, availableWidth)" in owner
 assert "width: root.menuOpen ? panel.width : 0" in owner
 assert "height: root.menuOpen ? panel.height : 0" in owner
-assert "onCloseRequested: root.menuOpen = false" in owner
+assert "onCloseRequested: explicitClose => root.requestClose(explicitClose)" in owner
 app=QGuiApplication([])
 renderer=QSvgRenderer(str(ROOT/"assets/creation/creation-station-chair.svg"))
 assert renderer.isValid()

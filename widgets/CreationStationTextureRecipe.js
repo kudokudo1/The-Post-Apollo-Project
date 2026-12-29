@@ -3,7 +3,7 @@
 // Versioned, bounded presentation data only. No asset IO, GPU shader source,
 // material physics, persistence or application authority.
 var legacyPatterns=Object.freeze(["grain","fibers","waves","cells","speckles","scratches"]);
-var patterns=Object.freeze(legacyPatterns.concat(["drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","caustics","paint"]));
+var patterns=Object.freeze(legacyPatterns.concat(["drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","caustics","paint","leopard","zebra","tiger","cow"]));
 var paintSheens=Object.freeze([{label:"Flat",value:0},{label:"Matte",value:95},{label:"Eggshell",value:250},
     {label:"Satin",value:450},{label:"Semi-Gloss",value:720},{label:"Gloss",value:1000}]);
 var maxLayers=4;
@@ -16,6 +16,10 @@ var presets=Object.freeze([
     {id:"water",label:"Water Ripples",source:"Continuous directional liquid waves",kind:"generator"},
     {id:"shallow-water",label:"Shallow Water",source:"Procedural curved caustic light network",kind:"generator"},
     {id:"paint",label:"Paint",source:"Flat pigment and adjustable local sheen",kind:"generator"},
+    {id:"leopard",label:"Leopard Print",source:"Organic broken rosettes and spots",kind:"generator"},
+    {id:"zebra",label:"Zebra Print",source:"Irregular dark and light directional stripes",kind:"generator"},
+    {id:"tiger",label:"Tiger Print",source:"Warm pigment and tapered stripes",kind:"generator"},
+    {id:"cow",label:"Cow Print",source:"Large irregular contrasting patches",kind:"generator"},
     {id:"honeycomb",label:"Honeycomb",source:"Procedural structural cells",kind:"generator"},
     {id:"viscous-drip",label:"Viscous Drip",source:"Continuous droplet and flow field",kind:"generator"},
     {id:"wood",label:"Wood Grain",source:"Procedural annual rings and knot",kind:"generator"},
@@ -34,7 +38,7 @@ function hasKeys(data,keys) {
     return Object.keys(data).sort().join(",")===keys.slice().sort().join(",");
 }
 function integer(value,min,max) { return Number.isInteger(value)&&value>=min&&value<=max; }
-function directional(pattern) { return ["fibers","waves","scratches","drips","wood","aluminum","leather","paper","caustics"].includes(pattern); }
+function directional(pattern) { return ["fibers","waves","scratches","drips","wood","aluminum","leather","paper","caustics","leopard","zebra","tiger","cow"].includes(pattern); }
 function bendable(pattern) {return directional(pattern)&&pattern!=="aluminum";}
 function isPlasticVariant(pattern) {return ["plastic-purple","plastic-black"].includes(pattern);}
 function isGrainLike(pattern) {return pattern==="grain"||isPlasticVariant(pattern);}
@@ -84,6 +88,10 @@ function preset(id,original) {
         shaped("layer-2","waves",660,660,450,165,660,80,320,31,211,560)];
     else if(id==="shallow-water")layers=[shaped("layer-1","caustics",670,950,720,20,1000,100,700,53,204,850)];
     else if(id==="paint")layers=[shaped("layer-1","paint",1000,700,450,0,1000,100,0,0,215,650)];
+    else if(id==="leopard")layers=[shaped("layer-1","leopard",710,960,680,15,1000,105,500,73,34,180)];
+    else if(id==="zebra")layers=[shaped("layer-1","zebra",700,980,700,25,1000,130,650,21,0,0)];
+    else if(id==="tiger")layers=[shaped("layer-1","tiger",720,980,740,5,1000,115,620,59,33,220)];
+    else if(id==="cow")layers=[shaped("layer-1","cow",640,980,650,12,1000,140,500,41,0,0)];
     else if(id==="honeycomb")layers=[
         shaped("layer-1","cells",690,1000,420,0,1000,120,0,5,37,850),
         shaped("layer-2","speckles",450,580,560,0,440,85,0,19,43,700)];

@@ -99,6 +99,7 @@ on:
       - 'tests/components/test_creation_station_caustic_field.cjs'
       - 'tests/components/test_creation_station_caustics_qt.py'
       - 'tests/components/test_creation_station_paint_qt.py'
+      - 'tests/components/test_creation_station_surface_prints_qt.py'
       - 'tests/components/creation_station_aluminum_reference_harness.qml'
       - 'tests/components/test_creation_station_color_math.cjs'
       - 'tests/components/test_creation_station_solar_star.cjs'
@@ -111,7 +112,7 @@ concurrency:
 jobs:
   native:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: Install native Qt system libraries
@@ -149,6 +150,7 @@ jobs:
           python3 tests/components/test_creation_station_water_motion_qt.py
           python3 tests/components/test_creation_station_caustics_qt.py
           python3 tests/components/test_creation_station_paint_qt.py
+          python3 tests/components/test_creation_station_surface_prints_qt.py
       - name: Verify reproducible Qt-safe transparency
         run: |
           python3 scripts/creation/compile-chair-icon.py assets/creation/creation-station-chair-source.svg /tmp/creation-station-chair.svg

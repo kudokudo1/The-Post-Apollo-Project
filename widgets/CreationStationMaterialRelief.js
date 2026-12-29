@@ -60,6 +60,7 @@ function pigment(hue,saturation,value) {
 function paintColor(layer) {return pigment(layer.tintHue,layer.tintStrength/1000,layer.strength/1000);}
 function baseColor(layer) {
     if(layer.pattern==="paint")return paintColor(layer);
+    if(animalPrint(layer.pattern))return animalBase(layer);
     const tint=layer.tintStrength/1000,rich=pigment(layer.tintHue,.85,.72);
     const natural={drips:[.72,.42,.10],wood:[.53,.32,.15],rubber:[.18,.19,.20],
         leather:[.46,.25,.16],paper:[.79,.76,.68],aluminum:[.09,.02,.12],
@@ -69,7 +70,7 @@ function baseColor(layer) {
     return rich.map((v,i)=>mix(source[i],v,tint));
 }
 function glossFactor(pattern) {
-    return ({rubber:.18,paper:.12,leather:.48,wood:.55,"plastic-purple":.65,"plastic-black":.65,grain:.55})[pattern]??1;
+    return ({rubber:.18,paper:0,leather:.48,wood:.55,"plastic-purple":.65,"plastic-black":.65,grain:.55})[pattern]??1;
 }
 function shade(n,light,view,base,gloss) {
     const diffuse=Math.max(0,dot(n,light));
@@ -108,13 +109,128 @@ function pebble(x,y,seed) {
     }
     return smooth(clamp((second-first)*2.9,0,1));
 }
+function smoothStep(a,b,x){return smooth(clamp((x-a)/(b-a),0,1));}
+function animalPrint(pattern){return ["leopard","zebra","tiger","cow"].includes(pattern);}
+function colorField(pattern){return animalPrint(pattern)||pattern==="wood"||pattern==="paper";}
+function animalBase(layer) {
+    const natural={leopard:[.82,.56,.28],zebra:[.94,.92,.86],tiger:[.91,.52,.10],cow:[.93,.90,.84]};
+    const custom=pigment(layer.tintHue,.78,.83),t=layer.tintStrength/1000*.64;
+    return natural[layer.pattern].map((v,i)=>mix(v,custom[i],t));
+}
+function animalColorAt(layer,x,y) {
+    const theta=layer.angle*Math.PI/180,scale=layer.scale/100,d=layer.density/1000,
+        variation=layer.mottle/1000,bend=layer.bend/1000,seed=layer.seed,strength=layer.strength/1000,
+        u=x*Math.cos(theta)+y*Math.sin(theta),v=-x*Math.sin(theta)+y*Math.cos(theta),base=animalBase(layer);
+    if(d<=0)return base;
+    const dark=pigment(layer.tintHue,.25,.055+layer.tintStrength/1000*.05);
+    let mark=0,inner=0;
+    if(layer.pattern==="leopard"){
+        const f=(2.2+d*3.3)/scale,xx=u*f,yy=v*f,ix=Math.floor(xx),iy=Math.floor(yy);
+        for(let j=iy-1;j<=iy+1;j++)for(let i=ix-1;i<=ix+1;i++){
+            const k=i*131+j*59;
+            const dx=xx-i-.5-(hash(k,seed)-.5)*.64*variation,dy=yy-j-.5-(hash(k+9,seed)-.5)*.64*variation;
+            const a=hash(k+17,seed)*Math.PI*2,px=dx*Math.cos(a)+dy*Math.sin(a),py=-dx*Math.sin(a)+dy*Math.cos(a);
+            const r0=.26+.14*hash(k+25,seed),r1=r0*(.72+.40*hash(k+27,seed)),ang=Math.atan2(py/r1,px/r0);
+            const radius=Math.hypot(px/r0,py/r1)/(1+.13*variation*Math.sin(ang*3+hash(k+11,seed)*6)+.08*bend*Math.sin(ang*5));
+            const core=1-smoothStep(.8,1.10,radius);
+            const ring=smoothStep(.44,.69,radius)*(1-smoothStep(.97,1.16,radius));
+            const broken=smoothStep(-.68,-.40,Math.sin(ang*2.2+hash(k+35,seed)*6)+.30*Math.sin(ang*4));
+            const filled=hash(k+53,seed)<.19;
+            mark=Math.max(mark,filled?core:ring*broken);inner=Math.max(inner,filled?0:core*.68);
+        }
+    }else if(layer.pattern==="cow"){
+        // Broad nonperiodic regions, softened only at the real patch edge.
+        const f=(1.35+d*2.9)/scale,warp=bend*.22*noise(u*1.6,v*1.6,seed),
+            n=.74*noise(u*f+warp,v*f,seed)+.26*noise(u*f*2.3,v*f*2.1,seed+13);
+        mark=smoothStep(.45+(.10-.06*variation),.49+(.10-.06*variation),n);
+    }else{
+        const tiger=layer.pattern==="tiger",f=(1.7+d*(tiger?3.5:5.3))/scale;
+        const warp=bend*.48*Math.sin(u*3.1+noise(u*.8,v*.8,seed)*3)
+            +variation*.62*(noise(u*1.7,v*2.3,seed)-.5)
+            +variation*.17*Math.sin(u*5.1+v*2.1+hash(17,seed)*6);
+        const wave=Math.sin((v*f+warp)*Math.PI*2);
+        const taper=tiger?.43+.58*Math.sin(u*2.5+noise(u*.7,v*.7,seed+5)*4)
+            :.68*(noise(u*2.3,v*2.8,seed+5)-.5);
+        mark=smoothStep(taper-.095,taper+.095,wave);
+    }
+    let pigmentColor=base.map((c,i)=>mix(c,c*[.74,.52,.34][i],inner*.43*strength));
+    return pigmentColor.map((c,i)=>mix(c,dark[i],mark*strength));
+}
+// Wood is growth rings PLUS longitudinal fibres, not a regular wave grid.
+function woodFields(layer,x,y) {
+    const theta=layer.angle*Math.PI/180,scale=layer.scale/100,d=layer.density/1000,
+        v=layer.mottle/1000,bend=layer.bend/1000,seed=layer.seed,
+        u=x*Math.cos(theta)+y*Math.sin(theta),w=-x*Math.sin(theta)+y*Math.cos(theta);
+    const f=(2.5+d*6.3)/scale,ku=(hash(71,seed)-.5)*2.0,kw=(hash(91,seed)-.5)*.95,
+        dx=(u-ku)/.83,dy=(w-kw)/.26,dist=Math.hypot(dx,dy),knot=Math.exp(-dist*dist*.69);
+    const warp=bend*.15*Math.sin(u*1.85+hash(17,seed)*6)
+        +v*.28*(noise(u*.62,w*1.6,seed)-.5);
+    const ringCoord=mix(w+warp,kw+dist*.30,knot*.91);
+    const rings=ringCoord*f+.14*Math.sin(ringCoord*14+u*.35)+.085*noise(u*.85,w*f*3,seed+11);
+    const band=.5+.5*Math.sin(rings*Math.PI*2),latewood=Math.pow(band,6.8);
+    const longitudinal=.5+.5*Math.sin((w+warp*.40)*162/scale+1.9*noise(u*.65,w*19,seed+23));
+    const fiber=.55*noise(u*2.0+warp*2,(w+warp*.18)*52/scale,seed+23)+.45*Math.pow(longitudinal,4);
+    const fineRing=Math.pow(.5+.5*Math.sin(rings*Math.PI*2*2.7+.2*noise(u*.8,w*18,seed+5)),7);
+    const pore=Math.pow(noise(u*13,(w+warp*.2)*83/scale,seed+29),5);
+    return {band:band,latewood:latewood,fineRing:fineRing,fiber:fiber,pore:pore,knot:Math.exp(-dist*dist*8)+.4*Math.exp(-dist*dist*.9)*Math.pow(.5+.5*Math.sin(dist*20),6)};
+}
+function woodColorAt(layer,x,y) {
+    const F=woodFields(layer,x,y),tint=layer.tintStrength/1000,custom=pigment(layer.tintHue,.65,.70);
+    const light=[.77,.54,.30].map((v,i)=>mix(v,custom[i],tint*.28));
+    const dark=[.31,.16,.065],ink=clamp(.08+.61*F.latewood+.16*F.fineRing+.28*F.fiber+.20*F.pore+.42*F.knot,0,.95);
+    const contrast=layer.strength/1000;
+    return light.map((c,i)=>mix(c,dark[i],ink*contrast)*(.95+.10*(F.band-.5)));
+}
+// Paper crinkles are a continuous, angular piecewise-planar surface from
+// shared corner heights, not luminous concentric water seams.
+function paperFields(layer,x,y) {
+    const theta=layer.angle*Math.PI/180,scale=layer.scale/100,d=layer.density/1000,
+        v=layer.mottle/1000,bend=layer.bend/1000,seed=layer.seed,
+        u=x*Math.cos(theta)+y*Math.sin(theta),w=-x*Math.sin(theta)+y*Math.cos(theta),
+        f=(1.3+d*2.9)/scale;
+    const xx=u*f+(.45+bend*.64)*(noise(u*1.1,w*1.3,seed)-.5)+.18*bend*Math.sin(w*2.7),
+        yy=w*f+(.38+bend*.58)*(noise(u*1.2,w*1.1,seed+23)-.5)+.16*bend*Math.sin(u*2.6);
+    const i=Math.floor(xx),j=Math.floor(yy),a=fract(xx),b=fract(yy);
+    const h=(i,j)=>.13+.74*hash(i*131+j*59,seed);
+    const A=h(i,j),B=h(i+1,j),C=h(i,j+1),D=h(i+1,j+1);
+    const slash=hash(i*127+j*29,seed+9)>.5;
+    let z,crease;
+    if(slash){
+        if(a+b<1)z=A+(B-A)*a+(C-A)*b;
+        else z=D+(C-D)*(1-a)+(B-D)*(1-b);
+        crease=Math.abs(a+b-1);
+    }else{
+        if(a>b)z=A+(B-A)*a+(D-B)*b;
+        else z=A+(C-A)*b+(D-C)*a;
+        crease=Math.abs(a-b);
+    }
+    // Only significant changes of plane produce dark creases. Avoid a
+    // printed regular triangulation at every arbitrary cell boundary.
+    const diag=clamp(Math.abs(A+D-B-C)*1.65,0,1);
+    const left=clamp(Math.abs(h(i-1,j)-2*A+B)*1.25,0,1),
+        right=clamp(Math.abs(A-2*B+h(i+2,j))*1.25,0,1),
+        top=clamp(Math.abs(h(i,j-1)-2*A+C)*1.25,0,1),
+        bottom=clamp(Math.abs(A-2*C+h(i,j+2))*1.25,0,1);
+    function ink(distance,weight){return (1-smoothStep(.004,.045+bend*.028,distance))*Math.pow(weight,1.8);}
+    const creaseInk=Math.max(ink(crease,diag),ink(a,left),ink(1-a,right),ink(b,top),ink(1-b,bottom))*(.55+.45*v);
+    const fiber=noise(u*17,w*62/scale,seed+17);
+    return {height:z,crease:creaseInk,fiber:fiber};
+}
+function paperColorAt(layer,x,y) {
+    const F=paperFields(layer,x,y),base=baseColor(layer),contrast=layer.strength/1000;
+    const tone=.97-.18*F.crease*contrast+.045*(F.fiber-.5)+.06*(F.height-.5);
+    return base.map(c=>clamp(c*tone,0,1));
+}
+function fieldColorAt(layer,x,y) {
+    return animalPrint(layer.pattern)?animalColorAt(layer,x,y):layer.pattern==="wood"?woodColorAt(layer,x,y):paperColorAt(layer,x,y);
+}
 function profile(layer,x,y) {
     const d=layer.density/1000,v=layer.mottle/1000,scale=layer.scale/100,
         angle=layer.angle*Math.PI/180,seed=layer.seed,curve=layer.bend/1000;
     const frequency=(4+d*11)/scale;
     const u=x*Math.cos(angle)+y*Math.sin(angle),w=-x*Math.sin(angle)+y*Math.cos(angle);
     const n=noise(x*frequency,y*frequency,seed);
-    if(layer.pattern==="paint")return 0;
+    if(layer.pattern==="paint"||animalPrint(layer.pattern))return 0;
     if(layer.pattern==="waves") {
         // Truly continuous multi-wave liquid surface, sampled below the mesh
         // Nyquist limit. Bend controls wavefront curl, not square cells.
@@ -152,14 +268,9 @@ function profile(layer,x,y) {
         return .06+.94*(1-remaining);
     }
     if(layer.pattern==="wood") {
-        const f=(2.0+d*7.0)/scale;
-        const warp=(noise(u*.9,w*1.5,seed)-.5)*(.35+v*.75)+curve*.45*Math.sin(u*1.8);
-        const knotU=(hash(71,seed)-.5)*1.6,knotW=(hash(91,seed)-.5)*.9;
-        const ku=(u-knotU)/.7,kw=(w-knotW)/.36,knot=Math.exp(-(ku*ku+kw*kw)*1.2);
-        const radial=Math.hypot(ku,kw)*.44;
-        const phase=mix(w+warp,radial,knot*.82)*f*Math.PI*2;
-        const ring=.5+.5*Math.sin(phase);
-        return .20+.57*Math.pow(ring,2.3)+.13*noise(u*1.4,w*f*2.4,seed+5);
+        const F=woodFields(layer,x,y);// Keep microfibres in pigment rather than aliasing them as
+        // exaggerated height. Broad growth bands carry the real relief.
+        return .13+.17*F.band+.045*F.knot;
     }
     if(layer.pattern==="rubber") {
         const f=(7+d*12)/scale;
@@ -177,13 +288,7 @@ function profile(layer,x,y) {
         const crease=Math.pow(Math.abs(Math.sin((w+curve*.22*Math.sin(u*3))*8)),12);
         return .06+.69*cells*(1-v*.18*crease)+.13*noise(uu*3,ww*3,seed+19);
     }
-    if(layer.pattern==="paper") {
-        const f=(1.4+d*5.6)/scale;
-        const warp=(noise(u*1.8,w*1.8,seed)-.5)*(.28+curve*.7);
-        const fold1=Math.pow(triangular(u*f+warp),1.2+curve*2),
-            fold2=Math.pow(triangular((u*.44+w*.9)*f*.78-warp*.7),1.3+v*1.7);
-        return .08+.49*fold1+.35*fold2+.07*noise(u*f*1.6,w*f*1.6,seed+23);
-    }
+    if(layer.pattern==="paper")return paperFields(layer,x,y).height;
     if(layer.pattern==="speckles")return Math.pow(n,3)*(.65+.35*v);
     if(layer.pattern==="fibers")return n*.025;
     return n*(.6+v*.4);
@@ -241,20 +346,37 @@ function smoothInk(vertices,normalAt,light,view,color,gloss) {
     const average=[0,1,2].map(i=>(inks[0][i]+inks[1][i]+inks[2][i])/3);
     return {colors:inks.map(colorString),average:colorString(average),normals:normals};
 }
+// The same native color field is sampled at actual mesh vertices. Flat
+// animal print has no fur height; wood/paper use their own real normals.
+function fieldInk(vertices,normalAt,light,view,layer,gloss,coordinates,mixes) {
+    const normals=vertices.map(v=>normalAt(v.x,v.y));
+    const colors=vertices.map((p,i)=>{
+        const uv=coordinates(p);
+        let color=fieldColorAt(layer,uv[0],uv[1]);
+        if(layer.pattern==="wood"){
+            // Antialias fine longitudinal pigment at mesh sampling scale.
+            const a=fieldColorAt(layer,uv[0],uv[1]-.013),b=fieldColorAt(layer,uv[0],uv[1]+.013);
+            color=color.map((c,i)=>(a[i]+2*c+b[i])/4);
+        }
+        for(const q of mixes||[])color=color.map((c,j)=>mix(c,q.color[j],q.opacity));
+        return shade(normals[i],light,view,color,gloss);
+    });
+    return {colors:colors.map(colorString),average:colorString([0,1,2].map(i=>(colors[0][i]+colors[1][i]+colors[2][i])/3)),normals:normals};
+}
 function validLayer(layer) {
     const ranges={density:[0,1000],strength:[0,1000],mottle:[0,1000],angle:[0,359],opacity:[0,1000],
         scale:[25,300],bend:[0,1000],seed:[0,9999],tintHue:[0,359],tintStrength:[0,1000]};
-    return !!layer&&["grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","paint"].includes(layer.pattern)
+    return !!layer&&["grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","paint","leopard","zebra","tiger","cow"].includes(layer.pattern)
         &&Object.keys(ranges).every(key=>Number.isInteger(layer[key])&&layer[key]>=ranges[key][0]&&layer[key]<=ranges[key][1]);
 }
 function buildScene(layer,settings,motion) {
     const s=normalize(settings);
     if(!s||!validLayer(layer))return null;
-    const depth=layer.pattern==="paint"?0:s.height/100*.85,gloss=s.gloss/100*glossFactor(layer.pattern),light=direction(s.lightAngle,s.lightElevation),
+    const depth=layer.pattern==="paint"||animalPrint(layer.pattern)?0:s.height/100*.85,gloss=s.gloss/100*glossFactor(layer.pattern),light=direction(s.lightAngle,s.lightElevation),
         view=direction(90,90-s.tilt),base=baseColor(layer),strength=layer.strength/1000;
     const fluid=["waves","drips"].includes(layer.pattern),water=layer.pattern==="waves"?normalizeWater(motion):null;
     if(motion&&layer.pattern==="waves"&&!water)return null;
-    const width=2.8,length=1.8,nx=water?42:fluid?80:48,ny=water?28:fluid?52:32,points=[],elements=[];
+    const width=2.8,length=1.8,nx=water?42:fluid||colorField(layer.pattern)?80:48,ny=water?28:fluid||colorField(layer.pattern)?52:32,points=[],elements=[];
     function heightAt(x,y){return depth*strength*(layer.density>0?(water?waterProfile(layer,x,y,water):reliefProfile(layer,x,y,depth)):0);}
     const normalAt=makeNormalSampler(heightAt,Math.min(width/nx,length/ny)*.22);
     for(let j=0;j<=ny;j++) {
@@ -268,7 +390,7 @@ function buildScene(layer,settings,motion) {
     }
     function triangle(a,b,c,smoothTop) {
         const vertices=[a,b,c],n=normal(a,b,c),pts=vertices.map(v=>project(v,s.tilt));
-        const ink=smoothTop?(layer.pattern==="paint"?paintInk(vertices,s,view,base,layer.mottle/1000):smoothInk(vertices,normalAt,light,view,base,gloss)):null;
+        const ink=smoothTop?(layer.pattern==="paint"?paintInk(vertices,s,view,base,layer.mottle/1000):colorField(layer.pattern)?fieldInk(vertices,normalAt,light,view,layer,gloss,p=>[p.x,p.y],[]):smoothInk(vertices,normalAt,light,view,base,gloss)):null;
         elements.push({kind:"facet",points:pts,vertices:vertices,normal:n,
             depth:(pts[0].depth+pts[1].depth+pts[2].depth)/3,
             color:ink?ink.average:colorString(shade(n,light,view,base,gloss)),
@@ -513,20 +635,20 @@ function clipTriangle(tri,domain,base) {
         if(next.length>256)return null;
         fragments=next;
     }
-    let colored=fragments.map(poly=>({poly:poly,color:base}));
+    let colored=fragments.map(poly=>({poly:poly,color:base,mixes:[]}));
     // Positive fills follow their authored footprint and ordinary opacity
     // over the same 3D surface; no invented thickness or relief hierarchy.
     for(const layer of domain.positive){
         const next=[];
         for(const f of colored){
             if(!overlaps(bounds2(f.poly),layer.bounds)){next.push(f);continue;}
-            const color=f.color.map((c,i)=>mix(c,layer.color[i],layer.opacity));
-            if(f.poly.every(p=>contains(layer.poly,p)))next.push({poly:f.poly,color:color});
+            const color=f.color.map((c,i)=>mix(c,layer.color[i],layer.opacity)),mixes=f.mixes.concat([{color:layer.color,opacity:layer.opacity}]);
+            if(f.poly.every(p=>contains(layer.poly,p)))next.push({poly:f.poly,color:color,mixes:mixes});
             else {
                 const inside=intersect(f.poly,layer.poly);
                 if(!usable(inside)){next.push(f);continue;}
-                next.push({poly:inside,color:color});
-                for(const outside of subtract(f.poly,layer.poly))next.push({poly:outside,color:f.color});
+                next.push({poly:inside,color:color,mixes:mixes});
+                for(const outside of subtract(f.poly,layer.poly))next.push({poly:outside,color:f.color,mixes:f.mixes});
             }
         }
         if(next.length>256)return null;
@@ -543,10 +665,10 @@ function buildAssembly(layer,settings,domains,motion) {
     // renderer remains exact. Independent shape proportions stay physical.
     const water=layer.pattern==="waves"?normalizeWater(motion):null;
     if(motion&&layer.pattern==="waves"&&!water)return null;
-    const grid=Math.max(14,Math.round((water?30:40)/Math.sqrt(domains.length)));
+    const grid=Math.max(14,Math.round((water?30:colorField(layer.pattern)?56:40)/Math.sqrt(domains.length)));
     const stable={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
     for(const domain of domains) {
-        const width=domain.width,height=domain.height,depth=layer.pattern==="paint"?0:s.height/100*Math.min(.85,96*domain.worldScale),
+        const width=domain.width,height=domain.height,depth=layer.pattern==="paint"||animalPrint(layer.pattern)?0:s.height/100*Math.min(.85,96*domain.worldScale),
             unitScale=Math.max(.05,domain.worldScale/(2.8/320));
         const nx=Math.max(6,Math.round(grid*width/Math.max(width,height))),
             ny=Math.max(6,Math.round(grid*height/Math.max(width,height)));
@@ -555,9 +677,9 @@ function buildAssembly(layer,settings,domains,motion) {
             return depth*strength*(layer.density>0?(water?waterProfile(layer,u,v,water):reliefProfile(layer,u,v,depth)):0);
         }
         const normalAt=makeNormalSampler(heightAt,Math.min(width/nx,height/ny)*.22);
-        function face(a,b,c,color,kind) {
+        function face(a,b,c,color,kind,mixes) {
             const vertices=[a,b,c],n=normal(a,b,c),pts=vertices.map(v=>project(v,s.tilt));
-            const ink=kind==="facet"?(layer.pattern==="paint"?paintInk(vertices,s,view,color,layer.mottle/1000):smoothInk(vertices,normalAt,light,view,color,gloss)):null;
+            const ink=kind==="facet"?(layer.pattern==="paint"?paintInk(vertices,s,view,color,layer.mottle/1000):colorField(layer.pattern)?fieldInk(vertices,normalAt,light,view,layer,gloss,p=>[(p.x-domain.centerX)/unitScale,(p.y-domain.centerY)/unitScale],mixes):smoothInk(vertices,normalAt,light,view,color,gloss)):null;
             elements.push({kind:kind||"facet",shapeId:domain.id,points:pts,vertices:vertices,normal:n,
                 depth:(pts[0].depth+pts[1].depth+pts[2].depth)/3,
                 color:ink?ink.average:colorString(shade(n,light,view,color,gloss)),pigment:colorString(color),
@@ -571,7 +693,7 @@ function buildAssembly(layer,settings,domains,motion) {
                 if(!clipped)return null;
                 for(const f of clipped) {
                     const a=surfacePoint(f.poly[0]);
-                    for(let k=1;k+1<f.poly.length;k++)face(a,surfacePoint(f.poly[k]),surfacePoint(f.poly[k+1]),f.color,"facet");
+                    for(let k=1;k+1<f.poly.length;k++)face(a,surfacePoint(f.poly[k]),surfacePoint(f.poly[k+1]),f.color,"facet",f.mixes);
                 }
                 if(elements.length>18000)return null;
             }

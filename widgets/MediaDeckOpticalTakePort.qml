@@ -8,6 +8,7 @@ Scope {
     property var media: null
     property var ticket: null
     property string state: "stop"
+    property var meterObservation: null
     property int positionMs: -1
     property int durationMs: 0
     property string notice: ""
@@ -17,6 +18,7 @@ Scope {
     signal ejectResolved(var disc, bool accepted)
 
     onPeerChanged: {
+        meterObservation = null;
         const exact = media;
         const abandoned = deferred?.action === "eject";
         deferred = null;
@@ -86,10 +88,12 @@ Scope {
                     port.media = disc;
                     port.ticket = result.ticket;
                     port.state = result.state;
+                    port.meterObservation = Object.freeze({ticket:port.ticket,state:port.state});
                 } else port.notice = String(row?.error?.reason || row?.error?.message || "OPTICAL COULD NOT SEAT THIS TAKE");
                 port.seatResolved(disc,exact);
             } else if (ok) {
                 port.state = result.state;
+                port.meterObservation = action === "eject" ? null : Object.freeze({ticket:port.ticket,state:port.state});
                 const measured=Number.isInteger(result.positionMs)&&Number.isInteger(result.durationMs)
                     && result.positionMs>=0 && result.positionMs<=result.durationMs && result.durationMs>0;
                 port.positionMs=measured?result.positionMs:-1;port.durationMs=measured?result.durationMs:0;
@@ -108,6 +112,7 @@ Scope {
                     port.ejectResolved(disc,true);
                 }
             } else {
+                port.meterObservation = null;
                 port.notice = String(row?.error?.reason || row?.error?.message || "OPTICAL TAKE IS UNAVAILABLE");
                 if (action === "eject") port.ejectResolved(disc,false);
                 if (action === "status") {

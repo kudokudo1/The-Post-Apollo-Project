@@ -220,6 +220,7 @@ PanelWindow {
 
     MediaDeckOpticalTransport {
         id: opticalTransport
+        objectName: "mediaDeckOpticalTransportOwner"
         player: opticalMpd
         onEjected: exact => deck.finishOpticalEject(exact,true)
         onEjectFailed: deck.rejectOpticalEject()
@@ -254,6 +255,8 @@ PanelWindow {
         ownedHifiPeer: managedOptical.peer
         routeReady: managedOptical.ready
         polling: routeReady && (deck.opticalOpen || opticalTransport.selected)
+        // Exact PX9 playing status remains fresh while its meter is visible.
+        pollingInterval: opticalStereoMeter.visible && playbackState === "play" ? 800 : 2400
         onRouteKeyChanged: if (deck.opticalEjectStage?.disc.kind === "library"
                 && routeKey !== deck.opticalEjectStage.current.route) {
             opticalTransport.ejecting = false;
@@ -5072,6 +5075,7 @@ PanelWindow {
 
     MediaDeckOpticalTakePort {
         id: opticalTakePort
+        objectName: "mediaDeckOpticalTakeOwner"
         peer: managedOptical.peer
         onSeatResolved: (disc, accepted) => deck.finishOpticalDiscDrop(disc,accepted)
         onEjectResolved: (disc, accepted) => deck.finishOpticalEject(disc,accepted)
@@ -16137,8 +16141,34 @@ PanelWindow {
                     varispeedText: opticalHousing.dialTicket(0) ? tinyVideo.playbackRate.toFixed(2)+"×" : ""
                     lineLevelText: opticalHousing.dialTicket(1) ? Math.round(opticalHousing.dialValue(1)*100)+"%" : ""
                 }
+                MediaDeckOpticalMeterPort {
+                    id: opticalMeterPort
+                    observing: opticalStereoMeter.visible
+                    outputEpoch: managedOptical.ready ? managedOptical.audioEpoch : ""
+                    observation: opticalTakePort.media ? opticalTakePort.meterObservation : opticalMpd.snapshot
+                    playingTicket: {
+                        if (opticalHousing.faceMediaBusy || tinyVideo.selected || deck.opticalBlankDisc
+                                || !managedOptical.ready || !managedOptical.peer) return "";
+                        if (opticalTakePort.media) {
+                            const witness=opticalTakePort.meterObservation;
+                            return opticalTakePort.peer===managedOptical.peer && !opticalTakePort.busy
+                                && !opticalTakePort.deferred && opticalTakePort.ticket
+                                && witness?.ticket===opticalTakePort.ticket && witness.state==="play"
+                                && opticalTakePort.state==="play"
+                                ? JSON.stringify([managedOptical.peer,"take",opticalTakePort.ticket]) : "";
+                        }
+                        if (opticalTransport.ejecting || opticalTransport.pending || opticalMpd.errorText
+                                || opticalMpd.queuedIntent || (opticalMpd.activeRequest && opticalMpd.activeRequest.action!=="snapshot")
+                                || opticalMpd.playbackState!=="play" || !opticalMpd.opticalCurrentMatches(opticalTransport.seat)) return "";
+                        const seat=opticalTransport.seat;
+                        return JSON.stringify([managedOptical.peer,"library",seat.route,seat.epoch,seat.queueId,seat.ref]);
+                    }
+                }
                 MediaDeckOpticalStereoMeter {
                     id: opticalStereoMeter
+                    measured: opticalMeterPort.measured
+                    leftPeak: opticalMeterPort.leftPeak
+                    rightPeak: opticalMeterPort.rightPeak
                     readonly property var layout: Px9Numeric.stereoLane(opticalHousing.width,opticalFaceReadout.y,
                         opticalSpindle.x+opticalSpindle.spindleCenter.x,opticalSpindle.y+opticalSpindle.spindleCenter.y,
                         opticalSpindle.fullDiameter*(opticalSpindle.fitsVoicePostcard(opticalSpindle.fullDiameter*1.27) ? 1.27 : 1))

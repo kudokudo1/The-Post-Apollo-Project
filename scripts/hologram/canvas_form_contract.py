@@ -1,0 +1,101 @@
+"""Bounded, non-activating Canvas Form assembly. No render or storage authority."""
+import copy
+import re
+import widget_look_contract as texture
+
+FORM_DOMAIN="authoring-form"
+FORM_LIMIT=48*1024
+KIND="hologram-canvas-form"
+SHAPE_KEYS=("id","logicalWidth","logicalHeight","centerX","centerY","cornerRadius","chamferCut",
+    "lastRadius","lastChamfer","ellipse","polygonSides","lastPolygonSides","starPoints","lastStarPoints",
+    "starInner","starCurved","appliedTexture","textureEnabled","positiveLayers","selectedPositiveId",
+    "negativeHoles","selectedNegativeId","format")
+POS_KEYS=("id","insetX","insetY","opacity","color","contour","radius","cut","sides","starPoints","starInner","starCurved")
+NEG_KEYS=("id","kind","centerX","centerY","width","height","radius","cut","polygonSides","starPoints","starInner","starCurved")
+FORMAT_BOUNDS={"borderWidth":(0,12),"headerSize":(8,36),"headerInset":(0,36),"headerGap":(0,36),
+    "dividerThickness":(1,8),"dividerLength":(10,100),"repeatCount":(2,24),"markSize":(15,90)}
+
+def int_range(v,lo,hi):return type(v) is int and lo<=v<=hi
+def hex_color(v):return type(v) is str and re.fullmatch(r"#[0-9a-fA-F]{6}",v) is not None
+def identity(v,prefix):
+    return type(v) is str and re.fullmatch(re.escape(prefix)+r"-[1-9][0-9]{0,8}",v) is not None
+def suffix(v):return int(v.rsplit("-",1)[1])
+def boolean(v):return type(v) is bool
+
+def format_record(v,o):
+    if v is None:return
+    o.require(o.keys(v,"version","borderSwatchId","borderColor","headerPlacement","dividerVisible",
+        "dividerPattern","endpoint","dividerGlow",*FORMAT_BOUNDS)
+        and v["version"]==2 and type(v["version"]) is int
+        and v["headerPlacement"] in ("off","top","bottom")
+        and boolean(v["dividerVisible"]) and boolean(v["dividerGlow"])
+        and v["dividerPattern"] in ("solid","dash","dot","wave","star","double","zigzag")
+        and v["endpoint"] in ("none","diamond","star","cap")
+        and all(int_range(v[k],*bounds) for k,bounds in FORMAT_BOUNDS)
+        and ((v["borderSwatchId"] is None and v["borderColor"] is None)
+             or (o.valid_id(v["borderSwatchId"]) and hex_color(v["borderColor"]))),"INVALID_FORM_FORMAT")
+
+def shape(s,o,first):
+    o.require(o.keys(s,*SHAPE_KEYS) and (s["id"]=="base" if first else identity(s["id"],"shape"))
+        and int_range(s["logicalWidth"],80,640) and int_range(s["logicalHeight"],60,420)
+        and int_range(s["centerX"],-960,960) and int_range(s["centerY"],-630,630)
+        and (not first or s["centerX"]==s["centerY"]==0),"INVALID_FORM_SHAPE")
+    limit=min(s["logicalWidth"],s["logicalHeight"])//2
+    o.require(all(int_range(s[k],0,limit) for k in ("cornerRadius","chamferCut","lastRadius","lastChamfer"))
+        and boolean(s["ellipse"]) and (s["polygonSides"]==0 and type(s["polygonSides"]) is int or int_range(s["polygonSides"],3,64))
+        and int_range(s["lastPolygonSides"],3,64)
+        and (s["starPoints"]==0 and type(s["starPoints"]) is int or int_range(s["starPoints"],3,32))
+        and int_range(s["lastStarPoints"],3,32) and int_range(s["starInner"],100,950)
+        and boolean(s["starCurved"])
+        and sum(bool(s[k]) for k in ("ellipse","polygonSides","starPoints","cornerRadius","chamferCut"))<=1,
+        "INVALID_FORM_CONTOUR")
+    o.require(boolean(s["textureEnabled"]) and (not s["textureEnabled"] or s["appliedTexture"] is not None),
+        "INVALID_FORM_TEXTURE")
+    if s["appliedTexture"] is not None:texture.normalize_recipe(s["appliedTexture"],o)
+    p=s["positiveLayers"];n=s["negativeHoles"]
+    o.require(type(p) is list and len(p)<=6 and type(n) is list and len(n)<=8,"INVALID_FORM_LAYERS")
+    for l in p:
+        o.require(o.keys(l,*POS_KEYS) and identity(l["id"],"positive")
+            and int_range(l["insetX"],0,450) and int_range(l["insetY"],0,450)
+            and int_range(l["opacity"],0,1000) and hex_color(l["color"])
+            and l["contour"] in ("inherit","radius","chamfer","ellipse","polygon","star")
+            and int_range(l["radius"],0,500) and int_range(l["cut"],0,500)
+            and int_range(l["sides"],3,64) and int_range(l["starPoints"],3,32)
+            and int_range(l["starInner"],100,950) and boolean(l["starCurved"]),"INVALID_FORM_POSITIVE")
+    for l in n:
+        o.require(o.keys(l,*NEG_KEYS) and identity(l["id"],"negative")
+            and l["kind"] in ("radius","chamfer","ellipse","polygon","star")
+            and int_range(l["centerX"],0,1000) and int_range(l["centerY"],0,1000)
+            and int_range(l["width"],25,1000) and int_range(l["height"],25,1000)
+            and int_range(l["radius"],0,500) and int_range(l["cut"],0,500)
+            and int_range(l["polygonSides"],3,64) and int_range(l["starPoints"],3,32)
+            and int_range(l["starInner"],100,950) and boolean(l["starCurved"]),"INVALID_FORM_NEGATIVE")
+    pids=[l["id"] for l in p];nids=[l["id"] for l in n]
+    o.require(s["selectedPositiveId"] in ["base",*pids]
+        and s["selectedNegativeId"] in (nids if nids else [""]),"INVALID_FORM_SELECTION")
+    format_record(s["format"],o)
+    return pids,nids
+
+def normalize(obj,o,saved=True):
+    o.require(o.keys(obj,"kind","version","id","revision","assembly")
+        and obj["kind"]==KIND and type(obj["version"]) is int and obj["version"]==1
+        and o.valid_id(obj["id"]) and obj["id"]!=o.ORIGINAL
+        and o.integer(obj["revision"]) and (not saved or obj["revision"]>0),"INVALID_FORM_DOCUMENT")
+    a=obj["assembly"]
+    o.require(o.keys(a,"shapes","selectedShapeId","nextShape","nextPositiveLayer","nextNegativeHole","ingredients")
+        and type(a["shapes"]) is list and 1<=len(a["shapes"])<=6
+        and all(int_range(a[k],1,1000000000) for k in ("nextShape","nextPositiveLayer","nextNegativeHole"))
+        and type(a["ingredients"]) is list and len(a["ingredients"])<=16
+        and all(o.valid_ref(ref,FORM_DOMAIN) and ref["revision"]>0 for ref in a["ingredients"]),
+        "INVALID_FORM_ASSEMBLY")
+    allp=[];alln=[]
+    for i,s in enumerate(a["shapes"]):
+        p,n=shape(s,o,i==0);allp+=p;alln+=n
+    ids=[s["id"] for s in a["shapes"]]
+    o.require(a["selectedShapeId"] in ids and len(ids)==len(set(ids)) and len(allp)==len(set(allp))
+        and len(alln)==len(set(alln)) and len({ref["sha256"] for ref in a["ingredients"]})==len(a["ingredients"])
+        and a["nextShape"]>max([suffix(v) for v in ids[1:]]+[0])
+        and a["nextPositiveLayer"]>max([suffix(v) for v in allp]+[0])
+        and a["nextNegativeHole"]>max([suffix(v) for v in alln]+[0]),"INVALID_FORM_IDENTITIES")
+    o.require(len(o.encode(obj))<=FORM_LIMIT,"INVALID_FORM_SIZE")
+    return copy.deepcopy(obj)

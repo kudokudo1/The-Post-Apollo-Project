@@ -17,6 +17,7 @@ import secrets
 import stat
 import sys
 import widget_look_contract as look_contract
+import canvas_form_contract as form_contract
 import unicodedata
 
 MAX_PACKAGE=16*1024
@@ -30,7 +31,9 @@ BASE_DOMAINS=("colors","appearance")
 AUTHORING_DOMAIN="authoring-colors"
 LEGACY_DOMAINS=BASE_DOMAINS+(AUTHORING_DOMAIN,)
 LOOK_DOMAIN=look_contract.LOOK_DOMAIN
-DOMAINS=LEGACY_DOMAINS+(LOOK_DOMAIN,)
+LOOK_DOMAINS=LEGACY_DOMAINS+(LOOK_DOMAIN,)
+FORM_DOMAIN=form_contract.FORM_DOMAIN
+DOMAINS=LOOK_DOMAINS+(FORM_DOMAIN,)
 SEEDS=Path(__file__).resolve().parents[2]/"services/hologram"
 
 
@@ -168,6 +171,10 @@ def current_look_refs(state):
     return [history[-1] for history in state["profiles"].get(LOOK_DOMAIN,{}).values()]
 
 
+def current_form_refs(state):
+    return [history[-1] for history in state["profiles"].get(FORM_DOMAIN,{}).values()]
+
+
 def normalize_authoring(obj):
     """Lossless authoring record, deliberately never a color eligibility ref."""
     require(keys(obj,"version","id","revision","semanticDraft","source","swatches","nextCustomSwatch"),
@@ -255,6 +262,7 @@ def normalize(domain,obj):
     if domain=="colors":return normalize_color(obj)
     if domain=="appearance":return normalize_appearance(obj)
     if domain==LOOK_DOMAIN:return look_contract.normalize_saved(obj,sys.modules[__name__])
+    if domain==FORM_DOMAIN:return form_contract.normalize(obj,sys.modules[__name__])
     return normalize_authoring(obj)
 
 
@@ -398,20 +406,21 @@ def get_package(root,state,ref):
     history=state["profiles"].get(domain,{}).get(ref["id"],[])
     require(ref in history,"UNKNOWN_REFERENCE")
     with package_directory(root,domain,ref["id"]) as folder:
-        raw=read(folder,package_name(ref),MAX_PACKAGE)
+        limit=form_contract.FORM_LIMIT if domain==FORM_DOMAIN else MAX_PACKAGE
+        raw=read(folder,package_name(ref),limit)
     require(digest(raw)==ref["sha256"],"PACKAGE_DIGEST_MISMATCH")
-    doc=normalize(domain,parse(raw,MAX_PACKAGE))
+    doc=normalize(domain,parse(raw,limit))
     require(encode(doc)==raw and reference(domain,doc)==ref,"PACKAGE_INTEGRITY_FAILED")
     return doc
 
 
 def validate_state(root,raw):
     state=parse(raw,MAX_STATE)
-    require(type(state) is dict and type(state.get("format")) is int and state["format"] in (1,2,3,4),"INVALID_STATE")
+    require(type(state) is dict and type(state.get("format")) is int and state["format"] in (1,2,3,4,5),"INVALID_STATE")
     fields=("format","generation","profiles","activeAppearance","previousAppearance")
     require(keys(state,*(fields+("displayNames",) if state["format"]>=3 else fields))
             and integer(state["generation"]) and
-            keys(state["profiles"],*(BASE_DOMAINS if state["format"]==1 else LEGACY_DOMAINS if state["format"]<=3 else DOMAINS)),"INVALID_STATE")
+            keys(state["profiles"],*(BASE_DOMAINS if state["format"]==1 else LEGACY_DOMAINS if state["format"]<=3 else LOOK_DOMAINS if state["format"]==4 else DOMAINS)),"INVALID_STATE")
     count=0
     for domain in state["profiles"]:
         catalog=state["profiles"][domain]
@@ -426,7 +435,7 @@ def validate_state(root,raw):
     require(count<=MAX_REVISIONS and encode(state)==raw,"INVALID_STATE")
     if state["format"]>=3:
         titles=state["displayNames"]
-        eligible={ref["sha256"] for ref in refs(state) if ref["domain"] in ("colors",AUTHORING_DOMAIN,LOOK_DOMAIN)}
+        eligible={ref["sha256"] for ref in refs(state) if ref["domain"] in ("colors",AUTHORING_DOMAIN,LOOK_DOMAIN,FORM_DOMAIN)}
         require(type(titles) is dict and set(titles)<=eligible
                 and all(valid_display_name(name) for name in titles.values()),"INVALID_DISPLAY_NAMES")
     for ref in refs(state):
@@ -435,6 +444,10 @@ def validate_state(root,raw):
             get_package(root,state,doc["sections"]["color"])
         elif ref["domain"]==AUTHORING_DOMAIN and doc["source"]["kind"]=="user":
             get_package(root,state,doc["source"]["receipt"])
+        elif ref["domain"]==FORM_DOMAIN:
+            for ingredient in doc["assembly"]["ingredients"]:
+                require(ingredient!=ref,"INVALID_FORM_SELF_REFERENCE")
+                get_package(root,state,ingredient)
     for slot in ("activeAppearance","previousAppearance"):
         ref=state[slot]
         if slot=="previousAppearance" and ref is None:
@@ -659,7 +672,7 @@ def publish_look(root,state,raw,request):
     if color_doc is not None:
         require(write_look_blob(root,"colors",color_doc)==color_ref,"PACKAGE_INTEGRITY_FAILED")
     ref=write_look_blob(root,LOOK_DOMAIN,doc)
-    state["format"]=4
+    state["format"]=max(4,state["format"])
     state["profiles"].setdefault(AUTHORING_DOMAIN,{})
     state["profiles"].setdefault(LOOK_DOMAIN,{})
     state.setdefault("displayNames",{})
@@ -670,6 +683,49 @@ def publish_look(root,state,raw,request):
     state["generation"]+=1
     return {**state_write(root,state,raw),"published":ref,"colorRef":color_ref}
 
+
+
+def publish_form(root,state,raw,request):
+    """One immutable non-active assembly, one existing owner lock and state CAS."""
+    require(keys(request,"operation","id","displayName","sourceRef","draft",
+                 "expectedGeneration","expectedStateSha256"),"INVALID_REQUEST")
+    cas(state,raw,request)
+    ident,title,source=request["id"],request["displayName"],request["sourceRef"]
+    require(valid_id(ident) and ident!=ORIGINAL and valid_display_name(title),"INVALID_FORM_NAME")
+    draft=form_contract.normalize(request["draft"],sys.modules[__name__],False)
+    forms=state["profiles"].get(FORM_DOMAIN,{})
+    history=forms.get(ident,[])
+    if source is not None:
+        require(valid_ref(source,FORM_DOMAIN),"INVALID_SOURCE_REFERENCE")
+        old=forms.get(source["id"],[])
+        require(old and old[-1]==source,"STALE_SOURCE")
+        get_package(root,state,source)
+    if history:require(source==history[-1],"PRESET_EXISTS")
+    else:require(len(forms)<MAX_PROFILES,"PROFILE_CAPACITY")
+    require(all(ref["id"]==ident or display_key(display_name(state,ref))!=display_key(title)
+        for ref in current_form_refs(state)),"PRESET_NAME_EXISTS")
+    for ingredient in draft["assembly"]["ingredients"]:get_package(root,state,ingredient)
+    doc=form_contract.normalize({**draft,"id":ident,"revision":len(history)+1},sys.modules[__name__])
+    if history:
+        old=get_package(root,state,history[-1])
+        require({**doc,"revision":old["revision"]}!=old or title!=display_name(state,history[-1]),"NO_CHANGE")
+    require(len(refs(state))<MAX_REVISIONS,"REVISION_CAPACITY")
+    payload=encode(doc)
+    ref=reference(FORM_DOMAIN,doc)
+    with package_directory(root,FORM_DOMAIN,ident,create=True) as folder:
+        name=package_name(ref)
+        existing=read(folder,name,form_contract.FORM_LIMIT,optional=True)
+        if existing is None:atomic(folder,name,payload,None,form_contract.FORM_LIMIT)
+        else:require(existing==payload,"PACKAGE_INTEGRITY_FAILED")
+    state["format"]=5
+    state["profiles"].setdefault(AUTHORING_DOMAIN,{})
+    state["profiles"].setdefault(LOOK_DOMAIN,{})
+    state["profiles"].setdefault(FORM_DOMAIN,{})
+    state.setdefault("displayNames",{})
+    state["profiles"][FORM_DOMAIN][ident]=history+[ref]
+    state["displayNames"][ref["sha256"]]=title
+    state["generation"]+=1
+    return {**state_write(root,state,raw),"published":ref}
 
 def resolve_look(root,state,ref):
     require(valid_ref(ref,LOOK_DOMAIN),"INVALID_LOOK_REFERENCE")
@@ -707,6 +763,8 @@ def run(path,request):
             return resolve_look(root,state,request["ref"])
         if op=="publish-look":
             return publish_look(root,state,raw,request)
+        if op=="publish-form":
+            return publish_form(root,state,raw,request)
         if op=="resolve":
             require(keys(request,"operation"),"INVALID_REQUEST")
             return resolve(root,state,state["activeAppearance"])

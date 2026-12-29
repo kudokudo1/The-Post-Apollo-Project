@@ -199,7 +199,8 @@ ProjectorPanelFrame {
         {id: "shape", label: "Shape"},
         {id: "layers", label: "Positive"},
         {id: "holes", label: "Negative"},
-        {id: "format", label: "Format"}
+        {id: "format", label: "Format"},
+        {id: "forms", label: "Forms"}
     ]
     property string selectedCanvasModeId: "shape"
     function selectCanvasMode(modeId) {
@@ -245,11 +246,34 @@ ProjectorPanelFrame {
     Connections {
         target: surface.archiveOwner
         function onPublished(result,submitted) {
-            if (submitted?.operation==="save-look") surface.acceptSavedLook(result,submitted);
+            if (submitted?.operation==="save-form") surface.canvasDraftLoader.item?.acceptArchivedForm(result,submitted);
+            else if (submitted?.operation==="save-look") surface.acceptSavedLook(result,submitted);
             else surface.paletteDraftLoader.item?.acceptArchived(result,submitted);
         }
+        function onFormOpened(entry,submitted){surface.acceptOpenedForm(entry,submitted);}
     }
 
+    property var pendingFormSnapshot:null
+    function requestForm(ref,action) {
+        const canvas=canvasDraftLoader.item;
+        if(!canvas||!archiveOwner||archiveOwner.busy||!canvas.currentFormDocument
+            ||(action==="load"&&canvas.formDirty))return false;
+        pendingFormSnapshot=JSON.parse(JSON.stringify(canvas.currentFormDocument));
+        if(!archiveOwner.openForm(ref,action)){pendingFormSnapshot=null;return false;}
+        return true;
+    }
+    function acceptOpenedForm(entry,submitted) {
+        const canvas=canvasDraftLoader.item, snapshot=pendingFormSnapshot;
+        pendingFormSnapshot=null;
+        if(!canvas||!snapshot||!canvas.sameFormSnapshot(snapshot)){
+            if(canvas)canvas.formNotice="FORM CHANGED WHILE OPENING // REFRESH";
+            return false;
+        }
+        if(submitted.action==="combine")return canvas.combineForm(entry);
+        if(submitted.action==="load"||submitted.action==="discard-load")
+            return canvas.loadForm(entry,submitted.action==="discard-load");
+        return false;
+    }
     property Loader canvasDraftLoader: Loader {
         active: surface.modeRailEnabled
         sourceComponent: CreationStationCanvasDraft {}
@@ -418,14 +442,25 @@ ProjectorPanelFrame {
                 anchors.bottom: canvasRail.top
                 anchors.bottomMargin: 8
                 readonly property string modeId: surface.selectedCanvasModeId
-                CreationStationCanvasPane {
+                Loader {
                     anchors.fill:parent
-                    draft:surface.canvasDraftLoader.item
-                    textureDraft:surface.textureDraftLoader.item
-                    modeId:surface.selectedCanvasModeId
-                    look:surface.lookBaseline
-                    lookPalette:surface.lookPalette
-                    paletteDraft:surface.paletteDraftLoader.item
+                    active:surface.selectedCanvasModeId!=="forms"
+                    sourceComponent:CreationStationCanvasPane {
+                        draft:surface.canvasDraftLoader.item
+                        textureDraft:surface.textureDraftLoader.item
+                        modeId:surface.selectedCanvasModeId
+                        look:surface.lookBaseline
+                        lookPalette:surface.lookPalette
+                        paletteDraft:surface.paletteDraftLoader.item
+                    }
+                }
+                Loader {
+                    anchors.fill:parent
+                    active:surface.selectedCanvasModeId==="forms"
+                    sourceComponent:CreationStationFormArchivePane {
+                        owner:surface.archiveOwner;draft:surface.canvasDraftLoader.item
+                        onOpenRequested:(ref,action)=>surface.requestForm(ref,action)
+                    }
                 }
             }
         }
@@ -587,11 +622,11 @@ ProjectorPanelFrame {
                             anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
                             height:26;spacing:5
                             Repeater {
-                                model:[{id:"colors",label:"Colors"},{id:"looks",label:"Widget Looks"}]
+                                model:[{id:"colors",label:"Colors"},{id:"looks",label:"Widget Looks"},{id:"forms",label:"Forms"}]
                                 ModeButton {
                                     required property var modelData
                                     objectName:"creationStationArchiveKind_"+modelData.id
-                                    width:(archiveKinds.width-archiveKinds.spacing)/2;height:archiveKinds.height
+                                    width:(archiveKinds.width-archiveKinds.spacing*2)/3;height:archiveKinds.height
                                     labelText:modelData.label;textOnly:true;labelFontSize:10
                                     selected:surface.archiveKind===modelData.id
                                     onTriggered:surface.archiveKind=modelData.id
@@ -604,6 +639,15 @@ ProjectorPanelFrame {
                             active:surface.archiveKind==="colors"
                             sourceComponent:CreationStationArchivePane {
                                 owner:surface.archiveOwner;draft:surface.paletteDraftLoader.item
+                            }
+                        }
+                        Loader {
+                            anchors.top:archiveKinds.bottom;anchors.bottom:parent.bottom
+                            anchors.left:parent.left;anchors.right:parent.right
+                            active:surface.archiveKind==="forms"
+                            sourceComponent:CreationStationFormArchivePane {
+                                owner:surface.archiveOwner;draft:surface.canvasDraftLoader.item
+                                onOpenRequested:(ref,action)=>surface.requestForm(ref,action)
                             }
                         }
                         Loader {

@@ -1,6 +1,7 @@
 import QtQuick
 import "CreationStationNegativeRecipe.js" as Negative
 import "CreationStationTextureRecipe.js" as TextureRecipe
+import "CreationStationFormRecipe.js" as Form
 import "../components/SurfaceContourGeometry.js" as Contour
 
 // One temporary Canvas assembly document for all four views. Each independently
@@ -60,6 +61,59 @@ QtObject {
         return {left:left,right:right,top:top,bottom:bottom,width:right-left,height:bottom-top,
             centerX:(left+right)/2,centerY:(top+bottom)/2};
     }
+    // Form persistence is an explicit Hologram Archive operation; this
+    // Canvas owner only snapshots and atomically replaces bounded drafts.
+    property var formIngredients:[]
+    property var formSourceRef:null
+    property string formSourceName:""
+    property string formNotice:""
+    property string formBaseline:""
+    readonly property var currentFormDocument:Form.document({shapes:shapes,selectedShapeId:selectedShapeId,
+        nextShape:nextShape,nextPositiveLayer:nextPositiveLayer,nextNegativeHole:nextNegativeHole,ingredients:formIngredients})
+    readonly property bool formDirty:!currentFormDocument || Form.fingerprint(currentFormDocument.assembly)!==formBaseline
+    Component.onCompleted:formBaseline=Form.fingerprint(currentFormDocument?.assembly)
+    function replaceForm(assembly) {
+        const normalized=Form.canonical(assembly);
+        if(!normalized)return false;
+        shapes=normalized.shapes;selectedShapeId=normalized.selectedShapeId;
+        nextShape=normalized.nextShape;nextPositiveLayer=normalized.nextPositiveLayer;nextNegativeHole=normalized.nextNegativeHole;
+        formIngredients=normalized.ingredients;
+        return true;
+    }
+    function loadForm(entry, discard) {
+        const a=Form.admitted(entry);
+        if(!a||(!discard&&formDirty)){formNotice=formDirty?"UNSAVED FORM // EXPLICIT DISCARD OR SAVE":"INVALID FORM";return false;}
+        if(!replaceForm(a))return false;
+        formSourceRef=entry.ref;formSourceName=entry.name;
+        formBaseline=Form.fingerprint(currentFormDocument.assembly);
+        formNotice="LOADED // "+entry.name+" R"+entry.ref.revision;
+        return true;
+    }
+    function combineForm(entry) {
+        const a=Form.combine(currentFormDocument?.assembly,entry);
+        if(!a){formNotice="COMBINE REFUSED // LIMIT OR INCOMPATIBLE FORM";return false;}
+        if(!replaceForm(a))return false;
+        formNotice="ADDED // "+entry.name+" // DRAFT NOT SAVED";return true;
+    }
+    function newBlankForm() {
+        if(!replaceForm({shapes:[newShape("base",320,180,0,0)],selectedShapeId:"base",
+            nextShape:1,nextPositiveLayer:1,nextNegativeHole:1,ingredients:[]}))return false;
+        formSourceRef=null;formSourceName="";
+        formBaseline=Form.fingerprint(currentFormDocument.assembly);
+        formNotice="BLANK FORM // DRAFT";return true;
+    }
+    function acceptArchivedForm(result,submitted) {
+        const entry={kind:"form",ref:result?.published,document:result?.document,name:result?.displayName};
+        const a=Form.admitted(entry);
+        if(!a||!currentFormDocument||!Form.same(a,currentFormDocument.assembly)
+            ||!Form.same(a,submitted?.draft?.assembly)){
+            formNotice="SAVED SNAPSHOT // CURRENT FORM CHANGED; REFRESH AND LOAD";return false;
+        }
+        formSourceRef=entry.ref;formSourceName=entry.name;
+        formBaseline=Form.fingerprint(a);formNotice="SAVED // "+entry.name+" R"+entry.ref.revision;
+        return true;
+    }
+    function sameFormSnapshot(snapshot) {return Form.same(snapshot,currentFormDocument);}
     function newShape(id,width,height,x,y) {
         return {id:id,logicalWidth:width,logicalHeight:height,centerX:x,centerY:y,
             cornerRadius:0,chamferCut:0,lastRadius:24,lastChamfer:24,ellipse:false,polygonSides:0,lastPolygonSides:6,starPoints:0,lastStarPoints:4,starInner:Contour.defaultStarInner,starCurved:true,

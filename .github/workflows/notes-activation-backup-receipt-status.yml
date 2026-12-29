@@ -14,7 +14,7 @@ on:
       - 'docs/notes-activation-backup-receipt-status.md'
       - '.github/workflows/notes-activation-backup-receipt-status.yml'
   push:
-    branches: [main, dot/notes-activation-backup-receipt-qualification]
+    branches: [main]
     paths:
       - 'scripts/notes/activation_backup_status_candidate.py'
       - 'scripts/notes/recovery_status_candidate.py'

@@ -5,6 +5,17 @@ Item {
     id: pane
     objectName: "creationStationTextureBuild"
     required property var draft
+    required property var canvasDraft
+    property string previewTarget:""
+    readonly property bool formAvailable:!!canvasDraft && !canvasDraft.shapes.some(shape=>
+        (Array.isArray(shape.positiveLayers)&&shape.positiveLayers.length>0)
+        ||(Array.isArray(shape.negativeHoles)&&shape.negativeHoles.length>0))
+    function togglePreview(target) {
+        if (!canvasDraft || (target!=="shape"&&target!=="form") || (target==="form"&&!formAvailable)) return false;
+        previewTarget=previewTarget===target?"":target;
+        return true;
+    }
+    onFormAvailableChanged:if(!formAvailable&&previewTarget==="form") previewTarget=""
     Flickable {
         id: workspace
         anchors.fill: parent
@@ -57,15 +68,61 @@ Item {
                     id: specimen
                     objectName: "creationStationTextureSpecimen"
                     anchors.top: presetGrid.bottom; anchors.topMargin: 5
-                    anchors.left: parent.left; anchors.right: parent.right
+                    anchors.left: parent.left; anchors.right: previewActions.left;anchors.rightMargin:5
                     anchors.bottom: parent.bottom
                     fillColor: Colors.forestPlastic("original-crt").base
+                    fillOpacity:pane.previewTarget===""?1:0
                     borderColor: Colors.forestPlastic("original-crt").edge
-                    borderWidth: 1
-                    CreationStationTextureRenderer {
-                        objectName:"creationStationTextureRenderer"
-                        anchors.fill: parent; anchors.margins: 2
-                        recipe:pane.draft.recipe
+                    borderWidth: pane.previewTarget===""?1:0
+                    Loader {
+                        anchors.fill:parent;anchors.margins:2
+                        active:pane.previewTarget===""
+                        sourceComponent:CreationStationTextureRenderer {
+                            objectName:"creationStationTextureRenderer"
+                            recipe:pane.draft.recipe
+                        }
+                    }
+                    Loader {
+                        anchors.fill:parent
+                        active:pane.previewTarget!=="" && !!pane.canvasDraft
+                        sourceComponent:CreationStationTextureGeometryPreview {
+                            canvas:pane.canvasDraft
+                            recipe:pane.draft.recipe
+                            target:pane.previewTarget
+                            formAvailable:pane.formAvailable
+                        }
+                    }
+                }
+                Column {
+                    id:previewActions
+                    anchors.top:specimen.top;anchors.right:parent.right
+                    width:96;spacing:4
+                    Repeater {
+                        model:[{id:"shape",label:"Apply Shape"},{id:"form",label:"Apply Form"}]
+                        ActionButton {
+                            required property var modelData
+                            objectName:"creationStationTexturePreview_"+modelData.id
+                            width:previewActions.width;height:26
+                            label:modelData.label;labelPixelSize:9
+                            accentColor:Colors.cyan
+                            selected:pane.previewTarget===modelData.id
+                            enabled:!!pane.canvasDraft&&(modelData.id!=="form"||pane.formAvailable)
+                            acceptedButtons:Qt.LeftButton
+                            activeFocusOnTab:visible&&enabled
+                            keyboardSelected:activeFocus;keyboardActivationSignal:"leftClicked"
+                            Accessible.name:modelData.label+" preview: "+(selected?"on; turn off":"off; turn on")
+                            Keys.onReturnPressed:if(enabled)pane.togglePreview(modelData.id)
+                            Keys.onSpacePressed:if(enabled)pane.togglePreview(modelData.id)
+                            onLeftClicked:pane.togglePreview(modelData.id)
+                        }
+                    }
+                    GohuText {
+                        objectName:"creationStationTexturePreviewStatus"
+                        width:parent.width;height:30;wrapMode:Text.Wrap
+                        text:pane.previewTarget==="shape"?"SELECTED SHAPE ONLY"
+                            :pane.previewTarget==="form"?"FORM // "+pane.canvasDraft.shapes.length+" SHAPES"
+                            :!pane.formAvailable?"FORM COMPOSITION PENDING":"MATERIAL SWATCH"
+                        color:Colors.cyan;font.pixelSize:8
                     }
                 }
             }

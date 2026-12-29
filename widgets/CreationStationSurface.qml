@@ -614,6 +614,7 @@ ProjectorPanelFrame {
                             anchors.top:textureLookReceipt.bottom;anchors.bottom:parent.bottom
                             anchors.left:parent.left;anchors.right:parent.right
                             draft: surface.textureDraftLoader.item
+                            canvasDraft: surface.canvasDraftLoader.item
                             modes: surface.textureModes
                             selectedModeId: surface.selectedTextureModeId
                             onModeRequested: modeId => surface.selectTextureMode(modeId)

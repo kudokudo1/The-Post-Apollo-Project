@@ -26,6 +26,7 @@ on:
       - 'widgets/CreationStationTextureDraft.qml'
       - 'widgets/CreationStationTextureRecipe.js'
       - 'widgets/CreationStationTextureRenderer.qml'
+      - 'widgets/CreationStationTextureGeometryPreview.qml'
       - 'widgets/CreationStationTexturePattern.qml'
       - 'widgets/CreationStationTextureBuild.qml'
       - 'components/PlasticGrain.qml'

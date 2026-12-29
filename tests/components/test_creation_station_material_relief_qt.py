@@ -105,25 +105,77 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     click(flat)
     assert not draft.property("reliefEnabled") and visual_find(specimen,"creationStationMaterialRelief") is None
     assert draft.property("recipe").toVariant()==current
-    # Existing Apply Shape/Form are real separate read-only preview targets.
+    # Register an actual unequal ellipse + a polygon, Positive color and
+    # a real Negative opening, then inspect selected and composed geometry.
+    click(find(frame,"creationStationMode_surface"))
+    click(find(frame,"creationStationCanvasMode_shape"))
+    canvas=find(frame,"creationStationCanvasDraft")
+    assert canvas.chooseCorners("ellipse")
+    assert canvas.addPositiveLayer("#e12b41") and canvas.addNegativeHole()
+    assert canvas.addShape() and canvas.setPolygonSides(5)
+    assert canvas.selectShape("base")
+    assembly=canvas.property("shapes").toVariant()
+    click(find(frame,"creationStationMode_textures"))
+    build=find(frame,"creationStationTextureBuild")
+    specimen=find(build,"creationStationTextureSpecimen")
+    flat=find(build,"creationStationTexturePreview_flat")
+    relief=find(build,"creationStationTexturePreview_relief")
     click(relief)
     click(find(build,"creationStationTexturePreview_shape"))
-    assert not draft.property("reliefEnabled") and build.property("previewTarget")=="shape"
-    assert visual_find(specimen,"creationStationMaterialRelief") is None
+    assert draft.property("reliefEnabled") and relief.property("selected")
+    assert build.property("previewTarget")=="shape"
+    actual=find(specimen,"creationStationMaterialRelief")
+    assert actual.property("target")=="shape"
+    assert visual_find(specimen,"creationStationTextureGeometryPreview") is None
+    scene_data=scene()
+    assert len(scene_data["domains"])==1 and scene_data["domains"][0]["id"]=="base"
+    assert not scene_data["domains"][0]["holes"]
+    assert any(v["z"]>.1 for e in scene_data["elements"] for v in e["vertices"])
+    assert not canvas.property("textureEnabled")
+    # Top-down projection of the actual mesh gives transparent silhouette
+    # corners. Set height/tilt via actual controls, not a 2D mask.
+    for key in ("height","tilt"):
+        slider=find(build,"creationStationReliefSlider_"+key)
+        click(slider,2,slider.height()/2)
+    assert draft.property("reliefSettings").toVariant()["height"]==0
+    assert draft.property("reliefSettings").toVariant()["tilt"]==0
+    def world_pixel(x,y):
+        QTest.qWait(80)
+        p=actual.mapToScene(QPointF(actual.property("renderOffsetX")+x*actual.property("renderScale"),
+                                      actual.property("renderOffsetY")+y*actual.property("renderScale")))
+        return window.grabWindow().pixelColor(round(p.x()),round(p.y()))
+    d=scene()["domains"][0]
+    back=world_pixel(d["x"]+.12*d["width"],d["y"]+.15*d["height"])
+    assert world_pixel(d["centerX"],d["centerY"])!=back
     click(find(build,"creationStationTexturePreview_form"))
-    assert build.property("previewTarget")=="form"
+    assert draft.property("reliefEnabled") and relief.property("selected")
+    assert build.property("previewTarget")=="form" and actual.property("target")=="form"
+    composed=scene()
+    assert [v["id"] for v in composed["domains"]]==["base","shape-1"]
+    assert len(composed["domains"][0]["holes"])==1
+    assert len(composed["domains"][0]["positive"])==1
+    assert any(e.get("pigment")=="#e12b41" for e in composed["elements"])
+    d=composed["domains"][0]
+    back=world_pixel(d["x"]+.12*d["width"],d["y"]+.15*d["height"])
+    assert world_pixel(d["centerX"],d["centerY"])==back
+    assert world_pixel(composed["domains"][1]["centerX"],composed["domains"][1]["centerY"])!=back
+    # Change view dimension without losing current target; toggle target
+    # off without changing the current dimension.
     click(flat)
-    assert build.property("previewTarget")=="" and flat.property("selected")
+    assert not draft.property("reliefEnabled") and flat.property("selected")
+    assert build.property("previewTarget")=="form"
+    assert find(specimen,"creationStationTextureGeometryPreview")
+    click(relief)
+    assert draft.property("reliefEnabled") and build.property("previewTarget")=="form"
+    assert find(specimen,"creationStationMaterialRelief")
+    click(find(build,"creationStationTexturePreview_form"))
+    assert draft.property("reliefEnabled") and build.property("previewTarget")==""
     assert draft.property("recipe").toVariant()==current
+    assert canvas.property("shapes").toVariant()==assembly
+    click(flat)
     click(find(frame,"creationStationMode_surface"))
     click(find(frame,"creationStationCanvasMode_shape"))
     click(find(frame,"creationStationCanvasApplyTexture"))
-    canvas=find(frame,"creationStationCanvasDraft")
     assert canvas.property("appliedTexture").toVariant()==current
-    click(find(frame,"creationStationMode_textures"))
-    build=find(frame,"creationStationTextureBuild")
-    click(find(build,"creationStationTexturePreview_relief"))
-    assert draft.property("reliefSettings").toVariant()["height"]>90
-    assert draft.property("recipe").toVariant()==current
     window.close()
-print("PASS: real projected XYZ relief, actual height/light/tilt/gloss pixel changes and 3D fiber strands; flat recipe and Canvas unaffected")
+print("PASS: actual swatch/Shape/Form 3D geometry, independent target and dimension, visible holes/fills and retained recipe; native height/light/tilt/gloss and 3D strands")

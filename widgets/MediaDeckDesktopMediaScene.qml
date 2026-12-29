@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 import "MediaDeckDesktopMediaGeometry.js" as Geometry
+import "MediaDeckDesktopSavePolicy.js" as Saves
 import "MediaDeckPortableMediaPolicy.js" as PortableWork
 
 // A display-local projection of already restored explicit Save-to-Desktop
@@ -62,11 +63,7 @@ Scope {
             && output.width===c.w && output.height===c.h;
     }
     function sameRecord(a,b) {
-        return !!a && !!b && a.id===b.id && a.state===b.state && a.size===b.size
-            && a.receipt.kind===b.receipt.kind && a.receipt.identity===b.receipt.identity
-            && a.receipt.uri===b.receipt.uri && a.receipt.folder===b.receipt.folder
-            && a.pose.output===b.pose.output && a.pose.screenWidth===b.pose.screenWidth
-            && a.pose.screenHeight===b.pose.screenHeight && a.pose.x===b.pose.x && a.pose.y===b.pose.y;
+        return !!a && !!b && a.id===b.id && a.state===b.state && Saves.equalSavedRecord(a,b);
     }
     function hasRecord(c) {
         return readyItems.some(item => sameRecord(item.row,c?.item.row));
@@ -161,9 +158,10 @@ Scope {
                 MediaDiscUndersideLip { anchors.fill:parent }
                 MediaDeckRecordedDiscFace {
                     anchors.fill:parent
-                    disc: Object.freeze({kind:"take",ref:carrier.media.row.receipt.uri,
-                        identity:carrier.media.row.receipt.identity,
-                        artwork:Qt.resolvedUrl("../assets/media/wav-apollo-disc.svg")})
+                    disc: Object.freeze({kind:carrier.media.row.receipt.kind==="optical-written" ? "px9-data-cdr-written" : "take",
+                        ref:carrier.media.row.receipt.uri,identity:carrier.media.row.receipt.identity,
+                        artwork:Qt.resolvedUrl(carrier.media.row.receipt.kind==="optical-written"
+                            ? "../assets/media/data-cdr-blank.svg" : "../assets/media/wav-apollo-disc.svg")})
                 }
             }
         }
@@ -174,6 +172,10 @@ Scope {
         required property bool upper
         readonly property var items: scene.readyItems.filter(item=>scene.raised(item)===upper)
             .map(item=>scene.present(item))
+        function renderedToken(row) {
+            const index=items.findIndex(item=>scene.sameRecord(item.row,row));
+            return index>=0 ? tokens.itemAt(index) : null;
+        }
         screen: scene.output
         visible: !!scene.output && items.length>0
         anchors { top:true; bottom:true; left:true; right:true }
@@ -196,9 +198,11 @@ Scope {
             }
         }
         Repeater {
+            id:tokens
             model:parked.items
             delegate: Item {
                 id: parkedToken
+                objectName:"mediaDeckSavedMediaToken"
                 required property var modelData
                 x:modelData.x; y:modelData.y
                 width:modelData.w*modelData.viewScale
@@ -227,8 +231,12 @@ Scope {
         }
     }
 
-    MediaLayer { upper:false }
-    MediaLayer { upper:true }
+    MediaLayer { id:lowerLayer;upper:false }
+    MediaLayer { id:upperLayer;upper:true }
+    // Exact rendered carrier observation, not a second scene or input route.
+    function renderedToken(row) {
+        return upperLayer.renderedToken(row) ?? lowerLayer.renderedToken(row);
+    }
 
     // Warm only on a display with saved media, entirely click-through:
     // even while painting above apps it never becomes an input surface.

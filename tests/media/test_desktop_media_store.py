@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Synthetic round-trip, exact provenance and atomicity; no desktop or audio."""
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+import json
+import hashlib
 import os
 from pathlib import Path
 import sys
@@ -11,6 +14,8 @@ import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/media"))
 from desktop_media_store import DesktopMedia, invoke, take_identity
+from optical_disc_write import Blank,Selection,write_selected,reopen_written,parse_written_receipt
+from shelf_media_source import fingerprint
 
 
 class DesktopMediaTest(unittest.TestCase):
@@ -39,6 +44,83 @@ class DesktopMediaTest(unittest.TestCase):
 
     def reopen(self):
         return DesktopMedia(self.path, self.takes)
+
+    def written(self):
+        root=self.takes.parent/"hi-fi-optical-discs";root.mkdir(mode=0o700)
+        source=self.root/"silent.wav"
+        with wave.open(str(source),"wb") as out:
+            out.setparams((2,2,48000,0,"NONE","not compressed"))
+            out.writeframes(bytes(48000*4*3))
+        blank=Blank("abcdef12"*4)
+        receipt=write_selected(root,Selection(str(source),str(self.root),fingerprint(source.stat())),blank,lambda:blank)
+        return source,{"kind":"optical-written","uri":receipt.uri,"identity":receipt.file_identity,
+                       "written":asdict(receipt),"name":source.name,"cues":[0,1200,-1]}
+
+    def test_mixed_v1_written_restore_exact_cues_and_no_duplicate(self):
+        source,written=self.written()
+        original=source.read_bytes()
+        tid=self.store.save(self.receipt,self.pose,130)
+        cid=self.store.save(self.cassette,self.pose,.70)
+        oid=self.store.save(written,self.pose,220)
+        raw=self.path.read_bytes()
+        self.assertEqual(json.loads(raw)["version"],1)
+        rows=self.reopen().restore([self.display])
+        self.assertEqual([r["id"] for r in rows],[tid,cid,oid])
+        self.assertEqual(rows[2]["receipt"],written)
+        self.assertEqual(self.path.read_bytes(),raw)
+        self.assertEqual(source.read_bytes(),original)
+        source.unlink()  # copied disc owns its own backing, not the source file
+        self.assertEqual(self.reopen().restore([self.display])[-1]["receipt"],written)
+        with patch("desktop_media_store.reopen_written",side_effect=AssertionError("desktop move must not rehash")):
+            moved={**self.pose,"x":800}
+            self.store.save(written,moved,220,oid)
+            self.assertEqual(self.reopen().restore([self.display])[-1]["pose"],moved)
+            self.store.save(written,self.pose,220,oid)
+        raw=self.path.read_bytes()
+        with self.assertRaises(ValueError):self.store.save({**written,"cues":[1,-1,-1]},self.pose,220)
+        exact={"action":"forget","id":oid,"receipt":written,"pose":self.pose,"size":220}
+        for bad in ({**exact,"receipt":{**written,"cues":[10,1200,-1]}},
+                    {**exact,"size":221},{**exact,"id":tid}):
+            with self.assertRaises(ValueError):invoke(self.reopen(),bad)
+            self.assertEqual(self.path.read_bytes(),raw)
+        self.assertEqual(invoke(self.reopen(),exact),{"state":"forgotten","id":oid})
+        fd=reopen_written(self.takes.parent/"hi-fi-optical-discs",parse_written_receipt(written["written"]))
+        with os.fdopen(fd,"rb") as f:self.assertEqual(f.read(),original)
+        # Re-saving the resumed exact backing with edited cues does not
+        # copy media, or claim to be the old revoked placement.
+        new=self.store.save({**written,"cues":[700,1200,-1]},self.pose,220)
+        self.assertNotEqual(new,oid)
+        self.assertEqual(self.store.restore([self.display])[-1]["receipt"]["cues"],[700,1200,-1])
+        self.assertEqual(len(list((self.takes.parent/"hi-fi-optical-discs").iterdir())),1)
+
+    def test_written_replaced_deleted_stale_or_unpublished_never_restore(self):
+        source,written=self.written()
+        root=self.takes.parent/"hi-fi-optical-discs"
+        backing=root/(written["written"]["blank"]["instance"]+".data-cdr.wav")
+        for bad in ({**written,"written":{**written["written"],"sha256":"0"*64}},
+                    {**written,"cues":[-1,3000,-1]},
+                    {**written,"written":{**written["written"],"blank":{"instance":"0"*32,"stock_id":"stock:data-cdr"}}},
+                    {**written,"written":{"blank":written["written"]["blank"]}}):
+            with self.assertRaises(ValueError):self.store.save(bad,self.pose,220)
+        # A backing file (even a finalized one) with no accepted receipt
+        # must never be discovered or synthesized by restore.
+        self.assertEqual(self.store.restore([self.display]),[])
+        self.assertFalse(self.path.exists())
+        oid=self.store.save(written,self.pose,220)
+        raw=self.path.read_bytes()
+        old=backing.read_bytes()
+        backing.rename(root/"different-name.wav")
+        backing.write_bytes(old);backing.chmod(0o600)
+        replacement_identity=fingerprint(backing.stat())
+        forged={**written,"identity":replacement_identity,"written":{**written["written"],
+            "file_identity":replacement_identity,"sha256":hashlib.sha256(old).hexdigest()}}
+        with self.assertRaises(ValueError):self.store.save(forged,self.pose,220)
+        self.assertEqual(self.reopen().restore([self.display]),[{"id":oid,"state":"source-unavailable"}])
+        request={"action":"forget","id":oid,"receipt":written,"pose":self.pose,"size":220}
+        with self.assertRaises(ValueError):invoke(self.reopen(),request)
+        backing.unlink()
+        self.assertEqual(self.reopen().restore([self.display]),[{"id":oid,"state":"source-unavailable"}])
+        self.assertEqual(self.path.read_bytes(),raw)
 
     def test_round_trip_never_touches_source_media(self):
         original = self.take.read_bytes()

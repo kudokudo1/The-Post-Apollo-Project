@@ -44,3 +44,15 @@ function remember(rows,key,index,position,duration) {
     const entry=Object.freeze({key,slots:Object.freeze(next)});
     return Object.freeze(old ? rows.map(row=>row===old ? entry : row) : rows.concat([entry]));
 }
+
+
+// Import only a complete, already verified exact saved record; the caller
+// commits it after Desktop forget has been confirmed. No lease is restored.
+function restore(rows,key,positions) {
+    if (!key || !Array.isArray(positions) || positions.length!==3
+            || !positions.every(ms=>Number.isSafeInteger(ms)&&ms>=-1)) return null;
+    const old=rows.find(row=>row.key===key);
+    if (!old && rows.length>=capacity) return null;
+    const entry=Object.freeze({key,slots:Object.freeze(positions.slice())});
+    return Object.freeze(old ? rows.map(row=>row===old?entry:row) : rows.concat([entry]));
+}

@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
 const read=p=>fs.readFileSync(path.resolve(__dirname,"../..",p),"utf8");
 const owner=read("widgets/MediaDeckDesktopMediaOwner.qml"),deck=read("widgets/MediaDeckW.qml");
-const saves=vm.runInNewContext(read("widgets/MediaDeckDesktopSavePolicy.js").replace(/^\.pragma library/,"")+"\n({offer});");
+const saves=vm.runInNewContext(read("widgets/MediaDeckDesktopSavePolicy.js").replace(/^\.pragma library/,"")+"\n({offer,sameSource,sameReceipt});");
 const cut=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
 const output={name:"DP-1",width:900,height:650};
 const rect={x:100,y:90,width:130,height:130};
@@ -9,22 +9,23 @@ function disc(ref="file:///fixture-a.wav",identity="1:2:3:4:5") {return Object.f
 function tape(folder="/fixture/album",identity="1:2:3") {return Object.freeze({folder,desktopFolderIdentity:identity,scale:.6,width:225.5*.6,height:132.5*.6});}
 function source(kind,media) {
     const s={workingMode:true,parkedOutput:output,desktopSaveIdle:true,desktopSaveHeld:false,portableGrabActive:false};
-    if(kind==="take") {s.disc=media;s.parkedRect=rect;s.retireExact=x=>{assert.equal(s.disc,x);s.disc=null;return true;};}
+    if(kind==="take"||kind==="optical-written") {s.disc=media;s.parkedRect=rect;s.retireExact=x=>{assert.equal(s.disc,x);s.disc=null;return true;};}
     else {s.token=media;s.pose={x:120,y:100,width:media.width,height:media.height};s.retire=x=>{assert.equal(s.token,x);s.token=null;return true;};}
     return s;
 }
 function saved(kind,s,media) {
-    const offer=saves.offer(kind,media,kind==="take"?s.parkedRect:s.pose,s.parkedOutput);
+    const offer=saves.offer(kind,media,kind==="cassette"?s.pose:s.parkedRect,s.parkedOutput,kind==="optical-written"?[-1,400,-1]:null);
     return Object.freeze({id:"saved-"+kind,state:"ready",...offer});
 }
 let writes=[],ticket=0,queued=0,done=[];
 const c=vm.createContext({Saves:saves,startupDone:true,restoreTicket:0,pending:null,drop:null,readyRows:[],
-    durableMedia:new WeakMap(),looseSources:[],autoScanQueued:false,lastNotice:"",
+    durableMedia:new WeakMap(),looseSources:[],autoScanQueued:false,lastNotice:"",opticalCueSlotsFor:()=>[900,400,-1],
     store:{busy:false,saveTake(...args){writes.push(["take",...args]);return ++ticket;},
-        saveCassette(...args){writes.push(["cassette",...args]);return ++ticket;}},
+        saveCassette(...args){writes.push(["cassette",...args]);return ++ticket;},
+        saveOpticalWritten(...args){writes.push(["optical-written",...args]);return ++ticket;}},
     Qt:{callLater(){queued++;}},rejectWork(){},Array});
 c.owner=c;
-vm.runInContext(cut(owner,"function looseMedia","function handleDrop")+
+vm.runInContext(cut(owner,"function discKind","// The previous durable placement")+cut(owner,"function looseMedia","function handleDrop")+
     cut(owner,"function finishDrop","function restore"),c);
 function resumed(row,media,expose) {
     c.drop={row,plan:{media,finish:ok=>{done.push(ok);if(ok&&expose)expose();}}};
@@ -83,4 +84,14 @@ assert.match(deck,/media:token,finish:confirmed/);
 assert.match(deck,/looseSources:ejectedTakeDisc.windows.concat\(\[ejectedOpticalDisc,px7LooseTape\]\)/);
 assert.match(owner,/onDesktopSaveIdleChanged\(\) \{ owner.scheduleAutoPark\(\); \}/);
 assert.match(owner,/if \(source.workingMode!==false \|\| marker.attempted/);
+const w=Object.freeze({kind:"px9-data-cdr-written",ref:"file:///private/disc.wav",identity:"1:2:3:4:5",
+    diameter:130,name:"fixture.wav",writtenReceipt:{kind:"px9-data-cdr-written",uri:"file:///private/disc.wav",
+        file_identity:"1:2:3:4:5",blank:{instance:"abcd",stock_id:"stock:data-cdr"},sha256:"fixture"}});
+const os=source("optical-written",w),ow=saved("optical-written",os,w);
+assert.ok(saves.sameReceipt(ow.receipt,{...ow.receipt,cues:{length:3,0:-1,1:400,2:-1}}),
+    "exact native variant sequence does not require JS Array prototype");
+resumed(ow,w);os.workingMode=false;c.looseSources=[os];c.scanAutoPark();
+assert.equal(writes.length,7,"previously saved written disc auto-parks through same owner");
+assert.deepEqual(Array.from(writes[6][1].cues),[900,400,-1],"latest markers captured rather than old saved snapshot");
+c.finishPending(true);assert.equal(os.disc,null);
 console.log("DESKTOP_MEDIA_PRIOR_DURABLE_AUTO_PARK_PASS");

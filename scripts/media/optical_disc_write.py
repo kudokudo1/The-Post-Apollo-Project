@@ -167,12 +167,29 @@ def write_selected(owner_root, selected, blank, current_blank):
             os.close(fd)
 
 
-def reopen_written(owner_root, receipt):
-    """Verify the exact stored backing receipt after an eject/reseat handoff.
+def parse_written_receipt(value):
+    """Strict receipt schema shared by the Optical and existing Desktop owner."""
+    if type(value) is not dict or set(value) != set(WrittenDisc.__dataclass_fields__):
+        raise ValueError("EXACT WRITTEN RECEIPT REQUIRED")
+    try:
+        blank = Blank(**value["blank"])
+        receipt = WrittenDisc(**dict(value, blank=blank))
+        if (type(blank.instance) is not str or not TOKEN.fullmatch(blank.instance)
+                or blank.stock_id != "stock:data-cdr"
+                or any(type(getattr(receipt,k)) is not str or not IDENTITY.fullmatch(getattr(receipt,k))
+                       for k in ("file_identity","source_identity"))
+                or type(receipt.uri) is not str or len(receipt.uri)>4096 or not receipt.uri.startswith("file:///")
+                or type(receipt.sha256) is not str or not re.fullmatch(r"[a-f0-9]{64}",receipt.sha256)
+                or type(receipt.bytes) is not int or not 44<receipt.bytes<=MAX_BYTES
+                or receipt.kind!="px9-data-cdr-written" or receipt.codec!="pcm_s16le" or receipt.format!="wav"):
+            raise ValueError("EXACT WRITTEN RECEIPT REQUIRED")
+        return receipt
+    except (TypeError,KeyError):
+        raise ValueError("EXACT WRITTEN RECEIPT REQUIRED") from None
 
-    Returns a new read-only fd owned by the caller; no playback is started.
-    The optical owner still must admit/retain/retire the physical receipt.
-    """
+
+def _open_written(owner_root, receipt, *, digest):
+    """Validate private backing and exact stat receipt; optional full digest."""
     if not isinstance(receipt, WrittenDisc):
         raise ValueError("WRITTEN DISC RECEIPT REQUIRED")
     name = _filename(receipt.blank)
@@ -189,7 +206,7 @@ def reopen_written(owner_root, receipt):
                     or fingerprint(info) != receipt.file_identity or info.st_size != receipt.bytes):
                 raise ValueError("WRITTEN DISC CHANGED")
             _pcm(fd)
-            if _hash(fd) != receipt.sha256 or fingerprint(os.fstat(fd)) != receipt.file_identity:
+            if (digest and _hash(fd) != receipt.sha256) or fingerprint(os.fstat(fd)) != receipt.file_identity:
                 raise ValueError("WRITTEN DISC CHANGED")
             _source_exact(dest, name, fd, receipt.file_identity)
             os.lseek(fd, 0, os.SEEK_SET)
@@ -197,3 +214,18 @@ def reopen_written(owner_root, receipt):
         except BaseException:
             os.close(fd)
             raise
+
+
+def reopen_written(owner_root, receipt):
+    """Full digest and exact identity verification for explicit handoff/seat."""
+    return _open_written(owner_root, receipt, digest=True)
+
+
+def open_written_metadata(owner_root, receipt):
+    """No-follow exact fingerprint and PCM boundary proof for desktop projection.
+
+    The stored receipt's digest was verified when saved. This fast read-only
+    check does not rehash the entire file at shell startup; full digest is
+    required again on explicit resume and Optical seat, never for playback here.
+    """
+    return _open_written(owner_root, receipt, digest=False)

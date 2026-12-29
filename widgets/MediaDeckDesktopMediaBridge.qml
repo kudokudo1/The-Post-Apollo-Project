@@ -16,6 +16,10 @@ Scope {
         return request.start({action:"save", receipt:{kind:"take", uri, identity},
             pose:request.poseFor(pose), size:diameter, savedId});
     }
+    function saveOpticalWritten(receipt,pose,diameter,savedId=null) {
+        if (receipt?.kind!=="optical-written") return 0;
+        return request.start({action:"save",receipt,pose:request.poseFor(pose),size:diameter,savedId});
+    }
     function saveCassette(folder, identity, pose, scale, savedId = null) {
         return request.start({action:"save", receipt:{kind:"cassette", folder, identity},
             pose:request.poseFor(pose), size:scale, savedId});
@@ -29,7 +33,7 @@ Scope {
     function forgetTake(row) { return forgetPlacement(row,"take"); }
     function forgetCassette(row) { return forgetPlacement(row,"cassette"); }
     function forgetPlacement(row,kind) {
-        if (!row || !["take","cassette"].includes(kind) || row.receipt?.kind!==kind) return 0;
+        if (!row || !["take","cassette","optical-written"].includes(kind) || row.receipt?.kind!==kind) return 0;
         return request.start({action:"forget", id:row.id, receipt:row.receipt,
             pose:request.poseFor(row.pose), size:row.size});
     }

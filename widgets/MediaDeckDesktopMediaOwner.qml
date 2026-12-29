@@ -16,16 +16,29 @@ Scope {
     function rejectWork(row) {
         for (let i=0; i<scenes.count; ++i) scenes.objectAt(i)?.rejectWork(row);
     }
-    function reorder(output) {
-        if (!output) return;
-        for (let i=0; i<scenes.count; ++i) {
+    function sceneForOutput(output) {
+        if (!output) return null;
+        for (let i=0;i<scenes.count;++i) {
             const scene=scenes.objectAt(i);
-            if (scene && PortableWork.sameOutput(scene.output,output)) scene.requestUpperOrder();
+            if (scene && PortableWork.sameOutput(scene.output,output)) return scene;
         }
+        return null;
     }
+    function reorder(output) { sceneForOutput(output)?.requestUpperOrder(); }
     property var looseTakes: []
     property var looseTape: null
     property var looseSources: []
+    property var opticalCueSlotsFor:null
+    function discKind(kind) {return kind==="take" || kind==="optical-written";}
+    function exactOffer(kind,source,media) {
+        const cues=kind==="optical-written" && typeof opticalCueSlotsFor==="function" ? opticalCueSlotsFor(media) : null;
+        return Saves.offer(kind,media,discKind(kind) ? source.parkedRect : source.pose,source.parkedOutput,cues);
+    }
+    function saveReceipt(receipt,pose,size,id=null) {
+        if(receipt.kind==="optical-written")return store.saveOpticalWritten(receipt,pose,size,id);
+        if(receipt.kind==="take")return store.saveTake(receipt.uri,receipt.identity,pose,size,id);
+        return store.saveCassette(receipt.folder,receipt.identity,pose,size,id);
+    }
     // The previous durable placement belongs to the *same* resumed immutable
     // media object, not a matching filename or a newly issued copy. Weak keys
     // release custody bookkeeping when an object is explicitly discarded.
@@ -50,8 +63,9 @@ Scope {
         ? "SAVED CASSETTE SOURCE CHANGED / REISSUE AND SAVE" : "")
 
     function matchesLoose(row) {
-        return row.receipt.kind==="take"
-            ? looseTakes.some(disc=>disc.kind==="take" && disc.identity===row.receipt.identity && disc.ref===row.receipt.uri)
+        return discKind(row.receipt.kind)
+            ? looseTakes.some(disc=>disc.kind===(row.receipt.kind==="optical-written" ? "px9-data-cdr-written" : "take")
+                && disc.identity===row.receipt.identity && disc.ref===row.receipt.uri)
             : looseTape?.desktopFolderIdentity===row.receipt.identity && looseTape?.folder===row.receipt.folder;
     }
     function looseMedia(source) { return source?.disc ?? source?.token ?? null; }
@@ -66,9 +80,7 @@ Scope {
         scheduleAutoPark();
     }
     function sameSourceOffer(offer,row) {
-        return !!offer && !!row && offer.size===row.size
-            && offer.receipt.kind===row.receipt.kind && offer.receipt.identity===row.receipt.identity
-            && offer.receipt.uri===row.receipt.uri && offer.receipt.folder===row.receipt.folder;
+        return !!offer && !!row && offer.size===row.size && Saves.sameSource(offer.receipt,row.receipt);
     }
     function scanAutoPark() {
         if (!startupDone || restoreTicket || pending || drop || store.busy) return;
@@ -82,7 +94,7 @@ Scope {
             if (source.workingMode!==false || marker.attempted || !source.parkedOutput
                     || source.portableGrabActive || source.desktopSaveHeld || !source.desktopSaveIdle) continue;
             const kind=marker.row.receipt.kind;
-            const offer=Saves.offer(kind,exact,kind==="take" ? source.parkedRect : source.pose,source.parkedOutput);
+            const offer=exactOffer(kind,source,exact);
             marker.attempted=true; // one attempt per final close, no failure loop
             if (!sameSourceOffer(offer,marker.row) || !request(kind,source,exact,true)) {
                 lastNotice="AUTO SAVE NOT STARTED / MEDIA KEPT AT DESKTOP LEVEL";
@@ -93,20 +105,15 @@ Scope {
     }
     function canSave(kind,source,exact) {
         if (!startupDone || restoreTicket || pending || drop || !source || !exact) return false;
-        const offer=Saves.offer(kind,exact,kind==="take" ? source.parkedRect : source.pose,source.parkedOutput);
-        return !!offer && !readyRows.some(row=>row.receipt.kind===offer.receipt.kind
-            && row.receipt.identity===offer.receipt.identity && row.receipt.uri===offer.receipt.uri
-            && row.receipt.folder===offer.receipt.folder);
+        const offer=exactOffer(kind,source,exact);
+        return !!offer && !readyRows.some(row=>Saves.sameSource(row.receipt,offer.receipt));
     }
     function request(kind,source,exact,automatic=false) {
         if (!canSave(kind,source,exact) || !source?.desktopSaveIdle
-                || (kind==="take" ? source.disc : source.token)!==exact) return false;
-        const pose=kind==="take" ? source.parkedRect : source.pose;
-        const offer=Saves.offer(kind,exact,pose,source.parkedOutput);
+                || (discKind(kind) ? source.disc : source.token)!==exact) return false;
+        const offer=exactOffer(kind,source,exact);
         if (!offer) return false;
-        const ticket=kind==="take"
-            ? store.saveTake(offer.receipt.uri,offer.receipt.identity,offer.pose,offer.size)
-            : store.saveCassette(offer.receipt.folder,offer.receipt.identity,offer.pose,offer.size);
+        const ticket=saveReceipt(offer.receipt,offer.pose,offer.size);
         if (!ticket) return false;
         source.desktopSaveHeld=true;
         lastNotice="";
@@ -120,8 +127,8 @@ Scope {
         if (!retire) lastNotice=p.automatic ? "AUTO SAVE NOT CONFIRMED / MEDIA KEPT AT DESKTOP LEVEL"
             : "MEDIA NOT CONFIRMED SAVED / ORIGINAL KEPT";
         else durableMedia.delete(p.exact);
-        if (retire && (p.kind==="take" ? p.source.disc : p.source.token) === p.exact) {
-            if (p.kind==="take") p.source.retireExact(p.exact);
+        if (retire && (discKind(p.kind) ? p.source.disc : p.source.token) === p.exact) {
+            if (discKind(p.kind)) p.source.retireExact(p.exact);
             else p.source.retire(p.exact);
         }
         if (p.source) p.source.desktopSaveHeld=false;
@@ -132,7 +139,7 @@ Scope {
                 || !displayRows.some(current=>current.id===row.id && Saves.equalSavedRecord(current,row))
                 || row.pose.output!==output.name || row.pose.screenWidth!==output.width
                 || row.pose.screenHeight!==output.height) return false;
-        const take=row.receipt.kind==="take";
+        const take=discKind(row.receipt.kind);
         const clamp=(n,max)=>Math.max(0,Math.min(max,n));
         const x=clamp(desktopPose.x,output.width-(take ? row.size : 225.5*row.size));
         const y=clamp(desktopPose.y,output.height-(take ? row.size : 132.5*row.size));
@@ -143,9 +150,9 @@ Scope {
             return false;
         }
         if (!plan && x===row.pose.x && y===row.pose.y) return false;
-        const ticket=plan ? (take ? store.forgetTake(row) : store.forgetCassette(row))
-            : take ? store.saveTake(row.receipt.uri,row.receipt.identity,pose,row.size,row.id)
-                : store.saveCassette(row.receipt.folder,row.receipt.identity,pose,row.size,row.id);
+        const ticket=plan ? (row.receipt.kind==="optical-written" ? store.forgetPlacement(row,row.receipt.kind)
+            : take ? store.forgetTake(row) : store.forgetCassette(row))
+            : saveReceipt(row.receipt,pose,row.size,row.id);
         if (!ticket) {
             plan?.finish(false);
             if (plan) lastNotice="MEDIA RESUME NOT STARTED / SAVED PLACEMENT KEPT";
@@ -263,6 +270,7 @@ Scope {
     }
     Instantiator {
         id: scenes
+        objectName:"mediaDeckDesktopScenes"
         model:owner.displays
         delegate:MediaDeckDesktopMediaScene {
             required property var modelData

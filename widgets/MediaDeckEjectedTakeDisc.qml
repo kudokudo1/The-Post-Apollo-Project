@@ -508,6 +508,7 @@ PanelWindow {
         }
         HoverHandler { id: saveHover }
         MediaDeckDesktopSaveKey {
+            objectName:"mediaDeckDesktopDiscSave"
             anchors.horizontalCenter:parent.horizontalCenter
             y:parent.height*.68
             z:2

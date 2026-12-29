@@ -2,6 +2,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
 const read=f=>fs.readFileSync(path.resolve(__dirname,"../..",f),"utf8");
 const scene=read("widgets/MediaDeckDesktopMediaScene.qml");
+const saves=vm.runInNewContext(read("widgets/MediaDeckDesktopSavePolicy.js").replace(/^\.pragma library/,"")+"\n({equalSavedRecord});");
 const policy=vm.runInNewContext(read("widgets/MediaDeckPortableMediaPolicy.js").replace(/^\.pragma library/,"")+"\n({sameOutput,workOn,layer,grabTier,looseLayer,sameMedia,closeCapture,shouldDemote});");
 const geom=vm.runInNewContext(read("widgets/MediaDeckDesktopMediaGeometry.js").replace(/^\.pragma library/,"")+"\n({items,dragRect,parkedScale,bodyRects,contains,masks});");
 const output={name:"DP-1",width:900,height:650}, other={name:"DP-2",width:900,height:650};
@@ -30,7 +31,7 @@ const row=(id,tape=false)=>({id,state:"ready",size:tape?.6:130,
     pose:{output:output.name,screenWidth:900,screenHeight:650,x:id==="a"?100:300,y:100}});
 const items=geom.items([row("a"),row("b",true)],output.name,output.width,output.height);
 const drops=[], cycles=[];
-const c={output,readyItems:items,workingMode:false,ownerBusy:false,workPlacements:[],capture:null,PortableWork:policy,Geometry:geom,
+const c={output,readyItems:items,workingMode:false,ownerBusy:false,workPlacements:[],capture:null,PortableWork:policy,Geometry:geom,Saves:saves,
  Qt:{point:(x,y)=>({x,y}),rect:(x,y,width,height)=>({x,y,width,height}),styleHints:{startDragDistance:8}},
  orderReset:{restart(){cycles.push("order")}},upperOrderPulse:false,
  dropRequested:(...a)=>drops.push(a)};

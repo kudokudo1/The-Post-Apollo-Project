@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlsplit
 import wave
 from dataclasses import asdict
 from uuid import uuid4
-from optical_disc_write import Blank, Selection, WrittenDisc, write_selected, reopen_written, TOKEN, IDENTITY
+from optical_disc_write import Blank, Selection, write_selected, reopen_written, parse_written_receipt
 from virtual_usb_storage import directory, private_child
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "audio"))
@@ -114,19 +114,8 @@ class OpticalTakeLease:
     def seat_written(self, receipt):
         if not self.can_seat() or self.backend.queue():
             raise ValueError("OPTICAL BUSY")
-        if not isinstance(receipt, dict) or set(receipt) != set(WrittenDisc.__dataclass_fields__):
-            raise ValueError("EXACT WRITTEN RECEIPT REQUIRED")
-        try:
-            blank = Blank(**receipt["blank"])
-            exact = WrittenDisc(**dict(receipt, blank=blank))
-            if (not isinstance(blank.instance,str) or not TOKEN.fullmatch(blank.instance)
-                    or not all(isinstance(getattr(exact,k),str) and IDENTITY.fullmatch(getattr(exact,k))
-                               for k in ("file_identity","source_identity"))
-                    or not isinstance(exact.sha256,str) or len(exact.sha256)!=64
-                    or type(exact.bytes) is not int):
-                raise ValueError("EXACT WRITTEN RECEIPT REQUIRED")
-        except (TypeError, KeyError):
-            raise ValueError("EXACT WRITTEN RECEIPT REQUIRED") from None
+        exact = parse_written_receipt(receipt)
+        blank = exact.blank
         self._private_dir(self.runtime)
         self.fd = reopen_written(self.writer_root, exact)
         self.source = self.writer_root / (blank.instance + ".data-cdr.wav")

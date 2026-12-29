@@ -15,7 +15,7 @@ on:
       - 'scripts/notes/attachment_storage.py'
       - 'scripts/notes/attachment_media.py'
   push:
-    branches: [main, dot/notes-general-local-capture-qualification]
+    branches: [main]
     paths:
       - 'scripts/notes/general_local_backup_candidate.py'
       - 'tests/hub/test_notes_general_local_backup_candidate.py'

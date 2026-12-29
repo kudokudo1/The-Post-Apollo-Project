@@ -499,6 +499,9 @@ PanelWindow {
             // asynchronous writes. A pending write is never called "saved".
             ApolloHubTodoMini {
                 id: taskEditor
+                selectedTextDraftHandoff: function(destination, text) {
+                    return SelectedTextDraftRouter.request(destination, text);
+                }
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -522,6 +525,9 @@ PanelWindow {
 
             TaskDetailsPane {
                 id: taskDetails
+                selectedTextDraftHandoff: function(destination, text) {
+                    return SelectedTextDraftRouter.request(destination, text);
+                }
                 anchors.top: taskEditor.bottom
                 anchors.topMargin: 10
                 anchors.left: parent.left

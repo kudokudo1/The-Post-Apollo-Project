@@ -9,6 +9,7 @@ SectionFrame {
     id: details
 
     property var todoStore: null
+    property var selectedTextDraftHandoff: null
     property var todoSnapshot: null
     property string selectedTaskId: ""
     property string priorityDraft: "none"
@@ -155,7 +156,8 @@ SectionFrame {
         anchors.fill: parent
         spacing: 6
 
-        TaskGlowText {
+        TaskSelectableGlowText {
+            selectedTextDraftHandoff: details.selectedTextDraftHandoff
             width: parent.width
             text: details.selectedTask ? "DETAILS // " + details.selectedTask.title
                  : "DETAILS // SELECT A TASK TITLE"
@@ -265,7 +267,8 @@ SectionFrame {
             }
         }
 
-        TaskGlowText {
+        TaskSelectableGlowText {
+            selectedTextDraftHandoff: details.selectedTextDraftHandoff
             width: parent.width
             text: "DESCRIPTION // PLAIN TEXT"
             font.pixelSize: 10
@@ -339,7 +342,8 @@ SectionFrame {
                     details.feedback = "DRAFT DISCARDED";
                 }
             }
-            TaskGlowText {
+            TaskSelectableGlowText {
+                selectedTextDraftHandoff: details.selectedTextDraftHandoff
                 width: Math.max(30, parent.width - 140)
                 height: 25
                 verticalAlignment: Text.AlignVCenter

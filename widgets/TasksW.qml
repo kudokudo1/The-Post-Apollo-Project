@@ -130,6 +130,13 @@ PanelWindow {
         : feedStatus === "SAVING" ? Colors.magenta
         : Colors.orange
 
+    // Explicit menu handoff. The existing notebook is the sole draft owner.
+    function openSelectedTextDraft(text) {
+        if (typeof text !== "string" || !text.length) return false;
+        selectMainMode(mainModes.findIndex(mode => mode.id === "notes"));
+        menuOpen = true;
+        return taskNotes.requestSelectedTextDraft(text);
+    }
     function selectMainMode(index) {
         if (index >= 0 && index < mainModes.length) {
             selectedMainModeIndex = index;
@@ -538,6 +545,16 @@ PanelWindow {
                 visible: root.menuOpen && root.activeMode.id === "notes"
                 notesStore: ApolloHubNotesStore
                 notesSnapshot: ApolloHubNotesStore.snapshot
+                // Optional ordinary-source admission from Red's selectable
+                // text package. No requirement on lean/older menu builds.
+                Binding {
+                    target: taskNotes
+                    property: "selectedTextDraftHandoff"
+                    when: "selectedTextDraftHandoff" in taskNotes
+                    value: function(destination, text) {
+                        return SelectedTextDraftRouter.request(destination, text);
+                    }
+                }
             }
 
             // TODAY is a view of existing due dates, not another task store.

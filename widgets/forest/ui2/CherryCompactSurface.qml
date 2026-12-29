@@ -319,6 +319,21 @@ Item {
         surfaceLeaving(viewLease,surface);
         surface=next;surfaceRequested(next);return true;
     }
+    function beginSelectedTextDraft(text) {
+        // Only the local editor, not conversation/transport authority.
+        if (!visible || surface !== "CHAT" || chatDraft.length || chatAttachments.length
+                || pickerCapture !== null || pendingImport !== null
+                || !Draft.bounded(text,draftLimit) || !text.length
+                || (conversation.ownerClient && (!conversation.rendered || !conversation.rendered.state
+                    || !["IDLE","LOCAL_COMMITTED","DEVELOPMENT_COMPLETE"].includes(conversation.rendered.state.status)))) {
+            inputNotice = "SELECTION NOT OPENED // FINISH EXISTING DRAFT OR RETRY";
+            return false;
+        }
+        if (!edit(text)) return false;
+        editor.forceActiveFocus();
+        inputNotice = "UNSENT // SELECTED TEXT";
+        return true;
+    }
     function edit(text) {
         if(!Draft.bounded(text,draftLimit)){inputNotice="TEXT LIMIT // INPUT NOT APPLIED";return false;}
         if(surface==="CHAT"){if(chatDraft!==text){chatDraft=text;chatRevision++;}}

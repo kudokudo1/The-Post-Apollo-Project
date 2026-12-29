@@ -553,6 +553,19 @@ Scope {
         startupReopen = reopen;
         return true;
     }
+    // Deliberate local prefill only. No owner attach, send, audio or model start.
+    function openSelectedTextDraft(text) {
+        if (typeof text !== "string" || !text.length || !heldCompactPreview
+                || (developmentRequested && !heldPreviewOwner) || heldPreviewAttaching || heldPreviewDetaching
+                || heldPreviewDetachUnknown || compactAudioCoordinator.occupied
+                || compactAudioCoordinator.held || voiceInput.busy || speech.busy)
+            return false;
+        if (!menuOpen && !toggle()) return false;
+        const view = compactPreviewLoader.item;
+        if (!heldPreviewMounted || !view || view.surface !== "CHAT"
+                || typeof view.beginSelectedTextDraft !== "function") return false;
+        return view.beginSelectedTextDraft(text);
+    }
     function toggle() {
         startupVisibilityTouched = true;
         if (menuOpen && keepOpen) return false;

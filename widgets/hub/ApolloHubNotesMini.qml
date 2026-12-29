@@ -114,7 +114,7 @@ Item {
     }
     readonly property bool recoveryAvailable: fullNotebookMode && notesStore !== null && notesStore.attachmentRecoveryReady === true
     onRecoveryAvailableChanged: if (!recoveryAvailable) recoveryOpen=false
-    onNotesStoreChanged: {recoveryOpen=false;activationOpen=false;}
+    onNotesStoreChanged: {recoveryOpen=false;activationOpen=false;cancelSelectedTextPending();}
     function openRecovery() {
         if (!visible || !recoveryAvailable || editorOpen || fileBusy || pendingAction!=="" || folderEdit!=="" || notesStore.attachmentBusy) return;
         recoveryOpen=true;
@@ -386,6 +386,89 @@ Item {
         searchInput.focus = false;
     }
 
+    // One explicit cold-load intent, held only by the visible destination.
+    // It is never a writer, store grant, or durable request.
+    property var selectedTextPending: null
+    Timer {
+        id: selectedTextPendingTimeout
+        interval: 5000
+        repeat: false
+        onTriggered: notesMini.cancelSelectedTextPending()
+    }
+    function cancelSelectedTextPending() {
+        if (selectedTextPending === null) return;
+        selectedTextPending = null;
+        selectedTextPendingTimeout.stop();
+        feedback = "SELECTION NOT OPENED // RETRY";
+    }
+    function selectedTextDraftContextReady() {
+        return visible && !!notesStore && !editorOpen && folderEdit === "" && !graphOpen
+            && pendingOpenId === "" && pendingAction === "" && !fileBusy
+            && !activationOpen && !recoveryOpen && notesStore.attachmentBusy !== true;
+    }
+    function selectedTextValid(text) {
+        return typeof text === "string" && text.length > 0 && text.length <= 65536
+            && !!notesStore && text.length <= notesStore.maxBodyLength
+            && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text);
+    }
+    function requestSelectedTextDraft(text) {
+        if (selectedTextPending !== null || !selectedTextDraftContextReady() || !selectedTextValid(text)) {
+            feedback = "SELECTION NOT OPENED // FINISH EXISTING DRAFT OR RETRY";
+            return false;
+        }
+        if (writable) return beginSelectedTextDraft(text);
+        if (storeState !== "unchecked" && storeState !== "loading") {
+            feedback = "SELECTION NOT OPENED // NOTES NOT READY";
+            return false;
+        }
+        selectedTextPending = Object.freeze({store:notesStore, text:text, folder:selectedFolderId});
+        selectedTextPendingTimeout.start();
+        feedback = "OPENING SELECTION // WAITING FOR NOTEBOOK";
+        return true;
+    }
+    function settleSelectedTextPending() {
+        const intent=selectedTextPending;
+        if (intent === null) return;
+        if (!selectedTextDraftContextReady() || intent.store !== notesStore || intent.folder !== selectedFolderId) {
+            cancelSelectedTextPending(); return;
+        }
+        if (storeState === "unchecked" || storeState === "loading") return;
+        // Consume before any draft mutation, so callbacks cannot replay it.
+        selectedTextPending = null;
+        selectedTextPendingTimeout.stop();
+        if (!writable) { feedback = "SELECTION NOT OPENED // NOTES NOT READY"; return; }
+        beginSelectedTextDraft(intent.text);
+    }
+    onStoreStateChanged: Qt.callLater(notesMini.settleSelectedTextPending)
+    onEditorOpenChanged: if (editorOpen) cancelSelectedTextPending()
+    onFolderEditChanged: if (folderEdit !== "") cancelSelectedTextPending()
+    onSelectedFolderIdChanged: cancelSelectedTextPending()
+    onGraphOpenChanged: cancelSelectedTextPending()
+    onSearchingChanged: cancelSelectedTextPending()
+    onFavoritesOnlyChanged: cancelSelectedTextPending()
+    onPendingOpenIdChanged: if (pendingOpenId !== "") cancelSelectedTextPending()
+    onPendingActionChanged: if (pendingAction !== "") cancelSelectedTextPending()
+    onFileBusyChanged: if (fileBusy) cancelSelectedTextPending()
+    function beginSelectedTextDraft(text) {
+        // Do not replace any editor, including an existing clean note.
+        if (!selectedTextDraftContextReady() || !writable || !selectedTextValid(text)) {
+            feedback = "SELECTION NOT OPENED // FINISH EXISTING DRAFT OR RETRY";
+            return false;
+        }
+        newNote();
+        if (!editorOpen || openedId !== "") return false;
+        titleInput.text = "Selected text";
+        bodyInput.text = text;
+        if (bodyInput.text !== text) {
+            clearEditor();
+            feedback = "SELECTION NOT OPENED // EXACT TEXT NOT RETAINED";
+            return false;
+        }
+        feedback = "UNSAVED // SELECTED TEXT";
+        Qt.callLater(function() { if (notesMini.visible && notesMini.editorOpen && openedId === "")
+            bodyInput.forceActiveFocus(); });
+        return true;
+    }
     function newNote() {
         if (!writable || editorOpen || folderEdit !== "")
             return;
@@ -802,6 +885,7 @@ Item {
 
     onVisibleChanged: {
         if (!visible) {
+            cancelSelectedTextPending();
             recoveryOpen=false;
             activationOpen=false;
             pendingOpenId = "";
@@ -1514,6 +1598,7 @@ Item {
 
                 TextEdit {
                     id: bodyInput
+                    objectName: "notesSelectedTextDraftBody"
                     Loader {
                         anchors.fill: parent
                         active: notesMini.fullNotebookMode && bodyInput.enabled

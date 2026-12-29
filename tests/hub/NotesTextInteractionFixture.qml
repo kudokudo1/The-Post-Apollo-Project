@@ -11,6 +11,15 @@ Window {
     property string label: "Heading α 🌌 / 42"
     property string body: "Status αβ\nSecond line 🌌"
     property int buttonClicks: 0
+    property int handoffCalls: 0
+    property string lastDestination: ""
+    property string lastSelectedText: ""
+    function recordHandoff(destination,text) {
+        handoffCalls++;
+        lastDestination=destination;
+        lastSelectedText=text;
+        return true;
+    }
     SelectableGohuText {
         id: title
         objectName: "heading"
@@ -18,7 +27,7 @@ Window {
         font.pixelSize: 16; color: Colors.white
         verticalAlignment: Text.AlignVCenter
         text: fixture.label; textFormat: Text.PlainText
-        surfaceSelectable: true
+        selectedTextDraftHandoff: fixture.recordHandoff
     }
     // Pixel baseline for the untouched renderer.
     GohuText {
@@ -41,6 +50,7 @@ Window {
         font.pixelSize: 14; textFormat: Text.PlainText; color: Colors.white
         elide: Text.ElideRight
         text: fixture.label; surfaceSelectable: true
+        selectedTextDraftHandoff: fixture.recordHandoff
     }
     SelectableGohuText {
         objectName: "formatted"
@@ -52,9 +62,39 @@ Window {
         objectName: "buttonLabel"
         x: 175; y: 170; width: 100; height: 28
         text: "Click me"; textFormat: Text.PlainText
+        surfaceRole: "control"
+        selectedTextDraftHandoff: fixture.recordHandoff
         MouseArea {
             anchors.fill: parent
             onClicked: fixture.buttonClicks++
+        }
+    }
+    // Synthetic protected and unrecognized roles fail closed even with an
+    // explicitly supplied callback. No real sensitive content used.
+    SelectableGohuText {
+        objectName: "protectedLabel"
+        x: 370; y: 12; width: 140; height: 30
+        text: "Protected sample"
+        surfaceRole: "protected"
+        selectedTextDraftHandoff: fixture.recordHandoff
+    }
+    SelectableGohuText {
+        objectName: "unrecognizedLabel"
+        x: 370; y: 52; width: 140; height: 30
+        text: "Unknown role"
+        surfaceRole: "unexpected"
+        selectedTextDraftHandoff: fixture.recordHandoff
+    }
+    TextInput {
+        id: syntheticPassword
+        objectName: "protectedNativeInput"
+        x: 370; y: 100; width: 140; height: 30
+        text: "synthetic-only"
+        echoMode: TextInput.Password
+        TextInteractionMenu {
+            anchors.fill: parent
+            textTarget: syntheticPassword
+            selectedTextDraftHandoff: fixture.recordHandoff
         }
     }
     TextInput {

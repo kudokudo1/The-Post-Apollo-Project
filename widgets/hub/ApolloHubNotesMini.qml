@@ -13,6 +13,9 @@ Item {
     id: notesMini
     // Keep vertical scroll containment; allow horizontal halo air.
     readonly property int rowGlowGutter: 12
+    // The host may explicitly admit ordinary selected text into a new,
+    // unsent destination draft; this widget does not own the route.
+    property var selectedTextDraftHandoff: null
     readonly property Item folderNameInput: folderNameEntry.editor
 
     // The layout slot owns a glyph and its sibling sampler, never a
@@ -27,12 +30,19 @@ Item {
         property alias wrapMode: glyph.wrapMode
         property alias verticalAlignment: glyph.verticalAlignment
         property alias horizontalAlignment: glyph.horizontalAlignment
-        property alias surfaceSelectable: glyph.surfaceSelectable
+        // Full Notes ordinary text is selectable unless its actual role
+        // conflicts with text interaction (e.g. row button or input overlay).
+        property bool surfaceSelectable: notesMini.fullNotebookMode
+        property string surfaceRole: "ordinary"
+        property var selectedTextDraftHandoff: notesMini.selectedTextDraftHandoff
         implicitWidth: glyph.implicitWidth
         implicitHeight: glyph.implicitHeight
         SelectableGohuText {
             id: glyph
             anchors.fill: parent
+            surfaceSelectable: glowText.surfaceSelectable
+            surfaceRole: glowText.surfaceRole
+            selectedTextDraftHandoff: glowText.selectedTextDraftHandoff
         }
         TextHashGlow {
             safeSource: glowText.visible && glyph.text.length > 0 ? glyph : null
@@ -924,7 +934,6 @@ Item {
 
             NotesGlowText {
                 objectName: "notesListStatus"
-                surfaceSelectable: notesMini.fullNotebookMode
                 textFormat: Text.PlainText
                 width: notesMini.fullNotebookMode ? parent.width : Math.max(0, parent.width - newButton.width
                                 - listReloadButton.width - 2 * parent.spacing
@@ -1060,6 +1069,8 @@ Item {
                 requestedVisible: notesMini.visible && searchInput.visible && searchInput.text.length > 0
             }
             NotesGlowText {
+                objectName: "notesCatalogPlaceholder"
+                surfaceRole: "control"
                 anchors.fill: searchInput
                 verticalAlignment: Text.AlignVCenter
                 visible: searchInput.text.length === 0 && !searchInput.activeFocus
@@ -1080,7 +1091,6 @@ Item {
             spacing: 3
             NotesGlowText {
                 objectName: "notesFolderPath"
-                surfaceSelectable: notesMini.fullNotebookMode
                 width: parent.width
                 height: 18
                 text: notesMini.favoritesOnly ? "FAVORITES // ALL NOTES" : notesMini.searching ? "SEARCH // ALL NOTES" : NotesPolicy.folderPath(notesMini.folders,notesMini.selectedFolderId)
@@ -1194,7 +1204,6 @@ Item {
             }
             NotesGlowText {
                 objectName: "notesCatalogPageStatus"
-                surfaceSelectable: notesMini.fullNotebookMode
                 textFormat: Text.PlainText
                 width: Math.max(0,parent.width-120);height: parent.height
                 verticalAlignment: Text.AlignVCenter
@@ -1290,6 +1299,8 @@ Item {
                         }
                         spacing: 0
                         NotesGlowText {
+                            objectName: "notesCatalogRowTitle"
+                            surfaceRole: "control"
                             width: parent.width
                             height: notesMini.densityLevel === 3 ? 24
                                     : notesMini.densityLevel === 2 ? 19 : 14
@@ -1301,6 +1312,8 @@ Item {
                             text: notesMini.noteRowMarkup((noteRow.modelData.kind === "folder" ? "▸ " : noteRow.modelData.favorite === true ? "★ " : "") + String(noteRow.modelData.title || ""))
                         }
                         NotesGlowText {
+                            objectName: "notesCatalogRowPreview"
+                            surfaceRole: "control"
                             width: parent.width
                             height: notesMini.densityLevel === 3 ? 18
                                     : notesMini.densityLevel === 2 ? 15 : 12
@@ -1320,7 +1333,6 @@ Item {
         NotesGlowText {
             anchors.centerIn: noteList
             objectName: "notesEmptyStatus"
-            surfaceSelectable: notesMini.fullNotebookMode
             textFormat: Text.PlainText
             width: parent.width
             height: 22
@@ -1456,7 +1468,6 @@ Item {
             }
             NotesGlowText {
                 objectName: "notesBodyStatus"
-                surfaceSelectable: notesMini.fullNotebookMode
                 textFormat: Text.PlainText
                 width: Math.max(0,parent.width-242)
                 height: parent.height
@@ -1500,7 +1511,6 @@ Item {
             }
             NotesGlowText {
                 objectName: "notesEditorPath"
-                surfaceSelectable: notesMini.fullNotebookMode
                 width: Math.max(0,parent.width-208)
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
@@ -1546,6 +1556,7 @@ Item {
                 onLeftClicked: notesMini.openImportedTasks()
             }
             NotesGlowText {
+                objectName: "notesTaskTransferStatus"
                 visible: notesMini.todoStore!==null && notesMini.previewMode && notesMini.taskTransferFeedback!==""
                 text: notesMini.taskTransferFeedback
                 width: Math.min(implicitWidth, parent.width); elide: Text.ElideRight
@@ -1743,7 +1754,6 @@ Item {
             spacing: 6
             NotesGlowText {
                 objectName: "notesMetadataHeading"
-                surfaceSelectable: notesMini.fullNotebookMode
                 textFormat: Text.PlainText
                 width: parent.width
                 text: "TAGS // COMMA SEPARATED"
@@ -1779,7 +1789,6 @@ Item {
             }
             NotesGlowText {
                 objectName: "notesMetadataTagStatus"
-                surfaceSelectable: notesMini.fullNotebookMode
                 textFormat: Text.PlainText
                 width: parent.width
                 text: notesMini.draftTags === null ? "INVALID // MAX 12 UNIQUE TAGS, 32 CHARACTERS EACH" : "SEARCH EXACT TAG WITH #tag"
@@ -1859,6 +1868,8 @@ Item {
                         requestedVisible: notesMini.visible && linkSearchInput.visible && linkSearchInput.text.length > 0
                     }
                     NotesGlowText {
+                        objectName: "notesRelationPlaceholder"
+                        surfaceRole: "control"
                         anchors.fill: parent
                         visible: linkSearchInput.text === "" && !linkSearchInput.activeFocus
                         text: notesMini.pagedNotebook ? "FIND DOCUMENT // ENTER" : "FIND DOCUMENT"
@@ -1903,6 +1914,7 @@ Item {
                         Column {
                             width: Math.max(0,parent.width-103)
                             NotesGlowText {
+                                objectName: "notesRelationRowTitle"
                                 width: parent.width
                                 text: modelData.title
                                 textFormat: Text.PlainText
@@ -1911,6 +1923,7 @@ Item {
                                 font.pixelSize: 12
                             }
                             NotesGlowText {
+                                objectName: "notesRelationRowPath"
                                 width: parent.width
                                 text: (modelData.outgoing ? "OUT " : "") +
                                     (modelData.incoming ? "BACKLINK " : "") +
@@ -1941,7 +1954,6 @@ Item {
             }
             NotesGlowText {
                 objectName: "notesRelationEmptyStatus"
-                surfaceSelectable: notesMini.fullNotebookMode
                 textFormat: Text.PlainText
                 anchors.centerIn: relationList
                 width: parent.width
@@ -1963,7 +1975,6 @@ Item {
 
             NotesGlowText {
                 objectName: "notesSaveStatus"
-                surfaceSelectable: notesMini.fullNotebookMode
                 textFormat: Text.PlainText
                 width: Math.max(20, parent.width - reloadButton.width
                                 - deleteButton.width - cancelDeleteButton.width

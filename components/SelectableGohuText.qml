@@ -1,11 +1,16 @@
 import QtQuick
 
-// A reversible opt-in companion, not a replacement for the display primitive.
-// The original GohuText remains the renderer and layout authority. Only an
-// intentionally selectable, plain, non-interactive surface gets a text layer.
+// Ordinary displayed text is selectable by default in this audited primitive.
+// GohuText remains the low-level renderer for legacy/control/decorative uses.
+// Callers must explicitly classify actual control conflicts and protected text;
+// scope admission can disable selection without changing the rendered glyph.
 GohuText {
     id: surface
-    property bool surfaceSelectable: false
+    property bool surfaceSelectable: true
+    property string surfaceRole: "ordinary"
+    property var selectedTextDraftHandoff: null
+    readonly property bool selectionAdmitted: surfaceSelectable && surfaceRole === "ordinary"
+    textFormat: Text.PlainText
     readonly property bool selectionFits: !surface.truncated
         && surface.contentHeight <= surface.height + 1
         && surface.contentWidth <= surface.width + 1
@@ -17,7 +22,7 @@ GohuText {
     Loader {
         id: selectionLayer
         anchors.fill: parent
-        active: surface.surfaceSelectable && surface.enabled && surface.visible
+        active: surface.selectionAdmitted && surface.enabled && surface.visible
             && surface.textFormat === Text.PlainText && surface.text.length > 0
             && surface.width > 0 && surface.height > 0
         sourceComponent: Component {
@@ -70,6 +75,7 @@ GohuText {
                     anchors.fill: parent
                     textTarget: selection
                     allowCopyWhole: !surface.selectionFits
+                    selectedTextDraftHandoff: surface.selectionAdmitted ? surface.selectedTextDraftHandoff : null
                 }
             }
         }

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQml.Models
 
 // Opt-in text context menu: the caller keeps document/draft ownership.
 // Only the selected local text target is touched, by an explicit menu action.
@@ -7,19 +8,46 @@ Item {
     id: root
     property var textTarget: null
     property bool allowCopyWhole: false
-    readonly property bool isEditable: !!textTarget && textTarget.enabled && !textTarget.readOnly
-    readonly property bool hasSelection: !!textTarget && textTarget.enabled && textTarget.selectedText.length > 0
-    readonly property bool hasText: !!textTarget && textTarget.enabled && textTarget.text.length > 0
-    readonly property bool menuOpen: menu.opened
+    // The source owner supplies a destination callback only after admission.
+    // No clipboard, service import, save, send, or global route is owned here.
+    property var selectedTextDraftHandoff: null
+    readonly property bool canDraftHandoff: enabled && hasSelection && !allowCopyWhole
+        && typeof selectedTextDraftHandoff === "function"
+    function requestSelectedTextDraft(destination) {
+        if (!canDraftHandoff || (destination !== "notes" && destination !== "cherry"))
+            return false;
+        const selected = String(textTarget.selectedText);
+        if (!selected.length) return false;
+        try { return selectedTextDraftHandoff(destination, selected) === true; }
+        catch (_) { return false; }
+    }
+    // Defense in depth: even an accidentally attached menu does not admit
+    // a native password/no-echo field. Its original input behavior is untouched.
+    readonly property bool targetProtected: !!textTarget
+        && typeof textTarget.echoMode !== "undefined" && textTarget.echoMode !== TextInput.Normal
+    readonly property bool isEditable: !!textTarget && !targetProtected && textTarget.enabled && !textTarget.readOnly
+    readonly property bool hasSelection: !!textTarget && !targetProtected && textTarget.enabled && textTarget.selectedText.length > 0
+    readonly property bool hasText: !!textTarget && !targetProtected && textTarget.enabled && textTarget.text.length > 0
+    // A popup can steal focus before its opened signal. Retain an already
+    // selected source from the right-press through that transition.
+    property bool openingMenu: false
+    readonly property bool menuOpen: openingMenu || menu.visible
     function openAt(x, y) {
-        if (!textTarget || !root.enabled)
+        if (!textTarget || root.targetProtected || !root.enabled) {
+            openingMenu = false;
             return;
+        }
+        openingMenu = true;
         menu.popup(x, y);
     }
-    function closeMenu() { if (menu) menu.dismiss(); }
+    function closeMenu() {
+        openingMenu = false;
+        if (menu) menu.dismiss();
+    }
     onEnabledChanged: if (!enabled) closeMenu()
     onVisibleChanged: if (!visible) closeMenu()
     onTextTargetChanged: closeMenu()
+    onTargetProtectedChanged: if (targetProtected) closeMenu()
     Connections {
         target: root.textTarget
         function onTextChanged() { if (menu.opened) root.closeMenu(); }
@@ -28,19 +56,24 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
-        enabled: !!root.textTarget && root.enabled
+        enabled: !!root.textTarget && !root.targetProtected && root.enabled
+        onPressed: root.openingMenu = true
+        onReleased: if (!containsMouse && !menu.visible) root.openingMenu = false
+        onCanceled: root.openingMenu = false
         onClicked: function(mouse) { root.openAt(mouse.x, mouse.y); }
     }
     Binding {
         target: root.textTarget
         property: "persistentSelection"
         value: true
-        when: !!root.textTarget && menu.visible
+        when: !!root.textTarget && root.menuOpen
         restoreMode: Binding.RestoreBindingOrValue
     }
     Menu {
         id: menu
         objectName: "postApolloTextMenu"
+        onOpened: root.openingMenu = false
+        onClosed: root.openingMenu = false
         // Use the existing window rather than a native system menu.
         popupType: Popup.Item
         width: 154
@@ -109,6 +142,17 @@ Item {
                 root.textTarget.copy();
                 root.textTarget.deselect();
             }
+        }
+        Instantiator {
+            model: root.canDraftHandoff ? ["notes", "cherry"] : []
+            delegate: Action {
+                required property string modelData
+                text: modelData === "notes" ? "OPEN IN NOTES" : "ASK CHERRY"
+                enabled: root.canDraftHandoff
+                onTriggered: root.requestSelectedTextDraft(modelData)
+            }
+            onObjectAdded: function(index, object) { menu.addAction(object); }
+            onObjectRemoved: function(index, object) { menu.removeAction(object); }
         }
     }
 }

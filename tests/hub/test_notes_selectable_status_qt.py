@@ -17,7 +17,7 @@ notes=window.findChild(QObject,"actualNotes")
 store=window.property("store")
 QTest.qWait(80)
 def obj(name):
-    result=notes.findChild(QObject,name)
+    result=notes.findChild(QObject,name) or window.visualByName(name,notes)
     assert result is not None,name
     return result
 def point(p): return QPoint(round(p.x()),round(p.y()))
@@ -43,7 +43,7 @@ def idle_pixels(label):
     window.resetSelectable(label);QTest.qWait(45)
     after=crop(label)
     assert before==after,label.objectName()
-def drag_select(label):
+def select_surface(label):
     native=editor(label)
     assert native.property("readOnly")
     value=label.property("text")
@@ -55,6 +55,9 @@ def drag_select(label):
     QTest.mouseRelease(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,end)
     QTest.qWait(20)
     assert native.property("selectedText")==value,repr(native.property("selectedText"))
+    return native,value
+def drag_select(label):
+    native,value=select_surface(label)
     ctrl(Qt.Key.Key_C)
     assert app.clipboard().text()==value
     ctrl(Qt.Key.Key_X)
@@ -64,8 +67,12 @@ def drag_select(label):
     key(Qt.Key.Key_Escape)
     assert native.property("selectedText")==""
     return value
+def visual_items(root):
+    for child in root.childItems():
+        yield child
+        yield from visual_items(child)
 def action(label):
-    rows=[o for o in notes.findChildren(QObject)
+    rows=[o for o in visual_items(notes)
           if o.property("visible") and o.property("label")==label and o.property("available")]
     assert len(rows)==1,(label,len(rows))
     return rows[0]
@@ -96,6 +103,22 @@ assert app.clipboard().text()==page.property("text")
 assert window.property("pageCalls")==2
 window.setWidth(650);QTest.qWait(50)
 print("STATUS actual catalog page visual equality, pointer/keyboard read-only copy, elided COPY WHOLE and adjacent pagination PASS")
+
+placeholder=obj("notesCatalogPlaceholder")
+assert placeholder.property("surfaceRole")=="control"
+assert not placeholder.findChildren(QObject,"postApolloSurfaceSelection")
+click_item(placeholder)
+query=obj("notesCatalogQuery")
+assert query.property("activeFocus")
+window.populateCatalog();QTest.qWait(35)
+row=obj("notesCatalogRowTitle")
+preview=obj("notesCatalogRowPreview")
+assert row.property("surfaceRole")=="control" and preview.property("surfaceRole")=="control"
+assert not row.findChildren(QObject,"postApolloSurfaceSelection")
+assert not preview.findChildren(QObject,"postApolloSurfaceSelection")
+click_item(row)
+assert window.property("detailCalls")==1 and window.property("lastDetailId")=="n1"
+print("RED catalog control/placeholder exceptions preserve genuine native input and row action PASS")
 
 window.openDetail();notes.beginMetadata();QTest.qWait(40)
 heading=obj("notesMetadataHeading");feedback=obj("notesMetadataTagStatus")
@@ -128,6 +151,41 @@ assert not empty.property("visible")
 assert not empty.findChildren(QObject,"postApolloSurfaceSelection")
 assert window.property("writeCalls")==0
 print("STATUS relationship empty states exact copy and visual equality, selection layer disappears with real rows PASS")
+
+# A relationship row has independently placed OPEN/LINK controls rather than
+# a clickable text surface. Ordinary labels can select by default without
+# intercepting those controls; the fixture owner admits a synthetic handoff.
+title=obj("notesRelationRowTitle")
+path=obj("notesRelationRowPath")
+assert title.property("surfaceRole")=="ordinary" and path.property("surfaceRole")=="ordinary"
+idle_pixels(title)
+native,value=select_surface(title)
+app.clipboard().setText("unchanged clipboard")
+m=menu(title)
+assert m.property("count")==9
+menu_click(m,7)
+assert window.property("handoffCalls")==1
+assert window.property("lastDestination")=="notes" and window.property("lastSelectedText")==value
+assert app.clipboard().text()=="unchanged clipboard"
+assert drag_select(path)=="OUT NOTES"
+click_item(action("OPEN"))
+assert window.property("detailCalls")==2 and window.property("lastDetailId")=="n2"
+print("RED default ordinary relation title/path, exact handoff callback and adjacent OPEN control PASS")
+
+# This is a virtualized 100-row model, not 100 permanently mounted widgets.
+# Count actual instantiated overlays to guard the bounded pilot's cost.
+setprop(store,"relationResult",[
+    {"id":f"n{i+2}","title":f"Related {i}","folderId":None,"outgoing":True,"incoming":False}
+    for i in range(100)])
+overlay_count=sum(o.objectName()=="postApolloSurfaceSelection" for o in visual_items(notes))
+assert 0 < overlay_count < 100,overlay_count
+print("RED actual default ordinary layers for 100-row relation model:",overlay_count)
+window.showTaskTransferStatus();QTest.qWait(50)
+task_status=obj("notesTaskTransferStatus")
+idle_pixels(task_status)
+assert drag_select(task_status)=="SYNTHETIC TASK TRANSFER REFUSED"
+assert window.property("writeCalls")==0
+print("RED task-transfer diagnostic defaults to read-only copy; no writer calls PASS")
 
 setprop(notes,"fullNotebookMode",False)
 assert not heading.findChildren(QObject,"postApolloSurfaceSelection")

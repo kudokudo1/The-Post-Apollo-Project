@@ -72,6 +72,9 @@ assert status.property("selectionFits")
 assert not clipped.property("selectionFits")
 assert item("formatted").property("surfaceEditor") is None
 assert item("buttonLabel").property("surfaceEditor") is None
+assert heading.property("selectionAdmitted") is True
+assert item("protectedLabel").property("surfaceEditor") is None
+assert item("unrecognizedLabel").property("surfaceEditor") is None
 
 # The text renderer, sizing and appearance remain the GohuText baseline.
 image = window.grabWindow()
@@ -94,6 +97,59 @@ app.clipboard().setText("Not a permitted edit")
 ctrl(Qt.Key.Key_V)
 assert heading.property("text") == value and editor.property("text") == value
 print("T1 pointer-selected Unicode heading, clipboard and readonly invariants PASS")
+# Optional destination callbacks are selection-only, not clipboard driven.
+selected = "Heading α 🌌"
+drag_selection(editor,0,utf16len(selected))
+assert editor.property("selectedText")==selected
+app.clipboard().setText("Clipboard sentinel")
+menu = menu_for(heading,25,24)
+assert menu.property("count")==9, (menu.property("count"),editor.property("selectedText"),[(i,menu_state(menu,i)) for i in range(menu.property("count"))])
+assert menu_state(menu,7)=={"text":"OPEN IN NOTES","enabled":True}
+assert menu_state(menu,8)=={"text":"ASK CHERRY","enabled":True}
+menu_click(menu,7)
+assert window.property("handoffCalls")==1
+assert window.property("lastDestination")=="notes" and window.property("lastSelectedText")==selected
+assert app.clipboard().text()=="Clipboard sentinel"
+drag_selection(editor,0,utf16len(selected))
+menu = menu_for(heading,25,24)
+menu_click(menu,8)
+assert window.property("handoffCalls")==2
+assert window.property("lastDestination")=="cherry" and window.property("lastSelectedText")==selected
+assert app.clipboard().text()=="Clipboard sentinel"
+editor.deselect()
+menu = menu_for(heading,25,24)
+assert menu.property("count")==7
+QTest.keyClick(window,Qt.Key.Key_Escape)
+click(390,22,Qt.MouseButton.RightButton)
+assert not item("protectedLabel").findChildren(QObject,"postApolloTextMenu")
+assert window.property("handoffCalls")==2
+# Native masked fields are excluded even if a future caller mistakenly
+# attaches a local menu with a destination callback.
+password=item("protectedNativeInput")
+click(390,115);ctrl(Qt.Key.Key_A)
+click(390,115,Qt.MouseButton.RightButton)
+assert not any(m.property("opened") for m in password.findChildren(QObject,"postApolloTextMenu"))
+assert window.property("handoffCalls")==2
+# Changing a source to protected tears down selection and optional menu,
+# even if the ordinary callback remains present.
+drag_selection(editor,0,utf16len(selected))
+menu=menu_for(heading,25,24)
+assert menu.property("count")==9
+heading.setProperty("surfaceRole","protected")
+QTest.qWait(40)
+assert heading.property("surfaceEditor") is None and window.property("handoffCalls")==2
+heading.setProperty("surfaceRole","ordinary")
+QTest.qWait(40)
+editor=heading.property("surfaceEditor")
+drag_selection(editor,0,utf16len(selected))
+menu=menu_for(heading,25,24)
+window.setProperty("label","Changed selected source")
+QTest.qWait(40)
+assert not menu.property("opened") and window.property("handoffCalls")==2
+window.setProperty("label",value)
+QTest.qWait(20)
+print("RED default ordinary role and explicit protected/control exclusion; exact optional selection callbacks, no clipboard transfer PASS")
+
 
 # Multiline status copy retains the ordinary line break.
 editor2 = status.property("surfaceEditor")
@@ -109,6 +165,7 @@ menu = menu_for(clipped, 25, 185)
 for i in (0, 1, 2, 4):
     assert not menu_state(menu,i)["enabled"], menu_state(menu,i)
 assert menu_state(menu,6) == {"text": "COPY WHOLE", "enabled": True}
+assert menu.property("count")==7, "clipped whole-copy cannot silently become a selection handoff"
 menu_click(menu,6)
 assert app.clipboard().text() == value, repr(app.clipboard().text())
 menu = menu_for(clipped,25,185)

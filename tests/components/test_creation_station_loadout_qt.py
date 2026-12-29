@@ -75,8 +75,11 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
         p=item.mapToScene(QPointF(item.width()/2,item.height()/2))
         QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(p.x()),round(p.y())));QTest.qWait(100)
     surface=find(window,"creationStationWidgetFrame")
-    click(find(surface,"creationStationMode_saved"));click(find(surface,"creationStationLibraryMode_loadout"))
+    click(find(surface,"creationStationMode_saved"));click(find(surface,"creationStationLibraryMode_archive"));click(find(surface,"creationStationArchiveKind_loadouts"))
     pane=find(surface,"creationStationLoadoutPane")
+    assert surface.property("selectedLibraryModeId")=="archive"
+    assert surface.findChild(QObject,"creationStationLibraryMode_loadout") is None
+    assert surface.findChild(QObject,"creationStationArchivePane") is None
     assert window.property("captures")==0 and not store.exists()
     click(find(pane,"creationStationLoadoutRefresh"));wait(bridge)
     assert window.property("captures")==0 and not store.exists()
@@ -102,6 +105,12 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     # New subprocess and changed current visual token cannot rewrite saved document.
     find(window,"loadoutLiveFrame").setProperty("borderWidth",5)
     fresh=Bridge(base);window.setProperty("archiveOwner",fresh);fresh.read();wait(fresh);QTest.qWait(100)
+    # Existing Archive filters share one visible catalog at a time.
+    click(find(surface,"creationStationArchiveKind_colors"))
+    assert surface.findChild(QObject,"creationStationLoadoutPane") is None
+    assert find(surface,"creationStationArchivePane")
+    click(find(surface,"creationStationArchiveKind_loadouts"))
+    pane=find(surface,"creationStationLoadoutPane")
     click(find(pane,"creationStationLoadoutEntry_load"));click(find(pane,"creationStationLoadoutOpen"));wait(fresh);QTest.qWait(100)
     assert fresh.last["entry"]["document"]==doc and window.property("captures")==1
     click(find(pane,"creationStationLoadoutSave"));wait(fresh);QTest.qWait(100)

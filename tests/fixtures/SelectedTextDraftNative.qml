@@ -52,7 +52,7 @@ ShellRoot {
         allowDevelopmentChat: false
     }
     Component.onCompleted: {
-        SelectedTextDraftRouter.notesDestination = function(text) { return notes.beginSelectedTextDraft(text) }
+        SelectedTextDraftRouter.notesDestination = function(text) { return notes.requestSelectedTextDraft(text) }
         SelectedTextDraftRouter.cherryDestination = function(text) { return cherry.openSelectedTextDraft(text) }
     }
     function find(item,name) {
@@ -73,10 +73,12 @@ ShellRoot {
             case 0:
                 notes.notesSnapshot=({state:"error",writable:false,items:[],folders:[],total:0})
                 if(!testRoot.check(!SelectedTextDraftRouter.request("notes",testRoot.specimen) && !notes.editorOpen,"protected Notes refusal"))return
+                notes.notesSnapshot=({state:"loading",writable:false,items:[],folders:[],total:0})
+                if(!testRoot.check(SelectedTextDraftRouter.request("notes",testRoot.specimen) && !notes.editorOpen && notes.selectedTextPending && !SelectedTextDraftRouter.request("notes","replacement"),"cold intent accepted once"))return
                 notes.notesSnapshot=({state:"ready",writable:true,items:[],folders:[],total:0})
-                if(!testRoot.check(SelectedTextDraftRouter.request("notes",testRoot.specimen) && notes.editorOpen && notes.draftDirty && notes.openedId==="" && testRoot.writes===0,"unsaved Notes draft"))return
                 break
             case 1:
+                if(!testRoot.check(notes.editorOpen && notes.draftDirty && notes.openedId==="" && notes.selectedTextPending===null && testRoot.writes===0,"cold intent settled once into unsaved draft"))return
                 const body = testRoot.find(notes,"notesSelectedTextDraftBody")
                 if(!testRoot.check(body && body.text===testRoot.specimen,"exact Notes Unicode and newline"))return
                 if(!testRoot.check(!SelectedTextDraftRouter.request("notes","replacement") && notes.editorOpen && notes.draftDirty && body.text===testRoot.specimen && testRoot.writes===0,"collision preserves editor"))return
@@ -93,6 +95,23 @@ ShellRoot {
                 localCherry.chatDraft=""
                 localCherry.pickerCapture=({})
                 if(!testRoot.check(!localCherry.beginSelectedTextDraft("busy") && localCherry.chatDraft==="" && testRoot.sends===0,"busy local Cherry refused"))return
+                notes.clearEditor()
+                notes.notesSnapshot=({state:"loading",writable:false,items:[],folders:[],total:0})
+                if(!testRoot.check(SelectedTextDraftRouter.request("notes","pending cancellation"),"new cold intent"))return
+                notes.visible=false
+                notes.notesSnapshot=({state:"ready",writable:true,items:[],folders:[],total:0})
+                notes.visible=true
+                break
+            case 3:
+                if(!testRoot.check(!notes.editorOpen && notes.selectedTextPending===null && testRoot.writes===0,"close cancels pending, no replay"))return
+                notes.notesSnapshot=({state:"saving",writable:false,items:[],folders:[],total:0})
+                if(!testRoot.check(!SelectedTextDraftRouter.request("notes","busy") && !notes.editorOpen && notes.selectedTextPending===null,"busy Notes refused"))return
+                notes.notesSnapshot=({state:"loading",writable:false,items:[],folders:[],total:0})
+                if(!testRoot.check(SelectedTextDraftRouter.request("notes","before error"),"cold intent before error"))return
+                notes.notesSnapshot=({state:"error",writable:false,items:[],folders:[],total:0})
+                break
+            case 4:
+                if(!testRoot.check(!notes.editorOpen && notes.selectedTextPending===null && testRoot.writes===0,"owner error cancels pending"))return
                 console.info("SELECTED_TEXT_DRAFT_NATIVE_PASS")
                 Qt.callLater(()=>Qt.exit(0))
                 break

@@ -135,7 +135,7 @@ PanelWindow {
         if (typeof text !== "string" || !text.length) return false;
         selectMainMode(mainModes.findIndex(mode => mode.id === "notes"));
         menuOpen = true;
-        return taskNotes.beginSelectedTextDraft(text);
+        return taskNotes.requestSelectedTextDraft(text);
     }
     function selectMainMode(index) {
         if (index >= 0 && index < mainModes.length) {

@@ -58,7 +58,10 @@ with tempfile.TemporaryDirectory(prefix="creation-library-") as temp:
     content=find(frame,"creationStationLibraryModeContent")
     main=find(frame,"creationStationMainModeRail")
     assert rail.mapToScene(QPointF(0,0)).y()>main.mapToScene(QPointF(0,main.height())).y()
-    assert content.mapToScene(QPointF(0,0)).y()>=rail.mapToScene(QPointF(0,rail.height())).y()+8
+    assert content.mapToScene(QPointF(0,0)).y()>=main.mapToScene(QPointF(0,main.height())).y()+8
+    assert abs(rail.mapToScene(QPointF(0,0)).y()-content.mapToScene(QPointF(0,content.height())).y()-8)<.1
+    body=find(frame,"creationStationLibraryBody")
+    assert abs(rail.mapToScene(QPointF(0,rail.height())).y()-body.mapToScene(QPointF(0,body.height())).y())<.1
     buttons=[find(frame,"creationStationLibraryMode_"+mode) for mode in ("workshop","archive")]
     assert [b.property("labelText") for b in buttons]==["Workshop","Archive"]
     assert all(b.height()==28 and b.property("labelFontSize")==10 and b.property("textOnly") and not b.property("bordered") for b in buttons)

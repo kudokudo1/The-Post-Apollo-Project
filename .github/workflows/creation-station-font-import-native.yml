@@ -18,7 +18,7 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtsvg qt6-qt5compat qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-gobject gtk3 python3-fonttools git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtsvg qt6-qt5compat qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-gobject gtk3 python3-fonttools git gobject-introspection /usr/lib64/girepository-1.0/xlib-2.0.typelib
       - uses: actions/checkout@v4
       - name: Select actual GTK font, refuse invalid file, cancel and preview via Quickshell
         shell: bash

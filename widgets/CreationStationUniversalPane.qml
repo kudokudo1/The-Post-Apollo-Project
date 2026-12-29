@@ -15,6 +15,46 @@ Item {
         {id:"scrollbar",label:"SCROLLBAR",reference:"NeonScrollBar · bar handle 7 px"}
     ]
     property string selectedFamily: "close"
+    property var paletteDraft:null
+    property var stateDraft:({})
+    signal stateDraftRequested(var value)
+    property string selectedState:"idle"
+    property string selectedPlane:"fill"
+    readonly property var planes:selectedFamily==="scrollbar"?[]:
+        selectedFamily==="size"?[{id:"fill",label:"FILL"},{id:"border",label:"BORDER"},{id:"rim",label:"RIM GLOW"}]:
+        selectedFamily==="help"?[{id:"fill",label:"FILL"},{id:"border",label:"BORDER"},{id:"glow",label:"ICON GLOW"},{id:"rim",label:"RIM GLOW"}]:
+        selectedFamily==="mode"?[{id:"fill",label:"FILL"},{id:"border",label:"BORDER"},{id:"icon",label:"ICON / INK"},{id:"glow",label:"INK GLOW"},{id:"rim",label:"RIM GLOW"}]:
+        [{id:"fill",label:"FILL"},{id:"border",label:"BORDER"},{id:"icon",label:"ICON / INK"},{id:"glow",label:"INK GLOW"}]
+    readonly property var liveSpecimen:selectedFamily==="close"?close:selectedFamily==="size"?cube:
+        selectedFamily==="help"?soul:selectedFamily==="mode"?mode:null
+    readonly property string authoredHex:stateDraft[selectedFamily]?.[selectedState]?.[selectedPlane] ?? ""
+    readonly property string liveState:liveSpecimen?.authoredPaintState || "selected"
+    function setStatePlaneColor(role) {
+        if(!paletteDraft || !paletteDraft.swatchNames.includes(role) || !planes.some(p=>p.id===selectedPlane))return false;
+        const hex=String(paletteDraft.colorFor(role));
+        if(!/^#[0-9a-fA-F]{6}$/.test(hex))return false;
+        const next=JSON.parse(JSON.stringify(stateDraft));
+        if(!next[selectedFamily])next[selectedFamily]={};
+        if(!next[selectedFamily][selectedState])next[selectedFamily][selectedState]={};
+        next[selectedFamily][selectedState][selectedPlane]=hex;
+        stateDraftRequested(next);
+        return true;
+    }
+    function chooseState(value) { if(["idle","hover","press"].includes(value))selectedState=value; }
+    function resetStates() {
+        const next=JSON.parse(JSON.stringify(stateDraft));
+        delete next[selectedFamily];
+        stateDraftRequested(next);
+    }
+    function actualColor(plane) {
+        const c=liveSpecimen;
+        if(!c)return "";
+        if(selectedFamily==="mode")return String(plane==="fill"?c.color:plane==="border"?c.border.color:
+            plane==="icon"?c.primaryColor:plane==="rim"?c.perimeterGlowColor:c.primaryGlowColor);
+        return String(plane==="fill"?c.fillColor:plane==="border"?c.activeBorderColor:
+            plane==="icon"?c.foregroundColor:plane==="rim"?c.softGlowColor:c.contentGlowColor);
+    }
+
     property var dimensions: ({})
     property int closeRequests: 0
     property int resizeLevel: 1
@@ -28,6 +68,7 @@ Item {
     function choose(id) {
         if(!families.some(f=>f.id===id))return;
         selectedFamily=id;
+        if(!planes.some(p=>p.id===selectedPlane))selectedPlane="fill";
     }
     function adjust(delta) {
         const min=selectedFamily==="scrollbar"?3:selectedFamily==="mode"?48:24;
@@ -80,7 +121,7 @@ Item {
         anchors.top:rail.bottom;anchors.topMargin:8
         anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
         contentWidth:Math.max(width,470)
-        contentHeight:Math.max(height,222)
+        contentHeight:Math.max(height,pane.selectedFamily==="scrollbar"?222:350)
         clip:true;boundsBehavior:Flickable.StopAtBounds
         interactive:contentWidth>width||contentHeight>height
         flickableDirection:Flickable.AutoFlickDirection
@@ -104,6 +145,7 @@ Item {
                     anchors.bottom:readback.top;anchors.bottomMargin:5
                     CrossCloseButton {
                         id: close
+                        authoredStateColors:pane.stateDraft.close ?? null
                         objectName:"creationStationUniversalCloseSpecimen"
                         visible:pane.selectedFamily==="close"
                         anchors.centerIn:parent
@@ -115,6 +157,7 @@ Item {
                     }
                     ResizeCubeButton {
                         id: cube
+                        authoredStateColors:pane.stateDraft.size ?? null
                         objectName:"creationStationUniversalSizeSpecimen"
                         visible:pane.selectedFamily==="size"
                         anchors.centerIn:parent
@@ -125,6 +168,7 @@ Item {
                     }
                     SoulButton {
                         id: soul
+                        authoredStateColors:pane.stateDraft.help ?? null
                         objectName:"creationStationUniversalHelpSpecimen"
                         visible:pane.selectedFamily==="help"
                         anchors.centerIn:parent
@@ -133,6 +177,7 @@ Item {
                     }
                     ModeButton {
                         id: mode
+                        authoredStateColors:pane.stateDraft.mode ?? null
                         objectName:"creationStationUniversalModeSpecimen"
                         anchors.centerIn:parent
                         visible:pane.selectedFamily==="mode"
@@ -227,9 +272,99 @@ Item {
                         Keys.onSpacePressed:pane.resetDimension()
                         onTriggered:pane.resetDimension()
                     }
+                    Item {
+                        visible:pane.selectedFamily!=="scrollbar"
+                        width:parent.width;height:visible?176:0
+                        Column {
+                            anchors.fill:parent;spacing:5
+                            Row {
+                                width:parent.width;height:26;spacing:4
+                                Repeater {
+                                    model:[{id:"idle",label:"IDLE"},{id:"hover",label:"HOVER"},{id:"press",label:"PRESS"}]
+                                    ModeButton {
+                                        required property var modelData
+                                        objectName:"creationStationUniversalState_"+modelData.id
+                                        width:(parent.width-8)/3;height:26;textOnly:true;labelText:modelData.label;labelFontSize:10
+                                        selected:pane.selectedState===modelData.id
+                                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                                        Keys.onReturnPressed:pane.chooseState(modelData.id)
+                                        Keys.onSpacePressed:pane.chooseState(modelData.id)
+                                        onTriggered:pane.chooseState(modelData.id)
+                                    }
+                                }
+                            }
+                            Grid {
+                                width:parent.width;columns:3;spacing:4
+                                Repeater {
+                                    model:pane.planes
+                                    ModeButton {
+                                        required property var modelData
+                                        objectName:"creationStationUniversalPlane_"+modelData.id
+                                        width:(parent.width-8)/3;height:24;textOnly:true;labelText:modelData.label;labelFontSize:9
+                                        selected:pane.selectedPlane===modelData.id
+                                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                                        Keys.onReturnPressed:pane.selectedPlane=modelData.id
+                                        Keys.onSpacePressed:pane.selectedPlane=modelData.id
+                                        onTriggered:pane.selectedPlane=modelData.id
+                                    }
+                                }
+                            }
+                            GohuText {
+                                width:parent.width;elide:Text.ElideRight
+                                text:"DRAFT "+(pane.authoredHex||"REFERENCE")+" // LIVE "+pane.liveState.toUpperCase()+" "+pane.actualColor(pane.selectedPlane)
+                                color:Colors.cyan;font.pixelSize:9
+                            }
+                            Flickable {
+                                id:inkRail
+                                objectName:"creationStationUniversalPaletteRail"
+                                width:parent.width;height:32;clip:true
+                                contentWidth:Math.max(width,(pane.paletteDraft?.swatchNames.length??0)*36)
+                                contentHeight:height;interactive:contentWidth>width
+                                boundsBehavior:Flickable.StopAtBounds
+                                flickableDirection:Flickable.HorizontalFlick
+                                Row {
+                                    width:inkRail.contentWidth;height:inkRail.height;spacing:2
+                                    Repeater {
+                                        model:pane.paletteDraft?.swatchNames??[]
+                                        ActionButton {
+                                            id:inkButton
+                                            required property string modelData
+                                            objectName:"creationStationUniversalInk_"+modelData
+                                            width:34;height:32
+                                            label:"";showLabel:false;contentGlowEnabled:false
+                                            readonly property color ink:pane.paletteDraft.colorFor(modelData)
+                                            idleFillColor:swatch.faceFill
+                                            Accessible.name:pane.paletteDraft.labelFor(modelData)
+                                            activeFocusOnTab:visible&&enabled
+                                            onActiveFocusChanged:if(activeFocus) {
+                                                if(x<inkRail.contentX)inkRail.contentX=x;
+                                                else if(x+width>inkRail.contentX+inkRail.width)inkRail.contentX=x+width-inkRail.width;
+                                            }
+                                            Keys.onReturnPressed:pane.setStatePlaneColor(modelData)
+                                            Keys.onSpacePressed:pane.setStatePlaneColor(modelData)
+                                            onLeftClicked:pane.setStatePlaneColor(modelData)
+                                            CreationStationColorSwatch {
+                                                id:swatch
+                                                anchors.fill:parent;anchors.margins:2
+                                                ink:inkButton.ink
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            ModeButton {
+                                objectName:"creationStationUniversalResetStates"
+                                width:parent.width;height:26;textOnly:true;labelText:"RESET STATES";labelFontSize:10
+                                activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                                Keys.onReturnPressed:pane.resetStates()
+                                Keys.onSpacePressed:pane.resetStates()
+                                onTriggered:pane.resetStates()
+                            }
+                        }
+                    }
                     GohuText {
                         width:parent.width;wrapMode:Text.WordWrap
-                        text:"Actual shared controls. Local preview only. No global Apply or saved look coverage yet."
+                        text:pane.selectedFamily==="size"?"Fixed multicolor cube ink / SVG glow. Other channels are local preview only.":pane.selectedFamily==="help"?"Fixed Soul SVG artwork; editable actual glow. Local preview only.":"Actual shared controls. Local preview only. No global Apply or saved look coverage yet."
                         font.pixelSize:10;color:Colors.cyan
                     }
                 }

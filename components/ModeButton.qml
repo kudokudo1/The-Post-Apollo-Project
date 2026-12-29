@@ -30,11 +30,21 @@ Rectangle {
     property color selectedPrimaryColor: Colors.magenta
     property color pressedPrimaryColor: Colors.black
     property color pressedBorderColor: Colors.black
+    // Opt-in preview paint only. Null retains the canonical mode recipe.
+    property var authoredStateColors: null
+    readonly property string authoredPaintState: pressed ? "press"
+        : hovered ? "hover" : (selected || keyboardSelected) ? "" : "idle"
+    function authoredPaint(plane, fallback) {
+        const value=authoredStateColors?.[authoredPaintState]?.[plane];
+        return typeof value==="string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+    }
+    readonly property bool authoredBorder: typeof authoredStateColors?.[authoredPaintState]?.border==="string"
+        && /^#[0-9a-fA-F]{6}$/.test(authoredStateColors[authoredPaintState].border)
     // An opened/activated mode retains its magenta identity and halo.
     // Hover-only controls use orange; callers may still override specialized
     // perimeter glow identities without changing their selected state.
-    property color perimeterGlowColor:
-        selected ? selectedPrimaryColor : hoverPrimaryColor
+    property color perimeterGlowColor: authoredPaint("rim",
+        selected ? selectedPrimaryColor : hoverPrimaryColor)
 
     // Menu chooses arrangement, sizing and custom glyph composition.
     property bool customArtwork: false
@@ -123,17 +133,17 @@ Rectangle {
     readonly property bool hovered: primaryHovered || secondaryHovered
     readonly property bool pressed: pointer.pressed
 
-    readonly property color primaryColor:
+    readonly property color primaryColor: authoredPaint("icon",
         pressed ? pressedPrimaryColor
         : selected ? selectedPrimaryColor
         : hovered ? hoverPrimaryColor
-        : idlePrimaryColor
+        : idlePrimaryColor)
 
     // Black pressed glyph, but retain its earlier COLOR IDENTITY in the glow.
-    readonly property color primaryGlowColor:
+    readonly property color primaryGlowColor: authoredPaint("glow",
         selected ? selectedPrimaryColor
         : hovered ? hoverPrimaryColor
-        : idlePrimaryColor
+        : idlePrimaryColor)
 
     readonly property color labelColor:
         pressed ? pressedPrimaryColor : Colors.white
@@ -143,18 +153,18 @@ Rectangle {
         : VisualLanguage.modeLabelIdleOpacity
 
     // The secondary mouse hover is orange-foreground on BLACK, not yellow.
-    color:
+    color: authoredPaint("fill",
         pressed ? pressedFillColor
         : selected ? selectedFillColor
         : primaryHovered ? hoveredFillColor
-        : idleFillColor
+        : idleFillColor)
 
-    border.width: bordered ? borderThickness : 0
-    border.color:
+    border.width: bordered || authoredBorder ? borderThickness : 0
+    border.color: authoredPaint("border",
         pressed ? pressedBorderColor
         : selected ? selectedPrimaryColor
         : hovered ? hoverPrimaryColor
-        : idlePrimaryColor
+        : idlePrimaryColor)
     clip: false
 
     ModeButtonCloseHalo {

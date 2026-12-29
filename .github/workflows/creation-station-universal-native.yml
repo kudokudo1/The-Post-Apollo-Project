@@ -5,6 +5,8 @@ on:
       - 'widgets/CreationStationUniversalPane.qml'
       - 'widgets/CreationStationSurface.qml'
       - 'components/CloseButton.qml'
+      - 'components/CrossCloseButton.qml'
+      - 'components/ActionButton.qml'
       - 'components/ResizeCubeButton.qml'
       - 'components/SoulButton.qml'
       - 'components/ModeButton.qml'
@@ -56,7 +58,7 @@ jobs:
           from PIL import Image, ImageChops
           from pathlib import Path
           root=Path("universal-previews")
-          names=("header-close-reference","close-reference","close-edited","size","help","mode","scrollbar")
+          names=("header-close-reference","close-reference","close-edited","size","help","mode","scrollbar","state-idle","state-hover","state-press")
           images={name:Image.open(root/(name+".png")).convert("RGBA") for name in names}
           for name,img in images.items():
               assert img.width>30 and img.height>30, name
@@ -68,6 +70,9 @@ jobs:
           assert header.size==ref.size
           assert not ImageChops.difference(header,ref).convert("RGB").getbbox(), "managed header artwork pixels differ"
           assert edited.width==ref.width+1, (edited.size,ref.size)
+          for name in ("state-idle","state-hover","state-press"):
+              assert images[name].size==ref.size, name
+              assert ImageChops.difference(ref,images[name]).convert("RGB").getbbox(), name
           print("MACHINE_UNIVERSAL_VISUAL_PASS")
           PY
       - uses: actions/upload-artifact@v4

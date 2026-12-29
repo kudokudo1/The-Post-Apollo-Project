@@ -11,6 +11,7 @@ ShellRoot {
     property bool capturing:false
     property real initialWidth:0
     property real initialHeight:0
+    property var originalIdle:null
     TestEvent {id:pointer}
     Spatial.WidgetGeometryStore {id:store}
     Spatial.SpatialWidgetRegistry {id:registry}
@@ -115,7 +116,93 @@ ShellRoot {
                 return;
             case 17:
                 if(!h.require(!p,"Universal retired outside mode"))return;
-                console.info("MACHINE_UNIVERSAL_NATIVE_PASS actual_components=5 pointer_families=5 editable_width=1 reset=1 scroll=1 isolated=1");
+                if(h.require(h.click(h.find(s,"creationStationMachineMode_universal")),"return Universal"))h.step++;
+                return;
+            case 18: {
+                if(!p)return;
+                const c=get("CloseSpecimen");
+                if(!h.require(c.authoredStateColors===null,"original unmodified preview"))return;
+                h.originalIdle=String(c.idleFillColor);
+                if(!h.require(h.click(get("State_idle"))&&h.click(get("Plane_fill"))&&h.click(get("Ink_blue"))
+                    &&Qt.colorEqual(c.fillColor,p.paletteDraft.colorFor("blue")),"idle fill star actual paint"))return;
+                h.capture(c,"state-idle");return;
+            }
+            case 19:
+                if(!h.require(h.click(get("State_hover"))&&h.click(get("Plane_border"))&&h.click(get("Ink_green"))
+                    &&h.click(get("Plane_icon"))&&h.click(get("Ink_cyan"))
+                    &&h.click(get("Plane_glow"))&&h.click(get("Ink_orange")),"edit independent hover planes"))return;
+                pointer.mouseMove(get("CloseSpecimen"),17,16,0,Qt.NoButton,Qt.NoModifier);
+                h.step++;return;
+            case 20: {
+                const c=get("CloseSpecimen"),pal=p.paletteDraft;
+                if(!h.require(c.hovered&&c.authoredPaintState==="hover"
+                    &&Qt.colorEqual(c.activeBorderColor,pal.colorFor("green"))
+                    &&Qt.colorEqual(c.foregroundColor,pal.colorFor("cyan"))
+                    &&Qt.colorEqual(c.contentGlowColor,pal.colorFor("orange")),"actual hover border/icon/glow paint"))return;
+                h.capture(c,"state-hover");return;
+            }
+            case 21:
+                if(!h.require(h.click(get("State_press"))&&h.click(get("Plane_fill"))&&h.click(get("Ink_white"))
+                    &&h.click(get("Plane_icon"))&&h.click(get("Ink_blue"))
+                    &&h.click(get("Plane_border"))&&h.click(get("Ink_green"))
+                    &&h.click(get("Plane_glow"))&&h.click(get("Ink_cyan")),"edit independent pressed planes"))return;
+                pointer.mousePress(get("CloseSpecimen"),17,16,Qt.LeftButton,Qt.NoModifier,0);
+                h.step++;return;
+            case 22: {
+                const c=get("CloseSpecimen"),pal=p.paletteDraft;
+                if(!h.require(c.pressed&&c.authoredPaintState==="press"
+                    &&Qt.colorEqual(c.fillColor,pal.colorFor("white"))
+                    &&Qt.colorEqual(c.foregroundColor,pal.colorFor("blue"))
+                    &&Qt.colorEqual(c.activeBorderColor,pal.colorFor("green"))
+                    &&Qt.colorEqual(c.contentGlowColor,pal.colorFor("cyan")),"actual press independent paint"))return;
+                h.capture(c,"state-press");return;
+            }
+            case 23:
+                pointer.mouseRelease(get("CloseSpecimen"),17,16,Qt.LeftButton,Qt.NoModifier,0);
+                if(!h.require(creation.menuOpen&&select("size"),"local close only; select separate family"))return;
+                h.step++;return;
+            case 24:
+                if(!h.require(get("SizeSpecimen").authoredStateColors===null&&h.click(get("State_idle"))
+                    &&h.click(get("Plane_rim"))&&h.click(get("Ink_blue")),"size independent rim edit"))return;
+                pointer.mouseMove(get("Family_size"),get("Family_size").width/2,14,0,Qt.NoButton,Qt.NoModifier);
+                console.info("UNIVERSAL_SIZE_STATE",get("SizeSpecimen").authoredPaintState,JSON.stringify(p.stateDraft.size),String(get("SizeSpecimen").softGlowColor),p.paletteDraft.colorFor("blue"));
+                if(!h.require(Qt.colorEqual(get("SizeSpecimen").softGlowColor,p.paletteDraft.colorFor("blue")),"size actual rim glow"))return;
+                if(!h.require(select("help"),"help family independent"))return;
+                h.step++;return;
+            case 25:
+                if(!h.require(get("HelpSpecimen").authoredStateColors===null&&h.click(get("State_idle"))
+                    &&h.click(get("Plane_glow"))&&h.click(get("Ink_green")),"help art glow edit"))return;
+                pointer.mouseMove(get("Family_help"),get("Family_help").width/2,14,0,Qt.NoButton,Qt.NoModifier);
+                if(!h.require(Qt.colorEqual(get("HelpSpecimen").contentGlowColor,p.paletteDraft.colorFor("green")),"help actual art glow"))return;
+                if(!h.require(select("mode"),"mode family independent"))return;
+                h.step++;return;
+            case 26:
+                if(!h.require(get("ModeSpecimen").authoredStateColors===null&&get("ModeSpecimen").border.width===0
+                    &&h.click(get("State_idle"))&&h.click(get("Plane_border"))&&h.click(get("Ink_green")),"mode independent border edit"))return;
+                pointer.mouseMove(get("Family_mode"),get("Family_mode").width/2,14,0,Qt.NoButton,Qt.NoModifier);
+                if(!h.require(get("ModeSpecimen").border.width===1&&Qt.colorEqual(get("ModeSpecimen").border.color,p.paletteDraft.colorFor("green")),"mode actual authored border"))return;
+                if(!h.require(h.click(h.find(s,"creationStationMachineMode_action")),"switch mode without losing draft"))return;
+                h.step++;return;
+            case 27:
+                if(!h.require(!p&&s.universalStateDirty&&s.currentLookDocument===null
+                    &&s.lookSaveBlock.includes("UNIVERSAL CONTROL STATES"),"no silent archived omissions"))return;
+                if(!h.require(h.click(h.find(s,"creationStationMachineMode_universal")),"reopen universal"))return;
+                h.step++;return;
+            case 28:
+                if(!p)return;
+                if(!h.require(Qt.colorEqual(get("CloseSpecimen").fillColor,p.paletteDraft.colorFor("blue"))
+                    &&h.click(get("ResetStates"))&&get("CloseSpecimen").authoredStateColors===null
+                    &&Qt.colorEqual(get("CloseSpecimen").fillColor,h.originalIdle)&&s.universalStateDirty,
+                    "family reset exact reference and preserve sibling drafts"))return;
+                if(!h.require(h.click(h.find(s,"creationStationMode_saved")),"open Library for Original"))return;
+                h.step++;return;
+            case 29:
+                if(!h.require(h.click(h.find(s,"creationStationLoadOriginalLook")),"explicit original reset"))return;
+                h.step++;return;
+            case 30:
+                if(!h.require(!s.universalStateDirty&&Object.keys(s.universalStateDraft).length===0,
+                    "Original clears all Universal overrides"))return;
+                console.info("MACHINE_UNIVERSAL_NATIVE_PASS actual_components=5 pointer_families=5 editable_width=1 reset=1 scroll=1 isolated=1 states=3 planes=4 family_isolation=1 archive_block=1 original_reset=1");
                 Qt.quit();return;
             }
         }

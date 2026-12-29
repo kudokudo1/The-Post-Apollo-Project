@@ -2,10 +2,11 @@ import QtQuick
 import "../components"
 
 // Texture creation-path navigation only. The caller owns selection; each
-// path starts with a blank editor slot, without generation or import authority.
+// Build uses a local material draft; other paths remain blank.
 Item {
     id: pane
     objectName: "creationStationMagickTextureSections"
+    required property var draft
     required property var modes
     required property string selectedModeId
     signal modeRequested(string modeId)
@@ -67,6 +68,11 @@ Item {
             objectName: "creationStationTextureContent_" + pane.selectedModeId
             anchors.fill: parent
             readonly property string modeId: pane.selectedModeId
+        }
+        Loader {
+            anchors.fill: parent
+            active: pane.selectedModeId === "build" && pane.draft !== null
+            sourceComponent: CreationStationTextureBuild { draft: pane.draft }
         }
     }
 }

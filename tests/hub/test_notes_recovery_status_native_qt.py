@@ -162,7 +162,7 @@ def drain_until(predicate):
 
 
 def files(root):
-    return {p.name: p.read_bytes() for p in root.iterdir() if p.is_file()}
+    return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
 
 def safe(data):
@@ -179,8 +179,8 @@ def safe(data):
     assert "sourceHash" not in data and "note" not in data
 
 
-def actual_cli(root, expected, source=None):
-    frame = json.dumps({"id": "1", "op": "recovery_status",
+def actual_cli(root, expected, source=None, op="recovery_status"):
+    frame = json.dumps({"id": "1", "op": op,
                         "expected": expected, "source": source}) + "\n"
     return subprocess.run([sys.executable, "-I", "-B", str(SCRIPT), str(root)],
                           input=frame, text=True, capture_output=True, timeout=10)
@@ -197,7 +197,36 @@ with tempfile.TemporaryDirectory(prefix="pa-notes-recovery-native-") as d:
     assert result["sourceStatus"] == "JSON_AUTHORITY_NOT_INITIALIZED"
     safe(result)
     assert not list(data.iterdir())
-    expected = owner.save(data, owner.load(data)["sourceHash"], text(DOC))["sourceHash"]
+    scope=actual_cli(data,"ABSENT",op="capture_scope_review")
+    assert scope.returncode==0
+    status=json.loads(scope.stdout)["data"]
+    assert status["sourceStatus"]=="JSON_AUTHORITY_NOT_INITIALIZED"
+    assert status["captureScopeStatus"]=="NOT_INSPECTED" and status["snapshotBytes"]==0
+    assert not list(data.iterdir())
+    empty=owner.load(data)["sourceHash"]
+    assert empty=="ABSENT"
+    empty_files=files(data)
+    result=json.loads(actual_cli(data,empty,op="capture_scope_review").stdout)["data"]
+    assert result["sourceStatus"]=="JSON_SOURCE_EMPTY"
+    assert result["captureScopeStatus"]=="JSON_ASSET_SCOPE_REVIEWED" and result["snapshotBytes"]>0
+    assert files(data)==empty_files
+    with owner.ownership(data,initialize=False):
+        result=json.loads(actual_cli(data,empty,op="capture_scope_review").stdout)["data"]
+        assert result["sourceStatus"]=="JSON_OWNER_BUSY"
+        assert result["captureScopeStatus"]=="NOT_INSPECTED" and result["snapshotBytes"]==0
+    assert files(data)==empty_files
+    # Separate synthetic strict owner exercises the already released marker,
+    # using the existing explicit fixture preactivation path.
+    strict_root=temp/"strict-data"
+    strict_root.mkdir(mode=0o700)
+    strict_hash=owner.save(strict_root,owner.load(strict_root)["sourceHash"],text(DOC))["sourceHash"]
+    receipt=owner.prepare_attachment_backup_candidate(strict_root,strict_hash)
+    owner.activate_from_backup_candidate(strict_root,strict_hash,receipt["backupHash"])
+    strict_files=files(strict_root)
+    result=json.loads(actual_cli(strict_root,strict_hash,op="capture_scope_review").stdout)["data"]
+    assert result["sourceStatus"]=="JSON_REVIEWED_SOURCE" and result["captureScopeStatus"]=="JSON_ASSET_SCOPE_REVIEWED"
+    assert files(strict_root)==strict_files
+    expected = owner.save(data, empty, text(DOC))["sourceHash"]
     initial = files(data)
     direct = actual_cli(data, expected)
     assert direct.returncode == 0
@@ -238,7 +267,7 @@ import QtQuick
 import "../../widgets/tasks"
 import qs.services.hub as Hub
 Window {
-    width: 620; height: 330; visible: true
+    width: 620; height: 520; visible: true
     property var ownerStore: Hub.ApolloHubNotesStore
     NotesRecoveryStatusSection {
         id: section
@@ -259,6 +288,8 @@ Window {
     button = window.findChild(QQuickItem, "checkNotesRecoveryStatus")
     assert store is not None and section is not None and button is not None
     QTest.qWait(100)
+    capture_button=window.findChild(QQuickItem,"reviewNotesCaptureScope")
+    assert capture_button is not None and not capture_button.property("available")
     assert not button.property("available")
     assert not launches and not requests
     def report():
@@ -310,8 +341,74 @@ Window {
     assert files(data) == changed and len(launches) == 5
     assert all(cmd == ["/usr/bin/python3", "-I", "-B", str(SCRIPT), str(data)] for cmd in launches)
     safe(replies[-1]["data"])
+    # Actual scope review path uses same owner, with a genuine synthetic
+    # verified asset, no newly persisted receipt or destination.
+    svg=b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect x="0" y="0" width="10" height="10" fill="#ff0000"/></svg>'
+    asset=owner.import_attachment_candidate(data,next_sha,"svg",svg)["ref"]
+    exact=files(data)
+    with owner.ownership(data,initialize=False) as marker:
+        expected_bytes=len(owner.read_general_capture_snapshot_locked(data,next_sha,marker))
+    assert files(data)==exact
+    def capture_report():
+        value=section.property("captureReport")
+        return value.toVariant() if hasattr(value,"toVariant") else value
+    def capture_click():
+        pos=capture_button.mapToScene(QPointF(capture_button.width()/2,capture_button.height()/2))
+        QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                         QPoint(round(pos.x()),round(pos.y())))
+    assert capture_button.property("available")
+    capture_click()
+    drain_until(lambda:len(replies)==6 and not store.property("captureReviewBusy"))
+    assert requests[-1]["op"]=="capture_scope_review" and requests[-1]["expected"]==next_sha
+    assert requests[-1]["source"] is None
+    reviewed=replies[-1]["data"]
+    safe(reviewed)
+    assert reviewed["sourceStatus"]=="JSON_REVIEWED_SOURCE"
+    assert reviewed["captureScopeStatus"]=="JSON_ASSET_SCOPE_REVIEWED" and reviewed["snapshotBytes"]==expected_bytes and expected_bytes>len(svg)
+    assert capture_report()["label"]=="CAPTURE SCOPE // REVIEWED (NOT SAVED)"
+    assert capture_report()["destinationLabel"]=="DESTINATION // NOT SELECTED OR ENROLLED"
+    assert capture_report()["canCapture"] is False and capture_report()["canRestore"] is False
+    assert next_sha not in json.dumps(reviewed) and asset not in json.dumps(reviewed)
+    assert files(data)==exact
+    denied=actual_cli(data,next_sha,{"path":str(data)},op="capture_scope_review")
+    assert denied.returncode!=0 and not denied.stdout and files(data)==exact
+    # Damaged asset cannot be misreported as a reviewed snapshot. Source is
+    # still unchanged and independently confirmed; no auto repair/write.
+    entry=data/"assets"/asset[6:]
+    entry.write_bytes(b"invalid synthetic bytes")
+    damaged=files(data)
+    capture_click()
+    drain_until(lambda:len(replies)==7 and not store.property("captureReviewBusy"))
+    assert replies[-1]["data"]["sourceStatus"]=="JSON_REVIEWED_SOURCE"
+    assert replies[-1]["data"]["captureScopeStatus"]=="JSON_ASSET_SCOPE_REVIEW_REQUIRED"
+    assert replies[-1]["data"]["snapshotBytes"]==0
+    assert capture_report()["label"]=="CAPTURE SCOPE // ASSET REVIEW REQUIRED"
+    assert files(data)==damaged
+    entry.write_bytes(svg)
+    final=files(data)
+    assert store.requestCaptureScopeReview()
+    assert not store.requestCaptureScopeReview()
+    assert not store.requestRecoveryStatusCheck()
+    drain_until(lambda:len(replies)==8 and not store.property("captureReviewBusy"))
+    assert capture_report()["label"]=="CAPTURE SCOPE // REVIEWED (NOT SAVED)"
+    assert store.reloadFromDisk()
+    drain_until(lambda:len(replies)==9 and capture_button.property("available"))
+    assert capture_report()["label"]=="CAPTURE SCOPE // NOT REVIEWED"
+    assert files(data)==final
+    # External source changes require explicit reload; no auto retry.
+    newer["notes"][0]["body"]="third fixture source"
+    newer["notes"][0]["revision"]=3
+    newer["notes"][0]["updatedAtMs"]=3
+    owner.save(data,next_sha,text(newer))
+    latest=files(data)
+    capture_click()
+    drain_until(lambda:len(replies)==10 and not store.property("captureReviewBusy"))
+    assert replies[-1]["data"]["sourceStatus"]=="SOURCE_CHANGED"
+    assert replies[-1]["data"]["captureScopeStatus"]=="NOT_INSPECTED"
+    assert capture_report()["label"]=="CAPTURE SCOPE // SOURCE NOT CONFIRMED"
+    assert files(data)==latest and len(launches)==10
     window.close()
     window.deleteLater()
     QTest.qWait(20)
 
-print("Native Notes recovery section pointer → actual singleton → exact writer CLI → sanitized labels PASS")
+print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, no artifact PASS")

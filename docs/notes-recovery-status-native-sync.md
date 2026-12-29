@@ -67,3 +67,37 @@ owner save → SOURCE CHANGED, explicit reload clearing the status, recheck,
 and byte-identical source across each status observation. Tests both
 actual response callback orders and rejects extra path payload. No actual
 Fedora Notes or native Quickshell user session was opened.
+
+
+## Explicit capture-scope preflight
+
+The same Notes Recovery section now also offers **REVIEW CAPTURE SCOPE**.
+It is not Capture, Save, Restore, or a PC/NAS picker. The existing one-flight
+owner accepts only the already reviewed source digest (or absent-source
+sentinel) and a null payload. It acquires the same noninitializing writer
+lock and uses the exact bounded JSON + owner marker + asset snapshot
+builder shared with the existing general capture rehearsal. Asset and
+reference checks are the owner's existing validators. It rereads the
+current source under that lock before reporting.
+
+The status and bounded byte length of the checked snapshot are the only new
+display values. No source, note identity, path, digest, raw exception, asset
+identifier, credential, capture receipt, destination or backup bytes leave
+the owner. The snapshot is discarded, not saved or transmitted; all capture,
+restore and write grant flags remain false. The review deliberately excludes
+SQLite, independently witnessed history/branches, remote transport and NAS.
+An empty source, busy or unavailable owner, changed source and unverified
+asset inventory are distinguished. The result is point-in-time, cleared on
+reload or owner source change, and never retried automatically.
+
+The existing native Recovery fixture now clicks both actual buttons through
+the real CLI and checks a synthetic verified asset, damaged asset, stale
+source, uninitialized/empty/busy/strict owner and refusal of arbitrary
+payload/destination. It compares all synthetic source/asset files before
+and after the review. The general capture rehearsal uses the same exact
+snapshot helper; its durable fixture receipts and custody boundaries remain
+unchanged.
+
+Actual destination eligibility, independent PC/NAS custody/enrollment,
+complete history/branch coverage and explicit authorized capture/recovery
+remain separate owner decisions. This preflight grants none of them.

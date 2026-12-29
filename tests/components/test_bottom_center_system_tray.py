@@ -47,7 +47,14 @@ for owner in ("trashWindow", "hyperVoiceReader", "powerDockOwner"):
     mount = shell.split(f"id: {owner}\n", 1)[1].split("\n    }", 1)[0]
     assert "dockHost: bottomCenterTrayWindow.contentItem" in mount
     assert screen_binding in mount
-assert bottom.count("Region { item:") == 5
+creation = bottom.split("CreationStationDock {",1)[1].split("\n        }",1)[0]
+assert "anchors.right: parent.right" in creation
+assert "anchors.rightMargin: hyperVoiceReader.dockRightMargin + 58" in creation
+assert "anchors.bottom: parent.bottom" in creation
+assert "dockRightMargin: 131" in shell.split("id: hyperVoiceReader",1)[1].split("\n    }",1)[0]
+assert (131+58+10)-(131+10+50)==8, "creation to Cherry gap"
+assert bottom.count("Region { item:") == 6
+assert "Region { item: creationStationDock.buttonInteractive ? creationStationDock.buttonItem : null }" in bottom
 assert "x: powerDockOwner.dockButtonItem.parent.x + powerDockOwner.dockButtonItem.x" in bottom
 assert "ShellDisplaySettings { id: shellDisplayPreferences }" in shell
 assert "shellDisplaySettings: shellDisplayPreferences" in shell

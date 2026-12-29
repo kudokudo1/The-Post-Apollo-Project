@@ -14,7 +14,11 @@ ActionButton {
     accentColor: Colors.cyan
     acceptedButtons: Qt.LeftButton
     keyboardActivationSignal: "leftClicked"
-    Accessible.name: "Projector"
+    property string entryAccessibleName: "Projector"
+    property url alternateArtworkSource: ""
+    readonly property bool alternateArtworkReady: alternateLoader.active
+        && !!alternateLoader.item && alternateLoader.item.status === Image.Ready
+    Accessible.name: entryAccessibleName
     Accessible.description: "Control semantic presentation in this context"
     contentGlowEnabled: false
     contentGlowSource: null
@@ -22,11 +26,27 @@ ActionButton {
     property bool beamGlowEnabled: true
 
     ProjectorArtwork {
+        visible: root.alternateArtworkSource.toString() === ""
         anchors.centerIn: parent
         width: Math.max(0, Math.min(root.width, root.height))
         height: width
-        beamGlowEnabled: root.beamGlowEnabled && root.available
+        beamGlowEnabled: visible && root.beamGlowEnabled && root.available
         beamGlowRadius: root.beamGlowRadius
         beamGlowOpacity: root.effectiveContentGlowOpacity
+    }
+
+    Loader {
+        id: alternateLoader
+        anchors.centerIn: parent
+        width: Math.max(0, Math.min(root.width, root.height) - 6)
+        height: width
+        active: root.alternateArtworkSource.toString() !== ""
+        sourceComponent: Image {
+            objectName: "alternateProjectorArtwork"
+            source: root.alternateArtworkSource
+            fillMode: Image.PreserveAspectFit
+            sourceSize: Qt.size(Math.round(width * 3), Math.round(height * 3))
+            smooth: true
+        }
     }
 }

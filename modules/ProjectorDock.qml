@@ -9,6 +9,13 @@ Item {
     id: projectorDock
     objectName: "projectorDock"
     property bool menuOpen: false
+    property alias artworkSource: projectorButton.alternateArtworkSource
+    property alias buttonObjectName: projectorButton.objectName
+    property alias entryAccessibleName: projectorButton.entryAccessibleName
+    property alias buttonInteractive: projectorButton.interactive
+    property alias rearGlowObjectName: rearGlow.objectName
+    property alias frontGlowObjectName: frontGlow.objectName
+    property string entryDescription: "Open the Post Apollo Projector menu"
     // Expose the button's actual border identity to the associated widget.
     readonly property color projectorBorderColor: projectorButton.idleBorderColor
     signal toggleRequested()
@@ -30,7 +37,7 @@ Item {
         softGlowEnabled: false
         wideGlowEnabled: false
         perimeterGlowEnabled: false
-        Accessible.description: "Open the Post Apollo Projector menu"
+        Accessible.description: projectorDock.entryDescription
         onLeftClicked: projectorDock.toggleRequested()
     }
 
@@ -38,6 +45,7 @@ Item {
     // occluded by the opaque button; the tight front light tints its edge.
     // State changes only change opacity, not the cached spectrum raster.
     PrismBorderGlow {
+        id: rearGlow
         objectName: "projectorDockSpectralRear"
         anchors.fill: projectorButton
         z: -2
@@ -47,6 +55,7 @@ Item {
     }
 
     PrismBorderGlow {
+        id: frontGlow
         objectName: "projectorDockSpectralFront"
         anchors.fill: projectorButton
         z: 3

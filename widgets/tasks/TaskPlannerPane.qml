@@ -8,6 +8,9 @@ Item {
     id: planner
     property var todoSnapshot: null
     property var todoStore: null
+    // The host owns destination admission; this pane only forwards exact
+    // user-selected ordinary displayed text.
+    property var selectedTextDraftHandoff: null
     // Standalone TASKS retains its existing scheduling writer. The Hub can
     // mount this SAME pane in read-only mode without creating a new editor.
     property bool schedulingAllowed: true
@@ -69,7 +72,8 @@ Item {
         anchors.top: parent.top
         spacing: 6
 
-        TaskGlowText {
+        TaskSelectableGlowText {
+            selectedTextDraftHandoff: planner.selectedTextDraftHandoff
             text: "PLANNER // LOCAL CALENDAR"
             font.pixelSize: 12
             font.bold: true
@@ -107,7 +111,8 @@ Item {
                 accentColor: Colors.yellow
                 onLeftClicked: planner.navigate(-1)
             }
-            TaskGlowText {
+            TaskSelectableGlowText {
+                selectedTextDraftHandoff: planner.selectedTextDraftHandoff
                 width: parent.width-74
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
@@ -125,7 +130,8 @@ Item {
                 onLeftClicked: planner.navigate(1)
             }
         }
-        TaskGlowText {
+        TaskSelectableGlowText {
+            selectedTextDraftHandoff: planner.selectedTextDraftHandoff
             width: parent.width
             text: planner.calendar.available
                 ? planner.calendar.scheduled+" DATED // "+planner.calendar.undated+" UNDATED"
@@ -271,7 +277,8 @@ Item {
         }
     }
 
-    TaskGlowText {
+    TaskSelectableGlowText {
+        selectedTextDraftHandoff: planner.selectedTextDraftHandoff
         id: agendaTitle
         anchors.top: calendarArea.bottom
         anchors.topMargin: 8
@@ -317,7 +324,8 @@ Item {
                     font.pixelSize: 11
                     color: modelData.done ? Colors.cyan : Colors.white
                 }
-                TaskGlowText {
+                TaskSelectableGlowText {
+                    selectedTextDraftHandoff: planner.selectedTextDraftHandoff
                     anchors.left: parent.left
                     anchors.bottom: parent.bottom
                     text: (modelData.done ? "DONE" : "OPEN")+" // "+modelData.priority.toUpperCase()
@@ -348,7 +356,8 @@ Item {
         todoStore: planner.schedulingAllowed ? planner.todoStore : null
         selectedDate: planner.selectedDate
     }
-    TaskGlowText {
+    TaskSelectableGlowText {
+        selectedTextDraftHandoff: planner.selectedTextDraftHandoff
         anchors.centerIn: agendaList
         visible: !planner.scheduleMode && planner.calendar.available
                  && planner.calendar.agenda.length===0

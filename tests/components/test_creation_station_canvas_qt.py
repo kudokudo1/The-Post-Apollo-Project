@@ -97,12 +97,53 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     assert abs(specimen.height()-geometry[1]*scale)<.1
     assert abs(specimen.property("radius")-geometry[2]*scale)<.1
     assert not canvas_draft.setDimension("width",-1) and not canvas_draft.setRadius(999)
+    rounded_radius=geometry[2]
+    click(find(pane,"creationStationCanvasCorner_chamfered"))
+    assert canvas_draft.property("cornerMode")=="chamfered"
+    assert canvas_draft.property("cornerRadius")==0 and canvas_draft.property("chamferCut")==24
+    cut_slider=find(pane,"creationStationCanvasSlider_cut")
+    click(cut_slider,cut_slider.width()*.65,cut_slider.height()/2)
+    cut=canvas_draft.property("chamferCut")
+    assert cut>24 and canvas_draft.property("logicalWidth")==geometry[0] and canvas_draft.property("logicalHeight")==geometry[1]
+    assert specimen.property("chamfered") and abs(specimen.property("effectiveChamferCut")-cut*preview.property("previewScale"))<.1
+    # A true diagonal outline with a transparent cut corner. Sample all four
+    # diagonal midpoints, not a simulated overlay on an opaque rectangle.
+    shot=window.grabWindow()
+    wx,hy=specimen.width(),specimen.height()
+    k=specimen.property("effectiveChamferCut")
+    origin=specimen.mapToScene(QPointF(0,0))
+    def pixel(x,y):return shot.pixelColor(round(origin.x()+x),round(origin.y()+y))
+    def brightness(color):return sum(color.getRgb()[:3])
+    for dx,dy in ((1,1),(-1,1),(1,-1),(-1,-1)):
+        cx=0 if dx>0 else wx-1;cy=0 if dy>0 else hy-1
+        corner_pixel_value=pixel(cx+dx*2,cy+dy*2)
+        backdrop=pixel(cx-dx*2,cy-dy*2)
+        assert max(abs(a-b) for a,b in zip(corner_pixel_value.getRgb()[:3],backdrop.getRgb()[:3]))<=3,(corner_pixel_value.getRgb(),backdrop.getRgb())
+        outside=brightness(corner_pixel_value)
+        diagonal=max(brightness(pixel(cx+dx*(k/2+i),cy+dy*(k/2+j))) for i in (-1,0,1) for j in (-1,0,1))
+        assert diagonal>outside+150,(dx,dy,outside,diagonal,k)
+    # Geometry remains separable and cut uses the same logical units.
+    width_slider=find(pane,"creationStationCanvasSlider_width")
+    click(width_slider,width_slider.width()*.56,width_slider.height()/2)
+    assert canvas_draft.property("logicalWidth")!=geometry[0]
+    assert canvas_draft.property("logicalHeight")==geometry[1] and canvas_draft.property("chamferCut")==cut
+    assert canvas_draft.setDimension("height",60)
+    assert canvas_draft.property("chamferCut")<=30 and canvas_draft.property("maxRadius")==30
+    assert not canvas_draft.setChamfer(31)
+    assert canvas_draft.setDimension("height",geometry[1])
+    click(find(pane,"creationStationCanvasCorner_rounded"))
+    assert canvas_draft.property("chamferCut")==0 and canvas_draft.property("cornerRadius")==min(30,rounded_radius)
+    click(find(pane,"creationStationCanvasCorner_square"))
+    assert not specimen.property("chamfered") and specimen.property("radius")==0
+    click(find(pane,"creationStationCanvasCorner_chamfered"))
+    assert specimen.property("chamfered") and canvas_draft.property("chamferCut")==min(30,cut)
+    geometry=tuple(canvas_draft.property(key) for key in ("logicalWidth","logicalHeight","cornerRadius","chamferCut"))
     for i,mode in enumerate(("shape","layers","holes","format")):
         click(buttons[i])
         assert content.property("modeId")==mode
         assert [b.property("selected") for b in buttons]==[i==j for j in range(4)]
         assert find(content,"creationStationCanvasSpecimen")==specimen
-        assert tuple(canvas_draft.property(key) for key in ("logicalWidth","logicalHeight","cornerRadius"))==geometry
+        assert tuple(canvas_draft.property(key) for key in ("logicalWidth","logicalHeight","cornerRadius","chamferCut"))==geometry
         assert (pane.findChild(QObject,"creationStationCanvasShapeTools") is not None)==(mode=="shape")
     buttons[1].forceActiveFocus()
     QTest.keyClick(window,Qt.Key_Return)
@@ -130,7 +171,7 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     assert not window.property("creationOpen") and window.property("musicOpen")
     click(find(window,"postApolloCreationStationButton"))
     assert find(frame,"creationStationCanvasModeContent").property("modeId")=="layers"
-    assert tuple(canvas_draft.property(key) for key in ("logicalWidth","logicalHeight","cornerRadius"))==geometry
+    assert tuple(canvas_draft.property(key) for key in ("logicalWidth","logicalHeight","cornerRadius","chamferCut"))==geometry
     assert doc(draft)==state
     window.close()
-print("PASS: Canvas Shape/Positive/Negative/Format native bottom navigation, shared native SurfaceFrame specimen, actual shape sliders and corner pixels, preserved draft, all other modes and Star preserved, Music blank, close/Escape")
+print("PASS: Canvas Shape/Positive/Negative/Format native bottom navigation, shared native SurfaceFrame specimen, actual shape sliders, rounded and chamfer diagonal corner pixels, preserved draft, all other modes and Star preserved, Music blank, close/Escape")

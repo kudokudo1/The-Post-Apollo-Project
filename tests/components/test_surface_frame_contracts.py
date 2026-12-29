@@ -54,4 +54,20 @@ assert COMPONENT.count("Rectangle {") == 2, (
     "SurfaceFrame should contain only its independent fill and border visuals"
 )
 
+# Opt-in geometry must not replace the two stable visual source objects or
+# silently claim nonrectangular clipping for generic content.
+for needle in (
+    "property real chamferCut: 0",
+    "readonly property bool chamfered: effectiveChamferCut>0",
+    "component ChamferContour: Shape",
+    "surfaceFrame.effectiveChamferCut-(2-Math.SQRT2)*inset",
+    'color: surfaceFrame.chamfered ? "transparent" : surfaceFrame.fillColor',
+    "border.width: surfaceFrame.chamfered ? 0 : surfaceFrame.borderWidth",
+    "active:surfaceFrame.chamfered && fillLayer.visible",
+    "active:surfaceFrame.chamfered && frameVisual.visible",
+    "clip: surfaceFrame.clipContent",
+):
+    require(COMPONENT,needle,"opt-in structural chamfer")
+assert COMPONENT.count("PathLine {")==8
+
 print("Surface frame contracts: PASS")

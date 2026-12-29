@@ -7,6 +7,7 @@ on:
       - 'widgets/CreationStationSurface.qml'
       - 'widgets/CreationStationCanvasDraft.qml'
       - 'widgets/CreationStationCanvasPane.qml'
+      - 'components/SurfaceFrame.qml'
       - 'widgets/CreationStationCatalogReader.qml'
       - 'scripts/hologram/creation_catalog_read.py'
       - 'services/hologram/catalog/**'

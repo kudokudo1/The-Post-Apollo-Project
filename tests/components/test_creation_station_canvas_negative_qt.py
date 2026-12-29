@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Native per-shape Negative true alpha through composed layers and modes."""
-import os,tempfile
+import os,tempfile,json
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
 from PySide6.QtCore import QObject,QPoint,QPointF,QUrl,Qt
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQml import QQmlApplicationEngine,QQmlExpression
 from PySide6.QtQuick import QQuickItem,QQuickWindow
 from PySide6.QtTest import QTest
 
@@ -76,13 +76,52 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     assert specimen.property("ready")
     assert sample(specimen)==background, (sample(specimen).name(),background.name())
     assert sample(specimen,specimen.width()*.2,specimen.height()/2).name()==red
+    assert records()[0]["negativeHoles"][0]["kind"]=="radius"
+    assert records()[0]["negativeHoles"][0]["radius"]==0
+    cornerX,cornerY=specimen.width()*.39,specimen.height()*.39
+    assert sample(specimen,cornerX,cornerY)==background
+    assert not any(item.objectName() in ("creationStationNegativeKind_rectangle","creationStationNegativeKind_rounded")
+                   for item in negative.findChildren(QObject))
+    radius=find(negative,"creationStationNegativeSlider_radius")
+    click(radius,radius.width()-2,radius.height()/2)
+    QTest.qWait(200)
+    assert records()[0]["negativeHoles"][0]["radius"]>=450
+    assert sample(specimen,cornerX,cornerY).name()==red
+    assert sample(specimen)==background
+    click(radius,2,radius.height()/2)
+    QTest.qWait(200)
+    assert records()[0]["negativeHoles"][0]["radius"]==0
+    assert sample(specimen,cornerX,cornerY)==background
+    click(find(negative,"creationStationNegativeKind_chamfer"))
+    cut=find(negative,"creationStationNegativeSlider_cut")
+    click(cut,cut.width()-2,cut.height()/2)
+    QTest.qWait(200)
+    assert records()[0]["negativeHoles"][0]["cut"]>=450
+    assert sample(specimen,cornerX,cornerY).name()==red
+    assert sample(specimen,specimen.width()*.5,specimen.height()*.40)==background
+    assert specimen.property("ready") and sample(specimen)==background
     click(find(negative,"creationStationNegativeKind_ellipse"))
     QTest.qWait(200)
     assert specimen.property("ready") and sample(specimen)==background
-    assert sample(specimen,specimen.width()*.39,specimen.height()*.39).name()==red
-    click(find(negative,"creationStationNegativeKind_rounded"))
+    assert sample(specimen,cornerX,cornerY).name()==red
+    # Legacy records retain their physical cut: rectangle ignored its stored radius.
+    old=records()[0]["negativeHoles"][0]
+    legacy=dict(old,kind="rectangle",radius=500);legacy.pop("cut",None)
+    expression=QQmlExpression(engine.rootContext(),draft,"updateSelected("+json.dumps({"negativeHoles":[legacy]})+")")
+    expression.evaluate()
+    assert not expression.hasError(),expression.error().toString()
     QTest.qWait(200)
-    assert specimen.property("ready") and sample(specimen)==background
+    assert sample(specimen,cornerX,cornerY)==background
+    legacy["kind"]="rounded"
+    expression=QQmlExpression(engine.rootContext(),draft,"updateSelected("+json.dumps({"negativeHoles":[legacy]})+")")
+    expression.evaluate()
+    assert not expression.hasError(),expression.error().toString()
+    QTest.qWait(200)
+    assert sample(specimen,cornerX,cornerY).name()==red
+    # Canonical edit keeps rounded geometry and removes only legacy discriminator.
+    click(find(negative,"creationStationNegativeKind_radius"))
+    assert records()[0]["negativeHoles"][0]["kind"]=="radius"
+    assert records()[0]["negativeHoles"][0]["radius"]==500
     slider=find(negative,"creationStationNegativeSlider_centerX")
     click(slider,slider.width()*.25,slider.height()/2)
     assert 200<=records()[0]["negativeHoles"][0]["centerX"]<=300
@@ -98,6 +137,34 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
         QTest.qWait(150)
         assert records()[0]["negativeHoles"]==retained
         assert sample(specimen,specimen.width()*.25,specimen.height()/2)==background
+    click(find(frame,"creationStationMode_textures"))
+    build=find(frame,"creationStationTextureBuild")
+    click(find(build,"creationStationTexturePreview_form"))
+    QTest.qWait(250)
+    form=find(frame,"creationStationTextureGeometryShape_base")
+    assert form.property("ready")
+    formBackground=sample(form,1,1)
+    assert sample(form,form.width()*.25,form.height()/2)==formBackground
+    assert sample(form).name()==red
+    click(find(build,"creationStationTexturePreview_shape"))
+    QTest.qWait(150)
+    shapePreview=find(frame,"creationStationTextureGeometryShape_base")
+    assert not shapePreview.property("masking")
+    assert sample(shapePreview,shapePreview.width()*.25,shapePreview.height()/2)!=sample(shapePreview,1,1)
+    assert records()[0]["negativeHoles"]==retained
+    click(find(frame,"creationStationMode_surface"))
+    specimen=find(frame,"creationStationCanvasSpecimen")
+    click(find(frame,"creationStationCanvasMode_layers"))
+    # Removing a positive fill must never remove or deselect the cutout.
+    click(find(frame,"creationStationPositiveRemoveLayer"))
+    QTest.qWait(200)
+    assert not records()[0]["positiveLayers"]
+    assert records()[0]["negativeHoles"]==retained
+    assert records()[0]["selectedNegativeId"]==retained[0]["id"]
+    assert sample(specimen,specimen.width()*.25,specimen.height()/2)==background
+    click(find(frame,"creationStationPositiveAddLayer"))
+    QTest.qWait(200)
+    assert sample(specimen).name()==red
     click(find(frame,"creationStationCanvasMode_shape"))
     click(find(frame,"creationStationCanvasAddShape"))
     click(find(frame,"creationStationCanvasMode_holes"))
@@ -116,4 +183,4 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     click(find(negative,"creationStationNegativeRemoveHole"))
     QTest.qWait(150)
     assert sample(specimen,specimen.width()*.25,specimen.height()/2).name()==red
-    print("PASS: true per-shape Negative alpha over Positive, square/ellipse/round, relative move, independent shapes and all modes")
+    print("PASS: true per-shape Negative alpha over Positive, Radius zero and positive, chamfer, ellipse, legacy normalization, Positive removal, Form alpha and Shape silhouette, relative move, independent shapes and all modes")

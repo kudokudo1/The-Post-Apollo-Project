@@ -37,7 +37,7 @@ QtObject {
     readonly property string selectedPositiveId: selectedShape.selectedPositiveId
     readonly property var selectedPositiveLayer: positiveLayers.find(layer=>layer.id===selectedPositiveId)||null
     readonly property int selectedPositiveIndex: positiveLayers.findIndex(layer=>layer.id===selectedPositiveId)
-    readonly property var negativeHoles: selectedShape.negativeHoles
+    readonly property var negativeHoles: Negative.normalize(selectedShape.negativeHoles)||[]
     readonly property string selectedNegativeId: selectedShape.selectedNegativeId
     readonly property var selectedNegativeHole: negativeHoles.find(h=>h.id===selectedNegativeId)||null
     readonly property int maxRadius: Math.floor(Math.min(logicalWidth,logicalHeight)/2)
@@ -95,7 +95,7 @@ QtObject {
         return updateSelected({negativeHoles:remaining,selectedNegativeId:remaining.length?remaining[remaining.length-1].id:""})
     }
     function setNegativeParameter(key,value) {
-        if(!selectedNegativeHole||!["kind","centerX","centerY","width","height","radius"].includes(key)) return false
+        if(!selectedNegativeHole||!["kind","centerX","centerY","width","height","radius","cut"].includes(key)) return false
         const next=negativeHoles.map(h=>h.id===selectedNegativeId?Object.assign({},h,{[key]:value}):h)
         const valid=Negative.normalize(next)
         if(!valid) return false
@@ -119,7 +119,7 @@ QtObject {
         if(selectedPositiveIndex<0)return false;
         const id=selectedPositiveId;
         const remaining=positiveLayers.filter(layer=>layer.id!==id);
-        return updateSelected({positiveLayers:remaining,selectedPositiveId:"base",negativeHoles:[],selectedNegativeId:""});
+        return updateSelected({positiveLayers:remaining,selectedPositiveId:"base"});
     }
     function movePositiveLayer(direction) {
         if(direction!==-1&&direction!==1)return false;

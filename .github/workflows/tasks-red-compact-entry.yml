@@ -4,6 +4,7 @@ on:
     paths:
       - 'widgets/hub/ApolloHubTodoMini.qml'
       - 'components/PromptTextEditor.qml'
+      - 'components/PromptCompactInput.qml'
       - 'components/TextInteractionMenu.qml'
       - 'components/AnimatedTextCursor.qml'
       - 'tests/hub/TasksCompactEntryFixture.qml'

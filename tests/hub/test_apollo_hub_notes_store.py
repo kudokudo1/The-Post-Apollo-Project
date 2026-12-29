@@ -256,10 +256,14 @@ print("Notes horizontal glow clearance, subtle divider and Tasks star color cont
 # Operator semantic overrides and the existing AppControl cursor recipe.
 assert re.search(r'label: notesMini.openedFavorite[^\n]+\n\s+accentColor: Colors\.magenta',editor)
 assert 'label: "OPEN TASKS"; accentColor: Colors.green' in editor
-for source, name in ((editor,"searchInput"),(editor,"linkSearchInput")):
-    assert f"AnimatedTextCursor {{ input: {name} }}" in source
-    assert "cursorDelegate: Item { width: 0; height: 0; visible: false; opacity: 0 }" in source
-    assert "selectionColor: Colors.yellow" in source
+compact=(ROOT/"components/PromptCompactInput.qml").read_text()
+for name in ("searchInput","linkSearchInput"):
+    assert f"AnimatedTextCursor {{ input: {name} }}" in editor
+    query=editor.split(f"id: {name}",1)[1].split("AnimatedTextCursor",1)[0]
+    assert "rejectLineSeparators: false" in query
+    assert "selectionColor: Colors.yellow" in query
+assert "cursorDelegate: Item { width: 0; height: 0; visible: false; opacity: 0 }" in compact
+assert "validator: rejectLineSeparators ? strictLineValidator : null" in compact
 # TASKS entry now uses the exact same native cursor through the compact
 # shared prompt, without a redundant sibling cursor.
 assert "readonly property Item entryInput: entryPrompt.editor" in todo

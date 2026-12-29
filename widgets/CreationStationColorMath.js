@@ -1,25 +1,36 @@
 .pragma library
+.import "CreationStationPickerIcons.js" as PickerIcons
 
 // Pure display-color math for one shared HSV state. Coordinates are in a
 // unit-radius field, y positive down; all mappings are geometry-only.
 var shapes = Object.freeze(["square","circle","triangle","star"]);
 var q = Math.SQRT1_2;
 var k = Math.sqrt(3)/2;
-var starValley = .32;
-// Four axis tips, four diagonal valleys. Stretch the disk radially to
-// that polygon, preserving direction and relative radius. The inverse
-// uses the same boundary distance so every S/V pair is representable.
+// Weather's actual quadrant: top (0,-1), control (3/28,-4/28),
+// right (1,0). Other quadrants reflect across axes (not diagonal axes).
+// The quadratic is monotone in both coordinate magnitudes. Use its exact
+// intersection with a ray for the radial bijection and with a horizontal
+// line for raster HSV. Stable quadratic roots avoid cancellation at tips.
+var starControlX=PickerIcons.solarCoreCommands[1][1]/PickerIcons.solarCoreRadius;
+var starControlY=-PickerIcons.solarCoreCommands[1][2]/PickerIcons.solarCoreRadius;
+var starAx=1-2*starControlX, starBx=2*starControlX;
+var starAy=1-2*starControlY, starBy=2*(1-starControlY);
+function starBoundary(t) {
+    return {x:starAx*t*t+starBx*t,y:1-starBy*t+starAy*t*t};
+}
 function starRadius(x,y) {
     var d=Math.hypot(x,y);
-    if(d===0) return 1;
-    var hi=Math.max(Math.abs(x),Math.abs(y))/d;
-    var lo=Math.min(Math.abs(x),Math.abs(y))/d;
-    return 1/(hi+(1-starValley)*lo/starValley);
+    if(d===0||x===0||y===0)return 1;
+    var nx=Math.abs(x)/d,ny=Math.abs(y)/d;
+    var a=starAx*ny-starAy*nx,b=starBx*ny+starBy*nx;
+    var t=2*nx/(b+Math.sqrt(Math.max(0,b*b+4*a*nx)));
+    var p=starBoundary(clamp(t,0,1));
+    return Math.hypot(p.x,p.y);
 }
 function starHalfWidth(y) {
-    y=Math.abs(y);
-    return y<=starValley ? 1-(1-starValley)*y/starValley
-         : starValley*Math.max(0,1-y)/(1-starValley);
+    y=clamp(Math.abs(y),0,1);
+    var c=1-y,t=2*c/(starBy+Math.sqrt(Math.max(0,starBy*starBy-4*starAy*c)));
+    return starBoundary(clamp(t,0,1)).x;
 }
 function clamp(v,a,b) { return Math.max(a,Math.min(b,v)); }
 function unit(v) { return clamp(v,0,1); }

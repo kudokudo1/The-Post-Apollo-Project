@@ -5,6 +5,8 @@ import "CreationStationMaterialRelief.js" as Relief
 Column {
     id: controls
     required property var draft
+    property bool bodyAvailable:true
+    readonly property bool bodyInspection:bodyAvailable&&draft.pattern==="waves"&&draft.waterGeometry==="body"
     spacing:3
     GohuText {
         width:parent.width
@@ -22,7 +24,7 @@ Column {
             visible:controls.draft.pattern==="paint"?!["height","gloss"].includes(modelData.id):!Relief.animalPrint(controls.draft.pattern)||modelData.id!=="height"
             width:parent.width;height:visible?24:0
             GohuText {
-                width:60;height:parent.height;text:row.modelData.label
+                width:60;height:parent.height;text:row.modelData.id==="height"&&controls.bodyInspection?"Deform":row.modelData.label
                 color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter
             }
             SelectorSlider {
@@ -32,7 +34,7 @@ Column {
                 minimumValue:Relief.limits[row.modelData.id][0];maximumValue:Relief.limits[row.modelData.id][1]
                 valueStep:1;currentValue:row.value;showIndexReadout:false
                 responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan
-                Accessible.name:row.modelData.label+" 3D specimen parameter"
+                Accessible.name:(row.modelData.id==="height"&&controls.bodyInspection?"Signed body deformation":row.modelData.label)+" 3D specimen parameter"
                 onValueRequested:value=>controls.draft.setReliefParameter(row.modelData.id,value)
             }
             GohuText {
@@ -46,11 +48,11 @@ Column {
     }
     CreationStationWaterMotionControls {
         width:parent.width;visible:controls.draft.pattern==="waves"
-        draft:controls.draft
+        draft:controls.draft;bodyAvailable:controls.bodyAvailable
     }
     GohuText {
         width:parent.width;wrapMode:Text.WordWrap
-        text:controls.draft.pattern==="paint"?"Finite point light and analytic finish sheen on a flat plane; not measured paint reflectance.":Relief.animalPrint(controls.draft.pattern)?"Printed markings on a flat surface, not raised fur.":"Height: negative = recess (fibers become grooves), zero = flat, positive = raised. Gloss is a local highlight, not refraction or transmission."
+        text:controls.bodyInspection?"Deform: negative inward, zero smooth, positive outward. Analytic waterlike lighting, not a physical liquid solver.":controls.draft.pattern==="paint"?"Finite point light and analytic finish sheen on a flat plane; not measured paint reflectance.":Relief.animalPrint(controls.draft.pattern)?"Printed markings on a flat surface, not raised fur.":"Height: negative = recess (fibers become grooves), zero = flat, positive = raised. Gloss is a local highlight, not refraction or transmission."
         color:Colors.white;font.pixelSize:9
     }
 }

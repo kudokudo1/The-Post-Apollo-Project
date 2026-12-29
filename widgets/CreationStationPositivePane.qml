@@ -165,13 +165,36 @@ SectionFrame {
             color:Colors.white;font.pixelSize:10
             visible:!pane.draft.selectedPositiveLayer
         }
+        Grid {
+            width:parent.width;columns:3;spacing:3
+            height:visible?2*24+spacing:0;visible:!!pane.draft.selectedPositiveLayer
+            Repeater {
+                model:[{id:"inherit",label:"Inherit"},{id:"radius",label:"Radius"},{id:"chamfer",label:"Chamfer"},
+                    {id:"ellipse",label:"Ellipse"},{id:"polygon",label:"Polygon"},{id:"star",label:"Star"}]
+                ModeButton {
+                    required property var modelData
+                    objectName:"creationStationPositiveContour_"+modelData.id
+                    width:(parent.width-parent.spacing*2)/3;height:24
+                    textOnly:true;bordered:false;labelFontSize:10;labelText:modelData.label
+                    selected:(pane.draft.selectedPositiveLayer?.contour??"inherit")===modelData.id
+                    Accessible.name:modelData.label+" filled layer"
+                    activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                    Keys.onReturnPressed:pane.draft.setPositiveParameter("contour",modelData.id)
+                    Keys.onSpacePressed:pane.draft.setPositiveParameter("contour",modelData.id)
+                    onTriggered:pane.draft.setPositiveParameter("contour",modelData.id)
+                }
+            }
+        }
         Repeater {
-            model:[{id:"insetX",label:"Inset X",max:450},{id:"insetY",label:"Inset Y",max:450},{id:"opacity",label:"Opacity",max:1000}]
+            model:[{id:"insetX",label:"Inset X",max:450},{id:"insetY",label:"Inset Y",max:450},{id:"opacity",label:"Opacity",max:1000},
+                {id:"radius",label:"Radius",max:500,contour:"radius"},{id:"cut",label:"Cut",max:500,contour:"chamfer"},
+                {id:"sides",label:"Sides",min:3,max:64,contour:"polygon"},
+                {id:"starPoints",label:"Points",min:3,max:32,contour:"star"},{id:"starInner",label:"Indent",min:100,max:950,contour:"star"}]
             Item {
                 id:control
                 required property var modelData
-                readonly property int value:pane.draft.selectedPositiveLayer?.[modelData.id]??0
-                visible:!!pane.draft.selectedPositiveLayer
+                readonly property int value:pane.draft.selectedPositiveLayer?.[modelData.id]??({radius:150,cut:150,sides:6,starPoints:4,starInner:453}[modelData.id]??0)
+                visible:!!pane.draft.selectedPositiveLayer&&(!modelData.contour||pane.draft.selectedPositiveLayer.contour===modelData.contour)
                 width:parent.width;height:visible?24:0
                 GohuText {
                     width:54;height:parent.height;text:control.modelData.label
@@ -181,15 +204,15 @@ SectionFrame {
                     objectName:"creationStationPositiveSlider_"+control.modelData.id
                     x:58;width:Math.max(1,parent.width-104);height:parent.height
                     selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1
-                    minimumValue:0;maximumValue:control.modelData.max
+                    minimumValue:control.modelData.min??0;maximumValue:control.modelData.max
                     valueStep:1;currentValue:control.value;showIndexReadout:false
                     responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan
-                    Accessible.name:control.modelData.label+" percent of shape"
+                    Accessible.name:control.modelData.label+(["sides","starPoints"].includes(control.modelData.id)?" count":" percent of layer")
                     onValueRequested:value=>pane.draft.setPositiveParameter(control.modelData.id,value)
                 }
                 GohuText {
                     anchors.right:parent.right;width:42;height:parent.height
-                    text:(control.value/10).toFixed(1)+"%"
+                    text:["sides","starPoints"].includes(control.modelData.id)?String(control.value):(control.value/10).toFixed(1)+"%"
                     color:Colors.cyan;font.pixelSize:10
                     horizontalAlignment:Text.AlignRight;verticalAlignment:Text.AlignVCenter
                 }

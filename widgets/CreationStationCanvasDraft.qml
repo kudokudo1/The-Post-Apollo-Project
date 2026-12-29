@@ -117,7 +117,8 @@ QtObject {
         if(!validLayerColor(color)||positiveLayers.length>=maxPositiveLayers||nextPositiveLayer>=1000000000)return false;
         const id="positive-"+nextPositiveLayer++;
         const inset=80+positiveLayers.length*50;
-        const layer={id:id,insetX:inset,insetY:inset,opacity:1000,color:color.toLowerCase()};
+        const layer={id:id,insetX:inset,insetY:inset,opacity:1000,color:color.toLowerCase(),
+            contour:"inherit",radius:150,cut:150,sides:6,starPoints:4,starInner:453,starCurved:true};
         return updateSelected({positiveLayers:positiveLayers.concat([layer]),selectedPositiveId:id});
     }
     function removePositiveLayer() {
@@ -139,8 +140,18 @@ QtObject {
         if(key==="color") {
             if(!validLayerColor(value))return false;
             value=value.toLowerCase();
-        } else if(!["insetX","insetY","opacity"].includes(key)||!Number.isInteger(value)
-                ||value<0||value>(key==="opacity"?1000:450))return false;
+        } else if(key==="contour") {
+            if(!["inherit","radius","chamfer","ellipse","polygon","star"].includes(value))return false;
+        } else if(key==="sides") {
+            if(!Contour.validSides(value))return false;
+        } else if(key==="starPoints") {
+            if(!Number.isInteger(value)||value<3||value>32)return false;
+        } else if(key==="starInner") {
+            if(!Number.isInteger(value)||value<100||value>950)return false;
+        } else if(key==="starCurved") {
+            if(typeof value!=="boolean")return false;
+        } else if(!["insetX","insetY","opacity","radius","cut"].includes(key)||!Number.isInteger(value)
+                ||value<0||value>(key==="opacity"?1000:key==="radius"||key==="cut"?500:450))return false;
         return updateSelected({positiveLayers:positiveLayers.map(layer=>layer.id===selectedPositiveId?
             Object.assign({},layer,{[key]:value}):layer)});
     }

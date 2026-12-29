@@ -38,6 +38,19 @@ for(const patch of [
 assert.equal(policy.view(null,false,false,false).canCheck,false);
 assert.equal(policy.view(null,true,true,false).canCheck,false);
 assert.equal(policy.view(null,true,false,true).sourceLabel,"NOTES SOURCE // RESULT NOT CONFIRMED");
+const capture={...record,captureScopeStatus:"JSON_ASSET_SCOPE_REVIEWED",snapshotBytes:1024};
+assert.equal(policy.validCaptureReview(capture),true);
+assert.equal(policy.valid(capture),false);
+assert.equal(policy.captureView(capture,true,false,false).label,"CAPTURE SCOPE // REVIEWED (NOT SAVED)");
+assert.equal(policy.captureView(capture,true,false,false).canCapture,false);
+for(const patch of [
+    {snapshotBytes:0},{snapshotBytes:33554433},{snapshotBytes:1.5},
+    {snapshotBytes:42,captureScopeStatus:"JSON_ASSET_SCOPE_REVIEW_REQUIRED"},
+    {sourceStatus:"SOURCE_CHANGED"},{captureScopeStatus:"CAPTURED"},
+    {canCapture:true},{canRestore:true},{snapshotHash:"private"},
+    {path:"private"},{receipt:{id:"private"}}
+])assert.equal(policy.validCaptureReview({...capture,...patch}),false);
+assert.equal(policy.validCaptureReview({...capture,sourceStatus:"SOURCE_CHANGED",captureScopeStatus:"NOT_INSPECTED",snapshotBytes:0}),true);
 const pane=read("widgets/tasks/TaskRecoveryStatusPaneM13q.qml");
 const section=read("widgets/tasks/NotesRecoveryStatusSection.qml");
 const store=read("services/hub/ApolloHubNotesStore.qml");
@@ -53,6 +66,10 @@ assert.match(store,/onSourceHashChanged: clearRecoveryStatusObservation\(\)/);
 assert.match(bridge,/RecoveryStatusPolicy\.valid\(data\)/);
 assert.equal((bridge.match(/Process\s*\{/g)||[]).length,1);
 assert.match(writer,/elif op=="recovery_status":/);
+assert.match(writer,/elif op=="capture_scope_review":/);
+assert.match(bridge,/RecoveryStatusPolicy\.validCaptureReview\(data\)/);
+assert.match(store,/authority\.request\("capture_scope_review",captureReviewPendingHash,null\)/);
+assert.match(section,/notesRecovery\.notesStore\.requestCaptureScopeReview\(\)/);
 assert.match(writer,/if strict\["source"\] is not None: return 2/);
 assert.match(writer,/root,expected,_owner=sys\.modules\[__name__\]\)/);
 for(const forbidden of ["Process {","FileView {","Timer {","Component.onCompleted",

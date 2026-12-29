@@ -15,6 +15,12 @@ Column {
         notesStore ? notesStore.recoveryStatus : null,
         canCheck, busy, !!notesStore && notesStore.recoveryStatusUnconfirmed === true)
 
+    readonly property bool captureBusy: !!notesStore && notesStore.captureReviewBusy===true
+    readonly property var captureReport: NotesRecoveryPolicy.captureView(
+        notesStore ? notesStore.captureReview : null,
+        !!notesStore && notesStore.canReviewCaptureScope===true, captureBusy,
+        !!notesStore && notesStore.captureReviewUnconfirmed===true)
+
     TaskGlowText {
         width: parent.width
         height: implicitHeight
@@ -51,6 +57,42 @@ Column {
         available: notesRecovery.report.canCheck
         onLeftClicked: if (notesRecovery.report.canCheck)
             notesRecovery.notesStore.requestRecoveryStatusCheck()
+    }
+    TaskGlowText {
+        objectName: "notesCaptureScopeLabel"
+        width: parent.width
+        height: implicitHeight
+        color: Colors.cyan
+        font.pixelSize: 10
+        text: notesRecovery.captureReport.label
+        wrapMode: Text.WordWrap
+    }
+    TaskGlowText {
+        width: parent.width
+        height: implicitHeight
+        color: Colors.white
+        font.pixelSize: 10
+        text: notesRecovery.captureReport.explanation
+        wrapMode: Text.WordWrap
+    }
+    ActionButton {
+        objectName: "reviewNotesCaptureScope"
+        width: Math.min(parent.width, 210)
+        height: 32
+        accentColor: Colors.cyan
+        labelPixelSize: 10
+        label: notesRecovery.captureBusy ? "REVIEWING SCOPE..." : "REVIEW CAPTURE SCOPE"
+        available: notesRecovery.captureReport.canReview
+        onLeftClicked: if(notesRecovery.captureReport.canReview)
+            notesRecovery.notesStore.requestCaptureScopeReview()
+    }
+    TaskGlowText {
+        width: parent.width
+        height: implicitHeight
+        color: Colors.orange
+        font.pixelSize: 10
+        text: notesRecovery.captureReport.destinationLabel
+        wrapMode: Text.WordWrap
     }
     TaskGlowText {
         width: parent.width

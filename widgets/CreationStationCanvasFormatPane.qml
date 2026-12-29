@@ -1,0 +1,178 @@
+import QtQuick
+import "../components"
+import "CreationStationCanvasFormatPolicy.js" as Format
+
+SectionFrame {
+    id: pane
+    objectName:"creationStationCanvasFormatPane"
+    required property var draft
+    required property var paletteDraft
+    readonly property var selectedFormat: Format.normalize(draft.selectedShape?.format) || Format.defaults()
+    readonly property var swatches: {
+        const all=[{id:"default",label:"Default",hex:null}];
+        if(paletteDraft) for(const id of paletteDraft.swatchNames)
+            all.push({id:id,label:paletteDraft.labelFor(id),hex:String(paletteDraft.colorFor(id)).toUpperCase()});
+        return all;
+    }
+    inset:6; fillColor:Colors.black;fillOpacity:.4
+    borderColor:Colors.white;borderOpacity:.35;borderWidth:1
+    function updateFormat(changes) {
+        const next=Format.edited(selectedFormat,changes);
+        if(!next)return false;
+        return draft.updateSelected({format:Format.isDefault(next)?null:next});
+    }
+    Column {
+        anchors.fill:parent
+        spacing:3
+        GohuText {
+            text:"FORMAT // SELECTED SURFACE"
+            color:Colors.white;font.pixelSize:10
+        }
+        Row {
+            id: shapeRail
+            width:parent.width;height:24;spacing:3
+            Repeater {
+                model:pane.draft.shapes.length
+                ModeButton {
+                    required property int index
+                    readonly property string shapeId:pane.draft.shapes[index]?.id||"base"
+                    objectName:"creationStationFormatShape_"+shapeId
+                    width:(shapeRail.width-shapeRail.spacing*(pane.draft.shapes.length-1))/pane.draft.shapes.length
+                    height:shapeRail.height;textOnly:true;bordered:false;labelFontSize:10
+                    labelText:index===0?"Base":shapeId.slice(6)
+                    selected:pane.draft.selectedShapeId===shapeId
+                    activeFocusOnTab:visible&&enabled
+                    keyboardActive:activeFocus;keyboardSelected:activeFocus
+                    Accessible.name:"Format "+shapeId
+                    onTriggered:pane.draft.selectShape(shapeId)
+                    Keys.onReturnPressed:pane.draft.selectShape(shapeId)
+                    Keys.onSpacePressed:pane.draft.selectShape(shapeId)
+                }
+            }
+        }
+        Item {
+            width:parent.width;height:25
+            GohuText {
+                width:70;height:parent.height
+                text:"Border";color:Colors.white;font.pixelSize:10
+                verticalAlignment:Text.AlignVCenter
+            }
+            SelectorSlider {
+                objectName:"creationStationFormatBorderWidth"
+                x:70;width:Math.max(1,parent.width-106);height:parent.height
+                selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1
+                minimumValue:0;maximumValue:12;valueStep:1
+                currentValue:pane.selectedFormat.borderWidth
+                showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9
+                accentColor:Colors.cyan
+                Accessible.name:"Border thickness in logical pixels"
+                onValueRequested:value=>pane.updateFormat({borderWidth:value})
+            }
+            GohuText {
+                anchors.right:parent.right;width:32;height:parent.height
+                text:pane.selectedFormat.borderWidth+"px"
+                color:Colors.cyan;font.pixelSize:10
+                verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignRight
+            }
+        }
+        Row {
+            width:parent.width;height:23;spacing:3
+            GohuText {
+                width:46;height:parent.height
+                text:"Color";color:Colors.white;font.pixelSize:10
+                verticalAlignment:Text.AlignVCenter
+            }
+            Flickable {
+                id: colorRail
+                objectName:"creationStationFormatColorRail"
+                width:parent.width-49;height:parent.height
+                contentWidth:Math.max(width,swatchRow.implicitWidth);contentHeight:height
+                clip:true;interactive:contentWidth>width
+                boundsBehavior:Flickable.StopAtBounds
+                flickableDirection:Flickable.HorizontalFlick
+                Row {
+                    id:swatchRow
+                    height:colorRail.height;spacing:2
+                    Repeater {
+                        model:pane.swatches
+                        ActionButton {
+                            required property var modelData
+                            objectName:"creationStationFormatBorderColor_"+modelData.id
+                            width:modelData.id==="default"?44:20;height:swatchRow.height
+                            label:modelData.id==="default"?"Default":"●";labelPixelSize:9;contentPadding:2
+                            accentColor:modelData.hex??Colors.white;idleForegroundColor:accentColor
+                            selected:modelData.id==="default"?pane.selectedFormat.borderColor===null
+                                :pane.selectedFormat.borderSwatchId===modelData.id && pane.selectedFormat.borderColor===modelData.hex
+                            acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+                            activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
+                            Accessible.name:modelData.label+" border color"
+                            onActiveFocusChanged:if(activeFocus) {
+                                if(x<colorRail.contentX)colorRail.contentX=x;
+                                else if(x+width>colorRail.contentX+colorRail.width)colorRail.contentX=x+width-colorRail.width;
+                            }
+                            function choose(){pane.updateFormat({borderSwatchId:modelData.hex?modelData.id:null,borderColor:modelData.hex})}
+                            onLeftClicked:choose()
+                            Keys.onReturnPressed:choose()
+                            Keys.onSpacePressed:choose()
+                            onWheel:wheel=>scrollRail.handleWheel(wheel)
+                        }
+                    }
+                }
+                NeonScrollBar {
+                    id:scrollRail;flickable:colorRail;orientation:Qt.Horizontal
+                    horizontalWheelMode:"convert";geometryMode:"viewport";visible:false
+                }
+            }
+        }
+        GohuText {
+            width:parent.width;text:pane.selectedFormat.borderColor===null?"COLOR // FRAME DEFAULT":"COLOR // "+pane.selectedFormat.borderColor+" (snapshot)"
+            color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight
+        }
+        Row {
+            id:headerRail
+            width:parent.width;height:24;spacing:3
+            GohuText {
+                width:46;height:parent.height;text:"Header"
+                color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter
+            }
+            Repeater {
+                model:[{id:"off",label:"Off"},{id:"top",label:"Top"},{id:"bottom",label:"Bottom"}]
+                ModeButton {
+                    required property var modelData
+                    objectName:"creationStationFormatHeader_"+modelData.id
+                    width:(headerRail.width-46-3*headerRail.spacing)/3;height:headerRail.height
+                    textOnly:true;bordered:false;labelFontSize:10;labelText:modelData.label
+                    selected:pane.selectedFormat.headerPlacement===modelData.id
+                    activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                    Accessible.name:modelData.label+" shared heading"
+                    onTriggered:pane.updateFormat({headerPlacement:modelData.id})
+                    Keys.onReturnPressed:pane.updateFormat({headerPlacement:modelData.id})
+                    Keys.onSpacePressed:pane.updateFormat({headerPlacement:modelData.id})
+                }
+            }
+        }
+        Row {
+            width:parent.width;height:24;spacing:3
+            ModeButton {
+                objectName:"creationStationFormatDividerToggle"
+                width:(parent.width-parent.spacing)/2;height:parent.height
+                textOnly:true;bordered:false;labelFontSize:10;labelText:"Divider"
+                selected:pane.selectedFormat.dividerVisible
+                activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                onTriggered:pane.updateFormat({dividerVisible:!selected})
+                Keys.onReturnPressed:pane.updateFormat({dividerVisible:!selected})
+                Keys.onSpacePressed:pane.updateFormat({dividerVisible:!selected})
+            }
+            ModeButton {
+                objectName:"creationStationFormatReset"
+                width:(parent.width-parent.spacing)/2;height:parent.height
+                textOnly:true;bordered:false;labelFontSize:10;labelText:"Reset Format"
+                enabled:!!pane.draft.selectedShape.format
+                activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                onTriggered:pane.draft.updateSelected({format:null})
+                Keys.onReturnPressed:pane.draft.updateSelected({format:null})
+                Keys.onSpacePressed:pane.draft.updateSelected({format:null})
+            }
+        }
+    }
+}

@@ -18,15 +18,24 @@ from PySide6.QtQuick import QQuickItem, QQuickWindow
 
 app = QGuiApplication([])
 with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
-    # ActionButton imports Quickshell but does not use any of its QML types;
-    # a module-only stub is sufficient to test its real QtQuick geometry.
+    # The actual WindowPanelFrame now declares cold deferred contextual
+    # parts through Quickshell.LazyLoader. This bare-Qt geometry test never
+    # opens those parts; give the parser a test-only cold loader interface.
+    # Actual Quickshell lifecycle belongs to the native shell fixtures.
     stub = Path(temp) / "Quickshell"
     stub.mkdir()
     (stub / "qmldir").write_text(
-        "module Quickshell\nStub 1.0 Stub.qml\n", encoding="utf-8"
+        "module Quickshell\nStub 1.0 Stub.qml\nLazyLoader 1.0 LazyLoader.qml\n", encoding="utf-8"
     )
-    (stub / "Stub.qml").write_text(
-        "import QtQuick\nItem {}\n", encoding="utf-8"
+    (stub / "Stub.qml").write_text("import QtQuick\nItem {}\n", encoding="utf-8")
+    (stub / "LazyLoader.qml").write_text(
+        "import QtQuick\nItem {\n"
+        "    objectName: \"geometryOnlyColdLazyLoader\"\n"
+        "    default property Component coldComponent\n"
+        "    property bool active: false\n"
+        "    readonly property Item item: null\n"
+        "    onActiveChanged: if (active) throw new Error('Geometry test must not activate a deferred widget part')\n"
+        "}\n", encoding="utf-8"
     )
 
     engine = QQmlEngine()
@@ -55,6 +64,9 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         nearly(window.property("glowHeight"), window.property("glyphHeight"), stage + " height")
 
     try:
+        deferred = window.findChildren(QObject, "geometryOnlyColdLazyLoader")
+        assert deferred and all(not o.property("active") and o.property("item") is None
+                                for o in deferred), "geometry-only fixture must keep deferred contextual parts cold"
         button = window.findChild(QObject, "glowLabelButton")
         assert button is not None, "ActionButton instance was not found"
         inspect("initial")
@@ -371,6 +383,7 @@ with tempfile.TemporaryDirectory(prefix="quickshell-test-import-") as temp:
         move(452, 220)
         assert not managed_x.property("hovered")
         standard_backing("managed CPU++ leave to idle", color(managed_x, "idleFillColor"))
+        assert all(not o.property("active") and o.property("item") is None for o in deferred)
     finally:
         window.close()
         window.deleteLater()

@@ -31,9 +31,11 @@ test("file formats have separate mini and physical art", () => {
 test("loaded disc art and spindle phase share the exact playing lease", () => {
     const deck = read("widgets/MediaDeckW.qml");
     const spindle = read("widgets/MediaDeckOpticalSpindle.qml");
-    assert.match(deck,/discArtwork: opticalTransport\.seat \? seatedOpticalArtwork/);
-    assert.match(deck,/motorMode: opticalTransport\.ejecting \? "eject"\s+: opticalTransport\.activeSeat \? opticalMpd\.playbackState : "stop"/);
-    assert.match(spindle,/angle: bay\.displayedAngle/g);
+    assert.match(deck,/discArtwork: deck\.opticalPassiveDisc \? seatedBlankArtwork : opticalTakePort\.media \? seatedRecordedArtwork\s+: tinyVideo\.selected \|\| opticalTransport\.seat \? seatedOpticalArtwork : deck\.opticalDiscArtwork/);
+    assert.match(deck,/motorSeatKey: opticalTakePort\.media \? JSON\.stringify\(opticalTakePort\.ticket\) : tinyVideo\.selected \? tinyVideo\.media\.identity : opticalTransport\.seat\s+\? JSON\.stringify\(\[opticalTransport\.seat\.route, opticalTransport\.seat\.epoch,\s+opticalTransport\.seat\.queueId, opticalTransport\.seat\.ref\.id\]\) : ""/);
+    assert.match(deck,/motorMode: opticalTakePort\.media \? opticalTakePort\.state : tinyVideo\.selected \? \(tinyVideo\.playing \? "play" : tinyVideo\.paused \? "pause" : "stop"\)\s+: opticalTransport\.ejecting \? "eject"\s+: opticalTransport\.activeSeat \? opticalMpd\.playbackState : "stop"/);
+    assert.match(spindle,/angle: bay\.discKind === "voice-o-graph" \? 0 : bay\.displayedAngle/);
+    assert.match(spindle,/rotation: -bay\.displayedAngle/);
     assert.match(spindle,/running: bay\.motorOnscreen && bay\.visible && discPlane\.active && bay\.motorSpeed > 0/);
 });
 
@@ -44,7 +46,7 @@ test("reference treatments survive at both icon and carrier sizes", () => {
         flac: ["SUPER AUDIO", "HIGH RESOLUTION AUDIO"],
         mp4: ["DIGITAL VIDEO DISC", "url(#dvdspectrum)", "url(#sheen)"],
         bluray: ["PERSONAL COLLECTION", "M29 36Q55 44 82 29"],
-        aac: ["MINI DISC", "url(#mdmetal)"],
+        aac: ["DataPlay orange v9", 'id="discClip"', 'id="front-shell"', 'id="disc-print"'],
         opus: ["DATE", "FROM", "PERSONAL VOICE RECORDING"]
     })) {
         const name = formats.artworkName(format);
@@ -56,7 +58,10 @@ test("reference treatments survive at both icon and carrier sizes", () => {
     assert.match(read("assets/media/"+wave+".svg"), /viewBox="23\.5 23\.5 81 81"/);
     assert.match(read("assets/icons/"+wave+"-mini.svg"), /viewBox="3\.5 3\.5 121 121"/);
     assert.doesNotMatch(read("assets/media/"+wave+".svg"), /Take 01/i);
-    assert.match(read("widgets/MediaDeckW.qml"), /fillText\("Take "\+String\(number\)/);
+    assert.equal(formats.takePrintLabel(1), "Take 01");
+    assert.equal(formats.takePrintLabel(42), "Take 42");
+    assert.match(read("widgets/MediaDeckRecordedDiscFace.qml"), /text: MediaFormats\.takePrintLabel\(face\.disc\?\.number \?\? 0\)/);
+    assert.match(read("widgets/MediaDeckW.qml"), /MediaDeckRecordedDiscFace \{[\s\S]*?objectName: "mediaDeckOpticalSeatedTakeFace"[\s\S]*?disc: opticalTakePort\.media/);
 });
 
 test("gold CD-R keeps its dark band and leaves the size to real metadata", () => {

@@ -6,6 +6,7 @@ on:
       - 'components/VerticalRockerSwitch.qml'
       - 'components/PlasticGrain.qml'
       - 'components/MediaTransportGlyph.qml'
+      - 'components/MediaDeckCelestialStar.js'
       - 'components/qmldir'
       - 'tests/components/crt-hardware-fixture.qml'
       - '.github/workflows/crt-hardware-components.yml'
@@ -37,6 +38,7 @@ jobs:
           trap 'rm -rf "$config"' EXIT
           mkdir "$config/components"
           cp components/{DeckButton,VerticalRockerSwitch,PlasticGrain,MediaTransportGlyph}.qml "$config/components/"
+          cp components/MediaDeckCelestialStar.js "$config/components/"
           printf 'DeckButton 1.0 DeckButton.qml\nVerticalRockerSwitch 1.0 VerticalRockerSwitch.qml\nPlasticGrain 1.0 PlasticGrain.qml\nMediaTransportGlyph 1.0 MediaTransportGlyph.qml\n' > "$config/components/qmldir"
           cp tests/components/crt-hardware-fixture.qml "$config/shell.qml"
           for key in HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do

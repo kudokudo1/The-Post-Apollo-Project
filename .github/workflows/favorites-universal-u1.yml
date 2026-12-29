@@ -7,6 +7,8 @@ on:
       - "components/FavoritesToggleButton.qml"
       - "components/qmldir"
       - "tests/favorites/**"
+      - "tests/notifications/test_notification_policy_contracts.py"
+      - "services/notifications/NotificationsService.qml"
       - "scripts/favorites/**"
       - ".github/workflows/favorites-universal-u1.yml"
   push:
@@ -15,6 +17,8 @@ on:
       - "components/FavoritesToggleButton.qml"
       - "components/qmldir"
       - "tests/favorites/**"
+      - "tests/notifications/test_notification_policy_contracts.py"
+      - "services/notifications/NotificationsService.qml"
       - "scripts/favorites/**"
       - ".github/workflows/favorites-universal-u1.yml"
   workflow_dispatch:

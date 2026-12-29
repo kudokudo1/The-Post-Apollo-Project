@@ -40,7 +40,7 @@ ShellRoot {
         const listRight=list.mapToItem(pane,list.width,0).x,barLeft=bar.mapToItem(pane,0,0).x;
         console.info("FORM_SIDEBAR_LAYOUT",tag,arrangement.width,side.width,editor.width,editLeft-sideRight,listRight,barLeft,list.contentHeight,list.height);
         return pane.sidebar&&side.width>=190&&editor.width>=570&&editLeft-sideRight>=9.5
-            &&list.width>0&&list.height>0&&bar.scrollable&&barLeft-listRight>=2.5
+            &&list.width>0&&list.height>=60&&bar.scrollable&&barLeft-listRight>=2.5
             &&find(editor,"creationStationCanvasPreviewArea")?.width>0;
     }
     Timer {
@@ -61,10 +61,15 @@ ShellRoot {
                 if(!pane)return;
                 if(!h.require(h.layout(s,"compact"),"compact left list and editor reserved gutters"))return;
                 const bar=h.find(pane,"creationStationFormCatalogScrollbar");
-                if(!h.require(pointer.mouseClick(bar,bar.width/2,bar.height-4,Qt.LeftButton,Qt.NoModifier,0),"real shared scrollbar track pointer"))return;
+                const thumb=bar.handleItem;
+                const center=thumb.mapToItem(bar,thumb.width/2,thumb.height/2);
+                if(!h.require(pointer.mousePress(bar,center.x,center.y,Qt.LeftButton,Qt.NoModifier,0),"real shared scrollbar thumb press"))return;
+                pointer.mouseMove(bar,center.x,bar.height-1,0,Qt.LeftButton,Qt.NoModifier);
+                pointer.mouseRelease(bar,center.x,bar.height-1,Qt.LeftButton,Qt.NoModifier,0);
                 h.step++;return;
             }
             case 3: {
+                if(!h.require(list.contentY>0,"actual compact scroll advanced"))return;
                 const row=h.find(pane,"creationStationFormEntry_"+h.target);
                 if(!row)return;
                 if(!h.require(list.contentY>0&&h.click(row)&&s.formCatalogSelectedId===h.target,"scroll and exact catalog selection"))return;

@@ -81,14 +81,14 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     assert layers()[0]["contour"]=="inherit"
     original_cut=records()[0]["chamferCut"]
     for kind,param,fraction in (("radius","radius",.8),("chamfer","cut",.65),
-            ("ellipse",None,0),("polygon","sides",.15),("star","starPoints",.1)):
+            ("ellipse",None,0),("polygon","sides",.65),("star","starPoints",.65)):
         click(find(positive,"creationStationPositiveContour_"+kind))
         assert layers()[0]["contour"]==kind and records()[0]["chamferCut"]==original_cut
         if param:
             prior=layers()[0][param]
             slider=find(positive,"creationStationPositiveSlider_"+param)
             click(slider,slider.width()*fraction,slider.height()/2)
-            assert layers()[0][param]!=prior
+            assert layers()[0][param]!=prior,(param,prior,layers()[0][param],slider.width())
         assert sample(specimen).name()==red and sample(specimen,1,1)==corner
     click(find(positive,"creationStationPositiveStarCurved"))
     assert layers()[0]["starCurved"] is False

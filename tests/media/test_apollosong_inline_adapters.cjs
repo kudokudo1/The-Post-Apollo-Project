@@ -15,3 +15,20 @@ assert.equal(ctx.register(state,'a','analog-mode'),state,'recreating owner canno
 state=ctx.seat(state,'b','stereo');assert.equal(ctx.at(state,'b').id,'a:inline-adapter');assert.equal(ctx.at(state,'b').mode,'mono');assert.equal(ctx.at(state,'a').id,'b:inline-adapter');assert.equal(ctx.at(state,'a').mode,'stereo');assert(!state.held);assert.deepEqual(IDs(),expected);
 state=ctx.lift(state,'h','out',pose);assert.equal(ctx.seat(state,'a','mono'),state);state=ctx.seat(state,'h');assert.equal(ctx.at(state,'h').mode,'out');assert.deepEqual(IDs(),expected);
 console.log('PASS exact typed adapter receipts, one held part, compatible swap, mode transfer, no duplication');
+
+// Both clip kinds may be owned by one cord, and a bare berth cannot mint a part.
+state=ctx.register(state,'a:direction','analog-direction',false);
+state=ctx.register(state,'bare','analog-mode',false);
+state=ctx.register(state,'bare:direction','analog-direction',false);
+assert(!ctx.at(state,'a:direction'));assert(!ctx.at(state,'bare'));
+state=ctx.issue(state,'issued-direction','analog-direction','out',pose,'a:direction');
+assert.equal(state.held.part.id,'issued-direction');assert.equal(ctx.seat(state,'a','mono'),state);
+assert.equal(ctx.seat(state,'h','in'),state);state=ctx.seat(state,'a:direction');
+assert.equal(ctx.at(state,'a:direction').mode,'out');assert.equal(ctx.at(state,'a').mode,'stereo');
+state=ctx.lift(state,'a:direction','out',pose);state=ctx.seat(state,'bare:direction');
+assert(!ctx.at(state,'a:direction'));assert.equal(ctx.at(state,'bare:direction').id,'issued-direction');
+assert.equal(ctx.issue(state,'issued-direction','analog-direction','in',pose,'a:direction'),state);
+state=ctx.lift(state,'a','stereo',pose);state=ctx.seat(state,'bare');
+assert.equal(ctx.at(state,'bare').kind,'analog-mode');assert.equal(ctx.at(state,'bare:direction').kind,'analog-direction');
+assert(!ctx.at(state,'a'));assert(!ctx.at(state,'a:direction'));
+console.log('PASS independent empty clip slots, exact explicit issuance, compatibility, transfer, and no duplicate');

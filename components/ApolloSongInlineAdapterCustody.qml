@@ -15,9 +15,17 @@ QtObject {
         if (live[id] && live[id]!==cord) return false;
         const record=state.sockets[id];
         if (record && record.kind!==cord.inlineAdapterKind) return false;
-        state=Model.register(state,id,cord.inlineAdapterKind);
+        state=Model.register(state,id,cord.inlineAdapterKind,cord.seedInlineAdapter!==false);
         const next=Object.assign({},live); next[id]=cord; live=next;
         return true;
+    }
+    // An explicitly selected inventory item may enter the existing loose
+    // presentation. Production creation UI is deliberately a separate owner.
+    function issue(id,kind,mode,pose,cord) {
+        if (live[cord?.cordId]!==cord || cord.inlineAdapterKind!==kind) return false;
+        const next=Model.issue(state,id,kind,mode,pose,cord.cordId);
+        if (next===state) return false;
+        state=next; return true;
     }
     function unregisterCord(cord) {
         if (live[cord?.cordId]!==cord) return;
@@ -37,10 +45,12 @@ QtObject {
     }
     function canSeat(cord) {
         if (!held || !cord || live[cord.cordId]!==cord || !cord.canChangeInlineAdapter
-                || !Model.canSeat(state,cord.cordId)) return false;
+                || !Model.canSeat(state,cord.cordId)
+                || (cord.admitsInlineAdapterMode && !cord.admitsInlineAdapterMode(held.mode))) return false;
         if (!installed(cord)) return true;
         const source=live[held.origin];
-        return !state.sockets[held.origin]?.part && (!source || source.canReturnInlineAdapter);
+        return !state.sockets[held.origin]?.part && (!source || (source.canReturnInlineAdapter
+            && (!source.admitsInlineAdapterMode || source.admitsInlineAdapterMode(cord.inlineMode))));
     }
     function seat(cord) {
         if (!canSeat(cord)) return false;

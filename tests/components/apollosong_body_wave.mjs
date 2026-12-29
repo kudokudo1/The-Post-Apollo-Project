@@ -29,6 +29,9 @@ for(let age=0;age<1500;age+=16){
     for(const n of [0,1,17,18,332,333,349,350])
         assert.deepEqual(result[n],points[n],"preserve rigid end and tangent");
     for(let n=82;n<=138;n++) assert.deepEqual(result[n],points[n],"barrel and exits stay welded");
+    const two=W.deform(points,350,paint,365,null,[{x:130,y:90},{x:255,y:90}]);
+    for (const [lo,hi] of [[82,138],[207,263]])
+        for(let n=lo;n<=hi;n++) assert.deepEqual(two[n],points[n],"both clip exits stay welded");
     for(let n=0;n<result.length;n++) {
         assert(Math.hypot(result[n].x-points[n].x,result[n].y-points[n].y)<=12.000001);
         assert(result[n].x>=0&&result[n].x<=400&&result[n].y>=0&&result[n].y<=200);

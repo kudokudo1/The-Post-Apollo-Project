@@ -1,6 +1,7 @@
 import QtQuick
 import "MediaDeckJackDimensions.js" as JackDimensions
 import "MediaDeckCordGeometry.js" as Cord
+import "MediaDeckHdmiDirection.js" as Direction
 
 // Stock/supplied analog fittings are visual only here. Route authorization
 // belongs to the socket owner, never the ApolloSong gear instance.
@@ -13,7 +14,23 @@ MediaDeckApolloSongCord {
     layoutRestoreClaims: claims => { if (registry) registry.reservations = claims; }
     property var registry: null
     property var acceptsTarget: null
-    function accepted(head, socket) { return !acceptsTarget || acceptsTarget(head, socket); }
+    function endpointRole(end) {
+        return end?.hasClaim && !end.pulled ? (ownDescriptor(end.socketKey) ?? registry?.current(end.socketKey))?.role ?? "" : "";
+    }
+    directionModeAllowed: mode => {
+        const first=endpointRole(endpointA), second=endpointRole(endpointB);
+        return Direction.known(mode) && first!=="control" && second!=="control"
+            && (!Direction.known(first) || first===Direction.opposite(mode))
+            && (!Direction.known(second) || second===mode);
+    }
+    function accepted(head, socket) {
+        if (acceptsTarget && !acceptsTarget(head,socket)) return false;
+        if (!directionInstalled) return true; // unchanged bare TRS cable
+        const row=ownDescriptor(socket) ?? registry?.current(socket);
+        if (!row || row.role==="control") return false;
+        const first=head===firstId;
+        return !Direction.known(row.role) || row.role===(first ? Direction.opposite(directionMode) : directionMode);
+    }
     property var lastAudioBank: null
     readonly property string acceptedAudioPath: (effectiveChannelMode === "stereo" || effectiveChannelMode === "mono")
         && endpointA?.hasClaim && endpointB?.hasClaim && !endpointA.pulled && !endpointB.pulled
@@ -57,7 +74,7 @@ MediaDeckApolloSongCord {
     }
     function nearestMount(point, head, limit) {
         const row = headHome(head);
-        if (!homeIsPainted(row) || !homeAvailable(head)) return null;
+        if (!homeIsPainted(row) || !homeAvailable(head) || !accepted(head,row.id)) return null;
         if (Math.hypot(point.x - row.point.x, point.y - row.point.y) > limit) return null;
         return descriptor(row);
     }
@@ -138,7 +155,7 @@ MediaDeckApolloSongCord {
         nearest: (point, head, limit) => {
             const home = analog.nearestMount(point, head, limit);
             const foreign = analog.registry?.grabCandidate(head, point, limit, "cable", true,
-                analog.acceptsTarget ? key => analog.accepted(head,key) : null);
+                analog.acceptsTarget || analog.directionInstalled ? key => analog.accepted(head,key) : null);
             const local = analog.headHome(head);
             if (home && (!foreign
                     || Math.hypot(point.x - local.point.x, point.y - local.point.y)
@@ -168,13 +185,13 @@ MediaDeckApolloSongCord {
             ? analog.descriptor(analog.registry?.sweptGrabCandidate(head, {id:guide}, previous, current, motion, "cable", retained)) : null,
         commit: (key, head, point) => {
             const r = analog.registry;
-            if (key && analog.headHome(head)?.id === key && analog.homeIsPainted(analog.headHome(head)) && analog.homeAvailable(head)) {
+            if (key && analog.headHome(head)?.id === key && analog.homeIsPainted(analog.headHome(head)) && analog.homeAvailable(head) && analog.accepted(head,key)) {
                 r?.detach(head);
                 return key;
             }
             if (!r) return "";
             if (key && analog.accepted(head,key) && r.attach(head,key,"cable")) return key;
-            if (!key && !analog.acceptsTarget && r.attachClosedLauncher(head,point,"cable")) return r.reservations[head] ?? "";
+            if (!key && !analog.acceptsTarget && !analog.directionInstalled && r.attachClosedLauncher(head,point,"cable")) return r.reservations[head] ?? "";
             r.detach(head);
             return "";
         },

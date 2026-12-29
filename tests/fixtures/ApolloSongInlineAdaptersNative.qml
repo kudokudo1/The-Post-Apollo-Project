@@ -26,6 +26,16 @@ ShellRoot {
         layoutHasInlineMode:true; inlineSwitchEnabled:true
         initialA:Qt.point(200,650); initialB:Qt.point(600,650); retainedLeadLength:440; firstLooseAngle:0; secondLooseAngle:180
     }
+    MediaDeckVisualPatchRegistry {
+        id: analogBank
+        rows:[{id:"test-out",role:"out",visible:true,painted:true,point:Qt.point(100,100),angle:0},
+            {id:"test-in",role:"in",visible:true,painted:true,point:Qt.point(800,100),angle:180},
+            {id:"test-control",role:"control",visible:true,painted:true,point:Qt.point(800,150),angle:180}]
+    }
+    MediaDeckApolloSongAnalog {
+        id:d; registry:analogBank; cordId:"adapter-bare"; sourceScreen:Quickshell.screens[0]; hardwareScale:.8
+        initialA:Qt.point(100,100); initialB:Qt.point(800,100); retainedLeadLength:720; firstLooseAngle:0; secondLooseAngle:180
+    }
     ApolloSongLooseModeAdapter { id: loose; workOnOutput: output=>h.work }
     function find(parent,name) {
         if(!parent)return null;
@@ -34,6 +44,8 @@ ShellRoot {
         return null;
     }
     function bar(cord) {return find(cord.contentItem,cord.switchName);}
+    function dir(cord) {return find(cord.contentItem,cord.cordId+"PatchCordDirection");}
+    function clickDir(cord,button,x=.5) { const g=find(dir(cord),"mediaDeckInlineModeGrip"); pointer.mouseClick(g,g.width*x,g.height/2,button,Qt.NoModifier,20); }
     function grip(cord) {return find(bar(cord),"mediaDeckInlineModeGrip");}
     function click(cord,button,x=.5) {const g=grip(cord);pointer.mouseClick(g,g.width*x,g.height/2,button,Qt.NoModifier,20);}
     function require(ok,msg) {if(!ok) throw Error(msg);}
@@ -41,7 +53,7 @@ ShellRoot {
         id:t;repeat:true;running:true;interval:250
         onTriggered: try {
             if(++h.ticks>80)throw Error('timeout');
-            if((h.phase<4 || h.phase>5) && !h.bar(a)?.visible || !h.bar(b)?.visible || !h.bar(c)?.visible)return;
+            if(h.phase<=10 && (((h.phase<4 || h.phase>5) && !h.bar(a)?.visible) || !h.bar(b)?.visible || !h.bar(c)?.visible))return;
             const own=ApolloSongInlineAdapterCustody;
             switch(h.phase) {
             case 0:
@@ -104,6 +116,41 @@ ShellRoot {
             case 10:
                 if(own.held)return;
                 h.require(c.effectiveChannelMode==='mono' && c.inlineAdapterReceipt.id==='adapter-analog:inline-adapter','reattach same analog adapter restores real channel setting');
+                h.require(!h.bar(d).visible && !h.dir(d).visible && !d.directionReceipt && !d.inlineAdapterReceipt,'actual bare cord has no switches');
+                h.require(own.issue('native-dir','analog-direction','out',{output:c.sourceScreen.name,x:300,y:550},c.directionAdapterSlot),'explicit fixture inventory admits one part');break;
+            case 11:
+                if(!h.dir(c)?.canPick)return;
+                h.require(!own.canSeat(c) && !own.canSeat(a),'direction part refuses channel/HDMI berth');
+                h.clickDir(c,Qt.LeftButton);break;
+            case 12:
+                if(own.held)return;
+                h.require(c.directionReceipt?.id==='native-dir' && c.directionMode==='out' && c.effectiveChannelMode==='mono','both clips independently installed');
+                h.require(h.dir(c).visible && h.bar(c).visible && (h.dir(c).box.x>=h.bar(c).box.x+h.bar(c).box.width+1 || h.bar(c).box.x>=h.dir(c).box.x+h.dir(c).box.width+1 || h.dir(c).box.y>=h.bar(c).box.y+h.bar(c).box.height+1 || h.bar(c).box.y>=h.dir(c).box.y+h.dir(c).box.height+1),'distinct nonoverlap clip barrels');
+                h.clickDir(c,Qt.LeftButton,.1);break;
+            case 13:
+                if(c.directionMode!=='in')return;
+                h.require(c.effectiveChannelMode==='mono','direction toggle preserves channel');h.clickDir(c,Qt.MiddleButton);break;
+            case 14:
+                if(!own.held || !h.dir(d)?.canPick)return;
+                h.require(!c.directionReceipt && c.effectiveChannelMode==='mono' && own.held.part.id==='native-dir','lift independently');h.clickDir(d,Qt.LeftButton);break;
+            case 15:
+                if(own.held)return;
+                h.require(d.directionReceipt?.id==='native-dir' && d.directionMode==='in' && !h.bar(d).visible && !h.dir(c).visible,'direction transferred exactly, no empty phantom barrel');
+                h.click(c,Qt.MiddleButton);break;
+            case 16:
+                if(!own.held || !h.bar(d)?.canPick)return;
+                h.require(!c.inlineAdapterReceipt && c.effectiveChannelMode==='stereo','channel lift restores neutral');h.click(d,Qt.LeftButton);break;
+            case 17:
+                if(own.held)return;
+                h.require(!h.bar(c).visible && !h.dir(c).visible && d.effectiveChannelMode==='mono' && d.directionMode==='in' && d.directionReceipt?.id==='native-dir','two clips transfer independently to previously bare cord');
+                h.require(d.accepted(d.firstId,'test-out') && !d.accepted(d.firstId,'test-in')
+                    && d.accepted(d.secondId,'test-in') && !d.accepted(d.secondId,'test-control'),'actual direction admits only matching fixed roles');
+                h.require(analogBank.attach(d.firstId,'test-out','cable') && analogBank.attach(d.secondId,'test-in','cable'),'synthetic exact reservations');
+                d.endpointA.socketKey='test-out';d.endpointB.socketKey='test-in';break;
+            case 18:
+                if(!d.endpointA.hasClaim || !d.endpointB.hasClaim)return;
+                h.require(!own.canLift(d.directionAdapterSlot) && !d.directionAdapterSlot.canReturnInlineAdapter && !d.directionModeAllowed('out'), 'both seated direction and clip removal locked');
+                d.requestDirectionMode('out');h.require(d.directionMode==='in' && analogBank.reservations[d.firstId]==='test-out' && analogBank.reservations[d.secondId]==='test-in','no silent direction or seat changes');
                 console.info('APOLLOSONG_INLINE_ADAPTERS_NATIVE_PASS');t.stop();Qt.exit(0);return;
             }
             h.phase++;

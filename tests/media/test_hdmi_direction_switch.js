@@ -44,7 +44,7 @@ assert.equal(short.x,14);
 const moved=C.inlineMount(route(28,71),44,12,18);
 assert.equal(moved.y-short.y,27);
 const lead=get("MediaDeckApolloSongCord.qml"), rock=get("MediaDeckInlineMode.qml");
-assert.match(lead,/route: lead\.nativeWeld\?\.rest \?\? lead\.selectorPaintRoute\s*exposed: lead\.inlineSwitchEnabled && lead\.paintHeads && a\.paintHead && b\.paintHead\s*dragging: !!lead\.captured/);
+assert.match(lead,/route: lead\.nativeWeld\?\.rest \?\? lead\.selectorPaintRoute\s*exposed: lead\.channelExposed && lead\.paintHeads && a\.paintHead && b\.paintHead\s*dragging: !!lead\.captured/);
 assert.match(rock,/canPick: visible && !dragging && \(adapterManaged && adapterHolding/);
 assert.match(rock,/\? adapterChangeAllowed : \(adapterInstalled && interactive \|\| adapterChangeAllowed\)/);
 assert.match(lead,/canReturnInlineAdapter: adapterRegistered && inlineSwitchInteractive[\s\S]*?&& !\(a.hasClaim && b.hasClaim\)/);

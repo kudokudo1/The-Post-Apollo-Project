@@ -87,7 +87,7 @@ with tempfile.TemporaryDirectory(prefix="projector-panels-qt-") as d:
         fill_y=140
         if frame.objectName()=="creationStationWidgetFrame":
             empty=frame.findChild(QObject,"creationStationModeContent")
-            assert empty and not empty.childItems()
+            assert empty and empty.findChild(QObject,"creationStationPalettePane") is None
             start=empty.mapToScene(QPointF(0,0))
             assert start.y() < y+fill_y < start.y()+empty.height()
             assert start.x() < x+w//2 < start.x()+empty.width()

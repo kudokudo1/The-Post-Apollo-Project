@@ -52,8 +52,8 @@ with tempfile.TemporaryDirectory(prefix="creation-mode-rail-") as temp:
     QTest.qWait(150)
     rail=find(frame,"creationStationMainModeRail")
     content=find(frame,"creationStationModeContent")
-    names=[("palette","Palette"),("surface","Surface"),("actions","Actions"),
-           ("textures","Textures"),("saved","Saved")]
+    names=[("palette","Palette"),("surface","Canvas"),("actions","Machine"),
+           ("textures","Magick"),("saved","Library")]
     buttons=[find(frame,"creationStationMode_"+mode) for mode,label in names]
     assert [button.property("labelText") for button in buttons]==[label for mode,label in names]
     assert all(button.property("textOnly") and button.property("labelFontSize")==12 for button in buttons)
@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix="creation-mode-rail-") as temp:
     assert not rail.property("interactive")
     assert frame.property("selectedModeId")=="palette"
     assert content.property("modeId")=="palette"
-    assert content.childItems()==[]
+    assert content.findChild(QObject,"creationStationPalettePane") is not None
     assert [button.property("selected") for button in buttons]==[True,False,False,False,False]
     header=find(frame,"managedHeaderClose")
     railtop=rail.mapToScene(QPointF(0,0)).y()
@@ -83,7 +83,7 @@ with tempfile.TemporaryDirectory(prefix="creation-mode-rail-") as temp:
         assert frame.property("selectedModeId")==mode
         assert content.property("modeId")==mode
         assert [button.property("selected") for button in buttons]==[j==i for j in range(5)]
-        assert content.childItems()==[]
+        assert (content.findChild(QObject,"creationStationPalettePane") is not None)==(mode=="palette")
     # Keyboard activation still uses the same shared button.
     buttons[2].forceActiveFocus()
     QTest.keyClick(window,Qt.Key_Return)

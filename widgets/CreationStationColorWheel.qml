@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "CreationStationColorMath.js" as ColorMath
+import "CreationStationPickerIcons.js" as PickerIcons
 
 // The hue ring and one of four mathematically interchangeable SV fields.
 // Paint only on shape/hue/size changes; pointer markers are separate Items.
@@ -67,16 +68,7 @@ Item {
             } else if(shape==="circle") {
                 ctx.arc(cx,cy,r,0,Math.PI*2);
             } else if(shape==="star") {
-                const a=ColorMath.starValley;
-                ctx.moveTo(cx,cy-r);
-                ctx.lineTo(cx+r*a,cy-r*a);
-                ctx.lineTo(cx+r,cy);
-                ctx.lineTo(cx+r*a,cy+r*a);
-                ctx.lineTo(cx,cy+r);
-                ctx.lineTo(cx-r*a,cy+r*a);
-                ctx.lineTo(cx-r,cy);
-                ctx.lineTo(cx-r*a,cy-r*a);
-                ctx.closePath();
+                PickerIcons.traceSolarStar(ctx,cx,cy,r);
             } else {
                 top=-.5;
                 ctx.moveTo(cx-r*k,cy-r*.5);
@@ -102,7 +94,10 @@ Item {
                     grad.addColorStop(t,Qt.hsva(hue,sv.s,sv.v,1));
                 }
                 ctx.fillStyle=grad;
-                ctx.fillRect(cx-r*half,y,2*r*half,1.05);
+                // The exact curve clips a full scanline, including the
+                // sub-pixel shoulder where width varies within the row.
+                if(shape==="star")ctx.fillRect(cx-r,y,2*r,1.05);
+                else ctx.fillRect(cx-r*half,y,2*r*half,1.05);
             }
             ctx.restore();
         }

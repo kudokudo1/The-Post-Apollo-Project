@@ -96,6 +96,13 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     shot=window.grabWindow();p=wheel.mapToScene(QPointF(cx-rr,cy))
     pixel=shot.pixelColor(round(p.x()),round(p.y()))
     assert pixel.green()>170 and pixel.blue()>170 and pixel.red()<80,pixel.getRgb()
+    def solar_radius(x,y):
+        d=math.hypot(x,y)
+        if not x or not y:return 1
+        nx,ny=abs(x)/d,abs(y)/d
+        a=(22*ny-20*nx)/28;b=(6*ny+48*nx)/28
+        t=2*nx/(b+math.sqrt(b*b+4*a*nx))
+        return math.hypot((22*t*t+6*t)/28,(28-48*t+20*t*t)/28)
     old_shape_color=draft.property("selectedHex")
     for shape in ("square","circle","triangle","star"):
         click(find(pane,"creationStationPickerShape_"+shape))
@@ -114,8 +121,7 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
         elif shape in ("circle","star"):
             scale=max(abs(x),abs(y))/math.hypot(x,y)
             if shape=="star":
-                d=math.hypot(x,y); hi=max(abs(x),abs(y))/d; lo=min(abs(x),abs(y))/d
-                scale/=hi+.68*lo/.32
+                scale*=solar_radius(x,y)
             x,y=x*scale,y*scale
         else: x,y=(math.sqrt(3)/2)*v*x,1-1.5*v
         click(wheel,cx+fr*x,cy+fr*y)
@@ -128,6 +134,19 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     before=hsv()
     click(wheel,cx+fr*.6,cy+fr*.6)
     assert hsv()==before
+    # At this shoulder the original straight star included x=.54; the
+    # actual canonical quadratic at y=-.2 has x=.452. Prove the rendered
+    # field rejects it, while a nearby interior pointer paints HSV.
+    def field_pixel(x,y):
+        p=wheel.mapToScene(QPointF(cx+fr*x,cy+fr*y))
+        return window.grabWindow().pixelColor(round(p.x()),round(p.y()))
+    inside=field_pixel(-.32,-.2);outside=field_pixel(-.54,-.2);background=field_pixel(-.68,-.2)
+    assert max(abs(a-b) for a,b in zip(outside.getRgb()[:3],background.getRgb()[:3]))<20,(outside.getRgb(),background.getRgb(),fr)
+    assert max(abs(a-b) for a,b in zip(inside.getRgb()[:3],outside.getRgb()[:3]))>35,(inside.getRgb(),outside.getRgb(),fr,hsv())
+    click(wheel,cx+fr*.54,cy-fr*.2);assert hsv()==before
+    click(wheel,cx+fr*.32,cy-fr*.2);assert hsv()!=before
+    expected_s=(.32/solar_radius(.32,-.2)*math.hypot(.32,-.2)/.32+1)/2
+    assert abs(hsv()[1]-expected_s)<.05,hsv()
     def scene_point(x,y):
         p=wheel.mapToScene(QPointF(cx+fr*x,cy+fr*y))
         return QPoint(round(p.x()),round(p.y()))
@@ -137,8 +156,8 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     QTest.qWait(90)
     assert hsv()[1]>.95 and hsv()[2]<.05,hsv()
     marker=find(wheel,"creationStationSvMarker")
-    assert abs((marker.x()+marker.width()/2-cx)/fr-.32)<.03
-    assert abs((marker.y()+marker.height()/2-cy)/fr-.32)<.03
+    assert abs((marker.x()+marker.width()/2-cx)/fr-solar_radius(1,1)/math.sqrt(2))<.03
+    assert abs((marker.y()+marker.height()/2-cy)/fr-solar_radius(1,1)/math.sqrt(2))<.03
     # Four buttons fit the same selector column without overlap.
     shape_buttons=[find(pane,"creationStationPickerShape_"+shape) for shape in ("square","circle","triangle","star")]
     assert all(b.width()==24 and b.height()==24 for b in shape_buttons)

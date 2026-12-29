@@ -60,11 +60,12 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     texture=find(frame,"creationStationMagickMode_textures")
     effects=find(frame,"creationStationMagickMode_effects")
     fonts=find(frame,"creationStationMagickMode_fonts")
-    assert texture.property("labelText")=="Textures" and effects.property("labelText")=="FX" and fonts.property("labelText")=="Fonts"
-    for button in (texture,effects,fonts):
+    icons=find(frame,"creationStationMagickMode_icons")
+    assert texture.property("labelText")=="Textures" and effects.property("labelText")=="FX" and fonts.property("labelText")=="Fonts" and icons.property("labelText")=="Icons"
+    for button in (texture,effects,fonts,icons):
         assert button.height()==28 and button.property("labelFontSize")==10
         assert button.property("textOnly") and not button.property("bordered")
-    for left,right in ((texture,effects),(effects,fonts)):
+    for left,right in ((texture,effects),(effects,fonts),(fonts,icons)):
         assert abs(left.mapToScene(QPointF(left.width(),0)).x()
                    -right.mapToScene(QPointF(0,0)).x()+5)<.1
     main=find(frame,"creationStationMainModeRail")
@@ -90,9 +91,13 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert fonts.property("selected") and not texture.property("selected") and not effects.property("selected")
     assert content.property("modeId")=="fonts"
     assert content.findChild(QObject,"creationStationMagickEffectsSections") is None
+    click(icons)
+    assert icons.property("selected") and not fonts.property("selected")
+    assert content.property("modeId")=="icons"
+    assert content.findChild(QObject,"creationStationMagickEffectsSections") is None
     click(find(frame,"creationStationMode_surface"))
     click(find(frame,"creationStationMode_textures"))
-    assert find(frame,"creationStationMagickModeContent").property("modeId")=="fonts"
+    assert find(frame,"creationStationMagickModeContent").property("modeId")=="icons"
     content=find(frame,"creationStationMagickModeContent")
     texture=find(frame,"creationStationMagickMode_textures")
     effects=find(frame,"creationStationMagickMode_effects")
@@ -126,4 +131,4 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert find(frame,"creationStationMagickModeContent").property("modeId")=="effects"
     assert doc(draft)==state
     window.close()
-print("PASS: native compact Magick Textures/FX/Fonts switching, independent Animation and Sound Effects empty slots, independent selection, Palette draft and other views preserved, Music blank, close/Escape")
+print("PASS: native compact Magick Textures/FX/Fonts/Icons switching, independent Animation and Sound Effects empty slots, independent selection, Palette draft and other views preserved, Music blank, close/Escape")

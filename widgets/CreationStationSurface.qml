@@ -28,6 +28,20 @@ ProjectorPanelFrame {
         selectedMagickModeId=modeId;
         return true;
     }
+    readonly property var machineModes: [
+        {id: "universal", label: "Universal"},
+        {id: "action", label: "Action"},
+        {id: "special", label: "Special"},
+        {id: "actuators", label: "Actuators"}
+    ]
+    property string selectedMachineModeId: "universal"
+    function selectMachineMode(modeId) {
+        if (!modeRailEnabled || selectedModeId !== "actions"
+                || !machineModes.some(mode => mode.id === modeId))
+            return false;
+        selectedMachineModeId=modeId;
+        return true;
+    }
     function selectWorkshopMode(modeId) {
         if (!modeRailEnabled || !workshopModes.some(mode => mode.id === modeId))
             return false;
@@ -118,7 +132,7 @@ ProjectorPanelFrame {
                     }
                 }
             }
-            // Palette has local draft tools. Magick has navigation only;
+            // Palette has local draft tools. Machine and Magick have navigation only;
             // all other views remain empty. No saving/theme application.
             Item {
                 objectName: "creationStationModeContent"
@@ -135,9 +149,80 @@ ProjectorPanelFrame {
                 }
                 Loader {
                     anchors.fill: parent
+                    active: surface.selectedModeId === "actions"
+                    sourceComponent: machineBody
+                }
+                Loader {
+                    anchors.fill: parent
                     active: surface.selectedModeId === "textures"
                     sourceComponent: magickBody
                 }
+            }
+        }
+    }
+
+    Component {
+        id: machineBody
+        Item {
+            id: machineWorkspace
+            objectName: "creationStationMachineBody"
+            Flickable {
+                id: machineRail
+                objectName: "creationStationMachineSubModeRail"
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: Math.min(28,machineWorkspace.height)
+                contentWidth: Math.max(width,surface.machineModes.length*78+machineRow.spacing*(surface.machineModes.length-1))
+                contentHeight: height
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.HorizontalFlick
+                interactive: contentWidth>width
+                clip: interactive
+                Row {
+                    id: machineRow
+                    width: machineRail.contentWidth
+                    height: machineRail.height
+                    spacing: 5
+                    Repeater {
+                        model: surface.machineModes
+                        // Same compact text-only mode controls as Projector's
+                        // actual Syntagma/Atlas and Soul submode rails.
+                        ModeButton {
+                            required property var modelData
+                            objectName: "creationStationMachineMode_"+modelData.id
+                            width: (machineRow.width-machineRow.spacing*(surface.machineModes.length-1))/surface.machineModes.length
+                            height: machineRail.height
+                            textOnly: true
+                            labelText: modelData.label
+                            labelFontSize: 10
+                            bordered: false
+                            selected: surface.selectedMachineModeId===modelData.id
+                            activeFocusOnTab: visible&&enabled
+                            keyboardActive: activeFocus
+                            keyboardSelected: activeFocus
+                            Accessible.name: modelData.label
+                            onActiveFocusChanged: if (activeFocus) {
+                                if (x<machineRail.contentX) machineRail.contentX=x;
+                                else if (x+width>machineRail.contentX+machineRail.width)
+                                    machineRail.contentX=x+width-machineRail.width;
+                            }
+                            Keys.onReturnPressed: surface.selectMachineMode(modelData.id)
+                            Keys.onSpacePressed: surface.selectMachineMode(modelData.id)
+                            onTriggered: surface.selectMachineMode(modelData.id)
+                        }
+                    }
+                }
+            }
+            // Universal, Action, Special and Actuators are separate blank editor surfaces.
+            Item {
+                objectName: "creationStationMachineModeContent"
+                anchors.top: machineRail.bottom
+                anchors.topMargin: 8
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                readonly property string modeId: surface.selectedMachineModeId
             }
         }
     }

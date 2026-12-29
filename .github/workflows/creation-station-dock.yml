@@ -30,6 +30,7 @@ on:
       - 'tests/components/test_creation_station_mode_rail_qt.py'
       - 'tests/components/test_creation_station_palette_qt.py'
       - 'tests/components/test_creation_station_magick_qt.py'
+      - 'tests/components/test_creation_station_machine_qt.py'
       - 'tests/components/test_creation_station_color_math.cjs'
       - '.github/workflows/creation-station-dock.yml'
 permissions:
@@ -55,6 +56,7 @@ jobs:
           node --test tests/components/test_creation_station_color_math.cjs tests/components/test_hologram_palette.cjs
           python3 tests/components/test_creation_station_palette_qt.py
           python3 tests/components/test_creation_station_magick_qt.py
+          python3 tests/components/test_creation_station_machine_qt.py
       - name: Verify reproducible Qt-safe transparency
         run: |
           python3 scripts/creation/compile-chair-icon.py assets/creation/creation-station-chair-source.svg /tmp/creation-station-chair.svg

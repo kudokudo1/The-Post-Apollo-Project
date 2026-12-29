@@ -2561,6 +2561,15 @@ PanelWindow {
             onToggleRequested: projectorEntry.toggle()
         }
 
+        // Separate creative instrument from Projector; next to Cherry on the
+        // right, leaving existing module and tray placement untouched.
+        CreationStationDock {
+            id: creationStationDock
+            anchors.right: parent.right
+            anchors.rightMargin: hyperVoiceReader.dockRightMargin + 58
+            anchors.bottom: parent.bottom
+        }
+
         // Preserve the previous 73 px panel inset plus the 10 px face inset.
         ShelfDock {
             id: shelfDock
@@ -2584,6 +2593,8 @@ PanelWindow {
             Region { item: tomographDock.buttonItem }
             Region { item: projectorDock.buttonItem }
             Region { item: hyperVoiceReader.dockButtonItem }
+            // A visible but not-yet-connected button requires no input region.
+            Region { item: creationStationDock.buttonInteractive ? creationStationDock.buttonItem : null }
             Region { item: shelfDock }
             Region {
                 // Power's area, rather than its child button, moves on resize.

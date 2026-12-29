@@ -1,0 +1,35 @@
+name: Creation Station dock and transparent artwork
+on:
+  pull_request:
+    paths:
+      - 'modules/CreationStationDock.qml'
+      - 'modules/ProjectorDock.qml'
+      - 'components/ProjectorButton.qml'
+      - 'components/ActionButton.qml'
+      - 'assets/creation/**'
+      - 'scripts/creation/**'
+      - 'shell.qml'
+      - 'tests/components/creation_station_dock_native_harness.qml'
+      - 'tests/components/test_creation_station_dock_qt.py'
+      - '.github/workflows/creation-station-dock.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install disposable Qt renderer
+        run: python3 -m pip install --disable-pip-version-check 'PySide6==6.10.1'
+      - name: Verify source layout and native dock
+        run: |
+          python3 tests/components/test_bottom_center_system_tray.py
+          python3 tests/components/test_creation_station_dock_qt.py
+      - name: Verify reproducible Qt-safe transparency
+        run: |
+          python3 scripts/creation/compile-chair-icon.py assets/creation/creation-station-chair-source.svg /tmp/creation-station-chair.svg
+          cmp /tmp/creation-station-chair.svg assets/creation/creation-station-chair.svg

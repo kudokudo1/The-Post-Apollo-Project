@@ -132,8 +132,9 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     # Four buttons fit the same selector column without overlap.
     shape_buttons=[find(pane,"creationStationPickerShape_"+shape) for shape in ("square","circle","triangle","star")]
     assert all(b.height()==24 for b in shape_buttons)
-    for upper,lower in zip(shape_buttons,shape_buttons[1:]):
-        assert lower.mapToScene(QPointF(0,0)).y()>=upper.mapToScene(QPointF(0,upper.height())).y()+4
+    for left,right in ((shape_buttons[0],shape_buttons[1]),(shape_buttons[2],shape_buttons[3])):
+        assert right.mapToScene(QPointF(0,0)).x()>=left.mapToScene(QPointF(left.width(),0)).x()+4
+    assert shape_buttons[2].mapToScene(QPointF(0,0)).y()>=shape_buttons[0].mapToScene(QPointF(0,24)).y()+4
     # Three shared hardware faders; each pointer gesture changes only its
     # channel and the selected role's hex.
     for index,fraction in ((0,.22),(1,.26),(2,.88)):
@@ -164,6 +165,52 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     assert not draft.editHsv(float("nan"),.2,.3)
     assert not draft.selectRole("materialAlpha")
     assert not draft.selectShape("unknown")
+    # Bottom swatch rail has fixed minus/plus ends and canonical roles
+    # remain intact. Extras duplicate the current color in a distinct
+    # identity; editing/removing them cannot revise the canonical document.
+    rail=find(pane,"creationStationSwatchRail")
+    swatch_scroll=find(pane,"creationStationSwatchScroll")
+    minus=find(pane,"creationStationRemoveSwatch")
+    plus=find(pane,"creationStationAddSwatch")
+    assert abs(rail.mapToScene(QPointF(0,rail.height())).y()-pane.mapToScene(QPointF(0,pane.height())).y())<.1
+    assert minus.mapToScene(QPointF(minus.width(),0)).x()<swatch_scroll.mapToScene(QPointF(0,0)).x()
+    assert plus.mapToScene(QPointF(0,0)).x()>swatch_scroll.mapToScene(QPointF(swatch_scroll.width(),0)).x()
+    assert not minus.property("enabled")
+    core_doc=doc(); before=hsv(); original=draft.property("selectedHex")
+    click(minus)
+    assert doc()==core_doc and not draft.removeSelectedSwatch()
+    click(plus)
+    first=draft.property("selectedRole")
+    assert first=="custom-1" and draft.property("selectedHex")==original and hsv()==before
+    assert minus.property("enabled")
+    assert tovar(draft.property("swatchNames"))[-1]==first
+    assert draft.editHsv(.25,.85,.65)
+    first_hex=draft.property("selectedHex")
+    assert first_hex!=original and doc()==core_doc
+    click(plus)
+    second=draft.property("selectedRole")
+    assert second=="custom-2" and draft.property("selectedHex")==first_hex
+    assert draft.editHsv(.8,.9,.9) and doc()==core_doc
+    click(minus)
+    assert draft.property("selectedRole")==first and draft.property("selectedHex")==first_hex
+    assert tovar(draft.property("customSwatchIds"))==[first]
+    window.setProperty("workshopWidth",330)
+    QTest.qWait(100)
+    assert swatch_scroll.property("interactive") and swatch_scroll.property("contentWidth")>swatch_scroll.width()
+    click(plus)
+    third=draft.property("selectedRole")
+    assert third=="custom-3" and swatch_scroll.property("contentX")>0,(third,swatch_scroll.property("contentX"),swatch_scroll.property("contentWidth"),swatch_scroll.width(),plus.mapToScene(QPointF(0,0)))
+    current=find(pane,"creationStationSwatch_"+third)
+    x=current.mapToScene(QPointF(current.width()/2,0)).x()
+    left=swatch_scroll.mapToScene(QPointF(0,0)).x()
+    assert left<x<left+swatch_scroll.width()
+    click(minus)
+    assert draft.property("selectedRole")==first
+    window.setProperty("workshopWidth",860)
+    QTest.qWait(100)
+    assert draft.property("selectedRole")==first and doc()==core_doc
+    assert tovar(draft.property("customSwatchIds"))==[first]
+    print("PASS: bottom swatch rail, protected required roles, duplicate/edit/delete custom identity, fixed +/- and narrow scrolling")
     # Native state survives rail switches and normal window close/reopen,
     # with no second palette owner inherited into Music.
     final=doc()
@@ -171,7 +218,7 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     assert frame.property("selectedModeId")=="surface"
     assert frame.findChild(QObject,"creationStationPalettePane") is None
     click(find(frame,"creationStationMode_palette"))
-    assert doc()==final
+    assert doc()==final and draft.property("selectedRole")==first and draft.property("selectedHex")==first_hex
     pane=find(frame,"creationStationPalettePane")
     click(find(frame,"managedHeaderClose"))
     assert not window.property("creationOpen")

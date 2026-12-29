@@ -209,9 +209,26 @@ require(SERVICE, "function expireExternalNotifications()", "orphaned native acti
 require(SERVICE, "live.notification.expire();", "expired native notifications must be signalled to sender")
 require(SERVICE, 'property var liveExternalNotifications: ({})', "native Qt objects must not enter persistent models")
 
-native_history = read(SERVICE).split("    function historySnapshot(")[1].split("    function historyDocument()")[0]
-assert "liveExternalNotifications" not in native_history, "live native objects must never enter persisted history"
-assert '"notification": nativeNotification' not in native_history, "persist only serializable history metadata"
+# Inspect the *actual projection* and document serialization separately.
+# A native image-preview admission function now sits between these functions;
+# its live registry lookup is a guard, not data fed into the history model.
+service_text = read(SERVICE)
+native_history = service_text.split("    function historySnapshot(")[1].split("    function saveNativeImagePreview(")[0]
+history_document = service_text.split("    function historyDocument()")[1].split("    function historyToJson()")[0]
+history_json = service_text.split("    function historyToJson()")[1].split("    function scheduleHistorySave()")[0]
+for projection in (native_history, history_document, history_json):
+    assert "liveExternalNotifications" not in projection, "live native objects must never enter persisted history"
+    assert '"notification": nativeNotification' not in projection, "persist only serializable history metadata"
+assert '"image": ""' in native_history, "persist no live native image source"
+assert '"imagePreview": NativeIcon.thumbnail(notification.imagePreview)' in native_history
+assert "entries.push(historySnapshot(notifications.get(i)))" in history_document
+assert "JSON.stringify(historyDocument())" in history_json
+native_preview = service_text.split("    function saveNativeImagePreview(")[1].split("    function pruneHistoryImagePreviews()")[0]
+assert "!historyEnabled || !liveExternalNotifications[notificationId]" in native_preview
+assert "NativeIcon.thumbnail(payload)" in native_preview
+assert "NativeIcon.allowedCapture(displayedSource)" in native_preview
+assert 'notifications.setProperty(index, "imagePreview", thumb)' in native_preview
+assert native_preview.count("notifications.setProperty(") == 1, "preview admission writes only its bounded thumbnail"
 
 require("modules/Notifications.qml", "required property string notificationId", "popup must carry native event identity")
 require("modules/Notifications.qml", "id: externalActionRow", "popup must render live-action buttons")

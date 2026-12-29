@@ -25,7 +25,7 @@ QtObject {
     readonly property bool canRemoveSelected: !!customSwatches.find(swatch=>swatch.id===selectedRole)
     property string selectedRole: roleNames[0]
     property var hsv: ColorMath.fromHex(document.palette[selectedRole],0)
-    property string pickerShape: "square"
+    property string pickerShape: "star"
     readonly property string selectedHex: colorFor(selectedRole)
     readonly property color selectedColor: selectedHex
     readonly property real hue: hsv.h

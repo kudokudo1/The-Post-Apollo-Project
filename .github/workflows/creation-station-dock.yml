@@ -56,6 +56,7 @@ on:
       - 'widgets/CreationStationColorWheel.qml'
       - 'widgets/CreationStationPaletteDraft.qml'
       - 'widgets/CreationStationPalettePane.qml'
+      - 'widgets/CreationStationColorSwatch.qml'
       - 'widgets/CreationStationPickerIcons.js'
       - 'components/WindowPanelFrame.qml'
       - 'components/WidgetChrome.qml'

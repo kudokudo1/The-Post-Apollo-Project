@@ -65,10 +65,19 @@ Flickable {
                 required property var modelData
                 objectName: "creationStationFontColor_"+modelData.id
                 width: modelData.id==="default"?42:18; height: tools.height
-                label: modelData.id==="default"?"Default":"●"
+                label: modelData.id==="default"?"Default":""
                 labelPixelSize: 9; contentPadding: 2
                 accentColor: modelData.color
                 idleForegroundColor: modelData.color
+                contentGlowSource:modelData.id==="default"?labelItem:swatchArt.glyphItem
+                trackCustomGlowLocally:modelData.id!=="default"
+                CreationStationColorSwatch {
+                    id:swatchArt
+                    objectName:"creationStationFontColorArt_"+modelData.id
+                    anchors.fill:parent;anchors.margins:1
+                    visible:modelData.id!=="default"
+                    ink:modelData.color
+                }
                 selected: controls.draft.colorRole===modelData.id && controls.draft.colorScope===modelData.scope
                 acceptedButtons: Qt.LeftButton
                 keyboardActivationSignal: "leftClicked"
@@ -93,10 +102,19 @@ Flickable {
                 required property var modelData
                 objectName: "creationStationFontGlowColor_"+modelData.id
                 width: modelData.id==="default"?42:18; height: tools.height
-                label: modelData.id==="default"?"Prism":"●"
+                label: modelData.id==="default"?"Prism":""
                 labelPixelSize: 9; contentPadding: 2
                 accentColor: modelData.color
                 idleForegroundColor: modelData.color
+                contentGlowSource:modelData.id==="default"?labelItem:swatchArt.glyphItem
+                trackCustomGlowLocally:modelData.id!=="default"
+                CreationStationColorSwatch {
+                    id:swatchArt
+                    objectName:"creationStationFontGlowColorArt_"+modelData.id
+                    anchors.fill:parent;anchors.margins:1
+                    visible:modelData.id!=="default"
+                    ink:modelData.color
+                }
                 selected: controls.draft.glowColorRole===modelData.id && controls.draft.glowColorScope===modelData.scope
                 acceptedButtons: Qt.LeftButton
                 keyboardActivationSignal: "leftClicked"

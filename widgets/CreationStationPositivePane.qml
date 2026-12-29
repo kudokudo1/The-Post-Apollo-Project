@@ -129,7 +129,12 @@ SectionFrame {
             SurfaceFrame {
                 objectName:"creationStationPositiveColor"
                 width:24;height:24;borderColor:Colors.white;borderWidth:1
-                fillColor:pane.draft.selectedPositiveLayer?.color||"transparent"
+                fillColor:Colors.black
+                CreationStationColorSwatch {
+                    objectName:"creationStationPositiveSelectedColorArt"
+                    anchors.fill:parent;anchors.margins:2
+                    ink:pane.draft.selectedPositiveLayer?.color||"transparent"
+                }
             }
             ModeButton {
                 objectName:"creationStationPositivePaletteColor"
@@ -144,7 +149,12 @@ SectionFrame {
             }
             SurfaceFrame {
                 width:24;height:24;borderColor:Colors.white;borderWidth:1
-                fillColor:pane.currentColor||"transparent"
+                fillColor:Colors.black
+                CreationStationColorSwatch {
+                    objectName:"creationStationPositivePaletteColorArt"
+                    anchors.fill:parent;anchors.margins:2
+                    ink:pane.currentColor||"transparent"
+                }
             }
         }
         GohuText {

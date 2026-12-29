@@ -129,9 +129,10 @@ Item {
                             onLeftClicked:draft.selectRole(modelData)
                             onWheel:wheel=>swatchRail.handleWheel(wheel)
                             contentGlowEnabled:false
-                            Rectangle {
-                                anchors.fill:parent;anchors.margins:3
-                                color:draft.colorFor(modelData)
+                            CreationStationColorSwatch {
+                                objectName:"creationStationSwatchArt_"+modelData
+                                anchors.fill:parent;anchors.margins:1
+                                ink:draft.colorFor(modelData)
                             }
                         }
                         GohuText {
@@ -306,9 +307,10 @@ Item {
                 Row {
                     id:hsvHeader
                     width:parent.width;height:Math.min(20,Math.max(14,layout.height*.22));spacing:6
-                    Rectangle {
-                        width:25;height:12
-                        color:draft.selectedColor;border.width:1;border.color:Colors.white
+                    CreationStationColorSwatch {
+                        objectName:"creationStationSelectedSwatchArt"
+                        width:25;height:parent.height
+                        ink:draft.selectedColor
                     }
                     GohuText {
                         objectName:"creationStationPaletteHex"

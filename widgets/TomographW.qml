@@ -1285,6 +1285,9 @@ PanelWindow {
                         active: root.menuOpen && !root.historyView && !root.resourcesView
                         visible: active
                         sourceComponent: TomographSubjectOverview {
+                            selectedTextDraftHandoff: function(destination, text) {
+                                return SelectedTextDraftRouter.request(destination, text);
+                            }
                             subjectId: root.selectedServiceId
                             subject: root.selectedService
                             catalog: root.catalogRows

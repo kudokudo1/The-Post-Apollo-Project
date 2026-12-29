@@ -1,0 +1,32 @@
+name: Tomograph Red selectable source overview
+on:
+  pull_request:
+    paths:
+      - 'widgets/TomographSubjectOverview.qml'
+      - 'widgets/TomographSourceInventory.qml'
+      - 'widgets/TomographW.qml'
+      - 'components/SelectableGohuText.qml'
+      - 'components/TextInteractionMenu.qml'
+      - 'tests/components/test_tomograph_selectable_overview_qt.py'
+      - 'tests/fixtures/TomographSelectableOverviewFixture.qml'
+      - '.github/workflows/tomograph-red-selectable-overview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon0
+          python -m pip install PySide6==6.10.1
+      - run: python tests/components/test_tomograph_selectable_overview_qt.py

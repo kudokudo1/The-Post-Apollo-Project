@@ -5,6 +5,13 @@ import "../services/tomograph/SourceInventory.js" as Inventory
 SectionFrame {
     id: root
     property var catalog: []
+    property var selectedTextDraftHandoff: null
+    // Source-only metadata, not live owner records. Keep native ordinary
+    // text selection independent of expansion/navigation controls.
+    component InventoryText: SelectableGohuText {
+        textFormat: text.indexOf("<") >= 0 ? Text.AutoText : Text.PlainText
+        selectedTextDraftHandoff: root.selectedTextDraftHandoff
+    }
     property bool expanded: false
     property bool ownersExpanded: false
     property string selectedDomain: ""
@@ -20,20 +27,20 @@ SectionFrame {
         id: body
         width: parent.width
         spacing: 9
-        GohuText {
+        InventoryText {
             width: parent.width
             text: "SOURCE INVENTORY"
             color: Colors.cyan
             font.pixelSize: root.wideLayout?18:13
         }
-        GohuText {
+        InventoryText {
             width: parent.width
             text: root.audited.definitions+" QML definitions across "+root.domains.length+" source domains"
             color: Colors.white
             font.pixelSize: root.wideLayout?17:12
             wrapMode: Text.Wrap
         }
-        GohuText {
+        InventoryText {
             width: parent.width
             text: "Audited revision "+root.audited.revision.slice(0,12)+". These are source files, not running services. Classification is shown where reviewed. Remaining definitions may be helpers or experimental code."
             color: Colors.white
@@ -55,7 +62,7 @@ SectionFrame {
             sourceComponent: Column {
                 width: parent.width
                 spacing: 10
-                GohuText {
+                InventoryText {
                     width: parent.width
                     text: "Reviewed source ownership only. Shared child components are not separate additive resource totals."
                     color: Colors.white
@@ -69,7 +76,7 @@ SectionFrame {
                         required property var modelData
                         width: parent.width
                         spacing: 5
-                        GohuText { width: parent.width; text: group.modelData.label; color: Colors.magenta; font.pixelSize: 13; wrapMode: Text.Wrap }
+                        InventoryText { width: parent.width; text: group.modelData.label; color: Colors.magenta; font.pixelSize: 13; wrapMode: Text.Wrap }
                         Repeater {
                             model: group.modelData.paths
                             delegate: GohuText {
@@ -101,7 +108,7 @@ SectionFrame {
             sourceComponent: Column {
                 width: parent.width
                 spacing: 8
-                GohuText {
+                InventoryText {
                     width: parent.width
                     text: "Catalogued / QML definitions"
                     color: Colors.white
@@ -135,7 +142,7 @@ SectionFrame {
                                         required property var modelData
                                         width: parent.width
                                         spacing: 3
-                                        GohuText {
+                                        InventoryText {
                                             width: parent.width
                                             text: modelData.path
                                             color: Colors.white
@@ -160,7 +167,7 @@ SectionFrame {
                                         Rectangle { width: parent.width; height: 1; color: Colors.cyan; opacity: 0.3 }
                                     }
                                 }
-                                GohuText {
+                                InventoryText {
                                     width: parent.width
                                     visible: root.selectedGroup && root.selectedGroup.definitions===0
                                     text: "No QML definitions in this source domain. Non-QML files are not classified here."

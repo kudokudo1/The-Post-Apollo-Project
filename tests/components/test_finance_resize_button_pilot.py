@@ -2,6 +2,8 @@
 """Finance pilot: the Tesseract (formerly the resize arrows) preserves chassis ownership."""
 
 from pathlib import Path
+import re
+import subprocess
 
 root = Path(__file__).resolve().parents[2]
 finance = (root / "widgets/FinanceW.qml").read_text(encoding="utf-8")
@@ -18,7 +20,26 @@ assert "FinanceChassisPolicy.financeLevels.indexOf(level) < 0" in finance
 assert "level === chassisLevel" in finance
 assert "chassisLevel = level;\n        customSizeTick = -1;\n        keyboardOwnershipRequested();" in finance
 assert chrome.count("ResizeCubeButton {") == 1
-assert "onResizeStepRequested: delta => root.stepSize(delta)" in chrome
+# Standard Finance retains the managed resize route. Local Control Tray
+# pages own their physical gestures and must not resize the parent chassis.
+assert "managedContextControlsHost:" not in finance
+assert "property Item managedContextControlsHost: null" in frame
+assert "contextualControlsHost: panelFrame.managedContextControlsHost" in frame
+assert "useLocalTrayTools: contextualControlsHost?.localPopupActions === true" in chrome
+assert "managementEnabled: !root.useLocalTrayTools" in chrome
+step_handler = re.search(r"onResizeStepRequested: (delta => \{[^}]+\})", chrome)
+assert step_handler
+subprocess.run(["node", "-e", """
+const assert = require("node:assert/strict");
+const calls = [];
+const root = {useLocalTrayTools: false, stepSize: delta => calls.push(delta)};
+const dispatch = (""" + step_handler.group(1) + """);
+dispatch(1); dispatch(-1);
+assert.deepEqual(calls, [1, -1]);
+root.useLocalTrayTools = true;
+dispatch(1); dispatch(-1);
+assert.deepEqual(calls, [1, -1], "tray gestures must not resize Finance");
+"""], check=True)
 assert "next !== sizeIndex && requestSize(sizeOptions[next].id)" in chrome
 assert "onSizeRequested: level => panelFrame.managedSizeRequested(level)" in frame
 assert "managedHeaderExtrasItem: financeHeaderExtras" in finance

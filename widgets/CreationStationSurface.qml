@@ -246,7 +246,9 @@ ProjectorPanelFrame {
     Connections {
         target: surface.archiveOwner
         function onPublished(result,submitted) {
-            if (submitted?.operation==="save-form") surface.canvasDraftLoader.item?.acceptArchivedForm(result,submitted);
+            if (submitted?.operation==="save-form") {
+                if(surface.canvasDraftLoader.item?.acceptArchivedForm(result,submitted))surface.formCatalogSelectedId=result.published.id;
+            }
             else if (submitted?.operation==="save-look") surface.acceptSavedLook(result,submitted);
             else surface.paletteDraftLoader.item?.acceptArchived(result,submitted);
         }
@@ -256,6 +258,7 @@ ProjectorPanelFrame {
     // Archive opens verified Form references through the same Canvas owner.
     // The immutable Form recipe must remain compatible with QML JS imports;
     // a late read never overwrites edits made after the requested action.
+    property string formCatalogSelectedId:""
     property var pendingFormSnapshot:null
     function requestForm(ref,action) {
         const canvas=canvasDraftLoader.item;
@@ -445,16 +448,46 @@ ProjectorPanelFrame {
                 anchors.bottom: canvasRail.top
                 anchors.bottomMargin: 8
                 readonly property string modeId: surface.selectedCanvasModeId
-                Loader {
+                // Keep this exact catalog mount and its scroll position across
+                // Shape/Positive/Negative/Format. Only the right editor changes.
+                Flickable {
+                    id:canvasArrangement
+                    objectName:"creationStationCanvasArrangement"
                     anchors.fill:parent
-                    active:surface.selectedCanvasModeId!=="forms"
-                    sourceComponent:CreationStationCanvasPane {
-                        draft:surface.canvasDraftLoader.item
-                        textureDraft:surface.textureDraftLoader.item
-                        modeId:surface.selectedCanvasModeId
-                        look:surface.lookBaseline
-                        lookPalette:surface.lookPalette
-                        paletteDraft:surface.paletteDraftLoader.item
+                    visible:surface.selectedCanvasModeId!=="forms"
+                    contentWidth:Math.max(width,780)
+                    contentHeight:height
+                    clip:interactive
+                    interactive:visible&&contentWidth>width
+                    boundsBehavior:Flickable.StopAtBounds
+                    flickableDirection:Flickable.HorizontalFlick
+                    readonly property real catalogWidth:Math.max(190,Math.min(238,Math.floor(contentWidth*.22)))
+                    readonly property real gutter:10
+                    Loader {
+                        objectName:"creationStationCanvasFormSidebar"
+                        width:canvasArrangement.catalogWidth;height:canvasArrangement.height
+                        active:canvasArrangement.visible
+                        sourceComponent:CreationStationFormArchivePane {
+                            sidebar:true
+                            owner:surface.archiveOwner;draft:surface.canvasDraftLoader.item
+                            selectedId:surface.formCatalogSelectedId
+                            onSelectionRequested:id=>surface.formCatalogSelectedId=id
+                            onOpenRequested:(ref,action)=>surface.requestForm(ref,action)
+                        }
+                    }
+                    Loader {
+                        objectName:"creationStationCanvasEditorWorkspace"
+                        x:canvasArrangement.catalogWidth+canvasArrangement.gutter
+                        width:canvasArrangement.contentWidth-x;height:canvasArrangement.height
+                        active:canvasArrangement.visible
+                        sourceComponent:CreationStationCanvasPane {
+                            draft:surface.canvasDraftLoader.item
+                            textureDraft:surface.textureDraftLoader.item
+                            modeId:surface.selectedCanvasModeId
+                            look:surface.lookBaseline
+                            lookPalette:surface.lookPalette
+                            paletteDraft:surface.paletteDraftLoader.item
+                        }
                     }
                 }
                 Loader {
@@ -462,6 +495,8 @@ ProjectorPanelFrame {
                     active:surface.selectedCanvasModeId==="forms"
                     sourceComponent:CreationStationFormArchivePane {
                         owner:surface.archiveOwner;draft:surface.canvasDraftLoader.item
+                        selectedId:surface.formCatalogSelectedId
+                        onSelectionRequested:id=>surface.formCatalogSelectedId=id
                         onOpenRequested:(ref,action)=>surface.requestForm(ref,action)
                     }
                 }
@@ -650,6 +685,8 @@ ProjectorPanelFrame {
                             active:surface.archiveKind==="forms"
                             sourceComponent:CreationStationFormArchivePane {
                                 owner:surface.archiveOwner;draft:surface.canvasDraftLoader.item
+                                selectedId:surface.formCatalogSelectedId
+                                onSelectionRequested:id=>surface.formCatalogSelectedId=id
                                 onOpenRequested:(ref,action)=>surface.requestForm(ref,action)
                             }
                         }

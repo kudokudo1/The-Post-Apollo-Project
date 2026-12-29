@@ -40,3 +40,7 @@ Actual native qualification runs private Quickshell with an isolated XDG
 root, saves and reloads an assembly in separate processes, compares render
 pixels in the same appearance context, combines exact identities and creates
 a refined revision. No user desktop or audio/compositor changes.
+
+## Workspace placement
+
+Shape, Positive, Negative and Format share one always-mounted **left Forms catalog** in the Canvas body. It uses the existing SectionFrame and NeonScrollBar, reserves a real scrollbar gutter, and keeps exact selected identity and scroll position while switching the four mode buttons. The preview and editor are the same shared right-side CanvasPane with its existing internal layout. A ten-pixel gap and bounded responsive width separate them; a narrow output can horizontally reach the minimum workspace instead of overlapping controls. The compact catalog provides name/Save, Load (or explicit Discard & Load), Combine and New Blank. Its controls scroll independently at very short allocations. The optional full Forms and Archive views use the same selected catalog identity, owner and exact request path. No persistence/schema changes.

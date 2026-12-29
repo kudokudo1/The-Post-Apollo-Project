@@ -1,0 +1,121 @@
+import QtQuick
+import QtTest
+import Quickshell
+import "widgets"
+import "services/tesseract" as Spatial
+
+ShellRoot {
+    id:h
+    property int step:0
+    property int ticks:0
+    property var pinnedPane:null
+    property real savedY:0
+    readonly property string target:"sidebar-24"
+    TestEvent {id:pointer}
+    Spatial.WidgetGeometryStore {id:store}
+    Spatial.SpatialWidgetRegistry {id:registry}
+    Spatial.SpatialRequestRouter {id:router;registry:registry}
+    CreationStationW {
+        id:creation
+        screen:Quickshell.screens[0]
+        geometryStore:store;spatialRouter:router
+        Spatial.SpatialWidgetRegistration {registry:registry;owner:creation;widgetId:"creation-station";displayName:"CREATION STATION"}
+    }
+    function find(item,name){
+        if(!item)return null;
+        if(item.objectName===name)return item;
+        for(const child of item.children||[]){const r=find(child,name);if(r)return r;}
+        return null;
+    }
+    function require(ok,label){if(!ok){console.error("FORM_SIDEBAR_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
+    function click(item){return !!item&&pointer.mouseClick(item,item.width/2,item.height/2,Qt.LeftButton,Qt.NoModifier,0);}
+    function layout(s,tag) {
+        const arrangement=find(s,"creationStationCanvasArrangement");
+        const side=find(s,"creationStationCanvasFormSidebar"),editor=find(s,"creationStationCanvasEditorWorkspace");
+        const pane=find(side,"creationStationFormArchivePane");
+        const list=find(pane,"creationStationFormCatalogList"),bar=find(pane,"creationStationFormCatalogScrollbar");
+        if(!arrangement||!side||!editor||!list||!bar)return false;
+        const sideRight=side.mapToItem(arrangement,side.width,0).x;
+        const editLeft=editor.mapToItem(arrangement,0,0).x;
+        const listRight=list.mapToItem(pane,list.width,0).x,barLeft=bar.mapToItem(pane,0,0).x;
+        console.info("FORM_SIDEBAR_LAYOUT",tag,arrangement.width,side.width,editor.width,editLeft-sideRight,listRight,barLeft,list.contentHeight,list.height);
+        return pane.sidebar&&side.width>=190&&editor.width>=570&&editLeft-sideRight>=9.5
+            &&list.width>0&&list.height>0&&bar.scrollable&&barLeft-listRight>=2.5
+            &&find(editor,"creationStationCanvasPreviewArea")?.width>0;
+    }
+    Timer {
+        repeat:true;running:true;interval:260
+        onTriggered:{
+            if(++h.ticks>120){h.require(false,"timeout "+h.step);return;}
+            if(!creation.geometryRecovered||!creation.screen)return;
+            if(h.step===0){creation.menuOpen=true;creation.requestSizeTick(0);h.step=1;return;}
+            const s=h.find(creation.contentItem,"creationStationWidgetFrame"),reader=s?.archiveOwner;
+            if(!s||!reader||reader.busy||s.catalogReadState==="loading")return;
+            const c=s.canvasDraftLoader.item,side=h.find(s,"creationStationCanvasFormSidebar");
+            const pane=h.find(side,"creationStationFormArchivePane"),list=h.find(pane,"creationStationFormCatalogList");
+            switch(h.step){
+            case 1:
+                if(!h.require(reader.snapshot.forms.length===26&&h.click(h.find(s,"creationStationMode_surface")),"real 26-Form catalog / enter Canvas"))return;
+                h.step++;return;
+            case 2: {
+                if(!pane)return;
+                if(!h.require(h.layout(s,"compact"),"compact left list and editor reserved gutters"))return;
+                const bar=h.find(pane,"creationStationFormCatalogScrollbar");
+                if(!h.require(pointer.mouseClick(bar,bar.width/2,bar.height-4,Qt.LeftButton,Qt.NoModifier,0),"real shared scrollbar track pointer"))return;
+                h.step++;return;
+            }
+            case 3: {
+                const row=h.find(pane,"creationStationFormEntry_"+h.target);
+                if(!row)return;
+                if(!h.require(list.contentY>0&&h.click(row)&&s.formCatalogSelectedId===h.target,"scroll and exact catalog selection"))return;
+                h.pinnedPane=pane;h.savedY=list.contentY;
+                h.step++;return;
+            }
+            case 4:
+                if(!h.require(h.click(h.find(s,"creationStationCanvasMode_layers")),"Positive pointer"))return;
+                h.step++;return;
+            case 5:
+                if(!h.require(pane===h.pinnedPane&&s.formCatalogSelectedId===h.target&&Math.abs(list.contentY-h.savedY)<1
+                    &&h.click(h.find(s,"creationStationCanvasMode_holes")),"Positive preserves live list/scroll, Negative pointer"))return;
+                h.step++;return;
+            case 6:
+                if(!h.require(pane===h.pinnedPane&&s.formCatalogSelectedId===h.target&&Math.abs(list.contentY-h.savedY)<1
+                    &&h.click(h.find(s,"creationStationCanvasMode_format")),"Negative preserves list/scroll, Format pointer"))return;
+                h.step++;return;
+            case 7:
+                if(!h.require(pane===h.pinnedPane&&s.formCatalogSelectedId===h.target&&Math.abs(list.contentY-h.savedY)<1
+                    &&h.click(h.find(pane,"creationStationFormLoad")),"actual Format left catalog Load"))return;
+                h.step++;return;
+            case 8:
+                if(!h.require(c.formSourceRef?.id===h.target&&c.shapes.length===2&&!c.formDirty
+                    &&h.click(h.find(s,"creationStationCanvasMode_shape")),"loaded exact owner, return Shape"))return;
+                h.step++;return;
+            case 9:
+                if(!h.require(pane===h.pinnedPane&&s.formCatalogSelectedId===h.target
+                    &&h.click(h.find(pane,"creationStationFormCombine")),"actual Shape left catalog Combine"))return;
+                h.step++;return;
+            case 10:
+                if(!h.require(c.shapes.length===4&&c.formDirty&&!h.find(pane,"creationStationFormLoad").available
+                    &&h.find(pane,"creationStationFormDiscardLoad").available,"combine and explicit dirty refusal"))return;
+                creation.requestSizeTick(100);h.step++;return;
+            case 11:
+                if(!h.require(h.layout(s,"large")&&pane===h.pinnedPane&&s.formCatalogSelectedId===h.target,
+                    "large reserved layout and same selection"))return;
+                if(h.require(h.click(h.find(s,"creationStationMode_saved")),"Library pointer"))h.step++;
+                return;
+            case 12:
+                if(h.require(h.click(h.find(s,"creationStationLibraryMode_archive")),"Archive pointer"))h.step++;
+                return;
+            case 13:
+                if(h.require(h.click(h.find(s,"creationStationArchiveKind_forms")),"Archive Forms pointer"))h.step++;
+                return;
+            case 14:{
+                const archive=h.find(s,"creationStationFormArchivePane");
+                if(!h.require(archive&&archive.selectedEntry.id===h.target&&!archive.sidebar,"same exact selection in Archive"))return;
+                console.info("FORM_SIDEBAR_NATIVE_PASS compact=1 large=1 mode_switches=4 actual_scroll=1 load=1 combine=1 shared_archive_selection=1");
+                Qt.quit();return;
+            }
+            }
+        }
+    }
+}

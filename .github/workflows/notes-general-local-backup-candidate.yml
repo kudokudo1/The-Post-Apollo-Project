@@ -1,0 +1,48 @@
+name: Notes general local backup capture rehearsal
+on:
+  pull_request:
+    paths:
+      - 'scripts/notes/general_local_backup_candidate.py'
+      - 'tests/hub/test_notes_general_local_backup_candidate.py'
+      - 'docs/notes-general-local-backup-candidate.md'
+      - '.github/workflows/notes-general-local-backup-candidate.yml'
+      - 'scripts/notes/backup_replica_plan_candidate.py'
+      - 'scripts/notes/activation_backup_status_candidate.py'
+      - 'scripts/notes/recovery_status_candidate.py'
+      - 'scripts/notes/json_writer_authority.py'
+      - 'scripts/notes/record_migration_rehearsal.py'
+      - 'scripts/notes/record_storage_candidate.py'
+      - 'scripts/notes/attachment_storage.py'
+      - 'scripts/notes/attachment_media.py'
+  push:
+    branches: [main, dot/notes-general-local-capture-qualification]
+    paths:
+      - 'scripts/notes/general_local_backup_candidate.py'
+      - 'tests/hub/test_notes_general_local_backup_candidate.py'
+      - 'docs/notes-general-local-backup-candidate.md'
+      - '.github/workflows/notes-general-local-backup-candidate.yml'
+      - 'scripts/notes/backup_replica_plan_candidate.py'
+      - 'scripts/notes/activation_backup_status_candidate.py'
+      - 'scripts/notes/recovery_status_candidate.py'
+      - 'scripts/notes/json_writer_authority.py'
+      - 'scripts/notes/record_migration_rehearsal.py'
+      - 'scripts/notes/record_storage_candidate.py'
+      - 'scripts/notes/attachment_storage.py'
+      - 'scripts/notes/attachment_media.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 -B tests/hub/test_notes_general_local_backup_candidate.py
+      - run: python3 -B tests/hub/test_notes_backup_replica_plan_candidate.py
+      - run: python3 -B tests/hub/test_notes_activation_backup_status_candidate.py
+      - run: python3 -B tests/hub/test_notes_recovery_status_candidate.py
+      - run: node tests/hub/test_notes_recovery_status_wiring.cjs

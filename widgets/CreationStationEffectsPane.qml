@@ -9,6 +9,9 @@ Item {
     required property var modes
     required property string selectedModeId
     signal modeRequested(string modeId)
+    required property var effectEvents
+    required property string selectedEffectEventId
+    signal effectEventRequested(string eventId)
 
     Flickable {
         id: rail
@@ -56,17 +59,29 @@ Item {
             }
         }
     }
+    CreationStationEffectEventsRail {
+        id:eventRail
+        anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
+        height:Math.min(22,Math.max(0,pane.height-rail.height-12))
+        events:pane.effectEvents
+        selectedEventId:pane.selectedEffectEventId
+        onEventRequested:eventId=>pane.effectEventRequested(eventId)
+    }
     Item {
         objectName: "creationStationEffectSection_" + pane.selectedModeId
         anchors.top: rail.bottom
-        anchors.topMargin: 8
+        anchors.topMargin: Math.min(8,Math.max(0,pane.height-rail.height-eventRail.height))
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        anchors.bottom: eventRail.top
+        anchors.bottomMargin:Math.min(4,Math.max(0,pane.height-rail.height-eventRail.height-anchors.topMargin))
+        // The pair identifies a future local editor. It does not instantiate
+        // an effect, open/close/move a window, or modify current geometry.
         Item {
             objectName: "creationStationEffectContent_" + pane.selectedModeId
             anchors.fill: parent
             readonly property string modeId: pane.selectedModeId
+            readonly property string eventId:pane.selectedEffectEventId
         }
     }
 }

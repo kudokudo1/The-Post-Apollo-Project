@@ -94,6 +94,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
             assert (texture_sections.findChild(QObject,"creationStationTextureContent_"+other) is not None)==(other==mode)
         editor=find(texture_sections,"creationStationTextureContent_"+mode)
         assert editor.property("modeId")==mode and editor.childItems()==[]
+        assert editor.property("eventId")==frame.property("selectedEffectEventId")
         assert editor.mapToScene(QPointF(0,0)).y()>=texture_rail.mapToScene(QPointF(0,texture_rail.height())).y()+8
         assert editor.mapToScene(QPointF(0,editor.height())).y()<=rail.mapToScene(QPointF(0,0)).y()-8+.1
         assert doc(draft)==state
@@ -168,14 +169,35 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
             assert (sections.findChild(QObject,"creationStationEffectContent_"+other) is not None)==(other==mode)
         editor=find(sections,"creationStationEffectContent_"+mode)
         assert editor.property("modeId")==mode and editor.childItems()==[]
+        assert editor.property("eventId")==frame.property("selectedEffectEventId")
         assert editor.mapToScene(QPointF(0,0)).y()>=fx_rail.mapToScene(QPointF(0,fx_rail.height())).y()+8
         assert editor.mapToScene(QPointF(0,editor.height())).y()<=rail.mapToScene(QPointF(0,0)).y()-8+.1
         assert variant_doc_unchanged()
     def variant_doc_unchanged():
         return doc(draft)==state
     verify_fx("animation")
+    event_pane=find(sections,"creationStationEffectEvents")
+    event_rail=find(event_pane,"creationStationEffectEventRail")
+    open_event,close_event,move_event,resize_event=[find(event_pane,"creationStationEffectEvent_"+event)
+        for event in ("open","close","move","resize")]
+    assert frame.property("selectedEffectEventId")=="open"
+    assert open_event.property("selected") and not close_event.property("selected")
+    assert event_rail.mapToScene(QPointF(0,0)).y()>fx_rail.mapToScene(QPointF(0,fx_rail.height())).y()
+    assert event_rail.mapToScene(QPointF(0,event_rail.height())).y()<=rail.mapToScene(QPointF(0,0)).y()-8+.1
+    click(close_event)
+    assert frame.property("selectedEffectEventId")=="close" and close_event.property("selected")
+    move_event.forceActiveFocus();QTest.keyClick(window,Qt.Key_Return);QTest.qWait(70)
+    assert frame.property("selectedEffectEventId")=="move" and move_event.property("selected")
+    assert not frame.selectEffectEvent("invalid")
+    assert variant_doc_unchanged()
     click(controls[1])
     verify_fx("sound")
+    assert frame.property("selectedEffectEventId")=="move"
+    click(resize_event)
+    assert frame.property("selectedEffectEventId")=="resize" and resize_event.property("selected")
+    click(controls[0]);verify_fx("animation")
+    assert find(sections,"creationStationEffectEvent_resize").property("selected")
+    click(controls[1]);verify_fx("sound")
     click(controls[2])
     verify_fx("glow")
     controls[3].forceActiveFocus()
@@ -195,6 +217,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert fonts.property("selected") and not texture.property("selected") and not effects.property("selected")
     assert content.property("modeId")=="fonts"
     assert content.findChild(QObject,"creationStationMagickEffectsSections") is None
+    assert not frame.selectEffectEvent("open")
     assert not frame.selectEffectMode("animation")
     assert frame.property("selectedEffectModeId")=="glitter"
     click(icons)

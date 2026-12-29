@@ -20,6 +20,7 @@ on:
       - 'tests/components/test_creation_station_archive_qt.py'
       - 'services/hologram/catalog/**'
       - 'widgets/CreationStationEffectsPane.qml'
+      - 'widgets/CreationStationEffectEventsRail.qml'
       - 'widgets/CreationStationTexturePane.qml'
       - 'widgets/CreationStationTextureDraft.qml'
       - 'widgets/CreationStationTextureRecipe.js'

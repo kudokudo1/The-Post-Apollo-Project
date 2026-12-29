@@ -70,6 +70,21 @@ ProjectorPanelFrame {
         selectedEffectModeId = modeId;
         return true;
     }
+    readonly property var effectEvents: [
+        {id:"open",label:"Open"},
+        {id:"close",label:"Close"},
+        {id:"move",label:"Move"},
+        {id:"resize",label:"Resize"}
+    ]
+    property string selectedEffectEventId: "open"
+    function selectEffectEvent(eventId) {
+        if (!modeRailEnabled || selectedModeId!=="textures"
+                || selectedMagickModeId!=="effects"
+                || !effectEvents.some(event=>event.id===eventId))
+            return false;
+        selectedEffectEventId=eventId;
+        return true;
+    }
     readonly property var machineModes: [
         {id: "universal", label: "Universal"},
         {id: "action", label: "Action"},
@@ -559,6 +574,9 @@ ProjectorPanelFrame {
                         modes: surface.effectModes
                         selectedModeId: surface.selectedEffectModeId
                         onModeRequested: modeId => surface.selectEffectMode(modeId)
+                        effectEvents: surface.effectEvents
+                        selectedEffectEventId: surface.selectedEffectEventId
+                        onEffectEventRequested: eventId => surface.selectEffectEvent(eventId)
                     }
                 }
             }

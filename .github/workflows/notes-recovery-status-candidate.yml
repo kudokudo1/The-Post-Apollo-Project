@@ -1,0 +1,27 @@
+name: Notes status-only recovery projection rehearsal
+on:
+  pull_request:
+    paths:
+      - 'scripts/notes/recovery_status_candidate.py'
+      - 'scripts/notes/json_writer_authority.py'
+      - 'scripts/notes/record_migration_rehearsal.py'
+      - 'scripts/notes/record_storage_candidate.py'
+      - 'scripts/notes/record_history_candidate.py'
+      - 'scripts/notes/record_branch_integration_candidate.py'
+      - 'scripts/notes/record_lineage_candidate.py'
+      - 'scripts/notes/offline_branch_candidate.py'
+      - 'scripts/notes/attachment_storage.py'
+      - 'scripts/notes/attachment_media.py'
+      - 'tests/hub/test_notes_recovery_status_candidate.py'
+      - 'docs/notes-recovery-status-candidate.md'
+      - '.github/workflows/notes-recovery-status-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/hub/test_notes_recovery_status_candidate.py

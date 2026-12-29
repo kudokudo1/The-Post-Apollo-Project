@@ -521,9 +521,34 @@ class DiscordDockingTests(TestCase):
         self.assertIn("visible: !contactRoot.discordMode", contact)
 
         self.assertNotIn("discordVisualBehind", feed)
-        self.assertIn("opacity: 0.85", feed)
-        self.assertIn("visible: true", feed)
-        self.assertIn("visible: !chatFeed.discordMode", feed)
+        # Shared feed can opt into a flat embedded presentation (Cherry/
+        # Hospital). Normal Social still inherits false; Discord must
+        # not suppress the underlying background/frame when hiding content.
+        self.assertIn("property bool flatPresentation: false", feed)
+        background = feed.split("id: chatBackground", 1)[1].split("// HEADER", 1)[0]
+        self.assertIn("anchors.fill: parent", background)
+        self.assertIn("opacity: 0.85", background)
+        self.assertIn("visible: !chatFeed.flatPresentation", background)
+        self.assertNotIn("discordMode", background)
+        frame = feed.split("id: chatFrame", 1)[1].split("// SEND LOGIC", 1)[0]
+        self.assertIn("visible: !chatFeed.flatPresentation", frame)
+        self.assertIn("border.width: 1", frame)
+        self.assertNotIn("discordMode", frame)
+        wrapper = (ROOT / "widgets/messanger/ChatFeed.qml").read_text()
+        self.assertIn("ConversationFeed {", wrapper)
+        self.assertNotIn("flatPresentation:", wrapper)
+        social_feed = social.split("        ChatFeed {", 1)[1].split("\n        }", 1)[0]
+        self.assertNotIn("flatPresentation:", social_feed)
+        self.assertIn("discordMode: messagingWindow.externalSelected", social_feed)
+        host_visibility = social_feed.split("visible:", 1)[1].split("discordMode:", 1)[0]
+        self.assertIn("messagingWindow.menuOpen", host_visibility)
+        self.assertNotIn("externalSelected", host_visibility)
+        self.assertNotIn("discordMode", host_visibility)
+        viewport = feed.split("id: messageViewport", 1)[1].split("// MESSAGE FEED", 1)[0]
+        self.assertIn("visible: !chatFeed.discordMode", viewport)
+        header = feed.split("id: header", 1)[1].split("id: messageViewport", 1)[0]
+        self.assertIn("visible: chatFeed.showHeader && !chatFeed.discordMode", header)
+        self.assertIn("visible: chatFeed.showComposer && !chatFeed.discordMode", feed)
 
     def test_vesktop_discovery_handles_wayland_xwayland_and_scratchpad(self):
         variants = (

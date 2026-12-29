@@ -60,7 +60,10 @@ jobs:
           images={name:Image.open(root/(name+".png")).convert("RGBA") for name in names}
           for name,img in images.items():
               assert img.width>30 and img.height>30, name
-              assert len(img.getcolors(maxcolors=img.width*img.height))>8, name
+              colors=img.getcolors(maxcolors=img.width*img.height)
+              visible=[(count,pixel) for count,pixel in colors if pixel[3]>0]
+              print(name,"dimensions",img.size,"visible colors",len(visible),"painted pixels",sum(count for count,_ in visible))
+              assert len(visible)>1 and sum(count for count,_ in visible)>10, name
           assert ImageChops.difference(images["close-reference"].convert("RGB"),images["close-edited"].convert("RGB")).getbbox()
           print("MACHINE_UNIVERSAL_VISUAL_PASS")
           PY

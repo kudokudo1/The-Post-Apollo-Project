@@ -78,6 +78,7 @@ ShellRoot {
                 return;
             case 9:
                 if(!h.require(get("HelpSpecimen").width===32,"managed chrome soul dimension"))return;
+                if(!h.require(h.find(get("HelpSpecimen"),"soulArtwork")?.status===Image.Ready,"actual Soul SVG ready"))return;
                 if(!h.require(h.click(get("HelpSpecimen"))&&get("HelpSpecimen").pinned,"actual Soul pin"))return;
                 h.capture(get("Specimen"),"help");return;
             case 10:

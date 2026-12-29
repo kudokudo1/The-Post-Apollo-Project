@@ -23,8 +23,8 @@ published as a reserved look palette package. These internal palette records
 are not duplicate ordinary user swatches or active appearance candidates.
 One owner lock and one state compare-and-swap admit both immutable blobs
 together. An interruption before state replacement admits neither; explicit
-retry may reuse only exact already-written payload bytes. Name uniqueness and
-source/current-state checks are the existing owner's, not client-created
+retry may reuse only exact already-written payload bytes. Human names are unique within their collection (the same title in Colors and
+Widget Looks is valid). Name uniqueness and source/current-state checks are the existing owner's, not client-created
 filesystem names. Prior revision bytes stay intact.
 
 Read-only catalog returns actual validated look + palette receipts separately

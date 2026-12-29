@@ -18,7 +18,8 @@ ProjectorPanelFrame {
     property string selectedModeId: "palette"
     readonly property var magickModes: [
         {id: "textures", label: "Textures"},
-        {id: "effects", label: "FX"}
+        {id: "effects", label: "FX"},
+        {id: "fonts", label: "Fonts"}
     ]
     property string selectedMagickModeId: "textures"
     function selectMagickMode(modeId) {
@@ -408,7 +409,7 @@ ProjectorPanelFrame {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: Math.min(28,magickWorkspace.height)
-                contentWidth: Math.max(width,surface.magickModes.length*78+magickRow.spacing)
+                contentWidth: Math.max(width,surface.magickModes.length*78+magickRow.spacing*(surface.magickModes.length-1))
                 contentHeight: height
                 boundsBehavior: Flickable.StopAtBounds
                 flickableDirection: Flickable.HorizontalFlick
@@ -426,7 +427,7 @@ ProjectorPanelFrame {
                         ModeButton {
                             required property var modelData
                             objectName: "creationStationMagickMode_"+modelData.id
-                            width: (magickRow.width-magickRow.spacing)/surface.magickModes.length
+                            width: (magickRow.width-magickRow.spacing*(surface.magickModes.length-1))/surface.magickModes.length
                             height: magickRail.height
                             textOnly: true
                             labelText: modelData.label
@@ -449,7 +450,7 @@ ProjectorPanelFrame {
                     }
                 }
             }
-            // Textures and the separate Effects editor slots have no tools yet.
+            // Textures, Fonts and the separate FX editor slots have no tools yet.
             Item {
                 objectName: "creationStationMagickModeContent"
                 anchors.top: parent.top

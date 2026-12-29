@@ -75,5 +75,14 @@ QtObject {
         selectedPresetId=id;
         return true;
     }
+    function loadRecipe(recipe) {
+        const candidate=Recipe.normalize(recipe);
+        if (!candidate) return false;
+        layers=candidate.layers;
+        selectedLayerId=layers[0].id;
+        nextLayer=Math.max(...layers.map(layer=>Number(layer.id.slice(6))))+1;
+        selectedPresetId="";
+        return true;
+    }
     function reset() { loadPreset("plastic"); }
 }

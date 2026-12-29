@@ -395,6 +395,27 @@ QtObject {
         captureOpeningBaseline(false,true);
         return true;
     }
+    // Only the existing Archive owner supplies this verified palette package.
+    // A look's internal color revision is not a separate user palette row.
+    function loadLookPalette(ref, value, name, acknowledgeExactDraft) {
+        if (gestureBefore!==null || (draftDirty && acknowledgeExactDraft!==true)) return false;
+        const normalized=PalettePolicy.normalize(value);
+        if(!normalized.ok || normalized.document.version!==2 || !ref || ref.domain!=="colors" ||
+            ref.id!==normalized.document.id || ref.version!==normalized.document.version ||
+            ref.revision!==normalized.document.revision || !/^[0-9a-f]{64}$/.test(ref.sha256)) return false;
+        const isOriginal=ref.id==="original-post-apollo" && ref.revision===0;
+        document=normalized.document;
+        sourceKind=isOriginal?"original":"user";
+        sourceName=isOriginal?"Original Post Apollo":name+" // Palette";
+        sourceReceipt=isOriginal?null:ref;
+        authoringRef=null;
+        customSwatches=[];customSwatchIds=[];nextCustomSwatch=1;
+        selectedCatalogKey=isOriginal?"original":"";
+        draftDirty=false;catalogNotice="";
+        captureOpeningBaseline(false,acknowledgeExactDraft===true);
+        selectRole(railRoleOrder.includes(selectedRole)?selectedRole:railRoleOrder[0]);
+        return true;
+    }
     function colorFor(name) {
         if (roleNames.indexOf(name)>=0) return document.palette[name];
         const extra=customSwatches.find(swatch=>swatch.id===name);

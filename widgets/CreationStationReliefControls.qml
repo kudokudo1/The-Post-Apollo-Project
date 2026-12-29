@@ -35,8 +35,9 @@ Column {
                 onValueRequested:value=>controls.draft.setReliefParameter(row.modelData.id,value)
             }
             GohuText {
+                objectName:"creationStationReliefReadout_"+row.modelData.id
                 anchors.right:parent.right;width:44;height:parent.height
-                text:row.value+row.modelData.unit
+                text:(row.modelData.id==="height"&&row.value>0?"+":"")+row.value+row.modelData.unit
                 color:Colors.cyan;font.pixelSize:10
                 horizontalAlignment:Text.AlignRight;verticalAlignment:Text.AlignVCenter
             }
@@ -44,7 +45,7 @@ Column {
     }
     GohuText {
         width:parent.width;wrapMode:Text.WordWrap
-        text:"Local directional light and geometric relief. Gloss is a local highlight, not refraction or transmission."
+        text:"Height: negative = recess (fibers become grooves), zero = flat, positive = raised. Gloss is a local highlight, not refraction or transmission."
         color:Colors.white;font.pixelSize:9
     }
 }

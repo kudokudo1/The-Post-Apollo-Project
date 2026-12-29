@@ -4,7 +4,7 @@
 // camera projection, surface normals, directional diffuse light and an
 // analytic local highlight term. Painter ordering is approximate, not a
 // depth-buffer renderer, physical transmission/refraction, or a solver.
-var limits=Object.freeze({height:[0,100],tilt:[0,70],lightAngle:[0,359],lightElevation:[10,85],gloss:[0,100]});
+var limits=Object.freeze({height:[-100,100],tilt:[0,70],lightAngle:[0,359],lightElevation:[10,85],gloss:[0,100]});
 var defaults=Object.freeze({height:36,tilt:38,lightAngle:315,lightElevation:48,gloss:22});
 function validParameter(key,value) {
     return Object.prototype.hasOwnProperty.call(limits,key)&&Number.isInteger(value)
@@ -156,6 +156,17 @@ function profile(layer,x,y) {
     if(layer.pattern==="fibers")return n*.025;
     return n*(.6+v*.4);
 }
+// Negative fibers are recessed directional grooves in the actual
+// substrate, not physically impossible hairs extending through a sheet.
+function reliefProfile(layer,x,y,depth) {
+    if(depth>=0||layer.pattern!=="fibers")return profile(layer,x,y);
+    const angle=layer.angle*Math.PI/180,scale=layer.scale/100,
+        u=x*Math.cos(angle)+y*Math.sin(angle),w=-x*Math.sin(angle)+y*Math.cos(angle),
+        d=layer.density/1000,variation=layer.mottle/1000,curve=layer.bend/1000;
+    const frequency=(2+d*4)/scale;
+    const warped=w+curve*.11*Math.sin(u*4)+variation*.05*(noise(u*2,w*2,layer.seed)-.5);
+    return Math.pow(.5+.5*Math.cos(warped*frequency*Math.PI*2),3);
+}
 function makeNormalSampler(heightAt,epsilon) {
     const cache=new Map();
     return (x,y)=>{
@@ -185,7 +196,7 @@ function buildScene(layer,settings) {
         view=direction(90,90-s.tilt),base=baseColor(layer),strength=layer.strength/1000;
     const fluid=["waves","drips"].includes(layer.pattern);
     const width=2.8,length=1.8,nx=fluid?80:48,ny=fluid?52:32,points=[],elements=[];
-    function heightAt(x,y){return depth*strength*(layer.density>0?profile(layer,x,y):0);}
+    function heightAt(x,y){return depth*strength*(layer.density>0?reliefProfile(layer,x,y,depth):0);}
     const normalAt=makeNormalSampler(heightAt,Math.min(width/nx,length/ny)*.22);
     for(let j=0;j<=ny;j++) {
         const row=[];
@@ -210,13 +221,14 @@ function buildScene(layer,settings) {
     }
     // Four visible thickness faces on the specimen, actual side geometry.
     function side(a,b) {
-        const lowerA=vector(a.x,a.y,-.065),lowerB=vector(b.x,b.y,-.065);
+        const bottom=Math.min(0,layer.density>0?depth*strength:0)-.065;
+        const lowerA=vector(a.x,a.y,bottom),lowerB=vector(b.x,b.y,bottom);
         triangle(a,lowerA,lowerB);triangle(a,lowerB,b);
     }
     for(let i=0;i<nx;i++){side(points[0][i+1],points[0][i]);side(points[ny][i],points[ny][i+1]);}
     for(let j=0;j<ny;j++){side(points[j][0],points[j+1][0]);side(points[j+1][nx],points[j][nx]);}
     const strands=[];
-    if(layer.pattern==="fibers"&&layer.density>0&&layer.strength>0) {
+    if(depth>0&&layer.pattern==="fibers"&&layer.density>0&&layer.strength>0) {
         const count=Math.min(700,Math.ceil(layer.density/1000*700)),angle=layer.angle*Math.PI/180;
         const seed=layer.seed,scale=layer.scale/100,variation=layer.mottle/1000,curve=layer.bend/1000;
         for(let i=0;i<count;i++){
@@ -474,7 +486,7 @@ function buildAssembly(layer,settings,domains) {
         const nx=Math.max(6,Math.round(grid*width/Math.max(width,height))),
             ny=Math.max(6,Math.round(grid*height/Math.max(width,height)));
         function heightAt(x,y) {
-            return depth*strength*(layer.density>0?profile(layer,(x-domain.centerX)/unitScale,(y-domain.centerY)/unitScale):0);
+            return depth*strength*(layer.density>0?reliefProfile(layer,(x-domain.centerX)/unitScale,(y-domain.centerY)/unitScale,depth):0);
         }
         const normalAt=makeNormalSampler(heightAt,Math.min(width/nx,height/ny)*.22);
         function face(a,b,c,color,kind) {
@@ -508,11 +520,12 @@ function buildAssembly(layer,settings,domains) {
             for(const t of intervals){
                 const a=surfacePoint([mix(p[0],q[0],t[0]),mix(p[1],q[1],t[0])]),
                     b=surfacePoint([mix(p[0],q[0],t[1]),mix(p[1],q[1],t[1])]);
-                const c=vector(a.x,a.y,-.065*unitScale),d=vector(b.x,b.y,-.065*unitScale);
+                const bottom=Math.min(0,layer.density>0?depth*strength:0)-.065*unitScale;
+                const c=vector(a.x,a.y,bottom),d=vector(b.x,b.y,bottom);
                 face(a,d,c,base,"side");face(a,b,d,base,"side");
             }
         }
-        if(layer.pattern==="fibers"&&layer.density>0&&layer.strength>0){
+        if(depth>0&&layer.pattern==="fibers"&&layer.density>0&&layer.strength>0){
             const count=Math.min(700,Math.ceil(layer.density/1000*700/domains.length)),
                 angle=layer.angle*Math.PI/180,seed=layer.seed,variation=layer.mottle/1000,
                 scale=layer.scale/100,curve=layer.bend/1000;

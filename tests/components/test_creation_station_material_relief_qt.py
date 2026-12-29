@@ -75,6 +75,15 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     assert relief.property("selected")
     actual=find(specimen,"creationStationMaterialRelief")
     def scene():return actual.property("scene").toVariant()
+    def zero_height():
+        slider=find(build,"creationStationReliefSlider_height")
+        click(slider,slider.width()/2,slider.height()/2)
+        value=draft.property("reliefSettings").toVariant()["height"]
+        assert abs(value)<6,value
+        for _ in range(int(abs(value))):
+            QTest.keyClick(window,Qt.Key_Left if value>0 else Qt.Key_Right)
+        QTest.qWait(120)
+        assert draft.property("reliefSettings").toVariant()["height"]==0
     assert len(scene()["points"])==33 and len(scene()["elements"])>1700
     raised=image()
     assert changed(flat_image,raised)>150
@@ -87,12 +96,27 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         assert draft.property("reliefSettings").toVariant()[key]!=before[key],key
         assert changed(previous,image())>35,key
     assert draft.property("recipe").toVariant()==recipe
-    assert not draft.setReliefParameter("height",101)
+    assert not draft.setReliefParameter("height",101) and not draft.setReliefParameter("height",-101)
+    height=find(build,"creationStationReliefSlider_height")
+    assert height.property("minimumValue")==-100 and height.property("maximumValue")==100
+    assert find(build,"creationStationReliefReadout_height").property("text").startswith("+")
+    above=image()
+    click(height,height.width()*.08,height.height()/2)
+    assert draft.property("reliefSettings").toVariant()["height"]<0
+    assert find(build,"creationStationReliefReadout_height").property("text").startswith("-")
+    assert min(p["z"] for row in scene()["points"] for p in row)<-.1
+    below=image();assert changed(above,below)>150
+    zero_height()
+    assert find(build,"creationStationReliefReadout_height").property("text")=="0%"
+    assert all(p["z"]==0 for row in scene()["points"] for p in row)
+    assert changed(below,image())>150
     # Fur uses true 3D strands rather than only a sampled height surface.
     click(find(build,"creationStationTexturePreset_fur"))
     assert draft.property("pattern")=="fibers"
     height=find(build,"creationStationReliefSlider_height")
-    click(height,height.width()*.06,height.height()/2)
+    click(height,height.width()*.08,height.height()/2)
+    assert not scene()["strands"] and min(p["z"] for row in scene()["points"] for p in row)<-.1
+    click(height,height.width()*.54,height.height()/2)
     short=scene()["strands"];short_image=image()
     click(height,height.width()*.97,height.height()/2)
     long=scene()["strands"];long_image=image()
@@ -134,9 +158,9 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     assert not canvas.property("textureEnabled")
     # Top-down projection of the actual mesh gives transparent silhouette
     # corners. Set height/tilt via actual controls, not a 2D mask.
-    for key in ("height","tilt"):
-        slider=find(build,"creationStationReliefSlider_"+key)
-        click(slider,2,slider.height()/2)
+    zero_height()
+    slider=find(build,"creationStationReliefSlider_tilt")
+    click(slider,2,slider.height()/2)
     assert draft.property("reliefSettings").toVariant()["height"]==0
     assert draft.property("reliefSettings").toVariant()["tilt"]==0
     def world_pixel(x,y):
@@ -163,6 +187,13 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     back=world_pixel(d["x"]+.04*d["width"],d["y"]+.05*d["height"])
     assert world_pixel(d["centerX"],d["centerY"])==back
     assert world_pixel(composed["domains"][1]["centerX"],composed["domains"][1]["centerY"])!=back
+    height=find(build,"creationStationReliefSlider_height")
+    click(height,height.width()*.09,height.height()/2)
+    recessed=scene()
+    assert build.property("previewTarget")=="form" and draft.property("reliefEnabled")
+    assert all(v["z"]<=0 for e in recessed["elements"] for v in e["vertices"])
+    assert any(v["z"]<-.1 for e in recessed["elements"] for v in e["vertices"])
+    assert not recessed["strands"] and len(recessed["domains"][0]["holes"])==1
     # Change view dimension without losing current target; toggle target
     # off without changing the current dimension.
     click(flat)

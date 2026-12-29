@@ -119,7 +119,12 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     original=recipe()
     click(relief)
     height=find(build,"creationStationReliefSlider_height")
-    click(height,2,height.height()/2)
+    click(height,height.width()/2,height.height()/2)
+    value=draft.property("reliefSettings").toVariant()["height"]
+    assert abs(value)<6
+    for _ in range(int(abs(value))):QTest.keyClick(window,Qt.Key_Left if value>0 else Qt.Key_Right)
+    QTest.qWait(120)
+    assert draft.property("reliefSettings").toVariant()["height"]==0
     sheet=image()
     click(height,height.width()*.94,height.height()/2)
     crumpled=image();assert changed(sheet,crumpled)>100

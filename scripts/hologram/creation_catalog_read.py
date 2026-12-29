@@ -1,11 +1,24 @@
 #!/usr/bin/env python3
 """Read-only Creation Station catalog bridge. No storage initialization/write/apply."""
 import argparse
+import errno
 import json
 import sys
 import theme_catalog_candidate as catalog
 import profile_store_candidate as profiles
 
+
+def archive_reason(exc):
+    # Error codes only, never raw paths or contents. H2b Rejected invariant
+    # reasons are static; OS exceptions can embed filesystem locators.
+    if isinstance(exc,profiles.Rejected):
+        return str(exc)
+    if isinstance(exc,OSError):
+        if exc.errno in (errno.ELOOP,errno.ENOTDIR):return "UNSAFE_PATH_COMPONENT"
+        if exc.errno in (errno.EACCES,errno.EPERM):return "ARCHIVE_PERMISSION_DENIED"
+        if exc.errno==errno.ENOENT:return "ARCHIVE_STORAGE_MISSING"
+        return "UNSAFE_OR_UNAVAILABLE_STORAGE"
+    return "ARCHIVE_INTEGRITY_UNAVAILABLE"
 
 def snapshot(fixture_root=None):
     browse = catalog.run({"operation": "browse"})
@@ -26,6 +39,7 @@ def snapshot(fixture_root=None):
     looks = []
     status = "unconfigured"
     receipt = None
+    reason = None
     if fixture_root is not None:
         try:
             state = profiles.run(fixture_root, {"operation": "state"})
@@ -54,12 +68,14 @@ def snapshot(fixture_root=None):
                     "palette":result["palette"],"selectable":True,"activeEligible":False})
             status = "ready"
             receipt = {"generation":state["state"]["generation"],"stateSha256":state["stateSha256"]}
-        except (profiles.Rejected, OSError, KeyError, TypeError):
+        except (profiles.Rejected, OSError, KeyError, TypeError) as exc:
             user = []
             looks = []
             status = "unavailable"
+            reason = archive_reason(exc)
     return {"ok": True, "catalogSha256": browse["catalogSha256"],
-            "bundled": bundled, "user": user, "looks":looks, "userStatus": status,"archiveReceipt":receipt}
+            "bundled": bundled, "user": user, "looks":looks, "userStatus": status,
+            "archiveReceipt":receipt,"archiveReason":reason}
 
 
 def main():

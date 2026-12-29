@@ -18,7 +18,7 @@ ProjectorPanelFrame {
     property string selectedModeId: "palette"
     readonly property var magickModes: [
         {id: "textures", label: "Textures"},
-        {id: "effects", label: "Effects"}
+        {id: "effects", label: "FX"}
     ]
     property string selectedMagickModeId: "textures"
     function selectMagickMode(modeId) {
@@ -186,7 +186,7 @@ ProjectorPanelFrame {
             Flickable {
                 id: machineRail
                 objectName: "creationStationMachineSubModeRail"
-                anchors.top: parent.top
+                anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: Math.min(28,machineWorkspace.height)
@@ -234,11 +234,11 @@ ProjectorPanelFrame {
             // Universal, Action, Special and Actuators are separate blank editor surfaces.
             Item {
                 objectName: "creationStationMachineModeContent"
-                anchors.top: machineRail.bottom
-                anchors.topMargin: 8
+                anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.bottom: parent.bottom
+                anchors.bottom: machineRail.top
+                anchors.bottomMargin: 8
                 readonly property string modeId: surface.selectedMachineModeId
             }
         }
@@ -252,7 +252,7 @@ ProjectorPanelFrame {
             Flickable {
                 id: libraryRail
                 objectName: "creationStationLibrarySubModeRail"
-                anchors.top: parent.top
+                anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: Math.min(28,libraryWorkspace.height)
@@ -301,11 +301,11 @@ ProjectorPanelFrame {
             // separate blank surfaces until their storage design is established.
             Item {
                 objectName: "creationStationLibraryModeContent"
-                anchors.top: libraryRail.bottom
-                anchors.topMargin: 8
+                anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.bottom: parent.bottom
+                anchors.bottom: libraryRail.top
+                anchors.bottomMargin: 8
                 readonly property string modeId: surface.selectedLibraryModeId
             }
         }
@@ -319,7 +319,7 @@ ProjectorPanelFrame {
             Flickable {
                 id: magickRail
                 objectName: "creationStationMagickSubModeRail"
-                anchors.top: parent.top
+                anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: Math.min(28,magickWorkspace.height)
@@ -367,11 +367,11 @@ ProjectorPanelFrame {
             // Textures and the separate Effects editor slots have no tools yet.
             Item {
                 objectName: "creationStationMagickModeContent"
-                anchors.top: magickRail.bottom
-                anchors.topMargin: 8
+                anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.bottom: parent.bottom
+                anchors.bottom: magickRail.top
+                anchors.bottomMargin: 8
                 readonly property string modeId: surface.selectedMagickModeId
                 // Effects keeps separate visible editor slots for motion
                 // and sound, so either or both can be developed later.

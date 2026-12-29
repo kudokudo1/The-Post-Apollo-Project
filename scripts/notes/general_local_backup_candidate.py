@@ -20,6 +20,7 @@ Rejected = owner.Rejected
 OWNER_DIRECTORY = "owner"
 PC_DIRECTORY = "pc-backups"
 RECEIPTS = "notes-backup-receipts-candidate-v1"
+NOTEBOOK_IDENTITY = "notes-backup-notebook-candidate-v1.json"
 SNAPSHOT = "snapshot.json"
 MAX_RECEIPT = 8192
 SCOPE = "JSON_SOURCE_AND_ASSETS_ONLY"
@@ -49,6 +50,42 @@ def _generation(value):
     if type(value) is not str or re.fullmatch(r"g-[0-9a-f]{32}", value) is None:
         raise Rejected("BACKUP_GENERATION_REQUIRED")
     return value
+
+
+def _notebook(value):
+    if type(value) is not str or re.fullmatch(r"nb-[0-9a-f]{32}", value) is None:
+        raise Rejected("BACKUP_NOTEBOOK_REQUIRED")
+    return value
+
+
+def _notebook_bytes(notebook):
+    return _json({"version": 1, "owner": "notes", "notebook": _notebook(notebook)})
+
+
+def enroll_notebook(workspace, reviewed_source_sha256, notebook):
+    """Explicit immutable disposable notebook identity, not authentication."""
+    expected = _notebook_bytes(notebook)
+    if not activation._source_hash(reviewed_source_sha256):
+        raise Rejected("SOURCE_REVIEW_REQUIRED")
+    _, root = _workspace(workspace)
+    with owner.ownership(root, initialize=False) as marker:
+        _read_review(root, reviewed_source_sha256, marker)
+        if owner.exists(root / NOTEBOOK_IDENTITY):
+            raise Rejected("BACKUP_NOTEBOOK_ALREADY_ENROLLED")
+        owner.atomic(root, NOTEBOOK_IDENTITY, expected, expected=None)
+    return owner.digest(expected)
+
+
+def _require_notebook_locked(root, notebook):
+    actual = owner.read_file(root / NOTEBOOK_IDENTITY, MAX_RECEIPT, private=True)
+    if notebook is None:
+        if actual is not None:
+            raise Rejected("BACKUP_NOTEBOOK_REQUIRED")
+        return None
+    expected = _notebook_bytes(notebook)
+    if actual != expected:
+        raise Rejected("BACKUP_NOTEBOOK_MISMATCH")
+    return owner.digest(actual)
 
 
 def _identity(snapshot):
@@ -97,26 +134,30 @@ def _valid_review(reviewed):
                                             owner.digest(owner.STRICT_OWNER)))
 
 
-def _receipt(generation, reviewed):
+def _receipt(generation, reviewed, notebook=None):
     _generation(generation)
     if not _valid_review(reviewed):
         raise Rejected("BACKUP_REVIEW_REQUIRED")
     # The exact receipt can be derived before capturing and retained by
     # the caller to resolve uncertain completion after a crash.
-    return {"version": 1, "owner": "notes", "destination": "pc-local",
+    result = {"version": 1, "owner": "notes", "destination": "pc-local",
             "scope": SCOPE, "generation": generation,
             "sourceSha256": reviewed.source_sha256,
             "snapshotSha256": reviewed.snapshot_sha256,
             "snapshotBytes": reviewed.snapshot_bytes,
             "assetManifestSha256": reviewed.asset_manifest_sha256,
             "markerSha256": reviewed.marker_sha256}
+    if notebook is not None:
+        result.update(version=2, notebook=_notebook(notebook),
+                      notebookIdentitySha256=owner.digest(_notebook_bytes(notebook)))
+    return result
 
 
-def expected_receipt_sha256(generation, reviewed):
-    return owner.digest(_json(_receipt(generation, reviewed)))
+def expected_receipt_sha256(generation, reviewed, *, notebook=None):
+    return owner.digest(_json(_receipt(generation, reviewed, notebook)))
 
 
-def capture(workspace, generation, reviewed, *, checkpoint=lambda phase: None):
+def capture(workspace, generation, reviewed, *, notebook=None, checkpoint=lambda phase: None):
     """Explicit capture, one attempt only; committed owner receipt is last.
 
     Work stays under the existing Notes lock (bounded local IO only). The
@@ -124,11 +165,12 @@ def capture(workspace, generation, reviewed, *, checkpoint=lambda phase: None):
     atomic owner receipt publication. Failed/incomplete artifacts are
     retained; no resume, repair, cleanup, retry or overwrite.
     """
-    receipt = _receipt(generation, reviewed)
-    expected = expected_receipt_sha256(generation, reviewed)
+    receipt = _receipt(generation, reviewed, notebook)
+    expected = expected_receipt_sha256(generation, reviewed, notebook=notebook)
     workspace, root = _workspace(workspace)
     pc = m.directory(workspace / PC_DIRECTORY)
     with owner.ownership(root, initialize=False) as marker:
+        _require_notebook_locked(root, notebook)
         snapshot, fresh = _read_review(root, reviewed.source_sha256, marker)
         if fresh != reviewed:
             raise Rejected("BACKUP_REVIEW_CHANGED")
@@ -163,18 +205,18 @@ def capture(workspace, generation, reviewed, *, checkpoint=lambda phase: None):
         return expected
 
 
-def _parse_receipt(raw, generation, expected):
+def _parse_receipt(raw, generation, expected, notebook=None):
     if owner.digest(raw) != expected:
         raise Rejected("BACKUP_RECEIPT_CHANGED")
     data = m.decode(raw)
     r = Review(data["sourceSha256"], data["snapshotSha256"], data["snapshotBytes"],
                data["assetManifestSha256"], data["markerSha256"])
-    if _json(_receipt(generation, r)) != raw:
+    if _json(_receipt(generation, r, notebook)) != raw:
         raise Rejected("BACKUP_RECEIPT_INVALID")
     return r
 
 
-def inspect(workspace, generation, reviewed_receipt_sha256):
+def inspect(workspace, generation, reviewed_receipt_sha256, *, notebook=None):
     """Explicit restart status, exact owner receipt plus independent PC bytes.
 
     The caller retains the expected receipt digest, separate from PC bytes.
@@ -192,6 +234,8 @@ def inspect(workspace, generation, reviewed_receipt_sha256):
     try:
         workspace, root = _workspace(workspace)
         with owner.ownership(root, initialize=False):
+            if notebook is not None:
+                _require_notebook_locked(root, notebook)
             registry = root / RECEIPTS
             if not owner.exists(registry):
                 return {**out, "pcLocalStatus": "NOT_COMMITTED"}
@@ -199,7 +243,7 @@ def inspect(workspace, generation, reviewed_receipt_sha256):
             raw = owner.read_file(registry / (generation + ".json"), MAX_RECEIPT, private=True)
             if raw is None:
                 return {**out, "pcLocalStatus": "NOT_COMMITTED"}
-            reviewed = _parse_receipt(raw, generation, reviewed_receipt_sha256)
+            reviewed = _parse_receipt(raw, generation, reviewed_receipt_sha256, notebook)
         # No owner lock during independent backup inspection. The receipt is
         # immutable in this candidate and exact digest is rechecked below.
         pc = m.directory(workspace / PC_DIRECTORY)
@@ -210,6 +254,8 @@ def inspect(workspace, generation, reviewed_receipt_sha256):
         if _identity(independent) != reviewed:
             raise Rejected("BACKUP_READBACK_MISMATCH")
         with owner.ownership(root, initialize=False) as marker:
+            if notebook is not None:
+                _require_notebook_locked(root, notebook)
             if owner.read_file(registry / (generation + ".json"), MAX_RECEIPT, private=True) != raw:
                 raise Rejected("BACKUP_RECEIPT_CHANGED")
             # Compare current scope only when safely readable. A historical

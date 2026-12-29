@@ -8,6 +8,7 @@ fixed names; NAS is an explicitly simulated response, never a connection.
 from dataclasses import dataclass
 from pathlib import Path
 import json
+import re
 import sqlite3
 
 import json_writer_authority as owner
@@ -21,6 +22,7 @@ Rejected = owner.Rejected
 MAX_BRANCH = 16 * 1024 * 1024
 SLOTS = ("pc-local", "apollo-nas")
 FILES = {"activation.json": owner.MAX_ACTIVATION_BACKUP,
+         "snapshot.json": owner.MAX_ACTIVATION_BACKUP,
          "candidate.db": m.MAX_DB, "branch.json": MAX_BRANCH}
 
 
@@ -39,13 +41,17 @@ class Plan:
     asset_manifest_sha256: str
     lineage_scope: tuple
     artifacts: tuple
+    generation_scope: tuple = ()
 
     @property
     def plan_sha256(self):
-        return _hash({"version": self.version, "destinations": self.destinations,
-                      "source": self.source_sha256, "assets": self.asset_manifest_sha256,
-                      "lineage": self.lineage_scope,
-                      "artifacts": [(a.name, a.sha256, a.size) for a in self.artifacts]})
+        payload = {"version": self.version, "destinations": self.destinations,
+                   "source": self.source_sha256, "assets": self.asset_manifest_sha256,
+                   "lineage": self.lineage_scope,
+                   "artifacts": [(a.name, a.sha256, a.size) for a in self.artifacts]}
+        if self.version == 2:
+            payload["generation"] = self.generation_scope
+        return _hash(payload)
 
 
 @dataclass(frozen=True)
@@ -157,7 +163,18 @@ def prepare_plan(owner_root, reviewed_source, activation_receipt, slot,
 
 
 def _valid(plan):
-    return (type(plan) is Plan and plan.version == 1 and
+    return (type(plan) is Plan and type(plan.version) is int and plan.version in (1, 2) and
+            type(plan.generation_scope) is tuple and
+            ((plan.version == 1 and plan.generation_scope == ()) or
+             (plan.version == 2 and plan.lineage_scope == () and
+              len(plan.generation_scope) == 5 and
+              type(plan.generation_scope[0]) is str and
+              re.fullmatch(r"nb-[0-9a-f]{32}", plan.generation_scope[0]) is not None and
+              type(plan.generation_scope[1]) is str and
+              re.fullmatch(r"g-[0-9a-f]{32}", plan.generation_scope[1]) is not None and
+              all(recovery._digest(x) for x in plan.generation_scope[2:]) and
+              plan.generation_scope[3] in (owner.digest(owner.JSON_OWNER),
+                                           owner.digest(owner.STRICT_OWNER)))) and
             type(plan.destinations) is tuple and bool(plan.destinations) and
             plan.destinations == tuple(d for d in SLOTS if d in plan.destinations) and
             activation._source_hash(plan.source_sha256) and
@@ -177,8 +194,9 @@ def _valid(plan):
                 and type(a.size) is int and 0 < a.size <= FILES[a.name]
                 for a in plan.artifacts) and
             tuple(a.name for a in plan.artifacts) ==
-            (("activation.json", "candidate.db", "branch.json") if plan.lineage_scope
-             else ("activation.json",)))
+            (("snapshot.json",) if plan.version == 2 else
+             (("activation.json", "candidate.db", "branch.json") if plan.lineage_scope
+              else ("activation.json",))))
 
 
 def _selected(plan, destination):

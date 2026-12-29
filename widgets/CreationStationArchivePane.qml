@@ -12,7 +12,7 @@ Item {
     readonly property bool ready: owner && !owner.busy && !!owner.snapshot
                                  && ["ready","empty"].includes(owner.snapshot.userStatus)
     readonly property bool compatible: draft && ["original","user"].includes(draft.sourceKind)
-                                        && draft.customSwatches.length===0
+                                        && draft.customSwatches.length===0 && draft.gestureBefore===null
     readonly property bool validName: /^[a-z][a-z0-9-]{0,63}$/.test(presetId)
                                      && presetId!=="original-post-apollo"
     readonly property bool sameSource: draft?.sourceKind==="user" && draft.document.id===presetId

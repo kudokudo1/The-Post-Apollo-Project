@@ -60,13 +60,12 @@ Item {
                         Loader {
                             anchors.fill:parent
                             active:pane.draft.appliedTexture!==null
-                            sourceComponent:PlasticGrain {
-                                objectName:"creationStationCanvasAppliedGrain"
-                                density:pane.draft.appliedTexture.density/1000
-                                strength:pane.draft.appliedTexture.strength/1000
-                                mottleStrength:pane.draft.appliedTexture.mottle/1000
-                                straightCornerCut:specimen.effectiveChamferCut
-                                roundedCornerRadius:specimen.chamfered?0:specimen.radius
+                            sourceComponent:CreationStationTextureRenderer {
+                                objectName:"creationStationCanvasAppliedTexture"
+                                grainObjectName:"creationStationCanvasAppliedGrain"
+                                recipe:pane.draft.appliedTexture
+                                chamferCut:specimen.effectiveChamferCut
+                                roundedRadius:specimen.chamfered?0:specimen.radius
                             }
                         }
                     }

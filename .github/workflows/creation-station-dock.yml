@@ -20,6 +20,9 @@ on:
       - 'widgets/CreationStationEffectsPane.qml'
       - 'widgets/CreationStationTexturePane.qml'
       - 'widgets/CreationStationTextureDraft.qml'
+      - 'widgets/CreationStationTextureRecipe.js'
+      - 'widgets/CreationStationTextureRenderer.qml'
+      - 'widgets/CreationStationTexturePattern.qml'
       - 'widgets/CreationStationTextureBuild.qml'
       - 'components/PlasticGrain.qml'
       - 'widgets/MusicCreationStationSurface.qml'
@@ -54,6 +57,8 @@ on:
       - 'tests/components/test_creation_station_library_qt.py'
       - 'tests/components/test_creation_station_canvas_qt.py'
       - 'tests/components/test_creation_station_canvas_texture_qt.py'
+      - 'tests/components/test_creation_station_texture_lab_qt.py'
+      - 'tests/components/test_creation_station_texture_recipe.cjs'
       - 'tests/components/test_creation_station_color_math.cjs'
       - '.github/workflows/creation-station-dock.yml'
 permissions:
@@ -77,7 +82,7 @@ jobs:
           node --test tests/components/test_spatial_requests.cjs
           python3 tests/components/test_creation_station_dock_qt.py
           python3 tests/components/test_creation_station_mode_rail_qt.py
-          node --test tests/components/test_creation_station_color_math.cjs tests/components/test_hologram_palette.cjs
+          node --test tests/components/test_creation_station_color_math.cjs tests/components/test_hologram_palette.cjs tests/components/test_creation_station_texture_recipe.cjs
           python3 tests/components/test_creation_station_palette_qt.py
           python3 tests/components/test_creation_station_catalog_qt.py
           python3 tests/components/test_creation_station_magick_qt.py
@@ -87,6 +92,7 @@ jobs:
           python3 tests/components/test_creation_station_archive_qt.py
           python3 tests/components/test_creation_station_canvas_qt.py
           python3 tests/components/test_creation_station_canvas_texture_qt.py
+          python3 tests/components/test_creation_station_texture_lab_qt.py
       - name: Verify reproducible Qt-safe transparency
         run: |
           python3 scripts/creation/compile-chair-icon.py assets/creation/creation-station-chair-source.svg /tmp/creation-station-chair.svg

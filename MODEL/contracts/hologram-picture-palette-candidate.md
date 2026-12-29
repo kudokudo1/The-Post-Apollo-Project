@@ -102,3 +102,32 @@ Next: operator review of source/derivation receipt custody, wallpaper
 adapter, preview interaction and optional additional generators. No global
 theme change, automatic wallpaper detection or live installation is
 authorized by this candidate.
+
+## Creation Station Palette picture rail
+
+The right rail imports exactly one user-selected local image using the separate
+GTK process pattern already used by Hi-Fi. It returns the bounded generator's
+receipt and a maximum 112×80 PNG thumbnail decoded from the same verified bytes;
+no path, source copy, external requests or wallpaper change is returned.
+IMPORT prepares a preview only; GENERATE starts an unsaved, unmapped picture
+source draft. The bottom rail contains source colors, never implicit semantic
+role assignments. An occupied draft blocks generation. Invalid input, cancel,
+missing Pillow, or missing picker do not alter the existing draft. The source
+digest and generator identity remain attached to the in-memory draft.
+
+RESET beside HSV restores only the selected color's opening source or initial
+custom color; it does not change the selection, shape, other colors, or
+semantic role mapping. A newly generated source remains unsaved after resets.
+
+Native witness (disposable Sway; separate actual GTK chooser automatically
+selects synthetic fixtures in a test-only helper copy):
+`PA_CREATION_PICTURE_TEST=CI_DISPOSABLE_ONLY bash tests/components/run_creation_picture_palette_native.sh`.
+
+BACK / FORWARD beside RESET traverse up to 32 session-local draft edit actions.
+A wheel pointer gesture is one action; shared horizontal step sliders already
+commit once on release. The record stores exact HSV intention, selected swatch
+ID, colors, and custom creation baselines. Undo/redo restores only draft state,
+does not rewind the document revision, and recalculates dirtiness against the
+current source. A new edit invalidates redo; switching a source or accepting
+a save clears history. Adding/removing a custom swatch and resetting a color
+are reversible. Nothing in this history is persisted, applied or sent.

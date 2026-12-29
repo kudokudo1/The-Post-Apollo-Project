@@ -1,4 +1,5 @@
 import QtQuick
+import "CreationStationTextureRecipe.js" as TextureRecipe
 
 // One temporary Canvas shape document for all four views. It has no
 // geometry-store, theme or actual window authority.
@@ -17,14 +18,10 @@ QtObject {
     property int lastChamfer: 24
     property var appliedTexture: null
     function applyTexture(recipe) {
-        if(!recipe||Object.keys(recipe).sort().join(",")!=="density,mottle,strength") return false;
-        for(const key of ["density","strength","mottle"]) {
-            const value=recipe[key];
-            if(!Number.isInteger(value)||value<0||value>1000) return false;
-        }
-        // Snapshot the selected texture recipe. Future Magick edits do not
-        // alter this Canvas specimen until the operator explicitly applies.
-        appliedTexture={density:recipe.density,strength:recipe.strength,mottle:recipe.mottle};
+        const normalized=TextureRecipe.normalize(recipe);
+        if(!normalized) return false;
+        // Snapshot the selected recipe; later Magick edits are independent.
+        appliedTexture=normalized;
         return true;
     }
     readonly property int maxRadius: Math.floor(Math.min(logicalWidth,logicalHeight)/2)

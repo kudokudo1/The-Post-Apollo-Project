@@ -17,6 +17,7 @@ Item {
     readonly property var marker: ColorMath.pointFor(draft.pickerShape,draft.saturation,draft.brightness)
     readonly property var hueMarker: ColorMath.huePoint(draft.hue)
     property string dragging: ""
+    Component.onDestruction: if (draft && draft.gestureBefore!==null) draft.endEditGesture()
     function updateRing(px,py) {
         draft.editHsv(ColorMath.hueAt(px-centerX,py-centerY),draft.saturation,draft.brightness);
     }
@@ -124,6 +125,7 @@ Item {
         cursorShape: Qt.CrossCursor
         Accessible.name: "Hue ring and saturation brightness field"
         onPressed: mouse => {
+            wheel.draft.beginEditGesture();
             const x=mouse.x-wheel.centerX,y=mouse.y-wheel.centerY,d=Math.sqrt(x*x+y*y);
             if(d>=wheel.ringInnerRadius-2&&d<=wheel.outerRadius+2) {
                 wheel.dragging="hue";wheel.updateRing(mouse.x,mouse.y);
@@ -135,7 +137,7 @@ Item {
             if(wheel.dragging==="hue") wheel.updateRing(mouse.x,mouse.y);
             else if(wheel.dragging==="sv") wheel.updateField(mouse.x,mouse.y,true);
         }
-        onReleased: wheel.dragging=""
-        onCanceled: wheel.dragging=""
+        onReleased: { wheel.dragging=""; wheel.draft.endEditGesture(); }
+        onCanceled: { wheel.dragging=""; wheel.draft.endEditGesture(); }
     }
 }

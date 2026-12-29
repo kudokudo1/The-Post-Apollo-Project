@@ -25,25 +25,33 @@ function validValue(d,v) {
     if(d.type==="enum") return d.values.includes(v);
     return Number.isSafeInteger(v) && v>=d.min && v<=d.max && (v-d.min)%d.step===0;
 }
-function capability(c) {
+function capability(c,kind) {
     if(!c || !id(c.capabilityId) || !revision(c.capabilityRevision) ||
        !id(c.semanticId) || !revision(c.semanticVersion) || !id(c.unit) ||
        !id(c.adapterId) || c.available!==true || c.preview!==true ||
-       c.apply!==true || c.scope!=="ordinary-widget-setting") return null;
+       c.apply!==true || (kind==="native-app" ? c.scope!=="ordinary-appearance-setting"
+           : !["ordinary-surface-setting","ordinary-appearance-setting"].includes(c.scope))) return null;
     const d=domain(c.domain);
     if(!d) return null;
     return {capabilityId:c.capabilityId,capabilityRevision:c.capabilityRevision,
         semanticId:c.semanticId,semanticVersion:c.semanticVersion,unit:c.unit,domain:d,
-        adapterId:c.adapterId};
+        adapterId:c.adapterId,scope:c.scope};
 }
+function surfaceFamily(kind,family) {
+    return kind==="widget" ? family==="quickshell-widget"
+        : kind==="module" ? family==="quickshell-module"
+        : kind==="native-app" && ["lunar-landing","pretty-kitty","gtk3","gtk4"].includes(family);
+}
+function surfaceKey(t) {return t.surfaceKind+":"+t.surfaceId;}
 function target(t) {
-    if(!t || !id(t.widgetId) || !id(t.lifetime) || !id(t.ownerId) ||
+    if(!t || !surfaceFamily(t.surfaceKind,t.adapterFamily) || !id(t.surfaceId) || !id(t.lifetime) || !id(t.ownerId) ||
        !revision(t.ownerRevision) || !Array.isArray(t.capabilities) ||
        t.capabilities.length>128) return null;
     if(t.capabilities.some(c=>!c || !id(c.capabilityId)) ||
        new Set(t.capabilities.map(c=>c.capabilityId)).size!==t.capabilities.length) return null;
-    const caps=t.capabilities.map(capability).filter(c=>c!==null);
-    return {widgetId:t.widgetId,lifetime:t.lifetime,ownerId:t.ownerId,
+    const caps=t.capabilities.map(c=>capability(c,t.surfaceKind)).filter(c=>c!==null);
+    return {surfaceKind:t.surfaceKind,surfaceId:t.surfaceId,adapterFamily:t.adapterFamily,
+            lifetime:t.lifetime,ownerId:t.ownerId,
             ownerRevision:t.ownerRevision,capabilities:caps};
 }
 function semantic(c) {
@@ -57,7 +65,7 @@ function begin(sessionId, route, targets) {
     if(!id(sessionId) || !["remote","cord"].includes(route) || !Array.isArray(targets) ||
        !targets.length || targets.length>32) return null;
     const ts=targets.map(target);
-    if(ts.some(t=>!t) || new Set(ts.map(t=>t.widgetId)).size!==ts.length ||
+    if(ts.some(t=>!t) || new Set(ts.map(surfaceKey)).size!==ts.length ||
        new Set(ts.map(t=>t.lifetime)).size!==ts.length) return null;
     return {sessionId:sessionId,route:route,connected:true,targets:ts,staged:null};
 }
@@ -84,11 +92,13 @@ function applyIntent(session, currentTargets, requestId) {
     if(!common(session).some(x=>exact(x,s)) || !validValue(s.domain,session.staged.value)) return null;
     const requests=[];
     for(const old of session.targets) {
-        const current=now.targets.find(t=>t.widgetId===old.widgetId);
+        const current=now.targets.find(t=>surfaceKey(t)===surfaceKey(old));
         const oldCap=matching(old,s), newCap=current?matching(current,s):null;
         if(!current || current.lifetime!==old.lifetime || current.ownerId!==old.ownerId ||
+           current.adapterFamily!==old.adapterFamily ||
            current.ownerRevision!==old.ownerRevision || !oldCap || !exact(oldCap,newCap)) return null;
-        requests.push({widgetId:old.widgetId,lifetime:old.lifetime,ownerId:old.ownerId,
+        requests.push({surfaceKind:old.surfaceKind,surfaceId:old.surfaceId,adapterFamily:old.adapterFamily,
+                       lifetime:old.lifetime,ownerId:old.ownerId,
                        expectedRevision:old.ownerRevision,capability:copy(oldCap),
                        value:session.staged.value});
     }
@@ -103,7 +113,8 @@ function classify(intent, receipts) {
     if(!intent || intent.kind!=="widget-config-apply-intent" || !Array.isArray(receipts)) return [];
     return intent.requests.map(r=>{
         const matches=receipts.filter(x=>x && x.sessionId===intent.sessionId &&
-            x.requestId===intent.requestId && x.widgetId===r.widgetId &&
+            x.requestId===intent.requestId && x.surfaceKind===r.surfaceKind &&
+            x.surfaceId===r.surfaceId && x.adapterFamily===r.adapterFamily &&
             x.ownerId===r.ownerId && x.lifetime===r.lifetime &&
             x.capabilityId===r.capability.capabilityId &&
             x.expectedRevision===r.expectedRevision);
@@ -114,6 +125,6 @@ function classify(intent, receipts) {
                x.newRevision>r.expectedRevision && x.value===r.value) outcome="accepted";
             else if(["refused","stale"].includes(x.outcome)) outcome=x.outcome;
         }
-        return {widgetId:r.widgetId,outcome:outcome};
+        return {surfaceKind:r.surfaceKind,surfaceId:r.surfaceId,outcome:outcome};
     });
 }

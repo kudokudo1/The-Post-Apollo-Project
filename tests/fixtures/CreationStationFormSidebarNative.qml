@@ -61,14 +61,14 @@ ShellRoot {
                 if(!pane)return;
                 if(!h.require(h.layout(s,"compact"),"compact left list and editor reserved gutters"))return;
                 const bar=h.find(pane,"creationStationFormCatalogScrollbar");
-                const thumb=bar.handleItem;
-                const center=thumb.mapToItem(bar,thumb.width/2,thumb.height/2);
-                if(!h.require(pointer.mousePress(bar,center.x,center.y,Qt.LeftButton,Qt.NoModifier,0),"real shared scrollbar thumb press"))return;
-                pointer.mouseMove(bar,center.x,bar.height-1,0,Qt.LeftButton,Qt.NoModifier);
-                pointer.mouseRelease(bar,center.x,bar.height-1,Qt.LeftButton,Qt.NoModifier,0);
+                console.info("FORM_BAR_TRACK",bar.visible,bar.width,bar.height,bar.trackLength,bar.activeHandleExtent(),list.contentY,bar.contentStart);
+                if(!h.require(bar.visible&&bar.trackLength>bar.activeHandleExtent(),"usable physical track travel"))return;
+                pointer.mouseMove(bar,bar.width/2,bar.height-1,0,Qt.NoButton,Qt.NoModifier);
+                if(!h.require(pointer.mouseClick(bar,bar.width/2,bar.height-1,Qt.LeftButton,Qt.NoModifier,0),"real shared track jump pointer"))return;
                 h.step++;return;
             }
             case 3: {
+                console.info("FORM_BAR_SCROLL",list.contentY,list.contentHeight,list.height);
                 if(!h.require(list.contentY>0,"actual compact scroll advanced"))return;
                 const row=h.find(pane,"creationStationFormEntry_"+h.target);
                 if(!row)return;

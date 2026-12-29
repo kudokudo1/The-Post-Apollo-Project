@@ -71,7 +71,10 @@ Item {
         NeonScrollBar {
             id:listBar
             objectName:"creationStationFormCatalogScrollbar"
+            z:4
             flickable:list
+            mountingParent:catalog.contentItem
+            preserveDragOffset:true
             accountForContentOrigin:true
             protectHandleDragFromAncestor:true
             geometryHost:catalog.contentItem

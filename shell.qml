@@ -2837,6 +2837,12 @@ PanelWindow {
 
     CreationStationW {
         id: creationStationWindow
+        TesseractBackend.SpatialWidgetRegistration {
+            registry: sharedWidgetRegistry
+            owner: creationStationWindow
+            widgetId: "creation-station"
+            displayName: "CREATION STATION"
+        }
         screen: shellRoot.bottomDockOutput
         frameColor: creationStationDock.projectorBorderColor
         reservedLeft: projectorWindow.screen === screen

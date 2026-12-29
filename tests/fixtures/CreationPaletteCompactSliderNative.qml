@@ -72,9 +72,9 @@ ShellRoot {
                     const label=h.find(pane,"creationStationChannelLabel_"+i);
                     const slider=h.find(pane,"creationStationHsvSlider_"+i);
                     if(!h.check(label&&back&&reset&&slider&&forward
-                            && label.x+label.width<=back.x && back.x+back.width<=reset.x
-                            && reset.x+reset.width<=slider.x && slider.x+slider.width<=forward.x,
-                            "label, Back, Reset, slider, Forward placement "+i))return;
+                            && label.x+label.width<=reset.x && reset.x+reset.width<=back.x
+                            && back.x+back.width<=slider.x && slider.x+slider.width<=forward.x,
+                            "label, Reset, Back, slider, Forward placement "+i))return;
                     if(!h.check(reset&&back&&forward&&h.click(reset,.5)
                             && Math.abs(draft.hsv[key]-baseline[key])<1e-10,"channel reset "+i))return;
                     for(const other of draft.channelKeys)if(other!==key&&!h.check(draft.hsv[other]===prior[other],"reset neighbor "+other))return;

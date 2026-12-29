@@ -392,11 +392,11 @@ Item {
                             onValueRequested:value=>pane.setChannel(index,value)
                         }
                         Repeater {
-                            model:[{key:"undo",label:"←"},{key:"reset",label:"⟳"},{key:"redo",label:"→"}]
+                            model:[{key:"reset",label:"⟳"},{key:"undo",label:"←"},{key:"redo",label:"→"}]
                             ActionButton {
                                 required property var modelData
                                 objectName:"creationStationChannel_"+channelRow.index+"_"+modelData.key
-                                x:modelData.key==="undo"?48:modelData.key==="reset"?69:channelRow.width-51
+                                x:modelData.key==="reset"?48:modelData.key==="undo"?69:channelRow.width-51
                                 width:19;height:channelRow.height
                                 label:modelData.label;labelPixelSize:10
                                 accentColor:modelData.key==="undo"?Colors.red:modelData.key==="redo"?Colors.green:Colors.white

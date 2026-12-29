@@ -33,3 +33,38 @@ Qualification: actual CreationStationW, private Quickshell/Wayland session,
 real pointer selection and component interaction, edit/reset, real local
 scroll, rendered before/after pictures and unchanged owner geometry. No
 live user desktop data or installation.
+
+## Independent visual states
+
+Close, Size, Help/Soul and Mode Button now have independent Idle, Hover and
+Press color editing. Each family/state/plane holds an explicit draft override;
+a current visible Palette swatch is selected with the same shared concave
+star artwork. Choosing an ink does not change the Palette itself. The actual
+shared component resolves its original color channels while untouched;
+an explicit override takes effect only for the actual interactive state.
+Move over or hold the specimen to see Hover/Press, then release to see the
+normal local action; no fabricated state or owner behavior. Existing
+selected/focus behavior is retained as baseline outside the three authored
+pointer states, and its appearance is not silently edited.
+
+The independent channels are fill, border, ink and actual glow where supported.
+Close uses literal glyph ink and content glow; the Size cube and Soul have
+fixed multicolor SVG artwork, so their icon ink is not a fake tint control.
+Size's SVG glow is also fixed; its actual rim glow is editable. Soul's real
+SVG layer glow and rim are editable. Mode Button's default compact reference
+has no border: an explicit authored border enables its own border only
+for the authored state, independently of ink and glow, until reset. Its
+sampled ink glow and perimeter halo remain distinct. Existing opacity,
+availability, click, hold, wheel, pin and selection/pointer authorities
+are unchanged. New optional paint maps default to null in the shared
+components, so all other callers retain the existing formula.
+
+State draft belongs to the Creation Station authoring session and survives
+switching Machine families/modes. Reset States clears only the selected
+family; explicit Load Original clears all Universal state overrides and
+replays current reference defaults. This is not durable machine schema:
+nonempty state overrides explicitly block Widget Looks Save and are not
+silently omitted. Explicit loading of an admitted saved look resets these
+preview-only fields; it must eventually hydrate actual admitted control
+appearance from that selected look rather than imposing this specimen.
+Scrollbar remains separate. No live widget applies.

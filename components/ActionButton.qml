@@ -300,7 +300,16 @@ Rectangle {
     readonly property bool effectiveSelected:
         selected || keyboardSelected
 
-    readonly property color fillColor:
+    // Optional authored visual preview palette. Null preserves all existing
+    // callers. No interaction, availability, selected state or request changes.
+    property var authoredStateColors: null
+    readonly property string authoredPaintState: pressed ? "press"
+        : hovered ? "hover" : (selected || cursorPrimaryNotActivated) ? "" : "idle"
+    function authoredPaint(plane, fallback) {
+        const value=authoredStateColors?.[authoredPaintState]?.[plane];
+        return typeof value==="string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+    }
+    readonly property color fillColor: authoredPaint("fill",
         pressed
         ? pressedFillColor
         : cursorPrimaryNotActivated
@@ -309,9 +318,9 @@ Rectangle {
         ? selectedFillColor
         : hovered
         ? (pointerSecondaryHovered ? secondaryHoverFillColor : hoverFillColor)
-        : idleFillColor
+        : idleFillColor)
 
-    readonly property color foregroundColor:
+    readonly property color foregroundColor: authoredPaint("icon",
         moldedKeyUnpowered || redDismissHeld || (moldedInksActive && moldedSemanticPress && pressed) ? Colors.black
         : keepAvailableLabelInks && available ? idleForegroundColor
         : pressed
@@ -322,9 +331,9 @@ Rectangle {
         ? selectedForegroundColor
         : hovered
         ? (moldedInksActive && !redActionFace ? Colors.orange : hoverForegroundColor)
-        : idleForegroundColor
+        : idleForegroundColor)
 
-    readonly property color activeBorderColor:
+    readonly property color activeBorderColor: authoredPaint("border",
         redDismissHeld && moldedSemanticPress ? pressedFillColor
         : moldedSemanticPress && moldedRimFeedbackActive ? contentGlowColor
         : pressed
@@ -335,7 +344,7 @@ Rectangle {
         ? selectedBorderColor
         : hovered
         ? hoverBorderColor
-        : idleBorderColor
+        : idleBorderColor)
 
     readonly property int activeBorderWidth:
         pressed
@@ -360,9 +369,10 @@ Rectangle {
         ? (moldedInksActive && !moldedStateGlowUsesConfiguredColors ? (redActionFace ? destructiveColor : Colors.yellow) : hoverContentGlowColor)
         : idleContentGlowColor
 
-    readonly property color contentGlowColor: redDismissHeld ? Colors.red
+    readonly property color contentGlowColor: authoredPaint("glow",
+        redDismissHeld ? Colors.red
         : keepAvailableLabelInks && available
-        ? idleContentGlowColor : stateContentGlowColor
+        ? idleContentGlowColor : stateContentGlowColor)
 
     readonly property real stateContentGlowOpacity:
         pressed
@@ -381,7 +391,7 @@ Rectangle {
         ? unavailableContentGlowOpacity
         : stateContentGlowOpacity
 
-    readonly property color softGlowColor:
+    readonly property color softGlowColor: authoredPaint("rim",
         redDismissHeld ? Colors.red
         : pressed
         ? pressedSoftGlowColor
@@ -391,7 +401,7 @@ Rectangle {
         ? selectedSoftGlowColor
         : hovered
         ? hoverSoftGlowColor
-        : idleSoftGlowColor
+        : idleSoftGlowColor)
 
     readonly property real stateSoftGlowOpacity:
         pressed
@@ -410,7 +420,7 @@ Rectangle {
         ? unavailableSoftGlowOpacity
         : stateSoftGlowOpacity
 
-    readonly property color wideGlowColor:
+    readonly property color wideGlowColor: authoredPaint("wide",
         redDismissHeld ? Colors.red
         : pressed
         ? pressedWideGlowColor
@@ -420,7 +430,7 @@ Rectangle {
         ? selectedWideGlowColor
         : hovered
         ? hoverWideGlowColor
-        : idleWideGlowColor
+        : idleWideGlowColor)
 
     readonly property real stateWideGlowOpacity:
         pressed

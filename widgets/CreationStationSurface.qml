@@ -30,14 +30,16 @@ ProjectorPanelFrame {
     property string selectedMagickModeId: "textures"
     // Session-local preview choice; never edits the system or theme font.
     property string selectedFontFamily: ""
+    property var universalStateDraft: ({})
+    readonly property bool universalStateDirty: Object.keys(universalStateDraft).length>0
     property var lookBaseline: null
     property var lookSourceRef: null
     property string lookSourceName: ""
     property string archiveKind: "colors"
-    readonly property string lookSaveBlock: lookBaseline && fontDraftLoader.item?.importedActive ? "IMPORTED FONT // PREVIEW ONLY" : lookBaseline ? LookPolicy.unsupported(canvasDraftLoader.item,fontDraftLoader.item,paletteDraftLoader.item) : "LOAD A LOOK FIRST"
+    readonly property string lookSaveBlock: universalStateDirty ? "UNIVERSAL CONTROL STATES // PREVIEW ONLY" : lookBaseline && fontDraftLoader.item?.importedActive ? "IMPORTED FONT // PREVIEW ONLY" : lookBaseline ? LookPolicy.unsupported(canvasDraftLoader.item,fontDraftLoader.item,paletteDraftLoader.item) : "LOAD A LOOK FIRST"
     property string lookNotice: "BUILT-IN CAPTURE // LOAD INTO SEPARATE DRAFT"
     readonly property var lookPalette: lookBaseline && paletteDraftLoader.item?.document ? paletteDraftLoader.item.document.palette : null
-    readonly property var currentLookDocument: LookPolicy.derive(lookBaseline, paletteDraftLoader.item?.document,
+    readonly property var currentLookDocument: universalStateDirty ? null : LookPolicy.derive(lookBaseline, paletteDraftLoader.item?.document,
         canvasDraftLoader.item, fontDraftLoader.item, selectedFontFamily)
     function clearLookTexture(canvas) {
         if (typeof canvas.clearTextureSnapshot==="function") return canvas.clearTextureSnapshot();
@@ -63,6 +65,7 @@ ProjectorPanelFrame {
         if (typeof font.setGlowColor === "function") font.setGlowColor("default");
         font.setNumber("glow",100);
         font.endImportedPreview();font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
+        universalStateDraft=({});
         lookBaseline=seed;lookSourceRef=null;lookSourceName="";
         lookNotice="ORIGINAL LOADED // COMPOSED DRAFT NOT ARCHIVED";
         return true;
@@ -89,6 +92,7 @@ ProjectorPanelFrame {
             !font.setNumber("glow",typography.previewGlow.strengthPercent) ||
             !font.setGlowColor(typography.previewGlow.colorRole)) return false;
         font.endImportedPreview();font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
+        universalStateDraft=({});
         lookBaseline=LookPolicy.original();
         lookSourceRef=entry.ref;lookSourceName=entry.name;
         lookNotice="LOADED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
@@ -492,7 +496,11 @@ ProjectorPanelFrame {
                 Loader {
                     anchors.fill:parent
                     active:surface.menuOpen && surface.selectedMachineModeId==="universal"
-                    sourceComponent: CreationStationUniversalPane {}
+                    sourceComponent: CreationStationUniversalPane {
+                        paletteDraft:surface.paletteDraftLoader.item
+                        stateDraft:surface.universalStateDraft
+                        onStateDraftRequested:value=>surface.universalStateDraft=value
+                    }
                 }
             }
         }

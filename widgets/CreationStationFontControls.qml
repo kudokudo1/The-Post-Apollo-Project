@@ -69,6 +69,7 @@ Flickable {
                 labelPixelSize: 9; contentPadding: 2
                 accentColor: modelData.color
                 idleForegroundColor: modelData.color
+                idleFillColor:modelData.id==="default"?Colors.black:swatchArt.faceFill
                 contentGlowSource:modelData.id==="default"?labelItem:swatchArt.glyphItem
                 trackCustomGlowLocally:modelData.id!=="default"
                 CreationStationColorSwatch {
@@ -106,6 +107,7 @@ Flickable {
                 labelPixelSize: 9; contentPadding: 2
                 accentColor: modelData.color
                 idleForegroundColor: modelData.color
+                idleFillColor:modelData.id==="default"?Colors.black:swatchArt.faceFill
                 contentGlowSource:modelData.id==="default"?labelItem:swatchArt.glyphItem
                 trackCustomGlowLocally:modelData.id!=="default"
                 CreationStationColorSwatch {

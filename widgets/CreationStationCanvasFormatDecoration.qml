@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "CreationStationCanvasFormatPolicy.js" as Format
+import "CreationStationPickerIcons.js" as PickerIcons
 
 // The actual shared WidgetHashText used by WidgetChrome. This is a
 // presentation specimen only: no close/reload/management buttons or actions.
@@ -79,8 +80,7 @@ Item {
                 const size=recipe.markSize/100;
                 c.strokeStyle=rule.color;c.fillStyle=rule.color;c.lineWidth=t;
                 function line(x1,y1,x2,y2){c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()}
-                function star(x,y,r){c.beginPath();for(let i=0;i<8;i++){const a=-Math.PI/2+i*Math.PI/4, rr=i%2?r*.33:r;
-                    if(i===0)c.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);else c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}c.closePath();c.fill()}
+                function star(x,y,r){PickerIcons.fillSolarStar(c,x,y,r,rule.color)}
                 switch(recipe.dividerPattern){
                 case "solid":line(start,mid,end,mid);break;
                 case "double":line(start,mid-t,end,mid-t);line(start,mid+t,end,mid+t);break;

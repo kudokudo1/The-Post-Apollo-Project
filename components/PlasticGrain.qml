@@ -8,6 +8,7 @@ Canvas {
     property bool capsuleClip: false
     property var clipPolygons: []
     property real straightCornerCut: 0
+    property real roundedCornerRadius: 0
     property real straightTopCornerRise: straightCornerCut
     property real density: 0.072
     property real strength: 0.13
@@ -25,6 +26,7 @@ Canvas {
     onCircularClipChanged: requestPaint()
     onCapsuleClipChanged: requestPaint()
     onStraightCornerCutChanged: requestPaint()
+    onRoundedCornerRadiusChanged: requestPaint()
     onStraightTopCornerRiseChanged: requestPaint()
     onDensityChanged: requestPaint()
     onStrengthChanged: requestPaint()
@@ -69,6 +71,13 @@ Canvas {
             ctx.lineTo(width - cut, height); ctx.lineTo(cut, height);
             ctx.lineTo(0, height - cut); ctx.lineTo(0, upper);
             ctx.closePath();
+            ctx.clip();
+        } else if (roundedCornerRadius>0 && width>0 && height>0) {
+            // Same Canvas roundedRect primitive as the existing capsule
+            // path, with the actual surface's bounded uniform corner radius.
+            const radius=Math.min(roundedCornerRadius,width/2,height/2);
+            ctx.beginPath();
+            ctx.roundedRect(0,0,width,height,radius,radius);
             ctx.clip();
         }
 

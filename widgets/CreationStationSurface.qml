@@ -309,6 +309,7 @@ ProjectorPanelFrame {
                 CreationStationCanvasPane {
                     anchors.fill:parent
                     draft:surface.canvasDraftLoader.item
+                    textureDraft:surface.textureDraftLoader.item
                     modeId:surface.selectedCanvasModeId
                 }
             }

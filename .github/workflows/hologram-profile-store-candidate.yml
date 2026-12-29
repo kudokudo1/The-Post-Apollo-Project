@@ -1,0 +1,25 @@
+name: Hologram H2b profile storage and selection rehearsal
+on:
+  pull_request:
+    paths:
+      - 'scripts/hologram/profile_store_candidate.py'
+      - 'tests/hologram/test_profile_store_candidate.py'
+      - 'services/hologram/**'
+      - 'components/Colors.qml'
+      - 'tests/components/test_hologram_palette.cjs'
+      - 'MODEL/contracts/hologram-profile-store-contract-h2b.md'
+      - '.github/workflows/hologram-profile-store-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 -B tests/hologram/test_profile_store_candidate.py
+      - run: node --test tests/components/test_hologram_palette.cjs

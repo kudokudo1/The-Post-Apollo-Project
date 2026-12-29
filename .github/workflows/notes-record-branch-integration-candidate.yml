@@ -1,0 +1,27 @@
+name: Notes record and branch joint rehearsal
+on:
+  pull_request:
+    paths:
+      - "scripts/notes/record_storage_candidate.py"
+      - "scripts/notes/record_history_candidate.py"
+      - "scripts/notes/offline_branch_candidate.py"
+      - "scripts/notes/record_branch_integration_candidate.py"
+      - "tests/hub/test_notes_record_branch_integration_candidate.py"
+      - "tests/hub/test_notes_record_history_candidate.py"
+      - "tests/hub/test_notes_offline_branch_candidate.py"
+      - ".github/workflows/notes-record-branch-integration-candidate.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/hub/test_notes_record_branch_integration_candidate.py
+      - run: python3 -B tests/hub/test_notes_record_history_candidate.py
+      - run: python3 -B tests/hub/test_notes_offline_branch_candidate.py
+      - run: python3 -B tests/hub/test_notes_record_storage_candidate.py
+      - run: python3 -B tests/hub/test_notes_record_bridge.py
+      - run: python3 -B tests/hub/test_notes_record_migration.py

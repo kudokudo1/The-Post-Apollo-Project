@@ -237,26 +237,33 @@ def create_note(con,title,body,now,folder=None):
     return {"id":ident,"revision":1}
 
 def edit_note(con,ident,revision,title,body,now):
+    with transaction(con,True):
+        return _edit_note(con,ident,revision,title,body,now)
+
+
+def _edit_note(con,ident,revision,title,body,now):
+    """Existing edit mechanism for a caller-owned candidate transaction."""
+    if not con.in_transaction:
+        raise Rejected("OWNER_TRANSACTION_REQUIRED")
     if (not identifier(ident,"n") or not integer(revision,1,MAX_ID-1)
             or not text_ok(title,120) or not text_ok(body,MAX_BODY,True)):
         raise Rejected("INVALID_EDIT")
-    with transaction(con,True):
-        require_schema(con)
-        row=con.execute("SELECT revision,updated,title FROM notes WHERE id=?",(ident,)).fetchone()
-        if row is None or row[0]!=revision:
-            raise Rejected("STALE_REVISION")
-        if not integer(now,row[1],MAX_TIME):
-            raise Rejected("INVALID_TIME")
-        current=con.execute("SELECT body FROM bodies WHERE id=?",(ident,)).fetchone()
-        if current is None:
-            raise Rejected("BODY_MISSING")
-        if row[2]==title and current[0]==body:
-            raise Rejected("NO_CHANGE")
-        index_remove(con,int(ident[1:]),row[2],current[0])
-        con.execute("UPDATE notes SET title=?,revision=revision+1,updated=? WHERE id=? AND revision=?",(title,now,ident,revision))
-        if current[0]!=body:
-            con.execute("UPDATE bodies SET body=? WHERE id=?",(body,ident))
-        index_add(con,int(ident[1:]),title,body)
+    require_schema(con)
+    row=con.execute("SELECT revision,updated,title FROM notes WHERE id=?",(ident,)).fetchone()
+    if row is None or row[0]!=revision:
+        raise Rejected("STALE_REVISION")
+    if not integer(now,row[1],MAX_TIME):
+        raise Rejected("INVALID_TIME")
+    current=con.execute("SELECT body FROM bodies WHERE id=?",(ident,)).fetchone()
+    if current is None:
+        raise Rejected("BODY_MISSING")
+    if row[2]==title and current[0]==body:
+        raise Rejected("NO_CHANGE")
+    index_remove(con,int(ident[1:]),row[2],current[0])
+    con.execute("UPDATE notes SET title=?,revision=revision+1,updated=? WHERE id=? AND revision=?",(title,now,ident,revision))
+    if current[0]!=body:
+        con.execute("UPDATE bodies SET body=? WHERE id=?",(body,ident))
+    index_add(con,int(ident[1:]),title,body)
     return {"id":ident,"revision":revision+1}
 
 

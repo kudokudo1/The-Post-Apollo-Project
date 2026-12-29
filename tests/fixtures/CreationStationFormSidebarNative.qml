@@ -53,11 +53,18 @@ ShellRoot {
                &&toolsBar.x-toolEditor.mapToItem(pane,toolEditor.width,0).x>=2.5));
         const actions=find(pane,"creationStationFormCatalogActions");
         const buttons=["Blank","Combine","DiscardLoad","Load"].map(id=>find(actions,"creationStationForm"+id));
-        const actionFit=actions&&actions.columns===2&&actions.spacing===3&&actions.height===43
-            &&buttons.every(b=>b&&b.height===20&&b.labelPixelSize===10
+        const catalog=find(pane,"creationStationFormCatalogSection");
+        const actionFit=catalog&&actions&&actions.columns===2&&actions.spacing===3&&actions.height===43
+            &&Math.abs(actions.mapToItem(catalog,0,actions.height).y-(catalog.height-catalog.bottomInset))<.5
+            &&actions.mapToItem(catalog,0,0).y>=list.mapToItem(catalog,0,list.height).y+1.5
+            &&buttons.every(b=>b&&b.height===20&&b.labelPixelSize>=8&&b.labelPixelSize<=10
+                &&b.labelItem.width>=b.labelItem.contentWidth-.5&&!b.labelItem.truncated
+                &&b.mapToItem(catalog,0,0).x>=catalog.leftInset-.5
+                &&b.mapToItem(catalog,b.width,b.height).x<=catalog.width-catalog.rightInset+.5
+                &&b.mapToItem(catalog,b.width,b.height).y<=catalog.height-catalog.bottomInset+.5
                 &&Math.abs(b.width-(actions.width-3)/2)<.5
                 &&b.mapToItem(actions,0,0).x>=-.5&&b.mapToItem(actions,b.width,b.height).x<=actions.width+.5);
-        console.info("FORM_CATALOG_BUTTON_PARITY",tag,actionFit,actions?.width,buttons.map(b=>b?.label));
+        console.info("FORM_CATALOG_BUTTON_PARITY",tag,actionFit,actions?.width,buttons.map(b=>[b?.label,b?.labelItem.width,b?.labelItem.contentWidth,b?.labelItem.truncated]));
         console.info("FORM_SIDEBAR_LAYOUT",tag,arrangement.width,side.width,editor.width,editLeft-sideRight,listRight,barLeft,list.contentHeight,list.height,listTop,barTop,toolsFit);
         return actionFit&&pane.sidebar&&side.width>=190&&editor.width>=570&&editLeft-sideRight>=9.5
             &&list.width>0&&list.height>=60&&bar.scrollable&&barLeft-listRight>=2.5
@@ -129,7 +136,7 @@ ShellRoot {
             case 10:
                 if(!h.require(c.shapes.length===4&&c.formDirty&&!h.find(pane,"creationStationFormLoad").available
                     &&h.find(pane,"creationStationFormDiscardLoad").available
-                    &&h.find(pane,"creationStationFormBlank").label==="Discard & New","combine and explicit dirty refusal"))return;
+                    &&h.find(pane,"creationStationFormBlank").label==="Discard & New"&&h.layout(s,"compact-dirty"),"combine and explicit dirty refusal"))return;
                 creation.requestSizeTick(100);h.step++;return;
             case 11:
                 if(!h.require(h.layout(s,"large")&&pane===h.pinnedPane&&s.formCatalogSelectedId===h.target,

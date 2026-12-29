@@ -13,7 +13,7 @@ Item {
     signal selectionRequested(string id)
     // At narrow vertical allocations keep a real list and let the existing
     // editor controls scroll, never overlay the list or preview.
-    readonly property real sidebarToolsHeight: Math.min(112,Math.max(0,height-115))
+    readonly property real sidebarToolsHeight: Math.min(66,Math.max(0,height-115))
     Connections {
         target:pane.draft
         function onFormSourceNameChanged(){pane.title=pane.draft.formSourceName;}
@@ -51,7 +51,8 @@ Item {
         }
         ListView {
             id:list;objectName:"creationStationFormCatalogList"
-            anchors.top:refresh.bottom;anchors.topMargin:3;anchors.bottom:parent.bottom
+            anchors.top:refresh.bottom;anchors.topMargin:3
+            anchors.bottom:catalogActions.top;anchors.bottomMargin:2
             anchors.left:parent.left;anchors.right:parent.right;anchors.rightMargin:listBar.reservedExtent+3
             model:pane.saved;clip:true;spacing:2
             boundsBehavior:Flickable.StopAtBounds
@@ -72,6 +73,32 @@ Item {
                 Keys.onSpacePressed:pane.selectionRequested(modelData.id)
                 onWheel:wheel=>listBar.handleWheel(wheel)
             }
+        }
+        CreationStationCatalogActions {
+            id:catalogActions
+            objectName:"creationStationFormCatalogActions"
+            anchors.left:parent.left;anchors.right:parent.right
+            anchors.bottom:parent.bottom
+            // Use two rows for the longer Form verbs even at short heights.
+            fitLongCaptions:true
+            actionPrefix:"creationStationForm"
+            newObjectName:"creationStationFormBlank"
+            addObjectName:"creationStationFormCombine"
+            discardObjectName:"creationStationFormDiscardLoad"
+            loadObjectName:"creationStationFormLoad"
+            newCaption:pane.draft.formDirty?"Discard & New":"New Blank"
+            addCaption:"Combine"
+            discardCaption:"Discard & Load"
+            // Preserve explicit dirty-refusal, and do not change which
+            // operation owns loading, combining, or creating a blank.
+            newAvailable:!!pane.owner&&!pane.owner.busy
+            addAvailable:pane.ready&&!!pane.selectedEntry&&pane.draft.shapes.length<6
+            discardAvailable:pane.ready&&!!pane.selectedEntry&&pane.draft.formDirty
+            loadAvailable:pane.ready&&!!pane.selectedEntry&&!pane.draft.formDirty
+            onNewRequested:pane.draft.newBlankForm()
+            onAddRequested:pane.openRequested(pane.selectedEntry.ref,"combine")
+            onDiscardRequested:pane.openRequested(pane.selectedEntry.ref,"discard-load")
+            onLoadRequested:pane.openRequested(pane.selectedEntry.ref,"load")
         }
         NeonScrollBar {
             id:listBar
@@ -120,28 +147,6 @@ Item {
                     available:pane.maySave;enabled:pane.maySave;activeFocusOnTab:enabled
                     onSaveRequested:pane.saveForm()
                 }
-            }
-            CreationStationCatalogActions {
-                objectName:"creationStationFormCatalogActions"
-                width:parent.width
-                actionPrefix:"creationStationForm"
-                newObjectName:"creationStationFormBlank"
-                addObjectName:"creationStationFormCombine"
-                discardObjectName:"creationStationFormDiscardLoad"
-                loadObjectName:"creationStationFormLoad"
-                newCaption:pane.draft.formDirty?"Discard & New":"New Blank"
-                addCaption:"Combine"
-                discardCaption:"Discard & Load"
-                // Preserve explicit dirty-refusal, and do not change which
-                // operation owns loading, combining, or creating a blank.
-                newAvailable:!!pane.owner&&!pane.owner.busy
-                addAvailable:pane.ready&&!!pane.selectedEntry&&pane.draft.shapes.length<6
-                discardAvailable:pane.ready&&!!pane.selectedEntry&&pane.draft.formDirty
-                loadAvailable:pane.ready&&!!pane.selectedEntry&&!pane.draft.formDirty
-                onNewRequested:pane.draft.newBlankForm()
-                onAddRequested:pane.openRequested(pane.selectedEntry.ref,"combine")
-                onDiscardRequested:pane.openRequested(pane.selectedEntry.ref,"discard-load")
-                onLoadRequested:pane.openRequested(pane.selectedEntry.ref,"load")
             }
             GohuText {
                 objectName:"creationStationFormStatus";width:parent.width;wrapMode:Text.Wrap

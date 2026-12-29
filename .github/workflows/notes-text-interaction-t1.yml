@@ -1,0 +1,45 @@
+name: Notes T1 native text interaction
+on:
+  pull_request:
+    paths:
+      - 'components/GohuText.qml'
+      - 'components/SelectableGohuText.qml'
+      - 'components/TextInteractionMenu.qml'
+      - 'components/PromptTextEditor.qml'
+      - 'components/PromptComposerField.qml'
+      - 'components/qmldir'
+      - 'widgets/hub/ApolloHubNotesMini.qml'
+      - 'widgets/hub/NoteInteractiveRead.qml'
+      - 'tests/hub/NotesTextInteractionFixture.qml'
+      - 'tests/hub/test_notes_text_interaction_qt.py'
+      - '.github/workflows/notes-text-interaction-t1.yml'
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated native Qt fixture
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon0
+          python -m pip install PySide6==6.10.1
+      - name: Actual pointer, clipboard and Notes READ pilot
+        run: python tests/hub/test_notes_text_interaction_qt.py
+      - name: Preserve existing Notes writer and editor contracts
+        run: |
+          python tests/hub/test_apollo_hub_notes_store.py
+          node tests/hub/test_note_interactive_read.cjs
+          node tests/hub/test_note_markdown_toolbar.cjs

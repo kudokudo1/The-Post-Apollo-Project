@@ -11,6 +11,15 @@ Rectangle {
     property alias viewportObjectName: viewport.objectName
     property alias accessibleName: viewport.accessibleName
     property alias accessibleDescription: viewport.accessibleDescription
+    property alias singleLine: viewport.singleLine
+    property alias maximumLength: viewport.maximumLength
+    property alias localTextMenu: viewport.localTextMenu
+    property alias fontPixelSize: viewport.fontPixelSize
+    property alias textColor: viewport.textColor
+    property alias selectionColor: viewport.selectionColor
+    property alias selectedTextColor: viewport.selectedTextColor
+    signal accepted()
+    signal editingEscape()
     property Item trailingControl: null
     property int leftInset: 11
     property int rightInset: 6
@@ -44,6 +53,8 @@ Rectangle {
     }
     PromptTextEditor {
         id: viewport
+        onAccepted: frame.accepted()
+        onEditingEscape: frame.editingEscape()
         anchors.left: parent.left
         anchors.leftMargin: frame.leftInset
         anchors.right: frame.trailingControl ? frame.trailingControl.left : parent.right

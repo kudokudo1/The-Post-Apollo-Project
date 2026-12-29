@@ -66,6 +66,13 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     pane=find(frame,"creationStationPalettePane")
     wheel=find(pane,"creationStationColorWheel")
     assert doc()["palette"]==seed and doc()["revision"]==0
+    expected_order=["red","orange","yellow","green","omnitrix","cyan","blue","purple","magenta","rose","black","dark","white"]
+    assert tovar(draft.property("swatchNames"))==expected_order
+    assert set(tovar(draft.property("roleNames")))==set(expected_order)
+    swatch_buttons=[find(pane,"creationStationSwatch_"+role) for role in expected_order]
+    assert all(a.mapToScene(QPointF(a.width(),0)).x()<b.mapToScene(QPointF(0,0)).x()
+               for a,b in zip(swatch_buttons,swatch_buttons[1:]))
+    assert draft.property("selectedRole")=="red"
     for name in seed:
         assert find(pane,"creationStationSwatch_"+name)
     assert window.property("canonicalRed").name().upper()==seed["red"]
@@ -183,7 +190,7 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     first=draft.property("selectedRole")
     assert first=="custom-1" and draft.property("selectedHex")==original and hsv()==before
     assert minus.property("enabled")
-    assert tovar(draft.property("swatchNames"))[-1]==first
+    assert tovar(draft.property("swatchNames"))==expected_order+[first]
     assert draft.editHsv(.25,.85,.65)
     first_hex=draft.property("selectedHex")
     assert first_hex!=original and doc()==core_doc

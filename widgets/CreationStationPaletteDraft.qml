@@ -16,7 +16,12 @@ QtObject {
     property var customSwatches: []
     property var customSwatchIds: []
     property int nextCustomSwatch: 1
-    readonly property var swatchNames: roleNames.concat(customSwatchIds)
+    // Presentation order is independent of Hologram's required role order.
+    readonly property var railRoleOrder: [
+        "red","orange","yellow","green","omnitrix","cyan","blue",
+        "purple","magenta","rose","black","dark","white"
+    ]
+    readonly property var swatchNames: railRoleOrder.concat(customSwatchIds)
     readonly property bool canRemoveSelected: !!customSwatches.find(swatch=>swatch.id===selectedRole)
     property string selectedRole: roleNames[0]
     property var hsv: ColorMath.fromHex(document.palette[selectedRole],0)

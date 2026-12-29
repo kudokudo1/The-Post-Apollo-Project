@@ -15,6 +15,8 @@ ROOT=Path(__file__).resolve().parents[2]
 SCRIPT=ROOT/"scripts/hologram/creation_archive.py"
 sys.path.insert(0,str(SCRIPT.parent))
 import profile_store_candidate as owner
+import picture_palette_candidate as picture_source
+from PIL import Image
 
 class Bridge(QObject):
     changed=Signal()
@@ -52,7 +54,7 @@ class Bridge(QObject):
             self._busy=False
             if result["ok"]:
                 self._snapshot=result["snapshot"]
-                if request["operation"]=="save":
+                if request["operation"] in ("save","save-authoring"):
                     self._notice="SAVED"
                     self.changed.emit()
                     self.published.emit(result,request)
@@ -142,19 +144,99 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     state=owner.run(str(path),{"operation":"state"})["state"]
     assert [r["revision"] for r in state["profiles"]["colors"]["test-palette"]]==[1,2]
     assert state["activeAppearance"]==first["state"]["activeAppearance"]
-    # Unsupported authoring swatches are visible but never silently dropped.
-    click(find(frame,"creationStationMode_palette"));draft.addSwatch()
+    # Exact custom authoring palette, separate identity and owner domain.
+    click(find(frame,"creationStationMode_palette"));extra=draft.addSwatch()
+    assert draft.editHsv(.2,.5,.6)
+    authoring=variant(draft.authoringDocument())
     click(find(frame,"creationStationMode_saved"))
     pane=find(frame,"creationStationArchivePane")
-    assert not find(pane,"creationStationArchiveSave").property("available")
-    assert "RAW/CUSTOM" in pane.property("status")
-    assert len(bridge.observed)==3
-    # Independent process and new bridge recover exact durable user entry.
+    name=find(pane,"creationStationArchiveName");button=find(pane,"creationStationArchiveSave")
+    assert not button.property("available")
+    click(name)
+    for char in "custom-set": QTest.keyClick(window,Qt.Key_Minus if char=="-" else getattr(Qt.Key,"Key_"+char.upper()))
+    QTest.qWait(50);assert button.property("available")
+    click(button);wait_for(lambda:not bridge.busy and len(bridge.observed)==4,"authoring save")
+    assert bridge.observed[-1][1]["ok"],bridge.observed[-1]
+    ref=variant(draft.property("authoringRef"));assert ref["domain"]=="authoring-colors"
+    assert not draft.property("draftDirty")
+    saved=owner.run(str(path),{"operation":"open","ref":ref})["document"]
+    assert saved["swatches"]==authoring["swatches"] and saved["source"]==authoring["source"]
+    assert saved["semanticDraft"]==authoring["semanticDraft"] and saved["nextCustomSwatch"]==authoring["nextCustomSwatch"]
+    state=owner.run(str(path),{"operation":"state"})["state"]
+    assert state["format"]==2 and state["activeAppearance"]==first["state"]["activeAppearance"]
+    assert find(pane,"creationStationArchiveEntry_custom-set")
+    assert find(pane,"creationStationArchiveEntry_test-palette")
+    # Separate bridge process and Palette catalog reload, exact data and monotonic IDs.
     fresh=Bridge(base);fresh.submit({"operation":"read"})
     wait_for(lambda:not fresh.busy,"restart read")
-    assert fresh.snapshot["userStatus"]=="ready" and fresh.snapshot["user"][0]["ref"]["revision"]==2
+    stored=next(entry for entry in fresh.snapshot["user"] if entry["id"]=="custom-set")
+    assert stored["ref"]==ref and not stored["activeEligible"]
     window.setProperty("archiveOwner",fresh);QTest.qWait(100)
-    assert find(pane,"creationStationArchiveEntry_test-palette")
-    assert owner.run(str(path),{"operation":"state"})["state"]==state
+    click(find(frame,"creationStationMode_palette"))
+    assert draft.selectCatalogEntry("original")
+    def open_catalog(key):
+        listing=find(frame,"creationStationCatalogList")
+        entries=variant(draft.property("catalogEntries"))
+        index=next(i for i,e in enumerate(entries) if e["key"]==key)
+        listing.positionViewAtIndex(index,4)  # reveal only; actual click selects
+        QTest.qWait(70)
+        row=visual_find(listing,"creationStationCatalogEntry_"+key)
+        assert row is not None,key
+        click(row)
+        assert draft.property("selectedCatalogKey")==key
+    open_catalog("user:custom-set")
+    assert variant(draft.property("customSwatches"))==saved["swatches"]
+    assert variant(draft.property("authoringRef"))==ref
+    assert draft.property("nextCustomSwatch")==saved["nextCustomSwatch"]
+    assert not draft.property("draftDirty")
+    # Explicit override of the currently opened authoring identity.
+    assert draft.selectRole(extra);assert draft.editHsv(.3,.6,.7)
+    click(find(frame,"creationStationMode_saved"));pane=find(frame,"creationStationArchivePane")
+    assert pane.property("presetId")=="custom-set"
+    click(find(pane,"creationStationArchiveSave"))
+    wait_for(lambda:not fresh.busy and len(fresh.observed)==2,"authoring override")
+    assert fresh.observed[-1][1]["ok"],fresh.observed[-1]
+    assert variant(draft.property("authoringRef"))["revision"]==2
+    assert not draft.property("draftDirty")
+    # Bundled source palette: exact labels, colors, source digests and license.
+    click(find(frame,"creationStationMode_palette"))
+    assert draft.selectCatalogEntry("bundled:dracula-oss")
+    assert draft.selectRole("source-0");assert draft.editHsv(.25,.75,.5)
+    expected_raw=variant(draft.authoringDocument())
+    click(find(frame,"creationStationMode_saved"));pane=find(frame,"creationStationArchivePane")
+    name=find(pane,"creationStationArchiveName");click(name)
+    for char in "raw-set": QTest.keyClick(window,Qt.Key_Minus if char=="-" else getattr(Qt.Key,"Key_"+char.upper()))
+    QTest.qWait(50);click(find(pane,"creationStationArchiveSave"))
+    wait_for(lambda:not fresh.busy and len(fresh.observed)==3,"bundled save")
+    assert fresh.observed[-1][1]["ok"],fresh.observed[-1]
+    assert not draft.property("draftDirty")
+    click(find(frame,"creationStationMode_palette"))
+    assert draft.selectCatalogEntry("original")
+    open_catalog("user:raw-set")
+    assert variant(draft.property("customSwatches"))==expected_raw["swatches"]
+    assert variant(draft.property("sourceReceipt"))==expected_raw["source"]["receipt"]
+    assert draft.property("sourceKind")=="bundled"
+    # Picture receipt uses digest and dimensions only, no image path or bytes.
+    assert draft.selectCatalogEntry("original")
+    image=Path(temp)/"disposable-picture.png"
+    Image.new("RGB",(10,10),"#123456").save(image)
+    picture=picture_source.preview_file(str(image))
+    assert window.importArchivePicture(json.dumps(picture))
+    expected_picture=variant(draft.authoringDocument())
+    click(find(frame,"creationStationMode_saved"));pane=find(frame,"creationStationArchivePane")
+    name=find(pane,"creationStationArchiveName");click(name)
+    for char in "picture-set": QTest.keyClick(window,Qt.Key_Minus if char=="-" else getattr(Qt.Key,"Key_"+char.upper()))
+    QTest.qWait(50);click(find(pane,"creationStationArchiveSave"))
+    wait_for(lambda:not fresh.busy and len(fresh.observed)==4,"picture save")
+    assert fresh.observed[-1][1]["ok"],fresh.observed[-1]
+    click(find(frame,"creationStationMode_palette"))
+    assert draft.selectCatalogEntry("original")
+    open_catalog("user:picture-set")
+    assert variant(draft.property("customSwatches"))==expected_picture["swatches"]
+    assert variant(draft.property("sourceReceipt"))==expected_picture["source"]["receipt"]
+    assert draft.property("sourceKind")=="picture"
+    assert picture["source"]["imageSha256"]==__import__("hashlib").sha256(image.read_bytes()).hexdigest()
+    assert all(str(image).encode() not in p.read_bytes() for p in path.rglob("*.json"))
+    assert owner.run(str(path),{"operation":"state"})["state"]["activeAppearance"]==first["state"]["activeAppearance"]
     window.close()
-print("PASS: native SD Save click, real isolated guarded palette revision owner, exact restart readback/list, canonical-only refusal and immutable active appearance")
+print("PASS: native SD Save click, real isolated guarded palette revision owner, exact restart readback/list, lossless custom/bundled/picture roundtrip, exact authoring override, immutable active appearance")

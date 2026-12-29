@@ -29,10 +29,14 @@ Window {
         menuOpen: scene.musicOpen
         onToggleRequested: scene.musicOpen = !scene.musicOpen
     }
+    function importArchivePicture(serialized) {
+        return archiveFixtureSurface.paletteDraftLoader.item.importPictureCandidate(JSON.parse(serialized));
+    }
     Widgets.CreationStationSurface {
+        id: archiveFixtureSurface
         x: 30; y: 105; width: scene.workshopWidth; height: scene.workshopHeight
         archiveOwner:scene.archiveOwner
-        catalogSnapshot:scene.archiveOwner?.snapshot ?? scene.paletteCatalogSnapshot
+        catalogSnapshot:scene.archiveOwner?.snapshot ? JSON.parse(JSON.stringify(scene.archiveOwner.snapshot)) : scene.paletteCatalogSnapshot
         catalogReadState:catalogSnapshot?"ready":"unavailable"
         menuOpen: scene.creationOpen
         onCloseRequested: scene.creationOpen = false

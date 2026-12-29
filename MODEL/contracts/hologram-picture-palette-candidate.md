@@ -131,3 +131,15 @@ does not rewind the document revision, and recalculates dirtiness against the
 current source. A new edit invalidates redo; switching a source or accepting
 a save clears history. Adding/removing a custom swatch and resetting a color
 are reversible. Nothing in this history is persisted, applied or sent.
+
+Each Hue, Saturation and Brightness bar also offers its own RESET / BACK /
+FORWARD controls. The channel controls act only on that channel of the
+currently selected swatch; each has a bounded 32-action history by swatch ID.
+An SV gesture records one action on each changed channel; a hue gesture
+records only hue. A new channel edit invalidates only that channel's redo.
+The global toolbar still traverses complete draft actions, including channel
+history changes, so global undo/redo restores the matching channel stacks.
+Exact continuous HSV intention, including latent hue when black or grey,
+survives swatch selection within the session. Archive remains the exact
+existing RGB authoring document; channel histories and latent unquantized
+values are session-local and are not persisted or applied.

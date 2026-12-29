@@ -6,9 +6,9 @@ const p=new Function(source.replace(/^\.pragma library\s*/,"")+"\nreturn {begin,
 const cap=(adapterId,overrides={})=>({capabilityId:"level",capabilityRevision:3,
     semanticId:"example.brightness",semanticVersion:1,unit:"canonical-tick",
     domain:{type:"integer",min:0,max:100,step:5},adapterId,available:true,
-    preview:true,apply:true,scope:"ordinary-widget-setting",...overrides});
-const a={widgetId:"one",lifetime:"lifetime-one",ownerId:"first",ownerRevision:6,capabilities:[cap("slider")]};
-const b={widgetId:"two",lifetime:"lifetime-two",ownerId:"second",ownerRevision:8,capabilities:[cap("step-buttons")]};
+    preview:true,apply:true,scope:"ordinary-surface-setting",...overrides});
+const a={surfaceKind:"widget",surfaceId:"one",adapterFamily:"quickshell-widget",lifetime:"lifetime-one",ownerId:"first",ownerRevision:6,capabilities:[cap("slider")]};
+const b={surfaceKind:"widget",surfaceId:"two",adapterFamily:"quickshell-widget",lifetime:"lifetime-two",ownerId:"second",ownerRevision:8,capabilities:[cap("step-buttons")]};
 const begin=(...targets)=>p.begin("session-1","remote",targets);
 const s=begin(a,b);
 assert.equal(p.common(s).length,1);
@@ -41,7 +41,7 @@ assert.deepEqual(p.common(closed),[]);
 assert.equal(closed.staged,null);
 assert.equal(p.applyIntent(closed,[a,b],"req-1"),null);
 const receipt=(r,outcome,overrides={})=>({sessionId:intent.sessionId,requestId:intent.requestId,
-    widgetId:r.widgetId,lifetime:r.lifetime,ownerId:r.ownerId,
+    surfaceKind:r.surfaceKind,surfaceId:r.surfaceId,adapterFamily:r.adapterFamily,lifetime:r.lifetime,ownerId:r.ownerId,
     capabilityId:r.capability.capabilityId,expectedRevision:r.expectedRevision,
     newRevision:r.expectedRevision+1,value:r.value,outcome,...overrides});
 const ra=receipt(intent.requests[0],"accepted"),rb=receipt(intent.requests[1],"refused");
@@ -53,4 +53,34 @@ assert.deepEqual(p.classify(intent,[{...ra,newRevision:6},rb]).map(r=>r.outcome)
 assert.deepEqual(p.classify(intent,[{...ra,lifetime:"replacement"},rb]).map(r=>r.outcome),["unknown","refused"]);
 assert.deepEqual(p.classify(intent,[{...ra,requestId:"another"},rb]).map(r=>r.outcome),["unknown","refused"]);
 assert.deepEqual(p.classify(intent,[ra,{...rb,outcome:"stale"}]).map(r=>r.outcome),["accepted","stale"]);
+// Module and expanded widget may share one owner and stable logical name;
+// each enrollment still has a distinct surface kind and exact lifetime.
+const mod={...a,surfaceKind:"module",adapterFamily:"quickshell-module",
+    lifetime:"module-lifetime",capabilities:[cap("dock-button")]};
+assert.equal(p.common(begin(a,mod)).length,1);
+const sm=p.stage(begin(a,mod),p.common(begin(a,mod))[0],15);
+const im=p.applyIntent(sm,[mod,a],"mixed-module");
+assert.deepEqual(im.requests.map(r=>r.surfaceKind),["widget","module"]);
+assert.equal(im.requests[0].surfaceId,im.requests[1].surfaceId);
+assert.equal(im.requests[0].ownerId,im.requests[1].ownerId);
+assert.equal(p.applyIntent(sm,[a,{...mod,surfaceKind:"widget",adapterFamily:"quickshell-widget"}],"wrong-surface"),null);
+assert.equal(p.applyIntent(sm,[a,{...mod,lifetime:"new-module"}],"stale-module"),null);
+assert.equal(begin(a,{...a,ownerId:"duplicate"}),null);
+assert.equal(begin({...mod,adapterFamily:"quickshell-widget"}),null);
+// App-specific approved adapter types, only declared appearance scope.
+const app=(family,scope="ordinary-appearance-setting")=>({
+    ...b,surfaceKind:"native-app",surfaceId:family,adapterFamily:family,
+    lifetime:"native-"+family,capabilities:[cap("appearance-level",{scope})]});
+for(const family of ["lunar-landing","pretty-kitty","gtk3","gtk4"]) {
+    const native=app(family);
+    const ss=begin(a,native);
+    assert.equal(p.common(ss).length,1);
+    assert.equal(p.applyIntent(p.stage(ss,p.common(ss)[0],15),[a,native],"native")
+        .requests[1].adapterFamily,family);
+    assert.deepEqual(p.common(begin(a,app(family,"ordinary-surface-setting"))),[]);
+}
+assert.equal(begin(app("unknown-exec-adapter")),null);
+const native=app("gtk3"), nn=begin(a,native), ns=p.stage(nn,p.common(nn)[0],15);
+assert.equal(p.applyIntent(ns,[a,{...native,adapterFamily:"gtk4"}],"toolkit-change"),null);
+assert.deepEqual(p.classify(intent,[{...ra,surfaceKind:"module"},rb]).map(r=>r.outcome),["unknown","refused"]);
 console.log("PROJECTOR_CONFIG_CONTRACT_PASS");

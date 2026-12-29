@@ -120,6 +120,10 @@ Canvas {
         }
         for(const item of scene.elements) {
             const pts=item.points;
+            // Flat top projection collapses vertical side edges. Do not
+            // stroke their zero-area triangles off the actual paint face.
+            if(materialParameters.pattern==="paint"&&pts.length===3&&Math.abs(
+                (pts[1].x-pts[0].x)*(pts[2].y-pts[0].y)-(pts[1].y-pts[0].y)*(pts[2].x-pts[0].x))<1e-8)continue;
             c.beginPath();c.moveTo(cx+pts[0].x*scale,cy+pts[0].y*scale);
             for(let i=1;i<pts.length;i++)c.lineTo(cx+pts[i].x*scale,cy+pts[i].y*scale);
             if(item.kind!=="strand") {
@@ -128,7 +132,7 @@ Canvas {
                 c.fillStyle=brush;c.fill();
                 // Same interpolant covers subpixel cracks without drawing
                 // a contrasting triangle grid.
-                c.strokeStyle=brush;c.lineWidth=.35;c.stroke();
+                c.strokeStyle=brush;c.lineWidth=materialParameters.pattern==="paint"&&item.vertexColors?1.2:.35;c.stroke();
             } else {
                 c.strokeStyle=item.color;c.lineWidth=Math.max(.55,item.width*scale);
                 c.lineCap="round";c.stroke();

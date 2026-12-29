@@ -26,7 +26,7 @@ QtObject {
     property string catalogNotice: ""
     readonly property string catalogStateLabel: catalogNotice.length ? catalogNotice
         : draftDirty ? "UNSAVED DRAFT"
-        : sourceKind==="bundled" ? "SOURCE SWATCHES // CORE INHERITED"
+        : sourceKind==="bundled" ? "SOURCE SWATCHES // UNMAPPED"
         : sourceKind==="user" ? "USER PRESET DRAFT"
         : "ORIGINAL // DRAFT"
     readonly property string userCatalogLabel: catalogSnapshot && catalogSnapshot.userStatus==="ready"
@@ -41,8 +41,9 @@ QtObject {
         "red","orange","yellow","green","omnitrix","cyan","blue",
         "purple","magenta","rose","black","dark","white"
     ]
-    readonly property var swatchNames: railRoleOrder.concat(customSwatchIds)
-    readonly property bool canRemoveSelected: !!customSwatches.find(swatch=>swatch.id===selectedRole)
+    readonly property var swatchNames: sourceKind==="bundled"?customSwatchIds:railRoleOrder.concat(customSwatchIds)
+    readonly property bool selectedIsExtra: !!customSwatches.find(swatch=>swatch.id===selectedRole)
+    readonly property bool canRemoveSelected: selectedIsExtra && swatchNames.length>1
     property string selectedRole: roleNames[0]
     property var hsv: ColorMath.fromHex(String(Shared.Colors.red),0)
     property string pickerShape: "star"
@@ -79,7 +80,8 @@ QtObject {
                 extras.push({id:"source-"+i,label:swatch.name,hex:swatch.hex.toUpperCase()});
             }
             // Explicitly *not* a semantic derivation: upstream names stay
-            // upstream, all thirteen roles inherit Original until reviewed.
+            // upstream; all thirteen semantic roles stay in the separate
+            // draft document until reviewed, not in the visible source rail.
             receipt={catalogId:entry.id,catalogSha256:catalogSnapshot.catalogSha256,
                 entrySha256:entry.entrySha256,provenance:entry.provenance};
         } else if(entry.kind==="user") {
@@ -129,7 +131,7 @@ QtObject {
     function removeSelectedSwatch() {
         if (!canRemoveSelected) return false;
         const index=swatchNames.indexOf(selectedRole);
-        const previous=swatchNames[index-1];
+        const previous=index>0?swatchNames[index-1]:swatchNames[index+1];
         const removed=selectedRole;
         const next=customSwatches.filter(swatch=>swatch.id!==selectedRole);
         selectRole(previous);
@@ -152,7 +154,7 @@ QtObject {
     function editHsv(h,s,v) {
         if (!document || !ColorMath.validHsv(h,s,v)) return false;
         const next={h:ColorMath.hueTurn(h),s:ColorMath.unit(s),v:ColorMath.unit(v)};
-        if(canRemoveSelected) {
+        if(selectedIsExtra) {
             const color=ColorMath.hex(next.h,next.s,next.v);
             if(color!==selectedHex) {
                 customSwatches=customSwatches.map(swatch=>swatch.id===selectedRole?Object.assign({},swatch,{hex:color}):swatch);

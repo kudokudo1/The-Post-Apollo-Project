@@ -9,7 +9,7 @@ import tempfile
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
 from PySide6.QtCore import QObject,QPoint,QPointF,QUrl,Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication,QWheelEvent,QPointingDevice,QInputDevice
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
@@ -41,12 +41,12 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     state=operation({"operation":"publish","domain":"colors","id":"test-user-preset",
         "expectedRevision":None,"draft":user_document,
         "expectedGeneration":state["state"]["generation"],"expectedStateSha256":state["stateSha256"]})
-    before=(root/"state.json").read_bytes()
+    state_before=(root/"state.json").read_bytes()
     fixture=read_catalog(root)
     assert fixture["userStatus"]=="ready" and len(fixture["user"])==1
     assert fixture["user"][0]["document"]["palette"]["red"]=="#123456"
     assert fixture["user"][0]["ref"]==state["published"]
-    assert (root/"state.json").read_bytes()==before
+    assert (root/"state.json").read_bytes()==state_before
 
     stub=Path(temp)/"Quickshell";stub.mkdir()
     (stub/"qmldir").write_text("module Quickshell\nStub 1.0 Stub.qml\nLazyLoader 1.0 LazyLoader.qml\n")
@@ -74,9 +74,18 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
         item=find(owner,name)
         assert item is not None,name
         return item
-    def click(item):
-        p=item.mapToScene(QPointF(item.width()/2,item.height()/2))
+    def click(item,x=None,y=None):
+        p=item.mapToScene(QPointF(item.width()/2 if x is None else x,item.height()/2 if y is None else y))
         QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(p.x()),round(p.y())))
+        QTest.qWait(100)
+    touchpad=QPointingDevice("fixture touchpad",4321,QInputDevice.DeviceType.TouchPad,
+        QPointingDevice.PointerType.Finger,QInputDevice.Capability.Position|QInputDevice.Capability.Scroll,2,0)
+    def wheel(item,angle=QPoint(),pixel=QPoint(),x=None,y=None):
+        p=item.mapToScene(QPointF(item.width()/2 if x is None else x,item.height()/2 if y is None else y))
+        event=QWheelEvent(p,p,pixel,angle,Qt.NoButton,Qt.NoModifier,Qt.ScrollUpdate,False,
+            Qt.MouseEventSynthesizedBySystem if not pixel.isNull() else Qt.MouseEventNotSynthesized,
+            touchpad if not pixel.isNull() else QPointingDevice.primaryPointingDevice())
+        QGuiApplication.sendEvent(window,event)
         QTest.qWait(100)
     def val(item,key):
         value=item.property(key)
@@ -96,13 +105,59 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     assert [s["label"] for s in val(draft,"customSwatches")]==[s["name"] for s in fixture["bundled"][0]["swatches"]]
     assert [s["hex"] for s in val(draft,"customSwatches")]==[s["hex"] for s in fixture["bundled"][0]["swatches"]]
     assert val(draft,"document")["palette"]==seed["palette"]
+    assert val(draft,"swatchNames")==[s["id"] for s in val(draft,"customSwatches")]
+    assert len(val(draft,"swatchNames"))==12
+    assert find(pane,"creationStationSwatch_red") is None
     assert val(draft,"sourceReceipt")["entrySha256"]==fixture["bundled"][0]["entrySha256"]
     assert not draft.property("draftDirty")
     click(required(pane,"creationStationCatalogEntry_bundled:catppuccin-latte"))
     assert draft.property("selectedCatalogKey")=="bundled:catppuccin-latte"
-    assert len(val(draft,"customSwatches"))==26
+    assert len(val(draft,"customSwatches"))==26 and len(val(draft,"swatchNames"))==26
+    # Long actual source palette: wheel over swatches, trackpad horizontal
+    # pixels, and mouse drag traverse overflow, while the +/− never move.
+    scroll=required(pane,"creationStationSwatchScroll")
+    bar=required(pane,"creationStationSwatchScrollbar")
+    plus=required(pane,"creationStationAddSwatch")
+    minus=required(pane,"creationStationRemoveSwatch")
+    assert bar.property("visible") and scroll.property("contentWidth")>scroll.width()
+    assert bar.y()+bar.height()<=1
+    plus_x=plus.mapToScene(QPointF(0,0)).x();minus_x=minus.mapToScene(QPointF(0,0)).x()
+    scroll.setProperty("contentX",0)
+    wheel(scroll,angle=QPoint(0,-120),x=25,y=9)
+    after=scroll.property("contentX")
+    assert after>0,after
+    wheel(scroll,angle=QPoint(-120,0),pixel=QPoint(-75,0),x=25,y=9)
+    assert abs(scroll.property("contentX")-after-75)<1
+    after=scroll.property("contentX")
+    wheel(scroll,angle=QPoint(0,120),x=25,y=9)
+    assert scroll.property("contentX")<after
+    before=scroll.property("contentX")
+    before_selection=draft.property("selectedRole")
+    p=scroll.mapToScene(QPointF(220,9)); q=scroll.mapToScene(QPointF(70,9))
+    QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(p.x()),round(p.y())))
+    for n in range(1,5):
+        QTest.mouseMove(window,QPoint(round(p.x()+(q.x()-p.x())*n/4),round(p.y())),35)
+    QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(q.x()),round(q.y())))
+    QTest.qWait(100)
+    assert scroll.property("contentX")>before
+    assert draft.property("selectedRole")==before_selection
+    # Wheel/drag did not steal ordinary click ownership.
+    scroll.setProperty("contentX",0);QTest.qWait(70)
+    click(scroll,75,9)
+    assert draft.property("selectedRole")=="source-1"
+    assert plus.mapToScene(QPointF(0,0)).x()==plus_x and minus.mapToScene(QPointF(0,0)).x()==minus_x
+    assert draft.property("selectedCatalogKey")=="bundled:catppuccin-latte"
+    # Compact catalog is independently vertically scrollable over row buttons.
+    window.setProperty("workshopHeight",240);QTest.qWait(100)
+    catalog_list=required(pane,"creationStationCatalogList")
+    catalog_list.setProperty("contentY",0)
+    wheel(catalog_list,angle=QPoint(0,-120),x=35,y=12)
+    assert catalog_list.property("contentY")>0
+    window.setProperty("workshopHeight",450);QTest.qWait(100)
+    catalog_list.setProperty("contentY",0);QTest.qWait(100)
     click(required(pane,"creationStationCatalogEntry_original"))
     assert val(draft,"customSwatches")==[] and draft.property("selectedCatalogKey")=="original"
+    assert len(val(draft,"swatchNames"))==13 and find(pane,"creationStationSwatch_red") is not None
     # Latest actual user document is an editable draft, retaining its exact
     # source receipt; a declined switch must not discard any draft edits.
     click(required(pane,"creationStationCatalogEntry_user:test-user-preset"))
@@ -121,7 +176,7 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     click(required(frame,"managedHeaderClose"))
     click(required(window,"postApolloCreationStationButton"))
     assert val(draft,"document")==edited
-    assert (root/"state.json").read_bytes()==before
+    assert (root/"state.json").read_bytes()==state_before
     window.close()
     # A fresh independent draft can edit exact upstream swatches, preserving
     # their names, receipts and unchanged inherited semantic role values.
@@ -138,6 +193,13 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     draft=required(frame,"creationStationPaletteDraft")
     click(required(pane,"creationStationCatalogEntry_bundled:dracula-oss"))
     pane=required(frame,"creationStationPalettePane")
+    click(required(pane,"creationStationAddSwatch"))
+    assert len(val(draft,"swatchNames"))==13 and draft.property("selectedRole")=="custom-1"
+    click(required(pane,"creationStationRemoveSwatch"))
+    assert len(val(draft,"swatchNames"))==12
+    first_scroll=required(pane,"creationStationSwatchScroll")
+    first_scroll.setProperty("contentX",0);QTest.qWait(70)
+    click(first_scroll,20,9)
     assert draft.editHsv(.6,.7,.8)
     assert draft.property("draftDirty") and draft.property("selectedHex")!="#282A36"
     edited_source=val(draft,"customSwatches")
@@ -148,4 +210,4 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     assert draft.property("selectedCatalogKey")=="bundled:dracula-oss"
     assert "SWITCH REFUSED" in draft.property("catalogNotice")
     window.close()
-print("PASS: real pinned catalog and read-only user fixture, native exact named source load and user receipt, full-width swatches, dirty switch refusal and continuity")
+print("PASS: exact source-only swatches, native wheel/touchpad pixels/drag and normal click, fixed +/- and catalog scrolling, real read-only user fixture, dirty draft refusal and continuity")

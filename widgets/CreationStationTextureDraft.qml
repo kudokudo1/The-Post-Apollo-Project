@@ -1,31 +1,62 @@
 import QtQuick
 import "../components"
+import "CreationStationTextureRecipe.js" as Recipe
 
-// A session-only draft of bounded parameters supported by the actual shared
-// PlasticGrain material renderer. No appearance-profile admission or apply.
+// Session-only bounded pattern layers. No appearance admission or apply.
 QtObject {
-    id: draft
-    objectName: "creationStationTextureDraft"
-    readonly property var original: Colors.forestPlastic("original-crt").grain
-    property int density: Math.round(original.density * 1000)
-    property int strength: Math.round(original.strength * 1000)
-    property int mottle: Math.round(original.mottle * 1000)
-    // Exact numeric grain recipe, no theme/application permission.
-    readonly property var recipe: Object.freeze({density:draft.density,strength:draft.strength,mottle:draft.mottle})
-    function setParameter(key, value) {
-        if (!Number.isInteger(value) || value < 0 || value > 1000)
-            return false;
-        switch(key) {
-        case "density": density=value; break;
-        case "strength": strength=value; break;
-        case "mottle": mottle=value; break;
-        default: return false;
-        }
+    id:draft
+    objectName:"creationStationTextureDraft"
+    readonly property var original:Colors.forestPlastic("original-crt").grain
+    readonly property var patterns:Recipe.patterns
+    readonly property int maxLayers:Recipe.maxLayers
+    property int nextLayer:2
+    property var layers:[originalLayer()]
+    property string selectedLayerId:"layer-1"
+    readonly property var selectedLayer:layers.find(item=>item.id===selectedLayerId)||layers[0]
+    readonly property int density:selectedLayer.density
+    readonly property int strength:selectedLayer.strength
+    readonly property int mottle:selectedLayer.mottle
+    readonly property int angle:selectedLayer.angle
+    readonly property int opacity:selectedLayer.opacity
+    readonly property string pattern:selectedLayer.pattern
+    readonly property bool directional:Recipe.directional(pattern)
+    readonly property var recipe:Recipe.normalize({version:1,layers:layers})
+    function originalLayer() {
+        return Recipe.layer("layer-1","grain",Math.round(original.density*1000),
+            Math.round(original.strength*1000),Math.round(original.mottle*1000),0,1000);
+    }
+    function selectLayer(id) {
+        if(!layers.some(item=>item.id===id))return false;
+        selectedLayerId=id;
+        return true;
+    }
+    function addLayer() {
+        if(layers.length>=maxLayers||nextLayer>=1000000000)return false;
+        const id="layer-"+nextLayer++;
+        layers=layers.concat([Object.assign({},selectedLayer,{id:id,opacity:500})]);
+        selectedLayerId=id;
+        return true;
+    }
+    function removeLayer() {
+        if(layers.length<=1)return false;
+        const i=layers.findIndex(item=>item.id===selectedLayerId), id=selectedLayerId;
+        selectedLayerId=layers[i>0?i-1:i+1].id;
+        layers=layers.filter(item=>item.id!==id);
+        return true;
+    }
+    function setPattern(value) {
+        if(patterns.indexOf(value)<0)return false;
+        layers=layers.map(item=>item.id===selectedLayerId?Object.assign({},item,{pattern:value}):item);
+        return true;
+    }
+    function setParameter(key,value) {
+        if(["density","strength","mottle","angle","opacity"].indexOf(key)<0
+                ||!Recipe.integer(value,0,key==="angle"?359:1000))return false;
+        layers=layers.map(item=>item.id===selectedLayerId?Object.assign({},item,{[key]:value}):item);
         return true;
     }
     function reset() {
-        density=Math.round(original.density*1000);
-        strength=Math.round(original.strength*1000);
-        mottle=Math.round(original.mottle*1000);
+        layers=[originalLayer()];
+        selectedLayerId="layer-1";
     }
 }

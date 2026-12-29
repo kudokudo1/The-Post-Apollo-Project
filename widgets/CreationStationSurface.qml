@@ -42,6 +42,18 @@ ProjectorPanelFrame {
         selectedMachineModeId=modeId;
         return true;
     }
+    readonly property var libraryModes: [
+        {id: "workshop", label: "Workshop"},
+        {id: "archive", label: "Archive"}
+    ]
+    property string selectedLibraryModeId: "workshop"
+    function selectLibraryMode(modeId) {
+        if (!modeRailEnabled || selectedModeId !== "saved"
+                || !libraryModes.some(mode => mode.id === modeId))
+            return false;
+        selectedLibraryModeId=modeId;
+        return true;
+    }
     function selectWorkshopMode(modeId) {
         if (!modeRailEnabled || !workshopModes.some(mode => mode.id === modeId))
             return false;
@@ -132,7 +144,7 @@ ProjectorPanelFrame {
                     }
                 }
             }
-            // Palette has local draft tools. Machine and Magick have navigation only;
+            // Palette has local draft tools. Machine, Magick and Library have navigation only;
             // all other views remain empty. No saving/theme application.
             Item {
                 objectName: "creationStationModeContent"
@@ -156,6 +168,11 @@ ProjectorPanelFrame {
                     anchors.fill: parent
                     active: surface.selectedModeId === "textures"
                     sourceComponent: magickBody
+                }
+                Loader {
+                    anchors.fill: parent
+                    active: surface.selectedModeId === "saved"
+                    sourceComponent: libraryBody
                 }
             }
         }
@@ -223,6 +240,73 @@ ProjectorPanelFrame {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 readonly property string modeId: surface.selectedMachineModeId
+            }
+        }
+    }
+
+    Component {
+        id: libraryBody
+        Item {
+            id: libraryWorkspace
+            objectName: "creationStationLibraryBody"
+            Flickable {
+                id: libraryRail
+                objectName: "creationStationLibrarySubModeRail"
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: Math.min(28,libraryWorkspace.height)
+                contentWidth: Math.max(width,surface.libraryModes.length*78+libraryRow.spacing*(surface.libraryModes.length-1))
+                contentHeight: height
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.HorizontalFlick
+                interactive: contentWidth>width
+                clip: interactive
+                Row {
+                    id: libraryRow
+                    width: libraryRail.contentWidth
+                    height: libraryRail.height
+                    spacing: 5
+                    Repeater {
+                        model: surface.libraryModes
+                        // Same compact text-only mode controls as Projector's
+                        // actual Syntagma/Atlas and Soul submode rails.
+                        ModeButton {
+                            required property var modelData
+                            objectName: "creationStationLibraryMode_"+modelData.id
+                            width: (libraryRow.width-libraryRow.spacing*(surface.libraryModes.length-1))/surface.libraryModes.length
+                            height: libraryRail.height
+                            textOnly: true
+                            labelText: modelData.label
+                            labelFontSize: 10
+                            bordered: false
+                            selected: surface.selectedLibraryModeId===modelData.id
+                            activeFocusOnTab: visible&&enabled
+                            keyboardActive: activeFocus
+                            keyboardSelected: activeFocus
+                            Accessible.name: modelData.label
+                            onActiveFocusChanged: if (activeFocus) {
+                                if (x<libraryRail.contentX) libraryRail.contentX=x;
+                                else if (x+width>libraryRail.contentX+libraryRail.width)
+                                    libraryRail.contentX=x+width-libraryRail.width;
+                            }
+                            Keys.onReturnPressed: surface.selectLibraryMode(modelData.id)
+                            Keys.onSpacePressed: surface.selectLibraryMode(modelData.id)
+                            onTriggered: surface.selectLibraryMode(modelData.id)
+                        }
+                    }
+                }
+            }
+            // Workshop (work in progress) and Archive (saved pieces) are
+            // separate blank surfaces until their storage design is established.
+            Item {
+                objectName: "creationStationLibraryModeContent"
+                anchors.top: libraryRail.bottom
+                anchors.topMargin: 8
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                readonly property string modeId: surface.selectedLibraryModeId
             }
         }
     }

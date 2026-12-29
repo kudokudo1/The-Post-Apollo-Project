@@ -1277,13 +1277,15 @@ Item {
                 border.color: titleInput.activeFocus ? Colors.magenta : Colors.cyan
                 border.width: 1
 
-                TextInput {
+                PromptCompactInput {
                     id: titleInput
-                    Loader {
-                        anchors.fill: parent
-                        active: notesMini.fullNotebookMode && titleInput.enabled
-                        sourceComponent: TextInteractionMenu { textTarget: titleInput }
-                    }
+                    objectName: "notesTitleInput"
+                    // Keep the original raw title draft and owner validation.
+                    rejectLineSeparators: false
+                    useNativeCaret: true
+                    captureEscape: true
+                    localTextMenu: notesMini.fullNotebookMode
+                    accessibleName: "Note title"
                     anchors.fill: parent
                     anchors.leftMargin: 5
                     anchors.rightMargin: 5
@@ -1295,14 +1297,9 @@ Item {
                     selectionColor: Colors.magenta
                     selectedTextColor: Colors.black
                     maximumLength: 120
-                    selectByMouse: true
-                    clip: true
                     enabled: notesMini.writable && !notesMini.metadataOpen && !notesMini.linksOpen
                     onAccepted: notesMini.saveDraft()
-                    Keys.onEscapePressed: function(event) {
-                        notesMini.exitEditor();
-                        event.accepted = true;
-                    }
+                    onEscapeRequested: notesMini.exitEditor()
                 }
                 TextHashGlow {
                     safeSource: titleInput.visible && titleInput.text.length > 0 ? titleInput : null
@@ -1666,16 +1663,22 @@ Item {
                 width: parent.width; height: 32
                 color: Colors.black
                 border.color: tagInput.activeFocus ? Colors.magenta : Colors.cyan
-                TextInput {
+                PromptCompactInput {
                     id: tagInput
+                    objectName: "notesTagInput"
+                    // Existing comma-separated parser owns whitespace, case,
+                    // duplicate and control-character admission.
+                    rejectLineSeparators: false
+                    useNativeCaret: true
+                    captureEscape: true
+                    localTextMenu: notesMini.fullNotebookMode
+                    accessibleName: "Note tags"
                     anchors.fill: parent
                     anchors.margins: 4
                     color: Colors.white
-                    selectByMouse: true
-                    clip: true
                     maximumLength: 512
                     enabled: notesMini.writable
-                    Keys.onEscapePressed: function(event) { notesMini.closeMetadata(); event.accepted=true; }
+                    onEscapeRequested: notesMini.closeMetadata()
                 }
                 TextHashGlow {
                     safeSource: tagInput.visible && tagInput.text.length > 0 ? tagInput : null

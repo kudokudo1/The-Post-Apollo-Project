@@ -262,7 +262,8 @@ for name in ("searchInput","linkSearchInput"):
     query=editor.split(f"id: {name}",1)[1].split("AnimatedTextCursor",1)[0]
     assert "rejectLineSeparators: false" in query
     assert "selectionColor: Colors.yellow" in query
-assert "cursorDelegate: Item { width: 0; height: 0; visible: false; opacity: 0 }" in compact
+assert "cursorDelegate: useNativeCaret ? null : hiddenCursor" in compact
+assert "Item { width: 0; height: 0; visible: false; opacity: 0 }" in compact
 assert "validator: rejectLineSeparators ? strictLineValidator : null" in compact
 # TASKS entry now uses the exact same native cursor through the compact
 # shared prompt, without a redundant sibling cursor.

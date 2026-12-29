@@ -16,7 +16,7 @@ on:
       - 'docs/notes-recovery-status-native-sync.md'
       - '.github/workflows/notes-recovery-status-native-sync.yml'
   push:
-    branches: [main, dot/notes-recovery-native-qualification]
+    branches: [main]
     paths:
       - 'services/hub/ApolloHubNotesStore.qml'
       - 'services/hub/NotesJsonWriterBridge.qml'

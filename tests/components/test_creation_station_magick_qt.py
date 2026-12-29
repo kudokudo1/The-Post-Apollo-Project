@@ -34,8 +34,8 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
         if item is None:item=visual_find(owner,name)
         assert item is not None,name
         return item
-    def click(item):
-        p=item.mapToScene(QPointF(item.width()/2,item.height()/2))
+    def click(item,x=None,y=None):
+        p=item.mapToScene(QPointF(item.width()/2 if x is None else x,item.height()/2 if y is None else y))
         QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(p.x()),round(p.y())))
         QTest.qWait(70)
     def doc(state):
@@ -98,6 +98,38 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
         assert editor.mapToScene(QPointF(0,editor.height())).y()<=rail.mapToScene(QPointF(0,0)).y()-8+.1
         assert doc(draft)==state
     verify_texture("build")
+    window.resize(1340,600);window.setProperty("workshopHeight",450);QTest.qWait(100)
+    build=find(texture_sections,"creationStationTextureBuild")
+    material=find(frame,"creationStationTextureDraft")
+    specimen=find(build,"creationStationTextureSpecimen")
+    grain=find(build,"creationStationTextureGrain")
+    def material_values():
+        return tuple(material.property(key) for key in ("density","strength","mottle"))
+    def specimen_pixels():
+        origin=specimen.mapToScene(QPointF(4,4))
+        return window.grabWindow().copy(round(origin.x()),round(origin.y()),int(specimen.width())-8,int(specimen.height())-8)
+    assert material_values()==(75,110,40)
+    before=specimen_pixels()
+    for name,fraction in (("density",.85),("strength",.92),("mottle",.80)):
+        slider=find(build,"creationStationTextureSlider_"+name)
+        click(slider,slider.width()*fraction,slider.height()/2)
+    changed=material_values()
+    assert all(a>b for a,b in zip(changed,(75,110,40))),changed
+    assert abs(grain.property("density")-changed[0]/1000)<.0001
+    assert abs(grain.property("strength")-changed[1]/1000)<.0001
+    assert abs(grain.property("mottleStrength")-changed[2]/1000)<.0001
+    assert specimen_pixels()!=before,"actual grain preview did not change"
+    assert not material.setParameter("strength",1001) and not material.setParameter("unknown",1)
+    assert material_values()==changed
+    click(texture_controls[1]);verify_texture("draw")
+    assert texture_sections.findChild(QObject,"creationStationTextureBuild") is None
+    click(texture_controls[0])
+    assert material_values()==changed
+    click(find(texture_sections,"creationStationTextureReset"))
+    assert material_values()==(75,110,40)
+    specimen=find(texture_sections,"creationStationTextureSpecimen")
+    assert specimen_pixels()==before,"reset did not restore exact visual grain"
+    window.resize(1340,380);window.setProperty("workshopHeight",240);QTest.qWait(100)
     for mode,control in zip(texture_ids[1:],texture_controls[1:]):
         click(control);verify_texture(mode)
     assert not frame.selectTextureMode("invalid")
@@ -204,6 +236,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert not music.selectMagickMode("effects")
     assert not music.selectEffectMode("sound")
     assert not music.selectTextureMode("build")
+    assert music.findChild(QObject,"creationStationTextureDraft") is None
     assert window.property("creationOpen")
     frame.forceActiveFocus()
     QTest.keyClick(window,Qt.Key_Escape)
@@ -213,4 +246,4 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert frame.property("selectedEffectModeId")=="glitter"
     assert doc(draft)==state
     window.close()
-print("PASS: native compact Magick Textures/FX/Fonts/Icons switching, selectable Texture Build/Draw/Import/Generate/Info and FX blank editors, independent selection, Palette draft and other views preserved, Music blank, close/Escape")
+print("PASS: native compact Magick Textures/FX/Fonts/Icons switching, selectable Texture Build/Draw/Import/Generate/Info; actual local grain draft, changes/reset native pixels; FX blank editors, independent selection, Palette draft and other views preserved, Music blank, close/Escape")

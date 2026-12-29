@@ -143,6 +143,11 @@ ProjectorPanelFrame {
         sourceComponent: CreationStationCanvasDraft {}
     }
 
+    property Loader textureDraftLoader: Loader {
+        active: surface.modeRailEnabled
+        sourceComponent: CreationStationTextureDraft {}
+    }
+
     Component {
         id: workshopBody
         Item {
@@ -517,6 +522,7 @@ ProjectorPanelFrame {
                     anchors.fill: parent
                     active: surface.menuOpen && surface.selectedMagickModeId === "textures"
                     sourceComponent: CreationStationTexturePane {
+                        draft: surface.textureDraftLoader.item
                         modes: surface.textureModes
                         selectedModeId: surface.selectedTextureModeId
                         onModeRequested: modeId => surface.selectTextureMode(modeId)

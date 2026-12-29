@@ -6,32 +6,38 @@ Item {
     objectName: "creationStationArchivePane"
     required property var owner
     required property var draft
-    property string presetId: draft?.authoringRef?.id ?? (draft?.sourceKind==="user" && !draft.needsAuthoringArchive?draft.document.id:"")
+    // Human title is editable; internal identity is allocated only by the owner.
+    property string presetName: sourceEntry?.name ?? ""
     property string selectedId: ""
+    property bool nameEdited: false
     readonly property var saved: owner?.snapshot?.user ?? []
     readonly property bool ready: owner && !owner.busy && !!owner.snapshot
                                  && ["ready","empty"].includes(owner.snapshot.userStatus)
     readonly property bool compatible: !!draft && draft.gestureBefore===null
                                         && draft.customSwatches.length<=128
     readonly property bool authoring: !!draft && draft.needsAuthoringArchive
-    readonly property bool validName: /^[a-z][a-z0-9-]{0,63}$/.test(presetId)
-                                     && presetId!=="original-post-apollo"
-    readonly property bool sameSource: authoring?draft?.authoringRef?.id===presetId
-                                         :draft?.sourceKind==="user" && draft.document.id===presetId
-    readonly property bool existing: saved.some(entry=>entry.id===presetId)
+    readonly property string currentSourceId: authoring?(draft?.authoringRef?.id ?? "")
+        :draft?.sourceKind==="user"?draft.document.id:""
+    readonly property var sourceEntry: saved.find(entry=>entry.id===currentSourceId)
+    readonly property bool validName: presetName.trim().length>0 && presetName.length<=96
+        && !/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(presetName)
+    function nameKey(value) { return String(value).normalize("NFKC").trim().toLowerCase(); }
+    readonly property bool sameSource: !!sourceEntry && sourceEntry.name===presetName
+    readonly property bool existing: saved.some(entry=>nameKey(entry.name)===nameKey(presetName))
     readonly property bool maySave: ready && compatible && validName && (!existing || sameSource)
     readonly property string status: owner?.busy?"WORKING..."
         : !compatible?"FINISH EDIT // AUTHORING SWATCH LIMIT 128"
-        : owner?.notice?owner.notice
+        : owner?.notice&&!nameEdited?owner.notice
         : !ready?"ARCHIVE UNAVAILABLE"
-        : existing&&!sameSource?"ID EXISTS // CHOOSE ANOTHER NAME"
+        : existing&&!sameSource?"NAME EXISTS // CHOOSE ANOTHER NAME"
         : sameSource?"SAVE REVISION // "+(authoring?"AUTHORING PRESET":"COLOR PRESET")
         : "SAVE AS // "+(authoring?"AUTHORING PRESET":"COLOR PRESET")
     function requestSave() {
         if (!maySave) return false;
-        if (authoring) return owner.save({operation:"save-authoring",id:presetId,draft:draft.authoringDocument(),
+        nameEdited=false;
+        if (authoring) return owner.save({operation:"save-authoring",displayName:presetName,draft:draft.authoringDocument(),
             sourceRef:draft.authoringRef,expected:owner.snapshot.archiveReceipt});
-        return owner.save({operation:"save",id:presetId,draft:draft.document,
+        return owner.save({operation:"save",displayName:presetName,draft:draft.document,
             sourceKind:draft.sourceKind,sourceRef:draft.sourceKind==="user"?draft.sourceReceipt:null,
             extraCount:draft.customSwatches.length,expected:owner.snapshot.archiveReceipt});
     }
@@ -104,7 +110,7 @@ Item {
         GohuText {
             id: title
             anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
-            text: "PRESET NAME // LOWERCASE ID"
+            text: "PRESET NAME"
             color: Colors.white; font.pixelSize: 10
         }
         SaveButton {
@@ -124,10 +130,10 @@ Item {
             PromptCompactInput {
                 objectName: "creationStationArchiveName"
                 anchors.fill: parent; anchors.margins: 5
-                text: pane.presetId
-                onTextEdited: pane.presetId=text
+                text: pane.presetName
+                onTextEdited: { pane.presetName=text; pane.nameEdited=true; }
                 color: Colors.white; font.pixelSize: 12
-                useNativeCaret: true; maximumLength: 64
+                useNativeCaret: true; maximumLength: 96
                 verticalAlignment: TextInput.AlignVCenter
                 accessibleName: "Preset name"
             }
@@ -137,7 +143,7 @@ Item {
             objectName: "creationStationArchiveStatus"
             anchors.top: saveButton.bottom; anchors.topMargin: 4
             anchors.left: parent.left; anchors.right: parent.right
-            text: pane.status; color: Colors.cyan; font.pixelSize: 10
+            text: pane.status; textFormat: Text.PlainText; color: Colors.cyan; font.pixelSize: 10
             elide: Text.ElideRight
         }
         GohuText {

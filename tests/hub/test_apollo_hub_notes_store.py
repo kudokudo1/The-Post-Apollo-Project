@@ -308,7 +308,8 @@ for filename, list_ids in (
     ("TaskSyncPreviewPane.qml",("localInventory",)),
 ):
     pane=(ROOT/"widgets/tasks"/filename).read_text()
-    assert "TaskGlowText {" in pane
+    expected_glow = "TaskSelectableGlowText {" if filename == "TaskTodayPane.qml" else "TaskGlowText {"
+    assert expected_glow in pane
     assert pane.count("anchors.leftMargin: -12")==len(list_ids)
     assert pane.count("anchors.rightMargin: -12")==len(list_ids)
     for list_id in list_ids:

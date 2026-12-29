@@ -23,6 +23,11 @@ Item {
     SelectableGohuText {
         id: glyph
         anchors.fill: parent
+        // Legacy TaskGlowText uses AutoText. Plain strings without any tag
+        // delimiter keep the same appearance and can be selected. Potential
+        // markup retains legacy AutoText rendering with no selection layer;
+        // we never expose markup as though it were the visible text.
+        textFormat: glyph.text.indexOf("<") >= 0 ? Text.AutoText : Text.PlainText
         surfaceSelectable: root.surfaceSelectable
         surfaceRole: root.surfaceRole
         selectedTextDraftHandoff: root.selectedTextDraftHandoff

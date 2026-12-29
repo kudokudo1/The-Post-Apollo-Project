@@ -131,7 +131,7 @@ ShellRoot {
                 if(!h.require(h.click(get("State_hover"))&&h.click(get("Plane_border"))&&h.click(get("Ink_green"))
                     &&h.click(get("Plane_icon"))&&h.click(get("Ink_cyan"))
                     &&h.click(get("Plane_glow"))&&h.click(get("Ink_orange")),"edit independent hover planes"))return;
-                pointer.mouseMove(get("CloseSpecimen"),17,16,0);
+                pointer.mouseMove(get("CloseSpecimen"),17,16,0,Qt.NoButton);
                 h.step++;return;
             case 20: {
                 const c=get("CloseSpecimen"),pal=p.paletteDraft;

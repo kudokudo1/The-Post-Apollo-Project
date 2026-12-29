@@ -480,7 +480,7 @@ ProjectorPanelFrame {
                     }
                 }
             }
-            // Universal, Action, Special and Actuators are separate blank editor surfaces.
+            // Universal is an isolated shared-component specimen; other modes are separate.
             Item {
                 objectName: "creationStationMachineModeContent"
                 anchors.top: parent.top
@@ -489,6 +489,11 @@ ProjectorPanelFrame {
                 anchors.bottom: machineRail.top
                 anchors.bottomMargin: 8
                 readonly property string modeId: surface.selectedMachineModeId
+                Loader {
+                    anchors.fill:parent
+                    active:surface.menuOpen && surface.selectedMachineModeId==="universal"
+                    sourceComponent: CreationStationUniversalPane {}
+                }
             }
         }
     }

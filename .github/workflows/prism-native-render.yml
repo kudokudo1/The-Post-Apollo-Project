@@ -4,6 +4,17 @@ on:
   pull_request:
     paths:
       - 'components/PrismButton.qml'
+      - 'components/ActionButton.qml'
+      - 'components/MoldedBeanKeySurface.qml'
+      - 'components/HifiBrushedCapTexture.qml'
+      - 'components/PlasticGrain.qml'
+      - 'components/InteriorStrokeGlow.qml'
+      - 'components/TimePunctuation.js'
+      - 'components/Colors.qml'
+      - 'components/VisualLanguage.qml'
+      - 'components/GohuText.qml'
+      - 'components/SafeDropShadow.qml'
+      - 'components/qmldir'
       - 'components/PrismBorderGlow.qml'
       - 'components/PrismTextGlow.qml'
       - 'components/PrismArtwork.js'
@@ -51,11 +62,11 @@ jobs:
           scene="$work/config/prism"
           mkdir -p "$scene/components"
           cp tests/components/prism_native/shell.qml "$scene/shell.qml"
-          for name in ActionButton PrismButton PrismBorderGlow PrismTextGlow PrismArtwork Colors VisualLanguage GohuText SafeDropShadow; do
-            if [ "$name" = PrismArtwork ]; then ext=js; else ext=qml; fi
+          for name in ActionButton MoldedBeanKeySurface HifiBrushedCapTexture PlasticGrain InteriorStrokeGlow TimePunctuation PrismButton PrismBorderGlow PrismTextGlow PrismArtwork Colors VisualLanguage GohuText SafeDropShadow; do
+            case "$name" in PrismArtwork|TimePunctuation) ext=js;; *) ext=qml;; esac
             cp "components/$name.$ext" "$scene/components/$name.$ext"
           done
-          grep -E '^(singleton Colors|singleton VisualLanguage|ActionButton|PrismButton|PrismBorderGlow|PrismTextGlow|GohuText|SafeDropShadow) ' components/qmldir > "$scene/components/qmldir"
+          grep -E '^(singleton Colors|singleton VisualLanguage|ActionButton|MoldedBeanKeySurface|HifiBrushedCapTexture|PlasticGrain|InteriorStrokeGlow|PrismButton|PrismBorderGlow|PrismTextGlow|GohuText|SafeDropShadow) ' components/qmldir > "$scene/components/qmldir"
           timeout --signal=TERM --kill-after=3s 18s quickshell --path "$scene/shell.qml" --no-color --log-rules "$QT_LOGGING_RULES" 2>&1 | tee "$work/output"
           grep -q PRISM_NATIVE_DONE "$work/output"
           if grep -q PRISM_NATIVE_FAIL "$work/output"; then exit 1; fi

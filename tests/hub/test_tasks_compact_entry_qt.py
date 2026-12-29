@@ -92,6 +92,13 @@ key(Qt.Key.Key_Escape)
 assert count("escapeCalls")==1 and count("renameCalls")==0
 assert val()=="Keep this draft" and todo.property("editingTaskId")==""
 assert not native.property("activeFocus") and not window.property("entryFocused")
+# First native Escape cancels rename, restores the exact unsaved add draft
+# and hands focus to the panel, without bubbling the same key to the owner.
+assert count("panelEscapeCalls")==0
+key(Qt.Key.Key_Escape)
+assert count("panelEscapeCalls")==1 and count("escapeCalls")==1
+assert val()=="Keep this draft" and count("renameCalls")==0
+print("TASK first Escape consumed; second Escape reaches synthetic panel owner only PASS")
 window.rename()
 QTest.qWait(30)
 paste("Renamed α")

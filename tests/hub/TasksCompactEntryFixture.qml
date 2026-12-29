@@ -8,6 +8,7 @@ Window {
     property int addCalls: 0
     property int renameCalls: 0
     property int escapeCalls: 0
+    property int panelEscapeCalls: 0
     property int focusChanges: 0
     property bool entryFocused: false
     property string lastValue: ""
@@ -30,19 +31,34 @@ Window {
         function setTaskDone() { return false }
         function removeTask() { return false }
     }
-    ApolloHubTodoMini {
-        id: todo
-        objectName: "actualTaskMini"
-        x: 12; y: 12; width: 450; height: 310
-        taskScrollbarEnabled: true
-        todoStore: fakeStore
-        todoSnapshot: ({state:"ready",writable:true,remaining:1,total:1,
-            items:[{id:"t1",title:"Existing title",done:false}]})
-        onTextFocusChanged: function(focused) {
-            fixture.focusChanges++
-            fixture.entryFocused=focused
+    // A synthetic panel focus receiver mirrors the actual TasksW handoff
+    // checked separately in its source contract. The real task mini's first
+    // Escape must be consumed; only a subsequent Escape reaches the owner.
+    Item {
+        id: panel
+        anchors.fill: parent
+        focus: true
+        Keys.onEscapePressed: function(event) {
+            fixture.panelEscapeCalls++;
+            event.accepted = true;
         }
-        onEntryEscapeReleased: fixture.escapeCalls++
+        ApolloHubTodoMini {
+            id: todo
+            objectName: "actualTaskMini"
+            x: 12; y: 12; width: 450; height: 310
+            taskScrollbarEnabled: true
+            todoStore: fakeStore
+            todoSnapshot: ({state:"ready",writable:true,remaining:1,total:1,
+                items:[{id:"t1",title:"Existing title",done:false}]})
+            onTextFocusChanged: function(focused) {
+                fixture.focusChanges++
+                fixture.entryFocused=focused
+            }
+            onEntryEscapeReleased: {
+                fixture.escapeCalls++;
+                panel.forceActiveFocus();
+            }
+        }
     }
     Rectangle {
         x: 480; y: 12; width: 48; height: 30

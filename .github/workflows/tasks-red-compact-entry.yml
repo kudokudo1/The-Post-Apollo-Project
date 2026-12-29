@@ -9,6 +9,7 @@ on:
       - 'components/AnimatedTextCursor.qml'
       - 'tests/hub/TasksCompactEntryFixture.qml'
       - 'tests/hub/test_tasks_compact_entry_qt.py'
+      - 'tests/components/test_tasks_m3_shared_editor_contracts.py'
       - '.github/workflows/tasks-red-compact-entry.yml'
   workflow_dispatch:
 concurrency:

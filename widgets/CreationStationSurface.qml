@@ -32,6 +32,21 @@ ProjectorPanelFrame {
         selectedMagickModeId=modeId;
         return true;
     }
+    readonly property var effectModes: [
+        {id: "animation", label: "Animation"},
+        {id: "sound", label: "Sound"},
+        {id: "glow", label: "Glow"},
+        {id: "glitter", label: "Glitter"}
+    ]
+    property string selectedEffectModeId: "animation"
+    function selectEffectMode(modeId) {
+        if (!modeRailEnabled || selectedModeId !== "textures"
+                || selectedMagickModeId !== "effects"
+                || !effectModes.some(mode => mode.id === modeId))
+            return false;
+        selectedEffectModeId = modeId;
+        return true;
+    }
     readonly property var machineModes: [
         {id: "universal", label: "Universal"},
         {id: "action", label: "Action"},
@@ -470,47 +485,15 @@ ProjectorPanelFrame {
                         onFamilySelected: family => surface.selectedFontFamily = family
                     }
                 }
-                // Effects keeps separate visible editor slots for motion
-                // and sound, so either or both can be developed later.
-                // No placeholder action, player, animation or coupling.
+                // Separate selectable FX editors. Navigation alone carries no
+                // effect execution, audio playback, animation or shader authority.
                 Loader {
                     anchors.fill: parent
-                    active: surface.selectedMagickModeId === "effects"
-                    sourceComponent: Row {
-                        id: effectsSections
-                        objectName: "creationStationMagickEffectsSections"
-                        spacing: 10
-                        Repeater {
-                            model: [
-                                {id: "animation",label: "Animation"},
-                                {id: "sound",label: "Sound Effects"}
-                            ]
-                            Item {
-                                required property var modelData
-                                width: (effectsSections.width-effectsSections.spacing)/2
-                                height: effectsSections.height
-                                objectName: "creationStationEffectSection_"+modelData.id
-                                GohuText {
-                                    id: heading
-                                    objectName: "creationStationEffectHeading_"+modelData.id
-                                    anchors.top: parent.top
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    text: modelData.label
-                                    color: Colors.white
-                                    font.pixelSize: 10
-                                    elide: Text.ElideRight
-                                }
-                                Item {
-                                    objectName: "creationStationEffectContent_"+modelData.id
-                                    anchors.top: heading.bottom
-                                    anchors.topMargin: 5
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.bottom: parent.bottom
-                                }
-                            }
-                        }
+                    active: surface.menuOpen && surface.selectedMagickModeId === "effects"
+                    sourceComponent: CreationStationEffectsPane {
+                        modes: surface.effectModes
+                        selectedModeId: surface.selectedEffectModeId
+                        onModeRequested: modeId => surface.selectEffectMode(modeId)
                     }
                 }
             }

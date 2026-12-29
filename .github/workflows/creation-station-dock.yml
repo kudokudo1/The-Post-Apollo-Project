@@ -5,6 +5,7 @@ on:
       - 'modules/CreationStationDock.qml'
       - 'widgets/CreationStationW.qml'
       - 'widgets/CreationStationSurface.qml'
+      - 'widgets/CreationStationEffectsPane.qml'
       - 'widgets/MusicCreationStationSurface.qml'
       - 'components/ProjectorPanelFrame.qml'
       - 'components/ModeButton.qml'

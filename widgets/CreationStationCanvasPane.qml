@@ -14,7 +14,7 @@ Item {
         id: workspace
         anchors.fill:parent
         contentWidth:Math.max(width,570)
-        contentHeight:Math.max(height,pane.modeId==="layers"?220:pane.draft.selectedShapeId==="base"?190:246)
+        contentHeight:Math.max(height,pane.modeId==="holes"?275:pane.modeId==="layers"?220:pane.draft.selectedShapeId==="base"?190:246)
         clip:interactive
         interactive:contentWidth>width||contentHeight>height
         boundsBehavior:Flickable.StopAtBounds
@@ -48,59 +48,69 @@ Item {
                     // Logical dimensions and native corner radius stay exact.
                     readonly property real previewScale:Math.max(0,Math.min(1,
                         (width-8)/pane.draft.bounds.width,(height-8)/pane.draft.bounds.height))
-                    SurfaceFrame {
+                    CreationStationNegativeSurface {
                         id: specimen
                         objectName:"creationStationCanvasSpecimen"
-                        visible:!pane.look
                         x:previewArea.width/2-(pane.draft.bounds.centerX+pane.draft.baseShape.logicalWidth/2)*previewArea.previewScale
                         y:previewArea.height/2-(pane.draft.bounds.centerY+pane.draft.baseShape.logicalHeight/2)*previewArea.previewScale
                         width:pane.draft.baseShape.logicalWidth*previewArea.previewScale
                         height:pane.draft.baseShape.logicalHeight*previewArea.previewScale
-                        radius:pane.draft.baseShape.cornerRadius*previewArea.previewScale
-                        chamferCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
-                        fillColor:Colors.dark
-                        borderColor:Colors.white
-                        borderWidth:1
-                        fillOpacity:1
-                        Loader {
+                        negativeHoles:pane.draft.baseShape.negativeHoles
+                        appearanceRevision:[pane.draft.baseShape,pane.look?.sections,pane.lookPalette]
+                        readonly property real radius:baseFrame.radius
+                        readonly property real chamferCut:baseFrame.chamferCut
+                        readonly property real effectiveChamferCut:baseFrame.effectiveChamferCut
+                        readonly property bool chamfered:baseFrame.chamfered
+                        SurfaceFrame {
+                            id:baseFrame
                             anchors.fill:parent
-                            active:pane.draft.baseShape.textureEnabled && pane.draft.baseShape.appliedTexture!==null
-                            sourceComponent:CreationStationTextureRenderer {
-                                objectName:"creationStationCanvasAppliedTexture"
-                                grainObjectName:"creationStationCanvasAppliedGrain"
-                                recipe:pane.draft.baseShape.appliedTexture
+                            visible:!pane.look
+                            radius:pane.draft.baseShape.cornerRadius*previewArea.previewScale
+                            chamferCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
+                            fillColor:Colors.dark
+                            borderColor:Colors.white
+                            borderWidth:1
+                            fillOpacity:1
+                            Loader {
+                                anchors.fill:parent
+                                active:pane.draft.baseShape.textureEnabled && pane.draft.baseShape.appliedTexture!==null
+                                sourceComponent:CreationStationTextureRenderer {
+                                    objectName:"creationStationCanvasAppliedTexture"
+                                    grainObjectName:"creationStationCanvasAppliedGrain"
+                                    recipe:pane.draft.baseShape.appliedTexture
+                                    chamferCut:specimen.effectiveChamferCut
+                                    roundedRadius:specimen.chamfered?0:specimen.radius
+                                }
+                            }
+                            CreationStationPositiveRenderer {
+                                anchors.fill:parent
+                                shapeId:"base"
+                                layers:pane.draft.baseShape.positiveLayers
+                                cornerRadius:specimen.radius
                                 chamferCut:specimen.effectiveChamferCut
-                                roundedRadius:specimen.chamfered?0:specimen.radius
+                            }
+                        }
+                        Loader {
+                            x:0; y:0
+                            width:specimen.width; height:specimen.height
+                            active:!!pane.look && !!pane.lookPalette
+                            sourceComponent:CreationStationLookSpecimen {
+                                look:pane.look.sections
+                                palette:pane.lookPalette
+                                radius:pane.draft.baseShape.cornerRadius*previewArea.previewScale
+                                cornerCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
+                                textureRecipe:pane.draft.baseShape.textureEnabled?pane.draft.baseShape.appliedTexture:null
                             }
                         }
                         CreationStationPositiveRenderer {
-                            anchors.fill:parent
+                            x:1; y:1
+                            width:Math.max(0,specimen.width-2);height:Math.max(0,specimen.height-2)
+                            visible:!!pane.look && !!pane.lookPalette
                             shapeId:"base"
-                            layers:pane.draft.baseShape.positiveLayers
-                            cornerRadius:specimen.radius
-                            chamferCut:specimen.effectiveChamferCut
+                            layers:visible?pane.draft.baseShape.positiveLayers:[]
+                            cornerRadius:Math.max(0,specimen.radius-1)
+                            chamferCut:Math.max(0,specimen.effectiveChamferCut-(2-Math.SQRT2))
                         }
-                    }
-                    Loader {
-                        x:specimen.x; y:specimen.y
-                        width:specimen.width; height:specimen.height
-                        active:!!pane.look && !!pane.lookPalette
-                        sourceComponent:CreationStationLookSpecimen {
-                            look:pane.look.sections
-                            palette:pane.lookPalette
-                            radius:pane.draft.baseShape.cornerRadius*previewArea.previewScale
-                            cornerCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
-                            textureRecipe:pane.draft.baseShape.textureEnabled?pane.draft.baseShape.appliedTexture:null
-                        }
-                    }
-                    CreationStationPositiveRenderer {
-                        x:specimen.x+1; y:specimen.y+1
-                        width:Math.max(0,specimen.width-2);height:Math.max(0,specimen.height-2)
-                        visible:!!pane.look && !!pane.lookPalette
-                        shapeId:"base"
-                        layers:visible?pane.draft.baseShape.positiveLayers:[]
-                        cornerRadius:Math.max(0,specimen.radius-1)
-                        chamferCut:Math.max(0,specimen.effectiveChamferCut-(2-Math.SQRT2))
                     }
                     Repeater {
                         model:pane.draft.maxShapes-1
@@ -109,7 +119,7 @@ Item {
                             required property int index
                             readonly property var shape:pane.draft.shapes[index+1]||null
                             active:shape!==null
-                            sourceComponent:SurfaceFrame {
+                            sourceComponent:CreationStationNegativeSurface {
                                 id: extraShape
                                 readonly property var shape:shapeSlot.shape||pane.draft.baseShape
                                 objectName:"creationStationCanvasSpecimen_"+shape.id
@@ -117,29 +127,39 @@ Item {
                                 y:previewArea.height/2+(shape.centerY-pane.draft.bounds.centerY-shape.logicalHeight/2)*previewArea.previewScale
                                 width:shape.logicalWidth*previewArea.previewScale
                                 height:shape.logicalHeight*previewArea.previewScale
-                                radius:shape.cornerRadius*previewArea.previewScale
-                                chamferCut:shape.chamferCut*previewArea.previewScale
-                                fillColor:Colors.dark
-                                borderColor:Colors.white
-                                borderWidth:1
-                                fillOpacity:1
-                                Loader {
+                                negativeHoles:shape.negativeHoles
+                                appearanceRevision:shape
+                                readonly property real radius:extraFrame.radius
+                                readonly property real chamferCut:extraFrame.chamferCut
+                                readonly property real effectiveChamferCut:extraFrame.effectiveChamferCut
+                                readonly property bool chamfered:extraFrame.chamfered
+                                SurfaceFrame {
+                                    id:extraFrame
                                     anchors.fill:parent
-                                    active:extraShape.shape.textureEnabled&&extraShape.shape.appliedTexture!==null
-                                    sourceComponent:CreationStationTextureRenderer {
-                                        objectName:"creationStationCanvasAppliedTexture_"+extraShape.shape.id
-                                        grainObjectName:"creationStationCanvasAppliedGrain_"+extraShape.shape.id
-                                        recipe:extraShape.shape.appliedTexture
-                                        chamferCut:extraShape.effectiveChamferCut
-                                        roundedRadius:extraShape.chamfered?0:extraShape.radius
+                                    radius:shape.cornerRadius*previewArea.previewScale
+                                    chamferCut:shape.chamferCut*previewArea.previewScale
+                                    fillColor:Colors.dark
+                                    borderColor:Colors.white
+                                    borderWidth:1
+                                    fillOpacity:1
+                                    Loader {
+                                        anchors.fill:parent
+                                        active:extraShape.shape.textureEnabled&&extraShape.shape.appliedTexture!==null
+                                        sourceComponent:CreationStationTextureRenderer {
+                                            objectName:"creationStationCanvasAppliedTexture_"+extraShape.shape.id
+                                            grainObjectName:"creationStationCanvasAppliedGrain_"+extraShape.shape.id
+                                            recipe:extraShape.shape.appliedTexture
+                                            chamferCut:extraShape.effectiveChamferCut
+                                            roundedRadius:extraShape.chamfered?0:extraShape.radius
+                                        }
                                     }
-                                }
-                                CreationStationPositiveRenderer {
-                                    anchors.fill:parent
-                                    shapeId:extraShape.shape.id
-                                    layers:extraShape.shape.positiveLayers
-                                    cornerRadius:extraShape.radius
-                                    chamferCut:extraShape.effectiveChamferCut
+                                    CreationStationPositiveRenderer {
+                                        anchors.fill:parent
+                                        shapeId:extraShape.shape.id
+                                        layers:extraShape.shape.positiveLayers
+                                        cornerRadius:extraShape.radius
+                                        chamferCut:extraShape.effectiveChamferCut
+                                    }
                                 }
                             }
                         }
@@ -162,6 +182,11 @@ Item {
                 height:parent.height
                 // Keep this region and the exact same preview when switching
                 // to other Canvas submodes; their tools are still undesigned.
+                Loader {
+                    anchors.fill:parent
+                    active:pane.modeId==="holes"
+                    sourceComponent:CreationStationNegativePane { draft:pane.draft }
+                }
                 Loader {
                     anchors.fill:parent
                     active:pane.modeId==="layers"

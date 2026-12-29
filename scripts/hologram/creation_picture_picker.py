@@ -15,8 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "media"))
 from hifi_choose_directory import prefer_native_wayland, show_over_deck
 
 
-def choose(Gtk):
-    dialog = Gtk.FileChooserDialog(title="Choose a local Palette picture",
+def choose(Gtk, title="Choose a local Palette picture"):
+    dialog = Gtk.FileChooserDialog(title=title,
                                    action=Gtk.FileChooserAction.OPEN)
     dialog.add_buttons("_Cancel", Gtk.ResponseType.CANCEL, "_Select", Gtk.ResponseType.OK)
     dialog.set_default_response(Gtk.ResponseType.OK)

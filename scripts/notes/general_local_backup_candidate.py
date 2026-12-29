@@ -106,11 +106,7 @@ def _identity(snapshot):
 
 
 def _read_review(owner_root, expected, marker):
-    raw = owner.current(owner_root)
-    if owner.digest(raw) != expected:
-        raise Rejected("SOURCE_CHANGED")
-    with owner.attachment_errors():
-        snapshot = owner.activation_snapshot_locked(owner_root, raw, marker)
+    snapshot = owner.read_general_capture_snapshot_locked(owner_root, expected, marker)
     return snapshot, _identity(snapshot)
 
 

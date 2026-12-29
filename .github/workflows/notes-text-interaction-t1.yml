@@ -4,6 +4,7 @@ on:
     paths:
       - 'components/GohuText.qml'
       - 'components/SelectableGohuText.qml'
+      - 'components/SpacedReadonlyText.qml'
       - 'components/TextInteractionMenu.qml'
       - 'components/PromptTextEditor.qml'
       - 'components/PromptComposerField.qml'
@@ -14,6 +15,8 @@ on:
       - 'tests/hub/NotesSelectableStatusFixture.qml'
       - 'tests/hub/test_notes_selectable_status_qt.py'
       - 'tests/hub/test_notes_text_interaction_qt.py'
+      - 'tests/hub/SpacedTextInteractionFixture.qml'
+      - 'tests/hub/test_spaced_text_interaction_qt.py'
       - '.github/workflows/notes-text-interaction-t1.yml'
   workflow_dispatch:
 concurrency:
@@ -41,6 +44,7 @@ jobs:
       - name: Actual pointer, clipboard and Notes READ pilot
         run: |
           python tests/hub/test_notes_text_interaction_qt.py
+          python tests/hub/test_spaced_text_interaction_qt.py
           python tests/hub/test_notes_selectable_status_qt.py
       - name: Preserve existing Notes writer and editor contracts
         run: |

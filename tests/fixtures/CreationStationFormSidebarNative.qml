@@ -10,6 +10,7 @@ ShellRoot {
     property int ticks:0
     property var pinnedPane:null
     property real savedY:0
+    property var observedMouse:null
     readonly property string target:"sidebar-24"
     TestEvent {id:pointer}
     Spatial.WidgetGeometryStore {id:store}
@@ -27,6 +28,12 @@ ShellRoot {
         for(const child of item.children||[]){const r=find(child,name);if(r)return r;}
         return null;
     }
+    function trackMouse(item){
+        if(!item)return null;
+        if(item.pressed!==undefined && item.containsMouse!==undefined)return item;
+        for(const child of item.children||[]){const found=trackMouse(child);if(found)return found;}
+        return null;
+    }
     function require(ok,label){if(!ok){console.error("FORM_SIDEBAR_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
     function click(item){return !!item&&pointer.mouseClick(item,item.width/2,item.height/2,Qt.LeftButton,Qt.NoModifier,0);}
     function layout(s,tag) {
@@ -38,9 +45,16 @@ ShellRoot {
         const sideRight=side.mapToItem(arrangement,side.width,0).x;
         const editLeft=editor.mapToItem(arrangement,0,0).x;
         const listRight=list.mapToItem(pane,list.width,0).x,barLeft=bar.mapToItem(pane,0,0).x;
-        console.info("FORM_SIDEBAR_LAYOUT",tag,arrangement.width,side.width,editor.width,editLeft-sideRight,listRight,barLeft,list.contentHeight,list.height);
+        const listTop=list.mapToItem(pane,0,0).y,barTop=bar.mapToItem(pane,0,0).y;
+        const tools=find(pane,"creationStationFormCatalogTools"),toolsBar=find(pane,"creationStationFormToolsScrollbar");
+        const toolEditor=find(pane,"creationStationFormCatalogToolEditor");
+        const toolsFit=tools&&toolsBar&&toolEditor&&(!toolsBar.visible||
+            (Math.abs(toolsBar.y-tools.y)<.5&&Math.abs(toolsBar.height-tools.height)<.5
+               &&toolsBar.x-toolEditor.mapToItem(pane,toolEditor.width,0).x>=2.5));
+        console.info("FORM_SIDEBAR_LAYOUT",tag,arrangement.width,side.width,editor.width,editLeft-sideRight,listRight,barLeft,list.contentHeight,list.height,listTop,barTop,toolsFit);
         return pane.sidebar&&side.width>=190&&editor.width>=570&&editLeft-sideRight>=9.5
             &&list.width>0&&list.height>=60&&bar.scrollable&&barLeft-listRight>=2.5
+            &&Math.abs(barTop-listTop)<.5&&Math.abs(bar.height-list.height)<.5&&toolsFit
             &&find(editor,"creationStationCanvasPreviewArea")?.width>0;
     }
     Timer {
@@ -61,14 +75,20 @@ ShellRoot {
                 if(!pane)return;
                 if(!h.require(h.layout(s,"compact"),"compact left list and editor reserved gutters"))return;
                 const bar=h.find(pane,"creationStationFormCatalogScrollbar");
-                const thumb=bar.handleItem;
-                const center=thumb.mapToItem(bar,thumb.width/2,thumb.height/2);
-                if(!h.require(pointer.mousePress(bar,center.x,center.y,Qt.LeftButton,Qt.NoModifier,0),"real shared scrollbar thumb press"))return;
-                pointer.mouseMove(bar,center.x,bar.height-1,0,Qt.LeftButton,Qt.NoModifier);
-                pointer.mouseRelease(bar,center.x,bar.height-1,Qt.LeftButton,Qt.NoModifier,0);
+                console.info("FORM_BAR_TRACK",bar.visible,bar.width,bar.height,bar.trackLength,bar.activeHandleExtent(),list.contentY,bar.contentStart);
+                if(!h.require(bar.visible&&bar.trackLength>bar.activeHandleExtent(),"usable physical track travel"))return;
+                h.observedMouse=h.trackMouse(bar);
+                if(!h.require(!!h.observedMouse,"actual shared track MouseArea"))return;
+                const px=bar.width/2,py=bar.height-4;
+                pointer.mouseMove(bar,px,py,0,Qt.NoButton,Qt.NoModifier);
+                if(!h.require(pointer.mousePress(bar,px,py,Qt.LeftButton,Qt.NoModifier,0),"real shared track pointer press"))return;
+                console.info("FORM_BAR_HIT",h.observedMouse.pressed,h.observedMouse.containsMouse,list.contentY,bar.mapToItem(pane,0,0));
+                if(!h.require(h.observedMouse.pressed,"actual track receives native press"))return;
+                pointer.mouseRelease(bar,px,py,Qt.LeftButton,Qt.NoModifier,0);
                 h.step++;return;
             }
             case 3: {
+                console.info("FORM_BAR_SCROLL",list.contentY,list.contentHeight,list.height);
                 if(!h.require(list.contentY>0,"actual compact scroll advanced"))return;
                 const row=h.find(pane,"creationStationFormEntry_"+h.target);
                 if(!row)return;

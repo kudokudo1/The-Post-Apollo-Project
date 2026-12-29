@@ -299,6 +299,55 @@ def activation_snapshot_locked(root,raw,marker):
         raise Rejected("BACKUP_LIMIT")
     return encoded
 
+def read_general_capture_snapshot_locked(root, expected, marker):
+    """One exact bounded current JSON + asset snapshot, under existing lock.
+
+    Caller owns the N3g lock. This creates no artifact, receipt or grant.
+    The disposable general capture rehearsal uses the same byte builder.
+    """
+    raw=current(root)
+    if digest(raw)!=expected:
+        raise Rejected("SOURCE_CHANGED")
+    with attachment_errors():
+        encoded=activation_snapshot_locked(root,raw,marker)
+    if digest(current(root))!=expected:
+        raise Rejected("SOURCE_CHANGED")
+    return encoded
+
+
+def observe_capture_scope(root, expected):
+    """No-write preflight for the already reviewed canonical Notes source.
+
+    Only status and bounded snapshot byte length cross the owner boundary.
+    No destination is selected; no snapshot is retained or transferable.
+    """
+    recovery=sibling("recovery_status_candidate")
+    out={**recovery._status(),"captureScopeStatus":"NOT_INSPECTED","snapshotBytes":0}
+    try:
+        with ownership(root,initialize=False) as marker:
+            raw=current(root)
+            if digest(raw)!=expected:
+                out["sourceStatus"]="SOURCE_CHANGED"
+                return out
+            if raw is not None:
+                migration.legacy(raw)
+            out["sourceStatus"]="JSON_SOURCE_EMPTY" if raw is None else "JSON_REVIEWED_SOURCE"
+            try:
+                encoded=read_general_capture_snapshot_locked(root,expected,marker)
+            except (OSError,ValueError,TypeError,KeyError,UnicodeError,RecursionError) as error:
+                if isinstance(error,Rejected) and str(error)=="SOURCE_CHANGED":
+                    out["sourceStatus"]="SOURCE_CHANGED"
+                else:
+                    out["captureScopeStatus"]="JSON_ASSET_SCOPE_REVIEW_REQUIRED"
+                return out
+            out["captureScopeStatus"]="JSON_ASSET_SCOPE_REVIEWED"
+            out["snapshotBytes"]=len(encoded)
+            return out
+    except (OSError,ValueError,TypeError,KeyError,UnicodeError,RecursionError) as error:
+        out["sourceStatus"]=recovery._source_error(sys.modules[__name__],error)
+        return out
+
+
 def prepare_attachment_backup_candidate(root,expected,*,reuse_exact=False):
     """Explicit offline candidate; no overwrite, no activation."""
     with ownership(root) as marker,attachment_errors():
@@ -510,7 +559,7 @@ def main():
         token=req["id"]
         op=req["op"]
         if type(token) is not str or not re.fullmatch(r"[1-9][0-9]{0,14}",token): return 2
-        if op not in ("load","save","ai_scope_check","recovery_status","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover","attachment_preflight","attachment_backup","attachment_activate"): return 2
+        if op not in ("load","save","ai_scope_check","recovery_status","capture_scope_review","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover","attachment_preflight","attachment_backup","attachment_activate"): return 2
         try:
             if op=="load":
                 if req["expected"] is not None or req["source"] is not None: return 2
@@ -530,6 +579,13 @@ def main():
                     raise Rejected("INVALID_SOURCE_HASH")
                 data=sibling("recovery_status_candidate").observe_json_recovery(
                     root,expected,_owner=sys.modules[__name__])
+            elif op=="capture_scope_review":
+                strict=migration.decode(frame)
+                expected=strict["expected"]
+                if strict["source"] is not None: return 2
+                if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
+                    raise Rejected("INVALID_SOURCE_HASH")
+                data=observe_capture_scope(root,expected)
             else:
                 # Preserve the disposable fixture path; production release is
                 # independent and must be explicitly authorized.

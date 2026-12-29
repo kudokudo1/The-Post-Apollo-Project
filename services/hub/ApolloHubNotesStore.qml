@@ -44,19 +44,42 @@ Scope {
     readonly property bool recoveryStatusBusy: recoveryStatusPendingHash!==""
     readonly property var recoveryStatus: recoveryStatusEvidence
     readonly property bool canCheckRecoveryStatus:
-        !authority.busy && !recoveryStatusBusy
+        !authority.busy && !recoveryStatusBusy && !captureReviewBusy
         && (storageState==="ready" || storageState==="empty")
         && /^(ABSENT|[0-9a-f]{64})$/.test(sourceHash)
+    property string captureReviewPendingHash: ""
+    property var captureReviewEvidence: null
+    property bool captureReviewUnconfirmed: false
+    readonly property bool captureReviewBusy:captureReviewPendingHash!==""
+    readonly property var captureReview:captureReviewEvidence
+    readonly property bool canReviewCaptureScope: canCheckRecoveryStatus&&!captureReviewBusy
+    function clearCaptureReviewObservation() {
+        captureReviewEvidence=null;
+        captureReviewUnconfirmed=false;
+    }
     function clearRecoveryStatusObservation() {
         recoveryStatusEvidence=null;
         recoveryStatusUnconfirmed=false;
+        clearCaptureReviewObservation();
+    }
+    function requestCaptureScopeReview() {
+        if(!canReviewCaptureScope) return false;
+        clearCaptureReviewObservation();
+        captureReviewPendingHash=sourceHash;
+        if(!authority.request("capture_scope_review",captureReviewPendingHash,null)) {
+            captureReviewPendingHash="";
+            captureReviewUnconfirmed=true;
+            return false;
+        }
+        return true;
     }
     onSourceHashChanged: clearRecoveryStatusObservation()
     onStorageStateChanged: if (storageState!=="ready" && storageState!=="empty")
         clearRecoveryStatusObservation()
     function requestRecoveryStatusCheck() {
         if (!canCheckRecoveryStatus) return false;
-        clearRecoveryStatusObservation();
+        recoveryStatusEvidence=null;
+        recoveryStatusUnconfirmed=false;
         recoveryStatusPendingHash=sourceHash;
         if (!authority.request("recovery_status",recoveryStatusPendingHash,null)) {
             recoveryStatusPendingHash="";
@@ -269,9 +292,24 @@ Scope {
                 if (reviewed==="" || reviewed!==notes.sourceHash
                         || (notes.storageState!=="ready" && notes.storageState!=="empty"))
                     return;
-                if (error==="" && RecoveryStatusPolicy.valid(data))
+                if (error==="" && RecoveryStatusPolicy.valid(data)) {
                     notes.recoveryStatusEvidence=data;
-                else notes.recoveryStatusUnconfirmed=true;
+                    if(data.sourceStatus==="SOURCE_CHANGED") notes.clearCaptureReviewObservation();
+                } else notes.recoveryStatusUnconfirmed=true;
+                return;
+            }
+            if (operation==="capture_scope_review") {
+                const reviewed=notes.captureReviewPendingHash;
+                notes.captureReviewPendingHash="";
+                if(reviewed===""||reviewed!==notes.sourceHash||
+                        (notes.storageState!=="ready"&&notes.storageState!=="empty")) return;
+                if(error===""&&RecoveryStatusPolicy.validCaptureReview(data)) {
+                    notes.captureReviewEvidence=data;
+                    if(data.sourceStatus==="SOURCE_CHANGED") {
+                        notes.recoveryStatusEvidence=null;
+                        notes.recoveryStatusUnconfirmed=false;
+                    }
+                } else notes.captureReviewUnconfirmed=true;
                 return;
             }
             if (operation==="ai_scope_check") {

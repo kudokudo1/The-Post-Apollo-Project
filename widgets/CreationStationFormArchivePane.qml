@@ -72,9 +72,18 @@ Item {
             id:listBar
             objectName:"creationStationFormCatalogScrollbar"
             flickable:list
+            // Mount the hit layer outside the catalog chassis paint while
+            // preserving the exact catalog-host bounds and reserved gutter.
+            mountingParent:pane
+            preserveDragOffset:true
             accountForContentOrigin:true
             protectHandleDragFromAncestor:true
-            geometryHost:catalog.contentItem
+            // Consumer-owned rail reservation, exact viewport bounds. Do not
+            // let reparenting reinterpret the SectionFrame inset.
+            geometryMode:"viewport"
+            x:catalog.x+catalog.leftInset+list.x+list.width+3
+            y:catalog.y+catalog.topInset+list.y
+            height:list.height
         }
     }
     Flickable {
@@ -87,7 +96,8 @@ Item {
         contentWidth:width;contentHeight:editor.height;clip:interactive
         interactive:contentHeight>height;boundsBehavior:Flickable.StopAtBounds
         Column {
-            id:editor;width:Math.max(0,tools.width-toolsBar.reservedExtent-3);spacing:5
+            id:editor;objectName:"creationStationFormCatalogToolEditor"
+            width:Math.max(0,tools.width-toolsBar.reservedExtent-3);spacing:5
             GohuText {text:"FORM NAME // "+pane.draft.shapes.length+" / 6 SHAPES";font.pixelSize:10;color:Colors.white}
             Row {
                 width:parent.width;spacing:5;height:32
@@ -163,5 +173,8 @@ Item {
         flickable:tools
         mountingParent:pane
         geometryMode:"viewport"
+        x:tools.x+tools.width-toolsBar.crossExtent-toolsBar.rightInset
+        y:tools.y
+        height:tools.height
     }
 }

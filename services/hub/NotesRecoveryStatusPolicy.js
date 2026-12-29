@@ -65,3 +65,50 @@ function view(value, available, busy, unconfirmed) {
         canWriteNotes: false
     };
 }
+
+
+// Capture-scope observation is separate from ordinary source status. It
+// never upgrades permission or describes a persisted backup.
+function validCaptureReview(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const base=Object.assign({},value);
+    delete base.captureScopeStatus;
+    delete base.snapshotBytes;
+    if (!valid(base) || !Number.isInteger(value.snapshotBytes)
+            || value.snapshotBytes<0 || value.snapshotBytes>33554432)
+        return false;
+    const sourceReviewed=["JSON_SOURCE_EMPTY","JSON_REVIEWED_SOURCE"].includes(value.sourceStatus);
+    if (!sourceReviewed)
+        return value.captureScopeStatus==="NOT_INSPECTED" && value.snapshotBytes===0;
+    if (value.captureScopeStatus==="JSON_ASSET_SCOPE_REVIEWED")
+        return value.snapshotBytes>0;
+    return value.captureScopeStatus==="JSON_ASSET_SCOPE_REVIEW_REQUIRED" && value.snapshotBytes===0;
+}
+
+function captureView(value, available, busy, unconfirmed) {
+    let label="CAPTURE SCOPE // NOT REVIEWED";
+    let explanation="Review current JSON source and local assets before choosing a destination.";
+    if (busy===true) {
+        label="CAPTURE SCOPE // REVIEWING";
+        explanation="Checking the existing Notes owner's current source and asset inventory.";
+    } else if (validCaptureReview(value)) {
+        if(value.captureScopeStatus==="JSON_ASSET_SCOPE_REVIEWED") {
+            label="CAPTURE SCOPE // REVIEWED (NOT SAVED)";
+            explanation="Last review checked "+value.snapshotBytes+" bytes of current source and assets. No backup was saved. History and branches were not inspected.";
+        } else if(value.captureScopeStatus==="JSON_ASSET_SCOPE_REVIEW_REQUIRED") {
+            label="CAPTURE SCOPE // ASSET REVIEW REQUIRED";
+            explanation="The current source was confirmed but its complete asset snapshot could not be verified.";
+        } else {
+            label="CAPTURE SCOPE // SOURCE NOT CONFIRMED";
+            explanation=SOURCES[value.sourceStatus][1];
+        }
+    } else if (value!==null && value!==undefined || unconfirmed===true) {
+        label="CAPTURE SCOPE // RESULT NOT CONFIRMED";
+        explanation="No verified capture-scope observation was received.";
+    } else if(available!==true) {
+        label="CAPTURE SCOPE // NOT AVAILABLE";
+        explanation="Open Notes first or wait for its existing owner.";
+    }
+    return {label:label,explanation:explanation,canReview:available===true&&busy!==true,
+        destinationLabel:"DESTINATION // NOT SELECTED OR ENROLLED",canCapture:false,canRestore:false};
+}

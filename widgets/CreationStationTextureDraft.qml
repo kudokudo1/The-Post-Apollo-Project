@@ -14,6 +14,36 @@ QtObject {
     property string selectedPresetId:"plastic"
     property string originPresetId:"plastic"
     readonly property var originPreset:presets.find(p=>p.id===originPresetId)||null
+    // Imported 2D assets are process-local preview receipts, independent of
+    // the typed procedural recipe. No implied material Apply, save or 3D mesh.
+    property string importType:"2d"
+    property var importedTexture:null
+    property string importNotice:"LOCAL TEXTURE // CHOOSE"
+    function selectImportType(type) {
+        if(type!=="2d"&&type!=="3d")return false;
+        importType=type;return true;
+    }
+    function validTextureImport(value) {
+        if(!value||value.version!==1||value.kind!=="hologram-local-texture-preview-v1"||!value.source||!value.preview)return false;
+        const src=value.source, p=value.preview;
+        return /^[0-9a-f]{64}$/.test(src.sha256)&&["PNG","JPEG","WEBP"].includes(src.format)
+            && Number.isInteger(src.width)&&Number.isInteger(src.height)&&src.width>0&&src.height>0
+            && src.width<=8192&&src.height<=8192&&src.width*src.height<=16000000
+            && Number.isInteger(p.width)&&Number.isInteger(p.height)&&p.width>0&&p.height>0
+            && p.width<=256&&p.height<=256&&p.width<=src.width&&p.height<=src.height
+            && /^[0-9a-f]{64}$/.test(p.sha256)&&typeof value.png==="string"&&value.png.length<=400000
+            && /^iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(value.png);
+    }
+    function acceptTextureImport(value) {
+        if(!validTextureImport(value))return false;
+        importedTexture=JSON.parse(JSON.stringify(value));
+        importNotice=value.source.format+" // "+value.source.width+" × "+value.source.height;
+        return true;
+    }
+    function clearTextureImport() {
+        if(!importedTexture)return false;
+        importedTexture=null;importNotice="LOCAL TEXTURE // CHOOSE";return true;
+    }
     property bool detailsOpen:false
     property bool reliefEnabled:false
     property var reliefSettings:Object.assign({},Relief.defaults)

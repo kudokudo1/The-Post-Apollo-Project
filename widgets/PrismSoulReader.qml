@@ -365,10 +365,14 @@ Item {
                             model: reader.projectorExhibitActive ? [] : Origins.blocks(reader.selfHelp
                                 ? "Soul contains creator commentary and design relationships. The header Soul button switches between the excerpt and full commentary. Tesseract expands only this reading surface. Middle-click or hold the cube for dimension management."
                                 : reader.expanded && reader.currentChapter ? reader.currentChapter.text : reader.entry.excerpt)
-                            delegate: GohuText {
+                            delegate: SelectableGohuText {
                                 required property var modelData
                                 width: prose.width
                                 textFormat: Text.PlainText
+                                selectedTextDraftHandoff: typeof SelectedTextDraftRouter.notesDestination === "function"
+                                    && typeof SelectedTextDraftRouter.cherryDestination === "function"
+                                    ? function(destination, text) { return SelectedTextDraftRouter.request(destination, text); }
+                                    : null
                                 text: modelData.text
                                 color: modelData.heading ? reader.subjectColor : Colors.white
                                 font.bold: modelData.heading

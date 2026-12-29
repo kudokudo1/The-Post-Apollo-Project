@@ -79,7 +79,14 @@ with tempfile.TemporaryDirectory(prefix="creation-machine-") as temp:
         dimension=scene_bounds(u("DimensionRail"));parts=scene_bounds(u("Parts"))
         states=scene_bounds(u("StateRail"));palbar=scene_bounds(u("PaletteScrollbar"))
         scroll=scene_bounds(u("Workspace"));outer=scene_bounds(u("WorkspaceScrollbar"))
-        assert ink[3]<dimension[1] and dimension[3]<parts[1] and parts[3]<states[1]
+        assert parts[3]<ink[1] and ink[3]<dimension[1] and dimension[3]<states[1]
+        part_rail=scene_bounds(u("PartsRail"));part_bar=scene_bounds(u("PartsScrollbar"))
+        assert part_bar[1]>=part_rail[3]+1
+        # All available Parts share one horizontal row, even at narrow size.
+        names=[entry["id"] for entry in universal.property("planes").toVariant()]
+        part_rows=[scene_bounds(u("Plane_"+name)) for name in names]
+        assert all(abs(row[1]-part_rows[0][1])<.1 and abs(row[3]-part_rows[0][3])<.1 for row in part_rows)
+        assert all(abs(a[2]+4-b[0])<.1 for a,b in zip(part_rows,part_rows[1:]))
         assert abs(states[0]-square[0]-8)<.1 and abs(states[2]-square[2]+8)<.1 and abs(states[3]-square[3]+8)<.1
         assert palbar[1]>=ink[3]+1 and outer[0]>=scroll[2]+1
         row=[scene_bounds(u("State_"+name)) for name in ("idle","hover","press")]
@@ -117,6 +124,14 @@ with tempfile.TemporaryDirectory(prefix="creation-machine-") as temp:
                 point=item.mapToScene(QPointF(item.width()/2,item.height()/2))
                 event=QWheelEvent(point,point,QPoint(),QPoint(0,delta),Qt.NoButton,Qt.NoModifier,Qt.ScrollPhase.NoScrollPhase,False)
                 QCoreApplication.sendEvent(window,event);QTest.qWait(140)
+            part_rail=u("PartsRail");part_scroll=u("PartsScrollbar")
+            assert part_scroll.property("scrollable")
+            old_part=part_rail.property("contentX");wheel(u("Plane_fill"),-120)
+            assert part_rail.property("contentX")>old_part+1
+            # Focus reveals the actual last part; pointer click must still
+            # select it in the narrow horizontal rail.
+            last=u("Plane_glow");last.forceActiveFocus();QTest.qWait(70);click(last)
+            assert universal.property("selectedPlane")=="glow"
             old_x=ink.property("contentX");wheel(u("Ink_red"),-120)
             assert ink.property("contentX")>old_x+1
             assert workspace.property("contentY")==0
@@ -128,6 +143,18 @@ with tempfile.TemporaryDirectory(prefix="creation-machine-") as temp:
             state_box=scene_bounds(u("StateRail"));view_box=scene_bounds(workspace)
             assert state_box[1]>=view_box[1] and state_box[3]<=view_box[3]+1
             click(u("State_idle"));assert universal.property("selectedState")=="idle"
+            # Five-part Mode family must remain equally reachable; no
+            # row wrap or loss of the far right rim control.
+            for _ in range(12):
+                if workspace.property("contentY")<1:break
+                wheel(outer,120)
+            click(u("Family_mode"));QTest.qWait(70);layout_witness()
+            assert len(universal.property("planes").toVariant())==5
+            for name in ("fill","border","icon","glow","rim"):
+                item=u("Plane_"+name);item.forceActiveFocus();QTest.qWait(70);click(item)
+                assert universal.property("selectedPlane")==name
+            click(u("Family_close"))
+            assert universal.property("selectedFamily")=="close" and universal.property("selectedPlane")=="fill"
     # Scrollbar family is still real only, no meaningless colors/states.
     window.setProperty("workshopWidth",1120);window.setProperty("workshopHeight",740);QTest.qWait(140)
     click(u("Family_scrollbar"))
@@ -144,7 +171,7 @@ with tempfile.TemporaryDirectory(prefix="creation-machine-") as temp:
     click(u("Reset"));assert bar.property("barHandleWidth")==7
     click(u("Family_close"))
     window.resize(1340,380);window.setProperty("workshopWidth",860);window.setProperty("workshopHeight",240);QTest.qWait(160)
-    print("PASS: Universal color-first/Parts/bottom-state geometry, real larger +/- and pointer idle/hover/press paint, four sizes, nested/outer rail actual scroll and maximum handle gutter")
+    print("PASS: Universal Parts-first/color-below/bottom-state geometry, real larger +/- and pointer idle/hover/press paint, four sizes, nested/outer rail actual scroll and maximum handle gutter")
     for i,mode in enumerate(("universal","action","special","actuators")):
         click(buttons[i])
         assert content.property("modeId")==mode

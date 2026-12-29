@@ -15,7 +15,7 @@ Item {
         id: workspace
         anchors.fill:parent
         contentWidth:Math.max(width,570)
-        contentHeight:Math.max(height,pane.modeId==="holes"?275:pane.modeId==="layers"?220:pane.draft.selectedShapeId==="base"?190:246)
+        contentHeight:Math.max(height,pane.modeId==="holes"?330:pane.modeId==="layers"?220:pane.draft.cornerMode==="star"?320:pane.draft.selectedShapeId==="base"?190:246)
         clip:interactive
         interactive:contentWidth>width||contentHeight>height
         boundsBehavior:Flickable.StopAtBounds
@@ -59,6 +59,9 @@ Item {
                         negativeHoles:pane.draft.baseShape.negativeHoles
                         ellipseClip:pane.draft.baseShape.ellipse===true
                         polygonClipSides:pane.draft.baseShape.polygonSides||0
+                        starClipPoints:pane.draft.baseShape.starPoints||0
+                        starClipInner:pane.draft.baseShape.starInner||453
+                        starClipCurved:pane.draft.baseShape.starCurved!==false
                         appearanceRevision:[pane.draft.baseShape,pane.look?.sections,pane.lookPalette]
                         readonly property real radius:baseFrame.radius
                         readonly property real chamferCut:baseFrame.chamferCut
@@ -75,6 +78,9 @@ Item {
                             chamferCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
                             ellipse:specimen.ellipseClip
                             polygonSides:specimen.polygonClipSides
+                            starPoints:specimen.starClipPoints
+                            starInner:specimen.starClipInner
+                            starCurved:specimen.starClipCurved
                             fillColor:Colors.dark
                             borderColor:Format.borderColor(pane.draft.baseShape,Colors.white)
                             borderWidth:Format.borderWidth(pane.draft.baseShape,previewArea.previewScale,1)
@@ -96,6 +102,9 @@ Item {
                                 layers:pane.draft.baseShape.positiveLayers
                                 ellipse:specimen.elliptical
                                 polygonSides:specimen.effectivePolygonSides
+                                starPoints:specimen.starClipPoints
+                                starInner:specimen.starClipInner
+                                starCurved:specimen.starClipCurved
                                 cornerRadius:specimen.radius
                                 chamferCut:specimen.effectiveChamferCut
                             }
@@ -122,6 +131,9 @@ Item {
                                 cornerCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
                                 ellipseContour:specimen.ellipseClip
                                 polygonContourSides:specimen.polygonClipSides
+                                starContourPoints:specimen.starClipPoints
+                                starContourInner:specimen.starClipInner
+                                starContourCurved:specimen.starClipCurved
                                 textureRecipe:pane.draft.baseShape.textureEnabled?pane.draft.baseShape.appliedTexture:null
                             }
                         }
@@ -133,6 +145,9 @@ Item {
                             layers:visible?pane.draft.baseShape.positiveLayers:[]
                             ellipse:specimen.elliptical
                             polygonSides:specimen.effectivePolygonSides
+                            starPoints:specimen.starClipPoints
+                            starInner:specimen.starClipInner
+                            starCurved:specimen.starClipCurved
                             cornerRadius:Math.max(0,specimen.radius-1)
                             chamferCut:Math.max(0,specimen.effectiveChamferCut-(2-Math.SQRT2))
                         }
@@ -164,6 +179,9 @@ Item {
                                 negativeHoles:shape.negativeHoles
                                 ellipseClip:shape.ellipse===true
                                 polygonClipSides:shape.polygonSides||0
+                                starClipPoints:shape.starPoints||0
+                                starClipInner:shape.starInner||453
+                                starClipCurved:shape.starCurved!==false
                                 appearanceRevision:shape
                                 readonly property real radius:extraFrame.radius
                                 readonly property real chamferCut:extraFrame.chamferCut
@@ -179,6 +197,9 @@ Item {
                                     chamferCut:shape.chamferCut*previewArea.previewScale
                                     ellipse:extraShape.ellipseClip
                                     polygonSides:extraShape.polygonClipSides
+                                    starPoints:extraShape.starClipPoints
+                                    starInner:extraShape.starClipInner
+                                    starCurved:extraShape.starClipCurved
                                     fillColor:Colors.dark
                                     borderColor:Format.borderColor(extraShape.shape,Colors.white)
                                     borderWidth:Format.borderWidth(extraShape.shape,previewArea.previewScale,1)
@@ -200,6 +221,9 @@ Item {
                                         layers:extraShape.shape.positiveLayers
                                         ellipse:extraShape.elliptical
                                         polygonSides:extraShape.effectivePolygonSides
+                                        starPoints:extraShape.starClipPoints
+                                        starInner:extraShape.starClipInner
+                                        starCurved:extraShape.starClipCurved
                                         cornerRadius:extraShape.radius
                                         chamferCut:extraShape.effectiveChamferCut
                                     }
@@ -223,7 +247,7 @@ Item {
                     anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
                     horizontalAlignment:Text.AlignHCenter
                     font.pixelSize:10;color:Colors.cyan
-                    text:(pane.draft.selectedShapeId==="base"?"BASE":pane.draft.selectedShapeId.toUpperCase())+" // "+pane.draft.logicalWidth+" × "+pane.draft.logicalHeight+(pane.draft.cornerMode==="ellipse"?" // ELLIPSE":pane.draft.cornerMode==="polygon"?" // "+pane.draft.polygonSides+" SIDES":pane.draft.cornerMode==="chamfered"?" // CUT "+pane.draft.chamferCut:" // R "+pane.draft.cornerRadius)
+                    text:(pane.draft.selectedShapeId==="base"?"BASE":pane.draft.selectedShapeId.toUpperCase())+" // "+pane.draft.logicalWidth+" × "+pane.draft.logicalHeight+(pane.draft.cornerMode==="star"?" // STAR "+pane.draft.starPoints:pane.draft.cornerMode==="ellipse"?" // ELLIPSE":pane.draft.cornerMode==="polygon"?" // "+pane.draft.polygonSides+" SIDES":pane.draft.cornerMode==="chamfered"?" // CUT "+pane.draft.chamferCut:" // R "+pane.draft.cornerRadius)
                         +(pane.draft.selectedShapeId!=="base"?" // "+pane.draft.centerX+", "+pane.draft.centerY:"")+" // "+Math.round(previewArea.previewScale*100)+"%"
                 }
             }
@@ -337,11 +361,11 @@ Item {
                             Row {
                                 width:parent.width;height:24;spacing:5
                                 Repeater {
-                                    model:[{id:"rounded",label:"Radius"},{id:"chamfered",label:"Chamfered"},{id:"ellipse",label:"Ellipse"},{id:"polygon",label:"Polygon"}]
+                                    model:[{id:"rounded",label:"Radius"},{id:"chamfered",label:"Chamfered"},{id:"ellipse",label:"Ellipse"},{id:"polygon",label:"Polygon"},{id:"star",label:"Star"}]
                                     ModeButton {
                                         required property var modelData
                                         objectName:"creationStationCanvasCorner_"+modelData.id
-                                        width:(parent.width-3*parent.spacing)/4;height:parent.height
+                                        width:(parent.width-4*parent.spacing)/5;height:parent.height
                                         textOnly:true;bordered:false;labelFontSize:10
                                         labelText:modelData.label
                                         selected:modelData.id==="rounded"?["square","rounded"].includes(pane.draft.cornerMode):pane.draft.cornerMode===modelData.id
@@ -354,18 +378,30 @@ Item {
                                     }
                                 }
                             }
+                            ModeButton {
+                                objectName:"creationStationCanvasStarCurved"
+                                visible:pane.draft.cornerMode==="star"
+                                width:parent.width;height:visible?24:0;textOnly:true;bordered:false;labelFontSize:10
+                                labelText:pane.draft.starCurved?"Curved Star":"Straight Star"
+                                selected:pane.draft.starCurved
+                                Accessible.name:"Toggle curved or straight star"
+                                activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                                Keys.onReturnPressed:pane.draft.setStarCurved(!pane.draft.starCurved)
+                                Keys.onSpacePressed:pane.draft.setStarCurved(!pane.draft.starCurved)
+                                onTriggered:pane.draft.setStarCurved(!pane.draft.starCurved)
+                            }
                             Repeater {
-                                model:[{id:"width",label:"Width"},{id:"height",label:"Height"},{id:"corner",label:"Radius"},{id:"x",label:"X"},{id:"y",label:"Y"}]
+                                model:[{id:"width",label:"Width"},{id:"height",label:"Height"},{id:"corner",label:"Radius"},{id:"inner",label:"Inner"},{id:"x",label:"X"},{id:"y",label:"Y"}]
                                 Item {
                                     id: row
                                     required property var modelData
-                                    readonly property string controlId:modelData.id==="corner"?(pane.draft.cornerMode==="polygon"?"sides":pane.draft.cornerMode==="chamfered"?"cut":"radius"):modelData.id
-                                    readonly property string controlLabel:controlId==="sides"?"Sides":controlId==="cut"?"Cut":modelData.label
+                                    readonly property string controlId:modelData.id==="corner"?(pane.draft.cornerMode==="star"?"points":pane.draft.cornerMode==="polygon"?"sides":pane.draft.cornerMode==="chamfered"?"cut":"radius"):modelData.id
+                                    readonly property string controlLabel:controlId==="points"?"Points":controlId==="sides"?"Sides":controlId==="cut"?"Cut":modelData.label
                                     readonly property bool offsetControl:controlId==="x"||controlId==="y"
-                                    readonly property int value:controlId==="width"?pane.draft.logicalWidth:controlId==="height"?pane.draft.logicalHeight:controlId==="x"?pane.draft.centerX:controlId==="y"?pane.draft.centerY:controlId==="sides"?pane.draft.polygonSides:controlId==="cut"?pane.draft.chamferCut:pane.draft.cornerRadius
-                                    readonly property int minimum:controlId==="width"?pane.draft.minWidth:controlId==="height"?pane.draft.minHeight:controlId==="x"?-pane.draft.maxOffsetX:controlId==="y"?-pane.draft.maxOffsetY:controlId==="sides"?3:controlId==="cut"?1:0
-                                    readonly property int maximum:modelData.id==="width"?pane.draft.maxWidth:modelData.id==="height"?pane.draft.maxHeight:controlId==="x"?pane.draft.maxOffsetX:controlId==="y"?pane.draft.maxOffsetY:controlId==="sides"?pane.draft.maxPolygonSides:pane.draft.maxRadius
-                                    visible:(!offsetControl||pane.draft.selectedShapeId!=="base")&&(modelData.id!=="corner"||pane.draft.cornerMode!=="ellipse")
+                                    readonly property int value:controlId==="width"?pane.draft.logicalWidth:controlId==="height"?pane.draft.logicalHeight:controlId==="x"?pane.draft.centerX:controlId==="y"?pane.draft.centerY:controlId==="points"?pane.draft.starPoints:controlId==="inner"?pane.draft.starInner:controlId==="sides"?pane.draft.polygonSides:controlId==="cut"?pane.draft.chamferCut:pane.draft.cornerRadius
+                                    readonly property int minimum:controlId==="width"?pane.draft.minWidth:controlId==="height"?pane.draft.minHeight:controlId==="x"?-pane.draft.maxOffsetX:controlId==="y"?-pane.draft.maxOffsetY:controlId==="points"||controlId==="sides"?3:controlId==="inner"?100:controlId==="cut"?1:0
+                                    readonly property int maximum:modelData.id==="width"?pane.draft.maxWidth:modelData.id==="height"?pane.draft.maxHeight:controlId==="x"?pane.draft.maxOffsetX:controlId==="y"?pane.draft.maxOffsetY:controlId==="points"?pane.draft.maxStarPoints:controlId==="inner"?950:controlId==="sides"?pane.draft.maxPolygonSides:pane.draft.maxRadius
+                                    visible:(!offsetControl||pane.draft.selectedShapeId!=="base")&&(modelData.id!=="corner"||pane.draft.cornerMode!=="ellipse")&&(modelData.id!=="inner"||pane.draft.cornerMode==="star")
                                     width:parent.width;height:visible?25:0
                                     GohuText {
                                         width:45;height:parent.height
@@ -389,6 +425,8 @@ Item {
                                             else if(row.controlId==="radius") pane.draft.setRadius(value);
                                             else if(row.controlId==="cut") pane.draft.setChamfer(value);
                                             else if(row.controlId==="sides") pane.draft.setPolygonSides(value);
+                                            else if(row.controlId==="points") pane.draft.setStarPoints(value);
+                                            else if(row.controlId==="inner") pane.draft.setStarInner(value);
                                             else pane.draft.setDimension(row.controlId,value);
                                         }
                                     }

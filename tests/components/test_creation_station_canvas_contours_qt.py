@@ -76,8 +76,8 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     assert specimen.width()>specimen.height()*1.5
     capsule=pixel(specimen,specimen.width()*.12,specimen.height()*.15)
     assert capsule!=outside(specimen)
-    buttons=[find(pane,"creationStationCanvasCorner_"+key) for key in ("rounded","chamfered","ellipse","polygon")]
-    assert [b.property("labelText") for b in buttons]==["Radius","Chamfered","Ellipse","Polygon"]
+    buttons=[find(pane,"creationStationCanvasCorner_"+key) for key in ("rounded","chamfered","ellipse","polygon","star")]
+    assert [b.property("labelText") for b in buttons]==["Radius","Chamfered","Ellipse","Polygon","Star"]
     click(buttons[2]);assert draft.property("cornerMode")=="ellipse"
     assert_ellipse(specimen)
     assert not find(pane,"creationStationCanvasSlider_radius").isVisible()
@@ -190,6 +190,65 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     assert pixel(preview,preview.width()*.12,preview.height()*.15)==outside(preview)
     click(find(frame,"creationStationMode_surface"))
     assert draft.removeNegativeHole() and draft.removePositiveLayer()
+    click(find(frame,"creationStationCanvasMode_shape"))
+    specimen=find(frame,"creationStationCanvasSpecimen")
+    click(find(frame,"creationStationCanvasCorner_star"))
+    ready(specimen)
+    assert records()[0]["starPoints"]==4 and records()[0]["starInner"]==453 and records()[0]["starCurved"]
+    assert draft.applyTexture({"density":950,"strength":900,"mottle":700})
+    assert draft.addPositiveLayer("#e12b41")
+    assert draft.setPositiveParameter("insetX",0) and draft.setPositiveParameter("insetY",0)
+    ready(specimen)
+    w,h=specimen.width(),specimen.height()
+    assert centered(specimen).name()=="#e12b41"
+    assert pixel(specimen,w*.16,h*.16)==outside(specimen)
+    # Weather curve has a specific shallow inward bowl: inside straight arm
+    # tip, outside curved diagonal, unlike a regular 4-point polygon.
+    assert pixel(specimen,w*.5,h*.10).name()=="#e12b41"
+    curved=window.grabWindow()
+    click(find(frame,"creationStationCanvasStarCurved"))
+    ready(specimen)
+    straight=window.grabWindow()
+    assert straight!=curved and records()[0]["starCurved"] is False
+    points=find(frame,"creationStationCanvasSlider_points")
+    click(points,points.width()*.23,points.height()/2)
+    assert records()[0]["starPoints"]>4
+    inner=find(frame,"creationStationCanvasSlider_inner")
+    click(inner,inner.width()*.7,inner.height()/2)
+    assert records()[0]["starInner"]>550
+    assert not draft.setStarPoints(33) and not draft.setStarInner(99)
+    assert draft.setStarPoints(4) and draft.setStarInner(453) and draft.setStarCurved(True)
+    click(find(frame,"creationStationCanvasMode_holes"))
+    click(find(frame,"creationStationNegativeAddHole"))
+    ready(specimen);assert centered(specimen)==outside(specimen)
+    negative=find(frame,"creationStationNegativeTools")
+    click(find(negative,"creationStationNegativeKind_polygon"))
+    assert draft.setNegativeParameter("polygonSides",3)
+    ready(specimen);assert centered(specimen)==outside(specimen)
+    assert pixel(specimen,w*.39,h*.39).name()=="#e12b41"
+    click(find(negative,"creationStationNegativeKind_star"))
+    ready(specimen);assert centered(specimen)==outside(specimen)
+    assert pixel(specimen,w*.39,h*.39).name()=="#e12b41"
+    assert draft.setNegativeParameter("starPoints",7) and draft.setNegativeParameter("starInner",700)
+    click(find(negative,"creationStationNegativeStarCurved"))
+    ready(specimen);assert centered(specimen)==outside(specimen)
+    assert records()[0]["negativeHoles"][0]["starCurved"] is False
+    retained=records()[0]["negativeHoles"]
+    click(find(frame,"creationStationMode_textures"))
+    click(find(frame,"creationStationTexturePreview_form"))
+    form=find(frame,"creationStationTextureGeometryShape_base")
+    ready(form);assert centered(form)==outside(form)
+    assert pixel(form,form.width()*.16,form.height()*.16)==outside(form)
+    click(find(frame,"creationStationTexturePreview_shape"))
+    form=find(frame,"creationStationTextureGeometryShape_base")
+    ready(form);assert centered(form)!=outside(form)
+    click(find(frame,"creationStationMode_surface"))
+    assert records()[0]["negativeHoles"]==retained
+    click(find(frame,"creationStationCanvasMode_shape"))
+    click(find(frame,"creationStationCanvasAddShape"))
+    assert records()[1]["starPoints"]==0 and records()[0]["starPoints"]==4
+    assert draft.removeShape()
+    assert draft.removeNegativeHole() and draft.removePositiveLayer() and draft.clearTextureSnapshot()
     # Existing look archive cannot silently serialize a new contour.
     assert frame.loadOriginalLook()
     assert draft.property("cornerMode")=="square"
@@ -211,6 +270,12 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     ready(specimen)
     assert frame.property("lookSaveBlock")=="ELLIPSE/POLYGON NOT IN LOOK SCHEMA"
     assert specimen.property("effectivePolygonSides")==13
+    click(find(frame,"creationStationCanvasCorner_star"))
+    ready(specimen)
+    assert frame.property("lookSaveBlock")=="STAR NOT IN LOOK SCHEMA"
+    assert frame.property("currentLookDocument") is None
+    assert look.property("surfaceItem").property("starContour")
+    assert pixel(specimen,specimen.width()*.16,specimen.height()*.16)==outside(specimen)
     assert frame.loadOriginalLook() and draft.property("cornerMode")=="square"
     window.close()
-print("PASS: true unequal-axis ellipse vs capsule, exact native n-gon edges 3–64, full texture/Positive/Negative/Format alpha, independent shape state, Shape/Form and guarded Original")
+print("PASS: true unequal-axis ellipse vs capsule, exact native n-gon edges 3–64, curved/straight Star and polygon/star Negative holes, full texture/Positive/Negative/Format alpha, independent shape state, Shape/Form and guarded Original")

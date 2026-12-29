@@ -5,6 +5,9 @@ on:
       - 'modules/CreationStationDock.qml'
       - 'widgets/CreationStationW.qml'
       - 'widgets/CreationStationSurface.qml'
+      - 'widgets/CreationStationCatalogReader.qml'
+      - 'scripts/hologram/creation_catalog_read.py'
+      - 'services/hologram/catalog/**'
       - 'widgets/CreationStationEffectsPane.qml'
       - 'widgets/MusicCreationStationSurface.qml'
       - 'components/ProjectorPanelFrame.qml'
@@ -32,6 +35,7 @@ on:
       - 'tests/components/creation_station_mode_rail_native_harness.qml'
       - 'tests/components/test_creation_station_mode_rail_qt.py'
       - 'tests/components/test_creation_station_palette_qt.py'
+      - 'tests/components/test_creation_station_catalog_qt.py'
       - 'tests/components/test_creation_station_magick_qt.py'
       - 'tests/components/test_creation_station_machine_qt.py'
       - 'tests/components/test_creation_station_library_qt.py'
@@ -61,6 +65,7 @@ jobs:
           python3 tests/components/test_creation_station_mode_rail_qt.py
           node --test tests/components/test_creation_station_color_math.cjs tests/components/test_hologram_palette.cjs
           python3 tests/components/test_creation_station_palette_qt.py
+          python3 tests/components/test_creation_station_catalog_qt.py
           python3 tests/components/test_creation_station_magick_qt.py
           python3 tests/components/test_creation_station_machine_qt.py
           python3 tests/components/test_creation_station_library_qt.py

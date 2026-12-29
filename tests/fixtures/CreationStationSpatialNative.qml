@@ -82,7 +82,20 @@ ShellRoot {
             const pcube=h.find(pc,"managedHeaderCube");
             if (!cf || !pf || !cc || !pc || !cube || !pcube || !cube.visible || !pcube.visible) return;
             switch(h.phase) {
-            case 1:
+            case 1:{
+                if(cf.catalogReadState==="loading") return;
+                if (!h.require(cf.catalogReadState==="ready" && cf.catalogSnapshot?.bundled.length===6,
+                    "actual readonly catalog process loaded six pinned entries")) return;
+                const sourceEntry=h.find(cf,"creationStationCatalogEntry_bundled:dracula-oss");
+                if(!sourceEntry) return;
+                if(!h.require(pointer.mouseClick(sourceEntry,sourceEntry.width/2,sourceEntry.height/2,Qt.LeftButton,Qt.NoModifier,0),
+                    "pinned palette pointer press"))return;
+                h.phase=10;break;
+            }
+            case 10:{
+                if(!h.require(cf.paletteDraftLoader.item.selectedCatalogKey==="bundled:dracula-oss"
+                    && cf.paletteDraftLoader.item.selectedHex==="#282A36"
+                    && cf.paletteDraftLoader.item.selectCatalogEntry("original"),"actual pinned palette pointer load with exact source color"))return;
                 if (!h.require(creation.positionLeft===464 && creation.implicitWidth===1120
                     && creation.implicitHeight===400 && creation.chassisLevel==="compact" && creation.sizeTick===0 && creation.requestedPosition===null &&
                     registry.ownerFor("creation-station")===creation &&
@@ -91,6 +104,7 @@ ShellRoot {
                 if (!h.require(router.request("projector","move",{output:"HEADLESS-1",x:75,y:120}).accepted
                     && router.request("projector","size",{level:"expanded"}).accepted,"projector independently moves and sizes"))return;
                 h.phase=2;break;
+            }
             case 2:{
                 h.projectorBefore=h.pose(projector);
                 if (!h.require(h.unchanged(creation,h.dockBefore),"Projector changed but Creation Station followed"))return;

@@ -251,11 +251,22 @@ PanelWindow {
         width: root.menuOpen ? panel.width : 0
         height: root.menuOpen ? panel.height : 0
     }
+    // Lazily browse only when this instrument is first opened. Retain the
+    // read result across close; a hidden instrument performs no new work.
+    property bool catalogRequested: false
+    onMenuOpenChanged: if(menuOpen) catalogRequested=true
+    Loader {
+        id: catalogReader
+        active: root.catalogRequested || root.menuOpen
+        sourceComponent: CreationStationCatalogReader {}
+    }
     CreationStationSurface {
         id: panel
         anchors.fill: parent
         anchors.margins: root.gutter
         menuOpen: root.menuOpen
+        catalogSnapshot: catalogReader.item ? catalogReader.item.snapshot : null
+        catalogReadState: catalogReader.item ? catalogReader.item.state : "loading"
         borderColor: root.frameColor
         currentSize: root.chassisLevel
         sizeOptions: [{id:"compact",label:"COMPACT"},{id:"expanded",label:"EXPANDED"},{id:"large",label:"LARGE"}]

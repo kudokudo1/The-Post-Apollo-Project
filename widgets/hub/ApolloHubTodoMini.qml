@@ -11,6 +11,8 @@ Item {
     id: todoMini
 
     property var todoStore: null
+    // Standalone host admits draft handoff; compact Hub is unchanged.
+    property var selectedTextDraftHandoff: null
     property var todoSnapshot: null
     // Enabled only by the standalone TASKS page; ApolloHub's mini tile
     // keeps its existing wheel-scrolling layout and no additional rail.
@@ -310,7 +312,12 @@ Item {
             }
         }
 
-        TaskGlowText {
+        TaskSelectableGlowText {
+            surfaceSelectable: todoMini.taskScrollbarEnabled
+            // Raw owner diagnostic may contain provider-specific text.
+            // It is local-copy only, not routed into another draft.
+            selectedTextDraftHandoff: todoMini.storeState === "error" || todoMini.storeState === "unsupported"
+                ? null : todoMini.selectedTextDraftHandoff
             id: countRow
             anchors.left: parent.left
             anchors.right: controlStack.left
@@ -584,7 +591,9 @@ Item {
         railColor: Colors.cyan
     }
 
-    TaskGlowText {
+    TaskSelectableGlowText {
+        surfaceSelectable: todoMini.taskScrollbarEnabled
+        selectedTextDraftHandoff: todoMini.selectedTextDraftHandoff
         anchors.centerIn: todoList
         visible: todoMini.entries.length === 0
         width: parent.width

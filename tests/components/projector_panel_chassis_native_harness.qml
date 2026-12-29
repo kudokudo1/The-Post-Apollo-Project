@@ -33,7 +33,7 @@ Window {
     Widgets.CreationStationSurface {
         x: 472; y: 18; width: 470; height: 270
         // Probe actual empty Canvas mode, since the Palette has tools now.
-        selectedModeId: "surface"
+        selectedModeId: "actions"
         menuOpen: creationOpen
         onCloseRequested: creationOpen = false
     }

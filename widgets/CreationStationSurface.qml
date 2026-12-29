@@ -122,6 +122,11 @@ ProjectorPanelFrame {
         sourceComponent: CreationStationPaletteDraft { catalogSnapshot:surface.catalogSnapshot; catalogReadState:surface.catalogReadState }
     }
 
+    property Loader canvasDraftLoader: Loader {
+        active: surface.modeRailEnabled
+        sourceComponent: CreationStationCanvasDraft {}
+    }
+
     Component {
         id: workshopBody
         Item {
@@ -271,7 +276,7 @@ ProjectorPanelFrame {
                     }
                 }
             }
-            // Shape, Positive, Negative and Format are separate blank editor surfaces.
+            // A single shared specimen and draft across all four modes.
             Item {
                 objectName: "creationStationCanvasModeContent"
                 anchors.top: parent.top
@@ -280,6 +285,11 @@ ProjectorPanelFrame {
                 anchors.bottom: canvasRail.top
                 anchors.bottomMargin: 8
                 readonly property string modeId: surface.selectedCanvasModeId
+                CreationStationCanvasPane {
+                    anchors.fill:parent
+                    draft:surface.canvasDraftLoader.item
+                    modeId:surface.selectedCanvasModeId
+                }
             }
         }
     }

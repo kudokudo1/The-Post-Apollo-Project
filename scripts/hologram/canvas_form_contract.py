@@ -31,7 +31,7 @@ def format_record(v,o):
         and boolean(v["dividerVisible"]) and boolean(v["dividerGlow"])
         and v["dividerPattern"] in ("solid","dash","dot","wave","star","double","zigzag")
         and v["endpoint"] in ("none","diamond","star","cap")
-        and all(int_range(v[k],*bounds) for k,bounds in FORMAT_BOUNDS)
+        and all(int_range(v[k],*bounds) for k,bounds in FORMAT_BOUNDS.items())
         and ((v["borderSwatchId"] is None and v["borderColor"] is None)
              or (o.valid_id(v["borderSwatchId"]) and hex_color(v["borderColor"]))),"INVALID_FORM_FORMAT")
 

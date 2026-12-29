@@ -39,8 +39,16 @@ assert "managed: true" in MENU
 assert MENU.count("ResizeButton {") == 0
 assert MENU.count("ResizeCubeButton {") == 0
 assert CHROME.count("ResizeCubeButton {") == 1
-assert "managementEnabled: true" in CHROME
-assert "onResizeStepRequested: delta => root.stepSize(delta)" in CHROME
+# Standard Tasks chrome retains resize management; a separate tray host
+# may opt into local popup actions instead of dispatching owner resize.
+assert "property Item managedContextControlsHost: null" in FRAME
+assert "contextualControlsHost: panelFrame.managedContextControlsHost" in FRAME
+assert "managedContextControlsHost:" not in MENU
+assert "readonly property bool useLocalTrayTools: contextualControlsHost?.localPopupActions === true" in CHROME
+CUBE = CHROME.split("ResizeCubeButton {", 1)[1].split("CrossCloseButton {", 1)[0]
+assert "managementEnabled: !root.useLocalTrayTools" in CUBE
+assert "onResizeStepRequested: delta => { if (!root.useLocalTrayTools) root.stepSize(delta); }" in CUBE
+assert 'onLeftClicked: if (root.useLocalTrayTools) root.activateTrayTool("tesseract")' in CUBE
 assert "next !== sizeIndex && requestSize(sizeOptions[next].id)" in CHROME
 assert "onSizeRequested: level => panelFrame.managedSizeRequested(level)" in FRAME
 assert "sizeOptions: root.managedSizeIds.map" in MENU

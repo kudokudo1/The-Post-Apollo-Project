@@ -1,13 +1,15 @@
 import QtQuick
 
-// Native compact entry shared by the prompt chassis and scoped query fields.
-// Names reject line separators; existing query owners may explicitly admit
-// their original native bytes without a hidden TextEdit normalization step.
+// Native compact entry shared by the prompt chassis and caller-owned fields.
+// Strict names reject separators; existing query or metadata owners may
+// admit original bytes without hidden TextEdit normalization. Callers own
+// their palette, native/decorative caret and submission.
 TextInput {
     id: input
     property bool rejectLineSeparators: true
     property bool localTextMenu: false
     property bool captureEscape: false
+    property bool useNativeCaret: false
     property string accessibleName: ""
     property string accessibleDescription: ""
     signal escapeRequested()
@@ -15,10 +17,11 @@ TextInput {
     clip: true
     selectByMouse: true
     cursorVisible: activeFocus
-    cursorDelegate: Item { width: 0; height: 0; visible: false; opacity: 0 }
-    color: Colors.magenta
-    selectionColor: Colors.magenta
-    selectedTextColor: Colors.black
+    cursorDelegate: useNativeCaret ? null : hiddenCursor
+    Component {
+        id: hiddenCursor
+        Item { width: 0; height: 0; visible: false; opacity: 0 }
+    }
     validator: rejectLineSeparators ? strictLineValidator : null
     RegularExpressionValidator {
         id: strictLineValidator

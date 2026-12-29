@@ -31,6 +31,7 @@ with tempfile.TemporaryDirectory(prefix="prompt-lean-") as directory:
         "AnimatedTextCursor 1.0 AnimatedTextCursor.qml\n"
         "PromptTextEditor 1.0 PromptTextEditor.qml\nPromptComposerField 1.0 PromptComposerField.qml\n")
     assert not (bundle / "TextInteractionMenu.qml").exists()
+    assert not (bundle / "PromptCompactInput.qml").exists()
     fixture = config / "Fixture.qml"
     fixture.write_text('''import QtQuick
 import QtQuick.Window

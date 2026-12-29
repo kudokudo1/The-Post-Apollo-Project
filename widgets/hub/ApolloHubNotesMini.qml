@@ -949,13 +949,14 @@ Item {
                 source: "../../assets/icons/local-search-microscope.svg"
                 fillMode: Image.PreserveAspectFit
             }
-            TextInput {
+            PromptCompactInput {
                 id: searchInput
-                Loader {
-                    anchors.fill: parent
-                    active: notesMini.fullNotebookMode && searchInput.enabled
-                    sourceComponent: TextInteractionMenu { textTarget: searchInput }
-                }
+                objectName: "notesCatalogQuery"
+                // The existing search owner accepts exact native query text.
+                // Do not apply name validation or multiline normalization.
+                rejectLineSeparators: false
+                localTextMenu: notesMini.fullNotebookMode
+                accessibleName: "Search notes"
                 anchors.fill: parent
                 anchors.margins: 5
                 anchors.leftMargin: 26
@@ -963,13 +964,9 @@ Item {
                 font.family: "GohuFont 11 Nerd Font Mono"
                 font.pixelSize: 12
                 color: Colors.magenta
-                cursorVisible: activeFocus
-                cursorDelegate: Item { width: 0; height: 0; visible: false; opacity: 0 }
                 selectionColor: Colors.yellow
                 selectedTextColor: Colors.black
-                selectByMouse: true
                 maximumLength: 160
-                clip: true
                 onAccepted: notesMini.runAsyncSearch()
             }
             AnimatedTextCursor { input: searchInput }
@@ -1742,21 +1739,21 @@ Item {
                         source: "../../assets/icons/local-search-microscope.svg"
                         fillMode: Image.PreserveAspectFit
                     }
-                    TextInput {
+                    PromptCompactInput {
                         id: linkSearchInput
+                        objectName: "notesRelationshipQuery"
+                        rejectLineSeparators: false
+                        captureEscape: true
+                        accessibleName: "Find related documents"
                         anchors.fill: parent
                         anchors.margins: 4
                         anchors.leftMargin: 26
                         color: Colors.magenta
-                        cursorVisible: activeFocus
-                        cursorDelegate: Item { width: 0; height: 0; visible: false; opacity: 0 }
                         selectionColor: Colors.yellow
                         selectedTextColor: Colors.black
                         maximumLength: 160
-                        selectByMouse: true
-                        clip: true
                         onAccepted: notesMini.refreshRelations(0)
-                        Keys.onEscapePressed: function(event) { notesMini.linksOpen=false; event.accepted=true; }
+                        onEscapeRequested: notesMini.linksOpen=false
                     }
                     AnimatedTextCursor { input: linkSearchInput }
                     TextHashGlow {

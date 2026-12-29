@@ -3,12 +3,15 @@ on:
   pull_request:
     paths:
       - 'components/PromptTextEditor.qml'
+      - 'components/PromptCompactInput.qml'
       - 'components/PromptComposerField.qml'
       - 'components/TextInteractionMenu.qml'
       - 'components/AnimatedTextCursor.qml'
       - 'widgets/hub/ApolloHubNotesMini.qml'
       - 'tests/components/test_prompt_optional_menu_package_qt.py'
       - 'tests/hub/NotesCompactPromptFixture.qml'
+      - 'tests/hub/NotesQueryOwnerFixture.qml'
+      - 'tests/hub/test_notes_query_owner_qt.py'
       - 'tests/hub/test_notes_compact_prompt_qt.py'
       - '.github/workflows/notes-red-compact-prompt.yml'
   workflow_dispatch:
@@ -38,6 +41,7 @@ jobs:
         run: |
           python tests/components/test_prompt_optional_menu_package_qt.py
           python tests/hub/test_notes_compact_prompt_qt.py
+          python tests/hub/test_notes_query_owner_qt.py
           python tests/hub/test_notes_text_interaction_qt.py
           python tests/hub/test_notes_attachment_read_qt.py
       - name: Preserve existing Notes and Forest source contracts

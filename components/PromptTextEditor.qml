@@ -133,39 +133,32 @@ Flickable {
         active: prompt.singleLine
         width: prompt.width
         height: prompt.height
-        onLoaded: prompt.syncCompact(prompt.text)
-        sourceComponent: TextInput {
-            id: compact
-            objectName: prompt.editorObjectName
-            verticalAlignment: TextInput.AlignVCenter
-            font.family: field.font.family
-            font.pixelSize: prompt.fontPixelSize
-            color: prompt.textColor
-            selectionColor: prompt.selectionColor
-            selectedTextColor: prompt.selectedTextColor
-            cursorVisible: activeFocus
-            cursorDelegate: Item { width: 0; height: 0; visible: false }
-            selectByMouse: true
-            clip: true
-            maximumLength: prompt.maximumLength
-            validator: RegularExpressionValidator { regularExpression: /^[^\r\n\x{0085}\x{2028}\x{2029}]*$/ }
-            Accessible.name: prompt.accessibleName
-            Accessible.description: prompt.accessibleDescription
-            onTextChanged: prompt.syncCompact(text)
-            onAccepted: prompt.accepted()
-            Keys.onEscapePressed: function(event) {
-                event.accepted = true;
-                prompt.releaseInputFocus();
-                prompt.editingEscape();
-            }
-            Loader {
-                anchors.fill: parent
-                active: prompt.localTextMenu && compact.enabled
-                // Legacy prompt bundles need not package optional menu UI.
-                // Resolve only an explicit compact-menu opt-in, not at parse time.
-                source: active ? Qt.resolvedUrl("TextInteractionMenu.qml") : ""
-                onLoaded: item.textTarget = compact
-            }
+        // An inactive compact mode must not make the original lean
+        // multiline bundle parse or package another native component.
+        source: active ? Qt.resolvedUrl("PromptCompactInput.qml") : ""
+        onLoaded: {
+            item.objectName = Qt.binding(function(){return prompt.editorObjectName;});
+            item.verticalAlignment = TextInput.AlignVCenter;
+            item.font.family = Qt.binding(function(){return field.font.family;});
+            item.font.pixelSize = Qt.binding(function(){return prompt.fontPixelSize;});
+            item.color = Qt.binding(function(){return prompt.textColor;});
+            item.selectionColor = Qt.binding(function(){return prompt.selectionColor;});
+            item.selectedTextColor = Qt.binding(function(){return prompt.selectedTextColor;});
+            item.maximumLength = Qt.binding(function(){return prompt.maximumLength;});
+            item.localTextMenu = Qt.binding(function(){return prompt.localTextMenu;});
+            item.accessibleName = Qt.binding(function(){return prompt.accessibleName;});
+            item.accessibleDescription = Qt.binding(function(){return prompt.accessibleDescription;});
+            item.captureEscape = true;
+            prompt.syncCompact(prompt.text);
+        }
+    }
+    Connections {
+        target: compactLoader.item
+        function onTextChanged() { prompt.syncCompact(compactLoader.item.text); }
+        function onAccepted() { prompt.accepted(); }
+        function onEscapeRequested() {
+            prompt.releaseInputFocus();
+            prompt.editingEscape();
         }
     }
     Loader {

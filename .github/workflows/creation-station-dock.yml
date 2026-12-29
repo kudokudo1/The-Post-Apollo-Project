@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'modules/CreationStationDock.qml'
+      - 'widgets/CreationStationW.qml'
+      - 'widgets/CreationStationSurface.qml'
+      - 'components/WindowPanelFrame.qml'
+      - 'components/WidgetChrome.qml'
       - 'modules/ProjectorDock.qml'
       - 'components/ProjectorButton.qml'
       - 'components/ActionButton.qml'

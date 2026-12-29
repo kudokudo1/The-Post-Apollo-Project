@@ -13,6 +13,17 @@ from PySide6.QtQuick import QQuickWindow
 from PySide6.QtTest import QTest
 
 ROOT=Path(__file__).resolve().parents[2]
+shell=(ROOT/"shell.qml").read_text()
+owner=(ROOT/"widgets/CreationStationW.qml").read_text()
+assert "menuOpen: creationStationWindow.menuOpen" in shell
+assert "onToggleRequested: creationStationWindow.toggle()" in shell
+assert "id: creationStationWindow" in shell
+assert "projectorWindow.positionLeft + projectorWindow.implicitWidth + 8" in shell
+assert "outputWidth - leftOffset - 12" in owner
+assert "Math.min(880, availableWidth)" in owner
+assert "width: root.menuOpen ? panel.width : 0" in owner
+assert "height: root.menuOpen ? panel.height : 0" in owner
+assert "onCloseRequested: root.menuOpen = false" in owner
 app=QGuiApplication([])
 renderer=QSvgRenderer(str(ROOT/"assets/creation/creation-station-chair.svg"))
 assert renderer.isValid()
@@ -33,8 +44,9 @@ print("PASS: real Qt SVG slot and chair interiors are transparent")
 
 with tempfile.TemporaryDirectory(prefix="creation-station-qt-") as temp:
     stub=Path(temp)/"Quickshell";stub.mkdir()
-    (stub/"qmldir").write_text("module Quickshell\nStub 1.0 Stub.qml\n")
+    (stub/"qmldir").write_text("module Quickshell\nStub 1.0 Stub.qml\nLazyLoader 1.0 LazyLoader.qml\n")
     (stub/"Stub.qml").write_text("import QtQuick\nItem {}\n")
+    (stub/"LazyLoader.qml").write_text("import QtQuick\nLoader { id: deferred; default property alias body: deferred.sourceComponent }\n")
     engine=QQmlEngine();engine.addImportPath(temp)
     component=QQmlComponent(engine,QUrl.fromLocalFile(str(ROOT/"tests/components/creation_station_dock_native_harness.qml")))
     assert not component.isError(),component.errorString()
@@ -50,15 +62,38 @@ with tempfile.TemporaryDirectory(prefix="creation-station-qt-") as temp:
     assert art is not None
     assert creation.property("alternateArtworkReady")
     assert not projector.property("alternateArtworkSource").toString()
-    assert not creation.property("interactive")
+    assert creation.property("interactive")
+    assert creation.property("alternateArtworkInset")==2
+    assert art.property("width")==48 and art.property("height")==48
+    assert projector.property("alternateArtworkInset")==6
     assert window.findChild(QObject,"creationStationDockSpectralRear")
     assert window.findChild(QObject,"creationStationDockSpectralFront")
     QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(50,50))
     assert window.property("projectorClicks")==1
     QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(160,50))
-    assert window.property("creationClicks")==0
+    assert window.property("creationClicks")==1
+    assert window.property("creationOpen")
+    frame=window.findChild(QObject,"creationStationWidgetFrame")
+    assert frame and frame.property("visible") and frame.property("managed")
+    QTest.qWait(100)
+    close=frame.findChild(QObject,"managedHeaderClose")
+    assert close
+    from PySide6.QtCore import QPointF
+    position=close.mapToScene(QPointF(close.width()/2,close.height()/2))
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(position.x()),round(position.y())))
+    assert not window.property("creationOpen")
+    assert not frame.property("visible")
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(160,50))
+    assert window.property("creationOpen")
+    frame.forceActiveFocus()
+    QTest.keyClick(window,Qt.Key_Escape)
+    assert not window.property("creationOpen")
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(160,50))
+    assert window.property("creationOpen")
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(160,50))
+    assert not window.property("creationOpen")
     QTest.qWait(150)
     screenshot=os.environ.get("CREATION_STATION_TEST_CAPTURE")
     if screenshot: assert window.grabWindow().save(screenshot)
     window.close()
-print("PASS: shared chassis, artwork load, distinct identifiers and intentional no-owner activation hold")
+print("PASS: shared chassis, artwork load, distinct identifiers and standard module click signal")

@@ -2561,13 +2561,12 @@ PanelWindow {
             onToggleRequested: projectorEntry.toggle()
         }
 
-        // Separate creative instrument from Projector; next to Cherry on the
-        // right, leaving existing module and tray placement untouched.
+        // Workshop sits beside Projector; the workspaces are separate surfaces.
         CreationStationDock {
             id: creationStationDock
-            anchors.right: parent.right
-            anchors.rightMargin: hyperVoiceReader.dockRightMargin + 58
-            anchors.bottom: parent.bottom
+            menuOpen: creationStationWindow.menuOpen
+            onToggleRequested: creationStationWindow.toggle()
+            x: 189
         }
 
         // Preserve the previous 73 px panel inset plus the 10 px face inset.
@@ -2593,7 +2592,7 @@ PanelWindow {
             Region { item: tomographDock.buttonItem }
             Region { item: projectorDock.buttonItem }
             Region { item: hyperVoiceReader.dockButtonItem }
-            // A visible but not-yet-connected button requires no input region.
+            // Standard module hit region; workspace dispatch remains separately owned.
             Region { item: creationStationDock.buttonInteractive ? creationStationDock.buttonItem : null }
             Region { item: shelfDock }
             Region {
@@ -2834,6 +2833,20 @@ PanelWindow {
         fullHeightReserve: trashWindow.fullHeightReserve
         dockCenterX: 166 // 131px panel left + 10px face x + 25px half face
         chassisTopY: 80   // Trash full frame begins below the 70px top bar
+    }
+
+    CreationStationW {
+        id: creationStationWindow
+        TesseractBackend.SpatialWidgetRegistration {
+            registry: sharedWidgetRegistry
+            owner: creationStationWindow
+            widgetId: "creation-station"
+            displayName: "CREATION STATION"
+        }
+        screen: shellRoot.bottomDockOutput
+        frameColor: creationStationDock.projectorBorderColor
+        reservedLeft: projectorWindow.screen === screen
+            ? projectorWindow.positionLeft + projectorWindow.implicitWidth + 8 : 189
     }
 
     // Contextual Prism buttons are owner-local and never toggle Projector.

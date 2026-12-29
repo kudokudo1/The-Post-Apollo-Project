@@ -48,11 +48,11 @@ for owner in ("trashWindow", "hyperVoiceReader", "powerDockOwner"):
     assert "dockHost: bottomCenterTrayWindow.contentItem" in mount
     assert screen_binding in mount
 creation = bottom.split("CreationStationDock {",1)[1].split("\n        }",1)[0]
-assert "anchors.right: parent.right" in creation
-assert "anchors.rightMargin: hyperVoiceReader.dockRightMargin + 58" in creation
-assert "anchors.bottom: parent.bottom" in creation
+assert "x: 189" in creation
+assert "menuOpen: creationStationWindow.menuOpen" in creation
+assert "onToggleRequested: creationStationWindow.toggle()" in creation
 assert "dockRightMargin: 131" in shell.split("id: hyperVoiceReader",1)[1].split("\n    }",1)[0]
-assert (131+58+10)-(131+10+50)==8, "creation to Cherry gap"
+assert 189+10-(131+10+50)==8, "creation to Projector gap"
 assert bottom.count("Region { item:") == 6
 assert "Region { item: creationStationDock.buttonInteractive ? creationStationDock.buttonItem : null }" in bottom
 assert "x: powerDockOwner.dockButtonItem.parent.x + powerDockOwner.dockButtonItem.x" in bottom

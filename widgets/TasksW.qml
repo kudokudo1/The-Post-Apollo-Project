@@ -589,6 +589,9 @@ PanelWindow {
             // task snapshot. OPEN reuses TASKS details, without new persistence.
             TaskPlannerPane {
                 id: taskPlanner
+                selectedTextDraftHandoff: function(destination, text) {
+                    return SelectedTextDraftRouter.request(destination, text);
+                }
                 anchors.fill: parent
                 visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "planner"
                 todoSnapshot: ApolloHubTodoStore.snapshot

@@ -10,7 +10,7 @@ ROOT="original-post-apollo-shared-widget-look"
 LOOK_DOMAIN="authoring-look"
 PALETTE_PREFIX="look-palette-"
 SEED=Path(__file__).resolve().parents[2]/"services/hologram/OriginalWidgetLook.json"
-PATTERNS=("grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","caustics")
+PATTERNS=("grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","caustics","paint")
 LIMITS={"density":(0,1000),"strength":(0,1000),"mottle":(0,1000),
         "angle":(0,359),"opacity":(0,1000),"scale":(25,300),"bend":(0,1000),
         "seed":(0,9999),"tintHue":(0,359),"tintStrength":(0,1000)}

@@ -26,7 +26,7 @@ Canvas {
     onPaint: {
         const c=getContext("2d");
         c.reset();c.clearRect(0,0,width,height);
-        if(!parameters||parameters.density===0||parameters.strength===0||width<=0||height<=0)return;
+        if(!parameters||width<=0||height<=0||(parameters.pattern!=="paint"&&(parameters.density===0||parameters.strength===0)))return;
         const w=width,h=height;
         const density=parameters.density/1000,strength=parameters.strength/1000,variation=parameters.mottle/1000;
         const angle=parameters.angle*Math.PI/180;
@@ -56,7 +56,12 @@ Canvas {
                 neutral+(pigment.b-neutral)*tint,a);
         }
         const area=Math.min(w*h,1024*1024);
-        if(parameters.pattern==="fibers"||parameters.pattern==="scratches") {
+        if(parameters.pattern==="paint") {
+            // A solid painted pigment, never an artificial grain. The
+            // sheen is retained in the recipe for the local-light preview.
+            c.fillStyle=Qt.rgba(...Fields.paintColor(parameters),1);
+            c.fillRect(0,0,w,h);
+        } else if(parameters.pattern==="fibers"||parameters.pattern==="scratches") {
             const scratch=parameters.pattern==="scratches";
             const count=Math.min(1400,Math.ceil(area*density/((scratch?310:95)*scale)));
             for(let i=0;i<count;i++) {

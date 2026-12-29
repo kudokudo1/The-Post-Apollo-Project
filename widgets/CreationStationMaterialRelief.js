@@ -56,7 +56,10 @@ function pigment(hue,saturation,value) {
     const p=value*(1-saturation),q=value*(1-saturation*f),t=value*(1-saturation*(1-f));
     return [[value,t,p],[q,value,p],[p,value,t],[p,q,value],[t,p,value],[value,p,q]][k];
 }
+// Paint pigment is actual HSV, separate from geometry and finish.
+function paintColor(layer) {return pigment(layer.tintHue,layer.tintStrength/1000,layer.strength/1000);}
 function baseColor(layer) {
+    if(layer.pattern==="paint")return paintColor(layer);
     const tint=layer.tintStrength/1000,rich=pigment(layer.tintHue,.85,.72);
     const natural={drips:[.72,.42,.10],wood:[.53,.32,.15],rubber:[.18,.19,.20],
         leather:[.46,.25,.16],paper:[.79,.76,.68],aluminum:[.09,.02,.12],
@@ -74,6 +77,22 @@ function shade(n,light,view,base,gloss) {
     const halfVector=unit(vector(light.x+view.x,light.y+view.y,light.z+view.z));
     const spec=diffuse>0?Math.pow(Math.max(0,dot(n,halfVector)),mix(5,90,gloss))*gloss*.8:0;
     return base.map(c=>clamp(c*(.24+.77*diffuse)+spec,0,1));
+}
+// A local finite point light illuminates the same perfectly flat plane.
+// Finish controls the strength and width of an analytic specular lobe,
+// not measured paint reflectance or a physically calibrated BRDF.
+function paintInk(vertices,settings,view,base,sheen) {
+    const az=settings.lightAngle*Math.PI/180,el=settings.lightElevation*Math.PI/180,r=.9;
+    const lamp=vector(r*Math.cos(az),r*Math.sin(az),.25+r*Math.tan(el));
+    const power=5+115*Math.pow(sheen,1.35),intensity=.94*Math.pow(sheen,1.25);
+    const colors=vertices.map(p=>{
+        const light=unit(sub(lamp,p)),half=unit(vector(light.x+view.x,light.y+view.y,light.z+view.z));
+        const diffuse=Math.max(0,light.z),spec=intensity*Math.pow(Math.max(0,half.z),power);
+        return base.map(c=>clamp(c*(.35+.65*diffuse)+spec,0,1));
+    });
+    return {colors:colors.map(colorString),
+        average:colorString([0,1,2].map(i=>(colors[0][i]+colors[1][i]+colors[2][i])/3)),
+        normals:vertices.map(()=>vector(0,0,1))};
 }
 function colorString(rgb) {return "#"+rgb.map(c=>Math.round(clamp(c,0,1)*255).toString(16).padStart(2,"0")).join("");}
 function fract(x) {return x-Math.floor(x);}
@@ -95,6 +114,7 @@ function profile(layer,x,y) {
     const frequency=(4+d*11)/scale;
     const u=x*Math.cos(angle)+y*Math.sin(angle),w=-x*Math.sin(angle)+y*Math.cos(angle);
     const n=noise(x*frequency,y*frequency,seed);
+    if(layer.pattern==="paint")return 0;
     if(layer.pattern==="waves") {
         // Truly continuous multi-wave liquid surface, sampled below the mesh
         // Nyquist limit. Bend controls wavefront curl, not square cells.
@@ -224,13 +244,13 @@ function smoothInk(vertices,normalAt,light,view,color,gloss) {
 function validLayer(layer) {
     const ranges={density:[0,1000],strength:[0,1000],mottle:[0,1000],angle:[0,359],opacity:[0,1000],
         scale:[25,300],bend:[0,1000],seed:[0,9999],tintHue:[0,359],tintStrength:[0,1000]};
-    return !!layer&&["grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black"].includes(layer.pattern)
+    return !!layer&&["grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","paint"].includes(layer.pattern)
         &&Object.keys(ranges).every(key=>Number.isInteger(layer[key])&&layer[key]>=ranges[key][0]&&layer[key]<=ranges[key][1]);
 }
 function buildScene(layer,settings,motion) {
     const s=normalize(settings);
     if(!s||!validLayer(layer))return null;
-    const depth=s.height/100*.85,gloss=s.gloss/100*glossFactor(layer.pattern),light=direction(s.lightAngle,s.lightElevation),
+    const depth=layer.pattern==="paint"?0:s.height/100*.85,gloss=s.gloss/100*glossFactor(layer.pattern),light=direction(s.lightAngle,s.lightElevation),
         view=direction(90,90-s.tilt),base=baseColor(layer),strength=layer.strength/1000;
     const fluid=["waves","drips"].includes(layer.pattern),water=layer.pattern==="waves"?normalizeWater(motion):null;
     if(motion&&layer.pattern==="waves"&&!water)return null;
@@ -248,7 +268,7 @@ function buildScene(layer,settings,motion) {
     }
     function triangle(a,b,c,smoothTop) {
         const vertices=[a,b,c],n=normal(a,b,c),pts=vertices.map(v=>project(v,s.tilt));
-        const ink=smoothTop?smoothInk(vertices,normalAt,light,view,base,gloss):null;
+        const ink=smoothTop?(layer.pattern==="paint"?paintInk(vertices,s,view,base,layer.mottle/1000):smoothInk(vertices,normalAt,light,view,base,gloss)):null;
         elements.push({kind:"facet",points:pts,vertices:vertices,normal:n,
             depth:(pts[0].depth+pts[1].depth+pts[2].depth)/3,
             color:ink?ink.average:colorString(shade(n,light,view,base,gloss)),
@@ -526,7 +546,7 @@ function buildAssembly(layer,settings,domains,motion) {
     const grid=Math.max(14,Math.round((water?30:40)/Math.sqrt(domains.length)));
     const stable={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
     for(const domain of domains) {
-        const width=domain.width,height=domain.height,depth=s.height/100*Math.min(.85,96*domain.worldScale),
+        const width=domain.width,height=domain.height,depth=layer.pattern==="paint"?0:s.height/100*Math.min(.85,96*domain.worldScale),
             unitScale=Math.max(.05,domain.worldScale/(2.8/320));
         const nx=Math.max(6,Math.round(grid*width/Math.max(width,height))),
             ny=Math.max(6,Math.round(grid*height/Math.max(width,height)));
@@ -537,7 +557,7 @@ function buildAssembly(layer,settings,domains,motion) {
         const normalAt=makeNormalSampler(heightAt,Math.min(width/nx,height/ny)*.22);
         function face(a,b,c,color,kind) {
             const vertices=[a,b,c],n=normal(a,b,c),pts=vertices.map(v=>project(v,s.tilt));
-            const ink=kind==="facet"?smoothInk(vertices,normalAt,light,view,color,gloss):null;
+            const ink=kind==="facet"?(layer.pattern==="paint"?paintInk(vertices,s,view,color,layer.mottle/1000):smoothInk(vertices,normalAt,light,view,color,gloss)):null;
             elements.push({kind:kind||"facet",shapeId:domain.id,points:pts,vertices:vertices,normal:n,
                 depth:(pts[0].depth+pts[1].depth+pts[2].depth)/3,
                 color:ink?ink.average:colorString(shade(n,light,view,color,gloss)),pigment:colorString(color),

@@ -8,6 +8,7 @@ Item {
     required property var canvasDraft
     property string previewTarget:""
     readonly property bool opticalSelected:draft.pattern==="caustics"
+    readonly property bool paintSelected:draft.pattern==="paint"
     readonly property var causticMotion:opticalSelected&&draft.reliefEnabled&&draft.causticMotionEnabled
         ?Object.assign({},draft.causticSettings,{phase:draft.causticPhase,layerId:draft.selectedLayerId}):null
     readonly property bool causticClockRunning:causticMotion!==null&&draft.causticPlaying&&visible
@@ -84,7 +85,7 @@ Item {
                             objectName:"creationStationTexturePreview_"+modelData.id
                             width:(previewModeRow.width-previewModeRow.spacing)/2;height:parent.height
                             textOnly:true;bordered:false;labelFontSize:10
-                            labelText:modelData.id==="relief"&&pane.opticalSelected?"Optical Light":modelData.label
+                            labelText:modelData.id==="relief"&&pane.opticalSelected?"Optical Light":modelData.id==="relief"&&pane.paintSelected?"3D Finish":modelData.label
                             selected:(modelData.id==="relief")===pane.draft.reliefEnabled
                             Accessible.name:labelText+" specimen inspection"
                             activeFocusOnTab:visible&&enabled
@@ -262,7 +263,7 @@ Item {
                             required property var modelData
                             readonly property int value: pane.draft[modelData.id]
                             readonly property bool angleControl:modelData.id==="angle"
-                            visible:pane.draft.reliefEnabled ?
+                            visible:pane.paintSelected?modelData.id==="opacity":pane.draft.reliefEnabled ?
                                 (modelData.id==="density"||modelData.id==="strength"||angleControl&&pane.draft.directional)
                                 : !angleControl||pane.draft.directional
                             width:parent.width;height:visible?24:0
@@ -295,7 +296,7 @@ Item {
                     ModeButton {
                         objectName:"creationStationTextureDetails"
                         width:parent.width;height:24
-                        visible:!pane.draft.grainLike
+                        visible:!pane.draft.grainLike&&!pane.paintSelected
                         textOnly:true;bordered:false;labelFontSize:10
                         labelText:pane.draft.detailsOpen?"− Form / Tint":"+ Form / Tint"
                         selected:pane.draft.detailsOpen
@@ -316,7 +317,7 @@ Item {
                             id:detail
                             required property var modelData
                             readonly property int value:pane.draft[modelData.id]
-                            visible:pane.draft.detailsOpen&&!pane.draft.grainLike&&
+                            visible:pane.draft.detailsOpen&&!pane.draft.grainLike&&!pane.paintSelected&&
                                 (modelData.id!=="bend"||pane.draft.bendable)
                             width:parent.width;height:visible?24:0
                             GohuText {
@@ -340,6 +341,13 @@ Item {
                                 color:Colors.cyan;font.pixelSize:10
                                 horizontalAlignment:Text.AlignRight;verticalAlignment:Text.AlignVCenter
                             }
+                        }
+                    }
+                    Loader {
+                        active:pane.paintSelected
+                        width:parent.width;height:active&&item?item.implicitHeight:0
+                        sourceComponent:CreationStationPaintControls {
+                            width:parent.width;draft:pane.draft
                         }
                     }
                     Loader {

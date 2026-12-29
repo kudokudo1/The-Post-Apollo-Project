@@ -86,7 +86,7 @@ class LookTests(unittest.TestCase):
     def test_material_catalog_recipe_enum_exact_validation(self):
         fields={"id":"layer-1","density":800,"strength":700,"mottle":400,"angle":45,
             "opacity":1000,"scale":120,"bend":200,"seed":30,"tintHue":35,"tintStrength":600}
-        names=("drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","caustics")
+        names=("drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","caustics","paint")
         for pattern in names:
             recipe={"version":2,"layers":[dict(fields,pattern=pattern)]}
             self.assertEqual(look.normalize_recipe(recipe,owner),recipe)

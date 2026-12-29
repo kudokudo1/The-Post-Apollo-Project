@@ -270,13 +270,21 @@ PanelWindow {
                 || "CASSETTE COULD NOT BE SET OUT";
         }
     }
-    function setOutShelfCd(row) {
+    function opticalWriteSelectionCurrent(ticket) {
+        return !!ticket && menuOpen && !filesView && topPort.visible
+            && ticket.output===screen && ticket.folder===shelfFiles.currentDir
+            && !shelfFiles.scanLoading && !shelfFiles.scanError
+            && shelfFiles.browseRowsDirectory===ticket.folder && shelfBody.selectedEntry===ticket.row;
+    }
+    function setOutShelfCd(row, write=false) {
         const port=topPort;
         if (!menuOpen || filesView || topMediaPacket || pendingTape || pendingCd || pendingCassetteIssue || pendingFileOutlet || !port.visible
                 || !shelfMediaDeck || row!==shelfBody.selectedEntry || !MediaFormats.supportedLocalMediaFormat(row) || !MediaFormats.audioSeatAllowed(row?.name)
                 || shelfFiles.scanLoading || shelfFiles.scanError || shelfFiles.browseRowsDirectory!==shelfFiles.currentDir
                 || !Array.isArray(row.identity) || row.identity.length!==2 || !row.modifiedExact) return false;
-        const ticket=Object.freeze({row,folder:shelfFiles.currentDir,output:screen});
+        const blank=write ? shelfMediaDeck.opticalBlankDisc : null;
+        if (write && (!shelfMediaDeck.opticalWriteReady || !blank || !/\.wav$/i.test(row.name))) return false;
+        const ticket=Object.freeze({row,folder:shelfFiles.currentDir,output:screen,write,blank});
         pendingCd=ticket;
         topMediaFeedback="VERIFYING SELECTED "+MediaFormats.formatFor(row.name).toUpperCase();
         shelfTopVerify.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/shelf_media_source.py"),
@@ -347,6 +355,11 @@ PanelWindow {
                         || shelfFiles.scanLoading || shelfFiles.scanError || shelfFiles.browseRowsDirectory!==request.folder
                         || shelfBody.selectedEntry!==request.row) {
                     root.topMediaFeedback="SELECTION CHANGED OR AUDIO UNAVAILABLE";
+                    return;
+                }
+                if (request.write) {
+                    root.topMediaFeedback=root.shelfMediaDeck?.requestOpticalCdrWrite(proof,request,root)
+                        ? "PX-9 WRITING EXACT SELECTED WAV / ORIGINAL UNCHANGED" : "PX-9 BLANK OR SELECTION CHANGED";
                     return;
                 }
                 const placed=root.shelfMediaDeck?.setOutShelfCd(proof,here);
@@ -667,6 +680,9 @@ PanelWindow {
                 cdAvailable: !root.pendingCd && !root.pendingTape && !root.topMediaPacket && root.topPort.visible
                 cdFeedback: root.topMediaFeedback
                 onCdRequested: row => root.setOutShelfCd(row)
+                writeCdrVisible: root.shelfMediaDeck?.opticalBlankDisc?.kind === "data-cdr"
+                writeCdrAvailable: cdAvailable && root.shelfMediaDeck?.opticalWriteReady === true
+                onWriteCdrRequested: row => root.setOutShelfCd(row,true)
                 dvdAvailable: !root.pendingDvd
                 dvdFeedback: root.dvdFeedback
                 onDvdRequested: row => root.setOutDvd(row)

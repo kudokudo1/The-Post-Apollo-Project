@@ -91,21 +91,40 @@ class OwnedLocalController(MediaController):
     def exchange_optical_take(self, args):
         lease = self.optical_take
         action = args.get("action")
-        if not lease or action not in ("seat", "seat-shelf-mp3", "seat-shelf-audio", "status", "play", "pause", "stop", "rewind5", "forward5", "seek-cue", "eject"):
+        if lease and action in ("reserve-cdr", "write-cdr", "written-cdr-status"):
+            expected = ({"action"} if action == "reserve-cdr" else
+                        {"action","instance"} if action == "written-cdr-status" else
+                        {"action","instance","path","folder","identity"})
+            if set(args) != expected or not all(isinstance(args[k],str) and 0 < len(args[k]) <= 4096 for k in expected-{"action"}):
+                raise MediaBackendError("INVALID_REQUEST", "EXACT DATA CD-R REQUEST REQUIRED")
+            try:
+                self.tick_optical_take()
+                if self.loaded or self.owned_active:
+                    raise ValueError("OPTICAL BUSY")
+                if action == "reserve-cdr":
+                    return {"instance":lease.reserve_write()}
+                if action == "written-cdr-status":
+                    return {"receipt":lease.written_status(args["instance"])}
+                return {"receipt":lease.write_cdr(args["instance"],args["path"],args["folder"],args["identity"])}
+            except (OSError,ValueError,EOFError,subprocess.SubprocessError) as exc:
+                raise MediaBackendError("OPTICAL_WRITE_REFUSED", str(exc) if type(exc) is ValueError else "EXACT DATA CD-R WRITE FAILED") from None
+        if not lease or action not in ("seat","seat-written-cdr", "seat-shelf-mp3", "seat-shelf-audio", "status", "play", "pause", "stop", "rewind5", "forward5", "seek-cue", "eject"):
             raise MediaBackendError("OPTICAL_TAKE_UNAVAILABLE", "Prepare a fresh Optical Line Out for PX-7 discs")
-        expected = ({"action", "uri", "identity"} if action == "seat" else
+        expected = ({"action", "uri", "identity"} if action == "seat" else {"action","receipt"} if action == "seat-written-cdr" else
                     {"action", "path", "folder", "identity"} if action in ("seat-shelf-mp3", "seat-shelf-audio") else
                     {"action", "ticket", "positionMs"} if action == "seek-cue" else {"action", "ticket"})
         if set(args) != expected:
             raise MediaBackendError("INVALID_REQUEST", "Exact recorder disc arguments required")
         try:
             self.tick_optical_take()
-            if action in ("seat", "seat-shelf-mp3", "seat-shelf-audio"):
-                if self.loaded or self.owned_active or not all(isinstance(args[k],str) and 0 < len(args[k]) <= 4096
+            if action in ("seat", "seat-written-cdr", "seat-shelf-mp3", "seat-shelf-audio"):
+                if self.loaded or self.owned_active or action != "seat-written-cdr" and not all(isinstance(args[k],str) and 0 < len(args[k]) <= 4096
                                                             for k in expected - {"action"}):
                     raise ValueError("OPTICAL ALREADY HAS A DISC OR THE TAKE IS UNKNOWN")
                 if action == "seat":
                     lease.seat(args["uri"], args["identity"])
+                elif action == "seat-written-cdr":
+                    lease.seat_written(args["receipt"])
                 elif action == "seat-shelf-mp3":
                     lease.seat_shelf_mp3(args["path"], args["folder"], args["identity"])
                 else:

@@ -13,7 +13,7 @@ if __name__ == "__main__":
         if not isinstance(obj, dict):
             raise ValueError("Expected one recorder disc action")
         reply = send(default_socket().with_name("owned-optical.sock"),
-                     "optical_take", obj, owner_peer=peer)
+                     "optical_take", obj, owner_peer=peer, timeout=120 if obj.get("action") == "write-cdr" else 5)
     except (OSError, ValueError, RuntimeError):
         reply = {"ok": False, "error":{"message":"EXACT OPTICAL OWNER UNAVAILABLE"}}
     print(json.dumps(reply, ensure_ascii=True))

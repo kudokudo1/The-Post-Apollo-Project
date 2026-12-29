@@ -108,6 +108,37 @@ try:
     command("stop"); refused("rewind5"); command("eject")
     assert backend.queue()==[] and jog.exists()
     print("PX9_PRIVATE_JOG_PASS",before,after,"paused exact disc, wrong and stopped receipts refused")
+    from shelf_media_source import fingerprint
+    source=root/'Selected.wav'
+    with wave.open(str(source),'wb') as out:
+        out.setparams((2,2,48000,0,'NONE','not compressed'))
+        out.writeframes(bytes(2*48000*4))
+    original=source.read_bytes();identity=fingerprint(source.stat())
+    instance=owner.exchange_optical_take({"action":"reserve-cdr"})["instance"]
+    write={"action":"write-cdr","instance":instance,"path":str(source),"folder":str(root),"identity":identity}
+    for bad in (dict(write,instance="wrong"),dict(write,identity="0:0:0:0:0")):
+        try: owner.exchange_optical_take(bad)
+        except MediaBackendError: pass
+        else: raise AssertionError("wrong blank or source admitted")
+    written=owner.exchange_optical_take(write)["receipt"]
+    assert backend.queue()==[] and source.read_bytes()==original
+    try: owner.exchange_optical_take(write)
+    except MediaBackendError: pass
+    else: raise AssertionError("duplicate write allowed")
+    assert owner.exchange_optical_take({"action":"written-cdr-status","instance":instance})["receipt"]==written
+    assert written["kind"]=="px9-data-cdr-written" and written["file_identity"]!=identity
+    ready=owner.exchange_optical_take({"action":"seat-written-cdr","receipt":written})
+    assert ready["state"]=="stop" and len(backend.queue())==1
+    command("eject",ready["ticket"])
+    assert backend.queue()==[]
+    ready=owner.exchange_optical_take({"action":"seat-written-cdr","receipt":written})
+    assert ready["state"]=="stop"
+    command("play",ready["ticket"])
+    assert backend.observe()["state"]=="play"
+    command("stop",ready["ticket"]);command("eject",ready["ticket"])
+    assert backend.queue()==[] and source.read_bytes()==original
+    print("PX9_DATA_CDR_WRITE_NATIVE_PASS",instance,"exact receipt, duplicate refusal, stopped cue, explicit play")
+
     # A parked indexed disc carries its real stopped cue. Reinsert is
     # read-only even when an unrelated bystander row is also present.
     library=OwnedLocalController(backend=backend,dedicated_gain=object(),music=catalog)

@@ -12,10 +12,10 @@ from media_controller_server import default_socket
 from hifi_owner_identity import verify_socket_peer
 
 
-def send(socket_path: Path, op: str, args: dict | None = None, *, owner_peer: str | None = None) -> dict:
+def send(socket_path: Path, op: str, args: dict | None = None, *, owner_peer: str | None = None, timeout: float = 5) -> dict:
     message = {"version": 1, "id": "cli", "op": op, "args": args or {}}
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-        client.settimeout(5)
+        client.settimeout(timeout)
         client.connect(str(socket_path))
         if owner_peer is not None:
             verify_socket_peer(client, owner_peer)

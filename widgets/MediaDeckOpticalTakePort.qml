@@ -36,7 +36,7 @@ Scope {
             return true;
         }
         const file = disc?.shelfSource;
-        const args = action === "seat" ? (file ? {action:"seat-shelf-audio", path:file.path,
+        const args = action === "seat" ? (disc?.writtenReceipt ? {action:"seat-written-cdr",receipt:disc.writtenReceipt,identity:disc.identity,uri:disc.ref} : file ? {action:"seat-shelf-audio", path:file.path,
             folder:file.folder, identity:file.identity} : {action, uri:disc?.ref, identity:disc?.identity})
             : action==="seek-cue" ? {action,ticket,positionMs:cueMs} : {action, ticket};
         if (action === "seat" ? !!media || !(args.uri || args.path) || !args.identity : !ticket) return false;
@@ -46,7 +46,7 @@ Scope {
         command.disc = action === "eject" ? media : disc;
         if (action !== "status") notice = "";
         command.exec(["/usr/bin/python3","-B",Quickshell.shellPath("scripts/media/optical_take_client.py"),
-            peer,JSON.stringify(args)]);
+            peer,JSON.stringify(disc?.writtenReceipt && action==="seat" ? {action:"seat-written-cdr",receipt:disc.writtenReceipt} : args)]);
         return true;
     }
     function seekCue(expected,ms) {

@@ -17,7 +17,7 @@ const context=vm.createContext({Saves:policy,startupDone:true,restoreTicket:0,pe
     store:{forgetTake(r){forgotten=r;return 2;},saveTake(...a){saved=a;return 1;}},
     prepareResume:null,rejectWork:r=>{rejected=r;},durableMedia:new WeakMap(),scheduleAutoPark(){},Array});
 context.owner=context;
-vm.runInContext(cut("function handleDrop","function restore")+"\n"
+vm.runInContext(cut("function discKind","// The previous durable placement")+cut("function handleDrop","function restore")+"\n"
     +cut("function onFinished","\n    }\n    Instantiator"),context);
 const go=(r=row)=>context.handleDrop(r,output,{x:150,y:220},full,{x:890,y:500});
 assert.equal(go(),true);

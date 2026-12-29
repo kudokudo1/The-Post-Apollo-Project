@@ -7,15 +7,18 @@ vm.runInContext(fs.readFileSync(path.join(__dirname,"../../widgets/MediaDeckDesk
 const pose = Object.freeze({output:"private-output",screenWidth:960,screenHeight:640,x:33.5,y:47.25});
 const disk = Object.freeze({id:"disc-1",state:"ready",receipt:Object.freeze({kind:"take",uri:"file:///fake.wav",identity:"fixture-wave"}),pose,size:130});
 const tape = Object.freeze({id:"cass-1",state:"ready",receipt:Object.freeze({kind:"cassette",folder:"/fixture-album",identity:"fixture-dir"}),pose,size:.6});
+const optical=Object.freeze({...disk,id:"written-1",receipt:{...disk.receipt,kind:"optical-written"},size:195});
 const view = (r) => g.ready(r,"private-output",960,640);
 assert.equal(view(disk).row,disk);
 assert.equal(view(tape).w,225.5*.6);
+assert.equal(view(optical).w,195);assert.equal(view(optical).tape,false);
+assert.equal(view({...optical,state:"source-unavailable"}),null);
 assert.equal(g.ready(disk,"different output",960,640),null);
 assert.equal(g.ready(disk,"private-output",1920,1280),null);
 assert.equal(view({...disk,state:"source-unavailable"}),null);
 assert.equal(view({...disk,pose:{...pose,x:959}}),null);
 assert.equal(g.items([disk,tape,disk],"private-output",960,640).length,2);
-for(const row of [disk,tape]) {
+for(const row of [disk,tape,optical]) {
     const item=view(row);
     const w=item.w*g.parkedScale, h=item.h*g.parkedScale;
     const bands=g.bodyRects(item);

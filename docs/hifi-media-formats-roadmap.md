@@ -88,3 +88,43 @@ With an ordinary full Data CD-R seated on the open PX-9, select a compatible WAV
 Wrong/stale source or blank, duplicate write and incompatible format are refused. A missing/ambiguous completion asks the current owner for its result once, never retries the write; unresolved completion locks the carrier rather than claiming it's unwritten. The proof covers one session's mounted/loose custody, not permanent archive recovery across shell restarts. Discarding the only written physical receipt by ordinary stock right-click is disabled until an archive/export path is qualified. No physical burning, source modification, conversion, microphones or hardware access.
 
 The native witness uses generated silence, a private MPD FIFO, exact private controller IPC and real mounted Shelf WRITE/PX-9 Play pointer with existing physical drop/eject handlers. User daily-session verification is separate.
+
+### PX-9 durable written Data CD-R placement and cue snapshot
+
+After writing the compatible WAV, eject/reseat on PX-9 and explicitly play.
+Middle-click a CUE key at the desired observed position. Eject the filled
+disc, hover the loose disc and press its existing **SAVE TO DESKTOP** key.
+The same Hi-Fi Desktop media owner now persists the original written receipt
+(blank instance, private backing URI/fingerprint, SHA-256 and bytes), label,
+full carrier diameter, exact output/pose and three cue positions. It neither
+copies the media again nor starts a player. Existing version-1 take and
+cassette records keep their unchanged schema; an older reader encountering
+the new type refuses the state rather than rewriting or dropping records.
+
+On shell restart the saved disc appears at its verified desktop placement.
+The startup projection performs a bounded no-follow private file identity,
+size and PCM boundary check against its previously verified stored receipt,
+rather than hashing all large discs merely to draw them. Drag it into an
+open Hi-Fi workspace; the existing exact forget/resume transaction fully
+verifies the written SHA and restores the cue snapshot to the same loose
+carrier only after confirmation. Reseat on PX-9, which re-verifies the
+backing through its own private lease, and the marker appears while stopped.
+Press Play explicitly before seeking. A missing, replaced or changed
+backing is unavailable; an interrupted/unpublished write is never discovered
+or minted into a new disc.
+
+This is explicit **saved-placement durability**. After resume the original
+saved placement is consumed, as with existing takes/cassettes; re-save the
+actual loose disc (or allow the existing previously-saved auto-park on close)
+to commit updated cues. Ordinary unsaved/actively seated state remains
+session-only across restart. Do not claim cue/placement recovery for generic
+catalog queue rows, unsaved media, or any writer result without its original
+verified receipt.
+
+Exact Shelf MP3/FLAC/WAV/Vorbis and DVD already expose verified direct
+file URI/fingerprint; a later analogous typed placement may persist those
+references without copying source files, revalidate the actual local decoder
+or MP4 descriptor on resume and use the existing owner to cue stopped.
+Indexed catalog rows expose only the live route/epoch/queue reference, not
+a durable backing fingerprint, and are not eligible here. No Shelf/Gravity
+or general media-metadata authority is added by this slice.

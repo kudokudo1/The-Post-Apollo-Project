@@ -48,7 +48,7 @@ const c=vm.createContext({Saves:saves,startupDone:true,restoreTicket:0,pending:n
     store:{forgetCassette(r){requested=r;return 1;},saveCassette(...a){saved=a;return 2;}},
     prepareResume:()=>({finish:x=>{settled=x;}}),durableMedia:new WeakMap(),scheduleAutoPark(){},Array});
 c.owner=c;
-vm.runInContext(cut(owner,"function handleDrop","function restore")+cut(owner,"function onFinished","\n    }\n    Instantiator"),c);
+vm.runInContext(cut(owner,"function discKind","// The previous durable placement")+cut(owner,"function handleDrop","function restore")+cut(owner,"function onFinished","\n    }\n    Instantiator"),c);
 assert.equal(c.handleDrop(row,output,pointer,pose,pose,false),true,"inactive explicit desktop move");
 assert.equal(requested,undefined);assert.equal(saved[4],row.id);
 c.onFinished(2,"save",{state:"refused"});

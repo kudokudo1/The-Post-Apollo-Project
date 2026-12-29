@@ -11,6 +11,8 @@ import re
 import stat
 import sys
 import tempfile
+import wave
+from optical_disc_write import parse_written_receipt, reopen_written, open_written_metadata
 from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
@@ -68,6 +70,17 @@ def viewport(row, with_position):
 
 
 def source_valid(row):
+    if type(row) is dict and row.get("kind")=="optical-written":
+        if not exact(row,"kind ref identity written name cues"):
+            raise ValueError("Invalid written disc source")
+        receipt=parse_written_receipt(row["written"])
+        if (row["ref"]!=receipt.blank.instance+".data-cdr.wav" or row["identity"]!=receipt.file_identity
+                or type(row["name"]) is not str or not 0<len(row["name"])<=255
+                or any(ord(c)<32 or c in "/\\" for c in row["name"])
+                or type(row["cues"]) is not list or len(row["cues"])!=3
+                or not all(type(ms) is int and -1<=ms<=receipt.bytes//192 for ms in row["cues"])):
+            raise ValueError("Invalid written disc metadata")
+        return
     if not exact(row, "kind ref identity"):
         raise ValueError("Invalid source record")
     kind, ref, identity = row["kind"], row["ref"], row["identity"]
@@ -87,7 +100,7 @@ def validate(record):
     source_valid(record["source"])
     _, sw, sh = viewport(record["pose"], True)
     size = record["size"]
-    if record["source"]["kind"] == "take":
+    if record["source"]["kind"] in ("take","optical-written"):
         if not number(size, 32, 512):
             raise ValueError("Invalid disc diameter")
         width = height = size
@@ -131,12 +144,28 @@ class DesktopMedia:
         except (OSError, RuntimeError, ValueError):
             return None
 
-    def _present(self, source):
+    @property
+    def optical_root(self):
+        return self.take_root.parent/"hi-fi-optical-discs"
+
+    def _present(self, source, *, full=False):
+        if source["kind"]=="optical-written":
+            try:
+                receipt=parse_written_receipt(source["written"])
+                opener=reopen_written if full else open_written_metadata
+                fd=opener(self.optical_root,receipt)
+                with os.fdopen(fd,"rb") as f, wave.open(f,"rb") as pcm:
+                    frames=pcm.getnframes()
+                    # Markers are integer milliseconds, -1 is unset. A
+                    # structurally valid receipt cannot smuggle a future seek.
+                    return all(ms==-1 or ms*48000<frames*1000 for ms in source["cues"])
+            except (OSError,RuntimeError,ValueError,EOFError,wave.Error):
+                return False
         fingerprint = self._take_fingerprint(source["ref"]) if source["kind"] == "take" \
             else folder_fingerprint(source["ref"])
         return fingerprint == source["identity"]
 
-    def _accept_source(self, receipt):
+    def _accept_source(self, receipt, *, full=True):
         if exact(receipt, "kind uri identity") and receipt["kind"] == "take":
             uri = receipt["uri"]
             if type(uri) is not str or len(uri) > 3000:
@@ -148,10 +177,16 @@ class DesktopMedia:
         elif exact(receipt, "kind folder identity") and receipt["kind"] == "cassette":
             folder = receipt["folder"]
             source = {"kind": "cassette", "ref": folder, "identity": receipt["identity"]}
+        elif exact(receipt,"kind uri identity written name cues") and receipt["kind"]=="optical-written":
+            written=parse_written_receipt(receipt["written"])
+            if receipt["uri"]!=written.uri or receipt["identity"]!=written.file_identity:
+                raise ValueError("Written optical receipt mismatch")
+            source={"kind":"optical-written","ref":written.blank.instance+".data-cdr.wav",
+                    "identity":written.file_identity,"written":receipt["written"],"name":receipt["name"],"cues":receipt["cues"]}
         else:
             raise ValueError("Unsupported media receipt")
         source_valid(source)
-        if not self._present(source):
+        if not self._present(source,full=full):
             raise ValueError("The exact source is unavailable or changed")
         return source
 
@@ -189,7 +224,8 @@ class DesktopMedia:
         records = state["records"]
         for record in records:
             validate(record)
-        if len({record["id"] for record in records}) != len(records):
+        optical_ids=[r["source"]["ref"] for r in records if r["source"]["kind"]=="optical-written"]
+        if len({record["id"] for record in records}) != len(records) or len(set(optical_ids))!=len(optical_ids):
             raise ValueError("Duplicate Desktop media identity")
         return records
 
@@ -220,9 +256,15 @@ class DesktopMedia:
                     staged.unlink(missing_ok=True)
             return result
 
+    @staticmethod
+    def same_source(a,b):
+        if a["kind"]==b["kind"]=="optical-written":
+            return a["ref"]==b["ref"]
+        return a==b
+
     def save(self, receipt, pose, size, saved_id=None):
         record = {"id": uuid4().hex if saved_id is None else saved_id,
-                  "source": self._accept_source(receipt), "pose": pose, "size": size}
+                  "source": self._accept_source(receipt,full=saved_id is None), "pose": pose, "size": size}
         validate(record)
 
         def apply(records):
@@ -236,7 +278,7 @@ class DesktopMedia:
                 raise ValueError("No matching Desktop item to update")
             if len(records) >= CAPACITY:
                 raise ValueError("Desktop placements are full")
-            if any(prior["source"] == record["source"] for prior in records):
+            if any(self.same_source(prior["source"],record["source"]) for prior in records):
                 raise ValueError("This exact media item is already saved")
             records.append(record)
             return record["id"]
@@ -265,9 +307,13 @@ class DesktopMedia:
                 result.append({"id": record["id"], "state": reason})
             else:
                 source = record["source"]
-                receipt = {"kind": "take", "uri": (self.take_root / source["ref"]).as_uri(),
-                           "identity": source["identity"]} if source["kind"] == "take" \
-                    else {"kind": "cassette", "folder": source["ref"], "identity": source["identity"]}
+                if source["kind"]=="optical-written":
+                    receipt={"kind":"optical-written","uri":source["written"]["uri"],"identity":source["identity"],
+                             "written":source["written"],"name":source["name"],"cues":source["cues"]}
+                else:
+                    receipt = {"kind": "take", "uri": (self.take_root / source["ref"]).as_uri(),
+                               "identity": source["identity"]} if source["kind"] == "take" \
+                        else {"kind": "cassette", "folder": source["ref"], "identity": source["identity"]}
                 result.append({"id": record["id"], "state": "ready", "receipt": receipt,
                                "pose": record["pose"], "size": record["size"]})
         return result
@@ -303,7 +349,7 @@ def invoke(store, request):
     if exact(request, "action displays") and request["action"] == "restore":
         return {"state": "restored", "items": store.restore(request["displays"])}
     if exact(request, "action id receipt pose size") and request["action"] == "forget":
-        if type(request["receipt"]) is not dict or request["receipt"].get("kind") not in ("take", "cassette"):
+        if type(request["receipt"]) is not dict or request["receipt"].get("kind") not in ("take", "cassette","optical-written"):
             raise ValueError("Only an exact recorded disc or folder cassette can resume")
         expected = {"id": request["id"], "source": store._accept_source(request["receipt"]),
                     "pose": request["pose"], "size": request["size"]}

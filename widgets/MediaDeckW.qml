@@ -6298,12 +6298,21 @@ PanelWindow {
         // the previously invisible reserved token to the normal loose lane.
         return {media:token,finish:confirmed=>px7LooseTape.finishDesktopResume(reserved,confirmed)};
     }
+    function writtenCueKey(disc) {
+        return disc?.kind==="px9-data-cdr-written"
+            ? OpticalCues.fileKey(disc.kind,disc.ref,disc.identity) : "";
+    }
+    function writtenCueSlots(disc) {
+        return OpticalCues.slots(opticalCueMemory,writtenCueKey(disc));
+    }
     MediaDeckDesktopMediaBridge { id: desktopMediaStore }
     MediaDeckDesktopMediaOwner {
         id: desktopMedia
+        objectName:"mediaDeckDesktopMediaOwner"
         store:desktopMediaStore
         workOnOutput: output=>deck.mediaWorkOn(output)
         looseTakes:ejectedTakeDisc.liveLoose
+        opticalCueSlotsFor:disc=>deck.writtenCueSlots(disc)
         looseTape:px7LooseTape.token
         looseSources:ejectedTakeDisc.windows.concat([ejectedOpticalDisc,px7LooseTape])
         prepareResume:(row,output,pointer,pose)=>row.receipt.kind==="cassette"
@@ -6334,24 +6343,35 @@ PanelWindow {
         }
         function prepareDesktopResume(row,output,pointer,pose) {
             if (!deck.admitDesktopMediaPickup(output,pointer)) return null;
-            const ref=row.receipt.uri, identity=row.receipt.identity, d=row.size;
+            const r=row.receipt,ref=r.uri,identity=r.identity,d=row.size;
+            const written=r.kind==="optical-written";
+            const kind=written ? "px9-data-cdr-written" : "take";
+            const key=written ? OpticalCues.fileKey(kind,ref,identity) : "";
+            if (written && !OpticalCues.restore(deck.opticalCueMemory,key,r.cues))
+                return {blocked:true,notice:"CUE STORAGE FULL / SAVED DISC KEPT"};
             if (windows.length>=limit || d>output.width || d>output.height
                     || liveLoose.concat(deck.px7SeatedDiscs,
                         [opticalTakePort.media,deck.opticalPassiveDisc,deck.opticalCartridgeDisc])
-                        .some(disc=>matches(disc,"take",ref,identity))) return {blocked:true};
+                        .some(disc=>written ? disc?.kind===kind && disc.identity===identity && disc.ref===ref
+                            : matches(disc,"take",ref,identity))) return {blocked:true};
             const surface=px7LooseDiscSurface.createObject(ejectedTakeDisc);
             if (!surface) return {blocked:true};
             windows=windows.concat([surface]);
-            const receipt=Object.freeze({kind:"take",ref,identity,diameter:d,
-                number:deck.px7TopMenu?.discNumber(ref) ?? 0,
-                caption:deck.px7TopMenu?.caption(ref) || sideRecorderCapture.replayOwner?.takeCaption(ref) || "Saved take",
-                artwork:Qt.resolvedUrl("../assets/media/wav-apollo-disc.svg")});
+            const receipt=written ? Object.freeze({kind,ref,identity,diameter:d,name:r.name,caption:r.name,number:0,
+                writtenReceipt:Object.freeze(Object.assign({},r.written,{blank:Object.freeze(r.written.blank)})),
+                artwork:Qt.resolvedUrl("../assets/media/data-cdr-blank.svg")})
+                : Object.freeze({kind:"take",ref,identity,diameter:d,
+                    number:deck.px7TopMenu?.discNumber(ref) ?? 0,
+                    caption:deck.px7TopMenu?.caption(ref) || sideRecorderCapture.replayOwner?.takeCaption(ref) || "Saved take",
+                    artwork:Qt.resolvedUrl("../assets/media/wav-apollo-disc.svg")});
             const position=Qt.point(Math.max(0,Math.min(output.width-d,pose.x)),
                 Math.max(0,Math.min(output.height-d,pose.y)));
             const outputProof=Object.freeze({name:output.name,width:output.width,height:output.height});
             return {media:receipt,finish:confirmed=>{
-                if (confirmed) surface.resumeDesktopTake(receipt,position,outputProof);
-                else clearWindow(surface);
+                if (confirmed) {
+                    if (written) deck.opticalCueMemory=OpticalCues.restore(deck.opticalCueMemory,key,r.cues);
+                    surface.resumeDesktopTake(receipt,position,outputProof);
+                } else clearWindow(surface);
             }};
         }
         function freeForTopLift(source,exact) {
@@ -6619,8 +6639,9 @@ PanelWindow {
             id: portable
             output: deck.screen
             workingMode:deck.mediaWorkOn(disc ? parkedOutput : output)
-            desktopSaveEnabled:desktopMedia.canSave("take",portable,disc)
-            onDesktopSaveRequested: exact=>desktopMedia.request("take",portable,exact)
+            readonly property string desktopSaveKind: disc?.kind==="px9-data-cdr-written" ? "optical-written" : "take"
+            desktopSaveEnabled:desktopMedia.canSave(desktopSaveKind,portable,disc)
+            onDesktopSaveRequested: exact=>desktopMedia.request(desktopSaveKind,portable,exact)
             property bool opticalAutoEject: false
             pilePickable: !ejectPile || ejectedTakeDisc.pileTop(ejectPile,ejectPileMouth)===portable
             readonly property bool topLiftOwner: deck.px7TopLiftSurface === portable
@@ -6665,8 +6686,9 @@ PanelWindow {
         workingMode:deck.mediaWorkOn(disc ? parkedOutput : output)
         objectName: "mediaDeckEjectedOpticalDisc"
         output: deck.screen
-        desktopSaveEnabled:desktopMedia.canSave("take",ejectedOpticalDisc,disc)
-        onDesktopSaveRequested: exact=>desktopMedia.request("take",ejectedOpticalDisc,exact)
+        readonly property string desktopSaveKind: disc?.kind==="px9-data-cdr-written" ? "optical-written" : "take"
+        desktopSaveEnabled:desktopMedia.canSave(desktopSaveKind,ejectedOpticalDisc,disc)
+        onDesktopSaveRequested: exact=>desktopMedia.request(desktopSaveKind,ejectedOpticalDisc,exact)
         // Prime the output before Shelf or Optical produces a loose DVD.
         // An empty disc mask stays click-through while this surface is warm.
         screen: parkedOutput ?? output
@@ -15826,7 +15848,7 @@ PanelWindow {
                     return OpticalCues.slots(deck.opticalCueMemory,cueMediaKey)[index];
                 }
                 function cueSaved(index) {const ms=cuePosition(index);return !!cueGestureTicket && Number.isInteger(ms) && ms>=0;}
-                function cueCanSet() {return !!cueObservation && cueObservation.positionMs>=0 && cueObservation.positionMs<cueObservation.durationMs;}
+                function cueCanSet() {return desktopMedia.drop?.plan?.media?.kind!=="px9-data-cdr-written" && !!cueObservation && cueObservation.positionMs>=0 && cueObservation.positionMs<cueObservation.durationMs;}
                 function cueCanJump(index) {
                     if(!cueSaved(index)||!cueObservation||cuePosition(index)>=cueObservation.durationMs)return false;
                     if(tinyVideo.selected)return !!tinyVideo.scrubTicket;

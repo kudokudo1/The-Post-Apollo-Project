@@ -15,7 +15,7 @@ function ready(row, output, width, height) {
         return null;
     const tape = receipt.kind === "cassette";
     if (tape ? typeof receipt.folder !== "string" || !receipt.folder.startsWith("/") :
-            receipt.kind !== "take" || typeof receipt.uri !== "string" || !receipt.uri.startsWith("file:///")) return null;
+            !["take","optical-written"].includes(receipt.kind) || typeof receipt.uri !== "string" || !receipt.uri.startsWith("file:///")) return null;
     const w = tape ? 225.5*row.size : row.size;
     const h = tape ? 132.5*row.size : row.size;
     const x = pose.x, y = pose.y;

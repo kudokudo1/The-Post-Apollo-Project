@@ -5,6 +5,8 @@ on:
       - 'widgets/MediaDeckPortableMediaPolicy.js'
       - 'widgets/MediaDeckDesktopMedia*.qml'
       - 'widgets/MediaDeckDesktopMediaGeometry.js'
+      - 'widgets/MediaDeckDesktopSavePolicy.js'
+      - 'widgets/MediaDeckOpticalCueMemory.js'
       - 'widgets/MediaDeckEjectedTakeDisc.qml'
       - 'widgets/MediaDeckLooseCassette.qml'
       - 'widgets/MediaDeckPx7MiniDisc.qml'
@@ -17,6 +19,10 @@ on:
       - 'tests/media/DesktopMediaAutoParkNative.qml'
       - 'tests/media/test_desktop_media_store.py'
       - 'scripts/media/desktop_media_store.py'
+      - 'scripts/media/optical_disc_write.py'
+      - 'tests/media/test_desktop_media_bridge.py'
+      - 'tests/media/test_desktop_disc_resume.js'
+      - 'tests/media/test_desktop_media_scene_geometry.js'
       - '.github/workflows/desktop-media-lifecycle.yml'
 permissions:
   contents: read
@@ -33,6 +39,7 @@ jobs:
           node tests/media/test_desktop_cassette_resume.cjs
           node tests/media/test_desktop_media_autopark.cjs
           python3 -B tests/media/test_desktop_media_store.py
+          python3 -B tests/media/test_desktop_media_bridge.py
           node tests/media/test_desktop_gear_detached.cjs
   native-owner:
     runs-on: ubuntu-latest

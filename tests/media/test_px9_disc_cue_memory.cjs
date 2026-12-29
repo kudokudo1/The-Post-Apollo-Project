@@ -1,6 +1,6 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs"),vm=require("node:vm");
-const m=vm.runInNewContext(fs.readFileSync("widgets/MediaDeckOpticalCueMemory.js","utf8").replace(/^\.pragma library\n/,"")+"\n({fileKey,dvdKey,privateKey,catalogKey,slots,remember,capacity})");
+const m=vm.runInNewContext(fs.readFileSync("widgets/MediaDeckOpticalCueMemory.js","utf8").replace(/^\.pragma library\n/,"")+"\n({fileKey,dvdKey,privateKey,catalogKey,slots,remember,restore,capacity})");
 const list=x=>Array.from(x);
 const uri="file:///private/fixture.wav",a="1:2:3:4:5",b="1:9:3:4:5";
 const take={kind:"take",ref:uri,identity:a};
@@ -34,4 +34,8 @@ for(let i=rows.length;i<m.capacity;i++)rows=m.remember(rows,"fixture-"+i,0,1,2);
 assert.equal(m.remember(rows,"over-capacity",0,1,2),null);
 assert.ok(m.remember(rows,k,2,3000,4000),"existing marker can edit without eviction");
 assert.deepEqual(list(m.slots(rows,k)),[0,-1,-1],"no mutation");
+const restored=m.restore([],k,[0,1200,-1]);
+assert.deepEqual(list(m.slots(restored,k)),[0,1200,-1]);
+assert.equal(m.restore(rows,"new-key",[0,-1,-1]),null);
+assert.equal(m.restore([],k,[0,-2,-1]),null);
 console.log("PX9 PER-DISC CUE MEMORY PASS exact identity, stale content isolation, bounded no eviction");

@@ -7,12 +7,14 @@ on:
       - main
     paths:
       - "components/SurfaceFrame.qml"
+      - "components/SurfaceContourGeometry.js"
       - "components/qmldir"
       - "tests/components/test_surface_frame_contracts.py"
       - ".github/workflows/surface-frame-contracts.yml"
   pull_request:
     paths:
       - "components/SurfaceFrame.qml"
+      - "components/SurfaceContourGeometry.js"
       - "components/qmldir"
       - "tests/components/test_surface_frame_contracts.py"
       - ".github/workflows/surface-frame-contracts.yml"

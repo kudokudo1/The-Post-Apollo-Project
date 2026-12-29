@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "CreationStationCanvasFormatPolicy.js" as Format
+import "../components/SurfaceContourGeometry.js" as Contour
 
 // The actual shared WidgetHashText used by WidgetChrome. This is a
 // presentation specimen only: no close/reload/management buttons or actions.
@@ -14,8 +15,22 @@ Item {
     readonly property var format: Format.normalize(shape?.format)
     readonly property string placement: format?.headerPlacement ?? "off"
     readonly property bool headerVisible: placement!=="off"
+    readonly property real contourSafeX: {
+        if(!shape?.ellipse && !Contour.validSides(shape?.polygonSides))return 0;
+        const ys=headerVisible?[rowTop,rowTop+rowHeight]:[height/2];
+        if(format?.dividerVisible) {
+            const thickness=Math.max(1,(format?.dividerThickness??1)*previewScale);
+            const dividerHeight=format?.dividerPattern==="solid"&&format?.endpoint==="none"?
+                thickness:Math.max(thickness*3,12*previewScale);
+            const dividerY=Math.max(safeY,Math.min(height-safeY-dividerHeight,separatorY));
+            ys.push(dividerY,Math.min(height,dividerY+dividerHeight));
+        }
+        const spans=ys.map(y=>Contour.horizontalBounds(width,height,shape.ellipse===true,shape.polygonSides||0,y));
+        return Math.max(0,...spans.map(span=>span?Math.max(span.left,width-span.right):width/2));
+    }
     readonly property real safeX: Math.min(width/2,Math.max((format?.headerInset ?? 12)*previewScale,
         (shape.cornerRadius ?? 0)*previewScale,(shape.chamferCut ?? 0)*previewScale,
+        contourSafeX+Format.borderWidth(shape,previewScale,1),
         Format.borderWidth(shape,previewScale,1)))
     readonly property real safeY: Math.min(height/2,Math.max((format?.headerInset ?? 12)*previewScale,
         Format.borderWidth(shape,previewScale,1)))

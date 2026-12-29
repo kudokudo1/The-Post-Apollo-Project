@@ -1,6 +1,7 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import "CreationStationNegativeRecipe.js" as Recipe
+import "../components/SurfaceContourGeometry.js" as Contour
 
 // Owns only preview composition. The caller owns a static, shape-local draft
 // subtree and supplies a revision whenever any underlying appearance changes.
@@ -8,9 +9,12 @@ Item {
     id: surface
     default property alias contentData: artwork.data
     property var negativeHoles: []
+    property bool ellipseClip: false
+    property int polygonClipSides: 0
+    readonly property bool outerClip: ellipseClip || Contour.validSides(polygonClipSides)
     property var appearanceRevision
     readonly property var parsedHoles: Recipe.normalize(negativeHoles)
-    readonly property bool masking: parsedHoles !== null && parsedHoles.length > 0
+    readonly property bool masking: parsedHoles !== null && (parsedHoles.length > 0 || outerClip)
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     readonly property bool snapshotNeeded: masking && software
     readonly property bool ready: parsedHoles !== null
@@ -27,6 +31,8 @@ Item {
         if(snapshotNeeded && visible && width>0 && height>0) captureTimer.restart()
     }
     onNegativeHolesChanged: requestRecompose()
+    onEllipseClipChanged: requestRecompose()
+    onPolygonClipSidesChanged: requestRecompose()
     onAppearanceRevisionChanged: requestRecompose()
     onWidthChanged: requestRecompose()
     onHeightChanged: requestRecompose()
@@ -65,6 +71,14 @@ Item {
             const ctx=getContext("2d");ctx.reset();ctx.clearRect(0,0,width,height)
             if(!surface.parsedHoles) return
             ctx.fillStyle="white"
+            // Inverted mask: exclude everything outside the true outer
+            // contour, then union all user-authored holes.
+            if(surface.outerClip) {
+                ctx.fillRect(0,0,width,height)
+                ctx.globalCompositeOperation="destination-out"
+                if(Contour.path(ctx,width,height,surface.ellipseClip,surface.polygonClipSides,0))ctx.fill()
+                ctx.globalCompositeOperation="source-over"
+            }
             for(const h of surface.parsedHoles) { Recipe.path(ctx,h,width,height);ctx.fill() }
         }
     }
@@ -105,6 +119,10 @@ Item {
         onPaint: {
             const ctx=getContext("2d"); ctx.reset();ctx.clearRect(0,0,width,height)
             if(!imageReady || !surface.parsedHoles) return
+            if(surface.outerClip) {
+                if(!Contour.path(ctx,width,height,surface.ellipseClip,surface.polygonClipSides,0))return
+                ctx.clip()
+            }
             ctx.drawImage(imageUrl,0,0,width,height)
             ctx.globalCompositeOperation="destination-out"; ctx.fillStyle="black"
             for(const h of surface.parsedHoles) { Recipe.path(ctx,h,width,height);ctx.fill() }

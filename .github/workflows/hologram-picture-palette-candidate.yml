@@ -1,0 +1,24 @@
+name: Hologram picture color source and explicit palette mapping
+on:
+  pull_request:
+    paths:
+      - 'scripts/hologram/picture_palette_candidate.py'
+      - 'scripts/hologram/profile_store_candidate.py'
+      - 'services/hologram/OriginalPalette*.json'
+      - 'tests/hologram/test_picture_palette_candidate.py'
+      - 'MODEL/contracts/hologram-picture-palette-candidate.md'
+      - '.github/workflows/hologram-picture-palette-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install --disable-pip-version-check 'Pillow==13.0.0'
+      - run: python3 -B tests/hologram/test_picture_palette_candidate.py

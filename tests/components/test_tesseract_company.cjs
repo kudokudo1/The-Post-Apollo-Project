@@ -47,6 +47,23 @@ test("Company managed shared menu is dimensions-only and preserves native map ow
     assert.match(q,/managedHeaderExtras: Component/);
     assert.match(q,/companyFrame.reloadAvailable && coverageLoader.item/);
     const chrome=read("components/WidgetChrome.qml");
-    assert.match(chrome,/onResizeStepRequested: delta => root.stepSize\(delta\)/);
+    // #4997/#5006 local Control Tray optics own their actions instead of
+    // sending ordinary window resize requests. Company remains a standard host.
+    const frame=read("components/WindowPanelFrame.qml");
+    assert.doesNotMatch(q,/managedContextControlsHost:/);
+    assert.match(frame,/property Item managedContextControlsHost: null/);
+    assert.match(frame,/contextualControlsHost: panelFrame\.managedContextControlsHost/);
+    assert.match(chrome,/useLocalTrayTools: contextualControlsHost\?\.localPopupActions === true/);
+    assert.match(chrome,/managementEnabled: !root\.useLocalTrayTools/);
+    const stepHandler=chrome.match(/onResizeStepRequested: (delta => \{[^}]+\})/);
+    assert.ok(stepHandler);
+    const requests=[];
+    const root={useLocalTrayTools:false,stepSize:delta=>requests.push(delta)};
+    const dispatch=Function("root","return ("+stepHandler[1]+");")(root);
+    dispatch(1); dispatch(-1);
+    assert.deepEqual(requests,[1,-1]);
+    root.useLocalTrayTools=true;
+    dispatch(1); dispatch(-1);
+    assert.deepEqual(requests,[1,-1],"tray gestures must not resize the standard chassis");
     assert.match(chrome,/onSizeRequested: level => root.requestSize\(level\)/);
 });

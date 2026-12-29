@@ -10,6 +10,7 @@ ShellRoot {
     property int ticks:0
     property var pinnedPane:null
     property real savedY:0
+    property var observedMouse:null
     readonly property string target:"sidebar-24"
     TestEvent {id:pointer}
     Spatial.WidgetGeometryStore {id:store}
@@ -25,6 +26,12 @@ ShellRoot {
         if(!item)return null;
         if(item.objectName===name)return item;
         for(const child of item.children||[]){const r=find(child,name);if(r)return r;}
+        return null;
+    }
+    function trackMouse(item){
+        if(!item)return null;
+        if(item.pressed!==undefined && item.containsMouse!==undefined)return item;
+        for(const child of item.children||[]){const found=trackMouse(child);if(found)return found;}
         return null;
     }
     function require(ok,label){if(!ok){console.error("FORM_SIDEBAR_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
@@ -61,14 +68,20 @@ ShellRoot {
                 if(!pane)return;
                 if(!h.require(h.layout(s,"compact"),"compact left list and editor reserved gutters"))return;
                 const bar=h.find(pane,"creationStationFormCatalogScrollbar");
-                const thumb=bar.handleItem;
-                const center=thumb.mapToItem(bar,thumb.width/2,thumb.height/2);
-                if(!h.require(pointer.mousePress(bar,center.x,center.y,Qt.LeftButton,Qt.NoModifier,0),"real shared scrollbar thumb press"))return;
-                pointer.mouseMove(bar,center.x,bar.height-1,0,Qt.LeftButton,Qt.NoModifier);
-                pointer.mouseRelease(bar,center.x,bar.height-1,Qt.LeftButton,Qt.NoModifier,0);
+                console.info("FORM_BAR_TRACK",bar.visible,bar.width,bar.height,bar.trackLength,bar.activeHandleExtent(),list.contentY,bar.contentStart);
+                if(!h.require(bar.visible&&bar.trackLength>bar.activeHandleExtent(),"usable physical track travel"))return;
+                h.observedMouse=h.trackMouse(bar);
+                if(!h.require(!!h.observedMouse,"actual shared track MouseArea"))return;
+                const px=bar.width/2,py=bar.height-4;
+                pointer.mouseMove(bar,px,py,0,Qt.NoButton,Qt.NoModifier);
+                if(!h.require(pointer.mousePress(bar,px,py,Qt.LeftButton,Qt.NoModifier,0),"real shared track pointer press"))return;
+                console.info("FORM_BAR_HIT",h.observedMouse.pressed,h.observedMouse.containsMouse,list.contentY,bar.mapToItem(pane,0,0));
+                if(!h.require(h.observedMouse.pressed,"actual track receives native press"))return;
+                pointer.mouseRelease(bar,px,py,Qt.LeftButton,Qt.NoModifier,0);
                 h.step++;return;
             }
             case 3: {
+                console.info("FORM_BAR_SCROLL",list.contentY,list.contentHeight,list.height);
                 if(!h.require(list.contentY>0,"actual compact scroll advanced"))return;
                 const row=h.find(pane,"creationStationFormEntry_"+h.target);
                 if(!row)return;

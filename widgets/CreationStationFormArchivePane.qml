@@ -72,9 +72,18 @@ Item {
             id:listBar
             objectName:"creationStationFormCatalogScrollbar"
             flickable:list
+            // Mount the hit layer outside the catalog chassis paint while
+            // preserving the exact catalog-host bounds and reserved gutter.
+            mountingParent:pane
+            preserveDragOffset:true
             accountForContentOrigin:true
             protectHandleDragFromAncestor:true
-            geometryHost:catalog.contentItem
+            // Consumer-owned rail reservation, exact viewport bounds. Do not
+            // let reparenting reinterpret the SectionFrame inset.
+            geometryMode:"viewport"
+            x:list.mapToItem(pane,list.width,0).x+3
+            y:list.mapToItem(pane,0,0).y
+            height:list.height
         }
     }
     Flickable {

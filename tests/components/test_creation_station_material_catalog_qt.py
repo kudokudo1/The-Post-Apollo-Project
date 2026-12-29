@@ -74,17 +74,31 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     def capture(img,name):
         if os.environ.get("MATERIAL_CATALOG_CAPTURE_DIR"):
             img.save(str(Path(os.environ["MATERIAL_CATALOG_CAPTURE_DIR"])/name))
-    def wheel(item):
+    def wheel(item,delta=-120):
         p=item.mapToScene(QPointF(item.width()/2,item.height()/2))
-        event=QWheelEvent(p,p,QPoint(),QPoint(0,-120),Qt.NoButton,Qt.NoModifier,Qt.ScrollUpdate,False,
+        event=QWheelEvent(p,p,QPoint(),QPoint(0,delta),Qt.NoButton,Qt.NoModifier,Qt.ScrollUpdate,False,
             Qt.MouseEventNotSynthesized,QPointingDevice.primaryPointingDevice())
         QGuiApplication.sendEvent(window,event);QTest.qWait(140)
+    def select_preset(name):
+        listing=find(build,"creationStationMaterialCatalogScroll")
+        ids=[v["id"] for v in draft.property("presets").toVariant()]
+        for _ in range(24):
+            candidate=build.findChild(QObject,"creationStationTexturePreset_"+name) or visual_find(build,"creationStationTexturePreset_"+name)
+            top=listing.mapToScene(QPointF(0,0)).y();bottom=top+listing.height()
+            if candidate is not None:
+                y=candidate.mapToScene(QPointF(candidate.width()/2,candidate.height()/2)).y()
+                if top+2<y<bottom-2:
+                    click(candidate);return
+                wheel(listing,120 if y<=top else -120)
+            else:
+                wheel(listing,120 if ids.index(name)*26<listing.property("contentY") else -120)
+        raise AssertionError("No visible catalog entry via native scrolling: "+name)
     names=("water","honeycomb","viscous-drip","wood","rubber","aluminum","leather","paper",
            "apollo-purple-plastic","post-apollo-black-plastic")
     expected=("waves","cells","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black")
     flat_images=[];mesh_images=[]
     for name,pattern in zip(names,expected):
-        click(find(build,"creationStationTexturePreset_"+name))
+        select_preset(name)
         assert draft.property("selectedPresetId")==name and draft.property("originPresetId")==name
         assert recipe()["layers"][0]["pattern"]==pattern
         assert "SOURCE" in find(build,"creationStationMaterialCatalogSource").property("text")
@@ -115,7 +129,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         click(flat)
     # Editable copy of an actual source; reloading source restores its exact
     # immutable recipe. Paper can go from a flat sheet to real crinkle.
-    click(find(build,"creationStationTexturePreset_paper"))
+    select_preset("paper")
     original=recipe()
     click(relief)
     height=find(build,"creationStationReliefSlider_height")
@@ -135,7 +149,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     assert recipe()!=original and changed(previous,image())>60
     assert draft.property("originPresetId")=="paper" and draft.property("selectedPresetId")==""
     assert "EDITED COPY" in find(build,"creationStationMaterialCatalogSource").property("text")
-    click(find(build,"creationStationTexturePreset_paper"))
+    select_preset("paper")
     assert recipe()==original
     click(flat)
     # Actual vertical catalog overflow, then horizontal rail when narrow.

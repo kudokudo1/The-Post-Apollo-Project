@@ -8,7 +8,7 @@ Column {
     spacing:3
     GohuText {
         width:parent.width
-        text:controls.draft.pattern==="paint"?"PAINT // LOCAL LIGHT":"RELIEF // SELECTED LAYER; INSPECTION ONLY"
+        text:controls.draft.pattern==="paint"?"PAINT // LOCAL LIGHT":Relief.animalPrint(controls.draft.pattern)?"PRINT // FLAT SURFACE LIGHT":"RELIEF // SELECTED LAYER; INSPECTION ONLY"
         color:Colors.white;font.pixelSize:10
     }
     Repeater {
@@ -19,7 +19,7 @@ Column {
             id:row
             required property var modelData
             readonly property int value:controls.draft.reliefSettings[modelData.id]
-            visible:controls.draft.pattern!=="paint"||!["height","gloss"].includes(modelData.id)
+            visible:controls.draft.pattern==="paint"?!["height","gloss"].includes(modelData.id):!Relief.animalPrint(controls.draft.pattern)||modelData.id!=="height"
             width:parent.width;height:visible?24:0
             GohuText {
                 width:60;height:parent.height;text:row.modelData.label
@@ -50,7 +50,7 @@ Column {
     }
     GohuText {
         width:parent.width;wrapMode:Text.WordWrap
-        text:controls.draft.pattern==="paint"?"Finite point light and analytic finish sheen on a flat plane; not measured paint reflectance.":"Height: negative = recess (fibers become grooves), zero = flat, positive = raised. Gloss is a local highlight, not refraction or transmission."
+        text:controls.draft.pattern==="paint"?"Finite point light and analytic finish sheen on a flat plane; not measured paint reflectance.":Relief.animalPrint(controls.draft.pattern)?"Printed markings on a flat surface, not raised fur.":"Height: negative = recess (fibers become grooves), zero = flat, positive = raised. Gloss is a local highlight, not refraction or transmission."
         color:Colors.white;font.pixelSize:9
     }
 }

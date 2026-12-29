@@ -9,6 +9,11 @@ Item {
     signal openRequested(var ref,string action)
     property string title:draft.formSourceName
     property string selectedId:""
+    property bool sidebar:false
+    signal selectionRequested(string id)
+    // At narrow vertical allocations keep a real list and let the existing
+    // editor controls scroll, never overlay the list or preview.
+    readonly property real sidebarToolsHeight: Math.min(154,Math.max(0,height-64))
     Connections {
         target:pane.draft
         function onFormSourceNameChanged(){pane.title=pane.draft.formSourceName;}
@@ -26,11 +31,16 @@ Item {
         return owner.save({operation:"save-form",displayName:title,draft:draft.currentFormDocument,
             sourceRef:draft.formSourceRef,expected:owner.snapshot.archiveReceipt});
     }
-    Item {
+    SectionFrame {
         id:catalog
-        width:Math.floor(parent.width*.42);height:parent.height
+        objectName:"creationStationFormCatalogSection"
+        width:pane.sidebar?pane.width:Math.floor(pane.width*.42)
+        height:pane.sidebar?Math.max(0,pane.height-pane.sidebarToolsHeight-6):pane.height
+        inset:5
+        fillColor:Colors.black;fillOpacity:.4;borderColor:Colors.white;borderOpacity:.35
         GohuText {
-            anchors.top:parent.top;anchors.left:parent.left
+            anchors.top:parent.top;anchors.left:parent.left;anchors.right:refresh.left;anchors.rightMargin:4
+            elide:Text.ElideRight
             text:"FORMS // "+pane.saved.length;font.pixelSize:10;color:Colors.white
         }
         ModeButton {
@@ -40,8 +50,9 @@ Item {
             onTriggered:pane.owner.read()
         }
         ListView {
-            id:list;anchors.top:refresh.bottom;anchors.bottom:parent.bottom
-            anchors.left:parent.left;anchors.right:parent.right;anchors.rightMargin:6
+            id:list;objectName:"creationStationFormCatalogList"
+            anchors.top:refresh.bottom;anchors.topMargin:3;anchors.bottom:parent.bottom
+            anchors.left:parent.left;anchors.right:parent.right;anchors.rightMargin:listBar.reservedExtent+3
             model:pane.saved;clip:true;spacing:3
             boundsBehavior:Flickable.StopAtBounds
             delegate:ActionButton {
@@ -52,19 +63,30 @@ Item {
                 labelPixelSize:10;selected:pane.selectedEntry?.id===modelData.id
                 acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
                 activeFocusOnTab:visible&&enabled
-                onLeftClicked:pane.selectedId=modelData.id
-                Keys.onReturnPressed:pane.selectedId=modelData.id
+                onLeftClicked:pane.selectionRequested(modelData.id)
+                Keys.onReturnPressed:pane.selectionRequested(modelData.id)
+                Keys.onSpacePressed:pane.selectionRequested(modelData.id)
             }
+        }
+        NeonScrollBar {
+            id:listBar
+            objectName:"creationStationFormCatalogScrollbar"
+            flickable:list
+            accountForContentOrigin:true
+            geometryHost:catalog.contentItem
         }
     }
     Flickable {
         id:tools
-        anchors.left:catalog.right;anchors.leftMargin:8;anchors.right:parent.right
-        anchors.top:parent.top;anchors.bottom:parent.bottom
+        objectName:"creationStationFormCatalogTools"
+        x:pane.sidebar?0:catalog.width+8
+        y:pane.sidebar?catalog.height+6:0
+        width:pane.sidebar?pane.width:Math.max(0,pane.width-x)
+        height:pane.sidebar?pane.sidebarToolsHeight:pane.height
         contentWidth:width;contentHeight:editor.height;clip:interactive
         interactive:contentHeight>height;boundsBehavior:Flickable.StopAtBounds
         Column {
-            id:editor;width:tools.width;spacing:5
+            id:editor;width:Math.max(0,tools.width-toolsBar.reservedExtent-3);spacing:5
             GohuText {text:"FORM NAME // "+pane.draft.shapes.length+" / 6 SHAPES";font.pixelSize:10;color:Colors.white}
             Row {
                 width:parent.width;spacing:5;height:32
@@ -83,41 +105,49 @@ Item {
                     onSaveRequested:pane.saveForm()
                 }
             }
-            ActionButton {
-                objectName:"creationStationFormLoad";width:parent.width;height:27
-                label:"Load Selected Form";accentColor:Colors.cyan
+            Grid {
+                id:controlGrid
+                width:parent.width;columns:pane.sidebar?2:1;spacing:5
+                ActionButton {
+                objectName:"creationStationFormLoad";width:(controlGrid.width-(controlGrid.columns-1)*controlGrid.spacing)/controlGrid.columns;height:27
+                visible:!pane.sidebar||!pane.draft.formDirty
+                label:pane.sidebar?"LOAD":"Load Selected Form";accentColor:Colors.cyan
                 available:pane.ready&&!!pane.selectedEntry&&!pane.draft.formDirty
                 enabled:available;acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
                 activeFocusOnTab:visible&&enabled
                 onLeftClicked:pane.openRequested(pane.selectedEntry.ref,"load")
             }
             ActionButton {
-                objectName:"creationStationFormDiscardLoad";width:parent.width;height:27
-                label:"Discard Draft & Load";accentColor:Colors.orange
+                objectName:"creationStationFormDiscardLoad";width:(controlGrid.width-(controlGrid.columns-1)*controlGrid.spacing)/controlGrid.columns;height:27
+                visible:!pane.sidebar||pane.draft.formDirty
+                label:pane.sidebar?"DISCARD & LOAD":"Discard Draft & Load";labelPixelSize:pane.sidebar?9:12;accentColor:Colors.orange
                 available:pane.ready&&!!pane.selectedEntry&&pane.draft.formDirty
                 enabled:available;acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
                 activeFocusOnTab:visible&&enabled
                 onLeftClicked:pane.openRequested(pane.selectedEntry.ref,"discard-load")
             }
             ActionButton {
-                objectName:"creationStationFormCombine";width:parent.width;height:27
-                label:"Add / Combine Selected";accentColor:Colors.blue
+                objectName:"creationStationFormCombine";width:(controlGrid.width-(controlGrid.columns-1)*controlGrid.spacing)/controlGrid.columns;height:27
+                label:pane.sidebar?"COMBINE":"Add / Combine Selected";accentColor:Colors.blue
                 available:pane.ready&&!!pane.selectedEntry&&pane.draft.shapes.length<6
                 enabled:available;acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
                 activeFocusOnTab:visible&&enabled
                 onLeftClicked:pane.openRequested(pane.selectedEntry.ref,"combine")
             }
             ActionButton {
-                objectName:"creationStationFormBlank";width:parent.width;height:27
-                label:pane.draft.formDirty?"Discard Draft & New Blank":"New Blank Form"
-                accentColor:Colors.orange;available:!pane.owner.busy
+                objectName:"creationStationFormBlank";width:(controlGrid.width-(controlGrid.columns-1)*controlGrid.spacing)/controlGrid.columns;height:27
+                label:pane.sidebar?(pane.draft.formDirty?"DISCARD & NEW":"NEW BLANK"):
+                    (pane.draft.formDirty?"Discard Draft & New Blank":"New Blank Form")
+                labelPixelSize:pane.sidebar?9:12
+                accentColor:Colors.orange;available:!!pane.owner&&!pane.owner.busy
                 enabled:available;acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
                 activeFocusOnTab:visible&&enabled
                 onLeftClicked:pane.draft.newBlankForm()
             }
+            }
             GohuText {
                 objectName:"creationStationFormStatus";width:parent.width;wrapMode:Text.Wrap
-                text:pane.owner.busy?"WORKING...":!pane.ready?"ARCHIVE UNAVAILABLE":
+                text:pane.owner?.busy?"WORKING...":!pane.ready?"ARCHIVE UNAVAILABLE":
                     !pane.draft.currentFormDocument?"UNSUPPORTED FORM // SAVE REFUSED":
                     pane.collision?"NAME EXISTS // SELECT ANOTHER NAME":
                     (pane.draft.formDirty?"UNSAVED FORM":pane.revise?"SAVE FORM REVISION":"SAVE FORM AS")
@@ -125,5 +155,12 @@ Item {
                 color:Colors.cyan;font.pixelSize:10
             }
         }
+    }
+    NeonScrollBar {
+        id:toolsBar
+        objectName:"creationStationFormToolsScrollbar"
+        flickable:tools
+        mountingParent:pane
+        geometryMode:"viewport"
     }
 }

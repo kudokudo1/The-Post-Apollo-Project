@@ -8,7 +8,7 @@ Item {
     // An isolated visual authoring specimen. No owner, geometry router,
     // Hologram writer, clipboard or external action is reachable from here.
     readonly property var families: [
-        {id:"close",label:"X / CLOSE",reference:"CloseButton · 34 × 32"},
+        {id:"close",label:"X / CLOSE",reference:"CrossCloseButton · 34 × 32"},
         {id:"size",label:"SIZE",reference:"ResizeCubeButton · 34 × 32"},
         {id:"help",label:"HELP / SOUL",reference:"WidgetChrome · SoulButton · 32 × 32"},
         {id:"mode",label:"MODE BUTTON",reference:"ModeButton · compact navigation rail · 78 × 28"},
@@ -102,12 +102,15 @@ Item {
                     anchors.top:reference.bottom;anchors.topMargin:8
                     anchors.left:parent.left;anchors.right:parent.right
                     anchors.bottom:readback.top;anchors.bottomMargin:5
-                    CloseButton {
+                    CrossCloseButton {
                         id: close
                         objectName:"creationStationUniversalCloseSpecimen"
                         visible:pane.selectedFamily==="close"
                         anchors.centerIn:parent
                         width:pane.dimensions.close ?? implicitWidth
+                        // Match ordinary WidgetChrome managed header exactly.
+                        useStandardActionFace:true
+                        washSafePerimeter:true
                         onCloseRequested:pane.closeRequests++
                     }
                     ResizeCubeButton {

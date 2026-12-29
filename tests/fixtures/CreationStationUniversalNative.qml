@@ -56,55 +56,64 @@ ShellRoot {
                 return;
             case 3:
                 if(!p||!get("CloseSpecimen"))return;
-                if(!h.require(get("CloseSpecimen").width===34&&get("CloseSpecimen").height===32,"canonical close actual dimensions"))return;
-                h.capture(get("Specimen"),"close-reference");return;
+                const header=h.find(creation.contentItem,"managedHeaderClose"), specimen=get("CloseSpecimen");
+                if(!h.require(header&&specimen.width===header.width&&specimen.height===header.height
+                        &&specimen.label===header.label&&specimen.label.charCodeAt(0)===0x0f12
+                        &&specimen.useStandardActionFace===header.useStandardActionFace
+                        &&specimen.washSafePerimeter===header.washSafePerimeter
+                        &&specimen.labelPixelSize===header.labelPixelSize
+                        &&specimen.labelCenterOffsetY===header.labelCenterOffsetY,
+                        "actual managed header CrossCloseButton parity"))return;
+                h.capture(header,"header-close-reference");return;
             case 4:
+                h.capture(get("CloseSpecimen"),"close-reference");return;
+            case 5:
                 if(!h.require(h.click(get("CloseSpecimen"))&&p.closeRequests===1&&creation.menuOpen,"close local intent only"))return;
                 if(h.require(h.click(get("Dimension_plus"))&&get("CloseSpecimen").width===35,"editable close width via actual control"))h.step++;
                 return;
-            case 5:
-                h.capture(get("Specimen"),"close-edited");return;
             case 6:
+                h.capture(get("CloseSpecimen"),"close-edited");return;
+            case 7:
                 if(!h.require(h.click(get("Reset"))&&get("CloseSpecimen").width===34,"restore canonical close width"))return;
                 if(h.require(select("size"),"select size family"))h.step++;
                 return;
-            case 7:
+            case 8:
                 if(!h.require(get("SizeSpecimen").width===34&&get("SizeSpecimen").height===32,"canonical size actual dimensions"))return;
                 if(!h.require(h.click(get("SizeSpecimen"))&&p.resizeLevel===2,"cube local resize step"))return;
                 if(!h.require(h.click(get("SizeSpecimen"),Qt.RightButton)&&p.resizeLevel===1,"cube reverse local step"))return;
                 h.capture(get("Specimen"),"size");return;
-            case 8:
+            case 9:
                 if(h.require(select("help"),"select soul"))h.step++;
                 return;
-            case 9:
+            case 10:
                 if(!h.require(get("HelpSpecimen").width===32,"managed chrome soul dimension"))return;
                 if(!h.require(h.find(get("HelpSpecimen"),"soulArtwork")?.status===Image.Ready,"actual Soul SVG ready"))return;
                 if(!h.require(h.click(get("HelpSpecimen"))&&get("HelpSpecimen").pinned,"actual Soul pin"))return;
                 h.capture(get("Specimen"),"help");return;
-            case 10:
+            case 11:
                 if(h.require(select("mode"),"select mode"))h.step++;
                 return;
-            case 11:
+            case 12:
                 if(!h.require(h.click(get("ModeSpecimen"))&&p.modeSelected,"actual ModeButton activation"))return;
                 h.capture(get("Specimen"),"mode");return;
-            case 12:
+            case 13:
                 if(h.require(select("scrollbar"),"select scrollbar"))h.step++;
                 return;
-            case 13: {
+            case 14: {
                 const bar=get("ScrollBar"),contents=get("ScrollContents");
                 if(!h.require(bar&&bar.scrollable&&bar.barHandleWidth===7&&contents.contentY===0,"actual scrollbar default"))return;
                 if(!h.require(pointer.mouseClick(bar,bar.width/2,bar.height-8,Qt.LeftButton,Qt.NoModifier,0),"scrollbar pointer"))return;
                 h.step++;return;
             }
-            case 14:
+            case 15:
                 if(!h.require(get("ScrollContents").contentY>0,"real scrollbar changed local viewport"))return;
                 if(!h.require(h.click(get("Dimension_plus"))&&get("ScrollBar").barHandleWidth===8,"real handle edit"))return;
                 h.capture(get("Specimen"),"scrollbar");return;
-            case 15:
+            case 16:
                 if(!h.require(creation.menuOpen&&creation.implicitWidth===h.initialWidth&&creation.implicitHeight===h.initialHeight,"no owner window mutation"))return;
                 if(h.require(h.click(h.find(s,"creationStationMachineMode_action")),"independent Action mode"))h.step++;
                 return;
-            case 16:
+            case 17:
                 if(!h.require(!p,"Universal retired outside mode"))return;
                 console.info("MACHINE_UNIVERSAL_NATIVE_PASS actual_components=5 pointer_families=5 editable_width=1 reset=1 scroll=1 isolated=1");
                 Qt.quit();return;

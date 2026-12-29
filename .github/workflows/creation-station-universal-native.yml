@@ -56,7 +56,7 @@ jobs:
           from PIL import Image, ImageChops
           from pathlib import Path
           root=Path("universal-previews")
-          names=("close-reference","close-edited","size","help","mode","scrollbar")
+          names=("header-close-reference","close-reference","close-edited","size","help","mode","scrollbar")
           images={name:Image.open(root/(name+".png")).convert("RGBA") for name in names}
           for name,img in images.items():
               assert img.width>30 and img.height>30, name
@@ -64,7 +64,10 @@ jobs:
               visible=[(count,pixel) for count,pixel in colors if pixel[3]>0]
               print(name,"dimensions",img.size,"visible colors",len(visible),"painted pixels",sum(count for count,_ in visible))
               assert len(visible)>1 and sum(count for count,_ in visible)>10, name
-          assert ImageChops.difference(images["close-reference"].convert("RGB"),images["close-edited"].convert("RGB")).getbbox()
+          header,ref,edited=[images[name] for name in ("header-close-reference","close-reference","close-edited")]
+          assert header.size==ref.size
+          assert not ImageChops.difference(header,ref).convert("RGB").getbbox(), "managed header artwork pixels differ"
+          assert edited.width==ref.width+1, (edited.size,ref.size)
           print("MACHINE_UNIVERSAL_VISUAL_PASS")
           PY
       - uses: actions/upload-artifact@v4

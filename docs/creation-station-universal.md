@@ -6,14 +6,14 @@ control or perform a real widget action.
 
 | Family | Actual shared source / reference | Editable here | Local interaction |
 |---|---|---|---|
-| X / Close | CloseButton, stock 34 × 32 | Width, component ratio | Count Close requests; never close window |
+| X / Close | CrossCloseButton, ordinary managed header 34 × 32 | Width, component ratio | Count Close requests; never close window |
 | Size | ResizeCubeButton, stock 34 × 32 | Width, component ratio | Left/right/wheel step, bounded specimen level; menu request local |
 | Help / Soul | WidgetChrome's SoulButton at normal 32 × 32 | Width, square | Actual hover/pin behavior; no external help or tool |
 | Mode Button | Compact text-only ModeButton rail, 78 × 28 minimum reference | Width | Toggle local selection |
 | Scrollbar | NeonScrollBar normal bar, handle width 7 | Handle width, physical rail accommodates it | Pointer/track scroll of local sample rows |
 
 The selector is one compact shared ModeButton rail. Each preview uses the
-actual component, not copied artwork/effect/input logic. The reference
+actual component, not copied artwork/effect/input logic. The Close specimen uses the current ornamental U+0F12 cross from the actual managed WidgetChrome header, with the same standard action-face and perimeter flags, not the older multiplication-sign CloseButton. The reference
 dimensions come from the shared constructors and normal managed/compact
 consumer allocations; editing does not change their original defaults.
 The preview controls adjust one pixel, with bounded values; Reset Reference

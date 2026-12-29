@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'scripts/hologram/picture_palette_candidate.py'
+      - 'scripts/hologram/creation_picture_picker.py'
+      - 'tests/hologram/test_creation_picture_picker.py'
       - 'scripts/hologram/profile_store_candidate.py'
       - 'services/hologram/OriginalPalette*.json'
       - 'tests/hologram/test_picture_palette_candidate.py'
@@ -22,3 +24,4 @@ jobs:
           python-version: '3.12'
       - run: python3 -m pip install --disable-pip-version-check 'Pillow==13.0.0'
       - run: python3 -B tests/hologram/test_picture_palette_candidate.py
+      - run: python3 -B tests/hologram/test_creation_picture_picker.py

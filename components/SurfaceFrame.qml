@@ -25,9 +25,13 @@ Item {
     property real chamferCut: 0
     property bool ellipse: false
     property int polygonSides: 0
-    readonly property bool elliptical: ellipse
-    readonly property int effectivePolygonSides: !elliptical && Contour.validSides(polygonSides) ? polygonSides : 0
-    readonly property bool customContour: elliptical || effectivePolygonSides>0
+    property int starPoints: 0
+    property int starInner: Contour.defaultStarInner
+    property bool starCurved: true
+    readonly property bool starContour: Contour.validStar(starPoints,starInner)
+    readonly property bool elliptical: ellipse && !starContour
+    readonly property int effectivePolygonSides: !starContour && !elliptical && Contour.validSides(polygonSides) ? polygonSides : 0
+    readonly property bool customContour: starContour || elliptical || effectivePolygonSides>0
     readonly property real effectiveChamferCut: !customContour && Number.isFinite(chamferCut)
         ? Math.max(0,Math.min(chamferCut,width/2,height/2)) : 0
     readonly property bool chamfered: effectiveChamferCut>0
@@ -79,6 +83,9 @@ Item {
         property color edge:"transparent"
         readonly property bool isEllipse:surfaceFrame.elliptical
         readonly property int sides:surfaceFrame.effectivePolygonSides
+        readonly property int points:surfaceFrame.starPoints
+        readonly property int inner:surfaceFrame.starInner
+        readonly property bool starCurve:surfaceFrame.starCurved
         antialiasing:true
         onWidthChanged:requestPaint()
         onHeightChanged:requestPaint()
@@ -87,9 +94,22 @@ Item {
         onEdgeChanged:requestPaint()
         onIsEllipseChanged:requestPaint()
         onSidesChanged:requestPaint()
+        onPointsChanged:requestPaint()
+        onInnerChanged:requestPaint()
+        onStarCurveChanged:requestPaint()
         onAvailableChanged:if(available)requestPaint()
         onPaint: {
             const ctx=getContext("2d");ctx.reset();ctx.clearRect(0,0,width,height)
+            // Concave vertices cannot use convex polygon inset math.
+            // Stroke the exact shared perimeter and keep its inner half.
+            if(surfaceFrame.starContour) {
+                if(!Contour.path(ctx,width,height,false,0,0,points,inner,starCurve))return;
+                if(edgeWidth>0) {
+                    ctx.save();ctx.clip();ctx.strokeStyle=edge;ctx.lineWidth=2*Math.min(edgeWidth,Math.min(width,height)/2);
+                    ctx.lineJoin="round";ctx.stroke();ctx.restore();
+                } else {ctx.fillStyle=ink;ctx.fill();}
+                return;
+            }
             const limit=isEllipse?Math.min(width,height)/2:Contour.polygonInradius(width,height,sides)*.95
             const actualWidth=Math.min(edgeWidth,2*limit)
             if(!Contour.path(ctx,width,height,isEllipse,sides,actualWidth/2))return

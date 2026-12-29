@@ -10,6 +10,9 @@ WindowPanelFrame {
     property real cornerCut:0
     property bool ellipseContour:false
     property int polygonContourSides:0
+    property int starContourPoints:0
+    property int starContourInner:453
+    property bool starContourCurved:true
     property var textureRecipe:null
     property var formatShape:null
     property real formatScale:1
@@ -32,6 +35,9 @@ WindowPanelFrame {
     Binding {target:specimen.surfaceItem;property:"chamferCut";value:specimen.cornerCut}
     Binding {target:specimen.surfaceItem;property:"ellipse";value:specimen.ellipseContour}
     Binding {target:specimen.surfaceItem;property:"polygonSides";value:specimen.polygonContourSides}
+    Binding {target:specimen.surfaceItem;property:"starPoints";value:specimen.starContourPoints}
+    Binding {target:specimen.surfaceItem;property:"starInner";value:specimen.starContourInner}
+    Binding {target:specimen.surfaceItem;property:"starCurved";value:specimen.starContourCurved}
     Loader {
         anchors.fill:parent
         active:specimen.textureRecipe!==null

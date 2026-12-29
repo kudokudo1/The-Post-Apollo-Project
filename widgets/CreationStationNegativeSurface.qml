@@ -11,7 +11,17 @@ Item {
     property var negativeHoles: []
     property bool ellipseClip: false
     property int polygonClipSides: 0
-    readonly property bool outerClip: ellipseClip || Contour.validSides(polygonClipSides)
+    property int starClipPoints: 0
+    property int starClipInner: Contour.defaultStarInner
+    property bool starClipCurved: true
+    property real roundedClipRadius: 0
+    property real chamferClipCut: 0
+    readonly property bool customClip:ellipseClip||Contour.validSides(polygonClipSides)||Contour.validStar(starClipPoints,starClipInner)
+    function outerPath(ctx,w,h) {
+        return customClip?Contour.path(ctx,w,h,ellipseClip,polygonClipSides,0,starClipPoints,starClipInner,starClipCurved)
+            :Contour.basePath(ctx,w,h,roundedClipRadius,chamferClipCut)
+    }
+    readonly property bool outerClip: customClip || roundedClipRadius>0 || chamferClipCut>0
     property var appearanceRevision
     readonly property var parsedHoles: Recipe.normalize(negativeHoles)
     readonly property bool masking: parsedHoles !== null && (parsedHoles.length > 0 || outerClip)
@@ -33,6 +43,11 @@ Item {
     onNegativeHolesChanged: requestRecompose()
     onEllipseClipChanged: requestRecompose()
     onPolygonClipSidesChanged: requestRecompose()
+    onStarClipPointsChanged: requestRecompose()
+    onStarClipInnerChanged: requestRecompose()
+    onStarClipCurvedChanged: requestRecompose()
+    onRoundedClipRadiusChanged: requestRecompose()
+    onChamferClipCutChanged: requestRecompose()
     onAppearanceRevisionChanged: requestRecompose()
     onWidthChanged: requestRecompose()
     onHeightChanged: requestRecompose()
@@ -76,7 +91,7 @@ Item {
             if(surface.outerClip) {
                 ctx.fillRect(0,0,width,height)
                 ctx.globalCompositeOperation="destination-out"
-                if(Contour.path(ctx,width,height,surface.ellipseClip,surface.polygonClipSides,0))ctx.fill()
+                if(surface.outerPath(ctx,width,height))ctx.fill()
                 ctx.globalCompositeOperation="source-over"
             }
             for(const h of surface.parsedHoles) { Recipe.path(ctx,h,width,height);ctx.fill() }
@@ -120,7 +135,7 @@ Item {
             const ctx=getContext("2d"); ctx.reset();ctx.clearRect(0,0,width,height)
             if(!imageReady || !surface.parsedHoles) return
             if(surface.outerClip) {
-                if(!Contour.path(ctx,width,height,surface.ellipseClip,surface.polygonClipSides,0))return
+                if(!surface.outerPath(ctx,width,height))return
                 ctx.clip()
             }
             ctx.drawImage(imageUrl,0,0,width,height)

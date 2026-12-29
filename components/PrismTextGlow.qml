@@ -53,7 +53,7 @@ Item {
             const label=halo.labelItem, p=halo.padding
             const text=metrics.elidedText
             if (!text || halo.width<=0 || halo.height<=0 || halo.strength<=0) return
-            c.font=(label.font.bold ? "bold " : "") + label.font.pixelSize
+            c.font=(label.font.italic ? "italic " : "") + (label.font.bold ? "bold " : "") + label.font.pixelSize
                    + 'px "' + label.font.family + '"'
             c.textAlign="left"
             c.textBaseline="alphabetic"

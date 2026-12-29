@@ -6,6 +6,7 @@ import "../components"
 Item {
     id: catalog
     objectName: "creationStationFontCatalog"
+    required property var draft
     property string selectedFamily: ""
     signal familySelected(string family)
 
@@ -36,10 +37,20 @@ Item {
         return true;
     }
 
+    CreationStationFontControls {
+        id: fontControls
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: Math.min(25, catalog.height)
+        draft: catalog.draft
+    }
+
     Item {
         id: listSection
         anchors.left: parent.left
-        anchors.top: parent.top
+        anchors.top: fontControls.bottom
+        anchors.topMargin: 5
         anchors.bottom: parent.bottom
         width: Math.max(0, Math.floor(parent.width * 0.47))
 
@@ -132,7 +143,7 @@ Item {
         id: splitDivider
         objectName: "creationStationFontDivider"
         x: listSection.width + 6
-        anchors.top: parent.top
+        anchors.top: listSection.top
         anchors.bottom: parent.bottom
         width: 1
         color: Colors.white
@@ -153,7 +164,7 @@ Item {
         anchors.left: listSection.right
         anchors.leftMargin: 12
         anchors.right: parent.right
-        anchors.top: parent.top
+        anchors.top: listSection.top
         anchors.bottom: parent.bottom
         clip: true
         GohuText {
@@ -175,6 +186,9 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             text: "Qt match // " + previewInfo.family
+                + (catalog.draft.bold || catalog.draft.italic
+                    ? " // "+(previewInfo.bold?"Bold":"Regular")+(previewInfo.italic?" Italic":" Upright")
+                        + ((previewInfo.bold!==catalog.draft.bold || previewInfo.italic!==catalog.draft.italic)?" (fallback)":"") : "")
             textFormat: Text.PlainText
             color: Colors.cyan
             font.pixelSize: 9
@@ -183,21 +197,26 @@ Item {
         // Both samples query the exact same chosen family, but only the
         // lower sample uses Post Apollo's existing spectral text effect.
         // No selectable or installed theme effect profile is changed here.
-        Item {
+        Flickable {
             id: samples
             anchors.top: resolvedHeading.bottom
             anchors.topMargin: 3
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            readonly property int sampleSize: Math.max(9, Math.min(19, Math.floor((height - 3) / 2) - 3))
+            readonly property int sampleSize: catalog.draft.size
+            contentWidth: width
+            contentHeight: Math.max(height, 2*(sampleSize+5)+3)
+            interactive: contentHeight>height
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.VerticalFlick
+            clip: true
 
             Item {
                 id: plainRow
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: Math.max(0, (samples.height - 3) / 2)
+                y: 0
+                width: samples.width
+                height: Math.max(0, (samples.contentHeight - 3) / 2)
                 GohuText {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
@@ -216,7 +235,9 @@ Item {
                     anchors.right: parent.right
                     text: catalog.sampleText
                     textFormat: Text.PlainText
-                    color: Colors.white
+                    color: catalog.draft.plainColor
+                    font.bold: catalog.draft.bold
+                    font.italic: catalog.draft.italic
                     font.family: catalog.previewFamily === "" ? systemFontInfo.font.family : catalog.previewFamily
                     font.pixelSize: samples.sampleSize
                     elide: Text.ElideRight
@@ -226,11 +247,9 @@ Item {
             }
             Item {
                 id: effectsRow
-                anchors.top: plainRow.bottom
-                anchors.topMargin: 3
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
+                y: plainRow.height+3
+                width: samples.width
+                height: plainRow.height
                 GohuText {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
@@ -242,6 +261,7 @@ Item {
                 PrismTextGlow {
                     objectName: "creationStationFontEffectsGlow"
                     labelItem: effectsSample
+                    strength: catalog.draft.glow/100
                 }
                 GohuText {
                     id: effectsSample
@@ -250,7 +270,9 @@ Item {
                     anchors.leftMargin: 51
                     text: catalog.sampleText
                     textFormat: Text.PlainText
-                    color: Colors.cyan
+                    color: catalog.draft.effectsColor
+                    font.bold: sample.font.bold
+                    font.italic: sample.font.italic
                     font.family: sample.font.family
                     font.pixelSize: sample.font.pixelSize
                     elide: Text.ElideRight

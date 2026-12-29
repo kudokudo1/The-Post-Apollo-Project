@@ -24,6 +24,9 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert engine.rootObjects()
     window=engine.rootObjects()[0]
     assert isinstance(window,QQuickWindow)
+    window.resize(1340,600)
+    window.setProperty("workshopWidth",1120)
+    window.setProperty("workshopHeight",330)
     QTest.qWait(100)
     default=QFontInfo(app.font()).family()
     actual=set(QFontDatabase.families())
@@ -42,8 +45,8 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
         if item is None:item=visual_find(owner,name)
         assert item is not None,name
         return item
-    def click(item):
-        point=item.mapToScene(QPointF(item.width()/2,item.height()/2))
+    def click(item,x=None,y=None):
+        point=item.mapToScene(QPointF(item.width()/2 if x is None else x,item.height()/2 if y is None else y))
         QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(point.x()),round(point.y())))
         QTest.qWait(70)
     def variant(value):
@@ -89,7 +92,7 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert scrollbar.property("accountForContentOrigin")
     divider=find(catalog,"creationStationFontDivider")
     divider_glow=find(divider,"creationStationFontDividerGlow")
-    assert divider.width()==1 and divider.height()==catalog.height()
+    assert divider.width()==1 and divider.height()==catalog.height()-find(catalog,"creationStationFontControls").height()-5
     assert divider_glow.property("divider") and divider_glow.property("rotation")==90
     # User-reported regression: the actual ActionButton row consumes its
     # MouseArea wheel event. Native QWheelEvent over a mounted row must move
@@ -167,6 +170,55 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
                for x in range(ex,ex+round(effects_sample.width()))
                for y in range(ey,ey+round(effects_sample.height())))
 
+    # Actual controls affect both native font specimens, except glow which
+    # belongs only to the existing spectral effect, with truthful Qt match.
+    settings=find(frame,"creationStationFontDraft")
+    tools=find(catalog,"creationStationFontControls")
+    assert settings.property("size")==14 and settings.property("glow")==100
+    def crop(item):
+        point=item.mapToScene(QPointF(0,0))
+        return window.grabWindow().copy(round(point.x()),round(point.y()),int(item.width()),int(item.height()))
+    original_plain=crop(sample)
+    original_effect=crop(effects_sample)
+    size_slider=find(tools,"creationStationFontControl_size")
+    click(size_slider,size_slider.width()*.62)
+    selected_size=settings.property("size")
+    assert selected_size>14
+    assert sample.property("font").pixelSize()==effects_sample.property("font").pixelSize()==selected_size
+    assert crop(sample)!=original_plain
+    assert crop(effects_sample)!=original_effect
+    color=find(tools,"creationStationFontColor_magenta")
+    click(color)
+    assert settings.property("colorRole")=="magenta"
+    assert color.property("selected")
+    assert sample.property("color")==effects_sample.property("color")==settings.property("chosenColor")
+    bold=find(tools,"creationStationFontControl_bold")
+    italic=find(tools,"creationStationFontControl_italic")
+    click(bold)
+    italic.forceActiveFocus()
+    QTest.keyClick(window,Qt.Key_Return);QTest.qWait(70)
+    assert settings.property("bold") and settings.property("italic")
+    assert sample.property("font").bold() and sample.property("font").italic()
+    assert effects_sample.property("font").bold() and effects_sample.property("font").italic()
+    info=QFontInfo(sample.property("font"))
+    assert ("Bold" if info.bold() else "Regular") in resolved.property("text")
+    assert ("Italic" if info.italic() else "Upright") in resolved.property("text")
+    assert ("(fallback)" in resolved.property("text"))==(not info.bold() or not info.italic())
+    glow_slider=find(tools,"creationStationFontControl_glow")
+    glow_plain=crop(sample)
+    glow_effect=crop(effects_sample)
+    click(glow_slider,1)
+    assert settings.property("glow")==0 and effects_glow.property("strength")==0
+    assert crop(sample)==glow_plain, "glow must not change plain foreground"
+    assert crop(effects_sample)!=glow_effect, "native spectral pixels must change"
+    assert not settings.setNumber("size",49) and not settings.setNumber("glow",-1)
+    assert not settings.setColor("invalid") and not settings.toggleStyle("unknown")
+    window.setProperty("workshopWidth",300);QTest.qWait(100)
+    assert tools.property("contentWidth")>tools.width()
+    italic.forceActiveFocus();QTest.qWait(70)
+    assert tools.property("contentX")>0
+    window.setProperty("workshopWidth",1120);QTest.qWait(100)
+
     # Selection retained when the font pane unloads and remounts.
     click(find(frame,"creationStationMagickMode_effects"))
     assert frame.findChild(QObject,"creationStationFontCatalog") is None
@@ -176,6 +228,10 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     sample=find(catalog,"creationStationFontSample")
     assert catalog.property("previewFamily")==families[1]
     assert sample.property("font").family()==families[1]
+    assert sample.property("font").pixelSize()==selected_size
+    assert sample.property("font").bold() and sample.property("font").italic()
+    assert find(catalog,"creationStationFontEffectsGlow").property("strength")==0
+    assert sample.property("color")==settings.property("chosenColor")
     assert find(catalog,"creationStationFontEffectsSample").property("font").family()==families[1]
     # Existing focused keyboard activation restores the system default.
     row=find(catalog,"creationStationFontRow_0")
@@ -192,6 +248,7 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     click(find(window,"postApolloMusicCreationStationButton"))
     music=find(window,"musicCreationStationWidgetFrame")
     assert music.findChild(QObject,"creationStationFontCatalog") is None
+    assert music.findChild(QObject,"creationStationFontDraft") is None
     assert window.property("creationOpen") and window.property("musicOpen")
     frame.forceActiveFocus()
     QTest.keyClick(window,Qt.Key_Escape);QTest.qWait(70)
@@ -199,4 +256,4 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert frame.findChild(QObject,"creationStationFontCatalog") is None
     assert app.font().toString()==initial
     window.close()
-print("PASS: native Qt family inventory + actual default, row wheel and scrollbar, pointer/keyboard selection, real font sample rendering, independent modes/session selection and unchanged application font")
+print("PASS: native Qt family inventory + actual default, row wheel and scrollbar, pointer/keyboard selection, real font sample size/color/bold/italic/glow and rendered pixels, independent modes/session selection and unchanged application font")

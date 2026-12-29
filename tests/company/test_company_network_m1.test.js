@@ -234,7 +234,12 @@ test("coverage UI is interactive, reference-only and contains no company data wr
     assert.match(widget,/managed: true/);
     assert.match(widget,/onManagedSizeRequested: level => root.submitSpatial\("size", \{level: level\}\)/);
     const chrome=source("components/WidgetChrome.qml");
-    assert.match(chrome,/onResizeStepRequested: delta => root.stepSize\(delta\)/);
+    // Shared chrome now routes dedicated local tray tools separately;
+    // ordinary managed widgets like Company still use the owner size route.
+    assert.match(chrome,/readonly property bool useLocalTrayTools: contextualControlsHost\?\.localPopupActions === true/);
+    assert.match(chrome,/managementEnabled: !root\.useLocalTrayTools/);
+    assert.match(chrome,/onResizeStepRequested: delta => \{ if \(!root\.useLocalTrayTools\) root\.stepSize\(delta\); \}/);
+    assert.match(chrome,/return next !== sizeIndex && requestSize\(sizeOptions\[next\]\.id\);/);
     assert.match(widget,/function expandChassis\(\)\s*\{\s*return submitSpatial\("size", \{level: CompanyChassisPolicy\.step\(chassisLevel, 1\)\}\);/);
     assert.match(widget,/function collapseChassis\(\)\s*\{\s*return submitSpatial\("size", \{level: CompanyChassisPolicy\.step\(chassisLevel, -1\)\}\);/);
     assert.match(widget,/Colors\.magenta/);

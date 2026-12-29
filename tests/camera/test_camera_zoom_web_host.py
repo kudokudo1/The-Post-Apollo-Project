@@ -115,7 +115,25 @@ class ZoomWebHostTests(unittest.TestCase):
         self.assertIn('zoomActorTop, zoomControlDeckBottom)', QML)
         self.assertIn('height: 42', QML)
         self.assertIn('height: 34', QML)
-        self.assertIn('Math.min(784, viewportWidth - 2 * glowGutter)', QML)
+        # The right-wall RCA bank now reserves 50px instead of another
+        # 12px glow gutter. Keep the original compact cap and guarantee
+        # that its frame, both gutters and expanded policy fit the viewport.
+        self.assertIn('readonly property int glowGutter: 12', QML)
+        self.assertIn('readonly property int rcaRightGutter: 50', QML)
+        self.assertIn('readonly property int accessoryWidth: rcaRightGutter - glowGutter', QML)
+        self.assertIn('Math.max(1, Math.min(784, viewportWidth - glowGutter - rcaRightGutter))', QML)
+        self.assertIn('chassisLevel, Math.max(1,viewportWidth - accessoryWidth), viewportHeight,', QML)
+        self.assertIn('implicitWidth: frameWidth + glowGutter + rcaRightGutter', QML)
+        self.assertIn('Math.max(0, Math.min(54, viewportWidth - implicitWidth))', QML)
+        policy = (ROOT / "widgets/FinanceChassisPolicy.js").read_text()
+        self.assertIn('viewportPixels(viewportWidth, 456) - 2 * inset', policy)
+        for viewport, compact in ((720, 658), (846, 784), (2560, 784)):
+            self.assertEqual(min(784, viewport - 12 - 50), compact)
+            panel_width = compact + 12 + 50
+            left = max(0, min(54, viewport - panel_width))
+            self.assertLessEqual(left + panel_width, viewport)
+            self.assertEqual(viewport - (50 - 12) - 2 * 12 + 12 + 50,
+                             viewport)
         self.assertIn('Math.min(699, availableFrameHeight)', QML)
         self.assertIn('frame.height - y - camera.zoomBayBottom', QML)
         self.assertIn('- camera.zoomGuestBottomClearance)', QML)

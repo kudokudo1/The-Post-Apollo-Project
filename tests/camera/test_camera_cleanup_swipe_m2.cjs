@@ -1404,9 +1404,11 @@ test("Review refuses stale Cleanup folder or Gallery scan", () => {
 test("Refreshing Cleanup search/filter preserves queue, changing folder clears it", () => {
     const s=createState();
     const begin=qml.indexOf("    function loadGallery(append, targetView) {");
-    const end=qml.indexOf("    function selectImage(record) {",begin);
-    assert.ok(begin>0 && end>begin);
-    vm.runInContext(qml.slice(begin,end),s);
+    // Extract only loadGallery, not adjacent QML declarations (e.g. the
+    // gallery RCA output state) or unrelated functions added after it.
+    const close=qml.indexOf("\n    }\n",begin);
+    assert.ok(begin>0 && close>begin);
+    vm.runInContext(qml.slice(begin,close+"\n    }".length),s);
     s.batchPaths=["/tmp/Alpha.png","/tmp/Bravo.mp4"];
     s.cleanupQueueOpen=true;
     s.cleanupSearchQuery="Alpha";

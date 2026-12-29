@@ -22,12 +22,12 @@ test("Zoom-only frame fit preserves guest height without the black bottom gutter
     assert.match(camera, /property string chassisLevel: "compact"/);
     assert.match(camera, /chassisLevel === "compact"\s*\? Math\.max\(1, Math\.min\(784,/);
     assert.match(camera, /chassisLevel === "compact"\s*\? Math\.max\(1, Math\.min\(699, availableFrameHeight\)\)/);
-    assert.match(camera, /FinanceChassisPolicy\.frame\(\s*chassisLevel, viewportWidth, viewportHeight,/);
+    assert.match(camera, /FinanceChassisPolicy\.frame\(\s*chassisLevel, Math\.max\(1,\s*viewportWidth - accessoryWidth\), viewportHeight,/);
     assert.match(camera, /: financeSize\.width/);
     assert.match(camera, /: financeSize\.height/);
     assert.match(camera, /FinanceChassisPolicy\.step\(chassisLevel, 1\)/);
     assert.match(camera, /FinanceChassisPolicy\.step\(chassisLevel, -1\)/);
-    const medium = policy.frame("expanded", 2560, 1440, 12, 9, 8);
+    const medium = policy.frame("expanded", 2560 - (50 - 12), 1440, 12, 9, 8);
     assert.equal(medium.width, 1000);
     assert.equal(medium.height, 900);
     // Camera preserves Finance's 900px *browser content* baseline when
@@ -93,37 +93,41 @@ test("Zoom-only frame fit preserves guest height without the black bottom gutter
     assert.equal(policy.step("fullscreen", -1), "expanded");
 });
 
-test("Camera uses Finance's baseline fullscreen width/height outside Zoom; Zoom extra deck is bounded to output", () => {
+test("Camera uses Finance geometry while reserving its RCA bank; Zoom extra deck is bounded to output", () => {
     assert.match(finance, /FinanceChassisPolicy\.frame\(/);
     assert.match(camera, /FinanceChassisPolicy\.frame\(/);
     assert.match(camera, /readonly property int glowGutter: 12/);
+    assert.match(camera, /readonly property int rcaRightGutter: 50/);
+    assert.match(camera, /readonly property int accessoryWidth: rcaRightGutter - glowGutter/);
+    assert.match(camera, /implicitWidth: frameWidth \+ glowGutter \+ rcaRightGutter/);
     assert.match(camera, /readonly property int frameTopInset: 9/);
     assert.match(camera, /readonly property int bottomScreenGap: 8/);
     for (const [w,h] of [[2560,1440],[1360,768],[1920,1080],[3440,1440]]) {
-        const f = policy.frame("fullscreen", w, h, 12, 9, 8);
-        assert.equal(f.width, w - 24);
+        const f = policy.frame("fullscreen", w - (50 - 12), h, 12, 9, 8);
+        assert.equal(f.width, w - 62);
+        assert.equal(f.width + 12 + 50, w);
         assert.equal(f.height, Math.min(h - 17, 1345));
     }
-    const full = policy.frame("fullscreen", 2560, 1440, 12, 9, 8);
-    assert.equal(full.width, 2536);
+    const full = policy.frame("fullscreen", 2560 - (50 - 12), 1440, 12, 9, 8);
+    assert.equal(full.width, 2498);
     assert.equal(full.height, 1345);
     const reserve = 109;
     // Fullscreen retains Finance's baseline instead of growing into the
     // physical output area reserved by Sway's top panel.
     assert.match(camera, /camera.activeView === "zoom" && chassisLevel === "expanded"/);
     for (const [width, height] of [[2560,1440],[1920,1080],[1360,768]]) {
-        const base = policy.frame("fullscreen", width, height, 12, 9, 8);
+        const base = policy.frame("fullscreen", width - (50 - 12), height, 12, 9, 8);
         const available = height - 9 - 8;
-        const zoomFrame = Math.max(1, base.height - 10);
-        assert.equal(zoomFrame, base.height - 10);
+        const zoomFrame = Math.max(1, base.height - 16);
+        assert.equal(zoomFrame, base.height - 16);
         assert.ok(zoomFrame <= available);
     }
     const workareaTop = 82; // DP-3's operator-verified Sway workarea origin
     const baselineBrowserBottom = workareaTop + 9 + full.height - 1;
     assert.equal(baselineBrowserBottom, 1435);
-    // The Zoom-only 10px frame fit makes this even safer.
-    const fittedZoomBottom = workareaTop + 9 + (full.height - 10) - 1;
-    assert.equal(fittedZoomBottom, 1425);
+    // The Zoom-only 16px frame fit makes this even safer.
+    const fittedZoomBottom = workareaTop + 9 + (full.height - 16) - 1;
+    assert.equal(fittedZoomBottom, 1419);
     const rejectedFrame = Math.min(1440 - 9 - 8, full.height + reserve);
     assert.equal(rejectedFrame, 1423);
     assert.equal(workareaTop + 9 + rejectedFrame - 1, 1513);
@@ -154,11 +158,11 @@ test("Camera's transparent Zoom frame seals its inner 2px perimeter but leaves d
     assert.ok(right.includes("x: camera.zoomActorLeft + camera.zoomActorWidth"));
     assert.ok(left.includes("visible: camera.zoomWebVisualHeld"));
     assert.ok(right.includes("visible: camera.zoomWebVisualHeld"));
-    for (const [width, height, top] of [[784,687,82],[1000,1001,99],[2536,1333,99]]) {
+    for (const [width, height, top] of [[784,683,95],[1000,993,95],[2498,1329,95]]) {
         const inset = 2, browserWidth = width - 2 * inset;
-        const browserBottom = height - 3;
+        const browserBottom = height - 1;
         assert.equal(inset + browserWidth + inset, width);
-        assert.equal(top + (browserBottom - top) + 3, height);
+        assert.equal(top + (browserBottom - top) + 1, height);
     }
     assert.match(camera, /readonly property int zoomBrowserRise: 13/);
     assert.match(camera, /intersection: Intersection\.Subtract/);
@@ -172,7 +176,10 @@ test("Header uses one Tesseract for bounded down/up sizing and close", () => {
     assert.match(camera, /onManagedSizeRequested: level => camera.requestChassisLevel\(level\)/);
     assert.match(camera, /FinanceChassisPolicy.levels.indexOf\(level\) < 0/);
     assert.match(camera, /onManagedCloseRequested: camera.menuOpen = false/);
-    assert.match(chrome, /onResizeStepRequested: delta => root.stepSize\(delta\)/);
+    assert.match(chrome, /readonly property bool useLocalTrayTools: contextualControlsHost\?\.localPopupActions === true/);
+    assert.match(chrome, /managementEnabled: !root\.useLocalTrayTools/);
+    assert.match(chrome, /onResizeStepRequested: delta => \{ if \(!root\.useLocalTrayTools\) root\.stepSize\(delta\); \}/);
+    assert.match(chrome, /return next !== sizeIndex && requestSize\(sizeOptions\[next\]\.id\);/);
     assert.match(camera, /y: frame.managedBodyHost \? frame.managedBodyHost.y : 0/);
     assert.doesNotMatch(camera, /compactZoomDeck/);
     assert.match(camera, /visible: camera\.menuOpen/);

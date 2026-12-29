@@ -20,7 +20,14 @@ assert "onToggleRequested: creationStationWindow.toggle()" in shell
 assert "id: creationStationWindow" in shell
 assert "projectorWindow.positionLeft + projectorWindow.implicitWidth + 8" not in shell
 assert "dockDefaultReserve: 464" in owner
-assert "Math.min(880, availableWidth)" in owner
+# The operator promoted former Expanded to the first preset in #5513.
+# Keep the owner/dock assertion aligned with the new actual size policy;
+# test_spatial_requests.cjs evaluates the full preset curve separately.
+assert 'property string chassisLevel: "compact"' in owner
+assert 'const width = level === "large" ? 1760 : level === "expanded" ? 1440 : 1120;' in owner
+assert 'const height = level === "large" ? 800 : level === "expanded" ? 600 : 400;' in owner
+assert "Math.min(maxWidth,width)" in owner and "Math.min(maxHeight,height)" in owner
+assert "Math.min(compactDockReservation, maxWidth - implicitWidth)" in owner
 assert "width: root.menuOpen ? panel.width : 0" in owner
 assert "height: root.menuOpen ? panel.height : 0" in owner
 assert "onCloseRequested: explicitClose => root.requestClose(explicitClose)" in owner

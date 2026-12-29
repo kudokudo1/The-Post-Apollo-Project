@@ -17,7 +17,8 @@ ShellRoot {
             id:surface;x:30;y:105;width:860;height:620;menuOpen:true
             catalogSnapshot:({ok:true,catalogSha256:"a".repeat(64),bundled:[{id:"fixture",kind:"bundled",
                 name:"Fixture Imported",entrySha256:"b".repeat(64),provenance:{},
-                swatches:[{name:"Muted",hex:"#102030"},{name:"Light",hex:"#E0D0C0"}]}]})
+                swatches:[{name:"Muted",hex:"#102030"},{name:"Light",hex:"#E0D0C0"}]}].concat(
+                Array.from({length:24},(_,i)=>({id:"extra-"+i,kind:"bundled",name:"Extra "+i,entrySha256:"c".repeat(64),provenance:{},swatches:[{name:"Color",hex:"#123456"}]})))})
         }
     }
     property int phase:-9
@@ -61,10 +62,21 @@ ShellRoot {
                 if(!h.check(h.click("creationStationPaletteCatalogNew")&&draft.draftDirty&&draft.sourceName==="New Palette", "actual New creates independent clean canonical draft"))return;
                 break;
             case -8:
+                const listing=h.find(surface,"creationStationCatalogList");
+                const newRow=h.find(surface,"creationStationCatalogEntry_draft:new-palette");
+                const priorRow=h.find(surface,"creationStationCatalogEntry_original");
+                if(!h.check(!!newRow&&newRow.selected&&newRow.labelText==="New Palette / Draft"
+                    &&(!priorRow||!priorRow.selected)&&draft.selectedCatalogKey===draft.newDraftCatalogKey&&listing.contentY>0
+                    &&newRow.mapToItem(listing,0,0).y>=-1&&newRow.mapToItem(listing,0,newRow.height).y<=listing.height+1
+                    &&!h.find(surface,"creationStationPaletteCatalogAdd").enabled&&!h.find(surface,"creationStationPaletteCatalogLoad").enabled,
+                    "visible selected New row appended and scrolled; no own-source Add/Load"))return;
                 if(!h.check(h.click("creationStationPaletteCatalogDiscard")&&!draft.draftDirty&&draft.sourceName==="Original Post Apollo"
-                    && h.click("creationStationCatalogEntry_bundled:fixture")&&draft.catalogTargetKey==="bundled:fixture"
-                    && draft.selectedCatalogKey==="original", "actual Discard and row selection without load"))return;
-                break;
+                    && !draft.hasSessionCatalogDraft&&draft.selectedCatalogKey==="original", "actual Discard removes transient draft"))return;
+                h.phase=-75;break;
+            case -75:
+                if(!h.check(h.click("creationStationCatalogEntry_bundled:fixture")&&draft.catalogTargetKey==="bundled:fixture"
+                    && draft.selectedCatalogKey==="original", "explicit row selection without load"))return;
+                h.phase=-7;break;
             case -7:
                 if(!h.check(h.click("creationStationPaletteCatalogAdd")&&draft.customSwatches.length===2&&draft.draftDirty
                     &&draft.customSwatches[0].hex==="#102030"&&draft.customSwatches[0].origin.entrySha256==="b".repeat(64)

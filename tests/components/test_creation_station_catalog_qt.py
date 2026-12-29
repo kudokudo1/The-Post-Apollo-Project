@@ -174,6 +174,7 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     # Explicit Add does not load the chosen catalog row or map semantic colors.
     original=val(draft,"document"); select_entry("bundled:dracula-oss",False)
     assert val(draft,"document")==original and draft.property("selectedCatalogKey")=="user:test-user-preset"
+    assert not draft.property("hasSessionCatalogDraft") and all(e["kind"]!="draft" for e in val(draft,"catalogEntries"))
     click(required(pane,"creationStationPaletteCatalogAdd"))
     added=val(draft,"customSwatches")
     assert len(added)==12 and [a["hex"] for a in added]==[s["hex"] for s in fixture["bundled"][0]["swatches"]]
@@ -184,8 +185,15 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     assert val(draft,"document")==original and not val(draft,"customSwatches") and not draft.property("canUndoEdit")
     click(required(pane,"creationStationPaletteCatalogNew"))
     assert draft.property("sourceName")=="New Palette" and draft.property("draftDirty") and val(draft,"document")["palette"]==seed["palette"]
+    row=required(pane,"creationStationCatalogEntry_draft:new-palette")
+    listing=required(pane,"creationStationCatalogList")
+    assert row.property("selected") and draft.property("catalogTargetKey")=="draft:new-palette"
+    assert row.mapToScene(QPointF(0,0)).y()>=listing.mapToScene(QPointF(0,0)).y()-1
+    assert row.mapToScene(QPointF(0,row.height())).y()<=listing.mapToScene(QPointF(0,listing.height())).y()+1
+    assert not required(pane,"creationStationPaletteCatalogAdd").isEnabled() and not required(pane,"creationStationPaletteCatalogLoad").isEnabled()
     click(required(pane,"creationStationPaletteCatalogDiscard"))
     assert val(draft,"document")==original and draft.property("selectedCatalogKey")=="user:test-user-preset"
+    assert not draft.property("hasSessionCatalogDraft") and all(e["kind"]!="draft" for e in val(draft,"catalogEntries"))
     assert draft.editHsv(.2,.7,.8)
     edited=val(draft,"document")
     assert edited["palette"]["red"]!="#123456" and draft.property("draftDirty")

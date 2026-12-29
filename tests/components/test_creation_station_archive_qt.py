@@ -251,5 +251,27 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     assert picture["source"]["imageSha256"]==__import__("hashlib").sha256(image.read_bytes()).hexdigest()
     assert all(str(image).encode() not in p.read_bytes() for p in path.rglob("*.json"))
     assert owner.run(str(path),{"operation":"state"})["state"]["activeAppearance"]==first["state"]["activeAppearance"]
+    # Real New catalog row is session-only until explicit native Archive Save.
+    before=(path/"state.json").read_bytes()
+    click(find(frame,"creationStationPaletteCatalogNew"))
+    assert draft.property("hasSessionCatalogDraft") and draft.property("catalogTargetKey")=="draft:new-palette"
+    assert find(frame,"creationStationCatalogEntry_draft:new-palette").property("selected")
+    assert (path/"state.json").read_bytes()==before
+    assert draft.selectRole("red") and draft.editHsv(.18,.7,.68)
+    expected=variant(draft.property("document"))["palette"]
+    click(find(frame,"creationStationMode_saved"));pane=find(frame,"creationStationArchivePane")
+    assert pane.property("presetName")=="New Palette"
+    click(find(pane,"creationStationArchiveSave"));wait_for(lambda:not fresh.busy and len(fresh.observed)==5,"new visible draft save")
+    assert fresh.observed[-1][1]["ok"],fresh.observed[-1]
+    assert not draft.property("hasSessionCatalogDraft") and draft.property("selectedCatalogKey")=="user:new-palette"
+    click(find(frame,"creationStationMode_palette"));QTest.qWait(70)
+    assert find(frame,"creationStationCatalogEntry_user:new-palette").property("selected")
+    assert all(row["kind"]!="draft" for row in variant(draft.property("catalogEntries")))
+    new_ref=fresh.observed[-1][1]["published"]
+    assert owner.run(str(path),{"operation":"open","ref":new_ref})["document"]["palette"]==expected
+    click(find(frame,"creationStationPaletteCatalogNew"));assert draft.property("hasSessionCatalogDraft")
+    click(find(frame,"creationStationPaletteCatalogDiscard"));assert not draft.property("hasSessionCatalogDraft")
+    assert draft.property("selectedCatalogKey")=="user:new-palette"
+    assert find(frame,"creationStationCatalogEntry_user:new-palette").property("selected")
     window.close()
 print("PASS: native mixed-case human names and unchanged Original SD Save click, real isolated guarded palette revision owner, exact restart readback/list, lossless custom/bundled/picture roundtrip, exact authoring override, immutable active appearance")

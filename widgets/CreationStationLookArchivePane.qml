@@ -23,7 +23,7 @@ Item {
     readonly property bool validName:presetName.trim().length>0 && presetName.length<=96 &&
         !/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(presetName)
     readonly property bool sameSource:!!sourceRef && presetName===sourceName
-    readonly property bool collision:saved.concat(owner?.snapshot?.user ?? []).some(entry=>
+    readonly property bool collision:saved.some(entry=>
         nameKey(entry.name)===nameKey(presetName) && !(sameSource&&entry.kind==="look"&&entry.id===sourceRef.id))
     readonly property bool maySave:ready&&compatible&&validName&&!collision
     function requestSave() {

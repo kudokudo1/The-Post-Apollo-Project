@@ -98,4 +98,17 @@ class LookTests(unittest.TestCase):
         self.assertEqual(result["snapshot"]["user"][0]["name"],"Legacy Colors")
         self.assertEqual(owner.run(str(self.path),{"operation":"state"})["state"]["format"],4)
 
+    def test_color_and_look_human_titles_are_distinct_collections(self):
+        title="Original Post Apollo"
+        palette=owner.seed_palette(2);palette["id"]="creation-station-draft"
+        saved=archive.run({"operation":"save","displayName":title,"draft":palette,
+            "sourceKind":"original","sourceRef":None,"extraCount":0,"expected":None})
+        look_saved=archive.run(self.request(title=title,expected=saved["snapshot"]["archiveReceipt"]))
+        self.assertEqual(look_saved["snapshot"]["user"][0]["name"],title)
+        self.assertEqual(look_saved["snapshot"]["looks"][0]["name"],title)
+        self.assertEqual(look_saved["snapshot"]["user"][0]["ref"]["domain"],"colors")
+        self.assertEqual(look_saved["snapshot"]["looks"][0]["ref"]["domain"],owner.LOOK_DOMAIN)
+        with self.assertRaisesRegex(owner.Rejected,"PRESET_NAME_EXISTS"):
+            archive.run(self.request(title=title,expected=look_saved["snapshot"]["archiveReceipt"]))
+
 if __name__=="__main__":unittest.main()

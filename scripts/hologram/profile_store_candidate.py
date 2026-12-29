@@ -160,9 +160,13 @@ def display_key(value):
 
 
 def current_named_refs(state):
-    return [history[-1] for domain in ("colors",AUTHORING_DOMAIN,LOOK_DOMAIN)
+    return [history[-1] for domain in ("colors",AUTHORING_DOMAIN)
             for ident,history in state["profiles"].get(domain,{}).items()
             if not (domain=="colors" and look_contract.internal_palette_id(ident))]
+
+def current_look_refs(state):
+    return [history[-1] for history in state["profiles"].get(LOOK_DOMAIN,{}).values()]
+
 
 def normalize_authoring(obj):
     """Lossless authoring record, deliberately never a color eligibility ref."""
@@ -581,7 +585,7 @@ def publish_look(root,state,raw,request):
     else:
         require(len(looks)<MAX_PROFILES,"PROFILE_CAPACITY")
     require(all(ref["id"]==ident and ref["domain"]==LOOK_DOMAIN or
-        display_key(display_name(state,ref))!=display_key(title) for ref in current_named_refs(state)),
+        display_key(display_name(state,ref))!=display_key(title) for ref in current_look_refs(state)),
         "PRESET_NAME_EXISTS")
 
     palette=draft["sections"]["color"]["document"]

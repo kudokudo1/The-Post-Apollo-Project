@@ -94,9 +94,12 @@ def resolve_target(state,domain,source,ident,title):
     # means Save As, with deterministic internal slug collision handling.
     if source is not None and source["domain"]==domain and owner.display_name(state,source)==title:
         return source["id"]
+    # Looks and Colors are distinct Archive collections. Identical human
+    # titles across them are not ambiguous; enforce within each collection.
+    collection=owner.current_look_refs(state) if domain==owner.LOOK_DOMAIN else owner.current_named_refs(state)
     owner.require(all(owner.display_key(owner.display_name(state,ref))!=owner.display_key(title)
-                      for ref in owner.current_named_refs(state)),"PRESET_NAME_EXISTS")
-    occupied={ref["id"] for ref in owner.current_named_refs(state)}|{owner.ORIGINAL}
+                      for ref in collection),"PRESET_NAME_EXISTS")
+    occupied={ref["id"] for ref in collection}|{owner.ORIGINAL,owner.look_contract.ROOT}
     base=safe_slug(title)
     if base not in occupied:return base
     for index in range(2,132):

@@ -2,7 +2,7 @@ import QtQuick
 import "../components"
 
 // Empty instrument chassis; ownership for actual creative tools is not implied.
-WindowPanelFrame {
+ProjectorPanelFrame {
     id: surface
     objectName: "creationStationWidgetFrame"
     property bool menuOpen: false
@@ -16,7 +16,6 @@ WindowPanelFrame {
     fillColor: Colors.black
     fillOpacity: 0.95
     borderColor: Colors.white
-    borderWidth: 1
     clipContent: true
     managed: true
     widgetName: "CREATION STATION"

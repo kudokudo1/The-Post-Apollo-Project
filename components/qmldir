@@ -86,6 +86,7 @@ WeatherCandidateArtwork 1.0 WeatherCandidateArtwork.qml
 SurfaceFrame 1.0 SurfaceFrame.qml
 SectionFrame 1.0 SectionFrame.qml
 WindowPanelFrame 1.0 WindowPanelFrame.qml
+ProjectorPanelFrame 1.0 ProjectorPanelFrame.qml
 ForestWorkspaceFrame 1.0 ForestWorkspaceFrame.qml
 ForestWorkspaceFooter 1.0 ForestWorkspaceFooter.qml
 internal WidgetChrome WidgetChrome.qml

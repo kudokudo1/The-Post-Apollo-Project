@@ -167,13 +167,14 @@ test("Projector inherits Trash's actual 165-pixel vertical reserve",()=>{
 });
 
 test("Full Projector uses standard controls and source-backed help navigation",()=>{
-    assert.match(panel,/WindowPanelFrame\s*\{/);
+    assert.match(panel,/ProjectorPanelFrame\s*\{/);
+    assert.match(fs.readFileSync(path.join(base,"components/ProjectorPanelFrame.qml"),"utf8"),/WindowPanelFrame\s*\{/);
     assert.match(panel,/managed: true/);
-    assert.equal((panel.match(/\bWindowPanelFrame\s*\{/g)||[]).length,1);
+    assert.equal((panel.match(/\bProjectorPanelFrame\s*\{/g)||[]).length,1);
     assert.equal((chrome.match(/\bResizeCubeButton\s*\{/g)||[]).length,1);
     assert.equal((chrome.match(/\bCrossCloseButton\s*\{/g)||[]).length,1);
     assert.doesNotMatch(panel,/\b(?:ResizeCubeButton|CrossCloseButton|CloseButton)\s*\{/);
-    assert.match(panel,/borderWidth: 1/);
+    assert.match(fs.readFileSync(path.join(base,"components/ProjectorPanelFrame.qml"),"utf8"),/borderWidth: 1/);
     assert.match(panel,/source: active \? Qt\.resolvedUrl\("PrismHelpContent\.qml"\) : ""/);
     assert.match(panel,/active: retained \|\| wanted/);
     assert.match(panel,/retained=true/);

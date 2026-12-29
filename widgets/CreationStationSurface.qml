@@ -126,7 +126,6 @@ ProjectorPanelFrame {
     readonly property var textureModes: [
         {id: "build", label: "Build"},
         {id: "draw", label: "Draw"},
-        {id: "import", label: "Import"},
         {id: "generate", label: "Generate"},
         {id: "info", label: "Info"}
     ]

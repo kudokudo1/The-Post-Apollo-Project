@@ -79,14 +79,17 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert texture.property("selected") and not effects.property("selected")
     texture_sections=find(content,"creationStationMagickTextureSections")
     texture_rail=find(texture_sections,"creationStationTextureModeRail")
-    texture_ids=("build","draw","import","generate","info")
-    texture_labels=("Build","Draw","Import","Generate","Info")
+    texture_ids=("build","draw","generate","info")
+    texture_labels=("Build","Draw","Generate","Info")
     texture_controls=[find(texture_sections,"creationStationTextureMode_"+mode) for mode in texture_ids]
     assert texture_rail.mapToScene(QPointF(0,0)).y()==content.mapToScene(QPointF(0,0)).y()
     for control,label in zip(texture_controls,texture_labels):
         assert control.property("labelText")==label
         assert control.height()==28 and control.property("labelFontSize")==10
         assert control.property("textOnly") and not control.property("bordered")
+    assert texture_sections.findChild(QObject,"creationStationTextureMode_import") is None
+    import_panel=find(texture_sections,"creationStationTextureImportPanel")
+    assert import_panel.property("visible")
     def verify_texture(mode):
         assert frame.property("selectedTextureModeId")==mode
         for other,control in zip(texture_ids,texture_controls):
@@ -94,6 +97,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
             assert (texture_sections.findChild(QObject,"creationStationTextureContent_"+other) is not None)==(other==mode)
         editor=find(texture_sections,"creationStationTextureContent_"+mode)
         assert editor.property("modeId")==mode and editor.childItems()==[]
+        assert import_panel.property("visible") and import_panel.mapToScene(QPointF(0,0)).x()>=editor.mapToScene(QPointF(editor.width(),0)).x()+7.9
         assert editor.mapToScene(QPointF(0,0)).y()>=texture_rail.mapToScene(QPointF(0,texture_rail.height())).y()+8
         assert editor.mapToScene(QPointF(0,editor.height())).y()<=rail.mapToScene(QPointF(0,0)).y()-8+.1
         assert doc(draft)==state
@@ -168,6 +172,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
             assert (sections.findChild(QObject,"creationStationEffectContent_"+other) is not None)==(other==mode)
         editor=find(sections,"creationStationEffectContent_"+mode)
         assert editor.property("modeId")==mode and editor.childItems()==[]
+        assert import_panel.property("visible") and import_panel.mapToScene(QPointF(0,0)).x()>=editor.mapToScene(QPointF(editor.width(),0)).x()+7.9
         assert editor.property("eventId")==frame.property("selectedEffectEventId")
         assert editor.mapToScene(QPointF(0,0)).y()>=fx_rail.mapToScene(QPointF(0,fx_rail.height())).y()+8
         assert editor.mapToScene(QPointF(0,editor.height())).y()<=rail.mapToScene(QPointF(0,0)).y()-8+.1

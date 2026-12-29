@@ -37,6 +37,8 @@ on:
       - 'widgets/CreationStationEffectsPane.qml'
       - 'widgets/CreationStationEffectEventsRail.qml'
       - 'widgets/CreationStationTexturePane.qml'
+      - 'widgets/CreationStationTextureImport.qml'
+      - 'widgets/CreationStationTextureReader.qml'
       - 'widgets/CreationStationTextureDraft.qml'
       - 'widgets/CreationStationTextureRecipe.js'
       - 'widgets/CreationStationMaterialRelief.js'

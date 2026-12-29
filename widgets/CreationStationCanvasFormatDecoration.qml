@@ -14,15 +14,15 @@ Item {
     readonly property var format: Format.normalize(shape?.format)
     readonly property string placement: format?.headerPlacement ?? "off"
     readonly property bool headerVisible: placement!=="off"
-    readonly property real safeX: Math.min(width/2,Math.max(12*previewScale,
+    readonly property real safeX: Math.min(width/2,Math.max((format?.headerInset ?? 12)*previewScale,
         (shape.cornerRadius ?? 0)*previewScale,(shape.chamferCut ?? 0)*previewScale,
         Format.borderWidth(shape,previewScale,1)))
-    readonly property real safeY: Math.min(height/2,Math.max(12*previewScale,
+    readonly property real safeY: Math.min(height/2,Math.max((format?.headerInset ?? 12)*previewScale,
         Format.borderWidth(shape,previewScale,1)))
-    readonly property real rowHeight: Math.max(0,Math.min(34*previewScale,height-2*safeY))
+    readonly property real rowHeight: Math.max(0,Math.min(Math.max(20,(format?.headerSize ?? 16)+18)*previewScale,height-2*safeY))
     readonly property real rowTop: placement==="bottom"?height-safeY-rowHeight:safeY
     readonly property real separatorY: Math.max(safeY,Math.min(height-safeY-1,
-        !headerVisible?height/2:placement==="bottom"?rowTop-6*previewScale:rowTop+rowHeight+6*previewScale))
+        !headerVisible?height/2:placement==="bottom"?rowTop-(format?.headerGap ?? 6)*previewScale:rowTop+rowHeight+(format?.headerGap ?? 6)*previewScale))
     visible: !!format && (headerVisible || format.dividerVisible)
     z: 5
     clip: true
@@ -36,16 +36,66 @@ Item {
         text: "WIDGET //"
         textFormat: Text.PlainText
         color: decoration.ink
-        font.pixelSize: Math.max(1,Math.round(16*decoration.previewScale))
+        font.pixelSize: Math.max(1,Math.round((decoration.format?.headerSize ?? 16)*decoration.previewScale))
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
-    Rectangle {
+    Item {
+        id: rule
         objectName:"creationStationFormatDivider_"+decoration.shape.id
-        x: decoration.safeX; y: decoration.separatorY
-        width: Math.max(0,decoration.width-2*x)
-        height: Math.max(1,decoration.previewScale)
+        readonly property color color: decoration.ink
+        readonly property real thickness: Math.max(1,(decoration.format?.dividerThickness ?? 1)*decoration.previewScale)
+        width: Math.max(0,decoration.width-2*decoration.safeX)*(decoration.format?.dividerLength ?? 100)/100
+        x: (decoration.width-width)/2
+        height: decoration.format?.dividerPattern==="solid" && decoration.format?.endpoint==="none" ? thickness
+            : Math.max(thickness*3,12*decoration.previewScale)
+        y: Math.max(decoration.safeY,Math.min(decoration.height-decoration.safeY-height,decoration.separatorY))
         visible: !!decoration.format && decoration.format.dividerVisible && width>0
-        color: decoration.ink
+        Rectangle {
+            anchors.centerIn:parent;width:parent.width;height:rule.thickness;color:rule.color
+            visible:decoration.format?.dividerPattern==="solid" && decoration.format?.endpoint==="none"
+        }
+        PrismBorderGlow {
+            anchors.fill:parent;divider:true;compact:true;strength:.7
+            visible:decoration.format?.dividerGlow===true
+        }
+        Canvas {
+            id: pattern
+            anchors.fill:parent
+            visible:recipe?.dividerPattern!=="solid" || recipe?.endpoint!=="none"
+            contextType:"2d"; renderTarget:Canvas.Image
+            readonly property var recipe: decoration.format
+            onRecipeChanged:requestPaint()
+            onWidthChanged:requestPaint()
+            onHeightChanged:requestPaint()
+            onVisibleChanged:if(visible)requestPaint()
+            Connections {target:rule;function onColorChanged(){pattern.requestPaint()}}
+            onPaint:{
+                const c=getContext("2d");c.clearRect(0,0,width,height);
+                if(!recipe || width<=0 || height<=0)return;
+                const t=rule.thickness, mid=height/2, n=recipe.repeatCount;
+                const cap=recipe.endpoint==="none"?0:Math.min(height*.36,width*.08);
+                const start=cap,end=width-cap,span=Math.max(0,end-start),step=span/n;
+                const size=recipe.markSize/100;
+                c.strokeStyle=rule.color;c.fillStyle=rule.color;c.lineWidth=t;
+                function line(x1,y1,x2,y2){c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()}
+                function star(x,y,r){c.beginPath();for(let i=0;i<8;i++){const a=-Math.PI/2+i*Math.PI/4, rr=i%2?r*.33:r;
+                    if(i===0)c.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);else c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}c.closePath();c.fill()}
+                switch(recipe.dividerPattern){
+                case "solid":line(start,mid,end,mid);break;
+                case "double":line(start,mid-t,end,mid-t);line(start,mid+t,end,mid+t);break;
+                case "dash":for(let i=0;i<n;i++)line(start+i*step,mid,start+(i+size)*step,mid);break;
+                case "dot":for(let i=0;i<n;i++){c.beginPath();c.arc(start+(i+.5)*step,mid,Math.min(step*size/2,height*.35,t*1.5),0,Math.PI*2);c.fill()}break;
+                case "star":for(let i=0;i<n;i++)star(start+(i+.5)*step,mid,Math.min(step*size/2,height*.43));break;
+                case "wave":case "zigzag":
+                    c.beginPath();c.moveTo(start,mid);for(let i=1;i<=n*12;i++){const f=i/(n*12),v=recipe.dividerPattern==="wave"?Math.sin(f*n*2*Math.PI):1-4*Math.abs((f*n+.25)%1-.5);c.lineTo(start+f*span,mid+v*height*.32*size)}c.stroke();break;
+                }
+                for(const x of [cap,width-cap]){
+                    if(recipe.endpoint==="star")star(x,mid,cap*.9);
+                    else if(recipe.endpoint==="diamond"){c.beginPath();c.moveTo(x-cap*.9,mid);c.lineTo(x,mid-cap*.9);c.lineTo(x+cap*.9,mid);c.lineTo(x,mid+cap*.9);c.closePath();c.fill()}
+                    else if(recipe.endpoint==="cap")line(x,mid-cap*.9,x,mid+cap*.9);
+                }
+            }
+        }
     }
 }

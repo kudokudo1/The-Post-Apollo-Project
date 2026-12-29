@@ -16,14 +16,14 @@ Flickable {
     Row {
         id: tools
         height: controls.height
-        spacing: 5
+        spacing: 2
         Repeater {
             model: [{id:"size",label:"Size",min:8,max:48},{id:"glow",label:"Glow",min:0,max:200}]
             Item {
                 id: sliderGroup
                 required property var modelData
                 readonly property int value: controls.draft[modelData.id]
-                width: 140; height: tools.height
+                width: 125; height: tools.height
                 GohuText {
                     width: 27; height: parent.height
                     text: sliderGroup.modelData.label
@@ -64,12 +64,12 @@ Flickable {
             ActionButton {
                 required property var modelData
                 objectName: "creationStationFontColor_"+modelData.id
-                width: modelData.id==="default"?42:23; height: tools.height
+                width: modelData.id==="default"?42:18; height: tools.height
                 label: modelData.id==="default"?"Default":"●"
                 labelPixelSize: 9; contentPadding: 2
                 accentColor: modelData.color
                 idleForegroundColor: modelData.color
-                selected: controls.draft.colorRole===modelData.id
+                selected: controls.draft.colorRole===modelData.id && controls.draft.colorScope===modelData.scope
                 acceptedButtons: Qt.LeftButton
                 keyboardActivationSignal: "leftClicked"
                 activeFocusOnTab: visible&&enabled
@@ -77,8 +77,37 @@ Flickable {
                 Accessible.name: modelData.label+" font color"
                 onActiveFocusChanged: if (activeFocus) controls.reveal(this)
                 onLeftClicked: controls.draft.setColor(modelData.id)
+                onWheel: wheel => rail.handleWheel(wheel)
                 Keys.onReturnPressed: controls.draft.setColor(modelData.id)
                 Keys.onSpacePressed: controls.draft.setColor(modelData.id)
+            }
+        }
+        GohuText {
+            width: 58; height: tools.height
+            text: "Glow Color"; font.pixelSize: 10; color: Colors.white
+            verticalAlignment: Text.AlignVCenter
+        }
+        Repeater {
+            model: controls.draft.colorChoices
+            ActionButton {
+                required property var modelData
+                objectName: "creationStationFontGlowColor_"+modelData.id
+                width: modelData.id==="default"?42:18; height: tools.height
+                label: modelData.id==="default"?"Prism":"●"
+                labelPixelSize: 9; contentPadding: 2
+                accentColor: modelData.color
+                idleForegroundColor: modelData.color
+                selected: controls.draft.glowColorRole===modelData.id && controls.draft.glowColorScope===modelData.scope
+                acceptedButtons: Qt.LeftButton
+                keyboardActivationSignal: "leftClicked"
+                activeFocusOnTab: visible&&enabled
+                keyboardSelected: activeFocus
+                Accessible.name: (modelData.id==="default"?"Prism spectrum":modelData.label)+" glow color"
+                onActiveFocusChanged: if (activeFocus) controls.reveal(this)
+                onLeftClicked: controls.draft.setGlowColor(modelData.id)
+                onWheel: wheel => rail.handleWheel(wheel)
+                Keys.onReturnPressed: controls.draft.setGlowColor(modelData.id)
+                Keys.onSpacePressed: controls.draft.setGlowColor(modelData.id)
             }
         }
         Repeater {
@@ -99,6 +128,14 @@ Flickable {
                 Keys.onSpacePressed: controls.draft.toggleStyle(modelData.id)
             }
         }
+    }
+    NeonScrollBar {
+        id: rail
+        flickable: controls
+        orientation: Qt.Horizontal
+        horizontalWheelMode: "convert"
+        geometryMode: "viewport"
+        visible: false
     }
     function reveal(item) {
         if (item.x < contentX) contentX=item.x;

@@ -262,6 +262,8 @@ Item {
                     objectName: "creationStationFontEffectsGlow"
                     labelItem: effectsSample
                     strength: catalog.draft.glow/100
+                    solidColorEnabled: catalog.draft.solidGlow
+                    solidColor: catalog.draft.chosenGlowColor
                 }
                 GohuText {
                     id: effectsSample

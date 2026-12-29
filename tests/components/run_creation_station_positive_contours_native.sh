@@ -52,7 +52,7 @@ for name in ("radius","chamfer","ellipse","polygon","star"):
     assert img.getpixel((w//2,h//2))==(224,48,32,255),(name,"positive center")
     assert img.getpixel((1,1))[3]==0,(name,"base rounded corner remains clipped")
     # All contour types have at least one real unfilled pixel inside their bounding box.
-    assert any(img.getpixel((x,y))!=(224,48,32,255) and img.getpixel((x,y))[3]==255
+    assert any(img.getpixel((x,y))==(22,5,31,255)
         for x in range(2,w-2) for y in range(2,h-2)),(name,"real nonrectangular layer silhouette")
 form=rgba("form"); canvas=rgba("canvas");
 for name,img in (("Form",form),("Canvas",canvas)):

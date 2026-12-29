@@ -56,7 +56,7 @@ ShellRoot {
                 if(!h.check(draft.selectedPositiveLayer.contour===h.kinds[h.kindIndex]&&draft.cornerRadius===50,"layer only"))return
                 const control=({radius:"radius",chamfer:"cut",polygon:"sides",star:"starPoints"})[h.kinds[h.kindIndex]]
                 if(control&&!h.check(h.click("creationStationPositiveSlider_"+control,control==="sides"?.045:control==="starPoints"?.047:.94),"actual contour parameter"))return
-                if(h.kinds[h.kindIndex]==="star"&&!h.check(h.click("creationStationPositiveSlider_starInner",.28),"actual star indent"))return
+                if(h.kinds[h.kindIndex]==="star"&&!h.check(h.click("creationStationPositiveSlider_starInner",.28)&&h.click("creationStationPositiveStarCurved")&&!draft.selectedPositiveLayer.starCurved&&h.click("creationStationPositiveStarCurved")&&draft.selectedPositiveLayer.starCurved,"actual star indent and curved toggle"))return
                 break
             case 5:
                 if(!specimen.ready){h.phase--;break}

@@ -51,8 +51,8 @@ function moduleAt(file) {
 test("3D Shape and Form clip actual XY mesh and strand geometry with authored boundaries",()=>{
     const contour=moduleAt("components/SurfaceContourGeometry.js");
     // NegativeRecipe has a leading comment before its QML pragma.
-    const negative=vm.createContext({});
-    vm.runInContext(fs.readFileSync(path.join(root,"widgets/CreationStationNegativeRecipe.js"),"utf8").replace(/^\s*\.pragma library\s*/m,""),negative);
+    const negative=vm.createContext({Contour:contour});
+    vm.runInContext(fs.readFileSync(path.join(root,"widgets/CreationStationNegativeRecipe.js"),"utf8").replace(/^\s*\.pragma library\s*/m,"").replace(/^\s*\.import [^\n]*\n/m,""),negative);
     const shape={id:"base",logicalWidth:320,logicalHeight:180,centerX:0,centerY:0,ellipse:true,polygonSides:0,cornerRadius:0,chamferCut:0,
         positiveLayers:[{id:"positive-1",color:"#e12b41",opacity:1000,insetX:100,insetY:100}],
         negativeHoles:[{id:"negative-1",kind:"ellipse",centerX:500,centerY:500,width:300,height:300,radius:0,cut:100}]};
@@ -60,6 +60,14 @@ test("3D Shape and Form clip actual XY mesh and strand geometry with authored bo
         negativeHoles:[],positiveLayers:[]};
     const single=relief.makeDomains([shape],{centerX:0,centerY:0,width:320,height:180},false,contour.polygon,negative.bounds);
     assert.equal(single.length,1);assert.equal(single[0].holes.length,0);assert.equal(single[0].positive.length,0);
+    const box={centerX:0,centerY:0,width:320,height:180};
+    assert.equal(relief.makeDomains([{...shape,starPoints:4}],box,false,contour.polygon,negative.bounds),null);
+    const h={...shape.negativeHoles[0],starPoints:4,starInner:453,starCurved:true};
+    assert.equal(relief.makeDomains([{...shape,negativeHoles:[{...h,kind:"star"}]}],box,true,contour.polygon,negative.bounds),null);
+    const hex=relief.makeDomains([{...shape,negativeHoles:[{...h,kind:"polygon",polygonSides:6}]}],box,true,contour.polygon,negative.bounds);
+    assert.equal(hex[0].holes[0].poly.length,6);
+    const circle=relief.makeDomains([{...shape,negativeHoles:[h]}],box,true,contour.polygon,negative.bounds);
+    assert.equal(circle[0].holes.length,1);
     const full=relief.makeDomains([shape,second],{centerX:77.5,centerY:0,width:475,height:180},true,contour.polygon,negative.bounds);
     assert.equal(full.length,2);assert.equal(full[0].holes.length,1);assert.equal(full[1].outer.poly.length,5);
     const result=relief.buildAssembly(layer,{...settings,height:75},full);
@@ -81,4 +89,38 @@ test("3D Shape and Form clip actual XY mesh and strand geometry with authored bo
         const a=e.vertices[0],b=e.vertices[1];
         assert.ok(relief.domainContains(d,[(a.x+b.x)/2,(a.y+b.y)/2]));
     }
+});
+
+test("liquid and material fields are continuous actual height with smooth shared vertex normals",()=>{
+    const recipe=moduleAt("widgets/CreationStationTextureRecipe.js");
+    const original=recipe.layer("layer-1","grain",75,110,40,0,1000);
+    const ids=["viscous-drip","water","wood","rubber","aluminum","leather","paper","apollo-purple-plastic","post-apollo-black-plastic"];
+    const scenes=ids.map(id=>relief.buildScene(recipe.preset(id,original).layers[0],{...settings,height:75}));
+    assert.ok(scenes.every(s=>s.points.flat().every(p=>Number.isFinite(p.z))));
+    const generation=scenes.slice(0,7).map(s=>JSON.stringify(copy(s.points)));
+    assert.equal(new Set(generation).size,7);
+    for(const s of scenes){
+        const smooth=s.elements.filter(e=>e.smoothNormals);
+        assert.ok(smooth.length>2000&&smooth.every(e=>e.smoothNormals.every(v=>Math.abs(Math.hypot(v.x,v.y,v.z)-1)<1e-9)));
+        assert.ok(smooth.some(e=>new Set(e.vertexColors).size>1));
+        const shared=new Map();
+        for(const e of smooth)for(let i=0;i<3;i++){
+            const p=e.vertices[i],key=p.x+","+p.y;
+            const prev=shared.get(key);
+            if(prev)assert.deepEqual(copy(e.smoothNormals[i]),prev);
+            else shared.set(key,copy(e.smoothNormals[i]));
+        }
+    }
+    const drip=recipe.preset("viscous-drip",original).layers[0],water=recipe.preset("water",original).layers[0];
+    for(const p of [drip,water]){
+        for(let x=-1;x<=1;x+=.09){
+            const a=relief.profile(p,x,.17),b=relief.profile(p,x+.0001,.17);
+            assert.ok(Math.abs(a-b)<.02);
+        }
+    }
+    const paper=recipe.preset("paper",original).layers[0];
+    const shallow=relief.buildScene(paper,{...settings,height:0}),crumpled=relief.buildScene(paper,{...settings,height:95});
+    assert.ok(shallow.points.flat().every(p=>p.z===0));
+    assert.ok(Math.max(...crumpled.points.flat().map(p=>p.z))>.35);
+    assert.notDeepEqual(copy(relief.buildScene({...paper,scale:65},{...settings,height:95}).points),copy(crumpled.points));
 });

@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Native source-aware material catalog with actual 2D and 3D pixel witnesses."""
+import os,tempfile
+from pathlib import Path
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+os.environ.setdefault("QT_QUICK_BACKEND","software")
+from PySide6.QtCore import QObject,QPoint,QPointF,QUrl,Qt
+from PySide6.QtGui import QGuiApplication,QWheelEvent,QPointingDevice
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQuick import QQuickItem,QQuickWindow
+from PySide6.QtTest import QTest
+
+ROOT=Path(__file__).resolve().parents[2]
+app=QGuiApplication([])
+with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
+    stub=Path(temp)/"Quickshell";stub.mkdir()
+    (stub/"qmldir").write_text("module Quickshell\nStub 1.0 Stub.qml\nLazyLoader 1.0 LazyLoader.qml\n")
+    (stub/"Stub.qml").write_text("import QtQuick\nItem {}\n")
+    (stub/"LazyLoader.qml").write_text("import QtQuick\nLoader { id: deferred; default property alias body: deferred.sourceComponent }\n")
+    engine=QQmlApplicationEngine();engine.addImportPath(temp)
+    engine.load(QUrl.fromLocalFile(str(ROOT/"tests/components/creation_station_mode_rail_native_harness.qml")))
+    assert engine.rootObjects()
+    window=engine.rootObjects()[0]
+    window.resize(1340,600)
+    window.setProperty("workshopHeight",450)
+    QTest.qWait(100)
+    def visual_find(owner,name):
+        if owner.objectName()==name:return owner
+        if isinstance(owner,QQuickItem):
+            for child in owner.childItems():
+                found=visual_find(child,name)
+                if found is not None:return found
+        return None
+    def find(owner,name):
+        item=owner.findChild(QObject,name)
+        if item is None:item=visual_find(owner,name)
+        assert item is not None,name
+        return item
+    def click(item,x=None,y=None):
+        p=item.mapToScene(QPointF(item.width()/2 if x is None else x,item.height()/2 if y is None else y))
+        QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(p.x()),round(p.y())))
+        QTest.qWait(70)
+    def doc(state):
+        value=state.property("document")
+        return value.toVariant() if hasattr(value,"toVariant") else value
+
+
+
+
+
+    window.resize(1340,900)
+    window.setProperty("workshopWidth",980)
+    window.setProperty("workshopHeight",740)
+    QTest.qWait(100)
+    frame=find(window,"creationStationWidgetFrame")
+    click(find(window,"postApolloCreationStationButton"))
+    click(find(frame,"creationStationMode_textures"))
+    click(find(frame,"creationStationMagickMode_textures"))
+    build=find(frame,"creationStationTextureBuild")
+    draft=find(frame,"creationStationTextureDraft")
+    specimen=find(build,"creationStationTextureSpecimen")
+    catalog=find(build,"creationStationMaterialCatalog")
+    assert catalog.property("verticalCatalog")
+    flat=find(build,"creationStationTexturePreview_flat")
+    relief=find(build,"creationStationTexturePreview_relief")
+    def recipe():return draft.property("recipe").toVariant()
+    def image():
+        QTest.qWait(160)
+        p=specimen.mapToScene(QPointF(4,4))
+        return window.grabWindow().copy(round(p.x()),round(p.y()),int(specimen.width())-8,int(specimen.height())-8)
+    def changed(a,b):
+        assert a.size()==b.size()
+        return sum(a.pixel(x,y)!=b.pixel(x,y) for y in range(0,a.height(),2) for x in range(0,a.width(),2))
+    def capture(img,name):
+        if os.environ.get("MATERIAL_CATALOG_CAPTURE_DIR"):
+            img.save(str(Path(os.environ["MATERIAL_CATALOG_CAPTURE_DIR"])/name))
+    def wheel(item):
+        p=item.mapToScene(QPointF(item.width()/2,item.height()/2))
+        event=QWheelEvent(p,p,QPoint(),QPoint(0,-120),Qt.NoButton,Qt.NoModifier,Qt.ScrollUpdate,False,
+            Qt.MouseEventNotSynthesized,QPointingDevice.primaryPointingDevice())
+        QGuiApplication.sendEvent(window,event);QTest.qWait(140)
+    names=("water","honeycomb","viscous-drip","wood","rubber","aluminum","leather","paper",
+           "apollo-purple-plastic","post-apollo-black-plastic")
+    expected=("waves","cells","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black")
+    flat_images=[];mesh_images=[]
+    for name,pattern in zip(names,expected):
+        click(find(build,"creationStationTexturePreset_"+name))
+        assert draft.property("selectedPresetId")==name and draft.property("originPresetId")==name
+        assert recipe()["layers"][0]["pattern"]==pattern
+        assert "SOURCE" in find(build,"creationStationMaterialCatalogSource").property("text")
+        img=image();capture(img,name+"-flat.png")
+        for other,prior in flat_images:
+            assert changed(prior,img)>30,(name,other,"flat")
+        flat_images.append((name,img))
+        if pattern.startswith("plastic-"):
+            source=find(build,"creationStationPlasticSource_layer-1")
+            assert source.property("fillColor").name()==("#30143f" if pattern=="plastic-purple" else "#1b0623")
+            assert find(source,"creationStationPlasticSourceGrain_layer-1").property("density")==.075
+        click(relief)
+        # Actual smooth top-down view, not only an angled low-poly surface.
+        for key,fraction in (("tilt",.03),("height",.78),("gloss",.74)):
+            slider=find(build,"creationStationReliefSlider_"+key)
+            click(slider,slider.width()*fraction,slider.height()/2)
+        actual=find(specimen,"creationStationMaterialRelief")
+        scene=actual.property("scene").toVariant()
+        assert scene and any(e.get("vertexColors") for e in scene["elements"])
+        img=image();capture(img,name+"-top.png")
+        for other,prior in mesh_images:
+            assert changed(prior,img)>25,(name,other,"3D")
+        mesh_images.append((name,img))
+        # A tilted witness also demonstrates genuinely raised XYZ material.
+        slider=find(build,"creationStationReliefSlider_tilt")
+        click(slider,slider.width()*.64,slider.height()/2)
+        capture(image(),name+"-tilt.png")
+        click(flat)
+    # Editable copy of an actual source; reloading source restores its exact
+    # immutable recipe. Paper can go from a flat sheet to real crinkle.
+    click(find(build,"creationStationTexturePreset_paper"))
+    original=recipe()
+    click(relief)
+    height=find(build,"creationStationReliefSlider_height")
+    click(height,2,height.height()/2)
+    sheet=image()
+    click(height,height.width()*.94,height.height()/2)
+    crumpled=image();assert changed(sheet,crumpled)>100
+    click(find(build,"creationStationTextureDetails"))
+    scale=find(build,"creationStationTextureSlider_scale")
+    previous=image()
+    click(scale,scale.width()*.2,scale.height()/2)
+    assert recipe()!=original and changed(previous,image())>60
+    assert draft.property("originPresetId")=="paper" and draft.property("selectedPresetId")==""
+    assert "EDITED COPY" in find(build,"creationStationMaterialCatalogSource").property("text")
+    click(find(build,"creationStationTexturePreset_paper"))
+    assert recipe()==original
+    click(flat)
+    # Actual vertical catalog overflow, then horizontal rail when narrow.
+    window.setProperty("workshopHeight",430);QTest.qWait(140)
+    listing=find(build,"creationStationMaterialCatalogScroll")
+    listing.setProperty("contentY",0);QTest.qWait(60)
+    wheel(listing)
+    assert listing.property("contentY")>0
+    window.setProperty("workshopWidth",620);QTest.qWait(160)
+    catalog=find(build,"creationStationMaterialCatalog")
+    assert not catalog.property("verticalCatalog")
+    listing=find(build,"creationStationMaterialCatalogScroll")
+    listing.setProperty("contentX",0);QTest.qWait(60)
+    wheel(listing)
+    assert listing.property("contentX")>0
+    window.close()
+    # Exact unedited PX-6 brushed starting recipe compared against the
+    # actual existing paint-only HifiBrushedCapTexture at identical size.
+    engine.load(QUrl.fromLocalFile(str(ROOT/"tests/components/creation_station_aluminum_reference_harness.qml")))
+    reference=engine.rootObjects()[-1]
+    QTest.qWait(180)
+    shot=reference.grabWindow()
+    actual=shot.copy(8,8,160,108);draft_img=shot.copy(176,8,160,108)
+    assert actual==draft_img,"unedited aluminum starting recipe must match its actual Hifi source"
+    reference.close()
+print("PASS: real named material catalog and source references, exact PX-6 aluminum pixels, actual 2D/3D fluid/wood/rubber/leather/paper shapes and source plastic, native scrolling and immutable edited copies")

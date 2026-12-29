@@ -10,8 +10,8 @@ test("exact legacy grain snapshot becomes same versioned grain layer",()=>{
     assert.deepEqual(current,{version:2,layers:[{id:"layer-1",pattern:"grain",density:75,strength:110,mottle:40,angle:0,opacity:1000,scale:100,bend:0,seed:0,tintHue:0,tintStrength:0}]});
     assert.deepEqual(copy(policy.normalize(current)),current);
 });
-test("typed bounded layers accept six patterns and exact independent copies",()=>{
-    assert.deepEqual(copy(policy.patterns),["grain","fibers","waves","cells","speckles","scratches"]);
+test("typed bounded layers accept source and generator patterns and exact independent copies",()=>{
+    assert.deepEqual(copy(policy.patterns),["grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black"]);
     const source={version:1,layers:[{id:"layer-2",pattern:"fibers",density:1000,strength:0,mottle:600,angle:359,opacity:0},
         {id:"layer-3",pattern:"cells",density:500,strength:900,mottle:0,angle:0,opacity:1000}]};
     const normalized=policy.normalize(source);
@@ -34,12 +34,18 @@ test("reject unknown optical claims, malformed inputs, out of range or duplicate
 test("real presets produce independent bounded version 2 starting recipes",()=>{
     const original=policy.layer("layer-1","grain",75,110,40,0,1000);
     const ids=copy(policy.presets).map(p=>p.id);
-    assert.deepEqual(ids,["plastic","fur","sand","metal","water","honeycomb"]);
+    assert.deepEqual(ids,["plastic","fur","sand","metal","water","honeycomb","viscous-drip","wood","rubber","aluminum","leather","paper","apollo-purple-plastic","post-apollo-black-plastic"]);
     const docs=ids.map(id=>copy(policy.preset(id,original)));
-    assert.equal(new Set(docs.map(d=>JSON.stringify(d))).size,6);
+    assert.equal(new Set(docs.map(d=>JSON.stringify(d))).size,14);
     for(const d of docs)assert.deepEqual(copy(policy.normalize(d)),d);
     assert.deepEqual(docs[0],copy(policy.normalize({density:75,strength:110,mottle:40})));
     const altered={...docs[1].layers[0],scale:301};
     assert.equal(policy.normalize({version:2,layers:[altered]}),null);
     assert.equal(policy.preset("glass",original),null);
+    assert.ok(copy(policy.presets).every(p=>p.source&&["source","generator"].includes(p.kind)));
+    assert.equal(copy(policy.presets).find(p=>p.id==="aluminum").kind,"source");
+    assert.equal(copy(policy.presets).find(p=>p.id==="viscous-drip").kind,"generator");
+    const edited=policy.preset("wood",original);edited.layers[0].density=0;
+    assert.notEqual(policy.preset("wood",original).layers[0].density,0);
+    assert.equal(policy.normalize({version:1,layers:[{id:"layer-1",pattern:"drips",density:100,strength:100,mottle:100,angle:0,opacity:1000}]}),null);
 });

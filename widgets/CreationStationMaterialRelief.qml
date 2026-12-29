@@ -11,6 +11,16 @@ Canvas {
     objectName:"creationStationMaterialRelief"
     required property var parameters
     required property var settings
+    readonly property color sourcePlasticPurple:Colors.forestPlastic("apollo-purple").base
+    readonly property color sourcePlasticBlack:Colors.forestPlastic("post-apollo-black").base
+    readonly property var materialParameters: {
+        if(!parameters)return parameters;
+        let color=null;
+        if(parameters.pattern==="aluminum")color=Colors.hifiBrushedKeyBase(Colors.black);
+        else if(parameters.pattern==="plastic-purple")color=sourcePlasticPurple;
+        else if(parameters.pattern==="plastic-black")color=sourcePlasticBlack;
+        return color?Object.assign({},parameters,{materialBase:[color.r,color.g,color.b]}):parameters;
+    }
     property var canvasDraft:null
     property string target:""
     readonly property var domains:target!=="" && canvasDraft ? Relief.makeDomains(
@@ -25,7 +35,7 @@ Canvas {
         rebuilding=true;
         rebuildTimer.restart();
     }
-    onParametersChanged:scheduleRebuild(false)
+    onMaterialParametersChanged:scheduleRebuild(false)
     onSettingsChanged:scheduleRebuild(false)
     onTargetChanged:scheduleRebuild(true)
     onDomainsChanged:scheduleRebuild(true)
@@ -34,8 +44,8 @@ Canvas {
         id: rebuildTimer
         interval:32
         onTriggered: {
-            specimen.scene=specimen.target==="" ? Relief.buildScene(specimen.parameters,specimen.settings)
-                : Relief.buildAssembly(specimen.parameters,specimen.settings,specimen.domains)
+            specimen.scene=specimen.target==="" ? Relief.buildScene(specimen.materialParameters,specimen.settings)
+                : Relief.buildAssembly(specimen.materialParameters,specimen.settings,specimen.domains)
             specimen.rebuilding=false;
         }
     }
@@ -43,7 +53,7 @@ Canvas {
         anchors.centerIn:parent
         width:Math.max(0,parent.width-12)
         horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap
-        text:specimen.rebuilding?"BUILDING 3D GEOMETRY":"NO VISIBLE GEOMETRY / PREVIEW LIMIT"
+        text:specimen.rebuilding?"BUILDING 3D GEOMETRY":specimen.target!==""&&specimen.domains===null?"CONTOUR RELIEF NOT SUPPORTED / USE 2D":"NO VISIBLE GEOMETRY / PREVIEW LIMIT"
         color:Colors.cyan;font.pixelSize:10
         visible:specimen.scene===null
     }
@@ -61,15 +71,44 @@ Canvas {
         c.reset();c.clearRect(0,0,width,height);
         if(!scene||width<8||height<8)return;
         const scale=renderScale,cx=renderOffsetX,cy=renderOffsetY;
+        function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));}
+        function interpolatedBrush(item,pts) {
+            const colors=item.vertexColors;
+            if(!colors||colors.length!==3)return item.color;
+            // Fit the luminance plane to all three projected vertices.
+            // Adjacent facets then agree along shared edges rather than
+            // picking different gradient axes. RGB channels share the
+            // same material pigment, so one bounded plane is sufficient
+            // for the local diffuse/highlight interpolation.
+            const values=colors.map(hex=>{const a=rgb(hex);return .2126*a[0]+.7152*a[1]+.0722*a[2];});
+            const p=pts[0],q=pts[1],r=pts[2];
+            const ax=q.x-p.x,ay=q.y-p.y,bx=r.x-p.x,by=r.y-p.y;
+            const det=ax*by-ay*bx;
+            if(Math.abs(det)*scale*scale<.12)return item.color;
+            const u=values[1]-values[0],v=values[2]-values[0];
+            const gx=(u*by-v*ay)/det,gy=(ax*v-bx*u)/det,n=gx*gx+gy*gy;
+            const order=[0,1,2].sort((a,b)=>values[a]-values[b]);
+            const lo=order[0],hi=order[2],range=values[hi]-values[lo];
+            if(range<2||n<.00001)return item.color;
+            const start=pts[lo],end={x:start.x+gx*range/n,y:start.y+gy*range/n};
+            const gradient=c.createLinearGradient(cx+start.x*scale,cy+start.y*scale,cx+end.x*scale,cy+end.y*scale);
+            gradient.addColorStop(0,colors[lo]);
+            const middle=(values[order[1]]-values[lo])/range;
+            if(middle>.03&&middle<.97)gradient.addColorStop(middle,colors[order[1]]);
+            gradient.addColorStop(1,colors[hi]);
+            return gradient;
+        }
         for(const item of scene.elements) {
             const pts=item.points;
             c.beginPath();c.moveTo(cx+pts[0].x*scale,cy+pts[0].y*scale);
             for(let i=1;i<pts.length;i++)c.lineTo(cx+pts[i].x*scale,cy+pts[i].y*scale);
             if(item.kind!=="strand") {
-                c.closePath();c.fillStyle=item.color;c.fill();
-                // Same-facet edge coverage prevents subpixel cracks between
-                // adjacent triangles in the software Canvas path.
-                c.strokeStyle=item.color;c.lineWidth=.35;c.stroke();
+                c.closePath();
+                const brush=interpolatedBrush(item,pts);
+                c.fillStyle=brush;c.fill();
+                // Same interpolant covers subpixel cracks without drawing
+                // a contrasting triangle grid.
+                c.strokeStyle=brush;c.lineWidth=.35;c.stroke();
             } else {
                 c.strokeStyle=item.color;c.lineWidth=Math.max(.55,item.width*scale);
                 c.lineCap="round";c.stroke();

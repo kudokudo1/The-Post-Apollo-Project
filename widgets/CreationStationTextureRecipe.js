@@ -2,16 +2,25 @@
 
 // Versioned, bounded presentation data only. No asset IO, GPU shader source,
 // material physics, persistence or application authority.
-var patterns=Object.freeze(["grain","fibers","waves","cells","speckles","scratches"]);
+var legacyPatterns=Object.freeze(["grain","fibers","waves","cells","speckles","scratches"]);
+var patterns=Object.freeze(legacyPatterns.concat(["drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black"]));
 var maxLayers=4;
 var version=2;
 var presets=Object.freeze([
-    {id:"plastic",label:"Original Plastic"},
-    {id:"fur",label:"Fur"},
-    {id:"sand",label:"Sand"},
-    {id:"metal",label:"Brushed Metal"},
-    {id:"water",label:"Water Ripples"},
-    {id:"honeycomb",label:"Honeycomb"}
+    {id:"plastic",label:"Original Plastic",source:"POST APOLLO / CRT PlasticGrain",kind:"source"},
+    {id:"fur",label:"Fur",source:"Procedural curved fibers",kind:"generator"},
+    {id:"sand",label:"Sand",source:"Procedural mineral speckles",kind:"generator"},
+    {id:"metal",label:"Brushed Metal",source:"Procedural scratch and fiber blend",kind:"generator"},
+    {id:"water",label:"Water Ripples",source:"Continuous directional liquid waves",kind:"generator"},
+    {id:"honeycomb",label:"Honeycomb",source:"Procedural structural cells",kind:"generator"},
+    {id:"viscous-drip",label:"Viscous Drip",source:"Continuous droplet and flow field",kind:"generator"},
+    {id:"wood",label:"Wood Grain",source:"Procedural annual rings and knot",kind:"generator"},
+    {id:"rubber",label:"Rubber",source:"Fine stipple and matte local light",kind:"generator"},
+    {id:"aluminum",label:"PX-6 Aluminum",source:"POST APOLLO / PX-6 brushed cap material",kind:"source"},
+    {id:"leather",label:"Leather",source:"Irregular pebble grain and creases",kind:"generator"},
+    {id:"paper",label:"Paper",source:"Continuous warped folds and crinkle",kind:"generator"},
+    {id:"apollo-purple-plastic",label:"Apollo Purple",source:"POST APOLLO / forestPlastic + PlasticGrain",kind:"source"},
+    {id:"post-apollo-black-plastic",label:"Post Apollo Black",source:"POST APOLLO / forestPlastic + PlasticGrain",kind:"source"}
 ]);
 var limits=Object.freeze({density:[0,1000],strength:[0,1000],mottle:[0,1000],
     angle:[0,359],opacity:[0,1000],scale:[25,300],bend:[0,1000],
@@ -21,7 +30,10 @@ function hasKeys(data,keys) {
     return Object.keys(data).sort().join(",")===keys.slice().sort().join(",");
 }
 function integer(value,min,max) { return Number.isInteger(value)&&value>=min&&value<=max; }
-function directional(pattern) { return ["fibers","waves","scratches"].indexOf(pattern)>=0; }
+function directional(pattern) { return ["fibers","waves","scratches","drips","wood","aluminum","leather","paper"].includes(pattern); }
+function bendable(pattern) {return directional(pattern)&&pattern!=="aluminum";}
+function isPlasticVariant(pattern) {return ["plastic-purple","plastic-black"].includes(pattern);}
+function isGrainLike(pattern) {return pattern==="grain"||isPlasticVariant(pattern);}
 function layer(id,pattern,density,strength,mottle,angle,opacity) {
     return {id:id,pattern:pattern,density:density,strength:strength,mottle:mottle,angle:angle,opacity:opacity,
         scale:100,bend:0,seed:0,tintHue:0,tintStrength:0};
@@ -40,7 +52,7 @@ function normalize(recipe) {
         var item=recipe.layers[i];
         if(!hasKeys(item,recipe.version===1?legacyKeys:["id","pattern"].concat(Object.keys(limits)))
                 ||typeof item.id!=="string"||!/^layer-[1-9][0-9]{0,8}$/.test(item.id)||ids.indexOf(item.id)>=0
-                ||patterns.indexOf(item.pattern)<0) return null;
+                ||patterns.indexOf(item.pattern)<0||(recipe.version===1&&!legacyPatterns.includes(item.pattern))) return null;
         var next=Object.assign({},layer(item.id,item.pattern,item.density,item.strength,item.mottle,item.angle,item.opacity),item);
         if(!Object.keys(limits).every(key=>parameter(key,next[key])))return null;
         ids.push(item.id); layers.push(next);
@@ -69,6 +81,20 @@ function preset(id,original) {
     else if(id==="honeycomb")layers=[
         shaped("layer-1","cells",690,1000,420,0,1000,120,0,5,37,850),
         shaped("layer-2","speckles",450,580,560,0,440,85,0,19,43,700)];
+    else if(id==="viscous-drip")layers=[
+        shaped("layer-1","drips",620,900,540,85,1000,130,500,21,36,850)];
+    else if(id==="wood")layers=[
+        shaped("layer-1","wood",710,790,620,0,1000,125,485,31,31,720)];
+    else if(id==="rubber")layers=[
+        shaped("layer-1","rubber",920,420,650,0,1000,110,0,43,0,0)];
+    else if(id==="aluminum")layers=[
+        shaped("layer-1","aluminum",1000,1000,0,0,1000,100,0,0,0,0)];
+    else if(id==="leather")layers=[
+        shaped("layer-1","leather",670,850,650,20,1000,120,520,73,26,670)];
+    else if(id==="paper")layers=[
+        shaped("layer-1","paper",600,740,590,35,1000,145,650,58,39,120)];
+    else if(id==="apollo-purple-plastic")layers=[Object.assign({},original,{pattern:"plastic-purple"})];
+    else if(id==="post-apollo-black-plastic")layers=[Object.assign({},original,{pattern:"plastic-black"})];
     else return null;
     return normalize({version:version,layers:layers});
 }

@@ -1,4 +1,6 @@
 import QtQuick
+import "../components"
+import "CreationStationMaterialRelief.js" as Fields
 
 // Deterministic bounded 2D pattern specimen, not optical simulation. Grain
 // remains the existing PlasticGrain component in the shared recipe renderer.
@@ -89,6 +91,60 @@ Canvas {
                 c.stroke();
             }
             c.restore();
+        } else if(parameters.pattern==="aluminum") {
+            // Existing PX-6 paint-only HifiBrushedCapTexture recipe:
+            // canonical dark alloy, four idle sheen stops and two-pixel
+            // brush marks. The draft adds bounded direction, spacing,
+            // contrast, seed and tint without touching the real cap owner.
+            const base=Colors.hifiBrushedKeyBase(Colors.black);
+            const metal=tint>0?Qt.tint(base,Qt.hsla(hue,.60,.40,tint*.6)):base;
+            function shine(a){return Qt.tint(metal,Qt.rgba(.66,.59,.72,a));}
+            const sheen=c.createLinearGradient(0,0,w*.30,h);
+            sheen.addColorStop(0,shine(.13));sheen.addColorStop(.15,shine(.07));
+            sheen.addColorStop(.82,shine(.03));sheen.addColorStop(1,shine(.09));
+            c.fillStyle=sheen;c.fillRect(0,0,w,h);
+            const step=Math.max(1,2*scale/Math.max(.1,density));
+            function brushLines(start,end,left,right) {
+                for(let y=start,i=0;y<end&&i<2000;y+=step,i++){
+                    const grain=((Math.round(y)*17+parameters.seed*19)%43+43)%43/650;
+                    c.fillStyle=Qt.rgba(.94,.92,1,grain*strength);
+                    const loss=variation*hash(i+11)*(right-left)*.40;
+                    c.fillRect(left+loss*.35,y,Math.max(1,right-left-loss),Math.max(.65,scale));
+                }
+            }
+            if(angle===0)brushLines(2,h-1,1,w-1);
+            else {
+                const span=Math.min(1500,Math.hypot(w,h));
+                c.save();c.translate(w/2,h/2);c.rotate(angle);
+                brushLines(-span/2,span/2,-span/2,span/2);c.restore();
+            }
+        } else if(["drips","wood","rubber","leather","paper"].includes(parameters.pattern)) {
+            // Same continuous material heightfield as the true 3D inspector.
+            // Native strip gradients visualize scalar tone without a raster
+            // upload, plateaus or per-pixel JS painting.
+            const cols=Math.max(16,Math.min(112,Math.ceil(w/3)));
+            const rows=Math.max(12,Math.min(84,Math.ceil(h/3)));
+            const base=Fields.baseColor(parameters);
+            function tone(u,v) {
+                const f=Fields.profile(parameters,u,v);
+                const shade=.52+1.06*f;
+                const glow=parameters.pattern==="drips"?.07*Math.pow(f,3):0;
+                return Qt.rgba(...base.map(k=>Math.max(0,Math.min(1,k*shade+glow))),strength);
+            }
+            for(let j=0;j<rows;j++){
+                const y=h*j/rows,gradient=c.createLinearGradient(0,y,w,y);
+                const v=(j/(rows-1)-.5)*1.8;
+                for(let i=0;i<=cols;i++)gradient.addColorStop(i/cols,tone((i/cols-.5)*2.8,v));
+                c.fillStyle=gradient;c.fillRect(0,y,w,Math.ceil(h/rows)+.1);
+            }
+            if(parameters.pattern==="rubber"){
+                const count=Math.min(1700,Math.ceil(area*density/(85*scale)));
+                for(let i=0;i<count;i++){
+                    const k=i*11+19;
+                    c.fillStyle=Qt.rgba(.03,.03,.04,strength*(.12+.25*hash(k+1)));
+                    c.beginPath();c.arc(hash(k)*w,hash(k+2)*h,.45+hash(k+3)*scale*.85,0,Math.PI*2);c.fill();
+                }
+            }
         } else if(parameters.pattern==="cells") {
             const radius=(29-density*22)*scale,stepX=Math.sqrt(3)*radius,stepY=1.5*radius;
             let count=0;

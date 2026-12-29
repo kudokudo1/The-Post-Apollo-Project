@@ -145,7 +145,9 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
                                       actual.property("renderOffsetY")+y*actual.property("renderScale")))
         return window.grabWindow().pixelColor(round(p.x()),round(p.y()))
     d=scene()["domains"][0]
-    back=world_pixel(d["x"]+.12*d["width"],d["y"]+.15*d["height"])
+    # Sample well outside the ellipse rather than barely beyond its
+    # antialiased edge; the narrower catalog layout changes pixel scale.
+    back=world_pixel(d["x"]+.04*d["width"],d["y"]+.05*d["height"])
     assert world_pixel(d["centerX"],d["centerY"])!=back
     click(find(build,"creationStationTexturePreview_form"))
     assert draft.property("reliefEnabled") and relief.property("selected")
@@ -156,7 +158,9 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     assert len(composed["domains"][0]["positive"])==1
     assert any(e.get("pigment")=="#e12b41" for e in composed["elements"])
     d=composed["domains"][0]
-    back=world_pixel(d["x"]+.12*d["width"],d["y"]+.15*d["height"])
+    # Sample well outside the ellipse rather than barely beyond its
+    # antialiased edge; the narrower catalog layout changes pixel scale.
+    back=world_pixel(d["x"]+.04*d["width"],d["y"]+.05*d["height"])
     assert world_pixel(d["centerX"],d["centerY"])==back
     assert world_pixel(composed["domains"][1]["centerX"],composed["domains"][1]["centerY"])!=back
     # Change view dimension without losing current target; toggle target

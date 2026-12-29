@@ -22,7 +22,7 @@ Item {
             Loader {
                 anchors.fill:parent
                 active:!!recipeLayer.parameters&&recipeLayer.opacity>0
-                sourceComponent:recipeLayer.parameters&&recipeLayer.parameters.pattern==="grain"?grainLayer:proceduralLayer
+                sourceComponent:recipeLayer.parameters&&recipeLayer.parameters.pattern==="grain"?grainLayer:recipeLayer.parameters&&Recipe.isPlasticVariant(recipeLayer.parameters.pattern)?sourcePlasticLayer:proceduralLayer
             }
             Component {
                 id:grainLayer
@@ -33,6 +33,15 @@ Item {
                     mottleStrength:recipeLayer.parameters.mottle/1000
                     straightCornerCut:renderer.chamferCut
                     roundedCornerRadius:renderer.roundedRadius
+                }
+            }
+            Component {
+                id:sourcePlasticLayer
+                CreationStationPlasticMaterial {
+                    objectName:"creationStationPlasticSource_"+recipeLayer.parameters.id
+                    parameters:recipeLayer.parameters
+                    cornerCut:renderer.chamferCut
+                    roundedRadius:renderer.roundedRadius
                 }
             }
             Component {

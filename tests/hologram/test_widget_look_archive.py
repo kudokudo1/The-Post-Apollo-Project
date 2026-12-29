@@ -83,6 +83,15 @@ class LookTests(unittest.TestCase):
             with self.assertRaises(owner.Rejected):
                 archive.run(self.request(wrong,"Other",None,result["snapshot"]["archiveReceipt"]))
             self.assertEqual((self.path/"state.json").read_bytes(),before)
+    def test_material_catalog_recipe_enum_exact_validation(self):
+        fields={"id":"layer-1","density":800,"strength":700,"mottle":400,"angle":45,
+            "opacity":1000,"scale":120,"bend":200,"seed":30,"tintHue":35,"tintStrength":600}
+        names=("drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black")
+        for pattern in names:
+            recipe={"version":2,"layers":[dict(fields,pattern=pattern)]}
+            self.assertEqual(look.normalize_recipe(recipe,owner),recipe)
+        with self.assertRaises(owner.Rejected):
+            look.normalize_recipe({"version":2,"layers":[dict(fields,pattern="optical-refraction")]},owner)
     def test_interruption_never_admits_partial_color_or_look(self):
         initial=archive.run(self.request(title="Original study"))
         old=(self.path/"state.json").read_bytes()

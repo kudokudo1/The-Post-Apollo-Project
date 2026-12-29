@@ -46,7 +46,15 @@ function pigment(hue,saturation,value) {
 }
 function baseColor(layer) {
     const tint=layer.tintStrength/1000,rich=pigment(layer.tintHue,.85,.72);
-    return rich.map(v=>mix(.43,v,tint));
+    const natural={drips:[.72,.42,.10],wood:[.53,.32,.15],rubber:[.18,.19,.20],
+        leather:[.46,.25,.16],paper:[.79,.76,.68],aluminum:[.09,.02,.12],
+        "plastic-purple":[.19,.08,.25],"plastic-black":[.11,.02,.14]};
+    const source=Array.isArray(layer.materialBase)&&layer.materialBase.length===3
+        ?layer.materialBase:natural[layer.pattern]||[.43,.43,.43];
+    return rich.map((v,i)=>mix(source[i],v,tint));
+}
+function glossFactor(pattern) {
+    return ({rubber:.18,paper:.12,leather:.48,wood:.55,"plastic-purple":.65,"plastic-black":.65,grain:.55})[pattern]??1;
 }
 function shade(n,light,view,base,gloss) {
     const diffuse=Math.max(0,dot(n,light));
@@ -56,16 +64,35 @@ function shade(n,light,view,base,gloss) {
     return base.map(c=>clamp(c*(.24+.77*diffuse)+spec,0,1));
 }
 function colorString(rgb) {return "#"+rgb.map(c=>Math.round(clamp(c,0,1)*255).toString(16).padStart(2,"0")).join("");}
+function fract(x) {return x-Math.floor(x);}
+function triangular(x) {return 1-Math.abs(fract(x)*2-1);}
+function pebble(x,y,seed) {
+    const i=Math.floor(x),j=Math.floor(y);
+    let first=Infinity,second=Infinity;
+    for(let yy=j-1;yy<=j+1;yy++)for(let xx=i-1;xx<=i+1;xx++){
+        const key=xx*131+yy*59;
+        const px=xx+.17+hash(key,seed)*.66,py=yy+.17+hash(key+17,seed)*.66;
+        const d=Math.hypot(x-px,y-py);
+        if(d<first){second=first;first=d;}else if(d<second)second=d;
+    }
+    return smooth(clamp((second-first)*2.9,0,1));
+}
 function profile(layer,x,y) {
     const d=layer.density/1000,v=layer.mottle/1000,scale=layer.scale/100,
         angle=layer.angle*Math.PI/180,seed=layer.seed,curve=layer.bend/1000;
     const frequency=(4+d*11)/scale;
     const u=x*Math.cos(angle)+y*Math.sin(angle),w=-x*Math.sin(angle)+y*Math.cos(angle);
     const n=noise(x*frequency,y*frequency,seed);
-    if(layer.pattern==="waves")return .5+.5*Math.sin(w*frequency*2.3+Math.sin(u*frequency*.7)*curve*2.7+n*v);
+    if(layer.pattern==="waves") {
+        // Truly continuous multi-wave liquid surface, sampled below the mesh
+        // Nyquist limit. Bend controls wavefront curl, not square cells.
+        const f=(1.25+d*3.1)/scale;
+        const phase=w*f*Math.PI*2+curve*1.5*Math.sin(u*f*1.1)+v*.45*(noise(u*f*.6,w*f*.6,seed)-.5);
+        const primary=.5+.5*Math.sin(phase),secondary=.5+.5*Math.sin(phase*.53+u*f*.85);
+        return .08+.58*primary+.12*secondary;
+    }
     if(layer.pattern==="scratches")return .12+.72*Math.pow(Math.abs(Math.sin(w*frequency*4+n*v)),12);
     if(layer.pattern==="cells") {
-        // Nearest staggered lattice point creates a genuinely domed cell.
         const step=2/((2.5+d*4.5)/scale),sy=step*.8660254,row=Math.round(y/sy);
         let closest=Infinity;
         for(let r=row-1;r<=row+1;r++){
@@ -74,40 +101,112 @@ function profile(layer,x,y) {
         }
         return (.5+.5*Math.cos(Math.PI*Math.min(1,closest/(step*.62))))*(.88+.12*n*v);
     }
+    if(layer.pattern==="drips") {
+        // Smooth union of elongated Gaussian heads and sagging tails. No
+        // sharp tile boundary: viscosity is represented by actual flowing
+        // height geometry, not an optical/fluid simulation.
+        const f=(1.25+d*3.1)/scale,uu=u*f,ww=w*f,i=Math.floor(uu),j=Math.floor(ww);
+        let remaining=1;
+        for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+            const k=a*131+b*59;
+            const du=uu-a-.34-(hash(k,seed)-.5)*v*.45,
+                dv=ww-b-.5-(hash(k+17,seed)-.5)*v*.38;
+            const width=.17+hash(k+8,seed)*.12, length=.23+curve*.30;
+            const head=Math.exp(-Math.pow(du/.29,2)-Math.pow(dv/width,2));
+            const tail=Math.exp(-Math.pow((du-length*.75)/(length+.18),2)
+                -Math.pow((dv-curve*.18*Math.sin(du*2.5))/(width*.62),2))*.65;
+            remaining*=1-Math.min(.96,Math.max(0,head*.82+tail*.48));
+        }
+        return .06+.94*(1-remaining);
+    }
+    if(layer.pattern==="wood") {
+        const f=(2.0+d*7.0)/scale;
+        const warp=(noise(u*.9,w*1.5,seed)-.5)*(.35+v*.75)+curve*.45*Math.sin(u*1.8);
+        const knotU=(hash(71,seed)-.5)*1.6,knotW=(hash(91,seed)-.5)*.9;
+        const ku=(u-knotU)/.7,kw=(w-knotW)/.36,knot=Math.exp(-(ku*ku+kw*kw)*1.2);
+        const radial=Math.hypot(ku,kw)*.44;
+        const phase=mix(w+warp,radial,knot*.82)*f*Math.PI*2;
+        const ring=.5+.5*Math.sin(phase);
+        return .20+.57*Math.pow(ring,2.3)+.13*noise(u*1.4,w*f*2.4,seed+5);
+    }
+    if(layer.pattern==="rubber") {
+        const f=(7+d*12)/scale;
+        return .09+.24*Math.pow(noise(x*f,y*f,seed),2)*(.65+v*.35);
+    }
+    if(layer.pattern==="aluminum") {
+        const f=(9+d*17)/scale;
+        return .03+.10*Math.pow(.5+.5*Math.sin(w*f*Math.PI*2+v*noise(u*.8,w*f,seed)),6);
+    }
+    if(layer.pattern==="leather") {
+        const f=(2.8+d*6.2)/scale;
+        const uu=u*f+curve*.55*(noise(u*1.2,w*1.5,seed)-.5),
+            ww=w*f+curve*.55*(noise(u*1.7,w*1.1,seed+13)-.5);
+        const cells=pebble(uu,ww,seed);
+        const crease=Math.pow(Math.abs(Math.sin((w+curve*.22*Math.sin(u*3))*8)),12);
+        return .06+.69*cells*(1-v*.18*crease)+.13*noise(uu*3,ww*3,seed+19);
+    }
+    if(layer.pattern==="paper") {
+        const f=(1.4+d*5.6)/scale;
+        const warp=(noise(u*1.8,w*1.8,seed)-.5)*(.28+curve*.7);
+        const fold1=Math.pow(triangular(u*f+warp),1.2+curve*2),
+            fold2=Math.pow(triangular((u*.44+w*.9)*f*.78-warp*.7),1.3+v*1.7);
+        return .08+.49*fold1+.35*fold2+.07*noise(u*f*1.6,w*f*1.6,seed+23);
+    }
     if(layer.pattern==="speckles")return Math.pow(n,3)*(.65+.35*v);
     if(layer.pattern==="fibers")return n*.025;
     return n*(.6+v*.4);
 }
+function makeNormalSampler(heightAt,epsilon) {
+    const cache=new Map();
+    return (x,y)=>{
+        const key=Math.round(x*1000000)+","+Math.round(y*1000000);
+        if(cache.has(key))return cache.get(key);
+        const dx=(heightAt(x+epsilon,y)-heightAt(x-epsilon,y))/(2*epsilon),
+            dy=(heightAt(x,y+epsilon)-heightAt(x,y-epsilon))/(2*epsilon);
+        const n=unit(vector(-dx,-dy,1));cache.set(key,n);return n;
+    };
+}
+function smoothInk(vertices,normalAt,light,view,color,gloss) {
+    const normals=vertices.map(v=>normalAt(v.x,v.y));
+    const inks=normals.map(n=>shade(n,light,view,color,gloss));
+    const average=[0,1,2].map(i=>(inks[0][i]+inks[1][i]+inks[2][i])/3);
+    return {colors:inks.map(colorString),average:colorString(average),normals:normals};
+}
 function validLayer(layer) {
     const ranges={density:[0,1000],strength:[0,1000],mottle:[0,1000],angle:[0,359],opacity:[0,1000],
         scale:[25,300],bend:[0,1000],seed:[0,9999],tintHue:[0,359],tintStrength:[0,1000]};
-    return !!layer&&["grain","fibers","waves","cells","speckles","scratches"].includes(layer.pattern)
+    return !!layer&&["grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black"].includes(layer.pattern)
         &&Object.keys(ranges).every(key=>Number.isInteger(layer[key])&&layer[key]>=ranges[key][0]&&layer[key]<=ranges[key][1]);
 }
 function buildScene(layer,settings) {
     const s=normalize(settings);
     if(!s||!validLayer(layer))return null;
-    const depth=s.height/100*.85,gloss=s.gloss/100,light=direction(s.lightAngle,s.lightElevation),
+    const depth=s.height/100*.85,gloss=s.gloss/100*glossFactor(layer.pattern),light=direction(s.lightAngle,s.lightElevation),
         view=direction(90,90-s.tilt),base=baseColor(layer),strength=layer.strength/1000;
-    const width=2.8,length=1.8,nx=48,ny=32,points=[],elements=[];
+    const fluid=["waves","drips"].includes(layer.pattern);
+    const width=2.8,length=1.8,nx=fluid?80:48,ny=fluid?52:32,points=[],elements=[];
+    function heightAt(x,y){return depth*strength*(layer.density>0?profile(layer,x,y):0);}
+    const normalAt=makeNormalSampler(heightAt,Math.min(width/nx,length/ny)*.22);
     for(let j=0;j<=ny;j++) {
         const row=[];
         for(let i=0;i<=nx;i++) {
             const x=(i/nx-.5)*width,y=(j/ny-.5)*length;
-            const z=depth*strength*(layer.density>0?profile(layer,x,y):0);
+            const z=heightAt(x,y);
             row.push(vector(x,y,z));
         }
         points.push(row);
     }
-    function triangle(a,b,c) {
-        const n=normal(a,b,c),pts=[project(a,s.tilt),project(b,s.tilt),project(c,s.tilt)];
-        elements.push({kind:"facet",points:pts,vertices:[a,b,c],normal:n,
+    function triangle(a,b,c,smoothTop) {
+        const vertices=[a,b,c],n=normal(a,b,c),pts=vertices.map(v=>project(v,s.tilt));
+        const ink=smoothTop?smoothInk(vertices,normalAt,light,view,base,gloss):null;
+        elements.push({kind:"facet",points:pts,vertices:vertices,normal:n,
             depth:(pts[0].depth+pts[1].depth+pts[2].depth)/3,
-            color:colorString(shade(n,light,view,base,gloss))});
+            color:ink?ink.average:colorString(shade(n,light,view,base,gloss)),
+            vertexColors:ink?ink.colors:null,smoothNormals:ink?ink.normals:null});
     }
     for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
         const a=points[j][i],b=points[j][i+1],c=points[j+1][i+1],d=points[j+1][i];
-        triangle(a,b,c);triangle(a,c,d);
+        triangle(a,b,c,true);triangle(a,c,d,true);
     }
     // Four visible thickness faces on the specimen, actual side geometry.
     function side(a,b) {
@@ -255,7 +354,7 @@ function makeDomains(shapes,bounds,completeForm,polygonFn,holeBoundsFn) {
     const domains=[];
     for(const shape of shapes) {
         if(!shape||!Number.isFinite(shape.logicalWidth)||!Number.isFinite(shape.logicalHeight)||
-                shape.logicalWidth<=0||shape.logicalHeight<=0)return null;
+                shape.logicalWidth<=0||shape.logicalHeight<=0||shape.starPoints>0)return null;
         const w=shape.logicalWidth*worldScale,h=shape.logicalHeight*worldScale,
             cx=(shape.centerX-bounds.centerX)*worldScale,cy=(shape.centerY-bounds.centerY)*worldScale,
             x=cx-w/2,y=cy-h/2;
@@ -268,7 +367,8 @@ function makeDomains(shapes,bounds,completeForm,polygonFn,holeBoundsFn) {
         if(completeForm) {
             for(const hole of shape.negativeHoles||[]) {
                 const b=holeBoundsFn(hole,w,h);
-                const g={ellipse:hole.kind==="ellipse",polygonSides:0,
+                if(hole.kind==="star")return null;
+                const g={ellipse:hole.kind==="ellipse",polygonSides:hole.kind==="polygon"?hole.polygonSides||0:0,
                     cornerRadius:["radius","rounded"].includes(hole.kind)?b.radius:0,
                     chamferCut:hole.kind==="chamfer"?b.cut:0};
                 const poly=contour(x+b.x,y+b.y,b.width,b.height,g,polygonFn,true);
@@ -364,7 +464,7 @@ function buildAssembly(layer,settings,domains) {
     const s=normalize(settings);
     if(!s||!validLayer(layer)||!Array.isArray(domains)||!domains.length)return null;
     const elements=[],strands=[],base=baseColor(layer),light=direction(s.lightAngle,s.lightElevation),
-        view=direction(90,90-s.tilt),gloss=s.gloss/100,strength=layer.strength/1000;
+        view=direction(90,90-s.tilt),gloss=s.gloss/100*glossFactor(layer.pattern),strength=layer.strength/1000;
     // Budget the grid across all registered shapes; the default swatch
     // renderer remains exact. Independent shape proportions stay physical.
     const grid=Math.max(14,Math.round(40/Math.sqrt(domains.length)));
@@ -376,11 +476,14 @@ function buildAssembly(layer,settings,domains) {
         function heightAt(x,y) {
             return depth*strength*(layer.density>0?profile(layer,(x-domain.centerX)/unitScale,(y-domain.centerY)/unitScale):0);
         }
+        const normalAt=makeNormalSampler(heightAt,Math.min(width/nx,height/ny)*.22);
         function face(a,b,c,color,kind) {
-            const n=normal(a,b,c),pts=[project(a,s.tilt),project(b,s.tilt),project(c,s.tilt)];
-            elements.push({kind:kind||"facet",shapeId:domain.id,points:pts,vertices:[a,b,c],normal:n,
+            const vertices=[a,b,c],n=normal(a,b,c),pts=vertices.map(v=>project(v,s.tilt));
+            const ink=kind==="facet"?smoothInk(vertices,normalAt,light,view,color,gloss):null;
+            elements.push({kind:kind||"facet",shapeId:domain.id,points:pts,vertices:vertices,normal:n,
                 depth:(pts[0].depth+pts[1].depth+pts[2].depth)/3,
-                color:colorString(shade(n,light,view,color,gloss)),pigment:colorString(color)});
+                color:ink?ink.average:colorString(shade(n,light,view,color,gloss)),pigment:colorString(color),
+                vertexColors:ink?ink.colors:null,smoothNormals:ink?ink.normals:null});
         }
         function surfacePoint(p) {return vector(p[0],p[1],heightAt(p[0],p[1]));}
         for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){

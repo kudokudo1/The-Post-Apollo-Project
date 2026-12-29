@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'services/tesseract/NativeSpatialObservationPolicy.js'
+      - 'widgets/PrismWidgetAtlas.qml'
       - 'tests/components/test_native_spatial_observation.cjs'
       - 'docs/native-spatial-observation-candidate.md'
       - '.github/workflows/native-spatial-observation-rehearsal.yml'

@@ -52,5 +52,19 @@ function createGate(authenticatedProducer, owner, mountedId, session, mount, out
             committedClientSize:size(last.committedClientSize),outputName:last.outputName,
             geometryRevision:last.geometryRevision,source:last.source,presentation:last.presentation};
     }
-    return {read:read,retire:retire,snapshot:snapshot};
+    function project(registration, row) {
+        var projected = Object.assign({}, row || {});
+        delete projected.nativeConfiguredRect;
+        delete projected.nativeCommittedSize;
+        delete projected.nativeObservationRevision;
+        if (registration !== owner || !row || row.id !== mountedId ||
+                row.output !== output || row.visible !== true) return projected;
+        var observed = snapshot();
+        if (!observed) return projected;
+        projected.nativeConfiguredRect = observed.configuredGlobalRect;
+        projected.nativeCommittedSize = observed.committedClientSize;
+        projected.nativeObservationRevision = observed.geometryRevision;
+        return projected;
+    }
+    return {read:read,retire:retire,snapshot:snapshot,project:project};
 }

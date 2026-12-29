@@ -25,7 +25,7 @@ Column {
     }
     GohuText {
         width: parent.width
-        text: "LIVE OWNER GEOMETRY // NOT NATIVE PLACEMENT PROOF"
+        text: "REQUESTED GEOMETRY // NOT NATIVE PLACEMENT PROOF"
         color: Colors.orange
         font.pixelSize: 10
         wrapMode: Text.Wrap
@@ -54,16 +54,17 @@ Column {
                 border.color: root.structuralColor
                 clip: true
                 Repeater {
-                    model: root.rows.filter(row => row.visible && row.rect && row.output === outputGroup.modelData.name)
+                    model: root.rows.filter(row => row.visible && (row.nativeConfiguredRect || row.rect) && row.output === outputGroup.modelData.name)
                     delegate: Rectangle {
                         required property var modelData
-                        x: (modelData.rect.x - outputGroup.modelData.rect.x) * miniature.width / outputGroup.modelData.rect.width
-                        y: (modelData.rect.y - outputGroup.modelData.rect.y) * miniature.height / outputGroup.modelData.rect.height
-                        width: Math.max(1, modelData.rect.width * miniature.width / outputGroup.modelData.rect.width)
-                        height: Math.max(1, modelData.rect.height * miniature.height / outputGroup.modelData.rect.height)
+                        readonly property var displayRect: modelData.nativeConfiguredRect || modelData.rect
+                        x: (displayRect.x - outputGroup.modelData.rect.x) * miniature.width / outputGroup.modelData.rect.width
+                        y: (displayRect.y - outputGroup.modelData.rect.y) * miniature.height / outputGroup.modelData.rect.height
+                        width: Math.max(1, displayRect.width * miniature.width / outputGroup.modelData.rect.width)
+                        height: Math.max(1, displayRect.height * miniature.height / outputGroup.modelData.rect.height)
                         color: Qt.rgba(0, 0.7, 0.9, 0.12)
                         border.width: 1
-                        border.color: Colors.cyan
+                        border.color: modelData.nativeConfiguredRect ? Colors.green : Colors.cyan
                         clip: true
                         GohuText {
                             anchors.fill: parent
@@ -113,6 +114,23 @@ Column {
                             + "\n" + widgetRow.modelData.source.toUpperCase()
                         : "GEOMETRY UNAVAILABLE"
                     color: Colors.cyan
+                    font.pixelSize: 10
+                    wrapMode: Text.Wrap
+                }
+                GohuText {
+                    objectName: "nativeSpatialAtlasReceipt"
+                    width: parent.width
+                    visible: widgetRow.modelData.visible && !!widgetRow.modelData.nativeConfiguredRect
+                    text: {
+                        const r = widgetRow.modelData.nativeConfiguredRect;
+                        const c = widgetRow.modelData.nativeCommittedSize;
+                        if (!r || !c) return "";
+                        return "NATIVE CONFIGURED // X " + r.x + " / Y " + r.y
+                            + " // " + r.width + " × " + r.height
+                            + "\nCLIENT COMMITTED // " + c.width + " × " + c.height
+                            + "\nPRESENTATION UNVERIFIED";
+                    }
+                    color: Colors.green
                     font.pixelSize: 10
                     wrapMode: Text.Wrap
                 }

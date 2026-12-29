@@ -6,6 +6,18 @@
 // depth-buffer renderer, physical transmission/refraction, or a solver.
 var limits=Object.freeze({height:[-100,100],tilt:[0,70],lightAngle:[0,359],lightElevation:[10,85],gloss:[0,100]});
 var defaults=Object.freeze({height:36,tilt:38,lightAngle:315,lightElevation:48,gloss:22});
+var waterLimits=Object.freeze({speed:[10,200],amplitude:[0,100],flow:[0,100]});
+var waterDefaults=Object.freeze({speed:100,amplitude:75,flow:85});
+function validWaterParameter(key,value) {
+    return Object.prototype.hasOwnProperty.call(waterLimits,key)&&Number.isInteger(value)
+        &&value>=waterLimits[key][0]&&value<=waterLimits[key][1];
+}
+function normalizeWater(motion) {
+    if(!motion||typeof motion!=="object"||!Object.keys(waterLimits).every(k=>validWaterParameter(k,motion[k]))
+            ||!Number.isFinite(motion.phase)||motion.phase<0||motion.phase>100000)return null;
+    return motion;
+}
+
 function validParameter(key,value) {
     return Object.prototype.hasOwnProperty.call(limits,key)&&Number.isInteger(value)
         &&value>=limits[key][0]&&value<=limits[key][1];
@@ -156,6 +168,32 @@ function profile(layer,x,y) {
     if(layer.pattern==="fibers")return n*.025;
     return n*(.6+v*.4);
 }
+// Travelling water surface: analytic superposition of continuous
+// moving waves with crossed components and time-varying normals. This
+// is a geometric surface model; it does not solve fluid volume, mass
+// transport, refraction, splashes, or interaction with obstacles.
+function waterProfile(layer,x,y,motion) {
+    const angle=layer.angle*Math.PI/180,scale=layer.scale/100,
+        u=x*Math.cos(angle)+y*Math.sin(angle),w=-x*Math.sin(angle)+y*Math.cos(angle),
+        d=layer.density/1000,curve=layer.bend/1000,variation=layer.mottle/1000,
+        f=(1.18+d*2.2)/scale,flow=motion.flow/100,amplitude=motion.amplitude/100,
+        phase=motion.phase*Math.PI*2,spatial=w*f*Math.PI*2,
+        warp=curve*.75*Math.sin(u*f*1.3)+variation*.4*(noise(u*f*.7,w*f*.7,layer.seed)-.5);
+    // Independent counter-travelling and crosswise components are a
+    // continuous, bounded surface; Flow changes the directional balance.
+    const a=Math.sin(spatial+warp-phase*.72);
+    const b=Math.sin(spatial*.57+u*f*1.3+phase*.43);
+    const c=Math.sin((w*.34-u*.46)*f*Math.PI*2-phase*.31);
+    return amplitude*(.5+.31*mix(b,a,flow)+.13*b+.06*c);
+}
+// Hold the camera frame steady while the water moves.
+function movingBounds(bounds,x0,y0,x1,y1,z0,z1,tilt){
+    for(const x of [x0,x1])for(const y of [y0,y1])for(const z of [z0,z1]){
+        const p=project(vector(x,y,z),tilt);
+        bounds.minX=Math.min(bounds.minX,p.x);bounds.maxX=Math.max(bounds.maxX,p.x);
+        bounds.minY=Math.min(bounds.minY,p.y);bounds.maxY=Math.max(bounds.maxY,p.y);
+    }
+}
 // Negative fibers are recessed directional grooves in the actual
 // substrate, not physically impossible hairs extending through a sheet.
 function reliefProfile(layer,x,y,depth) {
@@ -189,14 +227,15 @@ function validLayer(layer) {
     return !!layer&&["grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black"].includes(layer.pattern)
         &&Object.keys(ranges).every(key=>Number.isInteger(layer[key])&&layer[key]>=ranges[key][0]&&layer[key]<=ranges[key][1]);
 }
-function buildScene(layer,settings) {
+function buildScene(layer,settings,motion) {
     const s=normalize(settings);
     if(!s||!validLayer(layer))return null;
     const depth=s.height/100*.85,gloss=s.gloss/100*glossFactor(layer.pattern),light=direction(s.lightAngle,s.lightElevation),
         view=direction(90,90-s.tilt),base=baseColor(layer),strength=layer.strength/1000;
-    const fluid=["waves","drips"].includes(layer.pattern);
-    const width=2.8,length=1.8,nx=fluid?80:48,ny=fluid?52:32,points=[],elements=[];
-    function heightAt(x,y){return depth*strength*(layer.density>0?reliefProfile(layer,x,y,depth):0);}
+    const fluid=["waves","drips"].includes(layer.pattern),water=layer.pattern==="waves"?normalizeWater(motion):null;
+    if(motion&&layer.pattern==="waves"&&!water)return null;
+    const width=2.8,length=1.8,nx=water?42:fluid?80:48,ny=water?28:fluid?52:32,points=[],elements=[];
+    function heightAt(x,y){return depth*strength*(layer.density>0?(water?waterProfile(layer,x,y,water):reliefProfile(layer,x,y,depth)):0);}
     const normalAt=makeNormalSampler(heightAt,Math.min(width/nx,length/ny)*.22);
     for(let j=0;j<=ny;j++) {
         const row=[];
@@ -260,7 +299,10 @@ function buildScene(layer,settings) {
     for(const el of elements)for(const p of el.points){
         minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y);
     }
-    return {elements:elements,points:points,strands:strands,bounds:{minX:minX,minY:minY,maxX:maxX,maxY:maxY}};
+    const bounds={minX:minX,minY:minY,maxX:maxX,maxY:maxY};
+    if(water)movingBounds(bounds,-width/2,-length/2,width/2,length/2,
+        Math.min(0,depth*strength)-.065,Math.max(0,depth*strength),s.tilt);
+    return {elements:elements,points:points,strands:strands,bounds:bounds,waterPhase:water?water.phase:null};
 }
 
 // Shape/Form inspection: clip the underlying XY surface before assigning Z
@@ -472,21 +514,25 @@ function clipTriangle(tri,domain,base) {
     }
     return colored;
 }
-function buildAssembly(layer,settings,domains) {
+function buildAssembly(layer,settings,domains,motion) {
     const s=normalize(settings);
     if(!s||!validLayer(layer)||!Array.isArray(domains)||!domains.length)return null;
     const elements=[],strands=[],base=baseColor(layer),light=direction(s.lightAngle,s.lightElevation),
         view=direction(90,90-s.tilt),gloss=s.gloss/100*glossFactor(layer.pattern),strength=layer.strength/1000;
     // Budget the grid across all registered shapes; the default swatch
     // renderer remains exact. Independent shape proportions stay physical.
-    const grid=Math.max(14,Math.round(40/Math.sqrt(domains.length)));
+    const water=layer.pattern==="waves"?normalizeWater(motion):null;
+    if(motion&&layer.pattern==="waves"&&!water)return null;
+    const grid=Math.max(14,Math.round((water?30:40)/Math.sqrt(domains.length)));
+    const stable={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
     for(const domain of domains) {
         const width=domain.width,height=domain.height,depth=s.height/100*Math.min(.85,96*domain.worldScale),
             unitScale=Math.max(.05,domain.worldScale/(2.8/320));
         const nx=Math.max(6,Math.round(grid*width/Math.max(width,height))),
             ny=Math.max(6,Math.round(grid*height/Math.max(width,height)));
         function heightAt(x,y) {
-            return depth*strength*(layer.density>0?reliefProfile(layer,(x-domain.centerX)/unitScale,(y-domain.centerY)/unitScale,depth):0);
+            const u=(x-domain.centerX)/unitScale,v=(y-domain.centerY)/unitScale;
+            return depth*strength*(layer.density>0?(water?waterProfile(layer,u,v,water):reliefProfile(layer,u,v,depth)):0);
         }
         const normalAt=makeNormalSampler(heightAt,Math.min(width/nx,height/ny)*.22);
         function face(a,b,c,color,kind) {
@@ -513,6 +559,8 @@ function buildAssembly(layer,settings,domains) {
         // Shallow outer thickness is actual geometry; an aperture crossing
         // an outer edge removes the corresponding side segment as well.
         const outer=domain.outer.poly;
+        if(water)movingBounds(stable,domain.x,domain.y,domain.x+width,domain.y+height,
+            Math.min(0,depth*strength)-.065*unitScale,Math.max(0,depth*strength),s.tilt);
         for(let i=0;i<outer.length;i++){
             const p=outer[i],q=outer[(i+1)%outer.length];
             // Split against holes while retaining this exact boundary.
@@ -565,6 +613,7 @@ function buildAssembly(layer,settings,domains) {
     for(const e of elements)for(const p of e.points){
         minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y);
     }
+    const bounds=water?stable:{minX:minX,minY:minY,maxX:maxX,maxY:maxY};
     return elements.length?{elements:elements,strands:strands,domains:domains,
-        bounds:{minX:minX,minY:minY,maxX:maxX,maxY:maxY}}:null;
+        bounds:bounds,waterPhase:water?water.phase:null}:null;
 }

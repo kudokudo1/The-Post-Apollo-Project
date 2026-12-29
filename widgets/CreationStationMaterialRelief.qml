@@ -22,6 +22,25 @@ Canvas {
         return color?Object.assign({},parameters,{materialBase:[color.r,color.g,color.b]}):parameters;
     }
     property var canvasDraft:null
+    property var motionController:null
+    readonly property var waterMotion:motionController&&motionController.waterMotionEnabled&&parameters&&parameters.pattern==="waves"
+        ?Object.assign({},motionController.waterSettings,{phase:motionController.waterPhase}):null
+    readonly property bool waterClockRunning:waterMotion!==null&&motionController.waterPlaying&&visible&&available
+        &&settings.height!==0&&parameters.density>0&&parameters.strength>0&&waterMotion.amplitude>0
+        &&(target===""||domains!==null)
+    property int frameCount:0
+    onWaterMotionChanged:scheduleRebuild(false)
+    Timer {
+        id:waterClock
+        interval:125;repeat:true;running:specimen.waterClockRunning
+        property double lastTick:0
+        onRunningChanged:if(running)lastTick=Date.now()
+        onTriggered: {
+            const now=Date.now(),elapsed=(now-lastTick)/1000;
+            lastTick=now;
+            if(!specimen.rebuilding)specimen.motionController.advanceWater(elapsed);
+        }
+    }
     property string target:""
     readonly property var domains:target!=="" && canvasDraft ? Relief.makeDomains(
         target==="shape"?[canvasDraft.selectedShape]:canvasDraft.shapes,
@@ -44,9 +63,10 @@ Canvas {
         id: rebuildTimer
         interval:32
         onTriggered: {
-            specimen.scene=specimen.target==="" ? Relief.buildScene(specimen.materialParameters,specimen.settings)
-                : Relief.buildAssembly(specimen.materialParameters,specimen.settings,specimen.domains)
+            specimen.scene=specimen.target==="" ? Relief.buildScene(specimen.materialParameters,specimen.settings,specimen.waterMotion)
+                : Relief.buildAssembly(specimen.materialParameters,specimen.settings,specimen.domains,specimen.waterMotion)
             specimen.rebuilding=false;
+            specimen.frameCount++;
         }
     }
     GohuText {

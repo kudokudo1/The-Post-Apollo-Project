@@ -85,6 +85,11 @@ test("3D Shape and Form clip actual XY mesh and strand geometry with authored bo
     const recessed=relief.buildAssembly(layer,{...settings,height:-75},full);
     assert.ok(recessed.elements.filter(e=>e.kind==="facet").some(e=>e.vertices.some(v=>v.z<-.1)));
     assert.ok(recessed.elements.every(e=>e.vertices.every(v=>v.z<=0)));
+    const motion={...relief.waterDefaults,phase:.1},wave={...layer,pattern:"waves"};
+    const waveA=relief.buildAssembly(wave,settings,full,motion),waveB=relief.buildAssembly(wave,settings,full,{...motion,phase:.6});
+    assert.deepEqual(copy(waveA.bounds),copy(waveB.bounds));
+    assert.notDeepEqual(copy(waveA.elements),copy(waveB.elements));
+    assert.ok(waveA.elements.filter(e=>e.kind==="facet").every(e=>e.vertices.every(v=>relief.contains(full.find(d=>d.id===e.shapeId).outer.poly,[v.x,v.y]))));
     const grooves=relief.buildAssembly({...layer,pattern:"fibers",density:650},{...settings,height:-90},full);
     assert.equal(grooves.strands.length,0);
     assert.ok(grooves.elements.some(e=>e.vertices.some(v=>v.z<-.1)));
@@ -159,4 +164,21 @@ test("signed height mirrors real relief and normals, zero is flat, negative fibe
     const noDensity=relief.buildScene({...layer,density:0},{...settings,height:-100});
     assert.ok(noDensity.points.flat().every(v=>v.z===0));
     assert.ok(noDensity.elements.every(e=>e.vertices.every(v=>v.z>=-.065)));
+});
+
+test("moving water evolves actual surface and normals with stable framing and bounded controls",()=>{
+    const water={...layer,pattern:"waves",density:620,angle:35,bend:440},motion={...relief.waterDefaults,phase:.1};
+    const a=relief.buildScene(water,settings,motion),b=relief.buildScene(water,settings,{...motion,phase:.43});
+    assert.equal(a.waterPhase,.1);
+    assert.equal(b.waterPhase,.43);
+    assert.deepEqual(copy(a.bounds),copy(b.bounds));
+    assert.notDeepEqual(copy(a.points),copy(b.points));
+    assert.notDeepEqual(copy(a.elements.filter(e=>e.smoothNormals).map(e=>e.smoothNormals)),copy(b.elements.filter(e=>e.smoothNormals).map(e=>e.smoothNormals)));
+    assert.ok(a.points.flat().every(v=>v.z>=0)&&b.points.flat().every(v=>v.z>=0));
+    const neg=relief.buildScene(water,{...settings,height:-36},motion);
+    assert.ok(neg.points.flat().every(v=>v.z<=0)&&neg.points.flat().some(v=>v.z<-.1));
+    assert.ok(relief.buildScene(water,settings,{...motion,amplitude:0}).points.flat().every(v=>v.z===0));
+    assert.notDeepEqual(copy(relief.buildScene(water,settings,{...motion,flow:0}).points),copy(a.points));
+    assert.equal(relief.buildScene(water,settings,{...motion,amplitude:101}),null);
+    assert.equal(relief.buildScene(water,settings).waterPhase,null);
 });

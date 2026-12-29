@@ -167,7 +167,7 @@ Item {
                     GohuText {
                         objectName:"creationStationTexturePreviewStatus"
                         width:parent.width;height:pane.draft.reliefEnabled?54:30;wrapMode:Text.Wrap
-                        text:pane.opticalSelected&&pane.draft.reliefEnabled?"OPTICAL LIGHT // "+(pane.previewTarget==="form"?"FORM":pane.previewTarget==="shape"?"SHAPE":"SWATCH"):
+                        text:pane.draft.reliefEnabled&&pane.draft.pattern==="waves"&&pane.draft.waterGeometry==="body"&&pane.previewTarget===""?"LIQUID BODY // CLOSED GEOMETRY":pane.opticalSelected&&pane.draft.reliefEnabled?"OPTICAL LIGHT // "+(pane.previewTarget==="form"?"FORM":pane.previewTarget==="shape"?"SHAPE":"SWATCH"):
                             pane.previewTarget==="shape"?(pane.draft.reliefEnabled?"3D SELECTED SHAPE":"SELECTED SHAPE ONLY")
                             :pane.previewTarget==="form"?(pane.draft.reliefEnabled?"3D FORM // "+pane.canvasDraft.shapes.length+" SHAPES / FILLS / CUTS; FORMAT IN 2D":"FORM // "+pane.canvasDraft.shapes.length+" SHAPES / LAYERS / CUTS")
                             :pane.draft.reliefEnabled?"SELECTED LAYER RELIEF":"MATERIAL SWATCH"
@@ -358,6 +358,7 @@ Item {
                         sourceComponent:CreationStationReliefControls {
                             width:parent.width
                             draft:pane.draft
+                            bodyAvailable:pane.previewTarget===""
                         }
                     }
                     Loader {

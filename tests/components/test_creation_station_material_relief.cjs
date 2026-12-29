@@ -182,3 +182,21 @@ test("moving water evolves actual surface and normals with stable framing and bo
     assert.equal(relief.buildScene(water,settings,{...motion,amplitude:101}),null);
     assert.equal(relief.buildScene(water,settings).waterPhase,null);
 });
+
+test("paint HSV pigment and actual local sheen remain perfectly flat at any relief height",()=>{
+    const paint={...layer,pattern:"paint",tintHue:215,tintStrength:650,strength:700,mottle:0};
+    const flat=relief.buildScene(paint,{...settings,height:-100,tilt:0}),
+        shiny=relief.buildScene({...paint,mottle:1000},{...settings,height:100,tilt:0});
+    assert.ok(flat.points.flat().every(p=>p.z===0)&&shiny.points.flat().every(p=>p.z===0));
+    assert.deepEqual(copy(flat.points),copy(shiny.points));
+    assert.notDeepEqual(copy(flat.elements.map(e=>e.color)),copy(shiny.elements.map(e=>e.color)));
+    assert.notDeepEqual(copy(relief.paintColor(paint)),copy(relief.paintColor({...paint,tintHue:35})));
+    assert.deepEqual(copy(relief.paintColor({...paint,strength:0})),[0,0,0]);
+    const S={...settings,lightAngle:0,lightElevation:45,tilt:0},V=relief.vector(0,0,1),base=[.2,.25,.3];
+    const p=[relief.vector(.9,0,0),relief.vector(.9,.6,0),relief.vector(.9,1.0,0)];
+    const red=x=>x.colors.map(c=>parseInt(c.slice(1,3),16));
+    const f=red(relief.paintInk(p,S,V,base,0)),m=red(relief.paintInk(p,S,V,base,.095)),g=red(relief.paintInk(p,S,V,base,1));
+    assert.ok(g[0]>m[0]&&m[0]>=f[0]);
+    assert.ok((g[1]-f[1])/(g[0]-f[0])<(m[1]-f[1])/Math.max(1,m[0]-f[0]));
+    assert.notDeepEqual(copy(shiny.elements.map(e=>e.color)),copy(relief.buildScene({...paint,mottle:1000},{...settings,height:100,tilt:0,lightAngle:80}).elements.map(e=>e.color)));
+});

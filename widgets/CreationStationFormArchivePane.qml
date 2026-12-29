@@ -71,9 +71,10 @@ Item {
         NeonScrollBar {
             id:listBar
             objectName:"creationStationFormCatalogScrollbar"
-            z:4
             flickable:list
-            mountingParent:catalog.contentItem
+            // Mount the hit layer outside the catalog chassis paint while
+            // preserving the exact catalog-host bounds and reserved gutter.
+            mountingParent:pane
             preserveDragOffset:true
             accountForContentOrigin:true
             protectHandleDragFromAncestor:true

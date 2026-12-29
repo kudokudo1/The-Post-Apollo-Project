@@ -265,6 +265,7 @@ PanelWindow {
         anchors.fill: parent
         anchors.margins: root.gutter
         menuOpen: root.menuOpen
+        archiveOwner: catalogReader.item
         catalogSnapshot: catalogReader.item ? catalogReader.item.snapshot : null
         catalogReadState: catalogReader.item ? catalogReader.item.state : "loading"
         borderColor: root.frameColor

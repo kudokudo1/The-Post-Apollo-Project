@@ -13,6 +13,7 @@ Window {
     property bool musicOpen: false
     property int workshopWidth: 860
     property int workshopHeight: 240
+    property var archiveOwner: null
     property string paletteCatalogJson: ""
     readonly property var paletteCatalogSnapshot: paletteCatalogJson.length ? JSON.parse(paletteCatalogJson) : null
     readonly property color canonicalRed: Shared.Colors.red
@@ -30,8 +31,9 @@ Window {
     }
     Widgets.CreationStationSurface {
         x: 30; y: 105; width: scene.workshopWidth; height: scene.workshopHeight
-        catalogSnapshot:scene.paletteCatalogSnapshot
-        catalogReadState:scene.paletteCatalogSnapshot?"ready":"unavailable"
+        archiveOwner:scene.archiveOwner
+        catalogSnapshot:scene.archiveOwner?.snapshot ?? scene.paletteCatalogSnapshot
+        catalogReadState:catalogSnapshot?"ready":"unavailable"
         menuOpen: scene.creationOpen
         onCloseRequested: scene.creationOpen = false
     }

@@ -24,6 +24,7 @@ def snapshot(fixture_root=None):
         })
     user = []
     status = "unconfigured"
+    receipt = None
     if fixture_root is not None:
         try:
             state = profiles.run(fixture_root, {"operation": "state"})
@@ -37,11 +38,12 @@ def snapshot(fixture_root=None):
                 user.append({"id": ident, "name": ident, "kind": "user",
                              "ref": ref, "document": doc, "selectable": doc["version"] == 2})
             status = "ready"
+            receipt = {"generation":state["state"]["generation"],"stateSha256":state["stateSha256"]}
         except (profiles.Rejected, OSError, KeyError, TypeError):
             user = []
             status = "unavailable"
     return {"ok": True, "catalogSha256": browse["catalogSha256"],
-            "bundled": bundled, "user": user, "userStatus": status}
+            "bundled": bundled, "user": user, "userStatus": status,"archiveReceipt":receipt}
 
 
 def main():

@@ -8,6 +8,7 @@ ProjectorPanelFrame {
     property bool menuOpen: false
     // The musical workshop inherits the physical chassis, not these modes.
     property bool modeRailEnabled: true
+    property var archiveOwner: null
     property var catalogSnapshot: null
     property string catalogReadState: "unavailable"
     readonly property var workshopModes: [
@@ -140,6 +141,13 @@ ProjectorPanelFrame {
     property Loader paletteDraftLoader: Loader {
         active: surface.modeRailEnabled
         sourceComponent: CreationStationPaletteDraft { catalogSnapshot:surface.catalogSnapshot; catalogReadState:surface.catalogReadState }
+    }
+
+    Connections {
+        target: surface.archiveOwner
+        function onPublished(result,submitted) {
+            surface.paletteDraftLoader.item?.acceptArchived(result,submitted);
+        }
     }
 
     property Loader canvasDraftLoader: Loader {
@@ -439,8 +447,8 @@ ProjectorPanelFrame {
                     }
                 }
             }
-            // Workshop (work in progress) and Archive (saved pieces) are
-            // separate blank surfaces until their storage design is established.
+            // Workshop remains a separate slot; Archive publishes only
+            // explicit compatible local color drafts through its owner.
             Item {
                 objectName: "creationStationLibraryModeContent"
                 anchors.top: parent.top
@@ -449,6 +457,14 @@ ProjectorPanelFrame {
                 anchors.bottom: libraryRail.top
                 anchors.bottomMargin: 8
                 readonly property string modeId: surface.selectedLibraryModeId
+                Loader {
+                    anchors.fill: parent
+                    active: surface.menuOpen && surface.selectedLibraryModeId==="archive"
+                    sourceComponent: CreationStationArchivePane {
+                        owner: surface.archiveOwner
+                        draft: surface.paletteDraftLoader.item
+                    }
+                }
             }
         }
     }

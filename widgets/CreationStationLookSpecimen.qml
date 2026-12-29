@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "CreationStationCanvasFormatPolicy.js" as Format
 // Uses the actual shared chassis renderer, not a separately painted clone.
 WindowPanelFrame {
     id: specimen
@@ -8,11 +9,13 @@ WindowPanelFrame {
     required property var palette
     property real cornerCut:0
     property var textureRecipe:null
+    property var formatShape:null
+    property real formatScale:1
     fillColor:palette[look.canvas.fillRole]
     fillOpacity:look.canvas.fillOpacity
     fillVisible:look.canvas.fillVisible
-    borderColor:palette[look.canvas.borderRole]
-    borderWidth:look.canvas.borderWidth
+    borderColor:Format.borderColor(formatShape,palette[look.canvas.borderRole])
+    borderWidth:Format.borderWidth(formatShape,formatScale,look.canvas.borderWidth)
     borderOpacity:look.canvas.borderOpacity
     borderVisible:look.canvas.borderVisible
     surfaceOpacity:look.canvas.surfaceOpacity

@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "CreationStationCanvasFormatPolicy.js" as Format
 
 Item {
     id: pane
@@ -63,13 +64,14 @@ Item {
                         readonly property bool chamfered:baseFrame.chamfered
                         SurfaceFrame {
                             id:baseFrame
+                            objectName:"creationStationCanvasFormatFrame_base"
                             anchors.fill:parent
                             visible:!pane.look
                             radius:pane.draft.baseShape.cornerRadius*previewArea.previewScale
                             chamferCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
                             fillColor:Colors.dark
-                            borderColor:Colors.white
-                            borderWidth:1
+                            borderColor:Format.borderColor(pane.draft.baseShape,Colors.white)
+                            borderWidth:Format.borderWidth(pane.draft.baseShape,previewArea.previewScale,1)
                             fillOpacity:1
                             Loader {
                                 anchors.fill:parent
@@ -89,6 +91,15 @@ Item {
                                 cornerRadius:specimen.radius
                                 chamferCut:specimen.effectiveChamferCut
                             }
+                            Loader {
+                                anchors.fill:parent
+                                active:!pane.look && Format.hasDecoration(pane.draft.baseShape)
+                                sourceComponent:CreationStationCanvasFormatDecoration {
+                                    shape:pane.draft.baseShape
+                                    previewScale:previewArea.previewScale
+                                    ink:baseFrame.borderColor
+                                }
+                            }
                         }
                         Loader {
                             x:0; y:0
@@ -97,6 +108,8 @@ Item {
                             sourceComponent:CreationStationLookSpecimen {
                                 look:pane.look.sections
                                 palette:pane.lookPalette
+                                formatShape:pane.draft.baseShape
+                                formatScale:previewArea.previewScale
                                 radius:pane.draft.baseShape.cornerRadius*previewArea.previewScale
                                 cornerCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
                                 textureRecipe:pane.draft.baseShape.textureEnabled?pane.draft.baseShape.appliedTexture:null
@@ -110,6 +123,15 @@ Item {
                             layers:visible?pane.draft.baseShape.positiveLayers:[]
                             cornerRadius:Math.max(0,specimen.radius-1)
                             chamferCut:Math.max(0,specimen.effectiveChamferCut-(2-Math.SQRT2))
+                        }
+                        Loader {
+                            anchors.fill:parent
+                            active:!!pane.look && !!pane.lookPalette && Format.hasDecoration(pane.draft.baseShape)
+                            sourceComponent:CreationStationCanvasFormatDecoration {
+                                shape:pane.draft.baseShape
+                                previewScale:previewArea.previewScale
+                                ink:Format.borderColor(pane.draft.baseShape,pane.lookPalette[pane.look.sections.canvas.borderRole])
+                            }
                         }
                     }
                     Repeater {
@@ -135,12 +157,13 @@ Item {
                                 readonly property bool chamfered:extraFrame.chamfered
                                 SurfaceFrame {
                                     id:extraFrame
+                                    objectName:"creationStationCanvasFormatFrame_"+extraShape.shape.id
                                     anchors.fill:parent
                                     radius:shape.cornerRadius*previewArea.previewScale
                                     chamferCut:shape.chamferCut*previewArea.previewScale
                                     fillColor:Colors.dark
-                                    borderColor:Colors.white
-                                    borderWidth:1
+                                    borderColor:Format.borderColor(extraShape.shape,Colors.white)
+                                    borderWidth:Format.borderWidth(extraShape.shape,previewArea.previewScale,1)
                                     fillOpacity:1
                                     Loader {
                                         anchors.fill:parent
@@ -159,6 +182,15 @@ Item {
                                         layers:extraShape.shape.positiveLayers
                                         cornerRadius:extraShape.radius
                                         chamferCut:extraShape.effectiveChamferCut
+                                    }
+                                    Loader {
+                                        anchors.fill:parent
+                                        active:Format.hasDecoration(extraShape.shape)
+                                        sourceComponent:CreationStationCanvasFormatDecoration {
+                                            shape:extraShape.shape
+                                            previewScale:previewArea.previewScale
+                                            ink:extraFrame.borderColor
+                                        }
                                     }
                                 }
                             }
@@ -182,6 +214,14 @@ Item {
                 height:parent.height
                 // Keep this region and the exact same preview when switching
                 // to other Canvas submodes; their tools are still undesigned.
+                Loader {
+                    anchors.fill:parent
+                    active:pane.modeId==="format"
+                    sourceComponent:CreationStationCanvasFormatPane {
+                        draft:pane.draft
+                        paletteDraft:pane.paletteDraft
+                    }
+                }
                 Loader {
                     anchors.fill:parent
                     active:pane.modeId==="holes"

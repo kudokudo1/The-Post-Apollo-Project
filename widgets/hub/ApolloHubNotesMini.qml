@@ -1109,6 +1109,9 @@ Item {
                 onLeftClicked: notesMini.notesStore.turnPage(-1)
             }
             NotesGlowText {
+                objectName: "notesCatalogPageStatus"
+                surfaceSelectable: notesMini.fullNotebookMode
+                textFormat: Text.PlainText
                 width: Math.max(0,parent.width-120);height: parent.height
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
@@ -1654,6 +1657,9 @@ Item {
             visible: notesMini.metadataOpen
             spacing: 6
             NotesGlowText {
+                objectName: "notesMetadataHeading"
+                surfaceSelectable: notesMini.fullNotebookMode
+                textFormat: Text.PlainText
                 width: parent.width
                 text: "TAGS // COMMA SEPARATED"
                 color: Colors.white
@@ -1687,6 +1693,9 @@ Item {
                 }
             }
             NotesGlowText {
+                objectName: "notesMetadataTagStatus"
+                surfaceSelectable: notesMini.fullNotebookMode
+                textFormat: Text.PlainText
                 width: parent.width
                 text: notesMini.draftTags === null ? "INVALID // MAX 12 UNIQUE TAGS, 32 CHARACTERS EACH" : "SEARCH EXACT TAG WITH #tag"
                 color: notesMini.draftTags === null ? Colors.orange : Colors.white
@@ -1846,6 +1855,9 @@ Item {
                 }
             }
             NotesGlowText {
+                objectName: "notesRelationEmptyStatus"
+                surfaceSelectable: notesMini.fullNotebookMode
+                textFormat: Text.PlainText
                 anchors.centerIn: relationList
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter

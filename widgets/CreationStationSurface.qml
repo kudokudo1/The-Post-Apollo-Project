@@ -16,6 +16,18 @@ ProjectorPanelFrame {
         {id: "saved", label: "Library"}
     ]
     property string selectedModeId: "palette"
+    readonly property var magickModes: [
+        {id: "textures", label: "Textures"},
+        {id: "effects", label: "Effects"}
+    ]
+    property string selectedMagickModeId: "textures"
+    function selectMagickMode(modeId) {
+        if (!modeRailEnabled || selectedModeId !== "textures"
+                || !magickModes.some(mode => mode.id === modeId))
+            return false;
+        selectedMagickModeId=modeId;
+        return true;
+    }
     function selectWorkshopMode(modeId) {
         if (!modeRailEnabled || !workshopModes.some(mode => mode.id === modeId))
             return false;
@@ -106,8 +118,8 @@ ProjectorPanelFrame {
                     }
                 }
             }
-            // Only Palette currently has draft tools. Other selected modes
-            // remain intentionally empty; no saving or theme application.
+            // Palette has local draft tools. Magick has navigation only;
+            // all other views remain empty. No saving/theme application.
             Item {
                 objectName: "creationStationModeContent"
                 anchors.top: rail.bottom
@@ -120,6 +132,120 @@ ProjectorPanelFrame {
                     anchors.fill: parent
                     active: surface.selectedModeId === "palette" && !!surface.paletteDraftLoader.item
                     sourceComponent: CreationStationPalettePane { draft: surface.paletteDraftLoader.item }
+                }
+                Loader {
+                    anchors.fill: parent
+                    active: surface.selectedModeId === "textures"
+                    sourceComponent: magickBody
+                }
+            }
+        }
+    }
+
+    Component {
+        id: magickBody
+        Item {
+            id: magickWorkspace
+            objectName: "creationStationMagickBody"
+            Flickable {
+                id: magickRail
+                objectName: "creationStationMagickSubModeRail"
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: Math.min(28,magickWorkspace.height)
+                contentWidth: Math.max(width,surface.magickModes.length*78+magickRow.spacing)
+                contentHeight: height
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.HorizontalFlick
+                interactive: contentWidth>width
+                clip: interactive
+                Row {
+                    id: magickRow
+                    width: magickRail.contentWidth
+                    height: magickRail.height
+                    spacing: 5
+                    Repeater {
+                        model: surface.magickModes
+                        // Same compact text-only mode controls as Projector's
+                        // actual Syntagma/Atlas and Soul submode rails.
+                        ModeButton {
+                            required property var modelData
+                            objectName: "creationStationMagickMode_"+modelData.id
+                            width: (magickRow.width-magickRow.spacing)/surface.magickModes.length
+                            height: magickRail.height
+                            textOnly: true
+                            labelText: modelData.label
+                            labelFontSize: 10
+                            bordered: false
+                            selected: surface.selectedMagickModeId===modelData.id
+                            activeFocusOnTab: visible&&enabled
+                            keyboardActive: activeFocus
+                            keyboardSelected: activeFocus
+                            Accessible.name: modelData.label
+                            onActiveFocusChanged: if (activeFocus) {
+                                if (x<magickRail.contentX) magickRail.contentX=x;
+                                else if (x+width>magickRail.contentX+magickRail.width)
+                                    magickRail.contentX=x+width-magickRail.width;
+                            }
+                            Keys.onReturnPressed: surface.selectMagickMode(modelData.id)
+                            Keys.onSpacePressed: surface.selectMagickMode(modelData.id)
+                            onTriggered: surface.selectMagickMode(modelData.id)
+                        }
+                    }
+                }
+            }
+            // Textures and the separate Effects editor slots have no tools yet.
+            Item {
+                objectName: "creationStationMagickModeContent"
+                anchors.top: magickRail.bottom
+                anchors.topMargin: 8
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                readonly property string modeId: surface.selectedMagickModeId
+                // Effects keeps separate visible editor slots for motion
+                // and sound, so either or both can be developed later.
+                // No placeholder action, player, animation or coupling.
+                Loader {
+                    anchors.fill: parent
+                    active: surface.selectedMagickModeId === "effects"
+                    sourceComponent: Row {
+                        id: effectsSections
+                        objectName: "creationStationMagickEffectsSections"
+                        spacing: 10
+                        Repeater {
+                            model: [
+                                {id: "animation",label: "Animation"},
+                                {id: "sound",label: "Sound Effects"}
+                            ]
+                            Item {
+                                required property var modelData
+                                width: (effectsSections.width-effectsSections.spacing)/2
+                                height: effectsSections.height
+                                objectName: "creationStationEffectSection_"+modelData.id
+                                GohuText {
+                                    id: heading
+                                    objectName: "creationStationEffectHeading_"+modelData.id
+                                    anchors.top: parent.top
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    text: modelData.label
+                                    color: Colors.white
+                                    font.pixelSize: 10
+                                    elide: Text.ElideRight
+                                }
+                                Item {
+                                    objectName: "creationStationEffectContent_"+modelData.id
+                                    anchors.top: heading.bottom
+                                    anchors.topMargin: 5
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

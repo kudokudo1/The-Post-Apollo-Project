@@ -8,6 +8,11 @@ ShellRoot {
     TestEvent {id:p}
     Window {
         visible:true;width:1340;height:780
+        Image {
+            id:referenceSolarCore
+            x:1200;y:25;width:16;height:16;sourceSize:Qt.size(16,16);smooth:false
+            source:"file://"+Quickshell.env("PA_SWATCH_CAPTURE")+"/weather-core.svg"
+        }
         CreationStationSurface {
             id:surface;x:30;y:105;width:860;height:620;menuOpen:true
             catalogSnapshot:({ok:true,catalogSha256:"a".repeat(64),bundled:[{id:"fixture",kind:"bundled",
@@ -15,7 +20,7 @@ ShellRoot {
                 swatches:[{name:"Muted",hex:"#102030"},{name:"Light",hex:"#E0D0C0"}]}]})
         }
     }
-    property int phase:0
+    property int phase:-5
     property string customId:""
     property string customHex:""
     property bool waiting:false
@@ -36,6 +41,9 @@ ShellRoot {
     function capture(name,id,dark) {
         const item=find(surface,id);
         if(!check(!!item && item.contrastNeeded===dark && item.glyphItem.status===Image.Ready,"art and threshold "+id))return false;
+        return captureItem(name,item);
+    }
+    function captureItem(name,item) {
         waiting=true;
         return item.grabToImage(result=>{
             const ok=result.saveToFile(Quickshell.env("PA_SWATCH_CAPTURE")+"/"+name+".png");
@@ -49,6 +57,35 @@ ShellRoot {
             if(h.waiting){driver.restart();return;}
             const draft=surface.paletteDraftLoader.item;
             switch(h.phase++) {
+            case -5:
+                if(!h.check(h.click("creationStationSwatch_orange"),"select third color; compare idle faces"))return;
+                break;
+            case -4:
+                const dark=h.find(surface,"creationStationSwatch_dark");
+                const light=h.find(surface,"creationStationSwatch_white");
+                if(!h.check(!!dark&&!!light&&!dark.selected&&!light.selected&&!dark.hovered&&!light.hovered
+                        && dark.width===light.width&&dark.height===light.height&&dark.radius===light.radius
+                        && dark.border.width===light.border.width
+                        && String(dark.fillColor).toLowerCase()==="#c7d0d2"
+                        && String(light.fillColor).toLowerCase()==="#1b0623"
+                        && h.captureItem("dark-face",dark),"dark full idle chassis face; dimensions/contour match light"))return;
+                break;
+            case -3:
+                if(!h.check(h.captureItem("light-face",h.find(surface,"creationStationSwatch_white")),"light full idle chassis face"))return;
+                break;
+            case -2:
+                if(referenceSolarCore.status!==Image.Ready){h.phase--;break;}
+                if(!h.check(h.captureItem("weather-reference",referenceSolarCore),"exact Weather source reference"))return;
+                break;
+            case -1:
+                const picker=h.find(surface,"creationStationPickerIcon_star");
+                const shapeButton=h.find(surface,"creationStationPickerShape_star");
+                const glow=h.find(shapeButton,"modePrimaryGlow");
+                if(!h.check(!!picker&&picker.artworkReady&&h.click("creationStationPickerShape_star")
+                        && draft.pickerShape==="star"&&glow.sourceSharesGlowHost
+                        && glow.x===picker.x&&glow.y===picker.y&&glow.width===picker.width&&glow.height===picker.height
+                        && h.captureItem("picker-glyph",picker),"actual picker star and single aligned glow"))return;
+                break;
             case 0:
                 if(!h.check(h.click("creationStationSwatch_black")&&draft.selectedRole==="black","black click"))return;
                 if(!h.check(h.capture("black","creationStationSwatchArt_black",true),"black capture"))return;
@@ -81,43 +118,79 @@ ShellRoot {
                 if(!h.check(draft.selectedRole==="source-0"&&h.capture("imported","creationStationSwatchArt_source-0",true),"imported exact dark"))return;
                 break;
             case 7:
-                if(!h.check(h.click("creationStationMode_textures"),"Magick pointer"))return;
+                if(!h.check(h.captureItem("swatch-glyph",h.find(surface,"creationStationSwatchArt_source-0").glyphItem),"actual swatch glyph alpha"))return;
                 break;
             case 8:
-                if(!h.check(h.click("creationStationMagickMode_fonts"),"Fonts pointer"))return;
+                if(!h.check(h.click("creationStationMode_textures"),"Magick pointer"))return;
                 break;
             case 9:
+                if(!h.check(h.click("creationStationMagickMode_fonts"),"Fonts pointer"))return;
+                break;
+            case 10:
                 const ink=h.find(surface,"creationStationFontColor_source-0");
                 if(!h.check(!!ink,"font ink imported swatch"))return;
                 ink.forceActiveFocus();
                 break;
-            case 10:
+            case 11:
                 if(!h.check(h.click("creationStationFontColor_source-0")&&surface.fontDraftLoader.item.colorRole==="source-0"
                         && h.capture("font-ink","creationStationFontColorArt_source-0",true),"font ink exact star and pointer"))return;
                 const halo=h.find(surface,"creationStationFontGlowColor_source-0");
                 halo.forceActiveFocus();
                 break;
-            case 11:
+            case 12:
                 if(!h.check(p.keyClick(Qt.Key_Return,Qt.NoModifier,0)&&surface.fontDraftLoader.item.glowColorRole==="source-0"
                         && h.capture("font-halo","creationStationFontGlowColorArt_source-0",true),"font halo exact star and keyboard"))return;
                 break;
-            case 12:
+            case 13:
                 if(!h.check(h.click("creationStationMode_surface"),"Canvas pointer"))return;
                 break;
-            case 13:
+            case 14:
                 if(!h.check(h.click("creationStationCanvasMode_layers"),"Positive pointer"))return;
                 break;
-            case 14:
+            case 15:
                 if(!h.check(h.click("creationStationPositiveAddLayer"),"Positive add selected Palette color"))return;
                 break;
-            case 15:
-                if(!h.check(surface.canvasDraftLoader.item.selectedPositiveLayer.color==="#102030"
-                        && h.capture("positive","creationStationPositiveSelectedColorArt",true),"Positive actual ink star"))return;
-                break;
             case 16:
-                if(!h.check(h.capture("positive-source","creationStationPositivePaletteColorArt",true),"Positive source ink star"))return;
+                if(!h.check(surface.canvasDraftLoader.item.selectedPositiveLayer.color==="#102030"
+                        && String(h.find(surface,"creationStationPositiveColor").fillColor).toLowerCase()==="#c7d0d2"
+                        && h.capture("positive","creationStationPositiveSelectedColorArt",true),"Positive actual ink star and full face"))return;
                 break;
             case 17:
+                if(!h.check(h.capture("positive-source","creationStationPositivePaletteColorArt",true),"Positive source ink star"))return;
+                break;
+            case 18:
+                if(!h.check(h.click("creationStationCanvasMode_format"),"Format pointer"))return;
+                break;
+            case 19:
+                const border=h.find(surface,"creationStationFormatBorderColor_source-0");
+                if(!h.check(!!border,"Format imported swatch"))return;
+                border.forceActiveFocus();
+                break;
+            case 20:
+                if(!h.check(h.click("creationStationFormatBorderColor_source-0")
+                        && surface.canvasDraftLoader.item.selectedShape.format.borderColor==="#102030"
+                        && h.capture("format","creationStationFormatBorderColorArt_source-0",true),"Format star pointer and exact color"))return;
+                break;
+            case 21:
+                if(!h.check(h.click("creationStationFormatPage_Detail"),"Format Detail pointer"))return;
+                break;
+            case 22:
+                const pattern=h.find(surface,"creationStationFormatPattern_star");
+                pattern.forceActiveFocus();
+                if(!h.check(p.keyClick(Qt.Key_Return,Qt.NoModifier,0),"Format star pattern keyboard"))return;
+                break;
+            case 23:
+                const endpoint=h.find(surface,"creationStationFormatEndpoint_star");
+                endpoint.forceActiveFocus();
+                if(!h.check(p.keyClick(Qt.Key_Return,Qt.NoModifier,0),"Format star endpoint keyboard"))return;
+                break;
+            case 24:
+                const format=surface.canvasDraftLoader.item.selectedShape.format;
+                const divider=h.find(surface,"creationStationFormatDivider_base");
+                if(!h.check(format.dividerPattern==="star"&&format.endpoint==="star"&&divider.visible
+                        && h.captureItem("format-divider",divider),"actual Format star pattern and endpoint paint"))return;
+                break;
+            case 25:
                 console.info("SWATCH_CONTRAST_NATIVE_PASS");
                 Qt.callLater(()=>Qt.exit(0));
                 return;

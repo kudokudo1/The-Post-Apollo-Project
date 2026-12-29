@@ -129,8 +129,9 @@ SectionFrame {
             SurfaceFrame {
                 objectName:"creationStationPositiveColor"
                 width:24;height:24;borderColor:Colors.white;borderWidth:1
-                fillColor:Colors.black
+                fillColor:selectedColorArt.faceFill
                 CreationStationColorSwatch {
+                    id:selectedColorArt
                     objectName:"creationStationPositiveSelectedColorArt"
                     anchors.fill:parent;anchors.margins:2
                     ink:pane.draft.selectedPositiveLayer?.color||"transparent"
@@ -149,8 +150,9 @@ SectionFrame {
             }
             SurfaceFrame {
                 width:24;height:24;borderColor:Colors.white;borderWidth:1
-                fillColor:Colors.black
+                fillColor:paletteColorArt.faceFill
                 CreationStationColorSwatch {
+                    id:paletteColorArt
                     objectName:"creationStationPositivePaletteColorArt"
                     anchors.fill:parent;anchors.margins:2
                     ink:pane.currentColor||"transparent"

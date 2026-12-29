@@ -113,6 +113,7 @@ Item {
                             width:parent.width;height:Math.min(19,parent.height)
                             label:"";showLabel:false
                             accentColor:Colors.white
+                            idleFillColor:swatchArt.faceFill
                             selected:draft.selectedRole===modelData
                             acceptedButtons:Qt.LeftButton
                             keyboardActivationSignal:"leftClicked"
@@ -130,6 +131,7 @@ Item {
                             onWheel:wheel=>swatchRail.handleWheel(wheel)
                             contentGlowEnabled:false
                             CreationStationColorSwatch {
+                                id:swatchArt
                                 objectName:"creationStationSwatchArt_"+modelData
                                 anchors.fill:parent;anchors.margins:1
                                 ink:draft.colorFor(modelData)
@@ -310,6 +312,7 @@ Item {
                     CreationStationColorSwatch {
                         objectName:"creationStationSelectedSwatchArt"
                         width:25;height:parent.height
+                        paintStandaloneFace:true
                         ink:draft.selectedColor
                     }
                     GohuText {

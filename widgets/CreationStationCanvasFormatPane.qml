@@ -119,8 +119,18 @@ SectionFrame {
                             required property var modelData
                             objectName:"creationStationFormatBorderColor_"+modelData.id
                             width:modelData.id==="default"?44:20;height:swatchRow.height
-                            label:modelData.id==="default"?"Default":"●";labelPixelSize:9;contentPadding:2
+                            label:modelData.id==="default"?"Default":"";labelPixelSize:9;contentPadding:2
                             accentColor:modelData.hex??Colors.white;idleForegroundColor:accentColor
+                            idleFillColor:modelData.id==="default"?Colors.black:swatchArt.faceFill
+                            contentGlowSource:modelData.id==="default"?labelItem:swatchArt.glyphItem
+                            trackCustomGlowLocally:modelData.id!=="default"
+                            CreationStationColorSwatch {
+                                id:swatchArt
+                                objectName:"creationStationFormatBorderColorArt_"+modelData.id
+                                anchors.fill:parent;anchors.margins:1
+                                visible:modelData.id!=="default"
+                                ink:modelData.hex??Colors.white
+                            }
                             selected:modelData.id==="default"?pane.selectedFormat.borderColor===null
                                 :pane.selectedFormat.borderSwatchId===modelData.id && pane.selectedFormat.borderColor===modelData.hex
                             acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"

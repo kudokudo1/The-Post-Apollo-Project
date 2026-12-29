@@ -156,7 +156,11 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
         assert button.property("labelText")==shape.title()
         asset=(ROOT/f"assets/creation/picker/{shape}.svg").read_text()
         geometry=re.search(r' d="([^"]+)"',asset).group(1)
-        assert f'{shape}: "{geometry}"' in source
+        if shape=="star":
+            weather=(ROOT/"BUILD/assets/weather/w1-candidates/sun-uv-moderate.svg").read_text()
+            assert f'd="{geometry}"' in weather and 'star: solarCorePath' in source
+        else:
+            assert f'{shape}: "{geometry}"' in source
         shot=window.grabWindow()
         pos=icon.mapToScene(QPointF(0,0))
         expected=button.property("primaryColor")

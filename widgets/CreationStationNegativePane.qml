@@ -76,7 +76,7 @@ SectionFrame {
             width:parent.width;height:24;spacing:3
             visible:!!pane.draft.selectedNegativeHole
             Repeater {
-                model:[{id:"rectangle",label:"Square"},{id:"rounded",label:"Rounded"},{id:"ellipse",label:"Ellipse"}]
+                model:[{id:"radius",label:"Radius"},{id:"chamfer",label:"Chamfer"},{id:"ellipse",label:"Ellipse"}]
                 ModeButton {
                     required property var modelData
                     objectName:"creationStationNegativeKind_"+modelData.id
@@ -94,12 +94,12 @@ SectionFrame {
         Repeater {
             model:[{id:"centerX",label:"X",min:0,max:1000},{id:"centerY",label:"Y",min:0,max:1000},
                 {id:"width",label:"Width",min:25,max:1000},{id:"height",label:"Height",min:25,max:1000},
-                {id:"radius",label:"Radius",min:0,max:500}]
+                {id:"radius",label:"Radius",min:0,max:500},{id:"cut",label:"Cut",min:0,max:500}]
             Item {
                 id:row
                 required property var modelData
                 readonly property int value:pane.draft.selectedNegativeHole?.[modelData.id]||0
-                visible:!!pane.draft.selectedNegativeHole&&(modelData.id!=="radius"||pane.draft.selectedNegativeHole.kind==="rounded")
+                visible:!!pane.draft.selectedNegativeHole&&(modelData.id!=="radius"||pane.draft.selectedNegativeHole.kind==="radius")&&(modelData.id!=="cut"||pane.draft.selectedNegativeHole.kind==="chamfer")
                 width:parent.width;height:visible?25:0
                 GohuText {width:46;height:parent.height;text:row.modelData.label;verticalAlignment:Text.AlignVCenter;color:Colors.white;font.pixelSize:10}
                 SelectorSlider {

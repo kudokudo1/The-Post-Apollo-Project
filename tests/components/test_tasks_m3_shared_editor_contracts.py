@@ -67,7 +67,17 @@ assert "focusable: root.menuOpen" in MENU
 assert "Keys.onEscapePressed: function(event)" in MENU
 assert "tasksFrame.forceActiveFocus();" in MENU
 assert "Qt.WindowShortcut" not in MENU
-assert "Keys.onEscapePressed: function(event)" in EDITOR
+assert "PromptTextEditor {" in EDITOR
+assert "singleLine: true" in EDITOR
+assert "readonly property Item entryInput: entryPrompt.editor" in EDITOR
+assert "onEditingEscape: {" in EDITOR
+prompt = (ROOT / "components/PromptTextEditor.qml").read_text(encoding="utf-8")
+# Both prompt modes consume Escape, blur, then emit the caller event.
+assert prompt.count("Keys.onEscapePressed: function(event) {") == 2
+for handler in prompt.split("Keys.onEscapePressed: function(event) {")[1:]:
+    body = handler.split("}", 1)[0]
+    assert body.index("event.accepted = true;") < body.index("prompt.releaseInputFocus();") < body.index("prompt.editingEscape();")
+assert "if (editor.activeFocus) editor.focus = false;" in prompt
 # Escape is a two-step local focus transition: prompt blur, then panel close.
 # Hub's shared editor retains its normal focus release; no close signal exists.
 assert "signal entryEscapeReleased()" in EDITOR
@@ -77,17 +87,15 @@ assert "closeOnEscape" not in EDITOR
 assert "closeOnEscape" not in MENU
 assert "closeRequested" not in EDITOR
 assert "onEntryEscapeReleased:" not in HUB
-escape = EDITOR.split("Keys.onEscapePressed: function(event) {", 1)[1].split(
+escape = EDITOR.split("onEditingEscape: {", 1)[1].split(
     "\n                    }", 1)[0]
-assert "event.accepted = true;" in escape
 assert "if (todoMini.editingTitle)" in escape
 assert "todoMini.cancelRename();" in escape
+assert escape.index("todoMini.cancelRename();") < escape.index("todoMini.entryEscapeReleased();")
 assert "entryInput.focus = false;" in escape
 assert "todoMini.entryEscapeReleased();" in escape
 assert "menuOpen" not in escape
 assert "entryInput.text =" not in escape  # Keep typed, unsaved add draft.
-assert escape.index("event.accepted = true;") < escape.index(
-    "entryInput.focus = false;")
 assert escape.index("entryInput.focus = false;") < escape.index(
     "todoMini.entryEscapeReleased();")
 handoff = MENU.split("onEntryEscapeReleased: {", 1)[1].split("}", 1)[0]

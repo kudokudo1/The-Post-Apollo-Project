@@ -549,11 +549,11 @@ function inlineBox(point) {
     const height=Math.abs(inlineWidth*Math.sin(r))+Math.abs(inlineHeight*Math.cos(r));
     return {x:point.x-width/2,y:point.y-height/2,width,height};
 }
-function inlineBerthMount(route,width,height,heads,cover) {
+function inlineBerthMount(route,width,height,heads,cover,fromStart = 44) {
     const overlaps=(a,b)=>b?.width>0 && b.height>0
         && a.x<b.x+b.width+2 && a.x+a.width+2>b.x
         && a.y<b.y+b.height+2 && a.y+a.height+2>b.y;
-    return inlineMount(route,44,inlineBerthLength-1,24,point=>{
+    return inlineMount(route,fromStart,inlineBerthLength-1,24,point=>{
         const b=inlineBox(point);
         return b.x>=1 && b.y>=1 && b.x+b.width<=width-1 && b.y+b.height<=height-1
             && !overlaps(b,cover) && !heads.some(head=>overlaps(b,head));

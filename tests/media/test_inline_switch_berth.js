@@ -43,5 +43,5 @@ assert.ok(C.inlineBerthMount(same,300,220,heads,null));
 const view=read("MediaDeckInlineMode.qml");
 assert.match(view,/width: Cord.inlineWidth\s+height: Cord.inlineHeight/);
 assert.doesNotMatch(view,/compressed|visualScale/);
-assert.match(read("MediaDeckApolloSongCord.qml"),/Math.max\(Cord.inlineBerthLength,lay\)/);
+assert.match(read("MediaDeckApolloSongCord.qml"),/Math.max\(channelExposed && directionExposed \? 2\*Cord.inlineBerthLength : Cord.inlineBerthLength,lay\)/);
 console.log("PASS 66 full-size selector berths: tight free/committed geometry, outlet/seat unchanged, no head/object/output overlap");

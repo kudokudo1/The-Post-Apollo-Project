@@ -97,10 +97,10 @@ function deform(points,total,paint,budget,bounds,barrel) {
         const dx=b.x-a.x,dy=b.y-a.y,n=Math.hypot(dx,dy);
         if (n<.001) return {x:0,y:0};
         let displacement=offsetAt(point.distance,total,packets);
-        if (barrel) {
-            // The independently painted inline rocker remains welded to its
-            // existing mount; do not bend either of its rigid exits.
-            const away=Math.hypot(point.x-barrel.x,point.y-barrel.y);
+        // Every independently painted clip remains welded to the rope.
+        // Accept the old single-frame argument as well as a second clip.
+        for (const mounted of Array.isArray(barrel) ? barrel : barrel ? [barrel] : []) {
+            const away=Math.hypot(point.x-mounted.x,point.y-mounted.y);
             displacement*=smooth((away-28)/14);
         }
         if (bounds) {

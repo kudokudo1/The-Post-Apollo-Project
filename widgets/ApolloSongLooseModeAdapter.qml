@@ -40,10 +40,10 @@ PanelWindow {
         fixedMount: surface.receipt ? {x:surface.receipt.pose.x,y:surface.receipt.pose.y,angle:0} : null
         route: null
         channelMode: surface.receipt?.mode ?? ""
-        leadingMode: surface.receipt?.part.kind==="hdmi-direction" ? "in" : "stereo"
-        trailingMode: surface.receipt?.part.kind==="hdmi-direction" ? "out" : "mono"
-        leadingLabel: surface.receipt?.part.kind==="hdmi-direction" ? "IN" : "ST"
-        trailingLabel: surface.receipt?.part.kind==="hdmi-direction" ? "OUT" : "MONO"
+        leadingMode: surface.receipt?.part.kind?.endsWith("-direction") ? "in" : "stereo"
+        trailingMode: surface.receipt?.part.kind?.endsWith("-direction") ? "out" : "mono"
+        leadingLabel: surface.receipt?.part.kind?.endsWith("-direction") ? "IN" : "ST"
+        trailingLabel: surface.receipt?.part.kind?.endsWith("-direction") ? "OUT" : "MONO"
         interactive: false
     }
     MouseArea {

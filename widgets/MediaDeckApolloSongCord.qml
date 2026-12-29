@@ -66,13 +66,57 @@ PanelWindow {
     property var inlineSwitchAction: mode=>lead.channelMode=mode
     // A typed inline berth is a physical capability, never connector or
     // stream authority. The one shared receipt can move between these berths.
-    property string inlineAdapterKind: layoutHasInlineMode ? "analog-mode" : ""
+    property string inlineAdapterKind: layoutConnector === "analog" ? "analog-mode" : ""
+    property bool seedInlineAdapter: inlineAdapterKind !== "analog-mode" || layoutHasInlineMode || inlineSwitchEnabled // legacy explicit switch
     property bool adapterRegistered: false
+    property bool directionAdapterEnabled: layoutConnector === "analog"
+    property bool directionAdapterRegistered: false
+    property string directionMode: "in"
+    property bool directionInteractive: !(a.hasClaim && b.hasClaim)
+    property var directionModeAllowed: mode => true
+    readonly property var directionReceipt: directionAdapterRegistered
+        ? ApolloSongInlineAdapterCustody.installed(directionSlot) : null
+    readonly property bool directionInstalled: !!directionReceipt
+    readonly property bool directionCarried: ApolloSongInlineAdapterCustody.held?.part.kind === "analog-direction"
+    readonly property bool directionExposed: directionAdapterEnabled && (directionInstalled || directionCarried)
+    readonly property bool channelExposed: (inlineSwitchEnabled || (adapterRegistered && layoutConnector === "analog"
+        && !seedInlineAdapter)) && (!adapterRegistered || inlineAdapterInstalled
+        || ApolloSongInlineAdapterCustody.held?.part.kind === inlineAdapterKind)
+    readonly property QtObject directionAdapterSlot: directionSlot
+    QtObject {
+        id: directionSlot
+        readonly property string cordId: lead.cordId + ":direction"
+        readonly property string inlineAdapterKind: "analog-direction"
+        readonly property bool seedInlineAdapter: false
+        readonly property var sourceScreen: lead.sourceScreen
+        readonly property string inlineMode: lead.directionMode
+        readonly property bool canReturnInlineAdapter: lead.directionInteractive && !lead.captured
+            && !lead.layoutRosterFrozen && !lead.portPolicy?.busy() && !(a.hasClaim && b.hasClaim)
+        readonly property bool canChangeInlineAdapter: canReturnInlineAdapter && directionSwitch.visible
+            && (!lead.workspaceManaged || lead.workspaceWorking)
+        readonly property rect inlineAdapterBerth: directionSwitch.visible ? directionSwitch.pointerBounds : Qt.rect(0,0,0,0)
+        function resetInlineAdapterMode() { lead.directionMode = "in"; }
+        function applyInlineAdapterMode(mode) { lead.directionMode=mode; }
+        function admitsInlineAdapterMode(mode) { return lead.directionModeAllowed(mode); }
+    }
+    function requestDirectionAdapter() {
+        const custody= ApolloSongInlineAdapterCustody;
+        if (custody.held) { custody.seat(directionSlot); return; }
+        const mount=directionSwitch.mount;
+        if (!mount || !sourceScreen?.name) return;
+        custody.lift(directionSlot,{output:sourceScreen.name,
+            x:Math.max(22,Math.min(outputWidth-22,mount.x)),
+            y:Math.max(12,Math.min(outputHeight-12,mount.y+(mount.y+45<outputHeight?40:-40)))});
+    }
+    function requestDirectionMode(mode) {
+        if (!directionInstalled || !directionSlot.canChangeInlineAdapter || !directionModeAllowed(mode)) return;
+        if (ApolloSongInlineAdapterCustody.setMode(directionSlot,mode)) directionMode=mode;
+    }
     readonly property var inlineAdapterReceipt: adapterRegistered ? ApolloSongInlineAdapterCustody.installed(lead) : null
     readonly property bool inlineAdapterInstalled: !inlineAdapterKind || !adapterRegistered || !!inlineAdapterReceipt
     readonly property bool canReturnInlineAdapter: adapterRegistered && inlineSwitchInteractive
         && !captured && !layoutRosterFrozen && !portPolicy?.busy() && !(a.hasClaim && b.hasClaim)
-    readonly property bool canChangeInlineAdapter: canReturnInlineAdapter && inlineSwitchEnabled && modeSwitch.visible
+    readonly property bool canChangeInlineAdapter: canReturnInlineAdapter && channelExposed && modeSwitch.visible
         && (!workspaceManaged || workspaceWorking)
     readonly property rect inlineAdapterBerth: modeSwitch.visible ? Qt.rect(modeSwitch.box.x,modeSwitch.box.y,
         modeSwitch.box.width,modeSwitch.box.height) : Qt.rect(0,0,0,0)
@@ -102,7 +146,8 @@ PanelWindow {
         custody.lift(lead,{output:sourceScreen.name,x,y});
     }
     function layoutAdapterRepresentable() {
-        return !adapterRegistered || inlineAdapterReceipt?.id===cordId+":inline-adapter";
+        return !directionInstalled && (!adapterRegistered || (!layoutHasInlineMode && !inlineAdapterReceipt)
+            || inlineAdapterReceipt?.id===cordId+":inline-adapter");
     }
     property string initialSocket: ""
     property string secondInitialSocket: ""
@@ -227,6 +272,7 @@ PanelWindow {
     Component.onCompleted: {
         reserveInitialSocket();
         if (inlineAdapterKind) adapterRegistered=ApolloSongInlineAdapterCustody.registerCord(lead);
+        if (directionAdapterEnabled) directionAdapterRegistered=ApolloSongInlineAdapterCustody.registerCord(directionSlot);
         if (!desktopParked) LayoutInventory.register(lead);
     }
     onPortPolicyChanged: Qt.callLater(reserveInitialSocket)
@@ -234,6 +280,7 @@ PanelWindow {
     Component.onDestruction: {
         ApolloSongCordMotionClock.forget(lead);
         ApolloSongInlineAdapterCustody.unregisterCord(lead);
+        ApolloSongInlineAdapterCustody.unregisterCord(directionSlot);
         LayoutInventory.unregister(lead);
         portPolicy?.release(firstId);
         portPolicy?.release(secondId);
@@ -471,6 +518,12 @@ PanelWindow {
             width: Math.ceil(box.x+box.width)-x; height: Math.ceil(box.y+box.height)-y
             intersection: Intersection.Combine
         }
+        Region {
+            readonly property rect box: directionSwitch.pointerBounds
+            x: Math.floor(box.x); y: Math.floor(box.y)
+            width: Math.ceil(box.x+box.width)-x; height: Math.ceil(box.y+box.height)-y
+            intersection: Intersection.Combine
+        }
     }
     component HeadRegion: Region {
         required property Item head
@@ -491,8 +544,8 @@ PanelWindow {
         const fixedB = b.hasClaim && !b.pulled && known(second);
         const lay = Cord.visibleLeadLength(first?.point, second?.point, shownLeadLength,
             fixedA !== fixedB, known(first) && known(second), lead.scaleFactor);
-        return inlineSwitchEnabled && a.paintHead && b.paintHead
-            ? Math.max(Cord.inlineBerthLength,lay) : lay;
+        return (channelExposed || directionExposed) && a.paintHead && b.paintHead
+            ? Math.max(channelExposed && directionExposed ? 2*Cord.inlineBerthLength : Cord.inlineBerthLength,lay) : lay;
     }
     function routeKey(first, second, tension) {
         return !insideOneLauncher && !factoryTailTucked && first && second && paintHeads
@@ -570,7 +623,7 @@ PanelWindow {
     }
     // Paint the same reserved curve under the rocker, including while
     // the remote head or its host is in motion. Do not change either seat.
-    readonly property var selectorPaintRoute: inlineSwitchEnabled && a.paintHead && b.paintHead
+    readonly property var selectorPaintRoute: (channelExposed || directionExposed) && a.paintHead && b.paintHead
         ? (dockedPaintRoute
             ? Cord.reserveInlineBerth(dockedPaintRoute,outputWidth,outputHeight,inlineHeadBoxes,switchOccluder)
             : Cord.coincidentInlineBerth(a.cordEnd,b.cordEnd,outputWidth,outputHeight,inlineHeadBoxes,switchOccluder))
@@ -635,7 +688,7 @@ PanelWindow {
         bodyWave: lead.bodyWaveEligible ? lead.bodyWavePaint : null
         bodyWaveStock: lead.shownLeadLength
         bodyWaveBounds: ({left:-x,top:-y,right:lead.outputWidth-x,bottom:lead.outputHeight-y})
-        bodyWaveBarrel: modeSwitch.mount ? ({x:modeSwitch.mount.x-x,y:modeSwitch.mount.y-y}) : null
+        bodyWaveBarrel: [modeSwitch.mount,directionSwitch.mount].filter(m=>!!m).map(m=>({x:m.x-x,y:m.y-y}))
         startScale: lead.presentedFrame?.first.scale ?? lead.scaleFactor; endScale: startScale
         heldEnd: a.pulled ? 1 : b.pulled ? -1 : 0
         startGrip: a.paintHead ? a.presentedHeadFrame : null
@@ -660,7 +713,7 @@ PanelWindow {
         id: modeSwitch
         objectName: lead.switchName
         route: lead.nativeWeld?.rest ?? lead.selectorPaintRoute
-        exposed: lead.inlineSwitchEnabled && lead.paintHeads && a.paintHead && b.paintHead
+        exposed: lead.channelExposed && lead.paintHeads && a.paintHead && b.paintHead
         dragging: !!lead.captured
         interactive: lead.inlineSwitchInteractive && !lead.layoutRosterFrozen && !lead.portPolicy?.busy()
         heads: lead.inlineHeadBoxes
@@ -681,6 +734,31 @@ PanelWindow {
             : ApolloSongInlineAdapterCustody.canLift(lead)
         onAdapterRequested: lead.requestInlineAdapter()
         onSwitchRequested: mode => lead.requestInlineMode(mode)
+    }
+    MediaDeckInlineMode {
+        id: directionSwitch
+        objectName: lead.cordId + "PatchCordDirection"
+        route: null
+        fixedMount: lead.directionExposed && lead.paintHeads && a.paintHead && b.paintHead
+            ? Cord.inlineBerthMount(lead.nativeWeld?.rest ?? lead.selectorPaintRoute,
+                lead.outputWidth,lead.outputHeight,
+                modeSwitch.visible ? [...lead.inlineHeadBoxes,modeSwitch.box] : lead.inlineHeadBoxes,
+                lead.switchOccluder,modeSwitch.visible ? 94 : 44) : null
+        exposed: false
+        dragging: !!lead.captured
+        interactive: directionSlot.canReturnInlineAdapter
+        channelMode: lead.directionMode
+        leadingMode: "in"; trailingMode: "out"
+        leadingLabel: "IN"; trailingLabel: "OUT"
+        switchLabel: "Analog cord near end direction"
+        chooseByPosition: true
+        adapterManaged: lead.directionAdapterRegistered
+        adapterInstalled: lead.directionInstalled
+        adapterHolding: !!ApolloSongInlineAdapterCustody.held
+        adapterChangeAllowed: adapterHolding ? ApolloSongInlineAdapterCustody.canSeat(directionSlot)
+            : ApolloSongInlineAdapterCustody.canLift(directionSlot)
+        onAdapterRequested: lead.requestDirectionAdapter()
+        onSwitchRequested: mode => lead.requestDirectionMode(mode)
     }
     Plug { id: a; objectName: lead.firstName
         socketKey: lead.initialSocket; isFirst: true; looseHome: lead.initialA }

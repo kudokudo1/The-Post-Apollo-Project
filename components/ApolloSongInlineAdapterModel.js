@@ -1,17 +1,29 @@
 // A cord is a socket; a switch is a typed, movable receipt. This state is
 // shell-session only and deliberately contains no port or route authority.
-function validKind(kind) { return kind === "analog-mode" || kind === "hdmi-direction"; }
+function validKind(kind) { return kind === "analog-mode" || kind === "hdmi-direction" || kind === "analog-direction"; }
 function validMode(kind,mode) {
     return kind === "analog-mode" ? mode === "stereo" || mode === "mono"
-        : kind === "hdmi-direction" && (mode === "in" || mode === "out");
+        : (kind === "hdmi-direction" || kind === "analog-direction") && (mode === "in" || mode === "out");
 }
-function initial() { return Object.freeze({sockets:Object.freeze({}),held:null}); }
-function next(state,sockets,held) { return Object.freeze({sockets:Object.freeze(sockets),held}); }
-function register(state,id,kind) {
+function initial() { return Object.freeze({sockets:Object.freeze({}),held:null,issued:Object.freeze([])}); }
+function next(state,sockets,held) { return Object.freeze({sockets:Object.freeze(sockets),held,issued:state.issued}); }
+function register(state,id,kind,seed = true) {
     if (!id || !validKind(kind) || Object.prototype.hasOwnProperty.call(state.sockets,id)) return state;
     const sockets=Object.assign({},state.sockets);
-    sockets[id]=Object.freeze({kind,part:Object.freeze({id:id+":inline-adapter",kind,mode:null})});
+    sockets[id]=Object.freeze({kind,part:seed ? Object.freeze({id:id+":inline-adapter",kind,mode:null}) : null});
     return next(state,sockets,state.held);
+}
+// Explicit inventory admission only. No creation during registration, fitting,
+// or view recreation for a bare berth. A previously issued ID is never minted again.
+function issue(state,id,kind,mode,pose,origin) {
+    if (state.held || !id || id.endsWith(":inline-adapter") || !validKind(kind) || !validMode(kind,mode)
+        || state.sockets[origin]?.kind!==kind || at(state,origin)
+        || !pose?.output || !Number.isFinite(pose.x) || !Number.isFinite(pose.y)
+        || Object.values(state.sockets).some(s=>s.part?.id===id)
+        || state.issued?.includes(id)) return state;
+    const part=Object.freeze({id,kind,mode});
+    return Object.freeze({sockets:state.sockets,issued:Object.freeze([...(state.issued??[]),id]),
+        held:Object.freeze({part,mode,origin,pose:Object.freeze(pose)})});
 }
 function at(state,id) { return state.sockets[id]?.part ?? null; }
 function lift(state,id,mode,pose) {

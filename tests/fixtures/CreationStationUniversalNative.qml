@@ -91,7 +91,7 @@ ShellRoot {
                 return;
             case 13: {
                 const bar=get("ScrollBar"),contents=get("ScrollContents");
-                if(!h.require(bar&&bar.barHandleWidth===7&&contents.contentY===0,"actual scrollbar default"))return;
+                if(!h.require(bar&&bar.scrollable&&bar.barHandleWidth===7&&contents.contentY===0,"actual scrollbar default"))return;
                 if(!h.require(pointer.mouseClick(bar,bar.width/2,bar.height-8,Qt.LeftButton,Qt.NoModifier,0),"scrollbar pointer"))return;
                 h.step++;return;
             }

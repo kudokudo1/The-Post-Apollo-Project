@@ -153,7 +153,7 @@ Item {
                                 id:scrollRows
                                 width:scrollContents.width
                                 Repeater {
-                                    model:24
+                                    model:64
                                     GohuText {
                                         required property int index
                                         width:scrollRows.width;height:20

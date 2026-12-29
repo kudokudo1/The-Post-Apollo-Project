@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native explicit Texture Build → Canvas specimen recipe and rendered grain witness."""
+"""Native two-state Texture Build → Canvas specimen recipe and rendered grain witness."""
 import os,tempfile
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
@@ -67,9 +67,14 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-texture-") as temp:
     click(find(pane,"creationStationCanvasCorner_chamfered"))
     geom=tuple(draft.property(k) for k in ("logicalWidth","logicalHeight","cornerRadius","chamferCut"))
     assert geom[3]>0 and draft.property("appliedTexture") is None
+    assert not draft.property("textureEnabled")
+    corners=[find(pane,"creationStationCanvasCorner_"+key) for key in ("rounded","chamfered")]
+    assert [c.x() for c in corners]==sorted(c.x() for c in corners)
+    assert [c.property("labelText") for c in corners]==["Radius","Chamfered"]
+    assert visual_find(pane,"creationStationCanvasCorner_square") is None
     apply_button=find(pane,"creationStationCanvasApplyTexture")
     tools=find(pane,"creationStationCanvasShapeTools")
-    assert apply_button.property("label")=="Apply Texture"
+    assert apply_button.property("label")=="Texture" and not apply_button.property("selected")
     assert abs(apply_button.width()-tools.width()+12)<.1
     assert abs(apply_button.mapToScene(QPointF(0,apply_button.height())).y()
                -tools.mapToScene(QPointF(0,tools.height())).y()+6)<.1
@@ -84,6 +89,7 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-texture-") as temp:
     assert abs(grain.property("straightCornerCut")-specimen.property("effectiveChamferCut"))<1e-9
     assert draft.property("appliedTexture").toVariant()==recipe
     assert tuple(draft.property(k) for k in ("logicalWidth","logicalHeight","cornerRadius","chamferCut"))==geom
+    assert draft.property("textureEnabled") and apply_button.property("selected")
     after=window.grabWindow()
     # Actual interior pixels changed; the four cutouts remain precisely the
     # same backdrop pixels as before the texture was applied.
@@ -94,6 +100,21 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-texture-") as temp:
     assert changed>40,changed
     for x,y in ((x0+2,y0+2),(x0+w-3,y0+2),(x0+2,y0+h-3),(x0+w-3,y0+h-3)):
         assert before.pixel(x,y)==after.pixel(x,y)
+    # Second click hides the texture without discarding its snapshot or
+    # altering the draft recipe or geometry. The actual pixels revert exactly.
+    click(apply_button)
+    assert not draft.property("textureEnabled") and not apply_button.property("selected")
+    assert draft.property("appliedTexture").toVariant()==recipe
+    assert texture.property("recipe").toVariant()==recipe
+    QTest.qWait(120)
+    off=window.grabWindow()
+    assert off.copy(x0,y0,w,h)==before.copy(x0,y0,w,h)
+    assert visual_find(specimen,"creationStationCanvasAppliedTexture") is None
+    click(apply_button)
+    assert draft.property("textureEnabled") and apply_button.property("selected")
+    QTest.qWait(120)
+    assert window.grabWindow().copy(x0,y0,w,h)==after.copy(x0,y0,w,h)
+    grain=find(specimen,"creationStationCanvasAppliedGrain")
     # Rounding uses the actual PlasticGrain roundedRect path; it never
     # paints a square texture across the detached curved corner.
     click(find(pane,"creationStationCanvasCorner_rounded"))
@@ -117,7 +138,12 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-texture-") as temp:
     click(find(frame,"creationStationMode_surface"))
     assert draft.property("appliedTexture").toVariant()==recipe
     click(find(frame,"creationStationCanvasMode_shape"))
-    click(find(frame,"creationStationCanvasApplyTexture"))
+    toggle=find(frame,"creationStationCanvasApplyTexture")
+    click(toggle)
+    assert not draft.property("textureEnabled")
+    assert draft.property("appliedTexture").toVariant()==recipe
+    click(toggle)
+    assert draft.property("textureEnabled")
     assert draft.property("appliedTexture").toVariant()==revised
     assert not draft.applyTexture({"density":1001,"strength":100,"mottle":100})
     assert draft.property("appliedTexture").toVariant()==revised
@@ -126,5 +152,19 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-texture-") as temp:
     click(find(window,"postApolloCreationStationButton"))
     assert draft.property("appliedTexture").toVariant()==revised
     assert find(frame,"creationStationCanvasAppliedGrain")
+    assert draft.property("textureEnabled")
+    toggle=find(frame,"creationStationCanvasApplyTexture")
+    toggle.forceActiveFocus()
+    QTest.keyClick(window,Qt.Key_Space)
+    QTest.qWait(80)
+    assert not draft.property("textureEnabled") and not toggle.property("selected")
+    click(find(frame,"managedHeaderClose"))
+    click(find(window,"postApolloCreationStationButton"))
+    assert not draft.property("textureEnabled")
+    assert draft.property("appliedTexture").toVariant()==revised
+    assert visual_find(frame,"creationStationCanvasAppliedTexture") is None
+    assert not draft.setTextureEnabled(True,{"density":1001,"strength":100,"mottle":100})
+    assert not draft.property("textureEnabled")
+    assert draft.property("appliedTexture").toVariant()==revised
     window.close()
-print("PASS: real Texture Build shared recipe, explicit full-width Apply Texture, changed PlasticGrain pixels, unchanged geometry and transparent corners, shared Canvas preview and snapshot continuity")
+print("PASS: real Texture Build shared recipe, full-width Texture toggle, exact on/off pixels, retained snapshot, changed PlasticGrain pixels, unchanged geometry and transparent corners, shared Canvas preview and snapshot continuity")

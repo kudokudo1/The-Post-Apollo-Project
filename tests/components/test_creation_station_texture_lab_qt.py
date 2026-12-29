@@ -172,6 +172,9 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     click(find(frame,"creationStationMode_surface"))
     click(find(frame,"creationStationCanvasMode_shape"))
     click(find(frame,"creationStationCanvasApplyTexture"))
+    assert not draft.property("textureEnabled")
+    click(find(frame,"creationStationCanvasApplyTexture"))
+    assert draft.property("textureEnabled")
     assert draft.property("appliedTexture").toVariant()==advanced
     assert find(frame,"creationStationCanvasAppliedTexture").property("normalized").toVariant()==advanced
     click(find(frame,"creationStationMode_textures"))

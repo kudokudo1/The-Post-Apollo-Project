@@ -17,12 +17,27 @@ QtObject {
     property int lastRadius: 24
     property int lastChamfer: 24
     property var appliedTexture: null
+    // Display authority is separate from the retained snapshot. Turning the
+    // preview off does not erase either the Canvas snapshot or Magick draft.
+    property bool textureEnabled: false
     function applyTexture(recipe) {
         const normalized=TextureRecipe.normalize(recipe);
         if(!normalized) return false;
         // Snapshot the selected recipe; later Magick edits are independent.
         appliedTexture=normalized;
+        textureEnabled=true;
         return true;
+    }
+    function setTextureEnabled(enabled,recipe) {
+        if(typeof enabled!=="boolean")return false;
+        if(!enabled) {
+            textureEnabled=false;
+            return true;
+        }
+        return applyTexture(recipe);
+    }
+    function toggleTexture(recipe) {
+        return setTextureEnabled(!textureEnabled,recipe);
     }
     readonly property int maxRadius: Math.floor(Math.min(logicalWidth,logicalHeight)/2)
     readonly property string cornerMode: chamferCut>0?"chamfered":cornerRadius>0?"rounded":"square"

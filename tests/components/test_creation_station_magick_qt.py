@@ -80,17 +80,57 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     click(effects)
     assert content.property("modeId")=="effects" and effects.property("selected") and not texture.property("selected")
     sections=find(content,"creationStationMagickEffectsSections")
-    animation=find(sections,"creationStationEffectSection_animation")
-    sound=find(sections,"creationStationEffectSection_sound")
-    assert animation.mapToScene(QPointF(animation.width(),0)).x()<sound.mapToScene(QPointF(0,0)).x()
-    assert find(animation,"creationStationEffectHeading_animation").property("text")=="Animation"
-    assert find(sound,"creationStationEffectHeading_sound").property("text")=="Sound Effects"
-    assert find(animation,"creationStationEffectContent_animation").childItems()==[]
-    assert find(sound,"creationStationEffectContent_sound").childItems()==[]
+    fx_rail=find(sections,"creationStationEffectModeRail")
+    fx_ids=("animation","sound","glow","glitter")
+    fx_labels=("Animation","Sound","Glow","Glitter")
+    controls=[find(sections,"creationStationEffectMode_"+mode) for mode in fx_ids]
+    assert frame.property("selectedEffectModeId")=="animation"
+    assert fx_rail.mapToScene(QPointF(0,0)).y()==content.mapToScene(QPointF(0,0)).y()
+    assert fx_rail.mapToScene(QPointF(0,fx_rail.height())).y()<rail.mapToScene(QPointF(0,0)).y()
+    for control,label in zip(controls,fx_labels):
+        assert control.property("labelText")==label
+        assert control.height()==28 and control.property("labelFontSize")==10
+        assert control.property("textOnly") and not control.property("bordered")
+    for left,right in zip(controls,controls[1:]):
+        assert abs(left.mapToScene(QPointF(left.width(),0)).x()
+                   -right.mapToScene(QPointF(0,0)).x()+5)<.1
+
+    def verify_fx(mode):
+        assert frame.property("selectedEffectModeId")==mode
+        for other,control in zip(fx_ids,controls):
+            assert control.property("selected")==(other==mode)
+            assert (sections.findChild(QObject,"creationStationEffectContent_"+other) is not None)==(other==mode)
+        editor=find(sections,"creationStationEffectContent_"+mode)
+        assert editor.property("modeId")==mode and editor.childItems()==[]
+        assert editor.mapToScene(QPointF(0,0)).y()>=fx_rail.mapToScene(QPointF(0,fx_rail.height())).y()+8
+        assert editor.mapToScene(QPointF(0,editor.height())).y()<=rail.mapToScene(QPointF(0,0)).y()-8+.1
+        assert variant_doc_unchanged()
+    def variant_doc_unchanged():
+        return doc(draft)==state
+    verify_fx("animation")
+    click(controls[1])
+    verify_fx("sound")
+    click(controls[2])
+    verify_fx("glow")
+    controls[3].forceActiveFocus()
+    QTest.keyClick(window,Qt.Key_Return);QTest.qWait(70)
+    verify_fx("glitter")
+    assert not frame.selectEffectMode("invalid")
+    verify_fx("glitter")
+    window.setProperty("workshopWidth",300);QTest.qWait(100)
+    assert fx_rail.property("contentWidth")>fx_rail.width()
+    controls[0].forceActiveFocus();QTest.qWait(50)
+    controls[3].forceActiveFocus();QTest.qWait(50)
+    assert fx_rail.property("contentX")>0
+    QTest.keyClick(window,Qt.Key_Space);QTest.qWait(70)
+    verify_fx("glitter")
+    window.setProperty("workshopWidth",860);QTest.qWait(100)
     click(fonts)
     assert fonts.property("selected") and not texture.property("selected") and not effects.property("selected")
     assert content.property("modeId")=="fonts"
     assert content.findChild(QObject,"creationStationMagickEffectsSections") is None
+    assert not frame.selectEffectMode("animation")
+    assert frame.property("selectedEffectModeId")=="glitter"
     click(icons)
     assert icons.property("selected") and not fonts.property("selected")
     assert content.property("modeId")=="icons"
@@ -107,6 +147,9 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert content.findChild(QObject,"creationStationMagickEffectsSections") is None
     assert not frame.selectMagickMode("invalid")
     click(effects)
+    assert frame.property("selectedEffectModeId")=="glitter"
+    assert find(frame,"creationStationEffectMode_glitter").property("selected")
+    assert find(frame,"creationStationEffectContent_glitter").childItems()==[]
     click(find(frame,"creationStationMode_palette"))
     assert doc(draft)==state and draft.property("selectedRole")=="blue"
     assert frame.findChild(QObject,"creationStationMagickSubModeRail") is None
@@ -123,12 +166,14 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert music.findChild(QObject,"creationStationMagickSubModeRail") is None
     assert music.findChild(QObject,"creationStationPalettePane") is None
     assert not music.selectMagickMode("effects")
+    assert not music.selectEffectMode("sound")
     assert window.property("creationOpen")
     frame.forceActiveFocus()
     QTest.keyClick(window,Qt.Key_Escape)
     assert not window.property("creationOpen") and window.property("musicOpen")
     click(find(window,"postApolloCreationStationButton"))
     assert find(frame,"creationStationMagickModeContent").property("modeId")=="effects"
+    assert frame.property("selectedEffectModeId")=="glitter"
     assert doc(draft)==state
     window.close()
-print("PASS: native compact Magick Textures/FX/Fonts/Icons switching, independent Animation and Sound Effects empty slots, independent selection, Palette draft and other views preserved, Music blank, close/Escape")
+print("PASS: native compact Magick Textures/FX/Fonts/Icons switching, selectable Animation/Sound/Glow/Glitter blank editors, independent selection, Palette draft and other views preserved, Music blank, close/Escape")

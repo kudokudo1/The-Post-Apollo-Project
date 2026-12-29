@@ -8,6 +8,7 @@ on:
       - 'widgets/CreationStationCatalogReader.qml'
       - 'scripts/hologram/creation_catalog_read.py'
       - 'services/hologram/catalog/**'
+      - 'widgets/CreationStationEffectsPane.qml'
       - 'widgets/MusicCreationStationSurface.qml'
       - 'components/ProjectorPanelFrame.qml'
       - 'components/ModeButton.qml'

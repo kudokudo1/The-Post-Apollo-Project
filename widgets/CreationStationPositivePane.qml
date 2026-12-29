@@ -185,6 +185,18 @@ SectionFrame {
                 }
             }
         }
+        ModeButton {
+            objectName:"creationStationPositiveStarCurved"
+            width:parent.width;height:visible?24:0
+            visible:pane.draft.selectedPositiveLayer?.contour==="star"
+            textOnly:true;bordered:false;labelFontSize:10;labelText:"Curved"
+            selected:pane.draft.selectedPositiveLayer?.starCurved??true
+            Accessible.name:"Curved star edges"
+            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+            Keys.onReturnPressed:pane.draft.setPositiveParameter("starCurved",!selected)
+            Keys.onSpacePressed:pane.draft.setPositiveParameter("starCurved",!selected)
+            onTriggered:pane.draft.setPositiveParameter("starCurved",!selected)
+        }
         Repeater {
             model:[{id:"insetX",label:"Inset X",max:450},{id:"insetY",label:"Inset Y",max:450},{id:"opacity",label:"Opacity",max:1000},
                 {id:"radius",label:"Radius",max:500,contour:"radius"},{id:"cut",label:"Cut",max:500,contour:"chamfer"},

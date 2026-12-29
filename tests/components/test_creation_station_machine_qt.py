@@ -71,7 +71,12 @@ with tempfile.TemporaryDirectory(prefix="creation-machine-") as temp:
         click(buttons[i])
         assert content.property("modeId")==mode
         assert [b.property("selected") for b in buttons]==[i==j for j in range(4)]
-        assert content.childItems()==[]
+        if mode=="universal":
+            specimen=visual_find(content,"creationStationUniversalPane")
+            assert specimen is not None and specimen.isVisible()
+            assert visual_find(specimen,"creationStationUniversalCloseSpecimen") is not None
+        else:
+            assert visual_find(content,"creationStationUniversalPane") is None
     buttons[1].forceActiveFocus()
     QTest.keyClick(window,Qt.Key_Return)
     assert content.property("modeId")=="action"
@@ -99,4 +104,4 @@ with tempfile.TemporaryDirectory(prefix="creation-machine-") as temp:
     assert find(frame,"creationStationMachineModeContent").property("modeId")=="action"
     assert doc(draft)==state
     window.close()
-print("PASS: Machine shared compact Universal/Action/Special/Actuators navigation, native pointer/keyboard, independent selections, blank content, Palette and Magick preserved, Music blank, close/Escape")
+print("PASS: Machine shared compact Universal/Action/Special/Actuators navigation, native pointer/keyboard, independent selections, Universal specimen only, Palette and Magick preserved, Music blank, close/Escape")

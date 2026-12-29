@@ -117,10 +117,25 @@ def read_snapshot(path):
     try:
         if not inspect_path(path):
             return {**catalog.snapshot(),"userStatus":"empty","archiveReceipt":None,"archiveReason":None}
-        return catalog.snapshot(path)
+        snapshot=catalog.snapshot(path)
+        if snapshot["userStatus"]=="unavailable" and snapshot["archiveReason"]=="MISSING_PACKAGE":
+            if owner.initialization_pending(path):
+                return {**snapshot,"userStatus":"empty","archiveReason":"BOOTSTRAP_PENDING"}
+        return snapshot
     except (owner.Rejected,OSError) as exc:
         return {**catalog.snapshot(),"userStatus":"unavailable","archiveReceipt":None,
                 "archiveReason":catalog.archive_reason(exc)}
+
+def initialize_empty(path, exists):
+    # The first explicit Save may resume a proven interrupted initialization.
+    # The owner repeats that exact no-data check under the exclusive lock.
+    if exists:
+        owner.require(owner.initialization_pending(path),"STALE_STATE")
+    else:
+        inspect_path(path,create=True)
+    initial=owner.run(path,{"operation":"initialize"})
+    return {"generation":initial["state"]["generation"],"stateSha256":initial["stateSha256"]}
+
 
 def target_fields(request,fields):
     """Allow legacy exact-ID requests and the new named user Save."""
@@ -184,10 +199,8 @@ def save(path,request):
     ident,title,draft,source,expected=validate_save(request)
     exists=inspect_path(path)
     if expected is None:
-        owner.require(not exists and source is None,"STALE_STATE")
-        inspect_path(path,create=True)
-        initial=owner.run(path,{"operation":"initialize"})
-        expected={"generation":initial["state"]["generation"],"stateSha256":initial["stateSha256"]}
+        owner.require(source is None,"STALE_STATE")
+        expected=initialize_empty(path,exists)
     else:
         owner.require(exists,"STALE_STATE")
     state=owner.run(path,{"operation":"state"})
@@ -236,10 +249,8 @@ def save_authoring(path,request):
                        "provenance":selected["provenance"]}==receipt,"CATALOG_SOURCE_CHANGED")
     exists=inspect_path(path)
     if expected is None:
-        owner.require(not exists and source is None and provenance["kind"]!="user","STALE_STATE")
-        inspect_path(path,create=True)
-        initial=owner.run(path,{"operation":"initialize"})
-        expected={"generation":initial["state"]["generation"],"stateSha256":initial["stateSha256"]}
+        owner.require(source is None and provenance["kind"]!="user","STALE_STATE")
+        expected=initialize_empty(path,exists)
     else:
         owner.require(exists,"STALE_STATE")
     state=owner.run(path,{"operation":"state"})
@@ -285,10 +296,8 @@ def save_look(path,request):
         "INVALID_STATE_RECEIPT")
     exists=inspect_path(path)
     if expected is None:
-        owner.require(not exists and source is None,"STALE_STATE")
-        inspect_path(path,create=True)
-        initial=owner.run(path,{"operation":"initialize"})
-        expected={"generation":initial["state"]["generation"],"stateSha256":initial["stateSha256"]}
+        owner.require(source is None,"STALE_STATE")
+        expected=initialize_empty(path,exists)
     else:
         owner.require(exists,"STALE_STATE")
     state=owner.run(path,{"operation":"state"})

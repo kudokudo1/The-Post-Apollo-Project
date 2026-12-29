@@ -74,6 +74,13 @@ class Authoring(unittest.TestCase):
                         "sourceRef":None,"extraCount":0,"expected":self.read()["archiveReceipt"]})
         self.assertEqual(new["published"]["domain"],"colors")
         self.assertEqual(owner.run(str(self.path),{"operation":"state"})["state"]["format"],2)
+    def test_authoring_first_save_resumes_only_lock(self):
+        self.path.mkdir(parents=True,mode=0o700)
+        fd=os.open(self.path/"owner.lock",os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)
+        self.assertEqual(self.read()["archiveReason"],"BOOTSTRAP_PENDING")
+        result=self.save()
+        self.assertEqual(result["document"]["swatches"],self.doc["swatches"])
+        self.assertEqual(self.read()["userStatus"],"ready")
     def test_exact_bundled_provenance_and_picture_reference(self):
         selected=bundled.run({"operation":"inspect","id":"dracula-oss"})
         receipt={"catalogId":"dracula-oss","catalogSha256":selected["catalogSha256"],"entrySha256":selected["entrySha256"],

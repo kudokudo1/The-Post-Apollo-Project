@@ -61,7 +61,7 @@ ShellRoot {
                     if(!h.require(row?.name===h.title && row.ref.revision===1 && row.ref.domain==="colors",
                         "fresh Process exact title/revision"))return;
                 } else {
-                    if(!h.require(reader.snapshot.userStatus==="empty" && reader.snapshot.user.length===0
+                    if(!h.require(reader.snapshot.userStatus==="empty" && reader.snapshot.archiveReason==="BOOTSTRAP_PENDING" && reader.snapshot.user.length===0
                         && draft.sourceKind==="original" && !draft.draftDirty,
                         "empty read with unchanged Original draft"))return;
                 }

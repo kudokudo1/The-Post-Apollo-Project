@@ -78,6 +78,10 @@ jobs:
           grep -q 'CREATION_SPATIAL_RESTORE_PASS' "$work/restore.log"
 
           mkdir -p "$work/archive-home" "$work/archive-config" "$work/archive-cache"
+          # Operator-observed interrupted first bootstrap: only owner.lock,
+          # no state or packages. Real UI first Save must resume this root.
+          mkdir -m 700 -p "$work/archive-data/post-apollo/hologram"
+          install -m 600 /dev/null "$work/archive-data/post-apollo/hologram/owner.lock"
           for mode in save reopen; do
             env HOME="$work/archive-home" XDG_RUNTIME_DIR="$work/runtime" PATH="$work/bin:$PATH" \
               XDG_DATA_HOME="$work/archive-data" XDG_CONFIG_HOME="$work/archive-config" XDG_CACHE_HOME="$work/archive-cache" \

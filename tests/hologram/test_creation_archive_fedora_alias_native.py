@@ -49,6 +49,13 @@ with tempfile.TemporaryDirectory(prefix="creation-fedora-alias-root-") as temp:
                 before=archive.run({"operation":"read"})["snapshot"]
                 if mode=="save":
                     assert before["userStatus"]=="empty" and not Path(root).exists()
+                    # Operator's exact interrupted prefix: owner.lock only.
+                    archive.inspect_path(root,create=True)
+                    lock=Path(root)/"owner.lock";fd=os.open(lock,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)
+                    recovery=archive.run({"operation":"read"})["snapshot"]
+                    assert recovery["userStatus"]=="empty" and recovery["archiveReason"]=="BOOTSTRAP_PENDING"
+                    assert list(Path(root).iterdir())==[lock]
+                    print("FEDORA_HOME_ALIAS_BOOTSTRAP_PENDING_PASS",flush=True)
                     draft=owner.seed_palette(2);draft["id"]="creation-station-draft"
                     result=archive.run({"operation":"save","displayName":"Original Post Apollo",
                         "draft":draft,"sourceKind":"original","sourceRef":None,"extraCount":0,"expected":None})

@@ -95,6 +95,12 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     bridge=Bridge(base);bridge.submit({"operation":"read"})
     wait_for(lambda:not bridge.busy,"read")
     assert bridge.snapshot["userStatus"]=="empty" and not path.exists()
+    # Exact live operator observation, but only inside isolated test XDG.
+    path.mkdir(parents=True,mode=0o700)
+    lock=path/"owner.lock";fd=os.open(lock,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)
+    bridge.read();wait_for(lambda:not bridge.busy,"pending bootstrap read")
+    assert bridge.snapshot["userStatus"]=="empty" and bridge.snapshot["archiveReason"]=="BOOTSTRAP_PENDING"
+    assert list(path.iterdir())==[lock] and bridge.snapshot["archiveReceipt"] is None
     engine=QQmlApplicationEngine();engine.addImportPath(temp)
     engine.load(QUrl.fromLocalFile(str(ROOT/"tests/components/creation_station_mode_rail_native_harness.qml")))
     assert engine.rootObjects()
@@ -114,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     assert draft.selectRole("blue")
     wanted=variant(draft.property("document"))["palette"]
     assert wanted==owner.seed_palette(2)["palette"]
-    assert not draft.property("draftDirty") and not path.exists()
+    assert not draft.property("draftDirty") and list(path.iterdir())==[lock]
     click(find(frame,"creationStationMode_saved"));click(find(frame,"creationStationLibraryMode_archive"))
     pane=find(frame,"creationStationArchivePane")
     name=find(pane,"creationStationArchiveName")
@@ -131,7 +137,7 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     assert name.property("text")=="Original Post Apollo",repr(name.property("text"))
     assert button.property("available")
     click(button)
-    wait_for(lambda:not bridge.busy and len(bridge.observed)==2,"save")
+    wait_for(lambda:not bridge.busy and len(bridge.observed)==3,"save")
     assert bridge.observed[-1][1]["ok"],bridge.observed[-1]
     assert path.is_dir()
     assert not draft.property("draftDirty") and draft.property("sourceKind")=="user"
@@ -148,7 +154,7 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     pane=find(frame,"creationStationArchivePane")
     button=find(pane,"creationStationArchiveSave")
     assert button.property("available")
-    click(button);wait_for(lambda:not bridge.busy and len(bridge.observed)==3,"revision")
+    click(button);wait_for(lambda:not bridge.busy and len(bridge.observed)==4,"revision")
     state=owner.run(str(path),{"operation":"state"})["state"]
     assert [r["revision"] for r in state["profiles"]["colors"]["original-post-apollo-2"]]==[1,2]
     assert state["activeAppearance"]==first["state"]["activeAppearance"]
@@ -162,7 +168,7 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     assert not button.property("available")
     click(name)
     type_name("Custom Set");assert button.property("available")
-    click(button);wait_for(lambda:not bridge.busy and len(bridge.observed)==4,"authoring save")
+    click(button);wait_for(lambda:not bridge.busy and len(bridge.observed)==5,"authoring save")
     assert bridge.observed[-1][1]["ok"],bridge.observed[-1]
     ref=variant(draft.property("authoringRef"));assert ref["domain"]=="authoring-colors"
     assert not draft.property("draftDirty")

@@ -218,9 +218,17 @@ with tempfile.TemporaryDirectory(prefix="pa-notes-recovery-native-") as d:
         "pragma Singleton\nimport QtQuick\nQtObject {\n"
         "readonly property string dataDir: " + json.dumps(str(data)) + "\n"
         "function shellPath(path) { return " + json.dumps(str(ROOT)) + " + '/' + path; }\n}")
-    hub_import = imports / "qs/services"
+    # The full hub qmldir also advertises unrelated TASKS FileView and
+    # media singletons. Load the exact Notes owner/bridge/policy bytes in
+    # an isolated minimal module; no unrelated service is instantiated.
+    hub_import = imports / "qs/services/hub"
     hub_import.mkdir(parents=True)
-    (hub_import / "hub").symlink_to(ROOT / "services/hub", target_is_directory=True)
+    for name in ("ApolloHubNotesStore.qml", "NotesJsonWriterBridge.qml",
+                 "ApolloHubNotesPolicy.js", "NotesRecoveryStatusPolicy.js"):
+        (hub_import / name).write_bytes((ROOT / "services/hub" / name).read_bytes())
+    (hub_import / "qmldir").write_text(
+        "module qs.services.hub\nsingleton ApolloHubNotesStore 1.0 ApolloHubNotesStore.qml\n"
+        "NotesJsonWriterBridge 1.0 NotesJsonWriterBridge.qml\n")
     engine = QQmlEngine()
     engine.addImportPath(str(imports))
     component = QQmlComponent(engine)

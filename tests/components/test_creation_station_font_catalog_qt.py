@@ -6,8 +6,8 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
-from PySide6.QtCore import QObject,QPoint,QPointF,QUrl,Qt
-from PySide6.QtGui import QFontDatabase,QFontInfo,QGuiApplication
+from PySide6.QtCore import QCoreApplication,QObject,QPoint,QPointF,QUrl,Qt
+from PySide6.QtGui import QFontDatabase,QFontInfo,QGuiApplication,QWheelEvent
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickItem,QQuickWindow
 from PySide6.QtTest import QTest
@@ -91,6 +91,31 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     divider_glow=find(divider,"creationStationFontDividerGlow")
     assert divider.width()==1 and divider.height()==catalog.height()
     assert divider_glow.property("divider") and divider_glow.property("rotation")==90
+    # User-reported regression: the actual ActionButton row consumes its
+    # MouseArea wheel event. Native QWheelEvent over a mounted row must move
+    # the same list, not just work while hovering the scrollbar.
+    assert listing.property("contentHeight")>listing.height()+25, "fixture needs scrolling font rows"
+    top_y=listing.property("contentY")
+    viewport_top=listing.mapToScene(QPointF(0,0)).y()
+    def wheel_on_visible_row(delta):
+        for index in range(1,len(families)):
+            row=visual_find(listing,"creationStationFontRow_"+str(index))
+            if row is None:
+                continue
+            point=row.mapToScene(QPointF(row.width()/2,row.height()/2))
+            if viewport_top+2 < point.y() < viewport_top+listing.height()-2:
+                QTest.mouseMove(window,QPoint(round(point.x()),round(point.y())))
+                event=QWheelEvent(point,point,QPoint(),QPoint(0,delta),
+                                  Qt.NoButton,Qt.NoModifier,Qt.ScrollPhase.NoScrollPhase,False)
+                QCoreApplication.sendEvent(window,event)
+                QTest.qWait(120)
+                return
+        raise AssertionError("no visible font ActionButton row")
+    wheel_on_visible_row(-120)
+    assert listing.property("contentY")>top_y+1, "wheel over font entry must scroll"
+    assert frame.property("selectedFontFamily")=="" and catalog.property("previewFamily")==""
+    wheel_on_visible_row(120)
+    assert abs(listing.property("contentY")-top_y)<2, "reverse row wheel must return"
     if listing.property("contentHeight")>listing.height()+25:
         # Exercise the actual shared scrollbar track, not programmatic scrolling.
         initial_y=listing.property("contentY")
@@ -115,6 +140,13 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert effects_sample.property("font").family()==families[1]
     assert first.property("selected")
     assert resolved.property("text")=="Qt match // "+QFontInfo(sample.property("font")).family()
+    selected_y=listing.property("contentY")
+    wheel_on_visible_row(-120)
+    assert listing.property("contentY")>selected_y+1
+    assert frame.property("selectedFontFamily")==families[1]
+    assert sample.property("font").family()==effects_sample.property("font").family()==families[1]
+    wheel_on_visible_row(120)
+    assert abs(listing.property("contentY")-selected_y)<2
     assert app.font().toString()==initial
     assert variant(palette.property("document"))==draft_before
     # Native text actually rendered in the selected family.
@@ -167,4 +199,4 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert frame.findChild(QObject,"creationStationFontCatalog") is None
     assert app.font().toString()==initial
     window.close()
-print("PASS: native Qt family inventory + actual default, pointer and keyboard selection, real font sample rendering, independent modes/session selection and unchanged application font")
+print("PASS: native Qt family inventory + actual default, row wheel and scrollbar, pointer/keyboard selection, real font sample rendering, independent modes/session selection and unchanged application font")

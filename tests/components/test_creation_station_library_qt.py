@@ -71,7 +71,7 @@ with tempfile.TemporaryDirectory(prefix="creation-library-") as temp:
         click(buttons[i])
         assert content.property("modeId")==mode
         assert [b.property("selected") for b in buttons]==[i==j for j in range(2)]
-        assert content.childItems()==[]
+        assert (content.findChild(QObject,"creationStationArchivePane") is not None)==(mode=="archive")
     buttons[0].forceActiveFocus()
     QTest.keyClick(window,Qt.Key_Return)
     assert content.property("modeId")=="workshop"
@@ -99,4 +99,4 @@ with tempfile.TemporaryDirectory(prefix="creation-library-") as temp:
     assert find(frame,"creationStationLibraryModeContent").property("modeId")=="archive"
     assert doc(draft)==state
     window.close()
-print("PASS: Library Workshop/Archive selection, blank surfaces, native pointer/keyboard, independent Machine/Magick/Palette, Music blank, close/Escape")
+print("PASS: Library Workshop/Archive selection, separate archive and workshop surfaces, native pointer/keyboard, independent Machine/Magick/Palette, Music blank, close/Escape")

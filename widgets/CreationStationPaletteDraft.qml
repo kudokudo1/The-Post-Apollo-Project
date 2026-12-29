@@ -256,6 +256,29 @@ QtObject {
         recordEdit(before);
         return true;
     }
+    function acceptArchived(result, submitted) {
+        // Preserve edits made while a writer was running. Only the exact
+        // submitted authoring draft can become the acknowledged saved one.
+        if (!result?.published || !submitted || gestureBefore!==null || customSwatches.length!==0
+                || sourceKind!==submitted.sourceKind
+                || document.id!==submitted.draft.id
+                || document.version!==submitted.draft.version
+                || document.revision!==submitted.draft.revision
+                || !roleNames.every(name=>document.palette[name]===submitted.draft.palette[name])
+                || (sourceKind==="user" && (!submitted.sourceRef || !sourceReceipt
+                    || !["domain","id","version","revision","sha256"].every(key=>sourceReceipt[key]===submitted.sourceRef[key]))))
+            return false;
+        const normalized=PalettePolicy.normalize(result.document);
+        if(!normalized.ok || normalized.document.version!==2
+                || result.published.id!==normalized.document.id
+                || result.published.revision!==normalized.document.revision
+                || result.published.domain!=="colors") return false;
+        document=normalized.document;
+        sourceKind="user"; sourceName=document.id; sourceReceipt=result.published;
+        selectedCatalogKey="user:"+document.id; draftDirty=false; catalogNotice="";
+        captureOpeningBaseline(false);
+        return true;
+    }
     function colorFor(name) {
         if (roleNames.indexOf(name)>=0) return document.palette[name];
         const extra=customSwatches.find(swatch=>swatch.id===name);

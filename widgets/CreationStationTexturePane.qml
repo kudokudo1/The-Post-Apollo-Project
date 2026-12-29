@@ -1,8 +1,8 @@
 import QtQuick
 import "../components"
 
-// Texture creation-path navigation only. The caller owns selection; each
-// Build uses a local material draft; other paths remain blank.
+// Texture creation-path navigation. The right import panel is independent
+// from Build/Draw/Generate/Info; it never replaces the material draft.
 Item {
     id: pane
     objectName: "creationStationMagickTextureSections"
@@ -67,11 +67,19 @@ Item {
         anchors.bottom: parent.bottom
         Item {
             objectName: "creationStationTextureContent_" + pane.selectedModeId
-            anchors.fill: parent
+            anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.left:parent.left
+            anchors.right:importPanel.left;anchors.rightMargin:8
             readonly property string modeId: pane.selectedModeId
         }
+        CreationStationTextureImport {
+            id:importPanel
+            anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.right:parent.right
+            width:Math.max(132,Math.min(164,pane.width*.18))
+            draft:pane.draft
+        }
         Loader {
-            anchors.fill: parent
+            anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.left:parent.left
+            anchors.right:importPanel.left;anchors.rightMargin:8
             active: pane.selectedModeId === "build" && pane.draft !== null
             sourceComponent: CreationStationTextureBuild { draft: pane.draft; canvasDraft:pane.canvasDraft }
         }

@@ -61,11 +61,11 @@ function canonical(a) {
         ||new Set(a.ingredients.map(r=>r.sha256)).size!==a.ingredients.length)return null;
     const shapes=a.shapes.map((s,i)=>canonicalShape(s,i===0));
     if(shapes.some(s=>!s))return null;
-    const ids=shapes.map(s=>s.id),pids=shapes.flatMap(s=>s.positiveLayers.map(l=>l.id)),nids=shapes.flatMap(s=>s.negativeHoles.map(l=>l.id));
+    const ids=shapes.map(s=>s.id),pids=shapes.reduce((out,s)=>out.concat(s.positiveLayers.map(l=>l.id)),[]),nids=shapes.reduce((out,s)=>out.concat(s.negativeHoles.map(l=>l.id)),[]);
     if(!ids.includes(a.selectedShapeId)||new Set(ids).size!==ids.length||new Set(pids).size!==pids.length
         ||new Set(nids).size!==nids.length||a.nextShape<=Math.max(0,...ids.slice(1).map(num))
         ||a.nextPositiveLayer<=Math.max(0,...pids.map(num))||a.nextNegativeHole<=Math.max(0,...nids.map(num)))return null;
-    return {...copy(a),shapes:shapes};
+    return Object.assign(copy(a),{shapes:shapes});
 }
 function document(a) {
     const normalized=canonical(a);

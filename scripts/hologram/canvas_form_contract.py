@@ -22,11 +22,22 @@ def identity(v,prefix):
 def suffix(v):return int(v.rsplit("-",1)[1])
 def boolean(v):return type(v) is bool
 
+def subheader_title(v):
+    if (type(v) is not str or not v or re.fullmatch(r"[\s\ufeff]*",v)
+            or re.search(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]",v)):
+        return False
+    try:
+        return 1<=len(v.encode("utf-16-le"))//2<=64
+    except UnicodeEncodeError:
+        return False
+
 def format_record(v,o):
     if v is None:return
-    o.require(o.keys(v,"version","borderSwatchId","borderColor","headerPlacement","dividerVisible",
-        "dividerPattern","endpoint","dividerGlow",*FORMAT_BOUNDS)
-        and v["version"]==2 and type(v["version"]) is int
+    fields=("version","borderSwatchId","borderColor","headerPlacement","dividerVisible",
+            "dividerPattern","endpoint","dividerGlow",*FORMAT_BOUNDS)
+    v3=type(v) is dict and v.get("version")==3 and type(v.get("version")) is int
+    o.require(o.keys(v,*(fields+("subheaders",) if v3 else fields))
+        and v["version"] in (2,3) and type(v["version"]) is int
         and v["headerPlacement"] in ("off","top","bottom")
         and boolean(v["dividerVisible"]) and boolean(v["dividerGlow"])
         and v["dividerPattern"] in ("solid","dash","dot","wave","star","double","zigzag")
@@ -34,6 +45,17 @@ def format_record(v,o):
         and all(int_range(v[k],*bounds) for k,bounds in FORMAT_BOUNDS.items())
         and ((v["borderSwatchId"] is None and v["borderColor"] is None)
              or (o.valid_id(v["borderSwatchId"]) and hex_color(v["borderColor"]))),"INVALID_FORM_FORMAT")
+    if not v3:return
+    rows=v["subheaders"]
+    o.require(type(rows) is list and 1<=len(rows)<=6,"INVALID_FORM_SUBHEADERS")
+    ids=set()
+    for row in rows:
+        o.require(o.keys(row,"id","title","placement","size","gap","divider")
+            and type(row["id"]) is str and re.fullmatch(r"subheader-[1-6]",row["id"])
+            and row["id"] not in ids and subheader_title(row["title"])
+            and row["placement"] in ("top","bottom") and int_range(row["size"],8,28)
+            and int_range(row["gap"],0,24) and boolean(row["divider"]),"INVALID_FORM_SUBHEADERS")
+        ids.add(row["id"])
 
 def shape(s,o,first):
     o.require(o.keys(s,*SHAPE_KEYS) and (s["id"]=="base" if first else identity(s["id"],"shape"))

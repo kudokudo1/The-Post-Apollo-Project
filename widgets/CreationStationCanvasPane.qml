@@ -59,6 +59,9 @@ Item {
                         negativeHoles:pane.draft.baseShape.negativeHoles
                         ellipseClip:pane.draft.baseShape.ellipse===true
                         polygonClipSides:pane.draft.baseShape.polygonSides||0
+                        readonly property bool independentPositive:pane.draft.baseShape.positiveLayers.some(layer=>layer.contour&&layer.contour!=="inherit")
+                        roundedClipRadius:independentPositive?pane.draft.baseShape.cornerRadius*previewArea.previewScale:0
+                        chamferClipCut:independentPositive?pane.draft.baseShape.chamferCut*previewArea.previewScale:0
                         appearanceRevision:[pane.draft.baseShape,pane.look?.sections,pane.lookPalette]
                         readonly property real radius:baseFrame.radius
                         readonly property real chamferCut:baseFrame.chamferCut
@@ -164,6 +167,9 @@ Item {
                                 negativeHoles:shape.negativeHoles
                                 ellipseClip:shape.ellipse===true
                                 polygonClipSides:shape.polygonSides||0
+                                readonly property bool independentPositive:shape.positiveLayers.some(layer=>layer.contour&&layer.contour!=="inherit")
+                                roundedClipRadius:independentPositive?shape.cornerRadius*previewArea.previewScale:0
+                                chamferClipCut:independentPositive?shape.chamferCut*previewArea.previewScale:0
                                 appearanceRevision:shape
                                 readonly property real radius:extraFrame.radius
                                 readonly property real chamferCut:extraFrame.chamferCut

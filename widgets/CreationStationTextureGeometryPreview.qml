@@ -36,6 +36,9 @@ Item {
             negativeHoles:preview.completeForm?modelData.negativeHoles:[]
             ellipseClip:modelData.ellipse===true
             polygonClipSides:modelData.polygonSides||0
+            readonly property bool independentPositive:preview.completeForm&&modelData.positiveLayers.some(layer=>layer.contour&&layer.contour!=="inherit")
+            roundedClipRadius:independentPositive?modelData.cornerRadius*preview.fitScale:0
+            chamferClipCut:independentPositive?modelData.chamferCut*preview.fitScale:0
             appearanceRevision:[modelData,preview.recipe,preview.completeForm,preview.fitScale]
             readonly property real radius:shapeFrame.radius
             readonly property real chamferCut:shapeFrame.chamferCut

@@ -53,19 +53,24 @@ Item {
             id:list;objectName:"creationStationFormCatalogList"
             anchors.top:refresh.bottom;anchors.topMargin:3;anchors.bottom:parent.bottom
             anchors.left:parent.left;anchors.right:parent.right;anchors.rightMargin:listBar.reservedExtent+3
-            model:pane.saved;clip:true;spacing:3
+            model:pane.saved;clip:true;spacing:2
             boundsBehavior:Flickable.StopAtBounds
-            delegate:ActionButton {
+            delegate:ModeButton {
+                required property int index
                 required property var modelData
                 objectName:"creationStationFormEntry_"+modelData.id
-                width:list.width;height:28;label:modelData.name+" // R"+modelData.ref.revision
-                labelTextFormatter:value=>String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
-                labelPixelSize:10;selected:pane.selectedEntry?.id===modelData.id
-                acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+                width:list.width;height:24
+                textOnly:true;bordered:false;labelFontSize:10
+                labelText:modelData.name+" // R"+modelData.ref.revision
+                selected:pane.selectedEntry?.id===modelData.id
                 activeFocusOnTab:visible&&enabled
-                onLeftClicked:pane.selectionRequested(modelData.id)
+                keyboardActive:activeFocus;keyboardSelected:activeFocus
+                Accessible.name:modelData.name+" // Revision "+modelData.ref.revision
+                onActiveFocusChanged:if(activeFocus)list.positionViewAtIndex(index,ListView.Contain)
+                onTriggered:pane.selectionRequested(modelData.id)
                 Keys.onReturnPressed:pane.selectionRequested(modelData.id)
                 Keys.onSpacePressed:pane.selectionRequested(modelData.id)
+                onWheel:wheel=>listBar.handleWheel(wheel)
             }
         }
         NeonScrollBar {
@@ -116,45 +121,27 @@ Item {
                     onSaveRequested:pane.saveForm()
                 }
             }
-            Grid {
-                id:controlGrid
-                width:parent.width;columns:pane.sidebar?2:1;spacing:5
-                ActionButton {
-                objectName:"creationStationFormLoad";width:(controlGrid.width-(controlGrid.columns-1)*controlGrid.spacing)/controlGrid.columns;height:27
-                visible:!pane.sidebar||!pane.draft.formDirty
-                label:pane.sidebar?"LOAD":"Load Selected Form";accentColor:Colors.cyan
-                available:pane.ready&&!!pane.selectedEntry&&!pane.draft.formDirty
-                enabled:available;acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                activeFocusOnTab:visible&&enabled
-                onLeftClicked:pane.openRequested(pane.selectedEntry.ref,"load")
-            }
-            ActionButton {
-                objectName:"creationStationFormDiscardLoad";width:(controlGrid.width-(controlGrid.columns-1)*controlGrid.spacing)/controlGrid.columns;height:27
-                visible:!pane.sidebar||pane.draft.formDirty
-                label:pane.sidebar?"DISCARD & LOAD":"Discard Draft & Load";labelPixelSize:pane.sidebar?9:12;accentColor:Colors.orange
-                available:pane.ready&&!!pane.selectedEntry&&pane.draft.formDirty
-                enabled:available;acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                activeFocusOnTab:visible&&enabled
-                onLeftClicked:pane.openRequested(pane.selectedEntry.ref,"discard-load")
-            }
-            ActionButton {
-                objectName:"creationStationFormCombine";width:(controlGrid.width-(controlGrid.columns-1)*controlGrid.spacing)/controlGrid.columns;height:27
-                label:pane.sidebar?"COMBINE":"Add / Combine Selected";accentColor:Colors.blue
-                available:pane.ready&&!!pane.selectedEntry&&pane.draft.shapes.length<6
-                enabled:available;acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                activeFocusOnTab:visible&&enabled
-                onLeftClicked:pane.openRequested(pane.selectedEntry.ref,"combine")
-            }
-            ActionButton {
-                objectName:"creationStationFormBlank";width:(controlGrid.width-(controlGrid.columns-1)*controlGrid.spacing)/controlGrid.columns;height:27
-                label:pane.sidebar?(pane.draft.formDirty?"DISCARD & NEW":"NEW BLANK"):
-                    (pane.draft.formDirty?"Discard Draft & New Blank":"New Blank Form")
-                labelPixelSize:pane.sidebar?9:12
-                accentColor:Colors.orange;available:!!pane.owner&&!pane.owner.busy
-                enabled:available;acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                activeFocusOnTab:visible&&enabled
-                onLeftClicked:pane.draft.newBlankForm()
-            }
+            CreationStationCatalogActions {
+                objectName:"creationStationFormCatalogActions"
+                width:parent.width
+                actionPrefix:"creationStationForm"
+                newObjectName:"creationStationFormBlank"
+                addObjectName:"creationStationFormCombine"
+                discardObjectName:"creationStationFormDiscardLoad"
+                loadObjectName:"creationStationFormLoad"
+                newCaption:pane.draft.formDirty?"Discard & New":"New Blank"
+                addCaption:"Combine"
+                discardCaption:"Discard & Load"
+                // Preserve explicit dirty-refusal, and do not change which
+                // operation owns loading, combining, or creating a blank.
+                newAvailable:!!pane.owner&&!pane.owner.busy
+                addAvailable:pane.ready&&!!pane.selectedEntry&&pane.draft.shapes.length<6
+                discardAvailable:pane.ready&&!!pane.selectedEntry&&pane.draft.formDirty
+                loadAvailable:pane.ready&&!!pane.selectedEntry&&!pane.draft.formDirty
+                onNewRequested:pane.draft.newBlankForm()
+                onAddRequested:pane.openRequested(pane.selectedEntry.ref,"combine")
+                onDiscardRequested:pane.openRequested(pane.selectedEntry.ref,"discard-load")
+                onLoadRequested:pane.openRequested(pane.selectedEntry.ref,"load")
             }
             GohuText {
                 objectName:"creationStationFormStatus";width:parent.width;wrapMode:Text.Wrap

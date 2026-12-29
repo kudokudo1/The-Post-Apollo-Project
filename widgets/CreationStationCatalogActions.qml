@@ -14,23 +14,32 @@ Grid {
     signal addRequested()
     signal discardRequested()
     signal loadRequested()
+    // Forms keeps its established precise action labels and pointer identities.
+    property string newCaption:"New"
+    property string addCaption:"Add"
+    property string discardCaption:"Discard"
+    property string loadCaption:"Load"
+    property string newObjectName:actionPrefix+"New"
+    property string addObjectName:actionPrefix+"Add"
+    property string discardObjectName:actionPrefix+"Discard"
+    property string loadObjectName:actionPrefix+"Load"
     property bool compact:false
     columns:compact?4:2;spacing:3;height:compact?20:43
     Repeater {
-        model:[{id:"New",caption:"New",accent:Colors.cyan,enabled:rail.newAvailable},
-               {id:"Add",caption:"Add",accent:Colors.blue,enabled:rail.addAvailable},
-               {id:"Discard",caption:"Discard",accent:Colors.orange,enabled:rail.discardAvailable},
-               {id:"Load",caption:"Load",accent:Colors.cyan,enabled:rail.loadAvailable}]
+        model:[{id:"New",caption:rail.newCaption,name:rail.newObjectName,accent:Colors.cyan,enabled:rail.newAvailable},
+               {id:"Add",caption:rail.addCaption,name:rail.addObjectName,accent:Colors.blue,enabled:rail.addAvailable},
+               {id:"Discard",caption:rail.discardCaption,name:rail.discardObjectName,accent:Colors.orange,enabled:rail.discardAvailable},
+               {id:"Load",caption:rail.loadCaption,name:rail.loadObjectName,accent:Colors.cyan,enabled:rail.loadAvailable}]
         ActionButton {
             required property var modelData
-            objectName:rail.actionPrefix+modelData.id
+            objectName:modelData.name
             width:rail.compact?(modelData.id==="Discard"?42:(rail.width-42-3*rail.spacing)/3):(rail.width-rail.spacing)/2
             height:20
             label:modelData.caption;labelPixelSize:rail.compact?8:10;accentColor:modelData.accent
             available:modelData.enabled;enabled:available
             acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
             activeFocusOnTab:visible&&enabled
-            Accessible.name:modelData.id+" catalog draft"
+            Accessible.name:modelData.caption+" catalog draft"
             onLeftClicked:{
                 switch(modelData.id){
                     case "New":rail.newRequested();break;

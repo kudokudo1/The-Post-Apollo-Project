@@ -1,4 +1,5 @@
 import QtQuick
+import "CreationStationNegativeRecipe.js" as Negative
 import "CreationStationTextureRecipe.js" as TextureRecipe
 
 // One temporary Canvas assembly document for all four views. Each independently
@@ -15,6 +16,8 @@ QtObject {
     readonly property int maxShapes: 6
     readonly property int maxPositiveLayers: 6
     property int nextPositiveLayer: 1
+    readonly property int maxNegativeHoles: Negative.maxHoles
+    property int nextNegativeHole: 1
     property int nextShape: 1
     property var shapes: [newShape("base",320,180,0,0)]
     property string selectedShapeId: "base"
@@ -34,6 +37,9 @@ QtObject {
     readonly property string selectedPositiveId: selectedShape.selectedPositiveId
     readonly property var selectedPositiveLayer: positiveLayers.find(layer=>layer.id===selectedPositiveId)||null
     readonly property int selectedPositiveIndex: positiveLayers.findIndex(layer=>layer.id===selectedPositiveId)
+    readonly property var negativeHoles: selectedShape.negativeHoles
+    readonly property string selectedNegativeId: selectedShape.selectedNegativeId
+    readonly property var selectedNegativeHole: negativeHoles.find(h=>h.id===selectedNegativeId)||null
     readonly property int maxRadius: Math.floor(Math.min(logicalWidth,logicalHeight)/2)
     readonly property string cornerMode: chamferCut>0?"chamfered":cornerRadius>0?"rounded":"square"
     readonly property var bounds: {
@@ -47,7 +53,7 @@ QtObject {
     function newShape(id,width,height,x,y) {
         return {id:id,logicalWidth:width,logicalHeight:height,centerX:x,centerY:y,
             cornerRadius:0,chamferCut:0,lastRadius:24,lastChamfer:24,
-            appliedTexture:null,textureEnabled:false,positiveLayers:[],selectedPositiveId:"base"};
+            appliedTexture:null,textureEnabled:false,positiveLayers:[],selectedPositiveId:"base",negativeHoles:[],selectedNegativeId:""};
     }
     function selectShape(id) {
         if(!shapes.some(shape=>shape.id===id))return false;
@@ -74,6 +80,27 @@ QtObject {
         shapes=shapes.map(shape=>shape.id===selectedShapeId?Object.assign({},shape,changes):shape);
         return true;
     }
+    function addNegativeHole() {
+        if(negativeHoles.length>=maxNegativeHoles || nextNegativeHole>=1000000000) return false
+        const id="negative-"+nextNegativeHole++
+        return updateSelected({negativeHoles:negativeHoles.concat([Negative.newHole(id)]),selectedNegativeId:id})
+    }
+    function selectNegativeHole(id) {
+        if(!negativeHoles.some(h=>h.id===id)) return false
+        return updateSelected({selectedNegativeId:id})
+    }
+    function removeNegativeHole() {
+        if(!selectedNegativeHole) return false
+        const remaining=negativeHoles.filter(h=>h.id!==selectedNegativeId)
+        return updateSelected({negativeHoles:remaining,selectedNegativeId:remaining.length?remaining[remaining.length-1].id:""})
+    }
+    function setNegativeParameter(key,value) {
+        if(!selectedNegativeHole||!["kind","centerX","centerY","width","height","radius"].includes(key)) return false
+        const next=negativeHoles.map(h=>h.id===selectedNegativeId?Object.assign({},h,{[key]:value}):h)
+        const valid=Negative.normalize(next)
+        if(!valid) return false
+        return updateSelected({negativeHoles:valid})
+    }
     function validLayerColor(color) {
         return typeof color==="string"&&/^#[0-9A-Fa-f]{6}$/.test(color);
     }
@@ -92,7 +119,7 @@ QtObject {
         if(selectedPositiveIndex<0)return false;
         const id=selectedPositiveId;
         const remaining=positiveLayers.filter(layer=>layer.id!==id);
-        return updateSelected({positiveLayers:remaining,selectedPositiveId:"base"});
+        return updateSelected({positiveLayers:remaining,selectedPositiveId:"base",negativeHoles:[],selectedNegativeId:""});
     }
     function movePositiveLayer(direction) {
         if(direction!==-1&&direction!==1)return false;

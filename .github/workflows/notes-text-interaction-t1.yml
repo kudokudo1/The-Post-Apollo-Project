@@ -17,6 +17,7 @@ on:
       - 'tests/hub/test_notes_text_interaction_qt.py'
       - 'tests/hub/SpacedTextInteractionFixture.qml'
       - 'tests/hub/test_spaced_text_interaction_qt.py'
+      - 'tests/hub/test_spaced_selection_lifetime_qt.py'
       - '.github/workflows/notes-text-interaction-t1.yml'
   workflow_dispatch:
 concurrency:
@@ -45,6 +46,7 @@ jobs:
         run: |
           python tests/hub/test_notes_text_interaction_qt.py
           python tests/hub/test_spaced_text_interaction_qt.py
+          python tests/hub/test_spaced_selection_lifetime_qt.py
           python tests/hub/test_notes_selectable_status_qt.py
       - name: Preserve existing Notes writer and editor contracts
         run: |

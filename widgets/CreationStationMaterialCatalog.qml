@@ -8,6 +8,9 @@ SectionFrame {
     objectName:"creationStationMaterialCatalog"
     required property var draft
     property bool verticalCatalog:true
+    // One actual 24px row plus title, source, padding and independent
+    // horizontal rail clearance. The narrow preview owns this height.
+    implicitHeight: verticalCatalog?245:2*inset+title.implicitHeight+sourceLabel.height+5+24+catalogRail.reservedExtent+2
     inset:5;fillColor:Colors.black;fillOpacity:.4
     borderColor:Colors.white;borderOpacity:.35;borderWidth:1
     GohuText {
@@ -27,13 +30,18 @@ SectionFrame {
         wrapMode:catalog.verticalCatalog?Text.WordWrap:Text.NoWrap
         elide:Text.ElideRight
     }
+    Item {
+        id:listHost
+        objectName:"creationStationMaterialCatalogViewportHost"
+        anchors.top:title.bottom;anchors.topMargin:2
+        anchors.bottom:sourceLabel.top;anchors.bottomMargin:3
+        anchors.left:parent.left;anchors.right:parent.right
     ListView {
         id:catalogList
         objectName:"creationStationMaterialCatalogScroll"
-        anchors.top:title.bottom;anchors.topMargin:2
-        anchors.bottom:sourceLabel.top;anchors.bottomMargin:catalog.verticalCatalog?3:8
-        anchors.left:parent.left;anchors.right:parent.right
-        anchors.rightMargin:catalog.verticalCatalog&&catalogRail.visible?catalogRail.reservedExtent:0
+        anchors.fill:parent
+        anchors.rightMargin:catalog.verticalCatalog?catalogRail.reservedExtent+2:0
+        anchors.bottomMargin:catalog.verticalCatalog?0:catalogRail.reservedExtent+2
         orientation:catalog.verticalCatalog?ListView.Vertical:ListView.Horizontal
         boundsBehavior:Flickable.StopAtBounds
         clip:true;spacing:2
@@ -70,10 +78,11 @@ SectionFrame {
         objectName:"creationStationMaterialCatalogScrollbar"
         orientation:catalog.verticalCatalog?Qt.Vertical:Qt.Horizontal
         horizontalWheelMode:"convert"
-        geometryMode:"viewport"
+        geometryMode:"box";geometryHost:listHost
         handleStyle:catalog.verticalCatalog?"star":"bar"
         barAreaWidth:6;barHandleWidth:5;railWidth:2
         railColor:Colors.cyan;handleColor:Colors.magenta
         visible:scrollable
+    }
     }
 }

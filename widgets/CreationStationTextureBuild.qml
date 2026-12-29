@@ -31,15 +31,20 @@ Item {
     onFormAvailableChanged:if(!formAvailable&&previewTarget==="form") previewTarget=""
     Flickable {
         id: workspace
+        objectName:"creationStationTextureBuildScroll"
         anchors.fill: parent
+        // The star track belongs to the stable workshop box; reserve its
+        // actual geometry (not a guessed center margin) outside the viewport.
+        anchors.rightMargin:workScrollRail.reservedExtent+3
         contentWidth: Math.max(width, 500)
-        contentHeight: Math.max(height, pane.draft.reliefEnabled ? (pane.draft.detailsOpen&&!pane.draft.grainLike?515:398)+(pane.draft.pattern==="waves"?150:0) : pane.draft.detailsOpen && !pane.draft.grainLike ? 455 : 270)
-        clip: interactive
+        contentHeight: Math.max(height,245,controlsColumn.implicitHeight+12)
+        clip: true
         interactive: contentWidth>width || contentHeight>height
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.AutoFlickDirection
         Row {
             id:workRow
+            objectName:"creationStationTextureWorkRow"
             readonly property bool wideCatalog:workspace.width>=720
             readonly property real paneWidth:(width-(wideCatalog?catalogLoader.width+spacing:0)-spacing)/2
             width: Math.min(workspace.contentWidth-20,1000)
@@ -62,7 +67,7 @@ Item {
                 Loader {
                     id:narrowCatalog
                     anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
-                    height:active?63:0
+                    height:active?(item?.implicitHeight??75):0
                     active:!workRow.wideCatalog
                     visible:active
                     sourceComponent:CreationStationMaterialCatalog { draft:pane.draft; verticalCatalog:false }
@@ -169,11 +174,14 @@ Item {
                 }
             }
             SectionFrame {
+                objectName:"creationStationTextureControlsFrame"
                 width: workRow.paneWidth
                 height: parent.height
                 inset: 6; fillColor: Colors.black; fillOpacity: .4
                 borderColor: Colors.white; borderOpacity: .35; borderWidth: 1
                 Column {
+                    id:controlsColumn
+                    objectName:"creationStationTextureControlsColumn"
                     anchors.fill: parent
                     spacing: 3
                     Row {
@@ -355,8 +363,10 @@ Item {
         }
     }
     NeonScrollBar {
+        id:workScrollRail
+        objectName:"creationStationTextureBuildScrollbar"
         flickable:workspace
-        geometryMode:"viewport"
+        geometryMode:"box";geometryHost:pane
         handleStyle:"star"
         railColor:Colors.cyan;handleColor:Colors.magenta
         visible:scrollable

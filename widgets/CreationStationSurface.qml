@@ -19,7 +19,8 @@ ProjectorPanelFrame {
     readonly property var magickModes: [
         {id: "textures", label: "Textures"},
         {id: "effects", label: "FX"},
-        {id: "fonts", label: "Fonts"}
+        {id: "fonts", label: "Fonts"},
+        {id: "icons", label: "Icons"}
     ]
     property string selectedMagickModeId: "textures"
     function selectMagickMode(modeId) {
@@ -450,7 +451,7 @@ ProjectorPanelFrame {
                     }
                 }
             }
-            // Textures, Fonts and the separate FX editor slots have no tools yet.
+            // Textures, Fonts, Icons and the separate FX editor slots have no tools yet.
             Item {
                 objectName: "creationStationMagickModeContent"
                 anchors.top: parent.top

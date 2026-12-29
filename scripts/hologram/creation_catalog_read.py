@@ -23,13 +23,14 @@ def snapshot(fixture_root=None):
             "provenance": info["provenance"],
         })
     user = []
+    looks = []
     status = "unconfigured"
     receipt = None
     if fixture_root is not None:
         try:
             state = profiles.run(fixture_root, {"operation": "state"})
             for ident, revisions in state["state"]["profiles"]["colors"].items():
-                if not revisions:
+                if not revisions or profiles.look_contract.internal_palette_id(ident):
                     continue
                 ref = revisions[-1]
                 result = profiles.run(fixture_root, {"operation": "open", "ref": ref})
@@ -44,13 +45,21 @@ def snapshot(fixture_root=None):
                 doc=profiles.normalize_authoring(result["document"])
                 user.append({"id":ident,"name":profiles.display_name(state["state"],ref),"kind":"authoring","ref":ref,
                              "document":doc,"selectable":True,"activeEligible":False})
+            for ident,revisions in state["state"]["profiles"].get(profiles.LOOK_DOMAIN,{}).items():
+                ref=revisions[-1]
+                result=profiles.run(fixture_root,{"operation":"resolve-look","ref":ref})
+                catalog.require(result["ref"]==ref,"PROFILE_REFERENCE_CHANGED")
+                looks.append({"id":ident,"name":profiles.display_name(state["state"],ref),
+                    "kind":"look","ref":ref,"document":result["document"],"colorRef":result["colorRef"],
+                    "palette":result["palette"],"selectable":True,"activeEligible":False})
             status = "ready"
             receipt = {"generation":state["state"]["generation"],"stateSha256":state["stateSha256"]}
         except (profiles.Rejected, OSError, KeyError, TypeError):
             user = []
+            looks = []
             status = "unavailable"
     return {"ok": True, "catalogSha256": browse["catalogSha256"],
-            "bundled": bundled, "user": user, "userStatus": status,"archiveReceipt":receipt}
+            "bundled": bundled, "user": user, "looks":looks, "userStatus": status,"archiveReceipt":receipt}
 
 
 def main():

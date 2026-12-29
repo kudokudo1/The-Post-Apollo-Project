@@ -215,6 +215,43 @@ def save_authoring(path,request):
     return {"ok":True,"published":ref,"document":verified["document"],
             "displayName":owner.display_name(out["state"],ref),"snapshot":read_snapshot(path)}
 
+def save_look(path,request):
+    owner.require(owner.keys(request,"operation","displayName","draft","sourceRef","expected"),
+        "INVALID_REQUEST")
+    title=request["displayName"]
+    owner.require(owner.valid_display_name(title),"INVALID_DISPLAY_NAME")
+    draft=owner.look_contract.normalize_draft(request["draft"],owner)
+    source=request["sourceRef"]
+    owner.require(source is None or owner.valid_ref(source,owner.LOOK_DOMAIN),"INVALID_SOURCE_REFERENCE")
+    expected=request["expected"]
+    owner.require(expected is None or (owner.keys(expected,"generation","stateSha256")
+        and owner.integer(expected["generation"]) and owner.sha(expected["stateSha256"])),
+        "INVALID_STATE_RECEIPT")
+    exists=inspect_path(path)
+    if expected is None:
+        owner.require(not exists and source is None,"STALE_STATE")
+        inspect_path(path,create=True)
+        initial=owner.run(path,{"operation":"initialize"})
+        expected={"generation":initial["state"]["generation"],"stateSha256":initial["stateSha256"]}
+    else:
+        owner.require(exists,"STALE_STATE")
+    state=owner.run(path,{"operation":"state"})
+    owner.require(expected=={"generation":state["state"]["generation"],
+        "stateSha256":state["stateSha256"]},"STALE_STATE")
+    if source is not None:
+        history=state["state"]["profiles"].get(owner.LOOK_DOMAIN,{}).get(source["id"],[])
+        owner.require(history and history[-1]==source,"STALE_SOURCE")
+    ident=resolve_target(state["state"],owner.LOOK_DOMAIN,source,None,title)
+    out=owner.run(path,{"operation":"publish-look","id":ident,"displayName":title,
+        "sourceRef":source,"draft":draft,"expectedGeneration":expected["generation"],
+        "expectedStateSha256":expected["stateSha256"]})
+    ref=out["published"]
+    verified=owner.run(path,{"operation":"resolve-look","ref":ref})
+    return {"ok":True,"published":ref,"document":verified["document"],
+        "colorRef":verified["colorRef"],"palette":verified["palette"],
+        "displayName":owner.display_name(out["state"],ref),"snapshot":read_snapshot(path)}
+
+
 def run(request):
     path=root_path()
     if request=={"operation":"read"}:
@@ -222,6 +259,7 @@ def run(request):
     owner.require(type(request) is dict,"INVALID_REQUEST")
     if request.get("operation")=="save":return save(path,request)
     if request.get("operation")=="save-authoring":return save_authoring(path,request)
+    if request.get("operation")=="save-look":return save_look(path,request)
     raise owner.Rejected("INVALID_REQUEST")
 
 def main():

@@ -8,6 +8,7 @@ const canonical=x=>Array.isArray(x)?x.map(canonical):(x && typeof x==="object")?
 test("built-in shared look points to exact same Hologram color seed",()=>{
     const doc=JSON.parse(fs.readFileSync(path.join(root,"services/hologram/OriginalPalette.json"),"utf8"));
     const o=c.original();const ref=o.sections.color;
+    assert.deepEqual(clone(o),JSON.parse(fs.readFileSync(path.join(root,'services/hologram/OriginalWidgetLook.json'),'utf8')));
     assert.equal(ref.sha256,crypto.createHash("sha256").update(JSON.stringify(canonical(doc))).digest("hex"));
     assert.deepEqual(clone([ref.domain,ref.id,ref.version,ref.revision]),["colors",doc.id,doc.version,doc.revision]);
     assert.equal(c.exactOriginal(o),true);
@@ -23,8 +24,8 @@ test("built-in shared look points to exact same Hologram color seed",()=>{
 test("derived color document is unsaved, not original digest or an admitted appearance",()=>{
     const o=c.original(),doc=JSON.parse(fs.readFileSync(path.join(root,"services/hologram/OriginalPalette.json"),"utf8"));
     doc.id="creation-station-draft";doc.palette.black="#141414";
-    const d=c.derive(o,doc,{cornerRadius:12,chamferCut:0,appliedTexture:null},
-        {size:18,bold:false,italic:true,colorRole:"cyan"},o.sections.fonts.family);
+    const d=c.derive(o,doc,{cornerRadius:12,chamferCut:0,logicalWidth:320,logicalHeight:180,appliedTexture:null},
+        {size:18,bold:false,italic:true,colorRole:"cyan",glow:80,glowColorRole:"default"},o.sections.fonts.family);
     assert.equal(d.sections.color.kind,"unsaved-color-draft");
     assert.equal(d.sections.color.document.palette.black,"#141414");
     assert.equal(d.sections.canvas.radius,12);

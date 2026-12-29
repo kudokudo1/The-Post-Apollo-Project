@@ -311,16 +311,16 @@ Item {
                     }
                     GohuText {
                         objectName:"creationStationPaletteHex"
-                        width:parent.width-31-54;height:parent.height
+                        width:Math.max(0,parent.width-31-108);height:parent.height
                         text:draft.labelFor(draft.selectedRole)+" // "+draft.selectedHex+" // "+(draft.selectedIsExtra?"DRAFT SWATCH":(draft.sourceKind==="bundled" || draft.sourceKind==="picture")?"CORE ROLE":"CORE")
                         color:Colors.white;font.pixelSize:10;elide:Text.ElideRight
                         verticalAlignment:Text.AlignVCenter
                     }
                     ActionButton {
                         objectName:"creationStationResetSwatch"
-                        width:48;height:parent.height
+                        width:42;height:parent.height
                         label:"RESET";labelPixelSize:8
-                        enabled:draft.canResetSelected
+                        enabled:draft.canResetSelected && draft.gestureBefore===null
                         opacity:enabled?1:.4
                         Accessible.name:"Reset selected swatch to its source color"
                         activeFocusOnTab:visible&&enabled
@@ -328,6 +328,28 @@ Item {
                         Keys.onReturnPressed:draft.resetSelectedSwatch()
                         Keys.onSpacePressed:draft.resetSelectedSwatch()
                         onTriggered:draft.resetSelectedSwatch()
+                    }
+                    ActionButton {
+                        objectName:"creationStationUndoSwatch"
+                        width:24;height:parent.height
+                        label:"←";labelPixelSize:12;accentColor:Colors.red
+                        enabled:draft.canUndoEdit;opacity:enabled?1:.4
+                        Accessible.name:"Back: undo last Palette edit"
+                        activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
+                        Keys.onReturnPressed:draft.undoEdit()
+                        Keys.onSpacePressed:draft.undoEdit()
+                        onTriggered:draft.undoEdit()
+                    }
+                    ActionButton {
+                        objectName:"creationStationRedoSwatch"
+                        width:24;height:parent.height
+                        label:"→";labelPixelSize:12;accentColor:Colors.green
+                        enabled:draft.canRedoEdit;opacity:enabled?1:.4
+                        Accessible.name:"Forward: redo Palette edit"
+                        activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
+                        Keys.onReturnPressed:draft.redoEdit()
+                        Keys.onSpacePressed:draft.redoEdit()
+                        onTriggered:draft.redoEdit()
                     }
                 }
                 Repeater {

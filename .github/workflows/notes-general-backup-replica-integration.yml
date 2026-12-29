@@ -20,7 +20,7 @@ on:
       - 'scripts/notes/attachment_storage.py'
       - 'scripts/notes/attachment_media.py'
   push:
-    branches: [main, dot/notes-general-hybrid-generation-qualification]
+    branches: [main]
     paths:
       - 'scripts/notes/general_local_backup_candidate.py'
       - 'scripts/notes/backup_replica_plan_candidate.py'

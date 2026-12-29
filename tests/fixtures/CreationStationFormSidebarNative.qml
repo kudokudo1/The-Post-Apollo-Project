@@ -45,9 +45,16 @@ ShellRoot {
         const sideRight=side.mapToItem(arrangement,side.width,0).x;
         const editLeft=editor.mapToItem(arrangement,0,0).x;
         const listRight=list.mapToItem(pane,list.width,0).x,barLeft=bar.mapToItem(pane,0,0).x;
-        console.info("FORM_SIDEBAR_LAYOUT",tag,arrangement.width,side.width,editor.width,editLeft-sideRight,listRight,barLeft,list.contentHeight,list.height);
+        const listTop=list.mapToItem(pane,0,0).y,barTop=bar.mapToItem(pane,0,0).y;
+        const tools=find(pane,"creationStationFormCatalogTools"),toolsBar=find(pane,"creationStationFormToolsScrollbar");
+        const toolEditor=find(pane,"creationStationFormCatalogToolEditor");
+        const toolsFit=tools&&toolsBar&&toolEditor&&(!toolsBar.visible||
+            (Math.abs(toolsBar.y-tools.y)<.5&&Math.abs(toolsBar.height-tools.height)<.5
+               &&toolsBar.x-toolEditor.mapToItem(pane,toolEditor.width,0).x>=2.5));
+        console.info("FORM_SIDEBAR_LAYOUT",tag,arrangement.width,side.width,editor.width,editLeft-sideRight,listRight,barLeft,list.contentHeight,list.height,listTop,barTop,toolsFit);
         return pane.sidebar&&side.width>=190&&editor.width>=570&&editLeft-sideRight>=9.5
             &&list.width>0&&list.height>=60&&bar.scrollable&&barLeft-listRight>=2.5
+            &&Math.abs(barTop-listTop)<.5&&Math.abs(bar.height-list.height)<.5&&toolsFit
             &&find(editor,"creationStationCanvasPreviewArea")?.width>0;
     }
     Timer {

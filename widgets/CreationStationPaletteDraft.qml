@@ -29,6 +29,12 @@ QtObject {
     property var openingCoreColors: ({})
     property var openingSwatches: []
     property var swatchBaselines: ({})
+    // Exact continuous HSV intent is local to each swatch, including latent
+    // hue/saturation under black and grey. These maps never enter Archive.
+    property var swatchHsv: ({})
+    property var channelBaselines: ({})
+    property var channelHistories: ({})
+    readonly property var channelKeys: ["h","s","v"]
     property bool newSourceDraft: false
     // Session-local bounded actions, not a durable revision journal.
     readonly property int historyLimit: 32
@@ -37,8 +43,7 @@ QtObject {
     property var gestureBefore: null
     readonly property bool canUndoEdit: gestureBefore===null && undoActions.length>0
     readonly property bool canRedoEdit: gestureBefore===null && redoActions.length>0
-    readonly property bool canResetSelected: !!swatchBaselines[selectedRole]
-        && swatchBaselines[selectedRole]!==selectedHex
+    readonly property bool canResetSelected: channelKeys.some((key,index)=>canResetChannel(index))
     Component.onCompleted: captureOpeningBaseline(false)
     property string catalogNotice: ""
     readonly property string catalogStateLabel: catalogNotice.length ? catalogNotice
@@ -186,13 +191,23 @@ QtObject {
         selectRole(extras[0].id);
         return true;
     }
-    function captureOpeningBaseline(createdSource) {
+    function captureOpeningBaseline(createdSource, keepIntent) {
         if (!document) return;
         openingCoreColors=Object.assign({},document.palette);
         openingSwatches=customSwatches.map(swatch=>Object.assign({},swatch));
         let baselines=Object.assign({},openingCoreColors);
         for (const swatch of openingSwatches) baselines[swatch.id]=swatch.hex;
         swatchBaselines=baselines;
+        let values={};
+        for(const key of Object.keys(baselines)) {
+            const existing=keepIntent===true ? swatchHsv[key] : null;
+            values[key]=existing && ColorMath.hex(existing.h,existing.s,existing.v)===baselines[key]
+                ? Object.assign({},existing) : ColorMath.fromHex(baselines[key],0);
+        }
+        swatchHsv=values;
+        channelBaselines=Object.assign({},values);
+        channelHistories={};
+        if (values[selectedRole]) hsv=Object.assign({},values[selectedRole]);
         newSourceDraft=createdSource===true;
         // Opening or acknowledging a different source is a history boundary.
         gestureBefore=null;
@@ -203,7 +218,8 @@ QtObject {
         return {palette:Object.assign({},document.palette),
             extras:customSwatches.map(swatch=>Object.assign({},swatch)),
             baselines:Object.assign({},swatchBaselines),selected:selectedRole,
-            hsv:Object.assign({},hsv)};
+            hsv:Object.assign({},hsv),swatchHsv:swatchHsv,
+            channelBaselines:channelBaselines,channelHistories:channelHistories};
     }
     function sameEditState(a,b) {
         return JSON.stringify(a)===JSON.stringify(b);
@@ -222,6 +238,7 @@ QtObject {
         if (gestureBefore===null) return;
         const before=gestureBefore;
         gestureBefore=null;
+        if (before.selected===selectedRole) recordChannelChanges(before.hsv,hsv);
         recomputeDirtyAfterReset();
         recordEdit(before);
     }
@@ -238,6 +255,9 @@ QtObject {
         customSwatches=snapshot.extras.map(swatch=>Object.assign({},swatch));
         customSwatchIds=customSwatches.map(swatch=>swatch.id);
         swatchBaselines=Object.assign({},snapshot.baselines);
+        swatchHsv=snapshot.swatchHsv;
+        channelBaselines=snapshot.channelBaselines;
+        channelHistories=snapshot.channelHistories;
         selectedRole=snapshot.selected;
         hsv=Object.assign({},snapshot.hsv);
         recomputeDirtyAfterReset();
@@ -267,22 +287,59 @@ QtObject {
                 || swatch.hex!==openingSwatches[i].hex || swatch.label!==openingSwatches[i].label);
         if (!draftDirty) catalogNotice="";
     }
-    function resetSelectedSwatch() {
-        if (!canResetSelected || gestureBefore!==null) return false;
-        const before=editSnapshot();
-        const original=swatchBaselines[selectedRole];
-        if (selectedIsExtra) {
-            customSwatches=customSwatches.map(swatch=>swatch.id===selectedRole
-                ? Object.assign({},swatch,{hex:original}):swatch);
-        } else {
-            const result=PalettePolicy.editColor(document,document.revision,selectedRole,original);
-            if (!result.ok) return false;
-            document=result.document;
+    function channelState(key) {
+        return channelHistories[selectedRole]?.[key] || {undo:[],redo:[]};
+    }
+    function canResetChannel(index) {
+        const key=channelKeys[index], baseline=channelBaselines[selectedRole];
+        return gestureBefore===null && !!key && !!baseline
+            && Math.abs(hsv[key]-baseline[key])>1e-10;
+    }
+    function canUndoChannel(index) {
+        const key=channelKeys[index];
+        return gestureBefore===null && !!key && channelState(key).undo.length>0;
+    }
+    function canRedoChannel(index) {
+        const key=channelKeys[index];
+        return gestureBefore===null && !!key && channelState(key).redo.length>0;
+    }
+    function setChannelState(key,state) {
+        // Immutable replacement allows global snapshots to restore exact
+        // channel stacks without replaying actions or duplicating all arrays.
+        const perSwatch=Object.assign({},channelHistories[selectedRole] || {},{[key]:state});
+        channelHistories=Object.assign({},channelHistories,{[selectedRole]:perSwatch});
+    }
+    function recordChannelChanges(before,after) {
+        for(const key of channelKeys) {
+            if(Math.abs(before[key]-after[key])<=1e-10) continue;
+            const state=channelState(key);
+            setChannelState(key,{undo:state.undo.concat([{before:before[key],after:after[key]}]).slice(-historyLimit),redo:[]});
         }
-        hsv=ColorMath.fromHex(original,hue);
-        recomputeDirtyAfterReset();
+    }
+    function resetChannel(index) {
+        if(!canResetChannel(index)) return false;
+        const next=Object.assign({},hsv,{[channelKeys[index]]:channelBaselines[selectedRole][channelKeys[index]]});
+        return editHsv(next.h,next.s,next.v);
+    }
+    function traverseChannel(index,forward) {
+        if(forward?!canRedoChannel(index):!canUndoChannel(index)) return false;
+        const key=channelKeys[index], state=channelState(key);
+        const action=forward?state.redo[state.redo.length-1]:state.undo[state.undo.length-1];
+        const before=editSnapshot();
+        const next=Object.assign({},hsv,{[key]:forward?action.after:action.before});
+        if(!applyHsv(next)) return false;
+        setChannelState(key,forward
+            ? {undo:state.undo.concat([action]).slice(-historyLimit),redo:state.redo.slice(0,-1)}
+            : {undo:state.undo.slice(0,-1),redo:state.redo.concat([action]).slice(-historyLimit)});
         recordEdit(before);
         return true;
+    }
+    function undoChannel(index) { return traverseChannel(index,false); }
+    function redoChannel(index) { return traverseChannel(index,true); }
+    function resetSelectedSwatch() {
+        if (!canResetSelected) return false;
+        const baseline=channelBaselines[selectedRole];
+        return editHsv(baseline.h,baseline.s,baseline.v);
     }
     function authoringDocument() {
         return {version:1,id:authoringRef?.id ?? "creation-station-draft",revision:authoringRef?.revision ?? 0,
@@ -311,7 +368,7 @@ QtObject {
         authoringRef=ref;
         selectedCatalogKey="user:"+ref.id;
         draftDirty=false; catalogNotice="";
-        captureOpeningBaseline(false);
+        captureOpeningBaseline(false,true);
         return true;
     }
     function acceptArchived(result, submitted) {
@@ -335,7 +392,7 @@ QtObject {
         document=normalized.document;
         sourceKind="user"; sourceName=document.id; sourceReceipt=result.published; authoringRef=null;
         selectedCatalogKey="user:"+document.id; draftDirty=false; catalogNotice="";
-        captureOpeningBaseline(false);
+        captureOpeningBaseline(false,true);
         return true;
     }
     function colorFor(name) {
@@ -355,6 +412,8 @@ QtObject {
         const next=customSwatches.concat([{id:id,hex:selectedHex}]);
         customSwatches=next;
         swatchBaselines=Object.assign({},swatchBaselines,{[id]:selectedHex});
+        swatchHsv=Object.assign({},swatchHsv,{[id]:Object.assign({},hsv)});
+        channelBaselines=Object.assign({},channelBaselines,{[id]:Object.assign({},hsv)});
         customSwatchIds=customSwatchIds.concat([id]);
         selectedRole=id;
         draftDirty=true;
@@ -375,14 +434,23 @@ QtObject {
         let retained=Object.assign({},swatchBaselines);
         delete retained[removed];
         swatchBaselines=retained;
+        let remainingValues=Object.assign({},swatchHsv);
+        let remainingBaselines=Object.assign({},channelBaselines);
+        let remainingHistory=Object.assign({},channelHistories);
+        delete remainingValues[removed];
+        delete remainingBaselines[removed];
+        delete remainingHistory[removed];
+        swatchHsv=remainingValues;
+        channelBaselines=remainingBaselines;
+        channelHistories=remainingHistory;
         recomputeDirtyAfterReset();
         recordEdit(before);
         return true;
     }
     function selectRole(name) {
-        if (!document || swatchNames.indexOf(name)<0) return false;
+        if (!document || gestureBefore!==null || swatchNames.indexOf(name)<0) return false;
         selectedRole=name;
-        hsv=ColorMath.fromHex(colorFor(name),hue);
+        hsv=Object.assign({},swatchHsv[name] || ColorMath.fromHex(colorFor(name),hue));
         return true;
     }
     function selectShape(shape) {
@@ -390,27 +458,29 @@ QtObject {
         pickerShape=shape;
         return true;
     }
-    function editHsv(h,s,v) {
-        if (!document || !ColorMath.validHsv(h,s,v)) return false;
-        const before=gestureBefore===null?editSnapshot():null;
-        const next={h:ColorMath.hueTurn(h),s:ColorMath.unit(s),v:ColorMath.unit(v)};
+    function applyHsv(next) {
+        const color=ColorMath.hex(next.h,next.s,next.v);
         if(selectedIsExtra) {
-            const color=ColorMath.hex(next.h,next.s,next.v);
             if(color!==selectedHex) {
                 customSwatches=customSwatches.map(swatch=>swatch.id===selectedRole?Object.assign({},swatch,{hex:color}):swatch);
                 recomputeDirtyAfterReset();
             }
-            hsv=next;
-            recordEdit(before);
-            return true;
+        } else {
+            const result=PalettePolicy.editColor(document,document.revision,selectedRole,color);
+            if (!result.ok) return false;
+            if (result.changed) { document=result.document; recomputeDirtyAfterReset(); }
         }
-        const result=PalettePolicy.editColor(document,document.revision,selectedRole,
-                                             ColorMath.hex(next.h,next.s,next.v));
-        if (!result.ok) return false;
-        // Keep the continuous HSV intention even when the quantized opaque
-        // RGB value does not change (e.g. hue at zero saturation/value).
-        hsv=next;
-        if (result.changed) { document=result.document; recomputeDirtyAfterReset(); }
+        // Preserve exact continuous values even when quantized RGB is equal.
+        hsv=Object.assign({},next);
+        swatchHsv=Object.assign({},swatchHsv,{[selectedRole]:hsv});
+        return true;
+    }
+    function editHsv(h,s,v) {
+        if (!document || !ColorMath.validHsv(h,s,v)) return false;
+        const before=gestureBefore===null?editSnapshot():null;
+        const next={h:ColorMath.hueTurn(h),s:ColorMath.unit(s),v:ColorMath.unit(v)};
+        if (!applyHsv(next)) return false;
+        if(before) recordChannelChanges(before.hsv,hsv);
         recordEdit(before);
         return true;
     }

@@ -356,18 +356,19 @@ Item {
                 Repeater {
                     model:pane.channels
                     Item {
+                        id:channelRow
                         required property int index
                         required property string modelData
                         width:hsvSection.width;height:Math.max(18,Math.min(29,(layout.height-hsvHeader.height-3*hsvSection.spacing)/3))
                         GohuText {
-                            width:60;height:parent.height
+                            width:45;height:parent.height
                             text:modelData
                             color:Colors.white;font.pixelSize:9
                             verticalAlignment:Text.AlignVCenter
                         }
                         SelectorSlider {
                             objectName:"creationStationHsvSlider_"+index
-                            x:64;width:parent.width-64-31;height:parent.height
+                            x:48;width:Math.max(0,parent.width-48-31-64);height:parent.height
                             selectorProfile:"step";horizontalLayout:true
                             horizontalTrackInset:1
                             minimumValue:0;maximumValue:index===0?359:100
@@ -389,7 +390,35 @@ Item {
                             Accessible.name:modelData+" draft color"
                             onValueRequested:value=>pane.setChannel(index,value)
                         }
+                        Row {
+                            anchors.right:channelReadout.left;anchors.rightMargin:3
+                            width:61;height:parent.height;spacing:2
+                            Repeater {
+                                model:[{key:"reset",label:"⟳"},{key:"undo",label:"←"},{key:"redo",label:"→"}]
+                                ActionButton {
+                                    required property var modelData
+                                    objectName:"creationStationChannel_"+channelRow.index+"_"+modelData.key
+                                    width:19;height:parent.height
+                                    label:modelData.label;labelPixelSize:10
+                                    accentColor:modelData.key==="undo"?Colors.red:modelData.key==="redo"?Colors.green:Colors.white
+                                    enabled:modelData.key==="reset"?draft.canResetChannel(channelRow.index)
+                                        :modelData.key==="undo"?draft.canUndoChannel(channelRow.index):draft.canRedoChannel(channelRow.index)
+                                    opacity:enabled?1:.4
+                                    Accessible.name:(modelData.key==="reset"?"Reset ":modelData.key==="undo"?"Undo ":"Redo ")+pane.channels[channelRow.index]
+                                    activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
+                                    function run() {
+                                        if(modelData.key==="reset") draft.resetChannel(channelRow.index);
+                                        else if(modelData.key==="undo") draft.undoChannel(channelRow.index);
+                                        else draft.redoChannel(channelRow.index);
+                                    }
+                                    Keys.onReturnPressed:run()
+                                    Keys.onSpacePressed:run()
+                                    onTriggered:run()
+                                }
+                            }
+                        }
                         GohuText {
+                            id:channelReadout
                             anchors.right:parent.right;width:29;height:parent.height
                             text:pane.channelValue(index)+(index===0?"°":"%")
                             color:Colors.cyan;font.pixelSize:9

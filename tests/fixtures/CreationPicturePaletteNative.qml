@@ -122,7 +122,7 @@ ShellRoot {
                         && root.click("creationStationUndoSwatch") && draft.selectedRole===extraId,
                         "pointer remove undo/redo restores exact custom identity and baseline")) return;
                 for(let i=0;i<40;i++) draft.editHsv(i/41,.55,.75);
-                if (!root.check(draft.undoActions.length===draft.historyLimit && !draft.canRedoEdit,
+                if (!root.check(draft.undoActions.length===draft.historyLimit && draft.channelState("h").undo.length===draft.historyLimit && !draft.canRedoEdit,
                         "bounded session history")) return;
                 root.original=JSON.stringify(draft.customSwatches);
                 if (!root.check(root.click("creationStationPictureImport"),"pointer import invalid")) return;

@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const vm=require("node:vm");
+const root=path.resolve(__dirname,"../..");
+const read=f=>fs.readFileSync(path.join(root,f),"utf8");
+const policy={};
+vm.runInNewContext(read("services/hub/NotesRecoveryStatusPolicy.js")
+    .replace(/^\.pragma library\s*/m,""),policy);
+const record={
+    version:1,owner:"notes",statusOnly:true,localEvidenceOnly:true,
+    sourceStatus:"JSON_REVIEWED_SOURCE",backupStatus:"NOT_INSPECTED",
+    candidateStatus:"NOT_INSPECTED",lineageStatus:"NOT_INSPECTED",
+    branchStatus:"NOT_INSPECTED",compositionStatus:"NOT_INSPECTED",
+    offsiteStatus:"NOT_ENROLLED",keyringStatus:"NOT_INSPECTED_BY_NOTES",
+    realGrantActive:false,keyringUnlocked:false,offsiteBackupVerified:false,
+    liveWriteReady:false,canCapture:false,canDecrypt:false,canPreview:false,
+    canClear:false,canRestore:false,canWriteNotes:false
+};
+assert.equal(policy.valid(record),true);
+assert.equal(policy.view(record,true,false,false).sourceLabel,"NOTES SOURCE // LAST CHECK VERIFIED");
+for(const patch of [
+    {sourceStatus:"fixture malicious secret"},{sourceStatus:["JSON_REVIEWED_SOURCE"]},
+    {sourceHash:"private"},{source:"private"},{backupStatus:"LOCAL_BACKUP_MATCHES_REVIEWED_SOURCE"},
+    {lineageStatus:"LOCAL_LINEAGE_VERIFIED"},{offsiteStatus:"ENROLLED"},
+    {keyringUnlocked:true},{realGrantActive:true},{canRestore:true},{canWriteNotes:true}
+]) {
+    const bad={...record,...patch};
+    assert.equal(policy.valid(bad),false);
+    const view=policy.view(bad,true,false,false);
+    assert.equal(view.sourceLabel,"NOTES SOURCE // RESULT NOT CONFIRMED");
+    assert.equal(view.canRestore,false);
+    assert.equal(view.canWriteNotes,false);
+    assert.equal(JSON.stringify(view).includes("fixture malicious secret"),false);
+}
+assert.equal(policy.view(null,false,false,false).canCheck,false);
+assert.equal(policy.view(null,true,true,false).canCheck,false);
+assert.equal(policy.view(null,true,false,true).sourceLabel,"NOTES SOURCE // RESULT NOT CONFIRMED");
+const pane=read("widgets/tasks/TaskRecoveryStatusPaneM13q.qml");
+const section=read("widgets/tasks/NotesRecoveryStatusSection.qml");
+const store=read("services/hub/ApolloHubNotesStore.qml");
+const bridge=read("services/hub/NotesJsonWriterBridge.qml");
+const writer=read("scripts/notes/json_writer_authority.py");
+assert.equal((pane.match(/NotesRecoveryStatusSection\s*\{/g)||[]).length,1);
+assert.match(pane,/notesStore: ApolloHubNotesStore/);
+assert.equal((pane.match(/ConnectionsBroker\.checkAvailability\(\)/g)||[]).length,1);
+assert.match(section,/notesRecovery\.notesStore\.requestRecoveryStatusCheck\(\)/);
+assert.match(store,/authority\.request\("recovery_status",recoveryStatusPendingHash,null\)/);
+assert.match(store,/reviewed!==notes\.sourceHash/);
+assert.match(store,/onSourceHashChanged: clearRecoveryStatusObservation\(\)/);
+assert.match(bridge,/RecoveryStatusPolicy\.valid\(data\)/);
+assert.equal((bridge.match(/Process\s*\{/g)||[]).length,1);
+assert.match(writer,/elif op=="recovery_status":/);
+assert.match(writer,/if strict\["source"\] is not None: return 2/);
+assert.match(writer,/root,expected,_owner=sys\.modules\[__name__\]\)/);
+for(const forbidden of ["Process {","FileView {","Timer {","Component.onCompleted",
+    "sourceHash","storagePath","document","requestReviewedRecovery","ConnectionsBroker",
+    "reloadFromDisk","requestConsumerRefresh","Qt.openUrlExternally"]) {
+    assert.equal(section.includes(forbidden),false,forbidden);
+}
+console.log("Notes recovery status exact fail-closed schema and one-owner wiring PASS");

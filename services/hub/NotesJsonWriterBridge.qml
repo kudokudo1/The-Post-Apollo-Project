@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "NotesRecoveryStatusPolicy.js" as RecoveryStatusPolicy
 
 // One flight; no polling, no retry. Join child exit and stdout completion.
 Scope {
@@ -27,7 +28,9 @@ Scope {
         const activationOp=["attachment_preflight","attachment_backup","attachment_activate"].includes(op);
         if (activationOp) {
             if (!activationCandidateEnabled) return false;
-        } else if (op!=="load" && op!=="save" && op!=="ai_scope_check" && (!attachmentCandidateEnabled || !["attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover"].includes(op))) return false;
+        } else if (op!=="load" && op!=="save" && op!=="ai_scope_check" && op!=="recovery_status" && (!attachmentCandidateEnabled || !["attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover"].includes(op))) return false;
+        if (op==="recovery_status" && (source!==null || typeof expected!=="string"
+                || !/^(ABSENT|[0-9a-f]{64})$/.test(expected))) return false;
         requestExpected=expected;
         requestRef=op==="ai_scope_check" ? JSON.parse(JSON.stringify(source)) :
             (op==="attachment_resolve" || op==="attachment_recover" || op==="attachment_activate")?source:null;
@@ -47,6 +50,9 @@ Scope {
         const ref=/^asset:[0-9a-f]{64}\.(png|svg)$/;
         const bounded=(v,max)=>Number.isInteger(v) && v>=0 && v<=max;
         const digest=v=>typeof v==="string" && /^[0-9a-f]{64}$/.test(v);
+        if (op==="recovery_status")
+            return typeof requestExpected==="string" && hash.test(requestExpected)
+                && RecoveryStatusPolicy.valid(data);
         if (op==="ai_scope_check")
             return !!requestRef && Object.keys(data).sort().join(",")==="fields,note,revision,sourceHash"
                 && digest(data.sourceHash) && data.sourceHash===requestExpected

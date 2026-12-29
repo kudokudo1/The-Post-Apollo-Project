@@ -7,10 +7,6 @@ No document content, IDs, hashes, paths, keys or raw error text are returned.
 import re
 import sqlite3
 
-import json_writer_authority as json_owner
-import offline_branch_candidate as branches
-import record_history_candidate as history
-import record_lineage_candidate as lineage
 
 
 def _status():
@@ -47,7 +43,7 @@ def _digest(value):
     return type(value) is str and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
 
-def _source_error(error):
+def _source_error(json_owner,error):
     # An allowlisted status, not exception text from user files or paths.
     if isinstance(error, json_owner.Rejected):
         return {
@@ -60,7 +56,7 @@ def _source_error(error):
     return "JSON_SOURCE_REVIEW_REQUIRED"
 
 
-def _review_json_source(root, reviewed_source_sha256, *, validate):
+def _review_json_source(json_owner,root, reviewed_source_sha256, *, validate):
     # Do not retain an owner lock during separate backup/candidate I/O.
     with json_owner.ownership(root, initialize=False):
         raw = json_owner.current(root)
@@ -75,7 +71,7 @@ def _review_json_source(root, reviewed_source_sha256, *, validate):
         return "JSON_REVIEWED_SOURCE"
 
 
-def observe_json_recovery(root, reviewed_source_sha256, migration_root=None):
+def observe_json_recovery(root, reviewed_source_sha256, migration_root=None, *, _owner=None):
     """Observe the exact existing N3g JSON source and optional N3e attempt.
 
     Caller must supply its already reviewed source digest (or ABSENT) and
@@ -83,12 +79,19 @@ def observe_json_recovery(root, reviewed_source_sha256, migration_root=None):
     without initialization. Never discover a live path or capture, recover,
     freeze, migrate, write, or inspect actual secret/attachment content.
     """
+    # The installed JSON CLI imports this fixture through its existing
+    # sibling loader under -I. Reuse that exact owner module; no second
+    # owner import, discovery, or alternate process in the live seam.
+    if _owner is None:
+        import json_writer_authority as json_owner
+    else:
+        json_owner = _owner
     out = _status()
     if not (_digest(reviewed_source_sha256) or reviewed_source_sha256 == "ABSENT"):
         out["sourceStatus"] = "SOURCE_REVIEW_REQUIRED"
         return out
     try:
-        out["sourceStatus"] = _review_json_source(root, reviewed_source_sha256, validate=True)
+        out["sourceStatus"] = _review_json_source(json_owner,root, reviewed_source_sha256, validate=True)
         if out["sourceStatus"] != "JSON_REVIEWED_SOURCE" or migration_root is None:
             return out
         # Existing N3e read-only reinspection validates exact backup bytes,
@@ -97,7 +100,7 @@ def observe_json_recovery(root, reviewed_source_sha256, migration_root=None):
         # An intervening owner edit invalidates the whole observation. This
         # is not an atomic backup or anti-rollback proof; it is exact source
         # readback at both ends of the independent fixture observation.
-        latest = _review_json_source(root, reviewed_source_sha256, validate=False)
+        latest = _review_json_source(json_owner,root, reviewed_source_sha256, validate=False)
         if latest != "JSON_REVIEWED_SOURCE":
             return {**_status(), "sourceStatus": latest}
         if observed.get("backupVerified") is not True:
@@ -123,7 +126,7 @@ def observe_json_recovery(root, reviewed_source_sha256, migration_root=None):
         out["candidateStatus"] = "VERIFIED_CANDIDATE_NOT_ACTIVE"
         return out
     except (OSError, ValueError, TypeError, KeyError, sqlite3.Error) as error:
-        return {**_status(), "sourceStatus": _source_error(error)}
+        return {**_status(), "sourceStatus": _source_error(json_owner,error)}
 
 
 def observe_candidate_recovery(con, notebook, reviewed_tip, branch_bytes,
@@ -138,6 +141,11 @@ def observe_candidate_recovery(con, notebook, reviewed_tip, branch_bytes,
     reviewed ID and digest are supplied. Observations are not a grant or a
     combined atomic backup manifest.
     """
+    # Candidate-only modules never load through the production JSON
+    # status request. The mounted seam observes JSON, not SQLite cutover.
+    import offline_branch_candidate as branches
+    import record_history_candidate as history
+    import record_lineage_candidate as lineage
     out = _status()
     try:
         if (not isinstance(con, sqlite3.Connection) or con.in_transaction

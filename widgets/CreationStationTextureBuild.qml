@@ -10,7 +10,6 @@ Item {
     readonly property bool formAvailable:!!canvasDraft && canvasDraft.shapes.length>0
     function togglePreview(target) {
         if (!canvasDraft || (target!=="shape"&&target!=="form") || (target==="form"&&!formAvailable)) return false;
-        draft.reliefEnabled=false;
         previewTarget=previewTarget===target?"":target;
         return true;
     }
@@ -76,12 +75,11 @@ Item {
                             width:(previewModeRow.width-previewModeRow.spacing)/2;height:parent.height
                             textOnly:true;bordered:false;labelFontSize:10
                             labelText:modelData.label
-                            selected:pane.previewTarget===""&&(modelData.id==="relief")===pane.draft.reliefEnabled
+                            selected:(modelData.id==="relief")===pane.draft.reliefEnabled
                             Accessible.name:modelData.label+" specimen inspection"
                             activeFocusOnTab:visible&&enabled
                             keyboardActive:activeFocus;keyboardSelected:activeFocus
                             function choose() {
-                                pane.previewTarget="";
                                 pane.draft.reliefEnabled=modelData.id==="relief";
                             }
                             Keys.onReturnPressed:choose()
@@ -110,15 +108,17 @@ Item {
                     }
                     Loader {
                         anchors.fill:parent;anchors.margins:2
-                        active:pane.previewTarget===""&&pane.draft.reliefEnabled
+                        active:pane.draft.reliefEnabled
                         sourceComponent:CreationStationMaterialRelief {
                             parameters:pane.draft.selectedLayer
                             settings:pane.draft.reliefSettings
+                            canvasDraft:pane.canvasDraft
+                            target:pane.previewTarget
                         }
                     }
                     Loader {
                         anchors.fill:parent
-                        active:pane.previewTarget!=="" && !!pane.canvasDraft
+                        active:pane.previewTarget!=="" && !!pane.canvasDraft && !pane.draft.reliefEnabled
                         sourceComponent:CreationStationTextureGeometryPreview {
                             canvas:pane.canvasDraft
                             recipe:pane.draft.recipe
@@ -151,9 +151,9 @@ Item {
                     }
                     GohuText {
                         objectName:"creationStationTexturePreviewStatus"
-                        width:parent.width;height:30;wrapMode:Text.Wrap
-                        text:pane.previewTarget==="shape"?"SELECTED SHAPE ONLY"
-                            :pane.previewTarget==="form"?"FORM // "+pane.canvasDraft.shapes.length+" SHAPES / LAYERS / CUTS"
+                        width:parent.width;height:pane.draft.reliefEnabled?54:30;wrapMode:Text.Wrap
+                        text:pane.previewTarget==="shape"?(pane.draft.reliefEnabled?"3D SELECTED SHAPE":"SELECTED SHAPE ONLY")
+                            :pane.previewTarget==="form"?(pane.draft.reliefEnabled?"3D FORM // "+pane.canvasDraft.shapes.length+" SHAPES / FILLS / CUTS; FORMAT IN 2D":"FORM // "+pane.canvasDraft.shapes.length+" SHAPES / LAYERS / CUTS")
                             :pane.draft.reliefEnabled?"SELECTED LAYER RELIEF":"MATERIAL SWATCH"
                         color:Colors.cyan;font.pixelSize:8
                     }

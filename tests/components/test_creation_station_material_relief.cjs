@@ -42,3 +42,43 @@ test("short fiber relief and raised 3D strands respond to actual height and seed
     assert.equal(relief.buildScene({...layer,scale:0},settings),null);
     assert.equal(relief.buildScene({...layer,seed:Infinity},settings),null);
 });
+
+function moduleAt(file) {
+    const context=vm.createContext({});
+    vm.runInContext(fs.readFileSync(path.join(root,file),"utf8").replace(/^\s*\.pragma library\s*/,""),context);
+    return context;
+}
+test("3D Shape and Form clip actual XY mesh and strand geometry with authored boundaries",()=>{
+    const contour=moduleAt("components/SurfaceContourGeometry.js");
+    // NegativeRecipe has a leading comment before its QML pragma.
+    const negative=vm.createContext({});
+    vm.runInContext(fs.readFileSync(path.join(root,"widgets/CreationStationNegativeRecipe.js"),"utf8").replace(/^\s*\.pragma library\s*/m,""),negative);
+    const shape={id:"base",logicalWidth:320,logicalHeight:180,centerX:0,centerY:0,ellipse:true,polygonSides:0,cornerRadius:0,chamferCut:0,
+        positiveLayers:[{id:"positive-1",color:"#e12b41",opacity:1000,insetX:100,insetY:100}],
+        negativeHoles:[{id:"negative-1",kind:"ellipse",centerX:500,centerY:500,width:300,height:300,radius:0,cut:100}]};
+    const second={id:"shape-1",logicalWidth:130,logicalHeight:150,centerX:250,centerY:0,ellipse:false,polygonSides:5,cornerRadius:0,chamferCut:0,
+        negativeHoles:[],positiveLayers:[]};
+    const single=relief.makeDomains([shape],{centerX:0,centerY:0,width:320,height:180},false,contour.polygon,negative.bounds);
+    assert.equal(single.length,1);assert.equal(single[0].holes.length,0);assert.equal(single[0].positive.length,0);
+    const full=relief.makeDomains([shape,second],{centerX:77.5,centerY:0,width:475,height:180},true,contour.polygon,negative.bounds);
+    assert.equal(full.length,2);assert.equal(full[0].holes.length,1);assert.equal(full[1].outer.poly.length,5);
+    const result=relief.buildAssembly(layer,{...settings,height:75},full);
+    const facets=result.elements.filter(e=>e.kind==="facet");
+    assert.ok(facets.length>400);
+    assert.ok(facets.some(e=>e.shapeId==="base"&&e.pigment==="#e12b41"));
+    assert.ok(facets.some(e=>e.shapeId==="shape-1"));
+    assert.ok(facets.some(e=>e.vertices.some(v=>v.z>.05)));
+    for(const f of facets){
+        const d=full.find(d=>d.id===f.shapeId);
+        assert.ok(f.vertices.every(v=>relief.contains(d.outer.poly,[v.x,v.y])));
+        const center=[f.vertices.reduce((a,v)=>a+v.x,0)/3,f.vertices.reduce((a,v)=>a+v.y,0)/3];
+        assert.ok(!d.holes.some(h=>relief.contains(h.poly,center)));
+    }
+    const f=relief.buildAssembly({...layer,pattern:"fibers",density:650},{...settings,height:90},full);
+    assert.ok(f.strands.length>100);
+    for(const e of f.elements.filter(e=>e.kind==="strand")){
+        const d=full.find(v=>v.id===e.shapeId);
+        const a=e.vertices[0],b=e.vertices[1];
+        assert.ok(relief.domainContains(d,[(a.x+b.x)/2,(a.y+b.y)/2]));
+    }
+});

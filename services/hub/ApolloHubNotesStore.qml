@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "ApolloHubNotesPolicy.js" as NotesPolicy
+import "NotesRecoveryStatusPolicy.js" as RecoveryStatusPolicy
 
 // B8 local quick notes. Deliberate user actions only. This is not The Study
 // or a Forest ingestion service; nothing runs in the background.
@@ -33,6 +34,38 @@ Scope {
     property var document: NotesPolicy.emptyDocument()
     property var pendingDocument: null
     property string sourceHash: ""
+
+    // Explicit status-only observation via the existing one-flight owner.
+    // A loaded reviewed source is required; opening Recovery must not
+    // initialize, load or discover a notebook, backup or NAS path.
+    property string recoveryStatusPendingHash: ""
+    property var recoveryStatusEvidence: null
+    property bool recoveryStatusUnconfirmed: false
+    readonly property bool recoveryStatusBusy: recoveryStatusPendingHash!==""
+    readonly property var recoveryStatus: recoveryStatusEvidence
+    readonly property bool canCheckRecoveryStatus:
+        !authority.busy && !recoveryStatusBusy
+        && (storageState==="ready" || storageState==="empty")
+        && /^(ABSENT|[0-9a-f]{64})$/.test(sourceHash)
+    function clearRecoveryStatusObservation() {
+        recoveryStatusEvidence=null;
+        recoveryStatusUnconfirmed=false;
+    }
+    onSourceHashChanged: clearRecoveryStatusObservation()
+    onStorageStateChanged: if (storageState!=="ready" && storageState!=="empty")
+        clearRecoveryStatusObservation()
+    function requestRecoveryStatusCheck() {
+        if (!canCheckRecoveryStatus) return false;
+        clearRecoveryStatusObservation();
+        recoveryStatusPendingHash=sourceHash;
+        if (!authority.request("recovery_status",recoveryStatusPendingHash,null)) {
+            recoveryStatusPendingHash="";
+            recoveryStatusUnconfirmed=true;
+            return false;
+        }
+        return true;
+    }
+
     // Production activation requires recovery and mandatory reference validation.
     readonly property bool attachmentProductionReleased: true
     property string loadedAttachmentPolicy: ""
@@ -230,6 +263,17 @@ Scope {
         attachmentCandidateEnabled: notes.attachmentImportReady
         activationCandidateEnabled: notes.attachmentActivationReady
         onCompleted: function(operation,data,error) {
+            if (operation==="recovery_status") {
+                const reviewed=notes.recoveryStatusPendingHash;
+                notes.recoveryStatusPendingHash="";
+                if (reviewed==="" || reviewed!==notes.sourceHash
+                        || (notes.storageState!=="ready" && notes.storageState!=="empty"))
+                    return;
+                if (error==="" && RecoveryStatusPolicy.valid(data))
+                    notes.recoveryStatusEvidence=data;
+                else notes.recoveryStatusUnconfirmed=true;
+                return;
+            }
             if (operation==="ai_scope_check") {
                 const id=notes.aiScopeCheckId;
                 notes.aiScopeCheckId=0;

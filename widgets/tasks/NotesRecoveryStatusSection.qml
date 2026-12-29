@@ -1,0 +1,79 @@
+import QtQuick
+import "../../components"
+import "../../services/hub/NotesRecoveryStatusPolicy.js" as NotesRecoveryPolicy
+
+// Status-only section of existing Tasks/Notes SYNC > RECOVERY.
+// The injected owner already owns its data path and writer Process.
+Column {
+    id: notesRecovery
+    objectName: "notesOwnerRecoverySection"
+    property var notesStore: null
+    spacing: 5
+    readonly property bool busy: !!notesStore && notesStore.recoveryStatusBusy === true
+    readonly property bool canCheck: !!notesStore && notesStore.canCheckRecoveryStatus === true
+    readonly property var report: NotesRecoveryPolicy.view(
+        notesStore ? notesStore.recoveryStatus : null,
+        canCheck, busy, !!notesStore && notesStore.recoveryStatusUnconfirmed === true)
+
+    TaskGlowText {
+        width: parent.width
+        height: implicitHeight
+        color: Colors.magenta
+        font.pixelSize: 11
+        font.bold: true
+        text: "NOTES // OWNER RECOVERY STATUS"
+        wrapMode: Text.WordWrap
+    }
+    TaskGlowText {
+        objectName: "notesRecoverySourceLabel"
+        width: parent.width
+        height: implicitHeight
+        color: Colors.cyan
+        font.pixelSize: 10
+        text: notesRecovery.report.sourceLabel
+        wrapMode: Text.WordWrap
+    }
+    TaskGlowText {
+        width: parent.width
+        height: implicitHeight
+        color: Colors.white
+        font.pixelSize: 10
+        text: notesRecovery.report.explanation
+        wrapMode: Text.WordWrap
+    }
+    ActionButton {
+        objectName: "checkNotesRecoveryStatus"
+        width: Math.min(parent.width, 210)
+        height: 32
+        accentColor: Colors.cyan
+        labelPixelSize: 10
+        label: notesRecovery.busy ? "CHECKING NOTES..." : "CHECK NOTES STATUS"
+        available: notesRecovery.report.canCheck
+        onLeftClicked: if (notesRecovery.report.canCheck)
+            notesRecovery.notesStore.requestRecoveryStatusCheck()
+    }
+    TaskGlowText {
+        width: parent.width
+        height: implicitHeight
+        color: Colors.orange
+        font.pixelSize: 10
+        text: notesRecovery.report.backupLabel
+        wrapMode: Text.WordWrap
+    }
+    TaskGlowText {
+        width: parent.width
+        height: implicitHeight
+        color: Colors.orange
+        font.pixelSize: 10
+        text: notesRecovery.report.offsiteLabel
+        wrapMode: Text.WordWrap
+    }
+    TaskGlowText {
+        width: parent.width
+        height: implicitHeight
+        color: Colors.white
+        font.pixelSize: 9
+        text: notesRecovery.report.keyringLabel
+        wrapMode: Text.WordWrap
+    }
+}

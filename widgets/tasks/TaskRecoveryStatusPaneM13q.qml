@@ -99,6 +99,20 @@ Item {
                 opacity: 0.7
             }
 
+            // Notes owns this read-only check through the existing JSON
+            // bridge. No remote, keyring, backup-path or restore authority.
+            NotesRecoveryStatusSection {
+                width: parent.width
+                notesStore: ApolloHubNotesStore
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: Colors.cyan
+                opacity: 0.7
+            }
+
             TaskGlowText {
                 width: parent.width
                 text: "LOCAL EDITORS // UNSAVED CONTENT STATUS"

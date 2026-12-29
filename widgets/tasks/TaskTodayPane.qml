@@ -9,6 +9,7 @@ Item {
     id: todayPane
 
     property var todoSnapshot: null
+    property var selectedTextDraftHandoff: null
     property string todayKey: ""
     signal openTaskRequested(string taskId)
 
@@ -47,7 +48,8 @@ Item {
         anchors.right: parent.right
         spacing: 5
 
-        TaskGlowText {
+        TaskSelectableGlowText {
+            selectedTextDraftHandoff: todayPane.selectedTextDraftHandoff
             width: parent.width
             text: "TODAY // " + (todayPane.todayKey || "LOCAL DATE")
             color: Colors.magenta
@@ -56,7 +58,8 @@ Item {
             elide: Text.ElideRight
         }
 
-        TaskGlowText {
+        TaskSelectableGlowText {
+            selectedTextDraftHandoff: todayPane.selectedTextDraftHandoff
             width: parent.width
             font.pixelSize: 10
             color: Colors.cyan
@@ -68,7 +71,8 @@ Item {
             elide: Text.ElideRight
         }
 
-        TaskGlowText {
+        TaskSelectableGlowText {
+            selectedTextDraftHandoff: todayPane.selectedTextDraftHandoff
             width: parent.width
             font.pixelSize: 9
             color: Colors.white
@@ -108,7 +112,8 @@ Item {
                 width: Math.max(0, dueList.width - 24)
                 height: modelData.kind === "header" ? 26 : 42
     
-                TaskGlowText {
+                TaskSelectableGlowText {
+                    selectedTextDraftHandoff: todayPane.selectedTextDraftHandoff
                     visible: rowItem.modelData.kind === "header"
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width
@@ -127,7 +132,8 @@ Item {
                     anchors.fill: parent
                     visible: rowItem.modelData.kind === "task"
     
-                    TaskGlowText {
+                    TaskSelectableGlowText {
+                        selectedTextDraftHandoff: todayPane.selectedTextDraftHandoff
                         anchors.top: parent.top
                         anchors.left: parent.left
                         anchors.right: openButton.left
@@ -138,7 +144,8 @@ Item {
                         text: rowItem.modelData.title || ""
                         elide: Text.ElideRight
                     }
-                    TaskGlowText {
+                    TaskSelectableGlowText {
+                        selectedTextDraftHandoff: todayPane.selectedTextDraftHandoff
                         anchors.left: parent.left
                         anchors.bottom: parent.bottom
                         width: parent.width - 58
@@ -165,7 +172,8 @@ Item {
         }
     }
 
-    TaskGlowText {
+    TaskSelectableGlowText {
+        selectedTextDraftHandoff: todayPane.selectedTextDraftHandoff
         anchors.centerIn: dueList
         visible: todayPane.projection.available
                  && todayPane.projection.rows.length === 0

@@ -560,6 +560,9 @@ PanelWindow {
             // TODAY is a view of existing due dates, not another task store.
             TaskTodayPane {
                 id: taskToday
+                selectedTextDraftHandoff: function(destination, text) {
+                    return SelectedTextDraftRouter.request(destination, text);
+                }
                 anchors.fill: parent
                 visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "today"
                 todoSnapshot: ApolloHubTodoStore.snapshot
@@ -573,6 +576,9 @@ PanelWindow {
             // task store. These are not remote GitHub Projects records.
             TaskProjectsPane {
                 id: taskProjects
+                selectedTextDraftHandoff: function(destination, text) {
+                    return SelectedTextDraftRouter.request(destination, text);
+                }
                 anchors.fill: parent
                 visible: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "projects"
                 todoStore: ApolloHubTodoStore.consumerStore

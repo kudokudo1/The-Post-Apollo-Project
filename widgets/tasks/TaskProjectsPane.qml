@@ -11,6 +11,7 @@ Item {
     // Explicit fixture injection only; TasksW does not supply a host.
     property var folderPersistentHost: null
     property var todoStore: null
+    property var selectedTextDraftHandoff: null
     property var todoSnapshot: null
     property string selectedProjectId: ""
     property bool pendingWrite: false
@@ -256,7 +257,8 @@ Item {
         anchors.right: parent.right
         spacing: 5
 
-        TaskGlowText {
+        TaskSelectableGlowText {
+            selectedTextDraftHandoff: projectsPane.selectedTextDraftHandoff
             width: parent.width
             text: "LOCAL PROJECTS // " + projectsPane.projects.length + " / 30"
             color: Colors.magenta
@@ -318,7 +320,8 @@ Item {
                 onLeftClicked: projectsPane.createProject()
             }
         }
-        TaskGlowText {
+        TaskSelectableGlowText {
+            selectedTextDraftHandoff: projectsPane.selectedTextDraftHandoff
             width: parent.width
             height: 18
             font.pixelSize: 9
@@ -369,7 +372,8 @@ Item {
         }
     }
 
-    TaskGlowText {
+    TaskSelectableGlowText {
+        selectedTextDraftHandoff: projectsPane.selectedTextDraftHandoff
         id: selectedLabel
         anchors.top: projectList.bottom
         anchors.topMargin: 8
@@ -485,7 +489,8 @@ Item {
                 projectsPane.feedback = "DELETE CANCELED";
             }
         }
-        TaskGlowText {
+        TaskSelectableGlowText {
+            selectedTextDraftHandoff: projectsPane.selectedTextDraftHandoff
             width: Math.max(20, parent.width - deleteProjectButton.width
                             - (cancelDeleteButton.visible ? cancelDeleteButton.width : 0)
                             - 2 * parent.spacing)
@@ -525,7 +530,8 @@ Item {
                 width: Math.max(0, taskList.width - 24)
                 height: 48
     
-                TaskGlowText {
+                TaskSelectableGlowText {
+                    selectedTextDraftHandoff: projectsPane.selectedTextDraftHandoff
                     anchors.left: parent.left
                     anchors.right: assignButton.left
                     anchors.rightMargin: 5
@@ -536,7 +542,8 @@ Item {
                     text: row.modelData.title
                     elide: Text.ElideRight
                 }
-                TaskGlowText {
+                TaskSelectableGlowText {
+                    selectedTextDraftHandoff: projectsPane.selectedTextDraftHandoff
                     anchors.left: parent.left
                     anchors.right: assignButton.left
                     anchors.rightMargin: 5
@@ -577,7 +584,8 @@ Item {
         }
     }
 
-    TaskGlowText {
+    TaskSelectableGlowText {
+        selectedTextDraftHandoff: projectsPane.selectedTextDraftHandoff
         anchors.centerIn: taskList
         visible: projectsPane.tasks.length === 0
         width: parent.width

@@ -28,7 +28,7 @@ Item {
     readonly property string status: owner?.busy?"WORKING..."
         : !compatible?"FINISH EDIT // AUTHORING SWATCH LIMIT 128"
         : owner?.notice&&!nameEdited?owner.notice
-        : !ready?"ARCHIVE UNAVAILABLE"
+        : !ready?"ARCHIVE UNAVAILABLE // "+(owner?.snapshot?.archiveReason ?? "READ NOT READY")
         : existing&&!sameSource?"NAME EXISTS // CHOOSE ANOTHER NAME"
         : sameSource?"SAVE REVISION // "+(authoring?"AUTHORING PRESET":"COLOR PRESET")
         : "SAVE AS // "+(authoring?"AUTHORING PRESET":"COLOR PRESET")

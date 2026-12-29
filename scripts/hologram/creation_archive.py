@@ -5,6 +5,7 @@ The fixed application data path is derived from the process environment,
 never from a UI request. The existing profile owner is the sole writer.
 """
 import os
+import stat
 import re
 import unicodedata
 from pathlib import Path
@@ -13,10 +14,61 @@ from contextlib import ExitStack
 import creation_catalog_read as catalog
 import profile_store_candidate as owner
 
+def verify_home_ancestry(root_fd,user_component,system_uid,user_uid):
+    """Verify canonical target through descriptors; no link is followed."""
+    if user_component in ("",".","..") or "/" in user_component:
+        return False
+    try:
+        with ExitStack() as stack:
+            fd=root_fd
+            for name,expected in (("var",system_uid),("home",system_uid),(user_component,user_uid)):
+                fd=owner.directory(fd,name,private=False)
+                stack.callback(os.close,fd)
+                info=os.fstat(fd)
+                if info.st_uid!=expected or info.st_mode&0o022:
+                    return False
+            return True
+    except (owner.Rejected,OSError):
+        return False
+
+
+def trusted_system_home(user_component):
+    fd=os.open("/",os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        root=os.fstat(fd)
+        return (root.st_uid==0 and not root.st_mode&0o022
+                and verify_home_ancestry(fd,user_component,0,os.getuid()))
+    finally:
+        os.close(fd)
+
+
+def canonical_system_home_alias(base):
+    """Fedora Atomic's conventional /home -> /var/home system alias.
+
+    This recognizes exactly the root-owned symlink at /home beneath the
+    protected filesystem root. It does not resolve any user-provided path,
+    per-user symlink, alternative target, or component below /var/home.
+    The canonical path still passes the original descriptor no-follow walk.
+    """
+    if not base.startswith("/home/"):
+        return base
+    try:
+        root=os.lstat("/")
+        alias=os.lstat("/home")
+        if (root.st_uid==0 and stat.S_ISDIR(root.st_mode) and not root.st_mode&0o022
+                and alias.st_uid==0 and stat.S_ISLNK(alias.st_mode)
+                and os.readlink("/home") in ("var/home","/var/home")
+                and trusted_system_home(base[len("/home/"):].split("/",1)[0])):
+            return "/var/home"+base[len("/home"):]
+    except OSError:
+        pass
+    return base
+
 def root_path():
     base=os.environ.get("XDG_DATA_HOME") or str(Path.home()/".local/share")
     owner.require(base.startswith("/") and base==os.path.normpath(base) and base!="/",
                   "INVALID_DATA_ROOT")
+    base=canonical_system_home_alias(base)
     return str(Path(base)/"post-apollo"/"hologram")
 
 def inspect_path(path, create=False):
@@ -64,10 +116,11 @@ def inspect_path(path, create=False):
 def read_snapshot(path):
     try:
         if not inspect_path(path):
-            return {**catalog.snapshot(),"userStatus":"empty","archiveReceipt":None}
+            return {**catalog.snapshot(),"userStatus":"empty","archiveReceipt":None,"archiveReason":None}
         return catalog.snapshot(path)
-    except (owner.Rejected,OSError):
-        return {**catalog.snapshot(),"userStatus":"unavailable","archiveReceipt":None}
+    except (owner.Rejected,OSError) as exc:
+        return {**catalog.snapshot(),"userStatus":"unavailable","archiveReceipt":None,
+                "archiveReason":catalog.archive_reason(exc)}
 
 def target_fields(request,fields):
     """Allow legacy exact-ID requests and the new named user Save."""
@@ -232,7 +285,7 @@ def main():
         request=owner.parse(sys.stdin.buffer.readline(owner.MAX_REQUEST+1).rstrip(b"\n"),owner.MAX_REQUEST)
         result=run(request)
     except (owner.Rejected,OSError,KeyError,TypeError,ValueError) as exc:
-        result={"ok":False,"reason":str(exc) if isinstance(exc,owner.Rejected) else "UNSAFE_OR_UNAVAILABLE_STORAGE"}
+        result={"ok":False,"reason":catalog.archive_reason(exc)}
     print(json.dumps(result,ensure_ascii=False,allow_nan=False))
     return 0 if result["ok"] else 2
 

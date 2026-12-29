@@ -1,0 +1,32 @@
+name: Notes record history candidate
+on:
+  pull_request:
+    paths:
+      - "scripts/notes/record_history_candidate.py"
+      - "scripts/notes/record_storage_candidate.py"
+      - "tests/hub/test_notes_record_history_candidate.py"
+      - "tests/hub/notes_record_storage_oracle.cjs"
+      - "services/hub/ApolloHubNotesPolicy.js"
+      - ".github/workflows/notes-record-history-candidate.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/notes/record_history_candidate.py"
+      - "scripts/notes/record_storage_candidate.py"
+      - "tests/hub/test_notes_record_history_candidate.py"
+      - "tests/hub/notes_record_storage_oracle.cjs"
+      - "services/hub/ApolloHubNotesPolicy.js"
+      - ".github/workflows/notes-record-history-candidate.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/hub/test_notes_record_history_candidate.py
+      - run: python3 tests/hub/test_notes_record_storage_candidate.py

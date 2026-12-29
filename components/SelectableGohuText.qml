@@ -16,6 +16,15 @@ GohuText {
         && surface.contentWidth <= surface.width + 1
         && surface.lineHeightMode === Text.ProportionalHeight
         && surface.lineHeight === 1
+    // Narrowly admit ordinary LTR paragraph text with a native proof.
+    // Newlines/tabs, mixed direction, nonstandard metrics, and rich source
+    // remain explicit COPY WHOLE or their existing specialized renderer.
+    readonly property bool spacingCandidate: lineHeightMode === Text.ProportionalHeight
+        && lineHeight === 1.25 && wrapMode === Text.Wrap
+        && horizontalAlignment === Text.AlignLeft && verticalAlignment === Text.AlignTop
+        && leftPadding === 0 && rightPadding === 0 && topPadding === 0 && bottomPadding === 0
+        && text.length <= 2048 && /^[ -~ -ÿ‐-‟•←-↓]+$/.test(text)
+        && !truncated && contentHeight <= height + 1 && contentWidth <= width + 1
     readonly property var surfaceEditor: selectionLayer.item
         ? selectionLayer.item.editor : null
 
@@ -27,7 +36,32 @@ GohuText {
             && surface.width > 0 && surface.height > 0
         sourceComponent: Component {
             Item {
-                property alias editor: selection
+                id: overlay
+                property var editor: spaced.item && spaced.item.proven ? spaced.item.editor : selection
+                readonly property bool spacedProven: spaced.item && spaced.item.proven
+                function copyPlainSelected() {
+                    if (!spacedProven || !editor.selectedText.length) return;
+                    selection.select(editor.selectionStart, editor.selectionEnd);
+                    selection.copy();
+                    selection.deselect();
+                }
+                Loader {
+                    id: spaced
+                    anchors.fill: parent
+                    active: surface.spacingCandidate
+                    source: active ? Qt.resolvedUrl("SpacedReadonlyText.qml") : ""
+                    onLoaded: {
+                        item.surface = surface;
+                        item.copySelection = overlay.copyPlainSelected;
+                    }
+                }
+                Connections {
+                    target: spaced.item ? spaced.item.editor : null
+                    function onActiveFocusChanged() {
+                        if (!spaced.item.editor.activeFocus && !contextMenu.menuOpen)
+                            spaced.item.editor.deselect();
+                    }
+                }
                 TextEdit {
                     id: selection
                     objectName: "postApolloSurfaceSelection"
@@ -73,8 +107,10 @@ GohuText {
                 TextInteractionMenu {
                     id: contextMenu
                     anchors.fill: parent
-                    textTarget: selection
-                    allowCopyWhole: !surface.selectionFits
+                    textTarget: overlay.editor
+                    copySelection: overlay.spacedProven
+                        ? overlay.copyPlainSelected : null
+                    allowCopyWhole: !surface.selectionFits && !overlay.spacedProven
                     selectedTextDraftHandoff: surface.selectionAdmitted ? surface.selectedTextDraftHandoff : null
                 }
             }

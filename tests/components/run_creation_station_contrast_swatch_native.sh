@@ -45,6 +45,7 @@ if ! timeout 18s qs --path "$d/candidate" >"$d/cpu.log" 2>&1; then
     exit 1
 fi
 rg 'SWATCH_CONTRAST_NATIVE_PASS' "$d/cpu.log"
+if rg -n 'TypeError:.*reveal(Target|Selection)|Property .*(revealTarget|revealSelection).*is not a function' "$d/cpu.log"; then exit 1; fi
 python3 - "$d" <<'PYPIXELS'
 from pathlib import Path
 import re

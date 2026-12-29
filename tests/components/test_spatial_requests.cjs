@@ -127,3 +127,29 @@ test("Creation Station has its own exact router identity and no neighbor fallbac
     assert.match(owner,/root.submitSpatial\("size_tick"/);
     assert.doesNotMatch(owner,/projectorWindow|Process\s*\{|IpcHandler/);
 });
+
+test("Creation Station promoted footprint and bounded monotonic preset curve",()=>{
+    const q=read("widgets/CreationStationW.qml");
+    assert.match(q,/property string chassisLevel: "compact"/);
+    const start=q.indexOf("    function legacySize(");
+    const fn=q.slice(start,q.indexOf("\n    }",start)+6);
+    const startStops=q.indexOf("readonly property var sizeStops: {");
+    const stops=q.slice(startStops+q.slice(startStops).indexOf("{")+1,q.indexOf("\n    }",startStops));
+    const compute=Function("maxWidth","maxHeight",fn+";"+stops);
+    const actual=compute(1908,1635);
+    assert.deepEqual(actual.map(s=>[s.tick,s.label,s.width,s.height]),[
+        [0,"COMPACT",1120,400],[33,"EXPANDED",1440,600],
+        [67,"WIDE",1600,700],[100,"LARGE",1760,800]
+    ]);
+    for(const [w,h] of [[1428,735],[900,400],[1,1]]){
+        const rows=compute(w,h);
+        for(const row of rows)assert.ok(row.width>=1&&row.width<=w&&row.height>=1&&row.height<=h);
+        for(let n=1;n<rows.length;n++)
+            assert.ok(rows[n].width>=rows[n-1].width&&rows[n].height>=rows[n-1].height);
+    }
+    // Persisted semantic preset and lock recovery still belong to the
+    // same owner; no default logic bypasses prior explicit saved state.
+    assert.match(q,/chassisLevel = savedGeometry.level/);
+    assert.match(q,/customSizeTick >= 0 \? ResizeCurve.sample\(customSizeTick,sizeStops\)/);
+    assert.match(read("widgets/MusicCreationStationW.qml"),/implicitHeight: Math.max\(1, Math.min\(260,/);
+});

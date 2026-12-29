@@ -13,7 +13,7 @@ Item {
         id: workspace
         anchors.fill:parent
         contentWidth:Math.max(width,570)
-        contentHeight:Math.max(height,165)
+        contentHeight:Math.max(height,pane.draft.selectedShapeId==="base"?190:246)
         clip:interactive
         interactive:contentWidth>width||contentHeight>height
         boundsBehavior:Flickable.StopAtBounds
@@ -46,43 +46,78 @@ Item {
                     // Only display scale is constrained by the preview box.
                     // Logical dimensions and native corner radius stay exact.
                     readonly property real previewScale:Math.max(0,Math.min(1,
-                        (width-8)/pane.draft.logicalWidth,(height-8)/pane.draft.logicalHeight))
+                        (width-8)/pane.draft.bounds.width,(height-8)/pane.draft.bounds.height))
                     SurfaceFrame {
                         id: specimen
                         objectName:"creationStationCanvasSpecimen"
                         visible:!pane.look
-                        anchors.centerIn:parent
-                        width:pane.draft.logicalWidth*previewArea.previewScale
-                        height:pane.draft.logicalHeight*previewArea.previewScale
-                        radius:pane.draft.cornerRadius*previewArea.previewScale
-                        chamferCut:pane.draft.chamferCut*previewArea.previewScale
+                        x:previewArea.width/2-(pane.draft.bounds.centerX+pane.draft.baseShape.logicalWidth/2)*previewArea.previewScale
+                        y:previewArea.height/2-(pane.draft.bounds.centerY+pane.draft.baseShape.logicalHeight/2)*previewArea.previewScale
+                        width:pane.draft.baseShape.logicalWidth*previewArea.previewScale
+                        height:pane.draft.baseShape.logicalHeight*previewArea.previewScale
+                        radius:pane.draft.baseShape.cornerRadius*previewArea.previewScale
+                        chamferCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
                         fillColor:Colors.dark
                         borderColor:Colors.white
                         borderWidth:1
                         fillOpacity:1
                         Loader {
                             anchors.fill:parent
-                            active:pane.draft.textureEnabled && pane.draft.appliedTexture!==null
+                            active:pane.draft.baseShape.textureEnabled && pane.draft.baseShape.appliedTexture!==null
                             sourceComponent:CreationStationTextureRenderer {
                                 objectName:"creationStationCanvasAppliedTexture"
                                 grainObjectName:"creationStationCanvasAppliedGrain"
-                                recipe:pane.draft.appliedTexture
+                                recipe:pane.draft.baseShape.appliedTexture
                                 chamferCut:specimen.effectiveChamferCut
                                 roundedRadius:specimen.chamfered?0:specimen.radius
                             }
                         }
                     }
                     Loader {
-                        anchors.centerIn:parent
-                        width:pane.draft.logicalWidth*previewArea.previewScale
-                        height:pane.draft.logicalHeight*previewArea.previewScale
+                        x:specimen.x; y:specimen.y
+                        width:specimen.width; height:specimen.height
                         active:!!pane.look && !!pane.lookPalette
                         sourceComponent:CreationStationLookSpecimen {
                             look:pane.look.sections
                             palette:pane.lookPalette
-                            radius:pane.draft.cornerRadius*previewArea.previewScale
-                            cornerCut:pane.draft.chamferCut*previewArea.previewScale
-                            textureRecipe:pane.draft.textureEnabled===false?null:pane.draft.appliedTexture
+                            radius:pane.draft.baseShape.cornerRadius*previewArea.previewScale
+                            cornerCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
+                            textureRecipe:pane.draft.baseShape.textureEnabled?pane.draft.baseShape.appliedTexture:null
+                        }
+                    }
+                    Repeater {
+                        model:pane.draft.maxShapes-1
+                        Loader {
+                            id: shapeSlot
+                            required property int index
+                            readonly property var shape:pane.draft.shapes[index+1]||null
+                            active:shape!==null
+                            sourceComponent:SurfaceFrame {
+                                id: extraShape
+                                readonly property var shape:shapeSlot.shape||pane.draft.baseShape
+                                objectName:"creationStationCanvasSpecimen_"+shape.id
+                                x:previewArea.width/2+(shape.centerX-pane.draft.bounds.centerX-shape.logicalWidth/2)*previewArea.previewScale
+                                y:previewArea.height/2+(shape.centerY-pane.draft.bounds.centerY-shape.logicalHeight/2)*previewArea.previewScale
+                                width:shape.logicalWidth*previewArea.previewScale
+                                height:shape.logicalHeight*previewArea.previewScale
+                                radius:shape.cornerRadius*previewArea.previewScale
+                                chamferCut:shape.chamferCut*previewArea.previewScale
+                                fillColor:Colors.dark
+                                borderColor:Colors.white
+                                borderWidth:1
+                                fillOpacity:1
+                                Loader {
+                                    anchors.fill:parent
+                                    active:extraShape.shape.textureEnabled&&extraShape.shape.appliedTexture!==null
+                                    sourceComponent:CreationStationTextureRenderer {
+                                        objectName:"creationStationCanvasAppliedTexture_"+extraShape.shape.id
+                                        grainObjectName:"creationStationCanvasAppliedGrain_"+extraShape.shape.id
+                                        recipe:extraShape.shape.appliedTexture
+                                        chamferCut:extraShape.effectiveChamferCut
+                                        roundedRadius:extraShape.chamfered?0:extraShape.radius
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -92,8 +127,8 @@ Item {
                     anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
                     horizontalAlignment:Text.AlignHCenter
                     font.pixelSize:10;color:Colors.cyan
-                    text:pane.draft.logicalWidth+" × "+pane.draft.logicalHeight+(pane.draft.cornerMode==="chamfered"?" // CUT "+pane.draft.chamferCut:" // R "+pane.draft.cornerRadius)
-                        +" // "+Math.round(previewArea.previewScale*100)+"%"
+                    text:(pane.draft.selectedShapeId==="base"?"BASE":pane.draft.selectedShapeId.toUpperCase())+" // "+pane.draft.logicalWidth+" × "+pane.draft.logicalHeight+(pane.draft.cornerMode==="chamfered"?" // CUT "+pane.draft.chamferCut:" // R "+pane.draft.cornerRadius)
+                        +(pane.draft.selectedShapeId!=="base"?" // "+pane.draft.centerX+", "+pane.draft.centerY:"")+" // "+Math.round(previewArea.previewScale*100)+"%"
                 }
             }
             Item {
@@ -133,8 +168,54 @@ Item {
                             anchors.bottom:applyTextureButton.top;anchors.bottomMargin:4
                             spacing:3
                             GohuText {
-                                text:"SHAPE // OUTER CORNERS"
+                                text:"SHAPE // REGISTERED SURFACES"
                                 color:Colors.white;font.pixelSize:10
+                            }
+                            Row {
+                                id:shapeRail
+                                width:parent.width;height:24;spacing:3
+                                ModeButton {
+                                    objectName:"creationStationCanvasRemoveShape"
+                                    width:24;height:parent.height;textOnly:true;bordered:false
+                                    labelText:"−";labelFontSize:14
+                                    enabled:pane.draft.selectedShapeId!=="base";opacity:enabled?1:.35
+                                    Accessible.name:"Remove selected shape"
+                                    activeFocusOnTab:visible&&enabled
+                                    keyboardActive:activeFocus;keyboardSelected:activeFocus
+                                    Keys.onReturnPressed:pane.draft.removeShape()
+                                    Keys.onSpacePressed:pane.draft.removeShape()
+                                    onTriggered:pane.draft.removeShape()
+                                }
+                                Repeater {
+                                    model:pane.draft.shapes.length
+                                    ModeButton {
+                                        required property int index
+                                        readonly property string shapeId:pane.draft.shapes[index]?.id||"base"
+                                        objectName:"creationStationCanvasShape_"+shapeId
+                                        width:(shapeRail.width-96-shapeRail.spacing*(pane.draft.shapes.length+1))/pane.draft.shapes.length
+                                        height:parent.height;textOnly:true;bordered:false;labelFontSize:10
+                                        labelText:index===0?"Base":shapeId.slice(6)
+                                        selected:pane.draft.selectedShapeId===shapeId
+                                        Accessible.name:index===0?"Select base shape":"Select "+shapeId
+                                        activeFocusOnTab:visible&&enabled
+                                        keyboardActive:activeFocus;keyboardSelected:activeFocus
+                                        Keys.onReturnPressed:pane.draft.selectShape(shapeId)
+                                        Keys.onSpacePressed:pane.draft.selectShape(shapeId)
+                                        onTriggered:pane.draft.selectShape(shapeId)
+                                    }
+                                }
+                                ModeButton {
+                                    objectName:"creationStationCanvasAddShape"
+                                    width:72;height:parent.height;textOnly:true;bordered:false;labelFontSize:10
+                                    labelText:"Add Shape"
+                                    enabled:pane.draft.shapes.length<pane.draft.maxShapes;opacity:enabled?1:.35
+                                    Accessible.name:"Add independent outer shape"
+                                    activeFocusOnTab:visible&&enabled
+                                    keyboardActive:activeFocus;keyboardSelected:activeFocus
+                                    Keys.onReturnPressed:pane.draft.addShape()
+                                    Keys.onSpacePressed:pane.draft.addShape()
+                                    onTriggered:pane.draft.addShape()
+                                }
                             }
                             Row {
                                 width:parent.width;height:24;spacing:5
@@ -157,16 +238,18 @@ Item {
                                 }
                             }
                             Repeater {
-                                model:[{id:"width",label:"Width"},{id:"height",label:"Height"},{id:"corner",label:"Radius"}]
+                                model:[{id:"width",label:"Width"},{id:"height",label:"Height"},{id:"corner",label:"Radius"},{id:"x",label:"X"},{id:"y",label:"Y"}]
                                 Item {
                                     id: row
                                     required property var modelData
                                     readonly property string controlId:modelData.id==="corner"?(pane.draft.cornerMode==="chamfered"?"cut":"radius"):modelData.id
                                     readonly property string controlLabel:controlId==="cut"?"Cut":modelData.label
-                                    readonly property int value:controlId==="width"?pane.draft.logicalWidth:controlId==="height"?pane.draft.logicalHeight:controlId==="cut"?pane.draft.chamferCut:pane.draft.cornerRadius
-                                    readonly property int minimum:controlId==="width"?pane.draft.minWidth:controlId==="height"?pane.draft.minHeight:controlId==="cut"?1:0
-                                    readonly property int maximum:modelData.id==="width"?pane.draft.maxWidth:modelData.id==="height"?pane.draft.maxHeight:pane.draft.maxRadius
-                                    width:parent.width;height:25
+                                    readonly property bool offsetControl:controlId==="x"||controlId==="y"
+                                    readonly property int value:controlId==="width"?pane.draft.logicalWidth:controlId==="height"?pane.draft.logicalHeight:controlId==="x"?pane.draft.centerX:controlId==="y"?pane.draft.centerY:controlId==="cut"?pane.draft.chamferCut:pane.draft.cornerRadius
+                                    readonly property int minimum:controlId==="width"?pane.draft.minWidth:controlId==="height"?pane.draft.minHeight:controlId==="x"?-pane.draft.maxOffsetX:controlId==="y"?-pane.draft.maxOffsetY:controlId==="cut"?1:0
+                                    readonly property int maximum:modelData.id==="width"?pane.draft.maxWidth:modelData.id==="height"?pane.draft.maxHeight:controlId==="x"?pane.draft.maxOffsetX:controlId==="y"?pane.draft.maxOffsetY:pane.draft.maxRadius
+                                    visible:!offsetControl||pane.draft.selectedShapeId!=="base"
+                                    width:parent.width;height:visible?25:0
                                     GohuText {
                                         width:45;height:parent.height
                                         text:row.controlLabel
@@ -185,7 +268,8 @@ Item {
                                         accentColor:Colors.cyan
                                         Accessible.name:row.controlLabel+" draft pixels"
                                         onValueRequested:value=>{
-                                            if(row.controlId==="radius") pane.draft.setRadius(value);
+                                            if(row.offsetControl) pane.draft.setOffset(row.controlId,value);
+                                            else if(row.controlId==="radius") pane.draft.setRadius(value);
                                             else if(row.controlId==="cut") pane.draft.setChamfer(value);
                                             else pane.draft.setDimension(row.controlId,value);
                                         }

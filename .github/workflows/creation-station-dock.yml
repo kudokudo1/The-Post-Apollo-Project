@@ -60,6 +60,7 @@ on:
       - 'tests/components/test_creation_station_machine_qt.py'
       - 'tests/components/test_creation_station_library_qt.py'
       - 'tests/components/test_creation_station_canvas_qt.py'
+      - 'tests/components/test_creation_station_canvas_assembly_qt.py'
       - 'tests/components/test_creation_station_canvas_texture_qt.py'
       - 'tests/components/test_creation_station_texture_lab_qt.py'
       - 'tests/components/test_creation_station_texture_recipe.cjs'
@@ -97,6 +98,7 @@ jobs:
           python3 tests/hologram/test_authoring_palette_archive.py
           python3 tests/components/test_creation_station_archive_qt.py
           python3 tests/components/test_creation_station_canvas_qt.py
+          python3 tests/components/test_creation_station_canvas_assembly_qt.py
           python3 tests/components/test_creation_station_canvas_texture_qt.py
           python3 tests/components/test_creation_station_texture_lab_qt.py
       - name: Verify reproducible Qt-safe transparency

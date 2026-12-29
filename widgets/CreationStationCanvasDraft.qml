@@ -1,8 +1,8 @@
 import QtQuick
 import "CreationStationTextureRecipe.js" as TextureRecipe
 
-// One temporary Canvas shape document for all four views. It has no
-// geometry-store, theme or actual window authority.
+// One temporary Canvas assembly document for all four views. Each independently
+// registered shape owns its geometry and preview recipe; no live widget authority.
 QtObject {
     id: draft
     objectName: "creationStationCanvasDraft"
@@ -10,65 +10,108 @@ QtObject {
     readonly property int maxWidth: 640
     readonly property int minHeight: 60
     readonly property int maxHeight: 420
-    property int logicalWidth: 320
-    property int logicalHeight: 180
-    property int cornerRadius: 0
-    property int chamferCut: 0
-    property int lastRadius: 24
-    property int lastChamfer: 24
-    property var appliedTexture: null
-    // Display authority is separate from the retained snapshot. Turning the
-    // preview off does not erase either the Canvas snapshot or Magick draft.
-    property bool textureEnabled: false
+    readonly property int maxOffsetX: 960
+    readonly property int maxOffsetY: 630
+    readonly property int maxShapes: 6
+    property int nextShape: 1
+    property var shapes: [newShape("base",320,180,0,0)]
+    property string selectedShapeId: "base"
+    readonly property var baseShape: shapes[0]
+    readonly property var selectedShape: shapes.find(shape=>shape.id===selectedShapeId)||baseShape
+    readonly property int logicalWidth: selectedShape.logicalWidth
+    readonly property int logicalHeight: selectedShape.logicalHeight
+    readonly property int centerX: selectedShape.centerX
+    readonly property int centerY: selectedShape.centerY
+    readonly property int cornerRadius: selectedShape.cornerRadius
+    readonly property int chamferCut: selectedShape.chamferCut
+    readonly property int lastRadius: selectedShape.lastRadius
+    readonly property int lastChamfer: selectedShape.lastChamfer
+    readonly property var appliedTexture: selectedShape.appliedTexture
+    readonly property bool textureEnabled: selectedShape.textureEnabled
+    readonly property int maxRadius: Math.floor(Math.min(logicalWidth,logicalHeight)/2)
+    readonly property string cornerMode: chamferCut>0?"chamfered":cornerRadius>0?"rounded":"square"
+    readonly property var bounds: {
+        const left=Math.min(...shapes.map(s=>s.centerX-s.logicalWidth/2));
+        const right=Math.max(...shapes.map(s=>s.centerX+s.logicalWidth/2));
+        const top=Math.min(...shapes.map(s=>s.centerY-s.logicalHeight/2));
+        const bottom=Math.max(...shapes.map(s=>s.centerY+s.logicalHeight/2));
+        return {left:left,right:right,top:top,bottom:bottom,width:right-left,height:bottom-top,
+            centerX:(left+right)/2,centerY:(top+bottom)/2};
+    }
+    function newShape(id,width,height,x,y) {
+        return {id:id,logicalWidth:width,logicalHeight:height,centerX:x,centerY:y,
+            cornerRadius:0,chamferCut:0,lastRadius:24,lastChamfer:24,
+            appliedTexture:null,textureEnabled:false};
+    }
+    function selectShape(id) {
+        if(!shapes.some(shape=>shape.id===id))return false;
+        selectedShapeId=id;
+        return true;
+    }
+    function addShape() {
+        if(shapes.length>=maxShapes || nextShape>=1000000000)return false;
+        const number=nextShape++, id="shape-"+number;
+        const sign=number%2?1:-1, slot=Math.floor((number-1)/2);
+        const x=sign*Math.min(maxOffsetX,baseShape.logicalWidth/2+88+slot*168);
+        shapes=shapes.concat([newShape(id,160,120,Math.round(x),0)]);
+        selectedShapeId=id;
+        return true;
+    }
+    function removeShape() {
+        if(selectedShapeId==="base")return false;
+        const id=selectedShapeId;
+        selectedShapeId="base";
+        shapes=shapes.filter(shape=>shape.id!==id);
+        return true;
+    }
+    function updateSelected(changes) {
+        shapes=shapes.map(shape=>shape.id===selectedShapeId?Object.assign({},shape,changes):shape);
+        return true;
+    }
     function applyTexture(recipe) {
         const normalized=TextureRecipe.normalize(recipe);
         if(!normalized) return false;
         // Snapshot the selected recipe; later Magick edits are independent.
-        appliedTexture=normalized;
-        textureEnabled=true;
-        return true;
+        return updateSelected({appliedTexture:normalized,textureEnabled:true});
     }
     function setTextureEnabled(enabled,recipe) {
         if(typeof enabled!=="boolean")return false;
-        if(!enabled) {
-            textureEnabled=false;
-            return true;
-        }
+        if(!enabled)return updateSelected({textureEnabled:false});
         return applyTexture(recipe);
     }
     function toggleTexture(recipe) {
         return setTextureEnabled(!textureEnabled,recipe);
     }
-    readonly property int maxRadius: Math.floor(Math.min(logicalWidth,logicalHeight)/2)
-    readonly property string cornerMode: chamferCut>0?"chamfered":cornerRadius>0?"rounded":"square"
     function setDimension(which,value) {
-        if(!Number.isFinite(value)||!Number.isInteger(value)) return false;
+        if(!Number.isInteger(value)) return false;
+        const next=Object.assign({},selectedShape);
         if(which==="width") {
             if(value<minWidth||value>maxWidth) return false;
-            logicalWidth=value;
+            next.logicalWidth=value;
         } else if(which==="height") {
             if(value<minHeight||value>maxHeight) return false;
-            logicalHeight=value;
+            next.logicalHeight=value;
         } else return false;
-        cornerRadius=Math.min(cornerRadius,maxRadius);
-        chamferCut=Math.min(chamferCut,maxRadius);
-        lastRadius=Math.min(lastRadius,maxRadius);
-        lastChamfer=Math.min(lastChamfer,maxRadius);
-        return true;
+        const limit=Math.floor(Math.min(next.logicalWidth,next.logicalHeight)/2);
+        next.cornerRadius=Math.min(next.cornerRadius,limit);
+        next.chamferCut=Math.min(next.chamferCut,limit);
+        next.lastRadius=Math.min(next.lastRadius,limit);
+        next.lastChamfer=Math.min(next.lastChamfer,limit);
+        return updateSelected(next);
+    }
+    function setOffset(axis,value) {
+        if(selectedShapeId==="base"||!Number.isInteger(value))return false;
+        if(axis==="x"&&Math.abs(value)<=maxOffsetX)return updateSelected({centerX:value});
+        if(axis==="y"&&Math.abs(value)<=maxOffsetY)return updateSelected({centerY:value});
+        return false;
     }
     function setRadius(value) {
         if(!Number.isInteger(value)||value<0||value>maxRadius) return false;
-        chamferCut=0;
-        cornerRadius=value;
-        if(value>0) lastRadius=value;
-        return true;
+        return updateSelected({chamferCut:0,cornerRadius:value,lastRadius:value>0?value:lastRadius});
     }
     function setChamfer(value) {
         if(!Number.isInteger(value)||value<0||value>maxRadius) return false;
-        cornerRadius=0;
-        chamferCut=value;
-        if(value>0) lastChamfer=value;
-        return true;
+        return updateSelected({cornerRadius:0,chamferCut:value,lastChamfer:value>0?value:lastChamfer});
     }
     function chooseCorners(mode) {
         if(mode==="square") return setRadius(0);

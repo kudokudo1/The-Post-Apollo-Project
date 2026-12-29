@@ -8,6 +8,7 @@ Item {
     objectName: "creationStationFontCatalog"
     required property var draft
     property string selectedFamily: ""
+    property bool lookActive: false
     signal familySelected(string family)
 
     // One inventory query per admitted Fonts pane, not a poll or per-row query.
@@ -173,7 +174,9 @@ Item {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            text: catalog.previewFamily === "" ? "System default" : catalog.previewFamily
+            text: catalog.lookActive && catalog.selectedFamily && catalog.previewFamily===""
+                ? catalog.selectedFamily + " // UNAVAILABLE; QT FALLBACK"
+                : catalog.previewFamily === "" ? "System default" : catalog.previewFamily
             textFormat: Text.PlainText
             color: Colors.white
             font.pixelSize: 10
@@ -254,7 +257,7 @@ Item {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     width: 47
-                    text: "Effects"
+                    text: catalog.lookActive ? "FX demo" : "Effects"
                     color: Colors.cyan
                     font.pixelSize: 9
                 }

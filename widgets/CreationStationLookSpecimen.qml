@@ -1,0 +1,37 @@
+import QtQuick
+import "../components"
+// Uses the actual shared chassis renderer, not a separately painted clone.
+WindowPanelFrame {
+    id: specimen
+    objectName:"creationStationCanvasLookSpecimen"
+    required property var look
+    required property var palette
+    property real cornerCut:0
+    property var textureRecipe:null
+    fillColor:palette[look.canvas.fillRole]
+    fillOpacity:look.canvas.fillOpacity
+    fillVisible:look.canvas.fillVisible
+    borderColor:palette[look.canvas.borderRole]
+    borderWidth:look.canvas.borderWidth
+    borderOpacity:look.canvas.borderOpacity
+    borderVisible:look.canvas.borderVisible
+    surfaceOpacity:look.canvas.surfaceOpacity
+    clipContent:look.canvas.clipContent
+    managedInteriorGlowEnabled:look.canvas.interiorGlowEnabled
+    glowVisible:look.fx.chassisHalo.visible
+    glowColor:palette[look.fx.chassisHalo.colorRole]
+    closeGlowSpread:look.fx.chassisHalo.closeSpread
+    closeGlowOpacity:look.fx.chassisHalo.closeOpacity
+    wideGlowSpread:look.fx.chassisHalo.wideSpread
+    wideGlowOpacity:look.fx.chassisHalo.wideOpacity
+    Binding {target:specimen.surfaceItem;property:"chamferCut";value:specimen.cornerCut}
+    Loader {
+        anchors.fill:parent
+        active:specimen.textureRecipe!==null
+        sourceComponent:CreationStationTextureRenderer {
+            recipe:specimen.textureRecipe
+            chamferCut:specimen.surfaceItem.effectiveChamferCut
+            roundedRadius:specimen.surfaceItem.chamfered?0:specimen.radius
+        }
+    }
+}

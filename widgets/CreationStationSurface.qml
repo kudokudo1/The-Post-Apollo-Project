@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "../services/hologram/WidgetLookPolicy.js" as LookPolicy
 
 // General workshop navigation and local draft Palette; no theme application authority.
 ProjectorPanelFrame {
@@ -28,6 +29,33 @@ ProjectorPanelFrame {
     property string selectedMagickModeId: "textures"
     // Session-local preview choice; never edits the system or theme font.
     property string selectedFontFamily: ""
+    property var lookBaseline: null
+    property string lookNotice: "BUILT-IN CAPTURE // LOAD INTO SEPARATE DRAFT"
+    readonly property var lookPalette: lookBaseline && paletteDraftLoader.item?.document ? paletteDraftLoader.item.document.palette : null
+    readonly property var currentLookDocument: LookPolicy.derive(lookBaseline, paletteDraftLoader.item?.document,
+        canvasDraftLoader.item, fontDraftLoader.item, selectedFontFamily)
+    function loadOriginalLook() {
+        const palette=paletteDraftLoader.item, canvas=canvasDraftLoader.item, font=fontDraftLoader.item;
+        if (!modeRailEnabled || !palette || !canvas || !font) return false;
+        if (palette.draftDirty || palette.gestureBefore!==null || !palette.selectCatalogEntry("original")) {
+            lookNotice="UNSAVED PALETTE DRAFT // LOAD REFUSED"; return false;
+        }
+        const seed=LookPolicy.original();
+        if (!LookPolicy.samePalette(palette.document)) {
+            lookNotice="ORIGINAL PALETTE MISMATCH // LOAD REFUSED";return false;
+        }
+        if (typeof canvas.selectShape === "function" && !canvas.selectShape("base")) return false;
+        if (!canvas.setRadius(seed.sections.canvas.radius)) return false;
+        if (typeof canvas.setTextureEnabled === "function") canvas.setTextureEnabled(false);
+        else canvas.appliedTexture=null;
+        const typography=seed.sections.fonts;
+        if (!font.setNumber("size",typography.pixelSize) || !font.setColor(typography.colorRole)) return false;
+        if (typeof font.setGlowColor === "function") font.setGlowColor("default");
+        font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
+        lookBaseline=seed;
+        lookNotice="ORIGINAL LOADED // COMPOSED DRAFT NOT ARCHIVED";
+        return true;
+    }
     property Loader fontDraftLoader: Loader {
         active: surface.modeRailEnabled
         sourceComponent: CreationStationFontDraft { paletteDraft: surface.paletteDraftLoader.item }
@@ -338,6 +366,8 @@ ProjectorPanelFrame {
                     draft:surface.canvasDraftLoader.item
                     textureDraft:surface.textureDraftLoader.item
                     modeId:surface.selectedCanvasModeId
+                    look:surface.lookBaseline
+                    lookPalette:surface.lookPalette
                 }
             }
         }
@@ -462,8 +492,8 @@ ProjectorPanelFrame {
                     }
                 }
             }
-            // Workshop remains a separate slot; Archive publishes only
-            // explicit compatible local color drafts through its owner.
+            // Built-in composed appearance is editable locally; Archive still
+            // publishes only compatible color/authoring drafts through its owner.
             Item {
                 objectName: "creationStationLibraryModeContent"
                 anchors.top: parent.top
@@ -472,6 +502,15 @@ ProjectorPanelFrame {
                 anchors.bottom: libraryRail.top
                 anchors.bottomMargin: 8
                 readonly property string modeId: surface.selectedLibraryModeId
+                Loader {
+                    anchors.fill:parent
+                    active:surface.menuOpen && surface.selectedLibraryModeId==="workshop"
+                    sourceComponent:CreationStationAppearancePane {
+                        look:surface.lookBaseline
+                        notice:surface.lookNotice
+                        onLoadRequested:surface.loadOriginalLook()
+                    }
+                }
                 Loader {
                     anchors.fill: parent
                     active: surface.menuOpen && surface.selectedLibraryModeId==="archive"
@@ -552,17 +591,33 @@ ProjectorPanelFrame {
                     sourceComponent: CreationStationFontCatalog {
                         draft: surface.fontDraftLoader.item
                         selectedFamily: surface.selectedFontFamily
+                        lookActive: !!surface.lookBaseline
                         onFamilySelected: family => surface.selectedFontFamily = family
                     }
                 }
                 Loader {
                     anchors.fill: parent
                     active: surface.menuOpen && surface.selectedMagickModeId === "textures"
-                    sourceComponent: CreationStationTexturePane {
-                        draft: surface.textureDraftLoader.item
-                        modes: surface.textureModes
-                        selectedModeId: surface.selectedTextureModeId
-                        onModeRequested: modeId => surface.selectTextureMode(modeId)
+                    sourceComponent: Item {
+                        GohuText {
+                            id: textureLookReceipt
+                            objectName:"creationStationLookTextureReceipt"
+                            anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+                            visible:!!surface.lookBaseline
+                            height:visible?18:0
+                            text:surface.currentLookDocument?.sections.textures.applied
+                                ?"LOOK DRAFT // TEXTURE APPLIED TO CANVAS"
+                                :"ORIGINAL SHARED CHASSIS // NO APPLIED TEXTURE; BUILD DRAFT SEPARATE"
+                            font.pixelSize:10;color:Colors.cyan;elide:Text.ElideRight
+                        }
+                        CreationStationTexturePane {
+                            anchors.top:textureLookReceipt.bottom;anchors.bottom:parent.bottom
+                            anchors.left:parent.left;anchors.right:parent.right
+                            draft: surface.textureDraftLoader.item
+                            modes: surface.textureModes
+                            selectedModeId: surface.selectedTextureModeId
+                            onModeRequested: modeId => surface.selectTextureMode(modeId)
+                        }
                     }
                 }
                 // Separate selectable FX editors. Navigation alone carries no
@@ -570,13 +625,29 @@ ProjectorPanelFrame {
                 Loader {
                     anchors.fill: parent
                     active: surface.menuOpen && surface.selectedMagickModeId === "effects"
-                    sourceComponent: CreationStationEffectsPane {
-                        modes: surface.effectModes
-                        selectedModeId: surface.selectedEffectModeId
-                        onModeRequested: modeId => surface.selectEffectMode(modeId)
-                        effectEvents: surface.effectEvents
-                        selectedEffectEventId: surface.selectedEffectEventId
-                        onEffectEventRequested: eventId => surface.selectEffectEvent(eventId)
+                    sourceComponent: Item {
+                        GohuText {
+                            id: fxLookReceipt
+                            objectName:"creationStationLookFxReceipt"
+                            anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+                            visible:!!surface.lookBaseline && surface.selectedEffectModeId==="glow"
+                            height:visible?28:0
+                            readonly property var halo:surface.lookBaseline?.sections.fx.chassisHalo
+                            readonly property var hash:surface.lookBaseline?.sections.fx.headingHash
+                            text:halo&&hash?"STEADY CHASSIS // "+halo.closeSpread+"px/"+halo.closeOpacity+" + "+halo.wideSpread+"px/"+halo.wideOpacity
+                                +"\nTITLE HASH // "+hash.radius+"px / "+hash.samples+" samples / "+hash.opacity+" // READ-ONLY; NOT EVENT FX":""
+                            color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap
+                        }
+                        CreationStationEffectsPane {
+                            anchors.top:fxLookReceipt.bottom;anchors.bottom:parent.bottom
+                            anchors.left:parent.left;anchors.right:parent.right
+                            modes: surface.effectModes
+                            selectedModeId: surface.selectedEffectModeId
+                            onModeRequested: modeId => surface.selectEffectMode(modeId)
+                            effectEvents: surface.effectEvents
+                            selectedEffectEventId: surface.selectedEffectEventId
+                            onEffectEventRequested: eventId => surface.selectEffectEvent(eventId)
+                        }
                     }
                 }
             }

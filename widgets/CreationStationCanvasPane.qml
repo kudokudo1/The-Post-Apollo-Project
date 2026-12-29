@@ -7,6 +7,8 @@ Item {
     required property var draft
     required property var textureDraft
     required property string modeId
+    property var look: null
+    property var lookPalette: null
     Flickable {
         id: workspace
         anchors.fill:parent
@@ -32,7 +34,7 @@ Item {
                 GohuText {
                     id: heading
                     anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
-                    text:"PREVIEW // DRAFT"
+                    text:pane.look?"PREVIEW // SHARED LOOK DRAFT":"PREVIEW // DRAFT"
                     font.pixelSize:10;color:Colors.white
                 }
                 Item {
@@ -48,6 +50,7 @@ Item {
                     SurfaceFrame {
                         id: specimen
                         objectName:"creationStationCanvasSpecimen"
+                        visible:!pane.look
                         anchors.centerIn:parent
                         width:pane.draft.logicalWidth*previewArea.previewScale
                         height:pane.draft.logicalHeight*previewArea.previewScale
@@ -67,6 +70,19 @@ Item {
                                 chamferCut:specimen.effectiveChamferCut
                                 roundedRadius:specimen.chamfered?0:specimen.radius
                             }
+                        }
+                    }
+                    Loader {
+                        anchors.centerIn:parent
+                        width:pane.draft.logicalWidth*previewArea.previewScale
+                        height:pane.draft.logicalHeight*previewArea.previewScale
+                        active:!!pane.look && !!pane.lookPalette
+                        sourceComponent:CreationStationLookSpecimen {
+                            look:pane.look.sections
+                            palette:pane.lookPalette
+                            radius:pane.draft.cornerRadius*previewArea.previewScale
+                            cornerCut:pane.draft.chamferCut*previewArea.previewScale
+                            textureRecipe:pane.draft.textureEnabled===false?null:pane.draft.appliedTexture
                         }
                     }
                 }

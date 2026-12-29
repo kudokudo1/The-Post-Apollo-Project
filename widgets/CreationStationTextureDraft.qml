@@ -50,6 +50,11 @@ QtObject {
     // Inspection-only animated surface. Its state is deliberately outside
     // the durable flat material recipe and has no authority to apply.
     property bool waterMotionEnabled:false
+    property string waterGeometry:"surface"
+    function setWaterGeometry(mode) {
+        if(pattern!=="waves"||!["surface","body"].includes(mode))return false;
+        waterGeometry=mode;return true;
+    }
     property bool waterPlaying:false
     property real waterPhase:0
     property var waterSettings:Object.assign({},Relief.waterDefaults)

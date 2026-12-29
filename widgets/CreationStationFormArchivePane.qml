@@ -13,7 +13,7 @@ Item {
     signal selectionRequested(string id)
     // At narrow vertical allocations keep a real list and let the existing
     // editor controls scroll, never overlay the list or preview.
-    readonly property real sidebarToolsHeight: Math.min(154,Math.max(0,height-64))
+    readonly property real sidebarToolsHeight: Math.min(112,Math.max(0,height-115))
     Connections {
         target:pane.draft
         function onFormSourceNameChanged(){pane.title=pane.draft.formSourceName;}
@@ -73,6 +73,7 @@ Item {
             objectName:"creationStationFormCatalogScrollbar"
             flickable:list
             accountForContentOrigin:true
+            protectHandleDragFromAncestor:true
             geometryHost:catalog.contentItem
         }
     }

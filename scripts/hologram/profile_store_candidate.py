@@ -216,7 +216,7 @@ def normalize_authoring(obj):
     max_custom=0
     normalized=[]
     for row in rows:
-        require((keys(row,"id","hex") or keys(row,"id","hex","label"))
+        require((keys(row,"id","hex") or keys(row,"id","hex","label") or keys(row,"id","hex","label","origin"))
                 and type(row["id"]) is str and re.fullmatch(r"(?:source-[0-9]{1,3}|picture-s[0-9]{2}|custom-[1-9][0-9]{0,14})",row["id"])
                 and row["id"] not in identities and type(row["hex"]) is str
                 and re.fullmatch(r"#[0-9A-F]{6}",row["hex"])
@@ -226,6 +226,9 @@ def normalize_authoring(obj):
             require(kind=="bundled" and "label" in row,"INVALID_AUTHORING_SWATCHES")
         elif row["id"].startswith("picture-"):
             require(kind=="picture" and "label" in row,"INVALID_AUTHORING_SWATCHES")
+        if "origin" in row:
+            require(row["id"].startswith("custom-"),"INVALID_SWATCH_ORIGIN")
+            validate_swatch_origin(row["origin"])
         if row["id"].startswith("custom-"):
             max_custom=max(max_custom,int(row["id"][7:]))
         normalized.append(row)
@@ -234,6 +237,54 @@ def normalize_authoring(obj):
     normalized_doc={**obj,"semanticDraft":semantic,"swatches":normalized}
     require(len(encode(normalized_doc))<=MAX_PACKAGE,"INVALID_PACKAGE_SIZE")
     return normalized_doc
+
+
+def validate_swatch_origin(origin):
+    """Optional exact source identity for an appended custom swatch; v1 remains readable."""
+    fields=("kind","swatchId","hex")
+    require(type(origin) is dict and origin.get("kind") in ("original","user","authoring","bundled")
+            and authoring_text(origin.get("swatchId"),64) and type(origin.get("hex")) is str
+            and re.fullmatch(r"#[0-9A-F]{6}",origin["hex"]),"INVALID_SWATCH_ORIGIN")
+    kind=origin["kind"]
+    if kind=="original":
+        require(keys(origin,*fields),"INVALID_SWATCH_ORIGIN")
+    elif kind=="bundled":
+        require(keys(origin,*fields,"catalogId","catalogSha256","entrySha256")
+                and valid_id(origin["catalogId"]) and sha(origin["catalogSha256"])
+                and sha(origin["entrySha256"]) and re.fullmatch(r"source-[0-9]{1,3}",origin["swatchId"]),
+                "INVALID_SWATCH_ORIGIN")
+    else:
+        require(keys(origin,*fields,"ref") and valid_ref(origin["ref"],"colors" if kind=="user" else AUTHORING_DOMAIN),
+                "INVALID_SWATCH_ORIGIN")
+
+
+def verify_added_sources(root,state,doc,previous=None):
+    prior={row["id"]:row.get("origin") for row in (previous or {}).get("swatches",[])}
+    catalog_reads={}
+    for row in doc["swatches"]:
+        origin=row.get("origin")
+        if row["id"] in prior:
+            require(prior[row["id"]]==origin,"SWATCH_ORIGIN_CHANGED")
+            continue  # exact historical receipt, not reinterpreted
+        if origin is None:continue
+        kind,ident=origin["kind"],origin["swatchId"]
+        if kind=="original":
+            actual=seed_palette(2)["palette"].get(ident)
+        elif kind=="bundled":
+            entry=origin["catalogId"]
+            if entry not in catalog_reads:
+                # Import lazily: the catalog reader itself imports this owner.
+                import theme_catalog_candidate as theme_catalog
+                try:catalog_reads[entry]=theme_catalog.run({"operation":"inspect","id":entry})
+                except (ValueError,OSError,KeyError,TypeError) as exc:raise Rejected("SWATCH_SOURCE_CHANGED") from exc
+            selected=catalog_reads[entry]
+            require(selected["catalogSha256"]==origin["catalogSha256"] and selected["entrySha256"]==origin["entrySha256"],"SWATCH_SOURCE_CHANGED")
+            values=list(selected["entry"]["swatches"].values())
+            index=int(ident[7:]);actual=values[index] if index<len(values) else None
+        else:
+            source=get_package(root,state,origin["ref"])
+            actual=source["palette"].get(ident) if kind=="user" else next((s["hex"] for s in source["swatches"] if s["id"]==ident),source["semanticDraft"]["palette"].get(ident))
+        require(type(actual) is str and actual.upper()==origin["hex"],"SWATCH_SOURCE_CHANGED")
 
 
 def validate_picture_receipt(receipt):
@@ -442,8 +493,13 @@ def validate_state(root,raw):
         doc=get_package(root,state,ref)
         if ref["domain"] in ("appearance",LOOK_DOMAIN):
             get_package(root,state,doc["sections"]["color"])
-        elif ref["domain"]==AUTHORING_DOMAIN and doc["source"]["kind"]=="user":
-            get_package(root,state,doc["source"]["receipt"])
+        elif ref["domain"]==AUTHORING_DOMAIN:
+            if doc["source"]["kind"]=="user":get_package(root,state,doc["source"]["receipt"])
+            for row in doc["swatches"]:
+                origin=row.get("origin")
+                if origin and origin["kind"] in ("user","authoring"):
+                    require(origin["ref"]!=ref,"INVALID_SWATCH_SELF_REFERENCE")
+                    get_package(root,state,origin["ref"])
         elif ref["domain"]==FORM_DOMAIN:
             for ingredient in doc["assembly"]["ingredients"]:
                 require(ingredient!=ref,"INVALID_FORM_SELF_REFERENCE")
@@ -569,8 +625,9 @@ def publish(root,state,raw,request):
     if domain=="appearance":
         require(not look_contract.internal_palette_id(doc["sections"]["color"]["id"]),"LOOK_PALETTE_NOT_ACTIVE_ELIGIBLE")
         get_package(root,state,doc["sections"]["color"])
-    elif domain==AUTHORING_DOMAIN and doc["source"]["kind"]=="user":
-        get_package(root,state,doc["source"]["receipt"])
+    elif domain==AUTHORING_DOMAIN:
+        if doc["source"]["kind"]=="user":get_package(root,state,doc["source"]["receipt"])
+        verify_added_sources(root,state,doc,old if history else None)
     payload=encode(doc)
     require(len(payload)<=MAX_PACKAGE,"INVALID_PACKAGE_SIZE")
     ref=reference(domain,doc)

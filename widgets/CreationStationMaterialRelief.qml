@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "CreationStationMaterialRelief.js" as Relief
+import "CreationStationLiquidBody.js" as LiquidBody
 import "../components/SurfaceContourGeometry.js" as Contour
 import "CreationStationNegativeRecipe.js" as Negative
 
@@ -25,8 +26,10 @@ Canvas {
     property var motionController:null
     readonly property var waterMotion:motionController&&motionController.waterMotionEnabled&&parameters&&parameters.pattern==="waves"
         ?Object.assign({},motionController.waterSettings,{phase:motionController.waterPhase}):null
+    readonly property bool bodyActive:target===""&&motionController&&parameters&&parameters.pattern==="waves"&&motionController.waterGeometry==="body"
+    onBodyActiveChanged:scheduleRebuild(true)
     readonly property bool waterClockRunning:waterMotion!==null&&motionController.waterPlaying&&visible&&available
-        &&settings.height!==0&&parameters.density>0&&parameters.strength>0&&waterMotion.amplitude>0
+        &&(bodyActive||settings.height!==0)&&parameters.density>0&&parameters.strength>0&&waterMotion.amplitude>0
         &&(target===""||domains!==null)
     property int frameCount:0
     onWaterMotionChanged:scheduleRebuild(false)
@@ -63,7 +66,7 @@ Canvas {
         id: rebuildTimer
         interval:32
         onTriggered: {
-            specimen.scene=specimen.target==="" ? Relief.buildScene(specimen.materialParameters,specimen.settings,specimen.waterMotion)
+            specimen.scene=specimen.bodyActive?LiquidBody.build(specimen.materialParameters,specimen.settings,specimen.waterMotion):specimen.target==="" ? Relief.buildScene(specimen.materialParameters,specimen.settings,specimen.waterMotion)
                 : Relief.buildAssembly(specimen.materialParameters,specimen.settings,specimen.domains,specimen.waterMotion)
             specimen.rebuilding=false;
             specimen.frameCount++;
@@ -137,7 +140,7 @@ Canvas {
                 c.fillStyle=brush;c.fill();
                 // Same interpolant covers subpixel cracks without drawing
                 // a contrasting triangle grid.
-                c.strokeStyle=brush;c.lineWidth=item.vertexColors&&(materialParameters.pattern==="paint"||Relief.animalPrint(materialParameters.pattern))?1.2:item.vertexColors&&Relief.colorField(materialParameters.pattern)?.92:.35;c.stroke();
+                c.strokeStyle=brush;c.lineWidth=specimen.bodyActive&&item.vertexColors?.9:item.vertexColors&&(materialParameters.pattern==="paint"||Relief.animalPrint(materialParameters.pattern))?1.2:item.vertexColors&&Relief.colorField(materialParameters.pattern)?.92:.35;c.stroke();
             } else {
                 c.strokeStyle=item.color;c.lineWidth=Math.max(.55,item.width*scale);
                 c.lineCap="round";c.stroke();

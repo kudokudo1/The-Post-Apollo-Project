@@ -86,7 +86,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     assert difference(first,rotated)>50
     before_layer=recipe()["layers"][0]
     click(find(build,"creationStationTextureAddLayer"))
-    assert len(recipe()["layers"])==2 and texture.property("selectedLayerId")=="layer-2"
+    assert len(recipe()["layers"])==2 and texture.property("selectedLayerId")=="layer-2",(recipe(),texture.property("selectedLayerId"),texture.property("nextLayer"))
     click(find(build,"creationStationTexturePatternMode_fibers"))
     assert recipe()["layers"][0]==before_layer
     combined=pixels()
@@ -137,5 +137,48 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     click(find(frame,"creationStationTextureReset"))
     assert recipe()["layers"][0]["pattern"]=="grain" and len(recipe()["layers"])==1
     assert texture.property("density")==75
+    # All six real starting recipes are selectable in the actual UI.
+    window.resize(1340,900)
+    window.setProperty("workshopHeight",740)
+    QTest.qWait(160)
+    build=find(frame,"creationStationTextureBuild")
+    specimen=find(build,"creationStationTextureSpecimen")
+    preset_images=[]
+    for preset in ("plastic","fur","sand","metal","water","honeycomb"):
+        click(find(build,"creationStationTexturePreset_"+preset))
+        assert texture.property("selectedPresetId")==preset
+        image=pixels()
+        for other,prior in preset_images:
+            assert difference(prior,image)>50,(preset,other)
+        preset_images.append((preset,image))
+    click(find(build,"creationStationTexturePreset_fur"))
+    assert len(recipe()["layers"])==2
+    untouched=recipe()["layers"][1]
+    click(find(build,"creationStationTextureDetails"))
+    assert texture.property("detailsOpen")
+    for key,fraction in (("scale",.22),("bend",.93),("seed",.72),("tintHue",.64),("tintStrength",.96)):
+        previous=recipe()
+        prior=pixels()
+        slider=find(build,"creationStationTextureSlider_"+key)
+        assert slider.isVisible(),key
+        click(slider,slider.width()*fraction,slider.height()/2)
+        assert recipe()["layers"][0][key]!=previous["layers"][0][key],key
+        assert recipe()["layers"][1]==untouched,key
+        assert difference(prior,pixels())>50,key
+    assert texture.property("selectedPresetId")==""
+    assert not texture.setParameter("scale",301)
+    assert not texture.setParameter("seed",10000)
+    advanced=recipe()
+    click(find(frame,"creationStationMode_surface"))
+    click(find(frame,"creationStationCanvasMode_shape"))
+    click(find(frame,"creationStationCanvasApplyTexture"))
+    assert draft.property("appliedTexture").toVariant()==advanced
+    assert find(frame,"creationStationCanvasAppliedTexture").property("normalized").toVariant()==advanced
+    click(find(frame,"creationStationMode_textures"))
+    assert recipe()==advanced and texture.property("detailsOpen")
+    build=find(frame,"creationStationTextureBuild")
+    click(find(build,"creationStationTexturePreset_plastic"))
+    assert recipe()["layers"][0]["pattern"]=="grain" and len(recipe()["layers"])==1
+    assert texture.property("density")==75
     window.close()
-print("PASS: six distinct native procedural patterns, actual direction, independent bounded alpha layers, Canvas shared recipe and legacy grain compatibility")
+print("PASS: six distinct native procedural patterns and material presets; scale, bend, seed, tint controls; independently editable alpha layers; shared Canvas recipe and legacy grain compatibility")

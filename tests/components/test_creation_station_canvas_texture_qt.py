@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-texture-") as temp:
         slider=find(frame,"creationStationTextureSlider_"+key)
         click(slider,slider.width()*fraction,slider.height()/2)
     recipe=texture.property("recipe").toVariant()
-    assert recipe["version"]==1 and len(recipe["layers"])==1
+    assert recipe["version"]==2 and len(recipe["layers"])==1
     grain_recipe=recipe["layers"][0]
     assert all(grain_recipe[k]>600 for k in ("density","strength","mottle")),recipe
     canonical=window.property("canonicalRed")

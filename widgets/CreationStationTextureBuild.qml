@@ -9,31 +9,54 @@ Item {
         id: workspace
         anchors.fill: parent
         contentWidth: Math.max(width, 500)
-        contentHeight: Math.max(height, 245)
+        contentHeight: Math.max(height, pane.draft.detailsOpen && pane.draft.pattern!=="grain" ? 455 : 270)
         clip: interactive
         interactive: contentWidth>width || contentHeight>height
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.AutoFlickDirection
         Row {
-            width: Math.min(workspace.contentWidth,900)
+            width: Math.min(workspace.contentWidth-20,900)
             height: workspace.contentHeight
             x:(workspace.contentWidth-width)/2
             spacing: 8
             SectionFrame {
                 width: (parent.width-parent.spacing)*.5
-                height: parent.height
+                height: Math.max(245,workspace.height)
                 inset: 6; fillColor: Colors.black; fillOpacity: .4
                 borderColor: Colors.white; borderOpacity: .35; borderWidth: 1
                 GohuText {
                     id: previewHeading
                     anchors.top: parent.top
-                    text: "MATERIAL PATTERN // DRAFT"
+                    text: "STARTING RECIPE // REPLACES DRAFT"
                     color: Colors.white; font.pixelSize: 10
+                }
+                Grid {
+                    id: presetGrid
+                    anchors.top: previewHeading.bottom; anchors.topMargin: 5
+                    anchors.left: parent.left; anchors.right: parent.right
+                    columns:3; spacing:3
+                    Repeater {
+                        model:pane.draft.presets
+                        ModeButton {
+                            required property var modelData
+                            objectName:"creationStationTexturePreset_"+modelData.id
+                            width:(presetGrid.width-2*presetGrid.spacing)/3;height:24
+                            textOnly:true;bordered:false;labelFontSize:10
+                            labelText:modelData.label
+                            selected:pane.draft.selectedPresetId===modelData.id
+                            Accessible.name:"Load "+labelText+" static starting recipe, replaces draft"
+                            activeFocusOnTab:visible&&enabled
+                            keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            Keys.onReturnPressed:pane.draft.loadPreset(modelData.id)
+                            Keys.onSpacePressed:pane.draft.loadPreset(modelData.id)
+                            onTriggered:pane.draft.loadPreset(modelData.id)
+                        }
+                    }
                 }
                 SurfaceFrame {
                     id: specimen
                     objectName: "creationStationTextureSpecimen"
-                    anchors.top: previewHeading.bottom; anchors.topMargin: 5
+                    anchors.top: presetGrid.bottom; anchors.topMargin: 5
                     anchors.left: parent.left; anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     fillColor: Colors.forestPlastic("original-crt").base
@@ -142,9 +165,9 @@ Item {
                         }
                     }
                     Repeater {
-                        model:[{id:"density",label:"Density"},{id:"strength",label:"Strength"},
-                            {id:"mottle",label:"Variation"},{id:"opacity",label:"Opacity"},
-                            {id:"angle",label:"Direction"}]
+                        model:[{id:"density",label:"Density",min:0,max:1000},{id:"strength",label:"Strength",min:0,max:1000},
+                            {id:"mottle",label:"Variation",min:0,max:1000},{id:"opacity",label:"Opacity",min:0,max:1000},
+                            {id:"angle",label:"Direction",min:0,max:359}]
                         Item {
                             id: control
                             required property var modelData
@@ -162,7 +185,7 @@ Item {
                                 x: 64; width: Math.max(1,parent.width-112); height: parent.height
                                 selectorProfile: "step"; horizontalLayout: true
                                 horizontalTrackInset: 1
-                                minimumValue:0;maximumValue:control.angleControl?359:1000
+                                minimumValue:control.modelData.min;maximumValue:control.modelData.max
                                 valueStep: 1; currentValue: control.value
                                 showIndexReadout: false
                                 responsiveHardware: true; responsiveThumbMinLength: 9
@@ -175,6 +198,56 @@ Item {
                                 text:control.angleControl?control.value+"°":(control.value/10).toFixed(1)+"%"
                                 color: Colors.cyan; font.pixelSize: 10
                                 horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+                    }
+                    ModeButton {
+                        objectName:"creationStationTextureDetails"
+                        width:parent.width;height:24
+                        visible:pane.draft.pattern!=="grain"
+                        textOnly:true;bordered:false;labelFontSize:10
+                        labelText:pane.draft.detailsOpen?"− Form / Tint":"+ Form / Tint"
+                        selected:pane.draft.detailsOpen
+                        Accessible.name:"Toggle selected pattern form and tint details"
+                        activeFocusOnTab:visible&&enabled
+                        keyboardActive:activeFocus;keyboardSelected:activeFocus
+                        Keys.onReturnPressed:pane.draft.detailsOpen=!pane.draft.detailsOpen
+                        Keys.onSpacePressed:pane.draft.detailsOpen=!pane.draft.detailsOpen
+                        onTriggered:pane.draft.detailsOpen=!pane.draft.detailsOpen
+                    }
+                    Repeater {
+                        model:[{id:"scale",label:"Scale",min:25,max:300,unit:"%"},
+                            {id:"bend",label:"Bend",min:0,max:1000,unit:"tenth"},
+                            {id:"seed",label:"Seed",min:0,max:9999,unit:""},
+                            {id:"tintHue",label:"Tint Hue",min:0,max:359,unit:"°"},
+                            {id:"tintStrength",label:"Tint",min:0,max:1000,unit:"tenth"}]
+                        Item {
+                            id:detail
+                            required property var modelData
+                            readonly property int value:pane.draft[modelData.id]
+                            visible:pane.draft.detailsOpen&&pane.draft.pattern!=="grain"&&
+                                (modelData.id!=="bend"||pane.draft.directional)
+                            width:parent.width;height:visible?24:0
+                            GohuText {
+                                width:60;height:parent.height;text:detail.modelData.label
+                                color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter
+                            }
+                            SelectorSlider {
+                                objectName:"creationStationTextureSlider_"+detail.modelData.id
+                                x:64;width:Math.max(1,parent.width-112);height:parent.height
+                                selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1
+                                minimumValue:detail.modelData.min;maximumValue:detail.modelData.max
+                                valueStep:1;currentValue:detail.value;showIndexReadout:false
+                                responsiveHardware:true;responsiveThumbMinLength:9
+                                accentColor:Colors.cyan
+                                Accessible.name:detail.modelData.label+" pattern detail"
+                                onValueRequested:value=>pane.draft.setParameter(detail.modelData.id,value)
+                            }
+                            GohuText {
+                                anchors.right:parent.right;width:44;height:parent.height
+                                text:detail.modelData.unit==="tenth"?(detail.value/10).toFixed(1)+"%":detail.value+detail.modelData.unit
+                                color:Colors.cyan;font.pixelSize:10
+                                horizontalAlignment:Text.AlignRight;verticalAlignment:Text.AlignVCenter
                             }
                         }
                     }

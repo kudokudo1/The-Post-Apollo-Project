@@ -55,7 +55,9 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-texture-") as temp:
         slider=find(frame,"creationStationTextureSlider_"+key)
         click(slider,slider.width()*fraction,slider.height()/2)
     recipe=texture.property("recipe").toVariant()
-    assert all(recipe[k]>600 for k in ("density","strength","mottle")),recipe
+    assert recipe["version"]==1 and len(recipe["layers"])==1
+    grain_recipe=recipe["layers"][0]
+    assert all(grain_recipe[k]>600 for k in ("density","strength","mottle")),recipe
     canonical=window.property("canonicalRed")
     click(find(frame,"creationStationMode_surface"))
     click(find(frame,"creationStationCanvasMode_shape"))
@@ -76,9 +78,9 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-texture-") as temp:
     click(apply_button)
     QTest.qWait(160)
     grain=find(specimen,"creationStationCanvasAppliedGrain")
-    assert abs(grain.property("density")-recipe["density"]/1000)<1e-9
-    assert abs(grain.property("strength")-recipe["strength"]/1000)<1e-9
-    assert abs(grain.property("mottleStrength")-recipe["mottle"]/1000)<1e-9
+    assert abs(grain.property("density")-grain_recipe["density"]/1000)<1e-9
+    assert abs(grain.property("strength")-grain_recipe["strength"]/1000)<1e-9
+    assert abs(grain.property("mottleStrength")-grain_recipe["mottle"]/1000)<1e-9
     assert abs(grain.property("straightCornerCut")-specimen.property("effectiveChamferCut"))<1e-9
     assert draft.property("appliedTexture").toVariant()==recipe
     assert tuple(draft.property(k) for k in ("logicalWidth","logicalHeight","cornerRadius","chamferCut"))==geom

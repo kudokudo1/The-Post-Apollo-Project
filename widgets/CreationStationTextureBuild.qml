@@ -9,7 +9,7 @@ Item {
         id: workspace
         anchors.fill: parent
         contentWidth: Math.max(width, 500)
-        contentHeight: Math.max(height, 120)
+        contentHeight: Math.max(height, 245)
         clip: interactive
         interactive: contentWidth>width || contentHeight>height
         boundsBehavior: Flickable.StopAtBounds
@@ -17,6 +17,7 @@ Item {
         Row {
             width: Math.min(workspace.contentWidth,900)
             height: workspace.contentHeight
+            x:(workspace.contentWidth-width)/2
             spacing: 8
             SectionFrame {
                 width: (parent.width-parent.spacing)*.5
@@ -26,7 +27,7 @@ Item {
                 GohuText {
                     id: previewHeading
                     anchors.top: parent.top
-                    text: "PLASTIC GRAIN // DRAFT"
+                    text: "MATERIAL PATTERN // DRAFT"
                     color: Colors.white; font.pixelSize: 10
                 }
                 SurfaceFrame {
@@ -38,12 +39,10 @@ Item {
                     fillColor: Colors.forestPlastic("original-crt").base
                     borderColor: Colors.forestPlastic("original-crt").edge
                     borderWidth: 1
-                    PlasticGrain {
-                        objectName: "creationStationTextureGrain"
+                    CreationStationTextureRenderer {
+                        objectName:"creationStationTextureRenderer"
                         anchors.fill: parent; anchors.margins: 2
-                        density: pane.draft.density/1000
-                        strength: pane.draft.strength/1000
-                        mottleStrength: pane.draft.mottle/1000
+                        recipe:pane.draft.recipe
                     }
                 }
             }
@@ -59,7 +58,7 @@ Item {
                         width: parent.width; height: 20; spacing: 4
                         GohuText {
                             width: parent.width-70; height: parent.height
-                            text: "GRAIN PARAMETERS"
+                            text: "PATTERN / LAYERS"
                             color: Colors.white; font.pixelSize: 10
                             verticalAlignment: Text.AlignVCenter
                         }
@@ -74,16 +73,88 @@ Item {
                             onTriggered: pane.draft.reset()
                         }
                     }
+                    Row {
+                        id: layerRail
+                        width:parent.width;height:24;spacing:4
+                        ModeButton {
+                            objectName:"creationStationTextureRemoveLayer"
+                            width:24;height:parent.height;textOnly:true;bordered:false
+                            labelText:"−";labelFontSize:14
+                            enabled:pane.draft.layers.length>1;opacity:enabled?1:.35
+                            Accessible.name:"Remove selected material layer"
+                            activeFocusOnTab:visible&&enabled
+                            keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            Keys.onReturnPressed:pane.draft.removeLayer()
+                            Keys.onSpacePressed:pane.draft.removeLayer()
+                            onTriggered:pane.draft.removeLayer()
+                        }
+                        Repeater {
+                            model:pane.draft.layers.length
+                            ModeButton {
+                                required property int index
+                                readonly property string layerId:pane.draft.layers[index].id
+                                objectName:"creationStationTextureLayer_"+layerId
+                                width:(layerRail.width-48-layerRail.spacing*(pane.draft.layers.length+1))/pane.draft.layers.length
+                                height:parent.height;textOnly:true;bordered:false;labelFontSize:10
+                                labelText:"Layer "+(index+1)
+                                selected:pane.draft.selectedLayerId===layerId
+                                Accessible.name:labelText
+                                activeFocusOnTab:visible&&enabled
+                                keyboardActive:activeFocus;keyboardSelected:activeFocus
+                                Keys.onReturnPressed:pane.draft.selectLayer(layerId)
+                                Keys.onSpacePressed:pane.draft.selectLayer(layerId)
+                                onTriggered:pane.draft.selectLayer(layerId)
+                            }
+                        }
+                        ModeButton {
+                            objectName:"creationStationTextureAddLayer"
+                            width:24;height:parent.height;textOnly:true;bordered:false
+                            labelText:"+";labelFontSize:14
+                            enabled:pane.draft.layers.length<pane.draft.maxLayers;opacity:enabled?1:.35
+                            Accessible.name:"Add material layer"
+                            activeFocusOnTab:visible&&enabled
+                            keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            Keys.onReturnPressed:pane.draft.addLayer()
+                            Keys.onSpacePressed:pane.draft.addLayer()
+                            onTriggered:pane.draft.addLayer()
+                        }
+                    }
+                    Grid {
+                        id: patternGrid
+                        width:parent.width
+                        columns:3;spacing:3
+                        Repeater {
+                            model:pane.draft.patterns
+                            ModeButton {
+                                required property string modelData
+                                objectName:"creationStationTexturePatternMode_"+modelData
+                                width:(patternGrid.width-2*patternGrid.spacing)/3;height:24
+                                textOnly:true;bordered:false;labelFontSize:10
+                                labelText:modelData.charAt(0).toUpperCase()+modelData.slice(1)
+                                selected:pane.draft.pattern===modelData
+                                Accessible.name:labelText+" pattern"
+                                activeFocusOnTab:visible&&enabled
+                                keyboardActive:activeFocus;keyboardSelected:activeFocus
+                                Keys.onReturnPressed:pane.draft.setPattern(modelData)
+                                Keys.onSpacePressed:pane.draft.setPattern(modelData)
+                                onTriggered:pane.draft.setPattern(modelData)
+                            }
+                        }
+                    }
                     Repeater {
-                        model: [{id:"density",label:"Density"},{id:"strength",label:"Strength"},{id:"mottle",label:"Mottle"}]
+                        model:[{id:"density",label:"Density"},{id:"strength",label:"Strength"},
+                            {id:"mottle",label:"Variation"},{id:"opacity",label:"Opacity"},
+                            {id:"angle",label:"Direction"}]
                         Item {
                             id: control
                             required property var modelData
                             readonly property int value: pane.draft[modelData.id]
-                            width: parent.width; height: 24
+                            readonly property bool angleControl:modelData.id==="angle"
+                            visible:!angleControl||pane.draft.directional
+                            width:parent.width;height:visible?24:0
                             GohuText {
                                 width: 60; height: parent.height
-                                text: control.modelData.label; color: Colors.white; font.pixelSize: 10
+                                text:control.modelData.id==="mottle"&&pane.draft.pattern==="grain"?"Mottle":control.modelData.label; color: Colors.white; font.pixelSize: 10
                                 verticalAlignment: Text.AlignVCenter
                             }
                             SelectorSlider {
@@ -91,17 +162,17 @@ Item {
                                 x: 64; width: Math.max(1,parent.width-112); height: parent.height
                                 selectorProfile: "step"; horizontalLayout: true
                                 horizontalTrackInset: 1
-                                minimumValue: 0; maximumValue: 1000
+                                minimumValue:0;maximumValue:control.angleControl?359:1000
                                 valueStep: 1; currentValue: control.value
                                 showIndexReadout: false
                                 responsiveHardware: true; responsiveThumbMinLength: 9
                                 accentColor: Colors.cyan
-                                Accessible.name: control.modelData.label+" draft grain"
+                                Accessible.name:control.modelData.label+" draft layer"
                                 onValueRequested: value => pane.draft.setParameter(control.modelData.id,value)
                             }
                             GohuText {
                                 anchors.right: parent.right; width: 44; height: parent.height
-                                text: (control.value/10).toFixed(1)+"%"
+                                text:control.angleControl?control.value+"°":(control.value/10).toFixed(1)+"%"
                                 color: Colors.cyan; font.pixelSize: 10
                                 horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter
                             }
@@ -111,4 +182,12 @@ Item {
             }
         }
     }
+    NeonScrollBar {
+        flickable:workspace
+        geometryMode:"viewport"
+        handleStyle:"star"
+        railColor:Colors.cyan;handleColor:Colors.magenta
+        visible:scrollable
+    }
 }
+

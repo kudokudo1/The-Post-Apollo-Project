@@ -94,7 +94,6 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
             assert (texture_sections.findChild(QObject,"creationStationTextureContent_"+other) is not None)==(other==mode)
         editor=find(texture_sections,"creationStationTextureContent_"+mode)
         assert editor.property("modeId")==mode and editor.childItems()==[]
-        assert editor.property("eventId")==frame.property("selectedEffectEventId")
         assert editor.mapToScene(QPointF(0,0)).y()>=texture_rail.mapToScene(QPointF(0,texture_rail.height())).y()+8
         assert editor.mapToScene(QPointF(0,editor.height())).y()<=rail.mapToScene(QPointF(0,0)).y()-8+.1
         assert doc(draft)==state

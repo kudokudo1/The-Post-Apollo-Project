@@ -10,6 +10,8 @@ Item {
     required property string shapeId
     property real cornerRadius: 0
     property real chamferCut: 0
+    property bool ellipse: false
+    property int polygonSides: 0
     Repeater {
         model:renderer.layers.length
         SurfaceFrame {
@@ -22,6 +24,8 @@ Item {
             anchors.centerIn:parent
             width:Math.max(0,renderer.width-insetX*2)
             height:Math.max(0,renderer.height-insetY*2)
+            ellipse:renderer.ellipse
+            polygonSides:renderer.polygonSides
             radius:Math.max(0,Math.min(renderer.cornerRadius-inheritedInset,width/2,height/2))
             chamferCut:Math.max(0,renderer.chamferCut-(2-Math.SQRT2)*inheritedInset)
             fillColor:record?record.color:"transparent"

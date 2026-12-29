@@ -8,6 +8,8 @@ WindowPanelFrame {
     required property var look
     required property var palette
     property real cornerCut:0
+    property bool ellipseContour:false
+    property int polygonContourSides:0
     property var textureRecipe:null
     property var formatShape:null
     property real formatScale:1
@@ -28,6 +30,8 @@ WindowPanelFrame {
     wideGlowSpread:look.fx.chassisHalo.wideSpread
     wideGlowOpacity:look.fx.chassisHalo.wideOpacity
     Binding {target:specimen.surfaceItem;property:"chamferCut";value:specimen.cornerCut}
+    Binding {target:specimen.surfaceItem;property:"ellipse";value:specimen.ellipseContour}
+    Binding {target:specimen.surfaceItem;property:"polygonSides";value:specimen.polygonContourSides}
     Loader {
         anchors.fill:parent
         active:specimen.textureRecipe!==null

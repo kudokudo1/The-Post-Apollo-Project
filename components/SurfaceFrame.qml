@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import "SurfaceContourGeometry.js" as Contour
 
 Item {
     id: surfaceFrame
@@ -22,7 +23,12 @@ Item {
     // Optional eight-segment straight corner cut. Zero retains the exact
     // existing Rectangle fill and border path for all current callers.
     property real chamferCut: 0
-    readonly property real effectiveChamferCut: Number.isFinite(chamferCut)
+    property bool ellipse: false
+    property int polygonSides: 0
+    readonly property bool elliptical: ellipse
+    readonly property int effectivePolygonSides: !elliptical && Contour.validSides(polygonSides) ? polygonSides : 0
+    readonly property bool customContour: elliptical || effectivePolygonSides>0
+    readonly property real effectiveChamferCut: !customContour && Number.isFinite(chamferCut)
         ? Math.max(0,Math.min(chamferCut,width/2,height/2)) : 0
     readonly property bool chamfered: effectiveChamferCut>0
     property bool clipContent: false
@@ -63,6 +69,36 @@ Item {
         }
     }
 
+    // Separate native path only when explicitly enabled; the original
+    // independent Rectangle sources remain unchanged for legacy callers.
+    component CurvedContour: Canvas {
+        id: curved
+        anchors.fill:parent
+        property real edgeWidth:0
+        property color ink:"transparent"
+        property color edge:"transparent"
+        readonly property bool isEllipse:surfaceFrame.elliptical
+        readonly property int sides:surfaceFrame.effectivePolygonSides
+        antialiasing:true
+        onWidthChanged:requestPaint()
+        onHeightChanged:requestPaint()
+        onEdgeWidthChanged:requestPaint()
+        onInkChanged:requestPaint()
+        onEdgeChanged:requestPaint()
+        onIsEllipseChanged:requestPaint()
+        onSidesChanged:requestPaint()
+        onAvailableChanged:if(available)requestPaint()
+        onPaint: {
+            const ctx=getContext("2d");ctx.reset();ctx.clearRect(0,0,width,height)
+            const limit=isEllipse?Math.min(width,height)/2:Contour.polygonInradius(width,height,sides)*.95
+            const actualWidth=Math.min(edgeWidth,2*limit)
+            if(!Contour.path(ctx,width,height,isEllipse,sides,actualWidth/2))return
+            if(actualWidth>0) {
+                ctx.strokeStyle=edge;ctx.lineWidth=actualWidth;ctx.lineJoin="miter";ctx.stroke()
+            } else {ctx.fillStyle=ink;ctx.fill()}
+        }
+    }
+
     Rectangle {
         id: fillLayer
 
@@ -70,7 +106,7 @@ Item {
         z: 0
 
         visible: surfaceFrame.fillVisible && surfaceFrame.fillOpacity > 0.0
-        color: surfaceFrame.chamfered ? "transparent" : surfaceFrame.fillColor
+        color: (surfaceFrame.chamfered || surfaceFrame.customContour) ? "transparent" : surfaceFrame.fillColor
         opacity: surfaceFrame.fillOpacity
         radius: surfaceFrame.radius
         Loader {
@@ -78,13 +114,18 @@ Item {
             active:surfaceFrame.chamfered && fillLayer.visible
             sourceComponent:ChamferContour { ink:surfaceFrame.fillColor }
         }
+        Loader {
+            anchors.fill:parent
+            active:surfaceFrame.customContour && fillLayer.visible
+            sourceComponent:CurvedContour { ink:surfaceFrame.fillColor }
+        }
     }
 
     Loader {
         anchors.fill: parent
         // The legacy rounded-rectangle interior glow does not claim
         // chamfer contour support. The outline itself is exact.
-        active: surfaceFrame.interiorGlowEnabled && surfaceFrame.visible && !surfaceFrame.chamfered
+        active: surfaceFrame.interiorGlowEnabled && surfaceFrame.visible && !surfaceFrame.chamfered && !surfaceFrame.customContour
         sourceComponent: InteriorStrokeGlow {
             tint: surfaceFrame.borderColor
             corner: surfaceFrame.radius
@@ -115,7 +156,7 @@ Item {
         color: "transparent"
         radius: surfaceFrame.radius
 
-        border.width: surfaceFrame.chamfered ? 0 : surfaceFrame.borderWidth
+        border.width: (surfaceFrame.chamfered || surfaceFrame.customContour) ? 0 : surfaceFrame.borderWidth
         border.color: Qt.rgba(
             surfaceFrame.borderColor.r,
             surfaceFrame.borderColor.g,
@@ -126,6 +167,14 @@ Item {
             anchors.fill:parent
             active:surfaceFrame.chamfered && frameVisual.visible
             sourceComponent:ChamferContour {
+                edgeWidth:Math.min(surfaceFrame.borderWidth,width,height)
+                edge:frameVisual.border.color
+            }
+        }
+        Loader {
+            anchors.fill:parent
+            active:surfaceFrame.customContour && frameVisual.visible
+            sourceComponent:CurvedContour {
                 edgeWidth:Math.min(surfaceFrame.borderWidth,width,height)
                 edge:frameVisual.border.color
             }

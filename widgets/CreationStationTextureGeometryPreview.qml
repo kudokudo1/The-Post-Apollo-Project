@@ -34,15 +34,21 @@ Item {
             // Shape mode is silhouette only; Form uses the actual Canvas
             // composition, including shape-local alpha subtraction.
             negativeHoles:preview.completeForm?modelData.negativeHoles:[]
+            ellipseClip:modelData.ellipse===true
+            polygonClipSides:modelData.polygonSides||0
             appearanceRevision:[modelData,preview.recipe,preview.completeForm,preview.fitScale]
             readonly property real radius:shapeFrame.radius
             readonly property real chamferCut:shapeFrame.chamferCut
+            readonly property bool elliptical:shapeFrame.elliptical
+            readonly property int effectivePolygonSides:shapeFrame.effectivePolygonSides
             SurfaceFrame {
                 id:shapeFrame
                 objectName:"creationStationTextureGeometryFrame_"+shapeSurface.modelData.id
                 anchors.fill:parent
                 radius:shapeSurface.modelData.cornerRadius*preview.fitScale
                 chamferCut:shapeSurface.modelData.chamferCut*preview.fitScale
+                ellipse:shapeSurface.ellipseClip
+                polygonSides:shapeSurface.polygonClipSides
                 fillColor:Colors.dark;fillOpacity:1
                 borderColor:preview.completeForm?Format.borderColor(shapeSurface.modelData,Colors.white):Colors.white
                 borderWidth:preview.completeForm?Format.borderWidth(shapeSurface.modelData,preview.fitScale,1):1
@@ -57,6 +63,8 @@ Item {
                     anchors.fill:parent
                     shapeId:shapeSurface.modelData.id
                     layers:preview.completeForm?shapeSurface.modelData.positiveLayers:[]
+                    ellipse:shapeFrame.elliptical
+                    polygonSides:shapeFrame.effectivePolygonSides
                     cornerRadius:shapeFrame.radius
                     chamferCut:shapeFrame.effectiveChamferCut
                 }

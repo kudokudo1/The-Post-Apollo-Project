@@ -1,13 +1,18 @@
 import QtQuick
 import QtQuick.Window
 
-// Shared Post Apollo multiline prompt. Callers own draft state and submission;
+// Shared Post Apollo prompt, multiline by default. Callers own draft state and submission;
 // the editor owns only text presentation, selection, scrolling and cursor.
 Flickable {
     id: prompt
-    property alias editor: field
+    // Keep the existing multiline TextEdit and text alias intact. Compact
+    // clients opt into a real native TextInput, not a clipped TextEdit.
+    property bool singleLine: false
+    property int maximumLength: 32767
+    property bool localTextMenu: false
+    readonly property Item editor: singleLine && compactLoader.item ? compactLoader.item : field
     property alias text: field.text
-    property alias editorObjectName: field.objectName
+    property string editorObjectName: ""
     property alias textColor: field.color
     property alias selectionColor: field.selectionColor
     property alias selectedTextColor: field.selectedTextColor
@@ -16,9 +21,10 @@ Flickable {
     property string accessibleName: ""
     property string accessibleDescription: ""
 
-    implicitHeight: field.implicitHeight
+    implicitHeight: editor.implicitHeight
     contentWidth: width
-    contentHeight: Math.max(height, field.implicitHeight)
+    contentHeight: singleLine ? height : Math.max(height, field.implicitHeight)
+    interactive: !singleLine
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     flickableDirection: Flickable.VerticalFlick
@@ -26,14 +32,39 @@ Flickable {
     // A window-scoped observer sees the press before the underlying control.
     // Reject the press explicitly, so the original button receives it.
     function releaseInputFocus() {
-        if (field.activeFocus) field.focus = false;
+        if (editor.activeFocus) editor.focus = false;
     }
     signal editingEscape()
+    signal accepted()
+    property bool syncingCompact: false
+    // Native TextInput otherwise accepts pasted line breaks. Reject those
+    // at user edit time via its validator. Explicit programmatic transfer
+    // from multiline to compact flattens each line separator into a space.
+    function singleLineValue(value) {
+        return value.replace(/\r\n|[\r\n\u0085\u2028\u2029]/g, " ");
+    }
+    function syncCompact(value) {
+        if (!singleLine || !compactLoader.item || syncingCompact) return;
+        syncingCompact = true;
+        const clean = singleLineValue(value);
+        if (compactLoader.item.text !== clean) compactLoader.item.text = clean;
+        if (field.text !== compactLoader.item.text) field.text = compactLoader.item.text;
+        syncingCompact = false;
+    }
+    onTextChanged: syncCompact(text)
+    onMaximumLengthChanged: syncCompact(text)
+    onSingleLineChanged: {
+        contentY = 0;
+        if (singleLine) {
+            field.focus = false;
+            syncCompact(text);
+        }
+    }
     property MouseArea outsidePressObserver: MouseArea {
         parent: prompt.focusBoundary
         anchors.fill: parent
         z: 100000
-        enabled: prompt.visible && prompt.enabled && field.activeFocus
+        enabled: prompt.visible && prompt.enabled && prompt.editor.activeFocus
         hoverEnabled: false
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onPressed: function(mouse) {
@@ -56,15 +87,17 @@ Flickable {
     }
     onContentHeightChanged: {
         clampScroll();
-        if (field.activeFocus) revealCursor();
+        if (!singleLine && field.activeFocus) revealCursor();
     }
     onHeightChanged: {
         clampScroll();
-        if (field.activeFocus) revealCursor();
+        if (!singleLine && field.activeFocus) revealCursor();
     }
 
     TextEdit {
         id: field
+        objectName: prompt.singleLine ? "" : prompt.editorObjectName
+        visible: !prompt.singleLine
         width: prompt.width
         height: Math.max(prompt.height, implicitHeight)
         textFormat: TextEdit.PlainText
@@ -92,5 +125,51 @@ Flickable {
     AnimatedTextCursor {
         input: field
         multiline: true
+        visible: !prompt.singleLine && field.activeFocus
+    }
+
+    Loader {
+        id: compactLoader
+        active: prompt.singleLine
+        width: prompt.width
+        height: prompt.height
+        onLoaded: prompt.syncCompact(prompt.text)
+        sourceComponent: TextInput {
+            id: compact
+            objectName: prompt.editorObjectName
+            verticalAlignment: TextInput.AlignVCenter
+            font.family: field.font.family
+            font.pixelSize: prompt.fontPixelSize
+            color: prompt.textColor
+            selectionColor: prompt.selectionColor
+            selectedTextColor: prompt.selectedTextColor
+            cursorVisible: activeFocus
+            cursorDelegate: Item { width: 0; height: 0; visible: false }
+            selectByMouse: true
+            clip: true
+            maximumLength: prompt.maximumLength
+            validator: RegularExpressionValidator { regularExpression: /^[^\r\n\x{0085}\x{2028}\x{2029}]*$/ }
+            Accessible.name: prompt.accessibleName
+            Accessible.description: prompt.accessibleDescription
+            onTextChanged: prompt.syncCompact(text)
+            onAccepted: prompt.accepted()
+            Keys.onEscapePressed: function(event) {
+                event.accepted = true;
+                prompt.releaseInputFocus();
+                prompt.editingEscape();
+            }
+            Loader {
+                anchors.fill: parent
+                active: prompt.localTextMenu && compact.enabled
+                sourceComponent: TextInteractionMenu { textTarget: compact }
+            }
+        }
+    }
+    Loader {
+        active: prompt.singleLine && !!compactLoader.item
+        sourceComponent: AnimatedTextCursor {
+            objectName: "compactPromptCaret"
+            input: compactLoader.item
+        }
     }
 }

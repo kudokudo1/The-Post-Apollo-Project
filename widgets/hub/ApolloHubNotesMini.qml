@@ -13,6 +13,7 @@ Item {
     id: notesMini
     // Keep vertical scroll containment; allow horizontal halo air.
     readonly property int rowGlowGutter: 12
+    readonly property Item folderNameInput: folderNameEntry.editor
 
     // The layout slot owns a glyph and its sibling sampler, never a
     // sampler of itself. This keeps effects out of Row/Column positioning.
@@ -1063,18 +1064,19 @@ Item {
                 Item {
                     width: Math.max(20,parent.width-104)
                     height: parent.height
-                    TextInput {
-                        id: folderNameInput
+                    PromptTextEditor {
+                        id: folderNameEntry
                         anchors.fill: parent
-                        color: Colors.white
-                        font.family: "GohuFont 11 Nerd Font Mono"
-                        font.pixelSize: 12
+                        singleLine: true
+                        localTextMenu: notesMini.fullNotebookMode
+                        textColor: Colors.white
+                        fontPixelSize: 12
                         maximumLength: 80
-                        selectByMouse: true
-                        clip: true
                         enabled: notesMini.writable
+                        editorObjectName: "notesFolderNameInput"
+                        accessibleName: "Folder name"
                         onAccepted: notesMini.saveFolder()
-                        Keys.onEscapePressed: function(event) { notesMini.cancelFolderEdit(); event.accepted=true; }
+                        onEditingEscape: notesMini.cancelFolderEdit()
                     }
                     TextHashGlow {
                         safeSource: folderNameInput.visible && folderNameInput.text.length > 0 ? folderNameInput : null

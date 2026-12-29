@@ -29,9 +29,30 @@ sway --unsupported-gpu -c "$d/sway.conf" >"$d/sway.log" 2>&1 &
 for i in {1..80}; do compgen -G "$d/wayland-[0-9]" >/dev/null && break; sleep .05; done
 export WAYLAND_DISPLAY=$(basename "$(compgen -G "$d/wayland-[0-9]" | head -n1)")
 export SWAYSOCK=$(compgen -G "$d/sway-ipc*.sock" | head -n1)
+case "${PA_TEXTURE_GEOMETRY_BACKEND:-software}" in
+  software) export QT_QUICK_BACKEND=software ;;
+  default) unset QT_QUICK_BACKEND ;;
+  *) exit 64 ;;
+esac
+export PA_TEXTURE_GEOMETRY_CAPTURE="$d"
 if ! timeout 18s qs --path "$d/candidate" >"$d/cpu.log" 2>&1; then
     cat "$d/cpu.log" >&2
     exit 1
 fi
 rg 'TEXTURE_GEOMETRY_NATIVE_PASS' "$d/cpu.log"
+python3 - "$d" <<'PYPIXELS'
+from pathlib import Path
+import sys
+from PIL import Image
+root=Path(sys.argv[1])
+with Image.open(root/"shape.png") as img:
+    shape=img.convert("RGBA")
+    assert shape.getpixel((shape.width//2,shape.height//2))[3]==255, "silhouette center is opaque"
+with Image.open(root/"form.png") as img:
+    form=img.convert("RGBA")
+    assert form.getpixel((form.width//2,form.height//2))[3]==0, "real Form hole center is transparent"
+    positive=form.getpixel((form.width//4,form.height*3//4))
+    assert positive==(224,48,32,255), ("real positive fill outside cut",positive)
+print("PASS real alpha: Shape opaque, Form hole transparent, positive fill retained")
+PYPIXELS
 ISOLATED

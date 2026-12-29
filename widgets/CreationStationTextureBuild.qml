@@ -7,9 +7,7 @@ Item {
     required property var draft
     required property var canvasDraft
     property string previewTarget:""
-    readonly property bool formAvailable:!!canvasDraft && !canvasDraft.shapes.some(shape=>
-        (Array.isArray(shape.positiveLayers)&&shape.positiveLayers.length>0)
-        ||(Array.isArray(shape.negativeHoles)&&shape.negativeHoles.length>0))
+    readonly property bool formAvailable:!!canvasDraft && canvasDraft.shapes.length>0
     function togglePreview(target) {
         if (!canvasDraft || (target!=="shape"&&target!=="form") || (target==="form"&&!formAvailable)) return false;
         draft.reliefEnabled=false;
@@ -125,7 +123,6 @@ Item {
                             canvas:pane.canvasDraft
                             recipe:pane.draft.recipe
                             target:pane.previewTarget
-                            formAvailable:pane.formAvailable
                         }
                     }
                 }
@@ -156,8 +153,8 @@ Item {
                         objectName:"creationStationTexturePreviewStatus"
                         width:parent.width;height:30;wrapMode:Text.Wrap
                         text:pane.previewTarget==="shape"?"SELECTED SHAPE ONLY"
-                            :pane.previewTarget==="form"?"FORM // "+pane.canvasDraft.shapes.length+" SHAPES"
-                            :pane.draft.reliefEnabled?"SELECTED LAYER RELIEF":!pane.formAvailable?"FORM COMPOSITION PENDING":"MATERIAL SWATCH"
+                            :pane.previewTarget==="form"?"FORM // "+pane.canvasDraft.shapes.length+" SHAPES / LAYERS / CUTS"
+                            :pane.draft.reliefEnabled?"SELECTED LAYER RELIEF":"MATERIAL SWATCH"
                         color:Colors.cyan;font.pixelSize:8
                     }
                 }

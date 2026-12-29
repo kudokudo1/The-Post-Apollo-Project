@@ -1,8 +1,10 @@
 import QtQuick
 import "../components"
+import "CreationStationCanvasFormatPolicy.js" as Format
 
 // Read-only preview of Canvas-owned geometry with the current Magick recipe.
-// Uses the same SurfaceFrame and texture renderer as Canvas; no shape writes,
+// Uses the same SurfaceFrame, PositiveRenderer, NegativeSurface and Format
+// decoration as Canvas; no shape writes,
 // appliedTexture snapshot, appearance, or window operation.
 Item {
     id:preview
@@ -17,36 +19,57 @@ Item {
     }:canvas.bounds
     readonly property real fitScale:bounds?Math.max(0,Math.min(1,
         (width-8)/bounds.width,(height-8)/bounds.height)):0
-    required property bool formAvailable
-    readonly property bool available:target==="shape" || formAvailable
+    readonly property bool completeForm:target==="form"
     Repeater {
-        model:preview.available?preview.shapes:[]
-        SurfaceFrame {
+        model:preview.shapes.length
+        CreationStationNegativeSurface {
             id:shapeSurface
-            required property var modelData
+            required property int index
+            readonly property var modelData:preview.shapes[index]
             objectName:"creationStationTextureGeometryShape_"+modelData.id
             x:preview.width/2+(modelData.centerX-preview.bounds.centerX-modelData.logicalWidth/2)*preview.fitScale
             y:preview.height/2+(modelData.centerY-preview.bounds.centerY-modelData.logicalHeight/2)*preview.fitScale
             width:modelData.logicalWidth*preview.fitScale
             height:modelData.logicalHeight*preview.fitScale
-            radius:modelData.cornerRadius*preview.fitScale
-            chamferCut:modelData.chamferCut*preview.fitScale
-            fillColor:Colors.dark;fillOpacity:1
-            borderColor:Colors.white;borderWidth:1
-            CreationStationTextureRenderer {
-                objectName:"creationStationTextureGeometryRecipe_"+shapeSurface.modelData.id
+            // Shape mode is silhouette only; Form uses the actual Canvas
+            // composition, including shape-local alpha subtraction.
+            negativeHoles:preview.completeForm?modelData.negativeHoles:[]
+            appearanceRevision:[modelData,preview.recipe,preview.completeForm,preview.fitScale]
+            readonly property real radius:shapeFrame.radius
+            readonly property real chamferCut:shapeFrame.chamferCut
+            SurfaceFrame {
+                id:shapeFrame
+                objectName:"creationStationTextureGeometryFrame_"+shapeSurface.modelData.id
                 anchors.fill:parent
-                recipe:preview.recipe
-                chamferCut:shapeSurface.effectiveChamferCut
-                roundedRadius:shapeSurface.chamfered?0:shapeSurface.radius
+                radius:shapeSurface.modelData.cornerRadius*preview.fitScale
+                chamferCut:shapeSurface.modelData.chamferCut*preview.fitScale
+                fillColor:Colors.dark;fillOpacity:1
+                borderColor:preview.completeForm?Format.borderColor(shapeSurface.modelData,Colors.white):Colors.white
+                borderWidth:preview.completeForm?Format.borderWidth(shapeSurface.modelData,preview.fitScale,1):1
+                CreationStationTextureRenderer {
+                    objectName:"creationStationTextureGeometryRecipe_"+shapeSurface.modelData.id
+                    anchors.fill:parent
+                    recipe:preview.recipe
+                    chamferCut:shapeFrame.effectiveChamferCut
+                    roundedRadius:shapeFrame.chamfered?0:shapeFrame.radius
+                }
+                CreationStationPositiveRenderer {
+                    anchors.fill:parent
+                    shapeId:shapeSurface.modelData.id
+                    layers:preview.completeForm?shapeSurface.modelData.positiveLayers:[]
+                    cornerRadius:shapeFrame.radius
+                    chamferCut:shapeFrame.effectiveChamferCut
+                }
+                Loader {
+                    anchors.fill:parent
+                    active:preview.completeForm&&Format.hasDecoration(shapeSurface.modelData)
+                    sourceComponent:CreationStationCanvasFormatDecoration {
+                        shape:shapeSurface.modelData
+                        previewScale:preview.fitScale
+                        ink:shapeFrame.borderColor
+                    }
+                }
             }
         }
-    }
-    GohuText {
-        anchors.centerIn:parent
-        visible:!preview.available
-        width:parent.width;wrapMode:Text.Wrap;horizontalAlignment:Text.AlignHCenter
-        text:"FORM COMPOSITION NOT YET AVAILABLE"
-        color:Colors.orange;font.pixelSize:10
     }
 }

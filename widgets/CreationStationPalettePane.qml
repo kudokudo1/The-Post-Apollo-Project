@@ -23,86 +23,149 @@ Item {
                              index===1?value/100:draft.saturation,
                              index===2?value/100:draft.brightness);
     }
-    Flickable {
-        id: scroll
-        anchors.fill: parent
-        contentWidth: Math.max(width,720)
-        contentHeight: Math.max(height,118)
-        boundsBehavior: Flickable.StopAtBounds
-        flickableDirection: Flickable.AutoFlickDirection
-        interactive: contentWidth>width || contentHeight>height
-        clip: interactive
-        Row {
-            id: layout
-            width: scroll.contentWidth;height: scroll.contentHeight
-            spacing: 12
-            Column {
-                id: swatchSection
-                width: 280
-                spacing: 2
-                GohuText {
-                    text:"POST APOLLO // DRAFT"
-                    color:Colors.white;font.pixelSize:10
-                }
-                Grid {
-                    id: swatches
-                    objectName:"creationStationPaletteSwatches"
-                    columns:5;spacing:4
-                    Repeater {
-                        model: draft.roleNames
-                        Item {
-                            required property string modelData
-                            width:(swatchSection.width-(swatches.columns-1)*swatches.spacing)/swatches.columns
-                            height:30
-                            ActionButton {
-                                objectName:"creationStationSwatch_"+modelData
-                                width:parent.width;height:19
-                                label:"";showLabel:false
-                                accentColor: Colors.white
-                                selected: draft.selectedRole===modelData
-                                acceptedButtons: Qt.LeftButton
-                                keyboardActivationSignal:"leftClicked"
-                                Accessible.name: modelData+" "+draft.document.palette[modelData]
-                                activeFocusOnTab: visible&&enabled
-                                keyboardSelected: activeFocus
-                                Keys.onReturnPressed: draft.selectRole(modelData)
-                                Keys.onSpacePressed: draft.selectRole(modelData)
-                                onLeftClicked: draft.selectRole(modelData)
-                                contentGlowEnabled:false
-                                Rectangle {
-                                    anchors.fill: parent;anchors.margins: 3
-                                    color:draft.document.palette[modelData]
-                                }
+    // Keep the palette itself on the same lower edge as other navigation.
+    // +/- stay available when the swatch row needs horizontal scrolling.
+    Item {
+        id: paletteRail
+        objectName:"creationStationSwatchRail"
+        anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+        height:Math.min(30,pane.height)
+        ModeButton {
+            id: removeButton
+            objectName:"creationStationRemoveSwatch"
+            anchors.left:parent.left
+            width:28;height:parent.height;textOnly:true;bordered:false
+            labelText:"−";labelFontSize:15
+            enabled:draft.canRemoveSelected
+            opacity:enabled?1:.35
+            Accessible.name:enabled?"Remove selected custom color":"Required core role cannot be removed"
+            activeFocusOnTab:visible&&enabled
+            keyboardActive:activeFocus;keyboardSelected:activeFocus
+            Keys.onReturnPressed:draft.removeSelectedSwatch()
+            Keys.onSpacePressed:draft.removeSelectedSwatch()
+            onTriggered:draft.removeSelectedSwatch()
+        }
+        ModeButton {
+            id: addButton
+            objectName:"creationStationAddSwatch"
+            anchors.right:parent.right
+            width:28;height:parent.height;textOnly:true;bordered:false
+            labelText:"+";labelFontSize:15
+            Accessible.name:"Duplicate selected color as a new draft swatch"
+            activeFocusOnTab:visible&&enabled
+            keyboardActive:activeFocus;keyboardSelected:activeFocus
+            function addColor() { draft.addSwatch(); Qt.callLater(()=>swatchScroll.revealSelection()); }
+            Keys.onReturnPressed:addColor()
+            Keys.onSpacePressed:addColor()
+            onTriggered:addColor()
+        }
+        Flickable {
+            id: swatchScroll
+            objectName:"creationStationSwatchScroll"
+            anchors.left:removeButton.right;anchors.leftMargin:5
+            anchors.right:addButton.left;anchors.rightMargin:5
+            height:parent.height
+            contentWidth:Math.max(width,draft.swatchNames.length*46 + swatches.spacing*(draft.swatchNames.length-1))
+            contentHeight:height
+            boundsBehavior:Flickable.StopAtBounds
+            flickableDirection:Flickable.HorizontalFlick
+            interactive:contentWidth>width
+            clip:interactive
+            function revealSelection() {
+                const index=draft.swatchNames.indexOf(draft.selectedRole);
+                const count=draft.swatchNames.length;
+                if(index<0||count===0) return;
+                const itemWidth=(contentWidth-swatches.spacing*(count-1))/count;
+                const itemX=index*(itemWidth+swatches.spacing);
+                if(itemX<contentX) contentX=itemX;
+                else if(itemX+itemWidth>contentX+width)
+                    contentX=itemX+itemWidth-width;
+            }
+            Component.onCompleted:Qt.callLater(()=>swatchScroll.revealSelection())
+            onWidthChanged:Qt.callLater(()=>swatchScroll.revealSelection())
+            Row {
+                id: swatches
+                objectName:"creationStationPaletteSwatches"
+                width:swatchScroll.contentWidth;height:swatchScroll.height;spacing:4
+                Repeater {
+                    id: swatchRepeater
+                    model:draft.swatchNames
+                    Item {
+                        required property string modelData
+                        width:(swatches.width-swatches.spacing*(draft.swatchNames.length-1))/draft.swatchNames.length
+                        height:swatches.height
+                        ActionButton {
+                            objectName:"creationStationSwatch_"+modelData
+                            width:parent.width;height:Math.min(19,parent.height)
+                            label:"";showLabel:false
+                            accentColor:Colors.white
+                            selected:draft.selectedRole===modelData
+                            acceptedButtons:Qt.LeftButton
+                            keyboardActivationSignal:"leftClicked"
+                            Accessible.name:draft.labelFor(modelData)+" "+draft.colorFor(modelData)
+                            activeFocusOnTab:visible&&enabled
+                            keyboardSelected:activeFocus
+                            onActiveFocusChanged:if(activeFocus) {
+                                if(parent.x<swatchScroll.contentX) swatchScroll.contentX=parent.x;
+                                else if(parent.x+parent.width>swatchScroll.contentX+swatchScroll.width)
+                                    swatchScroll.contentX=parent.x+parent.width-swatchScroll.width;
                             }
-                            GohuText {
-                                anchors.bottom:parent.bottom;anchors.horizontalCenter:parent.horizontalCenter
-                                text:modelData.toUpperCase()
-                                color:draft.selectedRole===modelData?Colors.magenta:Colors.white
-                                font.pixelSize:8
+                            Keys.onReturnPressed:draft.selectRole(modelData)
+                            Keys.onSpacePressed:draft.selectRole(modelData)
+                            onLeftClicked:draft.selectRole(modelData)
+                            contentGlowEnabled:false
+                            Rectangle {
+                                anchors.fill:parent;anchors.margins:3
+                                color:draft.colorFor(modelData)
                             }
+                        }
+                        GohuText {
+                            anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
+                            horizontalAlignment:Text.AlignHCenter
+                            text:draft.labelFor(modelData)
+                            color:draft.selectedRole===modelData?Colors.magenta:Colors.white
+                            font.pixelSize:8;elide:Text.ElideRight
                         }
                     }
                 }
             }
+        }
+    }
+    Flickable {
+        id: scroll
+        anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+        anchors.bottom:paletteRail.top;anchors.bottomMargin:8
+        contentWidth:Math.max(width,520)
+        contentHeight:Math.max(height,80)
+        boundsBehavior:Flickable.StopAtBounds
+        flickableDirection:Flickable.AutoFlickDirection
+        interactive:contentWidth>width||contentHeight>height
+        clip:interactive
+        Row {
+            id: layout
+            width:Math.min(scroll.contentWidth,550);height:scroll.contentHeight
+            x:(scroll.contentWidth-width)/2
+            spacing:12
             Item {
                 id: pickerSection
-                width: 204;height:layout.height
+                width: 240;height:layout.height
                 CreationStationColorWheel {
                     id: picker
                     width:Math.min(118,pickerSection.height);height:width
                     anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter
                     draft:pane.draft
                 }
-                Column {
+                Grid {
+                    id: shapeGrid
                     anchors.left:picker.right;anchors.leftMargin:4
                     anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
-                    spacing:4
+                    columns:2;spacing:4
                     Repeater {
                         model:pane.shapes
                         ModeButton {
                             required property var modelData
                             objectName:"creationStationPickerShape_"+modelData.id
-                            width:parent.width;height:24
+                            width:(shapeGrid.width-shapeGrid.spacing)/2;height:24
                             textOnly:true;bordered:false;labelFontSize:10
                             labelText:modelData.label
                             selected:draft.pickerShape===modelData.id
@@ -118,18 +181,19 @@ Item {
             }
             Column {
                 id: hsvSection
-                width:layout.width-swatchSection.width-pickerSection.width-2*layout.spacing
-                spacing:3
+                width:layout.width-pickerSection.width-layout.spacing
+                anchors.verticalCenter:parent.verticalCenter
+                spacing:2
                 Row {
-                    width:parent.width;height:15;spacing:6
+                    width:parent.width;height:12;spacing:6
                     Rectangle {
-                        width:25;height:15
+                        width:25;height:12
                         color:draft.selectedColor;border.width:1;border.color:Colors.white
                     }
                     GohuText {
                         objectName:"creationStationPaletteHex"
                         width:parent.width-31;height:parent.height
-                        text:draft.selectedRole.toUpperCase()+" // "+draft.selectedHex
+                        text:draft.labelFor(draft.selectedRole)+" // "+draft.selectedHex+" // "+(draft.canRemoveSelected?"CUSTOM":"CORE")
                         color:Colors.white;font.pixelSize:10
                         verticalAlignment:Text.AlignVCenter
                     }
@@ -139,7 +203,7 @@ Item {
                     Item {
                         required property int index
                         required property string modelData
-                        width:hsvSection.width;height:29
+                        width:hsvSection.width;height:Math.max(20,Math.min(29,(layout.height-12-3*hsvSection.spacing)/3))
                         GohuText {
                             width:60;height:parent.height
                             text:modelData

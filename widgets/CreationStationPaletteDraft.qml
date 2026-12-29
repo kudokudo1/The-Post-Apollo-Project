@@ -11,10 +11,17 @@ QtObject {
     objectName: "creationStationPaletteDraft"
     readonly property var roleNames: PalettePolicy.names
     property var document: originalDraft()
+    // Extras are independent draft-only swatches, not a change to the
+    // thirteen required Hologram roles or its canonical document schema.
+    property var customSwatches: []
+    property var customSwatchIds: []
+    property int nextCustomSwatch: 1
+    readonly property var swatchNames: roleNames.concat(customSwatchIds)
+    readonly property bool canRemoveSelected: !!customSwatches.find(swatch=>swatch.id===selectedRole)
     property string selectedRole: roleNames[0]
     property var hsv: ColorMath.fromHex(document.palette[selectedRole],0)
     property string pickerShape: "square"
-    readonly property string selectedHex: document.palette[selectedRole]
+    readonly property string selectedHex: colorFor(selectedRole)
     readonly property color selectedColor: selectedHex
     readonly property real hue: hsv.h
     readonly property real saturation: hsv.s
@@ -25,10 +32,38 @@ QtObject {
         const validated=PalettePolicy.normalize({version:2,id:"creation-station-draft",revision:0,palette:colors});
         return validated.ok ? validated.document : null;
     }
+    function colorFor(name) {
+        if (roleNames.indexOf(name)>=0) return document.palette[name];
+        const extra=customSwatches.find(swatch=>swatch.id===name);
+        return extra?extra.hex:"#000000";
+    }
+    function labelFor(name) {
+        return roleNames.indexOf(name)>=0?name.toUpperCase():"COLOR "+name.slice(7);
+    }
+    function addSwatch() {
+        const id="custom-"+nextCustomSwatch++;
+        const next=customSwatches.concat([{id:id,hex:selectedHex}]);
+        customSwatches=next;
+        customSwatchIds=customSwatchIds.concat([id]);
+        selectedRole=id;
+        // Preserve continuous HSV of the duplicated current selection.
+        return id;
+    }
+    function removeSelectedSwatch() {
+        if (!canRemoveSelected) return false;
+        const index=swatchNames.indexOf(selectedRole);
+        const previous=swatchNames[index-1];
+        const removed=selectedRole;
+        const next=customSwatches.filter(swatch=>swatch.id!==selectedRole);
+        selectRole(previous);
+        customSwatches=next;
+        customSwatchIds=customSwatchIds.filter(id=>id!==removed);
+        return true;
+    }
     function selectRole(name) {
-        if (!document || roleNames.indexOf(name)<0) return false;
+        if (!document || swatchNames.indexOf(name)<0) return false;
         selectedRole=name;
-        hsv=ColorMath.fromHex(document.palette[name],hue);
+        hsv=ColorMath.fromHex(colorFor(name),hue);
         return true;
     }
     function selectShape(shape) {
@@ -39,6 +74,13 @@ QtObject {
     function editHsv(h,s,v) {
         if (!document || !ColorMath.validHsv(h,s,v)) return false;
         const next={h:ColorMath.hueTurn(h),s:ColorMath.unit(s),v:ColorMath.unit(v)};
+        if(canRemoveSelected) {
+            const color=ColorMath.hex(next.h,next.s,next.v);
+            if(color!==selectedHex)
+                customSwatches=customSwatches.map(swatch=>swatch.id===selectedRole?{id:swatch.id,hex:color}:swatch);
+            hsv=next;
+            return true;
+        }
         const result=PalettePolicy.editColor(document,document.revision,selectedRole,
                                              ColorMath.hex(next.h,next.s,next.v));
         if (!result.ok) return false;

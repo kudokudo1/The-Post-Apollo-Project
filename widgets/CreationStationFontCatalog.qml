@@ -1,8 +1,8 @@
 import QtQuick
 import "../components"
 
-// Existing Qt font database only. No filesystem scan, font installation,
-// theme mutation, font loader, or global application font changes.
+// Existing Qt font inventory plus explicit session-local imported font preview.
+// No filesystem scan, installation or global application font change.
 Item {
     id: catalog
     objectName: "creationStationFontCatalog"
@@ -12,7 +12,7 @@ Item {
     signal familySelected(string family)
 
     // One inventory query per admitted Fonts pane, not a poll or per-row query.
-    readonly property var installedFamilies: Qt.fontFamilies()
+    readonly property var installedFamilies: draft.originalFamilies
     readonly property var familyRows: {
         const names = Array.from(new Set(installedFamilies.filter(name =>
             typeof name === "string" && name.length > 0)));
@@ -20,7 +20,7 @@ Item {
         return [""].concat(names);
     }
     readonly property string defaultFamily: systemFontInfo.family
-    readonly property string previewFamily: familyRows.indexOf(selectedFamily) >= 0
+    readonly property string previewFamily: draft.importedActive ? draft.importedFamily : familyRows.indexOf(selectedFamily) >= 0
         ? selectedFamily : ""
     readonly property string sampleText: "Aa Bb Cc Dd 0123456789 // Quick fox"
 
@@ -33,6 +33,7 @@ Item {
     function selectFamily(family) {
         if (typeof family !== "string" || familyRows.indexOf(family) < 0)
             return false;
+        draft.endImportedPreview();
         if (family !== selectedFamily)
             familySelected(family);
         return true;
@@ -53,7 +54,7 @@ Item {
         anchors.top: fontControls.bottom
         anchors.topMargin: 5
         anchors.bottom: parent.bottom
-        width: Math.max(0, Math.floor(parent.width * 0.47))
+        width: Math.max(0, Math.floor((parent.width-importSection.width-12)*0.47))
 
         GohuText {
             id: listHeading
@@ -164,7 +165,8 @@ Item {
         objectName: "creationStationFontPreview"
         anchors.left: listSection.right
         anchors.leftMargin: 12
-        anchors.right: parent.right
+        anchors.right: importSection.left
+        anchors.rightMargin: 6
         anchors.top: listSection.top
         anchors.bottom: parent.bottom
         clip: true
@@ -174,7 +176,7 @@ Item {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            text: catalog.lookActive && catalog.selectedFamily && catalog.previewFamily===""
+            text: catalog.draft.importedActive ? catalog.previewFamily + " // LOCAL PREVIEW" : catalog.lookActive && catalog.selectedFamily && catalog.previewFamily===""
                 ? catalog.selectedFamily + " // UNAVAILABLE; QT FALLBACK"
                 : catalog.previewFamily === "" ? "System default" : catalog.previewFamily
             textFormat: Text.PlainText
@@ -286,5 +288,11 @@ Item {
                 }
             }
         }
+    }
+    CreationStationFontImport {
+        id:importSection
+        anchors.top:listSection.top;anchors.bottom:parent.bottom;anchors.right:parent.right
+        width:Math.min(155,Math.floor(catalog.width*.30))
+        draft:catalog.draft
     }
 }

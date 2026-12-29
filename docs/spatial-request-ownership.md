@@ -36,3 +36,15 @@ TesseractBackend.SpatialWidgetRegistration {
 ```
 
 Mount/unmount automatically enrolls/removes the exact registration. The CI inventory checks that future W-suffixed shell widget mounts each declare one unique registration. Do not add a second Atlas list. Prism → ATLAS → WIDGETS shows current owner state and a miniature output map, with positions and dimensions bound to the original owner. The existing static LOCATIONS map remains the module navigation guide, not a live spatial map. Layer-shell coordinates are requested estimates in desktop-global logical coordinates; Social uses its existing reported shared rectangle and does not invent an output assignment. Unsupported, hidden, ambiguous or missing geometry is disclosed. Closed widgets remain in the directory, not on the live map. No polling or independent geometry persistence. Native changes outside the exposed owner properties are not yet observed; Stage Director will replace estimates with authoritative geometry after recovery. Registration is discoverability, not permission to manipulate a surface; only the existing Prism/Company resize and Prism movement capabilities are routed. Koinoikos migration remains next.
+
+## Creation Station independent geometry
+
+Creation Station is a separate registered owner `creation-station`, not a
+Projector attachment. Its initial dock placement reserves the ordinary compact
+Projector footprint as an output-bounded default; neither live Projector
+placement nor size participates in its dimensions or position. Its title drag,
+three horizontal chassis levels, session-only intermediate resize ticks,
+position presets/reset, locks, lifecycle consent and explicit V2 save use
+the shared local dispatcher and independent `creation-station` geometry
+record. Projector keeps its previous `prism` record. Music Creation Station is
+unchanged. No shared native writer or compositor placement receipt is added.

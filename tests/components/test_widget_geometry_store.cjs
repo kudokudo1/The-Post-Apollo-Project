@@ -212,3 +212,15 @@ test("DW5d actual pilot recovery and save functions preserve explicit consent an
         }
     }
 });
+
+test("Creation Station geometry is a distinct record without replacing Projector",()=>{
+    const prism=policy.put(policy.initialDocument(),"prism",snapshot).document;
+    const workshop={...snapshot,position:{output:"DP-5",x:620,y:500},level:"large",dimensionLocked:true};
+    const next=policy.put(prism,"creation-station",workshop);
+    assert.ok(next.ok);
+    assert.deepEqual(plain(next.document.records.prism),snapshot);
+    assert.deepEqual(plain(next.document.records["creation-station"]),workshop);
+    assert.deepEqual(plain(policy.forOutput(next.document,"creation-station","DP-5")),{...workshop,positionDeferred:false});
+    assert.equal(policy.forOutput(next.document,"creation-station","DP-1").positionDeferred,true);
+    assert.equal(policy.put(prism,"music-creation-station",workshop).reason,"UNKNOWN_WIDGET");
+});

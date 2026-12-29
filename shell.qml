@@ -2867,8 +2867,8 @@ PanelWindow {
         }
         screen: shellRoot.bottomDockOutput
         frameColor: creationStationDock.projectorBorderColor
-        reservedLeft: projectorWindow.screen === screen
-            ? projectorWindow.positionLeft + projectorWindow.implicitWidth + 8 : 189
+        spatialRouter: sharedSpatialRouter
+        geometryStore: widgetGeometryStore
     }
 
     MusicCreationStationW {

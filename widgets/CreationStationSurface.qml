@@ -60,11 +60,11 @@ ProjectorPanelFrame {
         selectedModeId = modeId;
         return true;
     }
-    signal closeRequested()
+    signal closeRequested(bool explicitClose)
     visible: menuOpen
     focus: menuOpen
     Keys.onEscapePressed: event => {
-        if (!surface.dismissMenus()) surface.closeRequested();
+        if (!surface.dismissMenus()) surface.closeRequested(false);
         event.accepted = true;
     }
     fillColor: Colors.black
@@ -78,7 +78,7 @@ ProjectorPanelFrame {
     sizeOptions: [{id: "compact", label: "COMPACT"}]
     soulExplanation: "Creation Station is the workshop for creating Post Apollo instruments and themes. Palette edits are local to an unsaved draft; other creative tools have not been connected yet."
     prismExplanation: "The chair identifies the creative workshop. The shared chassis and header remain reusable."
-    onManagedCloseRequested: closeRequested()
+    onManagedCloseRequested: closeRequested(true)
     managedBody: modeRailEnabled ? workshopBody : null
     // Kept for this instrument's lifetime; switching tabs or closing the
     // surface does not discard the unsaved in-memory draft. Music opts out.

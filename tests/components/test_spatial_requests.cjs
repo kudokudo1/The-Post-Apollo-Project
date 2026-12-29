@@ -44,7 +44,7 @@ test("local adapter targets only enrolled owner and current output",()=>{
     assert.deepEqual(calls,[["company","size","standard"],["projector","move",2,3],["projector","preset",0.5,1],["projector","reset"]]);
 });
 test("actual QML submit wrapper does not bypass an injected refusing router",()=>{
-    for(const [widget,file] of [["projector","ProjectorW"],["company","CompanyNetworkW"]]){
+    for(const [widget,file] of [["projector","ProjectorW"],["company","CompanyNetworkW"],["creation-station","CreationStationW"]]){
         const q=read("widgets/"+file+".qml");
         const src=q.slice(q.indexOf("    function submitSpatial("),q.indexOf("\n    }",q.indexOf("    function submitSpatial("))+6);
         let nativeCalls=0,localCalls=0;
@@ -62,7 +62,7 @@ test("actual QML submit wrapper does not bypass an injected refusing router",()=
 test("single shell route, preserved owner guards, no focus or native writer claims",()=>{
     const shell=read("shell.qml"),projector=read("widgets/ProjectorW.qml"),company=read("widgets/CompanyNetworkW.qml"),router=read("services/tesseract/SpatialRequestRouter.qml");
     assert.equal((shell.match(/TesseractBackend\.SpatialRequestRouter\s*\{/g)||[]).length,1);
-    assert.equal((shell.match(/spatialRouter: sharedSpatialRouter/g)||[]).length,2);
+    assert.equal((shell.match(/spatialRouter: sharedSpatialRouter/g)||[]).length,3);
     assert.match(shell,/registry: sharedWidgetRegistry/);
     assert.match(shell,/owner: projectorWindow/);
     assert.match(shell,/owner: companyNetworkWindow/);
@@ -95,4 +95,35 @@ test("continuous Projector size is a bounded local owner acknowledgement only",(
     owner.menuOpen=false;
     assert.equal(spatial.dispatch(backend,"projector","size_tick",{tick:48}).reason,"OWNER_REFUSED");
     assert.deepEqual(accepted,[0,33,48,67,100]);
+});
+
+test("Creation Station has its own exact router identity and no neighbor fallback",()=>{
+    const calls=[];
+    const wrong={menuOpen:true,screen:{name:"DP-1"},requestPosition(){throw Error("wrong owner")}};
+    const creation={menuOpen:true,screen:{name:"DP-1"},
+        requestPosition(x,y){calls.push(["move",x,y]);return true},
+        requestChassisLevel(level){calls.push(["size",level]);return true},
+        requestSizeTick(tick){calls.push(["tick",tick]);return true},
+        requestPositionPreset(x,y){calls.push(["preset",x,y]);return true},
+        resetPosition(){calls.push(["reset"]);return true}};
+    const backend=spatial.localBackend(wrong,wrong,creation);
+    for(const [op,args] of [["move",{output:"DP-1",x:420,y:300}],["size",{level:"expanded"}],
+        ["size_tick",{tick:48}],["preset",{output:"DP-1",horizontal:1,vertical:0}],["reset",{}]])
+        assert.equal(spatial.dispatch(backend,"creation-station",op,args).accepted,true);
+    assert.equal(spatial.dispatch(backend,"creation-station","move",{output:"DP-2",x:0,y:0}).accepted,false);
+    assert.equal(spatial.dispatch(backend,"music-creation-station","move",{output:"DP-1",x:0,y:0}).accepted,false);
+    creation.menuOpen=false;
+    assert.equal(spatial.dispatch(backend,"creation-station","move",{output:"DP-1",x:0,y:0}).accepted,false);
+    assert.deepEqual(calls,[["move",420,300],["size","expanded"],["tick",48],["preset",1,0],["reset"]]);
+    const owner=read("widgets/CreationStationW.qml"), shell=read("shell.qml");
+    const mount=shell.slice(shell.indexOf("    CreationStationW {"),shell.indexOf("    MusicCreationStationW {"));
+    assert.match(mount,/widgetId: "creation-station"/);
+    assert.match(mount,/spatialRouter: sharedSpatialRouter/);
+    assert.match(mount,/geometryStore: widgetGeometryStore/);
+    assert.doesNotMatch(mount,/projectorWindow/);
+    assert.match(owner,/geometryStore.save\("creation-station"/);
+    assert.match(owner,/root.submitSpatial\("move"/);
+    assert.match(owner,/root.submitSpatial\("preset"/);
+    assert.match(owner,/root.submitSpatial\("size_tick"/);
+    assert.doesNotMatch(owner,/projectorWindow|Process\s*\{|IpcHandler/);
 });

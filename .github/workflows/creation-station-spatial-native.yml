@@ -1,0 +1,64 @@
+name: Creation Station independent native Tesseract geometry
+on:
+  pull_request:
+    paths:
+      - 'widgets/CreationStationW.qml'
+      - 'widgets/CreationStationSurface.qml'
+      - 'widgets/ProjectorW.qml'
+      - 'shell.qml'
+      - 'services/tesseract/**'
+      - 'tests/fixtures/CreationStationSpatialNative.qml'
+      - '.github/workflows/creation-station-spatial-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 git
+      - uses: actions/checkout@v4
+      - name: Actual two Quickshell windows and isolated shared storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-creation-station-spatial.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/bin" "$work/data" "$work/config" "$work/cache"
+          chmod 700 "$work/runtime"
+          printf '%s\n' '#!/bin/sh' 'exit 96' > "$work/bin/git"
+          cp "$work/bin/git" "$work/bin/gh"
+          chmod +x "$work/bin/git" "$work/bin/gh"
+          cp tests/fixtures/CreationStationSpatialNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1800' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
+            WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
+            "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep 0.25
+          done
+          if [ -z "$socket" ]; then cat "$work/sway.log"; exit 1; fi
+          for mode in initial restore; do
+            env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" PATH="$work/bin:$PATH" \
+              XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" \
+              GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+              PA_CREATION_TEST="$mode" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software \
+              LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= \
+              timeout 40s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/$mode.log"
+            if grep -q 'CREATION_SPATIAL_FAIL' "$work/$mode.log"; then exit 1; fi
+          done
+          grep -q 'CREATION_SPATIAL_PASS' "$work/initial.log"
+          grep -q 'CREATION_SPATIAL_RESTORE_PASS' "$work/restore.log"

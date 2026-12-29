@@ -40,7 +40,7 @@ Item {
         }
         GohuText {
             width:parent.width
-            text:"Positive / Negative / Format, Machine, Icons and event FX are not captured yet. Widget-specific overrides are outside this baseline. No global Apply or composed Archive save."
+            text:"Positive / Negative / Format, Machine, Icons and event FX are not captured yet. Widget-specific overrides are outside this baseline. Archive → Widget Looks saves a composed draft. No global Apply."
             font.pixelSize:10;color:Colors.orange;wrapMode:Text.Wrap
         }
     }

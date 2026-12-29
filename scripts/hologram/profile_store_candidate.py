@@ -16,6 +16,7 @@ import re
 import secrets
 import stat
 import sys
+import widget_look_contract as look_contract
 import unicodedata
 
 MAX_PACKAGE=16*1024
@@ -27,7 +28,9 @@ MAX_INT=2**53-1
 ORIGINAL="original-post-apollo"
 BASE_DOMAINS=("colors","appearance")
 AUTHORING_DOMAIN="authoring-colors"
-DOMAINS=BASE_DOMAINS+(AUTHORING_DOMAIN,)
+LEGACY_DOMAINS=BASE_DOMAINS+(AUTHORING_DOMAIN,)
+LOOK_DOMAIN=look_contract.LOOK_DOMAIN
+DOMAINS=LEGACY_DOMAINS+(LOOK_DOMAIN,)
 SEEDS=Path(__file__).resolve().parents[2]/"services/hologram"
 
 
@@ -157,8 +160,9 @@ def display_key(value):
 
 
 def current_named_refs(state):
-    return [history[-1] for domain in ("colors",AUTHORING_DOMAIN)
-            for history in state["profiles"].get(domain,{}).values()]
+    return [history[-1] for domain in ("colors",AUTHORING_DOMAIN,LOOK_DOMAIN)
+            for ident,history in state["profiles"].get(domain,{}).items()
+            if not (domain=="colors" and look_contract.internal_palette_id(ident))]
 
 def normalize_authoring(obj):
     """Lossless authoring record, deliberately never a color eligibility ref."""
@@ -246,6 +250,7 @@ def normalize(domain,obj):
     require(domain in DOMAINS,"UNSUPPORTED_PROFILE_DOMAIN")
     if domain=="colors":return normalize_color(obj)
     if domain=="appearance":return normalize_appearance(obj)
+    if domain==LOOK_DOMAIN:return look_contract.normalize_saved(obj,sys.modules[__name__])
     return normalize_authoring(obj)
 
 
@@ -398,11 +403,11 @@ def get_package(root,state,ref):
 
 def validate_state(root,raw):
     state=parse(raw,MAX_STATE)
-    require(type(state) is dict and type(state.get("format")) is int and state["format"] in (1,2,3),"INVALID_STATE")
+    require(type(state) is dict and type(state.get("format")) is int and state["format"] in (1,2,3,4),"INVALID_STATE")
     fields=("format","generation","profiles","activeAppearance","previousAppearance")
-    require(keys(state,*(fields+("displayNames",) if state["format"]==3 else fields))
+    require(keys(state,*(fields+("displayNames",) if state["format"]>=3 else fields))
             and integer(state["generation"]) and
-            keys(state["profiles"],*(BASE_DOMAINS if state["format"]==1 else DOMAINS)),"INVALID_STATE")
+            keys(state["profiles"],*(BASE_DOMAINS if state["format"]==1 else LEGACY_DOMAINS if state["format"]<=3 else DOMAINS)),"INVALID_STATE")
     count=0
     for domain in state["profiles"]:
         catalog=state["profiles"][domain]
@@ -415,14 +420,14 @@ def validate_state(root,raw):
                         "INVALID_CATALOG")
             count+=len(history)
     require(count<=MAX_REVISIONS and encode(state)==raw,"INVALID_STATE")
-    if state["format"]==3:
+    if state["format"]>=3:
         titles=state["displayNames"]
-        eligible={ref["sha256"] for ref in refs(state) if ref["domain"] in ("colors",AUTHORING_DOMAIN)}
+        eligible={ref["sha256"] for ref in refs(state) if ref["domain"] in ("colors",AUTHORING_DOMAIN,LOOK_DOMAIN)}
         require(type(titles) is dict and set(titles)<=eligible
                 and all(valid_display_name(name) for name in titles.values()),"INVALID_DISPLAY_NAMES")
     for ref in refs(state):
         doc=get_package(root,state,ref)
-        if ref["domain"]=="appearance":
+        if ref["domain"] in ("appearance",LOOK_DOMAIN):
             get_package(root,state,doc["sections"]["color"])
         elif ref["domain"]==AUTHORING_DOMAIN and doc["source"]["kind"]=="user":
             get_package(root,state,doc["source"]["receipt"])
@@ -478,7 +483,8 @@ def publish(root,state,raw,request):
     require(keys(request,*fields) or keys(request,*fields,"displayName"),"INVALID_REQUEST")
     cas(state,raw,request)
     domain,ident=request["domain"],request["id"]
-    require(domain in DOMAINS,"UNSUPPORTED_PROFILE_DOMAIN")
+    require(domain in LEGACY_DOMAINS,"UNSUPPORTED_PROFILE_DOMAIN")
+    require(not (domain=="colors" and look_contract.internal_palette_id(ident)),"RESERVED_LOOK_PALETTE")
     require(valid_id(ident) and ident!=ORIGINAL,"INVALID_ID")
     # Imported/pure draft identity is not durable identity: an explicit new
     # target can adopt content from any validated color or appearance draft.
@@ -507,6 +513,7 @@ def publish(root,state,raw,request):
     require(len(refs(state))<MAX_REVISIONS,"REVISION_CAPACITY")
     doc={**draft,"id":ident,"revision":len(history)+1}
     if domain=="appearance":
+        require(not look_contract.internal_palette_id(doc["sections"]["color"]["id"]),"LOOK_PALETTE_NOT_ACTIVE_ELIGIBLE")
         get_package(root,state,doc["sections"]["color"])
     elif domain==AUTHORING_DOMAIN and doc["source"]["kind"]=="user":
         get_package(root,state,doc["source"]["receipt"])
@@ -536,6 +543,101 @@ def publish(root,state,raw,request):
     return {**state_write(root,state,raw),"published":ref}
 
 
+def write_look_blob(root,domain,doc):
+    payload=encode(doc)
+    require(len(payload)<=MAX_PACKAGE,"INVALID_PACKAGE_SIZE")
+    ref=reference(domain,doc)
+    with package_directory(root,domain,doc["id"],create=True) as folder:
+        name=package_name(ref)
+        existing=read(folder,name,MAX_PACKAGE,optional=True)
+        if existing is None:
+            atomic(folder,name,payload,None,MAX_PACKAGE)
+        else:
+            require(existing==payload,"PACKAGE_INTEGRITY_FAILED")
+    return ref
+
+
+def publish_look(root,state,raw,request):
+    """Publish immutable color (if needed) and composed authoring look under
+    one owner lock and a single state CAS. Never changes active appearance."""
+    require(keys(request,"operation","id","displayName","sourceRef","draft",
+                 "expectedGeneration","expectedStateSha256"),"INVALID_REQUEST")
+    cas(state,raw,request)
+    ident,title,source=request["id"],request["displayName"],request["sourceRef"]
+    require(valid_id(ident) and ident not in (ORIGINAL,look_contract.ROOT)
+        and not look_contract.internal_palette_id(ident),"INVALID_ID")
+    require(valid_display_name(title),"INVALID_DISPLAY_NAME")
+    draft=look_contract.normalize_draft(request["draft"],sys.modules[__name__])
+    looks=state["profiles"].get(LOOK_DOMAIN,{})
+    history=looks.get(ident,[])
+    prior=None
+    if source is not None:
+        require(valid_ref(source,LOOK_DOMAIN),"INVALID_SOURCE_REFERENCE")
+        source_history=looks.get(source["id"],[])
+        require(source_history and source_history[-1]==source,"STALE_SOURCE")
+        prior=get_package(root,state,source)
+    if history:
+        require(source==history[-1],"PRESET_EXISTS")
+    else:
+        require(len(looks)<MAX_PROFILES,"PROFILE_CAPACITY")
+    require(all(ref["id"]==ident and ref["domain"]==LOOK_DOMAIN or
+        display_key(display_name(state,ref))!=display_key(title) for ref in current_named_refs(state)),
+        "PRESET_NAME_EXISTS")
+
+    palette=draft["sections"]["color"]["document"]
+    original=seed_palette(2)
+    color_doc=None
+    color_history=[]
+    if palette["palette"]==original["palette"]:
+        color_ref=reference("colors",original)
+    elif prior is not None and get_package(root,state,prior["sections"]["color"])["palette"]==palette["palette"]:
+        color_ref=prior["sections"]["color"]
+    else:
+        color_id=look_contract.PALETTE_PREFIX+digest(ident.encode("utf-8"))[:32]
+        color_history=state["profiles"]["colors"].get(color_id,[])
+        # An old unrelated reserved-name collision cannot be adopted.
+        if color_history:
+            require(bool(history) and any(get_package(root,state,old)["sections"]["color"]["id"]==color_id
+                for old in history),"LOOK_PALETTE_ID_COLLISION")
+        else:
+            require(len(state["profiles"]["colors"])<MAX_PROFILES,"PROFILE_CAPACITY")
+        color_doc={**palette,"id":color_id,"revision":len(color_history)+1}
+        color_ref=reference("colors",color_doc)
+    doc={**draft,"id":ident,"revision":len(history)+1}
+    doc["sections"]["color"]=color_ref
+    doc=look_contract.normalize_saved(doc,sys.modules[__name__])
+    if history:
+        old=get_package(root,state,history[-1])
+        require({**doc,"revision":old["revision"]}!=old or title!=display_name(state,history[-1]),"NO_CHANGE")
+    require(len(refs(state))+1+int(color_doc is not None)<=MAX_REVISIONS,"REVISION_CAPACITY")
+    require(len(encode(doc))<=MAX_PACKAGE and (color_doc is None or len(encode(color_doc))<=MAX_PACKAGE),
+            "INVALID_PACKAGE_SIZE")
+
+    # Write immutable blobs only after validation. If interruption occurs
+    # before state replacement, neither is catalog-admitted. No retry.
+    if color_doc is not None:
+        require(write_look_blob(root,"colors",color_doc)==color_ref,"PACKAGE_INTEGRITY_FAILED")
+    ref=write_look_blob(root,LOOK_DOMAIN,doc)
+    state["format"]=4
+    state["profiles"].setdefault(AUTHORING_DOMAIN,{})
+    state["profiles"].setdefault(LOOK_DOMAIN,{})
+    state.setdefault("displayNames",{})
+    if color_doc is not None:
+        state["profiles"]["colors"][color_doc["id"]]=color_history+[color_ref]
+    state["profiles"][LOOK_DOMAIN][ident]=history+[ref]
+    state["displayNames"][ref["sha256"]]=title
+    state["generation"]+=1
+    return {**state_write(root,state,raw),"published":ref,"colorRef":color_ref}
+
+
+def resolve_look(root,state,ref):
+    require(valid_ref(ref,LOOK_DOMAIN),"INVALID_LOOK_REFERENCE")
+    doc=get_package(root,state,ref)
+    color_ref=doc["sections"]["color"]
+    return {"ref":ref,"document":doc,"colorRef":color_ref,
+            "palette":get_package(root,state,color_ref)}
+
+
 def resolve(root,state,appearance_ref):
     require(valid_ref(appearance_ref,"appearance"),"INVALID_APPEARANCE_REFERENCE")
     appearance=get_package(root,state,appearance_ref)
@@ -559,13 +661,18 @@ def run(path,request):
         if op=="open":
             require(keys(request,"operation","ref"),"INVALID_REQUEST")
             return {"ref":request["ref"],"document":get_package(root,state,request["ref"])}
+        if op=="resolve-look":
+            require(keys(request,"operation","ref"),"INVALID_REQUEST")
+            return resolve_look(root,state,request["ref"])
+        if op=="publish-look":
+            return publish_look(root,state,raw,request)
         if op=="resolve":
             require(keys(request,"operation"),"INVALID_REQUEST")
             return resolve(root,state,state["activeAppearance"])
         if op=="preview":
             require(keys(request,"operation","domain","draft"),"INVALID_REQUEST")
             doc=normalize(request["domain"],request["draft"])
-            if request["domain"]=="appearance":
+            if request["domain"] in ("appearance",LOOK_DOMAIN):
                 get_package(root,state,doc["sections"]["color"])
             return {"draft":doc,"stateSha256":digest(raw)}
         if op=="publish":

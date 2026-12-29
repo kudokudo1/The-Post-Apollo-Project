@@ -1,4 +1,5 @@
 import QtQuick
+import "CreationStationNegativeRecipe.js" as Negative
 import "CreationStationTextureRecipe.js" as TextureRecipe
 
 // One temporary Canvas assembly document for all four views. Each independently
@@ -13,6 +14,10 @@ QtObject {
     readonly property int maxOffsetX: 960
     readonly property int maxOffsetY: 630
     readonly property int maxShapes: 6
+    readonly property int maxPositiveLayers: 6
+    property int nextPositiveLayer: 1
+    readonly property int maxNegativeHoles: Negative.maxHoles
+    property int nextNegativeHole: 1
     property int nextShape: 1
     property var shapes: [newShape("base",320,180,0,0)]
     property string selectedShapeId: "base"
@@ -28,6 +33,13 @@ QtObject {
     readonly property int lastChamfer: selectedShape.lastChamfer
     readonly property var appliedTexture: selectedShape.appliedTexture
     readonly property bool textureEnabled: selectedShape.textureEnabled
+    readonly property var positiveLayers: selectedShape.positiveLayers
+    readonly property string selectedPositiveId: selectedShape.selectedPositiveId
+    readonly property var selectedPositiveLayer: positiveLayers.find(layer=>layer.id===selectedPositiveId)||null
+    readonly property int selectedPositiveIndex: positiveLayers.findIndex(layer=>layer.id===selectedPositiveId)
+    readonly property var negativeHoles: selectedShape.negativeHoles
+    readonly property string selectedNegativeId: selectedShape.selectedNegativeId
+    readonly property var selectedNegativeHole: negativeHoles.find(h=>h.id===selectedNegativeId)||null
     readonly property int maxRadius: Math.floor(Math.min(logicalWidth,logicalHeight)/2)
     readonly property string cornerMode: chamferCut>0?"chamfered":cornerRadius>0?"rounded":"square"
     readonly property var bounds: {
@@ -41,7 +53,7 @@ QtObject {
     function newShape(id,width,height,x,y) {
         return {id:id,logicalWidth:width,logicalHeight:height,centerX:x,centerY:y,
             cornerRadius:0,chamferCut:0,lastRadius:24,lastChamfer:24,
-            appliedTexture:null,textureEnabled:false};
+            appliedTexture:null,textureEnabled:false,positiveLayers:[],selectedPositiveId:"base",negativeHoles:[],selectedNegativeId:""};
     }
     function selectShape(id) {
         if(!shapes.some(shape=>shape.id===id))return false;
@@ -68,11 +80,73 @@ QtObject {
         shapes=shapes.map(shape=>shape.id===selectedShapeId?Object.assign({},shape,changes):shape);
         return true;
     }
+    function addNegativeHole() {
+        if(negativeHoles.length>=maxNegativeHoles || nextNegativeHole>=1000000000) return false
+        const id="negative-"+nextNegativeHole++
+        return updateSelected({negativeHoles:negativeHoles.concat([Negative.newHole(id)]),selectedNegativeId:id})
+    }
+    function selectNegativeHole(id) {
+        if(!negativeHoles.some(h=>h.id===id)) return false
+        return updateSelected({selectedNegativeId:id})
+    }
+    function removeNegativeHole() {
+        if(!selectedNegativeHole) return false
+        const remaining=negativeHoles.filter(h=>h.id!==selectedNegativeId)
+        return updateSelected({negativeHoles:remaining,selectedNegativeId:remaining.length?remaining[remaining.length-1].id:""})
+    }
+    function setNegativeParameter(key,value) {
+        if(!selectedNegativeHole||!["kind","centerX","centerY","width","height","radius"].includes(key)) return false
+        const next=negativeHoles.map(h=>h.id===selectedNegativeId?Object.assign({},h,{[key]:value}):h)
+        const valid=Negative.normalize(next)
+        if(!valid) return false
+        return updateSelected({negativeHoles:valid})
+    }
+    function validLayerColor(color) {
+        return typeof color==="string"&&/^#[0-9A-Fa-f]{6}$/.test(color);
+    }
+    function selectPositiveLayer(id) {
+        if(id!=="base"&&!positiveLayers.some(layer=>layer.id===id))return false;
+        return updateSelected({selectedPositiveId:id});
+    }
+    function addPositiveLayer(color) {
+        if(!validLayerColor(color)||positiveLayers.length>=maxPositiveLayers||nextPositiveLayer>=1000000000)return false;
+        const id="positive-"+nextPositiveLayer++;
+        const inset=80+positiveLayers.length*50;
+        const layer={id:id,insetX:inset,insetY:inset,opacity:1000,color:color.toLowerCase()};
+        return updateSelected({positiveLayers:positiveLayers.concat([layer]),selectedPositiveId:id});
+    }
+    function removePositiveLayer() {
+        if(selectedPositiveIndex<0)return false;
+        const id=selectedPositiveId;
+        const remaining=positiveLayers.filter(layer=>layer.id!==id);
+        return updateSelected({positiveLayers:remaining,selectedPositiveId:"base",negativeHoles:[],selectedNegativeId:""});
+    }
+    function movePositiveLayer(direction) {
+        if(direction!==-1&&direction!==1)return false;
+        const from=selectedPositiveIndex,to=from+direction;
+        if(from<0||to<0||to>=positiveLayers.length)return false;
+        const next=positiveLayers.slice();
+        next.splice(to,0,next.splice(from,1)[0]);
+        return updateSelected({positiveLayers:next});
+    }
+    function setPositiveParameter(key,value) {
+        if(!selectedPositiveLayer)return false;
+        if(key==="color") {
+            if(!validLayerColor(value))return false;
+            value=value.toLowerCase();
+        } else if(!["insetX","insetY","opacity"].includes(key)||!Number.isInteger(value)
+                ||value<0||value>(key==="opacity"?1000:450))return false;
+        return updateSelected({positiveLayers:positiveLayers.map(layer=>layer.id===selectedPositiveId?
+            Object.assign({},layer,{[key]:value}):layer)});
+    }
     function applyTexture(recipe) {
         const normalized=TextureRecipe.normalize(recipe);
         if(!normalized) return false;
         // Snapshot the selected recipe; later Magick edits are independent.
         return updateSelected({appliedTexture:normalized,textureEnabled:true});
+    }
+    function clearTextureSnapshot() {
+        return updateSelected({appliedTexture:null,textureEnabled:false});
     }
     function setTextureEnabled(enabled,recipe) {
         if(typeof enabled!=="boolean")return false;

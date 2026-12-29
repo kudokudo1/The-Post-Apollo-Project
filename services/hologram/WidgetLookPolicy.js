@@ -78,12 +78,53 @@ function derive(baseline,palette,canvas,font,family) {
     const base=canvas.baseShape || canvas;
     value.sections.canvas.radius=base.cornerRadius;
     value.sections.canvas.chamferCut=base.chamferCut;
+    value.sections.canvas.previewWidth=base.logicalWidth;
+    value.sections.canvas.previewHeight=base.logicalHeight;
     value.sections.fonts.family=family;
     value.sections.fonts.pixelSize=font.size;
     value.sections.fonts.bold=font.bold;
     value.sections.fonts.italic=font.italic;
-    value.sections.fonts.colorRole=font.colorRole==="default"?"white":font.colorRole;
-    value.sections.textures=canvas.textureEnabled===false || canvas.appliedTexture===null?{applied:false,recipe:null}:
-        {applied:true,recipe:copy(canvas.appliedTexture)};
+    value.sections.fonts.colorRole=font.colorRole;
+    value.sections.fonts.previewGlow={strengthPercent:font.glow,colorRole:font.glowColorRole || "default"};
+    const recipe=base.appliedTexture || null;
+    value.sections.textures={applied:base.textureEnabled!==false && !!recipe,recipe:recipe?copy(recipe):null};
     return value;
+}
+
+function unsupported(canvas,font,paletteDraft) {
+    if (!canvas||!font||!paletteDraft) return "EDITOR NOT READY";
+    const base=canvas.baseShape || canvas;
+    if (canvas.shapes && canvas.shapes.length!==1) return "EXTRA SHAPES NOT IN LOOK SCHEMA";
+    if (base.positiveLayers && base.positiveLayers.length) return "POSITIVE LAYERS NOT IN LOOK SCHEMA";
+    if (base.negativeHoles && base.negativeHoles.length) return "NEGATIVE HOLES NOT IN LOOK SCHEMA";
+    if (base.format) return "FORMAT OVERRIDES NOT IN LOOK SCHEMA";
+    if (paletteDraft.gestureBefore!==null) return "FINISH PALETTE EDIT";
+    if (paletteDraft.customSwatches.length || !["original","user"].includes(paletteDraft.sourceKind))
+        return "CUSTOM/SOURCE SWATCHES NOT IN LOOK SCHEMA";
+    if (!["default"].concat(Object.keys(canonicalPalette)).includes(font.colorRole) ||
+        !["default"].concat(Object.keys(canonicalPalette)).includes(font.glowColorRole || "default"))
+        return "FONT COLOR MUST BE A CANONICAL ROLE";
+    return "";
+}
+function sameRef(left,right) {
+    return !!left&&!!right&&["domain","id","version","revision","sha256"].every(key=>left[key]===right[key]);
+}
+function validSaved(entry) {
+    const doc=entry?.document,ref=entry?.ref,color=entry?.colorRef,palette=entry?.palette,seed=original();
+    if(!doc||!ref||!color||!palette||entry.selectable!==true||entry.activeEligible!==false||
+        ref.domain!=="authoring-look"||ref.id!==doc.id||ref.version!==doc.version||ref.revision!==doc.revision||
+        !/^[0-9a-f]{64}$/.test(ref.sha256)||!sameRef(doc.sections?.color,color)||
+        color.domain!=="colors"||color.id!==palette.id||color.version!==palette.version||color.revision!==palette.revision||
+        !/^[0-9a-f]{64}$/.test(color.sha256)||doc.parent?.id!==seed.id||doc.parent?.version!==seed.version||doc.parent?.revision!==seed.revision||
+        !sameRef(doc.parent?.color,seed.sections.color))return false;
+    const c=doc.sections.canvas, f=doc.sections.fonts, t=doc.sections.textures;
+    const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
+    const roles=["default"].concat(Object.keys(canonicalPalette));
+    if(!c||!f||!t||!integer(c.previewWidth,80,640)||!integer(c.previewHeight,60,420))return false;
+    const max=Math.floor(Math.min(c.previewWidth,c.previewHeight)/2);
+    return integer(c.radius,0,max)&&integer(c.chamferCut,0,max)&&!(c.radius&&c.chamferCut)
+        &&typeof f.family==="string"&&f.family.length<=128&&integer(f.pixelSize,8,48)
+        &&typeof f.bold==="boolean"&&typeof f.italic==="boolean"&&roles.includes(f.colorRole)
+        &&integer(f.previewGlow?.strengthPercent,0,200)&&roles.includes(f.previewGlow?.colorRole)
+        &&typeof t.applied==="boolean"&&(!t.applied||!!t.recipe);
 }

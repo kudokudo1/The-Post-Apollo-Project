@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Native per-shape Negative true alpha through composed layers and modes."""
+import os,tempfile
+from pathlib import Path
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+os.environ.setdefault("QT_QUICK_BACKEND","software")
+from PySide6.QtCore import QObject,QPoint,QPointF,QUrl,Qt
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQuick import QQuickItem,QQuickWindow
+from PySide6.QtTest import QTest
+
+ROOT=Path(__file__).resolve().parents[2]
+app=QGuiApplication([])
+with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
+    stub=Path(temp)/"Quickshell";stub.mkdir()
+    (stub/"qmldir").write_text("module Quickshell\nStub 1.0 Stub.qml\nLazyLoader 1.0 LazyLoader.qml\n")
+    (stub/"Stub.qml").write_text("import QtQuick\nItem {}\n")
+    (stub/"LazyLoader.qml").write_text("import QtQuick\nLoader { id: deferred; default property alias body: deferred.sourceComponent }\n")
+    engine=QQmlApplicationEngine();engine.addImportPath(temp)
+    engine.load(QUrl.fromLocalFile(str(ROOT/"tests/components/creation_station_mode_rail_native_harness.qml")))
+    assert engine.rootObjects()
+    window=engine.rootObjects()[0]
+    window.resize(1340,600)
+    window.setProperty("workshopHeight",450)
+    QTest.qWait(100)
+    def visual_find(owner,name):
+        if owner.objectName()==name:return owner
+        if isinstance(owner,QQuickItem):
+            for child in owner.childItems():
+                found=visual_find(child,name)
+                if found is not None:return found
+        return None
+    def find(owner,name):
+        item=owner.findChild(QObject,name)
+        if item is None:item=visual_find(owner,name)
+        assert item is not None,name
+        return item
+    def click(item,x=None,y=None):
+        p=item.mapToScene(QPointF(item.width()/2 if x is None else x,item.height()/2 if y is None else y))
+        QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(p.x()),round(p.y())))
+        QTest.qWait(70)
+    def doc(state):
+        value=state.property("document")
+        return value.toVariant() if hasattr(value,"toVariant") else value
+
+
+
+    frame=find(window,"creationStationWidgetFrame")
+    click(find(window,"postApolloCreationStationButton"))
+    palette=find(frame,"creationStationPaletteDraft")
+    click(find(frame,"creationStationMode_palette"))
+    click(find(frame,"creationStationSwatch_red"))
+    red=palette.property("selectedHex").lower()
+    click(find(frame,"creationStationMode_surface"))
+    click(find(frame,"creationStationCanvasMode_shape"))
+    draft=find(frame,"creationStationCanvasDraft")
+    pane=find(frame,"creationStationCanvasPane")
+    specimen=find(pane,"creationStationCanvasSpecimen")
+    click(find(pane,"creationStationCanvasCorner_chamfered"))
+    def records():return draft.property("shapes").toVariant()
+    def layers():return records()[0]["positiveLayers"]
+    def sample(item,x=None,y=None):
+        QTest.qWait(80)
+        p=item.mapToScene(QPointF(item.width()/2 if x is None else x,item.height()/2 if y is None else y))
+        return window.grabWindow().pixelColor(round(p.x()),round(p.y()))
+    background=sample(specimen,1,1)
+    assert draft.applyTexture({"density":75,"strength":110,"mottle":40})
+    click(find(frame,"creationStationCanvasMode_layers"))
+    click(find(frame,"creationStationPositiveAddLayer"))
+    assert sample(specimen).name()==red
+    click(find(frame,"creationStationCanvasMode_holes"))
+    negative=find(frame,"creationStationNegativeTools")
+    click(find(negative,"creationStationNegativeAddHole"))
+    QTest.qWait(250)
+    assert specimen.property("ready")
+    assert sample(specimen)==background, (sample(specimen).name(),background.name())
+    assert sample(specimen,specimen.width()*.2,specimen.height()/2).name()==red
+    click(find(negative,"creationStationNegativeKind_ellipse"))
+    QTest.qWait(200)
+    assert specimen.property("ready") and sample(specimen)==background
+    assert sample(specimen,specimen.width()*.39,specimen.height()*.39).name()==red
+    click(find(negative,"creationStationNegativeKind_rounded"))
+    QTest.qWait(200)
+    assert specimen.property("ready") and sample(specimen)==background
+    slider=find(negative,"creationStationNegativeSlider_centerX")
+    click(slider,slider.width()*.25,slider.height()/2)
+    assert 200<=records()[0]["negativeHoles"][0]["centerX"]<=300
+    QTest.qWait(250)
+    assert sample(specimen).name()==red
+    assert sample(specimen,specimen.width()*.25,specimen.height()/2)==background
+    retained=records()[0]["negativeHoles"]
+    assert records()[0]["textureEnabled"]
+    if os.environ.get("CREATION_STATION_NEGATIVE_CAPTURE"):
+        window.grabWindow().save(os.environ["CREATION_STATION_NEGATIVE_CAPTURE"])
+    for mode in ("shape","layers","format","holes"):
+        click(find(frame,"creationStationCanvasMode_"+mode))
+        QTest.qWait(150)
+        assert records()[0]["negativeHoles"]==retained
+        assert sample(specimen,specimen.width()*.25,specimen.height()/2)==background
+    click(find(frame,"creationStationCanvasMode_shape"))
+    click(find(frame,"creationStationCanvasAddShape"))
+    click(find(frame,"creationStationCanvasMode_holes"))
+    negative=find(frame,"creationStationNegativeTools")
+    assert not records()[1]["negativeHoles"]
+    click(find(negative,"creationStationNegativeAddHole"))
+    QTest.qWait(200)
+    extra=find(frame,"creationStationCanvasSpecimen_shape-1")
+    assert extra.property("ready") and sample(extra)==background
+    assert records()[0]["negativeHoles"]==retained
+    click(find(negative,"creationStationNegativeRemoveHole"))
+    assert not records()[1]["negativeHoles"]
+    click(find(negative,"creationStationNegativeShape_base"))
+    assert records()[0]["negativeHoles"]==retained
+    assert not draft.setNegativeParameter("width",0)
+    click(find(negative,"creationStationNegativeRemoveHole"))
+    QTest.qWait(150)
+    assert sample(specimen,specimen.width()*.25,specimen.height()/2).name()==red
+    print("PASS: true per-shape Negative alpha over Positive, square/ellipse/round, relative move, independent shapes and all modes")

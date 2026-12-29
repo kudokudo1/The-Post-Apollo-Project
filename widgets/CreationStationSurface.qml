@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "../services/hologram/WidgetLookPolicy.js" as LookPolicy
+import "CreationStationTextureRecipe.js" as LookTextureRecipe
 
 // General workshop navigation and local draft Palette; no theme application authority.
 ProjectorPanelFrame {
@@ -30,10 +31,20 @@ ProjectorPanelFrame {
     // Session-local preview choice; never edits the system or theme font.
     property string selectedFontFamily: ""
     property var lookBaseline: null
+    property var lookSourceRef: null
+    property string lookSourceName: ""
+    property string archiveKind: "colors"
+    readonly property string lookSaveBlock: lookBaseline ? LookPolicy.unsupported(canvasDraftLoader.item,fontDraftLoader.item,paletteDraftLoader.item) : "LOAD A LOOK FIRST"
     property string lookNotice: "BUILT-IN CAPTURE // LOAD INTO SEPARATE DRAFT"
     readonly property var lookPalette: lookBaseline && paletteDraftLoader.item?.document ? paletteDraftLoader.item.document.palette : null
     readonly property var currentLookDocument: LookPolicy.derive(lookBaseline, paletteDraftLoader.item?.document,
         canvasDraftLoader.item, fontDraftLoader.item, selectedFontFamily)
+    function clearLookTexture(canvas) {
+        if (typeof canvas.clearTextureSnapshot==="function") return canvas.clearTextureSnapshot();
+        if (typeof canvas.updateSelected==="function") return canvas.updateSelected({appliedTexture:null,textureEnabled:false})!==false;
+        canvas.appliedTexture=null;
+        return typeof canvas.setTextureEnabled==="function"?canvas.setTextureEnabled(false):true;
+    }
     function loadOriginalLook() {
         const palette=paletteDraftLoader.item, canvas=canvasDraftLoader.item, font=fontDraftLoader.item;
         if (!modeRailEnabled || !palette || !canvas || !font) return false;
@@ -46,14 +57,55 @@ ProjectorPanelFrame {
         }
         if (typeof canvas.selectShape === "function" && !canvas.selectShape("base")) return false;
         if (!canvas.setRadius(seed.sections.canvas.radius)) return false;
-        if (typeof canvas.setTextureEnabled === "function") canvas.setTextureEnabled(false);
-        else canvas.appliedTexture=null;
+        if (!clearLookTexture(canvas)) return false;
         const typography=seed.sections.fonts;
         if (!font.setNumber("size",typography.pixelSize) || !font.setColor(typography.colorRole)) return false;
         if (typeof font.setGlowColor === "function") font.setGlowColor("default");
+        font.setNumber("glow",100);
         font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
-        lookBaseline=seed;
+        lookBaseline=seed;lookSourceRef=null;lookSourceName="";
         lookNotice="ORIGINAL LOADED // COMPOSED DRAFT NOT ARCHIVED";
+        return true;
+    }
+    function loadSavedLook(entry) {
+        const palette=paletteDraftLoader.item, canvas=canvasDraftLoader.item, font=fontDraftLoader.item, texture=textureDraftLoader.item;
+        if (!modeRailEnabled || !palette || !canvas || !font || !texture || !LookPolicy.validSaved(entry)) return false;
+        if (palette.draftDirty || palette.gestureBefore!==null) {
+            lookNotice="UNSAVED PALETTE DRAFT // LOAD REFUSED";return false;
+        }
+        const doc=entry.document, section=doc.sections, recipe=section.textures.recipe;
+        if (recipe!==null && !LookTextureRecipe.normalize(recipe)) return false;
+        if (typeof canvas.selectShape==="function" && !canvas.selectShape("base")) return false;
+        if (!palette.loadLookPalette(entry.colorRef,entry.palette,entry.name,false)) return false;
+        if (!canvas.setDimension("width",section.canvas.previewWidth) ||
+            !canvas.setDimension("height",section.canvas.previewHeight)) return false;
+        if (section.canvas.chamferCut>0 ? !canvas.setChamfer(section.canvas.chamferCut) : !canvas.setRadius(section.canvas.radius)) return false;
+        if (recipe!==null) {
+            if (!texture.loadRecipe(recipe) || !canvas.applyTexture(recipe)) return false;
+            if (!section.textures.applied && !canvas.setTextureEnabled(false)) return false;
+        } else if (!clearLookTexture(canvas)) return false;
+        const typography=section.fonts;
+        if (!font.setNumber("size",typography.pixelSize) || !font.setColor(typography.colorRole) ||
+            !font.setNumber("glow",typography.previewGlow.strengthPercent) ||
+            !font.setGlowColor(typography.previewGlow.colorRole)) return false;
+        font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
+        lookBaseline=LookPolicy.original();
+        lookSourceRef=entry.ref;lookSourceName=entry.name;
+        lookNotice="LOADED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
+        return true;
+    }
+    function acceptSavedLook(result,submitted) {
+        if (submitted?.operation!=="save-look") return false;
+        if (lookSaveBlock || !currentLookDocument ||
+                JSON.stringify(currentLookDocument)!==JSON.stringify(submitted.draft)) {
+            lookNotice="SAVED SNAPSHOT // CURRENT DRAFT CHANGED; REFRESH AND LOAD";return false;
+        }
+        const entry={ref:result.published,document:result.document,colorRef:result.colorRef,
+            palette:result.palette,name:result.displayName,selectable:true,activeEligible:false};
+        if (!LookPolicy.validSaved(entry) || !paletteDraftLoader.item.loadLookPalette(
+                entry.colorRef,entry.palette,entry.name,true)) return false;
+        lookSourceRef=entry.ref;lookSourceName=entry.name;
+        lookNotice="SAVED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
         return true;
     }
     property Loader fontDraftLoader: Loader {
@@ -189,7 +241,8 @@ ProjectorPanelFrame {
     Connections {
         target: surface.archiveOwner
         function onPublished(result,submitted) {
-            surface.paletteDraftLoader.item?.acceptArchived(result,submitted);
+            if (submitted?.operation==="save-look") surface.acceptSavedLook(result,submitted);
+            else surface.paletteDraftLoader.item?.acceptArchived(result,submitted);
         }
     }
 
@@ -368,6 +421,7 @@ ProjectorPanelFrame {
                     modeId:surface.selectedCanvasModeId
                     look:surface.lookBaseline
                     lookPalette:surface.lookPalette
+                    paletteDraft:surface.paletteDraftLoader.item
                 }
             }
         }
@@ -512,11 +566,45 @@ ProjectorPanelFrame {
                     }
                 }
                 Loader {
-                    anchors.fill: parent
-                    active: surface.menuOpen && surface.selectedLibraryModeId==="archive"
-                    sourceComponent: CreationStationArchivePane {
-                        owner: surface.archiveOwner
-                        draft: surface.paletteDraftLoader.item
+                    anchors.fill:parent
+                    active:surface.menuOpen && surface.selectedLibraryModeId==="archive"
+                    sourceComponent:Item {
+                        Row {
+                            id: archiveKinds
+                            anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+                            height:26;spacing:5
+                            Repeater {
+                                model:[{id:"colors",label:"Colors"},{id:"looks",label:"Widget Looks"}]
+                                ModeButton {
+                                    required property var modelData
+                                    objectName:"creationStationArchiveKind_"+modelData.id
+                                    width:(archiveKinds.width-archiveKinds.spacing)/2;height:archiveKinds.height
+                                    labelText:modelData.label;textOnly:true;labelFontSize:10
+                                    selected:surface.archiveKind===modelData.id
+                                    onTriggered:surface.archiveKind=modelData.id
+                                }
+                            }
+                        }
+                        Loader {
+                            anchors.top:archiveKinds.bottom;anchors.bottom:parent.bottom
+                            anchors.left:parent.left;anchors.right:parent.right
+                            active:surface.archiveKind==="colors"
+                            sourceComponent:CreationStationArchivePane {
+                                owner:surface.archiveOwner;draft:surface.paletteDraftLoader.item
+                            }
+                        }
+                        Loader {
+                            anchors.top:archiveKinds.bottom;anchors.bottom:parent.bottom
+                            anchors.left:parent.left;anchors.right:parent.right
+                            active:surface.archiveKind==="looks"
+                            sourceComponent:CreationStationLookArchivePane {
+                                owner:surface.archiveOwner;draft:surface.currentLookDocument
+                                sourceRef:surface.lookSourceRef;sourceName:surface.lookSourceName
+                                blockedReason:surface.lookSaveBlock
+                                notice:surface.lookNotice
+                                onLoadRequested:entry=>surface.loadSavedLook(entry)
+                            }
+                        }
                     }
                 }
             }
@@ -614,6 +702,7 @@ ProjectorPanelFrame {
                             anchors.top:textureLookReceipt.bottom;anchors.bottom:parent.bottom
                             anchors.left:parent.left;anchors.right:parent.right
                             draft: surface.textureDraftLoader.item
+                            canvasDraft: surface.canvasDraftLoader.item
                             modes: surface.textureModes
                             selectedModeId: surface.selectedTextureModeId
                             onModeRequested: modeId => surface.selectTextureMode(modeId)

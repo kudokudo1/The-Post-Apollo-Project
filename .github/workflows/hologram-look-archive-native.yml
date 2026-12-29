@@ -1,0 +1,86 @@
+name: Hologram composed Look Archive native
+on:
+  pull_request:
+    paths:
+      - 'scripts/hologram/widget_look_contract.py'
+      - 'scripts/hologram/profile_store_candidate.py'
+      - 'scripts/hologram/creation_archive.py'
+      - 'scripts/hologram/creation_catalog_read.py'
+      - 'services/hologram/OriginalWidgetLook.json'
+      - 'services/hologram/WidgetLookPolicy.js'
+      - 'widgets/CreationStationLookArchivePane.qml'
+      - 'widgets/CreationStationSurface.qml'
+      - 'widgets/CreationStationCatalogReader.qml'
+      - 'widgets/CreationStationPaletteDraft.qml'
+      - 'widgets/CreationStationTextureDraft.qml'
+      - 'tests/hologram/test_widget_look_archive.py'
+      - 'tests/fixtures/CreationStationLookArchiveNative.qml'
+      - '.github/workflows/hologram-look-archive-native.yml'
+permissions:
+  contents: read
+jobs:
+  owner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/hologram/test_widget_look_archive.py
+      - run: python3 -B tests/hologram/test_profile_store_candidate.py
+      - run: python3 -B tests/hologram/test_creation_archive.py
+      - run: python3 -B tests/hologram/test_creation_archive_names.py
+      - run: python3 -B tests/hologram/test_authoring_palette_archive.py
+      - run: node --test tests/components/test_widget_look_candidate.cjs
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 git
+      - uses: actions/checkout@v4
+      - name: Save and reopen an actual Creation Station look in a separate XDG root
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-look-archive-native.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache"
+          chmod 700 "$work/runtime"
+          cp tests/fixtures/CreationStationLookArchiveNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" \
+            WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
+            "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          for mode in save reopen; do
+            env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" \
+              XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_LOOK_ARCHIVE_TEST="$mode" \
+              QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 \
+              WAYLAND_DISPLAY="$socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/$mode.log"
+            if grep -q LOOK_ARCHIVE_FAIL "$work/$mode.log"; then exit 1; fi
+          done
+          grep -q LOOK_ARCHIVE_SAVE_PASS "$work/save.log"
+          grep -q LOOK_ARCHIVE_REOPEN_EDIT_RESET_PASS "$work/reopen.log"
+          python3 -B - "$work/data/post-apollo/hologram/state.json" <<'PY'
+          import json,sys
+          state=json.load(open(sys.argv[1]))
+          assert state['format']==4 and state['generation']==2
+          assert state['activeAppearance']['id']=='original-post-apollo' and state['activeAppearance']['revision']==0
+          assert len(state['profiles']['authoring-look']['post-apollo-noir'])==2
+          assert sum(len(h) for h in state['profiles']['colors'].values())==2
+          print('LOOK_ARCHIVE_FILESYSTEM_VERIFIED')
+          PY

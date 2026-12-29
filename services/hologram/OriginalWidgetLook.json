@@ -1,0 +1,116 @@
+{
+  "kind": "hologram-widget-look-candidate",
+  "version": 1,
+  "id": "original-post-apollo-shared-widget-look",
+  "revision": 0,
+  "scope": {
+    "reference": "WindowPanelFrame defaults + WidgetChrome managed heading",
+    "exclusions": [
+      "widget-specific paint and material overrides",
+      "window size and placement",
+      "positive and negative geometry",
+      "action identity recipes",
+      "event FX",
+      "icons",
+      "font availability"
+    ]
+  },
+  "sections": {
+    "color": {
+      "domain": "colors",
+      "id": "original-post-apollo",
+      "version": 2,
+      "revision": 0,
+      "sha256": "7f8151ae9550d02aa524ca43527f4ac6f3e9c9cacb1359afa624a9210a18e102"
+    },
+    "canvas": {
+      "radius": 0,
+      "chamferCut": 0,
+      "fillRole": "black",
+      "fillOpacity": 1,
+      "fillVisible": true,
+      "borderRole": "cyan",
+      "borderWidth": 1,
+      "borderOpacity": 1,
+      "borderVisible": true,
+      "surfaceOpacity": 1,
+      "clipContent": false,
+      "interiorGlowEnabled": false
+    },
+    "fonts": {
+      "family": "GohuFont 11 Nerd Font Mono",
+      "pixelSize": 16,
+      "bold": false,
+      "italic": false,
+      "colorRole": "cyan"
+    },
+    "textures": {
+      "applied": false,
+      "recipe": null
+    },
+    "fx": {
+      "chassisHalo": {
+        "visible": true,
+        "colorRole": "cyan",
+        "closeSpread": 6,
+        "closeOpacity": 0.38,
+        "wideSpread": 12,
+        "wideOpacity": 0.12
+      },
+      "headingHash": {
+        "radius": 10,
+        "samples": 9,
+        "opacity": 0.84
+      }
+    }
+  },
+  "coverage": {
+    "palette": {
+      "semantic": "EDITABLE"
+    },
+    "canvas": {
+      "shape": "EDITABLE",
+      "positive": "NOT YET SUPPORTED",
+      "negative": "NOT YET SUPPORTED",
+      "format": "NOT YET SUPPORTED"
+    },
+    "machine": {
+      "universal": "NOT YET SUPPORTED",
+      "action": "NOT YET SUPPORTED",
+      "special": "NOT YET SUPPORTED",
+      "actuators": "NOT YET SUPPORTED"
+    },
+    "magick": {
+      "textures": "CAPTURED NONE; EDITABLE PREVIEW RECIPE",
+      "fonts": "EDITABLE TYPOGRAPHY; HASH FX READ-ONLY",
+      "icons": "NOT YET SUPPORTED",
+      "fx": {
+        "open": {
+          "animation": "NOT YET SUPPORTED",
+          "sound": "NOT YET SUPPORTED",
+          "glow": "NOT YET SUPPORTED",
+          "glitter": "NOT YET SUPPORTED"
+        },
+        "close": {
+          "animation": "NOT YET SUPPORTED",
+          "sound": "NOT YET SUPPORTED",
+          "glow": "NOT YET SUPPORTED",
+          "glitter": "NOT YET SUPPORTED"
+        },
+        "move": {
+          "animation": "NOT YET SUPPORTED",
+          "sound": "NOT YET SUPPORTED",
+          "glow": "NOT YET SUPPORTED",
+          "glitter": "NOT YET SUPPORTED"
+        },
+        "resize": {
+          "animation": "NOT YET SUPPORTED",
+          "sound": "NOT YET SUPPORTED",
+          "glow": "NOT YET SUPPORTED",
+          "glitter": "NOT YET SUPPORTED"
+        },
+        "steadyGlow": "CAPTURED READ-ONLY"
+      }
+    }
+  }
+}

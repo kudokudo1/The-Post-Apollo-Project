@@ -16,6 +16,7 @@ on:
       - 'widgets/CreationStationColorWheel.qml'
       - 'widgets/CreationStationPaletteDraft.qml'
       - 'widgets/CreationStationPalettePane.qml'
+      - 'widgets/CreationStationPickerIcons.js'
       - 'components/WindowPanelFrame.qml'
       - 'components/WidgetChrome.qml'
       - 'modules/ProjectorDock.qml'

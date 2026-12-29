@@ -73,6 +73,8 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     assert all(a.mapToScene(QPointF(a.width(),0)).x()<b.mapToScene(QPointF(0,0)).x()
                for a,b in zip(swatch_buttons,swatch_buttons[1:]))
     assert draft.property("selectedRole")=="red"
+    assert draft.property("pickerShape")=="star"
+    assert find(pane,"creationStationPickerShape_star").property("selected")
     for name in seed:
         assert find(pane,"creationStationSwatch_"+name)
     assert window.property("canonicalRed").name().upper()==seed["red"]
@@ -221,16 +223,19 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     # Native state survives rail switches and normal window close/reopen,
     # with no second palette owner inherited into Music.
     final=doc()
+    click(find(pane,"creationStationPickerShape_circle"))
+    assert draft.property("pickerShape")=="circle"
     click(find(frame,"creationStationMode_surface"))
     assert frame.property("selectedModeId")=="surface"
     assert frame.findChild(QObject,"creationStationPalettePane") is None
     click(find(frame,"creationStationMode_palette"))
     assert doc()==final and draft.property("selectedRole")==first and draft.property("selectedHex")==first_hex
+    assert draft.property("pickerShape")=="circle"
     pane=find(frame,"creationStationPalettePane")
     click(find(frame,"managedHeaderClose"))
     assert not window.property("creationOpen")
     click(find(window,"postApolloCreationStationButton"))
-    assert doc()==final
+    assert doc()==final and draft.property("pickerShape")=="circle"
     click(find(window,"postApolloMusicCreationStationButton"))
     music=find(window,"musicCreationStationWidgetFrame")
     assert music.findChild(QObject,"creationStationPaletteDraft") is None and music.findChild(QObject,"creationStationPalettePane") is None

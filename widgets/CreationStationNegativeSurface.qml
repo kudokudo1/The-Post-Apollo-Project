@@ -23,6 +23,18 @@ Item {
     }
     readonly property bool outerClip: customClip || roundedClipRadius>0 || chamferClipCut>0
     property var appearanceRevision
+    // Opt-in inspection animation may update its paint without changing
+    // the structural mask. Retain the last valid frame while the next
+    // coalesced snapshot is captured; actual geometry changes still
+    // invalidate the frame immediately through appearanceRevision.
+    property var motionRevision:null
+    property bool motionPending:false
+    onMotionRevisionChanged:{
+        if(snapshotNeeded&&visible&&width>0&&height>0){
+            motionPending=true;
+            if(!captureActive)captureTimer.restart();
+        }
+    }
     readonly property var parsedHoles: Recipe.normalize(negativeHoles)
     readonly property bool masking: parsedHoles !== null && (parsedHoles.length > 0 || outerClip)
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
@@ -66,12 +78,14 @@ Item {
             if(!surface.snapshotNeeded || !surface.visible || surface.captureActive) return
             const ticket=surface.generation
             surface.captureActive=true
+            surface.motionPending=false
             const started=artwork.grabToImage(result=>{
                 surface.captureActive=false
                 if(!surface.snapshotNeeded || !surface.visible) return
                 if(ticket!==surface.generation) { captureTimer.restart(); return }
                 picture.accept(result)
                 surface.acceptedRevision=ticket
+                if(surface.motionPending)captureTimer.restart()
             },Qt.size(Math.max(1,Math.ceil(surface.width)),Math.max(1,Math.ceil(surface.height))))
             if(!started) surface.captureActive=false
         }

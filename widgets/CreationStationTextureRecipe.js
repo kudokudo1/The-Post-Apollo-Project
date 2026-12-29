@@ -3,7 +3,7 @@
 // Versioned, bounded presentation data only. No asset IO, GPU shader source,
 // material physics, persistence or application authority.
 var legacyPatterns=Object.freeze(["grain","fibers","waves","cells","speckles","scratches"]);
-var patterns=Object.freeze(legacyPatterns.concat(["drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black"]));
+var patterns=Object.freeze(legacyPatterns.concat(["drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","caustics"]));
 var maxLayers=4;
 var version=2;
 var presets=Object.freeze([
@@ -12,6 +12,7 @@ var presets=Object.freeze([
     {id:"sand",label:"Sand",source:"Procedural mineral speckles",kind:"generator"},
     {id:"metal",label:"Brushed Metal",source:"Procedural scratch and fiber blend",kind:"generator"},
     {id:"water",label:"Water Ripples",source:"Continuous directional liquid waves",kind:"generator"},
+    {id:"shallow-water",label:"Shallow Water",source:"Procedural curved caustic light network",kind:"generator"},
     {id:"honeycomb",label:"Honeycomb",source:"Procedural structural cells",kind:"generator"},
     {id:"viscous-drip",label:"Viscous Drip",source:"Continuous droplet and flow field",kind:"generator"},
     {id:"wood",label:"Wood Grain",source:"Procedural annual rings and knot",kind:"generator"},
@@ -30,7 +31,7 @@ function hasKeys(data,keys) {
     return Object.keys(data).sort().join(",")===keys.slice().sort().join(",");
 }
 function integer(value,min,max) { return Number.isInteger(value)&&value>=min&&value<=max; }
-function directional(pattern) { return ["fibers","waves","scratches","drips","wood","aluminum","leather","paper"].includes(pattern); }
+function directional(pattern) { return ["fibers","waves","scratches","drips","wood","aluminum","leather","paper","caustics"].includes(pattern); }
 function bendable(pattern) {return directional(pattern)&&pattern!=="aluminum";}
 function isPlasticVariant(pattern) {return ["plastic-purple","plastic-black"].includes(pattern);}
 function isGrainLike(pattern) {return pattern==="grain"||isPlasticVariant(pattern);}
@@ -78,6 +79,7 @@ function preset(id,original) {
     else if(id==="water")layers=[
         shaped("layer-1","waves",760,850,580,15,1000,110,660,9,194,730),
         shaped("layer-2","waves",660,660,450,165,660,80,320,31,211,560)];
+    else if(id==="shallow-water")layers=[shaped("layer-1","caustics",670,950,720,20,1000,100,700,53,204,850)];
     else if(id==="honeycomb")layers=[
         shaped("layer-1","cells",690,1000,420,0,1000,120,0,5,37,850),
         shaped("layer-2","speckles",450,580,560,0,440,85,0,19,43,700)];

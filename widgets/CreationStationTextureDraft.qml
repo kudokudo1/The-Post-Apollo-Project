@@ -50,6 +50,27 @@ QtObject {
         reliefSettings=Object.assign({},reliefSettings,{[key]:value});
         return true;
     }
+    // Independent optical appearance state, not a second 3D water body.
+    property bool causticMotionEnabled:false
+    property bool causticPlaying:false
+    property real causticPhase:0
+    property var causticSettings:Object.assign({},Relief.waterDefaults,{amplitude:85,flow:65})
+    function setCausticParameter(key,value) {
+        if(!Relief.validWaterParameter(key,value))return false;
+        causticSettings=Object.assign({},causticSettings,{[key]:value});return true;
+    }
+    function setCausticMode(enabled) {
+        if(typeof enabled!=="boolean"||pattern!=="caustics")return false;
+        causticMotionEnabled=enabled;if(!enabled)causticPlaying=false;return true;
+    }
+    function toggleCausticPlaying() {
+        if(pattern!=="caustics")return false;
+        causticMotionEnabled=true;causticPlaying=!causticPlaying;return true;
+    }
+    function advanceCaustics(delta) {
+        if(!causticMotionEnabled||!causticPlaying||pattern!=="caustics"||!Number.isFinite(delta)||delta<=0)return false;
+        causticPhase=(causticPhase+Math.min(.25,delta)*causticSettings.speed/100)%100000;return true;
+    }
     property int nextLayer:2
     property var layers:[originalLayer()]
     property string selectedLayerId:"layer-1"

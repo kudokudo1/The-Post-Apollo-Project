@@ -919,9 +919,20 @@ for phrase in (
     'id: titleInput', 'id: bodyInput', 'id: noteList',
 ):
     assert phrase in notes_mini, f"B8 Notes UI missing {phrase}"
+# A single explicit, bounded draft-handoff expiry is allowed. It only
+# discards transient intent; it is not a persistence or autosave timer.
+selected_text_expiry = """    Timer {
+        id: selectedTextPendingTimeout
+        interval: 5000
+        repeat: false
+        onTriggered: notesMini.cancelSelectedTextPending()
+    }
+"""
+assert notes_mini.count(selected_text_expiry) == 1
+assert "Timer {" not in notes_mini.replace(selected_text_expiry, "", 1)
 for forbidden in (
     "ApolloHubNotesStore {", "FileView {", "Process {",
-    "Timer {", "JsonAdapter {", "Quickshell.dataDir",
+    "JsonAdapter {", "Quickshell.dataDir",
     "atomicWrites:", "setText(", "execDetached(",
     "onTextChanged:", "onTitleChanged:", "onBodyChanged:",
     "Component.onCompleted:", "onSaved:", "createNote()",

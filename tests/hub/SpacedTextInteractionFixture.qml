@@ -25,4 +25,23 @@ Window {
   font.pixelSize:13; wrapMode:Text.Wrap; lineHeight:1.25
   color:"white"; text:root.value
  }
+ function churn() {
+  for(let i=0;i<5;i++) {
+   temporaryProbe.active=true;
+   temporaryProbe.item.width=155+i;
+   temporaryProbe.active=false;
+  }
+  temporaryProbe.active=true;
+ }
+ function closeChurn() { temporaryProbe.active=false }
+ Loader {
+  id: temporaryProbe
+  x:10; y:160; width:200; height:80; active:false
+  sourceComponent: SelectableGohuText {
+   objectName:"transientSpaced"
+   width:200; font.pixelSize:13; wrapMode:Text.Wrap; lineHeight:1.25
+   text:"Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda"
+   color:"white"
+  }
+ }
 }

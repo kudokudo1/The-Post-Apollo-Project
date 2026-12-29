@@ -11,6 +11,8 @@ Item {
     property bool proven: false
     property var rows: []
     property int proofEpoch: 0
+    property int proofPhase: 0
+    property bool proofReady: false
     readonly property real baselineDelta: surface ? surface.baselineOffset - edit.baselineOffset : 0
 
     function escaped(value) {
@@ -18,18 +20,38 @@ Item {
     }
     function invalidate() {
         proven = false;
+        if (!proofReady) return;
         edit.deselect();
-        const epoch = ++proofEpoch;
-        Qt.callLater(function() {
-            if (epoch !== proofEpoch || !surface) return;
-            rows = [];
-            measure.forceLayout();
-            Qt.callLater(function() {
-                if (epoch === proofEpoch) validate();
-            });
-        });
+        ++proofEpoch;
+        proofPhase = 0;
+        proofTimer.restart();
     }
-    function validate() {
+    // Qt.callLater callbacks outlive Loader teardown. Keep both queued
+    // stages on this owner's Timer instead; Qt cancels it on destruction.
+    // A layout change resets the phase and invalidates the old epoch.
+    Timer {
+        id: proofTimer
+        interval: 0
+        repeat: false
+        onTriggered: {
+            if (!probe.proofReady || !probe.surface) return;
+            const epoch = probe.proofEpoch;
+            if (probe.proofPhase === 0) {
+                probe.rows = [];
+                measure.forceLayout();
+                if (epoch !== probe.proofEpoch) return;
+                probe.proofPhase = 1;
+                restart();
+            } else if (epoch === probe.proofEpoch) {
+                probe.validate(epoch);
+            }
+        }
+    }
+    Component.onCompleted: {
+        proofReady = true;
+        invalidate();
+    }
+    function validate(epoch) {
         if (!surface || rows.length !== surface.lineCount || edit.lineCount !== surface.lineCount
                 || edit.getText(0, edit.length) !== surface.text
                 || !rows.length || !isFinite(baselineDelta) || Math.abs(baselineDelta) > 0.15
@@ -58,7 +80,7 @@ Item {
                     || Math.abs(expected.implicitWidth - (measured.max-measured.min)) > 0.15)
                 return;
         }
-        proven = true;
+        if (epoch === proofEpoch) proven = true;
     }
 
     onSurfaceChanged: invalidate()

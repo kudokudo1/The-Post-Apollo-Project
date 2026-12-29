@@ -59,7 +59,7 @@ Item {
                         fillOpacity:1
                         Loader {
                             anchors.fill:parent
-                            active:pane.draft.appliedTexture!==null
+                            active:pane.draft.textureEnabled && pane.draft.appliedTexture!==null
                             sourceComponent:CreationStationTextureRenderer {
                                 objectName:"creationStationCanvasAppliedTexture"
                                 grainObjectName:"creationStationCanvasAppliedGrain"
@@ -99,17 +99,18 @@ Item {
                             objectName:"creationStationCanvasApplyTexture"
                             anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                             height:26
-                            label:"Apply Texture"
+                            label:"Texture"
+                            selected:pane.draft.textureEnabled
                             accentColor:Colors.cyan
                             acceptedButtons:Qt.LeftButton
-                            enabled:!!pane.textureDraft
+                            enabled:pane.draft.textureEnabled || !!pane.textureDraft
                             activeFocusOnTab:visible&&enabled
                             keyboardSelected:activeFocus
                             keyboardActivationSignal:"leftClicked"
-                            Accessible.name:"Apply current Magick texture to Canvas preview only"
-                            Keys.onReturnPressed:if(enabled) pane.draft.applyTexture(pane.textureDraft.recipe)
-                            Keys.onSpacePressed:if(enabled) pane.draft.applyTexture(pane.textureDraft.recipe)
-                            onLeftClicked:pane.draft.applyTexture(pane.textureDraft.recipe)
+                            Accessible.name:"Texture preview: "+(selected?"on; turn off":"off; turn on with current Magick recipe")
+                            Keys.onReturnPressed:if(enabled) pane.draft.toggleTexture(pane.textureDraft ? pane.textureDraft.recipe : null)
+                            Keys.onSpacePressed:if(enabled) pane.draft.toggleTexture(pane.textureDraft ? pane.textureDraft.recipe : null)
+                            onLeftClicked:pane.draft.toggleTexture(pane.textureDraft ? pane.textureDraft.recipe : null)
                         }
                         Column {
                             anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
@@ -122,20 +123,20 @@ Item {
                             Row {
                                 width:parent.width;height:24;spacing:5
                                 Repeater {
-                                    model:[{id:"square",label:"Square corners"},{id:"rounded",label:"Rounded"},{id:"chamfered",label:"Chamfered"}]
+                                    model:[{id:"rounded",label:"Radius"},{id:"chamfered",label:"Chamfered"}]
                                     ModeButton {
                                         required property var modelData
                                         objectName:"creationStationCanvasCorner_"+modelData.id
-                                        width:(parent.width-2*parent.spacing)/3;height:parent.height
+                                        width:(parent.width-parent.spacing)/2;height:parent.height
                                         textOnly:true;bordered:false;labelFontSize:10
                                         labelText:modelData.label
-                                        selected:pane.draft.cornerMode===modelData.id
+                                        selected:modelData.id==="rounded"?pane.draft.cornerMode!=="chamfered":pane.draft.cornerMode==="chamfered"
                                         activeFocusOnTab:visible&&enabled
                                         keyboardActive:activeFocus;keyboardSelected:activeFocus
                                         Accessible.name:modelData.label
-                                        Keys.onReturnPressed:pane.draft.chooseCorners(modelData.id)
-                                        Keys.onSpacePressed:pane.draft.chooseCorners(modelData.id)
-                                        onTriggered:pane.draft.chooseCorners(modelData.id)
+                                        Keys.onReturnPressed:if(!selected) pane.draft.chooseCorners(modelData.id)
+                                        Keys.onSpacePressed:if(!selected) pane.draft.chooseCorners(modelData.id)
+                                        onTriggered:if(!selected) pane.draft.chooseCorners(modelData.id)
                                     }
                                 }
                             }

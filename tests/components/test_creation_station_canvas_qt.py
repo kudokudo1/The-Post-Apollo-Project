@@ -83,8 +83,16 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
         p=specimen.mapToScene(QPointF(0,2))
         return window.grabWindow().pixelColor(round(p.x()),round(p.y()))
     square=corner_pixel()
-    click(find(pane,"creationStationCanvasCorner_rounded"))
-    assert canvas_draft.property("cornerRadius")==24 and specimen.property("radius")>0
+    radius_button=find(pane,"creationStationCanvasCorner_rounded")
+    chamfer_button=find(pane,"creationStationCanvasCorner_chamfered")
+    assert radius_button.property("labelText")=="Radius" and radius_button.property("selected")
+    assert chamfer_button.property("labelText")=="Chamfered" and not chamfer_button.property("selected")
+    assert visual_find(pane,"creationStationCanvasCorner_square") is None
+    click(radius_button)
+    assert canvas_draft.property("cornerRadius")==0,"selected Radius must not change square geometry"
+    radius_slider=find(pane,"creationStationCanvasSlider_radius")
+    click(radius_slider,radius_slider.width()*.28,radius_slider.height()/2)
+    assert canvas_draft.property("cornerRadius")>0 and specimen.property("radius")>0
     rounded=corner_pixel()
     assert max(abs(a-b) for a,b in zip(square.getRgb()[:3],rounded.getRgb()[:3]))>35,(square.getRgb(),rounded.getRgb())
     for kind,fraction in (("width",.78),("height",.63),("radius",.55)):
@@ -133,8 +141,10 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     assert canvas_draft.setDimension("height",geometry[1])
     click(find(pane,"creationStationCanvasCorner_rounded"))
     assert canvas_draft.property("chamferCut")==0 and canvas_draft.property("cornerRadius")==min(30,rounded_radius)
-    click(find(pane,"creationStationCanvasCorner_square"))
+    radius_slider=find(pane,"creationStationCanvasSlider_radius")
+    click(radius_slider,2,radius_slider.height()/2)
     assert not specimen.property("chamfered") and specimen.property("radius")==0
+    assert radius_button.property("selected") and canvas_draft.property("cornerMode")=="square"
     click(find(pane,"creationStationCanvasCorner_chamfered"))
     assert specimen.property("chamfered") and canvas_draft.property("chamferCut")==min(30,cut)
     geometry=tuple(canvas_draft.property(key) for key in ("logicalWidth","logicalHeight","cornerRadius","chamferCut"))

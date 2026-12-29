@@ -69,15 +69,20 @@ ShellRoot {
                 if(panel.picking)return;
                 if(!root.check(draft.importNotice==="INVALID TEXTURE // KEPT"&&JSON.stringify(draft.importedTexture)===root.imported
                     &&JSON.stringify(draft.recipe)===root.original,"invalid import preserves prior receipt and recipe"))return;
-                window.width=620;window.height=145;root.phase++;break;
+                window.width=860;window.height=430;root.phase++;break;
             case 5:
+                const mediumCatalog=root.find(pane,"creationStationMaterialCatalog");
+                if(!root.check(mediumCatalog.verticalCatalog&&root.click("creationStationTexturePreset_honeycomb")&&draft.selectedPresetId==="honeycomb", "860 keeps actual left catalog and late preset pointer"))return;
+                draft.loadPreset("plastic");root.original=JSON.stringify(draft.recipe);
+                window.width=620;window.height=145;root.phase++;break;
+            case 6:
                 const scroll=root.find(pane,"creationStationTextureImportScroll");
                 const scrollbar=root.find(pane,"creationStationTextureImportScrollbar");
                 const narrowBuild=root.find(pane,"creationStationTextureBuild");
                 if(!root.check(!!scroll&&scroll.contentHeight>scroll.height&&scrollbar.visible&&panel.x>=narrowBuild.x+narrowBuild.width+7.9,
                     "compact independent import scroll gutter"))return;
                 window.width=980;window.height=430;root.phase++;break;
-            case 6:
+            case 7:
                 if(!root.check(root.click("creationStationTextureImportClear")&&draft.importedTexture===null&&JSON.stringify(draft.recipe)===root.original,"explicit Clear, no procedural recipe mutation"))return;
                 console.info("CREATION_TEXTURE_IMPORT_NATIVE_PASS");Qt.callLater(()=>Qt.exit(0));break;
             }

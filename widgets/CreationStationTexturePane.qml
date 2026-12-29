@@ -81,7 +81,7 @@ Item {
             anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.left:parent.left
             anchors.right:importPanel.left;anchors.rightMargin:8
             active: pane.selectedModeId === "build" && pane.draft !== null
-            sourceComponent: CreationStationTextureBuild { draft: pane.draft; canvasDraft:pane.canvasDraft }
+            sourceComponent: CreationStationTextureBuild { draft: pane.draft; canvasDraft:pane.canvasDraft; fullWorkshopWidth:pane.width }
         }
     }
 }

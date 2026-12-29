@@ -11,17 +11,22 @@ var solarCoreCommands=Object.freeze([
 ]);
 var solarCorePath=solarCoreCommands.slice(0,-1).map(command=>command[0]+command.slice(1).join(" ")).join(" ")+"Z";
 var solarGlyphTransform="translate(8 8) scale(0.21428571428571427)";
+// Build the exact same solar path in any unit-radius field. The caller
+// chooses fill, clip or stroke; no alternate star geometry.
+function traceSolarStar(ctx,x,y,radius) {
+    const scale=radius/solarCoreRadius;
+    ctx.beginPath();
+    for(const command of solarCoreCommands) {
+        if(command[0]==="M")ctx.moveTo(x+scale*command[1],y+scale*command[2]);
+        else if(command[0]==="Q")ctx.quadraticCurveTo(x+scale*command[1],y+scale*command[2],
+            x+scale*command[3],y+scale*command[4]);
+        else ctx.closePath();
+    }
+}
 function fillSolarStar(ctx,x,y,radius,ink) {
     if(!(radius>0)) return;
     ctx.save();
-    ctx.translate(x,y);
-    ctx.scale(radius/solarCoreRadius,radius/solarCoreRadius);
-    ctx.beginPath();
-    for(const command of solarCoreCommands) {
-        if(command[0]==="M")ctx.moveTo(command[1],command[2]);
-        else if(command[0]==="Q")ctx.quadraticCurveTo(command[1],command[2],command[3],command[4]);
-        else ctx.closePath();
-    }
+    traceSolarStar(ctx,x,y,radius);
     ctx.fillStyle=ink;
     ctx.fill();
     ctx.restore();

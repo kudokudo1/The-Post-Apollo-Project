@@ -358,6 +358,59 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert sample.property("color").name().upper()=="#123456"
     assert sample.property("font").pixelSize()==selected_size
     assert sample.property("font").bold() and sample.property("font").italic()
+    # Synthetic open font, no system install. Generate a distinctive square
+    # glyph family locally rather than copying a font out of a private library.
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+    family="Post Apollo Synthetic Font Witness"
+    fb=FontBuilder(1000,isTTF=True)
+    fb.setupGlyphOrder([".notdef","block","space"])
+    fb.setupCharacterMap({ord(ch):"block" for ch in "AaBbCcDd0123456789/Quickfox"}|{32:"space"})
+    blank=TTGlyphPen(None).glyph();pen=TTGlyphPen(None)
+    pen.moveTo((100,0));pen.lineTo((700,0));pen.lineTo((700,730));pen.lineTo((100,730));pen.closePath()
+    fb.setupGlyf({".notdef":blank,"block":pen.glyph(),"space":blank})
+    fb.setupHorizontalMetrics({g:(800,0) for g in [".notdef","block","space"]})
+    fb.setupHorizontalHeader(ascent=900,descent=-200)
+    fb.setupNameTable({"familyName":family,"styleName":"Regular","uniqueFontIdentifier":family,
+                       "fullName":family,"psName":"PostApolloSyntheticFontWitness"})
+    fb.setupOS2(sTypoAscender=900,sTypoDescender=-200,usWinAscent=900,usWinDescent=200)
+    fb.setupPost();path=Path(temp)/"selected.ttf";fb.save(path)
+    sys.path.insert(0,str(ROOT/"scripts/hologram"))
+    from creation_font_picker import inspect,read_font
+    receipt=inspect(read_font(str(path)));assert family in receipt["aliases"]
+    invalid=Path(temp)/"invalid.ttf";invalid.write_bytes(b"bad")
+    symlink=Path(temp)/"alias.ttf";symlink.symlink_to(path)
+    for candidate in (invalid,symlink):
+        try:inspect(read_font(str(candidate)))
+        except (OSError,ValueError):pass
+        else:raise AssertionError("invalid selection accepted")
+    panel=find(catalog,"creationStationFontImportPanel")
+    original_family=frame.property("selectedFontFamily")
+    assert panel.width()>0 and panel.x()>find(catalog,"creationStationFontPreview").x()
+    # Use the captured helper bytes at the actual narrow picker-result
+    # boundary. Production GTK transport has its own process reader.
+    assert settings.acceptFontReceipt(json.dumps(receipt)),settings.property("importedStatus")
+    assert not settings.property("importedActive") and family not in QFontDatabase.families()
+    assert not settings.acceptFontReceipt('{"version":1}')
+    before=crop(sample)
+    click(find(panel,"creationStationFontImportPreview"));QTest.qWait(750)
+    assert settings.property("importedActive"),settings.property("importedStatus")
+    assert settings.property("importedFamily")==family
+    assert QFontInfo(sample.property("font")).family()==family
+    assert effects_sample.property("font").family()==family and crop(sample)!=before
+    assert sample.property("color").name().upper()=="#123456"
+    assert effects_glow.property("solidColor").name().upper()==palette.colorFor("picture-s02")
+    assert frame.property("selectedFontFamily")==original_family
+    assert family not in variant(catalog.property("familyRows"))
+    # Cancel and refusal never activate a second font or alter default.
+    panel.setProperty("picking",True);panel.settle(1,"");QTest.qWait(60)
+    assert settings.property("importedStatus")=="SELECTION CANCELLED"
+    assert settings.property("importedActive") and app.font().toString()==initial
+    collision=dict(receipt);collision["sha256"]="0"*64
+    assert not settings.acceptFontReceipt(json.dumps(collision))
+    assert settings.property("importedActive")
+    assert catalog.selectFamily("")
+    assert not settings.property("importedActive") and sample.property("font").family()!=family
     for mode in ("icons","textures"):
         click(find(frame,"creationStationMagickMode_"+mode))
         assert frame.findChild(QObject,"creationStationFontCatalog") is None
@@ -373,4 +426,4 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert frame.findChild(QObject,"creationStationFontCatalog") is None
     assert app.font().toString()==initial
     window.close()
-print("PASS: native Qt family inventory + actual default, row wheel and scrollbar, pointer/keyboard selection, real font sample size/color/bold/italic/glow and independent halo-color rendered pixels, live canonical/custom/bundled/picture palette identities and fallback, independent modes/session selection and unchanged application font")
+print("PASS: native Qt family inventory + actual default, row wheel and scrollbar, pointer/keyboard selection, real font sample size/color/bold/italic/glow and independent halo-color rendered pixels, live canonical/custom/bundled/picture palette identities and fallback, independent modes/session selection, synthetic imported Qt font pixels, invalid/symlink/collision refusal, cancellation and unchanged application font")

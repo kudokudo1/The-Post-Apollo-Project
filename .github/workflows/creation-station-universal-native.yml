@@ -1,0 +1,72 @@
+name: Creation Station Machine Universal native
+on:
+  pull_request:
+    paths:
+      - 'widgets/CreationStationUniversalPane.qml'
+      - 'widgets/CreationStationSurface.qml'
+      - 'components/CloseButton.qml'
+      - 'components/ResizeCubeButton.qml'
+      - 'components/SoulButton.qml'
+      - 'components/ModeButton.qml'
+      - 'components/NeonScrollBar.qml'
+      - 'docs/creation-station-universal.md'
+      - 'tests/fixtures/CreationStationUniversalNative.qml'
+      - '.github/workflows/creation-station-universal-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git
+      - uses: actions/checkout@v4
+      - name: Exercise actual Machine controls in private Quickshell window
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-creation-universal-native.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$PWD/universal-previews"
+          chmod 700 "$work/runtime"
+          cp tests/fixtures/CreationStationUniversalNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_UNIVERSAL_OUT="$PWD/universal-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 50s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          ! grep -q UNIVERSAL_FAIL "$work/log"
+          grep -q MACHINE_UNIVERSAL_NATIVE_PASS "$work/log"
+          python3 -B - <<'PY'
+          from PIL import Image, ImageChops
+          from pathlib import Path
+          root=Path("universal-previews")
+          names=("close-reference","close-edited","size","help","mode","scrollbar")
+          images={name:Image.open(root/(name+".png")).convert("RGBA") for name in names}
+          for name,img in images.items():
+              assert img.width>30 and img.height>30, name
+              assert len(img.getcolors(maxcolors=img.width*img.height))>8, name
+          assert ImageChops.difference(images["close-reference"].convert("RGB"),images["close-edited"].convert("RGB")).getbbox()
+          print("MACHINE_UNIVERSAL_VISUAL_PASS")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: creation-station-universal-native
+          path: universal-previews/*.png
+          if-no-files-found: ignore

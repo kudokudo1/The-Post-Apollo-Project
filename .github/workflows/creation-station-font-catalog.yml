@@ -5,6 +5,9 @@ on:
       - 'widgets/CreationStationFontCatalog.qml'
       - 'widgets/CreationStationFontControls.qml'
       - 'widgets/CreationStationFontDraft.qml'
+      - 'widgets/CreationStationFontImport.qml'
+      - 'widgets/CreationStationFontReader.qml'
+      - 'scripts/hologram/creation_font_picker.py'
       - 'widgets/CreationStationPaletteDraft.qml'
       - 'scripts/hologram/creation_catalog_read.py'
       - 'scripts/hologram/theme_catalog_candidate.py'
@@ -28,5 +31,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0 fonts-dejavu-core
-      - run: python3 -m pip install --disable-pip-version-check 'PySide6==6.10.1'
+      - run: python3 -m pip install --disable-pip-version-check 'PySide6==6.10.1' 'fonttools==4.61.1'
       - run: python3 -B tests/components/test_creation_station_font_catalog_qt.py

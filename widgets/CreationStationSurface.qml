@@ -34,7 +34,7 @@ ProjectorPanelFrame {
     property var lookSourceRef: null
     property string lookSourceName: ""
     property string archiveKind: "colors"
-    readonly property string lookSaveBlock: lookBaseline ? LookPolicy.unsupported(canvasDraftLoader.item,fontDraftLoader.item,paletteDraftLoader.item) : "LOAD A LOOK FIRST"
+    readonly property string lookSaveBlock: lookBaseline && fontDraftLoader.item?.importedActive ? "IMPORTED FONT // PREVIEW ONLY" : lookBaseline ? LookPolicy.unsupported(canvasDraftLoader.item,fontDraftLoader.item,paletteDraftLoader.item) : "LOAD A LOOK FIRST"
     property string lookNotice: "BUILT-IN CAPTURE // LOAD INTO SEPARATE DRAFT"
     readonly property var lookPalette: lookBaseline && paletteDraftLoader.item?.document ? paletteDraftLoader.item.document.palette : null
     readonly property var currentLookDocument: LookPolicy.derive(lookBaseline, paletteDraftLoader.item?.document,
@@ -62,7 +62,7 @@ ProjectorPanelFrame {
         if (!font.setNumber("size",typography.pixelSize) || !font.setColor(typography.colorRole)) return false;
         if (typeof font.setGlowColor === "function") font.setGlowColor("default");
         font.setNumber("glow",100);
-        font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
+        font.endImportedPreview();font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
         lookBaseline=seed;lookSourceRef=null;lookSourceName="";
         lookNotice="ORIGINAL LOADED // COMPOSED DRAFT NOT ARCHIVED";
         return true;
@@ -88,7 +88,7 @@ ProjectorPanelFrame {
         if (!font.setNumber("size",typography.pixelSize) || !font.setColor(typography.colorRole) ||
             !font.setNumber("glow",typography.previewGlow.strengthPercent) ||
             !font.setGlowColor(typography.previewGlow.colorRole)) return false;
-        font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
+        font.endImportedPreview();font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
         lookBaseline=LookPolicy.original();
         lookSourceRef=entry.ref;lookSourceName=entry.name;
         lookNotice="LOADED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
@@ -480,7 +480,7 @@ ProjectorPanelFrame {
                     }
                 }
             }
-            // Universal, Action, Special and Actuators are separate blank editor surfaces.
+            // Universal is an isolated shared-component specimen; other modes are separate.
             Item {
                 objectName: "creationStationMachineModeContent"
                 anchors.top: parent.top
@@ -489,6 +489,11 @@ ProjectorPanelFrame {
                 anchors.bottom: machineRail.top
                 anchors.bottomMargin: 8
                 readonly property string modeId: surface.selectedMachineModeId
+                Loader {
+                    anchors.fill:parent
+                    active:surface.menuOpen && surface.selectedMachineModeId==="universal"
+                    sourceComponent: CreationStationUniversalPane {}
+                }
             }
         }
     }

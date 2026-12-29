@@ -1,0 +1,44 @@
+const {test}=require("node:test"),assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const root=path.resolve(__dirname,"../..");
+const relief=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(root,"widgets/CreationStationMaterialRelief.js"),"utf8").replace(/^\s*\.pragma library\s*/,""),relief);
+const layer={id:"layer-1",pattern:"cells",density:690,strength:1000,mottle:420,angle:0,opacity:1000,scale:120,bend:0,seed:5,tintHue:37,tintStrength:850};
+const settings={height:36,tilt:38,lightAngle:315,lightElevation:48,gloss:22};
+const copy=x=>JSON.parse(JSON.stringify(x));
+test("real XYZ mesh relief has zero height at zero and varying physical normals",()=>{
+    const flat=relief.buildScene(layer,{...settings,height:0}),raised=relief.buildScene(layer,{...settings,height:90});
+    assert.equal(flat.points.length,33);
+    assert.equal(flat.points[0].length,49);
+    assert.ok(flat.points.flat().every(p=>p.z===0));
+    assert.ok(Math.max(...raised.points.flat().map(p=>p.z))>.55);
+    const a=raised.elements.filter(e=>e.kind==="facet");
+    assert.ok(a.some(e=>Math.abs(e.normal.x)>.1||Math.abs(e.normal.y)>.1));
+    assert.ok(a.every(e=>Math.abs(Math.hypot(e.normal.x,e.normal.y,e.normal.z)-1)<1e-9));
+    assert.ok(raised.elements.every((el,i)=>!i||el.depth>=raised.elements[i-1].depth));
+});
+test("actual camera projection and analytic lighting change different aspects",()=>{
+    const a=relief.buildScene(layer,settings),b=relief.buildScene(layer,{...settings,tilt:65});
+    assert.deepEqual(copy(a.points),copy(b.points));
+    assert.notDeepEqual(copy(relief.project(a.points[4][6],38)),copy(relief.project(a.points[4][6],65)));
+    const c=relief.buildScene(layer,{...settings,lightAngle:100});
+    assert.deepEqual(copy(a.points),copy(c.points));
+    assert.deepEqual(copy(a.elements.map(e=>e.points)),copy(c.elements.map(e=>e.points)));
+    assert.notDeepEqual(copy(a.elements.map(e=>e.color)),copy(c.elements.map(e=>e.color)));
+    const flatGloss=relief.buildScene(layer,{...settings,gloss:0}),shiny=relief.buildScene(layer,{...settings,gloss:100});
+    assert.deepEqual(copy(flatGloss.points),copy(shiny.points));
+    assert.notDeepEqual(copy(flatGloss.elements.map(e=>e.color)),copy(shiny.elements.map(e=>e.color)));
+});
+test("short fiber relief and raised 3D strands respond to actual height and seed",()=>{
+    const fibers={...layer,pattern:"fibers",density:1000,angle:65,scale:170,bend:700};
+    const short=relief.buildScene(fibers,{...settings,height:2}),long=relief.buildScene(fibers,{...settings,height:95});
+    assert.equal(long.strands.length,700);
+    assert.ok(long.strands.every(s=>s.length===5));
+    const tipZ=s=>Math.max(...s.strands.map(strand=>strand.at(-1).z-strand[0].z));
+    assert.ok(tipZ(long)>tipZ(short)*30);
+    assert.notDeepEqual(copy(long.strands),copy(relief.buildScene({...fibers,seed:13},{...settings,height:95}).strands));
+    assert.equal(relief.buildScene(fibers,{...settings,height:101}),null);
+    assert.equal(relief.buildScene(layer,{...settings,transmission:100}),null);
+    assert.equal(relief.buildScene({...layer,scale:0},settings),null);
+    assert.equal(relief.buildScene({...layer,seed:Infinity},settings),null);
+});

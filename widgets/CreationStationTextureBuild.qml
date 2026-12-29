@@ -12,6 +12,7 @@ Item {
         ||(Array.isArray(shape.negativeHoles)&&shape.negativeHoles.length>0))
     function togglePreview(target) {
         if (!canvasDraft || (target!=="shape"&&target!=="form") || (target==="form"&&!formAvailable)) return false;
+        draft.reliefEnabled=false;
         previewTarget=previewTarget===target?"":target;
         return true;
     }
@@ -20,7 +21,7 @@ Item {
         id: workspace
         anchors.fill: parent
         contentWidth: Math.max(width, 500)
-        contentHeight: Math.max(height, pane.draft.detailsOpen && pane.draft.pattern!=="grain" ? 455 : 270)
+        contentHeight: Math.max(height, pane.draft.reliefEnabled ? 370 : pane.draft.detailsOpen && pane.draft.pattern!=="grain" ? 455 : 270)
         clip: interactive
         interactive: contentWidth>width || contentHeight>height
         boundsBehavior: Flickable.StopAtBounds
@@ -64,10 +65,37 @@ Item {
                         }
                     }
                 }
+                Row {
+                    id: previewModeRow
+                    anchors.top:presetGrid.bottom;anchors.topMargin:4
+                    anchors.left:parent.left;anchors.right:parent.right
+                    height:24;spacing:4
+                    Repeater {
+                        model:[{id:"flat",label:"Flat Pattern"},{id:"relief",label:"3D Relief"}]
+                        ModeButton {
+                            required property var modelData
+                            objectName:"creationStationTexturePreview_"+modelData.id
+                            width:(previewModeRow.width-previewModeRow.spacing)/2;height:parent.height
+                            textOnly:true;bordered:false;labelFontSize:10
+                            labelText:modelData.label
+                            selected:pane.previewTarget===""&&(modelData.id==="relief")===pane.draft.reliefEnabled
+                            Accessible.name:modelData.label+" specimen inspection"
+                            activeFocusOnTab:visible&&enabled
+                            keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            function choose() {
+                                pane.previewTarget="";
+                                pane.draft.reliefEnabled=modelData.id==="relief";
+                            }
+                            Keys.onReturnPressed:choose()
+                            Keys.onSpacePressed:choose()
+                            onTriggered:choose()
+                        }
+                    }
+                }
                 SurfaceFrame {
                     id: specimen
                     objectName: "creationStationTextureSpecimen"
-                    anchors.top: presetGrid.bottom; anchors.topMargin: 5
+                    anchors.top: previewModeRow.bottom; anchors.topMargin: 5
                     anchors.left: parent.left; anchors.right: previewActions.left;anchors.rightMargin:5
                     anchors.bottom: parent.bottom
                     fillColor: Colors.forestPlastic("original-crt").base
@@ -76,10 +104,18 @@ Item {
                     borderWidth: pane.previewTarget===""?1:0
                     Loader {
                         anchors.fill:parent;anchors.margins:2
-                        active:pane.previewTarget===""
+                        active:pane.previewTarget===""&&!pane.draft.reliefEnabled
                         sourceComponent:CreationStationTextureRenderer {
                             objectName:"creationStationTextureRenderer"
                             recipe:pane.draft.recipe
+                        }
+                    }
+                    Loader {
+                        anchors.fill:parent;anchors.margins:2
+                        active:pane.previewTarget===""&&pane.draft.reliefEnabled
+                        sourceComponent:CreationStationMaterialRelief {
+                            parameters:pane.draft.selectedLayer
+                            settings:pane.draft.reliefSettings
                         }
                     }
                     Loader {
@@ -121,7 +157,7 @@ Item {
                         width:parent.width;height:30;wrapMode:Text.Wrap
                         text:pane.previewTarget==="shape"?"SELECTED SHAPE ONLY"
                             :pane.previewTarget==="form"?"FORM // "+pane.canvasDraft.shapes.length+" SHAPES"
-                            :!pane.formAvailable?"FORM COMPOSITION PENDING":"MATERIAL SWATCH"
+                            :pane.draft.reliefEnabled?"SELECTED LAYER RELIEF":!pane.formAvailable?"FORM COMPOSITION PENDING":"MATERIAL SWATCH"
                         color:Colors.cyan;font.pixelSize:8
                     }
                 }
@@ -230,7 +266,9 @@ Item {
                             required property var modelData
                             readonly property int value: pane.draft[modelData.id]
                             readonly property bool angleControl:modelData.id==="angle"
-                            visible:!angleControl||pane.draft.directional
+                            visible:pane.draft.reliefEnabled ?
+                                (modelData.id==="density"||modelData.id==="strength"||angleControl&&pane.draft.directional)
+                                : !angleControl||pane.draft.directional
                             width:parent.width;height:visible?24:0
                             GohuText {
                                 width: 60; height: parent.height
@@ -261,7 +299,7 @@ Item {
                     ModeButton {
                         objectName:"creationStationTextureDetails"
                         width:parent.width;height:24
-                        visible:pane.draft.pattern!=="grain"
+                        visible:!pane.draft.reliefEnabled&&pane.draft.pattern!=="grain"
                         textOnly:true;bordered:false;labelFontSize:10
                         labelText:pane.draft.detailsOpen?"− Form / Tint":"+ Form / Tint"
                         selected:pane.draft.detailsOpen
@@ -282,7 +320,7 @@ Item {
                             id:detail
                             required property var modelData
                             readonly property int value:pane.draft[modelData.id]
-                            visible:pane.draft.detailsOpen&&pane.draft.pattern!=="grain"&&
+                            visible:!pane.draft.reliefEnabled&&pane.draft.detailsOpen&&pane.draft.pattern!=="grain"&&
                                 (modelData.id!=="bend"||pane.draft.directional)
                             width:parent.width;height:visible?24:0
                             GohuText {
@@ -306,6 +344,15 @@ Item {
                                 color:Colors.cyan;font.pixelSize:10
                                 horizontalAlignment:Text.AlignRight;verticalAlignment:Text.AlignVCenter
                             }
+                        }
+                    }
+                    Loader {
+                        active:pane.draft.reliefEnabled
+                        width:parent.width
+                        height:active&&item?item.implicitHeight:0
+                        sourceComponent:CreationStationReliefControls {
+                            width:parent.width
+                            draft:pane.draft
                         }
                     }
                 }

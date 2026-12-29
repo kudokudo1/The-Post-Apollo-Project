@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "CreationStationTextureRecipe.js" as Recipe
+import "CreationStationMaterialRelief.js" as Relief
 
 // Session-only bounded pattern layers. No appearance admission or apply.
 QtObject {
@@ -12,6 +13,13 @@ QtObject {
     readonly property var presets:Recipe.presets
     property string selectedPresetId:"plastic"
     property bool detailsOpen:false
+    property bool reliefEnabled:false
+    property var reliefSettings:Object.assign({},Relief.defaults)
+    function setReliefParameter(key,value) {
+        if(!Relief.validParameter(key,value))return false;
+        reliefSettings=Object.assign({},reliefSettings,{[key]:value});
+        return true;
+    }
     property int nextLayer:2
     property var layers:[originalLayer()]
     property string selectedLayerId:"layer-1"

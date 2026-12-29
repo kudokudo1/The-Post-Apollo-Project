@@ -461,7 +461,7 @@ ProjectorPanelFrame {
                     interactive:visible&&contentWidth>width
                     boundsBehavior:Flickable.StopAtBounds
                     flickableDirection:Flickable.HorizontalFlick
-                    readonly property real catalogWidth:Math.max(190,Math.min(238,Math.floor(contentWidth*.22)))
+                    // Keep the normal right editor near its existing 900px cap\n                    // before growing the left catalog beyond its minimum.\n                    readonly property real catalogWidth:Math.max(190,Math.min(238,contentWidth-880-gutter))
                     readonly property real gutter:10
                     Loader {
                         objectName:"creationStationCanvasFormSidebar"

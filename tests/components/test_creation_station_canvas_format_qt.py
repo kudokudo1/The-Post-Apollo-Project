@@ -94,6 +94,47 @@ with tempfile.TemporaryDirectory(prefix="creation-format-native-") as temp:
     assert title.mapToScene(QPointF(0,0)).y()>top_y
     assert divider.mapToScene(QPointF(0,0)).y()<title.mapToScene(QPointF(0,0)).y()
     assert crop(specimen)!=top_appearance
+    # Real detail controls keep geometry, draw distinct native pixels.
+    click(find(tools,"creationStationFormatPage_Detail"))
+    def choose_detail(name):
+        control=find(tools,name)
+        # Keyboard focus is the actual accessible path when a row is below
+        # the viewport, not an injected draft setter.
+        control.forceActiveFocus();QTest.qWait(60);click(control);QTest.qWait(140)
+    size=find(tools,"creationStationFormat_headerSize");click(size,size.width()*.7)
+    assert value(draft,"baseShape")["format"]["headerSize"]>16 and title.property("font").pixelSize()>max(1,round(16*scale))
+    gap=find(tools,"creationStationFormat_headerGap");click(gap,gap.width()*.9)
+    assert value(draft,"baseShape")["format"]["headerGap"]>6
+    length=find(tools,"creationStationFormat_dividerLength");click(length,length.width()*.5)
+    assert 10<=value(draft,"baseShape")["format"]["dividerLength"]<100
+    assert divider.width()<base.width()*.7
+    thickness=find(tools,"creationStationFormat_dividerThickness");click(thickness,thickness.width()*.7)
+    assert value(draft,"baseShape")["format"]["dividerThickness"]>1
+    appearances=[]
+    for pattern in ["solid","dash","dot","wave","star","double","zigzag"]:
+        choose_detail("creationStationFormatPattern_"+pattern)
+        assert value(draft,"baseShape")["format"]["dividerPattern"]==pattern
+        appearances.append(crop(specimen))
+    assert all(appearances[i]!=appearances[j] for i in range(len(appearances)) for j in range(i))
+    choose_detail("creationStationFormatPattern_dash")
+    count=find(tools,"creationStationFormat_repeatCount");count.forceActiveFocus()
+    before_count=value(draft,"baseShape")["format"]["repeatCount"];before=crop(specimen)
+    QTest.keyClick(window,Qt.Key_Right);QTest.qWait(150)
+    assert value(draft,"baseShape")["format"]["repeatCount"]==before_count+1 and crop(specimen)!=before
+    mark=find(tools,"creationStationFormat_markSize");mark.forceActiveFocus()
+    before=value(draft,"baseShape")["format"]["markSize"]
+    QTest.keyClick(window,Qt.Key_Right);QTest.qWait(150)
+    assert value(draft,"baseShape")["format"]["markSize"]==before+1
+    ends=[]
+    for endpoint in ["none","diamond","star","cap"]:
+        choose_detail("creationStationFormatEndpoint_"+endpoint)
+        assert value(draft,"baseShape")["format"]["endpoint"]==endpoint
+        ends.append(crop(specimen))
+    assert all(ends[i]!=ends[j] for i in range(len(ends)) for j in range(i))
+    choose_detail("creationStationFormatDividerGlow")
+    assert value(draft,"baseShape")["format"]["dividerGlow"] and crop(specimen)!=ends[-1]
+    assert not tools.updateFormat({"repeatCount":25}) and not tools.updateFormat({"endpoint":"unknown"})
+    click(find(tools,"creationStationFormatPage_Basic"))
     assert initial_geometry==(specimen.width(),specimen.height(),specimen.property("radius"))
     assert value(palette,"document")==palette_before
     assert not tools.updateFormat({"borderWidth":13}) and not tools.updateFormat({"headerPlacement":"unsupported"})
@@ -148,4 +189,4 @@ with tempfile.TemporaryDirectory(prefix="creation-format-native-") as temp:
     assert actual.property("borderColor")==QColor("#55CFCA") and actual.property("borderWidth")==1
     assert value(draft,"baseShape").get("format") is None and frame.property("lookSaveBlock")==""
     window.close()
-print("PASS: actual Format border width/ink pixels, shared heading top/bottom, divider pixels, selected independent shapes, Positive/Negative composition, Original defaults and unsupported durable-save refusal")
+print("PASS: actual Format border width/ink pixels, shared heading size/gap, seven distinct divider patterns, repeat size and count, four endpoints, native Prism glow, selected independent shapes, Positive/Negative composition, Original defaults and unsupported durable-save refusal")

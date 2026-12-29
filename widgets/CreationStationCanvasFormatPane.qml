@@ -21,12 +21,29 @@ SectionFrame {
         if(!next)return false;
         return draft.updateSelected({format:Format.isDefault(next)?null:next});
     }
+    property bool detailPage:false
     Column {
         anchors.fill:parent
         spacing:3
         GohuText {
             text:"FORMAT // SELECTED SURFACE"
             color:Colors.white;font.pixelSize:10
+        }
+        Row {
+            width:parent.width;height:24;spacing:3
+            Repeater {
+                model:["Basic","Detail"]
+                ModeButton {
+                    required property string modelData
+                    objectName:"creationStationFormatPage_"+modelData
+                    width:(parent.width-parent.spacing)/2;height:24
+                    textOnly:true;bordered:false;labelFontSize:10;labelText:modelData
+                    selected:pane.detailPage===(modelData==="Detail")
+                    onTriggered:pane.detailPage=modelData==="Detail"
+                    activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                    Keys.onReturnPressed:pane.detailPage=modelData==="Detail"
+                }
+            }
         }
         Row {
             id: shapeRail
@@ -50,6 +67,9 @@ SectionFrame {
                 }
             }
         }
+        Column {
+            visible:!pane.detailPage
+            width:parent.width;spacing:3
         Item {
             width:parent.width;height:25
             GohuText {
@@ -173,6 +193,112 @@ SectionFrame {
                 Keys.onReturnPressed:pane.draft.updateSelected({format:null})
                 Keys.onSpacePressed:pane.draft.updateSelected({format:null})
             }
+        }
+        }
+        Flickable {
+            id: details
+            objectName:"creationStationFormatDetailScroll"
+            function reveal(control) {
+                const pos=control.mapToItem(detailColumn,0,0).y;
+                if(pos<contentY)contentY=pos;
+                else if(pos+control.height>contentY+height)contentY=pos+control.height-height;
+            }
+            visible:pane.detailPage
+            width:parent.width
+            height:Math.max(0,pane.contentItem.height-y)
+            contentHeight:detailColumn.implicitHeight
+            clip:true;boundsBehavior:Flickable.StopAtBounds
+            flickableDirection:Flickable.VerticalFlick
+            Column {
+                id:detailColumn
+                width:details.width-12
+                spacing:3
+                Repeater {
+                    model:[{key:"headerSize",label:"Text size",min:8,max:36,unit:"px"},
+                        {key:"headerInset",label:"Inset",min:0,max:36,unit:"px"},
+                        {key:"headerGap",label:"Header gap",min:0,max:36,unit:"px"},
+                        {key:"dividerThickness",label:"Line width",min:1,max:8,unit:"px"},
+                        {key:"dividerLength",label:"Line length",min:10,max:100,unit:"%"},
+                        {key:"repeatCount",label:"Repeats",min:2,max:24,unit:""},
+                        {key:"markSize",label:"Mark / gap",min:15,max:90,unit:"%"}]
+                    Item {
+                        id:parameter
+                        required property var modelData
+                        width:detailColumn.width;height:25
+                        visible:!["repeatCount","markSize"].includes(modelData.key)
+                            || !["solid","double"].includes(pane.selectedFormat.dividerPattern)
+                        GohuText {
+                            width:78;height:parent.height;text:parameter.modelData.label
+                            color:Colors.white; font.pixelSize:10;verticalAlignment:Text.AlignVCenter
+                        }
+                        SelectorSlider {
+                            objectName:"creationStationFormat_"+parameter.modelData.key
+                            x:78;width:Math.max(1,parent.width-117);height:parent.height
+                            selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1
+                            minimumValue:parameter.modelData.min;maximumValue:parameter.modelData.max;valueStep:1
+                            currentValue:pane.selectedFormat[parameter.modelData.key]
+                            showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9
+                            accentColor:Colors.cyan;Accessible.name:parameter.modelData.label
+                            onActiveFocusChanged:if(activeFocus)details.reveal(this)
+                            onValueRequested:value=>{const change={};change[parameter.modelData.key]=value;pane.updateFormat(change)}
+                        }
+                        GohuText {
+                            anchors.right:parent.right;width:36;height:parent.height
+                            text:pane.selectedFormat[parameter.modelData.key]+parameter.modelData.unit
+                            color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignRight
+                        }
+                    }
+                }
+                GohuText {text:"DIVIDER PATTERN";color:Colors.white;font.pixelSize:10}
+                Flow {
+                    width:parent.width;spacing:3
+                    Repeater {
+                        model:["solid","dash","dot","wave","star","double","zigzag"]
+                        ModeButton {
+                            required property string modelData
+                            objectName:"creationStationFormatPattern_"+modelData
+                            width:(detailColumn.width-9)/4;height:24
+                            textOnly:true;bordered:false;labelFontSize:9;labelText:modelData
+                            selected:pane.selectedFormat.dividerPattern===modelData
+                            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            onActiveFocusChanged:if(activeFocus)details.reveal(this)
+                            onWheel:wheel=>detailScrollRail.handleWheel(wheel)
+                            onTriggered:pane.updateFormat({dividerPattern:modelData,dividerVisible:true})
+                            Keys.onReturnPressed:pane.updateFormat({dividerPattern:modelData,dividerVisible:true})
+                        }
+                    }
+                }
+                GohuText {text:"ENDPOINTS";color:Colors.white;font.pixelSize:10}
+                Row {
+                    width:parent.width;spacing:3
+                    Repeater {
+                        model:["none","diamond","star","cap"]
+                        ModeButton {
+                            required property string modelData
+                            objectName:"creationStationFormatEndpoint_"+modelData
+                            width:(detailColumn.width-9)/4;height:24
+                            textOnly:true;bordered:false;labelFontSize:9;labelText:modelData
+                            selected:pane.selectedFormat.endpoint===modelData
+                            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            onActiveFocusChanged:if(activeFocus)details.reveal(this)
+                            onWheel:wheel=>detailScrollRail.handleWheel(wheel)
+                            onTriggered:pane.updateFormat({endpoint:modelData,dividerVisible:true})
+                            Keys.onReturnPressed:pane.updateFormat({endpoint:modelData,dividerVisible:true})
+                        }
+                    }
+                }
+                ModeButton {
+                    objectName:"creationStationFormatDividerGlow"
+                    width:parent.width;height:24;textOnly:true;bordered:false;labelFontSize:10;labelText:"Prism glow"
+                    selected:pane.selectedFormat.dividerGlow
+                    activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                    onActiveFocusChanged:if(activeFocus)details.reveal(this)
+                    onWheel:wheel=>detailScrollRail.handleWheel(wheel)
+                    onTriggered:pane.updateFormat({dividerGlow:!selected,dividerVisible:true})
+                    Keys.onReturnPressed:pane.updateFormat({dividerGlow:!selected,dividerVisible:true})
+                }
+            }
+            NeonScrollBar {id:detailScrollRail;flickable:details;orientation:Qt.Vertical;geometryMode:"viewport"}
         }
     }
 }

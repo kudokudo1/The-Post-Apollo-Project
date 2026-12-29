@@ -23,6 +23,8 @@ ProjectorPanelFrame {
         {id: "icons", label: "Icons"}
     ]
     property string selectedMagickModeId: "textures"
+    // Session-local preview choice; never edits the system or theme font.
+    property string selectedFontFamily: ""
     function selectMagickMode(modeId) {
         if (!modeRailEnabled || selectedModeId !== "textures"
                 || !magickModes.some(mode => mode.id === modeId))
@@ -451,7 +453,7 @@ ProjectorPanelFrame {
                     }
                 }
             }
-            // Textures, Fonts, Icons and the separate FX editor slots have no tools yet.
+            // Local Fonts inventory lives above the full-width subrail; other slots remain separate.
             Item {
                 objectName: "creationStationMagickModeContent"
                 anchors.top: parent.top
@@ -460,6 +462,14 @@ ProjectorPanelFrame {
                 anchors.bottom: magickRail.top
                 anchors.bottomMargin: 8
                 readonly property string modeId: surface.selectedMagickModeId
+                Loader {
+                    anchors.fill: parent
+                    active: surface.menuOpen && surface.selectedMagickModeId === "fonts"
+                    sourceComponent: CreationStationFontCatalog {
+                        selectedFamily: surface.selectedFontFamily
+                        onFamilySelected: family => surface.selectedFontFamily = family
+                    }
+                }
                 // Effects keeps separate visible editor slots for motion
                 // and sound, so either or both can be developed later.
                 // No placeholder action, player, animation or coupling.

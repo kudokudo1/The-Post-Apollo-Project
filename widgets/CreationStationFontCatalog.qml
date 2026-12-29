@@ -1,0 +1,260 @@
+import QtQuick
+import "../components"
+
+// Existing Qt font database only. No filesystem scan, font installation,
+// theme mutation, font loader, or global application font changes.
+Item {
+    id: catalog
+    objectName: "creationStationFontCatalog"
+    property string selectedFamily: ""
+    signal familySelected(string family)
+
+    // One inventory query per admitted Fonts pane, not a poll or per-row query.
+    readonly property var installedFamilies: Qt.fontFamilies()
+    readonly property var familyRows: {
+        const names = Array.from(new Set(installedFamilies.filter(name =>
+            typeof name === "string" && name.length > 0)));
+        names.sort((left, right) => left.localeCompare(right));
+        return [""].concat(names);
+    }
+    readonly property string defaultFamily: systemFontInfo.family
+    readonly property string previewFamily: familyRows.indexOf(selectedFamily) >= 0
+        ? selectedFamily : ""
+    readonly property string sampleText: "Aa Bb Cc Dd 0123456789 // Quick fox"
+
+    // FontInfo reports the resolved default/match, not a guessed family name.
+    FontInfo { id: systemFontInfo }
+    FontInfo {
+        id: previewInfo
+        font: sample.font
+    }
+    function selectFamily(family) {
+        if (typeof family !== "string" || familyRows.indexOf(family) < 0)
+            return false;
+        if (family !== selectedFamily)
+            familySelected(family);
+        return true;
+    }
+
+    Item {
+        id: listSection
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: Math.max(0, Math.floor(parent.width * 0.47))
+
+        GohuText {
+            id: listHeading
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            text: "Fonts // " + (catalog.familyRows.length - 1) + " local"
+            textFormat: Text.PlainText
+            color: Colors.white
+            font.pixelSize: 10
+            elide: Text.ElideRight
+        }
+        ListView {
+            id: familyList
+            objectName: "creationStationFontList"
+            anchors.top: listHeading.bottom
+            anchors.topMargin: 4
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.rightMargin: scrollRail.reservedExtent + 3
+            anchors.bottom: parent.bottom
+            clip: true
+            spacing: 2
+            model: catalog.familyRows
+            currentIndex: catalog.familyRows.indexOf(catalog.previewFamily)
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: contentHeight > height
+            keyNavigationEnabled: false
+            Component.onCompleted: if (currentIndex >= 0)
+                positionViewAtIndex(currentIndex, ListView.Contain)
+            delegate: ActionButton {
+                required property string modelData
+                required property int index
+                objectName: "creationStationFontRow_" + index
+                width: familyList.width
+                height: 23
+                label: modelData === ""
+                    ? "System default" + (catalog.defaultFamily ? " // " + catalog.defaultFamily : "")
+                    : modelData
+                contentPadding: 8
+                labelPixelSize: 10
+                labelHorizontalAlignment: Text.AlignLeft
+                // Local font names are data, not rich-text instructions.
+                labelTextFormatter: value => String(value).replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                accentColor: Colors.cyan
+                selected: catalog.previewFamily === modelData
+                acceptedButtons: Qt.LeftButton
+                keyboardActivationSignal: "leftClicked"
+                activeFocusOnTab: visible && enabled
+                keyboardSelected: activeFocus
+                Accessible.name: label
+                onActiveFocusChanged: if (activeFocus)
+                    familyList.positionViewAtIndex(index, ListView.Contain)
+                Keys.onReturnPressed: catalog.selectFamily(modelData)
+                Keys.onSpacePressed: catalog.selectFamily(modelData)
+                onLeftClicked: catalog.selectFamily(modelData)
+            }
+        }
+        NeonScrollBar {
+            id: scrollRail
+            objectName: "creationStationFontScrollRail"
+            flickable: familyList
+            accountForContentOrigin: true
+            geometryMode: "viewport"
+            anchors.top: familyList.top
+            anchors.bottom: familyList.bottom
+            anchors.right: parent.right
+            minimumHandleHeight: 12
+            topInset: 1
+            bottomInset: 1
+            edgeInset: 0
+            handleStyle: "bar"
+            railColor: Colors.cyan
+            handleColor: Colors.magenta
+            handleBorderColor: Colors.magenta
+            visible: familyList.height > 0 && familyList.contentHeight > familyList.height
+        }
+    }
+
+    // Same white core and Prism spectrum as the shared Projector-family
+    // header divider, rotated for this vertical content split. Compact glow
+    // keeps the catalog's existing 12px separation clear for interaction.
+    Rectangle {
+        id: splitDivider
+        objectName: "creationStationFontDivider"
+        x: listSection.width + 6
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: 1
+        color: Colors.white
+        PrismBorderGlow {
+            objectName: "creationStationFontDividerGlow"
+            anchors.centerIn: parent
+            width: splitDivider.height
+            height: splitDivider.width
+            rotation: 90
+            divider: true
+            compact: true
+        }
+    }
+
+    Item {
+        id: previewSection
+        objectName: "creationStationFontPreview"
+        anchors.left: listSection.right
+        anchors.leftMargin: 12
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        clip: true
+        GohuText {
+            id: previewHeading
+            objectName: "creationStationFontPreviewHeading"
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            text: catalog.previewFamily === "" ? "System default" : catalog.previewFamily
+            textFormat: Text.PlainText
+            color: Colors.white
+            font.pixelSize: 10
+            elide: Text.ElideRight
+        }
+        GohuText {
+            id: resolvedHeading
+            objectName: "creationStationFontResolvedFamily"
+            anchors.top: previewHeading.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            text: "Qt match // " + previewInfo.family
+            textFormat: Text.PlainText
+            color: Colors.cyan
+            font.pixelSize: 9
+            elide: Text.ElideRight
+        }
+        // Both samples query the exact same chosen family, but only the
+        // lower sample uses Post Apollo's existing spectral text effect.
+        // No selectable or installed theme effect profile is changed here.
+        Item {
+            id: samples
+            anchors.top: resolvedHeading.bottom
+            anchors.topMargin: 3
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            readonly property int sampleSize: Math.max(9, Math.min(19, Math.floor((height - 3) / 2) - 3))
+
+            Item {
+                id: plainRow
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: Math.max(0, (samples.height - 3) / 2)
+                GohuText {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 47
+                    text: "Plain"
+                    color: Colors.white
+                    font.pixelSize: 9
+                }
+                Text {
+                    id: sample
+                    objectName: "creationStationFontSample"
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    anchors.leftMargin: 51
+                    anchors.right: parent.right
+                    text: catalog.sampleText
+                    textFormat: Text.PlainText
+                    color: Colors.white
+                    font.family: catalog.previewFamily === "" ? systemFontInfo.font.family : catalog.previewFamily
+                    font.pixelSize: samples.sampleSize
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignVCenter
+                    horizontalAlignment: Text.AlignLeft
+                }
+            }
+            Item {
+                id: effectsRow
+                anchors.top: plainRow.bottom
+                anchors.topMargin: 3
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                GohuText {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 47
+                    text: "Effects"
+                    color: Colors.cyan
+                    font.pixelSize: 9
+                }
+                PrismTextGlow {
+                    objectName: "creationStationFontEffectsGlow"
+                    labelItem: effectsSample
+                }
+                GohuText {
+                    id: effectsSample
+                    objectName: "creationStationFontEffectsSample"
+                    anchors.fill: parent
+                    anchors.leftMargin: 51
+                    text: catalog.sampleText
+                    textFormat: Text.PlainText
+                    color: Colors.cyan
+                    font.family: sample.font.family
+                    font.pixelSize: sample.font.pixelSize
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignVCenter
+                    horizontalAlignment: Text.AlignLeft
+                }
+            }
+        }
+    }
+}

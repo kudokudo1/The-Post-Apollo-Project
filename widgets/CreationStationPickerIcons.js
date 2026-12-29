@@ -26,7 +26,11 @@ function traceSolarStar(ctx,x,y,radius) {
 function fillSolarStar(ctx,x,y,radius,ink) {
     if(!(radius>0)) return;
     ctx.save();
-    traceSolarStar(ctx,x,y,radius);
+    // Preserve the established Format Canvas transform contract; the HSV
+    // field separately traces in final coordinates for its clip.
+    ctx.translate(x,y);
+    ctx.scale(radius/solarCoreRadius,radius/solarCoreRadius);
+    traceSolarStar(ctx,0,0,solarCoreRadius);
     ctx.fillStyle=ink;
     ctx.fill();
     ctx.restore();

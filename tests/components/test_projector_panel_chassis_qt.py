@@ -82,8 +82,17 @@ with tempfile.TemporaryDirectory(prefix="projector-panels-qt-") as d:
         warm=rgb(x-4,y+h-4)
         assert warm[0]>bg.red()+20 and warm[0]>warm[2]+15
         assert rgb(x-12,y+h-4)==bg.getRgb()[:3]
-        assert rgb(x+w//2,y+100)==rgb(round(frames[0].x()+frames[0].width()/2),
-                                               round(frames[0].y()+100))
+        # The general workshop now has an intentional 38px mode rail under
+        # its header. Probe its actual empty content, not a button surface.
+        fill_y=140
+        if frame.objectName()=="creationStationWidgetFrame":
+            empty=frame.findChild(QObject,"creationStationModeContent")
+            assert empty and not empty.childItems()
+            start=empty.mapToScene(QPointF(0,0))
+            assert start.y() < y+fill_y < start.y()+empty.height()
+            assert start.x() < x+w//2 < start.x()+empty.width()
+        assert rgb(x+w//2,y+fill_y)==rgb(round(frames[0].x()+frames[0].width()/2),
+                                                round(frames[0].y()+fill_y))
         divider=frame.findChild(QObject,"projectorFamilyDividerGlow")
         pos=divider.mapToScene(QPointF(0,0))
         left=rgb(round(pos.x()+2),round(pos.y()))

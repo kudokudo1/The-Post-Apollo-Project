@@ -6,7 +6,7 @@ Item {
     objectName: "creationStationPalettePane"
     required property var draft
     readonly property var shapes: [
-        {id:"square",label:"Square"},{id:"circle",label:"Circle"},{id:"triangle",label:"Triangle"}
+        {id:"square",label:"Square"},{id:"circle",label:"Circle"},{id:"triangle",label:"Triangle"},{id:"star",label:"Star"}
     ]
     readonly property var channels: ["Hue","Saturation","Brightness"]
     function channelValue(index) {

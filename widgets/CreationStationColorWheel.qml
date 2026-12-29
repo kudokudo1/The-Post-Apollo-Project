@@ -2,7 +2,7 @@ import QtQuick
 import "../components"
 import "CreationStationColorMath.js" as ColorMath
 
-// The hue ring and one of three mathematically interchangeable SV fields.
+// The hue ring and one of four mathematically interchangeable SV fields.
 // Paint only on shape/hue/size changes; pointer markers are separate Items.
 Item {
     id: wheel
@@ -65,6 +65,17 @@ Item {
                 ctx.rect(cx-r*q,cy-r*q,2*r*q,2*r*q);
             } else if(shape==="circle") {
                 ctx.arc(cx,cy,r,0,Math.PI*2);
+            } else if(shape==="star") {
+                const a=ColorMath.starValley;
+                ctx.moveTo(cx,cy-r);
+                ctx.lineTo(cx+r*a,cy-r*a);
+                ctx.lineTo(cx+r,cy);
+                ctx.lineTo(cx+r*a,cy+r*a);
+                ctx.lineTo(cx,cy+r);
+                ctx.lineTo(cx-r*a,cy+r*a);
+                ctx.lineTo(cx-r,cy);
+                ctx.lineTo(cx-r*a,cy-r*a);
+                ctx.closePath();
             } else {
                 top=-.5;
                 ctx.moveTo(cx-r*k,cy-r*.5);
@@ -79,10 +90,11 @@ Item {
             for(let y=Math.floor(cy+top*r);y<Math.ceil(cy+bottom*r);y++) {
                 const ny=ColorMath.clamp((y+.5-cy)/r,top,bottom);
                 const half=shape==="square"?q:shape==="circle"
-                    ? Math.sqrt(Math.max(0,1-ny*ny)):k*ColorMath.unit((1-ny)/1.5);
+                    ? Math.sqrt(Math.max(0,1-ny*ny)):shape==="star"
+                    ? ColorMath.starHalfWidth(ny):k*ColorMath.unit((1-ny)/1.5);
                 if(half<1e-8) continue;
                 const grad=ctx.createLinearGradient(cx-r*half,y,cx+r*half,y);
-                const steps=shape==="circle"?24:1;
+                const steps=shape==="circle"||shape==="star"?24:1;
                 for(let i=0;i<=steps;i++) {
                     const t=i/steps;
                     const sv=ColorMath.svAt(shape,(2*t-1)*half,ny,true,0);

@@ -87,7 +87,7 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     pixel=shot.pixelColor(round(p.x()),round(p.y()))
     assert pixel.green()>170 and pixel.blue()>170 and pixel.red()<80,pixel.getRgb()
     old_shape_color=draft.property("selectedHex")
-    for shape in ("square","circle","triangle"):
+    for shape in ("square","circle","triangle","star"):
         click(find(pane,"creationStationPickerShape_"+shape))
         assert draft.property("pickerShape")==shape
         assert draft.property("selectedHex")==old_shape_color
@@ -101,14 +101,39 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
         s,v=.78,.70
         x,y=2*s-1,1-2*v
         if shape=="square": x,y=x/math.sqrt(2),y/math.sqrt(2)
-        elif shape=="circle":
-            scale=max(abs(x),abs(y))/math.hypot(x,y);x,y=x*scale,y*scale
+        elif shape in ("circle","star"):
+            scale=max(abs(x),abs(y))/math.hypot(x,y)
+            if shape=="star":
+                d=math.hypot(x,y); hi=max(abs(x),abs(y))/d; lo=min(abs(x),abs(y))/d
+                scale/=hi+.68*lo/.32
+            x,y=x*scale,y*scale
         else: x,y=(math.sqrt(3)/2)*v*x,1-1.5*v
         click(wheel,cx+fr*x,cy+fr*y)
         assert abs(hsv()[1]-s)<.045 and abs(hsv()[2]-v)<.045,(shape,hsv())
         expect_hex()
         old_shape_color=draft.property("selectedHex")
-    print("PASS: native ring and all three actual rendered/clickable HSV fields; same state/hex and shape-switch continuity")
+    print("PASS: native ring and all four actual rendered/clickable HSV fields; same state/hex and shape-switch continuity")
+    # Star concavity is actual geometry, not a cosmetic overlay on a disk.
+    assert draft.property("pickerShape")=="star"
+    before=hsv()
+    click(wheel,cx+fr*.6,cy+fr*.6)
+    assert hsv()==before
+    def scene_point(x,y):
+        p=wheel.mapToScene(QPointF(cx+fr*x,cy+fr*y))
+        return QPoint(round(p.x()),round(p.y()))
+    QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,scene_point(.1,.1))
+    QTest.mouseMove(window,scene_point(.6,.6),90)
+    QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,scene_point(.6,.6))
+    QTest.qWait(90)
+    assert hsv()[1]>.95 and hsv()[2]<.05,hsv()
+    marker=find(wheel,"creationStationSvMarker")
+    assert abs((marker.x()+marker.width()/2-cx)/fr-.32)<.03
+    assert abs((marker.y()+marker.height()/2-cy)/fr-.32)<.03
+    # Four buttons fit the same selector column without overlap.
+    shape_buttons=[find(pane,"creationStationPickerShape_"+shape) for shape in ("square","circle","triangle","star")]
+    assert all(b.height()==24 for b in shape_buttons)
+    for upper,lower in zip(shape_buttons,shape_buttons[1:]):
+        assert lower.mapToScene(QPointF(0,0)).y()>=upper.mapToScene(QPointF(0,upper.height())).y()+4
     # Three shared hardware faders; each pointer gesture changes only its
     # channel and the selected role's hex.
     for index,fraction in ((0,.22),(1,.26),(2,.88)):

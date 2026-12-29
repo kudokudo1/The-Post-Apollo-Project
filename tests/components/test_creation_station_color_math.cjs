@@ -20,7 +20,7 @@ test("canonical Hologram v2 colors round-trip exactly through opaque RGB/HSV",()
   assert.equal(math.fromHex("#12345678",0),null);
   assert.equal(math.hex(NaN,1,1),null);
 });
-test("square, circular disk and triangular field invert one common HSV coordinate system",()=>{
+test("square, circular disk, triangular field and four-pointed star invert one common HSV coordinate system",()=>{
   for(const shape of math.shapes){
     for(let a=0;a<=20;a++) for(let b=0;b<=20;b++){
       const s=a/20,v=b/20,p=math.pointFor(shape,s,v);
@@ -45,4 +45,21 @@ test("hue ring orientation, wrap, triangle barycentric color and actual black ap
   assert.equal(math.hex(.6,1,1),"#0066FF");
   assert.equal(math.hex(.6,.5,.5),"#405980");
   assert.equal(math.svAt("triangle",0,1,false,.42).s,.42);
+});
+
+test("four-point star has genuine concave valleys, four tips and radial drag clamp",()=>{
+  const a=math.starValley;
+  for(const [x,y] of [[1,0],[0,1],[-1,0],[0,-1],[a,a],[-a,a],[a,-a],[-a,-a]]){
+    const sv=math.svAt("star",x,y,false,.5);
+    assert.ok(sv);
+    const p=math.pointFor("star",sv.s,sv.v);
+    close(p.x,x);close(p.y,y);
+  }
+  assert.equal(math.svAt("star",.6,.6,false,.5),null);
+  const sv=math.svAt("star",.6,.6,true,.5);
+  const p=math.pointFor("star",sv.s,sv.v);
+  close(p.x,a);close(p.y,a);
+  close(math.starHalfWidth(a),a);
+  close(math.starHalfWidth(0),1);
+  close(math.starHalfWidth(1),0);
 });

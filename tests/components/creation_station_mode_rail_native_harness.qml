@@ -1,6 +1,7 @@
 import QtQuick
 import "../../modules" as Modules
 import "../../widgets" as Widgets
+import "../../components" as Shared
 
 Window {
     id: scene
@@ -11,6 +12,8 @@ Window {
     property bool creationOpen: false
     property bool musicOpen: false
     property int workshopWidth: 860
+    readonly property color canonicalRed: Shared.Colors.red
+    readonly property color canonicalOrange: Shared.Colors.orange
 
     Modules.CreationStationDock {
         x: 18; y: 15

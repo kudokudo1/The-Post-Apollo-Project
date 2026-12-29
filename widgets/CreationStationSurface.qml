@@ -1,7 +1,7 @@
 import QtQuick
 import "../components"
 
-// General workshop navigation only; ownership for actual creative tools is not implied.
+// General workshop navigation and local draft Palette; no theme application authority.
 ProjectorPanelFrame {
     id: surface
     objectName: "creationStationWidgetFrame"
@@ -10,10 +10,10 @@ ProjectorPanelFrame {
     property bool modeRailEnabled: true
     readonly property var workshopModes: [
         {id: "palette", label: "Palette"},
-        {id: "surface", label: "Surface"},
-        {id: "actions", label: "Actions"},
-        {id: "textures", label: "Textures"},
-        {id: "saved", label: "Saved"}
+        {id: "surface", label: "Canvas"},
+        {id: "actions", label: "Machine"},
+        {id: "textures", label: "Magick"},
+        {id: "saved", label: "Library"}
     ]
     property string selectedModeId: "palette"
     function selectWorkshopMode(modeId) {
@@ -38,10 +38,16 @@ ProjectorPanelFrame {
     reloadSupported: false
     currentSize: "compact"
     sizeOptions: [{id: "compact", label: "COMPACT"}]
-    soulExplanation: "Creation Station is the workshop for creating Post Apollo instruments and themes. Its tools have not been connected yet."
+    soulExplanation: "Creation Station is the workshop for creating Post Apollo instruments and themes. Palette edits are local to an unsaved draft; other creative tools have not been connected yet."
     prismExplanation: "The chair identifies the creative workshop. The shared chassis and header remain reusable."
     onManagedCloseRequested: closeRequested()
     managedBody: modeRailEnabled ? workshopBody : null
+    // Kept for this instrument's lifetime; switching tabs or closing the
+    // surface does not discard the unsaved in-memory draft. Music opts out.
+    property Loader paletteDraftLoader: Loader {
+        active: surface.modeRailEnabled
+        sourceComponent: CreationStationPaletteDraft {}
+    }
 
     Component {
         id: workshopBody
@@ -100,8 +106,8 @@ ProjectorPanelFrame {
                     }
                 }
             }
-            // Explicit, presently empty workspace for the selected mode.
-            // No editor, saving, theme application or placeholder action.
+            // Only Palette currently has draft tools. Other selected modes
+            // remain intentionally empty; no saving or theme application.
             Item {
                 objectName: "creationStationModeContent"
                 anchors.top: rail.bottom
@@ -110,6 +116,11 @@ ProjectorPanelFrame {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 readonly property string modeId: surface.selectedModeId
+                Loader {
+                    anchors.fill: parent
+                    active: surface.selectedModeId === "palette" && !!surface.paletteDraftLoader.item
+                    sourceComponent: CreationStationPalettePane { draft: surface.paletteDraftLoader.item }
+                }
             }
         }
     }

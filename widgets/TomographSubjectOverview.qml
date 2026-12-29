@@ -7,6 +7,13 @@ Item {
     property string subjectId: ""
     property var subject: null
     property var catalog: []
+    property var selectedTextDraftHandoff: null
+    // Only catalog/static explanatory text is admitted to handoff. Raw
+    // provider-reported state below remains on its original renderer.
+    component CatalogText: SelectableGohuText {
+        textFormat: text.indexOf("<") >= 0 ? Text.AutoText : Text.PlainText
+        selectedTextDraftHandoff: root.selectedTextDraftHandoff
+    }
     property string observationText: ""
     property int retainedEvents: 0
     signal instrumentRequested(string mode)
@@ -35,7 +42,7 @@ Item {
                     Item {
                         width: parent.width
                         height: purposeTitle.implicitHeight
-                        GohuText {
+                        CatalogText {
                             id: purposeTitle
                             width: parent.width
                             text: root.subjectId==="" ? "INVENTORY" : "PURPOSE"
@@ -44,7 +51,7 @@ Item {
                         }
                         TextHashGlow { safeSource: purposeTitle; foregroundColor: purposeTitle.color }
                     }
-                    GohuText {
+                    CatalogText {
                         width: parent.width
                         text: root.subject ? root.subject.detail : root.subjectId==="tomograph-self"
                             ? "Records reported service activity and measures selected diagnostic operations."
@@ -53,7 +60,7 @@ Item {
                         font.pixelSize: root.wideLayout ? 16 : 12
                         wrapMode: Text.Wrap
                     }
-                    GohuText {
+                    CatalogText {
                         width: parent.width
                         visible: root.subjectId===""
                         text: root.totals.catalogued+" catalogued / "+root.totals.activity+" activity interfaces / "+root.totals.resources+" resource interfaces"
@@ -68,7 +75,10 @@ Item {
                 active: root.subjectId===""
                 visible: active
                 height: active && item ? item.implicitHeight : 0
-                sourceComponent: TomographSourceInventory { catalog: root.catalog }
+                sourceComponent: TomographSourceInventory {
+                    catalog: root.catalog
+                    selectedTextDraftHandoff: root.selectedTextDraftHandoff
+                }
             }
             SectionFrame {
                 width: body.cardWidth
@@ -83,7 +93,7 @@ Item {
                     Item {
                         width: parent.width
                         height: instrumentHeading.implicitHeight
-                        GohuText {
+                        CatalogText {
                             id: instrumentHeading
                             width: parent.width
                             text: "AVAILABLE INSTRUMENTS"
@@ -112,7 +122,7 @@ Item {
                                 acceptedButtons: Qt.LeftButton
                                 onLeftClicked: root.instrumentRequested(modelData.mode)
                             }
-                            GohuText {
+                            CatalogText {
                                 width: parent.width
                                 text: modelData.connected?modelData.description:"No corresponding measurement interface is wired for this subject."
                                 color: Colors.white
@@ -137,7 +147,7 @@ Item {
                     Item {
                         width: parent.width
                         height: stateHeading.implicitHeight
-                        GohuText {
+                        CatalogText {
                             id: stateHeading
                             width: parent.width
                             text: "REPORTED STATE"
@@ -171,7 +181,7 @@ Item {
                             Rectangle { width: parent.width; height: 1; color: Colors.cyan; opacity: 0.35 }
                         }
                     }
-                    GohuText {
+                    CatalogText {
                         visible: !root.subject
                         width: parent.width
                         text: root.retainedEvents+" of 256 activity slots occupied."
@@ -179,7 +189,7 @@ Item {
                         font.pixelSize: root.wideLayout ? 16 : 12
                         wrapMode: Text.Wrap
                     }
-                    GohuText {
+                    CatalogText {
                         width: parent.width
                         text: "A reported state does not establish process liveness, health, CPU usage or RAM usage."
                         color: Colors.white
@@ -199,7 +209,7 @@ Item {
                     id: sourceBody
                     width: parent.width
                     spacing: 8
-                    GohuText {
+                    CatalogText {
                         width: parent.width
                         text: "SOURCE AND OWNERSHIP"
                         color: Colors.cyan
@@ -215,8 +225,8 @@ Item {
                             required property var modelData
                             width: sourceBody.width
                             spacing: 4
-                            GohuText { width: parent.width; text: modelData[0]; color: Colors.cyan; font.pixelSize: root.wideLayout ? 14 : 11 }
-                            GohuText { width: parent.width; text: modelData[1]; color: Colors.white; font.pixelSize: root.wideLayout ? 14 : 11; wrapMode: Text.WrapAnywhere }
+                            CatalogText { width: parent.width; text: modelData[0]; color: Colors.cyan; font.pixelSize: root.wideLayout ? 14 : 11 }
+                            CatalogText { width: parent.width; text: modelData[1]; color: Colors.white; font.pixelSize: root.wideLayout ? 14 : 11; wrapMode: Text.WrapAnywhere }
                         }
                     }
                 }

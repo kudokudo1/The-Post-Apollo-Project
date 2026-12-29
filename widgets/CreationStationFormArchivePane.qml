@@ -78,7 +78,12 @@ Item {
             preserveDragOffset:true
             accountForContentOrigin:true
             protectHandleDragFromAncestor:true
-            geometryHost:catalog.contentItem
+            // Consumer-owned rail reservation, exact viewport bounds. Do not
+            // let reparenting reinterpret the SectionFrame inset.
+            geometryMode:"viewport"
+            x:list.mapToItem(pane,list.width,0).x+3
+            y:list.mapToItem(pane,0,0).y
+            height:list.height
         }
     }
     Flickable {

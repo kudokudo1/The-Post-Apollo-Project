@@ -3,6 +3,7 @@
 import colorsys
 import json
 import math
+import re
 import os
 from pathlib import Path
 import tempfile
@@ -140,7 +141,25 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     assert abs((marker.y()+marker.height()/2-cy)/fr-.32)<.03
     # Four buttons fit the same selector column without overlap.
     shape_buttons=[find(pane,"creationStationPickerShape_"+shape) for shape in ("square","circle","triangle","star")]
-    assert all(b.height()==24 for b in shape_buttons)
+    assert all(b.width()==24 and b.height()==24 for b in shape_buttons)
+    source=(ROOT/"widgets/CreationStationPickerIcons.js").read_text()
+    for shape,button in zip(("square","circle","triangle","star"),shape_buttons):
+        icon=find(button,"creationStationPickerIcon_"+shape)
+        assert icon.property("artworkReady") and icon.width()==16 and icon.height()==16
+        assert button.property("labelText")==shape.title()
+        asset=(ROOT/f"assets/creation/picker/{shape}.svg").read_text()
+        geometry=re.search(r' d="([^"]+)"',asset).group(1)
+        assert f'{shape}: "{geometry}"' in source
+        shot=window.grabWindow()
+        pos=icon.mapToScene(QPointF(0,0))
+        expected=button.property("primaryColor")
+        ink=0
+        for y in range(16):
+            for x in range(16):
+                px=shot.pixelColor(round(pos.x())+x,round(pos.y())+y)
+                if max(abs(px.red()-expected.red()),abs(px.green()-expected.green()),abs(px.blue()-expected.blue()))<40:
+                    ink+=1
+        assert 16<=ink<145,(shape,ink,expected.name())
     for left,right in ((shape_buttons[0],shape_buttons[1]),(shape_buttons[2],shape_buttons[3])):
         assert right.mapToScene(QPointF(0,0)).x()>=left.mapToScene(QPointF(left.width(),0)).x()+4
     assert shape_buttons[2].mapToScene(QPointF(0,0)).y()>=shape_buttons[0].mapToScene(QPointF(0,24)).y()+4

@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Controls as QQC
+import "CreationStationPickerIcons.js" as PickerIcons
 import "../components"
 
 Item {
@@ -158,16 +160,33 @@ Item {
                 Grid {
                     id: shapeGrid
                     anchors.left:picker.right;anchors.leftMargin:4
-                    anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
+                    width:52;anchors.verticalCenter:parent.verticalCenter
                     columns:2;spacing:4
                     Repeater {
                         model:pane.shapes
                         ModeButton {
                             required property var modelData
+                            id: shapeButton
                             objectName:"creationStationPickerShape_"+modelData.id
-                            width:(shapeGrid.width-shapeGrid.spacing)/2;height:24
-                            textOnly:true;bordered:false;labelFontSize:10
+                            width:24;height:24
+                            customArtwork:true
+                            customPrimaryGlowSource: shapeIcon
+                            labelGlowEnabled:false
+                            bordered:false
                             labelText:modelData.label
+                            Image {
+                                id: shapeIcon
+                                readonly property bool artworkReady:status===Image.Ready
+                                objectName:"creationStationPickerIcon_"+shapeButton.modelData.id
+                                width:16;height:16
+                                anchors.centerIn:parent
+                                sourceSize:Qt.size(16,16)
+                                smooth:false
+                                source:"data:image/svg+xml;base64,"+Qt.btoa(PickerIcons.svg(shapeButton.modelData.id,String(shapeButton.primaryColor)))
+                            }
+                            QQC.ToolTip.visible: pointerInside && !pressed
+                            QQC.ToolTip.delay: 650
+                            QQC.ToolTip.text: modelData.label
                             selected:draft.pickerShape===modelData.id
                             activeFocusOnTab:visible&&enabled
                             keyboardActive:activeFocus;keyboardSelected:activeFocus

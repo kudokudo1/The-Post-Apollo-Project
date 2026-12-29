@@ -1,0 +1,32 @@
+name: Hologram shared widget look candidate
+on:
+  pull_request:
+    paths:
+      - 'services/hologram/WidgetLookPolicy.js'
+      - 'services/hologram/OriginalPalette.json'
+      - 'widgets/CreationStationAppearancePane.qml'
+      - 'widgets/CreationStationLookSpecimen.qml'
+      - 'widgets/CreationStationSurface.qml'
+      - 'widgets/CreationStationCanvasPane.qml'
+      - 'widgets/CreationStationFontDraft.qml'
+      - 'widgets/CreationStationFontCatalog.qml'
+      - 'components/WindowPanelFrame.qml'
+      - 'components/WidgetChrome.qml'
+      - 'components/SurfaceFrame.qml'
+      - 'components/VisualLanguage.qml'
+      - 'tests/components/widget_look_native_harness.qml'
+      - 'tests/components/test_widget_look_native.py'
+      - 'tests/components/test_widget_look_candidate.cjs'
+      - '.github/workflows/hologram-widget-look-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0
+      - run: python3 -m pip install --disable-pip-version-check 'PySide6==6.10.1'
+      - run: node --test tests/components/test_widget_look_candidate.cjs
+      - run: python3 tests/components/test_widget_look_native.py

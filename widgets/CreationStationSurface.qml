@@ -27,6 +27,10 @@ ProjectorPanelFrame {
     property string selectedMagickModeId: "textures"
     // Session-local preview choice; never edits the system or theme font.
     property string selectedFontFamily: ""
+    property Loader fontDraftLoader: Loader {
+        active: surface.modeRailEnabled
+        sourceComponent: CreationStationFontDraft {}
+    }
     function selectMagickMode(modeId) {
         if (!modeRailEnabled || selectedModeId !== "textures"
                 || !magickModes.some(mode => mode.id === modeId))
@@ -514,6 +518,7 @@ ProjectorPanelFrame {
                     anchors.fill: parent
                     active: surface.menuOpen && surface.selectedMagickModeId === "fonts"
                     sourceComponent: CreationStationFontCatalog {
+                        draft: surface.fontDraftLoader.item
                         selectedFamily: surface.selectedFontFamily
                         onFamilySelected: family => surface.selectedFontFamily = family
                     }

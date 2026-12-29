@@ -118,9 +118,9 @@ def main():
         import gi
         gi.require_version("Gtk","3.0")
         from gi.repository import Gtk
-        if not Gtk.init_check([])[0]: return 69
+        if not Gtk.init_check([])[0]: return 70
         path=choose(Gtk)
-    except (ImportError,ValueError,RuntimeError):return 69
+    except (ImportError,ValueError,RuntimeError):return 71
     if not path:return 1
     try:
         result=inspect(read_font(path))

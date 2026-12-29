@@ -16,7 +16,7 @@ SectionFrame {
         if(!picking)return;
         picking=false;
         if(code===1){draft.importedStatus="SELECTION CANCELLED";return;}
-        if(code!==0){draft.importedStatus=code===65?"INVALID FONT":"PICKER UNAVAILABLE";return;}
+        if(code!==0){draft.importedStatus=code===65?"INVALID FONT":code===70?"GTK DISPLAY UNAVAILABLE":code===71?"GTK PICKER UNAVAILABLE":"PICKER UNAVAILABLE";return;}
         try {
             const receipt=JSON.parse(payload);
             if(!draft.validFontReceipt(receipt)){draft.importedStatus="INVALID FONT RECEIPT";return;}

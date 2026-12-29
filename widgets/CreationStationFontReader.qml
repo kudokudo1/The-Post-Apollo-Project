@@ -20,7 +20,9 @@ Item {
             }
         }
         onExited:function(code,status){
-            reader.resultCode=status===0?code:69
+            // Only exact known normal helper statuses enter the receipt protocol.
+            console.info("CREATION_FONT_PICKER_EXIT",code,Number(status));
+            reader.resultCode=Number(status)===0 && [0,1,65,69,70,71].includes(code)?code:69
             reader.exited=true;reader.finish()
         }
     }

@@ -22,6 +22,11 @@ builder.setupPost();builder.save(valid)
 invalid.write_bytes(b"invalid font")
 marker=work/"selection-count"
 original=(root/"scripts/hologram/creation_font_picker.py").read_text()
+# This isolated test script contains only synthetic files. Capture actual
+# failure details in its disposable directory; production never logs paths.
+original=original.replace("import base64",f"import sys\nsys.stderr=open({str(work/'picker.err')!r},'a',buffering=1)\nimport base64",1)
+original=original.replace("except (ImportError,ValueError,RuntimeError):return 71","except (ImportError,ValueError,RuntimeError):\n        import traceback; traceback.print_exc();return 71")
+
 automation=f"""
     from gi.repository import GLib
     marker=Path({str(marker)!r})

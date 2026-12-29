@@ -54,6 +54,9 @@ jobs:
           env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" \
             XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" \
             QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 \
-            WAYLAND_DISPLAY="$socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$work/candidate/shell.qml" |& tee "$work/font.log"
+            WAYLAND_DISPLAY="$socket" DISPLAY= timeout 45s dbus-run-session quickshell --no-color -p "$work/candidate/shell.qml" |& tee "$work/font.log" || {
+            if [ -f "$work/picker.err" ]; then cat "$work/picker.err"; fi
+            exit 1
+          }
           if grep -q FONT_IMPORT_FAIL "$work/font.log"; then exit 1; fi
           grep -q CREATION_FONT_IMPORT_NATIVE_PASS "$work/font.log"

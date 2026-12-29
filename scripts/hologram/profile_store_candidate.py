@@ -18,6 +18,7 @@ import stat
 import sys
 import widget_look_contract as look_contract
 import canvas_form_contract as form_contract
+import loadout_contract
 import unicodedata
 
 MAX_PACKAGE=16*1024
@@ -33,7 +34,9 @@ LEGACY_DOMAINS=BASE_DOMAINS+(AUTHORING_DOMAIN,)
 LOOK_DOMAIN=look_contract.LOOK_DOMAIN
 LOOK_DOMAINS=LEGACY_DOMAINS+(LOOK_DOMAIN,)
 FORM_DOMAIN=form_contract.FORM_DOMAIN
-DOMAINS=LOOK_DOMAINS+(FORM_DOMAIN,)
+FORM_DOMAINS=LOOK_DOMAINS+(FORM_DOMAIN,)
+LOADOUT_DOMAIN=loadout_contract.DOMAIN
+DOMAINS=FORM_DOMAINS+(LOADOUT_DOMAIN,)
 SEEDS=Path(__file__).resolve().parents[2]/"services/hologram"
 
 
@@ -175,6 +178,10 @@ def current_form_refs(state):
     return [history[-1] for history in state["profiles"].get(FORM_DOMAIN,{}).values()]
 
 
+def current_loadout_refs(state):
+    return [history[-1] for history in state["profiles"].get(LOADOUT_DOMAIN,{}).values()]
+
+
 def normalize_authoring(obj):
     """Lossless authoring record, deliberately never a color eligibility ref."""
     require(keys(obj,"version","id","revision","semanticDraft","source","swatches","nextCustomSwatch"),
@@ -314,6 +321,7 @@ def normalize(domain,obj):
     if domain=="appearance":return normalize_appearance(obj)
     if domain==LOOK_DOMAIN:return look_contract.normalize_saved(obj,sys.modules[__name__])
     if domain==FORM_DOMAIN:return form_contract.normalize(obj,sys.modules[__name__])
+    if domain==LOADOUT_DOMAIN:return loadout_contract.normalize(obj,sys.modules[__name__])
     return normalize_authoring(obj)
 
 
@@ -457,7 +465,7 @@ def get_package(root,state,ref):
     history=state["profiles"].get(domain,{}).get(ref["id"],[])
     require(ref in history,"UNKNOWN_REFERENCE")
     with package_directory(root,domain,ref["id"]) as folder:
-        limit=form_contract.FORM_LIMIT if domain==FORM_DOMAIN else MAX_PACKAGE
+        limit=form_contract.FORM_LIMIT if domain==FORM_DOMAIN else loadout_contract.LIMIT if domain==LOADOUT_DOMAIN else MAX_PACKAGE
         raw=read(folder,package_name(ref),limit)
     require(digest(raw)==ref["sha256"],"PACKAGE_DIGEST_MISMATCH")
     doc=normalize(domain,parse(raw,limit))
@@ -467,11 +475,11 @@ def get_package(root,state,ref):
 
 def validate_state(root,raw):
     state=parse(raw,MAX_STATE)
-    require(type(state) is dict and type(state.get("format")) is int and state["format"] in (1,2,3,4,5),"INVALID_STATE")
+    require(type(state) is dict and type(state.get("format")) is int and state["format"] in (1,2,3,4,5,6),"INVALID_STATE")
     fields=("format","generation","profiles","activeAppearance","previousAppearance")
     require(keys(state,*(fields+("displayNames",) if state["format"]>=3 else fields))
             and integer(state["generation"]) and
-            keys(state["profiles"],*(BASE_DOMAINS if state["format"]==1 else LEGACY_DOMAINS if state["format"]<=3 else LOOK_DOMAINS if state["format"]==4 else DOMAINS)),"INVALID_STATE")
+            keys(state["profiles"],*(BASE_DOMAINS if state["format"]==1 else LEGACY_DOMAINS if state["format"]<=3 else LOOK_DOMAINS if state["format"]==4 else FORM_DOMAINS if state["format"]==5 else DOMAINS)),"INVALID_STATE")
     count=0
     for domain in state["profiles"]:
         catalog=state["profiles"][domain]
@@ -486,7 +494,7 @@ def validate_state(root,raw):
     require(count<=MAX_REVISIONS and encode(state)==raw,"INVALID_STATE")
     if state["format"]>=3:
         titles=state["displayNames"]
-        eligible={ref["sha256"] for ref in refs(state) if ref["domain"] in ("colors",AUTHORING_DOMAIN,LOOK_DOMAIN,FORM_DOMAIN)}
+        eligible={ref["sha256"] for ref in refs(state) if ref["domain"] in ("colors",AUTHORING_DOMAIN,LOOK_DOMAIN,FORM_DOMAIN,LOADOUT_DOMAIN)}
         require(type(titles) is dict and set(titles)<=eligible
                 and all(valid_display_name(name) for name in titles.values()),"INVALID_DISPLAY_NAMES")
     for ref in refs(state):
@@ -774,7 +782,7 @@ def publish_form(root,state,raw,request):
         existing=read(folder,name,form_contract.FORM_LIMIT,optional=True)
         if existing is None:atomic(folder,name,payload,None,form_contract.FORM_LIMIT)
         else:require(existing==payload,"PACKAGE_INTEGRITY_FAILED")
-    state["format"]=5
+    state["format"]=max(5,state["format"])
     state["profiles"].setdefault(AUTHORING_DOMAIN,{})
     state["profiles"].setdefault(LOOK_DOMAIN,{})
     state["profiles"].setdefault(FORM_DOMAIN,{})
@@ -783,6 +791,42 @@ def publish_form(root,state,raw,request):
     state["displayNames"][ref["sha256"]]=title
     state["generation"]+=1
     return {**state_write(root,state,raw),"published":ref}
+
+def publish_loadout(root,state,raw,request):
+    require(keys(request,"operation","id","displayName","sourceRef","draft","expectedGeneration","expectedStateSha256"),"INVALID_REQUEST")
+    cas(state,raw,request)
+    ident,title,source=request["id"],request["displayName"],request["sourceRef"]
+    require(valid_id(ident) and ident!=ORIGINAL and valid_display_name(title),"INVALID_LOADOUT_NAME")
+    draft=loadout_contract.normalize(request["draft"],sys.modules[__name__],False)
+    loads=state["profiles"].get(LOADOUT_DOMAIN,{})
+    history=loads.get(ident,[])
+    if source is not None:
+        require(valid_ref(source,LOADOUT_DOMAIN),"INVALID_SOURCE_REFERENCE")
+        old=loads.get(source["id"],[])
+        require(old and old[-1]==source,"STALE_SOURCE")
+        get_package(root,state,source)
+    if history:require(source==history[-1],"PRESET_EXISTS")
+    else:require(len(loads)<MAX_PROFILES,"PROFILE_CAPACITY")
+    require(all(ref["id"]==ident or display_key(display_name(state,ref))!=display_key(title)
+        for ref in current_loadout_refs(state)),"PRESET_NAME_EXISTS")
+    doc=loadout_contract.normalize({**draft,"id":ident,"revision":len(history)+1},sys.modules[__name__])
+    if history:
+        old=get_package(root,state,history[-1])
+        require({**doc,"revision":old["revision"]}!=old or title!=display_name(state,history[-1]),"NO_CHANGE")
+    require(len(refs(state))<MAX_REVISIONS,"REVISION_CAPACITY")
+    payload=encode(doc);ref=reference(LOADOUT_DOMAIN,doc)
+    with package_directory(root,LOADOUT_DOMAIN,ident,create=True) as folder:
+        name=package_name(ref);existing=read(folder,name,loadout_contract.LIMIT,optional=True)
+        if existing is None:atomic(folder,name,payload,None,loadout_contract.LIMIT)
+        else:require(existing==payload,"PACKAGE_INTEGRITY_FAILED")
+    state["format"]=6
+    for domain in DOMAINS:state["profiles"].setdefault(domain,{})
+    state.setdefault("displayNames",{})
+    state["profiles"][LOADOUT_DOMAIN][ident]=history+[ref]
+    state["displayNames"][ref["sha256"]]=title
+    state["generation"]+=1
+    return {**state_write(root,state,raw),"published":ref}
+
 
 def resolve_look(root,state,ref):
     require(valid_ref(ref,LOOK_DOMAIN),"INVALID_LOOK_REFERENCE")
@@ -822,6 +866,8 @@ def run(path,request):
             return publish_look(root,state,raw,request)
         if op=="publish-form":
             return publish_form(root,state,raw,request)
+        if op=="publish-loadout":
+            return publish_loadout(root,state,raw,request)
         if op=="resolve":
             require(keys(request,"operation"),"INVALID_REQUEST")
             return resolve(root,state,state["activeAppearance"])

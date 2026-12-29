@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "../services/hologram/LoadoutCapture.js" as Loadout
 
 // PROJECTOR // Shared bottom-left dock artwork, immediately beside Tomograph.
 // The button follows ordinary dock open/close behavior. The window owns
@@ -25,6 +26,22 @@ Item {
     width: 70
     height: 70
     readonly property alias buttonItem: projectorButton
+
+    // Actual stable state recipes, not transient hover/open/music playback.
+    readonly property var rearOpacities:({idle:.40,hover:.50,press:.60,selected:.86})
+    readonly property var frontOpacities:({idle:.70,hover:.80,press:.90,selected:1.0})
+    function captureLoadoutModule(){
+        return {kind:"projector-dock",artworkInset:projectorButton.alternateArtworkInset,
+            beamEnabled:projectorButton.beamGlowEnabled,beamRadius:projectorButton.beamGlowRadius,
+            contentGlowEnabled:projectorButton.contentGlowEnabled,
+            softGlowEnabled:projectorButton.softGlowEnabled,wideGlowEnabled:projectorButton.wideGlowEnabled,
+            perimeterGlowEnabled:projectorButton.perimeterGlowEnabled,
+            rearStrength:rearGlow.strength,frontStrength:frontGlow.strength,
+            rearOpacities:rearOpacities,frontOpacities:frontOpacities,
+            paint:["idle","hover","pressed","selected"].map(state=>({fill:Loadout.color(projectorButton[state+"FillColor"]),
+                ink:Loadout.color(projectorButton[state+"ForegroundColor"]),
+                border:Loadout.color(projectorButton[state+"BorderColor"]),width:projectorButton[state+"BorderWidth"]}))};
+    }
 
     ProjectorButton {
         id: projectorButton
@@ -52,8 +69,8 @@ Item {
         anchors.fill: projectorButton
         z: -2
         rearDock: true
-        opacity: projectorDock.menuOpen ? 0.86 : projectorButton.pressed
-            ? 0.60 : projectorButton.hovered ? 0.50 : 0.40
+        opacity: projectorDock.menuOpen ? projectorDock.rearOpacities.selected : projectorButton.pressed
+            ? projectorDock.rearOpacities.press : projectorButton.hovered ? projectorDock.rearOpacities.hover : projectorDock.rearOpacities.idle
     }
 
     PrismBorderGlow {
@@ -62,7 +79,7 @@ Item {
         anchors.fill: projectorButton
         z: 3
         compact: true
-        opacity: projectorDock.menuOpen ? 1.0 : projectorButton.pressed
-            ? 0.90 : projectorButton.hovered ? 0.80 : 0.70
+        opacity: projectorDock.menuOpen ? projectorDock.frontOpacities.selected : projectorButton.pressed
+            ? projectorDock.frontOpacities.press : projectorButton.hovered ? projectorDock.frontOpacities.hover : projectorDock.frontOpacities.idle
     }
 }

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import "../widgets/WidgetPositionPolicy.js" as PositionPolicy
+import "../services/hologram/LoadoutCapture.js" as Loadout
 
 Item {
     id: panelFrame
@@ -290,6 +291,25 @@ Item {
     readonly property Item frameSource: surface.frameSource
     readonly property Item fillSource: surface.fillSource
     readonly property Item contentItem: surface.contentItem
+
+    // Explicit read-only shared chassis receipt. Capture is requested by
+    // the Library operator, never during mounting or paint. No geometry,
+    // text, input state or widget-specific data are returned.
+    property var loadoutOpticalReader:null
+    function captureLoadoutFrame(){
+        const optical=loadoutOpticalReader?loadoutOpticalReader():null;
+        const material=Loadout.material(managedHeaderPlasticMaterial);
+        return {variant:optical?"projector":"ordinary",
+            fill:{color:Loadout.color(fillColor),opacity:fillOpacity,visible:fillVisible},
+            border:{color:Loadout.color(borderColor),width:borderWidth,opacity:borderOpacity,visible:borderVisible},
+            surface:{radius:radius,chamferCut:surface.chamferCut,ellipse:surface.ellipse,polygonSides:surface.polygonSides,
+                starPoints:surface.starPoints,starInner:surface.starInner,starCurved:surface.starCurved,
+                opacity:surfaceOpacity,clipContent:clipContent,interiorGlow:managedInteriorGlowEnabled},
+            halo:{visible:glowVisible,color:Loadout.color(glowColor),closeSpread:closeGlowSpread,
+                closeOpacity:closeGlowOpacity,wideSpread:wideGlowSpread,wideOpacity:wideGlowOpacity},
+            heading:managedChrome.item?.captureLoadoutHeading?.()??null,
+            materialStatus:material?"captured":managedHeaderPlasticMaterial?"unsupported":"none",material:material,optical:optical};
+    }
 
     RectangularShadow {
         anchors.fill: surface

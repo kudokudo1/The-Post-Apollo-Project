@@ -6,6 +6,7 @@ import "TasksChassisPolicy.js" as TasksChassisPolicy
 import "WidgetPositionPolicy.js" as WidgetPositionPolicy
 import "../services/tesseract/SpatialRequestPolicy.js" as SpatialPolicy
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
+import "../services/hologram/LoadoutCapture.js" as Loadout
 
 // Separate named owner: never follow the live Projector placement or size.
 PanelWindow {
@@ -15,6 +16,8 @@ PanelWindow {
     property color frameColor: Colors.white
     property var spatialRouter: null
     property var geometryStore: null
+    property var loadoutRegistry:null
+    property var loadoutModules:[]
     readonly property bool tesseractOpen: panel.managedManagementOpen
 
     function submitSpatial(operation, args) {
@@ -266,6 +269,7 @@ PanelWindow {
         anchors.margins: root.gutter
         menuOpen: root.menuOpen
         archiveOwner: catalogReader.item
+        loadoutCapture:root.loadoutRegistry?()=>Loadout.snapshot(root.loadoutRegistry,root.loadoutModules,Colors,VisualLanguage):null
         catalogSnapshot: catalogReader.item ? catalogReader.item.snapshot : null
         catalogReadState: catalogReader.item ? catalogReader.item.state : "loading"
         borderColor: root.frameColor

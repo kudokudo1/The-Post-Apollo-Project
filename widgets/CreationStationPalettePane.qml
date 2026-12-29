@@ -137,7 +137,7 @@ Item {
         id: scroll
         anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
         anchors.bottom:paletteRail.top;anchors.bottomMargin:8
-        contentWidth:Math.max(width,520)
+        contentWidth:Math.max(width,710)
         contentHeight:Math.max(height,80)
         boundsBehavior:Flickable.StopAtBounds
         flickableDirection:Flickable.AutoFlickDirection
@@ -145,9 +145,73 @@ Item {
         clip:interactive
         Row {
             id: layout
-            width:Math.min(scroll.contentWidth,550);height:scroll.contentHeight
+            width:Math.min(scroll.contentWidth,770);height:scroll.contentHeight
             x:(scroll.contentWidth-width)/2
             spacing:12
+            SectionFrame {
+                id: catalogSection
+                objectName:"creationStationCatalog"
+                width:180;height:layout.height
+                inset:3;fillColor:Colors.black;fillOpacity:.45
+                borderColor:Colors.white;borderOpacity:.35;borderWidth:1
+                GohuText {
+                    id: catalogTitle
+                    anchors.top:parent.top
+                    width:parent.width;height:13
+                    text:"CATALOG // "+draft.userCatalogLabel
+                    color:Colors.white;font.pixelSize:9;elide:Text.ElideRight
+                }
+                GohuText {
+                    id: catalogStatus
+                    objectName:"creationStationCatalogStatus"
+                    anchors.bottom:parent.bottom
+                    width:parent.width;height:12
+                    text:draft.catalogReadState==="loading" ? "READING CATALOG…" : draft.catalogReadState==="unavailable"&&!draft.draftDirty ? "CATALOG UNAVAILABLE // ORIGINAL" : draft.catalogStateLabel
+                    color:draft.draftDirty?Colors.orange:Colors.cyan;font.pixelSize:8;elide:Text.ElideRight
+                }
+                ListView {
+                    id: catalogList
+                    objectName:"creationStationCatalogList"
+                    anchors.top:catalogTitle.bottom;anchors.topMargin:2
+                    anchors.bottom:catalogStatus.top;anchors.bottomMargin:2
+                    anchors.left:parent.left;anchors.right:parent.right
+                    anchors.rightMargin:catalogRail.visible?catalogRail.reservedExtent:0
+                    model:draft.catalogEntries
+                    boundsBehavior:Flickable.StopAtBounds
+                    clip:true
+                    spacing:2
+                    delegate: ModeButton {
+                        required property int index
+                        required property var modelData
+                        objectName:"creationStationCatalogEntry_"+modelData.key
+                        width:catalogList.width;height:24
+                        textOnly:true;bordered:false;labelFontSize:10
+                        labelText:modelData.name
+                        selected:draft.selectedCatalogKey===modelData.key
+                        activeFocusOnTab:visible&&enabled
+                        keyboardActive:activeFocus;keyboardSelected:activeFocus
+                        Accessible.name:modelData.name+" // "+modelData.kind
+                        onActiveFocusChanged:if(activeFocus) catalogList.positionViewAtIndex(index,ListView.Contain)
+                        function choose() {
+                            if(draft.selectCatalogEntry(modelData.key))
+                                Qt.callLater(()=>swatchScroll.revealSelection());
+                        }
+                        Keys.onReturnPressed:choose()
+                        Keys.onSpacePressed:choose()
+                        onTriggered:choose()
+                    }
+                }
+                NeonScrollBar {
+                    id: catalogRail
+                    flickable:catalogList
+                    accountForContentOrigin:true
+                    geometryMode:"viewport"
+                    handleStyle:"star"
+                    railColor:Colors.cyan
+                    handleColor:Colors.magenta
+                    visible:scrollable
+                }
+            }
             Item {
                 id: pickerSection
                 width: 240;height:layout.height
@@ -205,7 +269,7 @@ Item {
             }
             Column {
                 id: hsvSection
-                width:layout.width-pickerSection.width-layout.spacing
+                width:layout.width-pickerSection.width-catalogSection.width-2*layout.spacing
                 anchors.verticalCenter:parent.verticalCenter
                 spacing:2
                 Row {
@@ -217,7 +281,7 @@ Item {
                     GohuText {
                         objectName:"creationStationPaletteHex"
                         width:parent.width-31;height:parent.height
-                        text:draft.labelFor(draft.selectedRole)+" // "+draft.selectedHex+" // "+(draft.canRemoveSelected?"CUSTOM":"CORE")
+                        text:draft.labelFor(draft.selectedRole)+" // "+draft.selectedHex+" // "+(draft.canRemoveSelected?"DRAFT SWATCH":draft.sourceKind==="bundled"?"CORE ROLE":"CORE")
                         color:Colors.white;font.pixelSize:10
                         verticalAlignment:Text.AlignVCenter
                     }

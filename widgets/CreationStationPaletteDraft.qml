@@ -11,6 +11,26 @@ QtObject {
     objectName: "creationStationPaletteDraft"
     readonly property var roleNames: PalettePolicy.names
     property var document: originalDraft()
+    property var catalogSnapshot: null
+    property string catalogReadState: "unavailable"
+    readonly property var catalogEntries: [{key:"original",id:"original-post-apollo",name:"Original Post Apollo",kind:"original"}]
+        .concat(catalogSnapshot && catalogSnapshot.ok===true && Array.isArray(catalogSnapshot.bundled)
+            ? catalogSnapshot.bundled.map(entry=>Object.assign({key:"bundled:"+entry.id},entry)) : [])
+        .concat(catalogSnapshot && catalogSnapshot.ok===true && Array.isArray(catalogSnapshot.user)
+            ? catalogSnapshot.user.map(entry=>Object.assign({key:"user:"+entry.id},entry)) : [])
+    property string selectedCatalogKey: "original"
+    property string sourceKind: "original"
+    property string sourceName: "Original Post Apollo"
+    property var sourceReceipt: null
+    property bool draftDirty: false
+    property string catalogNotice: ""
+    readonly property string catalogStateLabel: catalogNotice.length ? catalogNotice
+        : draftDirty ? "UNSAVED DRAFT"
+        : sourceKind==="bundled" ? "SOURCE SWATCHES // CORE INHERITED"
+        : sourceKind==="user" ? "USER PRESET DRAFT"
+        : "ORIGINAL // DRAFT"
+    readonly property string userCatalogLabel: catalogSnapshot && catalogSnapshot.userStatus==="ready"
+        ? "USER PRESETS // READ ONLY" : "USER STORE NOT CONNECTED"
     // Extras are independent draft-only swatches, not a change to the
     // thirteen required Hologram roles or its canonical document schema.
     property var customSwatches: []
@@ -24,7 +44,7 @@ QtObject {
     readonly property var swatchNames: railRoleOrder.concat(customSwatchIds)
     readonly property bool canRemoveSelected: !!customSwatches.find(swatch=>swatch.id===selectedRole)
     property string selectedRole: roleNames[0]
-    property var hsv: ColorMath.fromHex(document.palette[selectedRole],0)
+    property var hsv: ColorMath.fromHex(String(Shared.Colors.red),0)
     property string pickerShape: "star"
     readonly property string selectedHex: colorFor(selectedRole)
     readonly property color selectedColor: selectedHex
@@ -37,13 +57,64 @@ QtObject {
         const validated=PalettePolicy.normalize({version:2,id:"creation-station-draft",revision:0,palette:colors});
         return validated.ok ? validated.document : null;
     }
+    function selectCatalogEntry(key) {
+        if(key===selectedCatalogKey) return true;
+        if(draftDirty) {
+            catalogNotice="UNSAVED DRAFT // SWITCH REFUSED";
+            return false;
+        }
+        const entry=catalogEntries.find(candidate=>candidate.key===key);
+        if(!entry) return false;
+        let next=originalDraft(), extras=[], receipt=null;
+        if(entry.kind==="bundled") {
+            if(!Array.isArray(entry.swatches) || !entry.swatches.length || entry.swatches.length>64
+                    || !/^[0-9a-f]{64}$/.test(entry.entrySha256)
+                    || !/^[0-9a-f]{64}$/.test(catalogSnapshot.catalogSha256)) return false;
+            const used={};
+            for(let i=0;i<entry.swatches.length;i++) {
+                const swatch=entry.swatches[i];
+                if(!swatch || typeof swatch.name!=="string" || !/^[A-Za-z][A-Za-z0-9 _-]{0,39}$/.test(swatch.name)
+                        || used[swatch.name] || !PalettePolicy.validColor(swatch.hex)) return false;
+                used[swatch.name]=true;
+                extras.push({id:"source-"+i,label:swatch.name,hex:swatch.hex.toUpperCase()});
+            }
+            // Explicitly *not* a semantic derivation: upstream names stay
+            // upstream, all thirteen roles inherit Original until reviewed.
+            receipt={catalogId:entry.id,catalogSha256:catalogSnapshot.catalogSha256,
+                entrySha256:entry.entrySha256,provenance:entry.provenance};
+        } else if(entry.kind==="user") {
+            const normalized=PalettePolicy.normalize(entry.document);
+            if(!normalized.ok || normalized.document.version!==2 || entry.selectable!==true
+                    || !entry.ref || entry.ref.id!==normalized.document.id
+                    || entry.id!==normalized.document.id || entry.ref.version!==normalized.document.version
+                    || entry.ref.revision!==normalized.document.revision
+                    || entry.ref.domain!=="colors" || !/^[0-9a-f]{64}$/.test(entry.ref.sha256)) {
+                catalogNotice="PRESET REQUIRES REVIEW";
+                return false;
+            }
+            next=normalized.document;
+            receipt=entry.ref;
+        } else if(entry.kind!=="original") return false;
+        document=next;
+        customSwatches=extras;
+        customSwatchIds=extras.map(swatch=>swatch.id);
+        sourceKind=entry.kind;
+        sourceName=entry.name;
+        sourceReceipt=receipt;
+        selectedCatalogKey=key;
+        catalogNotice="";
+        selectRole(extras.length?extras[0].id:railRoleOrder[0]);
+        return true;
+    }
     function colorFor(name) {
         if (roleNames.indexOf(name)>=0) return document.palette[name];
         const extra=customSwatches.find(swatch=>swatch.id===name);
         return extra?extra.hex:"#000000";
     }
     function labelFor(name) {
-        return roleNames.indexOf(name)>=0?name.toUpperCase():"COLOR "+name.slice(7);
+        if(roleNames.indexOf(name)>=0) return name.toUpperCase();
+        const extra=customSwatches.find(swatch=>swatch.id===name);
+        return extra && extra.label ? extra.label : "COLOR "+name.slice(7);
     }
     function addSwatch() {
         const id="custom-"+nextCustomSwatch++;
@@ -51,6 +122,7 @@ QtObject {
         customSwatches=next;
         customSwatchIds=customSwatchIds.concat([id]);
         selectedRole=id;
+        draftDirty=true;
         // Preserve continuous HSV of the duplicated current selection.
         return id;
     }
@@ -63,6 +135,7 @@ QtObject {
         selectRole(previous);
         customSwatches=next;
         customSwatchIds=customSwatchIds.filter(id=>id!==removed);
+        draftDirty=true;
         return true;
     }
     function selectRole(name) {
@@ -81,8 +154,10 @@ QtObject {
         const next={h:ColorMath.hueTurn(h),s:ColorMath.unit(s),v:ColorMath.unit(v)};
         if(canRemoveSelected) {
             const color=ColorMath.hex(next.h,next.s,next.v);
-            if(color!==selectedHex)
-                customSwatches=customSwatches.map(swatch=>swatch.id===selectedRole?{id:swatch.id,hex:color}:swatch);
+            if(color!==selectedHex) {
+                customSwatches=customSwatches.map(swatch=>swatch.id===selectedRole?Object.assign({},swatch,{hex:color}):swatch);
+                draftDirty=true;
+            }
             hsv=next;
             return true;
         }
@@ -92,7 +167,7 @@ QtObject {
         // Keep the continuous HSV intention even when the quantized opaque
         // RGB value does not change (e.g. hue at zero saturation/value).
         hsv=next;
-        if (result.changed) document=result.document;
+        if (result.changed) { document=result.document; draftDirty=true; }
         return true;
     }
 }

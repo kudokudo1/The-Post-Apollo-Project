@@ -8,6 +8,8 @@ ProjectorPanelFrame {
     property bool menuOpen: false
     // The musical workshop inherits the physical chassis, not these modes.
     property bool modeRailEnabled: true
+    property var catalogSnapshot: null
+    property string catalogReadState: "unavailable"
     readonly property var workshopModes: [
         {id: "palette", label: "Palette"},
         {id: "surface", label: "Canvas"},
@@ -100,7 +102,7 @@ ProjectorPanelFrame {
     // surface does not discard the unsaved in-memory draft. Music opts out.
     property Loader paletteDraftLoader: Loader {
         active: surface.modeRailEnabled
-        sourceComponent: CreationStationPaletteDraft {}
+        sourceComponent: CreationStationPaletteDraft { catalogSnapshot:surface.catalogSnapshot; catalogReadState:surface.catalogReadState }
     }
 
     Component {

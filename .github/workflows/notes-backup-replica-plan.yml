@@ -18,7 +18,7 @@ on:
       - 'scripts/notes/attachment_storage.py'
       - 'scripts/notes/attachment_media.py'
   push:
-    branches: [main, dot/notes-backup-replica-plan-qualification]
+    branches: [main]
     paths:
       - 'scripts/notes/backup_replica_plan_candidate.py'
       - 'tests/hub/test_notes_backup_replica_plan_candidate.py'

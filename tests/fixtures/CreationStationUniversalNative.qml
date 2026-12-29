@@ -33,7 +33,7 @@ ShellRoot {
         if(!item)return false;
         // Preserve native pointer assertions when a narrow palette is
         // horizontally scrolled: use its existing focus/reveal path.
-        if(item.objectName.startsWith("creationStationUniversalInk_"))item.forceActiveFocus();
+        if(item.objectName.startsWith("creationStationUniversalInk_")||item.objectName.startsWith("creationStationUniversalPlane_"))item.forceActiveFocus();
         return pointer.mouseClick(item,item.width/2,item.height/2,button,Qt.NoModifier,0);
     }
     function bounds(item,root){
@@ -69,14 +69,17 @@ ShellRoot {
                 const square=h.bounds(get("ControlSquare"),p),ink=h.bounds(get("PaletteRail"),p);
                 const dim=h.bounds(get("DimensionRail"),p),parts=h.bounds(get("Parts"),p);
                 const states=h.bounds(get("StateRail"),p),paletteBar=h.bounds(get("PaletteScrollbar"),p);
+                const partsRail=h.bounds(get("PartsRail"),p),partsBar=h.bounds(get("PartsScrollbar"),p);
                 const work=h.bounds(get("Workspace"),p),workBar=h.bounds(get("WorkspaceScrollbar"),p);
-                if(!h.require(ink.bottom<dim.top&&dim.bottom<parts.top&&parts.bottom<states.top
+                if(!h.require(parts.bottom<ink.top&&ink.bottom<dim.top&&dim.bottom<states.top
+                    &&partsBar.top>=partsRail.bottom+1
+                    &&Math.abs(get("Plane_fill").y-get("Plane_glow").y)<.1
                     &&Math.abs(states.left-square.left-8)<.1&&Math.abs(states.right-square.right+8)<.1
                     &&Math.abs(states.bottom-square.bottom+8)<.1&&paletteBar.top>=ink.bottom+1
                     &&workBar.left>=work.right+1
                     &&get("Dimension_plus").labelFontSize===20&&get("Dimension_minus").labelFontSize===20
                     &&get("Dimension_plus").height===28&&get("Dimension_minus").height===28,
-                    "actual color-first Parts and full-width state rail; reserved scroll chrome"))return;
+                    "actual Parts-first color-below and full-width state rail; reserved scroll chrome"))return;
                 const header=h.find(creation.contentItem,"managedHeaderClose"), specimen=get("CloseSpecimen");
                 if(!h.require(header&&specimen.width===header.width&&specimen.height===header.height
                         &&specimen.label===header.label&&specimen.label.charCodeAt(0)===0x0f12

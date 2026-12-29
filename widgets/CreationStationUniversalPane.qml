@@ -248,8 +248,67 @@ Item {
                     anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
                     spacing:6
                     GohuText {text:"UNIVERSAL // DRAFT";font.pixelSize:11;color:Colors.white}
-                    // Color belongs above the independent geometry / Parts
-                    // controls. Give its horizontal chrome a true gutter.
+                    // Parts select the visual plane; the immediately
+                    // following palette supplies its color. One horizontal
+                    // rail at every size, not a wrapping grid.
+                    Column {
+                        objectName:"creationStationUniversalParts"
+                        visible:controlFrame.stateEditing;width:parent.width;spacing:4
+                        GohuText {text:"PARTS";font.pixelSize:10;color:Colors.white}
+                        Item {
+                            id:partsHost
+                            objectName:"creationStationUniversalPartsHost"
+                            width:parent.width;height:24+partsScroll.reservedExtent+2
+                            Flickable {
+                                id:partsRail
+                                objectName:"creationStationUniversalPartsRail"
+                                anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+                                height:24;clip:true
+                                readonly property int count:pane.planes.length
+                                contentWidth:Math.max(width,count*72+Math.max(0,count-1)*4)
+                                contentHeight:height;interactive:contentWidth>width
+                                boundsBehavior:Flickable.StopAtBounds
+                                flickableDirection:Flickable.HorizontalFlick
+                                Row {
+                                    objectName:"creationStationUniversalPartsGrid"
+                                    width:partsRail.contentWidth;height:partsRail.height;spacing:4
+                                    Repeater {
+                                        model:pane.planes
+                                        ModeButton {
+                                            required property var modelData
+                                            objectName:"creationStationUniversalPlane_"+modelData.id
+                                            width:(partsRail.contentWidth-Math.max(0,partsRail.count-1)*4)/Math.max(1,partsRail.count)
+                                            height:24;textOnly:true;labelText:modelData.label;labelFontSize:9
+                                            selected:pane.selectedPlane===modelData.id
+                                            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                                            Accessible.name:modelData.label+" part"
+                                            onActiveFocusChanged:if(activeFocus){
+                                                if(x<partsRail.contentX)partsRail.contentX=x;
+                                                else if(x+width>partsRail.contentX+partsRail.width)partsRail.contentX=x+width-partsRail.width;
+                                            }
+                                            Keys.onReturnPressed:pane.selectedPlane=modelData.id
+                                            Keys.onSpacePressed:pane.selectedPlane=modelData.id
+                                            onTriggered:pane.selectedPlane=modelData.id
+                                            onWheel:wheel=>partsScroll.handleWheel(wheel)
+                                        }
+                                    }
+                                }
+                                Connections {
+                                    target:pane
+                                    function onSelectedFamilyChanged(){partsRail.contentX=0}
+                                }
+                            }
+                            NeonScrollBar {
+                                id:partsScroll
+                                objectName:"creationStationUniversalPartsScrollbar"
+                                flickable:partsRail;geometryMode:"box";geometryHost:partsHost
+                                orientation:Qt.Horizontal;horizontalWheelMode:"convert"
+                                handleStyle:"bar";barAreaWidth:6;barHandleWidth:5;railWidth:2
+                                railColor:Colors.cyan;handleColor:Colors.magenta;visible:scrollable
+                            }
+                        }
+                    }
+                    // Color directly under Parts; reserve its own gutter.
                     Item {
                         id:inkHost
                         objectName:"creationStationUniversalPaletteHost"
@@ -340,27 +399,8 @@ Item {
                         onWheel:wheel=>workRail.handleWheel(wheel)
                     }
                     Column {
-                        objectName:"creationStationUniversalParts"
+                        objectName:"creationStationUniversalStateReadbackControls"
                         visible:controlFrame.stateEditing;width:parent.width;spacing:4
-                        GohuText {text:"PARTS";font.pixelSize:10;color:Colors.white}
-                        Grid {
-                            objectName:"creationStationUniversalPartsGrid"
-                            width:parent.width;columns:3;spacing:4
-                            Repeater {
-                                model:pane.planes
-                                ModeButton {
-                                    required property var modelData
-                                    objectName:"creationStationUniversalPlane_"+modelData.id
-                                    width:(parent.width-8)/3;height:24;textOnly:true;labelText:modelData.label;labelFontSize:9
-                                    selected:pane.selectedPlane===modelData.id
-                                    activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
-                                    Keys.onReturnPressed:pane.selectedPlane=modelData.id
-                                    Keys.onSpacePressed:pane.selectedPlane=modelData.id
-                                    onTriggered:pane.selectedPlane=modelData.id
-                                    onWheel:wheel=>workRail.handleWheel(wheel)
-                                }
-                            }
-                        }
                         GohuText {
                             width:parent.width;elide:Text.ElideRight
                             text:"DRAFT "+(pane.authoredHex||"REFERENCE")+" // LIVE "+pane.liveState.toUpperCase()+" "+pane.actualColor(pane.selectedPlane)

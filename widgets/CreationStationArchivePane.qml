@@ -6,27 +6,31 @@ Item {
     objectName: "creationStationArchivePane"
     required property var owner
     required property var draft
-    property string presetId: draft?.sourceKind==="user"?draft.document.id:""
+    property string presetId: draft?.authoringRef?.id ?? (draft?.sourceKind==="user" && !draft.needsAuthoringArchive?draft.document.id:"")
     property string selectedId: ""
     readonly property var saved: owner?.snapshot?.user ?? []
     readonly property bool ready: owner && !owner.busy && !!owner.snapshot
                                  && ["ready","empty"].includes(owner.snapshot.userStatus)
-    readonly property bool compatible: draft && ["original","user"].includes(draft.sourceKind)
-                                        && draft.customSwatches.length===0 && draft.gestureBefore===null
+    readonly property bool compatible: !!draft && draft.gestureBefore===null
+                                        && draft.customSwatches.length<=128
+    readonly property bool authoring: !!draft && draft.needsAuthoringArchive
     readonly property bool validName: /^[a-z][a-z0-9-]{0,63}$/.test(presetId)
                                      && presetId!=="original-post-apollo"
-    readonly property bool sameSource: draft?.sourceKind==="user" && draft.document.id===presetId
+    readonly property bool sameSource: authoring?draft?.authoringRef?.id===presetId
+                                         :draft?.sourceKind==="user" && draft.document.id===presetId
     readonly property bool existing: saved.some(entry=>entry.id===presetId)
     readonly property bool maySave: ready && compatible && validName && (!existing || sameSource)
     readonly property string status: owner?.busy?"WORKING..."
-        : !compatible?"RAW/CUSTOM SWATCHES REQUIRE A LATER ARCHIVE FORMAT"
+        : !compatible?"FINISH EDIT // AUTHORING SWATCH LIMIT 128"
         : owner?.notice?owner.notice
         : !ready?"ARCHIVE UNAVAILABLE"
         : existing&&!sameSource?"ID EXISTS // CHOOSE ANOTHER NAME"
-        : sameSource?"SAVE REVISION // COLOR PRESET ONLY"
-        : "SAVE AS // COLOR PRESET ONLY"
+        : sameSource?"SAVE REVISION // "+(authoring?"AUTHORING PRESET":"COLOR PRESET")
+        : "SAVE AS // "+(authoring?"AUTHORING PRESET":"COLOR PRESET")
     function requestSave() {
         if (!maySave) return false;
+        if (authoring) return owner.save({operation:"save-authoring",id:presetId,draft:draft.authoringDocument(),
+            sourceRef:draft.authoringRef,expected:owner.snapshot.archiveReceipt});
         return owner.save({operation:"save",id:presetId,draft:draft.document,
             sourceKind:draft.sourceKind,sourceRef:draft.sourceKind==="user"?draft.sourceReceipt:null,
             extraCount:draft.customSwatches.length,expected:owner.snapshot.archiveReceipt});
@@ -65,7 +69,7 @@ Item {
                 required property var modelData
                 objectName: "creationStationArchiveEntry_"+modelData.id
                 width: listing.width; height: 24
-                label: modelData.name+" // R"+modelData.ref.revision
+                label: modelData.name+" // R"+modelData.ref.revision+(modelData.kind==="authoring"?" // EDIT":"")
                 labelPixelSize: 10; contentPadding: 6; labelHorizontalAlignment: Text.AlignLeft
                 accentColor: Colors.blue; selected: pane.selectedId===modelData.id
                 acceptedButtons: Qt.LeftButton; keyboardActivationSignal: "leftClicked"
@@ -139,7 +143,7 @@ Item {
         GohuText {
             anchors.top: notice.bottom; anchors.topMargin: 4
             anchors.left: parent.left; anchors.right: parent.right
-            text: "PALETTE ONLY // NO THEME ACTIVATION"
+            text: pane.authoring?"LOSSLESS AUTHORING // NOT ACTIVE-ELIGIBLE":"PALETTE ONLY // NO THEME ACTIVATION"
             color: Colors.white; font.pixelSize: 9; elide: Text.ElideRight
         }
     }

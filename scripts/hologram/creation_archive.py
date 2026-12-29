@@ -93,6 +93,7 @@ def save(path,request):
     owner.require(expected=={"generation":state["state"]["generation"],
                   "stateSha256":state["stateSha256"]},"STALE_STATE")
     colors=state["state"]["profiles"]["colors"]
+    owner.require(ident not in state["state"]["profiles"].get(owner.AUTHORING_DOMAIN,{}),"PRESET_EXISTS")
     history=colors.get(ident,[])
     if source is not None:
         source_history=colors.get(source["id"],[])
@@ -109,12 +110,70 @@ def save(path,request):
     return {"ok":True,"published":ref,"document":verified["document"],
             "snapshot":read_snapshot(path)}
 
+def save_authoring(path,request):
+    owner.require(owner.keys(request,"operation","id","draft","sourceRef","expected"),
+                  "INVALID_REQUEST")
+    ident=request["id"]
+    owner.require(owner.valid_id(ident) and ident!=owner.ORIGINAL,"INVALID_ID")
+    draft=owner.normalize_authoring(request["draft"])
+    source=request["sourceRef"]
+    owner.require(source is None or (owner.valid_ref(source,owner.AUTHORING_DOMAIN)
+                  and draft["id"]==source["id"]),"INVALID_SOURCE_REFERENCE")
+    expected=request["expected"]
+    owner.require(expected is None or (owner.keys(expected,"generation","stateSha256")
+                  and owner.integer(expected["generation"]) and owner.sha(expected["stateSha256"])),
+                  "INVALID_STATE_RECEIPT")
+    # Source receipts are immutable authoring provenance, never interpreted as
+    # authority to fetch or read a source path/image.
+    provenance=draft["source"]
+    if source is None and provenance["kind"]=="bundled":
+        receipt=provenance["receipt"]
+        selected=catalog.catalog.run({"operation":"inspect","id":receipt["catalogId"]})
+        owner.require({"catalogId":receipt["catalogId"],
+                       "catalogSha256":selected["catalogSha256"],
+                       "entrySha256":selected["entrySha256"],
+                       "provenance":selected["provenance"]}==receipt,"CATALOG_SOURCE_CHANGED")
+    exists=inspect_path(path)
+    if expected is None:
+        owner.require(not exists and source is None and provenance["kind"]!="user","STALE_STATE")
+        inspect_path(path,create=True)
+        initial=owner.run(path,{"operation":"initialize"})
+        expected={"generation":initial["state"]["generation"],"stateSha256":initial["stateSha256"]}
+    else:
+        owner.require(exists,"STALE_STATE")
+    state=owner.run(path,{"operation":"state"})
+    owner.require(expected=={"generation":state["state"]["generation"],
+                  "stateSha256":state["stateSha256"]},"STALE_STATE")
+    domains=state["state"]["profiles"]
+    records=domains.get(owner.AUTHORING_DOMAIN,{})
+    owner.require(ident not in domains["colors"],"PRESET_EXISTS")
+    history=records.get(ident,[])
+    if source is not None:
+        previous=records.get(source["id"],[])
+        owner.require(previous and previous[-1]==source,"STALE_SOURCE")
+        prior=owner.run(path,{"operation":"open","ref":source})["document"]
+        owner.require(prior["source"]==provenance,"AUTHORING_SOURCE_CHANGED")
+    elif provenance["kind"]=="user":
+        ref=provenance["receipt"]
+        previous=domains["colors"].get(ref["id"],[])
+        owner.require(previous and previous[-1]==ref,"STALE_SOURCE")
+    if history:
+        owner.require(source is not None and source==history[-1],"PRESET_EXISTS")
+    out=owner.run(path,{"operation":"publish","domain":owner.AUTHORING_DOMAIN,"id":ident,
+        "expectedRevision":history[-1]["revision"] if history else None,"draft":draft,
+        "expectedGeneration":expected["generation"],"expectedStateSha256":expected["stateSha256"]})
+    ref=out["published"]
+    verified=owner.run(path,{"operation":"open","ref":ref})
+    return {"ok":True,"published":ref,"document":verified["document"],"snapshot":read_snapshot(path)}
+
 def run(request):
     path=root_path()
     if request=={"operation":"read"}:
         return {"ok":True,"snapshot":read_snapshot(path)}
-    owner.require(type(request) is dict and request.get("operation")=="save","INVALID_REQUEST")
-    return save(path,request)
+    owner.require(type(request) is dict,"INVALID_REQUEST")
+    if request.get("operation")=="save":return save(path,request)
+    if request.get("operation")=="save-authoring":return save_authoring(path,request)
+    raise owner.Rejected("INVALID_REQUEST")
 
 def main():
     import json

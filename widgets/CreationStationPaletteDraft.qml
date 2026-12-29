@@ -22,6 +22,9 @@ QtObject {
     property string sourceKind: "original"
     property string sourceName: "Original Post Apollo"
     property var sourceReceipt: null
+    property var authoringRef: null
+    readonly property bool needsAuthoringArchive: authoringRef!==null
+        || ["bundled","picture"].includes(sourceKind) || customSwatches.length>0
     property bool draftDirty: false
     property var openingCoreColors: ({})
     property var openingSwatches: []
@@ -40,11 +43,12 @@ QtObject {
     property string catalogNotice: ""
     readonly property string catalogStateLabel: catalogNotice.length ? catalogNotice
         : draftDirty ? "UNSAVED DRAFT"
+        : authoringRef!==null ? "AUTHORING PRESET // NOT ACTIVE"
         : sourceKind==="bundled" ? "SOURCE SWATCHES // UNMAPPED"
         : sourceKind==="user" ? "USER PRESET DRAFT"
         : "ORIGINAL // DRAFT"
     readonly property string userCatalogLabel: catalogSnapshot && catalogSnapshot.userStatus==="ready"
-        ? "USER PRESETS // READ ONLY" : "USER STORE NOT CONNECTED"
+        ? "USER PRESETS // ARCHIVE SAVE" : "USER STORE NOT CONNECTED"
     // Extras are independent draft-only swatches, not a change to the
     // thirteen required Hologram roles or its canonical document schema.
     property var customSwatches: []
@@ -80,7 +84,8 @@ QtObject {
         }
         const entry=catalogEntries.find(candidate=>candidate.key===key);
         if(!entry) return false;
-        let next=originalDraft(), extras=[], receipt=null;
+        let next=originalDraft(), extras=[], receipt=null, authorRef=null;
+        let kind=entry.kind, name=entry.name, sequence=1;
         if(entry.kind==="bundled") {
             if(!Array.isArray(entry.swatches) || !entry.swatches.length || entry.swatches.length>64
                     || !/^[0-9a-f]{64}$/.test(entry.entrySha256)
@@ -110,13 +115,34 @@ QtObject {
             }
             next=normalized.document;
             receipt=entry.ref;
+        } else if(entry.kind==="authoring") {
+            const record=JSON.parse(JSON.stringify(entry.document));
+            const normalized=PalettePolicy.normalize(record?.semanticDraft);
+            if(!normalized.ok || normalized.document.version!==2 || entry.selectable!==true
+                    || !record.source || !["original","user","bundled","picture"].includes(record.source.kind)
+                    || typeof record.source.name!=="string" || !Array.isArray(record.swatches)
+                    || record.swatches.length>128 || !Number.isInteger(record.nextCustomSwatch)
+                    || record.nextCustomSwatch<1 || entry.ref?.domain!=="authoring-colors"
+                    || entry.ref.id!==record.id || entry.id!==record.id || entry.ref.version!==record.version
+                    || entry.ref.revision!==record.revision || !/^[0-9a-f]{64}$/.test(entry.ref.sha256))
+                return false;
+            let used=new Set();
+            for(const swatch of record.swatches) {
+                if(!swatch || typeof swatch.id!=="string" || used.has(swatch.id)
+                        || !PalettePolicy.validColor(swatch.hex)) return false;
+                used.add(swatch.id);extras.push(Object.assign({},swatch));
+            }
+            next=normalized.document; receipt=record.source.receipt; kind=record.source.kind;
+            name=record.source.name; sequence=record.nextCustomSwatch; authorRef=entry.ref;
         } else if(entry.kind!=="original") return false;
         document=next;
         customSwatches=extras;
         customSwatchIds=extras.map(swatch=>swatch.id);
-        sourceKind=entry.kind;
-        sourceName=entry.name;
+        sourceKind=kind;
+        sourceName=name;
         sourceReceipt=receipt;
+        authoringRef=authorRef;
+        nextCustomSwatch=sequence;
         selectedCatalogKey=key;
         catalogNotice="";
         captureOpeningBaseline(false);
@@ -148,6 +174,8 @@ QtObject {
         sourceReceipt={kind:preview.kind,source:preview.source,generator:preview.generator,
                        previewSha256:preview.previewSha256};
         sourceKind="picture";
+        authoringRef=null;
+        nextCustomSwatch=1;
         sourceName="Local Picture";
         selectedCatalogKey="";
         customSwatches=extras;
@@ -256,7 +284,38 @@ QtObject {
         recordEdit(before);
         return true;
     }
+    function authoringDocument() {
+        return {version:1,id:authoringRef?.id ?? "creation-station-draft",revision:authoringRef?.revision ?? 0,
+            semanticDraft:document,source:{kind:sourceKind,name:sourceName,receipt:sourceReceipt},
+            swatches:customSwatches.map(swatch=>Object.assign({},swatch)),
+            nextCustomSwatch:nextCustomSwatch};
+    }
+    function canonicalJson(value) {
+        if (value===null || value===undefined) return "null";
+        return sortedJson(JSON.parse(JSON.stringify(value)));
+    }
+    function sortedJson(value) {
+        if (Array.isArray(value)) return "["+value.map(item=>sortedJson(item)).join(",")+"]";
+        if (value!==null && typeof value==="object")
+            return "{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+sortedJson(value[key])).join(",")+"}";
+        return JSON.stringify(value);
+    }
+    function acceptAuthoringArchived(result,submitted) {
+        if(!result?.published || gestureBefore!==null || !submitted
+                || canonicalJson(authoringDocument())!==canonicalJson(submitted.draft)
+                || canonicalJson(authoringRef)!==canonicalJson(submitted.sourceRef)) return false;
+        const saved=result.document, ref=result.published;
+        if(ref.domain!=="authoring-colors" || ref.id!==saved?.id || ref.revision!==saved?.revision
+                || canonicalJson(Object.assign({},JSON.parse(JSON.stringify(saved)),{id:submitted.draft.id,revision:submitted.draft.revision}))
+                    !==canonicalJson(submitted.draft)) return false;
+        authoringRef=ref;
+        selectedCatalogKey="user:"+ref.id;
+        draftDirty=false; catalogNotice="";
+        captureOpeningBaseline(false);
+        return true;
+    }
     function acceptArchived(result, submitted) {
+        if (submitted?.operation==="save-authoring") return acceptAuthoringArchived(result,submitted);
         // Preserve edits made while a writer was running. Only the exact
         // submitted authoring draft can become the acknowledged saved one.
         if (!result?.published || !submitted || gestureBefore!==null || customSwatches.length!==0
@@ -274,7 +333,7 @@ QtObject {
                 || result.published.revision!==normalized.document.revision
                 || result.published.domain!=="colors") return false;
         document=normalized.document;
-        sourceKind="user"; sourceName=document.id; sourceReceipt=result.published;
+        sourceKind="user"; sourceName=document.id; sourceReceipt=result.published; authoringRef=null;
         selectedCatalogKey="user:"+document.id; draftDirty=false; catalogNotice="";
         captureOpeningBaseline(false);
         return true;

@@ -37,6 +37,13 @@ def snapshot(fixture_root=None):
                 doc = profiles.normalize_color(result["document"])
                 user.append({"id": ident, "name": ident, "kind": "user",
                              "ref": ref, "document": doc, "selectable": doc["version"] == 2})
+            for ident,revisions in state["state"]["profiles"].get(profiles.AUTHORING_DOMAIN,{}).items():
+                ref=revisions[-1]
+                result=profiles.run(fixture_root,{"operation":"open","ref":ref})
+                catalog.require(result["ref"]==ref,"PROFILE_REFERENCE_CHANGED")
+                doc=profiles.normalize_authoring(result["document"])
+                user.append({"id":ident,"name":ident,"kind":"authoring","ref":ref,
+                             "document":doc,"selectable":True,"activeEligible":False})
             status = "ready"
             receipt = {"generation":state["state"]["generation"],"stateSha256":state["stateSha256"]}
         except (profiles.Rejected, OSError, KeyError, TypeError):

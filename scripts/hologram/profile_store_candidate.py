@@ -24,7 +24,9 @@ MAX_PROFILES=64
 MAX_REVISIONS=256
 MAX_INT=2**53-1
 ORIGINAL="original-post-apollo"
-DOMAINS=("colors","appearance")
+BASE_DOMAINS=("colors","appearance")
+AUTHORING_DOMAIN="authoring-colors"
+DOMAINS=BASE_DOMAINS+(AUTHORING_DOMAIN,)
 SEEDS=Path(__file__).resolve().parents[2]/"services/hologram"
 
 
@@ -133,9 +135,100 @@ def normalize_appearance(obj):
     return obj
 
 
+def authoring_text(value,limit, multiline=False):
+    return (type(value) is str and 0<len(value)<=limit
+            and not any(0xD800<=ord(c)<=0xDFFF or ord(c)==127
+                        or (ord(c)<32 and not (multiline and c in "\n\r\t"))
+                        for c in value))
+
+
+def normalize_authoring(obj):
+    """Lossless authoring record, deliberately never a color eligibility ref."""
+    require(keys(obj,"version","id","revision","semanticDraft","source","swatches","nextCustomSwatch"),
+            "INVALID_AUTHORING_DOCUMENT")
+    require(type(obj["version"]) is int and obj["version"]==1 and valid_id(obj["id"])
+            and integer(obj["revision"]),"INVALID_AUTHORING_DOCUMENT")
+    semantic=normalize_color(obj["semanticDraft"])
+    require(semantic["version"]==2,"UNSUPPORTED_VERSION")
+    source=obj["source"]
+    require(keys(source,"kind","name","receipt") and source["kind"] in ("original","user","bundled","picture")
+            and authoring_text(source["name"],128),"INVALID_AUTHORING_SOURCE")
+    receipt=source["receipt"]
+    kind=source["kind"]
+    if kind=="original":
+        require(receipt is None,"INVALID_AUTHORING_SOURCE")
+    elif kind=="user":
+        require(valid_ref(receipt,"colors") and receipt["id"]==semantic["id"],"INVALID_AUTHORING_SOURCE")
+    elif kind=="bundled":
+        require(keys(receipt,"catalogId","catalogSha256","entrySha256","provenance")
+                and valid_id(receipt["catalogId"]) and sha(receipt["catalogSha256"])
+                and sha(receipt["entrySha256"]) and type(receipt["provenance"]) is list
+                and 1<=len(receipt["provenance"])<=4,"INVALID_AUTHORING_SOURCE")
+        for row in receipt["provenance"]:
+            require(keys(row,"repository","commit","path","sourceSha256","notice","sourceUrl","license",
+                         "noticeSha256","noticeText") and
+                    all(authoring_text(row[key],512) for key in ("repository","path","notice","sourceUrl"))
+                    and type(row["commit"]) is str and re.fullmatch(r"[0-9a-f]{40}",row["commit"])
+                    and sha(row["sourceSha256"]) and sha(row["noticeSha256"])
+                    and row["license"]=="MIT" and authoring_text(row["noticeText"],8192,True)
+                    and digest(row["noticeText"].encode("utf-8"))==row["noticeSha256"],
+                    "INVALID_AUTHORING_PROVENANCE")
+    else:
+        require(source["name"]=="Local Picture","INVALID_PICTURE_RECEIPT")
+        validate_picture_receipt(receipt)
+    rows=obj["swatches"]
+    require(type(rows) is list and len(rows)<=128 and (len(rows)>0 or kind in ("original","user")),
+            "INVALID_AUTHORING_SWATCHES")
+    identities=set()
+    max_custom=0
+    normalized=[]
+    for row in rows:
+        require((keys(row,"id","hex") or keys(row,"id","hex","label"))
+                and type(row["id"]) is str and re.fullmatch(r"(?:source-[0-9]{1,3}|picture-s[0-9]{2}|custom-[1-9][0-9]{0,14})",row["id"])
+                and row["id"] not in identities and type(row["hex"]) is str
+                and re.fullmatch(r"#[0-9A-F]{6}",row["hex"])
+                and ("label" not in row or authoring_text(row["label"],128)),"INVALID_AUTHORING_SWATCHES")
+        identities.add(row["id"])
+        if row["id"].startswith("source-"):
+            require(kind=="bundled" and "label" in row,"INVALID_AUTHORING_SWATCHES")
+        elif row["id"].startswith("picture-"):
+            require(kind=="picture" and "label" in row,"INVALID_AUTHORING_SWATCHES")
+        if row["id"].startswith("custom-"):
+            max_custom=max(max_custom,int(row["id"][7:]))
+        normalized.append(row)
+    require(integer(obj["nextCustomSwatch"],1) and max_custom<obj["nextCustomSwatch"]<=2**31-1,
+            "INVALID_SWATCH_SEQUENCE")
+    normalized_doc={**obj,"semanticDraft":semantic,"swatches":normalized}
+    require(len(encode(normalized_doc))<=MAX_PACKAGE,"INVALID_PACKAGE_SIZE")
+    return normalized_doc
+
+
+def validate_picture_receipt(receipt):
+    # Exact digest-associated source receipt from the picture editor. It
+    # deliberately contains neither path nor image bytes.
+    require(keys(receipt,"kind","source","generator","previewSha256")
+            and receipt["kind"]=="hologram-picture-color-source-v1"
+            and sha(receipt["previewSha256"])
+            and keys(receipt["generator"],"id","version","decoder","decoderVersion")
+            and receipt["generator"]["id"]=="local-rgb-histogram" and type(receipt["generator"]["version"]) is int
+            and receipt["generator"]["version"]==1 and receipt["generator"]["decoder"]=="Pillow"
+            and authoring_text(receipt["generator"]["decoderVersion"],64),"INVALID_PICTURE_RECEIPT")
+    source=receipt["source"]
+    require(keys(source,"imageSha256","format","width","height","sampleWidth","sampleHeight","visibleSamples")
+            and sha(source["imageSha256"]) and source["format"] in ("PNG","JPEG","WEBP")
+            and all(integer(source[key],1) for key in ("width","height","sampleWidth","sampleHeight","visibleSamples"))
+            and source["width"]<=8192 and source["height"]<=8192
+            and source["width"]*source["height"]<=16_000_000
+            and source["sampleWidth"]==min(source["width"],96)
+            and source["sampleHeight"]==min(source["height"],96)
+            and source["visibleSamples"]<=source["sampleWidth"]*source["sampleHeight"],
+            "INVALID_PICTURE_RECEIPT")
+
 def normalize(domain,obj):
     require(domain in DOMAINS,"UNSUPPORTED_PROFILE_DOMAIN")
-    return normalize_color(obj) if domain=="colors" else normalize_appearance(obj)
+    if domain=="colors":return normalize_color(obj)
+    if domain=="appearance":return normalize_appearance(obj)
+    return normalize_authoring(obj)
 
 
 # All owned paths are descriptor-relative and built from fixed names or
@@ -264,17 +357,18 @@ def package_name(ref):
 
 
 def refs(state):
-    return [ref for domain in DOMAINS for history in state["profiles"][domain].values() for ref in history]
+    return [ref for domain in state["profiles"] for history in state["profiles"][domain].values() for ref in history]
 
 
 def get_package(root,state,ref):
     require(valid_ref(ref),"INVALID_REFERENCE")
     domain=ref["domain"]
     if ref["id"]==ORIGINAL:
+        require(domain in BASE_DOMAINS,"UNKNOWN_ORIGINAL_REFERENCE")
         doc=seed_palette(ref["version"]) if domain=="colors" else original_appearance()
         require(reference(domain,doc)==ref,"UNKNOWN_ORIGINAL_REFERENCE")
         return doc
-    history=state["profiles"][domain].get(ref["id"],[])
+    history=state["profiles"].get(domain,{}).get(ref["id"],[])
     require(ref in history,"UNKNOWN_REFERENCE")
     with package_directory(root,domain,ref["id"]) as folder:
         raw=read(folder,package_name(ref),MAX_PACKAGE)
@@ -287,10 +381,10 @@ def get_package(root,state,ref):
 def validate_state(root,raw):
     state=parse(raw,MAX_STATE)
     require(keys(state,"format","generation","profiles","activeAppearance","previousAppearance") and
-            type(state["format"]) is int and state["format"]==1 and integer(state["generation"]) and
-            keys(state["profiles"],*DOMAINS),"INVALID_STATE")
+            type(state["format"]) is int and state["format"] in (1,2) and integer(state["generation"]) and
+            keys(state["profiles"],*(BASE_DOMAINS if state["format"]==1 else DOMAINS)),"INVALID_STATE")
     count=0
-    for domain in DOMAINS:
+    for domain in state["profiles"]:
         catalog=state["profiles"][domain]
         require(type(catalog) is dict and len(catalog)<=MAX_PROFILES,"INVALID_CATALOG")
         for ident,history in catalog.items():
@@ -305,6 +399,8 @@ def validate_state(root,raw):
         doc=get_package(root,state,ref)
         if ref["domain"]=="appearance":
             get_package(root,state,doc["sections"]["color"])
+        elif ref["domain"]==AUTHORING_DOMAIN and doc["source"]["kind"]=="user":
+            get_package(root,state,doc["source"]["receipt"])
     for slot in ("activeAppearance","previousAppearance"):
         ref=state[slot]
         if slot=="previousAppearance" and ref is None:
@@ -344,10 +440,10 @@ def initialize(root):
         # Never admit an existing unknown filesystem or silently restore an
         # absent state over previously populated packages.
         require(set(os.listdir(fd))=={"owner.lock"},"ROOT_NOT_EMPTY")
-        for domain in DOMAINS:
+        for domain in BASE_DOMAINS:
             with package_directory(fd,domain,create=True):
                 pass
-        state={"format":1,"generation":0,"profiles":{domain:{} for domain in DOMAINS},
+        state={"format":1,"generation":0,"profiles":{domain:{} for domain in BASE_DOMAINS},
                "activeAppearance":reference("appearance",original_appearance()),"previousAppearance":None}
         return state_write(fd,state,None)
 
@@ -362,7 +458,10 @@ def publish(root,state,raw,request):
     # Imported/pure draft identity is not durable identity: an explicit new
     # target can adopt content from any validated color or appearance draft.
     draft=normalize(domain,request["draft"])
-    history=state["profiles"][domain].get(ident,[])
+    if domain in ("colors",AUTHORING_DOMAIN):
+        other=AUTHORING_DOMAIN if domain=="colors" else "colors"
+        require(ident not in state["profiles"].get(other,{}),"PRESET_EXISTS")
+    history=state["profiles"].get(domain,{}).get(ident,[])
     expected=request["expectedRevision"]
     require((not history and expected is None) or
             (history and integer(expected,1) and expected==len(history)),"STALE_PROFILE")
@@ -372,12 +471,15 @@ def publish(root,state,raw,request):
         comparable={**draft,"revision":old["revision"]}
         require(comparable!=old,"NO_CHANGE")
     else:
-        require(len(state["profiles"][domain])<MAX_PROFILES,"PROFILE_CAPACITY")
+        require(len(state["profiles"].get(domain,{}))<MAX_PROFILES,"PROFILE_CAPACITY")
     require(len(refs(state))<MAX_REVISIONS,"REVISION_CAPACITY")
     doc={**draft,"id":ident,"revision":len(history)+1}
     if domain=="appearance":
         get_package(root,state,doc["sections"]["color"])
+    elif domain==AUTHORING_DOMAIN and doc["source"]["kind"]=="user":
+        get_package(root,state,doc["source"]["receipt"])
     payload=encode(doc)
+    require(len(payload)<=MAX_PACKAGE,"INVALID_PACKAGE_SIZE")
     ref=reference(domain,doc)
     with package_directory(root,domain,ident,create=True) as folder:
         name=package_name(ref)
@@ -388,6 +490,9 @@ def publish(root,state,raw,request):
             # Recover only the exact deterministic unpublished payload;
             # it is not a catalog admission until the state CAS commits.
             require(existing==payload,"PACKAGE_INTEGRITY_FAILED")
+    if domain==AUTHORING_DOMAIN and state["format"]==1:
+        state["format"]=2
+        state["profiles"][domain]={}
     state["profiles"][domain][ident]=history+[ref]
     state["generation"]+=1
     return {**state_write(root,state,raw),"published":ref}

@@ -14,7 +14,7 @@ Item {
     signal published(var result, var submitted)
     function read() { return submit({operation:"read"}); }
     function save(request) {
-        if (!request || request.operation!=="save") return false;
+        if (!request || !["save","save-authoring"].includes(request.operation)) return false;
         return submit(request);
     }
     function submit(request) {
@@ -39,7 +39,7 @@ Item {
             if(code===0 && result?.ok===true && result.snapshot?.ok===true) {
                 reader.snapshot=result.snapshot;
                 reader.state="ready";
-                if(submitted?.operation==="save") {
+                if(["save","save-authoring"].includes(submitted?.operation)) {
                     reader.notice="SAVED // "+result.published.id+" R"+result.published.revision;
                     reader.published(result,submitted);
                 }

@@ -30,7 +30,7 @@ Canvas {
     onBodyActiveChanged:scheduleRebuild(true)
     readonly property bool waterClockRunning:waterMotion!==null&&motionController.waterPlaying&&visible&&available
         &&(bodyActive||settings.height!==0)&&parameters.density>0&&parameters.strength>0&&waterMotion.amplitude>0
-        &&(target===""||domains!==null)
+        &&(target===""||domains!==null)&&(scene!==null||rebuilding)
     property int frameCount:0
     onWaterMotionChanged:scheduleRebuild(false)
     Timer {
@@ -49,7 +49,7 @@ Canvas {
         target==="shape"?[canvasDraft.selectedShape]:canvasDraft.shapes,
         target==="shape"?{centerX:canvasDraft.selectedShape.centerX,centerY:canvasDraft.selectedShape.centerY,
             width:canvasDraft.selectedShape.logicalWidth,height:canvasDraft.selectedShape.logicalHeight}:canvasDraft.bounds,
-        target==="form",Contour.polygon,Negative.bounds) : null
+        target==="form",Contour.polygon,Negative.bounds,Contour.starOutline) : null
     property var scene:null
     property bool rebuilding:false
     function scheduleRebuild(clear) {

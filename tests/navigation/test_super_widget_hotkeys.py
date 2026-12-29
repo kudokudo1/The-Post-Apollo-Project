@@ -81,7 +81,23 @@ assert "sharedMediaDock.deckOpen =" not in handler
 assert MEDIA.count("function toggleDeck()") == 1
 assert "onLeftClicked: mediaRoot.toggleDeck()" in MEDIA
 assert "mediaDock.mapToItem(null, 0, 0).x" in MEDIA
-assert "deckPanel.panelLeftMargin = Math.max(" in MEDIA
+# Layout ownership now separates the default dock-relative placement from
+# a user-restored position on the same output. Preserve both paths.
+toggle = MEDIA.split("function toggleDeck()", 1)[1].split(
+    "readonly property var hubMediaController", 1)[0]
+assert re.search(r"if \(!mediaRoot\.deckOpen\)\s*\{", toggle)
+assert "screenWidth - deckPanel.panelWidth - 8" in toggle
+assert re.search(r"deckPanel\.layoutDefaultLeft = Math\.max\(\s*"
+                 r"8, Math\.min\(maxLeft, Math\.round\(50 \+ dockSceneX\)\)"
+                 r"\s*\);", toggle)
+assert re.search(r"if \(!deckPanel\.layoutPositionInUse\)\s*"
+                 r"deckPanel\.panelLeftMargin = deckPanel\.layoutDefaultLeft;", toggle)
+assert toggle.count("deckPanel.panelLeftMargin =") == 1
+DECK = (ROOT / "widgets/MediaDeckW.qml").read_text(encoding="utf-8")
+assert 'layoutPositionOutput === screen.name' in DECK
+assert 'layoutPositionOutput = screen.name;' in DECK
+assert 'panelLeftMargin = state.x;' in DECK
+assert 'deck.panelLeftMargin = deck.layoutDefaultLeft;' in DECK
 assert MEDIA.count("mediaRoot.deckOpen = !mediaRoot.deckOpen;") == 1
 assert "menuOpen: mediaRoot.deckOpen" in MEDIA
 assert "onCloseRequested: mediaRoot.deckOpen = false" in MEDIA

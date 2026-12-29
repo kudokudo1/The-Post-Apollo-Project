@@ -5,6 +5,9 @@ on:
       - 'modules/CreationStationDock.qml'
       - 'widgets/CreationStationW.qml'
       - 'widgets/CreationStationSurface.qml'
+      - 'widgets/MusicCreationStationSurface.qml'
+      - 'components/ProjectorPanelFrame.qml'
+      - 'components/ModeButton.qml'
       - 'components/WindowPanelFrame.qml'
       - 'components/WidgetChrome.qml'
       - 'modules/ProjectorDock.qml'
@@ -15,6 +18,8 @@ on:
       - 'shell.qml'
       - 'tests/components/creation_station_dock_native_harness.qml'
       - 'tests/components/test_creation_station_dock_qt.py'
+      - 'tests/components/creation_station_mode_rail_native_harness.qml'
+      - 'tests/components/test_creation_station_mode_rail_qt.py'
       - '.github/workflows/creation-station-dock.yml'
 permissions:
   contents: read
@@ -35,6 +40,7 @@ jobs:
         run: |
           python3 tests/components/test_bottom_center_system_tray.py
           python3 tests/components/test_creation_station_dock_qt.py
+          python3 tests/components/test_creation_station_mode_rail_qt.py
       - name: Verify reproducible Qt-safe transparency
         run: |
           python3 scripts/creation/compile-chair-icon.py assets/creation/creation-station-chair-source.svg /tmp/creation-station-chair.svg

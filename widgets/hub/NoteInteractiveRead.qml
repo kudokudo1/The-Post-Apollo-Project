@@ -47,6 +47,7 @@ Flickable {
     property bool writable: false
     property bool imageEditingEnabled: false
     property bool textEditingEnabled: false
+    property bool contextMenuEnabled: false
     property bool sectionOpen: false
     property int sectionStart: -1
     property string sectionExpected: ""
@@ -125,6 +126,12 @@ Flickable {
             spacing: 4
             TextEdit {
                 id: sectionText
+                objectName: "notesReadSectionText"
+                Loader {
+                    anchors.fill: parent
+                    active: root.contextMenuEnabled && sectionText.visible && sectionText.enabled
+                    sourceComponent: TextInteractionMenu { textTarget: sectionText }
+                }
                 layer.enabled: sectionText.visible && sectionText.width > 0 && sectionText.height > 0 && sectionText.width <= 1024 && sectionText.height <= 512
                 layer.effect: MultiEffect {
                     shadowEnabled: true
@@ -160,6 +167,11 @@ Flickable {
             }
             TextArea {
                 id: sectionInput
+                Loader {
+                    anchors.fill: parent
+                    active: root.contextMenuEnabled && sectionInput.visible && sectionInput.enabled
+                    sourceComponent: TextInteractionMenu { textTarget: sectionInput }
+                }
                 layer.enabled: sectionInput.visible && sectionInput.width > 0 && sectionInput.height > 0 && sectionInput.width <= 1024 && sectionInput.height <= 512
                 layer.effect: MultiEffect {
                     shadowEnabled: true

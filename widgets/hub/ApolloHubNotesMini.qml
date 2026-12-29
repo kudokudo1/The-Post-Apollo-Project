@@ -26,9 +26,10 @@ Item {
         property alias wrapMode: glyph.wrapMode
         property alias verticalAlignment: glyph.verticalAlignment
         property alias horizontalAlignment: glyph.horizontalAlignment
+        property alias surfaceSelectable: glyph.surfaceSelectable
         implicitWidth: glyph.implicitWidth
         implicitHeight: glyph.implicitHeight
-        GohuText {
+        SelectableGohuText {
             id: glyph
             anchors.fill: parent
         }
@@ -837,6 +838,9 @@ Item {
             spacing: 5
 
             NotesGlowText {
+                objectName: "notesListStatus"
+                surfaceSelectable: notesMini.fullNotebookMode
+                textFormat: Text.PlainText
                 width: notesMini.fullNotebookMode ? parent.width : Math.max(0, parent.width - newButton.width
                                 - listReloadButton.width - 2 * parent.spacing
                                 - (importButton.visible ? importButton.width + parent.spacing : 0)
@@ -946,6 +950,11 @@ Item {
             }
             TextInput {
                 id: searchInput
+                Loader {
+                    anchors.fill: parent
+                    active: notesMini.fullNotebookMode && searchInput.enabled
+                    sourceComponent: TextInteractionMenu { textTarget: searchInput }
+                }
                 anchors.fill: parent
                 anchors.margins: 5
                 anchors.leftMargin: 26
@@ -988,6 +997,8 @@ Item {
             height: visible ? implicitHeight : 0
             spacing: 3
             NotesGlowText {
+                objectName: "notesFolderPath"
+                surfaceSelectable: notesMini.fullNotebookMode
                 width: parent.width
                 height: 18
                 text: notesMini.favoritesOnly ? "FAVORITES // ALL NOTES" : notesMini.searching ? "SEARCH // ALL NOTES" : NotesPolicy.folderPath(notesMini.folders,notesMini.selectedFolderId)
@@ -1222,6 +1233,9 @@ Item {
 
         NotesGlowText {
             anchors.centerIn: noteList
+            objectName: "notesEmptyStatus"
+            surfaceSelectable: notesMini.fullNotebookMode
+            textFormat: Text.PlainText
             width: parent.width
             height: 22
             visible: !notesMini.graphOpen && notesMini.visibleEntries.length === 0
@@ -1266,6 +1280,11 @@ Item {
 
                 TextInput {
                     id: titleInput
+                    Loader {
+                        anchors.fill: parent
+                        active: notesMini.fullNotebookMode && titleInput.enabled
+                        sourceComponent: TextInteractionMenu { textTarget: titleInput }
+                    }
                     anchors.fill: parent
                     anchors.leftMargin: 5
                     anchors.rightMargin: 5
@@ -1353,6 +1372,9 @@ Item {
                 onLeftClicked: notesMini.chooseFile("export")
             }
             NotesGlowText {
+                objectName: "notesBodyStatus"
+                surfaceSelectable: notesMini.fullNotebookMode
+                textFormat: Text.PlainText
                 width: Math.max(0,parent.width-242)
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
@@ -1394,6 +1416,8 @@ Item {
                 onLeftClicked: { if (notesMini.linksOpen) notesMini.linksOpen = false; else notesMini.beginLinks(); }
             }
             NotesGlowText {
+                objectName: "notesEditorPath"
+                surfaceSelectable: notesMini.fullNotebookMode
                 width: Math.max(0,parent.width-208)
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
@@ -1491,6 +1515,11 @@ Item {
 
                 TextEdit {
                     id: bodyInput
+                    Loader {
+                        anchors.fill: parent
+                        active: notesMini.fullNotebookMode && bodyInput.enabled
+                        sourceComponent: TextInteractionMenu { textTarget: bodyInput }
+                    }
                     width: bodyFlick.width
                     height: Math.max(bodyFlick.height, contentHeight + 4)
                     font.family: "GohuFont 11 Nerd Font Mono"
@@ -1551,6 +1580,7 @@ Item {
                 attachmentReceipts: readSession.receipts
                 imageEditingEnabled: notesMini.fullNotebookMode && notesMini.imageImportReady
                 textEditingEnabled: notesMini.fullNotebookMode
+                contextMenuEnabled: notesMini.fullNotebookMode
                 onTextEditRequested: function(expected,start,end,replacement) { notesMini.editVisualText(expected,start,end,replacement); }
                 onAttachmentEditRequested: function(expected,start,end,ref,action,label) { notesMini.editReadAttachment(expected,start,end,ref,action,label); }
                 NoteAttachmentReadSession {
@@ -1833,6 +1863,9 @@ Item {
             spacing: 5
 
             NotesGlowText {
+                objectName: "notesSaveStatus"
+                surfaceSelectable: notesMini.fullNotebookMode
+                textFormat: Text.PlainText
                 width: Math.max(20, parent.width - reloadButton.width
                                 - deleteButton.width - cancelDeleteButton.width
                                   * (cancelDeleteButton.visible ? 1 : 0)

@@ -50,7 +50,7 @@ ShellRoot {
             case 4:
                 if(!video.paused||!cue.enabled||!face.cueCanSet())return;
                 witness.require(!dot.visible&&!face.cueSaved(0),"unset cue dark");
-                witness.cueReceipt=face.cueOwnerTicket;
+                witness.cueReceipt=face.cueGestureTicket;
                 pointer.mouseClick(cue,cue.width/2,cue.height/2,Qt.MiddleButton,Qt.NoModifier,0);
                 witness.phase++;return;
             case 5:

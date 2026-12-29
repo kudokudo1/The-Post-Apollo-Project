@@ -13,8 +13,8 @@ ProjectorDock {
     // Open is an appearance override, not an audio action.
     property bool blueMode: false
     readonly property string artworkSuffix: menuOpen ? "-open" : blueMode ? "-blue" : ""
-    artworkSource: Qt.resolvedUrl("../assets/creation/music/wand-v26" + artworkSuffix + ".svg")
-    artworkGlowSource: Qt.resolvedUrl("../assets/creation/music/wand-v26" + artworkSuffix + "-glow.svg")
+    artworkSource: Qt.resolvedUrl("../assets/creation/music/wand-v26-dock" + artworkSuffix + ".svg")
+    artworkGlowSource: Qt.resolvedUrl("../assets/creation/music/wand-v26-dock" + artworkSuffix + "-glow.svg")
     artworkInset: 2
     buttonInteractive: true
 

@@ -7,3 +7,8 @@ The generated glow SVGs paint separate, original-color soft outline bands for Qt
 ```sh
 python3 scripts/creation/compile-wand-glow.py assets/creation/music/wand-v26.svg assets/creation/music
 ```
+
+
+## 48px dock optical rendition
+
+The mounted module uses the separately generated `wand-v26-dock*.svg`. The original V26 and its original palette/halo variants remain intact. This square crop centers the actual ink (no cropped foreground); widen the tiny collar only, retain the shaft/tip/handle, enlarge the clef slightly about its own center and weight its thinnest stroke, differentiate large/medium/small star waists and micro-cross coverage, and widen true hollow rims. Software halo bands are narrower to avoid washing out adjacent micro-stars. The native shader branch still uses the established shared color-preserving blur. The SVG foreground remains crisp and has real negative-space holes in both rings, the clef, and between shaft and adjacent art. All three palettes and the same read-only Hi-Fi/open-state bindings remain.

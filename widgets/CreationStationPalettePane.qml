@@ -40,7 +40,7 @@ Item {
             labelText:"−";labelFontSize:15
             enabled:draft.canRemoveSelected
             opacity:enabled?1:.35
-            Accessible.name:enabled?"Remove selected custom color":"Required core role cannot be removed"
+            Accessible.name:enabled?"Remove selected draft color":draft.selectedIsExtra?"Keep at least one color":"Required core role cannot be removed"
             activeFocusOnTab:visible&&enabled
             keyboardActive:activeFocus;keyboardSelected:activeFocus
             Keys.onReturnPressed:draft.removeSelectedSwatch()
@@ -85,6 +85,18 @@ Item {
             }
             Component.onCompleted:Qt.callLater(()=>swatchScroll.revealSelection())
             onWidthChanged:Qt.callLater(()=>swatchScroll.revealSelection())
+            // A wheel-only surface over the swatch buttons preserves
+            // actual click and Flickable drag ownership below. It forwards
+            // both mouse detents and touchpad pixels to the shared rail.
+            MouseArea {
+                x:swatchScroll.contentX;y:0
+                width:swatchScroll.width;height:swatchScroll.height
+                z:10
+                acceptedButtons:Qt.NoButton
+                scrollGestureEnabled:true
+                enabled:swatchScroll.interactive
+                onWheel:wheel=>swatchRail.handleWheel(wheel)
+            }
             Row {
                 id: swatches
                 objectName:"creationStationPaletteSwatches"
@@ -115,6 +127,7 @@ Item {
                             Keys.onReturnPressed:draft.selectRole(modelData)
                             Keys.onSpacePressed:draft.selectRole(modelData)
                             onLeftClicked:draft.selectRole(modelData)
+                            onWheel:wheel=>swatchRail.handleWheel(wheel)
                             contentGlowEnabled:false
                             Rectangle {
                                 anchors.fill:parent;anchors.margins:3
@@ -131,6 +144,22 @@ Item {
                     }
                 }
             }
+        }
+        // The existing eight-pixel separation above swatches owns this
+        // narrow horizontal rail; no swatch or +/- footprint is removed.
+        NeonScrollBar {
+            id:swatchRail
+            objectName:"creationStationSwatchScrollbar"
+            flickable:swatchScroll
+            orientation:Qt.Horizontal
+            horizontalWheelMode:"convert"
+            geometryMode:"viewport"
+            placement:"top"
+            topEdgeInset:-7
+            handleStyle:"bar"
+            barAreaWidth:6;barHandleWidth:5;railWidth:2
+            railColor:Colors.cyan;handleColor:Colors.magenta
+            visible:scrollable
         }
     }
     Flickable {
@@ -199,12 +228,14 @@ Item {
                         Keys.onReturnPressed:choose()
                         Keys.onSpacePressed:choose()
                         onTriggered:choose()
+                        onWheel:wheel=>catalogRail.handleWheel(wheel)
                     }
                 }
                 NeonScrollBar {
                     id: catalogRail
                     flickable:catalogList
                     accountForContentOrigin:true
+                    protectHandleDragFromAncestor:true
                     geometryMode:"viewport"
                     handleStyle:"star"
                     railColor:Colors.cyan
@@ -281,7 +312,7 @@ Item {
                     GohuText {
                         objectName:"creationStationPaletteHex"
                         width:parent.width-31;height:parent.height
-                        text:draft.labelFor(draft.selectedRole)+" // "+draft.selectedHex+" // "+(draft.canRemoveSelected?"DRAFT SWATCH":draft.sourceKind==="bundled"?"CORE ROLE":"CORE")
+                        text:draft.labelFor(draft.selectedRole)+" // "+draft.selectedHex+" // "+(draft.selectedIsExtra?"DRAFT SWATCH":draft.sourceKind==="bundled"?"CORE ROLE":"CORE")
                         color:Colors.white;font.pixelSize:10
                         verticalAlignment:Text.AlignVCenter
                     }

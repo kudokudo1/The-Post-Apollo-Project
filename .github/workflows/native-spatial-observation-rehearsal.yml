@@ -1,0 +1,19 @@
+name: Tesseract native observation receipt rehearsal
+on:
+  pull_request:
+    paths:
+      - 'services/tesseract/NativeSpatialObservationPolicy.js'
+      - 'tests/components/test_native_spatial_observation.cjs'
+      - 'docs/native-spatial-observation-candidate.md'
+      - '.github/workflows/native-spatial-observation-rehearsal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-receipt-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node tests/components/test_native_spatial_observation.cjs

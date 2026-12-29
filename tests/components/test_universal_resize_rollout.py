@@ -117,25 +117,34 @@ assert "positionSupported: true" not in company
 assert chrome.count("ResizeCubeButton {") == 1
 assert chrome.count("TesseractMenu {") == 1
 cube = block_at_id(chrome, "cube")
-assert "managementEnabled: true" in cube
-assert "onResizeStepRequested: delta => root.stepSize(delta)" in cube
-assert "onMenuRequested:" in cube
-assert "onLeftClicked:" not in cube and "onRightClicked:" not in cube
+# A local Control Tray routes clicks to the active page; standard windows
+# retain grow/shrink gestures and cannot accidentally use the tray path.
+assert "property Item managedContextControlsHost: null" in frame
+assert "contextualControlsHost: panelFrame.managedContextControlsHost" in frame
+assert "managedContextControlsHost:" not in company
+assert "useLocalTrayTools: contextualControlsHost?.localPopupActions === true" in chrome
+assert "managementEnabled: !root.useLocalTrayTools" in cube
+assert "onResizeStepRequested: delta => { if (!root.useLocalTrayTools) root.stepSize(delta); }" in cube
+assert "onMenuRequested: if (root.contextActive)" in cube
+assert 'if (root.useLocalTrayTools) { root.activateTrayTool("tesseract"); return; }' in cube
+assert 'onLeftClicked: if (root.useLocalTrayTools) root.activateTrayTool("tesseract")' in cube
+assert "onRightClicked:" not in cube
 # Opted-in molded keys use the common header socket; flat headers and
 # material-only headers retain the canonical cube footprint.
 assert "enlargedPlasticKeys: !!headerPlasticMaterial && !headerPlasticKeepsGeometry" in chrome
 assert "headerPlasticKeepsGeometry: panelFrame.managedHeaderPlasticKeepsGeometry" in frame
 assert re.findall(r"(?m)^\s*width:\s*([^\n]+)", cube) == [
-    "root.enlargedPlasticKeys ? 42 : implicitWidth"
+    "root.roundTrayActions ? 33 : root.enlargedPlasticKeys ? 42 : implicitWidth"
 ]
 assert re.findall(r"(?m)^\s*height:\s*([^\n]+)", cube) == [
-    "root.enlargedPlasticKeys ? 40 : width * 16 / 17"
+    "root.roundTrayActions ? width : root.enlargedPlasticKeys ? 40 : width * 16 / 17"
 ]
 canonical_cube = (ROOT / "components/ResizeCubeButton.qml").read_text(encoding="utf-8")
 assert "implicitWidth: 34" in canonical_cube
 assert "implicitHeight: 32" in canonical_cube
 assert re.findall(r"(?m)^\s*(\w*Glow\w*):\s*([^\n]+)", cube) == [
-    ("interiorGlowEnabled", "root.interiorGlowEnabled")
+    ("interiorGlowEnabled", "root.interiorGlowEnabled"),
+    ("roundMoldedRimGlow", "root.roundTrayActions")
 ]
 assert not re.search(r"(?m)^\s*(?:label|accentColor|\w*Color):", cube)
 assert "Math.max(0, Math.min(sizeOptions.length - 1," in chrome

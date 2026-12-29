@@ -7,6 +7,14 @@ on:
       - 'widgets/CompanyNetworkW.qml'
       - 'shell.qml'
       - 'tests/components/test_spatial_requests.cjs'
+      - 'components/WidgetChrome.qml'
+      - 'components/WindowPanelFrame.qml'
+      - 'components/ResizeCubeButton.qml'
+      - 'tests/components/test_widget_position_policy.cjs'
+      - 'tests/components/test_tesseract_company.cjs'
+      - 'tests/components/test_tesseract_menu.cjs'
+      - 'tests/components/test_widget_geometry_store.cjs'
+      - 'tests/components/test_universal_resize_rollout.py'
       - '.github/workflows/tesseract-spatial-requests.yml'
   push:
     branches: [main]
@@ -16,6 +24,14 @@ on:
       - 'widgets/CompanyNetworkW.qml'
       - 'shell.qml'
       - 'tests/components/test_spatial_requests.cjs'
+      - 'components/WidgetChrome.qml'
+      - 'components/WindowPanelFrame.qml'
+      - 'components/ResizeCubeButton.qml'
+      - 'tests/components/test_widget_position_policy.cjs'
+      - 'tests/components/test_tesseract_company.cjs'
+      - 'tests/components/test_tesseract_menu.cjs'
+      - 'tests/components/test_widget_geometry_store.cjs'
+      - 'tests/components/test_universal_resize_rollout.py'
       - '.github/workflows/tesseract-spatial-requests.yml'
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}

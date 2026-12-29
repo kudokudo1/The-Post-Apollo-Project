@@ -12,6 +12,9 @@ Item {
     property real chamferCut: 0
     property bool ellipse: false
     property int polygonSides: 0
+    property int starPoints: 0
+    property int starInner: 453
+    property bool starCurved: true
     Repeater {
         model:renderer.layers.length
         SurfaceFrame {
@@ -26,6 +29,9 @@ Item {
             height:Math.max(0,renderer.height-insetY*2)
             ellipse:renderer.ellipse
             polygonSides:renderer.polygonSides
+            starPoints:renderer.starPoints
+            starInner:renderer.starInner
+            starCurved:renderer.starCurved
             radius:Math.max(0,Math.min(renderer.cornerRadius-inheritedInset,width/2,height/2))
             chamferCut:Math.max(0,renderer.chamferCut-(2-Math.SQRT2)*inheritedInset)
             fillColor:record?record.color:"transparent"

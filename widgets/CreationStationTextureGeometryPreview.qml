@@ -36,6 +36,9 @@ Item {
             negativeHoles:preview.completeForm?modelData.negativeHoles:[]
             ellipseClip:modelData.ellipse===true
             polygonClipSides:modelData.polygonSides||0
+            starClipPoints:modelData.starPoints||0
+            starClipInner:modelData.starInner||453
+            starClipCurved:modelData.starCurved!==false
             appearanceRevision:[modelData,preview.recipe,preview.completeForm,preview.fitScale]
             readonly property real radius:shapeFrame.radius
             readonly property real chamferCut:shapeFrame.chamferCut
@@ -49,6 +52,9 @@ Item {
                 chamferCut:shapeSurface.modelData.chamferCut*preview.fitScale
                 ellipse:shapeSurface.ellipseClip
                 polygonSides:shapeSurface.polygonClipSides
+                starPoints:shapeSurface.starClipPoints
+                starInner:shapeSurface.starClipInner
+                starCurved:shapeSurface.starClipCurved
                 fillColor:Colors.dark;fillOpacity:1
                 borderColor:preview.completeForm?Format.borderColor(shapeSurface.modelData,Colors.white):Colors.white
                 borderWidth:preview.completeForm?Format.borderWidth(shapeSurface.modelData,preview.fitScale,1):1
@@ -65,6 +71,9 @@ Item {
                     layers:preview.completeForm?shapeSurface.modelData.positiveLayers:[]
                     ellipse:shapeFrame.elliptical
                     polygonSides:shapeFrame.effectivePolygonSides
+                    starPoints:shapeSurface.starClipPoints
+                    starInner:shapeSurface.starClipInner
+                    starCurved:shapeSurface.starClipCurved
                     cornerRadius:shapeFrame.radius
                     chamferCut:shapeFrame.effectiveChamferCut
                 }

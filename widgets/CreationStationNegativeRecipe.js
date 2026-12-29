@@ -1,16 +1,20 @@
 // Shape-local normalized permille coordinates; edge slots may cross the perimeter.
 .pragma library
+.import "../components/SurfaceContourGeometry.js" as Contour
 var maxHoles = 8
 function integer(v, min, max) {
     return Number.isInteger(v) && v >= min && v <= max
 }
 function valid(h) {
     return h && typeof h.id === "string" && h.id.length > 0
-        && ["rectangle", "rounded", "radius", "chamfer", "ellipse"].indexOf(h.kind) >= 0
+        && ["rectangle", "rounded", "radius", "chamfer", "ellipse", "polygon", "star"].indexOf(h.kind) >= 0
         && integer(h.centerX, 0, 1000) && integer(h.centerY, 0, 1000)
         && integer(h.width, 25, 1000) && integer(h.height, 25, 1000)
         && integer(h.radius, 0, 500)
         && (h.cut === undefined || integer(h.cut, 0, 500))
+        && (h.polygonSides===undefined || Contour.validSides(h.polygonSides))
+        && ((h.starPoints===undefined&&h.starInner===undefined)||Contour.validStar(h.starPoints,h.starInner))
+        && (h.starCurved===undefined||typeof h.starCurved==="boolean")
 }
 function normalize(holes) {
     if (!Array.isArray(holes) || holes.length > maxHoles) return null
@@ -25,12 +29,14 @@ function normalize(holes) {
         var kind = h.kind === "rectangle" || h.kind === "rounded" ? "radius" : h.kind
         result.push({id:h.id,kind:kind,centerX:h.centerX,centerY:h.centerY,
             width:h.width,height:h.height,radius:h.kind==="rectangle"?0:h.radius,
-            cut:h.cut===undefined?100:h.cut})
+            cut:h.cut===undefined?100:h.cut,polygonSides:h.polygonSides===undefined?6:h.polygonSides,
+            starPoints:h.starPoints===undefined?4:h.starPoints,
+            starInner:h.starInner===undefined?Contour.defaultStarInner:h.starInner,starCurved:h.starCurved!==false})
     }
     return result
 }
 function newHole(id) {
-    return {id:id,kind:"radius",centerX:500,centerY:500,width:250,height:250,radius:0,cut:100}
+    return {id:id,kind:"radius",centerX:500,centerY:500,width:250,height:250,radius:0,cut:100,polygonSides:6,starPoints:4,starInner:Contour.defaultStarInner,starCurved:true}
 }
 function bounds(h, width, height) {
     var w=h.width*width/1000, ht=h.height*height/1000
@@ -41,7 +47,13 @@ function path(ctx, h, width, height) {
     var b=bounds(h,width,height)
     var x=b.x,y=b.y,w=b.width,ht=b.height,r=b.radius
     ctx.beginPath()
-    if (h.kind === "ellipse") ctx.ellipse(x,y,w,ht)
+    if(h.kind==="polygon"||h.kind==="star") {
+        ctx.save();ctx.translate(x,y);
+        Contour.path(ctx,w,ht,false,h.kind==="polygon"?h.polygonSides:0,0,
+            h.kind==="star"?h.starPoints:0,h.starInner,h.starCurved);
+        ctx.restore();
+    }
+    else if (h.kind === "ellipse") ctx.ellipse(x,y,w,ht)
     else if (h.kind === "chamfer" && b.cut > 0) {
         var c=b.cut
         ctx.moveTo(x+c,y);ctx.lineTo(x+w-c,y);ctx.lineTo(x+w,y+c)

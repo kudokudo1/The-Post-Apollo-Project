@@ -33,6 +33,11 @@ QtObject {
     readonly property bool ellipse: selectedShape.ellipse===true
     readonly property int polygonSides: selectedShape.polygonSides||0
     readonly property int maxPolygonSides: Contour.maxSides
+    readonly property int maxStarPoints: Contour.maxStarPoints
+    readonly property int starPoints: selectedShape.starPoints||0
+    readonly property int lastStarPoints: selectedShape.lastStarPoints||4
+    readonly property int starInner: selectedShape.starInner||Contour.defaultStarInner
+    readonly property bool starCurved: selectedShape.starCurved!==false
     readonly property int lastPolygonSides: selectedShape.lastPolygonSides||6
     readonly property int lastRadius: selectedShape.lastRadius
     readonly property int lastChamfer: selectedShape.lastChamfer
@@ -46,7 +51,7 @@ QtObject {
     readonly property string selectedNegativeId: selectedShape.selectedNegativeId
     readonly property var selectedNegativeHole: negativeHoles.find(h=>h.id===selectedNegativeId)||null
     readonly property int maxRadius: Math.floor(Math.min(logicalWidth,logicalHeight)/2)
-    readonly property string cornerMode: ellipse?"ellipse":polygonSides>0?"polygon":chamferCut>0?"chamfered":cornerRadius>0?"rounded":"square"
+    readonly property string cornerMode: starPoints>0?"star":ellipse?"ellipse":polygonSides>0?"polygon":chamferCut>0?"chamfered":cornerRadius>0?"rounded":"square"
     readonly property var bounds: {
         const left=Math.min(...shapes.map(s=>s.centerX-s.logicalWidth/2));
         const right=Math.max(...shapes.map(s=>s.centerX+s.logicalWidth/2));
@@ -57,7 +62,7 @@ QtObject {
     }
     function newShape(id,width,height,x,y) {
         return {id:id,logicalWidth:width,logicalHeight:height,centerX:x,centerY:y,
-            cornerRadius:0,chamferCut:0,lastRadius:24,lastChamfer:24,ellipse:false,polygonSides:0,lastPolygonSides:6,
+            cornerRadius:0,chamferCut:0,lastRadius:24,lastChamfer:24,ellipse:false,polygonSides:0,lastPolygonSides:6,starPoints:0,lastStarPoints:4,starInner:Contour.defaultStarInner,starCurved:true,
             appliedTexture:null,textureEnabled:false,positiveLayers:[],selectedPositiveId:"base",negativeHoles:[],selectedNegativeId:""};
     }
     function selectShape(id) {
@@ -100,7 +105,7 @@ QtObject {
         return updateSelected({negativeHoles:remaining,selectedNegativeId:remaining.length?remaining[remaining.length-1].id:""})
     }
     function setNegativeParameter(key,value) {
-        if(!selectedNegativeHole||!["kind","centerX","centerY","width","height","radius","cut"].includes(key)) return false
+        if(!selectedNegativeHole||!["kind","centerX","centerY","width","height","radius","cut","polygonSides","starPoints","starInner","starCurved"].includes(key)) return false
         const next=negativeHoles.map(h=>h.id===selectedNegativeId?Object.assign({},h,{[key]:value}):h)
         const valid=Negative.normalize(next)
         if(!valid) return false
@@ -186,18 +191,31 @@ QtObject {
     }
     function setRadius(value) {
         if(!Number.isInteger(value)||value<0||value>maxRadius) return false;
-        return updateSelected({ellipse:false,polygonSides:0,chamferCut:0,cornerRadius:value,lastRadius:value>0?value:lastRadius});
+        return updateSelected({ellipse:false,polygonSides:0,starPoints:0,chamferCut:0,cornerRadius:value,lastRadius:value>0?value:lastRadius});
     }
     function setChamfer(value) {
         if(!Number.isInteger(value)||value<0||value>maxRadius) return false;
-        return updateSelected({ellipse:false,polygonSides:0,cornerRadius:0,chamferCut:value,lastChamfer:value>0?value:lastChamfer});
+        return updateSelected({ellipse:false,polygonSides:0,starPoints:0,cornerRadius:0,chamferCut:value,lastChamfer:value>0?value:lastChamfer});
     }
     function setPolygonSides(value) {
         if(!Contour.validSides(value))return false;
-        return updateSelected({ellipse:false,polygonSides:value,lastPolygonSides:value,cornerRadius:0,chamferCut:0});
+        return updateSelected({ellipse:false,polygonSides:value,lastPolygonSides:value,starPoints:0,cornerRadius:0,chamferCut:0});
+    }
+    function setStarPoints(value) {
+        if(!Contour.validStar(value,starInner))return false;
+        return updateSelected({ellipse:false,polygonSides:0,starPoints:value,lastStarPoints:value,cornerRadius:0,chamferCut:0});
+    }
+    function setStarInner(value) {
+        if(!Contour.validStar(starPoints,value))return false;
+        return updateSelected({starInner:value});
+    }
+    function setStarCurved(value) {
+        if(starPoints<=0||typeof value!=="boolean")return false;
+        return updateSelected({starCurved:value});
     }
     function chooseCorners(mode) {
-        if(mode==="ellipse")return updateSelected({ellipse:true,polygonSides:0,cornerRadius:0,chamferCut:0});
+        if(mode==="star")return setStarPoints(lastStarPoints);
+        if(mode==="ellipse")return updateSelected({ellipse:true,polygonSides:0,starPoints:0,cornerRadius:0,chamferCut:0});
         if(mode==="polygon")return setPolygonSides(lastPolygonSides);
         if(mode==="square") return setRadius(0);
         if(mode==="rounded") return setRadius(Math.max(1,Math.min(lastRadius,maxRadius)));

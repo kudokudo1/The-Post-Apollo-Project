@@ -76,7 +76,7 @@ function derive(baseline,palette,canvas,font,family) {
         color:copy(colorReference)};
     value.sections.color={kind:"unsaved-color-draft",document:copy(palette)};
     const base=canvas.baseShape || canvas;
-    if(base.ellipse===true || (base.polygonSides||0)>0)return null;
+    if(base.ellipse===true || (base.polygonSides||0)>0 || (base.starPoints||0)>0)return null;
     value.sections.canvas.radius=base.cornerRadius;
     value.sections.canvas.chamferCut=base.chamferCut;
     value.sections.canvas.previewWidth=base.logicalWidth;
@@ -96,6 +96,7 @@ function unsupported(canvas,font,paletteDraft) {
     if (!canvas||!font||!paletteDraft) return "EDITOR NOT READY";
     const base=canvas.baseShape || canvas;
     if (canvas.shapes && canvas.shapes.length!==1) return "EXTRA SHAPES NOT IN LOOK SCHEMA";
+    if ((base.starPoints||0)>0) return "STAR NOT IN LOOK SCHEMA";
     if (base.ellipse===true || (base.polygonSides||0)>0) return "ELLIPSE/POLYGON NOT IN LOOK SCHEMA";
     if (base.positiveLayers && base.positiveLayers.length) return "POSITIVE LAYERS NOT IN LOOK SCHEMA";
     if (base.negativeHoles && base.negativeHoles.length) return "NEGATIVE HOLES NOT IN LOOK SCHEMA";

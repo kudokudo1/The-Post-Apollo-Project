@@ -200,3 +200,33 @@ test("paint HSV pigment and actual local sheen remain perfectly flat at any reli
     assert.ok((g[1]-f[1])/(g[0]-f[0])<(m[1]-f[1])/Math.max(1,m[0]-f[0]));
     assert.notDeepEqual(copy(shiny.elements.map(e=>e.color)),copy(relief.buildScene({...paint,mottle:1000},{...settings,height:100,tilt:0,lightAngle:80}).elements.map(e=>e.color)));
 });
+
+test("animal prints are distinct editable flat pigment fields, not fur geometry",()=>{
+    const grid=[];for(let y=-.8;y<=.8;y+=.08)for(let x=-1.3;x<=1.3;x+=.08)grid.push([x,y]);
+    const hashes=[];
+    for(const pattern of ["leopard","zebra","tiger","cow"]){
+        const p={...layer,pattern,density:780,strength:1000,scale:110,bend:600,seed:23,tintHue:32,tintStrength:0};
+        const color=q=>grid.map(([x,y])=>relief.animalColorAt(q,x,y));
+        const image=color(p);hashes.push(JSON.stringify(image));
+        assert.ok(image.some(c=>Math.max(...c)<.18)&&image.some(c=>Math.max(...c)>.65));
+        assert.notDeepEqual(copy(image),copy(color({...p,seed:41})));
+        assert.notDeepEqual(copy(image),copy(color({...p,scale:80})));
+        assert.notDeepEqual(copy(image),copy(color({...p,tintHue:205,tintStrength:900})));
+        const scene=relief.buildScene(p,{...settings,height:100});
+        assert.ok(scene.points.flat().every(v=>v.z===0)&&scene.strands.length===0);
+        assert.ok(new Set(scene.elements.filter(e=>e.vertexColors).map(e=>e.color)).size>25);
+    }
+    assert.equal(new Set(hashes).size,4);
+});
+test("wood has actual differentiated fibres/rings; paper has angular matte folds",()=>{
+    const wood={...layer,pattern:"wood",seed:31,bend:500,scale:125,tintHue:31,tintStrength:720};
+    const W=relief.woodFields(wood,.4,.1);assert.ok(W.band!==W.latewood&&Number.isFinite(W.fiber));
+    const samples=[];for(let x=-1.2;x<1.2;x+=.08)for(let y=-.8;y<.8;y+=.08)samples.push(relief.woodColorAt(wood,x,y));
+    assert.ok(Math.max(...samples.map(c=>c[0]))-Math.min(...samples.map(c=>c[0]))>.15);
+    assert.notDeepEqual(copy(relief.woodColorAt(wood,.25,.13)),copy(relief.woodColorAt({...wood,seed:77},.25,.13)));
+    const paper={...layer,pattern:"paper",seed:58,bend:650,scale:145,tintHue:39,tintStrength:120};
+    const A=relief.buildScene(paper,{...settings,height:75,gloss:0}),B=relief.buildScene(paper,{...settings,height:75,gloss:100});
+    assert.deepEqual(copy(A.elements.map(e=>e.color)),copy(B.elements.map(e=>e.color)));
+    assert.ok(A.points.flat().some(v=>v.z>.2));
+    assert.notDeepEqual(copy(relief.paperFields(paper,.2,.1)),copy(relief.paperFields({...paper,scale:55},.2,.1)));
+});

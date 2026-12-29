@@ -39,7 +39,7 @@ Item {
     readonly property real rowTop: placement==="bottom"?height-safeY-rowHeight:safeY
     readonly property real separatorY: Math.max(safeY,Math.min(height-safeY-1,
         !headerVisible?height/2:placement==="bottom"?rowTop-(format?.headerGap ?? 6)*previewScale:rowTop+rowHeight+(format?.headerGap ?? 6)*previewScale))
-    visible: !!format && (headerVisible || format.dividerVisible)
+    visible: !!format && (headerVisible || format.dividerVisible || !!format.subheaders?.length)
     z: 5
     clip: true
     WidgetHashText {
@@ -55,6 +55,53 @@ Item {
         font.pixelSize: Math.max(1,Math.round((decoration.format?.headerSize ?? 16)*decoration.previewScale))
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
+    }
+    readonly property var subheaderRows:Format.subheaderLayout(format,height,previewScale,safeY,rowTop,rowHeight,rule.y,rule.height)
+    function subheaderSpan(y,h) {
+        const inset=Math.min(width/2,Math.max((format?.headerInset??12)*previewScale,
+            (shape.cornerRadius??0)*previewScale,(shape.chamferCut??0)*previewScale,
+            Format.borderWidth(shape,previewScale,1)));
+        let left=inset,right=width-inset;
+        if(shape?.ellipse || Contour.validSides(shape?.polygonSides) || Contour.validStar(shape?.starPoints,shape?.starInner)) {
+            const border=Format.borderWidth(shape,previewScale,1);
+            // Intersect spans across each physical scanline, including
+            // sharp/concave contour valleys inside the text row.
+            const steps=Math.max(1,Math.ceil(h));
+            for(let n=0;n<=steps;n++){
+                const at=y+h*n/steps;
+                const span=Contour.horizontalBounds(width,height,shape.ellipse===true,shape.polygonSides||0,at,
+                    shape.starPoints||0,shape.starInner||453,shape.starCurved!==false);
+                if(!span)return {left:width/2,right:width/2};
+                left=Math.max(left,span.left+border);right=Math.min(right,span.right-border);
+            }
+        }
+        return {left:left,right:Math.max(left,right)};
+    }
+    Repeater {
+        model:decoration.subheaderRows
+        delegate: Item {
+            id:subhead
+            required property var modelData
+            readonly property var span: modelData.visible?decoration.subheaderSpan(modelData.y,modelData.height):({left:0,right:0})
+            objectName:"creationStationFormatSubheader_"+decoration.shape.id+"_"+modelData.row.id
+            x:span.left;y:modelData.y;width:Math.max(0,span.right-span.left);height:modelData.height
+            visible:modelData.visible&&width>0
+            GohuText {
+                objectName:subhead.objectName+"_title"
+                anchors.left:parent.left;anchors.right:parent.right
+                y:subhead.modelData.row.placement==="bottom"?subhead.modelData.line:0
+                height:subhead.modelData.rowHeight
+                text:subhead.modelData.row.title;textFormat:Text.PlainText
+                color:decoration.ink;font.pixelSize:Math.max(1,Math.round(subhead.modelData.row.size*decoration.previewScale))
+                verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight
+            }
+            Rectangle {
+                objectName:subhead.objectName+"_divider"
+                width:parent.width;height:subhead.modelData.line
+                y:subhead.modelData.row.placement==="top"?subhead.modelData.rowHeight:0
+                color:decoration.ink;visible:height>0
+            }
+        }
     }
     Item {
         id: rule

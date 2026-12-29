@@ -51,7 +51,9 @@ ShellRoot {
         if(!format||!c.updateSelected({format:format})||!c.addShape()||!c.chooseCorners("ellipse")||
            !c.setOffset("x",260)||!c.setOffset("y",40)||!c.addPositiveLayer("#ED981A")||
            !c.addNegativeHole()||!c.setNegativeParameter("kind","ellipse")||
-           !c.applyTexture(t.recipe)||!c.selectShape("base"))return false;
+           !c.applyTexture(t.recipe)||!c.updateSelected({format:Format.edited(null,{subheaders:[
+               {id:"subheader-1",title:"SECOND PANEL",placement:"top",size:12,gap:6,divider:true}]})})
+           ||!c.selectShape("base"))return false;
         return !!c.currentFormDocument;
     }
     Timer {
@@ -106,7 +108,9 @@ ShellRoot {
                     &&c.baseShape.starPoints===5&&c.baseShape.positiveLayers[0].sides===7
                     &&c.baseShape.negativeHoles[0].kind==="star"&&c.baseShape.format.dividerPattern==="wave"
                     &&c.baseShape.appliedTexture!==null&&!c.baseShape.textureEnabled&&c.shapes[1].ellipse
-                    &&c.shapes[1].textureEnabled&&c.shapes[1].centerY===40,"fresh process exact supported fields"))return;
+                    &&c.shapes[1].textureEnabled&&c.shapes[1].centerY===40
+                    &&c.shapes[1].format.version===3&&c.shapes[1].format.subheaders[0].title==="SECOND PANEL"
+                    &&c.shapes[1].format.subheaders[0].divider===true,"fresh process exact supported fields"))return;
                 h.firstSnapshot=c.currentFormDocument;
                 if(h.require(h.click(h.find(s,"creationStationCanvasMode_shape")),"render reopened Form"))h.step++;
                 return;

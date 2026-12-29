@@ -118,11 +118,16 @@ Canvas {
             gradient.addColorStop(1,colors[hi]);
             return gradient;
         }
+        const flatPrintSwatch=target===""&&Relief.animalPrint(materialParameters.pattern)&&scene.points;
         for(const item of scene.elements) {
+            // The swatch's actual top is a zero-Z plane. Sample its
+            // pigment continuously in projected coordinates, rather than
+            // aliasing fine markings at the coarser geometry vertices.
+            if(flatPrintSwatch&&item.vertexColors)continue;
             const pts=item.points;
             // Flat top projection collapses vertical side edges. Do not
             // stroke their zero-area triangles off the actual paint face.
-            if(materialParameters.pattern==="paint"&&pts.length===3&&Math.abs(
+            if((materialParameters.pattern==="paint"||Relief.animalPrint(materialParameters.pattern))&&pts.length===3&&Math.abs(
                 (pts[1].x-pts[0].x)*(pts[2].y-pts[0].y)-(pts[1].y-pts[0].y)*(pts[2].x-pts[0].x))<1e-8)continue;
             c.beginPath();c.moveTo(cx+pts[0].x*scale,cy+pts[0].y*scale);
             for(let i=1;i<pts.length;i++)c.lineTo(cx+pts[i].x*scale,cy+pts[i].y*scale);
@@ -132,11 +137,33 @@ Canvas {
                 c.fillStyle=brush;c.fill();
                 // Same interpolant covers subpixel cracks without drawing
                 // a contrasting triangle grid.
-                c.strokeStyle=brush;c.lineWidth=materialParameters.pattern==="paint"&&item.vertexColors?1.2:.35;c.stroke();
+                c.strokeStyle=brush;c.lineWidth=item.vertexColors&&(materialParameters.pattern==="paint"||Relief.animalPrint(materialParameters.pattern))?1.2:item.vertexColors&&Relief.colorField(materialParameters.pattern)?.92:.35;c.stroke();
             } else {
                 c.strokeStyle=item.color;c.lineWidth=Math.max(.55,item.width*scale);
                 c.lineCap="round";c.stroke();
             }
+        }
+        if(flatPrintSwatch) {
+            const first=scene.points[0][0],last=scene.points[scene.points.length-1][scene.points[0].length-1],
+                left=cx+first.x*scale,right=cx+last.x*scale,
+                top=cy+Relief.project(first,settings.tilt).y*scale,bottom=cy+Relief.project(last,settings.tilt).y*scale,
+                light=Relief.direction(settings.lightAngle,settings.lightElevation),
+                view=Relief.direction(90,90-settings.tilt),normal=Relief.vector(0,0,1),
+                gloss=settings.gloss/100*Relief.glossFactor(materialParameters.pattern);
+            const cols=Math.max(24,Math.min(208,Math.ceil((right-left)/1.35))),
+                rows=Math.max(16,Math.min(250,Math.ceil((bottom-top)/1.35)));
+            c.save();c.beginPath();c.rect(left,top,right-left,bottom-top);c.clip();
+            for(let j=0;j<rows;j++){
+                const z0=first.y+(last.y-first.y)*j/(rows-1),yy=top+(bottom-top)*j/rows,
+                    grad=c.createLinearGradient(left,yy,right,yy);
+                for(let i=0;i<=cols;i++){
+                    const x0=first.x+(last.x-first.x)*i/cols,
+                        pigment=Relief.animalColorAt(materialParameters,x0,z0);
+                    grad.addColorStop(i/cols,Relief.colorString(Relief.shade(normal,light,view,pigment,gloss)));
+                }
+                c.fillStyle=grad;c.fillRect(left,yy,right-left,Math.ceil((bottom-top)/rows)+.1);
+            }
+            c.restore();
         }
     }
 }

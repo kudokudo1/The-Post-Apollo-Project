@@ -26,7 +26,7 @@ Canvas {
     onPaint: {
         const c=getContext("2d");
         c.reset();c.clearRect(0,0,width,height);
-        if(!parameters||width<=0||height<=0||(parameters.pattern!=="paint"&&(parameters.density===0||parameters.strength===0)))return;
+        if(!parameters||width<=0||height<=0||(parameters.pattern!=="paint"&&!Fields.animalPrint(parameters.pattern)&&(parameters.density===0||parameters.strength===0)))return;
         const w=width,h=height;
         const density=parameters.density/1000,strength=parameters.strength/1000,variation=parameters.mottle/1000;
         const angle=parameters.angle*Math.PI/180;
@@ -170,7 +170,21 @@ Canvas {
                 c.save();c.translate(w/2,h/2);c.rotate(angle);
                 brushLines(-span/2,span/2,-span/2,span/2);c.restore();
             }
-        } else if(["drips","wood","rubber","leather","paper"].includes(parameters.pattern)) {
+        } else if(Fields.colorField(parameters.pattern)) {
+            // Exact same pigment field in flat and geometric inspection.
+            // Long fibres, paper creases, rosettes/patches/stripes differ
+            // in actual color and are not derived from painted bump maps.
+            const cols=Math.max(24,Math.min(208,Math.ceil(w/1.35)));
+            const rows=Math.max(16,Math.min(250,Math.ceil(h/1.55)));
+            for(let j=0;j<rows;j++){
+                const y=h*j/rows,v=(j/(rows-1)-.5)*1.8,gradient=c.createLinearGradient(0,y,w,y);
+                for(let i=0;i<=cols;i++){
+                    const color=Fields.fieldColorAt(parameters,(i/cols-.5)*2.8,v);
+                    gradient.addColorStop(i/cols,Qt.rgba(...color,1));
+                }
+                c.fillStyle=gradient;c.fillRect(0,y,w,Math.ceil(h/rows)+.1);
+            }
+        } else if(["drips","rubber","leather"].includes(parameters.pattern)) {
             // Same continuous material heightfield as the true 3D inspector.
             // Native strip gradients visualize scalar tone without a raster
             // upload, plateaus or per-pixel JS painting.

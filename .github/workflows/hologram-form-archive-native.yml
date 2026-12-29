@@ -7,12 +7,16 @@ on:
       - 'scripts/hologram/creation_archive.py'
       - 'scripts/hologram/creation_catalog_read.py'
       - 'widgets/CreationStationFormRecipe.js'
+      - 'widgets/CreationStationCanvasFormatPolicy.js'
+      - 'widgets/CreationStationCanvasFormatDecoration.qml'
+      - 'widgets/CreationStationCanvasSubheaderPane.qml'
       - 'widgets/CreationStationFormArchivePane.qml'
       - 'widgets/CreationStationCanvasDraft.qml'
       - 'widgets/CreationStationSurface.qml'
       - 'widgets/CreationStationCatalogReader.qml'
       - 'tests/hologram/test_canvas_form_archive.py'
       - 'tests/fixtures/CreationStationFormNative.qml'
+      - 'tests/fixtures/CreationStationFormSidebarNative.qml'
       - '.github/workflows/hologram-form-archive-native.yml'
 permissions:
   contents: read
@@ -82,6 +86,27 @@ jobs:
           assert not ImageChops.difference(a.convert("RGB"),b.convert("RGB")).getbbox(), "restored pixels differ"
           print("FORM_NATIVE_FILESYSTEM_RENDER_PASS")
           PY
+          # Seed real immutable Forms via the same isolated owner after the
+          # save/restart proof. No mocked list or live desktop data.
+          python3 -B - "$work/data/post-apollo/hologram" <<'PY'
+          import sys
+          sys.path.insert(0,"scripts/hologram")
+          import profile_store_candidate as owner
+          path=sys.argv[1]
+          state=owner.run(path,{"operation":"state"})
+          ref=state["state"]["profiles"][owner.FORM_DOMAIN]["celestial-panel"][-1]
+          draft=owner.run(path,{"operation":"open","ref":ref})["document"]
+          for i in range(1,25):
+              ident=f"sidebar-{i:02d}"
+              state=owner.run(path,{"operation":"publish-form","id":ident,"displayName":f"Sidebar {i:02d}",
+                  "sourceRef":ref,"draft":draft,"expectedGeneration":state["state"]["generation"],
+                  "expectedStateSha256":state["stateSha256"]})
+          assert len(state["state"]["profiles"][owner.FORM_DOMAIN])==26
+          PY
+          cp tests/fixtures/CreationStationFormSidebarNative.qml "$fixture"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 40s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/sidebar.log"
+          ! grep -q FORM_SIDEBAR_FAIL "$work/sidebar.log"
+          grep -q FORM_SIDEBAR_NATIVE_PASS "$work/sidebar.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

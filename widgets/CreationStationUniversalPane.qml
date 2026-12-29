@@ -118,10 +118,13 @@ Item {
     }
     Flickable {
         id: work
+        objectName:"creationStationUniversalWorkspace"
         anchors.top:rail.bottom;anchors.topMargin:8
         anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+        anchors.rightMargin:workRail.reservedExtent+2
         contentWidth:Math.max(width,470)
-        contentHeight:Math.max(height,pane.selectedFamily==="scrollbar"?222:350)
+        contentHeight:Math.max(height,pane.selectedFamily==="scrollbar"?222:350,
+            controlColumn.implicitHeight+16+(stateRail.visible?stateRail.height+9:0))
         clip:true;boundsBehavior:Flickable.StopAtBounds
         interactive:contentWidth>width||contentHeight>height
         flickableDirection:Flickable.AutoFlickDirection
@@ -194,7 +197,7 @@ Item {
                         Flickable {
                             id: scrollContents
                             objectName:"creationStationUniversalScrollContents"
-                            anchors.fill:parent;anchors.rightMargin:20
+                            anchors.fill:parent;anchors.rightMargin:scrollBar.reservedExtent+2
                             contentWidth:width;contentHeight:scrollRows.height
                             clip:true;boundsBehavior:Flickable.StopAtBounds
                             Column {
@@ -234,31 +237,94 @@ Item {
                 }
             }
             SectionFrame {
+                id: controlFrame
+                objectName:"creationStationUniversalControlSquare"
                 width:(parent.width-parent.spacing)*.40;height:parent.height
                 inset:8;fillColor:Colors.black;fillOpacity:.4
                 borderColor:Colors.white;borderOpacity:.35
+                readonly property bool stateEditing:pane.selectedFamily!=="scrollbar"
                 Column {
-                    anchors.fill:parent;spacing:6
+                    id:controlColumn
+                    anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+                    spacing:6
                     GohuText {text:"UNIVERSAL // DRAFT";font.pixelSize:11;color:Colors.white}
+                    // Color belongs above the independent geometry / Parts
+                    // controls. Give its horizontal chrome a true gutter.
+                    Item {
+                        id:inkHost
+                        objectName:"creationStationUniversalPaletteHost"
+                        width:parent.width;height:visible?32+inkScroll.reservedExtent+2:0
+                        visible:controlFrame.stateEditing
+                        Flickable {
+                            id:inkRail
+                            objectName:"creationStationUniversalPaletteRail"
+                            anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+                            height:32;clip:true
+                            contentWidth:Math.max(width,(pane.paletteDraft?.swatchNames.length??0)*36-2)
+                            contentHeight:height;interactive:contentWidth>width
+                            boundsBehavior:Flickable.StopAtBounds
+                            flickableDirection:Flickable.HorizontalFlick
+                            Row {
+                                width:inkRail.contentWidth;height:inkRail.height;spacing:2
+                                Repeater {
+                                    model:pane.paletteDraft?.swatchNames??[]
+                                    ActionButton {
+                                        id:inkButton
+                                        required property string modelData
+                                        objectName:"creationStationUniversalInk_"+modelData
+                                        width:34;height:32
+                                        label:"";showLabel:false;contentGlowEnabled:false
+                                        readonly property color ink:pane.paletteDraft.colorFor(modelData)
+                                        idleFillColor:swatch.faceFill
+                                        Accessible.name:pane.paletteDraft.labelFor(modelData)
+                                        activeFocusOnTab:visible&&enabled
+                                        onActiveFocusChanged:if(activeFocus) {
+                                            if(x<inkRail.contentX)inkRail.contentX=x;
+                                            else if(x+width>inkRail.contentX+inkRail.width)inkRail.contentX=x+width-inkRail.width;
+                                        }
+                                        Keys.onReturnPressed:pane.setStatePlaneColor(modelData)
+                                        Keys.onSpacePressed:pane.setStatePlaneColor(modelData)
+                                        onLeftClicked:pane.setStatePlaneColor(modelData)
+                                        onWheel:wheel=>inkScroll.handleWheel(wheel)
+                                        CreationStationColorSwatch {
+                                            id:swatch
+                                            anchors.fill:parent;anchors.margins:2
+                                            ink:inkButton.ink
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        NeonScrollBar {
+                            id:inkScroll
+                            objectName:"creationStationUniversalPaletteScrollbar"
+                            flickable:inkRail;geometryMode:"box";geometryHost:inkHost
+                            orientation:Qt.Horizontal;horizontalWheelMode:"convert"
+                            handleStyle:"bar";barAreaWidth:6;barHandleWidth:5;railWidth:2
+                            railColor:Colors.cyan;handleColor:Colors.magenta;visible:scrollable
+                        }
+                    }
                     GohuText {
                         text:pane.selectedFamily==="scrollbar"?"HANDLE WIDTH // "+pane.previewDimension+" px"
                             :"WIDTH // "+pane.previewDimension+" px"
                         font.pixelSize:10;color:Colors.yellow
                     }
                     Row {
+                        objectName:"creationStationUniversalDimensionRail"
                         width:parent.width;spacing:5;height:28
                         Repeater {
                             model:[{id:"minus",text:"−",delta:-1},{id:"plus",text:"+",delta:1}]
                             ModeButton {
                                 required property var modelData
                                 objectName:"creationStationUniversalDimension_"+modelData.id
-                                width:(parent.width-5)/2;height:28;textOnly:true;labelText:modelData.text
+                                width:(parent.width-5)/2;height:28;textOnly:true;labelText:modelData.text;labelFontSize:20
                                 activeFocusOnTab:visible&&enabled
                                 keyboardActive:activeFocus;keyboardSelected:activeFocus
                                 Accessible.name:modelData.delta>0?"Increase specimen width":"Decrease specimen width"
                                 Keys.onReturnPressed:pane.adjust(modelData.delta)
                                 Keys.onSpacePressed:pane.adjust(modelData.delta)
                                 onTriggered:pane.adjust(modelData.delta)
+                                onWheel:wheel=>workRail.handleWheel(wheel)
                             }
                         }
                     }
@@ -271,95 +337,43 @@ Item {
                         Keys.onReturnPressed:pane.resetDimension()
                         Keys.onSpacePressed:pane.resetDimension()
                         onTriggered:pane.resetDimension()
+                        onWheel:wheel=>workRail.handleWheel(wheel)
                     }
-                    Item {
-                        visible:pane.selectedFamily!=="scrollbar"
-                        width:parent.width;height:visible?176:0
-                        Column {
-                            anchors.fill:parent;spacing:5
-                            Row {
-                                width:parent.width;height:26;spacing:4
-                                Repeater {
-                                    model:[{id:"idle",label:"IDLE"},{id:"hover",label:"HOVER"},{id:"press",label:"PRESS"}]
-                                    ModeButton {
-                                        required property var modelData
-                                        objectName:"creationStationUniversalState_"+modelData.id
-                                        width:(parent.width-8)/3;height:26;textOnly:true;labelText:modelData.label;labelFontSize:10
-                                        selected:pane.selectedState===modelData.id
-                                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
-                                        Keys.onReturnPressed:pane.chooseState(modelData.id)
-                                        Keys.onSpacePressed:pane.chooseState(modelData.id)
-                                        onTriggered:pane.chooseState(modelData.id)
-                                    }
+                    Column {
+                        objectName:"creationStationUniversalParts"
+                        visible:controlFrame.stateEditing;width:parent.width;spacing:4
+                        GohuText {text:"PARTS";font.pixelSize:10;color:Colors.white}
+                        Grid {
+                            objectName:"creationStationUniversalPartsGrid"
+                            width:parent.width;columns:3;spacing:4
+                            Repeater {
+                                model:pane.planes
+                                ModeButton {
+                                    required property var modelData
+                                    objectName:"creationStationUniversalPlane_"+modelData.id
+                                    width:(parent.width-8)/3;height:24;textOnly:true;labelText:modelData.label;labelFontSize:9
+                                    selected:pane.selectedPlane===modelData.id
+                                    activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                                    Keys.onReturnPressed:pane.selectedPlane=modelData.id
+                                    Keys.onSpacePressed:pane.selectedPlane=modelData.id
+                                    onTriggered:pane.selectedPlane=modelData.id
+                                    onWheel:wheel=>workRail.handleWheel(wheel)
                                 }
                             }
-                            Grid {
-                                width:parent.width;columns:3;spacing:4
-                                Repeater {
-                                    model:pane.planes
-                                    ModeButton {
-                                        required property var modelData
-                                        objectName:"creationStationUniversalPlane_"+modelData.id
-                                        width:(parent.width-8)/3;height:24;textOnly:true;labelText:modelData.label;labelFontSize:9
-                                        selected:pane.selectedPlane===modelData.id
-                                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
-                                        Keys.onReturnPressed:pane.selectedPlane=modelData.id
-                                        Keys.onSpacePressed:pane.selectedPlane=modelData.id
-                                        onTriggered:pane.selectedPlane=modelData.id
-                                    }
-                                }
-                            }
-                            GohuText {
-                                width:parent.width;elide:Text.ElideRight
-                                text:"DRAFT "+(pane.authoredHex||"REFERENCE")+" // LIVE "+pane.liveState.toUpperCase()+" "+pane.actualColor(pane.selectedPlane)
-                                color:Colors.cyan;font.pixelSize:9
-                            }
-                            Flickable {
-                                id:inkRail
-                                objectName:"creationStationUniversalPaletteRail"
-                                width:parent.width;height:32;clip:true
-                                contentWidth:Math.max(width,(pane.paletteDraft?.swatchNames.length??0)*36)
-                                contentHeight:height;interactive:contentWidth>width
-                                boundsBehavior:Flickable.StopAtBounds
-                                flickableDirection:Flickable.HorizontalFlick
-                                Row {
-                                    width:inkRail.contentWidth;height:inkRail.height;spacing:2
-                                    Repeater {
-                                        model:pane.paletteDraft?.swatchNames??[]
-                                        ActionButton {
-                                            id:inkButton
-                                            required property string modelData
-                                            objectName:"creationStationUniversalInk_"+modelData
-                                            width:34;height:32
-                                            label:"";showLabel:false;contentGlowEnabled:false
-                                            readonly property color ink:pane.paletteDraft.colorFor(modelData)
-                                            idleFillColor:swatch.faceFill
-                                            Accessible.name:pane.paletteDraft.labelFor(modelData)
-                                            activeFocusOnTab:visible&&enabled
-                                            onActiveFocusChanged:if(activeFocus) {
-                                                if(x<inkRail.contentX)inkRail.contentX=x;
-                                                else if(x+width>inkRail.contentX+inkRail.width)inkRail.contentX=x+width-inkRail.width;
-                                            }
-                                            Keys.onReturnPressed:pane.setStatePlaneColor(modelData)
-                                            Keys.onSpacePressed:pane.setStatePlaneColor(modelData)
-                                            onLeftClicked:pane.setStatePlaneColor(modelData)
-                                            CreationStationColorSwatch {
-                                                id:swatch
-                                                anchors.fill:parent;anchors.margins:2
-                                                ink:inkButton.ink
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            ModeButton {
-                                objectName:"creationStationUniversalResetStates"
-                                width:parent.width;height:26;textOnly:true;labelText:"RESET STATES";labelFontSize:10
-                                activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
-                                Keys.onReturnPressed:pane.resetStates()
-                                Keys.onSpacePressed:pane.resetStates()
-                                onTriggered:pane.resetStates()
-                            }
+                        }
+                        GohuText {
+                            width:parent.width;elide:Text.ElideRight
+                            text:"DRAFT "+(pane.authoredHex||"REFERENCE")+" // LIVE "+pane.liveState.toUpperCase()+" "+pane.actualColor(pane.selectedPlane)
+                            color:Colors.cyan;font.pixelSize:9
+                        }
+                        ModeButton {
+                            objectName:"creationStationUniversalResetStates"
+                            width:parent.width;height:26;textOnly:true;labelText:"RESET STATES";labelFontSize:10
+                            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            Keys.onReturnPressed:pane.resetStates()
+                            Keys.onSpacePressed:pane.resetStates()
+                            onTriggered:pane.resetStates()
+                            onWheel:wheel=>workRail.handleWheel(wheel)
                         }
                     }
                     GohuText {
@@ -368,7 +382,43 @@ Item {
                         font.pixelSize:10;color:Colors.cyan
                     }
                 }
+                // This is the control square's own bottom rail, not the
+                // Machine/Magick navigation. State selects an interaction
+                // phase for every part above; it is not itself a part.
+                Rectangle {
+                    anchors.left:parent.left;anchors.right:parent.right
+                    anchors.bottom:stateRail.top;anchors.bottomMargin:4
+                    height:1;color:Colors.white;opacity:.35;visible:stateRail.visible
+                }
+                Row {
+                    id:stateRail
+                    objectName:"creationStationUniversalStateRail"
+                    visible:controlFrame.stateEditing
+                    anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
+                    height:26;spacing:4
+                    Repeater {
+                        model:[{id:"idle",label:"IDLE"},{id:"hover",label:"HOVER"},{id:"press",label:"PRESS"}]
+                        ModeButton {
+                            required property var modelData
+                            objectName:"creationStationUniversalState_"+modelData.id
+                            width:(parent.width-8)/3;height:26;textOnly:true;labelText:modelData.label;labelFontSize:10
+                            selected:pane.selectedState===modelData.id
+                            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            Keys.onReturnPressed:pane.chooseState(modelData.id)
+                            Keys.onSpacePressed:pane.chooseState(modelData.id)
+                            onTriggered:pane.chooseState(modelData.id)
+                            onWheel:wheel=>workRail.handleWheel(wheel)
+                        }
+                    }
+                }
             }
         }
+    }
+    NeonScrollBar {
+        id:workRail
+        objectName:"creationStationUniversalWorkspaceScrollbar"
+        flickable:work;geometryMode:"box";geometryHost:pane
+        handleStyle:"bar";visible:scrollable
+        railColor:Colors.cyan;handleColor:Colors.magenta
     }
 }

@@ -4,8 +4,8 @@ import os,tempfile
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
-from PySide6.QtCore import QObject,QPoint,QPointF,QUrl,Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QObject,QPoint,QPointF,QUrl,Qt,QCoreApplication
+from PySide6.QtGui import QGuiApplication,QColor,QWheelEvent
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickItem,QQuickWindow
 from PySide6.QtTest import QTest
@@ -67,6 +67,84 @@ with tempfile.TemporaryDirectory(prefix="creation-machine-") as temp:
     for left,right in zip(buttons,buttons[1:]):
         assert abs(right.mapToScene(QPointF(0,0)).x()-left.mapToScene(QPointF(left.width(),0)).x()-5)<.1
     assert content.property("modeId")=="universal" and buttons[0].property("selected")
+    # Universal's own control square is independent from Machine navigation.
+    window.resize(1340,900);window.setProperty("workshopWidth",1120);window.setProperty("workshopHeight",740);QTest.qWait(160)
+    universal=find(content,"creationStationUniversalPane")
+    def u(name):return find(universal,"creationStationUniversal"+name)
+    def scene_bounds(item):
+        p=item.mapToScene(QPointF(0,0))
+        return p.x(),p.y(),p.x()+item.width(),p.y()+item.height()
+    def layout_witness():
+        square=scene_bounds(u("ControlSquare"));ink=scene_bounds(u("PaletteRail"))
+        dimension=scene_bounds(u("DimensionRail"));parts=scene_bounds(u("Parts"))
+        states=scene_bounds(u("StateRail"));palbar=scene_bounds(u("PaletteScrollbar"))
+        scroll=scene_bounds(u("Workspace"));outer=scene_bounds(u("WorkspaceScrollbar"))
+        assert ink[3]<dimension[1] and dimension[3]<parts[1] and parts[3]<states[1]
+        assert abs(states[0]-square[0]-8)<.1 and abs(states[2]-square[2]+8)<.1 and abs(states[3]-square[3]+8)<.1
+        assert palbar[1]>=ink[3]+1 and outer[0]>=scroll[2]+1
+        row=[scene_bounds(u("State_"+name)) for name in ("idle","hover","press")]
+        assert abs(row[0][0]-states[0])<.1 and abs(row[-1][2]-states[2])<.1
+        assert all(abs(a[2]+4-b[0])<.1 for a,b in zip(row,row[1:]))
+        assert all(u("Dimension_"+name).height()==28 and u("Dimension_"+name).property("labelFontSize")==20
+            for name in ("minus","plus"))
+        assert [u("Dimension_"+name).property("labelText") for name in ("minus","plus")]==["−","+"]
+    layout_witness()
+    close=u("CloseSpecimen");old=close.width()
+    click(u("Dimension_plus"));assert close.width()==old+1
+    click(u("Dimension_minus"));assert close.width()==old
+    def choose_ink(name):
+        item=u("Ink_"+name);item.forceActiveFocus();QTest.qWait(70);click(item)
+    click(u("State_idle"));click(u("Plane_fill"));choose_ink("blue")
+    assert close.property("fillColor")==QColor(draft.colorFor("blue"))
+    click(u("State_hover"));click(u("Plane_border"));choose_ink("green")
+    point=close.mapToScene(QPointF(close.width()/2,close.height()/2))
+    QTest.mouseMove(window,QPoint(round(point.x()),round(point.y())));QTest.qWait(100)
+    assert close.property("authoredPaintState")=="hover" and close.property("activeBorderColor")==QColor(draft.colorFor("green"))
+    click(u("State_press"));click(u("Plane_icon"));choose_ink("orange")
+    QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(point.x()),round(point.y())));QTest.qWait(90)
+    assert close.property("authoredPaintState")=="press" and close.property("foregroundColor")==QColor(draft.colorFor("orange"))
+    QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(point.x()),round(point.y())))
+    assert frame.property("universalStateDirty") and window.property("creationOpen")
+    click(u("ResetStates"));assert not frame.property("universalStateDirty")
+    # Narrow canvas: actual full-width states remain at content bottom and
+    # both shared rail gutters remain disjoint from their clipped viewports.
+    for width,height in ((860,420),(600,320),(440,320)):
+        window.setProperty("workshopWidth",width);window.setProperty("workshopHeight",height);QTest.qWait(140)
+        layout_witness()
+        if width==600:
+            ink=u("PaletteRail");bar=u("PaletteScrollbar");workspace=u("Workspace");outer=u("WorkspaceScrollbar")
+            def wheel(item,delta):
+                point=item.mapToScene(QPointF(item.width()/2,item.height()/2))
+                event=QWheelEvent(point,point,QPoint(),QPoint(0,delta),Qt.NoButton,Qt.NoModifier,Qt.ScrollPhase.NoScrollPhase,False)
+                QCoreApplication.sendEvent(window,event);QTest.qWait(140)
+            old_x=ink.property("contentX");wheel(u("Ink_red"),-120)
+            assert ink.property("contentX")>old_x+1
+            assert workspace.property("contentY")==0
+            assert bar.property("scrollable") and outer.property("scrollable")
+            # Actual track click makes the anchored bottom state rail reachable.
+            point=outer.mapToScene(QPointF(outer.width()/2,outer.height()-3))
+            QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(point.x()),round(point.y())));QTest.qWait(150)
+            assert workspace.property("contentY")>0
+            state_box=scene_bounds(u("StateRail"));view_box=scene_bounds(workspace)
+            assert state_box[1]>=view_box[1] and state_box[3]<=view_box[3]+1
+            click(u("State_idle"));assert universal.property("selectedState")=="idle"
+    # Scrollbar family is still real only, no meaningless colors/states.
+    window.setProperty("workshopWidth",1120);window.setProperty("workshopHeight",740);QTest.qWait(140)
+    click(u("Family_scrollbar"))
+    assert not u("StateRail").isVisible() and not u("PaletteRail").isVisible()
+    for _ in range(7):click(u("Dimension_plus"))
+    bar=u("ScrollBar");contents=u("ScrollContents")
+    assert bar.property("barHandleWidth")==14
+    assert scene_bounds(bar)[0]>=scene_bounds(contents)[2]+1
+    old_y=contents.property("contentY")
+    point=bar.mapToScene(QPointF(bar.width()/2,bar.height()-3))
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(point.x()),round(point.y())));QTest.qWait(120)
+    assert contents.property("contentY")>old_y
+    click(u("Dimension_minus"));assert bar.property("barHandleWidth")==13
+    click(u("Reset"));assert bar.property("barHandleWidth")==7
+    click(u("Family_close"))
+    window.resize(1340,380);window.setProperty("workshopWidth",860);window.setProperty("workshopHeight",240);QTest.qWait(160)
+    print("PASS: Universal color-first/Parts/bottom-state geometry, real larger +/- and pointer idle/hover/press paint, four sizes, nested/outer rail actual scroll and maximum handle gutter")
     for i,mode in enumerate(("universal","action","special","actuators")):
         click(buttons[i])
         assert content.property("modeId")==mode

@@ -29,7 +29,16 @@ ShellRoot {
         return null;
     }
     function require(ok,label){if(!ok){console.error("UNIVERSAL_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
-    function click(item,button=Qt.LeftButton){return !!item&&pointer.mouseClick(item,item.width/2,item.height/2,button,Qt.NoModifier,0);}
+    function click(item,button=Qt.LeftButton){
+        if(!item)return false;
+        // Preserve native pointer assertions when a narrow palette is
+        // horizontally scrolled: use its existing focus/reveal path.
+        if(item.objectName.startsWith("creationStationUniversalInk_"))item.forceActiveFocus();
+        return pointer.mouseClick(item,item.width/2,item.height/2,button,Qt.NoModifier,0);
+    }
+    function bounds(item,root){
+        const p=item.mapToItem(root,0,0);return {left:p.x,right:p.x+item.width,top:p.y,bottom:p.y+item.height};
+    }
     function capture(item,name) {
         capturing=true;
         if(!item.grabToImage(img=>{
@@ -57,6 +66,17 @@ ShellRoot {
                 return;
             case 3:
                 if(!p||!get("CloseSpecimen"))return;
+                const square=h.bounds(get("ControlSquare"),p),ink=h.bounds(get("PaletteRail"),p);
+                const dim=h.bounds(get("DimensionRail"),p),parts=h.bounds(get("Parts"),p);
+                const states=h.bounds(get("StateRail"),p),paletteBar=h.bounds(get("PaletteScrollbar"),p);
+                const work=h.bounds(get("Workspace"),p),workBar=h.bounds(get("WorkspaceScrollbar"),p);
+                if(!h.require(ink.bottom<dim.top&&dim.bottom<parts.top&&parts.bottom<states.top
+                    &&Math.abs(states.left-square.left-8)<.1&&Math.abs(states.right-square.right+8)<.1
+                    &&Math.abs(states.bottom-square.bottom+8)<.1&&paletteBar.top>=ink.bottom+1
+                    &&workBar.left>=work.right+1
+                    &&get("Dimension_plus").labelFontSize===20&&get("Dimension_minus").labelFontSize===20
+                    &&get("Dimension_plus").height===28&&get("Dimension_minus").height===28,
+                    "actual color-first Parts and full-width state rail; reserved scroll chrome"))return;
                 const header=h.find(creation.contentItem,"managedHeaderClose"), specimen=get("CloseSpecimen");
                 if(!h.require(header&&specimen.width===header.width&&specimen.height===header.height
                         &&specimen.label===header.label&&specimen.label.charCodeAt(0)===0x0f12

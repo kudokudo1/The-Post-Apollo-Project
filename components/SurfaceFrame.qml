@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 
 Item {
     id: surfaceFrame
@@ -18,12 +19,49 @@ Item {
     property bool borderVisible: true
 
     property real radius: 0
+    // Optional eight-segment straight corner cut. Zero retains the exact
+    // existing Rectangle fill and border path for all current callers.
+    property real chamferCut: 0
+    readonly property real effectiveChamferCut: Number.isFinite(chamferCut)
+        ? Math.max(0,Math.min(chamferCut,width/2,height/2)) : 0
+    readonly property bool chamfered: effectiveChamferCut>0
     property bool clipContent: false
 
     // Clean visual sources for external effect composition.
     readonly property Item frameSource: frameVisual
     readonly property Item fillSource: fillLayer
     readonly property Item contentItem: contentHost
+
+    // Shared material-independent geometry from the existing PlasticTopDeck
+    // parallel chamfer outline: an inner stroke is inset perpendicularly,
+    // not another unrelated diagonal pasted over the fill.
+    component ChamferContour: Shape {
+        id: contour
+        anchors.fill:parent
+        property real edgeWidth: 0
+        property color ink: "transparent"
+        property color edge: "transparent"
+        readonly property real inset: Math.min(edgeWidth/2,width/2,height/2)
+        readonly property real corner: Math.max(0,Math.min(
+            surfaceFrame.effectiveChamferCut-(2-Math.SQRT2)*inset,
+            width/2-inset,height/2-inset))
+        ShapePath {
+            fillColor:contour.ink
+            strokeColor:contour.edge
+            strokeWidth:contour.edgeWidth>0?contour.edgeWidth:-1
+            joinStyle:ShapePath.MiterJoin
+            startX:contour.inset+contour.corner
+            startY:contour.inset
+            PathLine { x:contour.width-contour.inset-contour.corner; y:contour.inset }
+            PathLine { x:contour.width-contour.inset; y:contour.inset+contour.corner }
+            PathLine { x:contour.width-contour.inset; y:contour.height-contour.inset-contour.corner }
+            PathLine { x:contour.width-contour.inset-contour.corner; y:contour.height-contour.inset }
+            PathLine { x:contour.inset+contour.corner; y:contour.height-contour.inset }
+            PathLine { x:contour.inset; y:contour.height-contour.inset-contour.corner }
+            PathLine { x:contour.inset; y:contour.inset+contour.corner }
+            PathLine { x:contour.inset+contour.corner; y:contour.inset }
+        }
+    }
 
     Rectangle {
         id: fillLayer
@@ -32,14 +70,21 @@ Item {
         z: 0
 
         visible: surfaceFrame.fillVisible && surfaceFrame.fillOpacity > 0.0
-        color: surfaceFrame.fillColor
+        color: surfaceFrame.chamfered ? "transparent" : surfaceFrame.fillColor
         opacity: surfaceFrame.fillOpacity
         radius: surfaceFrame.radius
+        Loader {
+            anchors.fill:parent
+            active:surfaceFrame.chamfered && fillLayer.visible
+            sourceComponent:ChamferContour { ink:surfaceFrame.fillColor }
+        }
     }
 
     Loader {
         anchors.fill: parent
-        active: surfaceFrame.interiorGlowEnabled && surfaceFrame.visible
+        // The legacy rounded-rectangle interior glow does not claim
+        // chamfer contour support. The outline itself is exact.
+        active: surfaceFrame.interiorGlowEnabled && surfaceFrame.visible && !surfaceFrame.chamfered
         sourceComponent: InteriorStrokeGlow {
             tint: surfaceFrame.borderColor
             corner: surfaceFrame.radius
@@ -51,6 +96,8 @@ Item {
 
         anchors.fill: parent
         z: 1
+        // Existing clip contract is rectangular; chamfer currently adjusts
+        // structural fill/outline only, not a content-contour mask.
         clip: surfaceFrame.clipContent
     }
 
@@ -68,12 +115,20 @@ Item {
         color: "transparent"
         radius: surfaceFrame.radius
 
-        border.width: surfaceFrame.borderWidth
+        border.width: surfaceFrame.chamfered ? 0 : surfaceFrame.borderWidth
         border.color: Qt.rgba(
             surfaceFrame.borderColor.r,
             surfaceFrame.borderColor.g,
             surfaceFrame.borderColor.b,
             surfaceFrame.borderColor.a * surfaceFrame.borderOpacity
         )
+        Loader {
+            anchors.fill:parent
+            active:surfaceFrame.chamfered && frameVisual.visible
+            sourceComponent:ChamferContour {
+                edgeWidth:Math.min(surfaceFrame.borderWidth,width,height)
+                edge:frameVisual.border.color
+            }
+        }
     }
 }

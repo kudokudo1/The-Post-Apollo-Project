@@ -51,6 +51,7 @@ Item {
                         width:pane.draft.logicalWidth*previewArea.previewScale
                         height:pane.draft.logicalHeight*previewArea.previewScale
                         radius:pane.draft.cornerRadius*previewArea.previewScale
+                        chamferCut:pane.draft.chamferCut*previewArea.previewScale
                         fillColor:Colors.dark
                         borderColor:Colors.white
                         borderWidth:1
@@ -63,7 +64,7 @@ Item {
                     anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
                     horizontalAlignment:Text.AlignHCenter
                     font.pixelSize:10;color:Colors.cyan
-                    text:pane.draft.logicalWidth+" × "+pane.draft.logicalHeight+" // R "+pane.draft.cornerRadius
+                    text:pane.draft.logicalWidth+" × "+pane.draft.logicalHeight+(pane.draft.cornerMode==="chamfered"?" // CUT "+pane.draft.chamferCut:" // R "+pane.draft.cornerRadius)
                         +" // "+Math.round(previewArea.previewScale*100)+"%"
                 }
             }
@@ -91,11 +92,11 @@ Item {
                             Row {
                                 width:parent.width;height:24;spacing:5
                                 Repeater {
-                                    model:[{id:"square",label:"Square corners"},{id:"rounded",label:"Rounded"}]
+                                    model:[{id:"square",label:"Square corners"},{id:"rounded",label:"Rounded"},{id:"chamfered",label:"Chamfered"}]
                                     ModeButton {
                                         required property var modelData
                                         objectName:"creationStationCanvasCorner_"+modelData.id
-                                        width:(parent.width-parent.spacing)/2;height:parent.height
+                                        width:(parent.width-2*parent.spacing)/3;height:parent.height
                                         textOnly:true;bordered:false;labelFontSize:10
                                         labelText:modelData.label
                                         selected:pane.draft.cornerMode===modelData.id
@@ -109,22 +110,24 @@ Item {
                                 }
                             }
                             Repeater {
-                                model:[{id:"width",label:"Width"},{id:"height",label:"Height"},{id:"radius",label:"Radius"}]
+                                model:[{id:"width",label:"Width"},{id:"height",label:"Height"},{id:"corner",label:"Radius"}]
                                 Item {
                                     id: row
                                     required property var modelData
-                                    readonly property int value:modelData.id==="width"?pane.draft.logicalWidth:modelData.id==="height"?pane.draft.logicalHeight:pane.draft.cornerRadius
-                                    readonly property int minimum:modelData.id==="width"?pane.draft.minWidth:modelData.id==="height"?pane.draft.minHeight:0
+                                    readonly property string controlId:modelData.id==="corner"?(pane.draft.cornerMode==="chamfered"?"cut":"radius"):modelData.id
+                                    readonly property string controlLabel:controlId==="cut"?"Cut":modelData.label
+                                    readonly property int value:controlId==="width"?pane.draft.logicalWidth:controlId==="height"?pane.draft.logicalHeight:controlId==="cut"?pane.draft.chamferCut:pane.draft.cornerRadius
+                                    readonly property int minimum:controlId==="width"?pane.draft.minWidth:controlId==="height"?pane.draft.minHeight:controlId==="cut"?1:0
                                     readonly property int maximum:modelData.id==="width"?pane.draft.maxWidth:modelData.id==="height"?pane.draft.maxHeight:pane.draft.maxRadius
                                     width:parent.width;height:25
                                     GohuText {
                                         width:45;height:parent.height
-                                        text:row.modelData.label
+                                        text:row.controlLabel
                                         verticalAlignment:Text.AlignVCenter
                                         color:Colors.white;font.pixelSize:10
                                     }
                                     SelectorSlider {
-                                        objectName:"creationStationCanvasSlider_"+row.modelData.id
+                                        objectName:"creationStationCanvasSlider_"+row.controlId
                                         x:49;width:Math.max(1,parent.width-49-34);height:parent.height
                                         selectorProfile:"step";horizontalLayout:true
                                         horizontalTrackInset:1
@@ -133,10 +136,11 @@ Item {
                                         showIndexReadout:false
                                         responsiveHardware:true;responsiveThumbMinLength:9
                                         accentColor:Colors.cyan
-                                        Accessible.name:row.modelData.label+" draft pixels"
+                                        Accessible.name:row.controlLabel+" draft pixels"
                                         onValueRequested:value=>{
-                                            if(row.modelData.id==="radius") pane.draft.setRadius(value);
-                                            else pane.draft.setDimension(row.modelData.id,value);
+                                            if(row.controlId==="radius") pane.draft.setRadius(value);
+                                            else if(row.controlId==="cut") pane.draft.setChamfer(value);
+                                            else pane.draft.setDimension(row.controlId,value);
                                         }
                                     }
                                     GohuText {

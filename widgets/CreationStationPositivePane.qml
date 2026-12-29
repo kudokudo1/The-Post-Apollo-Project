@@ -1,0 +1,187 @@
+import QtQuick
+import "../components"
+
+SectionFrame {
+    id:pane
+    objectName:"creationStationPositiveTools"
+    required property var draft
+    property var paletteDraft:null
+    readonly property string currentColor:paletteDraft?paletteDraft.selectedHex:""
+    inset:6;fillColor:Colors.black;fillOpacity:.4
+    borderColor:Colors.white;borderOpacity:.35;borderWidth:1
+    Column {
+        anchors.fill:parent;spacing:4
+        GohuText {
+            text:"POSITIVE // FILLED LAYERS"
+            color:Colors.white;font.pixelSize:10
+        }
+        Row {
+            id:shapeRail
+            width:parent.width;height:23;spacing:3
+            Repeater {
+                model:pane.draft.shapes.length
+                ModeButton {
+                    required property int index
+                    readonly property string shapeId:pane.draft.shapes[index]?.id||"base"
+                    objectName:"creationStationPositiveShape_"+shapeId
+                    width:(shapeRail.width-shapeRail.spacing*(pane.draft.shapes.length-1))/pane.draft.shapes.length
+                    height:parent.height;textOnly:true;bordered:false;labelFontSize:10
+                    labelText:index===0?"Base":shapeId.slice(6)
+                    selected:pane.draft.selectedShapeId===shapeId
+                    Accessible.name:"Select chassis "+shapeId
+                    activeFocusOnTab:visible&&enabled
+                    keyboardActive:activeFocus;keyboardSelected:activeFocus
+                    Keys.onReturnPressed:pane.draft.selectShape(shapeId)
+                    Keys.onSpacePressed:pane.draft.selectShape(shapeId)
+                    onTriggered:pane.draft.selectShape(shapeId)
+                }
+            }
+        }
+        Row {
+            id:layerRail
+            width:parent.width;height:24;spacing:3
+            ModeButton {
+                objectName:"creationStationPositiveRemoveLayer"
+                width:24;height:parent.height;textOnly:true;bordered:false
+                labelText:"−";labelFontSize:14
+                enabled:!!pane.draft.selectedPositiveLayer;opacity:enabled?1:.35
+                Accessible.name:"Remove selected filled layer"
+                activeFocusOnTab:visible&&enabled
+                keyboardActive:activeFocus;keyboardSelected:activeFocus
+                Keys.onReturnPressed:pane.draft.removePositiveLayer()
+                Keys.onSpacePressed:pane.draft.removePositiveLayer()
+                onTriggered:pane.draft.removePositiveLayer()
+            }
+            ModeButton {
+                objectName:"creationStationPositiveLayer_base"
+                width:(layerRail.width-88-layerRail.spacing*(pane.draft.positiveLayers.length+2))/(pane.draft.positiveLayers.length+1)
+                height:parent.height;textOnly:true;bordered:false;labelFontSize:10
+                labelText:"Base";selected:pane.draft.selectedPositiveId==="base"
+                Accessible.name:"Select nonremovable chassis base"
+                activeFocusOnTab:visible&&enabled
+                keyboardActive:activeFocus;keyboardSelected:activeFocus
+                Keys.onReturnPressed:pane.draft.selectPositiveLayer("base")
+                Keys.onSpacePressed:pane.draft.selectPositiveLayer("base")
+                onTriggered:pane.draft.selectPositiveLayer("base")
+            }
+            Repeater {
+                model:pane.draft.positiveLayers.length
+                ModeButton {
+                    required property int index
+                    readonly property var record:pane.draft.positiveLayers[index]||null
+                    objectName:record?"creationStationPositiveLayer_"+record.id:""
+                    width:(layerRail.width-88-layerRail.spacing*(pane.draft.positiveLayers.length+2))/(pane.draft.positiveLayers.length+1)
+                    height:parent.height;textOnly:true;bordered:false;labelFontSize:10
+                    labelText:record?record.id.slice(9):""
+                    selected:!!record&&pane.draft.selectedPositiveId===record.id
+                    Accessible.name:record?"Select layer "+record.id:""
+                    activeFocusOnTab:visible&&enabled
+                    keyboardActive:activeFocus;keyboardSelected:activeFocus
+                    Keys.onReturnPressed:if(record) pane.draft.selectPositiveLayer(record.id)
+                    Keys.onSpacePressed:if(record) pane.draft.selectPositiveLayer(record.id)
+                    onTriggered:if(record) pane.draft.selectPositiveLayer(record.id)
+                }
+            }
+            ModeButton {
+                objectName:"creationStationPositiveAddLayer"
+                width:64;height:parent.height;textOnly:true;bordered:false;labelFontSize:10
+                labelText:"Add Layer"
+                enabled:pane.draft.positiveLayers.length<pane.draft.maxPositiveLayers&&pane.draft.validLayerColor(pane.currentColor)
+                opacity:enabled?1:.35
+                Accessible.name:"Add filled layer using selected Palette color"
+                activeFocusOnTab:visible&&enabled
+                keyboardActive:activeFocus;keyboardSelected:activeFocus
+                Keys.onReturnPressed:pane.draft.addPositiveLayer(pane.currentColor)
+                Keys.onSpacePressed:pane.draft.addPositiveLayer(pane.currentColor)
+                onTriggered:pane.draft.addPositiveLayer(pane.currentColor)
+            }
+        }
+        Row {
+            width:parent.width;height:24;spacing:4
+            visible:!!pane.draft.selectedPositiveLayer
+            ModeButton {
+                objectName:"creationStationPositiveLowerLayer"
+                width:(parent.width-parent.spacing)/2;height:parent.height
+                textOnly:true;bordered:false;labelFontSize:10;labelText:"Lower"
+                enabled:pane.draft.selectedPositiveIndex>0;opacity:enabled?1:.35
+                activeFocusOnTab:visible&&enabled
+                keyboardActive:activeFocus;keyboardSelected:activeFocus
+                Keys.onReturnPressed:pane.draft.movePositiveLayer(-1)
+                Keys.onSpacePressed:pane.draft.movePositiveLayer(-1)
+                onTriggered:pane.draft.movePositiveLayer(-1)
+            }
+            ModeButton {
+                objectName:"creationStationPositiveRaiseLayer"
+                width:(parent.width-parent.spacing)/2;height:parent.height
+                textOnly:true;bordered:false;labelFontSize:10;labelText:"Raise"
+                enabled:pane.draft.selectedPositiveIndex>=0&&pane.draft.selectedPositiveIndex<pane.draft.positiveLayers.length-1
+                opacity:enabled?1:.35
+                activeFocusOnTab:visible&&enabled
+                keyboardActive:activeFocus;keyboardSelected:activeFocus
+                Keys.onReturnPressed:pane.draft.movePositiveLayer(1)
+                Keys.onSpacePressed:pane.draft.movePositiveLayer(1)
+                onTriggered:pane.draft.movePositiveLayer(1)
+            }
+        }
+        Row {
+            width:parent.width;height:24;spacing:5
+            visible:!!pane.draft.selectedPositiveLayer
+            SurfaceFrame {
+                objectName:"creationStationPositiveColor"
+                width:24;height:24;borderColor:Colors.white;borderWidth:1
+                fillColor:pane.draft.selectedPositiveLayer?.color||"transparent"
+            }
+            ModeButton {
+                objectName:"creationStationPositivePaletteColor"
+                width:parent.width-58;height:parent.height;textOnly:true;bordered:false;labelFontSize:10
+                labelText:"Use Palette Color"
+                enabled:pane.draft.validLayerColor(pane.currentColor)
+                activeFocusOnTab:visible&&enabled
+                keyboardActive:activeFocus;keyboardSelected:activeFocus
+                Keys.onReturnPressed:pane.draft.setPositiveParameter("color",pane.currentColor)
+                Keys.onSpacePressed:pane.draft.setPositiveParameter("color",pane.currentColor)
+                onTriggered:pane.draft.setPositiveParameter("color",pane.currentColor)
+            }
+            SurfaceFrame {
+                width:24;height:24;borderColor:Colors.white;borderWidth:1
+                fillColor:pane.currentColor||"transparent"
+            }
+        }
+        GohuText {
+            width:parent.width;wrapMode:Text.WordWrap
+            text:"Base chassis remains. Add an independent fill using the currently selected Palette color."
+            color:Colors.white;font.pixelSize:10
+            visible:!pane.draft.selectedPositiveLayer
+        }
+        Repeater {
+            model:[{id:"insetX",label:"Inset X",max:450},{id:"insetY",label:"Inset Y",max:450},{id:"opacity",label:"Opacity",max:1000}]
+            Item {
+                id:control
+                required property var modelData
+                readonly property int value:pane.draft.selectedPositiveLayer?.[modelData.id]??0
+                visible:!!pane.draft.selectedPositiveLayer
+                width:parent.width;height:visible?24:0
+                GohuText {
+                    width:54;height:parent.height;text:control.modelData.label
+                    color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter
+                }
+                SelectorSlider {
+                    objectName:"creationStationPositiveSlider_"+control.modelData.id
+                    x:58;width:Math.max(1,parent.width-104);height:parent.height
+                    selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1
+                    minimumValue:0;maximumValue:control.modelData.max
+                    valueStep:1;currentValue:control.value;showIndexReadout:false
+                    responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan
+                    Accessible.name:control.modelData.label+" percent of shape"
+                    onValueRequested:value=>pane.draft.setPositiveParameter(control.modelData.id,value)
+                }
+                GohuText {
+                    anchors.right:parent.right;width:42;height:parent.height
+                    text:(control.value/10).toFixed(1)+"%"
+                    color:Colors.cyan;font.pixelSize:10
+                    horizontalAlignment:Text.AlignRight;verticalAlignment:Text.AlignVCenter
+                }
+            }
+        }
+    }
+}

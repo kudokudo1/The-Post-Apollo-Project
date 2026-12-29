@@ -99,6 +99,9 @@ Item {
                 Keys.onReturnPressed: catalog.selectFamily(modelData)
                 Keys.onSpacePressed: catalog.selectFamily(modelData)
                 onLeftClicked: catalog.selectFamily(modelData)
+                // ActionButton owns its MouseArea wheel; forward it to the
+                // same NeonScrollBar policy used by the actual thumb/track.
+                onWheel: wheel => scrollRail.handleWheel(wheel)
             }
         }
         NeonScrollBar {

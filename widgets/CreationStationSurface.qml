@@ -185,8 +185,7 @@ ProjectorPanelFrame {
     }
     readonly property var libraryModes: [
         {id: "workshop", label: "Workshop"},
-        {id: "archive", label: "Archive"},
-        {id: "loadout", label: "Loadout"}
+        {id: "archive", label: "Archive"}
     ]
     property string selectedLibraryModeId: "workshop"
     function selectLibraryMode(modeId) {
@@ -656,14 +655,6 @@ ProjectorPanelFrame {
                 }
                 Loader {
                     anchors.fill:parent
-                    active:surface.menuOpen && surface.selectedLibraryModeId==="loadout"
-                    sourceComponent:CreationStationLoadoutPane {
-                        owner:surface.archiveOwner
-                        captureCurrent:surface.loadoutCapture
-                    }
-                }
-                Loader {
-                    anchors.fill:parent
                     active:surface.menuOpen && surface.selectedLibraryModeId==="archive"
                     sourceComponent:Item {
                         Row {
@@ -671,11 +662,11 @@ ProjectorPanelFrame {
                             anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
                             height:26;spacing:5
                             Repeater {
-                                model:[{id:"colors",label:"Colors"},{id:"looks",label:"Widget Looks"},{id:"forms",label:"Forms"}]
+                                model:[{id:"colors",label:"Colors"},{id:"looks",label:"Widget Looks"},{id:"forms",label:"Forms"},{id:"loadouts",label:"Loadouts"}]
                                 ModeButton {
                                     required property var modelData
                                     objectName:"creationStationArchiveKind_"+modelData.id
-                                    width:(archiveKinds.width-archiveKinds.spacing*2)/3;height:archiveKinds.height
+                                    width:(archiveKinds.width-archiveKinds.spacing*3)/4;height:archiveKinds.height
                                     labelText:modelData.label;textOnly:true;labelFontSize:10
                                     selected:surface.archiveKind===modelData.id
                                     onTriggered:surface.archiveKind=modelData.id
@@ -699,6 +690,15 @@ ProjectorPanelFrame {
                                 selectedId:surface.formCatalogSelectedId
                                 onSelectionRequested:id=>surface.formCatalogSelectedId=id
                                 onOpenRequested:(ref,action)=>surface.requestForm(ref,action)
+                            }
+                        }
+                        Loader {
+                            anchors.top:archiveKinds.bottom;anchors.bottom:parent.bottom
+                            anchors.left:parent.left;anchors.right:parent.right
+                            active:surface.archiveKind==="loadouts"
+                            sourceComponent:CreationStationLoadoutPane {
+                                owner:surface.archiveOwner
+                                captureCurrent:surface.loadoutCapture
                             }
                         }
                         Loader {

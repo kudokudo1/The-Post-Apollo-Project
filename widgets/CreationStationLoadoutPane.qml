@@ -19,7 +19,8 @@ Item {
     function save(){
         if(!maySave)return false;
         // This exact user click is the sole live capture trigger.
-        const draft=captureCurrent();
+        let draft=null;
+        try { draft=captureCurrent(); } catch(error) { notice="LIVE CAPTURE UNAVAILABLE";return false; }
         if(!draft){notice="LIVE REGISTRY UNAVAILABLE";return false;}
         return owner.save({operation:"save-loadout",displayName:title,draft:draft,
             sourceRef:selectedEntry?.name===title?selectedEntry.ref:null,expected:owner.snapshot.archiveReceipt});
@@ -36,12 +37,12 @@ Item {
     }
     Item {
         id:left
-        width:Math.floor(parent.width*.34);height:parent.height
+        width:Math.floor(parent.width*.45);height:parent.height
         GohuText {id:catalogTitle;text:"LOADOUTS // "+pane.entries.length;font.pixelSize:10;color:Colors.white}
         ModeButton {
             id:refresh;objectName:"creationStationLoadoutRefresh"
             anchors.top:parent.top;anchors.right:parent.right;width:64;height:21
-            textOnly:true;labelText:"Refresh";labelFontSize:10
+            textOnly:true;bordered:false;labelText:"Refresh";labelFontSize:10
             enabled:!!pane.owner&&!pane.owner.busy;onTriggered:pane.owner.read()
         }
         Item {
@@ -55,7 +56,7 @@ Item {
                 delegate:ActionButton {
                     required property var modelData
                     objectName:"creationStationLoadoutEntry_"+modelData.id
-                    width:list.width;height:26;label:modelData.name+" // R"+modelData.ref.revision
+                    width:list.width;height:24;contentPadding:6;label:modelData.name+" // R"+modelData.ref.revision
                     labelTextFormatter:value=>String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
                     labelPixelSize:10;labelHorizontalAlignment:Text.AlignLeft
                     selected:pane.selectedId===modelData.id;accentColor:Colors.blue
@@ -68,13 +69,20 @@ Item {
             NeonScrollBar {id:listRail;flickable:list;geometryMode:"box";geometryHost:listHost;visible:scrollable}
         }
     }
+    Rectangle {
+        id:divider
+        x:left.width+6;width:1
+        anchors.top:parent.top;anchors.bottom:parent.bottom
+        color:Colors.white
+        PrismBorderGlow {anchors.centerIn:parent;width:divider.height;height:1;rotation:90;divider:true;compact:true}
+    }
     Item {
         id:right
-        anchors.left:left.right;anchors.leftMargin:10;anchors.right:parent.right;anchors.top:parent.top;anchors.bottom:parent.bottom
+        anchors.left:left.right;anchors.leftMargin:12;anchors.right:parent.right;anchors.top:parent.top;anchors.bottom:parent.bottom
         GohuText {
             id:heading
             anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
-            text:"CAPTURE CURRENT RUNNING LOOK // PARTIAL";color:Colors.white;font.pixelSize:10;elide:Text.ElideRight
+            text:"CAPTURE CURRENT LOADOUT // PARTIAL";color:Colors.white;font.pixelSize:10;elide:Text.ElideRight
         }
         Row {
             id:actions;anchors.top:heading.bottom;anchors.topMargin:5;anchors.left:parent.left;anchors.right:parent.right

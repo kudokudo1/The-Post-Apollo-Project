@@ -9,6 +9,7 @@ on:
       - 'assets/prism/soul-sc10j-atlas.svg'
       - 'services/prism/SoulOrigins.js'
       - 'components/Projector*.qml'
+      - 'components/SpacedReadonlyText.qml'
       - 'assets/prism/projector-p42-*.svg'
       - 'tests/fixtures/PrismProjectorNative.qml'
       - '.github/workflows/prism-projector-native.yml'

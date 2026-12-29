@@ -5,7 +5,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
 from PySide6.QtCore import QObject,Property,Signal,Slot,QPoint,QPointF,QProcess,QProcessEnvironment,QUrl,Qt,QCoreApplication,QEvent
-from PySide6.QtGui import QGuiApplication,QKeyEvent
+from PySide6.QtGui import QGuiApplication,QKeyEvent,QWheelEvent
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickItem
 from shiboken6 import isValid
@@ -191,10 +191,19 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
         listing=find(frame,"creationStationCatalogList")
         entries=variant(draft.property("catalogEntries"))
         index=next(i for i,e in enumerate(entries) if e["key"]==key)
-        listing.positionViewAtIndex(index,4)  # reveal only; actual click selects
-        QTest.qWait(70)
-        row=visual_find(listing,"creationStationCatalogEntry_"+key)
-        assert row is not None,key
+        # The catalog's delayed reveal of the original selection must settle
+        # before a real wheel gesture scrolls to a clipped saved entry.
+        QTest.qWait(100)
+        for attempt in range(20):
+            row=visual_find(listing,"creationStationCatalogEntry_"+key)
+            top=listing.mapToScene(QPointF(0,0)).y()
+            if row is not None and top<=row.mapToScene(QPointF(0,0)).y()<=top+listing.height()-row.height():
+                break
+            p=listing.mapToScene(QPointF(listing.width()/2,12))
+            direction=-120 if index>0 and (row is None or row.mapToScene(QPointF(0,0)).y()>top) else 120
+            QGuiApplication.sendEvent(window,QWheelEvent(p,p,QPoint(),QPoint(0,direction),Qt.NoButton,Qt.NoModifier,Qt.ScrollUpdate,False))
+            QTest.qWait(100)
+        else:raise AssertionError(("catalog row not visible after real wheel",key))
         click(row)
         assert draft.property("catalogTargetKey")==key
         click(find(frame,"creationStationPaletteCatalogLoad"))

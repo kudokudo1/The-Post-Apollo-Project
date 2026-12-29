@@ -66,8 +66,10 @@ ShellRoot {
             case 1:
                 if(!h.check(h.click(h.find(surface,"creationStationMode_saved")),"Library"))return;h.step++;return;
             case 2:
-                if(!h.check(h.click(h.find(surface,"creationStationLibraryMode_loadout")),"Loadout"))return;h.step++;return;
-            case 3:{
+                if(!h.check(h.click(h.find(surface,"creationStationLibraryMode_archive")),"Archive"))return;h.step++;return;
+            case 3:
+                if(!h.check(h.click(h.find(surface,"creationStationArchiveKind_loadouts")),"Loadouts type"))return;h.step++;return;
+            case 4:{
                 const pane=h.find(surface,"creationStationLoadoutPane");if(!pane)return;
                 if(h.reopen){
                     if(!h.check(owner.snapshot.loadouts.length===1&&owner.snapshot.loadouts[0].ref.revision===1&&!pane.opened,"fresh catalog"))return;
@@ -81,7 +83,7 @@ ShellRoot {
                 }
                 h.step++;return;
             }
-            case 4:{
+            case 5:{
                 const pane=h.find(surface,"creationStationLoadoutPane");
                 if(!h.check(pane.opened&&h.witness(pane.opened.document)&&owner.snapshot.loadouts[0].activeEligible===false,
                     "exact mounted live overrides "+owner.notice))return;

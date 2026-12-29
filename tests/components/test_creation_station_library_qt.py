@@ -62,18 +62,26 @@ with tempfile.TemporaryDirectory(prefix="creation-library-") as temp:
     assert abs(rail.mapToScene(QPointF(0,0)).y()-content.mapToScene(QPointF(0,content.height())).y()-8)<.1
     body=find(frame,"creationStationLibraryBody")
     assert abs(rail.mapToScene(QPointF(0,rail.height())).y()-body.mapToScene(QPointF(0,body.height())).y())<.1
-    buttons=[find(frame,"creationStationLibraryMode_"+mode) for mode in ("workshop","archive","loadout")]
-    assert [b.property("labelText") for b in buttons]==["Workshop","Archive","Loadout"]
+    buttons=[find(frame,"creationStationLibraryMode_"+mode) for mode in ("workshop","archive")]
+    assert [b.property("labelText") for b in buttons]==["Workshop","Archive"]
     assert all(b.height()==28 and b.property("labelFontSize")==10 and b.property("textOnly") and not b.property("bordered") for b in buttons)
     assert abs(buttons[1].mapToScene(QPointF(0,0)).x()-buttons[0].mapToScene(QPointF(buttons[0].width(),0)).x()-5)<.1
     assert content.property("modeId")=="workshop" and buttons[0].property("selected")
-    for i,mode in enumerate(("workshop","archive","loadout")):
+    for i,mode in enumerate(("workshop","archive")):
         click(buttons[i])
         assert content.property("modeId")==mode
-        assert [b.property("selected") for b in buttons]==[i==j for j in range(3)]
+        assert [b.property("selected") for b in buttons]==[i==j for j in range(2)]
         assert (content.findChild(QObject,"creationStationArchivePane") is not None)==(mode=="archive")
-        assert (content.findChild(QObject,"creationStationLoadoutPane") is not None)==(mode=="loadout")
-        if mode=="loadout":assert not find(content,"creationStationLoadoutSave").property("enabled")
+        assert content.findChild(QObject,"creationStationLoadoutPane") is None
+    assert frame.findChild(QObject,"creationStationLibraryMode_loadout") is None
+    click(find(content,"creationStationArchiveKind_loadouts"))
+    assert find(content,"creationStationLoadoutPane")
+    assert content.findChild(QObject,"creationStationArchivePane") is None
+    assert not find(content,"creationStationLoadoutSave").property("enabled")
+    for key, name in [("forms","creationStationFormArchivePane"),("looks","creationStationLookArchivePane"),("colors","creationStationArchivePane")]:
+        click(find(content,"creationStationArchiveKind_"+key))
+        assert find(content,name),key
+        assert content.findChild(QObject,"creationStationLoadoutPane") is None
     buttons[0].forceActiveFocus()
     QTest.keyClick(window,Qt.Key_Return)
     assert content.property("modeId")=="workshop"
@@ -101,4 +109,4 @@ with tempfile.TemporaryDirectory(prefix="creation-library-") as temp:
     assert find(frame,"creationStationLibraryModeContent").property("modeId")=="archive"
     assert doc(draft)==state
     window.close()
-print("PASS: Library Workshop/Archive/Loadout selection, separate archive and workshop surfaces, native pointer/keyboard, independent Machine/Magick/Palette, Music blank, close/Escape")
+print("PASS: Library Workshop/Archive selection, four Archive types including live Loadout, one visible catalog, native pointer/keyboard, independent Machine/Magick/Palette, Music blank, close/Escape")

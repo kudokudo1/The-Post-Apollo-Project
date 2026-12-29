@@ -256,10 +256,18 @@ print("Notes horizontal glow clearance, subtle divider and Tasks star color cont
 # Operator semantic overrides and the existing AppControl cursor recipe.
 assert re.search(r'label: notesMini.openedFavorite[^\n]+\n\s+accentColor: Colors\.magenta',editor)
 assert 'label: "OPEN TASKS"; accentColor: Colors.green' in editor
-for source, name in ((editor,"searchInput"),(editor,"linkSearchInput"),(todo,"entryInput")):
+for source, name in ((editor,"searchInput"),(editor,"linkSearchInput")):
     assert f"AnimatedTextCursor {{ input: {name} }}" in source
     assert "cursorDelegate: Item { width: 0; height: 0; visible: false; opacity: 0 }" in source
     assert "selectionColor: Colors.yellow" in source
+# TASKS entry now uses the exact same native cursor through the compact
+# shared prompt, without a redundant sibling cursor.
+assert "readonly property Item entryInput: entryPrompt.editor" in todo
+assert "singleLine: true" in todo and "selectionColor: Colors.yellow" in todo
+assert "AnimatedTextCursor { input: entryInput }" not in todo
+prompt=(ROOT/"components/PromptTextEditor.qml").read_text()
+assert "input: compactLoader.item" in prompt
+assert "cursorDelegate: Item { width: 0; height: 0; visible: false }" in prompt
 for filename, actions in (
     ("TaskProjectsPane.qml",("ADD","OPEN")),
     ("TaskPlannerPane.qml",("OPEN",)),

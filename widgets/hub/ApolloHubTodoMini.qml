@@ -16,6 +16,7 @@ Item {
     // keeps its existing wheel-scrolling layout and no additional rail.
     property bool taskScrollbarEnabled: false
     readonly property int taskGlowGutter: taskScrollbarEnabled ? 12 : 0
+    readonly property Item entryInput: entryPrompt.editor
     property string editingTaskId: ""
     property string savedAddDraft: ""
     property string confirmDeleteId: ""
@@ -347,29 +348,29 @@ Item {
                 border.width: 1
                 border.color: entryInput.activeFocus ? Colors.magenta : Colors.cyan
 
-                TextInput {
-                    id: entryInput
+                PromptTextEditor {
+                    id: entryPrompt
                     anchors.fill: parent
                     anchors.leftMargin: 5
                     anchors.rightMargin: 5
-                    verticalAlignment: TextInput.AlignVCenter
-                    font.family: "GohuFont 11 Nerd Font Mono"
-                    font.pixelSize: 12
-                    color: Colors.magenta
-                    cursorVisible: activeFocus
-                    cursorDelegate: Item { width: 0; height: 0; visible: false; opacity: 0 }
+                    singleLine: true
+                    // Keep the existing cursor's glow beyond its text field.
+                    clip: false
+                    fontPixelSize: 12
+                    textColor: Colors.magenta
                     selectionColor: Colors.yellow
                     selectedTextColor: Colors.black
-                    clip: true
-                    selectByMouse: true
                     maximumLength: 160
                     enabled: todoMini.writable
+                    editorObjectName: "tasksEntryInput"
+                    accessibleName: todoMini.editingTitle ? "Rename task" : "New task"
+                    // Standalone TASKS admits the text menu; compact Hub
+                    // keeps its existing affordances.
+                    localTextMenu: todoMini.taskScrollbarEnabled
                     onAccepted: todoMini.commitText()
-                    onActiveFocusChanged: todoMini.textFocusChanged(activeFocus)
-                    Keys.onEscapePressed: function(event) {
-                        // Consume this press before moving focus: one Escape
-                        // exits the input without closing its parent window.
-                        event.accepted = true;
+                    onEditingEscape: {
+                        // The shared editor consumes Escape and releases
+                        // focus before this existing caller-owned action.
                         if (todoMini.editingTitle)
                             todoMini.cancelRename();
                         else
@@ -377,10 +378,17 @@ Item {
                         todoMini.entryEscapeReleased();
                     }
                 }
-                AnimatedTextCursor { input: entryInput }
+                Connections {
+                    target: todoMini.entryInput
+                    function onActiveFocusChanged() {
+                        todoMini.textFocusChanged(todoMini.entryInput.activeFocus);
+                    }
+                }
                 TextHashGlow {
                     safeSource: entryInput.visible && entryInput.text.length > 0 ? entryInput : null
                     foregroundColor: entryInput.color
+                    x: entryPrompt.x
+                    y: entryPrompt.y
                 }
                 TaskGlowText {
                     anchors {

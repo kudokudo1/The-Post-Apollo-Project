@@ -17,6 +17,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 from PySide6.QtCore import QObject, Property, QProcess, QPoint, QPointF, QUrl, Qt, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlComponent, QQmlEngine, qmlRegisterType
+from PySide6.QtQuick import QQuickItem, QQuickWindow
 from PySide6.QtTest import QTest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -252,10 +253,10 @@ Window {
 """, QUrl.fromLocalFile(str(ROOT / "tests/hub/notes_recovery_status_fixture.qml")))
     assert component.isReady(), [e.toString() for e in component.errors()]
     window = component.create()
-    assert window is not None, [e.toString() for e in component.errors()]
+    assert isinstance(window, QQuickWindow), [e.toString() for e in component.errors()]
     store = window.property("ownerStore")
     section = window.findChild(QObject, "section")
-    button = window.findChild(QObject, "checkNotesRecoveryStatus")
+    button = window.findChild(QQuickItem, "checkNotesRecoveryStatus")
     assert store is not None and section is not None and button is not None
     QTest.qWait(100)
     assert not button.property("available")

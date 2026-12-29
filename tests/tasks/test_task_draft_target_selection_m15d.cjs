@@ -124,7 +124,10 @@ test("M15d mounted only on existing recovery path, no payload transport",()=>{
     assert.match(app,/detailsDirty: taskDetails\.dirty/);
     assert.match(app,/entrySavePending: taskEditor\.pendingWriteKind !== ""/);
     assert.match(app,/detailsSavePending: taskDetails\.pendingWrite/);
-    assert.match(app,/sourceState: ApolloHubTodoStore\.storageState/);
+    // The shared TASKS owner now routes consumers through its active
+    // storage adapter, not the legacy backing property directly.
+    assert.match(app,/sourceState: ApolloHubTodoStore\.consumerStore\.storageState/);
+    assert.match(store,/readonly property var consumerStore: storageRoute\.activeStore/);
     assert.match(presence,/draftContentShared: false/);
     assert.match(qml,/interactive: modelData\.id === "none"/);
     assert.match(qml,/label:"NEW \/ RENAME"/);

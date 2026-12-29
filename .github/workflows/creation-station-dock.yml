@@ -15,6 +15,7 @@ on:
       - 'widgets/CreationStationArchivePane.qml'
       - 'components/SaveButton.qml'
       - 'tests/hologram/test_creation_archive.py'
+      - 'tests/hologram/test_creation_archive_names.py'
       - 'tests/hologram/test_authoring_palette_archive.py'
       - 'scripts/hologram/picture_palette_candidate.py'
       - 'tests/components/test_creation_station_archive_qt.py'
@@ -92,6 +93,7 @@ jobs:
           python3 tests/components/test_creation_station_machine_qt.py
           python3 tests/components/test_creation_station_library_qt.py
           python3 tests/hologram/test_creation_archive.py
+          python3 tests/hologram/test_creation_archive_names.py
           python3 tests/hologram/test_authoring_palette_archive.py
           python3 tests/components/test_creation_station_archive_qt.py
           python3 tests/components/test_creation_station_canvas_qt.py

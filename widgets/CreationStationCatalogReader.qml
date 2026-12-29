@@ -40,7 +40,7 @@ Item {
                 reader.snapshot=result.snapshot;
                 reader.state="ready";
                 if(["save","save-authoring"].includes(submitted?.operation)) {
-                    reader.notice="SAVED // "+result.published.id+" R"+result.published.revision;
+                    reader.notice="SAVED // "+(result.displayName ?? result.published.id)+" R"+result.published.revision;
                     reader.published(result,submitted);
                 }
                 return;
@@ -48,7 +48,13 @@ Item {
             if(submitted?.operation==="read") { reader.state="unavailable"; reader.snapshot=null; }
             // Never retry a write automatically; refresh separately before
             // choosing another explicit Save if an outcome was uncertain.
-            reader.notice=result?.reason ?? "OUTCOME UNKNOWN // REFRESH";
+            const reason=result?.reason ?? "OUTCOME_UNKNOWN_READ_STATE";
+            reader.notice=reason==="NO_CHANGE"?"UNCHANGED // ALREADY SAVED"
+                :reason==="PRESET_NAME_EXISTS"?"NAME EXISTS // CHOOSE ANOTHER NAME"
+                :reason==="STALE_STATE"||reason==="STALE_SOURCE"?"ARCHIVE CHANGED // REFRESH"
+                :reason==="OUTCOME_UNKNOWN_READ_STATE"?"OUTCOME UNKNOWN // REFRESH"
+                :reason==="UNSAFE_DATA_PARENT"||reason==="UNSAFE_OR_UNAVAILABLE_STORAGE"?"LOCAL ARCHIVE UNAVAILABLE // "+reason
+                :reason;
         }
     }
 }

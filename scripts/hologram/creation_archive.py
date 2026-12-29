@@ -5,8 +5,9 @@ The fixed application data path is derived from the process environment,
 never from a UI request. The existing profile owner is the sole writer.
 """
 import os
+import re
+import unicodedata
 from pathlib import Path
-import stat
 import sys
 from contextlib import ExitStack
 import creation_catalog_read as catalog
@@ -29,19 +30,30 @@ def inspect_path(path, create=False):
         for i,part in enumerate(parts):
             app=i>=len(parts)-2
             leaf=i==len(parts)-1
-            if create and app:
+            if create and leaf:
                 try:
                     os.mkdir(part,0o700,dir_fd=fd)
                     os.fsync(fd)
                 except FileExistsError:
-                    if leaf:
-                        raise owner.Rejected("STALE_STATE")
+                    raise owner.Rejected("STALE_STATE") from None
             try:
-                fd=owner.directory(fd,part,private=leaf)
+                child=owner.directory(fd,part,private=leaf)
             except FileNotFoundError:
                 if not create:
                     return False
-                raise
+                # A fresh installation may not yet have its XDG base. Only
+                # explicit Save can create missing directories beneath an
+                # owned, non-other-writable existing parent.
+                parent=os.fstat(fd)
+                owner.require(parent.st_uid==os.getuid() and not parent.st_mode&0o022,
+                              "UNSAFE_DATA_PARENT")
+                try:
+                    os.mkdir(part,0o700,dir_fd=fd)
+                    os.fsync(fd)
+                except FileExistsError:
+                    if leaf:raise owner.Rejected("STALE_STATE") from None
+                child=owner.directory(fd,part,private=leaf)
+            fd=child
             stack.callback(os.close,fd)
             if app:
                 st=os.fstat(fd)
@@ -57,11 +69,44 @@ def read_snapshot(path):
     except (owner.Rejected,OSError):
         return {**catalog.snapshot(),"userStatus":"unavailable","archiveReceipt":None}
 
+def target_fields(request,fields):
+    """Allow legacy exact-ID requests and the new named user Save."""
+    owner.require(owner.keys(request,*fields,"id") or owner.keys(request,*fields,"displayName"),
+                  "INVALID_REQUEST")
+    if "id" in request:
+        ident=request["id"]
+        owner.require(owner.valid_id(ident) and ident!=owner.ORIGINAL,"INVALID_ID")
+        return ident,None
+    title=request["displayName"]
+    owner.require(owner.valid_display_name(title),"INVALID_DISPLAY_NAME")
+    return None,title
+
+def safe_slug(title):
+    folded=unicodedata.normalize("NFKD",title).encode("ascii","ignore").decode("ascii").lower()
+    slug=re.sub(r"[^a-z0-9]+","-",folded).strip("-")
+    if not slug:slug="preset"
+    if not slug[0].isalpha():slug="preset-"+slug
+    return slug[:64].rstrip("-")
+
+def resolve_target(state,domain,source,ident,title):
+    if title is None:return ident
+    # An exact existing source title means revise, never rename. A new title
+    # means Save As, with deterministic internal slug collision handling.
+    if source is not None and source["domain"]==domain and owner.display_name(state,source)==title:
+        return source["id"]
+    owner.require(all(owner.display_key(owner.display_name(state,ref))!=owner.display_key(title)
+                      for ref in owner.current_named_refs(state)),"PRESET_NAME_EXISTS")
+    occupied={ref["id"] for ref in owner.current_named_refs(state)}|{owner.ORIGINAL}
+    base=safe_slug(title)
+    if base not in occupied:return base
+    for index in range(2,132):
+        suffix="-"+str(index)
+        candidate=base[:64-len(suffix)].rstrip("-")+suffix
+        if candidate not in occupied:return candidate
+    raise owner.Rejected("PROFILE_CAPACITY")
+
 def validate_save(request):
-    owner.require(owner.keys(request,"operation","id","draft","sourceKind",
-                             "sourceRef","extraCount","expected"),"INVALID_REQUEST")
-    ident=request["id"]
-    owner.require(owner.valid_id(ident) and ident!=owner.ORIGINAL,"INVALID_ID")
+    ident,title=target_fields(request,("operation","draft","sourceKind","sourceRef","extraCount","expected"))
     owner.require(request["sourceKind"] in ("original","user")
                   and type(request["extraCount"]) is int and request["extraCount"]==0,
                   "UNSUPPORTED_AUTHORING_SWATCHES")
@@ -77,10 +122,10 @@ def validate_save(request):
     owner.require(expected is None or (owner.keys(expected,"generation","stateSha256")
         and owner.integer(expected["generation"]) and owner.sha(expected["stateSha256"])),
         "INVALID_STATE_RECEIPT")
-    return ident,draft,source,expected
+    return ident,title,draft,source,expected
 
 def save(path,request):
-    ident,draft,source,expected=validate_save(request)
+    ident,title,draft,source,expected=validate_save(request)
     exists=inspect_path(path)
     if expected is None:
         owner.require(not exists and source is None,"STALE_STATE")
@@ -93,28 +138,28 @@ def save(path,request):
     owner.require(expected=={"generation":state["state"]["generation"],
                   "stateSha256":state["stateSha256"]},"STALE_STATE")
     colors=state["state"]["profiles"]["colors"]
-    owner.require(ident not in state["state"]["profiles"].get(owner.AUTHORING_DOMAIN,{}),"PRESET_EXISTS")
-    history=colors.get(ident,[])
     if source is not None:
         source_history=colors.get(source["id"],[])
         owner.require(source_history and source_history[-1]==source,"STALE_SOURCE")
+    ident=resolve_target(state["state"],"colors",source,ident,title)
+    owner.require(ident not in state["state"]["profiles"].get(owner.AUTHORING_DOMAIN,{}),"PRESET_EXISTS")
+    history=colors.get(ident,[])
     if history:
         # Existing identity may only be revised from its exact latest source.
         owner.require(source is not None and source==history[-1],"PRESET_EXISTS")
-    out=owner.run(path,{"operation":"publish","domain":"colors","id":ident,
+    publish={"operation":"publish","domain":"colors","id":ident,
         "expectedRevision":history[-1]["revision"] if history else None,
         "draft":draft,"expectedGeneration":expected["generation"],
-        "expectedStateSha256":expected["stateSha256"]})
+        "expectedStateSha256":expected["stateSha256"]}
+    if title is not None:publish["displayName"]=title
+    out=owner.run(path,publish)
     ref=out["published"]
     verified=owner.run(path,{"operation":"open","ref":ref})
     return {"ok":True,"published":ref,"document":verified["document"],
-            "snapshot":read_snapshot(path)}
+            "displayName":owner.display_name(out["state"],ref),"snapshot":read_snapshot(path)}
 
 def save_authoring(path,request):
-    owner.require(owner.keys(request,"operation","id","draft","sourceRef","expected"),
-                  "INVALID_REQUEST")
-    ident=request["id"]
-    owner.require(owner.valid_id(ident) and ident!=owner.ORIGINAL,"INVALID_ID")
+    ident,title=target_fields(request,("operation","draft","sourceRef","expected"))
     draft=owner.normalize_authoring(request["draft"])
     source=request["sourceRef"]
     owner.require(source is None or (owner.valid_ref(source,owner.AUTHORING_DOMAIN)
@@ -146,8 +191,6 @@ def save_authoring(path,request):
                   "stateSha256":state["stateSha256"]},"STALE_STATE")
     domains=state["state"]["profiles"]
     records=domains.get(owner.AUTHORING_DOMAIN,{})
-    owner.require(ident not in domains["colors"],"PRESET_EXISTS")
-    history=records.get(ident,[])
     if source is not None:
         previous=records.get(source["id"],[])
         owner.require(previous and previous[-1]==source,"STALE_SOURCE")
@@ -157,14 +200,20 @@ def save_authoring(path,request):
         ref=provenance["receipt"]
         previous=domains["colors"].get(ref["id"],[])
         owner.require(previous and previous[-1]==ref,"STALE_SOURCE")
+    ident=resolve_target(state["state"],owner.AUTHORING_DOMAIN,source,ident,title)
+    owner.require(ident not in domains["colors"],"PRESET_EXISTS")
+    history=records.get(ident,[])
     if history:
         owner.require(source is not None and source==history[-1],"PRESET_EXISTS")
-    out=owner.run(path,{"operation":"publish","domain":owner.AUTHORING_DOMAIN,"id":ident,
+    publish={"operation":"publish","domain":owner.AUTHORING_DOMAIN,"id":ident,
         "expectedRevision":history[-1]["revision"] if history else None,"draft":draft,
-        "expectedGeneration":expected["generation"],"expectedStateSha256":expected["stateSha256"]})
+        "expectedGeneration":expected["generation"],"expectedStateSha256":expected["stateSha256"]}
+    if title is not None:publish["displayName"]=title
+    out=owner.run(path,publish)
     ref=out["published"]
     verified=owner.run(path,{"operation":"open","ref":ref})
-    return {"ok":True,"published":ref,"document":verified["document"],"snapshot":read_snapshot(path)}
+    return {"ok":True,"published":ref,"document":verified["document"],
+            "displayName":owner.display_name(out["state"],ref),"snapshot":read_snapshot(path)}
 
 def run(request):
     path=root_path()

@@ -4,8 +4,8 @@ import json,os,sys,tempfile
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
-from PySide6.QtCore import QObject,Property,Signal,Slot,QPoint,QPointF,QProcess,QProcessEnvironment,QUrl,Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QObject,Property,Signal,Slot,QPoint,QPointF,QProcess,QProcessEnvironment,QUrl,Qt,QCoreApplication,QEvent
+from PySide6.QtGui import QGuiApplication,QKeyEvent
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickItem
 from shiboken6 import isValid
@@ -112,17 +112,23 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     draft=find(frame,"creationStationPaletteDraft")
     # Native edit seam exercised by palette tests, here focus the actual SD save.
     assert draft.selectRole("blue")
-    assert draft.editHsv(.5,.9,.8)
     wanted=variant(draft.property("document"))["palette"]
-    assert draft.property("draftDirty") and not path.exists()
+    assert wanted==owner.seed_palette(2)["palette"]
+    assert not draft.property("draftDirty") and not path.exists()
     click(find(frame,"creationStationMode_saved"));click(find(frame,"creationStationLibraryMode_archive"))
     pane=find(frame,"creationStationArchivePane")
     name=find(pane,"creationStationArchiveName")
     button=find(pane,"creationStationArchiveSave")
     assert not button.property("available")
-    click(name)
-    for char in "test-palette": QTest.keyClick(window,Qt.Key_Minus if char=="-" else getattr(Qt.Key,"Key_"+char.upper()))
-    QTest.qWait(50)
+    def type_name(value):
+        for char in value:
+            key=Qt.Key_Space if char==" " else Qt.Key_Minus if char=="-" else getattr(Qt.Key,"Key_"+char.upper())
+            mods=Qt.ShiftModifier if char.isupper() else Qt.NoModifier
+            QCoreApplication.sendEvent(window,QKeyEvent(QEvent.KeyPress,key,mods,char))
+            QCoreApplication.sendEvent(window,QKeyEvent(QEvent.KeyRelease,key,mods,char))
+        QTest.qWait(50)
+    click(name);type_name("Original Post Apollo")
+    assert name.property("text")=="Original Post Apollo",repr(name.property("text"))
     assert button.property("available")
     click(button)
     wait_for(lambda:not bridge.busy and len(bridge.observed)==2,"save")
@@ -130,10 +136,12 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     assert path.is_dir()
     assert not draft.property("draftDirty") and draft.property("sourceKind")=="user"
     first=owner.run(str(path),{"operation":"state"})
-    ref=first["state"]["profiles"]["colors"]["test-palette"][-1]
+    ref=first["state"]["profiles"]["colors"]["original-post-apollo-2"][-1]
     assert ref["revision"]==1 and owner.run(str(path),{"operation":"open","ref":ref})["document"]["palette"]==wanted
     assert first["state"]["activeAppearance"]==owner.reference("appearance",owner.original_appearance())
-    assert find(pane,"creationStationArchiveEntry_test-palette")
+    assert find(pane,"creationStationArchiveEntry_original-post-apollo-2").property("label")=="Original Post Apollo // R1"
+    assert first["state"]["format"]==3
+    assert owner.display_name(first["state"],ref)=="Original Post Apollo"
     # Explicit update from the exact saved current source.
     click(find(frame,"creationStationMode_palette"));assert draft.editHsv(.7,.8,.9)
     click(find(frame,"creationStationMode_saved"))
@@ -142,7 +150,7 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     assert button.property("available")
     click(button);wait_for(lambda:not bridge.busy and len(bridge.observed)==3,"revision")
     state=owner.run(str(path),{"operation":"state"})["state"]
-    assert [r["revision"] for r in state["profiles"]["colors"]["test-palette"]]==[1,2]
+    assert [r["revision"] for r in state["profiles"]["colors"]["original-post-apollo-2"]]==[1,2]
     assert state["activeAppearance"]==first["state"]["activeAppearance"]
     # Exact custom authoring palette, separate identity and owner domain.
     click(find(frame,"creationStationMode_palette"));extra=draft.addSwatch()
@@ -153,8 +161,7 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     name=find(pane,"creationStationArchiveName");button=find(pane,"creationStationArchiveSave")
     assert not button.property("available")
     click(name)
-    for char in "custom-set": QTest.keyClick(window,Qt.Key_Minus if char=="-" else getattr(Qt.Key,"Key_"+char.upper()))
-    QTest.qWait(50);assert button.property("available")
+    type_name("Custom Set");assert button.property("available")
     click(button);wait_for(lambda:not bridge.busy and len(bridge.observed)==4,"authoring save")
     assert bridge.observed[-1][1]["ok"],bridge.observed[-1]
     ref=variant(draft.property("authoringRef"));assert ref["domain"]=="authoring-colors"
@@ -163,9 +170,9 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     assert saved["swatches"]==authoring["swatches"] and saved["source"]==authoring["source"]
     assert saved["semanticDraft"]==authoring["semanticDraft"] and saved["nextCustomSwatch"]==authoring["nextCustomSwatch"]
     state=owner.run(str(path),{"operation":"state"})["state"]
-    assert state["format"]==2 and state["activeAppearance"]==first["state"]["activeAppearance"]
-    assert find(pane,"creationStationArchiveEntry_custom-set")
-    assert find(pane,"creationStationArchiveEntry_test-palette")
+    assert state["format"]==3 and state["activeAppearance"]==first["state"]["activeAppearance"]
+    assert find(pane,"creationStationArchiveEntry_custom-set").property("label")=="Custom Set // R1 // EDIT"
+    assert find(pane,"creationStationArchiveEntry_original-post-apollo-2").property("label")=="Original Post Apollo // R2"
     # Separate bridge process and Palette catalog reload, exact data and monotonic IDs.
     fresh=Bridge(base);fresh.submit({"operation":"read"})
     wait_for(lambda:not fresh.busy,"restart read")
@@ -192,7 +199,7 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     # Explicit override of the currently opened authoring identity.
     assert draft.selectRole(extra);assert draft.editHsv(.3,.6,.7)
     click(find(frame,"creationStationMode_saved"));pane=find(frame,"creationStationArchivePane")
-    assert pane.property("presetId")=="custom-set"
+    assert pane.property("presetName")=="Custom Set"
     click(find(pane,"creationStationArchiveSave"))
     wait_for(lambda:not fresh.busy and len(fresh.observed)==2,"authoring override")
     assert fresh.observed[-1][1]["ok"],fresh.observed[-1]
@@ -205,8 +212,7 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     expected_raw=variant(draft.authoringDocument())
     click(find(frame,"creationStationMode_saved"));pane=find(frame,"creationStationArchivePane")
     name=find(pane,"creationStationArchiveName");click(name)
-    for char in "raw-set": QTest.keyClick(window,Qt.Key_Minus if char=="-" else getattr(Qt.Key,"Key_"+char.upper()))
-    QTest.qWait(50);click(find(pane,"creationStationArchiveSave"))
+    type_name("Raw Set");click(find(pane,"creationStationArchiveSave"))
     wait_for(lambda:not fresh.busy and len(fresh.observed)==3,"bundled save")
     assert fresh.observed[-1][1]["ok"],fresh.observed[-1]
     assert not draft.property("draftDirty")
@@ -225,8 +231,7 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     expected_picture=variant(draft.authoringDocument())
     click(find(frame,"creationStationMode_saved"));pane=find(frame,"creationStationArchivePane")
     name=find(pane,"creationStationArchiveName");click(name)
-    for char in "picture-set": QTest.keyClick(window,Qt.Key_Minus if char=="-" else getattr(Qt.Key,"Key_"+char.upper()))
-    QTest.qWait(50);click(find(pane,"creationStationArchiveSave"))
+    type_name("Picture Set");click(find(pane,"creationStationArchiveSave"))
     wait_for(lambda:not fresh.busy and len(fresh.observed)==4,"picture save")
     assert fresh.observed[-1][1]["ok"],fresh.observed[-1]
     click(find(frame,"creationStationMode_palette"))
@@ -239,4 +244,4 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
     assert all(str(image).encode() not in p.read_bytes() for p in path.rglob("*.json"))
     assert owner.run(str(path),{"operation":"state"})["state"]["activeAppearance"]==first["state"]["activeAppearance"]
     window.close()
-print("PASS: native SD Save click, real isolated guarded palette revision owner, exact restart readback/list, lossless custom/bundled/picture roundtrip, exact authoring override, immutable active appearance")
+print("PASS: native mixed-case human names and unchanged Original SD Save click, real isolated guarded palette revision owner, exact restart readback/list, lossless custom/bundled/picture roundtrip, exact authoring override, immutable active appearance")

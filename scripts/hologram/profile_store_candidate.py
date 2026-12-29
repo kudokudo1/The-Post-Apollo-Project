@@ -16,6 +16,7 @@ import re
 import secrets
 import stat
 import sys
+import unicodedata
 
 MAX_PACKAGE=16*1024
 MAX_STATE=256*1024
@@ -141,6 +142,23 @@ def authoring_text(value,limit, multiline=False):
                         or (ord(c)<32 and not (multiline and c in "\n\r\t"))
                         for c in value))
 
+
+def valid_display_name(value):
+    return (authoring_text(value,96) and bool(value.strip())
+            and not any(unicodedata.category(c)=="Cc" or c in "\u2028\u2029" for c in value))
+
+
+def display_name(state,ref):
+    return state.get("displayNames",{}).get(ref["sha256"],ref["id"])
+
+
+def display_key(value):
+    return unicodedata.normalize("NFKC",value).strip().casefold()
+
+
+def current_named_refs(state):
+    return [history[-1] for domain in ("colors",AUTHORING_DOMAIN)
+            for history in state["profiles"].get(domain,{}).values()]
 
 def normalize_authoring(obj):
     """Lossless authoring record, deliberately never a color eligibility ref."""
@@ -380,8 +398,10 @@ def get_package(root,state,ref):
 
 def validate_state(root,raw):
     state=parse(raw,MAX_STATE)
-    require(keys(state,"format","generation","profiles","activeAppearance","previousAppearance") and
-            type(state["format"]) is int and state["format"] in (1,2) and integer(state["generation"]) and
+    require(type(state) is dict and type(state.get("format")) is int and state["format"] in (1,2,3),"INVALID_STATE")
+    fields=("format","generation","profiles","activeAppearance","previousAppearance")
+    require(keys(state,*(fields+("displayNames",) if state["format"]==3 else fields))
+            and integer(state["generation"]) and
             keys(state["profiles"],*(BASE_DOMAINS if state["format"]==1 else DOMAINS)),"INVALID_STATE")
     count=0
     for domain in state["profiles"]:
@@ -395,6 +415,11 @@ def validate_state(root,raw):
                         "INVALID_CATALOG")
             count+=len(history)
     require(count<=MAX_REVISIONS and encode(state)==raw,"INVALID_STATE")
+    if state["format"]==3:
+        titles=state["displayNames"]
+        eligible={ref["sha256"] for ref in refs(state) if ref["domain"] in ("colors",AUTHORING_DOMAIN)}
+        require(type(titles) is dict and set(titles)<=eligible
+                and all(valid_display_name(name) for name in titles.values()),"INVALID_DISPLAY_NAMES")
     for ref in refs(state):
         doc=get_package(root,state,ref)
         if ref["domain"]=="appearance":
@@ -449,8 +474,8 @@ def initialize(root):
 
 
 def publish(root,state,raw,request):
-    require(keys(request,"operation","domain","id","expectedRevision","draft",
-                 "expectedGeneration","expectedStateSha256"),"INVALID_REQUEST")
+    fields=("operation","domain","id","expectedRevision","draft","expectedGeneration","expectedStateSha256")
+    require(keys(request,*fields) or keys(request,*fields,"displayName"),"INVALID_REQUEST")
     cas(state,raw,request)
     domain,ident=request["domain"],request["id"]
     require(domain in DOMAINS,"UNSUPPORTED_PROFILE_DOMAIN")
@@ -462,6 +487,13 @@ def publish(root,state,raw,request):
         other=AUTHORING_DOMAIN if domain=="colors" else "colors"
         require(ident not in state["profiles"].get(other,{}),"PRESET_EXISTS")
     history=state["profiles"].get(domain,{}).get(ident,[])
+    title=request.get("displayName")
+    if "displayName" in request:
+        require(domain in ("colors",AUTHORING_DOMAIN) and valid_display_name(title),"INVALID_DISPLAY_NAME")
+        require(all(ref["id"]==ident and ref["domain"]==domain or display_key(display_name(state,ref))!=display_key(title)
+                    for ref in current_named_refs(state)),"PRESET_NAME_EXISTS")
+    elif history and history[-1]["sha256"] in state.get("displayNames",{}):
+        title=display_name(state,history[-1])
     expected=request["expectedRevision"]
     require((not history and expected is None) or
             (history and integer(expected,1) and expected==len(history)),"STALE_PROFILE")
@@ -469,7 +501,7 @@ def publish(root,state,raw,request):
         require(draft["id"]==ident,"DRAFT_ID_MISMATCH")
         old=get_package(root,state,history[-1])
         comparable={**draft,"revision":old["revision"]}
-        require(comparable!=old,"NO_CHANGE")
+        require(comparable!=old or (title is not None and title!=display_name(state,history[-1])),"NO_CHANGE")
     else:
         require(len(state["profiles"].get(domain,{}))<MAX_PROFILES,"PROFILE_CAPACITY")
     require(len(refs(state))<MAX_REVISIONS,"REVISION_CAPACITY")
@@ -494,6 +526,12 @@ def publish(root,state,raw,request):
         state["format"]=2
         state["profiles"][domain]={}
     state["profiles"][domain][ident]=history+[ref]
+    if title is not None:
+        if state["format"]<3:
+            state["format"]=3
+            state["profiles"].setdefault(AUTHORING_DOMAIN,{})
+            state["displayNames"]={}
+        state["displayNames"][ref["sha256"]]=title
     state["generation"]+=1
     return {**state_write(root,state,raw),"published":ref}
 

@@ -1,6 +1,6 @@
 # Creation Station Archive / local color publication H2c
 
-H2d extends this original canonical-only slice with the separate lossless authoring domain; see hologram-authoring-palette-h2d.md.
+H2d extends this original canonical-only slice with the separate lossless authoring domain; see hologram-authoring-palette-h2d.md. H2e supersedes the original lowercase-ID input with exact human display titles; see hologram-archive-human-names-h2e.md.
 
 The explicit SD Save control submits a canonical version-2 semantic color draft to the existing H2b owner. A fixed process-environment path XDG_DATA_HOME/post-apollo/hologram (or ~/.local/share/post-apollo/hologram) is used; the base data directory must exist. Browsing is read-only, including when that application directory does not exist. A compatible explicit first Save can create the private application directory and initialize the H2b owner. Symlinks, unowned/unsafe application directories and unknown existing root contents refuse admission. No startup write, migration, credential, external app, or active appearance action.
 

@@ -390,7 +390,7 @@ QtObject {
                 || result.published.revision!==normalized.document.revision
                 || result.published.domain!=="colors") return false;
         document=normalized.document;
-        sourceKind="user"; sourceName=document.id; sourceReceipt=result.published; authoringRef=null;
+        sourceKind="user"; sourceName=result.displayName ?? document.id; sourceReceipt=result.published; authoringRef=null;
         selectedCatalogKey="user:"+document.id; draftDirty=false; catalogNotice="";
         captureOpeningBaseline(false,true);
         return true;

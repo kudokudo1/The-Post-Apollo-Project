@@ -122,3 +122,12 @@ semantic role mapping. A newly generated source remains unsaved after resets.
 Native witness (disposable Sway; separate actual GTK chooser automatically
 selects synthetic fixtures in a test-only helper copy):
 `PA_CREATION_PICTURE_TEST=CI_DISPOSABLE_ONLY bash tests/components/run_creation_picture_palette_native.sh`.
+
+BACK / FORWARD beside RESET traverse up to 32 session-local draft edit actions.
+A wheel pointer gesture is one action; shared horizontal step sliders already
+commit once on release. The record stores exact HSV intention, selected swatch
+ID, colors, and custom creation baselines. Undo/redo restores only draft state,
+does not rewind the document revision, and recalculates dirtiness against the
+current source. A new edit invalidates redo; switching a source or accepting
+a save clears history. Adding/removing a custom swatch and resetting a color
+are reversible. Nothing in this history is persisted, applied or sent.

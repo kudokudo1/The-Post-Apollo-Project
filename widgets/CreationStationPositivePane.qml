@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "../components/SurfaceContourGeometry.js" as Contour
 
 SectionFrame {
     id:pane
@@ -200,8 +201,8 @@ SectionFrame {
         Repeater {
             model:[{id:"insetX",label:"Inset X",max:450},{id:"insetY",label:"Inset Y",max:450},{id:"opacity",label:"Opacity",max:1000},
                 {id:"radius",label:"Radius",max:500,contour:"radius"},{id:"cut",label:"Cut",max:500,contour:"chamfer"},
-                {id:"sides",label:"Sides",min:3,max:64,contour:"polygon"},
-                {id:"starPoints",label:"Points",min:3,max:32,contour:"star"},{id:"starInner",label:"Indent",min:100,max:950,contour:"star"}]
+                {id:"sides",label:"Sides",min:3,max:Contour.maxSides,contour:"polygon"},
+                {id:"starPoints",label:"Points",min:3,max:Contour.maxStarPoints,contour:"star"},{id:"starInner",label:"Indent",min:100,max:950,contour:"star"}]
             Item {
                 id:control
                 required property var modelData

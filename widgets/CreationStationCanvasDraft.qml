@@ -145,9 +145,9 @@ QtObject {
         } else if(key==="sides") {
             if(!Contour.validSides(value))return false;
         } else if(key==="starPoints") {
-            if(!Number.isInteger(value)||value<3||value>32)return false;
+            if(!Contour.validStar(value,selectedPositiveLayer.starInner??Contour.defaultStarInner))return false;
         } else if(key==="starInner") {
-            if(!Number.isInteger(value)||value<100||value>950)return false;
+            if(!Contour.validStar(selectedPositiveLayer.starPoints??4,value))return false;
         } else if(key==="starCurved") {
             if(typeof value!=="boolean")return false;
         } else if(!["insetX","insetY","opacity","radius","cut"].includes(key)||!Number.isInteger(value)

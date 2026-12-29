@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+import copy
+from pathlib import Path
+import sys
+import tempfile
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"scripts/hologram"))
+import profile_store_candidate as owner
+import canvas_form_contract as forms
+
+def shape(ident,x):
+    return dict(id=ident,logicalWidth=320,logicalHeight=180,centerX=x,centerY=0,
+        cornerRadius=0,chamferCut=0,lastRadius=24,lastChamfer=24,ellipse=False,polygonSides=0,
+        lastPolygonSides=6,starPoints=4,lastStarPoints=4,starInner=453,starCurved=True,
+        appliedTexture=None,textureEnabled=False,positiveLayers=[],selectedPositiveId="base",
+        negativeHoles=[],selectedNegativeId="",format=None)
+
+def rejected(action,reason):
+    try:action()
+    except owner.Rejected as e:assert str(e)==reason,(str(e),reason)
+    else:raise AssertionError(reason)
+
+with tempfile.TemporaryDirectory(prefix="form-owner-") as path:
+    initial=owner.run(path,{"operation":"initialize"})
+    base=shape("base",0)
+    base["positiveLayers"]=[dict(id="positive-1",insetX=80,insetY=100,opacity=700,color="#963AAF",
+        contour="polygon",radius=150,cut=150,sides=5,starPoints=4,starInner=453,starCurved=True)]
+    base["selectedPositiveId"]="positive-1"
+    base["negativeHoles"]=[dict(id="negative-1",kind="star",centerX=500,centerY=500,width=200,height=250,
+        radius=0,cut=100,polygonSides=6,starPoints=5,starInner=350,starCurved=False)]
+    base["selectedNegativeId"]="negative-1"
+    base["format"]=dict(version=2,borderWidth=3,borderSwatchId="cyan",borderColor="#55CFCA",
+        headerPlacement="top",dividerVisible=True,headerSize=18,headerInset=8,headerGap=4,dividerThickness=2,
+        dividerLength=80,dividerPattern="wave",repeatCount=7,markSize=50,endpoint="diamond",dividerGlow=True)
+    base["appliedTexture"]={"version":2,"layers":[dict(id="layer-1",pattern="wood",density=600,strength=800,mottle=300,
+        angle=10,opacity=700,scale=100,bend=0,seed=1,tintHue=10,tintStrength=200)]}
+    # Disabled texture remains durably retained.
+    second=shape("shape-1",280);second["starPoints"]=0;second["ellipse"]=True
+    doc={"kind":forms.KIND,"version":1,"id":"canvas-draft","revision":0,"assembly":{"shapes":[base,second],
+        "selectedShapeId":"shape-1","nextShape":2,"nextPositiveLayer":2,"nextNegativeHole":2,"ingredients":[]}}
+    def request(state,title="Fixture form",ident="fixture-form",source=None,draft=doc):
+        return {"operation":"publish-form","id":ident,"displayName":title,"sourceRef":source,"draft":draft,
+            "expectedGeneration":state["state"]["generation"],"expectedStateSha256":state["stateSha256"]}
+    first=owner.run(path,request(initial))
+    ref=first["published"]
+    assert first["state"]["format"]==5 and first["state"]["activeAppearance"]==initial["state"]["activeAppearance"]
+    assert owner.run(path,{"operation":"open","ref":ref})["document"]["assembly"]==doc["assembly"]
+    assert owner.display_name(first["state"],ref)=="Fixture form"
+    rejected(lambda:owner.run(path,request(initial)),"STALE_STATE")
+    invalid=copy.deepcopy(doc);invalid["assembly"]["shapes"][0]["futureControl"]="never silently omitted"
+    rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_SHAPE")
+    invalid=copy.deepcopy(doc);invalid["assembly"]["shapes"][1]["negativeHoles"]=copy.deepcopy(base["negativeHoles"])
+    invalid["assembly"]["shapes"][1]["selectedNegativeId"]="negative-1"
+    rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_IDENTITIES")
+    revised=copy.deepcopy(doc);revised["assembly"]["shapes"][1]["logicalWidth"]=360
+    second_saved=owner.run(path,request(first,source=ref,draft=revised))
+    r2=second_saved["published"]
+    assert r2["revision"]==2 and owner.run(path,{"operation":"open","ref":ref})["document"]["assembly"]==doc["assembly"]
+    rejected(lambda:owner.run(path,request(second_saved,source=ref,draft=doc)),"STALE_SOURCE")
+    derive=copy.deepcopy(revised);derive["assembly"]["ingredients"]=[r2]
+    third=owner.run(path,request(second_saved,"Combined",ident="combined",source=r2,draft=derive))
+    assert owner.run(path,{"operation":"open","ref":third["published"]})["document"]["assembly"]["ingredients"]==[r2]
+    rejected(lambda:owner.run(path,{"operation":"select","ref":r2,"expectedGeneration":third["state"]["generation"],
+       "expectedStateSha256":third["stateSha256"]}),"INVALID_APPEARANCE_REFERENCE")
+    # Existing colors can still publish after format 5, without state downgrade.
+    color=owner.seed_palette(2);color=copy.deepcopy(color);color["id"]="form-palette";color["palette"]["cyan"]="#123456"
+    fourth=owner.run(path,{"operation":"publish","domain":"colors","id":"form-palette","expectedRevision":None,
+        "draft":color,"displayName":"Fixture form","expectedGeneration":third["state"]["generation"],
+        "expectedStateSha256":third["stateSha256"]})
+    assert fourth["state"]["format"]==5 and owner.run(path,{"operation":"open","ref":r2})["document"]["assembly"]==revised["assembly"]
+print("FORM_OWNER_PASS exact_geometry=1 layers=1 holes=1 format=1 texture_retained=1 revision=1 stale=1 nonactive=1")

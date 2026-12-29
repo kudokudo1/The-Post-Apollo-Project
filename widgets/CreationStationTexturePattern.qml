@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "CreationStationMaterialRelief.js" as Fields
+import "CreationStationCausticField.js" as Caustics
 
 // Deterministic bounded 2D pattern specimen, not optical simulation. Grain
 // remains the existing PlasticGrain component in the shared recipe renderer.
@@ -8,6 +9,8 @@ Canvas {
     id: patternCanvas
     required property var parameters
     property real chamferCut: 0
+    property var causticMotion:null
+    onCausticMotionChanged:if(parameters&&parameters.pattern==="caustics")requestPaint()
     property real roundedRadius: 0
     onParametersChanged:requestPaint()
     onChamferCutChanged:requestPaint()
@@ -91,6 +94,50 @@ Canvas {
                 c.stroke();
             }
             c.restore();
+        } else if(parameters.pattern==="caustics") {
+            // Blue optical field + shared thin bright curved network.
+            // Actual light pattern, not elevated honeycomb or volume mesh.
+            const blue=Qt.hsla(hue,.83,.43,1);
+            const water=Qt.rgba(.02+(blue.r-.02)*tint,.42+(blue.g-.42)*tint,.68+(blue.b-.68)*tint,strength);
+            const field=c.createLinearGradient(0,0,w*.82,h);
+            field.addColorStop(0,Qt.rgba(water.r*.55,water.g*.76,water.b*.91,strength));
+            field.addColorStop(.48,water);
+            field.addColorStop(1,Qt.rgba(Math.min(1,water.r+.025),Math.min(1,water.g*1.12),Math.min(1,water.b*1.08),strength));
+            c.fillStyle=field;c.fillRect(0,0,w,h);
+            const edges=Caustics.makeField(w,h,parameters,causticMotion);
+            // Faint second light field and localized broad illumination
+            // give the network depth without inventing raised cells.
+            const phase=causticMotion?causticMotion.phase*causticMotion.amplitude/100:0;
+            for(let i=0;i<7;i++){
+                const x=(hash(i*33+41)+.06*Math.sin(phase*.45+i))*w,y=(hash(i*41+19)+.04*Math.cos(phase*.61+i))*h;
+                const r=Math.min(w,h)*(.18+.28*hash(i*15+8));
+                const soft=c.createRadialGradient(x,y,0,x,y,r);
+                soft.addColorStop(0,Qt.rgba(.5,.91,1,.11*strength));soft.addColorStop(1,Qt.rgba(.5,.91,1,0));
+                c.fillStyle=soft;c.fillRect(0,0,w,h);
+            }
+            c.lineCap="round";c.lineJoin="round";
+            function strokeWidth(edge,width,alpha) {
+                c.beginPath();c.moveTo(edge.points[0][0],edge.points[0][1]);
+                for(let i=1;i<edge.points.length;i++)c.lineTo(edge.points[i][0],edge.points[i][1]);
+                c.strokeStyle=Qt.rgba(.77,.97,1,alpha*strength*edge.glint);
+                c.lineWidth=width;c.stroke();
+            }
+            const faint=Caustics.makeField(w,h,Object.assign({},parameters,{seed:(parameters.seed+71)%10000,scale:Math.min(300,Math.round(parameters.scale*1.28))}),
+                causticMotion?Object.assign({},causticMotion,{phase:phase*.73}):null);
+            for(const e of faint)strokeWidth(e,.75,.15);
+            for(const e of edges)strokeWidth(e,3.4,.13);
+            for(const e of edges)strokeWidth(e,1.35,.46);
+            for(const e of edges){
+                // A varying-width bright core follows the shared curved
+                // boundary; soft portions and local hotspots resemble
+                // optical concentration rather than even mesh lines.
+                for(let i=1;i<e.points.length;i++){
+                    const a=e.points[i-1],b=e.points[i],pulse=.5+.5*Math.sin((a[0]+b[0])*.09+(a[1]+b[1])*.071+phase*1.4);
+                    c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);
+                    c.lineWidth=.46+Math.pow(pulse,3)*1.05;
+                    c.strokeStyle=Qt.rgba(.93,1,1,strength*e.glint*(.58+.42*pulse));c.stroke();
+                }
+            }
         } else if(parameters.pattern==="aluminum") {
             // Existing PX-6 paint-only HifiBrushedCapTexture recipe:
             // canonical dark alloy, four idle sheen stops and two-pixel

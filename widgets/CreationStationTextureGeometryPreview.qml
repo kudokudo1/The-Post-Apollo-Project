@@ -11,6 +11,7 @@ Item {
     objectName:"creationStationTextureGeometryPreview"
     required property var canvas
     required property var recipe
+    property var causticMotion:null
     required property string target
     readonly property var shapes:!canvas?[]:target==="shape"?[canvas.selectedShape]:canvas.shapes
     readonly property var bounds:!canvas?null:target==="shape"?{
@@ -43,6 +44,7 @@ Item {
             starClipInner:modelData.starInner||453
             starClipCurved:modelData.starCurved!==false
             appearanceRevision:[modelData,preview.recipe,preview.completeForm,preview.fitScale]
+            motionRevision:preview.causticMotion
             readonly property real radius:shapeFrame.radius
             readonly property real chamferCut:shapeFrame.chamferCut
             readonly property bool elliptical:shapeFrame.elliptical
@@ -65,6 +67,7 @@ Item {
                     objectName:"creationStationTextureGeometryRecipe_"+shapeSurface.modelData.id
                     anchors.fill:parent
                     recipe:preview.recipe
+                    causticMotion:preview.causticMotion
                     chamferCut:shapeFrame.effectiveChamferCut
                     roundedRadius:shapeFrame.chamfered?0:shapeFrame.radius
                 }

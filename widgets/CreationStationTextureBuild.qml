@@ -7,6 +7,21 @@ Item {
     required property var draft
     required property var canvasDraft
     property string previewTarget:""
+    readonly property bool opticalSelected:draft.pattern==="caustics"
+    readonly property var causticMotion:opticalSelected&&draft.reliefEnabled&&draft.causticMotionEnabled
+        ?Object.assign({},draft.causticSettings,{phase:draft.causticPhase,layerId:draft.selectedLayerId}):null
+    readonly property bool causticClockRunning:causticMotion!==null&&draft.causticPlaying&&visible
+        &&draft.density>0&&draft.strength>0&&causticMotion.amplitude>0
+    Timer {
+        id:causticClock
+        interval:125;repeat:true;running:pane.causticClockRunning
+        property double lastTick:0
+        onRunningChanged:if(running)lastTick=Date.now()
+        onTriggered:{
+            const now=Date.now(),elapsed=(now-lastTick)/1000;lastTick=now;
+            pane.draft.advanceCaustics(elapsed);
+        }
+    }
     readonly property bool formAvailable:!!canvasDraft && canvasDraft.shapes.length>0
     function togglePreview(target) {
         if (!canvasDraft || (target!=="shape"&&target!=="form") || (target==="form"&&!formAvailable)) return false;
@@ -64,9 +79,9 @@ Item {
                             objectName:"creationStationTexturePreview_"+modelData.id
                             width:(previewModeRow.width-previewModeRow.spacing)/2;height:parent.height
                             textOnly:true;bordered:false;labelFontSize:10
-                            labelText:modelData.label
+                            labelText:modelData.id==="relief"&&pane.opticalSelected?"Optical Light":modelData.label
                             selected:(modelData.id==="relief")===pane.draft.reliefEnabled
-                            Accessible.name:modelData.label+" specimen inspection"
+                            Accessible.name:labelText+" specimen inspection"
                             activeFocusOnTab:visible&&enabled
                             keyboardActive:activeFocus;keyboardSelected:activeFocus
                             function choose() {
@@ -90,15 +105,16 @@ Item {
                     borderWidth: pane.previewTarget===""?1:0
                     Loader {
                         anchors.fill:parent;anchors.margins:2
-                        active:pane.previewTarget===""&&!pane.draft.reliefEnabled
+                        active:pane.previewTarget===""&&(!pane.draft.reliefEnabled||pane.opticalSelected)
                         sourceComponent:CreationStationTextureRenderer {
                             objectName:"creationStationTextureRenderer"
                             recipe:pane.draft.recipe
+                            causticMotion:pane.causticMotion
                         }
                     }
                     Loader {
                         anchors.fill:parent;anchors.margins:2
-                        active:pane.draft.reliefEnabled
+                        active:pane.draft.reliefEnabled&&!pane.opticalSelected
                         sourceComponent:CreationStationMaterialRelief {
                             parameters:pane.draft.selectedLayer
                             settings:pane.draft.reliefSettings
@@ -109,10 +125,11 @@ Item {
                     }
                     Loader {
                         anchors.fill:parent
-                        active:pane.previewTarget!=="" && !!pane.canvasDraft && !pane.draft.reliefEnabled
+                        active:pane.previewTarget!=="" && !!pane.canvasDraft && (!pane.draft.reliefEnabled||pane.opticalSelected)
                         sourceComponent:CreationStationTextureGeometryPreview {
                             canvas:pane.canvasDraft
                             recipe:pane.draft.recipe
+                            causticMotion:pane.causticMotion
                             target:pane.previewTarget
                         }
                     }
@@ -143,7 +160,8 @@ Item {
                     GohuText {
                         objectName:"creationStationTexturePreviewStatus"
                         width:parent.width;height:pane.draft.reliefEnabled?54:30;wrapMode:Text.Wrap
-                        text:pane.previewTarget==="shape"?(pane.draft.reliefEnabled?"3D SELECTED SHAPE":"SELECTED SHAPE ONLY")
+                        text:pane.opticalSelected&&pane.draft.reliefEnabled?"OPTICAL LIGHT // "+(pane.previewTarget==="form"?"FORM":pane.previewTarget==="shape"?"SHAPE":"SWATCH"):
+                            pane.previewTarget==="shape"?(pane.draft.reliefEnabled?"3D SELECTED SHAPE":"SELECTED SHAPE ONLY")
                             :pane.previewTarget==="form"?(pane.draft.reliefEnabled?"3D FORM // "+pane.canvasDraft.shapes.length+" SHAPES / FILLS / CUTS; FORMAT IN 2D":"FORM // "+pane.canvasDraft.shapes.length+" SHAPES / LAYERS / CUTS")
                             :pane.draft.reliefEnabled?"SELECTED LAYER RELIEF":"MATERIAL SWATCH"
                         color:Colors.cyan;font.pixelSize:8
@@ -317,12 +335,19 @@ Item {
                         }
                     }
                     Loader {
-                        active:pane.draft.reliefEnabled
+                        active:pane.draft.reliefEnabled&&!pane.opticalSelected
                         width:parent.width
                         height:active&&item?item.implicitHeight:0
                         sourceComponent:CreationStationReliefControls {
                             width:parent.width
                             draft:pane.draft
+                        }
+                    }
+                    Loader {
+                        active:pane.draft.reliefEnabled&&pane.opticalSelected
+                        width:parent.width;height:active&&item?item.implicitHeight:0
+                        sourceComponent:CreationStationWaterMotionControls {
+                            width:parent.width;draft:pane.draft;optical:true
                         }
                     }
                 }

@@ -8,6 +8,7 @@ Item {
     id: renderer
     required property var recipe
     property real chamferCut: 0
+    property var causticMotion:null
     property real roundedRadius: 0
     property string grainObjectName: "creationStationTextureGrain"
     readonly property var normalized: Recipe.normalize(recipe)
@@ -49,6 +50,7 @@ Item {
                 CreationStationTexturePattern {
                     objectName:"creationStationTexturePattern_"+recipeLayer.parameters.id
                     parameters:recipeLayer.parameters
+                    causticMotion:renderer.causticMotion&&renderer.causticMotion.layerId===recipeLayer.parameters.id?renderer.causticMotion:null
                     chamferCut:renderer.chamferCut
                     roundedRadius:renderer.roundedRadius
                 }

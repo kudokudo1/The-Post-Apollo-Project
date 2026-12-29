@@ -72,6 +72,26 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     click(find(positive,"creationStationPositiveAddLayer"))
     assert len(layers())==1 and layers()[0]["color"]==red
     assert sample(specimen).name()==red
+    # Each actual contour button changes only the selected added layer;
+    # outer chamfer and the existing layer center remain intact.
+    assert layers()[0]["contour"]=="inherit"
+    original_cut=records()[0]["chamferCut"]
+    for kind,param,fraction in (("radius","radius",.8),("chamfer","cut",.65),
+            ("ellipse",None,0),("polygon","sides",.15),("star","starPoints",.1)):
+        click(find(positive,"creationStationPositiveContour_"+kind))
+        assert layers()[0]["contour"]==kind and records()[0]["chamferCut"]==original_cut
+        if param:
+            prior=layers()[0][param]
+            slider=find(positive,"creationStationPositiveSlider_"+param)
+            click(slider,slider.width()*fraction,slider.height()/2)
+            assert layers()[0][param]!=prior
+        assert sample(specimen).name()==red and sample(specimen,1,1)==corner
+    click(find(positive,"creationStationPositiveStarCurved"))
+    assert layers()[0]["starCurved"] is False
+    click(find(positive,"creationStationPositiveStarCurved"))
+    assert layers()[0]["starCurved"] is True
+    click(find(positive,"creationStationPositiveContour_inherit"))
+    assert layers()[0]["contour"]=="inherit" and sample(specimen).name()==red
     first=layers()[0]
     # Actual separate palette choice then a second filled layer.
     click(find(frame,"creationStationMode_palette"))

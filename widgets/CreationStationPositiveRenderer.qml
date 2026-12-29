@@ -2,7 +2,7 @@ import QtQuick
 import "../components"
 
 // Real additive fills on one registered chassis surface. The nested contours
-// inherit its geometry and remain inside it; no holes, raised physical relief,
+// default to inherited geometry, or use an individual authoring contour; no holes, raised physical relief,
 // optical simulation, or global theme mutation.
 Item {
     id: renderer
@@ -27,13 +27,17 @@ Item {
             anchors.centerIn:parent
             width:Math.max(0,renderer.width-insetX*2)
             height:Math.max(0,renderer.height-insetY*2)
-            ellipse:renderer.ellipse
-            polygonSides:renderer.polygonSides
-            starPoints:renderer.starPoints
-            starInner:renderer.starInner
-            starCurved:renderer.starCurved
-            radius:Math.max(0,Math.min(renderer.cornerRadius-inheritedInset,width/2,height/2))
-            chamferCut:Math.max(0,renderer.chamferCut-(2-Math.SQRT2)*inheritedInset)
+            readonly property string contour: record?.contour??"inherit"
+            readonly property real shortest: Math.min(width,height)
+            ellipse:contour==="inherit"?renderer.ellipse:contour==="ellipse"
+            polygonSides:contour==="inherit"?renderer.polygonSides:contour==="polygon"?(record?.sides??6):0
+            starPoints:contour==="inherit"?renderer.starPoints:contour==="star"?(record?.starPoints??4):0
+            starInner:contour==="inherit"?renderer.starInner:(record?.starInner??453)
+            starCurved:contour==="inherit"?renderer.starCurved:(record?.starCurved??true)
+            radius:contour==="inherit"?Math.max(0,Math.min(renderer.cornerRadius-inheritedInset,width/2,height/2)):
+                contour==="radius"?shortest*(record?.radius??150)/1000:0
+            chamferCut:contour==="inherit"?Math.max(0,renderer.chamferCut-(2-Math.SQRT2)*inheritedInset):
+                contour==="chamfer"?shortest*(record?.cut??150)/1000:0
             fillColor:record?record.color:"transparent"
             fillOpacity:record?record.opacity/1000:0
             borderVisible:false

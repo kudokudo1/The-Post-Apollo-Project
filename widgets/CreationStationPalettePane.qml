@@ -167,7 +167,7 @@ Item {
         anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
         anchors.bottom:paletteRail.top;anchors.bottomMargin:8
         contentWidth:Math.max(width,760)
-        contentHeight:Math.max(height,100)
+        contentHeight:Math.max(height,80)
         boundsBehavior:Flickable.StopAtBounds
         flickableDirection:Flickable.AutoFlickDirection
         interactive:contentWidth>width||contentHeight>height
@@ -304,7 +304,8 @@ Item {
                 anchors.verticalCenter:parent.verticalCenter
                 spacing:2
                 Row {
-                    width:parent.width;height:20;spacing:6
+                    id:hsvHeader
+                    width:parent.width;height:Math.min(20,Math.max(14,layout.height*.22));spacing:6
                     Rectangle {
                         width:25;height:12
                         color:draft.selectedColor;border.width:1;border.color:Colors.white
@@ -357,7 +358,7 @@ Item {
                     Item {
                         required property int index
                         required property string modelData
-                        width:hsvSection.width;height:Math.max(20,Math.min(29,(layout.height-20-3*hsvSection.spacing)/3))
+                        width:hsvSection.width;height:Math.max(18,Math.min(29,(layout.height-hsvHeader.height-3*hsvSection.spacing)/3))
                         GohuText {
                             width:60;height:parent.height
                             text:modelData

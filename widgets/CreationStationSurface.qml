@@ -253,6 +253,9 @@ ProjectorPanelFrame {
         function onFormOpened(entry,submitted){surface.acceptOpenedForm(entry,submitted);}
     }
 
+    // Archive opens verified Form references through the same Canvas owner.
+    // The immutable Form recipe must remain compatible with QML JS imports;
+    // a late read never overwrites edits made after the requested action.
     property var pendingFormSnapshot:null
     function requestForm(ref,action) {
         const canvas=canvasDraftLoader.item;

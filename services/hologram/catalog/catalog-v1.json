@@ -1,0 +1,465 @@
+{
+  "version": 1,
+  "sources": {
+    "dracula": {
+      "repository": "dracula/dracula-theme",
+      "commit": "f7dd2bb6a8a35637a398e8a8a3a0bab5174aa18d",
+      "path": "README.md",
+      "sourceSha256": "3f798014d8e25a4c15f6ad26bc767d99bfc367ec3f9883bd4b5ce0fe562647d0",
+      "notice": "dracula"
+    },
+    "catppuccin": {
+      "repository": "catppuccin/palette",
+      "commit": "07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd",
+      "path": "palette.json",
+      "sourceSha256": "4bc114bb6b3c9a9c9e156564aa84625aef32c5da514d9dd431cf1fcad433a05f",
+      "notice": "catppuccin"
+    },
+    "tinted": {
+      "repository": "tinted-theming/schemes",
+      "commit": "6f92e2d42f1ecff784a7a7b2e1dc9da00a97b8b6",
+      "path": "base16/rose-pine.yaml",
+      "sourceSha256": "c9952108c3e5925780d02963c817c12ba225cc690621556fe3c98e4ee7bd89a1",
+      "notice": "tinted"
+    },
+    "rose-pine-base16": {
+      "repository": "edunfelt/base16-rose-pine-scheme",
+      "commit": "9fc04dce8b5c264f6fdc95dd65a2dc738f0c0547",
+      "path": "rose-pine.yaml",
+      "sourceSha256": "4d16e181b6355fd34a444028b46425f08c3cc220deb0b5a00c62341c1d388de3",
+      "notice": "rose-pine-base16"
+    }
+  },
+  "licenses": {
+    "dracula": {
+      "file": "dracula.txt",
+      "sha256": "38b806a7e799cca4e9821e6f8d65cf0d8bfaaddbe454b41f12e5baad52d310f1"
+    },
+    "catppuccin": {
+      "file": "catppuccin.txt",
+      "sha256": "814096d2c34cc216c624738a49356f32b7237733b4f7edb0685f4e50ef5074ba"
+    },
+    "tinted": {
+      "file": "tinted.txt",
+      "sha256": "7edf0999a3912df0383b383f1464e9e97c282051a4de95f651fdaa63dd224231"
+    },
+    "rose-pine-base16": {
+      "file": "rose-pine-base16.txt",
+      "sha256": "6ca1b9da8c78c8441c5aa43d024a4e4a7bf59d1ecca1480196e94fda0f91ee4a"
+    }
+  },
+  "entries": [
+    {
+      "id": "dracula-oss",
+      "name": "Dracula",
+      "author": "Dracula Theme",
+      "variant": "dark",
+      "release": "OSS",
+      "sources": [
+        "dracula"
+      ],
+      "swatches": {
+        "Background": "#282a36",
+        "Current Line": "#44475a",
+        "Selection": "#44475a",
+        "Foreground": "#f8f8f2",
+        "Comment": "#6272a4",
+        "Cyan": "#8be9fd",
+        "Green": "#50fa7b",
+        "Orange": "#ffb86c",
+        "Pink": "#ff79c6",
+        "Purple": "#bd93f9",
+        "Red": "#ff5555",
+        "Yellow": "#f1fa8c"
+      },
+      "roleCandidates": {
+        "cyan": [
+          "Cyan"
+        ],
+        "purple": [
+          "Purple"
+        ],
+        "orange": [
+          "Orange"
+        ],
+        "magenta": [
+          "Pink"
+        ],
+        "rose": [
+          "Pink"
+        ]
+      },
+      "surfaceCandidates": {
+        "foreground": [
+          "Foreground"
+        ],
+        "background": [
+          "Background"
+        ],
+        "secondarySurface": [
+          "Current Line"
+        ]
+      }
+    },
+    {
+      "id": "catppuccin-latte",
+      "name": "Catppuccin Latte",
+      "author": "Catppuccin",
+      "variant": "light",
+      "release": "1.8.0",
+      "sources": [
+        "catppuccin"
+      ],
+      "swatches": {
+        "rosewater": "#dc8a78",
+        "flamingo": "#dd7878",
+        "pink": "#ea76cb",
+        "mauve": "#8839ef",
+        "red": "#d20f39",
+        "maroon": "#e64553",
+        "peach": "#fe640b",
+        "yellow": "#df8e1d",
+        "green": "#40a02b",
+        "teal": "#179299",
+        "sky": "#04a5e5",
+        "sapphire": "#209fb5",
+        "blue": "#1e66f5",
+        "lavender": "#7287fd",
+        "text": "#4c4f69",
+        "subtext1": "#5c5f77",
+        "subtext0": "#6c6f85",
+        "overlay2": "#7c7f93",
+        "overlay1": "#8c8fa1",
+        "overlay0": "#9ca0b0",
+        "surface2": "#acb0be",
+        "surface1": "#bcc0cc",
+        "surface0": "#ccd0da",
+        "base": "#eff1f5",
+        "mantle": "#e6e9ef",
+        "crust": "#dce0e8"
+      },
+      "roleCandidates": {
+        "cyan": [
+          "sky",
+          "teal"
+        ],
+        "blue": [
+          "blue",
+          "sapphire"
+        ],
+        "purple": [
+          "mauve",
+          "lavender"
+        ],
+        "orange": [
+          "peach"
+        ],
+        "magenta": [
+          "pink"
+        ],
+        "rose": [
+          "rosewater",
+          "flamingo",
+          "maroon"
+        ]
+      },
+      "surfaceCandidates": {
+        "foreground": [
+          "text"
+        ],
+        "background": [
+          "base"
+        ],
+        "secondarySurface": [
+          "mantle",
+          "crust",
+          "surface0"
+        ]
+      }
+    },
+    {
+      "id": "catppuccin-frappe",
+      "name": "Catppuccin Frappé",
+      "author": "Catppuccin",
+      "variant": "dark",
+      "release": "1.8.0",
+      "sources": [
+        "catppuccin"
+      ],
+      "swatches": {
+        "rosewater": "#f2d5cf",
+        "flamingo": "#eebebe",
+        "pink": "#f4b8e4",
+        "mauve": "#ca9ee6",
+        "red": "#e78284",
+        "maroon": "#ea999c",
+        "peach": "#ef9f76",
+        "yellow": "#e5c890",
+        "green": "#a6d189",
+        "teal": "#81c8be",
+        "sky": "#99d1db",
+        "sapphire": "#85c1dc",
+        "blue": "#8caaee",
+        "lavender": "#babbf1",
+        "text": "#c6d0f5",
+        "subtext1": "#b5bfe2",
+        "subtext0": "#a5adce",
+        "overlay2": "#949cbb",
+        "overlay1": "#838ba7",
+        "overlay0": "#737994",
+        "surface2": "#626880",
+        "surface1": "#51576d",
+        "surface0": "#414559",
+        "base": "#303446",
+        "mantle": "#292c3c",
+        "crust": "#232634"
+      },
+      "roleCandidates": {
+        "cyan": [
+          "sky",
+          "teal"
+        ],
+        "blue": [
+          "blue",
+          "sapphire"
+        ],
+        "purple": [
+          "mauve",
+          "lavender"
+        ],
+        "orange": [
+          "peach"
+        ],
+        "magenta": [
+          "pink"
+        ],
+        "rose": [
+          "rosewater",
+          "flamingo",
+          "maroon"
+        ]
+      },
+      "surfaceCandidates": {
+        "foreground": [
+          "text"
+        ],
+        "background": [
+          "base"
+        ],
+        "secondarySurface": [
+          "mantle",
+          "crust",
+          "surface0"
+        ]
+      }
+    },
+    {
+      "id": "catppuccin-macchiato",
+      "name": "Catppuccin Macchiato",
+      "author": "Catppuccin",
+      "variant": "dark",
+      "release": "1.8.0",
+      "sources": [
+        "catppuccin"
+      ],
+      "swatches": {
+        "rosewater": "#f4dbd6",
+        "flamingo": "#f0c6c6",
+        "pink": "#f5bde6",
+        "mauve": "#c6a0f6",
+        "red": "#ed8796",
+        "maroon": "#ee99a0",
+        "peach": "#f5a97f",
+        "yellow": "#eed49f",
+        "green": "#a6da95",
+        "teal": "#8bd5ca",
+        "sky": "#91d7e3",
+        "sapphire": "#7dc4e4",
+        "blue": "#8aadf4",
+        "lavender": "#b7bdf8",
+        "text": "#cad3f5",
+        "subtext1": "#b8c0e0",
+        "subtext0": "#a5adcb",
+        "overlay2": "#939ab7",
+        "overlay1": "#8087a2",
+        "overlay0": "#6e738d",
+        "surface2": "#5b6078",
+        "surface1": "#494d64",
+        "surface0": "#363a4f",
+        "base": "#24273a",
+        "mantle": "#1e2030",
+        "crust": "#181926"
+      },
+      "roleCandidates": {
+        "cyan": [
+          "sky",
+          "teal"
+        ],
+        "blue": [
+          "blue",
+          "sapphire"
+        ],
+        "purple": [
+          "mauve",
+          "lavender"
+        ],
+        "orange": [
+          "peach"
+        ],
+        "magenta": [
+          "pink"
+        ],
+        "rose": [
+          "rosewater",
+          "flamingo",
+          "maroon"
+        ]
+      },
+      "surfaceCandidates": {
+        "foreground": [
+          "text"
+        ],
+        "background": [
+          "base"
+        ],
+        "secondarySurface": [
+          "mantle",
+          "crust",
+          "surface0"
+        ]
+      }
+    },
+    {
+      "id": "catppuccin-mocha",
+      "name": "Catppuccin Mocha",
+      "author": "Catppuccin",
+      "variant": "dark",
+      "release": "1.8.0",
+      "sources": [
+        "catppuccin"
+      ],
+      "swatches": {
+        "rosewater": "#f5e0dc",
+        "flamingo": "#f2cdcd",
+        "pink": "#f5c2e7",
+        "mauve": "#cba6f7",
+        "red": "#f38ba8",
+        "maroon": "#eba0ac",
+        "peach": "#fab387",
+        "yellow": "#f9e2af",
+        "green": "#a6e3a1",
+        "teal": "#94e2d5",
+        "sky": "#89dceb",
+        "sapphire": "#74c7ec",
+        "blue": "#89b4fa",
+        "lavender": "#b4befe",
+        "text": "#cdd6f4",
+        "subtext1": "#bac2de",
+        "subtext0": "#a6adc8",
+        "overlay2": "#9399b2",
+        "overlay1": "#7f849c",
+        "overlay0": "#6c7086",
+        "surface2": "#585b70",
+        "surface1": "#45475a",
+        "surface0": "#313244",
+        "base": "#1e1e2e",
+        "mantle": "#181825",
+        "crust": "#11111b"
+      },
+      "roleCandidates": {
+        "cyan": [
+          "sky",
+          "teal"
+        ],
+        "blue": [
+          "blue",
+          "sapphire"
+        ],
+        "purple": [
+          "mauve",
+          "lavender"
+        ],
+        "orange": [
+          "peach"
+        ],
+        "magenta": [
+          "pink"
+        ],
+        "rose": [
+          "rosewater",
+          "flamingo",
+          "maroon"
+        ]
+      },
+      "surfaceCandidates": {
+        "foreground": [
+          "text"
+        ],
+        "background": [
+          "base"
+        ],
+        "secondarySurface": [
+          "mantle",
+          "crust",
+          "surface0"
+        ]
+      }
+    },
+    {
+      "id": "base16-rose-pine",
+      "name": "Rosé Pine (Base16)",
+      "author": "Emilia Dunfelt",
+      "variant": "dark",
+      "release": "spec-0.11",
+      "sources": [
+        "tinted",
+        "rose-pine-base16"
+      ],
+      "swatches": {
+        "base00": "#191724",
+        "base01": "#1f1d2e",
+        "base02": "#26233a",
+        "base03": "#6e6a86",
+        "base04": "#908caa",
+        "base05": "#e0def4",
+        "base06": "#e0def4",
+        "base07": "#524f67",
+        "base08": "#eb6f92",
+        "base09": "#f6c177",
+        "base0A": "#ebbcba",
+        "base0B": "#31748f",
+        "base0C": "#9ccfd8",
+        "base0D": "#c4a7e7",
+        "base0E": "#f6c177",
+        "base0F": "#524f67"
+      },
+      "roleCandidates": {
+        "cyan": [
+          "base0C"
+        ],
+        "purple": [
+          "base0D"
+        ],
+        "rose": [
+          "base08",
+          "base0A"
+        ],
+        "orange": [
+          "base09"
+        ]
+      },
+      "surfaceCandidates": {
+        "foreground": [
+          "base05"
+        ],
+        "background": [
+          "base00"
+        ],
+        "secondarySurface": [
+          "base01",
+          "base02"
+        ]
+      }
+    }
+  ]
+}

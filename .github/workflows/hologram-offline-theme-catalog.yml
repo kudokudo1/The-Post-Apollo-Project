@@ -1,0 +1,27 @@
+name: Hologram offline theme catalog and derived draft rehearsal
+on:
+  pull_request:
+    paths:
+      - 'services/hologram/catalog/**'
+      - 'services/hologram/OriginalPalette*.json'
+      - 'services/hologram/PalettePolicy.js'
+      - 'scripts/hologram/theme_catalog_candidate.py'
+      - 'scripts/hologram/profile_store_candidate.py'
+      - 'tests/hologram/test_theme_catalog_candidate.py'
+      - 'MODEL/contracts/hologram-offline-theme-catalog-h10a.md'
+      - '.github/workflows/hologram-offline-theme-catalog.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 -B tests/hologram/test_theme_catalog_candidate.py
+      - run: python3 -B tests/hologram/test_profile_store_candidate.py
+      - run: node --test tests/components/test_hologram_palette.cjs

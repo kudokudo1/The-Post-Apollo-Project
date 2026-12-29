@@ -62,8 +62,9 @@ ShellRoot {
             if (++h.ticks>75) { h.require(false,"timeout step "+h.phase);return; }
             if (!creation.geometryRecovered || !projector.geometryRecovered || !creation.screen || !projector.screen) return;
             if (h.restore) {
-                if (!h.require(creation.chassisLevel==="expanded" && creation.positionLocked && creation.dimensionLocked
-                    && creation.requestedPosition?.x===788 && creation.requestedPosition?.y===85
+                if (!h.require(creation.chassisLevel==="expanded" && creation.sizeTick===33 && creation.implicitWidth===1440 && creation.implicitHeight===600
+                    && creation.positionLocked && creation.dimensionLocked
+                    && creation.requestedPosition?.x===468 && creation.requestedPosition?.y===85
                     && projector.chassisLevel==="expanded" && projector.requestedPosition?.x===75
                     && projector.requestedPosition?.y===120 && projector.positionLocked && projector.dimensionLocked
                     && !creation.menuOpen && !projector.menuOpen,"fresh independent restored records "+JSON.stringify(store.document))) return;
@@ -82,8 +83,8 @@ ShellRoot {
             if (!cf || !pf || !cc || !pc || !cube || !pcube || !cube.visible || !pcube.visible) return;
             switch(h.phase) {
             case 1:
-                if (!h.require(creation.positionLeft===464 && creation.implicitWidth===880
-                    && creation.implicitHeight===260 && creation.requestedPosition===null &&
+                if (!h.require(creation.positionLeft===464 && creation.implicitWidth===1120
+                    && creation.implicitHeight===400 && creation.chassisLevel==="compact" && creation.sizeTick===0 && creation.requestedPosition===null &&
                     registry.ownerFor("creation-station")===creation &&
                     registry.ownerFor("projector")===projector,"distinct default dock and registrations")) return;
                 h.dockBefore=h.pose(creation);
@@ -115,12 +116,12 @@ ShellRoot {
                     cf.persistenceSupported && cc.stepSize(1),"Creation Station actual Tesseract independent controls"))return;
                 h.phase=5;break;
             case 5:
-                if (!h.require(creation.chassisLevel==="expanded" && creation.implicitWidth===1120 &&
-                    creation.implicitHeight===400 && h.unchanged(projector,h.projectorBefore) &&
+                if (!h.require(creation.chassisLevel==="expanded" && creation.implicitWidth===1440 &&
+                    creation.implicitHeight===600 && creation.sizeTick===33 && h.unchanged(projector,h.projectorBefore) &&
                     cf.requestPreset(1,0),"Creation Station resized independently then own position preset"))return;
                 h.phase=6;break;
             case 6:
-                if (!h.require(creation.requestedPosition?.x===788 && creation.requestedPosition?.y===85 &&
+                if (!h.require(creation.requestedPosition?.x===468 && creation.requestedPosition?.y===85 &&
                     h.unchanged(projector,h.projectorBefore) && creation.setGeometryLocks(true,true) &&
                     !router.request("creation-station","move",{output:"HEADLESS-1",x:1,y:1}).accepted &&
                     !router.request("creation-station","size",{level:"large"}).accepted &&
@@ -142,7 +143,7 @@ ShellRoot {
                 if (store.storageState==="saving") return;
                 const c=store.recordForOutput("creation-station","HEADLESS-1");
                 const p=store.recordForOutput("prism","HEADLESS-1");
-                if (!h.require(c?.position.x===788 && c.position.y===85 && p?.position.x===75 && p.position.y===120 &&
+                if (!h.require(c?.position.x===468 && c.position.y===85 && p?.position.x===75 && p.position.y===120 &&
                     c.dimensionLocked && p.dimensionLocked && c.positionLocked && p.positionLocked
                     && creation.geometryMatchesSaved && projector.geometryMatchesSaved,
                     "one V2 writer persisted two independent original owner receipts "+JSON.stringify(store.document))) return;

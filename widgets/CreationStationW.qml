@@ -40,10 +40,12 @@ PanelWindow {
     readonly property int maxWidth: Math.max(1, outputWidth - rightClearance)
     readonly property int maxHeight: Math.max(1, usableScreenHeight - defaultBottomMargin - positionTopReserve)
     readonly property int compactDockReservation: Math.max(0, Math.min(dockDefaultReserve, maxWidth - Math.min(332, maxWidth)))
-    readonly property int availableWidth: Math.max(1, maxWidth - compactDockReservation)
     function legacySize(level) {
-        const width = level === "large" ? 1440 : level === "expanded" ? 1120 : Math.min(880, availableWidth);
-        const height = level === "large" ? 600 : level === "expanded" ? 400 : 260;
+        // Promote the former expanded footprint to the first preset and
+        // preserve the size progression. Existing semantic saved levels
+        // retain their identity; every footprint is still output-clamped.
+        const width = level === "large" ? 1760 : level === "expanded" ? 1440 : 1120;
+        const height = level === "large" ? 800 : level === "expanded" ? 600 : 400;
         return {width: Math.max(1, Math.min(maxWidth,width)), height: Math.max(1, Math.min(maxHeight,height))};
     }
     readonly property var sizeStops: {

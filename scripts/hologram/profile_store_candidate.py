@@ -468,12 +468,49 @@ def cas(state,raw,request):
     require(state["generation"]<MAX_INT,"GENERATION_EXHAUSTED")
 
 
+def empty_bootstrap_layout(fd):
+    """Only the exact pre-state mkdir prefix from initialize, while locked.
+
+    No state, package, pending atomic file, unknown entry, symlink or
+    unowned/writable directory may be silently recovered. Do not delete
+    anything; the existing immutable store remains the sole authority.
+    """
+    entries=set(os.listdir(fd))
+    if entries=={"owner.lock"}:
+        return True
+    if entries!={"owner.lock","profiles"}:
+        return False
+    with ExitStack() as stack:
+        profiles_fd=directory(fd,"profiles")
+        stack.callback(os.close,profiles_fd)
+        domains=set(os.listdir(profiles_fd))
+        if not domains.issubset(BASE_DOMAINS):
+            return False
+        for domain in domains:
+            domain_fd=directory(profiles_fd,domain)
+            stack.callback(os.close,domain_fd)
+            if os.listdir(domain_fd):
+                return False
+        return True
+
+
+def initialization_pending(root):
+    """Read-only classification under the existing lock, no creation."""
+    try:
+        with owner(root) as fd:
+            return empty_bootstrap_layout(fd)
+    except Rejected as exc:
+        if str(exc)=="OWNER_NOT_INITIALIZED":
+            return False
+        raise
+
+
 def initialize(root):
     with owner(root,True) as fd:
         require(read(fd,"state.json",MAX_STATE,optional=True) is None,"OWNER_ALREADY_INITIALIZED")
         # Never admit an existing unknown filesystem or silently restore an
         # absent state over previously populated packages.
-        require(set(os.listdir(fd))=={"owner.lock"},"ROOT_NOT_EMPTY")
+        require(empty_bootstrap_layout(fd),"ROOT_NOT_EMPTY")
         for domain in BASE_DOMAINS:
             with package_directory(fd,domain,create=True):
                 pass

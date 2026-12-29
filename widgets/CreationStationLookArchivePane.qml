@@ -106,9 +106,9 @@ Item {
             objectName:"creationStationLookArchiveStatus"
             anchors.top:load.bottom;anchors.topMargin:4;anchors.left:parent.left;anchors.right:parent.right
             color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap
-            text:pane.owner?.busy?"WORKING...":!pane.ready?"ARCHIVE UNAVAILABLE":
+            text:pane.owner?.busy?"WORKING...":!pane.ready?"ARCHIVE UNAVAILABLE // "+(pane.owner?.snapshot?.archiveReason??"READ NOT READY"):
                 pane.blockedReason?pane.blockedReason:pane.collision?"NAME EXISTS":
-                (pane.sameSource?"SAVE LOOK REVISION":"SAVE LOOK AS")+" // "+(pane.owner?.notice||pane.notice)
+                (pane.sameSource?"SAVE LOOK REVISION":pane.owner?.snapshot?.archiveReason==="BOOTSTRAP_PENDING"?"RESUME FIRST LOOK SAVE":"SAVE LOOK AS")+" // "+(pane.owner?.notice||pane.notice)
         }
     }
 }

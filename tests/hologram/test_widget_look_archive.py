@@ -26,6 +26,13 @@ class LookTests(unittest.TestCase):
     def request(self,d=None,title="Post Apollo Noir",source=None,expected=None):
         return {"operation":"save-look","displayName":title,"draft":d or self.draft(),
                 "sourceRef":source,"expected":expected}
+    def test_look_first_save_resumes_only_lock(self):
+        self.path.mkdir(parents=True,mode=0o700)
+        fd=os.open(self.path/"owner.lock",os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)
+        self.assertEqual(self.snapshot()["archiveReason"],"BOOTSTRAP_PENDING")
+        result=archive.run(self.request())
+        self.assertEqual(result["published"]["revision"],1)
+        self.assertEqual(self.snapshot()["looks"][0]["ref"],result["published"])
     def test_atomic_named_save_resolve_revision_and_save_as(self):
         d=self.draft();result=archive.run(self.request(d))
         ref=result["published"];color=result["colorRef"]

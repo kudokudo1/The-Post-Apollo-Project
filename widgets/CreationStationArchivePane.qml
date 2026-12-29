@@ -31,7 +31,7 @@ Item {
         : !ready?"ARCHIVE UNAVAILABLE // "+(owner?.snapshot?.archiveReason ?? "READ NOT READY")
         : existing&&!sameSource?"NAME EXISTS // CHOOSE ANOTHER NAME"
         : sameSource?"SAVE REVISION // "+(authoring?"AUTHORING PRESET":"COLOR PRESET")
-        : "SAVE AS // "+(authoring?"AUTHORING PRESET":"COLOR PRESET")
+        : (owner?.snapshot?.archiveReason==="BOOTSTRAP_PENDING"?"RESUME FIRST SAVE // ":"SAVE AS // ")+(authoring?"AUTHORING PRESET":"COLOR PRESET")
     function requestSave() {
         if (!maySave) return false;
         nameEdited=false;

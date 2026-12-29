@@ -23,6 +23,16 @@ Item {
         return page === "soul" && soulReader.closeDescendant();
     }
     property color structuralColor: Colors.white
+    // This component owns only static Atlas guide prose. The existing
+    // router remains the destination owner; no reader content, widget
+    // geometry, or control label is admitted here.
+    component AtlasGuideText: SelectableGohuText {
+        textFormat: text.indexOf("<") >= 0 ? Text.AutoText : Text.PlainText
+        selectedTextDraftHandoff: typeof SelectedTextDraftRouter.notesDestination === "function"
+            && typeof SelectedTextDraftRouter.cherryDestination === "function"
+            ? function(destination, text) { return SelectedTextDraftRouter.request(destination, text); }
+            : null
+    }
     readonly property var atlasZones: PrismAtlas.mapZones()
     readonly property var guideEntries: PrismAtlas.guideEntries()
     property bool showLocations: false
@@ -105,7 +115,7 @@ Item {
             width: atlas.width
             spacing: 10
 
-            GohuText {
+            AtlasGuideText {
                 width: parent.width
                 text: "ATLAS // POST APOLLO"
                 font.pixelSize: 15
@@ -150,7 +160,7 @@ Item {
                 width: parent.width
                 visible: !help.showLocations && !help.showWidgets && !help.selectedGuide
                 spacing: 10
-                GohuText {
+                AtlasGuideText {
                     width: parent.width
                     text: "WHAT DO YOU WANT TO UNDERSTAND?"
                     font.pixelSize: 11
@@ -172,7 +182,7 @@ Item {
                             Accessible.name: "Read about " + guideRow.modelData.title
                             onLeftClicked: help.openGuide(guideRow.modelData.key)
                         }
-                        GohuText {
+                        AtlasGuideText {
                             width: parent.width
                             text: guideRow.modelData.purpose
                             color: help.structuralColor
@@ -196,7 +206,7 @@ Item {
                     acceptedButtons: Qt.LeftButton
                     onLeftClicked: help.backGuide()
                 }
-                GohuText {
+                AtlasGuideText {
                     width: parent.width
                     text: help.selectedGuide ? help.selectedGuide.title : ""
                     color: help.structuralColor
@@ -204,7 +214,7 @@ Item {
                     font.pixelSize: 15
                     wrapMode: Text.Wrap
                 }
-                GohuText {
+                AtlasGuideText {
                     width: parent.width
                     text: help.selectedGuide ? help.selectedGuide.purpose : ""
                     color: Colors.cyan
@@ -217,27 +227,27 @@ Item {
                     color: help.structuralColor
                     PrismBorderGlow { anchors.fill: parent; divider: true }
                 }
-                GohuText {
+                AtlasGuideText {
                     width: parent.width
                     text: "HOW TO GET THERE"
                     color: Colors.orange
                     font.pixelSize: 11
                 }
-                GohuText {
+                AtlasGuideText {
                     width: parent.width
                     text: help.selectedGuide ? help.selectedGuide.path : ""
                     color: help.structuralColor
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
                 }
-                GohuText {
+                AtlasGuideText {
                     width: parent.width
                     text: help.selectedGuide ? help.selectedGuide.detail : ""
                     color: help.structuralColor
                     font.pixelSize: 12
                     wrapMode: Text.WordWrap
                 }
-                GohuText {
+                AtlasGuideText {
                     width: parent.width
                     visible: !!help.selectedGuide && help.selectedGuide.related.length > 0
                     text: "CONNECTED FEATURES"
@@ -294,7 +304,7 @@ Item {
                     Item {
                         width: parent.width
                         height: 62
-                        GohuText {
+                        AtlasGuideText {
                             anchors.centerIn: parent
                             text: "WORKSPACE"
                             color: Colors.cyan
@@ -313,7 +323,7 @@ Item {
                     }
                 }
             }
-            GohuText {
+            AtlasGuideText {
                 width: parent.width
                 visible: help.showLocations
                 text: "Select a location to read its feature guide. Atlas never opens or controls the live module."
@@ -341,7 +351,7 @@ Item {
                 y: 6
                 width: Math.max(0, tile.width - 10)
                 spacing: 3
-                GohuText {
+                AtlasGuideText {
                     width: parent.width
                     height: 23
                     text: tile.modelData.label

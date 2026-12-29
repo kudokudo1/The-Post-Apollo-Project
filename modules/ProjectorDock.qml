@@ -10,6 +10,7 @@ Item {
     objectName: "projectorDock"
     property bool menuOpen: false
     property alias artworkSource: projectorButton.alternateArtworkSource
+    property alias artworkInset: projectorButton.alternateArtworkInset
     property alias buttonObjectName: projectorButton.objectName
     property alias entryAccessibleName: projectorButton.entryAccessibleName
     property alias buttonInteractive: projectorButton.interactive

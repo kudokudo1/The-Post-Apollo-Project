@@ -16,6 +16,7 @@ ActionButton {
     keyboardActivationSignal: "leftClicked"
     property string entryAccessibleName: "Projector"
     property url alternateArtworkSource: ""
+    property real alternateArtworkInset: 6
     readonly property bool alternateArtworkReady: alternateLoader.active
         && !!alternateLoader.item && alternateLoader.item.status === Image.Ready
     Accessible.name: entryAccessibleName
@@ -38,7 +39,7 @@ ActionButton {
     Loader {
         id: alternateLoader
         anchors.centerIn: parent
-        width: Math.max(0, Math.min(root.width, root.height) - 6)
+        width: Math.max(0, Math.min(root.width, root.height) - root.alternateArtworkInset)
         height: width
         active: root.alternateArtworkSource.toString() !== ""
         sourceComponent: Image {

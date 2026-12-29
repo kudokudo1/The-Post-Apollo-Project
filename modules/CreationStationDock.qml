@@ -1,14 +1,15 @@
 import QtQuick
 
-// Creation Station's new physical entry. The owner surface is intentionally
-// not designed yet; no click, theme application or editing authority is implied.
+// Creation Station uses the ordinary module button input and toggle signal.
+// The actual workspace owner supplies the open state and handles the toggle.
 ProjectorDock {
     objectName: "creationStationDock"
     buttonObjectName: "postApolloCreationStationButton"
     rearGlowObjectName: "creationStationDockSpectralRear"
     frontGlowObjectName: "creationStationDockSpectralFront"
     entryAccessibleName: "Creation Station"
-    entryDescription: "Creation Station — workspace not yet connected"
+    entryDescription: "Open the Post Apollo Creation Station"
     artworkSource: Qt.resolvedUrl("../assets/creation/creation-station-chair.svg")
-    buttonInteractive: false
+    artworkInset: 2
+    buttonInteractive: true
 }

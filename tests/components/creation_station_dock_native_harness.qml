@@ -1,13 +1,15 @@
 import QtQuick
 import "../../modules" as Modules
+import "../../widgets" as Widgets
 
 Window {
-    width: 280
-    height: 100
+    width: 440
+    height: 380
     visible: true
     color: "#16051F"
     property int projectorClicks: 0
     property int creationClicks: 0
+    property bool creationOpen: false
 
     Modules.ProjectorDock {
         id: projector
@@ -19,6 +21,13 @@ Window {
         id: creation
         x: 125
         y: 15
-        onToggleRequested: creationClicks++
+        menuOpen: creationOpen
+        onToggleRequested: { creationClicks++; creationOpen = !creationOpen }
+    }
+    Widgets.CreationStationSurface {
+        id: workspace
+        x: 15; y: 100; width: 360; height: 240
+        menuOpen: creationOpen
+        onCloseRequested: creationOpen = false
     }
 }

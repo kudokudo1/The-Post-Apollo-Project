@@ -36,6 +36,8 @@ Item {
     property bool fxTwoLive: false
     signal fxTwoTargetRequested(string channel)
     property bool fxSendLive: false
+    property string fxArmedChannel: ""
+    signal fxSendToggled(string channel)
     signal fxSendHeld(string channel, bool down)
     signal fxSendPointer(string channel, var grip, point position)
     readonly property bool showHardware: monitoring || keepHardwareVisible
@@ -608,6 +610,7 @@ Item {
             readonly property bool fxSelecting: bank.fxTwoSelectContext
             readonly property bool navigating: !fxSending && !fxSelecting && bank.trackNavigationEnabled && bank.trackShift
             property bool fxPressCaptured: false
+            property bool fxClickSuppressed: false
             available: fxSending || fxSelecting || navigating || !!target
             enabled: interactive
             readonly property bool interactive: visible && (fxSending || fxSelecting || navigating || strip.canToggleMute)
@@ -623,11 +626,12 @@ Item {
             compactSmallGlyph: true
             compactGlyphVerticalOffset: -2
             compactChannelTransportIdle: true
+            compactLatched: fxSending && bank.fxArmedChannel === strip.modelData
             compactChannelInk: muteFeedback.stateInk
             compactChannelPreviewInk: muteFeedback.previewInk
             MediaDeckMuteFeedback { id: muteFeedback; muted: strip.muted }
-            accessibleLabel: (fxSending ? "Hold FX I send " : fxSelecting ? "Select FX II insert " : navigating ? "Track settings " : strip.muted ? "Unmute " : "Mute ") + strip.label
-            Accessible.description: fxSending ? "Hold and rotate the selector to adjust the "+(bank.fxSendLive?"owned":"dry")+" reverb send; does not mute" : fxSelecting ? "Select this insert target or tap it again for MAIN; "+(bank.fxTwoLive?"actual owner":"dry preview") : navigating ? "Inspect this track’s dry parameter settings" : bank.mixing ? "Mutes only this channel in the PX-6 speaker mix"
+            accessibleLabel: (fxSending ? (compactLatched ? "Release FX I send " : "Arm FX I send ") : fxSelecting ? "Select FX II insert " : navigating ? "Track settings " : strip.muted ? "Unmute " : "Mute ") + strip.label
+            Accessible.description: fxSending ? "Click to arm or release; rotate the selector separately. Holding and dragging also adjusts the "+(bank.fxSendLive?"owned":"dry")+" reverb send; does not mute" : fxSelecting ? "Select this insert target or tap it again for MAIN; "+(bank.fxTwoLive?"actual owner":"dry preview") : navigating ? "Inspect this track’s dry parameter settings" : bank.mixing ? "Mutes only this channel in the PX-6 speaker mix"
                 : strip.system ? "Mutes the current default output device" : "Mutes only this playback stream"
 
             pinActivation: true
@@ -635,21 +639,35 @@ Item {
             onPressStateChanged: down => {
                 if (down && fxSending) {
                     fxPressCaptured = true;
+                    fxClickSuppressed = keyHeld;
                     bank.fxSendHeld(strip.modelData,true);
                 } else if (!down && fxPressCaptured) {
                     fxPressCaptured = false;
                     bank.fxSendHeld(strip.modelData,false);
+                    // Qt's click follows release synchronously. A held drag
+                    // or keyboard hold must not toggle the pointer latch.
+                    Qt.callLater(() => { if (!fxPressCaptured) fxClickSuppressed=false; });
                 }
             }
             onHeldPointerMoved: position => {
-                if (fxSending && fxPressCaptured) bank.fxSendPointer(strip.modelData,muteKey,position);
+                if (fxSending && fxPressCaptured) {
+                    if (Math.abs(position.x-width/2)>width/2 || Math.abs(position.y-height/2)>height/2)
+                        fxClickSuppressed = true;
+                    bank.fxSendPointer(strip.modelData,muteKey,position);
+                }
             }
-            activationContext: interactive ? Object.freeze({target: target, muted: strip.muted, navigating: navigating, fxSending: fxSending, fxSelecting: fxSelecting}) : null
+            // A mode key has a stable action identity even while the
+            // separately owned mute receipt or mixer readback updates.
+            // Only the actual mute gesture pins the mutable audio target.
+            activationContext: !interactive ? null : fxSending ? "send"
+                : fxSelecting ? "insert" : navigating ? "track"
+                : Object.freeze({action:"mute",target:target,muted:strip.muted})
             onContextTriggered: context => {
                 if (!interactive || context !== activationContext) return;
-                if (context.fxSending) return;
-                if (context.fxSelecting) bank.fxTwoTargetRequested(strip.modelData);
-                else if (context.navigating) bank.trackInspectRequested(strip.modelData);
+                if (context==="send") {
+                    if (!fxClickSuppressed) bank.fxSendToggled(strip.modelData);
+                } else if (context==="insert") bank.fxTwoTargetRequested(strip.modelData);
+                else if (context==="track") bank.trackInspectRequested(strip.modelData);
                 else toggleRequested(context.target, context.muted);
             }
             onToggleRequested: (ticket, previousMuted) => strip.toggleMute(ticket, previousMuted)

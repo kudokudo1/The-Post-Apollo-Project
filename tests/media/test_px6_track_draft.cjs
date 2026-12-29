@@ -26,6 +26,9 @@ const menu=fs.readFileSync(path.join(root,"widgets/MediaDeckPx6Menu.qml"),"utf8"
 assert.ok(menu.includes('if (trackMode !== "eq")'));
 assert.ok(menu.includes("Track.edit(trackPresets,trackChannel,trackMode,turns)"));
 const slots=fs.readFileSync(path.join(root,"widgets/MediaDeckPx6Channels.qml"),"utf8");
-assert.ok(slots.includes("if (context.navigating) bank.trackInspectRequested(strip.modelData);"));
+assert.ok(slots.includes('context==="track") bank.trackInspectRequested(strip.modelData);'));
+assert.ok(slots.includes('fxSending ? "send"'));
+assert.ok(slots.includes('navigating ? "track"'));
+assert.ok(slots.includes('Object.freeze({action:"mute",target:target,muted:strip.muted})'));
 assert.ok(slots.includes("else toggleRequested(context.target, context.muted);"));
 console.log("PX6 track dry controller: six channels x four draft settings, five-page cycle, bounds/identity/mute separation PASS");

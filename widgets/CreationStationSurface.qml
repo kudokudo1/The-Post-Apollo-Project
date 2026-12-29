@@ -54,6 +54,20 @@ ProjectorPanelFrame {
         selectedLibraryModeId=modeId;
         return true;
     }
+    readonly property var canvasModes: [
+        {id: "shape", label: "Shape"},
+        {id: "layers", label: "Positive"},
+        {id: "holes", label: "Negative"},
+        {id: "format", label: "Format"}
+    ]
+    property string selectedCanvasModeId: "shape"
+    function selectCanvasMode(modeId) {
+        if (!modeRailEnabled || selectedModeId !== "surface"
+                || !canvasModes.some(mode => mode.id === modeId))
+            return false;
+        selectedCanvasModeId=modeId;
+        return true;
+    }
     function selectWorkshopMode(modeId) {
         if (!modeRailEnabled || !workshopModes.some(mode => mode.id === modeId))
             return false;
@@ -144,7 +158,7 @@ ProjectorPanelFrame {
                     }
                 }
             }
-            // Palette has local draft tools. Machine, Magick and Library have navigation only;
+            // Palette has local draft tools. Canvas, Machine, Magick and Library have navigation only;
             // all other views remain empty. No saving/theme application.
             Item {
                 objectName: "creationStationModeContent"
@@ -161,6 +175,11 @@ ProjectorPanelFrame {
                 }
                 Loader {
                     anchors.fill: parent
+                    active: surface.selectedModeId === "surface"
+                    sourceComponent: canvasBody
+                }
+                Loader {
+                    anchors.fill: parent
                     active: surface.selectedModeId === "actions"
                     sourceComponent: machineBody
                 }
@@ -174,6 +193,72 @@ ProjectorPanelFrame {
                     active: surface.selectedModeId === "saved"
                     sourceComponent: libraryBody
                 }
+            }
+        }
+    }
+
+    Component {
+        id: canvasBody
+        Item {
+            id: canvasWorkspace
+            objectName: "creationStationCanvasBody"
+            Flickable {
+                id: canvasRail
+                objectName: "creationStationCanvasSubModeRail"
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: Math.min(28,canvasWorkspace.height)
+                contentWidth: Math.max(width,surface.canvasModes.length*78+canvasRow.spacing*(surface.canvasModes.length-1))
+                contentHeight: height
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.HorizontalFlick
+                interactive: contentWidth>width
+                clip: interactive
+                Row {
+                    id: canvasRow
+                    width: canvasRail.contentWidth
+                    height: canvasRail.height
+                    spacing: 5
+                    Repeater {
+                        model: surface.canvasModes
+                        // Same compact text-only mode controls as Projector's
+                        // actual Syntagma/Atlas and Soul submode rails.
+                        ModeButton {
+                            required property var modelData
+                            objectName: "creationStationCanvasMode_"+modelData.id
+                            width: (canvasRow.width-canvasRow.spacing*(surface.canvasModes.length-1))/surface.canvasModes.length
+                            height: canvasRail.height
+                            textOnly: true
+                            labelText: modelData.label
+                            labelFontSize: 10
+                            bordered: false
+                            selected: surface.selectedCanvasModeId===modelData.id
+                            activeFocusOnTab: visible&&enabled
+                            keyboardActive: activeFocus
+                            keyboardSelected: activeFocus
+                            Accessible.name: modelData.label
+                            onActiveFocusChanged: if (activeFocus) {
+                                if (x<canvasRail.contentX) canvasRail.contentX=x;
+                                else if (x+width>canvasRail.contentX+canvasRail.width)
+                                    canvasRail.contentX=x+width-canvasRail.width;
+                            }
+                            Keys.onReturnPressed: surface.selectCanvasMode(modelData.id)
+                            Keys.onSpacePressed: surface.selectCanvasMode(modelData.id)
+                            onTriggered: surface.selectCanvasMode(modelData.id)
+                        }
+                    }
+                }
+            }
+            // Shape, Positive, Negative and Format are separate blank editor surfaces.
+            Item {
+                objectName: "creationStationCanvasModeContent"
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: canvasRail.top
+                anchors.bottomMargin: 8
+                readonly property string modeId: surface.selectedCanvasModeId
             }
         }
     }

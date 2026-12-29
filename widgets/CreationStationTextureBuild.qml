@@ -18,53 +18,43 @@ Item {
         id: workspace
         anchors.fill: parent
         contentWidth: Math.max(width, 500)
-        contentHeight: Math.max(height, pane.draft.reliefEnabled ? 370 : pane.draft.detailsOpen && pane.draft.pattern!=="grain" ? 455 : 270)
+        contentHeight: Math.max(height, pane.draft.reliefEnabled ? (pane.draft.detailsOpen&&!pane.draft.grainLike?515:398) : pane.draft.detailsOpen && !pane.draft.grainLike ? 455 : 270)
         clip: interactive
         interactive: contentWidth>width || contentHeight>height
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.AutoFlickDirection
         Row {
-            width: Math.min(workspace.contentWidth-20,900)
+            id:workRow
+            readonly property bool wideCatalog:workspace.width>=720
+            readonly property real paneWidth:(width-(wideCatalog?catalogLoader.width+spacing:0)-spacing)/2
+            width: Math.min(workspace.contentWidth-20,1000)
             height: workspace.contentHeight
             x:(workspace.contentWidth-width)/2
             spacing: 8
+            Loader {
+                id:catalogLoader
+                width:workRow.wideCatalog?136:0
+                height:Math.max(245,workspace.height)
+                active:workRow.wideCatalog
+                visible:active
+                sourceComponent:CreationStationMaterialCatalog { draft:pane.draft; verticalCatalog:true }
+            }
             SectionFrame {
-                width: (parent.width-parent.spacing)*.5
+                width: workRow.paneWidth
                 height: Math.max(245,workspace.height)
                 inset: 6; fillColor: Colors.black; fillOpacity: .4
                 borderColor: Colors.white; borderOpacity: .35; borderWidth: 1
-                GohuText {
-                    id: previewHeading
-                    anchors.top: parent.top
-                    text: "STARTING RECIPE // REPLACES DRAFT"
-                    color: Colors.white; font.pixelSize: 10
-                }
-                Grid {
-                    id: presetGrid
-                    anchors.top: previewHeading.bottom; anchors.topMargin: 5
-                    anchors.left: parent.left; anchors.right: parent.right
-                    columns:3; spacing:3
-                    Repeater {
-                        model:pane.draft.presets
-                        ModeButton {
-                            required property var modelData
-                            objectName:"creationStationTexturePreset_"+modelData.id
-                            width:(presetGrid.width-2*presetGrid.spacing)/3;height:24
-                            textOnly:true;bordered:false;labelFontSize:10
-                            labelText:modelData.label
-                            selected:pane.draft.selectedPresetId===modelData.id
-                            Accessible.name:"Load "+labelText+" static starting recipe, replaces draft"
-                            activeFocusOnTab:visible&&enabled
-                            keyboardActive:activeFocus;keyboardSelected:activeFocus
-                            Keys.onReturnPressed:pane.draft.loadPreset(modelData.id)
-                            Keys.onSpacePressed:pane.draft.loadPreset(modelData.id)
-                            onTriggered:pane.draft.loadPreset(modelData.id)
-                        }
-                    }
+                Loader {
+                    id:narrowCatalog
+                    anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+                    height:active?63:0
+                    active:!workRow.wideCatalog
+                    visible:active
+                    sourceComponent:CreationStationMaterialCatalog { draft:pane.draft; verticalCatalog:false }
                 }
                 Row {
                     id: previewModeRow
-                    anchors.top:presetGrid.bottom;anchors.topMargin:4
+                    anchors.top:narrowCatalog.bottom;anchors.topMargin:narrowCatalog.active?4:0
                     anchors.left:parent.left;anchors.right:parent.right
                     height:24;spacing:4
                     Repeater {
@@ -160,7 +150,7 @@ Item {
                 }
             }
             SectionFrame {
-                width: (parent.width-parent.spacing)*.5
+                width: workRow.paneWidth
                 height: parent.height
                 inset: 6; fillColor: Colors.black; fillOpacity: .4
                 borderColor: Colors.white; borderOpacity: .35; borderWidth: 1
@@ -232,27 +222,9 @@ Item {
                             onTriggered:pane.draft.addLayer()
                         }
                     }
-                    Grid {
-                        id: patternGrid
-                        width:parent.width
-                        columns:3;spacing:3
-                        Repeater {
-                            model:pane.draft.patterns
-                            ModeButton {
-                                required property string modelData
-                                objectName:"creationStationTexturePatternMode_"+modelData
-                                width:(patternGrid.width-2*patternGrid.spacing)/3;height:24
-                                textOnly:true;bordered:false;labelFontSize:10
-                                labelText:modelData.charAt(0).toUpperCase()+modelData.slice(1)
-                                selected:pane.draft.pattern===modelData
-                                Accessible.name:labelText+" pattern"
-                                activeFocusOnTab:visible&&enabled
-                                keyboardActive:activeFocus;keyboardSelected:activeFocus
-                                Keys.onReturnPressed:pane.draft.setPattern(modelData)
-                                Keys.onSpacePressed:pane.draft.setPattern(modelData)
-                                onTriggered:pane.draft.setPattern(modelData)
-                            }
-                        }
+                    CreationStationTexturePatternRail {
+                        width:parent.width;height:implicitHeight
+                        draft:pane.draft
                     }
                     Repeater {
                         model:[{id:"density",label:"Density",min:0,max:1000},{id:"strength",label:"Strength",min:0,max:1000},
@@ -269,7 +241,7 @@ Item {
                             width:parent.width;height:visible?24:0
                             GohuText {
                                 width: 60; height: parent.height
-                                text:control.modelData.id==="mottle"&&pane.draft.pattern==="grain"?"Mottle":control.modelData.label; color: Colors.white; font.pixelSize: 10
+                                text:control.modelData.id==="mottle"&&pane.draft.grainLike?"Mottle":control.modelData.label; color: Colors.white; font.pixelSize: 10
                                 verticalAlignment: Text.AlignVCenter
                             }
                             SelectorSlider {
@@ -296,7 +268,7 @@ Item {
                     ModeButton {
                         objectName:"creationStationTextureDetails"
                         width:parent.width;height:24
-                        visible:!pane.draft.reliefEnabled&&pane.draft.pattern!=="grain"
+                        visible:!pane.draft.grainLike
                         textOnly:true;bordered:false;labelFontSize:10
                         labelText:pane.draft.detailsOpen?"− Form / Tint":"+ Form / Tint"
                         selected:pane.draft.detailsOpen
@@ -317,8 +289,8 @@ Item {
                             id:detail
                             required property var modelData
                             readonly property int value:pane.draft[modelData.id]
-                            visible:!pane.draft.reliefEnabled&&pane.draft.detailsOpen&&pane.draft.pattern!=="grain"&&
-                                (modelData.id!=="bend"||pane.draft.directional)
+                            visible:pane.draft.detailsOpen&&!pane.draft.grainLike&&
+                                (modelData.id!=="bend"||pane.draft.bendable)
                             width:parent.width;height:visible?24:0
                             GohuText {
                                 width:60;height:parent.height;text:detail.modelData.label

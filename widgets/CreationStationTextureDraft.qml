@@ -12,6 +12,8 @@ QtObject {
     readonly property int maxLayers:Recipe.maxLayers
     readonly property var presets:Recipe.presets
     property string selectedPresetId:"plastic"
+    property string originPresetId:"plastic"
+    readonly property var originPreset:presets.find(p=>p.id===originPresetId)||null
     property bool detailsOpen:false
     property bool reliefEnabled:false
     property var reliefSettings:Object.assign({},Relief.defaults)
@@ -36,6 +38,8 @@ QtObject {
     readonly property int tintHue:selectedLayer.tintHue
     readonly property int tintStrength:selectedLayer.tintStrength
     readonly property bool directional:Recipe.directional(pattern)
+    readonly property bool bendable:Recipe.bendable(pattern)
+    readonly property bool grainLike:Recipe.isGrainLike(pattern)
     readonly property var recipe:Recipe.normalize({version:Recipe.version,layers:layers})
     function originalLayer() {
         return Recipe.layer("layer-1","grain",Math.round(original.density*1000),
@@ -81,6 +85,7 @@ QtObject {
         selectedLayerId=layers[0].id;
         nextLayer=Math.max(nextLayer,layers.length+1);
         selectedPresetId=id;
+        originPresetId=id;
         return true;
     }
     function loadRecipe(recipe) {
@@ -90,6 +95,7 @@ QtObject {
         selectedLayerId=layers[0].id;
         nextLayer=Math.max(...layers.map(layer=>Number(layer.id.slice(6))))+1;
         selectedPresetId="";
+        originPresetId="";
         return true;
     }
     function reset() { loadPreset("plastic"); }

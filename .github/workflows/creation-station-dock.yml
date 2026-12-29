@@ -45,6 +45,9 @@ on:
       - 'widgets/CreationStationTextureGeometryPreview.qml'
       - 'widgets/CreationStationTexturePattern.qml'
       - 'widgets/CreationStationTextureBuild.qml'
+      - 'widgets/CreationStationPlasticMaterial.qml'
+      - 'widgets/CreationStationMaterialCatalog.qml'
+      - 'widgets/CreationStationTexturePatternRail.qml'
       - 'components/PlasticGrain.qml'
       - 'widgets/MusicCreationStationSurface.qml'
       - 'components/ProjectorPanelFrame.qml'
@@ -88,6 +91,8 @@ on:
       - 'tests/components/test_creation_station_texture_recipe.cjs'
       - 'tests/components/test_creation_station_material_relief.cjs'
       - 'tests/components/test_creation_station_material_relief_qt.py'
+      - 'tests/components/test_creation_station_material_catalog_qt.py'
+      - 'tests/components/creation_station_aluminum_reference_harness.qml'
       - 'tests/components/test_creation_station_color_math.cjs'
       - 'tests/components/test_creation_station_solar_star.cjs'
       - '.github/workflows/creation-station-dock.yml'
@@ -133,6 +138,7 @@ jobs:
           python3 tests/components/test_creation_station_canvas_texture_qt.py
           python3 tests/components/test_creation_station_texture_lab_qt.py
           python3 tests/components/test_creation_station_material_relief_qt.py
+          python3 tests/components/test_creation_station_material_catalog_qt.py
       - name: Verify reproducible Qt-safe transparency
         run: |
           python3 scripts/creation/compile-chair-icon.py assets/creation/creation-station-chair-source.svg /tmp/creation-station-chair.svg

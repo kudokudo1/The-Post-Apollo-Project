@@ -166,21 +166,21 @@ Item {
         id: scroll
         anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
         anchors.bottom:paletteRail.top;anchors.bottomMargin:8
-        contentWidth:Math.max(width,710)
-        contentHeight:Math.max(height,80)
+        contentWidth:Math.max(width,760)
+        contentHeight:Math.max(height,100)
         boundsBehavior:Flickable.StopAtBounds
         flickableDirection:Flickable.AutoFlickDirection
         interactive:contentWidth>width||contentHeight>height
         clip:interactive
         Row {
             id: layout
-            width:Math.min(scroll.contentWidth,770);height:scroll.contentHeight
+            width:Math.min(scroll.contentWidth,900);height:scroll.contentHeight
             x:(scroll.contentWidth-width)/2
             spacing:12
             SectionFrame {
                 id: catalogSection
                 objectName:"creationStationCatalog"
-                width:180;height:layout.height
+                width:155;height:layout.height
                 inset:3;fillColor:Colors.black;fillOpacity:.45
                 borderColor:Colors.white;borderOpacity:.35;borderWidth:1
                 GohuText {
@@ -245,7 +245,7 @@ Item {
             }
             Item {
                 id: pickerSection
-                width: 240;height:layout.height
+                width: 180;height:layout.height
                 CreationStationColorWheel {
                     id: picker
                     width:Math.min(118,pickerSection.height);height:width
@@ -300,21 +300,34 @@ Item {
             }
             Column {
                 id: hsvSection
-                width:layout.width-pickerSection.width-catalogSection.width-2*layout.spacing
+                width:layout.width-pickerSection.width-catalogSection.width-pictureSection.width-3*layout.spacing
                 anchors.verticalCenter:parent.verticalCenter
                 spacing:2
                 Row {
-                    width:parent.width;height:12;spacing:6
+                    width:parent.width;height:20;spacing:6
                     Rectangle {
                         width:25;height:12
                         color:draft.selectedColor;border.width:1;border.color:Colors.white
                     }
                     GohuText {
                         objectName:"creationStationPaletteHex"
-                        width:parent.width-31;height:parent.height
-                        text:draft.labelFor(draft.selectedRole)+" // "+draft.selectedHex+" // "+(draft.selectedIsExtra?"DRAFT SWATCH":draft.sourceKind==="bundled"?"CORE ROLE":"CORE")
-                        color:Colors.white;font.pixelSize:10
+                        width:parent.width-31-54;height:parent.height
+                        text:draft.labelFor(draft.selectedRole)+" // "+draft.selectedHex+" // "+(draft.selectedIsExtra?"DRAFT SWATCH":(draft.sourceKind==="bundled" || draft.sourceKind==="picture")?"CORE ROLE":"CORE")
+                        color:Colors.white;font.pixelSize:10;elide:Text.ElideRight
                         verticalAlignment:Text.AlignVCenter
+                    }
+                    ActionButton {
+                        objectName:"creationStationResetSwatch"
+                        width:48;height:parent.height
+                        label:"RESET";labelPixelSize:8
+                        enabled:draft.canResetSelected
+                        opacity:enabled?1:.4
+                        Accessible.name:"Reset selected swatch to its source color"
+                        activeFocusOnTab:visible&&enabled
+                        keyboardSelected:activeFocus
+                        Keys.onReturnPressed:draft.resetSelectedSwatch()
+                        Keys.onSpacePressed:draft.resetSelectedSwatch()
+                        onTriggered:draft.resetSelectedSwatch()
                     }
                 }
                 Repeater {
@@ -322,7 +335,7 @@ Item {
                     Item {
                         required property int index
                         required property string modelData
-                        width:hsvSection.width;height:Math.max(20,Math.min(29,(layout.height-12-3*hsvSection.spacing)/3))
+                        width:hsvSection.width;height:Math.max(20,Math.min(29,(layout.height-20-3*hsvSection.spacing)/3))
                         GohuText {
                             width:60;height:parent.height
                             text:modelData
@@ -361,6 +374,11 @@ Item {
                         }
                     }
                 }
+            }
+            CreationStationPicturePalette {
+                id:pictureSection
+                width:155;height:layout.height
+                draft:pane.draft
             }
         }
     }

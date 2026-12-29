@@ -23,6 +23,13 @@ QtObject {
     property string sourceName: "Original Post Apollo"
     property var sourceReceipt: null
     property bool draftDirty: false
+    property var openingCoreColors: ({})
+    property var openingSwatches: []
+    property var swatchBaselines: ({})
+    property bool newSourceDraft: false
+    readonly property bool canResetSelected: !!swatchBaselines[selectedRole]
+        && swatchBaselines[selectedRole]!==selectedHex
+    Component.onCompleted: captureOpeningBaseline(false)
     property string catalogNotice: ""
     readonly property string catalogStateLabel: catalogNotice.length ? catalogNotice
         : draftDirty ? "UNSAVED DRAFT"
@@ -41,7 +48,7 @@ QtObject {
         "red","orange","yellow","green","omnitrix","cyan","blue",
         "purple","magenta","rose","black","dark","white"
     ]
-    readonly property var swatchNames: sourceKind==="bundled"?customSwatchIds:railRoleOrder.concat(customSwatchIds)
+    readonly property var swatchNames: (sourceKind==="bundled" || sourceKind==="picture")?customSwatchIds:railRoleOrder.concat(customSwatchIds)
     readonly property bool selectedIsExtra: !!customSwatches.find(swatch=>swatch.id===selectedRole)
     readonly property bool canRemoveSelected: selectedIsExtra && swatchNames.length>1
     property string selectedRole: roleNames[0]
@@ -105,7 +112,75 @@ QtObject {
         sourceReceipt=receipt;
         selectedCatalogKey=key;
         catalogNotice="";
+        captureOpeningBaseline(false);
         selectRole(extras.length?extras[0].id:railRoleOrder[0]);
+        return true;
+    }
+    function validPictureCandidate(preview) {
+        return !!preview && preview.kind==="hologram-picture-color-source-v1"
+            && !!preview.generator && preview.generator.id==="local-rgb-histogram"
+            && preview.generator.version===1 && !!preview.source
+            && /^[0-9a-f]{64}$/.test(preview.source.imageSha256)
+            && /^[0-9a-f]{64}$/.test(preview.previewSha256)
+            && ["PNG","JPEG","WEBP"].indexOf(preview.source.format)>=0
+            && Number.isInteger(preview.source.width) && Number.isInteger(preview.source.height)
+            && preview.source.width>0 && preview.source.height>0
+            && preview.source.width<=8192 && preview.source.height<=8192
+            && preview.source.width*preview.source.height<=16000000
+            && Array.isArray(preview.swatches) && preview.swatches.length>0
+            && preview.swatches.length<=12 && preview.swatches.every((swatch,index)=>
+                !!swatch && swatch.id==="s"+String(index+1).padStart(2,"0")
+                && PalettePolicy.validColor(swatch.color));
+    }
+    function importPictureCandidate(preview) {
+        if (draftDirty || !validPictureCandidate(preview)) return false;
+        const extras=preview.swatches.map((swatch,index)=>({
+            id:"picture-"+swatch.id,label:"PICTURE "+(index+1),hex:swatch.color.toUpperCase()
+        }));
+        // Source stays separate from semantic roles; no automatic role mapping.
+        sourceReceipt={kind:preview.kind,source:preview.source,generator:preview.generator,
+                       previewSha256:preview.previewSha256};
+        sourceKind="picture";
+        sourceName="Local Picture";
+        selectedCatalogKey="";
+        customSwatches=extras;
+        customSwatchIds=extras.map(swatch=>swatch.id);
+        draftDirty=true;
+        captureOpeningBaseline(true);
+        catalogNotice="";
+        selectRole(extras[0].id);
+        return true;
+    }
+    function captureOpeningBaseline(createdSource) {
+        if (!document) return;
+        openingCoreColors=Object.assign({},document.palette);
+        openingSwatches=customSwatches.map(swatch=>Object.assign({},swatch));
+        let baselines=Object.assign({},openingCoreColors);
+        for (const swatch of openingSwatches) baselines[swatch.id]=swatch.hex;
+        swatchBaselines=baselines;
+        newSourceDraft=createdSource===true;
+    }
+    function recomputeDirtyAfterReset() {
+        draftDirty=newSourceDraft
+            || roleNames.some(role=>document.palette[role]!==openingCoreColors[role])
+            || customSwatches.length!==openingSwatches.length
+            || customSwatches.some((swatch,i)=>swatch.id!==openingSwatches[i].id
+                || swatch.hex!==openingSwatches[i].hex || swatch.label!==openingSwatches[i].label);
+        if (!draftDirty) catalogNotice="";
+    }
+    function resetSelectedSwatch() {
+        if (!canResetSelected) return false;
+        const original=swatchBaselines[selectedRole];
+        if (selectedIsExtra) {
+            customSwatches=customSwatches.map(swatch=>swatch.id===selectedRole
+                ? Object.assign({},swatch,{hex:original}):swatch);
+        } else {
+            const result=PalettePolicy.editColor(document,document.revision,selectedRole,original);
+            if (!result.ok) return false;
+            document=result.document;
+        }
+        hsv=ColorMath.fromHex(original,hue);
+        recomputeDirtyAfterReset();
         return true;
     }
     function colorFor(name) {
@@ -122,6 +197,7 @@ QtObject {
         const id="custom-"+nextCustomSwatch++;
         const next=customSwatches.concat([{id:id,hex:selectedHex}]);
         customSwatches=next;
+        swatchBaselines=Object.assign({},swatchBaselines,{[id]:selectedHex});
         customSwatchIds=customSwatchIds.concat([id]);
         selectedRole=id;
         draftDirty=true;

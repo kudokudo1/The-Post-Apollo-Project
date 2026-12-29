@@ -102,3 +102,23 @@ Next: operator review of source/derivation receipt custody, wallpaper
 adapter, preview interaction and optional additional generators. No global
 theme change, automatic wallpaper detection or live installation is
 authorized by this candidate.
+
+## Creation Station Palette picture rail
+
+The right rail imports exactly one user-selected local image using the separate
+GTK process pattern already used by Hi-Fi. It returns the bounded generator's
+receipt and a maximum 112×80 PNG thumbnail decoded from the same verified bytes;
+no path, source copy, external requests or wallpaper change is returned.
+IMPORT prepares a preview only; GENERATE starts an unsaved, unmapped picture
+source draft. The bottom rail contains source colors, never implicit semantic
+role assignments. An occupied draft blocks generation. Invalid input, cancel,
+missing Pillow, or missing picker do not alter the existing draft. The source
+digest and generator identity remain attached to the in-memory draft.
+
+RESET beside HSV restores only the selected color's opening source or initial
+custom color; it does not change the selection, shape, other colors, or
+semantic role mapping. A newly generated source remains unsaved after resets.
+
+Native witness (disposable Sway; separate actual GTK chooser automatically
+selects synthetic fixtures in a test-only helper copy):
+`PA_CREATION_PICTURE_TEST=CI_DISPOSABLE_ONLY bash tests/components/run_creation_picture_palette_native.sh`.

@@ -734,42 +734,12 @@ PanelWindow {
                 }
             }
 
-            Column {
+            ProjectorLanding {
                 id: projectorLanding
                 anchors.fill: parent
                 visible: root.helpPage !== "prism" && root.helpPage !== "soul"
-                spacing: 12
-                GohuText {
-                    width: parent.width
-                    text: root.helpPage === "overview" ? "PROJECTOR // SYSTEM OVERVIEW"
-                        : root.helpPage === "hologram" ? "HOLOGRAM // PRESENTATION LAYER"
-                        : "LIGHT // SEMANTIC ROUTING"
-                    color: root.projectorBorderColor
-                    font.pixelSize: 14
-                    font.bold: true
-                    wrapMode: Text.Wrap
-                }
-                Rectangle { width: parent.width; height: 1; color: root.projectorBorderColor }
-                GohuText {
-                    width: parent.width
-                    text: root.helpPage === "overview"
-                        ? "PROJECTOR coordinates the system-wide presentation layers: HOLOGRAM, LIGHT, TESSERACT and PRISM. Each keeps its own responsibility and existing owner."
-                        : root.helpPage === "hologram"
-                            ? "HOLOGRAM // MATERIALS, COLOR TREATMENT AND PRESENTATION PROFILES. The owner controls are not mounted here yet."
-                            : "LIGHT // SEMANTIC COLOR AND TEXT PRESENTATION. Contextual routing and shared formatter integration are not mounted here yet."
-                    color: Colors.white
-                    font.pixelSize: 11
-                    wrapMode: Text.WordWrap
-                }
-                GohuText {
-                    width: parent.width
-                    text: root.helpPage === "overview"
-                        ? "TESSERACT // SIZE AND SPATIAL MANAGEMENT IS AVAILABLE IN THE HEADER CONTROL.\nPRISM // COLOR LANGUAGE AND CONTEXTUAL HELP LIVES IN THE PRISM SECTION."
-                        : "NOT CONNECTED // NO BACKEND OR GLOBAL SETTING IS CHANGED BY THIS PAGE."
-                    color: Colors.cyan
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
+                page: root.helpPage
+                structuralColor: root.projectorBorderColor
             }
 
             // First dossier/index: exactly those Prism placements registered

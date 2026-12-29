@@ -183,8 +183,10 @@ test("Projector owns global navigation and retains Prism references under its Pr
     assert.match(widget,/item\.page = Qt\.binding\(\(\) => root\.helpPage === "soul" \? "soul" : root\.prismHelpPage\)/);
     assert.match(widget,/if\(!ref \|\| Knowledge\.KnowledgeExecution\.busy \|\| prismHelpContent\.knowledgeBusy\) return false;/);
     assert.match(widget,/widgetName: "PROJECTOR"/);
-    assert.match(widget,/PROJECTOR coordinates the system-wide presentation layers/);
-    assert.match(widget,/NOT CONNECTED \/\/ NO BACKEND OR GLOBAL SETTING IS CHANGED/);
+    assert.match(widget,/ProjectorLanding\s*\{[\s\S]*?id: projectorLanding[\s\S]*?anchors.fill: parent[\s\S]*?visible: root.helpPage !== "prism" && root.helpPage !== "soul"[\s\S]*?page: root.helpPage[\s\S]*?structuralColor: root.projectorBorderColor/);
+    const landing=file("widgets/ProjectorLanding.qml");
+    assert.match(landing,/PROJECTOR coordinates the system-wide presentation layers/);
+    assert.match(landing,/NOT CONNECTED \/\/ NO BACKEND OR GLOBAL SETTING IS CHANGED/);
     const help=file("widgets/PrismHelpContent.qml");
     assert.match(help,/help\.page === "syntagma"/);
     assert.match(help,/help\.page === "atlas"/);

@@ -18,7 +18,7 @@ Item {
         id: workspace
         anchors.fill: parent
         contentWidth: Math.max(width, 500)
-        contentHeight: Math.max(height, pane.draft.reliefEnabled ? (pane.draft.detailsOpen&&!pane.draft.grainLike?515:398) : pane.draft.detailsOpen && !pane.draft.grainLike ? 455 : 270)
+        contentHeight: Math.max(height, pane.draft.reliefEnabled ? (pane.draft.detailsOpen&&!pane.draft.grainLike?515:398)+(pane.draft.pattern==="waves"?150:0) : pane.draft.detailsOpen && !pane.draft.grainLike ? 455 : 270)
         clip: interactive
         interactive: contentWidth>width || contentHeight>height
         boundsBehavior: Flickable.StopAtBounds
@@ -102,6 +102,7 @@ Item {
                         sourceComponent:CreationStationMaterialRelief {
                             parameters:pane.draft.selectedLayer
                             settings:pane.draft.reliefSettings
+                            motionController:pane.draft
                             canvasDraft:pane.canvasDraft
                             target:pane.previewTarget
                         }

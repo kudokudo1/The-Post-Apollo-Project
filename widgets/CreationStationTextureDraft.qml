@@ -17,6 +17,34 @@ QtObject {
     property bool detailsOpen:false
     property bool reliefEnabled:false
     property var reliefSettings:Object.assign({},Relief.defaults)
+    // Inspection-only animated surface. Its state is deliberately outside
+    // the durable flat material recipe and has no authority to apply.
+    property bool waterMotionEnabled:false
+    property bool waterPlaying:false
+    property real waterPhase:0
+    property var waterSettings:Object.assign({},Relief.waterDefaults)
+    function setWaterParameter(key,value) {
+        if(!Relief.validWaterParameter(key,value))return false;
+        waterSettings=Object.assign({},waterSettings,{[key]:value});
+        return true;
+    }
+    function setWaterMode(enabled) {
+        if(typeof enabled!=="boolean"||pattern!=="waves")return false;
+        waterMotionEnabled=enabled;
+        if(!enabled)waterPlaying=false;
+        return true;
+    }
+    function toggleWaterPlaying() {
+        if(pattern!=="waves")return false;
+        waterMotionEnabled=true;
+        waterPlaying=!waterPlaying;
+        return true;
+    }
+    function advanceWater(delta) {
+        if(!waterMotionEnabled||!waterPlaying||pattern!=="waves"||!Number.isFinite(delta)||delta<=0)return false;
+        waterPhase=(waterPhase+Math.min(.25,delta)*waterSettings.speed/100)%100000;
+        return true;
+    }
     function setReliefParameter(key,value) {
         if(!Relief.validParameter(key,value))return false;
         reliefSettings=Object.assign({},reliefSettings,{[key]:value});

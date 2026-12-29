@@ -2569,6 +2569,17 @@ PanelWindow {
             x: 189
         }
 
+        // Music workshop restores the former right-side chair position.
+        MusicCreationStationDock {
+            id: musicCreationStationDock
+            menuOpen: musicCreationStationWindow.menuOpen
+            blueMode: sharedMediaDock.hubMpdPlaybackState === "playing"
+            onToggleRequested: musicCreationStationWindow.toggle()
+            anchors.right: parent.right
+            anchors.rightMargin: hyperVoiceReader.dockRightMargin + 58
+            anchors.bottom: parent.bottom
+        }
+
         // Preserve the previous 73 px panel inset plus the 10 px face inset.
         ShelfDock {
             id: shelfDock
@@ -2594,6 +2605,7 @@ PanelWindow {
             Region { item: hyperVoiceReader.dockButtonItem }
             // Standard module hit region; workspace dispatch remains separately owned.
             Region { item: creationStationDock.buttonInteractive ? creationStationDock.buttonItem : null }
+            Region { item: musicCreationStationDock.buttonInteractive ? musicCreationStationDock.buttonItem : null }
             Region { item: shelfDock }
             Region {
                 // Power's area, rather than its child button, moves on resize.
@@ -2847,6 +2859,20 @@ PanelWindow {
         frameColor: creationStationDock.projectorBorderColor
         reservedLeft: projectorWindow.screen === screen
             ? projectorWindow.positionLeft + projectorWindow.implicitWidth + 8 : 189
+    }
+
+    MusicCreationStationW {
+        id: musicCreationStationWindow
+        TesseractBackend.SpatialWidgetRegistration {
+            registry: sharedWidgetRegistry
+            owner: musicCreationStationWindow
+            widgetId: "music-creation-station"
+            displayName: "MUSIC CREATION STATION"
+        }
+        screen: shellRoot.bottomDockOutput
+        frameColor: musicCreationStationDock.projectorBorderColor
+        reservedRight: hyperVoiceReader.screen === screen
+            ? 195 + hyperVoiceReader.legacyFootprint("compact").width + 8 : 643
     }
 
     // Contextual Prism buttons are owner-local and never toggle Projector.

@@ -53,7 +53,14 @@ assert "menuOpen: creationStationWindow.menuOpen" in creation
 assert "onToggleRequested: creationStationWindow.toggle()" in creation
 assert "dockRightMargin: 131" in shell.split("id: hyperVoiceReader",1)[1].split("\n    }",1)[0]
 assert 189+10-(131+10+50)==8, "creation to Projector gap"
-assert bottom.count("Region { item:") == 6
+music = bottom.split("MusicCreationStationDock {",1)[1].split("\n        }",1)[0]
+for token in ("anchors.right: parent.right", "anchors.rightMargin: hyperVoiceReader.dockRightMargin + 58",
+              "anchors.bottom: parent.bottom", "menuOpen: musicCreationStationWindow.menuOpen",
+              "onToggleRequested: musicCreationStationWindow.toggle()"):
+    assert token in music, token
+assert 58 - 50 == 8, "music to Cherry gap"
+assert bottom.count("Region { item:") == 7
+assert "Region { item: musicCreationStationDock.buttonInteractive ? musicCreationStationDock.buttonItem : null }" in bottom
 assert "Region { item: creationStationDock.buttonInteractive ? creationStationDock.buttonItem : null }" in bottom
 assert "x: powerDockOwner.dockButtonItem.parent.x + powerDockOwner.dockButtonItem.x" in bottom
 assert "ShellDisplaySettings { id: shellDisplayPreferences }" in shell

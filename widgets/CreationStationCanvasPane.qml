@@ -5,12 +5,13 @@ Item {
     id: pane
     objectName: "creationStationCanvasPane"
     required property var draft
+    required property var textureDraft
     required property string modeId
     Flickable {
         id: workspace
         anchors.fill:parent
         contentWidth:Math.max(width,570)
-        contentHeight:Math.max(height,133)
+        contentHeight:Math.max(height,165)
         clip:interactive
         interactive:contentWidth>width||contentHeight>height
         boundsBehavior:Flickable.StopAtBounds
@@ -56,6 +57,18 @@ Item {
                         borderColor:Colors.white
                         borderWidth:1
                         fillOpacity:1
+                        Loader {
+                            anchors.fill:parent
+                            active:pane.draft.appliedTexture!==null
+                            sourceComponent:PlasticGrain {
+                                objectName:"creationStationCanvasAppliedGrain"
+                                density:pane.draft.appliedTexture.density/1000
+                                strength:pane.draft.appliedTexture.strength/1000
+                                mottleStrength:pane.draft.appliedTexture.mottle/1000
+                                straightCornerCut:specimen.effectiveChamferCut
+                                roundedCornerRadius:specimen.chamfered?0:specimen.radius
+                            }
+                        }
                     }
                 }
                 GohuText {
@@ -82,8 +95,26 @@ Item {
                         objectName:"creationStationCanvasShapeTools"
                         inset:6;fillColor:Colors.black;fillOpacity:.4
                         borderColor:Colors.white;borderOpacity:.35;borderWidth:1
+                        ActionButton {
+                            id: applyTextureButton
+                            objectName:"creationStationCanvasApplyTexture"
+                            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                            height:26
+                            label:"Apply Texture"
+                            accentColor:Colors.cyan
+                            acceptedButtons:Qt.LeftButton
+                            enabled:!!pane.textureDraft
+                            activeFocusOnTab:visible&&enabled
+                            keyboardSelected:activeFocus
+                            keyboardActivationSignal:"leftClicked"
+                            Accessible.name:"Apply current Magick texture to Canvas preview only"
+                            Keys.onReturnPressed:if(enabled) pane.draft.applyTexture(pane.textureDraft.recipe)
+                            Keys.onSpacePressed:if(enabled) pane.draft.applyTexture(pane.textureDraft.recipe)
+                            onLeftClicked:pane.draft.applyTexture(pane.textureDraft.recipe)
+                        }
                         Column {
-                            anchors.fill:parent
+                            anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+                            anchors.bottom:applyTextureButton.top;anchors.bottomMargin:4
                             spacing:3
                             GohuText {
                                 text:"SHAPE // OUTER CORNERS"

@@ -365,6 +365,7 @@ ProjectorPanelFrame {
                     anchors.fill:parent
                     draft:surface.canvasDraftLoader.item
                     textureDraft:surface.textureDraftLoader.item
+                    paletteDraft:surface.paletteDraftLoader.item
                     modeId:surface.selectedCanvasModeId
                     look:surface.lookBaseline
                     lookPalette:surface.lookPalette

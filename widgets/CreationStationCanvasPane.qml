@@ -6,6 +6,7 @@ Item {
     objectName: "creationStationCanvasPane"
     required property var draft
     required property var textureDraft
+    property var paletteDraft:null
     required property string modeId
     property var look: null
     property var lookPalette: null
@@ -13,7 +14,7 @@ Item {
         id: workspace
         anchors.fill:parent
         contentWidth:Math.max(width,570)
-        contentHeight:Math.max(height,pane.draft.selectedShapeId==="base"?190:246)
+        contentHeight:Math.max(height,pane.modeId==="layers"?220:pane.draft.selectedShapeId==="base"?190:246)
         clip:interactive
         interactive:contentWidth>width||contentHeight>height
         boundsBehavior:Flickable.StopAtBounds
@@ -72,6 +73,13 @@ Item {
                                 roundedRadius:specimen.chamfered?0:specimen.radius
                             }
                         }
+                        CreationStationPositiveRenderer {
+                            anchors.fill:parent
+                            shapeId:"base"
+                            layers:pane.draft.baseShape.positiveLayers
+                            cornerRadius:specimen.radius
+                            chamferCut:specimen.effectiveChamferCut
+                        }
                     }
                     Loader {
                         x:specimen.x; y:specimen.y
@@ -84,6 +92,15 @@ Item {
                             cornerCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
                             textureRecipe:pane.draft.baseShape.textureEnabled?pane.draft.baseShape.appliedTexture:null
                         }
+                    }
+                    CreationStationPositiveRenderer {
+                        x:specimen.x+1; y:specimen.y+1
+                        width:Math.max(0,specimen.width-2);height:Math.max(0,specimen.height-2)
+                        visible:!!pane.look && !!pane.lookPalette
+                        shapeId:"base"
+                        layers:visible?pane.draft.baseShape.positiveLayers:[]
+                        cornerRadius:Math.max(0,specimen.radius-1)
+                        chamferCut:Math.max(0,specimen.effectiveChamferCut-(2-Math.SQRT2))
                     }
                     Repeater {
                         model:pane.draft.maxShapes-1
@@ -117,6 +134,13 @@ Item {
                                         roundedRadius:extraShape.chamfered?0:extraShape.radius
                                     }
                                 }
+                                CreationStationPositiveRenderer {
+                                    anchors.fill:parent
+                                    shapeId:extraShape.shape.id
+                                    layers:extraShape.shape.positiveLayers
+                                    cornerRadius:extraShape.radius
+                                    chamferCut:extraShape.effectiveChamferCut
+                                }
                             }
                         }
                     }
@@ -138,6 +162,14 @@ Item {
                 height:parent.height
                 // Keep this region and the exact same preview when switching
                 // to other Canvas submodes; their tools are still undesigned.
+                Loader {
+                    anchors.fill:parent
+                    active:pane.modeId==="layers"
+                    sourceComponent:CreationStationPositivePane {
+                        draft:pane.draft
+                        paletteDraft:pane.paletteDraft
+                    }
+                }
                 Loader {
                     anchors.fill:parent
                     active:pane.modeId==="shape"

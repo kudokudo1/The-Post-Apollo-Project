@@ -7,6 +7,8 @@ on:
       - 'widgets/CreationStationSurface.qml'
       - 'widgets/CreationStationCanvasDraft.qml'
       - 'widgets/CreationStationCanvasPane.qml'
+      - 'widgets/CreationStationPositivePane.qml'
+      - 'widgets/CreationStationPositiveRenderer.qml'
       - 'components/SurfaceFrame.qml'
       - 'widgets/CreationStationCatalogReader.qml'
       - 'scripts/hologram/creation_catalog_read.py'
@@ -61,6 +63,7 @@ on:
       - 'tests/components/test_creation_station_library_qt.py'
       - 'tests/components/test_creation_station_canvas_qt.py'
       - 'tests/components/test_creation_station_canvas_assembly_qt.py'
+      - 'tests/components/test_creation_station_canvas_positive_qt.py'
       - 'tests/components/test_creation_station_canvas_texture_qt.py'
       - 'tests/components/test_creation_station_texture_lab_qt.py'
       - 'tests/components/test_creation_station_texture_recipe.cjs'
@@ -99,6 +102,7 @@ jobs:
           python3 tests/components/test_creation_station_archive_qt.py
           python3 tests/components/test_creation_station_canvas_qt.py
           python3 tests/components/test_creation_station_canvas_assembly_qt.py
+          python3 tests/components/test_creation_station_canvas_positive_qt.py
           python3 tests/components/test_creation_station_canvas_texture_qt.py
           python3 tests/components/test_creation_station_texture_lab_qt.py
       - name: Verify reproducible Qt-safe transparency

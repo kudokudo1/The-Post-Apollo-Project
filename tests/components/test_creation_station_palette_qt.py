@@ -146,6 +146,13 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     for shape,button in zip(("square","circle","triangle","star"),shape_buttons):
         icon=find(button,"creationStationPickerIcon_"+shape)
         assert icon.property("artworkReady") and icon.width()==16 and icon.height()==16
+        glow=find(button,"modePrimaryGlow")
+        # Same known local-sibling pattern as CPU++ and Finance mode icons.
+        # Cross-parent mapToItem can leave an extra displaced sampled face.
+        assert glow.parentItem()==icon.parentItem()
+        assert abs(glow.x()-icon.x())<.01 and abs(glow.y()-icon.y())<.01
+        assert glow.width()==icon.width() and glow.height()==icon.height()
+        assert glow.property("sourceSharesGlowHost")
         assert button.property("labelText")==shape.title()
         asset=(ROOT/f"assets/creation/picker/{shape}.svg").read_text()
         geometry=re.search(r' d="([^"]+)"',asset).group(1)
@@ -163,6 +170,17 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     for left,right in ((shape_buttons[0],shape_buttons[1]),(shape_buttons[2],shape_buttons[3])):
         assert right.mapToScene(QPointF(0,0)).x()>=left.mapToScene(QPointF(left.width(),0)).x()+4
     assert shape_buttons[2].mapToScene(QPointF(0,0)).y()>=shape_buttons[0].mapToScene(QPointF(0,24)).y()+4
+    # The glow must be co-registered again after actual panel resize.
+    window.setProperty("workshopWidth",720)
+    QTest.qWait(60)
+    for shape,button in zip(("square","circle","triangle","star"),shape_buttons):
+        icon=find(button,"creationStationPickerIcon_"+shape)
+        glow=find(button,"modePrimaryGlow")
+        assert abs(glow.mapToScene(QPointF(0,0)).x()-icon.mapToScene(QPointF(0,0)).x())<.01
+        assert abs(glow.mapToScene(QPointF(0,0)).y()-icon.mapToScene(QPointF(0,0)).y())<.01
+        assert glow.property("requestedVisible")
+    window.setProperty("workshopWidth",860)
+    QTest.qWait(80)
     # Three shared hardware faders; each pointer gesture changes only its
     # channel and the selected role's hex.
     for index,fraction in ((0,.22),(1,.26),(2,.88)):

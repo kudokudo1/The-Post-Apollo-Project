@@ -171,18 +171,23 @@ Item {
                             width:24;height:24
                             customArtwork:true
                             customPrimaryGlowSource: shapeIcon
+                            primaryGlowHost: shapeIconSlot
                             labelGlowEnabled:false
                             bordered:false
                             labelText:modelData.label
-                            Image {
-                                id: shapeIcon
-                                readonly property bool artworkReady:status===Image.Ready
-                                objectName:"creationStationPickerIcon_"+shapeButton.modelData.id
-                                width:16;height:16
-                                anchors.centerIn:parent
-                                sourceSize:Qt.size(16,16)
-                                smooth:false
-                                source:"data:image/svg+xml;base64,"+Qt.btoa(PickerIcons.svg(shapeButton.modelData.id,String(shapeButton.primaryColor)))
+                            Item {
+                                id: shapeIconSlot
+                                anchors.fill:parent
+                                Image {
+                                    id: shapeIcon
+                                    readonly property bool artworkReady:status===Image.Ready
+                                    objectName:"creationStationPickerIcon_"+shapeButton.modelData.id
+                                    width:16;height:16
+                                    anchors.centerIn:parent
+                                    sourceSize:Qt.size(16,16)
+                                    smooth:false
+                                    source:"data:image/svg+xml;base64,"+Qt.btoa(PickerIcons.svg(shapeButton.modelData.id,String(shapeButton.primaryColor)))
+                                }
                             }
                             QQC.ToolTip.visible: pointerInside && !pressed
                             QQC.ToolTip.delay: 650

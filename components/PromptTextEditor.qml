@@ -161,7 +161,10 @@ Flickable {
             Loader {
                 anchors.fill: parent
                 active: prompt.localTextMenu && compact.enabled
-                sourceComponent: TextInteractionMenu { textTarget: compact }
+                // Legacy prompt bundles need not package optional menu UI.
+                // Resolve only an explicit compact-menu opt-in, not at parse time.
+                source: active ? Qt.resolvedUrl("TextInteractionMenu.qml") : ""
+                onLoaded: item.textTarget = compact
             }
         }
     }

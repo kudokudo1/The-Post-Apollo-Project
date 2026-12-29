@@ -7,6 +7,7 @@ on:
       - 'components/TextInteractionMenu.qml'
       - 'components/AnimatedTextCursor.qml'
       - 'widgets/hub/ApolloHubNotesMini.qml'
+      - 'tests/components/test_prompt_optional_menu_package_qt.py'
       - 'tests/hub/NotesCompactPromptFixture.qml'
       - 'tests/hub/test_notes_compact_prompt_qt.py'
       - '.github/workflows/notes-red-compact-prompt.yml'
@@ -35,6 +36,7 @@ jobs:
           python -m pip install PySide6==6.10.1
       - name: Compact and existing multiline native input
         run: |
+          python tests/components/test_prompt_optional_menu_package_qt.py
           python tests/hub/test_notes_compact_prompt_qt.py
           python tests/hub/test_notes_text_interaction_qt.py
           python tests/hub/test_notes_attachment_read_qt.py

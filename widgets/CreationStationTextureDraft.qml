@@ -9,6 +9,9 @@ QtObject {
     readonly property var original:Colors.forestPlastic("original-crt").grain
     readonly property var patterns:Recipe.patterns
     readonly property int maxLayers:Recipe.maxLayers
+    readonly property var presets:Recipe.presets
+    property string selectedPresetId:"plastic"
+    property bool detailsOpen:false
     property int nextLayer:2
     property var layers:[originalLayer()]
     property string selectedLayerId:"layer-1"
@@ -19,8 +22,13 @@ QtObject {
     readonly property int angle:selectedLayer.angle
     readonly property int opacity:selectedLayer.opacity
     readonly property string pattern:selectedLayer.pattern
+    readonly property int scale:selectedLayer.scale
+    readonly property int bend:selectedLayer.bend
+    readonly property int seed:selectedLayer.seed
+    readonly property int tintHue:selectedLayer.tintHue
+    readonly property int tintStrength:selectedLayer.tintStrength
     readonly property bool directional:Recipe.directional(pattern)
-    readonly property var recipe:Recipe.normalize({version:1,layers:layers})
+    readonly property var recipe:Recipe.normalize({version:Recipe.version,layers:layers})
     function originalLayer() {
         return Recipe.layer("layer-1","grain",Math.round(original.density*1000),
             Math.round(original.strength*1000),Math.round(original.mottle*1000),0,1000);
@@ -33,6 +41,7 @@ QtObject {
     function addLayer() {
         if(layers.length>=maxLayers||nextLayer>=1000000000)return false;
         const id="layer-"+nextLayer++;
+        selectedPresetId="";
         layers=layers.concat([Object.assign({},selectedLayer,{id:id,opacity:500})]);
         selectedLayerId=id;
         return true;
@@ -41,22 +50,30 @@ QtObject {
         if(layers.length<=1)return false;
         const i=layers.findIndex(item=>item.id===selectedLayerId), id=selectedLayerId;
         selectedLayerId=layers[i>0?i-1:i+1].id;
+        selectedPresetId="";
         layers=layers.filter(item=>item.id!==id);
         return true;
     }
     function setPattern(value) {
         if(patterns.indexOf(value)<0)return false;
+        if(value!==pattern)selectedPresetId="";
         layers=layers.map(item=>item.id===selectedLayerId?Object.assign({},item,{pattern:value}):item);
         return true;
     }
     function setParameter(key,value) {
-        if(["density","strength","mottle","angle","opacity"].indexOf(key)<0
-                ||!Recipe.integer(value,0,key==="angle"?359:1000))return false;
+        if(!Recipe.parameter(key,value))return false;
+        if(selectedLayer[key]!==value)selectedPresetId="";
         layers=layers.map(item=>item.id===selectedLayerId?Object.assign({},item,{[key]:value}):item);
         return true;
     }
-    function reset() {
-        layers=[originalLayer()];
-        selectedLayerId="layer-1";
+    function loadPreset(id) {
+        const candidate=Recipe.preset(id,originalLayer());
+        if(!candidate)return false;
+        layers=candidate.layers;
+        selectedLayerId=layers[0].id;
+        nextLayer=Math.max(nextLayer,layers.length+1);
+        selectedPresetId=id;
+        return true;
     }
+    function reset() { loadPreset("plastic"); }
 }

@@ -3,6 +3,8 @@
 import argparse
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
 
 from PySide6.QtCore import QObject, QUrl
 from PySide6.QtGui import QGuiApplication
@@ -32,6 +34,10 @@ def main():
         assert isinstance(window,QQuickWindow)
         window.setTitle("Creation Station // isolated Palette preview")
         window.resize(920,380)
+        # Read the actual bundled source catalog through the same limited bridge.
+        answer=subprocess.run([sys.executable,"-B",str(ROOT/"scripts/hologram/creation_catalog_read.py")],
+                              capture_output=True,check=True,timeout=8)
+        window.setProperty("paletteCatalogJson",answer.stdout.decode("utf-8"))
         window.setProperty("creationOpen",True)
         if options.capture:
             QTest.qWait(350)

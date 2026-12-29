@@ -4,6 +4,11 @@ on:
     paths:
       - 'widgets/CreationStationW.qml'
       - 'widgets/CreationStationSurface.qml'
+      - 'widgets/CreationStationCatalogReader.qml'
+      - 'widgets/CreationStationPaletteDraft.qml'
+      - 'widgets/CreationStationPalettePane.qml'
+      - 'scripts/hologram/creation_catalog_read.py'
+      - 'services/hologram/catalog/**'
       - 'widgets/ProjectorW.qml'
       - 'shell.qml'
       - 'services/tesseract/**'

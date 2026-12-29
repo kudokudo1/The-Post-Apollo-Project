@@ -211,6 +211,16 @@ Item {
                     anchors.left:parent.left;anchors.right:parent.right
                     anchors.rightMargin:catalogRail.visible?catalogRail.reservedExtent:0
                     model:draft.catalogEntries
+                    function revealTarget() {
+                        const index=draft.catalogEntries.findIndex(entry=>entry.key===draft.catalogTargetKey);
+                        if(index>=0) {currentIndex=index;positionViewAtIndex(index,ListView.Contain);}
+                    }
+                    Component.onCompleted:Qt.callLater(revealTarget)
+                    Connections {
+                        target:draft
+                        function onCatalogTargetKeyChanged(){Qt.callLater(()=>catalogList.revealTarget())}
+                        function onCatalogEntriesChanged(){Qt.callLater(()=>catalogList.revealTarget())}
+                    }
                     boundsBehavior:Flickable.StopAtBounds
                     clip:true
                     spacing:2
@@ -243,9 +253,9 @@ Item {
                     actionPrefix:"creationStationPaletteCatalog"
                     compact:catalogSection.height<125
                     newAvailable:!draft.draftDirty&&draft.gestureBefore===null
-                    addAvailable:!!draft.catalogTarget&&draft.gestureBefore===null
+                    addAvailable:draft.catalogTargetIsSource&&draft.gestureBefore===null
                     discardAvailable:draft.draftDirty&&draft.gestureBefore===null
-                    loadAvailable:!!draft.catalogTarget&&!draft.draftDirty&&draft.gestureBefore===null
+                    loadAvailable:draft.catalogTargetIsSource&&!draft.draftDirty&&draft.gestureBefore===null
                     onNewRequested:if(draft.newPaletteDraft())Qt.callLater(()=>swatchScroll.revealSelection())
                     onAddRequested:if(draft.addCatalogTarget())Qt.callLater(()=>swatchScroll.revealSelection())
                     onDiscardRequested:if(draft.discardCatalogDraft())Qt.callLater(()=>swatchScroll.revealSelection())

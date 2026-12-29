@@ -7,7 +7,7 @@ Item {
     required property var owner
     required property var draft
     // Human title is editable; internal identity is allocated only by the owner.
-    property string presetName: sourceEntry?.name ?? ""
+    property string presetName: sourceEntry?.name ?? (draft?.hasSessionCatalogDraft?draft.sourceName:"")
     property string selectedId: ""
     property bool nameEdited: false
     readonly property var saved: owner?.snapshot?.user ?? []

@@ -13,14 +13,18 @@ QtObject {
     property var document: originalDraft()
     property var catalogSnapshot: null
     property string catalogReadState: "unavailable"
+    readonly property string newDraftCatalogKey:"draft:new-palette"
+    readonly property bool hasSessionCatalogDraft:selectedCatalogKey===newDraftCatalogKey&&newSourceDraft
     readonly property var catalogEntries: [{key:"original",id:"original-post-apollo",name:"Original Post Apollo",kind:"original"}]
         .concat(catalogSnapshot && catalogSnapshot.ok===true && Array.isArray(catalogSnapshot.bundled)
             ? catalogSnapshot.bundled.map(entry=>Object.assign({key:"bundled:"+entry.id},entry)) : [])
         .concat(catalogSnapshot && catalogSnapshot.ok===true && Array.isArray(catalogSnapshot.user)
             ? catalogSnapshot.user.map(entry=>Object.assign({key:"user:"+entry.id},entry)) : [])
+        .concat(hasSessionCatalogDraft?[{key:newDraftCatalogKey,id:"new-palette-draft",name:"New Palette / Draft",kind:"draft"}]:[])
     property string selectedCatalogKey: "original"
     property string catalogTargetKey: "original"
     readonly property var catalogTarget: catalogEntries.find(entry=>entry.key===catalogTargetKey)||null
+    readonly property bool catalogTargetIsSource:!!catalogTarget&&catalogTarget.kind!=="draft"
     property var discardBaseline: null
     readonly property int maxExtraSwatches: 128
     readonly property int maxAuthoringBytes: 16384
@@ -87,6 +91,7 @@ QtObject {
         return validated.ok ? validated.document : null;
     }
     function selectCatalogEntry(key) {
+        if(key===newDraftCatalogKey)return false;
         if(draftDirty || gestureBefore!==null) {
             catalogNotice="UNSAVED DRAFT // SWITCH REFUSED";
             return false;
@@ -101,7 +106,7 @@ QtObject {
         if(!catalogEntries.some(entry=>entry.key===key))return false;
         catalogTargetKey=key;catalogNotice="";return true;
     }
-    function loadCatalogTarget() { return !!catalogTarget&&selectCatalogEntry(catalogTargetKey); }
+    function loadCatalogTarget() { return catalogTargetIsSource&&selectCatalogEntry(catalogTargetKey); }
     function catalogDraft(key) {
         const entry=catalogEntries.find(candidate=>candidate.key===key);
         if(!entry) return null;
@@ -179,19 +184,21 @@ QtObject {
         if(draftDirty||gestureBefore!==null) {catalogNotice="UNSAVED DRAFT // NEW REFUSED";return false;}
         const candidate=catalogDraft("original"); if(!candidate)return false;
         candidate.name="New Palette";
-        installCatalogDraft(candidate,"",true);
+        installCatalogDraft(candidate,newDraftCatalogKey,true);
         return true;
     }
     function rememberDiscardBaseline() {
         discardBaseline={document:document,extras:customSwatches.map(s=>Object.assign({},s)),kind:sourceKind,
             name:sourceName,receipt:sourceReceipt,authorRef:authoringRef,sequence:nextCustomSwatch,key:selectedCatalogKey,
-            selected:selectedRole,hsvValues:swatchHsv};
+            selected:selectedRole,targetKey:catalogTargetKey,hsvValues:swatchHsv};
     }
     function discardCatalogDraft() {
         if(!discardBaseline||gestureBefore!==null)return false;
         const prior=discardBaseline, target=catalogTargetKey;
         installCatalogDraft(prior,prior.key,false);
         if(catalogEntries.some(e=>e.key===target))catalogTargetKey=target;
+        else if(catalogEntries.some(e=>e.key===prior.key))catalogTargetKey=prior.key;
+        else catalogTargetKey=catalogEntries.some(e=>e.key===prior.targetKey)?prior.targetKey:"original";
         swatchHsv=Object.assign({},prior.hsvValues);
         channelBaselines=Object.assign({},prior.hsvValues);
         selectRole(prior.selected);
@@ -216,7 +223,7 @@ QtObject {
         });
     }
     function addCatalogTarget() {
-        if(gestureBefore!==null||!catalogTarget)return false;
+        if(gestureBefore!==null||!catalogTargetIsSource)return false;
         const candidate=catalogDraft(catalogTargetKey); if(!candidate)return false;
         const incoming=sourceColors(candidate);
         if(!incoming.length||customSwatches.length+incoming.length>maxExtraSwatches||nextCustomSwatch+incoming.length>2147483647) {

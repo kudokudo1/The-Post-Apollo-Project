@@ -164,7 +164,8 @@ def resolve_target(state,domain,source,ident,title):
         return source["id"]
     # Looks and Colors are distinct Archive collections. Identical human
     # titles across them are not ambiguous; enforce within each collection.
-    collection=(owner.current_form_refs(state) if domain==owner.FORM_DOMAIN else
+    collection=(owner.current_loadout_refs(state) if domain==owner.LOADOUT_DOMAIN else
+                owner.current_form_refs(state) if domain==owner.FORM_DOMAIN else
                 owner.current_look_refs(state) if domain==owner.LOOK_DOMAIN else owner.current_named_refs(state))
     owner.require(all(owner.display_key(owner.display_name(state,ref))!=owner.display_key(title)
                       for ref in collection),"PRESET_NAME_EXISTS")
@@ -359,6 +360,44 @@ def open_form(path,request):
     return {"ok":True,"entry":{"kind":"form","ref":ref,"id":ref["id"],
         "name":owner.display_name(state["state"],ref),"document":result["document"]}}
 
+def save_loadout(path,request):
+    owner.require(owner.keys(request,"operation","displayName","draft","sourceRef","expected"),"INVALID_REQUEST")
+    title=request["displayName"]
+    owner.require(owner.valid_display_name(title),"INVALID_DISPLAY_NAME")
+    draft=owner.loadout_contract.normalize(request["draft"],owner,False)
+    source=request["sourceRef"];expected=request["expected"]
+    owner.require(source is None or owner.valid_ref(source,owner.LOADOUT_DOMAIN),"INVALID_SOURCE_REFERENCE")
+    owner.require(expected is None or (owner.keys(expected,"generation","stateSha256")
+        and owner.integer(expected["generation"]) and owner.sha(expected["stateSha256"])),"INVALID_STATE_RECEIPT")
+    exists=inspect_path(path)
+    if expected is None:
+        owner.require(source is None,"STALE_STATE")
+        expected=initialize_empty(path,exists)
+    else:owner.require(exists,"STALE_STATE")
+    state=owner.run(path,{"operation":"state"})
+    owner.require(expected=={"generation":state["state"]["generation"],"stateSha256":state["stateSha256"]},"STALE_STATE")
+    if source is not None:
+        history=state["state"]["profiles"].get(owner.LOADOUT_DOMAIN,{}).get(source["id"],[])
+        owner.require(history and history[-1]==source,"STALE_SOURCE")
+    ident=resolve_target(state["state"],owner.LOADOUT_DOMAIN,source,None,title)
+    out=owner.run(path,{"operation":"publish-loadout","id":ident,"displayName":title,"sourceRef":source,
+        "draft":draft,"expectedGeneration":expected["generation"],"expectedStateSha256":expected["stateSha256"]})
+    ref=out["published"];verified=owner.run(path,{"operation":"open","ref":ref})
+    return {"ok":True,"published":ref,"document":verified["document"],
+        "displayName":owner.display_name(out["state"],ref),"snapshot":read_snapshot(path)}
+
+def open_loadout(path,request):
+    owner.require(owner.keys(request,"operation","ref") and owner.valid_ref(request["ref"],owner.LOADOUT_DOMAIN),"INVALID_LOADOUT_REFERENCE")
+    owner.require(inspect_path(path),"ARCHIVE_STORAGE_MISSING")
+    state=owner.run(path,{"operation":"state"})
+    ref=request["ref"]
+    history=state["state"]["profiles"].get(owner.LOADOUT_DOMAIN,{}).get(ref["id"],[])
+    owner.require(history and history[-1]==ref,"STALE_SOURCE")
+    result=owner.run(path,{"operation":"open","ref":ref})
+    return {"ok":True,"entry":{"kind":"loadout","ref":ref,"id":ref["id"],
+        "name":owner.display_name(state["state"],ref),"document":result["document"]}}
+
+
 def run(request):
     path=root_path()
     if request=={"operation":"read"}:
@@ -369,6 +408,8 @@ def run(request):
     if request.get("operation")=="save-look":return save_look(path,request)
     if request.get("operation")=="save-form":return save_form(path,request)
     if request.get("operation")=="open-form":return open_form(path,request)
+    if request.get("operation")=="save-loadout":return save_loadout(path,request)
+    if request.get("operation")=="open-loadout":return open_loadout(path,request)
     raise owner.Rejected("INVALID_REQUEST")
 
 def main():

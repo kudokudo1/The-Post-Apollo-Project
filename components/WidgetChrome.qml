@@ -1,9 +1,19 @@
 import QtQuick
+import "../services/hologram/LoadoutCapture.js" as Loadout
 
 // DW1: shared presentation and contextual menus, not a window or service owner.
 // Consumers supply acknowledged state and handle requests in their own window.
 Item {
     id: root
+    // Heading typography only; never capture the heading string, custom
+    // title contents, status/accessory data or any dynamic control state.
+    FontInfo { id: loadoutHeadingFont; font: defaultHeading.font }
+    function captureLoadoutHeading(){
+        return {kind:root.titleComponent?"custom-omitted":"managed-default",
+            color:Loadout.color(root.headingColor),dividerColor:Loadout.color(root.dividerColor),
+            font:root.titleComponent?null:{family:String(defaultHeading.font.family),resolvedFamily:String(loadoutHeadingFont.family),
+                pixelSize:defaultHeading.font.pixelSize,bold:defaultHeading.font.bold,italic:defaultHeading.font.italic}};
+    }
     property var headingTextFormatter: null
     property bool interiorGlowEnabled: false
     objectName: "managedWidgetChrome"

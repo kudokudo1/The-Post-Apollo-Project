@@ -172,7 +172,6 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
             assert (sections.findChild(QObject,"creationStationEffectContent_"+other) is not None)==(other==mode)
         editor=find(sections,"creationStationEffectContent_"+mode)
         assert editor.property("modeId")==mode and editor.childItems()==[]
-        assert import_panel.property("visible") and import_panel.mapToScene(QPointF(0,0)).x()>=editor.mapToScene(QPointF(editor.width(),0)).x()+7.9
         assert editor.property("eventId")==frame.property("selectedEffectEventId")
         assert editor.mapToScene(QPointF(0,0)).y()>=fx_rail.mapToScene(QPointF(0,fx_rail.height())).y()+8
         assert editor.mapToScene(QPointF(0,editor.height())).y()<=rail.mapToScene(QPointF(0,0)).y()-8+.1

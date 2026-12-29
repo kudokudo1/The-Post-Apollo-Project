@@ -11,6 +11,7 @@ ProjectorPanelFrame {
     // The musical workshop inherits the physical chassis, not these modes.
     property bool modeRailEnabled: true
     property var archiveOwner: null
+    property var loadoutCapture:null
     property var catalogSnapshot: null
     property string catalogReadState: "unavailable"
     readonly property var workshopModes: [
@@ -184,7 +185,8 @@ ProjectorPanelFrame {
     }
     readonly property var libraryModes: [
         {id: "workshop", label: "Workshop"},
-        {id: "archive", label: "Archive"}
+        {id: "archive", label: "Archive"},
+        {id: "loadout", label: "Loadout"}
     ]
     property string selectedLibraryModeId: "workshop"
     function selectLibraryMode(modeId) {
@@ -650,6 +652,14 @@ ProjectorPanelFrame {
                         look:surface.lookBaseline
                         notice:surface.lookNotice
                         onLoadRequested:surface.loadOriginalLook()
+                    }
+                }
+                Loader {
+                    anchors.fill:parent
+                    active:surface.menuOpen && surface.selectedLibraryModeId==="loadout"
+                    sourceComponent:CreationStationLoadoutPane {
+                        owner:surface.archiveOwner
+                        captureCurrent:surface.loadoutCapture
                     }
                 }
                 Loader {

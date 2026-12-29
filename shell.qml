@@ -2867,6 +2867,9 @@ PanelWindow {
         }
         screen: shellRoot.bottomDockOutput
         frameColor: creationStationDock.projectorBorderColor
+        loadoutRegistry:sharedWidgetRegistry
+        loadoutModules:[{id:"projector",owner:projectorDock},{id:"creation-station",owner:creationStationDock},
+            {id:"music-creation-station",owner:musicCreationStationDock}]
         spatialRouter: sharedSpatialRouter
         geometryStore: widgetGeometryStore
     }

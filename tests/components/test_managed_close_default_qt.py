@@ -14,8 +14,9 @@ engine = QQmlEngine()
 with TemporaryDirectory() as directory:
     module = Path(directory) / "Quickshell"
     module.mkdir()
-    (module / "qmldir").write_text("module Quickshell\nStub 1.0 Stub.qml\n")
+    (module / "qmldir").write_text("module Quickshell\nStub 1.0 Stub.qml\nLazyLoader 1.0 LazyLoader.qml\n")
     (module / "Stub.qml").write_text("import QtQuick\nItem {}\n")
+    (module / "LazyLoader.qml").write_text("import QtQuick\nLoader { id: deferred; default property alias body: deferred.sourceComponent }\n")
     engine.addImportPath(directory)
     component = QQmlComponent(engine)
     component.setData(b"""

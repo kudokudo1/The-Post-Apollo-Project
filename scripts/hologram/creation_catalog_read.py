@@ -38,6 +38,7 @@ def snapshot(fixture_root=None):
     user = []
     looks = []
     forms = []
+    loadouts = []
     status = "unconfigured"
     receipt = None
     reason = None
@@ -71,16 +72,21 @@ def snapshot(fixture_root=None):
                 ref=revisions[-1]
                 forms.append({"id":ident,"name":profiles.display_name(state["state"],ref),
                     "kind":"form","ref":ref,"selectable":True,"activeEligible":False})
+            for ident,revisions in state["state"]["profiles"].get(profiles.LOADOUT_DOMAIN,{}).items():
+                ref=revisions[-1]
+                loadouts.append({"id":ident,"name":profiles.display_name(state["state"],ref),
+                    "kind":"loadout","ref":ref,"selectable":True,"activeEligible":False})
             status = "ready"
             receipt = {"generation":state["state"]["generation"],"stateSha256":state["stateSha256"]}
         except (profiles.Rejected, OSError, KeyError, TypeError) as exc:
             user = []
             looks = []
             forms = []
+            loadouts = []
             status = "unavailable"
             reason = archive_reason(exc)
     return {"ok": True, "catalogSha256": browse["catalogSha256"],
-            "bundled": bundled, "user": user, "looks":looks, "forms":forms, "userStatus": status,
+            "bundled": bundled, "user": user, "looks":looks, "forms":forms, "loadouts":loadouts, "userStatus": status,
             "archiveReceipt":receipt,"archiveReason":reason}
 
 

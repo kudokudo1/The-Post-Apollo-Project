@@ -1,4 +1,5 @@
 import QtQuick
+import "../services/hologram/LoadoutCapture.js" as Loadout
 
 // Shared optical chassis for the three Projector-family workspaces.
 // WindowPanelFrame still owns chrome presentation; each caller keeps its
@@ -13,6 +14,7 @@ WindowPanelFrame {
     // Projector's existing fixed one-pixel line sits below its spectral
     // treatment, not above it like the ordinary SurfaceFrame border.
     Rectangle {
+        id: opticalBorder
         objectName: "projectorFamilyBorder"
         parent: frame.contentItem
         anchors.fill: parent
@@ -25,6 +27,7 @@ WindowPanelFrame {
     // Independent outside light is behind the actual frame/fill. This is
     // never clipped by a workspace's clipped body or tinted by artwork state.
     PrismBorderGlow {
+        id:outerGlow
         objectName: "projectorFamilyOuterGlow"
         parent: frame
         anchors.fill: parent
@@ -35,12 +38,16 @@ WindowPanelFrame {
     // Preserve the existing Projector inner edge and falloff. Its exterior
     // is handled by the dedicated rear layer, not a duplicate front wash.
     PrismBorderGlow {
+        id:innerGlow
         objectName: "projectorFamilyInnerGlow"
         parent: frame.contentItem
         anchors.fill: parent
         z: 3
         clip: true
     }
+
+    loadoutOpticalReader:()=>({borderColor:Loadout.color(opticalBorder.border.color),borderWidth:opticalBorder.border.width,
+        outerStrength:outerGlow.strength,innerStrength:innerGlow.strength,innerClip:innerGlow.clip})
 
     managedDividerDecoration: Component {
         PrismBorderGlow {

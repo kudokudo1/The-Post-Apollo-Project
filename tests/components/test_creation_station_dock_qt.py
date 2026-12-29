@@ -101,8 +101,16 @@ with tempfile.TemporaryDirectory(prefix="creation-station-qt-") as temp:
     assert projector.property("alternateArtworkInset")==6
     assert window.findChild(QObject,"creationStationDockSpectralRear")
     assert window.findChild(QObject,"creationStationDockSpectralFront")
-    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(50,50))
+    rear=window.findChild(QObject,"projectorDockSpectralRear")
+    front=window.findChild(QObject,"projectorDockSpectralFront")
+    assert (rear.property("opacity"),front.property("opacity"))==(.40,.70)
+    QTest.mouseMove(window,QPoint(50,50));QTest.qWait(30)
+    assert (rear.property("opacity"),front.property("opacity"))==(.50,.80)
+    QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,QPoint(50,50));QTest.qWait(30)
+    assert (rear.property("opacity"),front.property("opacity"))==(.60,.90)
+    QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,QPoint(50,50));QTest.qWait(30)
     assert window.property("projectorClicks")==1
+    assert (rear.property("opacity"),front.property("opacity"))==(.86,1.0)
     QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(160,50))
     assert window.property("creationClicks")==1
     assert window.property("creationOpen")

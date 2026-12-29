@@ -209,8 +209,13 @@ test("Projector dock reuses Prism spectral perimeter in independent front and re
     assert.doesNotMatch(front,/rearDock: true/);
     assert.match(front,/z: 3/);
     assert.match(front,/compact: true/);
-    assert.match(front,/menuOpen \? 1\.0/);
-    assert.match(rear,/menuOpen \? 0\.86/);
+    assert.match(dock,/rearOpacities:\s*\(\{idle:\.40,hover:\.50,press:\.60,selected:\.86\}\)/);
+    assert.match(dock,/frontOpacities:\s*\(\{idle:\.70,hover:\.80,press:\.90,selected:1\.0\}\)/);
+    for(const [plane,key] of [[rear,"rearOpacities"],[front,"frontOpacities"]]) {
+        for(const state of ["idle","hover","press","selected"])
+            assert.ok(plane.includes("projectorDock."+key+"."+state));
+        assert.ok(plane.includes("menuOpen ? projectorDock."+key+".selected"));
+    }
     assert.match(dock,/idleBorderColor: Colors.white/);
     for(const flag of ["softGlowEnabled","wideGlowEnabled","perimeterGlowEnabled"])
         assert.ok(dock.includes(flag+": false"));

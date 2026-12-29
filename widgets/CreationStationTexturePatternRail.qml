@@ -6,12 +6,12 @@ import "../components"
 Item {
     id:rail
     required property var draft
-    implicitHeight:59
+    implicitHeight:51+scrollBar.reservedExtent+2
     Flickable {
         id:scroll
         objectName:"creationStationTexturePatternScroll"
         anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
-        height:51
+        height:Math.max(0,rail.height-scrollBar.reservedExtent-2)
         readonly property real itemWidth:Math.max(72,(width-6)/3)
         contentWidth:Math.ceil(rail.draft.patterns.length/2)*(itemWidth+3)-3
         contentHeight:height
@@ -59,8 +59,9 @@ Item {
     }
     NeonScrollBar {
         id:scrollBar
+        objectName:"creationStationTexturePatternScrollbar"
         flickable:scroll;orientation:Qt.Horizontal;horizontalWheelMode:"convert"
-        geometryMode:"viewport";handleStyle:"bar";barAreaWidth:6;barHandleWidth:5;railWidth:2
+        geometryMode:"box";geometryHost:rail;handleStyle:"bar";barAreaWidth:6;barHandleWidth:5;railWidth:2
         railColor:Colors.cyan;handleColor:Colors.magenta;visible:scrollable
     }
 }

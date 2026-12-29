@@ -4,8 +4,8 @@ import os,tempfile
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
-from PySide6.QtCore import QObject,QPoint,QPointF,QUrl,Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QObject,QPoint,QPointF,QUrl,Qt,QCoreApplication
+from PySide6.QtGui import QGuiApplication,QWheelEvent
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickItem,QQuickWindow
 from PySide6.QtTest import QTest
@@ -183,5 +183,84 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     click(find(build,"creationStationTexturePreset_plastic"))
     assert recipe()["layers"][0]["pattern"]=="grain" and len(recipe()["layers"])==1
     assert texture.property("density")==75
+    # Every rail lives in a genuinely reserved box-side gutter, rather
+    # than overlaying its viewport's interactive/catalog row rectangle.
+    def bounds(item):
+        p=item.mapToScene(QPointF(0,0))
+        return (p.x(),p.y(),p.x()+item.width(),p.y()+item.height())
+    def disjoint(rail,viewport,horizontal):
+        r,v=bounds(rail),bounds(viewport)
+        if horizontal:assert r[1]>=v[3]+1,(rail.objectName(),r,v)
+        else:assert r[0]>=v[2]+1,(rail.objectName(),r,v)
+    def wheel(item,delta):
+        p=item.mapToScene(QPointF(item.width()/2,item.height()/2))
+        QTest.mouseMove(window,QPoint(round(p.x()),round(p.y())))
+        event=QWheelEvent(p,p,QPoint(),QPoint(0,delta),Qt.NoButton,Qt.NoModifier,Qt.ScrollPhase.NoScrollPhase,False)
+        QCoreApplication.sendEvent(window,event);QTest.qWait(150)
+    for width,height in ((440,320),(600,320),(860,340),(1120,740)):
+        window.setProperty("workshopWidth",width);window.setProperty("workshopHeight",height);QTest.qWait(160)
+        view=find(build,"creationStationTextureBuildScroll")
+        outer=find(build,"creationStationTextureBuildScrollbar")
+        material=find(build,"creationStationMaterialCatalog")
+        listing=find(material,"creationStationMaterialCatalogScroll")
+        catalog_rail=find(material,"creationStationMaterialCatalogScrollbar")
+        pattern=find(build,"creationStationTexturePatternScroll")
+        pattern_rail=find(build,"creationStationTexturePatternScrollbar")
+        controls=find(build,"creationStationTextureControlsColumn")
+        work=find(build,"creationStationTextureWorkRow")
+        assert view.property("clip") and listing.property("clip") and pattern.property("clip")
+        assert view.property("contentHeight")>=controls.property("implicitHeight")+12-.01
+        assert work.width()<=view.property("contentWidth")
+        if width==440:assert view.property("contentWidth")>view.width() and view.property("clip")
+        disjoint(outer,view,False)
+        horizontal=not material.property("verticalCatalog")
+        assert horizontal==(width<720)
+        disjoint(catalog_rail,listing,horizontal)
+        assert (listing.height()>=24 if horizontal else listing.width()>0),(width,listing.height(),listing.width())
+        disjoint(pattern_rail,pattern,True)
+        assert pattern.height()>=51-.01
+        if width==600:
+            assert catalog_rail.property("scrollable")
+            start=listing.property("contentX");row=find(material,"creationStationTexturePreset_plastic")
+            wheel(row,-120)
+            assert listing.property("contentX")>start+1,"actual catalog row wheel"
+            wheel(listing,120)
+            assert abs(listing.property("contentX")-start)<2
+            start=pattern.property("contentX")
+            wheel(find(build,"creationStationTexturePatternMode_grain"),-120)
+            assert pattern.property("contentX")>start+1,"actual pattern row wheel"
+        if width==860:
+            # Force the actual 3D detail controls taller than compact viewport.
+            assert texture.setPattern("waves");texture.setProperty("detailsOpen",True)
+            click(find(build,"creationStationTexturePreview_relief"));QTest.qWait(160)
+            assert outer.property("scrollable")
+            start=view.property("contentY")
+            # The scrollbar itself is outside the viewport; real wheel
+            # and thumb interaction must still reach every lower control.
+            wheel(outer,-120)
+            assert view.property("contentY")>start+1,"outer wheel on reserved rail"
+            before_track=view.property("contentY")
+            p=outer.mapToScene(QPointF(outer.width()/2,outer.height()-2))
+            QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(p.x()),round(p.y())))
+            QTest.qWait(100)
+            assert view.property("contentY")>before_track,"actual rail track jumps lower"
+            assert view.property("contentHeight")>=controls.property("implicitHeight")+12-.01
+            for _ in range(20):
+                if view.property("contentY")>=view.property("contentHeight")-view.height()-2:break
+                wheel(outer,-120)
+            assert bounds(controls)[3] <= bounds(view)[3]+.1,"last intrinsic control reachable"
+            for _ in range(20):
+                if view.property("contentY")<start+3:break
+                wheel(outer,120)
+            assert view.property("contentY")<start+3
+            if catalog_rail.property("scrollable"):
+                prior_outer=view.property("contentY");prior=listing.property("contentY")
+                wheel(find(material,"creationStationTexturePreset_plastic"),-120)
+                assert listing.property("contentY")>prior+1
+                assert abs(view.property("contentY")-prior_outer)<1
+                wheel(listing,120)
+            disjoint(outer,view,False)
+            click(find(build,"creationStationTexturePreview_flat"))
+    print("PASS: real material/catalog/pattern rails disjoint from content at compact, wide and expanded sizes; native catalog/pattern/outer wheel and full intrinsic controls coverage")
     window.close()
 print("PASS: six distinct native procedural patterns and material presets; scale, bend, seed, tint controls; independently editable alpha layers; shared Canvas recipe and legacy grain compatibility")

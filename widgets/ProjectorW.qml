@@ -355,7 +355,7 @@ PanelWindow {
         height: root.menuOpen ? root.frameHeight : 0
     }
 
-    WindowPanelFrame {
+    ProjectorPanelFrame {
         id: prismFrame
         objectName: "projectorWidgetFrame"
         x: root.glowGutter
@@ -374,24 +374,6 @@ PanelWindow {
         fillColor: Colors.black
         fillOpacity: 0.95
         borderColor: root.projectorBorderColor
-        borderWidth: 1
-        borderVisible: false
-        radius: 0
-        glowVisible: false
-
-        // SurfaceFrame's default border is above its content. Place one
-        // fixed white edge INSIDE that content instead, beneath the spectrum.
-        Rectangle {
-            anchors.fill: parent
-            color: "transparent"
-            border.width: 1
-            border.color: root.projectorBorderColor
-            z: -1
-        }
-        PrismBorderGlow {
-            anchors.fill: parent
-            z: 3
-        }
 
         managed: true
         widgetName: "PROJECTOR"
@@ -408,7 +390,6 @@ PanelWindow {
         managedHeaderAccessory: root.helpPage === "prism" ? projectorSourceBadge : null
         managedHeaderAccessoryMinimum: 48
         managedHeaderAccessoryMaximum: 94
-        managedDividerDecoration: projectorDividerArt
         managedHeadingColor: root.projectorBorderColor
         managedDividerColor: root.projectorBorderColor
         managedReloadColor: Colors.yellow
@@ -567,11 +548,6 @@ PanelWindow {
                     onToggleRequested: root.indexOpen = !root.indexOpen
                 }
         }
-        Component {
-            id: projectorDividerArt
-            PrismBorderGlow { anchors.fill: parent; divider: true }
-        }
-
         // Mount the existing lexical body in the canonical managed host.
         // Preserve Projector's full-width layout; its own navigation and
         // readers already provide their respective horizontal insets.

@@ -22,7 +22,7 @@ test("widget color identity is directly bound to Prism's real fixed border",()=>
     assert.match(shell,/projectorBorderColor: projectorDock\.projectorBorderColor/);
     assert.match(widget,/property color projectorBorderColor: Colors\.white/);
     assert.match(widget,/borderColor: root\.projectorBorderColor/);
-    assert.match(widget,/glowVisible: false/);
+    assert.match(file("components/ProjectorPanelFrame.qml"),/glowVisible: false/);
     assert.match(widget,/color: root\.projectorBorderColor/);
     assert.match(widget,/border\.color: root\.projectorBorderColor/);
     assert.doesNotMatch(widget,/borderColor: Colors\.cyan/);
@@ -69,10 +69,24 @@ test("structural glows reuse the Prism button spectrum",()=>{
     assert.match(halo,/c\.createLinearGradient\(p,p\+h,p\+2\/w\/norm,p\+h-2\/h\/norm\)/);
     assert.match(halo,/c\.strokeRect/);
     assert.doesNotMatch(halo,/ctx\.putImageData\(/);
-    assert.match(widget,/borderVisible: false/);
-    assert.match(widget,/border\.width: 1/);
-    assert.equal((widget.match(/PrismBorderGlow\s*\{/g)||[]).length,6);
-    assert.equal((widget.match(/divider: true/g)||[]).length,3);
+    // The exact Projector border and its header divider now live in the
+    // shared optical chassis; page-specific borders remain in this owner.
+    const chassis=file("components/ProjectorPanelFrame.qml");
+    const creation=file("widgets/CreationStationSurface.qml");
+    const music=file("widgets/MusicCreationStationSurface.qml");
+    assert.match(widget,/ProjectorPanelFrame\s*\{\s*id: prismFrame/);
+    assert.match(creation,/ProjectorPanelFrame\s*\{/);
+    assert.match(music,/CreationStationSurface\s*\{/);
+    assert.match(chassis,/borderWidth: 1/);
+    assert.match(chassis,/borderVisible: false/);
+    assert.match(chassis,/border\.width: frame\.borderWidth/);
+    assert.match(chassis,/border\.color: frame\.borderColor/);
+    assert.match(chassis,/objectName: "projectorFamilyOuterGlow"\s*parent: frame\s*anchors.fill: parent\s*z: -1/);
+    assert.match(chassis,/objectName: "projectorFamilyInnerGlow"\s*parent: frame\.contentItem/);
+    assert.equal((chassis.match(/PrismBorderGlow\s*\{/g)||[]).length,3);
+    assert.equal((widget.match(/PrismBorderGlow\s*\{/g)||[]).length,4);
+    assert.equal((chassis.match(/divider: true/g)||[]).length,1);
+    assert.equal((widget.match(/divider: true/g)||[]).length,2);
     const soulDivider=widget.slice(widget.indexOf('objectName: "prismSoulModeDivider"'),widget.indexOf("id: prismBody"));
     assert.match(soulDivider,/visible: !root.indexOpen && root.helpPage === "soul"/);
     assert.match(soulDivider,/color: Colors.cyan/);
@@ -83,7 +97,7 @@ test("structural glows reuse the Prism button spectrum",()=>{
 test("ordinary buttons keep their own glow rules; only structure and text use Prism",()=>{
     const header=widget.slice(widget.indexOf("id: projectorTitle"),widget.indexOf("id: projectorBody"));
     assert.doesNotMatch(header,/(?:softGlowEnabled|wideGlowEnabled|perimeterGlowEnabled)\s*:/);
-    assert.equal((header.match(/PrismBorderGlow\s*\{/g)||[]).length,2);
+    assert.equal((header.match(/PrismBorderGlow\s*\{/g)||[]).length,1);
     const badge=header.slice(header.indexOf("id: prismSourceIndicator"),header.indexOf("id: projectorIndexControl"));
     assert.match(badge,/border.width: 1/);
     assert.match(badge,/border.color: Colors.white/);
@@ -307,7 +321,8 @@ test("Soul header opens contextual Prism help locally and never toggles Projecto
 test("DW7d.4b mounted Projector has one shared header and keeps spatial authority",()=>{
     assert.match(shell,/\bProjectorW\s*\{/);
     assert.doesNotMatch(shell,/\bPrismW\s*\{/);
-    assert.equal((widget.match(/\bWindowPanelFrame\s*\{/g)||[]).length,1);
+    assert.equal((widget.match(/\bProjectorPanelFrame\s*\{/g)||[]).length,1);
+    assert.match(file("components/ProjectorPanelFrame.qml"),/\bWindowPanelFrame\s*\{/);
     assert.match(widget,/managed: true/);
     assert.match(widget,/readonly property bool tesseractOpen: prismFrame.managedManagementOpen/);
     assert.match(widget,/onManagedCloseRequested: root.requestClose\(true\)/);

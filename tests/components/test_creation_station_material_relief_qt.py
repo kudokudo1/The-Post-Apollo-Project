@@ -116,9 +116,17 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     height=find(build,"creationStationReliefSlider_height")
     click(height,height.width()*.08,height.height()/2)
     assert not scene()["strands"] and min(p["z"] for row in scene()["points"] for p in row)<-.1
-    click(height,height.width()*.54,height.height()/2)
+    # Responsive fader travel differs from the outer item width. Select
+    # an exact short positive height using the native step keyboard,
+    # then physically click the maximum end; compare actual strand geometry.
+    zero_height()
+    for _ in range(5):
+        QTest.keyClick(window,Qt.Key_Right)
+    QTest.qWait(120)
+    assert draft.property("reliefSettings").toVariant()["height"]==5
     short=scene()["strands"];short_image=image()
-    click(height,height.width()*.97,height.height()/2)
+    click(height,height.width()-2,height.height()/2)
+    assert draft.property("reliefSettings").toVariant()["height"]==100
     long=scene()["strands"];long_image=image()
     assert len(short)==len(long)>100
     assert max(s[-1]["z"]-s[0]["z"] for s in long)>max(s[-1]["z"]-s[0]["z"] for s in short)*10

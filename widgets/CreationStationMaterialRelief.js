@@ -449,10 +449,13 @@ function buildScene(layer,settings,motion) {
 
 // Shape/Form inspection: clip the underlying XY surface before assigning Z
 // and projecting. No screen-space cut of a rectangular relief image.
-function contour(x,y,w,h,shape,polygonFn,quadraticRadius) {
+function contour(x,y,w,h,shape,polygonFn,quadraticRadius,starFn) {
     if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return [];
     let points=[];
-    if(shape.ellipse===true) {
+    if(shape.starPoints>0) {
+        if(typeof starFn!=="function")return [];
+        points=starFn(w,h,shape.starPoints,shape.starInner,shape.starCurved!==false);
+    } else if(shape.ellipse===true) {
         for(let i=0;i<96;i++){
             const a=-Math.PI/2+i*Math.PI*2/96;
             points.push([w/2+w/2*Math.cos(a),h/2+h/2*Math.sin(a)]);
@@ -538,47 +541,144 @@ function subtract(poly,clip) {
     }
     return result;
 }
-function prepareDomain(poly) {return {poly:poly,bounds:bounds2(poly)};}
+// Partition a small concave wedge into convex ears, preserving every
+// sampled boundary edge. The central valley polygon stays one convex
+// piece; this avoids hundreds of narrow fans through every interior
+// mesh cell at high point counts.
+function convexPieces(poly) {
+    if(!usable(poly))return [];
+    function convex(p){return p.every((v,i)=>signedEdge(p[(i+p.length-1)%p.length],v,p[(i+1)%p.length])>=-1e-10);}
+    if(convex(poly))return [{poly:poly,bounds:bounds2(poly)}];
+    const remains=poly.slice(),out=[];
+    while(remains.length>3){
+        let found=false;
+        for(let i=0;i<remains.length;i++){
+            const prev=(i+remains.length-1)%remains.length,next=(i+1)%remains.length,
+                a=remains[prev],b=remains[i],c=remains[next],turn=signedEdge(a,b,c);
+            if(Math.abs(turn)<1e-12){remains.splice(i,1);found=true;break;}
+            if(turn<=0)continue;
+            const tri=[a,b,c];
+            if(!usable(tri)||remains.some((p,j)=>j!==prev&&j!==i&&j!==next&&contains(tri,p)))continue;
+            out.push({poly:tri,bounds:bounds2(tri)});
+            remains.splice(i,1);found=true;break;
+        }
+        if(!found)return null;
+    }
+    if(usable(remains))out.push({poly:remains,bounds:bounds2(remains)});
+    return out;
+}
+// Shared Star outlines are radial from the original normalized origin.
+// Their affine-scaled tips average to that exact origin even for odd
+// point counts. Valley polygon plus true curved-sector ears partition
+// the silhouette; no convex hull or screen-space cover substitute.
+function prepareDomain(poly,geometry) {
+    if(!usable(poly))return null;
+    const prepared={poly:poly,bounds:bounds2(poly)};
+    if(!geometry||!geometry.starPoints)return prepared;
+    const count=geometry.starPoints,step=geometry.starCurved===false?2:16;
+    if(poly.length!==count*step)return null;
+    let center=[0,0];
+    const valleys=[];
+    for(let i=0;i<poly.length;i+=step){
+        center[0]+=poly[i][0]/count;center[1]+=poly[i][1]/count;
+        valleys.push(poly[i+step/2]);
+    }
+    const pieces=convexPieces(valleys);
+    if(!pieces)return null;
+    for(let i=0;i<count;i++){
+        const wedge=[];
+        for(let j=-step/2;j<=step/2;j++)wedge.push(poly[(i*step+j+poly.length)%poly.length]);
+        const convex=convexPieces(wedge);
+        if(!convex)return null;
+        pieces.push(...convex);
+    }
+    if(!pieces.length||Math.abs(pieces.reduce((sum,f)=>sum+area(f.poly),0)-area(poly))>Math.max(1e-8,area(poly)*1e-6))return null;
+    return Object.assign(prepared,{pieces:pieces,center:center});
+}
+function preparedContains(prepared,p) {
+    const b=prepared.bounds;
+    if(p[0]<b.minX-1e-8||p[0]>b.maxX+1e-8||p[1]<b.minY-1e-8||p[1]>b.maxY+1e-8)return false;
+    if(!prepared.pieces)return contains(prepared.poly,p);
+    const point={minX:p[0]-1e-8,maxX:p[0]+1e-8,minY:p[1]-1e-8,maxY:p[1]+1e-8};
+    return prepared.pieces.some(f=>overlaps(point,f.bounds)&&contains(f.poly,p));
+}
+function preparedIntersection(poly,prepared) {
+    const b=bounds2(poly);
+    if(!overlaps(b,prepared.bounds))return [];
+    const pieces=prepared.pieces||[prepared],out=[];
+    for(const piece of pieces){
+        if(!overlaps(b,piece.bounds))continue;
+        const clip=poly.every(p=>contains(piece.poly,p))?poly:intersect(poly,piece.poly);
+        if(usable(clip))out.push(clip);
+    }
+    return out;
+}
+function preparedSubtract(poly,prepared) {
+    if(!overlaps(bounds2(poly),prepared.bounds))return [poly];
+    let fragments=[poly];
+    for(const piece of prepared.pieces||[prepared]){
+        const next=[];
+        for(const f of fragments) {
+            if(!overlaps(bounds2(f),piece.bounds)||!usable(intersect(f,piece.poly)))next.push(f);
+            else if(!f.every(p=>contains(piece.poly,p)))next.push(...subtract(f,piece.poly));
+        }
+        if(next.length>256)return null;
+        fragments=next;if(!fragments.length)break;
+    }
+    return fragments;
+}
 function hexRgb(hex) {
     if(typeof hex!=="string"||!/^#[0-9a-f]{6}$/i.test(hex))return null;
     return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 }
-function makeDomains(shapes,bounds,completeForm,polygonFn,holeBoundsFn) {
+function makeDomains(shapes,bounds,completeForm,polygonFn,holeBoundsFn,starFn) {
     if(!Array.isArray(shapes)||shapes.length<1||shapes.length>6||!bounds||
        !Number.isFinite(bounds.width)||!Number.isFinite(bounds.height)||bounds.width<=0||bounds.height<=0)return null;
     const worldScale=Math.min(2.8/bounds.width,1.8/bounds.height);
     const domains=[];
     for(const shape of shapes) {
         if(!shape||!Number.isFinite(shape.logicalWidth)||!Number.isFinite(shape.logicalHeight)||
-                shape.logicalWidth<=0||shape.logicalHeight<=0||shape.starPoints>0)return null;
+                shape.logicalWidth<=0||shape.logicalHeight<=0)return null;
         const w=shape.logicalWidth*worldScale,h=shape.logicalHeight*worldScale,
             cx=(shape.centerX-bounds.centerX)*worldScale,cy=(shape.centerY-bounds.centerY)*worldScale,
             x=cx-w/2,y=cy-h/2;
         const geometry={ellipse:shape.ellipse===true,polygonSides:shape.polygonSides||0,
+            starPoints:shape.starPoints||0,starInner:shape.starInner||453,starCurved:shape.starCurved!==false,
             cornerRadius:(shape.cornerRadius||0)*worldScale,chamferCut:(shape.chamferCut||0)*worldScale};
-        const outer=contour(x,y,w,h,geometry,polygonFn,false);
-        if(!usable(outer))return null;
+        const outer=prepareDomain(contour(x,y,w,h,geometry,polygonFn,false,starFn),geometry);
+        if(!outer)return null;
         const domain={id:shape.id,centerX:cx,centerY:cy,x:x,y:y,width:w,height:h,worldScale:worldScale,
-            outer:prepareDomain(outer),holes:[],positive:[]};
+            outer:outer,holes:[],positive:[]};
         if(completeForm) {
             for(const hole of shape.negativeHoles||[]) {
                 const b=holeBoundsFn(hole,w,h);
-                if(hole.kind==="star")return null;
-                const g={ellipse:hole.kind==="ellipse",polygonSides:hole.kind==="polygon"?hole.polygonSides||0:0,
+                const g={ellipse:hole.kind==="ellipse",polygonSides:hole.kind==="polygon"?hole.polygonSides||6:0,
+                    starPoints:hole.kind==="star"?hole.starPoints||4:0,starInner:hole.starInner||453,starCurved:hole.starCurved!==false,
                     cornerRadius:["radius","rounded"].includes(hole.kind)?b.radius:0,
                     chamferCut:hole.kind==="chamfer"?b.cut:0};
-                const poly=contour(x+b.x,y+b.y,b.width,b.height,g,polygonFn,true);
-                if(usable(poly))domain.holes.push(prepareDomain(poly));
+                const poly=prepareDomain(contour(x+b.x,y+b.y,b.width,b.height,g,polygonFn,true,starFn),g);
+                if(!poly)return null; // never paint through an unrepresentable hole
+                domain.holes.push(poly);
             }
             for(const positive of shape.positiveLayers||[]) {
                 const color=hexRgb(positive.color);
                 if(!color||positive.opacity===0)continue;
                 const ix=w*positive.insetX/1000,iy=h*positive.insetY/1000,inset=Math.min(ix,iy);
-                const g={ellipse:geometry.ellipse,polygonSides:geometry.polygonSides,
+                const pw=w-2*ix,ph=h-2*iy,shortest=Math.min(pw,ph),mode=positive.contour||"inherit";
+                if(pw<=0||ph<=0)continue;
+                // Mirrors CreationStationPositiveRenderer's exact local
+                // contour choice, inherited inset or independent parameters.
+                const g=mode==="inherit"?Object.assign({},geometry,{
                     cornerRadius:Math.max(0,geometry.cornerRadius-inset),
-                    chamferCut:Math.max(0,geometry.chamferCut-(2-Math.SQRT2)*inset)};
-                const poly=contour(x+ix,y+iy,w-2*ix,h-2*iy,g,polygonFn,false);
-                if(usable(poly))domain.positive.push(Object.assign(prepareDomain(poly),{color:color,opacity:positive.opacity/1000}));
+                    chamferCut:Math.max(0,geometry.chamferCut-(2-Math.SQRT2)*inset)
+                }):{ellipse:mode==="ellipse",polygonSides:mode==="polygon"?positive.sides||6:0,
+                    starPoints:mode==="star"?positive.starPoints||4:0,starInner:positive.starInner||453,
+                    starCurved:positive.starCurved!==false,
+                    cornerRadius:mode==="radius"?shortest*(positive.radius??150)/1000:0,
+                    chamferCut:mode==="chamfer"?shortest*(positive.cut??150)/1000:0};
+                const poly=prepareDomain(contour(x+ix,y+iy,pw,ph,g,polygonFn,false,starFn),g);
+                if(!poly)return null;
+                domain.positive.push(Object.assign(poly,{color:color,opacity:positive.opacity/1000}));
             }
         }
         domains.push(domain);
@@ -586,7 +686,7 @@ function makeDomains(shapes,bounds,completeForm,polygonFn,holeBoundsFn) {
     return domains;
 }
 function domainContains(domain,p) {
-    return contains(domain.outer.poly,p)&&!domain.holes.some(h=>contains(h.poly,p));
+    return preparedContains(domain.outer,p)&&!domain.holes.some(h=>preparedContains(h,p));
 }
 function segmentInterval(a,b,poly) {
     let lo=0,hi=1;
@@ -601,13 +701,26 @@ function segmentInterval(a,b,poly) {
     }
     return [lo,hi];
 }
+function preparedIntervals(a,b,prepared) {
+    const segment={minX:Math.min(a[0],b[0]),maxX:Math.max(a[0],b[0]),minY:Math.min(a[1],b[1]),maxY:Math.max(a[1],b[1])};
+    if(!overlaps(segment,prepared.bounds))return [];
+    const ranges=[];
+    for(const piece of prepared.pieces||[prepared]){
+        if(!overlaps(segment,piece.bounds))continue;
+        const hit=segmentInterval(a,b,piece.poly);if(hit)ranges.push(hit);
+    }
+    ranges.sort((a,b)=>a[0]-b[0]);
+    const merged=[];
+    for(const r of ranges){
+        const last=merged[merged.length-1];
+        if(last&&r[0]<=last[1]+1e-8)last[1]=Math.max(last[1],r[1]);
+        else merged.push(r.slice());
+    }
+    return merged;
+}
 function segmentFragments(a,b,domain) {
-    const outer=segmentInterval(a,b,domain.outer.poly);
-    if(!outer)return [];
-    let intervals=[outer];
-    for(const hole of domain.holes){
-        const hit=segmentInterval(a,b,hole.poly);
-        if(!hit)continue;
+    let intervals=preparedIntervals(a,b,domain.outer);
+    for(const hole of domain.holes)for(const hit of preparedIntervals(a,b,hole)){
         const next=[];
         for(const v of intervals){
             if(v[1]<=hit[0]||v[0]>=hit[1])next.push(v);
@@ -620,36 +733,42 @@ function segmentFragments(a,b,domain) {
     }
     return intervals;
 }
+function positiveStrandIntervals(a,b,domain) {
+    const visible=segmentFragments(a,b,domain),out=[];
+    const boundaries=[];
+    for(const fill of domain.positive)for(const interval of preparedIntervals(a,b,fill))boundaries.push(interval[0],interval[1]);
+    boundaries.sort((a,b)=>a-b);
+    for(const range of visible){
+        const cuts=[range[0],...boundaries.filter(t=>t>range[0]+1e-8&&t<range[1]-1e-8),range[1]];
+        for(let i=1;i<cuts.length;i++)if(cuts[i]-cuts[i-1]>1e-8)out.push([cuts[i-1],cuts[i]]);
+    }
+    return out;
+}
 function clipTriangle(tri,domain,base) {
-    const outline=domain.outer.poly;
-    if(!overlaps(bounds2(tri),domain.outer.bounds))return [];
-    const outer=tri.every(p=>contains(outline,p))?tri:intersect(tri,outline);
-    if(!usable(outer))return [];
-    let fragments=[outer];
+    let fragments=preparedIntersection(tri,domain.outer);
     for(const hole of domain.holes){
         const next=[];
         for(const f of fragments) {
-            if(!overlaps(bounds2(f),hole.bounds)||!usable(intersect(f,hole.poly)))next.push(f);
-            else if(!f.every(p=>contains(hole.poly,p)))next.push(...subtract(f,hole.poly));
+            const rest=preparedSubtract(f,hole);
+            if(!rest)return null;
+            next.push(...rest);
         }
         if(next.length>256)return null;
         fragments=next;
     }
     let colored=fragments.map(poly=>({poly:poly,color:base,mixes:[]}));
-    // Positive fills follow their authored footprint and ordinary opacity
-    // over the same 3D surface; no invented thickness or relief hierarchy.
+    // Positive fills follow their actual authored contours, including
+    // independently chosen concave stars, and ordinary opacity.
     for(const layer of domain.positive){
         const next=[];
         for(const f of colored){
-            if(!overlaps(bounds2(f.poly),layer.bounds)){next.push(f);continue;}
+            const inside=preparedIntersection(f.poly,layer);
+            if(!inside.length){next.push(f);continue;}
             const color=f.color.map((c,i)=>mix(c,layer.color[i],layer.opacity)),mixes=f.mixes.concat([{color:layer.color,opacity:layer.opacity}]);
-            if(f.poly.every(p=>contains(layer.poly,p)))next.push({poly:f.poly,color:color,mixes:mixes});
-            else {
-                const inside=intersect(f.poly,layer.poly);
-                if(!usable(inside)){next.push(f);continue;}
-                next.push({poly:inside,color:color,mixes:mixes});
-                for(const outside of subtract(f.poly,layer.poly))next.push({poly:outside,color:f.color,mixes:f.mixes});
-            }
+            for(const poly of inside)next.push({poly:poly,color:color,mixes:mixes});
+            const outside=preparedSubtract(f.poly,layer);
+            if(!outside)return null;
+            for(const poly of outside)next.push({poly:poly,color:f.color,mixes:f.mixes});
         }
         if(next.length>256)return null;
         colored=next;
@@ -733,12 +852,12 @@ function buildAssembly(layer,settings,domains,motion) {
                 for(let j=0;j<4;j++){
                     const a=vertices[j],b=vertices[j+1],tangent=unit(sub(b,a)),
                         n=unit(sub(light,vector(tangent.x*dot(light,tangent),tangent.y*dot(light,tangent),tangent.z*dot(light,tangent))));
-                    for(const t of segmentFragments([a.x,a.y],[b.x,b.y],domain)){
+                    for(const t of positiveStrandIntervals([a.x,a.y],[b.x,b.y],domain)){
                         const u=vector(mix(a.x,b.x,t[0]),mix(a.y,b.y,t[0]),mix(a.z,b.z,t[0])),
                             v=vector(mix(a.x,b.x,t[1]),mix(a.y,b.y,t[1]),mix(a.z,b.z,t[1])),
                             p=project(u,s.tilt),q=project(v,s.tilt);
                         let color=base.map(v=>v*.68+.28*hash(k+9,seed));
-                        for(const fill of domain.positive)if(contains(fill.poly,[u.x,u.y]))
+                        for(const fill of domain.positive)if(preparedContains(fill,[(u.x+v.x)/2,(u.y+v.y)/2]))
                             color=color.map((c,i)=>mix(c,fill.color[i],fill.opacity));
                         elements.push({kind:"strand",shapeId:domain.id,points:[p,q],vertices:[u,v],normal:n,
                             depth:(p.depth+q.depth)/2,color:colorString(shade(n,light,view,color,gloss)),

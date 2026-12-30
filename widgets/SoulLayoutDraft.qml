@@ -80,7 +80,7 @@ QtObject {
     property int figureBendB:-25
     property bool figureFill:false
     function setFigureMode(mode){if(!figureModes.some(v=>v.id===mode))return false;figureMode=mode;return true;}
-    function figureSettings(){const colors=colorDraft.gradientColors();return {mode:figureMode,sides:figureSides,starPoints:figureStarPoints,inner:figureInner,bendA:figureBendA,bendB:figureBendB,strokeAlpha:colors[0].alpha,fill:figureFill&&["rectangle","ellipse","polygon","star"].includes(figureMode),fillHex:colors[1].hex,fillAlpha:colors[1].alpha};}
+    function figureSettings(){const colors=colorDraft.gradientColors();if(colorDraft.selectedAlpha===0)colors[1]={hex:colorDraft.slotHex(colorDraft.frontSlot==="primary"?"secondary":"primary"),alpha:255};return {mode:figureMode,sides:figureSides,starPoints:figureStarPoints,inner:figureInner,bendA:figureBendA,bendB:figureBendB,strokeAlpha:colors[0].alpha,fill:figureFill&&["rectangle","ellipse","polygon","star"].includes(figureMode),fillHex:colors[1].hex,fillAlpha:colors[1].alpha};}
     readonly property string activeStrokeKey:paneOneActiveButton||"workspace"
     readonly property var activeStroke:strokeFor(activeStrokeKey)
     function strokeFor(key){return strokeByTool[key]??{thickness:10,opacity:100};}

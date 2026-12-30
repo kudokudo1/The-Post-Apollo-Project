@@ -113,7 +113,7 @@ Item{
                     }
                     function stampBrush(ctx,m){
                         const p=m.stamp,plan=Stamp.plan(m.points,m.width,p);if(!plan)return;
-                        const r=m.width*scale/2;ctx.save();ctx.globalCompositeOperation="source-over";ctx.globalAlpha=m.opacity/100*p.inkAlpha/255;ctx.fillStyle=m.color;
+                        const r=m.width*scale/2;ctx.save();ctx.globalCompositeOperation=m.erase?"destination-out":"source-over";ctx.globalAlpha=m.opacity/100*p.inkAlpha/255;ctx.fillStyle=m.color;
                         for(const s of plan){
                             const x=s.x*scale-panX,y=s.y*scale-panY;if(x+r<0||x-r>width||y+r<0||y-r>height)continue;
                             ctx.save();ctx.translate(x,y);ctx.rotate(s.angle);ctx.beginPath();
@@ -126,8 +126,8 @@ Item{
                         ctx.restore();
                     }
                     function regionFill(ctx,m){
-                        const p=m.paint;ctx.globalCompositeOperation="source-over";ctx.globalAlpha=p.opacity/100;
-                        if(p.kind==="solid")ctx.fillStyle=p.color;else{
+                        const p=m.paint;ctx.globalCompositeOperation=p.kind==="erase"?"destination-out":"source-over";ctx.globalAlpha=p.opacity/100;
+                        if(p.kind==="erase")ctx.fillStyle="#000000";else if(p.kind==="solid")ctx.fillStyle=p.color;else{
                             const g=ctx.createLinearGradient(p.start[0]*scale-panX,p.start[1]*scale-panY,p.end[0]*scale-panX,p.end[1]*scale-panY);
                             function rgba(c){return "rgba("+parseInt(c.hex.slice(1,3),16)+","+parseInt(c.hex.slice(3,5),16)+","+parseInt(c.hex.slice(5,7),16)+","+(c.alpha/255)+")";}
                             g.addColorStop(0,rgba(p.colorA));g.addColorStop(1,rgba(p.colorB));ctx.fillStyle=g;
@@ -156,7 +156,7 @@ Item{
                             else {for(let i=1;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];ctx.quadraticCurveTo(X(a[0]),Y(a[1]),X((a[0]+b[0])/2),Y((a[1]+b[1])/2));}ctx.lineTo(bx,by);}
                         }
                         if(q.fill&&q.fillAlpha>0){ctx.globalAlpha=m.opacity/100*q.fillAlpha/255;ctx.fillStyle=q.fillHex;ctx.fill();}
-                        if(q.strokeAlpha>0){ctx.globalAlpha=m.opacity/100*q.strokeAlpha/255;ctx.strokeStyle=m.color;ctx.stroke();}
+                        if(m.erase||q.strokeAlpha>0){ctx.globalCompositeOperation=m.erase?"destination-out":"source-over";ctx.globalAlpha=m.opacity/100*(m.erase?1:q.strokeAlpha/255);ctx.strokeStyle=m.color;ctx.stroke();}
                     }
                     function textMark(ctx,m){
                         const x=m.x*scale-panX,y=m.y*scale-panY,w=m.width*scale,h=m.height*scale;
@@ -215,6 +215,11 @@ Item{
                         ctx.restore();
                     }
                     function mark(ctx,m){
+                        ctx.save();
+                        if(m?.clip){ctx.beginPath();for(const r of m.clip.runs){const x=r.x*scale-panX,y=r.y*scale-panY,w=r.w*scale;if(x+w<0||x>width||y+scale<0||y>height)continue;ctx.rect(x,y,w,scale);}ctx.clip();}
+                        paintMark(ctx,m);ctx.restore();
+                    }
+                    function paintMark(ctx,m){
                         if(m?.kind==="raster-cut"){rasterCut(ctx,m);return;}
                         if(m?.kind==="raster-keep"){rasterKeep(ctx,m);return;}
                         if(m?.kind==="raster-patch"){rasterPatch(ctx,m);return;}
@@ -230,8 +235,8 @@ Item{
                         if(right+pad<0||left-pad>width||bottom+pad<0||top-pad>height)return;
                         const tool=m.tool??"pencil";
                         if(tool==="stamp"){stampBrush(ctx,m);return;}
-                        if(tool==="spray"){ctx.globalCompositeOperation="source-over";ctx.fillStyle=m.color;spray(ctx,m);return;}
-                        ctx.globalCompositeOperation=tool==="eraser"?"destination-out":"source-over";
+                        if(tool==="spray"){ctx.globalCompositeOperation=m.erase?"destination-out":"source-over";ctx.fillStyle=m.color;spray(ctx,m);return;}
+                        ctx.globalCompositeOperation=tool==="eraser"||m.erase?"destination-out":"source-over";
                         ctx.strokeStyle=m.color;ctx.fillStyle=m.color;
                         function band(fraction,alpha){
                             ctx.globalAlpha=alpha;

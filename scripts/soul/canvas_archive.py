@@ -183,7 +183,7 @@ def document(obj):
                     need(obj["version"]==2 and image_count==0 and not has_stroke,"CONTENT_NOT_SUPPORTED")
                     image_record(mark);images+=1;image_count+=1
                 elif mark.get("kind")=="stroke":
-                    stroke_record(mark,bw,bh);strokes+=1;points+=len(mark["points"]);has_stroke=True
+                    stroke_record(mark,bw,bh);strokes+=1;points+=len(mark["points"]);runs+=len(mark.get("clip",{}).get("runs",[]));has_stroke=True
                 elif mark.get("kind")=="region-fill":
                     region_record(mark);runs+=len(mark["runs"]);strokes+=1;has_stroke=True
                 elif mark.get("kind") in ("raster-patch","raster-cut","raster-keep"):
@@ -290,6 +290,8 @@ def stroke_record(value,w,h):
     fields=("kind","color","width","opacity","points","tool") if "tool" in value else ("kind","color","width","opacity","points")
     if value.get("tool")=="figure":fields+=("figure",)
     if value.get("tool")=="stamp":fields+=("stamp",)
+    if "erase" in value:fields+=("erase",);need(value["erase"] is True and value.get("tool")!="eraser","INVALID_TRANSPARENT_INK")
+    if "clip" in value:fields+=("clip",);need(value.get("erase") is True,"INVALID_TRANSPARENT_CLIP");exact(value["clip"],("width","height","runs"));region_mask(value["clip"])
     exact(value,fields)
     need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line","figure","stamp"),"CONTENT_NOT_SUPPORTED")
     need(value["kind"]=="stroke" and isinstance(value["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value["color"]))
@@ -338,6 +340,8 @@ def region_record(value):
     def rgb(color):need(isinstance(color,str) and re.fullmatch(r"#[0-9a-fA-F]{6}",color),"CONTENT_NOT_SUPPORTED")
     if paint.get("kind")=="solid":
         exact(paint,("kind","color","opacity"));rgb(paint["color"])
+    elif paint.get("kind")=="erase":
+        exact(paint,("kind","opacity"))
     elif paint.get("kind")=="gradient":
         exact(paint,("kind","colorA","colorB","opacity","start","end"))
         for key in ("colorA","colorB"):

@@ -155,9 +155,9 @@ QtObject{
         if(!editLayers(record=>{const layer=record.layers.find(v=>v.id===l.id);if(!layer||!Folders.visible(record,layer)||Folders.locked(record,layer))return false;layer.content=layer.content.concat([mark]);if(JSON.stringify(record.layers).length>780000){notice="REGION DOCUMENT BYTE LIMIT";return false;}return true;}))return false;
         const histories=copy(strokeHistories),history=histories[b.id]??{undo:[],redo:[]};history.undo=history.undo.concat([{layerId:l.id,mark:copy(mark),sequence:++editSequence}]).slice(-64);history.redo=[];histories[b.id]=history;strokeHistories=histories;clearRegionRedos(b.id);wandWitness=null;return true;
     }
-    function bucket(rgba,w,h,x,y,color,opacity){if(!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;const r=activeRegion;let runs;
-        if(r){if(!Sparse.contains(r.runs,x,y)){notice="CLICK INSIDE SELECTION";return false;}runs=r.runs;}else{const result=Region.flood(rgba,w,h,x,y,wandTolerance);if(!result.ok){notice=result.reason;return false;}runs=result.runs;}return commitRegion(runs,{kind:"solid",color:color.toLowerCase(),opacity:opacity});}
-    function commitTiledBucket(result,color,opacity){if(!result?.ok||!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(opacity)||opacity<1||opacity>100){notice=result?.reason??"INVALID FLOOD FILL";return false;}return commitRegion(result.runs,{kind:"solid",color:color.toLowerCase(),opacity:opacity});}
+    function bucket(rgba,w,h,x,y,color,opacity,erase=false){if(!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;const r=activeRegion;let runs;
+        if(r){if(!Sparse.contains(r.runs,x,y)){notice="CLICK INSIDE SELECTION";return false;}runs=r.runs;}else{const result=Region.flood(rgba,w,h,x,y,wandTolerance);if(!result.ok){notice=result.reason;return false;}runs=result.runs;}return commitRegion(runs,erase?{kind:"erase",opacity:opacity}:{kind:"solid",color:color.toLowerCase(),opacity:opacity});}
+    function commitTiledBucket(result,color,opacity,erase=false){if(!result?.ok||!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(opacity)||opacity<1||opacity>100){notice=result?.reason??"INVALID FLOOD FILL";return false;}return commitRegion(result.runs,erase?{kind:"erase",opacity:opacity}:{kind:"solid",color:color.toLowerCase(),opacity:opacity});}
     function beginGradient(x,y,a,b,opacity){const board=selectedBoard,layer=selectedLayer(board);if(layer&&Folders.locked(board,layer)){notice="LAYER OR FOLDER LOCKED";return false;}if(!board||!layer||!Folders.visible(board,layer)||!validRegionDimensions(boardWidth(board),boardHeight(board))||!a||!b||!Number.isInteger(opacity)||opacity<1||opacity>100){notice="GRADIENT BOARD LIMIT OR INK UNAVAILABLE";return false;}const point=strokePoint(x,y,board),runs=activeRegion?.runs??wholeMask(board);if(!point||!runs?.length){notice="GRADIENT SELECTION LIMIT OR EMPTY";return false;}pendingGradient={boardId:board.id,layerId:layer.id,start:point,end:point,colorA:a,colorB:b,opacity:opacity,runs:runs};return true;}
     function appendGradient(x,y){const board=selectedBoard,q=pendingGradient;if(!q||q.boardId!==board?.id||q.layerId!==selectedLayer(board)?.id)return false;const p=strokePoint(x,y,board);if(!p)return false;const next=copy(q);next.end=p;pendingGradient=next;return true;}
     function finishGradient(){const q=pendingGradient,board=selectedBoard;pendingGradient=null;if(!q||q.boardId!==board?.id||q.layerId!==selectedLayer(board)?.id||Math.hypot(q.end[0]-q.start[0],q.end[1]-q.start[1])<1)return false;return commitRegion(q.runs,{kind:"gradient",colorA:q.colorA,colorB:q.colorB,opacity:q.opacity,start:q.start,end:q.end});}
@@ -609,24 +609,26 @@ QtObject{
     }
     function inkStats(board){
         let points=0,strokes=0,layers=0,runs=0,textChars=0;
-        for(const layer of layerList(board)){let has=false;for(const mark of layer.content)if(mark.kind==="stroke"){points+=mark.points.length;strokes++;has=true;}else if(mark.kind==="region-fill"){runs+=mark.runs.length;strokes++;has=true;}else if(mark.kind==="text"){textChars+=mark.text.length;strokes++;has=true;}else if(mark.kind==="raster-patch"||mark.kind==="raster-cut"||mark.kind==="raster-keep"){runs+=mark.runs.length;strokes++;has=true;}if(has)layers++;}
+        for(const layer of layerList(board)){let has=false;for(const mark of layer.content)if(mark.kind==="stroke"){points+=mark.points.length;runs+=mark.clip?.runs?.length??0;strokes++;has=true;}else if(mark.kind==="region-fill"){runs+=mark.runs.length;strokes++;has=true;}else if(mark.kind==="text"){textChars+=mark.text.length;strokes++;has=true;}else if(mark.kind==="raster-patch"||mark.kind==="raster-cut"||mark.kind==="raster-keep"){runs+=mark.runs.length;strokes++;has=true;}if(has)layers++;}
         return {points:points,strokes:strokes,layers:layers,runs:runs,textChars:textChars};
     }
     function strokePoint(x,y,board){
         if(!Number.isFinite(x)||!Number.isFinite(y))return null;
         return [Math.round(Math.max(0,Math.min(boardWidth(board),x))*100)/100,Math.round(Math.max(0,Math.min(boardHeight(board),y))*100)/100];
     }
-    function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null){
+    function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null,erase=false){
         if(pendingRaster)return false;
         const b=selectedBoard,l=selectedLayer(b);
         if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(pendingStroke||!b||!l||!Folders.visible(b,l)||!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(width)||width<1||width>200||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
         if(!["pen","pencil","brush","eraser","spray","line","figure","stamp"].includes(tool))return false;
         if(tool==="figure"&&!validFigure(figure))return false;
-        if(tool==="stamp"){stamp=Object.assign({},stamp,{seed:newSkySeed()});if(!Stamp.valid(stamp))return false;}
+        if(erase&&tool!=="eraser"&&!l.content.length&&!(tool==="figure"&&figure.fill&&figure.fillAlpha>0)){notice="NO PIGMENT ON SELECTED LAYER";return false;}
+        if(tool==="stamp"){stamp=Object.assign({},stamp,{seed:newSkySeed(),inkAlpha:erase?255:stamp?.inkAlpha});if(!Stamp.valid(stamp))return false;}
         
         const stats=inkStats(b),point=strokePoint(x,y,b);
         if(!point||stats.points>=maxDocumentPoints||stats.strokes>=maxDocumentStrokes||stats.layers>=maxStrokeLayers&&!l.content.some(v=>v.kind!=="image")){notice="DRAWING LIMIT REACHED";return false;}
         const mark={kind:"stroke",tool:tool,color:color.toLowerCase(),width:width,opacity:opacity,points:[point]};if(tool==="figure")mark.figure=copy(figure);if(tool==="stamp")mark.stamp=copy(stamp);
+        if(erase&&tool!=="eraser"){mark.erase=true;if(activeRegion){const runs=activeRegion.runs;if(!Sparse.validRuns(boardWidth(b),boardHeight(b),runs)||stats.runs+runs.length>32768){notice="TRANSPARENT INK SELECTION LIMIT";return false;}mark.clip={width:boardWidth(b),height:boardHeight(b),runs:copy(runs)};}}
         pendingStroke={boardId:b.id,layerId:l.id,mark:mark,remaining:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};notice="";return true;
     }
     function validFigure(v){return !!v&&["curve","polyline","continuous-curve","bezier","rectangle","ellipse","polygon","star"].includes(v.mode)&&Number.isInteger(v.sides)&&v.sides>=3&&v.sides<=64&&Number.isInteger(v.starPoints)&&v.starPoints>=3&&v.starPoints<=32&&Number.isInteger(v.inner)&&v.inner>=10&&v.inner<=95&&[v.bendA,v.bendB].every(z=>Number.isInteger(z)&&z>=-100&&z<=100)&&[v.strokeAlpha,v.fillAlpha].every(z=>Number.isInteger(z)&&z>=0&&z<=255)&&typeof v.fill==="boolean"&&/^#[0-9a-fA-F]{6}$/.test(v.fillHex)&&(!v.fill||["rectangle","ellipse","polygon","star"].includes(v.mode));}

@@ -145,9 +145,90 @@ ShellRoot {
                     &&input.buttonStyle("submit").label.toLowerCase()==="pq"&&input.editHistory.current.undo.length===h.actions,"real authored typing coalesces until focus leaves"))return;
                 if(!h.check(h.click("creationStationInputRole_slot")&&input.editHistory.current.undo.length===h.actions+1,"label focus session commits one action"))return;
                 if(!h.check(h.key()&&input.buttonStyle("submit").label===h.before&&h.key(Qt.AltModifier)&&input.buttonStyle("submit").label.toLowerCase()==="pq","authored label exact editor undo and redo"))return;
+                if(!h.check(h.click("creationStationMachineMode_universal"),"Universal route"))return;
+                return;
+            case 20:
+                h.before=JSON.stringify(surface.universalStateDraft);
+                if(!h.check(h.click("creationStationUniversalInk_blue")&&JSON.stringify(surface.universalStateDraft)!==h.before&&surface.universalUndoOwner.canUndoEdit,"actual Universal ink edit"))return;
+                h.changed=JSON.stringify(surface.universalStateDraft);
+                if(!h.check(h.key()&&JSON.stringify(surface.universalStateDraft)===h.before&&h.key(Qt.AltModifier)&&JSON.stringify(surface.universalStateDraft)===h.changed,"Universal exact keyboard history"))return;
+                if(!h.check(h.click("creationStationUniversalDimension_plus")&&surface.universalDimensionsDraft.close===35,"actual Universal dimension edit"))return;
+                if(!h.check(h.click("creationStationUniversalHistoryUndo")&&!surface.universalDimensionsDraft.close&&JSON.stringify(surface.universalStateDraft)===h.changed&&h.click("creationStationUniversalHistoryRedo")&&surface.universalDimensionsDraft.close===35,"Universal dimension and ink same chronology"))return;
+                if(!h.check(h.click("creationStationMachineMode_telemetry"),"Telemetry route"))return;
+                return;
+            case 21:{
+                const t=surface.telemetryDraftLoader.item;
+                h.before=JSON.stringify(t.style);
+                if(!h.check(h.click("creationStationTelemetryParameter_lineWidth",.72)&&t.canUndoEdit&&JSON.stringify(t.style)!==h.before,"actual Telemetry style edit"))return;
+                h.changed=JSON.stringify(t.style);const phase=t.phase;
+                if(!h.check(h.click("creationStationTelemetryNext")&&t.phase!==phase,"synthetic observation advances"))return;
+                const later=t.phase;
+                if(!h.check(h.click("creationStationTelemetryHistoryUndo")&&JSON.stringify(t.style)===h.before&&t.phase===later&&h.click("creationStationTelemetryHistoryRedo")&&JSON.stringify(t.style)===h.changed&&t.phase===later,"Telemetry history excludes observation phase"))return;
+                if(!h.check(h.click("creationStationMode_textures"),"Magick route"))return;
+                return;
+            }
+            case 22:
+                if(!h.check(h.click("creationStationMagickMode_effects"),"FX route"))return;
+                return;
+            case 23:
+                if(!h.check(h.click("creationStationFxSource_studio"),"Animation studio actual route"))return;
+                return;
+            case 24:{
+                const a=surface.animationDraftLoader.item;
+                h.before=JSON.stringify(a.recipe);
+                if(!h.check(h.click("creationStationAnimationDuration",.68)&&a.canUndoEdit&&JSON.stringify(a.recipe)!==h.before,"actual Animation duration edit"))return;
+                h.changed=JSON.stringify(a.recipe);
+                if(!h.check(h.key()&&JSON.stringify(a.recipe)===h.before&&h.key(Qt.AltModifier)&&JSON.stringify(a.recipe)===h.changed,"Animation keyboard exact recipe history"))return;
+                if(!h.check(h.click("creationStationFxSource_sway-default")&&!surface.activeUndoOwner&&h.key()&&JSON.stringify(a.recipe)===h.changed,"read-only source cannot undo hidden studio"))return;
+                if(!h.check(h.click("creationStationEffectMode_glow"),"Glow route"))return;
+                return;
+            }
+            case 25:
+                if(!h.check(h.click("creationStationFxSource_effects-studio"),"Effects studio actual route"))return;
+                return;
+            case 26:{
+                const e=surface.effectsDraftLoader.item;
+                h.before=JSON.stringify(e.recipe);
+                if(!h.check(h.click("creationStationEffectsParameter_spread",.65)&&e.canUndoEdit&&JSON.stringify(e.recipe)!==h.before,"actual Effects parameter edit"))return;
+                h.changed=JSON.stringify(e.recipe);
+                if(!h.check(h.key()&&JSON.stringify(e.recipe)===h.before&&h.key(Qt.ControlModifier|Qt.ShiftModifier)&&JSON.stringify(e.recipe)===h.changed,"Effects keyboard exact recipe history"))return;
+                if(!h.check(h.click("creationStationFxHistoryUndo")&&JSON.stringify(e.recipe)===h.before&&h.click("creationStationFxHistoryRedo")&&JSON.stringify(e.recipe)===h.changed,"Effects shared visible Back/Forward"))return;
+                if(!h.check(!e.soundArmed&&h.click("creationStationEffectMode_wear"),"Wear route, sound remains disarmed"))return;
+                return;
+            }
+            case 27:
+                if(!h.check(h.click("creationStationFxSource_wear-study"),"Wear Study actual route"))return;
+                return;
+            case 28:{
+                const w=surface.wearDraftLoader.item,touch=h.find(surface,"creationStationWearTouch");
+                h.before=JSON.stringify(w.exposure);h.actions=w.editHistory.current.undo.length;
+                p.mousePress(touch,touch.width*.4,touch.height*.4,Qt.LeftButton,Qt.NoModifier,20);
+                p.mouseMove(touch,touch.width*.5,touch.height*.45,20,Qt.LeftButton,Qt.NoModifier);
+                p.mouseMove(touch,touch.width*.6,touch.height*.55,20,Qt.LeftButton,Qt.NoModifier);
+                p.mouseRelease(touch,touch.width*.6,touch.height*.55,Qt.LeftButton,Qt.NoModifier,20);
+                h.changed=JSON.stringify(w.exposure);
+                if(!h.check(h.changed!==h.before&&w.editHistory.current.undo.length===h.actions+1,"manual Wear stroke one action"))return;
+                if(!h.check(h.key()&&JSON.stringify(w.exposure)===h.before&&h.key(Qt.AltModifier)&&JSON.stringify(w.exposure)===h.changed,"Wear exact actual exposure undo redo"))return;
+                if(!h.check(h.click("creationStationWearMaterial_fur")&&!w.canUndoEdit&&h.click("creationStationWearMaterial_plastic")&&w.canUndoEdit,"Wear independent material states"))return;
+                if(!h.check(h.click("creationStationMagickMode_fonts"),"Fonts route"))return;
+                return;
+            }
+            case 29:{
+                const f=surface.fontDraftLoader.item,t=surface.typographySessionLoader.item;
+                h.before=JSON.stringify(t.captureAuthoring());
+                if(!h.check(h.click("creationStationFontControl_size",.73)&&t.canUndoEdit&&JSON.stringify(t.captureAuthoring())!==h.before,"actual Fonts size edit"))return;
+                h.changed=JSON.stringify(t.captureAuthoring());
+                if(!h.check(h.key()&&JSON.stringify(t.captureAuthoring())===h.before&&h.key(Qt.ControlModifier|Qt.ShiftModifier)&&JSON.stringify(t.captureAuthoring())===h.changed,"Fonts exact keyboard typography history"))return;
+                if(!h.check(h.click("creationStationFontRow_1")&&surface.selectedFontFamily!=="","actual installed family edit"))return;
+                return;
+            }
+            case 30:{
+                const t=surface.typographySessionLoader.item;
+                if(!h.check(h.click("creationStationFontHistoryUndo")&&surface.selectedFontFamily===""&&JSON.stringify(t.captureAuthoring())===h.changed&&h.click("creationStationFontHistoryRedo")&&surface.selectedFontFamily!=="","Fonts shared buttons restore family identity"))return;
                 if(!h.check(!surface.archiveOwner,"no archive or apply owner"))return;
-                console.info("UNDO_NATIVE_PASS palette=1 text=1 scoped=1 shared_history=1 alt_redo=1 canvas=1 transform=1 positive=1 negative=1 format=1 input=1 authored_text=1");
+                console.info("UNDO_NATIVE_PASS palette=1 text=1 scoped=1 shared_history=1 alt_redo=1 canvas=1 transform=1 positive=1 negative=1 format=1 input=1 authored_text=1 universal=1 telemetry=1 animation=1 effects=1 wear=1 fonts=1");
                 Qt.quit();return;
+            }
             }
         }
     }

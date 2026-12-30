@@ -21,6 +21,9 @@ Item {
     property var paletteDraft:null
     property var stateDraft:({})
     signal stateDraftRequested(var value)
+    property var historyOwner:null
+    signal dimensionsRequested(var value)
+    function assignDimensions(value){if(historyOwner)dimensionsRequested(value);else dimensions=value;}
     property string selectedState:"idle"
     property bool iconAssignmentOpen:false
     CreationStationIconDraft {id:iconBrowser}
@@ -101,7 +104,7 @@ Item {
     function resetScrollbarSettings(){
         const next=JSON.parse(JSON.stringify(stateDraft));delete next.scrollbar;
         stateDraftRequested(next);
-        const sizes=Object.assign({},dimensions);delete sizes.scrollbar;dimensions=sizes;
+        const sizes=Object.assign({},dimensions);delete sizes.scrollbar;if(dimensions.scrollbar!==undefined)assignDimensions(sizes);
     }
     property bool buttonMechanicsExpanded:false
     readonly property var buttonMechanics:stateDraft[selectedFamily]?.mechanics??({})
@@ -178,18 +181,22 @@ Item {
         const max=selectedFamily==="scrollbar"?14:selectedFamily==="mode"?144:64;
         const next=Math.min(max,Math.max(min,previewDimension+delta));
         if(selectedFamily==="scrollbar"){setScrollbarParameter("barHandleWidth",next);return;}
-        dimensions=Object.assign({},dimensions,{[selectedFamily]:next});
+        assignDimensions(Object.assign({},dimensions,{[selectedFamily]:next}));
     }
     function resetDimension() {
         if(selectedFamily==="scrollbar"){setScrollbarParameter("barHandleWidth",ScrollPolicy.defaults.barHandleWidth);return;}
         let next=Object.assign({},dimensions);
         delete next[selectedFamily];
-        dimensions=next;
+        assignDimensions(next);
+    }
+    CreationStationEditorHistoryButtons {
+        id:universalHistory;namePrefix:"creationStationUniversalHistory";owner:pane.historyOwner
+        visible:!!pane.historyOwner;anchors.right:iconsToggle.left;anchors.rightMargin:3;anchors.top:parent.top;height:28
     }
     Flickable {
         id: rail
         objectName:"creationStationUniversalFamilyRail"
-        anchors.top:parent.top;anchors.left:parent.left;anchors.right:iconsToggle.left;anchors.rightMargin:4
+        anchors.top:parent.top;anchors.left:parent.left;anchors.right:universalHistory.visible?universalHistory.left:iconsToggle.left;anchors.rightMargin:4
         height:28
         contentWidth:Math.max(width,pane.families.length*98+(pane.families.length-1)*5)
         contentHeight:height
@@ -669,7 +676,7 @@ Item {
                                         }
                                         Keys.onReturnPressed:pane.setStatePlaneColor(modelData)
                                         Keys.onSpacePressed:pane.setStatePlaneColor(modelData)
-                                        onLeftClicked:pane.setStatePlaneColor(modelData)
+                                        onLeftClicked:{forceActiveFocus();pane.setStatePlaneColor(modelData)}
                                         onWheel:wheel=>inkScroll.handleWheel(wheel)
                                         CreationStationColorSwatch {
                                             id:swatch
@@ -708,7 +715,7 @@ Item {
                                 Accessible.name:modelData.delta>0?"Increase specimen width":"Decrease specimen width"
                                 Keys.onReturnPressed:pane.adjust(modelData.delta)
                                 Keys.onSpacePressed:pane.adjust(modelData.delta)
-                                onTriggered:pane.adjust(modelData.delta)
+                                onTriggered:{forceActiveFocus();pane.adjust(modelData.delta)}
                                 onWheel:wheel=>workRail.handleWheel(wheel)
                             }
                         }
@@ -721,7 +728,7 @@ Item {
                         keyboardActive:activeFocus;keyboardSelected:activeFocus
                         Keys.onReturnPressed:pane.resetDimension()
                         Keys.onSpacePressed:pane.resetDimension()
-                        onTriggered:pane.resetDimension()
+                        onTriggered:{forceActiveFocus();pane.resetDimension()}
                         onWheel:wheel=>workRail.handleWheel(wheel)
                     }
                     ModeButton {

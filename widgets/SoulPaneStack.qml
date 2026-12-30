@@ -29,8 +29,17 @@ Item{
         return draft.setPaneExtent(id,Math.round(Math.max(12,Math.min(allowed,initial+delta))));
     }
     function startAt(index){return solved.starts[index]??0;}
+    readonly property var backdropCutouts:{
+        const result=[];
+        for(let i=0;i<ids.length;i++){
+            const pane=panesRepeater.itemAt(i),hole=pane?.backdropHole;
+            if(hole)result.push({x:hole.x+pane.x,y:hole.y+pane.y,width:hole.width,height:hole.height,ellipse:hole.ellipse});
+        }
+        return result;
+    }
     clip:true
     Repeater{
+        id:panesRepeater
         model:stack.ids
         Item{
             required property int modelData
@@ -43,7 +52,12 @@ Item{
             width:stack.horizontal?stack.lengthAt(index):stack.width
             height:stack.horizontal?stack.height:stack.lengthAt(index)
             clip:true
-            Rectangle{anchors.fill:parent;color:Colors.black;opacity:.72}
+            readonly property var backdropHole:{
+                const loader=wheelLoader.active?wheelLoader:layerLoader.active?layerLoader:null;
+                const hole=loader?.item?.backdropHole;
+                return hole?({x:hole.x+loader.x+activeBody.x+paneContent.x,y:hole.y+loader.y+activeBody.y+paneContent.y,width:hole.width,height:hole.height,ellipse:hole.ellipse}):null;
+            }
+            CutoutBackdrop{objectName:"soulPaneBacking_"+pane.modelData;anchors.fill:parent;color:Colors.black;opacity:.72;cutouts:pane.backdropHole?[pane.backdropHole]:[]}
             PrismBorderGlow{objectName:"soulPaneEdgeGlow_"+pane.modelData;anchors.fill:parent;flameMode:true;compact:true;strength:.55;z:4}
             Item{
                 id:paneContent
@@ -81,6 +95,7 @@ Item{
                     sourceComponent:SoulToolGroupPane{slidersOnly:stack.draft.paneMode(2)===2;draft:stack.draft;doc:stack.navigatorViewport.doc;artworkViewport:stack.navigatorViewport}
                 }
                 Loader{
+                    id:wheelLoader
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
                     active:pane.activePaneId===3&&stack.draft.paneMode(3)===1
@@ -109,6 +124,7 @@ Item{
                     sourceComponent:SoulPaneFourModeOne{draft:stack.draft;historyMode:stack.draft.paneMode(4)===2}
                 }
                 Loader{
+                    id:layerLoader
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
                     active:pane.activePaneId===6&&stack.draft.paneMode(6)===1

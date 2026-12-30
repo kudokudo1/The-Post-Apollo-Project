@@ -290,6 +290,7 @@ Item {
     property alias fillColor: surface.fillColor
     property alias fillOpacity: surface.fillOpacity
     property alias fillVisible: surface.fillVisible
+    property alias fillCutouts: surface.fillCutouts
 
     property alias borderColor: surface.borderColor
     property alias borderOpacity: surface.borderOpacity

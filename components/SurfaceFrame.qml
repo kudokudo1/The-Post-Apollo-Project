@@ -12,6 +12,8 @@ Item {
     property color fillColor: Colors.black
     property real fillOpacity: 1.0
     property bool fillVisible: true
+    property var fillCutouts: []
+    readonly property bool rectangularFillCutouts: radius===0&&!chamfered&&!customContour&&Array.isArray(fillCutouts)&&fillCutouts.length>0
     property bool interiorGlowEnabled: false
 
     property color borderColor: Colors.cyan
@@ -126,9 +128,14 @@ Item {
         z: 0
 
         visible: surfaceFrame.fillVisible && surfaceFrame.fillOpacity > 0.0
-        color: (surfaceFrame.chamfered || surfaceFrame.customContour) ? "transparent" : surfaceFrame.fillColor
+        color: (surfaceFrame.chamfered || surfaceFrame.customContour || surfaceFrame.rectangularFillCutouts) ? "transparent" : surfaceFrame.fillColor
         opacity: surfaceFrame.fillOpacity
         radius: surfaceFrame.radius
+        Loader {
+            anchors.fill:parent
+            active:surfaceFrame.rectangularFillCutouts&&fillLayer.visible
+            sourceComponent:CutoutBackdrop{color:surfaceFrame.fillColor;cutouts:surfaceFrame.fillCutouts}
+        }
         Loader {
             anchors.fill:parent
             active:surfaceFrame.chamfered && fillLayer.visible

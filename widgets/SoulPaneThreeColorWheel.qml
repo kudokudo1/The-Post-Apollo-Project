@@ -13,6 +13,7 @@ Item {
     readonly property var activeBoard:guideViewport?.doc?.selectedBoard??null
     readonly property bool cmyk:activeBoard?.metadata?.colorExpression==="CMYK"
     readonly property string boardScope:activeBoard?.id??""
+    readonly property var backdropHole:wheel.visible?({x:wheel.x,y:wheel.y,width:wheel.width,height:wheel.height,ellipse:true}):null
     clip:true
     readonly property int gap:2
     readonly property real buttonSize:Math.max(0,Math.min(24,(width-gap)/2))

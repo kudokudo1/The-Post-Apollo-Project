@@ -78,7 +78,8 @@ Item {
         return {kind:kind,id:id,railId:railId,index:index,x:horizontal?reservedStart+inset+offset-scroll:inset,y:horizontal?inset:inset+offset-scroll,width:horizontal?axisSize:available,height:horizontal?available:axisSize};
     }
     clip:true
-    Rectangle{anchors.fill:parent;color:Colors.dark;opacity:.68}
+    readonly property var backdropCutouts:stack.visible?stack.backdropCutouts.map(hole=>({x:hole.x+stack.x,y:hole.y+stack.y,width:hole.width,height:hole.height,ellipse:hole.ellipse})):[]
+    CutoutBackdrop{objectName:"soulRailBacking_"+rail.railId;anchors.fill:parent;color:Colors.dark;opacity:.68;cutouts:rail.backdropCutouts}
     PrismBorderGlow{objectName:"soulRailEdgeGlow_"+rail.railId;anchors.fill:parent;flameMode:true;compact:true;strength:.7;z:10}
     Loader{id:snapInstrument;x:0;y:0;width:rail.reservedStart;height:rail.height;active:rail.hasSnap&&rail.visible&&width>0;sourceComponent:SoulSnapRail{draft:rail.draft;viewport:rail.navigatorViewport}}
     Item{

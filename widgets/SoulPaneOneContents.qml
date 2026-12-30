@@ -9,6 +9,7 @@ Item{
     id:root
     objectName:"soulPaneOneContents"
     required property var draft
+    property var guideViewport:null
     clip:true
     readonly property int minimumCell:16
     function toolName(section,index){return section===1?["Pen","Pencil","Brush","Eraser","Spray Paint","Effects","","Mesh Transform"][index]??"":section===2?["Lasso","Wand","Bucket","Gradient"][index]??"":section===3?["Select","Line","Text","Text Bubble","Protractor","Angle Selector","Hand","Eyedropper"][index]??"":"";}
@@ -19,9 +20,9 @@ Item{
     readonly property int verticalPadding:5
     readonly property int gutter:17
     function plan(width,height){
-        const w=Math.max(0,Math.min(36,width-2*padding)),vertical=w<26;
-        let side=Math.max(0,Math.min(22,Math.floor(vertical?w:w/1.6)));
-        function required(s){return s+(vertical?Math.round(s*.6):0)+2+Math.max(8,Math.floor(s*.42))+2*verticalPadding;}
+        const w=Math.max(0,Math.min(36,width-2*padding)),compact=w<26,offset=compact ? .25 : .40;
+        let side=Math.max(0,Math.min(22,Math.floor((w-(compact?2:4))/(1+offset))));
+        function required(s){const tight=compact||s<=16;return s+Math.max(1,Math.round(s*(tight ? .25 : .40)))+2+Math.max(8,Math.floor(s*.42))+(tight?2:4)+8;}
         const minCore=Packing.plan(draft.paneOneCounts.slice(0,4),width,0).height;
         while(side>16&&minCore+required(side)>height)side--;
         const swatchHeight=required(side);
@@ -62,7 +63,7 @@ Item{
                     Item{
                         id:sectionView
                         objectName:"soulPaneOneSectionViewport_"+(section.index+1)
-                        x:root.padding;y:root.verticalPadding;width:Math.max(0,section.width-2*x);height:Math.max(0,section.height-2*y)
+                        x:root.padding;y:section.passive?4:root.verticalPadding;width:Math.max(0,section.width-2*x);height:Math.max(0,section.height-2*y)
                         function reveal(item){const p=item.mapToItem(body,0,0);bodyView.contentY=Math.max(0,Math.min(bodyView.contentHeight-bodyView.height,p.y<bodyView.contentY?p.y:p.y+item.height>bodyView.contentY+bodyView.height?p.y+item.height-bodyView.height:bodyView.contentY));}
                         Item{
                             id:cells
@@ -132,7 +133,7 @@ Item{
                             active:section.passive;anchors.centerIn:parent
                             width:Math.min(sectionView.width,36);height:item?.implicitHeight??0
                             visible:active&&item?.side>=12&&Packing.complete(section.y+sectionView.y+y,height,bodyView.contentY,bodyView.height)
-                            sourceComponent:SoulInkSwatches{draft:root.draft.colorDraft;sideLimit:section.cell}
+                            sourceComponent:SoulInkSwatches{draft:root.draft.colorDraft;sideLimit:section.cell;guideViewport:root.guideViewport}
                         }
                     }
                 }

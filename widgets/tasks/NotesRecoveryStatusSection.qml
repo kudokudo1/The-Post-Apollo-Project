@@ -409,20 +409,74 @@ Column {
         width:parent.width;spacing:3
         readonly property var evidence:notesRecovery.notesStore?.recoveryTargetEvidence
         readonly property var t:evidence?.target
-        visible:evidence?.status==="VERIFIED_TARGET"&&!!t
+        visible:["VERIFIED_TARGET","EXISTING_TARGET"].includes(evidence?.status)&&!!t
         height:visible?implicitHeight:0
         Repeater {
-            model:recoveryTarget.evidence?.status==="VERIFIED_TARGET"&&!!recoveryTarget.t?[
+            model:["VERIFIED_TARGET","EXISTING_TARGET"].includes(recoveryTarget.evidence?.status)&&!!recoveryTarget.t?[
                 "VERIFIED DETACHED TARGET // REVIEW ONLY",
                 recoveryTarget.t.path+" / "+recoveryTarget.t.candidateName,
-                "NEW CHILD NAME AVAILABLE // SPACE REVIEW "+recoveryTarget.t.requiredBytes+" BYTES",
+                (recoveryTarget.evidence.status==="VERIFIED_TARGET"?"NEW CHILD NAME AVAILABLE":"EXISTING CHILD // NO OVERWRITE")+" // SPACE BUDGET "+recoveryTarget.t.requiredBytes+" BYTES",
                 "TARGET RECEIPT SHA-256 // "+recoveryTarget.evidence.targetSha256,
+                "EXPECTED CANDIDATE RECEIPT SHA-256 // "+recoveryTarget.evidence.expectedCandidateReceiptSha256,
                 "NO CHILD CREATED, NO RECOVERY COPY, NO ACTIVE REPLACEMENT OR WRITE GRANT."
             ]:[]
             TaskGlowText {
                 required property string modelData
                 width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10
                 text:modelData;wrapMode:Text.WordWrap
+            }
+        }
+    }
+    ActionButton {
+        objectName:"acknowledgeNotesRecoveryCopyReview"
+        width:Math.min(parent.width,210);height:visible?32:0
+        visible:notesRecovery.notesStore?.recoveryTargetEvidence?.status==="VERIFIED_TARGET"
+        accentColor:Colors.orange;labelPixelSize:10
+        label:"CONFIRM COPY REVIEW ONLY"
+        available:visible&&notesRecovery.notesStore?.canAcknowledgeCopyReview===true
+        onLeftClicked:if(available)notesRecovery.notesStore.acknowledgeCopyReview()
+    }
+    TaskGlowText {
+        objectName:"notesRecoveryCopyReviewStatus"
+        width:parent.width;height:visible?implicitHeight:0;color:Colors.orange;font.pixelSize:10;wrapMode:Text.WordWrap
+        visible:notesRecovery.notesStore?.recoveryCopyReviewHold===true||!!notesRecovery.notesStore?.recoveryCopyReviewEvidence
+        text:notesRecovery.notesStore?.recoveryCopyReviewHold?"COPY REVIEW // HOLD; RECHECK PLAN AND TARGET."
+            :"COPY REVIEW ACKNOWLEDGED // "+(notesRecovery.notesStore?.recoveryCopyReviewEvidence?.reviewSha256??"")
+                +" // NOT PERMISSION TO COPY. SEPARATE APPROVAL REQUIRED."
+    }
+    ActionButton {
+        objectName:"checkNotesDetachedCandidate"
+        width:Math.min(parent.width,210);height:visible?32:0
+        visible:["VERIFIED_TARGET","EXISTING_TARGET"].includes(notesRecovery.notesStore?.recoveryTargetEvidence?.status)
+        accentColor:Colors.cyan;labelPixelSize:10;label:"CHECK DETACHED CANDIDATE"
+        available:visible&&notesRecovery.notesStore?.canCheckDetachedCandidate===true
+        onLeftClicked:if(available)notesRecovery.notesStore.checkDetachedCandidate()
+    }
+    Column {
+        id:candidateReview
+        objectName:"notesDetachedCandidateReviewResult"
+        width:parent.width;spacing:3
+        readonly property var e:notesRecovery.notesStore?.recoveryCandidateReviewEvidence
+        readonly property var s:e?.summary
+        visible:notesRecovery.notesStore?.recoveryCandidateReviewHold===true||!!e
+        height:visible?implicitHeight:0
+        TaskGlowText {
+            objectName:"notesDetachedCandidateStatus"
+            width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10;wrapMode:Text.WordWrap
+            text:notesRecovery.notesStore?.recoveryCandidateReviewHold?"DETACHED CANDIDATE // HOLD; EXACT RECEIPT OR BYTES NOT CONFIRMED."
+                :candidateReview.e?.status==="NOT_PRESENT"?"DETACHED CANDIDATE // NOT PRESENT; NOTHING CREATED."
+                :"VERIFIED IMPORT REVIEW // EXACT DETACHED SOURCE AND ASSETS. NO IMPORT OR RESTORE."
+        }
+        Repeater {
+            model:candidateReview.e?.status==="VERIFIED_IMPORT_REVIEW"&&!!candidateReview.s?[
+                "CANDIDATE RECEIPT SHA-256 // "+candidateReview.e.candidateReceiptSha256,
+                "DETACHED CONTENT // "+candidateReview.s.notes+" NOTES / "+candidateReview.s.folders+" FOLDERS / "+candidateReview.s.assets+" ASSETS",
+                "ASSET BYTES "+candidateReview.s.assetBytes+" / REFERENCES "+candidateReview.s.references+" // SNAPSHOT "+candidateReview.s.snapshotBytes+" BYTES",
+                "READ-ONLY IMPORT REVIEW // NO ACTIVE NOTEBOOK CHANGE, NO WRITE GRANT."
+            ]:[]
+            TaskGlowText {
+                required property string modelData
+                width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10;text:modelData;wrapMode:Text.WordWrap
             }
         }
     }

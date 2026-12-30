@@ -493,10 +493,31 @@ Window {
         assert str(good) in dest_report()["detail"]
         assert dest_report()["canCapture"] is False and dest_report()["canRestore"] is False
         assert files(data)==latest and files(good)==before
+        QTest.qWait(150)
+        plan_button=window.findChild(QQuickItem,"reviewNotesEnrollmentPlan")
+        plan_panel=window.findChild(QQuickItem,"notesEnrollmentPlanReview")
+        assert plan_button is not None and plan_button.property("available") and not plan_panel.isVisible()
+        def plan_click():
+            pos=plan_button.mapToScene(QPointF(plan_button.width()/2,plan_button.height()/2))
+            QTest.mouseClick(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,
+                             QPoint(round(pos.x()),round(pos.y())))
+            QTest.qWait(80)
+        before_launches=len(launches)
+        plan_click()
+        assert plan_panel.isVisible(), (section.property("enrollmentPlanOpen"),plan_button.mapToScene(QPointF(plan_button.width()/2,plan_button.height()/2)),plan_button.width(),plan_button.height(),window.width(),window.height(), section.property("enrollmentPlan").toVariant())
+        preview=section.property("enrollmentPlan")
+        preview=preview.toVariant() if hasattr(preview,"toVariant") else preview
+        assert preview["label"]=="ENROLLMENT PLAN // REVIEW ONLY"
+        assert preview["retention"]=="PROPOSED RETENTION // APPEND ONLY; NO AUTOMATIC DELETE"
+        assert not any(preview[k] for k in ("canEnroll","canCapture","canDelete","canRestore"))
+        assert len(launches)==before_launches and files(data)==latest and files(good)==before
+        plan_click();assert not plan_panel.isVisible()
+        plan_click();assert plan_panel.isVisible()
         # Cancel explicitly: no review request and no retained false identity.
         picker_choices.append(None);dest_click()
         drain_until(lambda:len(picker_replies)==2 and not store.property("destinationReviewBusy"))
         assert len(replies)==13 and dest_report()["label"]=="PC LOCAL // NOT SELECTED"
+        assert not plan_panel.isVisible()
         # Group/world-readable or writable is not a private owner target.
         public=target/"public";public.mkdir(mode=0o755)
         picker_choices.append(public);dest_click()
@@ -535,4 +556,4 @@ Window {
     window.deleteLater()
     QTest.qWait(20)
 
-print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, exact PC chooser receipt, refusal/cancel/replacement, no artifact PASS")
+print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, exact PC chooser receipt, no-write enrollment plan preview, refusal/cancel/replacement, no artifact PASS")

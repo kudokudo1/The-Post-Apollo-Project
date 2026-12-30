@@ -162,6 +162,23 @@ function destinationView(data,available,busy,unconfirmed) {
             :"Choose another folder or explicitly review the current source and assets again.";
     } else if(data!==null&&data!==undefined||unconfirmed===true) {label="PC LOCAL // RESULT NOT CONFIRMED";detail="No verified directory selection was received.";}
     else if(available!==true) {label="PC LOCAL // REVIEW CAPTURE SCOPE FIRST";detail="Review current source and assets before selecting a folder.";}
+    const reviewed=busy!==true&&validDestinationReview(data,data?.path)
+        &&data.destinationStatus==="PC_LOCAL_DIRECTORY_REVIEWED";
     return {label:label,detail:detail,canChoose:available===true&&busy!==true,
+        canReviewEnrollment:reviewed,canEnroll:false,
         canCapture:false,canRestore:false,nasLabel:"APOLLO NAS // NOT ENROLLED"};
+}
+
+
+// Proposed operator decision, not an enrollment action or grant. Actual
+// marker/receipt transaction is developer-only pending policy admission.
+function enrollmentPlanView(data) {
+    const available=validDestinationReview(data,data?.path)
+        &&data.destinationStatus==="PC_LOCAL_DIRECTORY_REVIEWED";
+    return {available:available,label:"ENROLLMENT PLAN // REVIEW ONLY",
+        marker:"One private custody marker in the chosen folder; no note data.",
+        receipt:"One exact owner-held notebook/destination receipt; no overwrite.",
+        retention:"PROPOSED RETENTION // APPEND ONLY; NO AUTOMATIC DELETE",
+        boundary:"Requires separate enrollment approval. No capture, restore or NAS enrollment.",
+        canEnroll:false,canCapture:false,canDelete:false,canRestore:false};
 }

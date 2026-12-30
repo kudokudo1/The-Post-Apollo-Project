@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 import stat
+from contextlib import contextmanager
 
 LOCAL_FILESYSTEMS=frozenset(("ext2","ext3","ext4","btrfs","xfs","f2fs","zfs","vfat","exfat","ntfs3"))
 
@@ -47,18 +48,7 @@ def local_mount(fd):
     raise DestinationRejected("DESTINATION_LOCALITY_UNCONFIRMED")
 
 
-def review_directory(owner_root, value, snapshot_bytes):
-    path=selected_path(value)
-    try:
-        if path.resolve(strict=True)!=path:
-            raise DestinationRejected("DESTINATION_CANONICAL_REQUIRED")
-        if path==owner_root or path in owner_root.parents or owner_root in path.parents:
-            raise DestinationRejected("DESTINATION_NOT_INDEPENDENT")
-        fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
-    except DestinationRejected:
-        raise
-    except (OSError,ValueError,RuntimeError):
-        raise DestinationRejected("DESTINATION_UNAVAILABLE") from None
+def verify_directory_fd(path, fd, snapshot_bytes):
     try:
         info=os.fstat(fd)
         if not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077:
@@ -71,16 +61,48 @@ def review_directory(owner_root, value, snapshot_bytes):
             raise DestinationRejected("DESTINATION_NOT_WRITABLE")
         if capacity.f_bavail*capacity.f_frsize<snapshot_bytes:
             raise DestinationRejected("DESTINATION_SPACE_INSUFFICIENT")
-        # Recheck exact visible destination identity before reporting; no
-        # listing, probe-write, creation or deletion of any destination files.
         end=os.stat(path,follow_symlinks=False)
         if path.resolve(strict=True)!=path or (end.st_dev,end.st_ino,end.st_uid,end.st_mode)!=(info.st_dev,info.st_ino,info.st_uid,info.st_mode):
             raise DestinationRejected("DESTINATION_CHANGED")
+        # A visible remount can preserve dev/inode while the pinned FD still
+        # belongs to an older mount. Match the actual currently visible FD.
+        visible_fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        try:
+            visible_info=os.fstat(visible_fd)
+            if ((visible_info.st_dev,visible_info.st_ino,visible_info.st_uid,visible_info.st_mode)
+                    !=(info.st_dev,info.st_ino,info.st_uid,info.st_mode)
+                    or local_mount(visible_fd)!=(mount_id,filesystem)):
+                raise DestinationRejected("DESTINATION_CHANGED")
+        finally:
+            os.close(visible_fd)
         return {"path":str(path),"directoryIdentity":{"device":str(info.st_dev),
             "inode":str(info.st_ino),"mountId":mount_id,"filesystem":filesystem}}
     except DestinationRejected:
         raise
     except (OSError,ValueError,RuntimeError):
         raise DestinationRejected("DESTINATION_UNAVAILABLE") from None
+
+
+@contextmanager
+def reviewed_directory(owner_root, value, snapshot_bytes):
+    """Pin the explicitly selected directory through review; caller owns FD."""
+    path=selected_path(value)
+    try:
+        if path.resolve(strict=True)!=path:
+            raise DestinationRejected("DESTINATION_CANONICAL_REQUIRED")
+        if path==owner_root or path in owner_root.parents or owner_root in path.parents:
+            raise DestinationRejected("DESTINATION_NOT_INDEPENDENT")
+        fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    except DestinationRejected:
+        raise
+    except (OSError,ValueError,RuntimeError):
+        raise DestinationRejected("DESTINATION_UNAVAILABLE") from None
+    try:
+        yield fd,verify_directory_fd(path,fd,snapshot_bytes)
     finally:
         os.close(fd)
+
+
+def review_directory(owner_root, value, snapshot_bytes):
+    with reviewed_directory(owner_root,value,snapshot_bytes) as (_,review):
+        return review

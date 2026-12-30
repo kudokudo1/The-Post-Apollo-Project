@@ -9,6 +9,8 @@ Item {
     property real glyphSize: 18
     property real slotSize: 20
     property string coreGlyph:"🛰"
+    property real coreGlyphSize:glyphSize
+    property real markSpacing:0
     readonly property bool off: stateName==="off"
     readonly property bool wide: ["low","medium","strong"].includes(stateName)
     readonly property var marks: stateName==="strong"?["(","﹙","˓",coreGlyph,"˒","﹚",")"]
@@ -40,7 +42,7 @@ Item {
         id: waveRow
         visible: !icon.off
         anchors.centerIn: parent
-        spacing:0
+        spacing:icon.markSpacing
         opacity: icon.stateName==="offline"?.42:icon.stateName==="pending"?icon.waitPulse:1
         Repeater {
             model:icon.marks
@@ -48,7 +50,8 @@ Item {
                 required property string modelData
                 objectName: modelData===icon.coreGlyph?"networkSatelliteGlyph":"networkWaveGlyph"
                 text:modelData
-                font.pixelSize:icon.glyphSize
+                font.pixelSize:modelData===icon.coreGlyph?icon.coreGlyphSize:icon.glyphSize
+                anchors.verticalCenter:icon.coreGlyphSize!==icon.glyphSize?parent.verticalCenter:undefined
                 color:modelData===icon.coreGlyph?icon.satelliteInk:Colors.white
             }
         }

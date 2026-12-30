@@ -27,3 +27,27 @@ function historyImage(website, image, nativeEventLive, archivedThumbnail) {
     // Saved entries never use arbitrary paths/provider URLs to recover art.
     return nativeEventLive && allowedCapture(source) ? source : "";
 }
+
+// Presentation-only, not reply or sender authority. BlueFerry's native
+// message sink exposes the exact Open conversation action; other iPhone
+// app notifications do not. Explicit message categories need no app list.
+function isMessageDelivery(category,source,appIcon,actions){
+    const c=String(category||"").toLowerCase();
+    if(c==="im.received"||c==="message")return true;
+    if(String(source||"").toLowerCase()!=="blueferry"||String(appIcon||"")!=="phone-symbolic")return false;
+    for(const a of actions||[])if(a&&String(a.identifier||"")==="default"&&String(a.text||"")==="Open conversation")return true;
+    return false;
+}
+function blueFerryContactAvatar(source,messageDelivery,hints,image){
+    // Public BlueFerry message source supplies image-path only for a
+    // uniquely matched contact photo. Never lookup a display name or
+    // reinterpret arbitrary native message artwork as a sender avatar.
+    return messageDelivery===true&&String(source||"").toLowerCase()==="blueferry"
+        &&typeof (hints||{})["image-path"]==="string"
+        &&allowedCapture((hints||{})["image-path"])&&allowedCapture(image);
+}
+function displaySource(source){
+    // Current BlueFerry notification does not supply a verified device
+    // label. Preserve its real source separately for policy/action keys.
+    return String(source||"").toLowerCase()==="blueferry"?"Phone":String(source||"");
+}

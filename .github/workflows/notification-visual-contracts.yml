@@ -9,6 +9,11 @@ on:
       - "components/SurfaceFrame.qml"
       - "components/WindowPanelFrame.qml"
       - "modules/Notifications.qml"
+      - "components/NotificationAttachmentStack.qml"
+      - "components/NetworkSatelliteIcon.qml"
+      - "services/notifications/NotificationAttachmentPreview.js"
+      - "services/notifications/NotificationNativeIcon.js"
+      - "tests/notifications/test_notification_attachment_preview.py"
       - "widgets/notifications/NotificationsHubW.qml"
       - "tests/notifications/test_notification_popup_input_contracts.py"
       - "tests/notifications/test_notification_visual_contracts.py"
@@ -19,6 +24,11 @@ on:
       - "components/SurfaceFrame.qml"
       - "components/WindowPanelFrame.qml"
       - "modules/Notifications.qml"
+      - "components/NotificationAttachmentStack.qml"
+      - "components/NetworkSatelliteIcon.qml"
+      - "services/notifications/NotificationAttachmentPreview.js"
+      - "services/notifications/NotificationNativeIcon.js"
+      - "tests/notifications/test_notification_attachment_preview.py"
       - "widgets/notifications/NotificationsHubW.qml"
       - "tests/notifications/test_notification_popup_input_contracts.py"
       - "tests/notifications/test_notification_visual_contracts.py"
@@ -49,3 +59,6 @@ jobs:
 
       - name: Validate popup dismiss, double-open, and nonfocus input contracts
         run: python3 tests/notifications/test_notification_popup_input_contracts.py
+
+      - name: Validate bounded attachment preview policy
+        run: python3 tests/notifications/test_notification_attachment_preview.py

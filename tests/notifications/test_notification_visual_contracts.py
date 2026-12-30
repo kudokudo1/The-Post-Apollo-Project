@@ -193,7 +193,7 @@ for surface, name in ((HUB, "history"), (POPUP, "popup")):
 assert 'notificationEntry.website !== "" ? Colors.black : Colors.dark' in HUB
 assert 'notificationEntry.website !== ""\n                                    ? Colors.magenta : notificationEntry.sourceColor' in HUB
 hub_icon = HUB.split("id: appIconImage", 1)[1].split("// ONE icon only:", 1)[0]
-assert "source: notificationEntry.resolvedAppIcon" in hub_icon
+assert 'source: notificationEntry.messagePresentation ? "" : notificationEntry.resolvedAppIcon' in hub_icon
 assert "fillMode: Image.PreserveAspectFit" in hub_icon
 assert "visible: notificationEntry.website" not in hub_icon, (
     "Do not hide the site Image behind a separate image effect"
@@ -224,7 +224,7 @@ assert 'notificationEntry.targetWholeApp ? "APP"' not in top_buttons
 assert 'notificationEntry.targetWholeApp ? "APP"' in footer_buttons
 assert footer_buttons.index('notificationEntry.targetWholeApp ? "APP"') < footer_buttons.index('id: bringHereButton')
 assert 'spacing: 5' in footer_buttons
-assert 'right: cardFooterActions.left' in HUB, "reserve actual footer row width beside message"
+assert 'right: hubAttachments.visible?hubAttachments.left:cardFooterActions.left' in HUB, "reserve actual footer row width beside message"
 assert 'label: "ZZ"' in top_buttons and 'label: "DND"' in top_buttons
 assert 'label: "CLEAR ALL"' in top_buttons
 assert 'CloseButton {' in top_buttons

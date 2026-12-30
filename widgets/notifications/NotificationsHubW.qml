@@ -1182,6 +1182,9 @@ PanelWindow {
                     "appIcon": String(entry.appIcon || ""),
                     "nativeImage": String(entry.image || ""),
                     "nativeImagePreview": String(entry.imagePreview || ""),
+                    "attachmentPreviewJson":String(entry.attachmentPreviewJson||""),
+                    "messagePresentation":entry.messagePresentation===true,
+                    "messageAvatarProvided":entry.messageAvatarProvided===true,
                     "website": String(entry.website || ""),
                     "websiteHost": String(entry.websiteHost || ""),
                     "websiteIcon": String(entry.websiteIcon || ""),
@@ -3128,6 +3131,9 @@ PanelWindow {
                         required property string appIcon
                         required property string nativeImage
                         required property string nativeImagePreview
+                        required property string attachmentPreviewJson
+                        required property bool messagePresentation
+                        required property bool messageAvatarProvided
                         required property string website
                         required property string websiteHost
                         required property string websiteIcon
@@ -3273,6 +3279,7 @@ PanelWindow {
                         // 116px one-line cards and report deck retain baseline.
                         readonly property real compactCardHeight: Math.max(
                             root.cardHeight,
+                            hubAttachments.visible?hubAttachments.y+hubAttachments.height+root.cardContentMargin+32:0,
                             notificationMessage.y + notificationMessage.height
                             + root.cardContentMargin + 4
                             + (notificationEntry.isUpdateOffer ? 32 : 0)
@@ -3458,7 +3465,8 @@ PanelWindow {
                                     anchors.margins: root.appIconInnerMargin
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true
-                                    source: NotificationNativeIcon.historyImage(
+                                    source: notificationEntry.messagePresentation&&!notificationEntry.messageAvatarProvided
+                                        ? "" : NotificationNativeIcon.historyImage(
                                         notificationEntry.website, notificationEntry.nativeImage,
                                         !!NotificationsService.liveExternalNotifications[notificationEntry.notificationId],
                                         notificationEntry.nativeImagePreview)
@@ -3471,8 +3479,8 @@ PanelWindow {
                                     anchors.fill: parent
                                     anchors.margins: root.appIconInnerMargin
 
-                                    source: notificationEntry.resolvedAppIcon
-                                    visible: nativeAppIconImage.status !== Image.Ready
+                                    source: notificationEntry.messagePresentation ? "" : notificationEntry.resolvedAppIcon
+                                    visible: nativeAppIconImage.status !== Image.Ready&&!notificationEntry.messagePresentation
 
                                     fillMode: Image.PreserveAspectFit
 
@@ -3484,13 +3492,23 @@ PanelWindow {
                                     // favicons into magenta/black blocks.
                                 }
 
+                                NetworkSatelliteIcon{
+                                    objectName:"hubMessageSignalFallback"
+                                    anchors.centerIn:parent
+                                    width:implicitWidth;height:implicitHeight
+                                    stateName:"strong"
+                                    coreGlyph:"✦"
+                                    glyphSize:9
+                                    slotSize:20
+                                    visible:notificationEntry.messagePresentation&&nativeAppIconImage.status!==Image.Ready
+                                }
                                 // ONE icon only:
                                 // real app icon when available,
                                 // fallback glyph otherwise.
                                 GohuText {
                                     anchors.centerIn: parent
 
-                                    visible: nativeAppIconImage.status !== Image.Ready && appIconImage.status !== Image.Ready
+                                    visible: nativeAppIconImage.status !== Image.Ready && appIconImage.status !== Image.Ready&&!notificationEntry.messagePresentation
 
                                     text: notificationEntry.website !== ""
                                         ? root.websiteMonogram(notificationEntry.website, notificationEntry.websiteHost)
@@ -3542,7 +3560,7 @@ PanelWindow {
                                 z: 1
                                 text: notificationEntry.website !== ""
                                     ? notificationEntry.source + " // " + notificationEntry.website
-                                    : notificationEntry.source
+                                    : NotificationNativeIcon.displaySource(notificationEntry.source)
                                 pixelSize: root.appNameFontSize
                                 textColor: notificationEntry.sourceColor
                                 glowColor: notificationEntry.sourceColor
@@ -3738,6 +3756,20 @@ PanelWindow {
                                 elideMode: Text.ElideRight
                             }
 
+                            NotificationAttachmentStack {
+                                id:hubAttachments
+                                objectName:"hubAttachmentStack"
+                                anchors.top:notificationTitle.bottom
+                                anchors.topMargin:2
+                                anchors.right:parent.right
+                                anchors.rightMargin:root.cardContentMargin
+                                eventKey:notificationEntry.notificationId
+                                previewJson:notificationEntry.attachmentPreviewJson
+                                accentColor:notificationEntry.notificationColor
+                                visible:photoCount>0&&!notificationEntry.isReport&&!notificationEntry.isUpdateOffer
+                                z:4
+                            }
+
                             // ===== MESSAGE =======================
 
                             GlowText {
@@ -3746,7 +3778,7 @@ PanelWindow {
                                 anchors {
                                     top: notificationTitle.bottom
                                     left: parent.left
-                                    right: cardFooterActions.left
+                                    right: hubAttachments.visible?hubAttachments.left:cardFooterActions.left
                                 }
 
                                 anchors.topMargin: 2

@@ -7,6 +7,7 @@ import Quickshell.Services.Notifications
 import "." as NotificationsBackend
 import "BrowserSiteIdentity.js" as BrowserSiteIdentity
 import "NotificationNativeIcon.js" as NativeIcon
+import "NotificationAttachmentPreview.js" as AttachmentPreview
 import "ApolloNotificationRoute.js" as ApolloNotificationRoute
 import "EmailNotificationActions.js" as EmailNotificationActions
 import "NotificationScopePolicy.js" as NotificationScopePolicy
@@ -46,6 +47,68 @@ Singleton {
 
     property int normalTimeoutMs: 5000
     property int extendedTimeoutMs: 10000
+    // Only the actually displayed transient popup can hold expiration.
+    // Its deadline is runtime-only, never part of saved notification history.
+    property var popupExpirationHold:null
+    readonly property double popupHeldDeadline:Number.MAX_SAFE_INTEGER
+    function topPopupId(){
+        return activeNotifications.count?String(activeNotifications.get(activeNotifications.count-1).id||""):"";
+    }
+    function pausePopupExpiration(eventId){
+        const id=String(eventId||"");
+        if(!id||id!==topPopupId())return false;
+        if(popupExpirationHold?.id===id)return true;
+        if(popupExpirationHold)resumePopupExpiration(popupExpirationHold.id);
+        const i=indexOfNotification(activeNotifications,id),now=Date.now();
+        if(i<0)return false;
+        const remaining=Number(activeNotifications.get(i).expiresAt||0)-now;
+        if(remaining<=0)return false;
+        const live=liveExternalNotifications[id];
+        const nativeRemaining=live?Math.max(0,Number(live.expiresAt||0)-now):0;
+        popupExpirationHold={id:id,remaining:remaining,nativeRemaining:nativeRemaining};
+        activeNotifications.setProperty(i,"expiresAt",popupHeldDeadline);
+        if(live&&nativeRemaining>0){
+            const next=Object.assign({},liveExternalNotifications);
+            next[id]=Object.assign({},live,{expiresAt:popupHeldDeadline});
+            liveExternalNotifications=next;
+        }
+        return true;
+    }
+    function resumePopupExpiration(eventId){
+        const hold=popupExpirationHold;
+        if(!hold||hold.id!==String(eventId||""))return false;
+        popupExpirationHold=null;
+        const now=Date.now(),i=indexOfNotification(activeNotifications,hold.id);
+        if(i>=0&&Number(activeNotifications.get(i).expiresAt)===popupHeldDeadline)
+            activeNotifications.setProperty(i,"expiresAt",now+hold.remaining);
+        const live=liveExternalNotifications[hold.id];
+        if(live&&hold.nativeRemaining>0&&Number(live.expiresAt)===popupHeldDeadline){
+            const next=Object.assign({},liveExternalNotifications);
+            next[hold.id]=Object.assign({},live,{expiresAt:now+hold.nativeRemaining});
+            liveExternalNotifications=next;
+        }
+        return true;
+    }
+    function syncPopupExpirationHold(){
+        const hold=popupExpirationHold;
+        if(!hold)return;
+        if(hold.id!==topPopupId()){resumePopupExpiration(hold.id);return;}
+        const i=indexOfNotification(activeNotifications,hold.id);
+        if(i<0){resumePopupExpiration(hold.id);return;}
+        // Existing same-ID updates reset the ordinary deadline. Freeze
+        // that fresh remaining budget rather than allowing it to expire.
+        const expiry=Number(activeNotifications.get(i).expiresAt||0);
+        if(expiry!==popupHeldDeadline){
+            const remaining=expiry-Date.now();
+            if(remaining<=0){resumePopupExpiration(hold.id);return;}
+            popupExpirationHold={id:hold.id,remaining:remaining,nativeRemaining:hold.nativeRemaining};
+            activeNotifications.setProperty(i,"expiresAt",popupHeldDeadline);
+        }
+    }
+    Connections{
+        target:root.activeNotifications
+        function onCountChanged(){root.syncPopupExpirationHold();}
+    }
 
     property int notificationSerial: 0
 
@@ -60,6 +123,7 @@ Singleton {
     // behavior; deliberate user changes may retain up to 5,000 records.
     property int maxHistoryEntries: 300
     readonly property int maxHistoryImagePreviews: 128
+    readonly property int maxHistoryAttachmentPreviewChars: 2097152
     property bool historyCapacityLocked: false
     property int notificationsRevision: 0
 
@@ -851,6 +915,9 @@ Singleton {
             "appIcon": notification.appIcon || "",
             "image": notification.image || "",
             "imagePreview": NativeIcon.thumbnail(notification.imagePreview),
+            "attachmentPreviewJson": AttachmentPreview.normalize(notification.attachmentPreviewJson,notification.category),
+            "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[]),
+            "messageAvatarProvided":notification.messageAvatarProvided===true,
 
             // Classification
             "category": notification.category || "generic",
@@ -1035,6 +1102,7 @@ Singleton {
         }
 
         pruneHistory();
+        if(entry.attachmentPreviewJson)pruneHistoryAttachmentPreviews();
 
         // Missing/invalid policies must never accidentally admit a popup.
         // Keep the history entry, then evaluate pending deliveries once the
@@ -1084,8 +1152,14 @@ Singleton {
         if (index === -1)
             return false;
 
-        for (const key in changes)
-            model.setProperty(index, key, changes[key]);
+        for (const key in changes) {
+            if(key==="attachmentPreviewJson")
+                model.setProperty(index,key,AttachmentPreview.normalize(changes[key],changes.category||model.get(index).category));
+            else model.setProperty(index,key,changes[key]);
+        }
+        if(changes.category!==undefined&&String(changes.category).toLowerCase()!=="im.received"
+                &&model.get(index).attachmentPreviewJson)
+            model.setProperty(index,"attachmentPreviewJson","");
 
         model.setProperty(index, "updatedAt", Date.now());
 
@@ -1119,6 +1193,7 @@ Singleton {
         }
 
         if (historyUpdated) {
+            if(changes.attachmentPreviewJson)pruneHistoryAttachmentPreviews();
             markNotificationsChanged();
             scheduleHistorySave();
         }
@@ -1224,6 +1299,9 @@ Singleton {
             "appIcon": String(notification.appIcon || ""),
             "image": "",
             "imagePreview": NativeIcon.thumbnail(notification.imagePreview),
+            "attachmentPreviewJson": AttachmentPreview.normalize(notification.attachmentPreviewJson,notification.category),
+            "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[]),
+            "messageAvatarProvided":notification.messageAvatarProvided===true,
 
             // Classification
             "category": String(notification.category || "generic"),
@@ -1272,6 +1350,17 @@ Singleton {
         for (let i = notifications.count - 1; i >= 0; i--) {
             if (notifications.get(i).imagePreview && ++count > maxHistoryImagePreviews)
                 notifications.setProperty(i, "imagePreview", "");
+        }
+    }
+
+    function pruneHistoryAttachmentPreviews(){
+        let retained=0;
+        for(let i=notifications.count-1;i>=0;i--){
+            const entry=notifications.get(i),value=String(entry.attachmentPreviewJson||"");
+            if(!value)continue;
+            if(retained+value.length>maxHistoryAttachmentPreviewChars)
+                notifications.setProperty(i,"attachmentPreviewJson",AttachmentPreview.countOnly(value,entry.category));
+            else retained+=value.length;
         }
     }
 
@@ -1411,6 +1500,7 @@ Singleton {
 
         pruneHistory();
         pruneHistoryImagePreviews();
+        pruneHistoryAttachmentPreviews();
         markNotificationsChanged();
 
         if (probeStartMs)
@@ -1865,6 +1955,8 @@ Singleton {
 
     function expireActiveNotifications() {
         // Close expired native notifications as well as fading the UI.
+        // A displaced/suppressed popup cannot retain a native action forever.
+        syncPopupExpirationHold();
         expireExternalNotifications();
         const now = Date.now();
 

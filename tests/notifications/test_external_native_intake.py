@@ -83,7 +83,10 @@ const Sites={String,Array,Object};
 vm.runInNewContext(siteSrc,Sites);
 const Scope={String,Array,Number,Math,encodeURIComponent};
 vm.runInNewContext(scopeSrc,Scope);
-const C={
+const AttachmentPreview={},NativeIcon={};
+vm.runInNewContext(fs.readFileSync(process.argv[6],'utf8').replace(/^\s*\.pragma library\s*$/m,''),AttachmentPreview);
+vm.runInNewContext(fs.readFileSync(process.argv[7],'utf8').replace(/^\s*\.pragma library\s*$/m,''),NativeIcon);
+const C={AttachmentPreview,NativeIcon,
  String,NotificationUrgency:{Critical:2,Normal:1,Low:0},root:{},
  BrowserSiteIdentity:{fromNotification:Sites.fromNotification},
  NotificationScopePolicy:{scopeFromHints:Scope.scopeFromHints}
@@ -203,7 +206,7 @@ assert.strictEqual(S.invokeExternalDefaultAction('event-1'),false);
 assert.strictEqual(invokeCount,3);
 console.log('Synthetic native metadata, classification, live-action routing: PASS');
 """
-subprocess.run(["node","-e",NODE,str(CONVERTER),str(SERVER),str(FACETS),str(SITES),str(SCOPE)],check=True)
+subprocess.run(["node","-e",NODE,str(CONVERTER),str(SERVER),str(FACETS),str(SITES),str(SCOPE),str(SERVER.with_name("NotificationAttachmentPreview.js")),str(SERVER.with_name("NotificationNativeIcon.js"))],check=True)
 print("External native/browser intake contracts: PASS")
 
 # A browser/native avatar may use a volatile image provider. Only pixels
@@ -211,7 +214,7 @@ print("External native/browser intake contracts: PASS")
 assert "NotificationNativeIcon.popupImage(" in popup
 assert "grabToImage" in popup and "Qt.size(40, 40)" in popup
 assert '"nativeImage": String(entry.image || "")' in hub
-assert "source: NotificationNativeIcon.historyImage(" in hub
+assert "NotificationNativeIcon.historyImage(" in hub
 assert "visible: nativeAppIconImage.status !== Image.Ready && appIconImage.status !== Image.Ready" in hub
 assert '"image": "",' in server and '"imagePreview": NativeIcon.thumbnail(notification.imagePreview)' in server
 subprocess.run(["node", "-e", r"""

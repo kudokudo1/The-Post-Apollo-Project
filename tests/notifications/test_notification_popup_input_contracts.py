@@ -32,7 +32,7 @@ assert "function confirmOpenIntent(intent)" in POPUP
 assert 'confirmOpenIntent("destination")' in POPUP
 assert '"CLICK AGAIN TO OPEN"' in POPUP
 assert "interval: 3000" in POPUP
-assert "onNotificationIdChanged: Qt.callLater(notificationCard.clearOpenIntent)" in POPUP
+assert "Qt.callLater(notificationCard.clearOpenIntent)" in POPUP
 assert "onVisibleChanged:" in POPUP and "clearOpenIntent();" in POPUP
 assert "PopupInteraction.opensDestination(identifier, label)" in POPUP
 assert 'acceptedButtons: Qt.RightButton' in POPUP

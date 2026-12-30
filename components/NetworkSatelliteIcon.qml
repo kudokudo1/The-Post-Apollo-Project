@@ -8,11 +8,12 @@ Item {
     property string stateName: "disconnected"
     property real glyphSize: 18
     property real slotSize: 20
+    property string coreGlyph:"🛰"
     readonly property bool off: stateName==="off"
     readonly property bool wide: ["low","medium","strong"].includes(stateName)
-    readonly property var marks: stateName==="strong"?["(","﹙","˓","🛰","˒","﹚",")"]
-        : stateName==="medium"?["(","˓","🛰","˒",")"]
-        : stateName==="low"?["˓","🛰","˒"] : ["🛰"]
+    readonly property var marks: stateName==="strong"?["(","﹙","˓",coreGlyph,"˒","﹚",")"]
+        : stateName==="medium"?["(","˓",coreGlyph,"˒",")"]
+        : stateName==="low"?["˓",coreGlyph,"˒"] : [coreGlyph]
     readonly property color satelliteInk: stateName==="pending"?Colors.yellow
         : stateName==="disconnected"||stateName==="offline"?Colors.white:Colors.cyan
     property real waitPulse:1
@@ -45,10 +46,10 @@ Item {
             model:icon.marks
             Text {
                 required property string modelData
-                objectName: modelData==="🛰"?"networkSatelliteGlyph":"networkWaveGlyph"
+                objectName: modelData===icon.coreGlyph?"networkSatelliteGlyph":"networkWaveGlyph"
                 text:modelData
                 font.pixelSize:icon.glyphSize
-                color:modelData==="🛰"?icon.satelliteInk:Colors.white
+                color:modelData===icon.coreGlyph?icon.satelliteInk:Colors.white
             }
         }
     }

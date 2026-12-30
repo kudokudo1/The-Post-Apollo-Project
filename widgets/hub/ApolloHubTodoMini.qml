@@ -552,15 +552,14 @@ Item {
                             todoMini.startRename(todoEntry.modelData);
                     }
                 }
-                ActionButton {
+                BurnButton {
+                    objectName: "taskBurnButton_" + todoEntry.modelData.id
                     width: 26
                     height: parent.height
                     trackLabelGlowLocally: true
                     softGlowEnabled: false
-                    labelPixelSize: todoEntry.awaitingDelete ? 10 : 14
-                    destructive: true
-                    accentColor: Colors.red
-                    label: todoEntry.awaitingDelete ? "YES" : "×"
+                    confirmationLabel: todoEntry.awaitingDelete ? "YES" : ""
+                    Accessible.name: todoEntry.awaitingDelete ? "Confirm task deletion" : "Delete task"
                     available: todoMini.writable
                     onLeftClicked: {
                         if (todoEntry.awaitingDelete)

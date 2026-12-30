@@ -227,12 +227,12 @@ assert 'spacing: 5' in footer_buttons
 assert 'right: cardFooterActions.left' in HUB, "reserve actual footer row width beside message"
 assert 'label: "ZZ"' in top_buttons and 'label: "DND"' in top_buttons
 assert 'label: "CLEAR ALL"' in top_buttons
-assert 'CloseButton {' in top_buttons
+assert 'BurnButton {' in top_buttons
 assert 'root.dismissNotification(notificationEntry.notificationId)' in top_buttons
-assert 'onCloseRequested:' in top_buttons
+assert 'onLeftClicked:' in top_buttons
 
 
-# Card dismiss uses the same non-destructive action face as managed Close.
+# Stored card deletion uses Burn; ordinary managed Close remains unchanged.
 dismiss = HUB.split('objectName: "dismissNotificationButton"', 1)[1].split("// ===== NOTIFICATION TITLE", 1)[0]
 assert "useStandardActionFace: true" in dismiss
 assert "root.dismissNotification(notificationEntry.notificationId)" in dismiss

@@ -4,14 +4,21 @@
 // Requested coordinates are output-local logical pixels, not observed margins.
 var version = 2;
 var maxBytes = 16384;
-var widgetIds = ["prism", "tomograph", "cherry", "creation-station", "soul", "git", "company", "cpu"]; // Explicit owner registration; expand with migrations.
+var widgetIds = ["prism", "tomograph", "cherry", "creation-station", "soul", "git", "company", "cpu", "finance", "tasks", "time", "forest"]; // Explicit owner registration; expand with migrations.
 var sizeLevels = ["compact", "expanded", "large"];
 
-function record(value) {
+// Each enrolled owner has an explicit exact ladder; existing records keep the same schema.
+function levelsFor(widgetId) {
+    if(widgetId==="finance")return ["compact","expanded","tall","large","fullscreen"];
+    if(widgetId==="tasks"||widgetId==="time")return ["compact","expanded","tall","large"];
+    if(widgetId==="forest")return ["compact","tall","full-height","full-width"];
+    return sizeLevels;
+}
+function record(value,widgetId) {
     if (!value || typeof value !== "object" || Array.isArray(value)
             || Object.keys(value).sort().join(",") !== "dimensionLocked,keepOpen,level,position,positionLocked,startupReopen")
         return null;
-    if (sizeLevels.indexOf(value.level) < 0
+    if (levelsFor(widgetId).indexOf(value.level) < 0
             || typeof value.positionLocked !== "boolean"
             || typeof value.dimensionLocked !== "boolean"
             || typeof value.keepOpen !== "boolean"
@@ -58,7 +65,7 @@ function validate(doc) {
                 positionLocked: input.positionLocked, dimensionLocked: input.dimensionLocked,
                 keepOpen: false, startupReopen: false };
         }
-        var normalized = record(input);
+        var normalized = record(input,id);
         if (!normalized) return { ok: false, reason: "INVALID_RECORD" };
         clean.records[id] = normalized;
     }
@@ -76,7 +83,7 @@ function put(doc, id, value) {
     var base = validate(doc);
     if (!base.ok) return base;
     if (widgetIds.indexOf(id) < 0) return { ok: false, reason: "UNKNOWN_WIDGET" };
-    var next = record(value);
+    var next = record(value,id);
     if (!next) return { ok: false, reason: "INVALID_RECORD" };
     base.document.records[id] = next;
     return base;

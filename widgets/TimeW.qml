@@ -43,6 +43,8 @@ PanelWindow {
     }
 
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     property bool keyboardActive: true
     property bool relationshipFocusModeActive: false
     property bool relationshipFocused: false
@@ -77,7 +79,7 @@ PanelWindow {
         return index >= 0 && requestWindowSizeTick(CustomSize.stops[index]);
     }
     function requestWindowSizeTick(tick) {
-        if (!menuOpen || !CustomSize.validTick(tick) || tick === resizeTick)
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || !CustomSize.validTick(tick) || tick === resizeTick)
             return false;
         resizeTick = tick;
         return true;
@@ -2281,9 +2283,20 @@ PanelWindow {
         left: false
         right: true
     }
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"time";geometryStore:timew.geometryStore;outputScreen:timew.screen;open:timew.menuOpen
+        movable:true
+        footprint:({width:timew.implicitWidth,height:timew.implicitHeight})
+        usableArea:timew.screen?({x:0,y:0,width:timew.screen.width,height:timew.screen.height}):null
+        defaultOrigin:Qt.point((timew.screen?.width??2560)-timew.implicitWidth-13,0)
+        allowedLevels:timew.managedSizeIds
+        storedLevel:timew.managedSizeIds[CustomSize.stops.indexOf(timew.resizeTick)]||""
+        restoreLevel:level=>{const i=timew.managedSizeIds.indexOf(level);if(i<0)return false;timew.resizeTick=CustomSize.stops[i];return true;}
+    }
     margins {
-        top: 0
-        right: 13
+        top: placement.top
+        right: placement.custom?Math.max(0,(screen?.width??0)-implicitWidth-placement.left):13
     }
     mask: Region {
         x: timew.glowGutter
@@ -3176,6 +3189,20 @@ PanelWindow {
         onManagedResizeProgressRequested: tick => timew.requestWindowSizeTick(tick)
         sizeOptions: timew.managedSizeIds.map(level => ({ id: level, label: level.toUpperCase() }))
         onManagedSizeRequested: level => timew.requestWindowSize(level)
+        geometryReady:placement.ready
+        positionSupported:placement.movable
+        geometryOutputName:timew.screen?timew.screen.name:""
+        geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+        managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"timePositionDrag"
+        managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+        positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+        lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+        onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+        onManagedPositionResetRequested:placement.reset()
+        onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+        persistenceSupported:!!timew.geometryStore;persistenceAvailable:placement.saveAvailable
+        persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+        onManagedGeometrySaveRequested:replace=>placement.save(replace)
         onManagedCloseRequested: timew.menuOpen = false
         managedHeaderExtrasItem: timeHeaderExtras
         managedBodyItem: chassis

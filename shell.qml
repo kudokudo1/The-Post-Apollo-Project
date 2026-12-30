@@ -1344,6 +1344,7 @@ PanelWindow {
                 component: Component {
                     FinanceW {
                         id: financeWindow
+                        geometryStore: widgetGeometryStore
                         screen: shellRoot.screen
                         keyboardActive: relationshipFocus.active
                                         ? relationshipFocus.owner === "finance"
@@ -1563,6 +1564,7 @@ PanelWindow {
 
             TasksW {
                 id: tasksWindow
+                geometryStore: widgetGeometryStore
                 knowledgeReferenceOpener: function(value) { return projectorEntry.openKnowledgeReference(value); }
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
@@ -1608,6 +1610,7 @@ PanelWindow {
 
             ForestW {
                 id: forestWindow
+                geometryStore: widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: forestWindow
@@ -2026,6 +2029,7 @@ PanelWindow {
 
             TimeW {
                 id: timewWindow
+                geometryStore: widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: timewWindow

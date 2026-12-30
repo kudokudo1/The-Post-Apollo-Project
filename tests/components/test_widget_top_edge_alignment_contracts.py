@@ -39,7 +39,7 @@ assert "readonly property int frameHeight: chassisFrame.height" in tasks
 
 assert "readonly property int glowGutter: 12" in time
 assert "readonly property int frameTopInset: 9" in time
-assert "    margins {\n        top: 0\n        right: 13\n    }" in time
+assert "defaultOrigin:Qt.point((timew.screen?.width??2560)-timew.implicitWidth-13,0)" in time
 assert "y: timew.frameTopInset" in time
 assert "anchors.topMargin: timew.frameTopInset" in time
 assert "implicitHeight: frameHeight + frameTopInset + glowGutter" in time

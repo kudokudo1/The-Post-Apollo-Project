@@ -111,12 +111,34 @@ with tempfile.TemporaryDirectory() as d:
         click_at(bar,bar.width()/2,bar.height()-2)
         assert listing.property("contentY")>y1,(w,h,y1,listing.property("contentY"))
         assert footer.mapToScene(QPointF(0,0))==before_footer and header.mapToScene(QPointF(0,0))==before_header
-        for n in range(1,9):
+        # Exact control grouping: creation + folder + delete below the
+        # list, transfer/combine/reserved above it.
+        for n in (1,2,3,6,8):
             btn=find("soulPane6SecondRight_"+str(n))
             assert btn.isVisible() and btn.width()>=16,(w,h,n,btn.width(),footer.height())
+            assert btn.mapToScene(QPointF(0,0)).y()>=before_footer.y()
+        upper=find("soulPane6LowerViewport")
+        if upper.property("contentHeight")>upper.height():
+            upperBar=find("soulPane6LowerScrollbar")
+            click_at(upperBar,upperBar.width()/2,upperBar.height()-2)
+            assert upper.property("contentY")>0
+        for n in (4,5,7):
+            btn=find("soulPane6SecondRight_"+str(n))
+            assert btn.isVisible() and btn.width()>=16,(w,h,n,btn.width())
+            assert btn.mapToScene(QPointF(0,btn.height())).y()<=host.mapToScene(QPointF(0,0)).y()
+        coverage=find("soulPane6SecondLeft")
+        assert coverage.isVisible() and coverage.mapToScene(QPointF(0,0)).y()>=before_footer.y()
+        def order(btn):
+            pt=btn.mapToScene(QPointF(0,0));return (pt.y(),pt.x())
+        assert order(find("soulPane6SecondRight_2"))<order(coverage)<order(find("soulPane6SecondRight_3"))
         delete=find("soulPane6SecondRight_8")
         assert abs(delete.mapToScene(QPointF(delete.width(),0)).x()-(footer.mapToScene(QPointF(footer.width(),0)).x()))<=3.1
         count=len(state()["layers"])
         click_at(find("soulPane6SecondRight_1"),find("soulPane6SecondRight_1").width()/2,find("soulPane6SecondRight_1").height()/2)
         assert len(state()["layers"])==count+1
+        mask=find("soulPane6SecondRight_6")
+        click_at(mask,mask.width()/2,mask.height()/2);assert mask.property("selected")
+        click_at(mask,mask.width()/2,mask.height()/2);assert not mask.property("selected")
+        delete=find("soulPane6SecondRight_8")
+        click_at(delete,delete.width()/2,delete.height()/2);assert len(state()["layers"])==count
     print("SOUL_LAYER_TRANSFER_NATIVE_PASS pinned footer/list scroll compact and tall, translucent list, dividers, actual Add and actual slots4/5, source preserved+emptied, lower exact identity/pigment, lock refusal, Undo/Redo and icons")

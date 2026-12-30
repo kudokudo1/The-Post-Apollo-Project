@@ -207,19 +207,20 @@ Item{
             const side=w>=190,firstW=side?116:w,choiceW=side?w-firstW-2:w;
             const first=Packing.packing(5,firstW,0,true,5),cols=Math.max(1,Math.min(3,Math.floor(choiceW/30)));
             const firstMin=first?first.rows*18-2+10:10,choice=Math.ceil(3/cols)*25;
-            const minimum=(side?Math.max(firstMin,choice+4):firstMin+choice);
-            const natural=(side?Math.max(first?first.height:10,choice+4):(first?first.height:10)+choice);
+            const actions=Packing.packing(3,w,0,true,3),actionsMin=actions?actions.rows*18-2+10:10;
+            const minimum=(side?Math.max(firstMin,choice+4):firstMin+choice)+4+actionsMin;
+            const natural=(side?Math.max(first?first.height:10,choice+4):(first?first.height:10)+choice)+4+(actions?actions.height:10);
             const fraction=Math.max(0,Math.min(1,(h-minimum)/Math.max(1,natural-minimum)));
             return {minimum,natural,firstHeight:Math.floor(firstMin+((first?first.height:10)-firstMin)*fraction)};
         }
         readonly property real bodyMinimum:plan(width,0).natural
-        readonly property bool scrollNeeded:plan(width,0).minimum>height
+        readonly property bool scrollNeeded:bodyMinimum>height
         readonly property bool gutter:scrollNeeded&&width>=55
         Flickable{
             id:lowerView;objectName:"soulPane6LowerViewport"
             anchors.fill:parent;anchors.rightMargin:lowerHost.gutter?17:0
             clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
-            contentWidth:width;contentHeight:Math.max(height,lowerGrid.height,lowerChoices.y+lowerChoices.height)
+            contentWidth:width;contentHeight:Math.max(height,upperActions.y+upperActions.height)
             interactive:contentHeight>height
             Item{
                 id:lowerGrid
@@ -266,6 +267,28 @@ Item{
                     }
                 }
             }
+            Item{
+                id:upperActions
+                objectName:"soulPane6UpperLayerActions"
+                y:Math.max(lowerGrid.height,lowerChoices.y+lowerChoices.height)+4
+                width:lowerView.width
+                readonly property var fit:Packing.packing(3,width,0,true,3)
+                readonly property real cell:fit?fit.cell:0
+                readonly property int columns:fit?fit.columns:1
+                height:fit?fit.height:10
+                Repeater{
+                    model:[3,4,6]
+                    LayerAction{
+                        required property int index
+                        required property int modelData
+                        slotIndex:modelData
+                        width:upperActions.cell;height:width
+                        x:upperActions.width-3-(Math.min(upperActions.columns,3-Math.floor(index/upperActions.columns)*upperActions.columns)*(width+2)-2)+(index%upperActions.columns)*(width+2)
+                        y:5+Math.floor(index/upperActions.columns)*(height+2)
+                        visible:width>=16&&Packing.complete(upperActions.y+y,height,lowerView.contentY,lowerView.height)
+                    }
+                }
+            }
 
         }
         NeonScrollBar{
@@ -281,7 +304,7 @@ Item{
         objectName:"soulPane6ActionFooter"
         anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
         readonly property real availableHeight:Math.max(0,root.height-opacityRow.y-opacityRow.height-4)
-        readonly property real naturalHeight:(Packing.packing(width>=190?8:9,width>=190?width-20:width,0,true,width>=190?8:9)?.height??10)
+        readonly property real naturalHeight:(Packing.packing(6,width,0,true,6)?.height??10)
         height:Math.min(naturalHeight,Math.max(0,availableHeight-64))
         visible:height>=16;clip:true
         Rectangle{anchors.fill:parent;color:Colors.dark;z:-1}
@@ -294,16 +317,13 @@ Item{
                 id:secondRow
                 objectName:"soulPane6SecondRow"
                 y:0;width:footerView.width
-                readonly property bool separated:width>=190
-                readonly property real solitaryCell:separated?18:cell
-                readonly property real clusterWidth:separated?Math.max(0,width-solitaryCell-2):width
-                readonly property var fit:Packing.packing(separated?8:9,clusterWidth,0,true,separated?8:9)
+                readonly property var fit:Packing.packing(6,width,0,true,6)
                 readonly property real cell:fit?fit.cell:0
                 readonly property int columns:fit?fit.columns:1
-                height:Math.max(solitaryCell+10,fit?fit.height:0)
+                height:fit?fit.height:10
                 ActionButton{
                     objectName:"soulPane6SecondLeft"
-                    x:secondRow.separated?0:secondRow.columns>=9?secondRow.width-3-(9*(width+2)-2):3;y:5;width:secondRow.solitaryCell;height:width
+                    x:3+(2%secondRow.columns)*(width+2);y:5+Math.floor(2/secondRow.columns)*(height+2);width:secondRow.cell;height:width
                     visible:width>=16&&Packing.complete(y,height,footerView.contentY,footerView.height)
                     label:"1/8";showLabel:true;accentColor:Colors.white
                     acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
@@ -319,41 +339,44 @@ Item{
                     }
                 }
                 Repeater{
-                    model:8
-                    ActionButton{
+                    model:[0,1,2,5,7]
+                    LayerAction{
                         required property int index
-                        objectName:"soulPane6SecondRight_"+(index+1)
+                        required property int modelData
+                        slotIndex:modelData
                         width:secondRow.cell;height:width
-                        readonly property int position:index+(secondRow.separated?0:1)
-                        readonly property int row:Math.floor(position/secondRow.columns)
-                        readonly property int rowCount:Math.min(secondRow.columns,(secondRow.separated?8:9)-row*secondRow.columns)
-                        x:secondRow.separated?secondRow.width-(rowCount*(width+2)-2)+(position%secondRow.columns)*(width+2):
-                            (row===Math.floor(8/secondRow.columns)?secondRow.width-3-(rowCount*(width+2)-2):3)+(position%secondRow.columns)*(width+2)
-                        y:5+row*(height+2)
+                        readonly property int position:slotIndex===7?5:slotIndex===5?4:slotIndex===2?3:slotIndex
+                        x:slotIndex===7?secondRow.width-width-3:3+(position%secondRow.columns)*(width+2)
+                        y:5+Math.floor(position/secondRow.columns)*(height+2)
                         visible:width>=16&&Packing.complete(y,height,footerView.contentY,footerView.height)
-                        id:layerAction
-                        label:index===0?"+":index===1?"◇":index===7?"−":index===2?"▰":index===5?"◩":"";showLabel:index===0||index===1||index===2||index===5||index===7;accentColor:Colors.white
-                        selected:index===5&&root.viewport?.doc.maskEditing
-                        available:index===0||index===1?root.addAvailable:index===2?root.folderAvailable:index===3?!root.actionBusy&&root.transferPlan.ok:index===4?!root.actionBusy&&root.combinePlan.ok:index===5?root.maskAvailable:index===7?root.deleteAvailable:true
-                        interactive:index!==6&&available
-                        hoverWhenUnavailable:index!==6
-                        Accessible.description:available?"":index===3?root.transferPlan.reason??"Finish active artwork edit":index===4?root.combinePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":index===0||index===1||index===2?"Destination folder locked or layer limit":root.targetLocked?"Layer or folder locked":"Select an artwork layer"
-                        Controls.ToolTip.visible:hovered&&!available&&Accessible.description!==""
-                        Controls.ToolTip.delay:600;Controls.ToolTip.text:Accessible.description
-                        contentGlowEnabled:index!==3&&index!==4
-                        acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                        Accessible.name:index===0?"Create layer":index===1?"Create vector layer":index===7?"Delete selected layer":index===2?"Create folder":index===3?"Transfer to lower layer":index===4?"Combine to layer below":index===5?(root.viewport?.doc.maskEditing?"Return to artwork":root.selectedLayer?.mask?"Edit layer mask":"Create layer mask"):"Unassigned Pane 6 second-row right button "+(index+1)
-                        SoulLayerActionIcon{
-                            objectName:index===3?"soulLayerTransferIcon":index===4?"soulLayerCombineIcon":""
-                            visible:index===3||index===4;anchors.centerIn:parent
-                            width:Math.max(0,Math.min(layerAction.artworkFaceWidth-2,18));height:width
-                            kind:index===3?"transfer":"combine";ink:layerAction.foregroundColor
-                        }
-                        onLeftClicked:{if(index===0)root.viewport?.doc.addLayer();else if(index===1)root.viewport?.doc.addVectorLayer();else if(index===7)root.requestDelete();else if(index===2)root.viewport?.doc.createFolder();else if(index===3)root.viewport?.mergeLayers("transfer");else if(index===4)root.viewport?.mergeLayers("below");else if(index===5)root.viewport?.doc.toggleLayerMask();}
                     }
                 }
             }
         }
+    }
+    // The same canonical action and availability contract is mounted in either band.
+    component LayerAction:ActionButton{
+        required property int slotIndex
+        objectName:"soulPane6SecondRight_"+(slotIndex+1)
+        id:layerAction
+        label:slotIndex===0?"+":slotIndex===1?"◇":slotIndex===7?"−":slotIndex===2?"▰":slotIndex===5?"◩":"";showLabel:slotIndex===0||slotIndex===1||slotIndex===2||slotIndex===5||slotIndex===7;accentColor:Colors.white
+        selected:slotIndex===5&&root.viewport?.doc.maskEditing
+        available:slotIndex===0||slotIndex===1?root.addAvailable:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===7?root.deleteAvailable:true
+        interactive:slotIndex!==6&&available
+        hoverWhenUnavailable:slotIndex!==6
+        Accessible.description:available?"":slotIndex===3?root.transferPlan.reason??"Finish active artwork edit":slotIndex===4?root.combinePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":slotIndex===0||slotIndex===1||slotIndex===2?"Destination folder locked or layer limit":root.targetLocked?"Layer or folder locked":"Select an artwork layer"
+        Controls.ToolTip.visible:hovered&&!available&&Accessible.description!==""
+        Controls.ToolTip.delay:600;Controls.ToolTip.text:Accessible.description
+        contentGlowEnabled:slotIndex!==3&&slotIndex!==4
+        acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+        Accessible.name:slotIndex===0?"Create layer":slotIndex===1?"Create vector layer":slotIndex===7?"Delete selected layer":slotIndex===2?"Create folder":slotIndex===3?"Transfer to lower layer":slotIndex===4?"Combine to layer below":slotIndex===5?(root.viewport?.doc.maskEditing?"Return to artwork":root.selectedLayer?.mask?"Edit layer mask":"Create layer mask"):"Unassigned Pane 6 second-row right button "+(slotIndex+1)
+        SoulLayerActionIcon{
+            objectName:slotIndex===3?"soulLayerTransferIcon":slotIndex===4?"soulLayerCombineIcon":""
+            visible:slotIndex===3||slotIndex===4;anchors.centerIn:parent
+            width:Math.max(0,Math.min(layerAction.artworkFaceWidth-2,18));height:width
+            kind:slotIndex===3?"transfer":"combine";ink:layerAction.foregroundColor
+        }
+        onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===7)root.requestDelete();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();}
     }
     Controls.Popup{
         id:deleteDialog;width:190;height:100;x:Math.max(0,root.width-width);y:34

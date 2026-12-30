@@ -833,6 +833,7 @@ PanelWindow {
     // policy/history/popup service. This is a passive listener, not a second
     // alarm timer, notify-send service or audio player.
     ClockAlarmNotificationProducer {}
+    StartupNotificationProducer {}
 
     // Official NWS alerts only when an operator-pinned geographic point exists.
     NwsOfficialAlertNotificationProducer {

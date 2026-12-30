@@ -23,3 +23,5 @@ singleton ClockAlarmNotificationActions 1.0 ClockAlarmNotificationActions.qml
 HospitalReportArrivalNotificationProducer 1.0 HospitalReportArrivalNotificationProducer.qml
 GitHubActionNotificationProducer 1.0 GitHubActionNotificationProducer.qml
 ResourcePressureNotificationProducer 1.0 ResourcePressureNotificationProducer.qml
+
+StartupNotificationProducer 1.0 StartupNotificationProducer.qml

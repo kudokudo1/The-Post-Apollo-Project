@@ -19,6 +19,7 @@ PREFIX = "POST_APOLLO_STARTUP_"
 TOKEN = PREFIX + "TOKEN"
 ENDPOINT = PREFIX + "SOCKET"
 HELPER = PREFIX + "HELPER"
+GENERATION = PREFIX + "GENERATION"
 
 # Exit codes of the one-shot helper the witness runs per snapshot. RETRY
 # means "try again later"; any other non-zero code means stop reporting.
@@ -35,6 +36,7 @@ STATE = re.compile(rf"STATE ([01]) {_PERCENT} {_PERCENT}")
 WEIGHTS = {"spawn": 10, "config": 30, "top": 30, "dock": 30}
 PREVIOUS_EXIT_LIMIT_S = 15
 FIRST_PAINT_LIMIT_S = 1
+REPORT_LIMIT_S = 10 * 60
 
 # Ordered elapsed intervals mean time until verification, not exclusive
 # CPU time or a guessed percentage of work in Quickshell.
@@ -301,7 +303,8 @@ def main():
                 return fallback("private readiness socket unavailable")
             launch_env = dict(base_env)
             token = secrets.token_hex(32)
-            launch_env.update({TOKEN:token, ENDPOINT:endpoint, HELPER:str(Path(__file__).resolve())})
+            generation = secrets.token_hex(16)
+            launch_env.update({TOKEN:token, ENDPOINT:endpoint, HELPER:str(Path(__file__).resolve()), GENERATION:generation})
             win = Gtk.Window(title="Post Apollo startup")
             Layer.init_for_window(win)
             Layer.set_namespace(win,"post-apollo-startup")
@@ -333,6 +336,9 @@ def main():
             previous = None
             waiting_since = None
             announced = None
+            user_closed = False
+            report_written = False
+            receipt_failed = False
 
             def announce():
                 nonlocal announced
@@ -366,16 +372,16 @@ def main():
                 Gtk.main_quit()
                 return False
 
-            def dismiss(reason):
-                """The close button: hide at once. An unspawned launch continues headless."""
-                nonlocal dismissed
+            def dismiss(reason, manual=False):
+                """Hide bootstrap only; authenticated readiness collection continues."""
+                nonlocal dismissed, user_closed
                 dismissed = True
+                user_closed = user_closed or manual
                 try:
                     win.hide()
                 except Exception:
                     traceback.print_exc()
-                if target is not None or report.is_failed:
-                    return quit_overlay(reason)
+                print(f"POST APOLLO STARTUP // {reason}; measurement continues", flush=True)
                 return False
 
             def apply_input_shape():
@@ -417,7 +423,7 @@ def main():
                 was_pressed, close_pressed = close_pressed, False
                 try:
                     if hit(CLOSE, event):
-                        dismiss("closed by the user; Quickshell left running")
+                        dismiss("closed by the user; Quickshell left running", manual=True)
                         return True
                     if was_pressed:
                         area.queue_draw()
@@ -453,7 +459,7 @@ def main():
                         report.stop("Quickshell already running // not started", now)
                     return
                 try:
-                    target = subprocess.Popen(argv, env=base_env if dismissed else launch_env,
+                    target = subprocess.Popen(argv, env=launch_env,
                                               start_new_session=True)
                     report.spawned(time.monotonic_ns())
                 except OSError:
@@ -477,7 +483,7 @@ def main():
                 area.queue_resize()
 
             def step():
-                nonlocal exit_seen
+                nonlocal exit_seen, report_written, receipt_failed
                 if finished:
                     return False
                 now = time.monotonic_ns()
@@ -488,8 +494,7 @@ def main():
                         dismiss("overlay did not paint; Quickshell left running")
                     if painted or dismissed:
                         start_target()
-                    if dismissed and (target is not None or report.is_failed):
-                        return quit_overlay("dismissed; Quickshell left running" if target else report.label())
+
                 else:
                     for _ in range(8):
                         state = verified_state(listener, token, target)
@@ -502,8 +507,32 @@ def main():
                         exit_seen = True
                         if not report.ready:
                             report.stop(f"Quickshell exited ({status}) // load failed", time.monotonic_ns())
+                if report.ended is None and (now-report.start)/1e9>=REPORT_LIMIT_S:
+                    report.stop("Readiness not verified within 10 minutes", time.monotonic_ns())
                 announce()
-                area.queue_draw()
+                if report.ended is not None:
+                    if not report_written and not receipt_failed:
+                        try:
+                            from startup_notification_receipts import from_report, write
+                            write(from_report(report,generation,user_closed))
+                            report_written=True
+                        except (OSError, ValueError, ImportError):
+                            # The existing report remains truthful; never imply
+                            # durable storage if the private receipt is refused.
+                            if not receipt_failed:
+                                print("POST APOLLO STARTUP // notification receipt storage refused",file=sys.stderr,flush=True)
+                                receipt_failed=True
+                            # Leave the measured overlay closable on storage failure.
+                            if dismissed:
+                                return quit_overlay("notification receipt refused; hidden")
+                            area.queue_draw()
+                            return True
+                    if receipt_failed:
+                        if dismissed:return quit_overlay("notification receipt refused; hidden")
+                        return True
+                    return quit_overlay("measured terminal receipt handed to Apollo")
+                if not dismissed:
+                    area.queue_draw()
                 return True
 
             def tick():

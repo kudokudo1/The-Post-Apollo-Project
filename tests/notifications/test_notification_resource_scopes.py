@@ -116,7 +116,9 @@ assert.notStrictEqual(
  Scope.scopeOptionsFor(explicitOther,'gpu-widget','').find(x=>x.kind==='resource').key,
  key(mc,'resource'), 'resource keys are always app-namespaced');
 
-const S={
+const StartupPolicy={};
+vm.runInNewContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'StartupNotificationPolicy.js'),'utf8').replace('.pragma library',''),StartupPolicy);
+const S={ StartupPolicy,startupPopupSeconds:60,
  String,Number,Math,Array,Object,Date:Clock,encodeURIComponent,
  BrowserSiteIdentity:{hostnameFor:x=>x||''},NotificationScopePolicy:Scope,
  sourcePolicies:new Model(),activeNotifications:new Model(),

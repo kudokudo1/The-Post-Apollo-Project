@@ -2640,13 +2640,40 @@ PanelWindow {
                         }
                     }
 
+                    Rectangle {
+                        id: startupPopupSettings
+                        objectName: "startupPopupSettings"
+                        anchors.top: snoozeSettings.bottom; anchors.topMargin: 6
+                        anchors.left: parent.left; anchors.right: parent.right
+                        height: 48; color: "transparent"; border.width: 1; border.color: Colors.orange
+                        GohuText {
+                            anchors.left: parent.left; anchors.leftMargin: 8; anchors.top: parent.top; anchors.topMargin: 4
+                            text: "APOLLO / RELOAD POPUP DURATION"; color: Colors.orange; font.pixelSize: 10
+                        }
+                        Row {
+                            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                            anchors.margins: 4; height: 23; spacing: 4
+                            Repeater {
+                                model: [15,30,60,120,300]
+                                MiniButton {
+                                    required property int modelData
+                                    objectName: "startupPopupSeconds_" + modelData
+                                    width: Math.max(1,(parent.width-16)/5); height: parent.height
+                                    label: modelData + "S"; active: NotificationsService.startupPopupSeconds===modelData
+                                    enabled: NotificationsService.policyReady&&!["parse-error","load-error"].includes(NotificationsService.policyStatus)
+                                    onTriggered: NotificationsService.setStartupPopupSeconds(modelData)
+                                }
+                            }
+                        }
+                    }
+
                     // Separate source-management sections. Left/Right selects
                     // the keyboard navigation list, but Enter never silently
                     // changes policy or removes a favorite.
                     Item {
                         id: managerSourceSections
                         anchors {
-                            top: snoozeSettings.bottom
+                            top: startupPopupSettings.bottom
                             bottom: parent.bottom
                             left: parent.left
                             right: parent.right

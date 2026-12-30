@@ -20,6 +20,7 @@ with tempfile.TemporaryDirectory() as t:
     (io/"Process.qml").write_text("import QtQuick\nQtObject{property bool running:false;property var command;property bool stdinEnabled:false;property var stdout;signal started();signal exited(int code);function write(s){throw 'no process'}}\n")
     (io/"StdioCollector.qml").write_text("import QtQuick\nQtObject{property string text:''}\n")
     engine=QQmlApplicationEngine();engine.addImportPath(t)
+    engine.addImportPath(str(Path(__file__).resolve().parents[1]/"fixtures"/"qt-imports"))
     engine.load(QUrl.fromLocalFile(str(ROOT/"tests/fixtures/SoulGuideDefaultQt.qml")))
     assert engine.rootObjects()
     win=engine.rootObjects()[0];doc=win.findChild(QObject,"defaultBoardDoc");controls=win.findChild(QObject,"soulPane6ModeOne")
@@ -62,7 +63,7 @@ with tempfile.TemporaryDirectory() as t:
     for width in (100,245):
         controls.setWidth(width)
         for mode in ("random","checker","fixed","live"):
-            assert doc.setSkyGuide(mode,0,0,"2026-11-23T12:00:00"),mode
+            assert doc.setSkyGuide(mode,0,0,"2026-11-23T12:00:00","manual"),mode
             QTest.qWait(100)
             slider=find("soulPane6OpacitySlider");track=find("soulPane6OpacityGuideTrack")
             thumb=slider.findChild(QObject,"selectorHorizontalThumb")

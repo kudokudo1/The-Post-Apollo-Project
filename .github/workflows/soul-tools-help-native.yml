@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'widgets/Soul*.qml'
+      - 'widgets/SoulToolPacking.js'
       - 'components/NeonScrollBar.qml'
       - 'components/SoulButton.qml'
       - 'tests/fixtures/SoulToolsHelpNative.qml'
@@ -54,6 +55,9 @@ jobs:
           initial,resized=[Image.open(root/(name+".png")).convert("RGBA") for name in ("soul-help-modes-default","soul-help-panel")]
           assert initial.size==resized.size==(1120,790)
           assert ImageChops.difference(initial,resized).convert("RGB").getbbox()
+          wide,overflow=[Image.open(root/(name+".png")).convert("RGBA") for name in ("soul-tools-wide","soul-tools-overflow")]
+          assert wide.size==overflow.size==initial.size
+          assert ImageChops.difference(wide,overflow).convert("RGB").getbbox()
           print("SOUL_TOOLS_HELP_VISUAL_PASS")
           PY
       - uses: actions/upload-artifact@v4

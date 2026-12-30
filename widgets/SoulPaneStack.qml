@@ -57,8 +57,8 @@ Item{
                     id:modeHeader
                     anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:2
                     visible:paneContent.hasModes;spacing:1
-                    GohuText{width:parent.width;height:11;text:"P"+pane.modelData;color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
-                    SoulPaneModeStrip{width:parent.width;paneId:pane.modelData;draft:stack.draft}
+                    GohuText{visible:paneContent.height>=38;width:parent.width;height:visible?11:0;text:"P"+pane.modelData;color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
+                    SoulPaneModeStrip{width:parent.width;paneId:pane.modelData;draft:stack.draft;availableHeight:paneContent.height-(paneContent.height>=38?15:4)}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom

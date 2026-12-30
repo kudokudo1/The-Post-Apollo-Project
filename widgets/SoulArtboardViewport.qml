@@ -171,8 +171,10 @@ Flickable{
                                         if(gx<0||gy<0||hash(gx,gy,1)<.23)continue;
                                         const x=(gx+.18+.64*hash(gx,gy,2))*24*view.zoom-offsetX;
                                         const y=(gy+.18+.64*hash(gx,gy,3))*24*view.zoom-offsetY;
-                                        const r=Math.max(1.2,Math.min(9,(1.2+3.7*hash(gx,gy,4))*Math.max(.65,view.zoom)));
-                                        const kind=Math.floor(hash(gx,gy,5)*6);
+                                        const choice=hash(gx,gy,5),size=hash(gx,gy,4);
+                                        const kind=choice<.39?0:choice<.54?1:choice<.66?2:choice<.77?3:choice<.88?4:5;
+                                        const tiers=kind===0?[1.4,2.4,3.7,5.2,7.2,10.5]:kind===1?[2.7,4.4]:[1.3,2.1,3.0];
+                                        const r=Math.max(1.0,Math.min(18,tiers[Math.min(tiers.length-1,Math.floor(size*tiers.length))]*Math.max(.65,Math.min(2.2,view.zoom))));
                                         ctx.fillStyle="rgba(222,211,245,"+(.28+.35*hash(gx,gy,6))+")";
                                         ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=Math.max(.7,r*.18);
                                         if(kind===0)star(ctx,x,y,r,4,.26);

@@ -43,6 +43,7 @@ Item{
     }
     Flickable{
         id:scroll
+        objectName:"soulArtboardSettingsViewport"
         anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
         anchors.margins:4;anchors.topMargin:compactSwitch.height+4
         anchors.leftMargin:panel.compactDocumentMenu?4:documentMenu.width+8
@@ -54,7 +55,7 @@ Item{
             id:body;width:scroll.width;spacing:3
             Row{
                 width:parent.width;height:24;spacing:3
-                GohuText{width:Math.max(1,parent.width-44);height:parent.height;text:"CANVAS SETTINGS // "+panel.doc.boardIds.length;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
+                GohuText{width:Math.max(1,parent.width-44);height:parent.height;text:"CANVAS SETTINGS // "+panel.doc.openBoardIds.length;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
                 ModeButton{objectName:"soulArtboardControlsClose";width:41;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"BACK";onTriggered:panel.closeRequested()}
             }
             Row{
@@ -133,7 +134,16 @@ Item{
             SoulNumberField{fieldId:"pan-y";label:"GO Y";width:parent.width;value:Math.round(panel.doc.cameraY);maximum:panel.doc.maxWorld;onValueRequested:value=>panel.canvas.setPan(panel.doc.cameraX,value)}
             ModeButton{objectName:"soulArtboardCenter";width:parent.width;height:24;textOnly:true;bordered:false;labelFontSize:9;labelText:"CENTER SELECTED";enabled:!!panel.doc.selectedBoard;onTriggered:panel.canvas.centerSelected()}
             GohuText{width:parent.width;text:panel.doc.notice;font.pixelSize:9;color:Colors.orange;wrapMode:Text.Wrap}
-            GohuText{width:parent.width;text:"OPEN ARTBOARDS";color:Colors.yellow;font.pixelSize:10}
+            GohuText{width:parent.width;text:"OPEN CANVASES // "+panel.doc.openBoardIds.length;color:Colors.yellow;font.pixelSize:10}
+            ModeButton{
+                objectName:"soulArtboardResetNumber";width:parent.width;height:24;textOnly:true;bordered:false;labelFontSize:9
+                labelText:"RESET NUMBER";Accessible.name:"Reset next default Canvas name; retain every document and identity"
+                onTriggered:panel.doc.resetCanvasNumber()
+            }
+            GohuText{
+                objectName:"soulArtboardNextDefaultName";width:parent.width;text:"NEXT // "+panel.doc.nextCanvasLabel
+                color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight
+            }
             Repeater{
                 model:panel.doc.openBoardIds
                 ModeButton{

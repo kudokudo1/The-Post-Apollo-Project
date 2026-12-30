@@ -16,9 +16,13 @@ QtObject{
     property var boardIds:["square-1"]
     property var closedIds:[]
     readonly property var openBoardIds:boardIds.filter(id=>!closedIds.includes(id))
-    property var boards:({"square-1":{id:"square-1",x:420,y:300,size:120,skySeed:newSkySeed(),layers:[newLayer(1)],selectedLayerId:"layer-1",nextLayerId:2}})
+    property var boards:({"square-1":{id:"square-1",defaultCanvasNumber:1,x:420,y:300,size:120,skySeed:newSkySeed(),layers:[newLayer(1)],selectedLayerId:"layer-1",nextLayerId:2}})
     property string selectedId:"square-1"
+    // Identity serial never resets. Only the suggested default display name
+    // is user-resettable; closed documents remain in the used-name scan.
     property int nextId:2
+    property int nextCanvasNumber:2
+    readonly property string nextCanvasLabel:"Canvas "+unusedCanvasNumber(nextCanvasNumber)
     property var deleted:null
     property string notice:""
     property real zoom:1
@@ -207,7 +211,26 @@ QtObject{
     function boardWidth(b){return b?.width??b?.size??0;}
     function boardHeight(b){return b?.height??b?.size??0;}
     function validMetadata(m){return !!m&&Number.isInteger(m.dpi)&&m.dpi>=1&&m.dpi<=2400&&["RGB","CMYK","Grayscale"].includes(m.colorExpression)&&["px","in","cm"].includes(m.unit)&&Number.isInteger(m.project)&&m.project>=1&&m.project<=6&&(m.paperColor===null||typeof m.paperColor==="string"&&/^#[0-9a-fA-F]{6}$/.test(m.paperColor));}
-    function label(id){const b=board(id);return b?.name??("Square "+id.slice(7));}
+    function label(id){const b=board(id);return b?.name??("Canvas "+(b?.defaultCanvasNumber??id.slice(7)));}
+    function unusedCanvasNumber(start){
+        const used=new Set(boardIds.map(id=>label(id).toLowerCase()));
+        let n=Math.max(1,Math.floor(start)||1);
+        while(used.has(("Canvas "+n).toLowerCase()))n++;
+        return n;
+    }
+    function resetCanvasNumber(){
+        nextCanvasNumber=unusedCanvasNumber(1);
+        notice="NEXT DEFAULT NAME // "+nextCanvasLabel;
+        return true;
+    }
+    function assignCanvasName(record,name){
+        if(typeof name==="string"&&name.trim())record.name=name.trim();
+        else{
+            const number=unusedCanvasNumber(nextCanvasNumber);
+            record.defaultCanvasNumber=number;
+            nextCanvasNumber=number+1;
+        }
+    }
     function validName(value){return typeof value==="string"&&value.trim().length>0&&value.trim().length<=48&&!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(value);}
     function rename(id,value){if(!board(id)||!validName(value)){notice="INVALID ARTBOARD NAME";return false;}const next=copy(boards);next[id].name=value.trim();boards=next;notice="";return true;}
     function validSize(value){return Number.isInteger(value)&&value>=8&&value<=maxWorld;}
@@ -288,7 +311,7 @@ QtObject{
         if(boardIds.length>=maxBoards||!validSize(size)||!Number.isFinite(cx)||!Number.isFinite(cy)){notice="ARTBOARD CREATE REFUSED";return false;}
         const x=Math.min(maxWorld-size,Math.max(0,Math.round(cx-size/2))),y=Math.min(maxWorld-size,Math.max(0,Math.round(cy-size/2)));
         if(!growFor(x,y,size))return false;
-        const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,size:size,skySeed:newSkySeed(),layers:[newLayer(1)],selectedLayerId:"layer-1",nextLayerId:2};if(typeof name==="string"&&name.trim())next[id].name=name.trim();
+        const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,size:size,skySeed:newSkySeed(),layers:[newLayer(1)],selectedLayerId:"layer-1",nextLayerId:2};assignCanvasName(next[id],name);
         boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
     function spawnCanvas(cx,cy,width,height,metadata,name,skyGuide=null){
@@ -298,7 +321,7 @@ QtObject{
         if(!growFor(x,y,width,height))return false;
         const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,width:width,height:height,metadata:copy(metadata),skySeed:newSkySeed(),layers:[newLayer(1)],selectedLayerId:"layer-1",nextLayerId:2};
         if(skyGuide)next[id].skyGuide=copy(skyGuide);
-        if(typeof name==="string"&&name.trim())next[id].name=name.trim();boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
+        assignCanvasName(next[id],name);boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
     function importImage(record,source,cx,cy,labelPrefix){
         if(record?.kind!=="image"||typeof source!=="string"||!source.startsWith("file:")||!/^[a-f0-9]{64}$/.test(record.sha256)||!Number.isInteger(record.width)||!Number.isInteger(record.height)||record.width<1||record.height<1)return false;
@@ -329,7 +352,7 @@ QtObject{
         const index=boardIds.indexOf(b.id);
         select("");deleted={board:copy(b),index:index,camera:cameras[cameraKey(b.id)]??null};
         const next=copy(boards),nextCameras=copy(cameras);delete next[b.id];delete nextCameras[cameraKey(b.id)];
-        boardIds=boardIds.filter(id=>id!==b.id);boards=next;cameras=nextCameras;notice="EMPTY ARTBOARD REMOVED // RESTORE AVAILABLE";return true;
+        boardIds=boardIds.filter(id=>id!==b.id);closedIds=closedIds.filter(id=>id!==b.id);boards=next;cameras=nextCameras;notice="CANVAS DELETED // RESTORE AVAILABLE";return true;
     }
     function restoreDeleted(){
         const receipt=deleted,b=receipt?.board;

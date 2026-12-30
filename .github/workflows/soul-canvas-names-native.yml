@@ -7,6 +7,7 @@ on:
       - 'components/NeonScrollBar.qml'
       - 'components/SoulButton.qml'
       - 'tests/fixtures/SoulCanvasNamesNative.qml'
+      - 'tests/fixtures/SoulCanvasNumberNative.qml'
       - '.github/workflows/soul-canvas-names-native.yml'
 permissions:
   contents: read
@@ -57,6 +58,11 @@ jobs:
           assert ImageChops.difference(initial,resized).convert("RGB").getbbox()
           print("SOUL_NAMES_VISUAL_PASS")
           PY
+          cp tests/fixtures/SoulCanvasNumberNative.qml "$fixture"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/soul-canvas-names-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/number.log"
+          ! grep -q SOUL_CANVAS_NUMBER_FAIL "$work/number.log"
+          grep -q SOUL_CANVAS_NUMBER_NATIVE_PASS "$work/number.log"
+          test -s soul-canvas-names-previews/soul-canvas-reset-number.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:

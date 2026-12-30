@@ -12,7 +12,7 @@ Item{
     readonly property bool wand:key==="2:1"||key==="2:2"
     readonly property var measurements:draft.measurementDraft
     readonly property var measurement:measurements.record(doc?.selectedId??"",key==="3:4"?"protractor":"angle")
-    readonly property bool ink:["1:0","1:1","1:2","1:3","1:4","1:5","3:1"].includes(key)
+    readonly property bool ink:["1:0","1:1","1:2","1:3","1:4","1:5","1:6","3:1"].includes(key)
     readonly property string title:({"1:0":"Pen","1:1":"Pencil","1:2":"Brush","1:3":"Eraser","1:4":"Spray Paint","2:0":"Lasso","2:1":"Wand","2:2":"Bucket","2:3":"Gradient","3:1":"Figure","1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform","3:0":"Select","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector","3:6":"Hand","3:7":"Eyedropper"})[key]??"Tool Group"
     readonly property bool scroll:body.implicitHeight>height
     onKeyChanged:Qt.callLater(()=>{viewport.contentY=0;})
@@ -53,7 +53,8 @@ Item{
                     }
                 }
             }
-            Readback{visible:root.key==="1:6";text:"Not yet available"}
+            Readback{visible:root.key==="1:6";text:"Drag to carry actual pigment"}
+            Readback{visible:root.key==="1:6";text:"Width = brush size · Opacity = strength"}
             ModeButton{objectName:"soulMeshBegin";visible:root.key==="1:7"&&!root.doc.transformActive;enabled:!!root.doc.activeRegion;labelText:"Edit mesh";textOnly:true;width:parent.width;height:22;onTriggered:root.artworkViewport.meshTransformSelection()}
             Readback{visible:root.key==="1:7"&&!root.doc.activeRegion;text:"Select artwork first"}
             Readback{visible:root.key==="3:0";text:"Select visible artwork · topmost pixel"}

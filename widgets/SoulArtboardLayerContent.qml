@@ -64,11 +64,24 @@ Item{
                         let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
                         for(const p of m.points){const x=p[0]*scale-panX,y=p[1]*scale-panY;left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
                         if(right+radius<0||left-radius>width||bottom+radius<0||top-radius>height)return;
-                        ctx.globalAlpha=m.opacity/100;ctx.strokeStyle=m.color;ctx.fillStyle=m.color;
-                        ctx.lineWidth=m.width*scale;ctx.lineCap="round";ctx.lineJoin="round";
-                        ctx.beginPath();const first=m.points[0],x=first[0]*scale-panX,y=first[1]*scale-panY;
-                        if(m.points.length===1){ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();}
-                        else{ctx.moveTo(x,y);for(let i=1;i<m.points.length;i++)ctx.lineTo(m.points[i][0]*scale-panX,m.points[i][1]*scale-panY);ctx.stroke();}
+                        const tool=m.tool??"pencil";
+                        ctx.globalCompositeOperation=tool==="eraser"?"destination-out":"source-over";
+                        ctx.strokeStyle=m.color;ctx.fillStyle=m.color;
+                        function band(fraction,alpha){
+                            ctx.globalAlpha=alpha;
+                            const r=radius*fraction;ctx.lineWidth=m.width*scale*fraction;
+                            ctx.lineCap=tool==="pen"?"square":"round";ctx.lineJoin="round";
+                            ctx.beginPath();const first=m.points[0],x=first[0]*scale-panX,y=first[1]*scale-panY;
+                            if(m.points.length===1){ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+                            else{ctx.moveTo(x,y);for(let i=1;i<m.points.length;i++)ctx.lineTo(m.points[i][0]*scale-panX,m.points[i][1]*scale-panY);ctx.stroke();}
+                        }
+                        const alpha=m.opacity/100;
+                        if(tool==="brush"){
+                            band(1,alpha*.16);band(.80,alpha*.22);band(.60,alpha*.30);
+                            const prior=1-(1-alpha*.16)*(1-alpha*.22)*(1-alpha*.30);
+                            band(.42,(alpha-prior)/(1-prior));
+                        } else band(1,alpha);
+                        ctx.globalCompositeOperation="source-over";
                     }
                     onPaint:{
                         const ctx=getContext("2d");ctx.clearRect(0,0,width,height);

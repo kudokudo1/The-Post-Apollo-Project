@@ -73,12 +73,14 @@ QtObject{
         if(!Number.isFinite(x)||!Number.isFinite(y))return null;
         return [Math.round(Math.max(0,Math.min(boardWidth(board),x))*100)/100,Math.round(Math.max(0,Math.min(boardHeight(board),y))*100)/100];
     }
-    function beginStroke(x,y,color,width,opacity){
+    function beginStroke(x,y,color,width,opacity,tool="pencil"){
         const b=selectedBoard,l=selectedLayer(b);
         if(pendingStroke||!b||!l||!l.visible||!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(width)||width<1||width>200||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
+        if(!["pen","pencil","brush","eraser"].includes(tool))return false;
+        if(tool==="eraser"&&l.content.some(v=>v.kind==="image")){notice="IMAGE ERASER NOT YET SUPPORTED";return false;}
         const stats=inkStats(b),point=strokePoint(x,y,b);
         if(!point||stats.points>=maxDocumentPoints||stats.strokes>=maxDocumentStrokes||stats.layers>=maxStrokeLayers&&!l.content.some(v=>v.kind==="stroke")){notice="DRAWING LIMIT REACHED";return false;}
-        pendingStroke={boardId:b.id,layerId:l.id,mark:{kind:"stroke",color:color.toLowerCase(),width:width,opacity:opacity,points:[point]},remaining:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};notice="";return true;
+        pendingStroke={boardId:b.id,layerId:l.id,mark:{kind:"stroke",tool:tool,color:color.toLowerCase(),width:width,opacity:opacity,points:[point]},remaining:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};notice="";return true;
     }
     function appendStroke(x,y){
         const p=pendingStroke,b=selectedBoard;if(!p||!b||p.boardId!==b.id||p.layerId!==selectedLayer(b)?.id)return false;

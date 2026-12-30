@@ -10,9 +10,10 @@ Flickable{
     objectName:"soulWorkspaceViewport"
     required property var doc
     property var drawingTools:null
-    readonly property bool brushActive:drawingTools?.paneOneActiveButton==="0:0"
+    readonly property string drawingTool:({"1:0":"pen","1:1":"pencil","1:2":"brush","1:3":"eraser"})[drawingTools?.paneOneActiveButton]??""
+    readonly property bool brushActive:drawingTool!==""
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/zoom,(host.y-host.docTop+p.y)/zoom);}
-    function startInk(host,p){const q=strokeAt(host,p);cancelFlick();forceActiveFocus();return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.thickness,drawingTools.activeStroke.opacity);}
+    function startInk(host,p){const q=strokeAt(host,p);cancelFlick();forceActiveFocus();return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.thickness,drawingTools.activeStroke.opacity,drawingTool);}
     function addInk(host,p){const q=strokeAt(host,p);doc.appendStroke(q.x,q.y);}
     property bool syncingCamera:false
     property bool viewportReady:false

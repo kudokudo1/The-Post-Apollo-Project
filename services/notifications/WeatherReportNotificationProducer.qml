@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.services.notifications
 import "WeatherReportPolicy.js" as WeatherReportPolicy
+import "../weather/WeatherCyclePolicy.js" as WeatherCyclePolicy
 
 // Current-conditions report observed from the existing WeatherService.
 // No new network calls, external commands, forecasts, or system mutations.
@@ -49,6 +50,10 @@ Scope {
                 return;
         }
 
+        // Pin the shared Weather observation cycle, not the later render time.
+        const cycle = WeatherCyclePolicy.atObservation(
+            Date.parse(record.observedAtUtc), weatherService.localObservationDateTime,
+            weatherService.localObservationAnchorMs, weatherService.dailyForecast);
         NotificationsService.pushRich({
             "id": id,
             "source": "WEATHER REPORT",
@@ -62,6 +67,11 @@ Scope {
                 "temperatureF": record.temperatureF,
                 "feelsLikeF": record.feelsLikeF,
                 "condition": record.condition,
+                "weatherCode": record.weatherCode,
+                "cloudCover": record.cloudCover,
+                "uvIndex": record.uvIndex,
+                "solar": cycle.solar,
+                "moonPhase": cycle.moonPhase,
                 "humidityPercent": record.humidityPercent,
                 "windMph": record.windMph,
                 "windDirection": record.windDirection,

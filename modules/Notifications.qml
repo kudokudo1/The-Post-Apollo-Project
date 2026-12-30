@@ -13,6 +13,7 @@ import "../services/notifications/NotificationFacets.js" as NotificationFacets
 import "../services/notifications/NotificationNativeIcon.js" as NotificationNativeIcon
 import "../services/notifications/BrowserSiteIdentity.js" as BrowserSiteIdentity
 import "../services/notifications/NotificationPopupInteraction.js" as PopupInteraction
+import "../services/notifications/WeatherNotificationPresentation.js" as WeatherPresentation
 
 PanelWindow {
     id: notificationsWindow
@@ -40,7 +41,7 @@ PanelWindow {
     // The visible card remains 420x150. The native window is slightly larger
     // only to host the glow without clipping it.
     implicitWidth: 444
-    implicitHeight: 164 + (topHasPreview ? 40 : 0)
+    implicitHeight: 164 + (topHasPreview ? 40 : 0) + weatherExtraHeight
 
     anchors {
         top: true
@@ -75,6 +76,13 @@ PanelWindow {
     visible: NotificationsService.activeNotifications.count > 0
 
     readonly property bool topHasPreview: NotificationsService.notificationsRevision>=0&&NotificationsService.activeNotifications.count>0&&(!!AttachmentPreview.parse(NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).attachmentPreviewJson,"im.received")||!!YouTubeMedia.parse(NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).youtubeMediaJson,NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).websiteHost)?.videoThumbnailPng)
+
+    readonly property var topWeather: {
+        if(NotificationsService.notificationsRevision<0||NotificationsService.activeNotifications.count===0)return null;
+        const e=NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1);
+        return WeatherPresentation.describe(e.sourceId,e.category,e.context,e.metrics);
+    }
+    readonly property int weatherExtraHeight: topWeather?.kind==="weather"?116:topWeather?.kind==="aqi"?36:0
 
     // New popups are pointer-click-through for their first 750ms, avoiding
     // immediate interception of a click in progress beneath their position.
@@ -166,7 +174,7 @@ PanelWindow {
             rightMargin: 12
         }
 
-        height: 150 + (notificationsWindow.topHasPreview ? 40 : 0)
+        height: 150 + (notificationsWindow.topHasPreview ? 40 : 0) + notificationsWindow.weatherExtraHeight
 
         Repeater {
             model: NotificationsService.activeNotifications
@@ -196,6 +204,8 @@ PanelWindow {
                 required property double createdAt
                 required property double updatedAt
                 required property var context
+                required property var metrics
+                readonly property var weatherSnapshot:WeatherPresentation.describe(sourceId,category,context,metrics)
 
                 // The card body and other destination actions still arm a
                 // matching second click. Explicit OPEN buttons don't.
@@ -585,13 +595,19 @@ PanelWindow {
                         wrapMode: Text.Wrap
                     }
 
+                    Loader {
+                        id:popupWeather;objectName:"popupWeatherDeck";active:!!notificationCard.weatherSnapshot
+                        visible:active;width:parent.width
+                        sourceComponent:WeatherNotificationDeck{snapshot:notificationCard.weatherSnapshot;compact:true}
+                    }
+
                     Text {
                         x:popupAttachments.visible?popupAttachments.width+8:0
                         width:parent.width-x
 
                         objectName:"popupNotificationMessage"
                         text: notificationCard.message
-                        visible:!notificationCard.photoOnly
+                        visible:!notificationCard.photoOnly&&!popupWeather.active
                         textFormat: Text.PlainText
 
                         color: Colors.white

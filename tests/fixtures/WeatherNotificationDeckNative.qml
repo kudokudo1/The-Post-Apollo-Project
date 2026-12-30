@@ -1,0 +1,77 @@
+import QtQuick
+import Quickshell
+import qs.services.notifications
+import "modules" as Modules
+import "widgets/notifications"
+ShellRoot {
+    id:h
+    property int step:0
+    property int ticks:0
+    property bool waiting:false
+    QtObject{
+        id:weather
+        property bool ready:false
+        property date lastUpdated:new Date()
+        property string tempF:"71"
+        property string feelsLikeF:"69"
+        property string condition:"Light rain"
+        property string weatherCode:"296"
+        property real cloudCover:70
+        property real uvIndex:2
+        property string humidity:"66"
+        property string windMph:"12"
+        property string windDirection:"NW"
+        property bool aqiReady:true
+        property real aqi:87
+        property string aqiLabel:"MODERATE"
+        property real pm25:14.3
+        property real pm10:28.4
+        property string localObservationDateTime:""
+        property real localObservationAnchorMs:0
+        property var dailyForecast:[]
+    }
+    WeatherReportNotificationProducer{weatherService:weather}
+    WeatherAqiNotificationProducer{weatherService:weather}
+    Modules.Notifications{id:popup;screen:Quickshell.screens[0]}
+    NotificationsHubW{id:hub;screen:Quickshell.screens[0];menuOpen:true}
+    function find(i,n){if(!i)return [];let out=i.objectName===n?[i]:[];for(const c of i.children||[])out=out.concat(find(c,n));return out;}
+    function deck(root,name,kind){return find(root.contentItem,name).find(i=>i.visible&&i.item?.snapshot?.kind===kind)?.item??null;}
+    function e(i,n){return find(i,n)[0]??null;}
+    function fail(s){console.error("WEATHER_DECK_FAIL",step,s);waiting=true;Qt.callLater(()=>Qt.exit(1));}
+    function check(i,kind){
+        const wind=e(i,"weatherNotificationAirIcon"),aqi=e(i,"weatherNotificationAqi");
+        if(!i||!wind||wind.status!==Image.Ready||!aqi)return false;
+        if(kind==="aqi")return aqi.text==="US AQI 170"&&wind.width>=38;
+        const art=e(i,"weatherNotificationConditionArtwork"),therm=e(i,"weatherNotificationThermometer"),condition=e(i,"weatherNotificationCondition"),temp=e(i,"weatherNotificationTemperature");
+        if(!art?.available||!therm?.available||!temp)return false;
+        const left=condition.mapToItem(i,0,0),middle=temp.mapToItem(i,0,0),right=therm.mapToItem(i,0,0),air=wind.mapToItem(i,0,0);
+        return art.candidate==="rain-light"&&temp.text==="71°F"&&aqi.text==="US AQI 87"&&temp.font.pixelSize>=22&&condition.width>=44&&therm.width>condition.width&&left.x<middle.x&&middle.x<right.x&&right.x+therm.width<=i.width+.1&&air.y>left.y+condition.height&&air.x===left.x;
+    }
+    function capture(item,name,next){waiting=true;if(!item.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png");waiting=false;step=next;}))fail("actual capture denied "+name);}
+    Timer{interval:300;repeat:true;running:true;onTriggered:{
+        if(h.waiting)return;if(++h.ticks>160){h.fail("timeout");return;}
+        const s=NotificationsService;if(!s.historyReady||!s.policyReady)return;
+        if(h.step===0){s.normalTimeoutMs=30000;weather.ready=true;h.step++;return;}
+        if(h.step===1){
+            const report=h.deck(popup,"popupWeatherDeck","weather"),history=h.deck(hub,"hubWeatherDeck","weather");
+            if(!report||!history||!h.check(report,"weather")||!h.check(history,"weather"))return;
+            const rows=[];for(let i=0;i<s.notifications.count;i++)if(s.notifications.get(i).sourceId==="weather-brief")rows.push(s.notifications.get(i));
+            if(rows.length!==1||rows[0].metrics.weatherCode!==296||rows[0].metrics.temperatureF!==71){h.fail("typed actual producer receipt");return;}
+            h.capture(report.parent.parent.parent,"weather-popup-normal",2);return;}
+        if(h.step===2){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")){h.fail("normal hub");return;}h.capture(i,"weather-hub-normal",3);return;}
+        if(h.step===3){hub.requestWindowWidth("compact");h.step++;return;}
+        if(h.step===4){const i=h.deck(hub,"hubWeatherDeck","weather");if(!h.check(i,"weather")||hub.width>520){h.fail("compact actual deck");return;}h.capture(i,"weather-hub-compact",5);return;}
+        if(h.step===5){weather.aqi=170;h.step++;return;}
+        if(h.step===6){const p=h.deck(popup,"popupWeatherDeck","aqi"),i=h.deck(hub,"hubWeatherDeck","aqi");if(!p||!i||!h.check(p,"aqi")||!h.check(i,"aqi"))return;
+            h.capture(p.parent.parent.parent,"weather-aqi-popup",7);return;}
+        if(h.step===7){
+            s.pushRich({id:"synthetic-legacy-weather",source:"WEATHER REPORT",sourceId:"weather-brief",category:"internal",severity:"normal",title:"LEGACY WEATHER",message:"No typed condition code",metrics:{temperatureF:65,condition:"Sunny",aqi:null},context:{eventType:"weather-daily-report"}});
+            h.step++;return;}
+        if(h.step===8){
+            const i=h.deck(popup,"popupWeatherDeck","weather");if(!i||i.snapshot.temperatureF!==65)return;
+            const art=h.e(i,"weatherNotificationConditionArtwork"),therm=h.e(i,"weatherNotificationThermometer"),aqi=h.e(i,"weatherNotificationAqi");
+            if(!therm?.available)return;
+            if(i.conditionState.label!=="UNKNOWN CONDITION"||art.available||aqi.text!=="US AQI --"){h.fail("legacy missing observation code must not infer weather or AQI");return;}
+            console.info("WEATHER_DECK_PASS actual typed producer, popup/history, large shared condition/thermal/wind, compact, AQI transition and honest legacy fallback");Qt.quit();}
+    }}
+}

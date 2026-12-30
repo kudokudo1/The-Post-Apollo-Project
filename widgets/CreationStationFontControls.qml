@@ -18,7 +18,7 @@ Flickable {
         height: controls.height
         spacing: 2
         Repeater {
-            model: [{id:"size",label:"Size",min:8,max:48},{id:"glow",label:"Glow",min:0,max:200}]
+            model: controls.draft.headingOnly?[{id:"size",label:"Size",min:8,max:48}]:[{id:"size",label:"Size",min:8,max:48},{id:"glow",label:"Glow",min:0,max:200}]
             Item {
                 id: sliderGroup
                 required property var modelData
@@ -65,7 +65,7 @@ Flickable {
                 required property var modelData
                 objectName: "creationStationFontColor_"+modelData.id
                 width: modelData.id==="default"?42:18; height: tools.height
-                label: modelData.id==="default"?"Default":""
+                label: modelData.id==="default"?(controls.draft.headingOnly?"Captured":"Default"):""
                 labelPixelSize: 9; contentPadding: 2
                 accentColor: modelData.color
                 idleForegroundColor: modelData.color
@@ -93,12 +93,12 @@ Flickable {
             }
         }
         GohuText {
-            width: 58; height: tools.height
+            visible:!controls.draft.headingOnly;width:visible?58:0; height: tools.height
             text: "Glow Color"; font.pixelSize: 10; color: Colors.white
             verticalAlignment: Text.AlignVCenter
         }
         Repeater {
-            model: controls.draft.colorChoices
+            model: controls.draft.headingOnly?[]:controls.draft.colorChoices
             ActionButton {
                 required property var modelData
                 objectName: "creationStationFontGlowColor_"+modelData.id

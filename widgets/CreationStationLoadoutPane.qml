@@ -6,18 +6,22 @@ Item {
     objectName:"creationStationLoadoutPane"
     required property var owner
     required property var captureCurrent
+    required property var session
+    property bool editRequested:false
     readonly property var entries:owner?.snapshot?.loadouts??[]
-    readonly property bool ready:!!owner&&!owner.busy&&!!owner.snapshot&&["ready","empty"].includes(owner.snapshot.userStatus)
+    readonly property bool ready:!!owner&&!owner?.busy&&!!owner.snapshot&&["ready","empty"].includes(owner.snapshot.userStatus)
     property string selectedId:""
-    property string title:""
+    property string title:session.loadoutEntry?.name??""
     property var opened:null
     property string notice:"PARTIAL LIVE APPEARANCE // NO APPLY"
     readonly property var selectedEntry:entries.find(entry=>entry.id===selectedId)??null
     readonly property bool validName:title.trim().length>0&&title.length<=96&&!/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(title)
-    readonly property bool maySave:ready&&validName&&typeof captureCurrent==="function"
-    function select(entry){selectedId=entry.id;title=entry.name;opened=null;notice="SELECTED // INSPECT OR CAPTURE NEW REVISION"}
+    readonly property bool maySave:ready&&validName&&(session.loadoutActive?!!session.currentLoadoutEdit:typeof captureCurrent==="function")
+    function select(entry){if(session.loadoutActive)return;selectedId=entry.id;title=entry.name;opened=null;notice="SELECTED // INSPECT, EDIT OR CAPTURE NEW REVISION"}
     function save(){
         if(!maySave)return false;
+        if(session.loadoutActive)return owner.save({operation:"save-loadout-edit",displayName:title,
+            edit:session.currentLoadoutEdit,sourceRef:session.loadoutEntry.ref,expected:owner.snapshot.archiveReceipt});
         // This exact user click is the sole live capture trigger.
         let draft=null;
         try { draft=captureCurrent(); } catch(error) { notice="LIVE CAPTURE UNAVAILABLE";return false; }
@@ -27,9 +31,12 @@ Item {
     }
     Connections {
         target:pane.owner;ignoreUnknownSignals:true
-        function onLoadoutOpened(entry){pane.opened=entry;pane.notice="INSPECTING EXACT SAVED RECEIPT // NOT ACTIVE";}
+        function onLoadoutOpened(entry){
+            if(pane.editRequested){pane.editRequested=false;pane.session.beginLoadout(entry);return;}
+            pane.opened=entry;pane.notice="INSPECTING EXACT SAVED RECEIPT // NOT ACTIVE";
+        }
         function onPublished(result,submitted){
-            if(submitted.operation!=="save-loadout")return;
+            if(!["save-loadout","save-loadout-edit"].includes(submitted.operation))return;
             pane.selectedId=result.published.id;
             pane.opened={kind:"loadout",ref:result.published,document:result.document,name:result.displayName};
             pane.notice="CAPTURE SAVED // NOT ACTIVE";
@@ -60,6 +67,7 @@ Item {
                     labelTextFormatter:value=>String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
                     labelPixelSize:10;labelHorizontalAlignment:Text.AlignLeft
                     selected:pane.selectedId===modelData.id;accentColor:Colors.blue
+                    enabled:!session.loadoutActive
                     acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
                     activeFocusOnTab:visible&&enabled
                     onLeftClicked:pane.select(modelData);Keys.onReturnPressed:pane.select(modelData)
@@ -82,13 +90,13 @@ Item {
         GohuText {
             id:heading
             anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
-            text:"CAPTURE CURRENT LOADOUT // PARTIAL";color:Colors.white;font.pixelSize:10;elide:Text.ElideRight
+            text:session.loadoutActive?"EDIT LOADOUT // SHARED PALETTE + SELECTED HEADING":"CAPTURE CURRENT LOADOUT // PARTIAL";color:Colors.white;font.pixelSize:10;elide:Text.ElideRight
         }
         Row {
             id:actions;anchors.top:heading.bottom;anchors.topMargin:5;anchors.left:parent.left;anchors.right:parent.right
             height:29;spacing:4
             SurfaceFrame {
-                width:Math.max(1,parent.width-112);height:parent.height;fillColor:Colors.black;borderColor:Colors.cyan
+                width:Math.max(1,parent.width-162);height:parent.height;fillColor:Colors.black;borderColor:Colors.cyan
                 PromptCompactInput {
                     objectName:"creationStationLoadoutName"
                     anchors.fill:parent;anchors.margins:4;text:pane.title;onTextEdited:pane.title=text
@@ -102,8 +110,18 @@ Item {
             }
             ModeButton {
                 objectName:"creationStationLoadoutOpen";width:58;height:parent.height;textOnly:true;labelText:"Inspect";labelFontSize:10
-                enabled:pane.ready&&!!pane.selectedEntry
+                enabled:pane.ready&&!!pane.selectedEntry&&!session.loadoutActive
                 onTriggered:pane.owner.openLoadout(pane.selectedEntry.ref)
+            }
+            ModeButton {
+                objectName:"creationStationLoadoutEdit";width:46;height:parent.height;textOnly:true
+                labelText:session.loadoutActive?"Close":"Edit";labelFontSize:10
+                enabled:pane.ready&&(session.loadoutActive?!session.loadoutDirty:!!pane.selectedEntry)
+                onTriggered:{
+                    if(session.loadoutActive){session.endLoadout();return;}
+                    pane.editRequested=true;
+                    if(!pane.owner.openLoadout(pane.selectedEntry.ref))pane.editRequested=false;
+                }
             }
         }
         GohuText {
@@ -111,12 +129,38 @@ Item {
             objectName:"creationStationLoadoutStatus"
             anchors.top:actions.bottom;anchors.topMargin:4;anchors.left:parent.left;anchors.right:parent.right
             text:owner?.busy?"CAPTURING / READING":!pane.ready?"ARCHIVE UNAVAILABLE // "+(owner?.snapshot?.archiveReason??"READ NOT READY"):
-                owner?.notice||pane.notice
+                session.loadoutActive?(owner?.notice||session.loadoutNotice):(session.loadoutNotice||owner?.notice||pane.notice)
             color:Colors.cyan;font.pixelSize:10;elide:Text.ElideRight;textFormat:Text.PlainText
+        }
+        Row {
+            id:targetTools;anchors.top:status.bottom;anchors.topMargin:4
+            anchors.left:parent.left;anchors.right:parent.right
+            visible:session.loadoutActive;height:visible?24:0;spacing:4
+            ModeButton {
+                objectName:"creationStationLoadoutTarget"
+                width:Math.max(1,parent.width-118);height:parent.height
+                textOnly:true;labelFontSize:9
+                labelText:session.loadoutTarget?.label??"NO EDITABLE HEADING"
+                enabled:session.loadoutTargets.length>1&&!owner?.busy
+                onTriggered:{
+                    const targets=session.loadoutTargets, current=targets.findIndex(t=>t.widgetId===session.loadoutTarget?.widgetId&&t.frameIndex===session.loadoutTarget?.frameIndex);
+                    session.selectLoadoutTarget(targets[(current+1)%targets.length]);
+                }
+            }
+            ModeButton {
+                objectName:"creationStationLoadoutFonts";width:54;height:parent.height
+                textOnly:true;labelText:"Fonts";labelFontSize:10;enabled:!!session.loadoutTarget
+                onTriggered:session.selectWorkshopMode("textures")
+            }
+            ModeButton {
+                objectName:"creationStationLoadoutDiscard";width:56;height:parent.height
+                textOnly:true;labelText:"Discard";labelFontSize:10;enabled:session.loadoutDirty&&!owner?.busy
+                onTriggered:session.endLoadout()
+            }
         }
         Flickable {
             id:manifest
-            anchors.top:status.bottom;anchors.topMargin:5;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+            anchors.top:targetTools.bottom;anchors.topMargin:5;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
             anchors.rightMargin:manifestRail.reservedExtent+2
             contentWidth:width;contentHeight:receipt.implicitHeight;clip:true
             boundsBehavior:Flickable.StopAtBounds
@@ -124,9 +168,10 @@ Item {
                 id:receipt;objectName:"creationStationLoadoutReceipt"
                 width:manifest.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText
                 text:{
-                    const d=pane.opened?.document;
+                    const d=session.loadoutActive?session.currentLoadoutDocument:pane.opened?.document;
                     if(!d)return "SAVE reads the current mounted shared palette, material/effect tokens, registered widget chassis and Projector-family module recipes.\n\nNot a complete desktop backup. No widget content, geometry, icons, external apps or activation. Nothing is captured until Save.";
-                    let lines=["SAVED // "+pane.opened.name+" R"+pane.opened.ref.revision,
+                    const entry=session.loadoutActive?session.loadoutEntry:pane.opened;
+                    let lines=[(session.loadoutActive?"DRAFT FROM // ":"SAVED // ")+entry.name+" R"+entry.ref.revision,
                         "COVERAGE // "+d.widgets.filter(w=>w.status==="captured").length+"/"+d.widgets.length+" registered widget frames; "+d.modules.filter(m=>m.status==="captured").length+"/"+d.modules.length+" supported modules",
                         "PALETTE // "+Object.keys(d.palette).map(k=>k+" "+d.palette[k]).join(" · "),
                         "SHARED // "+Object.keys(d.shared.tokens).length+" resolved effect values; four named material recipes"];
@@ -141,6 +186,7 @@ Item {
                     }
                     for(const m of d.modules)lines.push(m.id+" module // "+m.status.toUpperCase()
                         +(m.recipe?" / idle fill "+m.recipe.paint[0].fill+" border "+m.recipe.paint[0].border+" / spectral "+m.recipe.rearStrength+" / "+m.recipe.frontStrength:""));
+                    if(session.loadoutActive)lines.push("EDITABLE // SHARED PALETTE, SELECTED MANAGED HEADING. ALL OTHER CAPTURED RECORDS READ ONLY.");
                     lines.push("OMISSIONS // "+d.omissions.join(" · "));
                     return lines.join("\n");
                 }

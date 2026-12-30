@@ -1,4 +1,5 @@
 """Exact data-only resolved runtime appearance manifest; never active-eligible."""
+import copy
 import math
 import re
 
@@ -79,10 +80,15 @@ def dock(v,o):
         o.require(o.keys(row,"fill","ink","border","width") and all(color(row[k]) for k in ("fill","ink","border")) and num(row["width"]),"INVALID_LOADOUT_DOCK")
 
 def normalize(v,o,saved=True):
-    o.require(o.keys(v,"kind","version","id","revision","scope","palette","shared","widgets","modules","omissions")
-        and v["kind"]==KIND and type(v["version"]) is int and v["version"]==1 and o.valid_id(v["id"]) and v["id"]!=o.ORIGINAL
+    version=v.get("version") if type(v) is dict else None
+    fields=("kind","version","id","revision","scope","palette","shared","widgets","modules","omissions")
+    o.require(type(version) is int and version in (1,2)
+        and o.keys(v,*(fields+("derivedFrom",) if version==2 else fields))
+        and v["kind"]==KIND and o.valid_id(v["id"]) and v["id"]!=o.ORIGINAL
         and o.integer(v["revision"]) and (not saved or v["revision"]>0) and v["scope"]==SCOPE and v["omissions"]==OMISSIONS,
         "INVALID_LOADOUT_DOCUMENT")
+    if version==2:
+        o.require(o.valid_ref(v["derivedFrom"],DOMAIN) and v["derivedFrom"]["revision"]>0,"INVALID_LOADOUT_ORIGIN")
     o.require(o.keys(v["palette"],*PALETTE) and all(color(c) for c in v["palette"].values()),"INVALID_LOADOUT_PALETTE")
     shared=v["shared"]
     o.require(o.keys(shared,"tokens","modeHaloColor","joystick","materials") and o.keys(shared["tokens"],*TOKENS)
@@ -107,3 +113,41 @@ def normalize(v,o,saved=True):
         else:o.require(m["recipe"] is None,"INVALID_LOADOUT_MODULE")
     o.require(len(o.encode(v))<=LIMIT,"INVALID_LOADOUT_SIZE")
     return v
+
+
+def validate_derivation(draft,source,source_ref,o):
+    """The v2 authoring seam may alter shared palette and managed heading
+    typography/ink only. All other exact captured target records survive."""
+    o.require(draft["version"]==2 and draft["derivedFrom"]==source_ref,"INVALID_LOADOUT_ORIGIN")
+    test=copy.deepcopy(draft);test.pop("derivedFrom")
+    original=copy.deepcopy(source);original.pop("derivedFrom",None)
+    test["id"]=original["id"];test["revision"]=original["revision"];test["version"]=original["version"]
+    test["palette"]=original["palette"]
+    o.require(len(test["widgets"])==len(original["widgets"]),"LOADOUT_TARGETS_CHANGED")
+    for n,(w,prior) in enumerate(zip(test["widgets"],original["widgets"])):
+        o.require(w["id"]==prior["id"] and len(w["frames"])==len(prior["frames"]),"LOADOUT_TARGETS_CHANGED")
+        for f,base in zip(w["frames"],prior["frames"]):
+            h,b=f["heading"],base["heading"]
+            if h and b and h["kind"]==b["kind"]=="managed-default":
+                h["font"]=b["font"];h["color"]=b["color"]
+    o.require(test==original,"UNSUPPORTED_LOADOUT_EDIT")
+
+
+def apply_edit(source,ref,edit,o):
+    """Rebuild from immutable owner bytes, never a UI copy of untouched fields."""
+    o.require(o.keys(edit,"palette","headings") and o.keys(edit["palette"],*PALETTE)
+        and all(color(c) for c in edit["palette"].values()) and type(edit["headings"]) is list
+        and len(edit["headings"])<=192,"INVALID_LOADOUT_EDIT")
+    draft=copy.deepcopy(source);draft["version"]=2;draft["derivedFrom"]=ref;draft["palette"]=edit["palette"]
+    seen=set()
+    for item in edit["headings"]:
+        o.require(o.keys(item,"widgetId","frameIndex","font","color") and o.valid_id(item["widgetId"])
+            and type(item["frameIndex"]) is int and item["frameIndex"]>=0,"INVALID_LOADOUT_TARGET")
+        key=(item["widgetId"],item["frameIndex"])
+        w=next((w for w in draft["widgets"] if w["id"]==key[0]),None)
+        o.require(key not in seen and w is not None and key[1]<len(w["frames"]),"INVALID_LOADOUT_TARGET")
+        seen.add(key)
+        h=w["frames"][key[1]]["heading"]
+        o.require(h is not None and h["kind"]=="managed-default","INVALID_LOADOUT_TARGET")
+        h["font"]=item["font"];h["color"]=item["color"]
+    return normalize(draft,o,False)

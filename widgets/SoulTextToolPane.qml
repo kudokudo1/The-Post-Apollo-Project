@@ -9,6 +9,8 @@ Column{
     required property var layoutDraft
     required property var doc
     required property string kind
+    property bool slidersOnly:false
+    onSlidersOnlyChanged:if(slidersOnly)editor.focus=false
     readonly property var draft:layoutDraft.textDraft
     readonly property var values:draft.fields(kind)
     readonly property var editing:draft.context(kind)
@@ -16,8 +18,9 @@ Column{
     spacing:2
     height:implicitHeight
     component Label:GohuText{width:parent.width;height:15;font.pixelSize:9;color:Colors.white;elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter}
-    Label{text:pane.editing?"Editing "+pane.editing.id:"Type text · click canvas to place";color:Colors.yellow;objectName:"soulTextPlacementStatus"}
+    Label{visible:!pane.slidersOnly;text:pane.editing?"Editing "+pane.editing.id:"Type text · click canvas to place";color:Colors.yellow;objectName:"soulTextPlacementStatus"}
     Item{
+        visible:!pane.slidersOnly
         width:parent.width;height:52
         Rectangle{anchors.fill:parent;color:Colors.black;border.width:1;border.color:editor.activeFocus?Colors.yellow:Colors.rose}
         Flickable{id:editScroll;anchors.fill:parent;anchors.margins:3;clip:true;contentWidth:width;contentHeight:Math.max(height,editor.contentHeight);boundsBehavior:Flickable.StopAtBounds
@@ -33,14 +36,14 @@ Column{
         }
         GohuText{anchors.fill:parent;anchors.margins:4;visible:!editor.activeFocus&&!editor.text;text:"Enter plain text";color:Colors.white;opacity:.50;font.pixelSize:9;elide:Text.ElideRight}
     }
-    Label{objectName:"soulTextCharacters";text:(pane.values?.text.length??0)+"/512"}
+    Label{visible:!pane.slidersOnly;objectName:"soulTextCharacters";text:(pane.values?.text.length??0)+"/512"}
     component Field:Column{
         required property string fieldKey
         required property string caption
         required property int minimum
         required property int maximum
         required property int stepSize
-        width:parent.width;spacing:1
+        visible:pane.slidersOnly;width:parent.width;spacing:1
         Label{text:parent.caption+" "+(parent.fieldKey==="opacity"?pane.layoutDraft.strokeFor(pane.toolKey).opacity+"%":pane.values[parent.fieldKey]+"px")}
         SelectorSlider{
             objectName:"soulTextField_"+parent.fieldKey;width:parent.width;height:22
@@ -55,16 +58,16 @@ Column{
     Field{fieldKey:"height";caption:"Height";minimum:24;maximum:2048;stepSize:4}
     Field{fieldKey:"opacity";caption:"Opacity";minimum:0;maximum:100;stepSize:1}
     Row{
-        width:parent.width;spacing:2
+        visible:!pane.slidersOnly;width:parent.width;spacing:2
         Repeater{
             model:[{id:"left",label:"L"},{id:"center",label:"C"},{id:"right",label:"R"}]
             ModeButton{required property var modelData;objectName:"soulTextAlign_"+modelData.id;width:(pane.width-4)/3;height:22;textOnly:true;labelText:modelData.label;selected:pane.values.align===modelData.id;Accessible.name:modelData.id+" text alignment";onTriggered:pane.draft.setField(pane.kind,"align",modelData.id)}
         }
     }
-    Label{visible:pane.kind==="bubble";text:"Front ink text · back ink body"}
-    ModeButton{objectName:"soulTextCurrentInk";visible:!!pane.editing;width:parent.width;height:22;textOnly:true;labelText:"Use current inks";selected:pane.draft.recolor(pane.kind);onTriggered:pane.draft.setRecolor(pane.kind,!pane.draft.recolor(pane.kind))}
+    Label{visible:!pane.slidersOnly&&pane.kind==="bubble";text:"Front ink text · back ink body"}
+    ModeButton{objectName:"soulTextCurrentInk";visible:!pane.slidersOnly&&!!pane.editing;width:parent.width;height:22;textOnly:true;labelText:"Use current inks";selected:pane.draft.recolor(pane.kind);onTriggered:pane.draft.setRecolor(pane.kind,!pane.draft.recolor(pane.kind))}
     Row{
-        width:parent.width;spacing:2;visible:!!pane.editing
+        width:parent.width;spacing:2;visible:!pane.slidersOnly&&!!pane.editing
         ModeButton{objectName:"soulTextUpdate";width:(parent.width-2)/2;height:22;textOnly:true;labelText:"Update";enabled:!!pane.values.text.trim().length;onTriggered:{
             const receipt=pane.editing,recipe=pane.draft.recipe(pane.kind,pane.layoutDraft.colorDraft.gradientColors(),pane.layoutDraft.strokeFor(pane.toolKey).opacity);
             if(pane.doc.updateText(receipt,recipe)){

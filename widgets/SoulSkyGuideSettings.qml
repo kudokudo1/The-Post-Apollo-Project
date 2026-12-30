@@ -1,5 +1,7 @@
 import QtQuick
 import "../components"
+import qs.services.location
+import "SoulAstroObserver.js" as Observer
 
 Column{
     id:panel
@@ -9,14 +11,44 @@ Column{
     property string objectPrefix:"soulSkyGuide"
     property string mode:draftOnly?"random":doc?.selectedBoard?.skyGuide?.mode??"random"
     property string notice:""
+    property string observer:current?.observer==="cpu"?"cpu":"manual"
+    // A fixed saved observer is already pinned; the owner is consulted only
+    // for an explicit new source selection or subsequent Apply.
+    property bool cpuRequested:false
+    readonly property var cpuPlace:observer==="cpu"&&(draftOnly||cpuRequested||mode==="live")&&["fixed","live"].includes(mode)?Observer.admittedPlace(PlaceRegistry.storageState,PlaceRegistry.effectivePlace):null
     readonly property var current:draftOnly?null:doc?.selectedBoard?.skyGuide??null
+    function restoreDraftGuide(value){
+        if(!draftOnly)return false;
+        if(value===null){mode="random";observer="manual";cpuRequested=false;notice="";return true;}
+        if(value?.observer==="cpu"&&["fixed","live"].includes(value.mode)){
+            if(value.mode==="live"){if(Object.keys(value).length!==2)return false;}
+            else if(!doc.validSkyGuide(value)&&!(Object.keys(value).length===3&&doc.validSkyGuide({mode:"fixed",lat:0,lon:0,utc:value.utc})))return false;
+            mode=value.mode;observer="cpu";cpuRequested=true;
+            if(mode==="fixed")utcField.text=value.utc;
+            notice="";return true;
+        }
+        if(!doc.validSkyGuide(value))return false;
+        mode=value.mode;observer="manual";cpuRequested=false;
+        if(["fixed","live"].includes(mode)){lat.text=String(value.lat);lon.text=String(value.lon);utcField.text=value.utc;}
+        notice="";return true;
+    }
+    function draftObserverPreference(){
+        if(observer!=="cpu"||!["fixed","live"].includes(mode))return draftGuide();
+        return mode==="fixed"?{mode:mode,observer:"cpu",utc:utcField.text.trim()}:{mode:mode,observer:"cpu"};
+    }
     function draftGuide(){
         if(mode==="random")return null;
         if(mode==="checker")return {mode:"checker"};
+        if(observer==="cpu"){
+            const place=Observer.admittedPlace(PlaceRegistry.storageState,PlaceRegistry.effectivePlace);
+            const value=Observer.draftGuide(mode,place,mode==="fixed"?utcField.text.trim():new Date().toISOString().slice(0,19));
+            if(!value||!doc.validSkyGuide(value)){notice="CPU++ LOCATION UNAVAILABLE // CHOOSE MANUAL";return false;}
+            return value;
+        }
         const value={mode:mode,lat:Number(lat.text),lon:Number(lon.text),utc:mode==="fixed"?utcField.text.trim():new Date().toISOString().slice(0,19)};
         return lat.text.trim()&&lon.text.trim()&&doc.validSkyGuide(value)?value:false;
     }
-    Connections{target:panel.doc;function onSelectedIdChanged(){if(panel.draftOnly)return;panel.mode=panel.current?.mode??"random";lat.text=String(panel.current?.lat??0);lon.text=String(panel.current?.lon??0);utcField.text=panel.current?.utc??new Date().toISOString().slice(0,19);panel.notice="";}}
+    Connections{target:panel.doc;function onSelectedIdChanged(){if(panel.draftOnly)return;panel.mode=panel.current?.mode??"random";panel.observer=panel.current?.observer==="cpu"?"cpu":"manual";panel.cpuRequested=false;lat.text=String(panel.current?.lat??0);lon.text=String(panel.current?.lon??0);utcField.text=panel.current?.utc??new Date().toISOString().slice(0,19);panel.notice="";}}
     GohuText{width:parent.width;text:panel.draftOnly?"TRANSPARENCY SKY":"TRANSPARENCY SKY // ACTIVE CANVAS";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
     Row{
         width:parent.width;height:24;spacing:2
@@ -24,26 +56,46 @@ Column{
             model:[{id:"random",label:"RANDOM"},{id:"checker",label:"CHECKER"},{id:"fixed",label:"ASTRO FIXED"},{id:"live",label:"ASTRO LIVE"}]
             ModeButton{
                 required property var modelData
-                objectName:panel.objectPrefix+"Mode_"+modelData.id;width:(panel.width-6)/4;height:24;textOnly:true;labelFontSize:9
+                objectName:panel.objectPrefix+"Mode_"+modelData.id;width:(panel.width-6)/4;height:24;textOnly:true;labelFontSize:9;bordered:panel.draftOnly
                 labelText:modelData.label;selected:panel.mode===modelData.id
                 onTriggered:{panel.mode=modelData.id;if(["random","checker"].includes(panel.mode)&&!panel.draftOnly){panel.doc.setSkyGuide(panel.mode);panel.notice=panel.mode==="random"?"RANDOM GUIDE":"CHECKERBOARD GUIDE";}}
             }
         }
     }
     Row{
-        width:parent.width;height:23;spacing:3;visible:["fixed","live"].includes(panel.mode)
+        width:parent.width;height:24;spacing:2;visible:["fixed","live"].includes(panel.mode)
+        ModeButton{objectName:panel.objectPrefix+"Observer_manual";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelText:"MANUAL OBSERVER";labelFontSize:9;selected:panel.observer==="manual";onTriggered:{panel.observer="manual";panel.cpuRequested=false;panel.notice="";}}
+        ModeButton{objectName:panel.objectPrefix+"Observer_cpu";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelText:"USE CPU++ LOCATION";labelFontSize:9;selected:panel.observer==="cpu";onTriggered:{panel.observer="cpu";panel.cpuRequested=true;panel.notice="";}}
+    }
+    GohuText{
+        objectName:panel.objectPrefix+"CpuLocationStatus";width:parent.width;visible:["fixed","live"].includes(panel.mode)&&panel.observer==="cpu"
+        text:panel.mode==="fixed"&&!panel.draftOnly&&!panel.cpuRequested&&panel.current?.observer==="cpu"?"PINNED CPU++ OBSERVER // "+panel.current.lat+", "+panel.current.lon+" • "+panel.current.utc+" UTC":
+            panel.cpuPlace?(panel.mode==="fixed"?"CPU++ LOCATION // PIN COORDINATES AT CREATE / APPLY":"CPU++ LOCATION // FOLLOW HOME / EXPLORE"):"CPU++ LOCATION UNAVAILABLE // MANUAL AVAILABLE"
+        font.pixelSize:9;color:panel.cpuPlace?Colors.cyan:Colors.yellow;wrapMode:Text.Wrap
+    }
+    Row{
+        width:parent.width;height:23;spacing:3;visible:["fixed","live"].includes(panel.mode)&&panel.observer==="manual"
         GohuText{width:30;height:parent.height;text:"LAT";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter}
-        TextInput{id:lat;objectName:panel.objectPrefix+"Latitude";width:Math.max(20,(parent.width-78)/2);height:parent.height;text:String(panel.current?.lat??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter
-            Rectangle{anchors.fill:parent;z:-1;color:Colors.black;border.color:Colors.orange;border.width:1}}
+        Item{
+            width:Math.max(20,(parent.width-78)/2);height:parent.height
+            Rectangle{objectName:panel.objectPrefix+"LatitudeFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
+            TextInput{id:lat;objectName:panel.objectPrefix+"Latitude";anchors.fill:parent;anchors.margins:3;text:String(panel.current?.lat??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter}
+        }
         GohuText{width:33;height:parent.height;text:"LON";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter}
-        TextInput{id:lon;objectName:panel.objectPrefix+"Longitude";width:Math.max(20,(parent.width-78)/2);height:parent.height;text:String(panel.current?.lon??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter
-            Rectangle{anchors.fill:parent;z:-1;color:Colors.black;border.color:Colors.orange;border.width:1}}
+        Item{
+            width:Math.max(20,(parent.width-78)/2);height:parent.height
+            Rectangle{objectName:panel.objectPrefix+"LongitudeFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
+            TextInput{id:lon;objectName:panel.objectPrefix+"Longitude";anchors.fill:parent;anchors.margins:3;text:String(panel.current?.lon??0);color:Colors.white;font.pixelSize:11;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter}
+        }
     }
     Row{
         width:parent.width;height:23;spacing:3;visible:panel.mode==="fixed"
         GohuText{width:30;height:parent.height;text:"UTC";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter}
-        TextInput{id:utcField;objectName:panel.objectPrefix+"Utc";width:Math.max(0,parent.width-33);height:parent.height;text:panel.current?.utc??new Date().toISOString().slice(0,19);color:Colors.white;font.pixelSize:10;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter;maximumLength:19
-            Rectangle{anchors.fill:parent;z:-1;color:Colors.black;border.color:Colors.orange;border.width:1}}
+        Item{
+            width:Math.max(0,parent.width-33);height:parent.height
+            Rectangle{objectName:panel.objectPrefix+"UtcFrame";anchors.fill:parent;color:Colors.black;border.color:Colors.orange;border.width:1}
+            TextInput{id:utcField;objectName:panel.objectPrefix+"Utc";anchors.fill:parent;anchors.margins:3;text:panel.current?.utc??new Date().toISOString().slice(0,19);color:Colors.white;font.pixelSize:10;clip:true;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter;maximumLength:19}
+        }
     }
     Row{
         width:parent.width;height:24;spacing:2;visible:!panel.draftOnly&&["fixed","live"].includes(panel.mode)
@@ -51,8 +103,8 @@ Column{
         ModeButton{objectName:"soulSkyGuideApply";width:84;height:24;textOnly:true;labelText:"APPLY";labelFontSize:10
             onTriggered:{
                 const value=panel.draftGuide();
-                if(!value||!panel.doc.setSkyGuide(value.mode,value.lat,value.lon,value.utc))panel.notice="INVALID OBSERVER";
-                else panel.notice="LOCAL ASTROTERM GUIDE // "+(panel.mode==="fixed"?"FIXED UTC":"LIVE UTC");
+                if(!value||!panel.doc.setSkyGuide(value.mode,value.lat,value.lon,value.utc,value.observer??"manual"))panel.notice="INVALID OBSERVER";
+                else {panel.cpuRequested=false;panel.notice="LOCAL ASTROTERM GUIDE // "+(panel.mode==="fixed"?"FIXED UTC":"LIVE UTC");}
             }
         }
     }

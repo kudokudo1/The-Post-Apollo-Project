@@ -109,6 +109,12 @@ Item{
                 }
             }
             GohuText{width:parent.width;text:panel.doc.selectedId?panel.doc.label(panel.doc.selectedId)+" // "+panel.doc.selectedBoard.x+", "+panel.doc.selectedBoard.y:"NO SELECTION";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
+            Row{
+                width:parent.width;height:24;spacing:3;visible:!!panel.doc.selectedBoard
+                ModeButton{objectName:"soulTimelapseToggle";width:Math.max(72,parent.width*.53);height:parent.height;textOnly:true;labelFontSize:9;selected:panel.doc.timelapseState()!=="off";labelText:panel.doc.timelapseState()==="recording"?"STOP TIMELAPSE":panel.doc.timelapseState()==="paused-limit"?"STOP (LIMIT)":"START TIMELAPSE";onTriggered:panel.doc.setTimelapseEnabled(panel.doc.timelapseState()==="off")}
+                GohuText{objectName:"soulTimelapseStatus";width:Math.max(0,parent.width-parent.children[0].width-parent.spacing);height:parent.height;color:panel.doc.timelapseState()==="paused-limit"?Colors.orange:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;text:panel.doc.timelapseFrameCount()+"/"+panel.doc.timelapseFrameLimit+" · "+panel.doc.timelapseState().toUpperCase()}
+            }
+            GohuText{objectName:"soulTimelapseStorage";width:parent.width;visible:!!panel.doc.selectedBoard?.timelapse;color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight;text:Math.ceil(panel.doc.timelapseBytes()/1024)+" / "+Math.floor(panel.doc.timelapseByteLimit/1024)+" KiB · LOCAL ARTWORK ONLY"}
             SoulNumberField{
                 fieldId:"square";sourceKey:panel.doc.selectedId;label:panel.doc.selectedBoard?.metadata?"WIDTH":"SIZE";width:parent.width;value:panel.doc.boardWidth(panel.doc.selectedBoard)||8;minimum:8;maximum:panel.doc.maxWorld
                 enabled:!!panel.doc.selectedBoard;onValueRequested:value=>panel.doc.selectedBoard?.metadata?panel.doc.resizeSelectedDimensions(value,panel.doc.boardHeight(panel.doc.selectedBoard)):panel.doc.resizeSelected(value)

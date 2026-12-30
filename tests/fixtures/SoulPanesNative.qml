@@ -59,7 +59,7 @@ ShellRoot{
    if(h.step===2){h.prior=pane(2).height;h.drag(get("soulPaneSplitter_2_3"),0,30);h.step++;return;}
    if(h.step===3){if(!h.require(pane(2).height>h.prior+25&&d.weight(2)+d.weight(3)===750&&d.weight(4)===250,"adjacent split changes only pair"))return;h.prior=pane(5).height;h.drag(get("soulPaneSplitter_5_6"),0,-20);h.step++;return;}
    if(h.step===4){if(!h.require(pane(5).height<h.prior-15&&d.weight(5)+d.weight(6)===1000,"right stack splitter"))return;h.step++;return;}
-   if(h.step===5){const move=h.boundaryMoves[h.phaseIndex];h.prior=d.extent(move.id);h.drag(get("soulRailBoundary_"+move.id),move.dx,move.dy);h.step++;return;}
+   if(h.step===5){const move=h.boundaryMoves[h.phaseIndex];if(move.id==="upper-2"&&!d.visibleRail("upper-2")){d.setRailVisible("upper-2",true);return;}h.prior=d.extent(move.id);h.drag(get("soulRailBoundary_"+move.id),move.dx,move.dy);h.step++;return;}
    if(h.step===6){const move=h.boundaryMoves[h.phaseIndex];if(!h.require(Math.abs(d.extent(move.id)-h.prior-move.gain)<=1,"independent boundary "+move.id+" "+d.extent(move.id)))return;
      if(h.phaseIndex===0){const a=h.find(pane(1),"soulPaneOneSection_2_button_1"),b=h.find(pane(1),"soulPaneOneSection_2_button_2");if(!h.require(d.extent("left-outer")>d.extent("left-inner")&&rail("left-inner").width===48&&Math.abs(a.mapToItem(pane(1),0,0).y-b.mapToItem(pane(1),0,0).y)<1&&Math.abs(a.mapToItem(pane(1),0,0).x-b.mapToItem(pane(1),0,0).x)>1,"outer role can exceed inner, untouched neighbor, two-column reflow"))return;}
      h.phaseIndex++;h.step=h.phaseIndex===h.boundaryMoves.length?7:5;return;}

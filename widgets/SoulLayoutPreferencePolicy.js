@@ -4,7 +4,7 @@ var VERSION=1
 var MAX_TEXT=16384
 var rails=["upper-1","upper-2","left-outer","left-inner","right-inner","right-outer"]
 var panes=["1","2","3","4","5","6"]
-var tools=["settings","pen","help","artboard","back","workspace","show-all"]
+var tools=["settings","pen","help","artboard","workspace","show-all"]
 var keys=["version","placements","visibility","extents","panePlacements","paneVisibility","paneWeights","paneExtents","paneModes","scrollbarModes","hideSingleTab","autoHideTabs","pane6ListScrollbarMode"]
 function exact(o,names){
     return !!o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===names.length&&names.every(k=>Object.prototype.hasOwnProperty.call(o,k))
@@ -57,10 +57,19 @@ function normalize(value){
     if(!(exact(value,keys)||exact(value,keys.concat(["boundaryLocks"])))||value.version!==VERSION)return null
     var boundaryLocks=locks(Object.prototype.hasOwnProperty.call(value,"boundaryLocks")?value.boundaryLocks:{})
     if(!boundaryLocks)return null
-    var placements=ordered(value.placements,tools,false,false)
+    // Old v1 layouts may contain the now-retired redundant close tool in any
+    // rail. Validate the exact old inventory first (including uniqueness), then
+    // remove ONLY that known obsolete ID. All other placements/order stay intact.
+    var placements=ordered(value.placements,tools.concat(["back"]),false,false)
+    if(placements)for(var rail of rails)placements[rail]=placements[rail].filter(id=>id!=="back")
     var visibility=map(value.visibility,rails,v=>typeof v==="boolean")
     var extents=map(value.extents,rails,(v,k)=>int(v,18,k.startsWith("upper-")?180:240))
     var panePlacements=ordered(value.panePlacements,panes,true,true)
+    // An old default second row carrying only Back has no remaining purpose.
+    // Preserve a deliberately populated or separately enabled user rail.
+    if(placements&&visibility&&panePlacements&&value.placements["upper-2"].length===1
+        &&value.placements["upper-2"][0]==="back"&&panePlacements["upper-2"].length===0)
+        visibility["upper-2"]=false
     var paneVisibility=map(value.paneVisibility,panes,v=>typeof v==="boolean")
     var paneWeights=map(value.paneWeights,panes,v=>int(v,1,3000))
     var paneExtents=map(value.paneExtents,panes,v=>v===null||int(v,12,4096))

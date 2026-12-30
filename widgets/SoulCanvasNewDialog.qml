@@ -45,21 +45,7 @@ Item{
     clip:true
     Rectangle{anchors.fill:parent;color:Colors.black;opacity:.99}
     PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:1}
-    component Combo:Controls.ComboBox{
-        id:box
-        font.pixelSize:10;leftPadding:3;rightPadding:14;topPadding:0;bottomPadding:0
-        background:Rectangle{color:Colors.dark;border.color:box.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-        contentItem:GohuText{text:box.displayText;color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;leftPadding:box.leftPadding}
-        indicator:GohuText{x:box.width-width-1;width:12;height:box.height;text:"⮟";color:Colors.rose;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
-        delegate:Controls.ItemDelegate{
-            required property int index
-            required property string modelData
-            objectName:box.objectName+"Option_"+index
-            width:box.popup.width;height:27;text:modelData
-            highlighted:box.highlightedIndex===index
-        }
-        popup.width:Math.max(150,width)
-    }
+    component Combo:SoulCanvasCombo{}
     GohuText{
         id:heading;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:5
         height:15;text:"PROJECTS";color:Colors.yellow;font.pixelSize:12
@@ -74,18 +60,18 @@ Item{
             ModeButton{
                 required property int index
                 objectName:"soulNewProject_"+(index+1)
-                width:header.projectWidth;height:header.height;textOnly:true;bordered:false;labelFontSize:10;labelText:String(index+1)
+                width:header.projectWidth;height:header.height;textOnly:true;bordered:true;labelFontSize:10;labelText:String(index+1)
                 selected:root.project===index+1;onTriggered:root.project=index+1
             }
         }
         ModeButton{
             objectName:"soulNewProjectMore";width:header.projectWidth;height:header.height
-            textOnly:true;bordered:false;labelText:"⮟";interactive:false;opacity:.4
+            textOnly:true;bordered:true;labelText:"⮟";interactive:false;opacity:.4
             Accessible.description:"No additional project types connected"
         }
         Item{width:Math.max(0,header.width-7*header.projectWidth-8*header.spacing-100);height:header.height}
-        ModeButton{objectName:"soulNewOkay";width:45;height:header.height;textOnly:true;bordered:false;labelText:"OK";onTriggered:root.submit()}
-        ModeButton{objectName:"soulNewCancel";width:55;height:header.height;textOnly:true;bordered:false;labelText:"CANCEL";labelFontSize:9;onTriggered:root.canceled()}
+        ModeButton{objectName:"soulNewOkay";width:45;height:header.height;textOnly:true;bordered:true;labelText:"OK";onTriggered:root.submit()}
+        ModeButton{objectName:"soulNewCancel";width:55;height:header.height;textOnly:true;bordered:true;labelText:"CANCEL";labelFontSize:9;onTriggered:root.canceled()}
     }
     Flickable{
         id:view;objectName:"soulNewCanvasViewport"
@@ -116,6 +102,7 @@ Item{
                 Combo{
                     objectName:"soulNewUnit";width:77;height:parent.height
                     model:["Pixels","Inches","Centimeters"];currentIndex:["px","in","cm"].indexOf(root.unit)
+                    displayText:root.unit;Accessible.name:"Canvas dimension unit"
                     onActivated:index=>root.unit=["px","in","cm"][index]
                 }
             }
@@ -125,8 +112,8 @@ Item{
                 width:parent.width;spacing:4
                 Column{
                     width:34;spacing:3
-                    ModeButton{objectName:"soulNewSwap";width:parent.width;height:25;textOnly:true;bordered:false;labelText:"↕";onTriggered:{const x=root.pixelWidth;root.pixelWidth=root.pixelHeight;root.pixelHeight=x;root.paperPreset=0;}}
-                    ModeButton{objectName:"soulNewEqual";width:parent.width;height:25;textOnly:true;bordered:false;labelText:"=";onTriggered:{root.pixelHeight=root.pixelWidth;root.paperPreset=0;}}
+                    ModeButton{objectName:"soulNewSwap";width:parent.width;height:25;textOnly:true;bordered:true;labelText:"↕";onTriggered:{const x=root.pixelWidth;root.pixelWidth=root.pixelHeight;root.pixelHeight=x;root.paperPreset=0;}}
+                    ModeButton{objectName:"soulNewEqual";width:parent.width;height:25;textOnly:true;bordered:true;labelText:"=";onTriggered:{root.pixelHeight=root.pixelWidth;root.paperPreset=0;}}
                 }
                 Column{
                     width:parent.width-38;spacing:3
@@ -170,17 +157,30 @@ Item{
             Row{
                 width:parent.width;height:25;spacing:3
                 GohuText{width:142;height:parent.height;text:"BASIC COLOR EXPRESSION";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
-                Combo{objectName:"soulNewColorExpression";width:Math.max(0,parent.width-145);height:parent.height;model:["RGB","CMYK (intent only)","Grayscale (intent only)"];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>root.colorExpression=["RGB","CMYK","Grayscale"][index]}
+                Combo{objectName:"soulNewColorExpression";width:Math.max(0,parent.width-145);height:parent.height;model:["RGB","CMYK (intent only)","Grayscale (intent only)"];starGroups:[[Colors.red,Colors.green,Colors.blue],[Colors.cyan,Colors.magenta,Colors.yellow],[Colors.white,"#808080",Colors.black]];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>root.colorExpression=["RGB","CMYK","Grayscale"][index]}
             }
             GohuText{width:parent.width;text:root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             Item{width:parent.width;height:7}
-            Row{
-                width:parent.width;height:25;spacing:4
-                Controls.CheckBox{objectName:"soulNewPaperEnabled";height:parent.height;text:"Paper Color";checked:root.paperEnabled;onToggled:root.paperEnabled=checked}
-                ModeButton{
-                    objectName:"soulNewPaperSwatch";width:70;height:parent.height;textOnly:true;bordered:false;labelText:root.paperColor;interactive:root.paperEnabled
-                    onTriggered:colorPopup.open()
-                    Rectangle{width:12;height:12;anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;color:root.paperColor;border.color:Colors.white;border.width:1}
+            Flow{
+                width:parent.width;height:implicitHeight;spacing:4
+                Controls.CheckBox{objectName:"soulNewPaperEnabled";width:Math.min(implicitWidth,parent.width);height:25;text:"Paper Color";checked:root.paperEnabled;onToggled:root.paperEnabled=checked}
+                Row{
+                    width:Math.min(94,body.width);height:25;spacing:3
+                    ModeButton{
+                        objectName:"soulNewPaperColorChip";width:20;height:parent.height;customArtwork:true
+                        labelText:"";labelGlowEnabled:false;bordered:true;interactive:root.paperEnabled
+                        Accessible.name:"Choose paper color "+root.paperColor
+                        onTriggered:colorPopup.open()
+                        Rectangle{
+                            objectName:"soulNewPaperColorPreview"
+                            anchors.centerIn:parent;width:16;height:16;color:root.paperColor
+                        }
+                    }
+                    ModeButton{
+                        objectName:"soulNewPaperSwatch";width:Math.max(0,parent.width-23);height:parent.height
+                        textOnly:true;bordered:true;labelFontSize:10;labelText:root.paperColor;interactive:root.paperEnabled
+                        onTriggered:colorPopup.open()
+                    }
                 }
             }
             SoulSkyGuideSettings{id:skyGuide;objectName:"soulNewSkyGuide";width:parent.width;doc:root.doc;draftOnly:true;objectPrefix:"soulNewSkyGuide"}
@@ -200,13 +200,22 @@ Item{
             GohuText{width:parent.width;text:"PAPER COLOR";color:Colors.yellow;font.pixelSize:11}
             Row{
                 width:parent.width;spacing:3
-                Repeater{model:["#ffffff","#000000","#f5e8d0","#4676a7","#a64d79"];Rectangle{required property string modelData;width:24;height:24;color:modelData;border.color:Colors.white;border.width:1;MouseArea{anchors.fill:parent;onClicked:hex.text=parent.modelData}}}
+                Repeater{model:["#ffffff","#000000","#f5e8d0","#4676a7","#a64d79"];Rectangle{required property string modelData;objectName:"soulNewPaperPreset_"+modelData.slice(1);width:24;height:24;color:modelData;border.color:Colors.white;border.width:1;MouseArea{anchors.fill:parent;onClicked:hex.text=parent.modelData}}}
             }
-            TextInput{id:hex;objectName:"soulNewPaperHex";width:parent.width;height:24;text:root.paperColor;color:Colors.white;selectByMouse:true;maximumLength:7;validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}}
+            Row{
+                width:parent.width;height:24;spacing:5
+                Rectangle{
+                    objectName:"soulNewPaperDraftColorPreview"
+                    width:18;height:18;anchors.verticalCenter:parent.verticalCenter
+                    color:hex.acceptableInput?hex.text:root.paperColor
+                    border.color:hex.acceptableInput?Colors.white:Colors.orange;border.width:1
+                }
+                TextInput{id:hex;objectName:"soulNewPaperHex";width:Math.max(0,parent.width-23);height:24;text:root.paperColor;color:Colors.white;selectByMouse:true;maximumLength:7;validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}}
+            }
             Row{
                 width:parent.width;spacing:3
-                ModeButton{objectName:"soulNewPaperApply";width:(parent.width-3)/2;height:22;textOnly:true;bordered:false;labelText:"OK";onTriggered:if(hex.acceptableInput){root.paperColor=hex.text;colorPopup.close();}}
-                ModeButton{width:(parent.width-3)/2;height:22;textOnly:true;bordered:false;labelText:"CANCEL";onTriggered:colorPopup.close()}
+                ModeButton{objectName:"soulNewPaperApply";width:(parent.width-3)/2;height:22;textOnly:true;bordered:true;labelText:"OK";onTriggered:if(hex.acceptableInput){root.paperColor=hex.text;colorPopup.close();}}
+                ModeButton{width:(parent.width-3)/2;height:22;textOnly:true;bordered:true;labelText:"CANCEL";onTriggered:colorPopup.close()}
             }
         }
         onOpened:hex.text=root.paperColor

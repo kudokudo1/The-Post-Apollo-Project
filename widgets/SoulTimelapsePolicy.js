@@ -1,0 +1,45 @@
+.pragma library
+.import "SoulFolderPolicy.js" as Folders
+
+// Artwork-only local edit checkpoints, not desktop capture. The mark pool
+// deduplicates immutable drawing records; frame references preserve actual
+// paint order and isolated group composition. No camera, guide, UI or audio.
+var MAX_FRAMES=512
+var MAX_BYTES=128000
+var MAX_MARKS=2048
+function clone(v){return JSON.parse(JSON.stringify(v))}
+function stable(v){if(v===null||typeof v!=="object")return JSON.stringify(v);if(Array.isArray(v))return "["+v.map(stable).join(",")+"]";return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+stable(v[k])).join(",")+"}"}
+function utf8(s){var n=0;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);if(c<128)n++;else if(c<2048)n+=2;else if(c>=0xd800&&c<=0xdbff&&i+1<s.length&&s.charCodeAt(i+1)>=0xdc00&&s.charCodeAt(i+1)<=0xdfff){n+=4;i++;}else n+=3;}return n}
+function start(){return {version:1,enabled:true,paused:false,marks:[],frames:[]}}
+function state(t){return !t?.enabled?"off":t.paused?"paused-limit":"recording"}
+function capture(board,record){
+    if(!record?.enabled||record.paused)return record;
+    var marks=record.marks.slice(),lookup={},layers=[],needed={},folders=[];
+    for(var i=0;i<marks.length;i++)lookup[stable(marks[i])]=i;
+    for(var layer of board.layers??[]){
+        if(!Folders.visible(board,layer)||layer.opacity===0||!layer.content.length)continue;
+        var path=Folders.ancestors(board,layer);if(!path||path.some(f=>f.opacity===0))continue;
+        for(var f of path)needed[f.id]=true;
+        var refs=[];
+        for(var mark of layer.content){
+            var key=stable(mark),ref=lookup[key];if(ref===undefined){if(marks.length>=MAX_MARKS)return Object.assign({},record,{paused:true});ref=marks.length;lookup[key]=ref;marks.push(clone(mark));}
+            refs.push(ref);
+        }
+        layers.push({id:layer.id,opacity:layer.opacity,blendMode:layer.blendMode??"normal",folderId:layer.folderId??"",refs:refs});
+    }
+    for(var f of board.layerFolders??[])if(needed[f.id])folders.push({id:f.id,parentId:f.parentId??"",opacity:f.opacity??100,blendMode:f.blendMode??"normal"});
+    var frame={width:board.width??board.size,height:board.height??board.size,paperColor:board.metadata?.paperColor??null,layers:layers,folders:folders};
+    var previous=record.frames[record.frames.length-1];
+    if(previous&&stable(previous)===stable(frame))return record;
+    if(record.frames.length>=MAX_FRAMES)return Object.assign({},record,{paused:true});
+    var next=Object.assign({},record,{marks:marks,frames:record.frames.concat([frame])});
+    if(utf8(JSON.stringify(next))>MAX_BYTES)return Object.assign({},record,{paused:true});
+    return next;
+}
+function materialize(record,index,assets={}){
+    if(!record||!Number.isInteger(index)||index<0||index>=record.frames.length)return null;
+    var f=record.frames[index],layers=[];
+    for(var l of f.layers){var content=[];for(var ref of l.refs){if(!record.marks[ref])return null;content.push(clone(record.marks[ref]));}
+        var value={id:l.id,name:"Layer",visible:true,opacity:l.opacity,blendMode:l.blendMode,content:content};if(l.folderId)value.folderId=l.folderId;layers.push(value);}
+    return {id:"timelapse-frame-"+index,width:f.width,height:f.height,metadata:{paperColor:f.paperColor},layers:layers,layerFolders:f.folders.map(v=>({id:v.id,parentId:v.parentId,name:"Folder",collapsed:false,visible:true,opacity:v.opacity,blendMode:v.blendMode})),assetSources:assets};
+}

@@ -48,7 +48,7 @@ ShellRoot{
     const star=h.get("soulPaneOneBodyScrollbar"),body=h.get("soulPaneOneContents");
     if(!h.require((!star||!star.scrollable)&&!body.needsScroll,"no unnecessary Star scrollbar"))return;
     if(!h.require(body.layoutPlan.groups.every(g=>g&&g.cell>=16)&&h.visibleBoxes().length===23&&h.fullyVisible()&&body.layoutPlan.heights[0]<=32,"default full packing and compact first group"))return;
-    h.step++;return;}
+    d.setRailVisible("upper-2",true);h.step++;return;}
    if(h.step===2){
       if(!h.require(h.click(m(3,2))&&d.paneMode(3)===2,"mode selected before move"))return;
       const g=h.get("soulPanePlacementGrip_3"),target=h.get("soulRail_upper-2"),p=target.mapToItem(g,target.width*.7,target.height/2);

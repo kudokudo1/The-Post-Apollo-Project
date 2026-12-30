@@ -7,6 +7,12 @@ on:
       - 'widgets/SoulWorkspace.qml'
       - 'widgets/SoulShortcutPolicy.js'
       - 'tests/components/*soul_lasso_shift*'
+      - 'tests/components/test_soul_p2_tool_sliders_qt.py'
+      - 'widgets/SoulToolGroupPane.qml'
+      - 'widgets/SoulTextToolPane.qml'
+      - 'widgets/SoulPaneStack.qml'
+      - 'widgets/SoulLayoutDraft.qml'
+      - 'widgets/SoulPaneModeStrip.qml'
       - '.github/workflows/soul-lasso-shift-deselect.yml'
   pull_request:
     paths:
@@ -15,6 +21,12 @@ on:
       - 'widgets/SoulWorkspace.qml'
       - 'widgets/SoulShortcutPolicy.js'
       - 'tests/components/*soul_lasso_shift*'
+      - 'tests/components/test_soul_p2_tool_sliders_qt.py'
+      - 'widgets/SoulToolGroupPane.qml'
+      - 'widgets/SoulTextToolPane.qml'
+      - 'widgets/SoulPaneStack.qml'
+      - 'widgets/SoulLayoutDraft.qml'
+      - 'widgets/SoulPaneModeStrip.qml'
       - '.github/workflows/soul-lasso-shift-deselect.yml'
 permissions:
   contents: read
@@ -33,3 +45,4 @@ jobs:
           python -m pip install PySide6==6.10.1
       - run: node --test tests/components/test_soul_shortcut_policy.cjs
       - run: python -B tests/components/test_soul_lasso_shift_qt.py
+      - run: python -B tests/components/test_soul_p2_tool_sliders_qt.py

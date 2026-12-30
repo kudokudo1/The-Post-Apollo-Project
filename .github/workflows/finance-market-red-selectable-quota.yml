@@ -4,6 +4,9 @@ on:
     paths:
       - 'widgets/FinanceMarketQuotaStatusPane.qml'
       - 'components/SelectableGohuText.qml'
+      - 'components/DocumentSelectionScope.qml'
+      - 'components/DocumentSelectionFragment.qml'
+      - 'components/SpacedReadonlyText.qml'
       - 'components/TextInteractionMenu.qml'
       - 'components/NeonScrollBar.qml'
       - 'tests/finance/test_market_quota_selectable_qt.py'

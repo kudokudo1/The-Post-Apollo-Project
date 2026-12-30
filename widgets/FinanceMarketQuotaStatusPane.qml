@@ -14,25 +14,29 @@ Rectangle {
     border.color: Colors.cyan
     clip: true
 
-    // Usage observations remain local-copy only. Generic explanations may
-    // be explicitly handed to unsaved/unsent drafts.
-    component QuotaValueText: SelectableGohuText {
-        id: quotaText
-        property bool inScroll: true
-        WheelHandler {
-            target: null
-            blocking: true
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            enabled: quotaText.inScroll && quotaText.surfaceEditor !== null
-            onWheel: event => quotaScrollBar.handleWheel(event)
+    // Explicit document reading flow spans the actual title, controls,
+    // responsive provider cards and footer. Observed values and controls
+    // stay local-copy only; only static guide-only selections may hand off.
+    DocumentSelectionScope {
+        id:quotaSelection
+        objectName:"financeQuotaDocumentSelection"
+        anchors.fill:parent
+        sessionEnabled:quotaPane.active&&quotaPane.visible
+        selectedTextDraftHandoff:selectionDraftEligible
+            && typeof SelectedTextDraftRouter.notesDestination==="function"
+            && typeof SelectedTextDraftRouter.cherryDestination==="function"
+            ? function(destination,text){return SelectedTextDraftRouter.request(destination,text);} : null
+    }
+    component QuotaValueText: GohuText {
+        id:quotaText
+        property int documentOrder:0
+        property bool publicGuide:false
+        DocumentSelectionFragment {
+            owner:quotaSelection;source:quotaText;sequence:quotaText.documentOrder
+            draftEligible:quotaText.publicGuide
         }
     }
-    component QuotaGuideText: QuotaValueText {
-        selectedTextDraftHandoff: typeof SelectedTextDraftRouter.notesDestination === "function"
-            && typeof SelectedTextDraftRouter.cherryDestination === "function"
-            ? function(destination, text) { return SelectedTextDraftRouter.request(destination, text); }
-            : null
-    }
+    component QuotaGuideText: QuotaValueText {publicGuide:true}
 
     FinanceServices.FinanceMarketQuotaStatusService {
         id: localQuota
@@ -41,7 +45,7 @@ Rectangle {
 
     QuotaGuideText {
         id: title
-        inScroll: false
+        documentOrder:0
         anchors.top: parent.top
         anchors.topMargin: 11
         anchors.left: parent.left
@@ -57,7 +61,9 @@ Rectangle {
     }
     ActionButton {
         id: backButton
+        DocumentSelectionFragment {owner:quotaSelection;source:backButton.labelItem;value:backButton.label;sequence:10}
         objectName: "marketQuotaBackButton"
+        acceptedButtons:Qt.LeftButton
         anchors.top: parent.top
         anchors.topMargin: 6
         anchors.right: parent.right
@@ -71,7 +77,7 @@ Rectangle {
     }
     QuotaGuideText {
         id: footer
-        inScroll: false
+        documentOrder:220
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 8
         anchors.left: parent.left
@@ -99,11 +105,19 @@ Rectangle {
         contentHeight: body.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        onContentYChanged:quotaSelection.geometryEpoch++
+        onWidthChanged:quotaSelection.geometryChanged()
+        WheelHandler {
+            target:null;blocking:true
+            acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad
+            onWheel:event=>quotaScrollBar.handleWheel(event)
+        }
         Column {
             id: body
             width: Math.max(0,scroll.width-20)
             spacing: 12
             QuotaGuideText {
+                documentOrder:20
                 width: parent.width
                 text: "LOCAL SQLITE RESERVATIONS // NO PROVIDER REQUESTS"
                 textFormat: Text.PlainText
@@ -112,9 +126,12 @@ Rectangle {
                 font.pixelSize: 11
             }
             ActionButton {
+                id:refreshButton
+                DocumentSelectionFragment {owner:quotaSelection;source:refreshButton.labelItem;value:refreshButton.label;sequence:30}
                 width: body.width
                 height: 34
                 objectName: "marketQuotaRefreshButton"
+                acceptedButtons:Qt.LeftButton
                 label: localQuota.loading ? "READING LOCAL STATUS"
                     : "REFRESH LOCAL STATUS"
                 labelPixelSize: 11
@@ -123,6 +140,7 @@ Rectangle {
                 onLeftClicked: localQuota.refresh()
             }
             QuotaValueText {
+                documentOrder:40
                 width: body.width
                 text: localQuota.message
                 textFormat: Text.PlainText
@@ -131,6 +149,7 @@ Rectangle {
                 wrapMode: Text.WordWrap
             }
             QuotaValueText {
+                documentOrder:50
                 width: body.width
                 text: localQuota.snapshot
                     ? ("UTC DAY "+localQuota.snapshot.utcDay
@@ -154,7 +173,9 @@ Rectangle {
                         {provider:"alpha-vantage",limit:25,reserved:null,recordState:"unknown"}
                     ]
                     delegate: Rectangle {
+                        id:providerCard
                         objectName: "marketQuotaProviderCard"
+                        required property int index
                         required property var modelData
                         width: Math.max(0,(grid.width - (grid.columns-1)*8)/grid.columns)
                         height: 142
@@ -164,6 +185,7 @@ Rectangle {
                             ? Colors.cyan : Colors.orange
                         QuotaValueText {
                             id: providerTitle
+                            documentOrder:100+providerCard.index*10
                             anchors.top: parent.top
                             anchors.topMargin: 8
                             anchors.left: parent.left
@@ -178,6 +200,7 @@ Rectangle {
                         }
                         QuotaValueText {
                             id: number
+                            documentOrder:101+providerCard.index*10
                             objectName: "marketQuotaReservedLabel"
                             anchors.top: providerTitle.bottom
                             anchors.topMargin: 7
@@ -215,6 +238,7 @@ Rectangle {
                             }
                         }
                         QuotaValueText {
+                            documentOrder:102+providerCard.index*10
                             anchors.top: barBackground.bottom
                             anchors.topMargin: 5
                             anchors.left: number.left
@@ -233,6 +257,7 @@ Rectangle {
                 }
             }
             QuotaGuideText {
+                documentOrder:200
                 width: body.width
                 text: "ZERO LOCAL RESERVED DOES NOT MEAN ZERO PROVIDER USAGE. "
                     +"LEGACY SIX-STOCK READER, OTHER DEVICES AND OUTSIDE "
@@ -243,6 +268,7 @@ Rectangle {
                 wrapMode: Text.WordWrap
             }
             QuotaGuideText {
+                documentOrder:210
                 width: body.width
                 text: "MISSING, BUSY OR UNTRUSTED LEDGER = UNKNOWN. "
                     +"NO DATABASE CREATE, RESET OR REPAIR. REFRESH TO RECHECK."

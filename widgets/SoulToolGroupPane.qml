@@ -90,6 +90,7 @@ Item{
                 ModeButton{objectName:"soulSelectionCut";width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Cut";enabled:!!root.doc.activeRegion?.pixels;onTriggered:root.artworkViewport.cutSelection()}
                 ModeButton{objectName:"soulSelectionPaste";width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Paste";enabled:!!root.doc.selectionClipboard;onTriggered:root.artworkViewport.pasteSelection()}
             }
+            ModeButton{objectName:"soulDeleteOutsideSelection";visible:!!root.artworkViewport&&!!root.doc.activeRegion&&!root.doc.transformActive;width:parent.width;height:22;textOnly:true;labelText:"Delete outside selection";onTriggered:root.artworkViewport.deleteOutsideSelection()}
             Loader{
                 width:parent.width;active:root.key==="3:2"
                 sourceComponent:SoulTextToolPane{width:body.width;layoutDraft:root.draft;doc:root.doc;kind:"text"}

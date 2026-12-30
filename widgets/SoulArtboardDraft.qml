@@ -253,7 +253,7 @@ QtObject{
         const l=record.layers[expectedIndex];
         return !!l&&l.id===entry.layerId&&(l.folderId??"")===expectedFolder&&placeLayer(record,l.id,folderId,index);
     }
-    function layerType(layer){const marks=layer?.content??[];if(marks.length&&marks.every(m=>m.kind==="raster-patch"||m.kind==="raster-cut"))return "Raster";if(marks.length&&marks.every(m=>m.kind==="text"))return "Text";if(!marks.length)return "Empty";if(marks.every(m=>m.kind==="image"))return "Image";if(marks.every(m=>m.kind==="stroke"))return "Vector";if(marks.every(m=>m.kind==="region-fill"))return "Fill";return "Artwork";}
+    function layerType(layer){const marks=layer?.content??[];if(marks.length&&marks.every(m=>m.kind==="raster-patch"||m.kind==="raster-cut"||m.kind==="raster-keep"))return "Raster";if(marks.length&&marks.every(m=>m.kind==="text"))return "Text";if(!marks.length)return "Empty";if(marks.every(m=>m.kind==="image"))return "Image";if(marks.every(m=>m.kind==="stroke"))return "Vector";if(marks.every(m=>m.kind==="region-fill"))return "Fill";return "Artwork";}
     function setLayerVisible(id,value){return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||typeof value!=="boolean")return false;layer.visible=value;return true;});}
     function setLayerOpacity(id,value){return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||Folders.locked(b,layer)||!Number.isFinite(value))return false;layer.opacity=Math.max(0,Math.min(100,Math.round(value)));return true;});}
     function renameLayer(id,value){if(!validName(value))return false;return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||Folders.locked(b,layer))return false;layer.name=value.trim();return true;});}
@@ -373,6 +373,13 @@ QtObject{
             else{if(t.content.length!==entry.beforeCount)return false;t.content=t.content.concat(copy(entry.marks));}return true;}))return false;
         const next=Object.assign({},regionHistories);next[key]=Object.assign({},h,{current:copy(reverse?entry.beforeSelection:entry.afterSelection)});regionHistories=next;return true;
     }
+    function deleteOutsideSelection(){
+        const b=selectedBoard,l=selectedLayer(b),r=activeRegion;if(!b||!l||!r?.runs.length||!l.content.length||!Folders.visible(b,l)||Folders.locked(b,l)||l.content.some(m=>m.kind==="image")||pendingStroke||pendingGradient||transformDraft){notice="SELECT VISIBLE UNLOCKED NON-IMAGE ARTWORK FIRST";return false;}
+        const stats=inkStats(b);if(stats.strokes>=maxDocumentStrokes||stats.runs+r.runs.length>32768||!Sparse.validRuns(boardWidth(b),boardHeight(b),r.runs)){notice="DELETE OUTSIDE SELECTION LIMIT";return false;}
+        const mark={kind:"raster-keep",width:boardWidth(b),height:boardHeight(b),runs:copy(r.runs)};
+        if(!editLayers(record=>{const t=record.layers.find(v=>v.id===l.id);if(!t||Folders.locked(record,t)||t.content.some(m=>m.kind==="image"))return false;t.content=t.content.concat([mark]);return JSON.stringify(record.layers).length<=780000;}))return false;
+        pushArtworkHistory(b.id,{layerId:l.id,mark:copy(mark)});notice="OUTSIDE SELECTION DELETED // UNDO AVAILABLE";return true;
+    }
     function pasteSelection(){
         const b=selectedBoard,p=selectionClipboard;if(!b||!Selection.validPayload(p)||pendingStroke||pendingGradient){notice="NO LOCAL ARTWORK CLIPBOARD";return false;}
         const w=boardWidth(b),h=boardHeight(b);
@@ -433,7 +440,7 @@ QtObject{
     }
     function inkStats(board){
         let points=0,strokes=0,layers=0,runs=0,textChars=0;
-        for(const layer of layerList(board)){let has=false;for(const mark of layer.content)if(mark.kind==="stroke"){points+=mark.points.length;strokes++;has=true;}else if(mark.kind==="region-fill"){runs+=mark.runs.length;strokes++;has=true;}else if(mark.kind==="text"){textChars+=mark.text.length;strokes++;has=true;}else if(mark.kind==="raster-patch"||mark.kind==="raster-cut"){runs+=mark.runs.length;strokes++;has=true;}if(has)layers++;}
+        for(const layer of layerList(board)){let has=false;for(const mark of layer.content)if(mark.kind==="stroke"){points+=mark.points.length;strokes++;has=true;}else if(mark.kind==="region-fill"){runs+=mark.runs.length;strokes++;has=true;}else if(mark.kind==="text"){textChars+=mark.text.length;strokes++;has=true;}else if(mark.kind==="raster-patch"||mark.kind==="raster-cut"||mark.kind==="raster-keep"){runs+=mark.runs.length;strokes++;has=true;}if(has)layers++;}
         return {points:points,strokes:strokes,layers:layers,runs:runs,textChars:textChars};
     }
     function strokePoint(x,y,board){

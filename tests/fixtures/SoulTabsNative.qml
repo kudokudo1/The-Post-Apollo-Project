@@ -37,7 +37,7 @@ ShellRoot{
    const work=h.get("soulWorkspace"),d=window.artboardDraft,view=h.get("soulWorkspaceViewport"),list=h.get("soulArtboardTabList"),bar=h.get("soulArtboardTabs");
    if(!work||!view||!list)return;
    if(h.step===1){const central=h.get("soulCentralWorkspace"),left=h.get("soulRail_left-inner"),right=h.get("soulRail_right-inner"),area=h.get("soulWorkspaceViewportArea"),a=h.get("soulArtboardTab_square-1");
-      if(!h.require(a&&a.labelText==="Square 1"&&a.selected&&list.count===1&&bar.width===central.width&&bar.mapToItem(work,0,0).x>=left.x+left.width&&bar.mapToItem(work,bar.width,0).x<=right.x&&area.y>=bar.height,"central-only top strip, actual stable tab and no rails overlap"))return;
+      if(!h.require(a&&a.labelText==="Canvas 1"&&a.selected&&list.count===1&&bar.width===central.width&&bar.mapToItem(work,0,0).x>=left.x+left.width&&bar.mapToItem(work,bar.width,0).x<=right.x&&area.y>=bar.height,"central-only top strip, actual stable tab and no rails overlap"))return;
       if(h.click(h.get("soulRailTool_artboard")))h.step++;return;}
    if(h.step===2){if(h.enter("world-width",20000)&&h.enter("world-height",20000)&&h.enter("pan-x",1500)&&h.enter("pan-y",1700))h.step++;return;}
    if(h.step===3){pointer.mouseWheel(view,view.width*.8,view.height*.65,Qt.NoButton,Qt.ControlModifier,0,120,0);h.step++;return;}

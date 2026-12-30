@@ -23,7 +23,7 @@ Item{
             Repeater{
                 model:[
                     {label:"WORKSPACE",body:"Drag empty workspace to pan, or drag either scrollbar. Wheel over the artwork zooms at the pointer; Ctrl + wheel does the same. Ctrl + Plus/Minus/0 changes zoom."},
-                    {label:"SQUARE MANAGER",body:"Use □ to create an empty square, resize the selected square, set world bounds, jump to coordinates, delete only the selected board, or restore the last deletion. Each Square tab has its own retained view."},
+                    {label:"CANVAS MANAGER",body:"Use □ to create an empty canvas, resize the selected canvas, set world bounds, or jump to coordinates. Close retains a canvas for reopening. Delete removes the selected canvas; Restore recovers the last deletion. Reset Number changes the next default name, not canvas identities. Each Canvas tab has its own retained view."},
                     {label:"SETTINGS",body:"Use ⚙ to hide, show and resize rails, move tools or numbered panes, control scrollbars, and choose when the artboard tab strip appears."},
                     {label:"PANES",body:"Drag rail boundaries for width/height. Drag between adjacent panes to redistribute their lengths; drag an individual end handle to leave free space. Pane modes retain their own local choice."},
                     {label:"BRUSH",body:"Select Pen, Pencil, Brush, Eraser, Spray Paint or Line in Tool Group One, choose ink in Color Wheel, and adjust the left thickness/opacity faders. Draw or tap the visible selected layer with mouse or pen. Ctrl+Z undoes a mark; Ctrl+Shift+Z or Ctrl+Y redoes it. Eraser removes vector ink on the selected layer; image erasure is not yet supported. Deselect the tool to move the artboard; empty workspace still pans."},

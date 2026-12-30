@@ -104,7 +104,7 @@ Item{
                     TextInput{id:fileName;objectName:"soulNewFileName";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:11;maximumLength:48;selectByMouse:true;clip:true;text:root.initialName;verticalAlignment:TextInput.AlignVCenter
                         Keys.onEscapePressed:event=>{root.canceled();event.accepted=true;}
                     }
-                    GohuText{anchors.fill:fileName;visible:!fileName.text&&!fileName.activeFocus;text:"Square "+root.doc.nextId;color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                    GohuText{anchors.fill:fileName;visible:!fileName.text&&!fileName.activeFocus;text:root.doc.nextCanvasLabel;color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                 }
             }
             Row{

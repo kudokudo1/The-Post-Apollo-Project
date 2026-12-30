@@ -140,6 +140,26 @@ FocusScope {
         copyLoadedTranscript: scope.copyLoadedTranscript
         enabled: (scope.active && scope.selectedText.length>0) || typeof scope.copyLoadedTranscript==="function"
     }
+    // Retire an old highlight on a new left press anywhere in this document.
+    // The temporary transparent observer sits above content so even controls
+    // that take an exclusive grab are seen first. PointHandler takes only a
+    // passive grab; the underlying control, editor or drag keeps ownership.
+    // The context menu is excluded so COPY and draft actions keep their text.
+    Item {
+        parent: scope.documentRoot
+        anchors.fill: parent
+        z: 100000
+        visible: scope.active && scope.selectedText.length>0 && !contextMenu.menuOpen
+        PointHandler {
+            acceptedButtons: Qt.LeftButton
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onActiveChanged: if (active) scope.clear()
+        }
+    }
+    // A native editor may take an exclusive press before a passive observer
+    // receives the tap. Losing this reader's focus retires its old highlight,
+    // except when the reader itself opened the selected-text context menu.
+    onActiveFocusChanged: if (!activeFocus && selectedText.length && !contextMenu.menuOpen) clear()
     function handleKey(event) {
         if (!active) return;
         if (event.matches(StandardKey.Copy) && selectedText.length) { copy(); event.accepted=true; }

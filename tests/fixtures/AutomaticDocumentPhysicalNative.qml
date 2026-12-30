@@ -99,7 +99,7 @@ ShellRoot{
         if(!h.guard(h.copied(financeClipboard),"physical Ctrl+A/C exact"))return;
         if(h.emitClick(finance,h.button(finance,"STOCKS")))h.phase=7;return;
     case 7:
-        if(!h.guard(!!h.button(finance,"QUOTA STATUS"),"actual ordinary Stock action still opens"))return;
+        if(!h.guard(!!h.button(finance,"QUOTA STATUS")&&!fs.selectedText.length,"actual ordinary Stock action still opens and clears document selection"))return;
         finance.menuOpen=false;tomo.menuOpen=true;h.waitUntil=h.ticks+5;h.phase++;return;
     case 8:
         if(ts?.automaticScope&&h.frag(ts,"PURPOSE")&&h.frag(ts,"AVAILABLE INSTRUMENTS"))h.capture(tf,"automatic-tomograph-idle",9);return;

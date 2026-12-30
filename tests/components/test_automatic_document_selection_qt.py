@@ -66,7 +66,14 @@ with tempfile.TemporaryDirectory() as t:
     assert window.property("actionCalls")==0 and window.property("modeCalls")==0
     key(Qt.Key_C,Qt.ControlModifier);assert app.clipboard().text()==selected
     assert not s.property("selectionDraftEligible") and before!=window.grabWindow()
-    click(p(action));assert window.property("actionCalls")==1
+    blank=window.findChild(QObject,"blankDismissSurface")
+    click(blank.mapToScene(QPointF(blank.width()/2,blank.height()/2)).toPoint());assert not s.property("selectedText")
+    drag(p(raw,left=True),p(mode,right=True));assert s.property("selectedText")
+    native=window.findChild(QObject,"actualInput")
+    click(native.mapToScene(QPointF(native.width()/2,native.height()/2)).toPoint());assert not s.property("selectedText") and native.hasActiveFocus()
+    key(Qt.Key_A,Qt.ControlModifier);assert native.property("selectedText")=="PRIVATE EDITOR"
+    drag(p(raw,left=True),p(mode,right=True));assert s.property("selectedText")
+    click(p(action));assert window.property("actionCalls")==1 and not s.property("selectedText")
     click(p(mode));assert window.property("modeCalls")==1
     click(p(raw));key(Qt.Key_A,Qt.ControlModifier)
     all_text=s.property("selectedText")

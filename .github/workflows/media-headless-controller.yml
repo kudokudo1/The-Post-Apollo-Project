@@ -858,7 +858,12 @@ jobs:
           legend_pixels = [image.getpixel((a,b))[:3] for a in range(lx, lx+lw) for b in range(ly, ly+lh)]
           assert max(max(p) for p in legend_pixels) >= 85, "No readable reflected light under black ink"
           screen, housing = image.getpixel((sx,sy)), image.getpixel((3,420))
-          assert sum(housing[:3]) > sum(screen[:3]) + 35, (housing, screen)
+          # The screen now uses blue-biased glass. Equal RGB sums overstate
+          # blue brightness; compare displayed luma using the same original
+          # 35/3 gray-level contrast floor, not an arbitrary RGB sum.
+          def luma(rgb):
+              return sum(channel*weight for channel,weight in zip(rgb[:3],(.2126,.7152,.0722)))
+          assert luma(housing) > luma(screen) + 35/3, (housing, screen, luma(housing)-luma(screen))
           socket, cap = image.getpixel((tx+6, ty+th-2)), image.getpixel((tx+6,ty+th-6))
           assert sum(cap[:3]) >= sum(socket[:3]) + 6, (socket, cap)
           print("HIFI_ETCHED_SOCKET_PIXELS_PASS")

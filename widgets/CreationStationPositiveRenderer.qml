@@ -15,9 +15,16 @@ Item {
     property int starPoints: 0
     property int starInner: 453
     property bool starCurved: true
+    readonly property var textureRevisions:{
+        const result=[];
+        for(let i=0;i<layerRepeater.count;i++)result.push(layerRepeater.itemAt(i)?.textureRevision??null);
+        return result;
+    }
     Repeater {
+        id:layerRepeater
         model:renderer.layers.length
         SurfaceFrame {
+            id:layerFace
             required property int index
             readonly property var record:renderer.layers[index]||null
             objectName:record?"creationStationPositiveSpecimen_"+renderer.shapeId+"_"+record.id:""
@@ -38,9 +45,37 @@ Item {
                 contour==="radius"?shortest*(record?.radius??150)/1000:0
             chamferCut:contour==="inherit"?Math.max(0,renderer.chamferCut-(2-Math.SQRT2)*inheritedInset):
                 contour==="chamfer"?shortest*(record?.cut??150)/1000:0
+            readonly property bool textured:record?.textureEnabled===true&&!!record.appliedTexture
+            readonly property var textureRevision:textureHost.item?[textureHost.item.generation,textureHost.item.acceptedRevision,textureHost.item.ready]:null
             fillColor:record?record.color:"transparent"
             fillOpacity:record?record.opacity/1000:0
+            fillVisible:!textured
             borderVisible:false
+            Loader {
+                id:textureHost
+                anchors.fill:parent
+                active:layerFace.textured && layerFace.record.opacity>0
+                opacity:layerFace.record?layerFace.record.opacity/1000:0
+                // Group the opaque material and fill before applying layer opacity.
+                layer.enabled:active && opacity<1
+                sourceComponent:CreationStationNegativeSurface {
+                    objectName:"creationStationPositiveTexture_"+renderer.shapeId+"_"+layerFace.record.id
+                    ellipseClip:layerFace.elliptical
+                    polygonClipSides:layerFace.effectivePolygonSides
+                    starClipPoints:layerFace.starPoints
+                    starClipInner:layerFace.starInner
+                    starClipCurved:layerFace.starCurved
+                    roundedClipRadius:layerFace.radius
+                    chamferClipCut:layerFace.effectiveChamferCut
+                    appearanceRevision:layerFace.record
+                    Rectangle {anchors.fill:parent;color:layerFace.record.color}
+                    CreationStationTextureRenderer {
+                        objectName:"creationStationPositiveTextureRenderer_"+renderer.shapeId+"_"+layerFace.record.id
+                        anchors.fill:parent;recipe:layerFace.record.appliedTexture
+                        // Exact contour applied by owning mask after composition.
+                    }
+                }
+            }
         }
     }
 }

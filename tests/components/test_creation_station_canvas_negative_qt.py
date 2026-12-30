@@ -146,6 +146,21 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     formBackground=sample(form,1,1)
     assert sample(form,form.width()*.25,form.height()/2)==formBackground
     assert sample(form).name()==red
+    # A layer's own material stays above the current Magick base recipe but
+    # beneath the same physical cutout. The Preview owner remains read-only.
+    before=records()[0]["appliedTexture"]
+    assert draft.setPositiveTextureEnabled(True,before)
+    QTest.qWait(500)
+    layer=records()[0]["positiveLayers"][0]
+    textured=find(form,"creationStationPositiveTexture_base_"+layer["id"])
+    assert textured.property("ready") and form.property("ready")
+    assert sample(form,form.width()*.25,form.height()/2)==formBackground
+    material_pixels=[sample(form,form.width()*x,form.height()*.5).name() for x in (.44,.46,.48,.5,.52,.54,.56)]
+    assert any(v!=red for v in material_pixels),material_pixels
+    assert records()[0]["negativeHoles"]==retained and records()[0]["appliedTexture"]==before
+    assert draft.setPositiveTextureEnabled(False,None)
+    QTest.qWait(300)
+    assert sample(form).name()==red and sample(form,form.width()*.25,form.height()/2)==formBackground
     click(find(build,"creationStationTexturePreview_shape"))
     QTest.qWait(150)
     shapePreview=find(frame,"creationStationTextureGeometryShape_base")

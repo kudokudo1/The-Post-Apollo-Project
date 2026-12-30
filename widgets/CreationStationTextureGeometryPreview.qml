@@ -43,7 +43,7 @@ Item {
             starClipPoints:modelData.starPoints||0
             starClipInner:modelData.starInner||453
             starClipCurved:modelData.starCurved!==false
-            appearanceRevision:[modelData,preview.recipe,preview.completeForm,preview.fitScale]
+            appearanceRevision:[modelData,preview.recipe,preview.completeForm,preview.fitScale,positivePreview.textureRevisions]
             motionRevision:preview.causticMotion
             readonly property real radius:shapeFrame.radius
             readonly property real chamferCut:shapeFrame.chamferCut
@@ -72,6 +72,7 @@ Item {
                     roundedRadius:shapeFrame.chamfered?0:shapeFrame.radius
                 }
                 CreationStationPositiveRenderer {
+                    id:positivePreview
                     anchors.fill:parent
                     shapeId:shapeSurface.modelData.id
                     layers:preview.completeForm?shapeSurface.modelData.positiveLayers:[]

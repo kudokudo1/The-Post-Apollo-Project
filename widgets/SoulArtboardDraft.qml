@@ -728,7 +728,7 @@ QtObject{
         if(!editLayers(record=>replayFolderProperties(record,entry,false)))return false;pushArtworkHistory(b.id,entry);return true;
     }
     function canCreateArtworkLayer(){
-        const b=selectedBoard;if(printMark(b))return !pendingPrint&&!pendingPrintStack&&!pendingStroke&&b.layers.length<8&&b.width*b.height*(b.layers.length+1)<=8388608&&b.nextLayerId<1000000000;if(!b||pendingRaster||pendingStroke||pendingGradient||pendingBlend||transformDraft)return false;
+        const b=selectedBoard;if(printMark(b))return printMark(b).cmyk.version!==3&&!pendingPrint&&!pendingPrintStack&&!pendingStroke&&b.layers.length<8&&b.width*b.height*(b.layers.length+1)<=8388608&&b.nextLayerId<1000000000;if(!b||pendingRaster||pendingStroke||pendingGradient||pendingBlend||transformDraft)return false;
         const folder=b.selectedFolderId||(selectedLayer(b)?.folderId??"");
         return !Folders.folderLocked(b,folder)&&layerList(b).length<128&&b.nextLayerId<1000000000;
     }
@@ -1169,7 +1169,7 @@ QtObject{
         if(pendingRaster||pendingPrint||typeof antialias!=="boolean"||!Stabilizer.valid(stabilizer)||typeof softEdge!=="boolean")return false;
         const b=selectedBoard,l=selectedLayer(b),printSource=printMark(b);
         const printErase=!!printSource&&(erase||tool==="eraser");
-        if(printSource&&(!printEditable(b)||!(printErase?printSource.cmyk.version===2&&["pen","pencil","brush","line","eraser"].includes(tool):PrintDoc.inkValid(printInk)&&["pen","pencil","brush","line"].includes(tool)))){notice="PROFILED CMYK // PEN, PENCIL, BRUSH, LINE; ERASE REQUIRES ALPHA";return false;}
+        if(printSource&&(!printEditable(b)||!(printErase?printSource.cmyk.version>=2&&["pen","pencil","brush","line","eraser"].includes(tool):PrintDoc.inkValid(printInk)&&["pen","pencil","brush","line"].includes(tool)))){notice="PROFILED CMYK // PEN, PENCIL, BRUSH, LINE; ERASE REQUIRES ALPHA";return false;}
         if(printSource)color="#ffffff";
         if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(Adjustment.isLayer(l)&&!maskEditing){notice="SELECT A PAINTABLE LAYER OR EDIT MASK";return false;}if(pendingStroke||!b||!l||!Folders.visible(b,l)||!/^#[0-9a-fA-F]{6}$/.test(color)||!validStrokeWidth(tool,width)||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
         if(!["pen","pencil","brush","eraser","spray","line","figure","stamp","pixel"].includes(tool)||tool==="pixel"&&width>3)return false;
@@ -1422,15 +1422,15 @@ QtObject{
         assignCanvasName(next[id],name);boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
     function createPrintCanvas(record,source,cx,cy,metadata,name){
-        if(!PrintDoc.receipt(record)||typeof source!=="string"||!source.startsWith("file:")||metadata?.colorExpression!=="CMYK"||metadata?.dpi!==record.cmyk.dpi||metadata?.paperColor!==null)return false;
+        if(!PrintDoc.proofSources(record,source)||metadata?.colorExpression!=="CMYK"||metadata?.dpi!==record.cmyk.dpi||metadata?.paperColor!==null)return false;
         if(!spawnCanvas(cx,cy,record.width,record.height,metadata,name))return false;
-        const id=selectedId,next=copy(boards);next[id].layers=[newLayer(1,[record])];next[id].layers[0].name="CMYK separations";next[id].assetSources={};next[id].assetSources[record.sha256]=source;boards=next;notice=record.cmyk.version===2?"ICC PRINT CANVAS // STRAIGHT CMYK + ALPHA":"ICC PRINT CANVAS // OPAQUE SEPARATIONS";return true;
+        const id=selectedId,next=copy(boards);next[id].layers=[newLayer(1,[record])];next[id].layers[0].name="CMYK separations";next[id].assetSources=record.cmyk.version===3?copy(source):({[record.sha256]:source});boards=next;notice=record.cmyk.version===3?"ICC CMYK // TILED SINGLE LAYER":record.cmyk.version===2?"ICC PRINT CANVAS // STRAIGHT CMYK + ALPHA":"ICC PRINT CANVAS // OPAQUE SEPARATIONS";return true;
     }
     function printStackSnapshot(b){return {layers:copy(b.layers),selectedLayerId:b.selectedLayerId,nextLayerId:b.nextLayerId,composite:copy(b.printComposite??null),assetSources:copy(b.assetSources??{})};}
     function printStackSignature(b){return JSON.stringify([PrintDoc.rows(b),b?.printComposite??null]);}
     function requestPrintStack(action,id,value,stroke=null){
         const b=selectedBoard,l=b?.layers?.find(v=>v.id===id);
-        if(!printMark(b)||pendingPrintStack||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft||pendingPrint&&!stroke)return false;
+        if(!printMark(b)||printMark(b).cmyk.version===3||pendingPrintStack||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft||pendingPrint&&!stroke)return false;
         if(action!=="add"&&(!l||Folders.locked(b,l)))return false;
         if(action==="opacity"&&l.opacity===value||action==="visible"&&l.visible===value)return true;
         if(action==="add"&&!canCreateArtworkLayer())return false;
@@ -1468,14 +1468,14 @@ QtObject{
     }
     function replayPrintEdit(record,entry,reverse){
         const expected=reverse?entry.to:entry.from,value=reverse?entry.from:entry.to,source=reverse?entry.fromSource:entry.toSource;
-        if(record.printComposite||!PrintDoc.compatible(expected,value)||!PrintDoc.valid(record)||JSON.stringify(printMark(record))!==JSON.stringify(expected)||Folders.locked(record,record.layers[0])||typeof source!=="string"||!source.startsWith("file:"))return false;
+        if(record.printComposite||!PrintDoc.compatible(expected,value)||!PrintDoc.valid(record)||JSON.stringify(printMark(record))!==JSON.stringify(expected)||Folders.locked(record,record.layers[0])||!PrintDoc.proofSources(value,source))return false;
         record.layers[0].content=[copy(value)];
-        record.assetSources={};record.assetSources[value.sha256]=source;return true;
+        record.assetSources=value.cmyk.version===3?copy(source):({[value.sha256]:source});return true;
     }
     function applyPrintEdit(boardId,expected,value,source,tool=""){
-        const b=selectedBoard;if(b?.id!==boardId||b.printComposite||!printEditable(b)||JSON.stringify(printMark(b))!==JSON.stringify(expected)||!PrintDoc.compatible(expected,value)||typeof source!=="string"||!source.startsWith("file:")){notice="PRINT SOURCE CHANGED OR LOCKED";return false;}
+        const b=selectedBoard;if(b?.id!==boardId||b.printComposite||!printEditable(b)||JSON.stringify(printMark(b))!==JSON.stringify(expected)||!PrintDoc.compatible(expected,value)||!PrintDoc.proofSources(value,source)){notice="PRINT SOURCE CHANGED OR LOCKED";return false;}
         if(JSON.stringify(expected)===JSON.stringify(value))return true;
-        const entry={kind:"print-cmyk-edit",layerId:b.layers[0].id,from:copy(expected),to:copy(value),fromSource:b.assetSources[expected.sha256],toSource:source};if(tool)entry.tool=tool;
+        const entry={kind:"print-cmyk-edit",layerId:b.layers[0].id,from:copy(expected),to:copy(value),fromSource:expected.cmyk.version===3?copy(b.assetSources):b.assetSources[expected.sha256],toSource:copy(source)};if(tool)entry.tool=tool;
         if(!editLayers(record=>replayPrintEdit(record,entry,false),true))return false;pushArtworkHistory(b.id,entry);notice="CMYK SEPARATIONS UPDATED";return true;
     }
     property int printSerial:0

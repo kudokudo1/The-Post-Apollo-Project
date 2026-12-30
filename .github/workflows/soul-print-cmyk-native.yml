@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/soul/cmyk_print.py'
+      - 'scripts/soul/cmyk_tile_store.py'
       - 'scripts/soul/canvas_archive.py'
       - 'widgets/SoulPrintDocumentPolicy.js'
       - 'widgets/SoulArtboardViewport.qml'
@@ -11,6 +12,8 @@ on:
       - 'tests/components/*soul_print_stroke*'
       - 'tests/components/*soul_print_alpha*'
       - 'tests/components/*soul_print_stack*'
+      - 'tests/components/*soul_print_tiled*'
+      - 'tests/components/*soul_cmyk_tiles*'
       - 'widgets/SoulPaneSixModeOne.qml'
       - 'widgets/SoulArtboardDraft.qml'
       - 'widgets/SoulArtboardControls.qml'
@@ -40,6 +43,8 @@ jobs:
       - run: python -B tests/components/test_soul_print_stroke_qt.py
       - run: python -B tests/components/test_soul_print_alpha_qt.py
       - run: python -B tests/components/test_soul_print_stack_qt.py
+      - run: python -B tests/components/test_soul_cmyk_tiles.py
+      - run: python -B tests/components/test_soul_print_tiled_qt.py
       - name: Real isolated local ICC/TIFF picker and cancellation
         run: |
           sudo apt-get install -y xvfb xauth python3-gi gir1.2-gtk-3.0 python3-pil

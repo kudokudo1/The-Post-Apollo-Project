@@ -23,6 +23,8 @@ Window{
     property bool stackDemo:false
     Loader{x:680;y:0;width:250;height:430;active:root.stackDemo;sourceComponent:Soul.SoulPaneSixModeOne{draft:layout;viewport:view}}
 
+    function createTiled(mark,source){return createPrint(JSON.parse(mark),JSON.parse(source));}
+    function finishTiled(serial,expected,value,source){return finish(serial,JSON.parse(expected),JSON.parse(value),JSON.parse(source));}
     function createPrint(mark,source){return art.createPrintCanvas(mark,source,60,60,{dpi:mark.cmyk.dpi,colorExpression:"CMYK",unit:"px",project:1,paperColor:null},"Print Stroke");}
     function prepare(tool,opacity){
         const pick=tool==="eraser"?3:tool==="brush"?2:tool==="pen"?0:1;

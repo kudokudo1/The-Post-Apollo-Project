@@ -96,7 +96,8 @@ Item{
             property var imageMarks:[]
             property string imageSignature:""
             function syncImages(){
-                const marks=modelData.content.filter(mark=>mark.kind==="image"),signature=JSON.stringify(marks);
+                let marks=[];for(const mark of modelData.content){if(mark.kind==="image")marks=marks.concat(mark.cmyk?.version===3?mark.cmyk.tileProofs:[mark]);}
+                const signature=JSON.stringify(marks);
                 if(signature!==imageSignature){imageSignature=signature;imageMarks=marks;}
             }
             Component.onCompleted:syncImages()
@@ -129,7 +130,7 @@ Item{
                     objectName:root.objectPrefix+"Image_"+modelData.sha256
                     source:layerHost.visible&&layerHost.opacity>0?(root.board?.assetSources?.[modelData.sha256]??""):""
                     asynchronous:true;cache:false;smooth:true
-                    x:-root.offsetX;y:-root.offsetY
+                    x:(modelData.x??0)*root.zoom-root.offsetX;y:(modelData.y??0)*root.zoom-root.offsetY
                     width:modelData.width*root.zoom;height:modelData.height*root.zoom
                     // Full source at 1:1; bounded mip-like source size below that.
                     readonly property real decodeScale:Math.min(1,root.sourceLimit/Math.max(modelData.width,modelData.height),Math.pow(2,Math.ceil(Math.log2(Math.max(root.zoom,1/128)))))

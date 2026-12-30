@@ -39,6 +39,7 @@ DIGEST = re.compile(r"[a-f0-9]{64}\Z")
 # Sibling module from this exact application, not a dynamically loaded profile.
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
 import cmyk_print as Print
+import cmyk_tile_store as Tiles
 
 
 class Refused(ValueError):
@@ -236,6 +237,7 @@ def document(obj):
         mark=print_marks[0];layers=obj["layers"]
         need(obj["version"]==2 and obj["metadata"]["colorExpression"]=="CMYK" and obj["metadata"]["dpi"]==mark["cmyk"]["dpi"] and obj["metadata"]["paperColor"] is None and not obj.get("layerFolders") and "timelapse" not in obj and (bw,bh)==(mark["width"],mark["height"]),"PRINT_CMYK_LAYER_REQUIRED")
         if "printComposite" in obj:
+            need(all(m["cmyk"]["version"]!=3 for m in print_marks),"PRINT_TILE_SINGLE_LAYER_ONLY")
             composite=image_record(obj["printComposite"])
             need(len(layers)==len(print_marks) and len(layers)<=Print.MAX_STACK_LAYERS and bw*bh*len(layers)<=Print.MAX_STACK_SAMPLES and composite.get("cmyk",{}).get("version")==2,"PRINT_CMYK_STACK_LIMIT")
             signature=lambda m:(m["width"],m["height"],m["cmyk"]["profileSha256"],m["cmyk"]["dpi"])
@@ -489,11 +491,17 @@ def image_record(value):
     need(w*h<=MAX_IMAGE_PIXELS,"IMAGE_PIXEL_LIMIT")
     if "cmyk" in value:
         q=value["cmyk"];need(type(q) is dict,"PRINT_CMYK_RECEIPT")
-        version=integer(q.get("version"),1,2);exact(q,("version","sourceSha256","profileSha256","profileName","dpi")+(("alphaSha256",) if version==2 else ()))
+        version=integer(q.get("version"),1,3);exact(q,("version","sourceSha256","profileSha256","profileName","dpi")+(("alphaSha256",) if version==2 else ("tileProofs",) if version==3 else ()))
         if version==2:need(type(q["alphaSha256"]) is str and DIGEST.fullmatch(q["alphaSha256"]),"PRINT_CMYK_RECEIPT")
         integer(q["dpi"],1,2400)
         need(all(isinstance(q[k],str) and DIGEST.fullmatch(q[k]) for k in ("sourceSha256","profileSha256")) and isinstance(q["profileName"],str) and 1<=len(q["profileName"])<=96 and q["profileName"].isprintable(),"PRINT_CMYK_RECEIPT")
-        Print.geometry(w,h)
+        if version==3:
+            Tiles.geometry(w,h);need(value["sha256"]==q["sourceSha256"],"PRINT_TILE_RECEIPT")
+            entries=q["tileProofs"];need(type(entries) is list and len(entries)==((w+255)//256)*((h+255)//256),"PRINT_TILE_RECEIPT")
+            for i,t in enumerate(entries):
+                exact(t,("sha256","x","y","width","height"))
+                need(type(t["sha256"]) is str and DIGEST.fullmatch(t["sha256"]) and all(type(t[k]) is int for k in ("x","y","width","height")) and tuple(t[k] for k in ("x","y","width","height"))==Tiles.dimensions(w,h,i),"PRINT_TILE_RECEIPT")
+        else:Print.geometry(w,h)
     return value
 
 
@@ -688,7 +696,7 @@ def print_stack_data(layers):
         exact(layer,("id","image","visible","opacity"));ident=layer["id"]
         need(type(ident) is str and re.fullmatch(r"layer-[1-9][0-9]{0,8}",ident) and ident not in ids,"PRINT_CMYK_LAYER_ID");ids.add(ident)
         image=image_record(layer["image"]);q=image.get("cmyk")
-        need(q is not None and type(layer["visible"]) is bool,"PRINT_CMYK_SOURCE_REQUIRED")
+        need(q is not None and q["version"]!=3 and type(layer["visible"]) is bool,"PRINT_CMYK_SOURCE_REQUIRED")
         integer(layer["opacity"],0,100)
         signature=(image["width"],image["height"],q["profileSha256"],q["dpi"])
         if basis is None:
@@ -711,7 +719,12 @@ def sources(root,doc):
             need(actual.size==expected.size and icc==expected_icc and actual.tobytes()==expected.tobytes() and aa.tobytes()==ea.tobytes(),"PRINT_CMYK_COMPOSITE_MISMATCH")
         images.append(c)
     if doc.get("timelapse"):images+= [m for m in doc["timelapse"]["marks"] if m["kind"]=="image"]
-    return {image["sha256"]:read_asset(root,image).as_uri() for image in images}
+    paths={}
+    for image in images:
+        if image.get("cmyk",{}).get("version")==3:
+            _,proofs=Tiles.TileStore(asset_folder(root,False)).open_image(image);paths.update(proofs)
+        else:paths[image["sha256"]]=read_asset(root,image).as_uri()
+    return paths
 
 
 def bounded_process(command,limit,timeout=5):
@@ -846,6 +859,40 @@ def atomic(root, path, payload):
             os.unlink(temp)
 
 
+def tile_owner(root,action,create=False):
+    """Use the existing archive lock and guarded asset hierarchy, never a
+    second writer. The sole callback returns immutable manifest/proof data."""
+    assets=asset_folder(root,create)
+    lock=os.open(root/".lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    try:
+        st=os.fstat(lock);need(stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid(),"UNSAFE_STORAGE")
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        return action(Tiles.TileStore(assets,create))
+    finally:os.close(lock)
+
+
+def tile_image_result(store,receipt):
+    image,paths=store.image_record(receipt)
+    return {"ok":True,"image":image,"assetSources":paths}
+
+
+def create_tiled_print(w,h,dpi,icc,ink,transparent):
+    return tile_owner(folder(True),lambda store:tile_image_result(store,store.create(w,h,dpi,icc,ink,0 if transparent else 255)),True)
+
+
+def patch_tiled_print(root,image,rect,ink,coverage=None):
+    def apply(store):
+        receipt,_=store.open_image(image)
+        if coverage is None and rect==[0,0,image["width"],image["height"]]:
+            m=store.manifest(receipt)
+            next=store.create(*rect[2:],m["dpi"],store.profile(m),ink,255)
+        else:
+            need(type(rect) is list and len(rect)==4 and all(type(x) is int for x in rect) and 1<=rect[2]<=512 and 1<=rect[3]<=512,"PRINT_TILE_RECT")
+            next=store.patch(receipt,rect,ink,coverage if coverage is not None else bytes([255])*(rect[2]*rect[3]),ink is None)
+        return tile_image_result(store,next)
+    return tile_owner(root,apply)
+
+
 def run(req):
     need(isinstance(req, dict) and isinstance(req.get("operation"), str))
     op = req["operation"]
@@ -860,13 +907,15 @@ def run(req):
         exact(req,("operation",))
         return admit_picture(clipboard_bytes() if op=="import-clipboard" else chosen_photo_bytes())
     if op=="create-print-cmyk":
-        exact(req,("operation","width","height","dpi","ink")+(("transparent",) if "transparent" in req else ()))
+        exact(req,("operation","width","height","dpi","ink")+(("transparent",) if "transparent" in req else ())+(("tiled",) if "tiled" in req else ()))
         need(type(req.get("transparent",False)) is bool,"PRINT_CMYK_ALPHA_REQUIRED")
-        Print.geometry(req["width"],req["height"]);Print.valid_dpi(req["dpi"]);Print.channels(req["ink"])
+        need(type(req.get("tiled",False)) is bool,"PRINT_TILE_RECEIPT")
+        (Tiles.geometry if req.get("tiled") else Print.geometry)(req["width"],req["height"]);Print.valid_dpi(req["dpi"]);Print.channels(req["ink"])
         # The picker is invoked first, explicitly; no ambient profile guess.
         path=choose_print_file()
         from picture_palette_candidate import read_picture
         raw_profile=read_picture(path)
+        if req.get("tiled"):return create_tiled_print(req["width"],req["height"],req["dpi"],raw_profile,req["ink"],req.get("transparent",False))
         if req.get("transparent"):
             raw,png,alpha=Print.create_transparent(req["width"],req["height"],req["dpi"],raw_profile)
             return admit_print_pair(raw,png,req["dpi"],alpha)
@@ -875,7 +924,7 @@ def run(req):
     if op=="new-print-layer":
         exact(req,("operation","basis"))
         basis=image_record(req["basis"]);root=folder(False)
-        need(root is not None and "cmyk" in basis,"PRINT_CMYK_SOURCE_REQUIRED")
+        need(root is not None and "cmyk" in basis and basis["cmyk"]["version"]!=3,"PRINT_TILE_SINGLE_LAYER_ONLY")
         read_asset(root,basis);pixels,icc=Print.decode(read_print_source(root,basis),basis["cmyk"]["profileSha256"])
         with pixels:raw,png,alpha=Print.create_transparent(*pixels.size,basis["cmyk"]["dpi"],icc)
         return admit_print_pair(raw,png,basis["cmyk"]["dpi"],alpha)
@@ -925,8 +974,9 @@ def run(req):
         return {"ok":True,"layers":rows,"composite":composite["image"],"assetSources":assets}
     if op=="patch-print-cmyk":
         exact(req,("operation","image","rect","ink"))
-        root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED");read_asset(root,image)
-        q=image["cmyk"];raw=read_print_source(root,image)
+        root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED")
+        if image["cmyk"]["version"]==3:return patch_tiled_print(root,image,req["rect"],req["ink"])
+        read_asset(root,image);q=image["cmyk"];raw=read_print_source(root,image)
         if q["version"]==2:
             out,png,alpha=Print.transparent_edit(raw,q["profileSha256"],q["dpi"],read_print_alpha(root,image),req["rect"],req["ink"])
             return admit_print_pair(out,png,q["dpi"],alpha)
@@ -939,8 +989,9 @@ def run(req):
         encoded=req["coverage"];need(type(encoded) is str and len(encoded)==4*((w*h+2)//3),"PRINT_CMYK_COVERAGE_BYTES")
         try:coverage=base64.b64decode(encoded,validate=True)
         except (ValueError,binascii.Error):raise Refused("PRINT_CMYK_COVERAGE_BYTES") from None
-        root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED");read_asset(root,image)
-        q=image["cmyk"];raw=read_print_source(root,image)
+        root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED")
+        if image["cmyk"]["version"]==3:return patch_tiled_print(root,image,rect,req["ink"],coverage)
+        read_asset(root,image);q=image["cmyk"];raw=read_print_source(root,image)
         if q["version"]==2:
             out,png,alpha=Print.transparent_edit(raw,q["profileSha256"],q["dpi"],read_print_alpha(root,image),rect,req["ink"],coverage,req["ink"] is None)
             return admit_print_pair(out,png,q["dpi"],alpha)
@@ -948,8 +999,11 @@ def run(req):
         return admit_print_pair(out,png,q["dpi"])
     if op=="export-print-cmyk":
         exact(req,("operation","image","name")+(("flatten",) if "flatten" in req else ()));name(req["name"]);need(type(req.get("flatten",False)) is bool,"PRINT_CMYK_EXPORT_MODE")
-        root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED");read_asset(root,image)
-        raw=read_print_source(root,image);q=image["cmyk"]
+        root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED")
+        if image["cmyk"]["version"]==3:
+            store=Tiles.TileStore(asset_folder(root,False));receipt,_=store.open_image(image)
+            return {"ok":True,"name":store.export(receipt,choose_print_file(True,req["name"]),req.get("flatten",False))}
+        read_asset(root,image);raw=read_print_source(root,image);q=image["cmyk"]
         if q["version"]==2:
             raw=Print.alpha_tiff(raw,q["profileSha256"],q["dpi"],read_print_alpha(root,image),req.get("flatten",False))
             out=Print.write_new_bytes(choose_print_file(True,req["name"]),raw)

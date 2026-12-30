@@ -143,6 +143,7 @@ jobs:
           import Quickshell
           import qs.components as Components
           import "widgets"
+          import "widgets/MediaDeckBackLegend.js" as BackLegend
           ShellRoot {
               function named(item, name) {
                   if (!item) return null;
@@ -366,12 +367,18 @@ jobs:
                       }
                       function faceLayout(keys) {
                           if (!Object.keys(faceIds).every(letter => molded(keys[letter]) &&
-                                  keys[letter].label === letter)) return false;
+                                  keys[letter].label === (letter === "B" ? BackLegend.glyph : letter))) return false;
                           const {A,B,X,Y} = keys;
                           const facingGap = Math.hypot(B.x + (B.width-A.width)/2-A.x,
                               B.y + (B.height-A.height)/2-A.y) - (A.width+B.width)/2;
                           const cluster = A.parent;
+                          const selectStar = named(A,"mediaDeckSelectStarEngraving");
                           return A.x === -cluster.selectCapGrowth / 2 && A.width > B.width && B.y > A.y
+                              && !A.showLabel && selectStar && selectStar.symbol === "four-point-star"
+                              && B.mediaBackHardware && B.labelCenterOffsetX === BackLegend.opticalInsetX()
+                              && B.labelCenterOffsetY === BackLegend.opticalInsetY()
+                              && B.labelPixelSize === BackLegend.pixelSize(B.width)
+                              && B.x === cluster.adjustedBackX+4 && B.y === cluster.adjustedBackY+5
                               && [A,B].every(key => key.circularMoldedFace && key.width === key.height &&
                                   key.containmentMask && !key.containmentMask.contains(Qt.point(1,1)))
                               && [X,Y].every(key => key.beanMoldedFace && key.containmentMask &&
@@ -388,7 +395,9 @@ jobs:
                       if (!labels.every(label => molded(matches[label])) ||
                           !faceLayout(face) || !faceLayout(faceKeys(compactDeck))) {
                           console.error("HIFI_UPPER_KEYS_FAIL", Object.keys(matches),
-                              Object.values(face).map(key => key?.label));
+                              Object.values(face).map(key => key?.label),
+                              JSON.stringify(Object.values(face).map(key => key && ({x:key.x,y:key.y,w:key.width,h:key.height,
+                                  plasticFace:key.plasticFace,round:key.circularMoldedFace,bean:key.beanMoldedFace}))));
                           Qt.quit();
                           return;
                       }

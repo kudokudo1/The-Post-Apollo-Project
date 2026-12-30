@@ -92,6 +92,17 @@ class LookTests(unittest.TestCase):
             self.assertEqual(look.normalize_recipe(recipe,owner),recipe)
         with self.assertRaises(owner.Rejected):
             look.normalize_recipe({"version":2,"layers":[dict(fields,pattern="optical-refraction")]},owner)
+    def test_copper_oxidation_and_pixel_style_roundtrip(self):
+        d=self.draft()
+        layer={"id":"layer-1","pattern":"copper","density":640,"strength":760,"mottle":700,
+            "angle":0,"opacity":1000,"scale":100,"bend":0,"seed":37,"tintHue":27,"tintStrength":0,
+            "oxidation":537,"pixelArt":True}
+        d["sections"]["textures"]={"applied":True,"recipe":{"version":2,"layers":[layer]}}
+        result=archive.run(self.request(d,title="Copper patina"))
+        self.assertEqual(result["document"]["sections"]["textures"],d["sections"]["textures"])
+        for change in ({"oxidation":1001},{"pixelArt":1},{"pattern":"wood"}):
+            with self.assertRaises(owner.Rejected):
+                look.normalize_recipe({"version":2,"layers":[dict(layer,**change)]},owner)
     def test_interruption_never_admits_partial_color_or_look(self):
         initial=archive.run(self.request(title="Original study"))
         old=(self.path/"state.json").read_bytes()

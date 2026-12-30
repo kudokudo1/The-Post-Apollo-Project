@@ -1037,6 +1037,7 @@ ProjectorPanelFrame {
                     sourceComponent: CreationStationIconCatalog {
                         draft: surface.iconDraftLoader.item
                         capturedLook: surface.loadoutActive || !!surface.lookBaseline
+                        familyOverride: surface.selectedFontFamily
                     }
                 }
                 // Separate selectable FX editors. Navigation alone carries no

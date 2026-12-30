@@ -11,6 +11,7 @@ Item {
     property string previewTarget:""
     readonly property bool opticalSelected:draft.pattern==="caustics"
     readonly property bool paintSelected:draft.pattern==="paint"
+    readonly property bool copperSelected:draft.pattern==="copper"
     readonly property bool printSelected:["leopard","zebra","tiger","cow"].includes(draft.pattern)
     readonly property var causticMotion:opticalSelected&&draft.reliefEnabled&&draft.causticMotionEnabled
         ?Object.assign({},draft.causticSettings,{phase:draft.causticPhase,layerId:draft.selectedLayerId}):null
@@ -79,7 +80,7 @@ Item {
                             objectName:"creationStationTexturePreview_"+modelData.id
                             width:(previewModeRow.width-previewModeRow.spacing)/2;height:parent.height
                             textOnly:true;bordered:false;labelFontSize:10
-                            labelText:modelData.id==="relief"&&pane.opticalSelected?"Optical Light":modelData.id==="relief"&&pane.paintSelected?"3D Finish":modelData.id==="relief"&&pane.printSelected?"3D Print":modelData.label
+                            labelText:modelData.id==="relief"&&pane.opticalSelected?"Optical Light":modelData.id==="relief"&&pane.paintSelected?"3D Finish":modelData.id==="relief"&&pane.printSelected?"3D Print":modelData.id==="relief"&&pane.copperSelected?"3D Finish":modelData.label
                             selected:(modelData.id==="relief")===pane.draft.reliefEnabled
                             Accessible.name:labelText+" specimen inspection"
                             activeFocusOnTab:visible&&enabled
@@ -251,19 +252,19 @@ Item {
                     Repeater {
                         model:[{id:"density",label:"Density",min:0,max:1000},{id:"strength",label:"Strength",min:0,max:1000},
                             {id:"mottle",label:"Variation",min:0,max:1000},{id:"opacity",label:"Opacity",min:0,max:1000},
-                            {id:"angle",label:"Direction",min:0,max:359}]
+                            {id:"angle",label:"Direction",min:0,max:359},{id:"oxidation",label:"Oxidation",min:0,max:1000}]
                         Item {
                             id: control
                             required property var modelData
                             readonly property int value: pane.draft[modelData.id]
                             readonly property bool angleControl:modelData.id==="angle"
-                            visible:pane.paintSelected?modelData.id==="opacity":pane.printSelected?true:pane.draft.reliefEnabled ?
+                            visible:modelData.id==="oxidation"?pane.copperSelected:pane.copperSelected?!angleControl:pane.paintSelected?modelData.id==="opacity":pane.printSelected?true:pane.draft.reliefEnabled ?
                                 (modelData.id==="density"||modelData.id==="strength"||angleControl&&pane.draft.directional)
                                 : !angleControl||pane.draft.directional
                             width:parent.width;height:visible?24:0
                             GohuText {
                                 width: 60; height: parent.height
-                                text:control.modelData.id==="mottle"&&pane.draft.grainLike?"Mottle":control.modelData.label; color: Colors.white; font.pixelSize: 10
+                                text:control.modelData.id==="mottle"&&pane.draft.grainLike?"Mottle":control.modelData.id==="density"&&pane.copperSelected?"Grain":control.modelData.label; color: Colors.white; font.pixelSize: 10
                                 verticalAlignment: Text.AlignVCenter
                             }
                             SelectorSlider {
@@ -286,6 +287,17 @@ Item {
                                 horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter
                             }
                         }
+                    }
+                    ModeButton {
+                        objectName:"creationStationCopperPixelArt"
+                        width:parent.width;height:24;visible:pane.copperSelected
+                        textOnly:true;bordered:false;labelFontSize:10;labelText:"Pixel Art"
+                        selected:pane.draft.pixelArt
+                        Accessible.name:"Copper pixel-art pigment"
+                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                        onTriggered:pane.draft.setParameter("pixelArt",!selected)
+                        Keys.onReturnPressed:pane.draft.setParameter("pixelArt",!selected)
+                        Keys.onSpacePressed:pane.draft.setParameter("pixelArt",!selected)
                     }
                     ModeButton {
                         objectName:"creationStationTextureDetails"

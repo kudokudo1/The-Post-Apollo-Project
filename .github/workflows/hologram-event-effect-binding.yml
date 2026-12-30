@@ -1,0 +1,34 @@
+name: Hologram typed event effect binding
+on:
+  pull_request:
+    paths:
+      - 'components/ActionButton*.qml'
+      - 'components/qmldir'
+      - 'services/hologram/EventEffectPolicy.js'
+      - 'tests/components/*event_effect*'
+      - 'tests/components/EventEffectSoundNative.qml'
+      - '.github/workflows/hologram-event-effect-binding.yml'
+permissions:
+  contents: read
+jobs:
+  policy-qt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: node --test tests/components/test_event_effect_policy.cjs
+      - run: python3 -m pip install PySide6
+      - run: python3 -B tests/components/test_event_effect_qt.py
+  sound-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: {image: 'fedora:44'}
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia python3 git
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - env: {POST_APOLLO_SOUND_FEEDBACK_PROOF: CI_DISPOSABLE_ONLY}
+        run: python3 -B tests/components/test_event_effect_sound_native.py

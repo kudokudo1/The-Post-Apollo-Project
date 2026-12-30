@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'widgets/CreationStationIcon*.qml'
+      - 'widgets/CreationStationIconInventory.js'
+      - 'widgets/CreationStationAnimatedIconPreview.qml'
       - 'scripts/hologram/creation_icon_picker.py'
       - 'scripts/hologram/creation_picture_picker.py'
       - 'scripts/hologram/creation_texture_picker.py'

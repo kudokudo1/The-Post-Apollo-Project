@@ -3,7 +3,7 @@
 // Versioned, bounded presentation data only. No asset IO, GPU shader source,
 // material physics, persistence or application authority.
 var legacyPatterns=Object.freeze(["grain","fibers","waves","cells","speckles","scratches"]);
-var patterns=Object.freeze(legacyPatterns.concat(["drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","caustics","paint","leopard","zebra","tiger","cow"]));
+var patterns=Object.freeze(legacyPatterns.concat(["drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","caustics","paint","leopard","zebra","tiger","cow","copper"]));
 var paintSheens=Object.freeze([{label:"Flat",value:0},{label:"Matte",value:95},{label:"Eggshell",value:250},
     {label:"Satin",value:450},{label:"Semi-Gloss",value:720},{label:"Gloss",value:1000}]);
 var maxLayers=4;
@@ -28,7 +28,8 @@ var presets=Object.freeze([
     {id:"leather",label:"Leather",source:"Irregular pebble grain and creases",kind:"generator"},
     {id:"paper",label:"Paper",source:"Continuous warped folds and crinkle",kind:"generator"},
     {id:"apollo-purple-plastic",label:"Apollo Purple",source:"POST APOLLO / forestPlastic + PlasticGrain",kind:"source"},
-    {id:"post-apollo-black-plastic",label:"Post Apollo Black",source:"POST APOLLO / forestPlastic + PlasticGrain",kind:"source"}
+    {id:"post-apollo-black-plastic",label:"Post Apollo Black",source:"POST APOLLO / forestPlastic + PlasticGrain",kind:"source"},
+    {id:"copper",label:"Copper",source:"Original procedural / Minecraft-inspired copper patina",kind:"generator"}
 ]);
 var limits=Object.freeze({density:[0,1000],strength:[0,1000],mottle:[0,1000],
     angle:[0,359],opacity:[0,1000],scale:[25,300],bend:[0,1000],
@@ -47,6 +48,8 @@ function layer(id,pattern,density,strength,mottle,angle,opacity) {
         scale:100,bend:0,seed:0,tintHue:0,tintStrength:0};
 }
 function parameter(key,value) {
+    if(key==="oxidation")return integer(value,0,1000);
+    if(key==="pixelArt")return typeof value==="boolean";
     return Object.prototype.hasOwnProperty.call(limits,key)&&integer(value,limits[key][0],limits[key][1]);
 }
 function normalize(recipe) {
@@ -58,11 +61,11 @@ function normalize(recipe) {
     var legacyKeys=["id","pattern","density","strength","mottle","angle","opacity"];
     for(var i=0;i<recipe.layers.length;i++) {
         var item=recipe.layers[i];
-        if(!hasKeys(item,recipe.version===1?legacyKeys:["id","pattern"].concat(Object.keys(limits)))
+        if(!hasKeys(item,recipe.version===1?legacyKeys:["id","pattern"].concat(Object.keys(limits),item?.pattern==="copper"?["oxidation","pixelArt"]:[]))
                 ||typeof item.id!=="string"||!/^layer-[1-9][0-9]{0,8}$/.test(item.id)||ids.indexOf(item.id)>=0
                 ||patterns.indexOf(item.pattern)<0||(recipe.version===1&&!legacyPatterns.includes(item.pattern))) return null;
         var next=Object.assign({},layer(item.id,item.pattern,item.density,item.strength,item.mottle,item.angle,item.opacity),item);
-        if(!Object.keys(limits).every(key=>parameter(key,next[key])))return null;
+        if(!Object.keys(limits).every(key=>parameter(key,next[key]))||(item.pattern==="copper"&&(!parameter("oxidation",item.oxidation)||!parameter("pixelArt",item.pixelArt))))return null;
         ids.push(item.id); layers.push(next);
     }
     return {version:version,layers:layers};
@@ -83,6 +86,7 @@ function preset(id,original) {
     else if(id==="metal")layers=[
         shaped("layer-1","scratches",990,730,240,0,1000,240,0,13,204,90),
         shaped("layer-2","fibers",920,510,200,0,650,175,0,24,207,75)];
+    else if(id==="copper")layers=[Object.assign(shaped("layer-1","copper",640,760,700,0,1000,100,0,37,27,0),{oxidation:0,pixelArt:false})];
     else if(id==="water")layers=[
         shaped("layer-1","waves",760,850,580,15,1000,110,660,9,194,730),
         shaped("layer-2","waves",660,660,450,165,660,80,320,31,211,560)];

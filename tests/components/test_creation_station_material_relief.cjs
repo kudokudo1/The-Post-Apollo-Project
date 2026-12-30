@@ -230,3 +230,21 @@ test("wood has actual differentiated fibres/rings; paper has angular matte folds
     assert.ok(A.points.flat().some(v=>v.z>.2));
     assert.notDeepEqual(copy(relief.paperFields(paper,.2,.1)),copy(relief.paperFields({...paper,scale:55},.2,.1)));
 });
+test("copper patina progresses from warm metal to green, with deterministic separate grain and pixel style",()=>{
+    const p={...layer,pattern:"copper",oxidation:0,pixelArt:false,tintStrength:0};
+    const samples=[];for(let x=-1.2;x<1.2;x+=.08)for(let y=-.8;y<.8;y+=.08)samples.push([x,y]);
+    const field=params=>samples.map(([x,y])=>relief.copperColorAt(params,x,y));
+    const balance=colors=>colors.reduce((a,c)=>a+c[0]-c[1],0)/colors.length;
+    const fresh=field(p),mixed=field({...p,oxidation:510}),green=field({...p,oxidation:1000});
+    assert.ok(balance(fresh)>.25&&balance(green)<-.2&&balance(fresh)>balance(mixed)&&balance(mixed)>balance(green));
+    assert.ok(mixed.some(c=>c[0]>c[1]+.08)&&mixed.some(c=>c[1]>c[0]+.08));
+    for(const edit of [{seed:13},{scale:75},{density:200},{mottle:10},{tintStrength:800},{pixelArt:true}])
+        assert.notDeepEqual(copy(mixed),copy(field({...p,oxidation:510,...edit})));
+    const pix={...p,pixelArt:true},step=relief.copperPixelStep(pix);
+    assert.deepEqual(copy(relief.copperColorAt(pix,step*.1,step*.1)),copy(relief.copperColorAt(pix,step*.9,step*.8)));
+    const a=relief.buildScene(p,{...settings,height:100}),b=relief.buildScene({...p,oxidation:1000},{...settings,height:100});
+    assert.ok(a.points.flat().every(v=>v.z===0)&&b.points.flat().every(v=>v.z===0));
+    assert.notDeepEqual(copy(a.elements.map(e=>e.color)),copy(b.elements.map(e=>e.color)));
+    const dull=relief.buildScene(p,{...settings,gloss:0}),shine=relief.buildScene(p,{...settings,gloss:100});
+    assert.notDeepEqual(copy(dull.elements.map(e=>e.color)),copy(shine.elements.map(e=>e.color)));
+});

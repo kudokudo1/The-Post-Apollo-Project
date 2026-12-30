@@ -16,6 +16,6 @@ class AstroGuideTest(unittest.TestCase):
     def test_actual_local_source(self):
         a=owner.sample(0,0,"2026-12-30T00:00:00")
         self.assertGreater(len(a),100)
-        self.assertEqual(a,owner.sample(0,0,"2026-12-30T00:00:00"))
+        for _ in range(4):self.assertEqual(a,owner.sample(0,0,"2026-12-30T00:00:00"))
         self.assertNotEqual(a,owner.sample(40,-75,"2026-12-30T03:00:00"))
 if __name__=="__main__":unittest.main()

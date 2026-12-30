@@ -65,6 +65,18 @@ def frame(raw):
     return [[round((x+.5)/COLS,5),round((y+.5)/ROWS,5),v] for (x,y),v in sorted(cells.items())]
 
 def sample(lat,lon,utc):
+    # AstroTerm 1.0.6 can report a one-hour shifted UTC on startup (observed
+    # alternating inputs with identical arguments). Reject its own mismatched
+    # UTC receipt, retry the fixed local command, never label it as requested.
+    deadline=time.monotonic()+10
+    for _ in range(12):
+        if time.monotonic()>deadline:break
+        try:return _sample(lat,lon,utc)
+        except ValueError as exc:
+            if str(exc)!="ASTROTERM_UTC_MISMATCH":raise
+    raise ValueError("ASTROTERM_UTC_MISMATCH")
+
+def _sample(lat,lon,utc):
     if type(lat) not in (int,float) or type(lon) not in (int,float) or not math.isfinite(lat) or not math.isfinite(lon) or not -90<=lat<=90 or not -180<=lon<=180:
         raise ValueError("INVALID_OBSERVER")
     if not isinstance(utc,str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}",utc):
@@ -78,19 +90,25 @@ def sample(lat,lon,utc):
         if ctypes.CDLL(None).prctl(1,signal.SIGKILL,0,0,0)!=0 or os.getppid()!=parent:os._exit(125)
     try:
         fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack("HHHH",ROWS,COLS,0,0))
-        child=subprocess.Popen(["/usr/bin/astroterm","-a",str(lat),"-o",str(lon),"-d",utc,"-s","0","-f","1","-t","5","-l","-10","-u"],stdin=slave,stdout=slave,stderr=slave,env={"TERM":"vt100","LANG":"C.UTF-8","PATH":"/usr/bin"},preexec_fn=retire_with_parent)
+        child=subprocess.Popen(["/usr/bin/astroterm","-a",str(lat),"-o",str(lon),"-d",utc,"-s","0","-f","1","-t","5","-l","-10","-u","-r","2","-m"],stdin=slave,stdout=slave,stderr=slave,env={"TERM":"vt100","LANG":"C.UTF-8","PATH":"/usr/bin","TZ":"UTC"},preexec_fn=retire_with_parent)
         os.close(slave);slave=-1
-        raw=b"";deadline=time.monotonic()+2
+        raw=b"";deadline=time.monotonic()+3
+        completed=b"\x1b[48;49HS"
         while time.monotonic()<deadline:
-            if not select.select([master],[],[],.18)[0]:
-                if len(raw)>100:break
-                continue
+            if completed in raw:break
+            if not select.select([master],[],[],.18)[0]:continue
             try:chunk=os.read(master,8192)
             except OSError:break
             if not chunk:break
             raw+=chunk
             if len(raw)>MAX_BYTES:raise ValueError("FRAME_LIMIT")
-        return frame(raw)
+        if completed not in raw:raise ValueError("INCOMPLETE_ASTROTERM_FRAME")
+        # The South marker is the final row of this fixed 96×48 chart.
+        # Ignore later animation updates and qualify only the complete first frame.
+        first=raw.split(completed,1)[0]+completed
+        expected=dt.datetime.fromisoformat(utc).strftime("%d-%m-%Y %H:%M").encode()
+        if not re.search(rb"Date \(UTC\):\s*"+re.escape(expected),first):raise ValueError("ASTROTERM_UTC_MISMATCH")
+        return frame(first)
     finally:
         if child:
             try:os.write(master,b"q");child.wait(timeout=.5)

@@ -1,0 +1,35 @@
+import QtQuick
+import "../components"
+import "SoulTransparencyPaint.js" as Guide
+Item{
+    id:root
+    required property var board
+    required property var layerRecord
+    property var stars:[]
+    property string prefix:"soulLayerThumbnail"
+    readonly property real bw:board?.width??board?.size??0
+    readonly property real bh:board?.height??board?.size??0
+    readonly property real fit:bw>0&&bh>0?Math.min(width/bw,height/bh):0
+    clip:true
+    Rectangle{anchors.fill:parent;color:Colors.black}
+    Item{
+        anchors.centerIn:parent;width:root.bw*root.fit;height:root.bh*root.fit;clip:true
+        Rectangle{anchors.fill:parent;visible:!!root.board?.metadata?.paperColor;color:root.board?.metadata?.paperColor??"transparent"}
+        Canvas{
+            id:guide;objectName:root.prefix+"Guide"
+            anchors.fill:parent;visible:!root.board?.metadata?.paperColor&&root.fit>0
+            readonly property var mode:root.board?.skyGuide??null
+            readonly property int seed:root.board?.skySeed??0
+            readonly property int coverage:root.board?.guideOpacity??100
+            readonly property var stars:root.stars
+            onWidthChanged:requestPaint();onHeightChanged:requestPaint();onModeChanged:requestPaint();onSeedChanged:requestPaint();onCoverageChanged:requestPaint();onStarsChanged:requestPaint()
+            onPaint:if(root.fit>0)Guide.paint(getContext("2d"),width,height,root.fit,seed,mode,stars,0,0,width,height,6,coverage)
+        }
+        SoulArtboardLayerContent{
+            objectPrefix:root.prefix;anchors.fill:parent
+            board:root.board;layers:root.layerRecord?[Object.assign({},root.layerRecord,{visible:true,blendMode:"normal"})]:[]
+            zoom:root.fit;sourceLimit:128
+        }
+    }
+    Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:Colors.rose}
+}

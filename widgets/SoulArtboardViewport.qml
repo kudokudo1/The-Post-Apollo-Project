@@ -47,7 +47,7 @@ Flickable{
     }
     GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive)&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
-    readonly property string pendingTool:({"1:5":"Effects","1:7":"Mesh Transform","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector"})[drawingTools?.paneOneActiveButton]??""
+    readonly property string pendingTool:({"1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector"})[drawingTools?.paneOneActiveButton]??""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/zoom,(host.y-host.docTop+p.y)/zoom);}
     function startInk(host,p){if(drawingTool!=="eraser"&&drawingTools.colorDraft.selectedAlpha===0)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.thickness,drawingTools.activeStroke.opacity,drawingTool);}

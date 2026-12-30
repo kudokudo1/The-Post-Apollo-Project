@@ -15,13 +15,13 @@ function defaults(){
         make("bucket","Bucket",86,0,"tool","2:2",true),
         make("gradient","Gradient",71,0,"tool","2:3",true),
         make("figure","Figure / Line",85,0,"tool","3:1",true),
-        make("ruler","Ruler / Protractor",85,0,"tool","3:4",false),
+        make("ruler","Ruler / Protractor",85,0,"tool","3:4",true),
         make("wand","Wand",87,0,"tool","2:1",true),
         make("lasso","Lasso",77,0,"tool","2:0",true),
         make("text","Text",84,0,"tool","3:2",false),
         make("distort","Distort",74,0,"pending","",false),
         make("move","Move",75,0,"pending","",false),
-        make("rotate-view","Rotate view",82,0,"pending","",false),
+        make("rotate-view","Rotate view",82,0,"view","rotateView",true),
         make("undo","Undo",90,Control,"command","undoStroke",true),
         make("redo-primary","Redo",90,Control|Shift,"command","redoStroke",true),
         make("redo-alt","Redo · alternate",90,Alt,"command","redoStroke",true),
@@ -99,7 +99,7 @@ function binding(key,modifiers,overrides){
     var first=matches[0]
     if(matches.every(r=>r.kind==="tool"))return {key:first.chord,kind:"tools",tools:matches.map(r=>tool(r.action,r.label,r.available))}
     if(matches.length!==1)return null // never invoke ambiguous command collisions
-    if(first.kind==="command")return {key:first.chord,kind:"command",action:first.action,label:first.label}
+    if(first.kind==="command"||first.kind==="view")return {key:first.chord,kind:first.kind,action:first.action,label:first.label}
     return {key:first.chord,kind:"pending",label:first.label}
 }
 function nextTool(entry,lastGroup,activeTool) {

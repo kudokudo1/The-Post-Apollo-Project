@@ -48,7 +48,7 @@ ShellRoot {
                 if(!v.activeFocus)return;
                 const entry=h.sequence[h.index];if(!h.check(input.keyClick(entry[0],Qt.NoModifier,0),"native key event delivered to actual panel"))return;
                 if(!h.check(layout.paneOneActiveButton===entry[1],"actual keyboard tool "+entry[0]+" expected "+entry[1]+" actual "+layout.paneOneActiveButton))return;
-                if(entry[1]==="3:4"&&!h.check(v.pendingTool==="Protractor","named ruler pending, no fake operation"))return;
+                if(entry[1]==="3:4"&&!h.check(v.protractorActive&&v.pendingTool==="","actual merged Protractor is active, not pending"))return;
                 if(entry[1]==="1:5"&&!h.check(v.pendingTool==="Effects","named decoration pending, no fake operation"))return;
                 if(++h.index===h.sequence.length)h.phase++;return;
             }
@@ -57,8 +57,17 @@ ShellRoot {
                 input.keyClick(Qt.Key_U,Qt.NoModifier,0);
                 if(!h.check(layout.paneOneActiveButton==="3:1","explicit choice resets cycle to Figure"))return;
                 h.before=JSON.stringify(doc.boards);
-                for(const k of [Qt.Key_J,Qt.Key_K,Qt.Key_R,Qt.Key_F])input.keyClick(k,Qt.NoModifier,0);
+                for(const k of [Qt.Key_J,Qt.Key_K,Qt.Key_F])input.keyClick(k,Qt.NoModifier,0);
                 if(!h.check(layout.paneOneActiveButton==="3:1"&&JSON.stringify(doc.boards)===h.before,"unimplemented operations never invoke fake mutations"))return;
+                input.keyClick(Qt.Key_R,Qt.NoModifier,0);
+                if(!h.check(doc.cameraRotation===30&&JSON.stringify(doc.boards)===h.before,"R changes camera only"))return;
+                if(!h.check(layout.shortcutDraft.rebind("rotate-view",Qt.Key_Q,Qt.NoModifier),"actual Rotate command rebind"))return;
+                input.keyClick(Qt.Key_R,Qt.NoModifier,0);
+                if(!h.check(doc.cameraRotation===30,"old chord no longer rotates"))return;
+                input.keyClick(Qt.Key_Q,Qt.NoModifier,0);
+                if(!h.check(doc.cameraRotation===60&&layout.shortcutDraft.resetRow("rotate-view"),"new actual Rotate chord and reset"))return;
+                input.keyClick(Qt.Key_R,Qt.NoModifier,0);
+                if(!h.check(doc.cameraRotation===90&&JSON.stringify(doc.boards)===h.before,"restored R chord camera-only"))return;
                 input.keyClick(Qt.Key_U,Qt.NoModifier,0);
                 if(!h.check(layout.paneOneActiveButton==="3:1","different shortcut resets cycle"))return;
                 input.keyClick(Qt.Key_P,Qt.NoModifier,0);
@@ -83,6 +92,11 @@ ShellRoot {
                 if(!inside.activeFocus)return;
                 input.keyClick(Qt.Key_B,Qt.NoModifier,0);
                 if(!h.check(inside.text==="nativeb"&&layout.paneOneActiveButton==="1:1","native text input owns letter, no tool switch"))return;
+                input.keyClick(Qt.Key_R,Qt.NoModifier,0);
+                if(!h.check(inside.text==="nativebr"&&doc.cameraRotation===90,"native text owns R without rotating view"))return;
+                input.keyClick(Qt.Key_Z,Qt.ControlModifier,0);
+                if(inside.text==="nativeb")input.keyClick(Qt.Key_Z,Qt.ControlModifier,0);
+
                 input.keyClick(Qt.Key_Z,Qt.ControlModifier,0);
                 if(!h.check(inside.text==="native"&&h.count()===1,"native text undo does not undo document"))return;
                 outside.forceActiveFocus();outside.cursorPosition=outside.length;h.phase++;return;

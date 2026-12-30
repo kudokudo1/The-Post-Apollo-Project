@@ -27,6 +27,7 @@ QtObject{
     property var deleted:null
     property string notice:""
     property real zoom:1
+    property int cameraRotation:0 // view only; clockwise increments of 30°
     property real cameraX:0
     property real cameraY:0
     property bool cameraReady:false
@@ -330,9 +331,14 @@ QtObject{
     function validSize(value){return Number.isInteger(value)&&value>=8&&value<=maxWorld;}
     function validExtent(value){return Number.isInteger(value)&&value>=64&&value<=maxWorld;}
     function cameraKey(id){return id||"__empty";}
+    function cameraSnapshot(){
+        const value={zoom:zoom,x:cameraX,y:cameraY};
+        if(cameraRotation!==0)value.rotation=cameraRotation;
+        return value;
+    }
     function saveCamera(id){
         if(!cameraReady)return;
-        const next=copy(cameras);next[cameraKey(id)]={zoom:zoom,x:cameraX,y:cameraY};cameras=next;
+        const next=copy(cameras);next[cameraKey(id)]=cameraSnapshot();cameras=next;
     }
     function select(id){
         if(id!==""&&(!board(id)||closedIds.includes(id)))return false;
@@ -340,7 +346,7 @@ QtObject{
         cancelStroke();switchingCamera=true;saveCamera(selectedId);
         selectedId=id;
         const camera=cameras[cameraKey(id)];
-        zoom=camera?.zoom??1;cameraX=camera?.x??0;cameraY=camera?.y??0;cameraReady=!!camera;
+        zoom=camera?.zoom??1;cameraX=camera?.x??0;cameraY=camera?.y??0;cameraRotation=camera?.rotation??0;cameraReady=!!camera;
         cameraRevision++;switchingCamera=false;return true;
     }
     function closeTab(id){
@@ -355,8 +361,9 @@ QtObject{
     }
     function exportSnapshot(id){
         const b=board(id);if(!b)return null;
-        const cam=id===selectedId?{x:cameraX,y:cameraY,zoom:zoom}:cameras[cameraKey(id)]??{x:0,y:0,zoom:1};
+        const cam=id===selectedId?cameraSnapshot():cameras[cameraKey(id)]??{x:0,y:0,zoom:1};
         const body={version:b.metadata?2:1,name:label(id),x:b.x,y:b.y,worldWidth:documentWidth,worldHeight:documentHeight,camera:{x:cam.x,y:cam.y,zoom:cam.zoom},content:[]};
+        if(cam.rotation)body.camera.rotation=cam.rotation;
         body.layers=copy(layerList(b));body.selectedLayerId=b.selectedLayerId??"layer-1";body.nextLayerId=b.nextLayerId??2;if(b.layerFolders){body.layerFolders=copy(b.layerFolders);body.nextLayerFolderId=b.nextLayerFolderId??1;body.selectedFolderId=b.selectedFolderId??"";}if(b.layerTags){body.layerTags=copy(b.layerTags);body.nextLayerTagId=b.nextLayerTagId??1;}
         if(Number.isInteger(b.skySeed))body.skySeed=b.skySeed;
         if(b.skyGuide)body.skyGuide=copy(b.skyGuide);

@@ -13,6 +13,23 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_optional_camera_rotation_exact_and_strict(self):
+        spec=importlib.util.spec_from_file_location("canvas_archive",SCRIPT);owner=importlib.util.module_from_spec(spec);spec.loader.exec_module(owner)
+        with tempfile.TemporaryDirectory() as td:
+            old=os.environ.get("XDG_DATA_HOME");os.environ["XDG_DATA_HOME"]=td
+            try:
+                base={"version":1,"name":"Canvas","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":10.25,"y":11.5,"zoom":1.25},"content":[]}
+                prior=owner.run({"operation":"save","source":None,"document":base})["entry"]
+                rotated=dict(base,camera=dict(base["camera"],rotation=330))
+                newer=owner.run({"operation":"save","source":None,"document":rotated})["entry"]
+                self.assertEqual(owner.run({"operation":"open","ref":prior["ref"]})["entry"]["document"],base)
+                self.assertEqual(owner.run({"operation":"open","ref":newer["ref"]})["entry"]["document"],rotated)
+                for value in (-30,31,360,True,30.5):
+                    with self.assertRaises(owner.Refused):owner.run({"operation":"save","source":None,"document":dict(base,camera=dict(base["camera"],rotation=value))})
+            finally:
+                if old is None:os.environ.pop("XDG_DATA_HOME",None)
+                else:os.environ["XDG_DATA_HOME"]=old
+
     def test_image_asset_roundtrip_and_tamper(self):
         spec=importlib.util.spec_from_file_location("canvas_archive",SCRIPT);owner=importlib.util.module_from_spec(spec);spec.loader.exec_module(owner)
         with tempfile.TemporaryDirectory() as td:

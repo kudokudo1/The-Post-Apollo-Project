@@ -1225,10 +1225,18 @@ class ForestLauncherContract(unittest.TestCase):
         chassis = (ROOT / "components/PromptComposerField.qml").read_text()
         self.assertIn("ForestPromptComposerField {", view)
         self.assertIn("readonly property color promptBorderColor:", chassis)
-        self.assertIn("editor.activeFocus ? Colors.magenta", chassis)
-        self.assertIn(": promptHover.hovered ? Colors.orange : Colors.cyan", chassis)
+        # Optional local specimen inputs must preserve the original exact
+        # production defaults and focus/hover/idle state routing.
+        for declaration in ("property color focusBorderColor: Colors.magenta",
+                            "property color hoverBorderColor: Colors.orange",
+                            "property color idleBorderColor: Colors.cyan",
+                            "property int idleBorderWidth: 1",
+                            "property int focusBorderWidth: 2"):
+            self.assertIn(declaration, chassis)
+        self.assertIn("editor.activeFocus ? focusBorderColor", chassis)
+        self.assertIn(": promptHover.hovered ? hoverBorderColor : idleBorderColor", chassis)
         # #3858 added an opt-in flat mode; bordered behavior is unchanged.
-        self.assertIn("border.width: flatPresentation ? 0 : editor.activeFocus ? 2 : 1", chassis)
+        self.assertIn("border.width: flatPresentation ? 0 : editor.activeFocus ? focusBorderWidth : idleBorderWidth", chassis)
         self.assertIn("property bool flatPresentation: false", chassis)
         # Every composer mount stays bordered: Forest leaves the default and
         # Cherry's composer opts out explicitly. The flat Cherry workspace
@@ -1256,7 +1264,8 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("PromptTextEditor {", chassis)
         self.assertIn('editorObjectName: "forestPromptInput"', inside)
         self.assertIn("property alias forestPromptInput: sendGate.editor", view)
-        self.assertIn('font.family: "GohuFont 11 Nerd Font Mono"', field)
+        self.assertIn('property string fontFamily: "GohuFont 11 Nerd Font Mono"', field)
+        self.assertIn("font.family: prompt.fontFamily", field)
         self.assertIn("property int fontPixelSize: 16", field)
         self.assertIn("font.pixelSize: prompt.fontPixelSize", field)
         self.assertIn("height: Math.max(prompt.height, implicitHeight)", field)
@@ -1295,7 +1304,10 @@ class ForestLauncherContract(unittest.TestCase):
         self.assertIn("cursor.multiline ? cursor.input.cursorRectangle.y : 3", cursor)
         self.assertIn("cursor.multiline ? cursor.input.cursorRectangle.height : cursor.input.height", cursor)
         self.assertIn("verticalAlignment: Text.AlignVCenter", chassis)
-        self.assertIn("font.pixelSize: 11", chassis)
+        self.assertIn("property int placeholderPixelSize: 11", chassis)
+        self.assertIn("font.pixelSize: frame.placeholderPixelSize", chassis)
+        self.assertIn("property color placeholderColor: Colors.magenta", chassis)
+        self.assertIn("color: frame.placeholderColor", chassis)
         self.assertIn("enabled: root.menuOpen", inside)
         self.assertIn("In-memory draft only.", inside)
         self.assertIn("anchors.left: viewport.left", chassis)

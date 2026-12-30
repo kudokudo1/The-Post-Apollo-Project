@@ -388,8 +388,13 @@ ProjectorPanelFrame {
         {id: "universal", label: "Universal"},
         {id: "action", label: "Action"},
         {id: "special", label: "Special"},
-        {id: "actuators", label: "Actuators"}
+        {id: "actuators", label: "Actuators"},
+        {id: "input", label: "Input"}
     ]
+    property Loader inputDraftLoader:Loader {
+        active:surface.modeRailEnabled
+        sourceComponent:CreationStationInputDraft {}
+    }
     property string selectedMachineModeId: "universal"
     function selectMachineMode(modeId) {
         if (!modeRailEnabled || selectedModeId !== "actions"
@@ -871,6 +876,15 @@ ProjectorPanelFrame {
                         paletteDraft:surface.paletteDraftLoader.item
                         stateDraft:surface.universalStateDraft
                         onStateDraftRequested:value=>surface.universalStateDraft=value
+                    }
+                }
+                Loader {
+                    anchors.fill:parent
+                    active:surface.menuOpen && surface.selectedMachineModeId==="input"
+                    sourceComponent:CreationStationInputPane {
+                        draft:surface.inputDraftLoader.item
+                        paletteDraft:surface.paletteDraftLoader.item
+                        magickFontFamily:surface.selectedFontFamily
                     }
                 }
             }

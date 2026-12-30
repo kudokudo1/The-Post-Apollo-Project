@@ -18,7 +18,11 @@ import tempfile
 import time
 import uuid
 
-LIMIT = 16384
+LIMIT = 1_048_576
+MAX_STROKES = 256
+MAX_STROKE_POINTS = 2048
+MAX_DOCUMENT_POINTS = 20000
+MAX_STROKE_LAYERS = 8
 MAX_CANVASES = 256
 MAX_WORLD = 1_000_000
 MAX_IMAGE_BYTES = 16*1024*1024
@@ -114,20 +118,43 @@ def document(obj):
         need(not content,"AMBIGUOUS_LAYER_CONTENT")
         layers=obj["layers"];need(isinstance(layers,list) and len(layers)<=128,"LAYER_LIMIT")
         next_id=integer(obj["nextLayerId"],1,1000000000)
-        ids=set();images=0
+        ids=set();images=0;strokes=0;points=0;stroke_layers=0
         for layer in layers:
             exact(layer,("id","name","visible","opacity","content"))
             need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]))
             need(layer["id"] not in ids and int(layer["id"][6:])<next_id)
             ids.add(layer["id"]);name(layer["name"]);need(type(layer["visible"]) is bool)
             integer(layer["opacity"],0,100)
-            need(isinstance(layer["content"],list) and len(layer["content"])<=1,"CONTENT_NOT_SUPPORTED")
-            for image in layer["content"]:
-                need(obj["version"]==2,"CONTENT_NOT_SUPPORTED");image_record(image);images+=1
+            records=layer["content"]
+            need(isinstance(records,list) and len(records)<=MAX_STROKES+1,"CONTENT_NOT_SUPPORTED")
+            image_count=0;has_stroke=False
+            for mark in records:
+                need(isinstance(mark,dict),"CONTENT_NOT_SUPPORTED")
+                if mark.get("kind")=="image":
+                    need(obj["version"]==2 and image_count==0 and not has_stroke,"CONTENT_NOT_SUPPORTED")
+                    image_record(mark);images+=1;image_count+=1
+                elif mark.get("kind")=="stroke":
+                    stroke_record(mark,bw,bh);strokes+=1;points+=len(mark["points"]);has_stroke=True
+                else:raise Refused("CONTENT_NOT_SUPPORTED")
+            if has_stroke:stroke_layers+=1
+        need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
         need(images<=32,"IMAGE_LAYER_LIMIT")
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
 
     return obj
+
+
+def stroke_record(value,w,h):
+    exact(value,("kind","color","width","opacity","points"))
+    need(value["kind"]=="stroke" and isinstance(value["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value["color"]))
+    integer(value["width"],1,200);integer(value["opacity"],1,100)
+    points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
+    # Existing marks may extend past a subsequently shrunken canvas; the real
+    # renderer clips at board edges rather than deleting the original artwork.
+    for point in points:
+        need(isinstance(point,list) and len(point)==2)
+        finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
+    return value
 
 
 def image_record(value):
@@ -225,7 +252,7 @@ def read_asset(root,record):
 
 
 def sources(root,doc):
-    images=[image for layer in doc["layers"] for image in layer["content"]] if "layers" in doc else doc["content"]
+    images=[image for layer in doc["layers"] for image in layer["content"] if image["kind"]=="image"] if "layers" in doc else doc["content"]
     return {image["sha256"]:read_asset(root,image).as_uri() for image in images}
 
 
@@ -323,10 +350,12 @@ def listing(root):
         return []
     paths = [p for p in root.iterdir() if p.suffix == ".json"]
     need(len(paths) <= MAX_CANVASES, "ARCHIVE_LIMIT")
-    records = [read_file(p) for p in paths]
-    records.sort(key=lambda r: (r["updatedNs"], r["ref"]["id"]), reverse=True)
-    return [{"ref": r["ref"], "name": r["document"]["name"], "width": r["document"].get("width",r["document"].get("size")), "height": r["document"].get("height",r["document"].get("size")),
-             "updatedNs": str(r["updatedNs"])} for r in records]
+    summaries=[]
+    for path in paths:
+        r=read_file(path);doc=r["document"]
+        summaries.append({"ref":r["ref"],"name":doc["name"],"width":doc.get("width",doc.get("size")),"height":doc.get("height",doc.get("size")),"updatedNs":str(r["updatedNs"])})
+    summaries.sort(key=lambda r:(int(r["updatedNs"]),r["ref"]["id"]),reverse=True)
+    return summaries
 
 
 def get(root, key):

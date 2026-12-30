@@ -80,11 +80,11 @@ Item{
                                             id:specimen
                                             objectName:section.first?"soulPaneOneButton":"soulPaneOneSection_"+(section.index+1)+"_button_"+(cellLoader.index+1)
                                             width:cellLoader.width;height:cellLoader.height
-                                            label:"";showLabel:false;accentColor:Colors.white
+                                            label:section.first?"✎":"";showLabel:section.first;labelPixelSize:12;accentColor:Colors.white
                                             selected:root.draft.paneButtonOpen(section.index,cellLoader.index)
                                             onLeftClicked:root.draft.togglePaneButton(section.index,cellLoader.index)
                                             acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                                            Accessible.name:"Unassigned pane 1 section "+(section.index+1)+" button "+(cellLoader.index+1)
+                                            Accessible.name:section.first?"Brush — select to draw on active layer":"Unassigned pane 1 section "+(section.index+1)+" button "+(cellLoader.index+1)
                                             activeFocusOnTab:visible&&enabled
                                             onActiveFocusChanged:if(activeFocus)sectionView.reveal(specimen)
                                         }

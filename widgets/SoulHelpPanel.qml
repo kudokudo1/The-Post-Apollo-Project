@@ -26,7 +26,7 @@ Item{
                     {label:"SQUARE MANAGER",body:"Use □ to create an empty square, resize the selected square, set world bounds, jump to coordinates, delete only the selected board, or restore the last deletion. Each Square tab has its own retained view."},
                     {label:"SETTINGS",body:"Use ⚙ to hide, show and resize rails, move tools or numbered panes, control scrollbars, and choose when the artboard tab strip appears."},
                     {label:"PANES",body:"Drag rail boundaries for width/height. Drag between adjacent panes to redistribute their lengths; drag an individual end handle to leave free space. Pane modes retain their own local choice."},
-                    {label:"STROKE SPECIMENS",body:"Top fader adjusts thickness in pixels; bottom adjusts opacity in percent. Settings stay with the active tool. Drawing and unassigned tool actions are not connected yet."},
+                    {label:"BRUSH",body:"Select the pencil button in Tool Group One, choose ink in Color Wheel, and adjust the left thickness/opacity faders. Draw or tap the visible selected layer with mouse or pen. Ctrl+Z undoes a mark; Ctrl+Shift+Z or Ctrl+Y redoes it. Deselect Brush to move the artboard; empty workspace still pans."},
                     {label:"RECOVERY",body:"F1 opens this help. Ctrl + comma opens Settings. Esc closes contextual panels before leaving the Apollo Engine."}
                 ]
                 Column{

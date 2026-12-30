@@ -88,7 +88,7 @@ PanelWindow {
     // shortcuts; active text inputs and child task editors keep their keys.
     property int keyboardModeCursor: 0
     readonly property bool standardModeKeysAvailable:
-        root.menuOpen && root.activeFocusItem === tasksFrame
+        root.menuOpen && tasksFrame.activeFocus
     readonly property alias contentKeyboardSelectorItem: tasksContentKeys
     onSelectedMainModeIndexChanged: {
         keyboardModeCursor = selectedMainModeIndex;
@@ -271,6 +271,7 @@ PanelWindow {
         Keys.priority: Keys.BeforeItem
         Keys.onShortcutOverride: function(event) {
             if (!root.standardModeKeysAvailable) return;
+            if (taskUndo.activeScope && taskUndo.matches(event)) { event.accepted=true; return; }
             if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab
                     || (event.modifiers === Qt.NoModifier
                         && (event.key === Qt.Key_Left
@@ -285,6 +286,7 @@ PanelWindow {
         }
         Keys.onPressed: function(event) {
             if (!root.standardModeKeysAvailable) return;
+            if (taskUndo.trigger(event)) { event.accepted=true; return; }
             if (event.key === Qt.Key_Tab
                     || event.key === Qt.Key_Backtab) {
                 const reverse = event.key === Qt.Key_Backtab
@@ -518,9 +520,21 @@ PanelWindow {
                 }
                 todoStore: ApolloHubTodoStore.consumerStore
                 todoSnapshot: ApolloHubTodoStore.snapshot
+                selectedTaskId: taskDetails.selectedTaskId
                 onTaskSelected: function(taskId) {
                     taskDetails.chooseTask(taskId);
+                    if (taskDetails.selectedTaskId === taskId)
+                        tasksFrame.forceActiveFocus();
                 }
+            }
+
+            TaskUndoShortcut {
+                id: taskUndo
+                provider: ApolloHubTodoStore.consumerStore
+                activeScope: root.menuOpen && !root.storageReviewNeeded && root.activeMode.id === "tasks"
+                cleanEditors: !taskEditor.unsavedLocalEntryDraft && !taskDetails.dirty
+                    && taskEditor.pendingWriteKind === "" && !taskDetails.pendingWrite
+                onFeedback: message=>taskEditor.feedback=message
             }
 
             TaskDetailsPane {

@@ -63,7 +63,7 @@ Item{
             }
             SoulArtboardLayerContent{
                 objectName:"soulNavigatorLayerContent";anchors.fill:parent;board:root.board
-                layers:root.doc?.layerList(root.board)??[];zoom:mini.fitScale;sourceLimit:256;objectPrefix:"soulNavigator"
+                layers:root.doc?.layerList(root.board)??[];zoom:mini.fitScale;sourceLimit:256;objectPrefix:"soulNavigator";pendingStroke:root.doc?.pendingStroke??null
             }
             Item{
                 id:visibleArea

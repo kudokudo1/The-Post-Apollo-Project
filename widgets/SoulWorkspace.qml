@@ -177,7 +177,7 @@ Item {
             SoulArtboardViewport{
                 id:canvasViewport
                 anchors.fill:parent;visible:!root.editorOpen
-                doc:root.artboardDraft
+                doc:root.artboardDraft;drawingTools:root.draft
             }
             Loader{
                 id:artboardPanel

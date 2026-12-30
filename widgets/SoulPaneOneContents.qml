@@ -26,7 +26,8 @@ Item{
         const minCore=Packing.plan(draft.paneOneCounts.slice(0,4),width,0).height;
         while(side>16&&minCore+required(side)>height)side--;
         const swatchHeight=required(side);
-        const core=Packing.plan(draft.paneOneCounts.slice(0,4),width,Math.max(0,height-swatchHeight));
+        const core=Packing.distributeSurplus(
+            Packing.plan(draft.paneOneCounts.slice(0,4),width,Math.max(0,height-swatchHeight)),1);
         return {height:core.height+swatchHeight,heights:core.heights.concat([swatchHeight]),groups:core.groups.concat([{columns:2,rows:1,cell:side,height:swatchHeight}])};
     }
     readonly property var ungutteredPlan:plan(width,height)

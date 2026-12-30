@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components"
+import "SoulInstrumentIdentity.js" as Identity
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
 // A separate presentation owner. No operational tools, shared Projector
@@ -97,7 +98,7 @@ PanelWindow {
         managedHeaderTitle:Component{
             Item{
                 PrismTextGlow{objectName:"soulHeadingFlame";labelItem:title;flameMode:true}
-                GohuText{id:title;objectName:"soulHeading";anchors.fill:parent;anchors.leftMargin:6;anchors.rightMargin:6;text:"SOUL //";font.pixelSize:17;font.bold:true
+                GohuText{id:title;objectName:"soulHeading";anchors.fill:parent;anchors.leftMargin:6;anchors.rightMargin:6;text:Identity.title;font.pixelSize:17;font.bold:true
                     verticalAlignment:Text.AlignVCenter;color:root.frameColor;elide:Text.ElideRight}
             }
         }
@@ -141,8 +142,8 @@ PanelWindow {
         tesseractResizeStops:root.sizeStops
         onManagedResizeProgressRequested:tick=>root.requestSizeTick(tick)
         onManagedSizeRequested:level=>root.requestWindowSize(level)
-        soulExplanation:"Soul is an independent Post Apollo instrument. Its local workspace rails and tool placements are configurable. F1 opens the dedicated Soul Help panel."
-        prismExplanation:"The full static Soul artwork and flame spectrum identify this instrument."
+        soulExplanation:Identity.title+" is the independent Post Apollo creative instrument. Its local workspace rails and tool placements are configurable. F1 opens its dedicated Help panel."
+        prismExplanation:"The full static Soul artwork and flame spectrum identify "+Identity.title+". The public instrument name does not change its local document owner."
         onManagedCloseRequested:root.requestClose()
         Keys.onPressed:event=>{if(event.key===Qt.Key_F1&&event.modifiers===Qt.NoModifier){const wasSettings=root.settingsOpen;root.settingsOpen=false;root.helpOpen=wasSettings?true:!root.helpOpen;event.accepted=true;}else if(event.key===Qt.Key_Comma&&event.modifiers===Qt.ControlModifier){root.settingsOpen=!root.settingsOpen;event.accepted=true;}}
         Keys.onEscapePressed:event=>{if(!panel.dismissMenus()){if(root.settingsOpen)root.settingsOpen=false;else if(root.helpOpen)root.helpOpen=false;else if(root.artboardOpen)root.artboardOpen=false;else root.requestClose();}event.accepted=true;}

@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "../widgets/SoulInstrumentIdentity.js" as Identity
 
 // An independent Soul instrument launcher, not the contextual information
 // button or Projector's existing SOUL documentation page.
@@ -21,8 +22,8 @@ Item {
         x:10;y:10;width:50;height:50
         alternateArtworkSource:Qt.resolvedUrl("../assets/prism/soul-kudo.svg")
         alternateArtworkInset:2
-        entryAccessibleName:"Soul"
-        Accessible.description:"Open the independent Soul widget"
+        entryAccessibleName:Identity.title
+        Accessible.description:"Open "+Identity.title
         accentColor:Colors.yellow
         selected:dock.menuOpen
         idleBorderColor:Colors.white

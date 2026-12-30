@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "SoulInstrumentIdentity.js" as Identity
 
 Item{
     id:panel
@@ -15,8 +16,8 @@ Item{
         Column{
             id:body;width:scroll.width;spacing:6
             Row{
-                width:parent.width;height:26;spacing:3
-                SelectableGohuText{width:Math.max(1,parent.width-48);height:parent.height;text:"SOUL // HELP";color:Colors.white;font.pixelSize:14;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
+                width:parent.width;height:34;spacing:3
+                SelectableGohuText{objectName:"soulHelpHeading";width:Math.max(1,parent.width-48);height:parent.height;text:Identity.title+" // HELP";color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;wrapMode:Text.Wrap;elide:Text.ElideRight}
                 ModeButton{objectName:"soulHelpBack";width:45;height:parent.height;textOnly:true;bordered:false;labelText:"BACK";labelFontSize:9;onTriggered:panel.closeRequested()}
             }
             Repeater{
@@ -26,7 +27,7 @@ Item{
                     {label:"SETTINGS",body:"Use ⚙ to hide, show and resize rails, move tools or numbered panes, control scrollbars, and choose when the artboard tab strip appears."},
                     {label:"PANES",body:"Drag rail boundaries for width/height. Drag between adjacent panes to redistribute their lengths; drag an individual end handle to leave free space. Pane modes retain their own local choice."},
                     {label:"STROKE SPECIMENS",body:"Top fader adjusts thickness in pixels; bottom adjusts opacity in percent. Settings stay with the active tool. Drawing and unassigned tool actions are not connected yet."},
-                    {label:"RECOVERY",body:"F1 opens this help. Ctrl + comma opens Settings. Esc closes contextual panels before leaving Soul."}
+                    {label:"RECOVERY",body:"F1 opens this help. Ctrl + comma opens Settings. Esc closes contextual panels before leaving the Apollo Engine."}
                 ]
                 Column{
                     required property var modelData

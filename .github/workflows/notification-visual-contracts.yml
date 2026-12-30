@@ -14,6 +14,8 @@ on:
       - "services/notifications/NotificationAttachmentPreview.js"
       - "services/notifications/NotificationNativeIcon.js"
       - "tests/notifications/test_notification_attachment_preview.py"
+      - "services/notifications/NotificationsService.qml"
+      - "tests/notifications/test_notification_reply_focus_hold.py"
       - "widgets/notifications/NotificationsHubW.qml"
       - "tests/notifications/test_notification_popup_input_contracts.py"
       - "tests/notifications/test_notification_visual_contracts.py"
@@ -29,6 +31,8 @@ on:
       - "services/notifications/NotificationAttachmentPreview.js"
       - "services/notifications/NotificationNativeIcon.js"
       - "tests/notifications/test_notification_attachment_preview.py"
+      - "services/notifications/NotificationsService.qml"
+      - "tests/notifications/test_notification_reply_focus_hold.py"
       - "widgets/notifications/NotificationsHubW.qml"
       - "tests/notifications/test_notification_popup_input_contracts.py"
       - "tests/notifications/test_notification_visual_contracts.py"
@@ -62,3 +66,6 @@ jobs:
 
       - name: Validate bounded attachment preview policy
         run: python3 tests/notifications/test_notification_attachment_preview.py
+
+      - name: Validate bounded reply focus and popup deadline coordination
+        run: python3 tests/notifications/test_notification_reply_focus_hold.py

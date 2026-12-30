@@ -3138,7 +3138,7 @@ PanelWindow {
                         required property string inlineReplyReceipt
                         readonly property var replyCapability:NotificationsService.externalActionsRevision>=0?NotificationsService.inlineReplyCapability(notificationId):null
                         readonly property int replyEpoch:replyCapability?.epoch??-1
-                        onReplyEpochChanged:if(replyField)replyField.text=""
+                        onReplyEpochChanged:if(replyField){replyField.releaseHold();replyField.text="";}
                         required property string website
                         required property string websiteHost
                         required property string websiteIcon
@@ -4005,7 +4005,21 @@ PanelWindow {
                                         anchors.fill:parent;anchors.margins:5;color:Colors.white;selectByMouse:true;maximumLength:4096
                                         clip:true;font.pixelSize:12
                                         Accessible.name:"Reply text"
-                                        onActiveFocusChanged:if(activeFocus)root.keyboardOwnershipRequested()
+                                        property string heldReplyId:""
+                                        property int heldReplyEpoch:-1
+                                        function releaseHold(){
+                                            if(heldReplyId!=="")NotificationsService.endReplyFocusHold(heldReplyId,heldReplyEpoch);
+                                            heldReplyId="";heldReplyEpoch=-1;
+                                        }
+                                        onActiveFocusChanged:{
+                                            if(activeFocus&&root.menuOpen){
+                                                root.keyboardOwnershipRequested();
+                                                const id=notificationEntry.notificationId,epoch=notificationEntry.replyEpoch;
+                                                if(NotificationsService.beginReplyFocusHold(id,epoch)){heldReplyId=id;heldReplyEpoch=epoch;}
+                                            }else releaseHold();
+                                        }
+                                        Connections{target:root;function onMenuOpenChanged(){if(!root.menuOpen)replyField.releaseHold();}}
+                                        Component.onDestruction:releaseHold()
                                     }
                                     GohuText {anchors.fill:replyField;color:Colors.cyan;font.pixelSize:9;text:notificationEntry.replyCapability?.placeholder||"TYPE A REPLY";visible:!replyField.text&&!replyField.activeFocus;elide:Text.ElideRight}
                                 }

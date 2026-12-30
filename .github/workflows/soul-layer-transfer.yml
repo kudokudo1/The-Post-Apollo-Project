@@ -11,6 +11,7 @@ on:
       - 'widgets/SoulArtboardDraft.qml'
       - 'widgets/SoulArtboardViewport.qml'
       - 'tests/components/*soul_layer_transfer*'
+      - 'tests/components/*soul_layer_duplicate*'
       - 'tests/components/test_soul_shortcut_policy.cjs'
       - '.github/workflows/soul-layer-transfer.yml'
 permissions:
@@ -30,3 +31,4 @@ jobs:
           python -m pip install PySide6==6.10.1
       - run: node tests/components/test_soul_shortcut_policy.cjs
       - run: python -B tests/components/test_soul_layer_transfer_qt.py
+      - run: python -B tests/components/test_soul_layer_duplicate_qt.py

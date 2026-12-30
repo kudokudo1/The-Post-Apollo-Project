@@ -7,6 +7,8 @@ on:
       - 'widgets/SoulTransparencyPaint.js'
       - 'scripts/soul/astroterm*.py'
       - 'scripts/soul/iss_preview.py'
+      - 'scripts/setup/**'
+      - 'tests/fixtures/SoulDependencySetupNative.qml'
       - 'tests/fixtures/soul_iss_gp_20261230.csv'
       - 'tests/components/test_soul_iss_preview.py'
       - 'tests/components/seed_soul_iss_cache.py'
@@ -67,6 +69,9 @@ jobs:
           grep -q SOUL_ISS_TRACKER_PASS "$work/log"
           cmp "$work/iss-before.json" "$work/cache/post-apollo/soul/iss/gp.json"
           python3 -B tests/components/check_soul_iss_pixels.py "$PWD/soul-iss-tracker-previews"
+          cp tests/fixtures/SoulDependencySetupNative.qml "$fixture"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 30s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/setup-log"
+          grep -q 'SOUL_DEPENDENCY_SETUP_PASS ready' "$work/setup-log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

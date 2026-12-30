@@ -15,6 +15,12 @@ Canvas {
         const d=Math.min(width,height)/16;
         c.translate((width-16*d)/2,(height-16*d)/2);c.scale(d,d);
         c.lineWidth=1.3;c.strokeStyle=ink;c.fillStyle=ink;c.lineCap="round";c.lineJoin="round";
+        if(kind==="duplicate"){
+            // Two independently outlined sheets, with the front occluding
+            // the rear sheet just as the actual duplicate sits above.
+            c.beginPath();c.moveTo(3,10);c.lineTo(1.5,10);c.lineTo(1.5,2);c.lineTo(11,2);c.lineTo(11,4);c.stroke();
+            c.strokeRect(4.5,5,10,9);return;
+        }
         c.strokeRect(2.5,2.5,11,4);
         c.strokeRect(2.5,10,11,4);
         if(kind==="transfer"){

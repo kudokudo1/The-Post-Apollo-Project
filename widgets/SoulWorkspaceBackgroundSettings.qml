@@ -48,6 +48,11 @@ Column{
         }
         SoulSettingsModeButton{objectName:"soulWorkspaceIssRetry";width:74;height:25;textOnly:true;labelFontSize:9;labelText:"RETRY GP";enabled:root.draft.workspaceIssEnabled;onTriggered:root.draft.requestWorkspaceIssRetry()}
     }
+    Row{
+        width:parent.width;height:25;spacing:3;visible:root.draft.workspaceIssEnabled&&["fixed","live"].includes(root.draft.workspaceBackground.mode)
+        SoulDependencySetupButton{id:dependencySetup;objectName:"soulWorkspaceIssDependencySetup";width:Math.min(105,parent.width*.48);height:parent.height}
+        GohuText{width:Math.max(0,parent.width-dependencySetup.width-3);height:parent.height;font.pixelSize:9;color:Colors.cyan;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;text:dependencySetup.status==="review-requested"?"REVIEW TERMINAL REQUESTED":dependencySetup.status==="ready"?"SYSTEM IMPORT VERIFIED":dependencySetup.status||"FEDORA PACKAGE SETUP"}
+    }
     SelectableGohuText{
         objectName:"soulWorkspaceBackgroundStatus";width:parent.width;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.cyan
         text:root.notice|| (root.draft.workspaceBackground.mode==="fixed"?"FIXED LOCAL OBSERVER • "+root.draft.workspaceBackground.utc+" UTC":root.draft.workspaceBackground.mode==="live"?"LIVE CPU++ OBSERVER REFERENCE // NO COORDINATES COPIED":"GRID OR PROCEDURAL STARS; ASTRO FIXED PINS ACCEPTED CPU++ LOCATION AND UTC; LIVE FOLLOWS CPU++.")

@@ -74,12 +74,14 @@ Item{
     readonly property bool targetLocked:selectedFolder?viewport.doc.folderLocked(board,selectedFolder.id):selectedLayer?viewport.doc.layerLocked(board,selectedLayer):false
     readonly property var owner:viewport?.doc??null
     readonly property bool actionBusy:!!owner&&(!!owner.pendingStroke||!!owner.pendingRaster||!!owner.pendingGradient||!!owner.pendingBlend||!!owner.transformDraft||!!viewport?.mergeJob)
+    readonly property var duplicatePlan:owner?.duplicateLayerPlan(board)??{ok:false,reason:"No active canvas"}
+    readonly property bool duplicateAvailable:!actionBusy&&duplicatePlan.ok
     readonly property bool addAvailable:!!owner&&!actionBusy&&owner.canCreateArtworkLayer()
     readonly property bool folderAvailable:!!owner&&!actionBusy&&owner.canCreateArtworkFolder()
     readonly property bool layerEditable:!!selectedLayer&&!targetLocked&&!actionBusy
     readonly property bool paintLayerEditable:layerEditable&&!root.owner.adjustmentLayer(selectedLayer)
     readonly property bool clipAvailable:paintLayerEditable&&(!!selectedLayer.clipBaseId||!!owner.layerClipTarget(board,selectedLayer))
-    readonly property bool maskAvailable:paintLayerEditable
+    readonly property bool maskAvailable:layerEditable
     readonly property bool lockAvailable:!!owner&&owner.canToggleArtworkLock(board,selectedLayer,selectedFolder)
     readonly property var transferPlan:owner?.mergePlan("transfer")??{ok:false,reason:"NO ARTWORK"}
     readonly property var combinePlan:owner?.mergePlan("below")??{ok:false,reason:"NO ARTWORK"}
@@ -414,22 +416,22 @@ Item{
         id:layerAction
         label:slotIndex===0?"+":slotIndex===1?"◇":slotIndex===7?"−":slotIndex===2?"▰":slotIndex===5?"◩":"";showLabel:slotIndex===0||slotIndex===1||slotIndex===2||slotIndex===5||slotIndex===7;accentColor:Colors.white
         selected:slotIndex===5&&root.viewport?.doc.maskEditing
-        available:slotIndex===0||slotIndex===1?root.addAvailable:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===7?root.deleteAvailable:true
-        interactive:slotIndex!==6&&available
-        hoverWhenUnavailable:slotIndex!==6
-        Accessible.description:available?"":slotIndex===3?root.transferPlan.reason??"Finish active artwork edit":slotIndex===4?root.combinePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":slotIndex===0||slotIndex===1||slotIndex===2?"Destination folder locked or layer limit":slotIndex===7&&root.selectedFolder?root.folderDelete.reason:root.targetLocked?"Layer or folder locked":"Select an artwork layer"
-        Controls.ToolTip.visible:hovered&&!available&&Accessible.description!==""
-        Controls.ToolTip.delay:600;Controls.ToolTip.text:Accessible.description
-        contentGlowEnabled:slotIndex!==3&&slotIndex!==4
+        available:slotIndex===0||slotIndex===1?root.addAvailable:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===6?root.duplicateAvailable:slotIndex===7?root.deleteAvailable:true
+        interactive:available
+        hoverWhenUnavailable:true
+        Accessible.description:available?"":slotIndex===3?root.transferPlan.reason??"Finish active artwork edit":slotIndex===4?root.combinePlan.reason??"Finish active artwork edit":slotIndex===6?root.duplicatePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":slotIndex===0||slotIndex===1||slotIndex===2?"Destination folder locked or layer limit":slotIndex===7&&root.selectedFolder?root.folderDelete.reason:root.targetLocked?"Layer or folder locked":"Select an artwork layer"
+        Controls.ToolTip.visible:hovered&&(slotIndex===6||!available&&Accessible.description!=="")
+        Controls.ToolTip.delay:600;Controls.ToolTip.text:available?Accessible.name:Accessible.description
+        contentGlowEnabled:slotIndex!==3&&slotIndex!==4&&slotIndex!==6
         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-        Accessible.name:slotIndex===0?"Create layer":slotIndex===1?"Create vector layer":slotIndex===7?(root.selectedFolder?"Delete selected folder and contents":"Delete selected layer"):slotIndex===2?"Create folder":slotIndex===3?"Transfer to lower layer":slotIndex===4?"Combine to layer below":slotIndex===5?(root.viewport?.doc.maskEditing?"Return to artwork":root.selectedLayer?.mask?"Edit layer mask":"Create layer mask"):"Unassigned Pane 6 second-row right button "+(slotIndex+1)
+        Accessible.name:slotIndex===0?"Create layer":slotIndex===1?"Create vector layer":slotIndex===7?(root.selectedFolder?"Delete selected folder and contents":"Delete selected layer"):slotIndex===2?"Create folder":slotIndex===3?"Transfer to lower layer":slotIndex===4?"Combine to layer below":slotIndex===5?(root.viewport?.doc.maskEditing?"Return to artwork":root.selectedLayer?.mask?"Edit layer mask":"Create layer mask"):slotIndex===6?"Duplicate selected layer":"Unassigned Pane 6 second-row right button "+(slotIndex+1)
         SoulLayerActionIcon{
-            objectName:slotIndex===3?"soulLayerTransferIcon":slotIndex===4?"soulLayerCombineIcon":""
-            visible:slotIndex===3||slotIndex===4;anchors.centerIn:parent
+            objectName:slotIndex===3?"soulLayerTransferIcon":slotIndex===4?"soulLayerCombineIcon":slotIndex===6?"soulDuplicateLayerIcon":""
+            visible:slotIndex===3||slotIndex===4||slotIndex===6;anchors.centerIn:parent
             width:Math.max(0,Math.min(layerAction.artworkFaceWidth-2,18));height:width
-            kind:slotIndex===3?"transfer":"combine";ink:layerAction.foregroundColor
+            kind:slotIndex===3?"transfer":slotIndex===4?"combine":"duplicate";ink:layerAction.foregroundColor
         }
-        onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===7)root.requestDelete();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();}
+        onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===7)root.requestDelete();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();else if(slotIndex===6)root.owner.duplicateLayer();}
     }
     Controls.Popup{
         id:deleteDialog;width:220;height:root.deleteCandidate?.kind==="folder"?126:100;x:Math.max(0,root.width-width);y:34
@@ -648,7 +650,7 @@ Item{
                 LayerMenuAction{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";enabled:root.owner.canToggleArtworkLock(root.board,entry.modelData,null);opacity:enabled?1:.34;onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}
                 LayerMenuAction{objectName:"soulHalftoneLayerSettings";text:"Halftone settings";visible:entry.modelData.storageType==="halftone";enabled:visible&&!entry.effectiveLocked&&!root.actionBusy;onTriggered:if(root.owner.selectLayer(entry.modelData.id))halftoneDialog.edit(root.owner.selectedBoard,root.owner.selectedLayer(root.owner.selectedBoard))}
                 LayerMenuAction{objectName:"soulCoverageLayerTint";text:"Tint layer with current ink";visible:root.owner.coverageLayer(entry.modelData);enabled:visible&&!entry.effectiveLocked&&!root.actionBusy&&(root.draft?.colorDraft?.selectedAlpha??0)>0;onTriggered:root.owner.setCoverageTint(entry.modelData.id,root.draft.colorDraft.selectedHex)}
-                LayerMenuAction{objectName:"soulLayerMaskEdit_"+entry.modelData.id;text:entry.modelData.mask?"Edit layer mask":"Create layer mask";enabled:!root.owner.adjustmentLayer(entry.modelData)&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);if(!root.viewport.doc.maskEditing)root.viewport.doc.toggleLayerMask();}}
+                LayerMenuAction{objectName:"soulLayerMaskEdit_"+entry.modelData.id;text:entry.modelData.mask?"Edit layer mask":"Create layer mask";enabled:!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);if(!root.viewport.doc.maskEditing)root.viewport.doc.toggleLayerMask();}}
                 LayerMenuAction{objectName:"soulLayerMaskToggle_"+entry.modelData.id;text:entry.modelData.mask?.enabled?"Disable layer mask":"Enable layer mask";enabled:!!entry.modelData.mask&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:root.viewport.doc.setLayerMaskEnabled(entry.modelData.id,!entry.modelData.mask.enabled)}
                 LayerMenuAction{text:"Move to root";enabled:!!entry.modelData.folderId&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:root.viewport.doc.moveLayerToFolder(entry.modelData.id,"")}
                 LayerMenuAction{objectName:"soulLayerMergeToggle_"+entry.modelData.id;text:layerEntry.mergeIncluded?"Remove from merge selection":"Include in merge selection";onTriggered:root.viewport.doc.toggleLayerMerge(entry.modelData.id)}

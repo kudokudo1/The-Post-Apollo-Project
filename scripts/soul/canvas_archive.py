@@ -170,7 +170,7 @@ def document(obj):
             if "layerStyle" in layer:layer_style_record(layer["layerStyle"])
             if layer.get("storageType")=="adjustment":
                 adjustment_record(layer.get("adjustment"))
-                need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not any(k in layer for k in ("mask","clipBaseId","protectAlpha","layerStyle","linkGroupId","coverageTint","halftoneRecipe")),"INVALID_ADJUSTMENT_LAYER")
+                need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not any(k in layer for k in ("clipBaseId","protectAlpha","layerStyle","linkGroupId","coverageTint","halftoneRecipe")),"INVALID_ADJUSTMENT_LAYER")
             else:need("adjustment" not in layer,"INVALID_ADJUSTMENT_LAYER")
             if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1","halftone","adjustment"),"INVALID_LAYER_STORAGE")
             coverage=layer.get("storageType") in ("coverage8","coverage1","halftone")

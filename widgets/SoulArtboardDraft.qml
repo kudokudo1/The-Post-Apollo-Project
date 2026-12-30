@@ -153,7 +153,7 @@ QtObject{
     function redoEdit(){if(transformDraft)return cancelTransform();return replayHistoryEntry(false);}
     function historyLabel(entry,scope){
         if(scope)return entry.after?"Selection · "+entry.after.pixels+" px":"Deselect";
-        const labels={"layer-add":"Add layer","layer-delete":"Delete layer","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
+        const labels={"layer-add":"Add layer","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
         if(labels[entry.kind])return labels[entry.kind];
         const mark=entry.mark;
         if(mark?.kind==="region-fill")return mark.paint?.kind==="gradient"?"Gradient":"Fill selection";
@@ -521,6 +521,56 @@ QtObject{
         pushArtworkHistory(b.id,entry);notice="NEW "+layerType(layer).toUpperCase()+" LAYER";return true;
     }
     function addLayer(){return editLayers(b=>{if(b.layers.length>=128||b.nextLayerId>=1000000000)return false;const layer=newLayer(b.nextLayerId++);const folder=b.selectedFolderId||(b.layers.find(l=>l.id===b.selectedLayerId)?.folderId??"");if(Folders.folderLocked(b,folder))return false;if(folder)layer.folderId=folder;b.layers=b.layers.concat([layer]);b.selectedLayerId=layer.id;b.selectedFolderId="";return true;});}
+    // A folder deletion is one sparse structural journal entry. The exact
+    // descendant closure includes hidden and collapsed members and refuses any lock.
+    function folderDeletePlan(id,b=selectedBoard){
+        const fs=folders(b),ls=layerList(b),root=fs.find(f=>f.id===id);
+        const refuse=reason=>({ok:false,reason:reason});
+        if(!b||!root||Folders.folderLocked(b,id))return refuse("FOLDER LOCKED OR UNAVAILABLE");
+        const folderRows=fs.map((f,index)=>({record:f,index:index})).filter(row=>Folders.folderPath(b,row.record.id)?.some(f=>f.id===id));
+        const ids=folderRows.map(row=>row.record.id);
+        const layerRows=ls.map((l,index)=>({record:l,index:index})).filter(row=>ids.includes(row.record.folderId??""));
+        if(folderRows.some(row=>Folders.folderLocked(b,row.record.id))||layerRows.some(row=>Folders.locked(b,row.record)))return refuse("FOLDER CONTAINS LOCKED CONTENT");
+        return {ok:true,root:root,folderRows:folderRows,layerRows:layerRows,nonempty:folderRows.length>1||layerRows.length>0};
+    }
+    function folderDeleteSignature(plan){
+        return plan?.ok?JSON.stringify([plan.folderRows,plan.layerRows]):"";
+    }
+    function deleteFolder(id,confirmed=false,expected=""){
+        const b=selectedBoard,p=folderDeletePlan(id,b);
+        if(!p.ok){notice=p.reason;return false;}
+        if(pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft){notice="FINISH ACTIVE ARTWORK EDIT";return false;}
+        if(p.nonempty&&(!confirmed||expected!==folderDeleteSignature(p))){notice="CONFIRM CURRENT FOLDER AND ALL CONTENT DELETION";return false;}
+        const ls=layerList(b),fs=folders(b),removedL=p.layerRows.map(row=>row.record.id),removedF=p.folderRows.map(row=>row.record.id);
+        const entry={kind:"folder-delete",folderId:id,folderRows:copy(p.folderRows),layerRows:copy(p.layerRows),
+            parentId:p.root.parentId??"",selectedBefore:b.selectedLayerId??"",folderBefore:b.selectedFolderId??"",
+            beforeLayers:ls.map(l=>l.id),beforeFolders:fs.map(f=>f.id),
+            afterLayers:ls.filter(l=>!removedL.includes(l.id)).map(l=>l.id),afterFolders:fs.filter(f=>!removedF.includes(f.id)).map(f=>f.id)};
+        const firstRemoved=p.layerRows[0]?.index??0;
+        entry.selectedAfter=entry.afterLayers.includes(entry.selectedBefore)?entry.selectedBefore:entry.afterLayers[Math.min(firstRemoved,entry.afterLayers.length-1)]??"";
+        entry.folderAfter=entry.parentId;
+        if(!editLayers(record=>replayFolderDelete(record,entry,false)))return false;
+        leaveLayerMask();cancelRegionScratch();pushArtworkHistory(b.id,entry);notice="FOLDER DELETED // UNDO AVAILABLE";return true;
+    }
+    function replayFolderDelete(record,entry,reverse){
+        const ls=layerList(record),fs=folders(record);
+        // Do not overwrite unrelated structural changes or protected content
+        // made outside the reversible journal.
+        const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+        if(!same(ls.map(l=>l.id),reverse?entry.afterLayers:entry.beforeLayers)||!same(fs.map(f=>f.id),reverse?entry.afterFolders:entry.beforeFolders)){notice="FOLDER STRUCTURE CHANGED";return false;}
+        if(entry.parentId&&Folders.folderLocked(record,entry.parentId)){notice="DESTINATION FOLDER LOCKED";return false;}
+        if(reverse){
+            const restoredLayers=ls.slice(),restoredFolders=fs.slice();
+            for(const row of entry.layerRows)restoredLayers.splice(row.index,0,copy(row.record));
+            for(const row of entry.folderRows)restoredFolders.splice(row.index,0,copy(row.record));
+            record.layers=restoredLayers;record.layerFolders=restoredFolders;
+            record.selectedLayerId=entry.selectedBefore;record.selectedFolderId=entry.folderBefore;return true;
+        }
+        const p=folderDeletePlan(entry.folderId,record);
+        if(!p.ok||!same(p.layerRows,entry.layerRows)||!same(p.folderRows,entry.folderRows)){notice="FOLDER CONTENT OR LOCK CHANGED";return false;}
+        record.layers=ls.filter(l=>entry.afterLayers.includes(l.id));record.layerFolders=fs.filter(f=>entry.afterFolders.includes(f.id));
+        record.selectedLayerId=entry.selectedAfter;record.selectedFolderId=entry.folderAfter;return true;
+    }
     function deleteEmptyLayer(id){const l=layerList(selectedBoard).find(v=>v.id===id);return !!l&&!l.content.length&&deleteLayer(id,false);}
     function deleteLayer(id,confirmed=false){
         const b=selectedBoard,l=layerList(b).find(v=>v.id===id);if(!b||!l||Folders.locked(b,l)){notice="LAYER LOCKED OR UNAVAILABLE";return false;}
@@ -845,6 +895,7 @@ QtObject{
         if(pendingStroke||pendingRaster)return false;const b=selectedBoard,history=strokeHistories[b?.id];if(!history?.undo.length)return false;
         const entry=history.undo[history.undo.length-1];
         if(entry.kind==="layer-delete"){if(!editLayers(record=>{if(record.layers.some(l=>l.id===entry.layer.id))return false;if(Folders.folderLocked(record,entry.layer.folderId??"")||entry.layer.folderId&&!folders(record).some(f=>f.id===entry.layer.folderId))return false;record.layers.splice(Math.min(entry.index,record.layers.length),0,copy(entry.layer));record.selectedLayerId=entry.layer.id;record.selectedFolderId="";return true;}))return false;}
+        else if(entry.kind==="folder-delete"){if(!editLayers(record=>replayFolderDelete(record,entry,true)))return false;}
         else if(entry.kind==="layer-add"){if(!editLayers(record=>replayPastedLayer(record,entry,true)))return false;}
         else if(entry.kind==="layer-move"){if(!editLayers(record=>replayLayerMove(record,entry,true)))return false;}
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,true)))return false;}
@@ -861,6 +912,7 @@ QtObject{
         if(pendingStroke||pendingRaster)return false;const b=selectedBoard,history=strokeHistories[b?.id];if(!history?.redo.length)return false;
         const entry=history.redo[history.redo.length-1];
         if(entry.kind==="layer-delete"){if(!editLayers(record=>{const i=record.layers.findIndex(l=>l.id===entry.layer.id&&!Folders.locked(record,l)&&JSON.stringify(l)===JSON.stringify(entry.layer));if(i<0)return false;record.layers.splice(i,1);if(record.selectedLayerId===entry.layer.id)record.selectedLayerId=record.layers[Math.min(i,record.layers.length-1)]?.id??"";record.selectedFolderId="";return true;}))return false;}
+        else if(entry.kind==="folder-delete"){if(!editLayers(record=>replayFolderDelete(record,entry,false)))return false;}
         else if(entry.kind==="layer-add"){if(!editLayers(record=>replayPastedLayer(record,entry,false)))return false;}
         else if(entry.kind==="layer-move"){if(!editLayers(record=>replayLayerMove(record,entry,false)))return false;}
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,false)))return false;}

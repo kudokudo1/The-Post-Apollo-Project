@@ -1,0 +1,45 @@
+name: Soul layer edit glyph and readable layer rows
+on:
+  push:
+    paths:
+      - 'widgets/SoulPaneSixModeOne.qml'
+      - 'components/ModeButton.qml'
+      - 'components/SafeDropShadow.qml'
+      - 'tests/components/*soul_layer_edit_glow*'
+      - '.github/workflows/soul-layer-edit-glow.yml'
+  pull_request:
+    paths:
+      - 'widgets/SoulPaneSixModeOne.qml'
+      - 'components/ModeButton.qml'
+      - 'components/SafeDropShadow.qml'
+      - 'tests/components/*soul_layer_edit_glow*'
+      - '.github/workflows/soul-layer-edit-glow.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      POST_APOLLO_SOUL_LAYER_PREVIEWS: soul-layer-preview
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0 libgl1-mesa-dri libxcb-cursor0 libxcb-keysyms1 libxcb-icccm4 libxcb-image0 libxcb-render-util0 libxcb-xinerama0 libxcb-util1 libx11-xcb1 libxcb-dri3-0 libxcb-glx0 libxcb-present0 libxcb-randr0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xinput0 libxkbcommon-x11-0 xvfb xauth
+          python -m pip install PySide6==6.10.1
+      - name: Actual layer selection, glyph/text and Delete lifecycle
+        run: python -B tests/components/test_soul_layer_edit_glow_qt.py
+      - name: Actual sampled halo stencil orientation
+        run: |
+          xvfb-run -a env -u QT_QUICK_BACKEND QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=opengl \
+            LIBGL_ALWAYS_SOFTWARE=1 POST_APOLLO_SOUL_LAYER_HALO_PIXELS=1 \
+            python -B tests/components/test_soul_layer_edit_glow_qt.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soul-layer-compact-wide-previews
+          path: soul-layer-preview

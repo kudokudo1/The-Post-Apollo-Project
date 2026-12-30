@@ -287,10 +287,10 @@ Item{
                         x:secondRow.width-(secondRow.columns*(width+2)-2)+(index%secondRow.columns)*(width+2)
                         y:5+Math.floor(index/secondRow.columns)*(height+2)
                         visible:width>=16&&Packing.complete(secondRow.y+y,height,lowerView.contentY,lowerView.height)
-                        label:index===0?"+":index===1?"−":index===2?"▰":"";showLabel:index<3;accentColor:Colors.white
+                        label:index===0?"+":index===7?"−":index===2?"▰":"";showLabel:index===0||index===2||index===7;accentColor:Colors.white
                         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                        Accessible.name:index===0?"Create layer":index===1?"Delete selected layer":index===2?"Create folder":"Unassigned Pane 6 second-row right button "+(index+1)
-                        onLeftClicked:{if(index===0)root.viewport?.doc.addLayer();else if(index===1)root.requestDelete();else if(index===2)root.viewport?.doc.createFolder();}
+                        Accessible.name:index===0?"Create layer":index===7?"Delete selected layer":index===2?"Create folder":"Unassigned Pane 6 second-row right button "+(index+1)
+                        onLeftClicked:{if(index===0)root.viewport?.doc.addLayer();else if(index===7)root.requestDelete();else if(index===2)root.viewport?.doc.createFolder();}
                     }
                 }
             }
@@ -422,9 +422,15 @@ Item{
                     objectName:"soulLayerActive_"+entry.modelData.id
                     property alias contextMenu:layerLockMenu
                     x:entry.indent+entry.small;width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:entry.effectiveLocked?"":entry.chosen?(width>=22?"⌯✎﹏":"✎﹏"):"○";labelMaximumWidth:width-2
-                    customArtwork:entry.chosen&&!entry.effectiveLocked;customPrimaryGlowSource:activeEditIcon
+                    customArtwork:entry.chosen&&!entry.effectiveLocked;customPrimaryGlowSource:activeEditIconHost
                     // AppControlW controlModeIconRight: same mirrored RUN symbol, one trailing line removed.
-                    GohuText{id:activeEditIcon;visible:activeLayerButton.customArtwork;anchors.centerIn:parent;text:activeLayerButton.labelText;color:activeLayerButton.primaryColor;font.pixelSize:11;scale:Math.min(1,Math.max(0,(activeLayerButton.width-1)/Math.max(1,implicitWidth)));transform:Scale{origin.x:activeEditIcon.width/2;origin.y:activeEditIcon.height/2;xScale:-1}}
+                    // Sampling the untransformed host preserves the child mirror and optical scale.
+                    Item{
+                        id:activeEditIconHost
+                        objectName:"soulLayerActiveEditGlowHost_"+entry.modelData.id
+                        visible:activeLayerButton.customArtwork;anchors.fill:parent
+                        GohuText{id:activeEditIcon;objectName:"soulLayerActiveEditGlyph_"+entry.modelData.id;anchors.centerIn:parent;text:activeLayerButton.labelText;color:activeLayerButton.primaryColor;font.pixelSize:11;scale:Math.min(1,Math.max(0,(activeLayerButton.width-1)/Math.max(1,implicitWidth)));transform:Scale{origin.x:activeEditIcon.width/2;origin.y:activeEditIcon.height/2;xScale:-1}}
+                    }
                     idlePrimaryColor:entry.tagged?entry.tagIdleInk:Colors.cyan
                     idleFillColor:entry.tagged?Qt.tint(Colors.black,Qt.alpha(entry.tagColor,.24)):Colors.black
                     Accessible.name:(entry.effectiveLocked?"Locked layer ":entry.chosen?"Active layer ":"Select layer ")+entry.modelData.name
@@ -443,16 +449,19 @@ Item{
                     DragHandler{id:layerDrag;target:null;enabled:!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
                     onDoubleTriggered:{if(entry.effectiveLocked)return;root.viewport?.doc.selectLayer(entry.modelData.id);renameInput.text=entry.modelData.name;root.editingLayer=entry.modelData.id;Qt.callLater(()=>{renameInput.forceActiveFocus();renameInput.selectAll();});}
                     readonly property bool compact:entry.width<100
-                    readonly property real thumbnailSize:Math.max(0,Math.min(24,compact?width-8:height-4))
+                    readonly property real thumbnailSize:Math.max(0,Math.min(compact?21:24,compact?width-8:height-4))
+                    readonly property int opacityLineHeight:11
+                    readonly property int nameLineHeight:compact?12:13
+                    readonly property int namePixelSize:compact?11:12
                     Rectangle{objectName:"soulLayerTagSwatch_"+entry.modelData.id;x:2;y:2;width:5;height:5;color:entry.tagged?entry.tagColor:"transparent";border.width:1;border.color:Colors.white;visible:entry.tagged}
                     SoulLayerThumbnail{objectName:"soulLayerThumb_"+entry.modelData.id;x:entry.tagged?8:2;y:2;width:layerEntry.thumbnailSize;height:width;board:root.board;layerRecord:entry.modelData;stars:root.viewport?.guideStars??[];prefix:"soulLayerThumb_"+entry.modelData.id}
                     Column{
                         x:layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4);y:layerEntry.compact?layerEntry.thumbnailSize+2:2;width:Math.max(0,parent.width-x-2);height:Math.max(0,parent.height-y-2);spacing:0
                         GohuText{
                             objectName:"soulLayerOpacity_"+entry.modelData.id
-                            width:parent.width;height:11;text:entry.modelData.opacity+"% "+root.viewport.doc.layerType(entry.modelData);font.pixelSize:8;color:layerEntry.primaryColor;elide:Text.ElideRight
+                            width:parent.width;height:layerEntry.opacityLineHeight;text:entry.modelData.opacity+"% "+root.viewport.doc.layerType(entry.modelData);font.pixelSize:10;color:layerEntry.primaryColor;elide:Text.ElideRight
                         }
-                        GohuText{width:parent.width;height:11;text:root.editingLayer===entry.modelData.id?"":entry.modelData.name;font.pixelSize:9;color:layerEntry.primaryColor;elide:Text.ElideRight}
+                        GohuText{objectName:"soulLayerName_"+entry.modelData.id;width:parent.width;height:layerEntry.nameLineHeight;text:root.editingLayer===entry.modelData.id?"":entry.modelData.name;font.pixelSize:layerEntry.namePixelSize;color:layerEntry.primaryColor;elide:Text.ElideRight}
                     }
                 }
                 MouseArea{anchors.fill:parent;z:5;acceptedButtons:Qt.RightButton;onPressed:layerLockMenu.popup()}
@@ -461,9 +470,9 @@ Item{
                 TextInput{
                     id:renameInput
                     objectName:"soulLayerRename_"+entry.modelData.id
-                    x:layerEntry.x+(layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4));y:layerEntry.compact?layerEntry.thumbnailSize+13:13;width:Math.max(0,entry.width-x-2);height:13
+                    x:layerEntry.x+(layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4));y:(layerEntry.compact?layerEntry.thumbnailSize+2:2)+layerEntry.opacityLineHeight;width:Math.max(0,entry.width-x-2);height:layerEntry.nameLineHeight
                     visible:root.editingLayer===entry.modelData.id
-                    color:layerEntry.primaryColor;font.pixelSize:9;clip:true;selectByMouse:true;maximumLength:48
+                    color:layerEntry.primaryColor;font.pixelSize:layerEntry.namePixelSize;clip:true;selectByMouse:true;maximumLength:48
                     function commit(){if(root.viewport?.doc.renameLayer(entry.modelData.id,text)){root.editingLayer="";return true;}return false;}
                     function cancel(){root.editingLayer="";}
                     Keys.onReturnPressed:e=>{commit();e.accepted=true;}

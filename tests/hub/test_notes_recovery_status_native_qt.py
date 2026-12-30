@@ -286,7 +286,7 @@ import QtQuick
 import "../../widgets/tasks"
 import qs.services.hub as Hub
 Window {
-    width: 620; height: 930; visible: true
+    width: 620; height: 1200; visible: true
     property var ownerStore: Hub.ApolloHubNotesStore
     NotesRecoveryStatusSection {
         id: section
@@ -557,7 +557,10 @@ Window {
         drain_until(lambda:len(replies)==17 and not store.property("captureReviewBusy"))
         picker_choices.append(good);dest_click()
         drain_until(lambda:len(replies)==18 and not store.property("destinationReviewBusy"))
-        plan_click()
+        QTest.qWait(150)
+        if not plan_panel.isVisible():
+            plan_click()
+        drain_until(lambda:plan_panel.isVisible() and store.property("canPrepareEnrollment"))
         def click_enrollment(name):
             QTest.qWait(150)
             button=window.findChild(QQuickItem,name)
@@ -585,13 +588,50 @@ Window {
         drain_until(lambda:len(replies)==21 and not store.property("enrollmentBusy"))
         assert replies[-1]["data"]["status"]=="ENROLLED"
         assert files(data)==enrolled and files(good)==marked
+        # Actual history: no writes during check or preparation; only an
+        # independent confirmation may write a generation.
+        import pc_backup_history as history
+        click_enrollment("checkNotesHistory")
+        drain_until(lambda:len(replies)==22 and not store.property("historyBusy"))
+        assert replies[-1]["data"]["status"]=="EMPTY",replies[-1]
+        click_enrollment("prepareNotesHistory")
+        drain_until(lambda:len(replies)==23 and not store.property("historyBusy"))
+        assert replies[-1]["ok"],replies[-1]
+        assert files(data)==enrolled and files(good)==marked
+        click_enrollment("confirmNotesHistory")
+        drain_until(lambda:len(replies)==24 and not store.property("historyBusy"))
+        first=replies[-1]["data"]
+        assert first["status"]=="VERIFIED" and first["sequence"]==1,first
+        firstfiles=files(good)
+        # Actual canonical owner edit; existing historical receipt is untouched.
+        newest=json.loads(owner.current(data))
+        newest["notes"][0].update(body="fourth synthetic source",revision=4,updatedAtMs=4)
+        owner.save(data,source_hash,text(newest))
+        assert store.reloadFromDisk()
+        drain_until(lambda:len(replies)==25 and capture_button.property("available"))
+        click_enrollment("prepareNotesHistory")
+        drain_until(lambda:len(replies)==26 and not store.property("historyBusy"))
+        assert replies[-1]["ok"],replies[-1]
+        assert files(good)==firstfiles
+        click_enrollment("confirmNotesHistory")
+        drain_until(lambda:len(replies)==27 and not store.property("historyBusy"))
+        second=replies[-1]["data"]
+        assert second["status"]=="VERIFIED" and second["sequence"]==2,second
+        assert all(files(good)[k]==v for k,v in firstfiles.items())
+        click_enrollment("previousNotesGeneration")
+        drain_until(lambda:len(replies)==28 and not store.property("historyBusy"))
+        assert replies[-1]["data"]["receiptSha256"]==first["receiptSha256"]
+        click_enrollment("nextNotesGeneration")
+        drain_until(lambda:len(replies)==29 and not store.property("historyBusy"))
+        assert replies[-1]["data"]["receiptSha256"]==second["receiptSha256"]
+        enrolled=files(data)
         (good/enrollment.MARKER).write_bytes(b"damaged marker")
         click_enrollment("checkNotesEnrollmentStatus")
-        drain_until(lambda:len(replies)==22 and not store.property("enrollmentBusy"))
+        drain_until(lambda:len(replies)==30 and not store.property("enrollmentBusy"))
         assert replies[-1]["data"]["status"]=="HOLD"
         assert not store.property("canConfirmEnrollment") and files(data)==enrolled
     window.close()
     window.deleteLater()
     QTest.qWait(20)
 
-print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, exact PC chooser receipt, no-write enrollment plan preview, refusal/cancel/replacement, exact confirmed marker/receipt and restart HOLD PASS")
+print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, exact PC chooser receipt, no-write enrollment plan preview, refusal/cancel/replacement, exact confirmed marker/receipt and restart HOLD, two confirmed append-only generations with previous/next pointer verification PASS")

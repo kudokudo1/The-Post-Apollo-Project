@@ -44,7 +44,7 @@ Scope {
     readonly property bool recoveryStatusBusy: recoveryStatusPendingHash!==""
     readonly property var recoveryStatus: recoveryStatusEvidence
     readonly property bool canCheckRecoveryStatus:
-        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy && !enrollmentBusy
+        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy && !enrollmentBusy && !historyBusy
         && (storageState==="ready" || storageState==="empty")
         && /^(ABSENT|[0-9a-f]{64})$/.test(sourceHash)
     property string captureReviewPendingHash: ""
@@ -96,8 +96,43 @@ Scope {
         }
         return true;
     }
+    property string historyPending:""
+    property var historyPlanEvidence:null
+    property var historyEvidence:null
+    property bool historyUnconfirmed:false
+    readonly property bool historyBusy:historyPending!==""
+    readonly property bool canCheckHistory:canCheckRecoveryStatus&&enrollmentStatusEvidence?.status==="ENROLLED"&&!enrollmentUnconfirmed
+    readonly property bool canPrepareHistory:canCheckHistory&&!historyUnconfirmed
+        && ["EMPTY","VERIFIED"].includes(historyEvidence?.status)
+    readonly property bool canConfirmHistory:canPrepareHistory&&historyPlanEvidence!==null
+    function requestHistoryStatus(sequence) {
+        if(!canCheckHistory)return false;
+        historyPlanEvidence=null;
+        historyPending="pc_history_status";
+        if(!authority.request(historyPending,sourceHash,sequence)) {historyPending="";return false;}
+        return true;
+    }
+    function requestHistoryPlan() {
+        if(!canPrepareHistory)return false;
+        historyPlanEvidence=null;
+        historyPending="pc_history_prepare";
+        if(!authority.request(historyPending,sourceHash,enrollmentStatusEvidence.receiptSha256)) {historyPending="";return false;}
+        return true;
+    }
+    function confirmHistoryCapture() {
+        if(!canConfirmHistory)return false;
+        const exact=historyPlanEvidence;
+        historyPlanEvidence=null;
+        historyPending="pc_history_confirm";
+        if(!authority.request(historyPending,sourceHash,{plan:exact.plan,planSha256:exact.planSha256,
+                       expectedReceiptSha256:exact.expectedReceiptSha256,confirmed:true})) {
+            historyPending="";historyUnconfirmed=true;return false;
+        }
+        return true;
+    }
     function clearDestinationObservation() {
         enrollmentPlanEvidence=null;
+        historyPlanEvidence=null;
         destinationEvidence=null;
         destinationUnconfirmed=false;
     }
@@ -346,6 +381,20 @@ Scope {
         attachmentCandidateEnabled: notes.attachmentImportReady
         activationCandidateEnabled: notes.attachmentActivationReady
         onCompleted: function(operation,data,error) {
+            if(["pc_history_prepare","pc_history_confirm","pc_history_status"].includes(operation)) {
+                if(notes.historyPending!==operation)return;
+                notes.historyPending="";
+                if(error!=="") {notes.historyUnconfirmed=true;notes.historyPlanEvidence=null;return;}
+                if(operation==="pc_history_prepare") {
+                    if(data.plan.sourceHash===notes.sourceHash&&data.plan.path===notes.enrollmentStatusEvidence?.path)
+                        notes.historyPlanEvidence=data;
+                } else {
+                    notes.historyEvidence=data;
+                    notes.historyUnconfirmed=data.status==="HOLD";
+                    notes.historyPlanEvidence=null;
+                }
+                return;
+            }
             if(["pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status"].includes(operation)) {
                 if(notes.enrollmentPending!==operation)return;
                 notes.enrollmentPending="";
@@ -359,6 +408,9 @@ Scope {
                         notes.enrollmentPlanEvidence=data;
                 } else {
                     notes.enrollmentStatusEvidence=data;
+                    notes.historyPlanEvidence=null;
+                    notes.historyEvidence=null;
+                    notes.historyUnconfirmed=false;
                     notes.enrollmentUnconfirmed=data.status==="HOLD";
                     notes.enrollmentPlanEvidence=null;
                 }

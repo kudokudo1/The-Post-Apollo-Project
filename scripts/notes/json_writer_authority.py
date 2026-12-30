@@ -605,7 +605,7 @@ def main():
         token=req["id"]
         op=req["op"]
         if type(token) is not str or not re.fullmatch(r"[1-9][0-9]{0,14}",token): return 2
-        if op not in ("load","save","ai_scope_check","recovery_status","capture_scope_review","capture_destination_review","pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover","attachment_preflight","attachment_backup","attachment_activate"): return 2
+        if op not in ("load","save","ai_scope_check","recovery_status","capture_scope_review","capture_destination_review","pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status","pc_history_prepare","pc_history_confirm","pc_history_status","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover","attachment_preflight","attachment_backup","attachment_activate"): return 2
         try:
             if op=="load":
                 if req["expected"] is not None or req["source"] is not None: return 2
@@ -655,6 +655,18 @@ def main():
                         data=enrollment.enroll(root,expected,strict["source"],sys.modules[__name__])
                 except (OSError,ValueError,TypeError,KeyError,RecursionError):
                     raise Rejected("ENROLLMENT_OUTCOME_UNCONFIRMED_REVIEW_STATUS") from None
+            elif op in ("pc_history_prepare","pc_history_confirm","pc_history_status"):
+                strict=migration.decode(frame)
+                expected=strict["expected"]
+                if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
+                    raise Rejected("INVALID_SOURCE_HASH")
+                history=sibling("pc_backup_history")
+                try:
+                    if op=="pc_history_status":data=history.inspect(root,strict["source"],sys.modules[__name__])
+                    elif op=="pc_history_prepare":data=history.prepare(root,expected,strict["source"],sys.modules[__name__])
+                    else:data=history.capture(root,expected,strict["source"],sys.modules[__name__])
+                except (OSError,ValueError,TypeError,KeyError,RecursionError):
+                    raise Rejected("BACKUP_OUTCOME_UNCONFIRMED_REVIEW_HISTORY") from None
             else:
                 # Preserve the disposable fixture path; production release is
                 # independent and must be explicitly authorized.

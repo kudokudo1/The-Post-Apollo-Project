@@ -181,6 +181,66 @@ Column {
         onLeftClicked:if(available)notesRecovery.notesStore.confirmEnrollment()
     }
     TaskGlowText {
+        objectName:"notesHistoryStatus"
+        width:parent.width;height:visible?implicitHeight:0;color:Colors.orange;font.pixelSize:10
+        visible:notesRecovery.notesStore?.enrollmentStatusEvidence?.status==="ENROLLED"
+        wrapMode:Text.WordWrap
+        text:notesRecovery.notesStore?.historyUnconfirmed?"PC HISTORY // HOLD; CHECK HISTORY"
+            :notesRecovery.notesStore?.historyEvidence?.status==="VERIFIED"
+                ?"PC HISTORY // GENERATION "+notesRecovery.notesStore.historyEvidence.sequence+" OF "+notesRecovery.notesStore.historyEvidence.count
+                    +" // EXACT ARTIFACT VERIFIED // "+notesRecovery.notesStore.historyEvidence.snapshotBytes+" BYTES"
+                :notesRecovery.notesStore?.historyEvidence?.status==="EMPTY"?"PC HISTORY // EMPTY"
+                :"PC HISTORY // CHECK HISTORY"
+    }
+    ActionButton {
+        objectName:"checkNotesHistory"
+        width:Math.min(parent.width,210);height:visible?32:0
+        visible:notesRecovery.notesStore?.enrollmentStatusEvidence?.status==="ENROLLED"
+        accentColor:Colors.cyan;labelPixelSize:10;label:"CHECK PC HISTORY"
+        available:visible&&notesRecovery.notesStore?.canCheckHistory===true
+        onLeftClicked:if(available)notesRecovery.notesStore.requestHistoryStatus(null)
+    }
+    Row {
+        visible:notesRecovery.notesStore?.historyEvidence?.status==="VERIFIED"&&!notesRecovery.notesStore?.historyUnconfirmed
+        height:visible?32:0;spacing:5
+        ActionButton {
+            objectName:"previousNotesGeneration"
+            width:100;height:32;accentColor:Colors.cyan;labelPixelSize:10;label:"PREVIOUS"
+            available:notesRecovery.notesStore?.canCheckHistory===true&&notesRecovery.notesStore.historyEvidence?.sequence>1
+            onLeftClicked:if(available)notesRecovery.notesStore.requestHistoryStatus(notesRecovery.notesStore.historyEvidence.sequence-1)
+        }
+        ActionButton {
+            objectName:"nextNotesGeneration"
+            width:100;height:32;accentColor:Colors.cyan;labelPixelSize:10;label:"NEXT"
+            available:notesRecovery.notesStore?.canCheckHistory===true&&notesRecovery.notesStore.historyEvidence?.sequence<notesRecovery.notesStore.historyEvidence?.count
+            onLeftClicked:if(available)notesRecovery.notesStore.requestHistoryStatus(notesRecovery.notesStore.historyEvidence.sequence+1)
+        }
+    }
+    ActionButton {
+        objectName:"prepareNotesHistory"
+        width:Math.min(parent.width,210);height:visible?32:0
+        visible:notesRecovery.notesStore?.canPrepareHistory===true
+        accentColor:Colors.orange;labelPixelSize:10;label:"PREPARE BACKUP GENERATION"
+        available:visible
+        onLeftClicked:if(available)notesRecovery.notesStore.requestHistoryPlan()
+    }
+    TaskGlowText {
+        width:parent.width;height:visible?implicitHeight:0;color:Colors.orange;font.pixelSize:10
+        wrapMode:Text.WordWrap
+        visible:notesRecovery.notesStore?.canConfirmHistory===true
+        text:visible?"Save generation "+notesRecovery.notesStore.historyPlanEvidence.plan.sequence+" // "
+            +notesRecovery.notesStore.historyPlanEvidence.plan.snapshotBytes+" bytes to "
+            +notesRecovery.notesStore.historyPlanEvidence.plan.path+". Preserve all earlier generations. No restore or deletion.":""
+    }
+    ActionButton {
+        objectName:"confirmNotesHistory"
+        width:Math.min(parent.width,210);height:visible?32:0
+        visible:notesRecovery.notesStore?.canConfirmHistory===true
+        accentColor:Colors.orange;labelPixelSize:10;label:"CONFIRM BACKUP CAPTURE"
+        available:visible
+        onLeftClicked:if(available)notesRecovery.notesStore.confirmHistoryCapture()
+    }
+    TaskGlowText {
         width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10
         text:notesRecovery.destinationReport.nasLabel;wrapMode:Text.WordWrap
     }

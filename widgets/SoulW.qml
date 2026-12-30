@@ -3,6 +3,8 @@ import Quickshell
 import Quickshell.Wayland
 import "../components"
 import "SoulInstrumentIdentity.js" as Identity
+import "WidgetPositionPolicy.js" as Position
+import "../services/tesseract/SpatialRequestPolicy.js" as Spatial
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 
 // A separate presentation owner. No operational tools, shared Projector
@@ -11,6 +13,37 @@ PanelWindow {
     id:root
     objectName:"soulWindow"
     property bool menuOpen:false
+    property var spatialRouter:null
+    property var geometryStore:null
+    property var requestedPosition:null
+    property bool positionLocked:false
+    property bool dimensionLocked:false
+    property bool geometryRecovered:false
+    readonly property bool geometryReady:!geometryStore||geometryRecovered
+    readonly property string geometryStorageState:geometryStore?geometryStore.storageState:"unavailable"
+    readonly property var savedGeometry:geometryStore&&screen?geometryStore.recordForOutput("soul",screen.name):null
+    readonly property bool geometryDeferred:!!savedGeometry&&savedGeometry.positionDeferred
+    readonly property bool tesseractOpen:panel.managedManagementOpen
+    readonly property string savedSizeLevel:sizeTick===0?"compact":sizeTick===33?"expanded":sizeTick===67?"large":""
+    readonly property bool geometryMatchesSaved:!!savedGeometry&&!geometryDeferred&&savedSizeLevel===savedGeometry.level&&positionLocked===savedGeometry.positionLocked&&dimensionLocked===savedGeometry.dimensionLocked&&samePosition(savedGeometry.position,requestedPosition)
+    readonly property bool geometrySaveAvailable:geometryReady&&!!screen&&!!savedSizeLevel&&["ready","empty"].includes(geometryStorageState)&&(!requestedPosition||requestedPosition.output===screen.name)&&!geometryMatchesSaved
+    readonly property string geometryStorageReadout:!geometryReady?"READING SAVED GEOMETRY":geometryStorageState==="saving"?"SAVING":!geometryStore?"STORAGE UNAVAILABLE":["error","unsupported"].includes(geometryStorageState)?"STORAGE "+geometryStorageState.toUpperCase()+" // "+geometryStore.errorCode:!savedSizeLevel?"CUSTOM/FULL SIZE SESSION ONLY":geometryDeferred?"OTHER OUTPUT SAVED // EXPLICIT REPLACEMENT REQUIRED":geometryMatchesSaved?"SAVED":"SESSION ONLY // NOT SAVED"
+    function samePosition(a,b){return !a||!b?!a&&!b:a.output===b.output&&a.x===b.x&&a.y===b.y;}
+    function recoverGeometry(){
+        if(geometryRecovered||!geometryStore||["loading","saving"].includes(geometryStorageState)||geometryStorageState==="ready"&&!screen)return false;
+        if(geometryStorageState==="ready"&&savedGeometry){sizeTick=({compact:0,expanded:33,large:67})[savedGeometry.level]??33;requestedPosition=savedGeometry.position;positionLocked=savedGeometry.positionLocked;dimensionLocked=savedGeometry.dimensionLocked;}
+        geometryRecovered=true;return true;
+    }
+    function saveGeometry(replaceOtherOutput){
+        if(!menuOpen||!tesseractOpen||!geometrySaveAvailable||typeof replaceOtherOutput!=="boolean"||replaceOtherOutput!==geometryDeferred)return false;
+        return geometryStore.save("soul",{level:savedSizeLevel,position:requestedPosition,positionLocked:positionLocked,dimensionLocked:dimensionLocked,keepOpen:false,startupReopen:false});
+    }
+    onGeometryStoreChanged:Qt.callLater(recoverGeometry)
+    onScreenChanged:Qt.callLater(recoverGeometry)
+    Component.onCompleted:Qt.callLater(recoverGeometry)
+    Connections{target:root.geometryStore;function onStorageStateChanged(){Qt.callLater(root.recoverGeometry);}}
+    function submitSpatial(operation,args){const result=spatialRouter?spatialRouter.request("soul",operation,args):Spatial.dispatch(Spatial.localBackend(null,null,null,root),"soul",operation,args);return result.accepted===true;}
+
     property bool settingsOpen:false
     property bool artboardOpen:false
     property bool helpOpen:false
@@ -20,6 +53,7 @@ PanelWindow {
     SoulCanvasArchiveReader{id:canvasArchive;doc:artboardDraft}
     readonly property alias layoutDraft:layoutDraft
     SoulLayoutDraft{id:layoutDraft}
+    SoulColorSetStore{id:colorSets;draft:layoutDraft.colorSetDraft}
     readonly property alias layoutPreferences:layoutPreferences
     SoulLayoutPreferences{id:layoutPreferences;draft:layoutDraft}
     property color frameColor:Colors.white
@@ -57,18 +91,45 @@ PanelWindow {
     readonly property var normalSize:ResizeCurve.sample(sizeTick,sizeStops)??sizeStops[1]
     readonly property int panelWidth:fullscreen?Math.max(1,outputWidth-2*gutter):normalSize.width
     readonly property int panelHeight:fullscreen?Math.max(1,outputHeight-2*gutter):normalSize.height
+    readonly property var positionOutput:screen?{x:0,y:0,width:outputWidth,height:outputHeight}:null
+    readonly property var positionArea:positionOutput?{x:0,y:topReserve,width:outputWidth,height:outputHeight-topReserve-bottomOffset}:null
+    readonly property var positionFootprint:({width:implicitWidth,height:implicitHeight})
+    readonly property var resolvedPosition:!fullscreen&&requestedPosition&&screen&&requestedPosition.output===screen.name?Position.leftBottomMargins(positionOutput,positionArea,positionFootprint,requestedPosition):null
+    readonly property bool manualPositionActive:!!resolvedPosition&&resolvedPosition.ok
+    readonly property int positionLeft:manualPositionActive?resolvedPosition.left:Math.max(0,outputWidth-implicitWidth-rightOffset)
+    readonly property int positionBottom:manualPositionActive?resolvedPosition.bottom:bottomOffset
+    readonly property int positionRight:manualPositionActive?Math.max(0,outputWidth-implicitWidth-positionLeft):rightOffset
+    readonly property bool positionPresetAvailable:!fullscreen&&!!positionOutput&&Position.preset(positionArea,positionFootprint,0,0).ok
+    function requestPosition(x,y){
+        if(!menuOpen||!geometryReady||positionLocked||!positionPresetAvailable||!Number.isFinite(x)||!Number.isFinite(y))return false;
+        const r=Position.leftBottomMargins(positionOutput,positionArea,positionFootprint,{x:Math.round(x),y:Math.round(y)});if(!r.ok)return false;
+        requestedPosition={x:Math.round(r.x),y:Math.round(r.y),output:screen.name};return true;
+    }
+    function resetPosition(){if(!menuOpen||!geometryReady||positionLocked)return false;requestedPosition=null;return true;}
+    function requestPositionPreset(h,v){if(!menuOpen||!tesseractOpen||!positionPresetAvailable||positionLocked)return false;const p=Position.preset(positionArea,positionFootprint,h,v);return p.ok&&requestPosition(p.x,p.y);}
+    function setGeometryLocks(move,size){
+        if(!menuOpen||!tesseractOpen||!geometryReady||typeof move!=="boolean"||typeof size!=="boolean")return false;
+        if(move&&!positionLocked&&!requestPosition(positionLeft,outputHeight-positionBottom-implicitHeight))return false;
+        positionLocked=move;dimensionLocked=size;return true;
+    }
+    function positionDragSnapshot(){
+        if(!menuOpen||tesseractOpen||!geometryReady||positionLocked||!positionPresetAvailable)return null;
+        return {output:screen.name,screenWidth:outputWidth,screenHeight:outputHeight,width:implicitWidth,height:implicitHeight,left:positionLeft,bottom:positionBottom};
+    }
+    function positionDragStillCurrent(start){const now=positionDragSnapshot();return !!start&&!!now&&Object.keys(start).every(k=>start[k]===now[k]);}
     function requestSizeTick(tick){
-        if(!menuOpen||!ResizeCurve.validTick(tick)||tick===sizeTick
+        if(!menuOpen||!geometryReady||dimensionLocked||!ResizeCurve.validTick(tick)||tick===sizeTick
                 ||(panel.managedManagementOpen&&!panel.managedManagementOwnerActive))return false;
         sizeTick=tick;return true;
     }
+    function requestChassisLevel(level){return requestWindowSize(level);}
     function requestWindowSize(level){const i=managedSizeIds.indexOf(level);return i>=0&&requestSizeTick(sizeTicks[i]);}
     function toggle(){if(menuOpen)requestClose();else menuOpen=true;}
     function requestClose(){layoutPreferences.flush();menuOpen=false;settingsOpen=false;artboardOpen=false;helpOpen=false;}
     implicitWidth:Math.min(outputWidth,panelWidth+2*gutter)
     implicitHeight:Math.min(outputHeight,panelHeight+2*gutter)
     anchors{bottom:true;right:true}
-    margins{bottom:root.bottomOffset;right:root.rightOffset}
+    margins{bottom:root.positionBottom;right:root.positionRight}
     exclusiveZone:0
     WlrLayershell.layer:WlrLayer.Overlay
     WlrLayershell.keyboardFocus:menuOpen?WlrKeyboardFocus.OnDemand:WlrKeyboardFocus.None
@@ -102,6 +163,23 @@ PanelWindow {
                 PrismTextGlow{objectName:"soulHeadingFlame";labelItem:title;flameMode:true}
                 GohuText{id:title;objectName:"soulHeading";anchors.fill:parent;anchors.leftMargin:6;anchors.rightMargin:6;text:Identity.title;font.pixelSize:17;font.bold:true
                     verticalAlignment:Text.AlignVCenter;color:root.frameColor;elide:Text.ElideRight}
+                // Release-only, like Projector: no moving surface feedback
+                // while Wayland pointer coordinates are sampled.
+                MouseArea{
+                    objectName:"soulPositionDrag";anchors.fill:title
+                    enabled:root.menuOpen&&!root.tesseractOpen&&panel.managedTitleInteractionAvailable&&root.positionPresetAvailable&&!root.positionLocked
+                    acceptedButtons:Qt.LeftButton|Qt.RightButton;preventStealing:true
+                    cursorShape:pressed&&pressedButtons===Qt.LeftButton?Qt.ClosedHandCursor:Qt.OpenHandCursor
+                    property var start:null;property point pressPoint:Qt.point(0,0)
+                    onPressed:mouse=>{start=root.positionDragSnapshot();pressPoint=Qt.point(mouse.x,mouse.y);}
+                    onCanceled:start=null
+                    onEnabledChanged:if(!enabled)start=null
+                    onReleased:mouse=>{const captured=start;start=null;if(!root.positionDragStillCurrent(captured))return;
+                        const dx=mouse.x-pressPoint.x,dy=mouse.y-pressPoint.y,moved=Math.abs(dx)>=6||Math.abs(dy)>=6;
+                        if(mouse.button===Qt.RightButton&&!moved)root.submitSpatial("reset",{});
+                        else if(mouse.button===Qt.LeftButton&&moved)root.submitSpatial("move",{output:captured.output,x:captured.left+dx,y:captured.screenHeight-captured.bottom-captured.height+dy});
+                    }
+                }
             }
         }
         // No duplicate desktop-return control: the shared header X owns
@@ -130,13 +208,26 @@ PanelWindow {
             }
         }
         reloadSupported:false
+        geometryReady:root.geometryReady
+        lockSupported:true;positionLocked:root.positionLocked;dimensionLocked:root.dimensionLocked
+        positionSupported:!root.fullscreen
+        geometryOutputName:root.screen?root.screen.name:""
+        geometryOutput:root.positionOutput;geometryArea:root.positionArea;geometryFootprint:root.positionFootprint
+        positionCustom:root.requestedPosition!==null
+        positionReadout:root.fullscreen?"FULLSCREEN // RESIZE TO MOVE":(root.manualPositionActive?"CUSTOM":"DOCK DEFAULT")+" // X "+root.positionLeft+" / Y "+(root.outputHeight-root.positionBottom-root.implicitHeight)
+        managedSemanticPresets:true
+        persistenceSupported:!!root.geometryStore;persistenceAvailable:root.geometrySaveAvailable;persistenceDeferred:root.geometryDeferred;persistenceReadout:root.geometryStorageReadout
+        onManagedPresetRequested:(output,horizontal,vertical)=>{if(panel.managedManagementOwnerActive&&root.screen&&output===root.screen.name)root.submitSpatial("preset",{output:output,horizontal:horizontal,vertical:vertical});}
+        onManagedPositionResetRequested:if(panel.managedManagementOwnerActive)root.submitSpatial("reset",{})
+        onManagedGeometrySaveRequested:replace=>{if(panel.managedManagementOwnerActive)root.saveGeometry(replace);}
+        onManagedLocksRequested:(move,size)=>{if(panel.managedManagementOwnerActive)root.setGeometryLocks(move,size);}
         currentSize:root.managedSizeIds[root.resizeLevel]
         sizeOptions:root.managedSizeIds.map(level=>({id:level,label:level.toUpperCase()}))
         tesseractResizeParent:true
         tesseractResizeProgress:root.sizeTick
         tesseractResizeStops:root.sizeStops
-        onManagedResizeProgressRequested:tick=>root.requestSizeTick(tick)
-        onManagedSizeRequested:level=>root.requestWindowSize(level)
+        onManagedResizeProgressRequested:tick=>root.submitSpatial("size_tick",{tick:tick})
+        onManagedSizeRequested:level=>root.submitSpatial("size",{level:level})
         soulExplanation:Identity.title+" is the independent Post Apollo creative instrument. Its local workspace rails and tool placements are configurable. F1 opens its dedicated Help panel."
         prismExplanation:"The full static Soul artwork and flame spectrum identify "+Identity.title+". The public instrument name does not change its local document owner."
         onManagedCloseRequested:root.requestClose()

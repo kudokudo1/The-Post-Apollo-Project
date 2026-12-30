@@ -1,0 +1,11 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const read=n=>fs.readFileSync(path.join(__dirname,"../../widgets",n),"utf8").replace(/^\.(pragma|import).*$/gm,"");
+const Region={};vm.createContext(Region);vm.runInContext(read("SoulRegionPolicy.js"),Region);
+const Selection={Region};vm.createContext(Selection);vm.runInContext(read("SoulSelectionTransform.js"),Selection);
+const Sparse={};vm.createContext(Sparse);vm.runInContext(read("SoulSparseRegionPolicy.js"),Sparse);
+const R={Region,Selection,Sparse};vm.createContext(R);vm.runInContext(read("SoulRasterMarkPolicy.js"),R);
+const plain=x=>JSON.parse(JSON.stringify(x)),before=[255,0,0,255,0,0,0,0,0,255,0,128],after=[0,0,0,0,0,0,255,128,0,255,0,128];
+assert.deepEqual(plain(R.diff(before,after,3,1,100,200,700,600,[])),{ok:true,marks:[{kind:"raster-cut",width:700,height:600,runs:[{x:100,y:200,w:1}]},{kind:"raster-patch",x:100,y:200,width:2,height:1,runs:[[1,0,1,0,0,255,128]]}]});
+assert.deepEqual(plain(R.diff(before,after,3,1,100,200,700,600,[{x:102,y:200,w:1}])),{ok:true,marks:[]});
+assert.deepEqual(plain(R.diff([255,0,0,0],[0,255,0,0],1,1,0,0,8,8,[])),{ok:true,marks:[]});
+console.log("SOUL_RASTER_MARK_POLICY_PASS exact changed alpha, selection clipping and hidden RGB ignored");

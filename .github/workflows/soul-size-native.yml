@@ -4,6 +4,10 @@ on:
     paths:
       - 'shell.qml'
       - 'widgets/SoulW.qml'
+      - 'services/tesseract/SpatialRequestPolicy.js'
+      - 'services/tesseract/SpatialRequestRouter.qml'
+      - 'services/tesseract/WidgetGeometryPolicy.js'
+      - 'tests/fixtures/SoulTitleDragNative.qml'
       - 'widgets/SoulArtboardViewport.qml'
       - 'widgets/GitW.qml'
       - 'services/tesseract/ResizeCurve.js'
@@ -49,6 +53,13 @@ jobs:
           env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/soul-size-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
           ! grep -q SOUL_SIZE_FAIL "$work/log"
           grep -q SOUL_SIZE_NATIVE_PASS "$work/log"
+          cp tests/fixtures/SoulTitleDragNative.qml "$fixture"
+          for mode in initial restore; do
+            env PA_SOUL_TITLE_PHASE="$mode" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 50s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/title-$mode.log"
+            ! grep -q SOUL_TITLE_FAIL "$work/title-$mode.log"
+          done
+          grep -q SOUL_TITLE_NATIVE_PASS "$work/title-initial.log"
+          grep -q SOUL_TITLE_RESTORE_PASS "$work/title-restore.log"
           python3 -B - <<'PY'
           import re
           from pathlib import Path

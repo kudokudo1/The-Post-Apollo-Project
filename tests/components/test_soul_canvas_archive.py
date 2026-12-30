@@ -46,6 +46,13 @@ class CanvasArchiveTest(unittest.TestCase):
                 reopened=owner.run({"operation":"open","ref":typed["ref"]});self.assertEqual(reopened["entry"]["document"],layered);self.assertEqual(reopened["assetSources"][rec["sha256"]],imported["source"])
                 for bad in (dict(layered,nextLayerId=3),dict(layered,selectedLayerId="layer-2"),dict(layered,content=[rec]),dict(layered,layers=[layered["layers"][0]]*2)):
                     with self.assertRaises(owner.Refused):owner.run({"operation":"save","source":None,"document":bad})
+                erase={"kind":"stroke","tool":"eraser","color":"#ffffff","width":8,"opacity":100,"points":[[10,10]]}
+                cut={"kind":"raster-cut","width":64,"height":48,"runs":[{"x":20,"y":20,"w":4}]}
+                patch={"kind":"raster-patch","x":20,"y":20,"width":4,"height":1,"runs":[[0,0,4,12,34,56,128]]}
+                keep={"kind":"raster-keep","width":64,"height":48,"runs":[{"x":20,"y":20,"w":4}]}
+                edited=dict(layered,layers=[dict(layered["layers"][0],content=[rec,erase,cut,patch,keep]),layered["layers"][1]])
+                edit_entry=owner.run({"operation":"save","source":None,"document":edited})["entry"]
+                edited_open=owner.run({"operation":"open","ref":edit_entry["ref"]});self.assertEqual(edited_open["entry"]["document"],edited);self.assertEqual(edited_open["assetSources"][rec["sha256"]],imported["source"])
                 path=owner.read_asset(owner.folder(False),rec)
                 with Image.open(path) as img:self.assertEqual(img.getpixel((4,4)),(12,34,56,128))
                 with self.assertRaises(owner.Refused):owner.read_asset(owner.folder(False),dict(rec,width=65))
@@ -171,6 +178,48 @@ class CanvasArchiveTest(unittest.TestCase):
             for bad in (dict(doc,layerFolders=[dict(folders[0],parentId="folder-2"),folders[1]]),dict(doc,nextLayerFolderId=2),dict(doc,selectedFolderId="folder-9"),dict(doc,layers=[dict(layer,folderId="folder-9")])):
                 self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
+    def test_stamp_brush_exact_and_refusals(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            recipe={"shape":"star","spacing":100,"density":2,"scatter":25,"rotation":45,"jitter":20,"followPath":True,"inkAlpha":255,"seed":31415}
+            mark={"kind":"stroke","tool":"stamp","color":"#aa55dd","width":20,"opacity":80,"points":[[10,10],[80,80]],"stamp":recipe}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[mark]}
+            doc={"version":1,"name":"Stamp","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for invalid in (dict(mark,stamp=dict(recipe,seed=0)),dict(mark,stamp=dict(recipe,shape="unknown")),dict(mark,stamp=dict(recipe,density=5)),dict(mark,stamp=dict(recipe,followPath=1)),dict(mark,points=[[0,0],[1000000,1000000]])):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,content=[invalid])])})["ok"])
+
+    def test_timelapse_exact_visible_checkpoints_and_refusal(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True);return json.loads(proc.stdout)
+            mark={"kind":"stroke","color":"#ff0000","width":10,"opacity":100,"points":[[10,10]]}
+            blank={"width":120,"height":120,"paperColor":None,"layers":[],"folders":[]}
+            layer={"id":"layer-1","opacity":100,"blendMode":"normal","folderId":"","refs":[0]}
+            frame=dict(blank,layers=[layer])
+            record={"version":1,"enabled":False,"paused":False,"marks":[mark],"frames":[blank,frame]}
+            doc={"version":1,"name":"Timeline","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[{"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[mark]}],"selectedLayerId":"layer-1","nextLayerId":2,"timelapse":record}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"];self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for bad in (dict(record,frames=[blank,blank]),dict(record,frames=[blank,dict(frame,layers=[dict(layer,refs=[1])])]),dict(record,frames=[blank]),dict(record,enabled=1),dict(record,frames=[dict(blank,camera={"zoom":1}),frame])):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,timelapse=bad)})["ok"])
+
+    def test_pixel_only_raster_layer_type(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True);return json.loads(proc.stdout)
+            patch={"kind":"raster-patch","x":10,"y":10,"width":1,"height":1,"runs":[[0,0,1,255,0,0,128]]}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"storageType":"raster","content":[patch]}
+            doc={"version":1,"name":"Raster","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"];self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for bad in (dict(layer,storageType="fake"),dict(layer,content=[{"kind":"stroke","color":"#ff0000","width":10,"opacity":100,"points":[[10,10]]}])):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[bad])})["ok"])
+
     def test_sparse_inverse_mask_exact_and_refusals(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)
@@ -221,6 +270,12 @@ class CanvasArchiveTest(unittest.TestCase):
             opaque_entry=call({"operation":"save","source":None,"document":opaque})["entry"]
             self.assertEqual(call({"operation":"open","ref":opaque_entry["ref"]})["entry"]["document"],opaque)
             self.assertNotIn("guideOpacity",first["document"])
+            for guide in ({"mode":"fixed","observer":"cpu","lat":12.345678,"lon":-54.321,"utc":"2026-12-30T00:00:00"},{"mode":"live","observer":"cpu"}):
+                linked=dict(rect,skyGuide=guide)
+                linked_entry=call({"operation":"save","source":None,"document":linked})["entry"]
+                self.assertEqual(call({"operation":"open","ref":linked_entry["ref"]})["entry"]["document"],linked)
+            for guide in ({"mode":"fixed","observer":"cpu"},{"mode":"live","observer":"cpu","lat":0},{"mode":"live","observer":"other"},{"mode":"fixed","observer":"cpu","lat":91,"lon":0,"utc":"2026-12-30T00:00:00"}):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(rect,skyGuide=guide)})["ok"])
             checker=dict(rect,skyGuide={"mode":"checker"})
             checker_entry=call({"operation":"save","source":None,"document":checker})["entry"]
             self.assertEqual(call({"operation":"open","ref":checker_entry["ref"]})["entry"]["document"],checker)

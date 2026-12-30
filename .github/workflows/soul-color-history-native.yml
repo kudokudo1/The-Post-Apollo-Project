@@ -1,0 +1,27 @@
+name: Soul local recent ink history native
+on:
+  pull_request:
+    paths:
+      - 'widgets/SoulColorDraft.qml'
+      - 'widgets/SoulPaneFourColorHistory.qml'
+      - 'widgets/SoulPaneFourModeOne.qml'
+      - 'widgets/SoulPaneThreeColor*.qml'
+      - 'widgets/CreationStationColorWheel.qml'
+      - 'tests/components/*soul_color_history*'
+      - '.github/workflows/soul-color-history-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0 libdbus-1-3
+          python -m pip install PySide6==6.10.1
+      - run: python -B tests/components/test_soul_color_history_qt.py

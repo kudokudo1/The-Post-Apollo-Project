@@ -2,8 +2,8 @@ const assert=require('node:assert/strict'),p=require('../../widgets/SoulLayoutPr
 const clone=x=>JSON.parse(JSON.stringify(x))
 const defaults={
  version:1,
- placements:{'upper-1':['artboard','settings','help'],'upper-2':['back'],'left-outer':[],'left-inner':['workspace'],'right-inner':['show-all'],'right-outer':[]},
- visibility:{'upper-1':true,'upper-2':true,'left-outer':true,'left-inner':true,'right-inner':true,'right-outer':true},
+ placements:{'upper-1':['artboard','settings','pen','help'],'upper-2':[],'left-outer':[],'left-inner':['workspace'],'right-inner':['show-all'],'right-outer':[]},
+ visibility:{'upper-1':true,'upper-2':false,'left-outer':true,'left-inner':true,'right-inner':true,'right-outer':true},
  extents:{'upper-1':26,'upper-2':22,'left-outer':40,'left-inner':48,'right-inner':48,'right-outer':28},
  panePlacements:{'upper-1':[],'upper-2':[],'left-outer':[1],'left-inner':[2,3,4],'right-inner':[5,6],'right-outer':[]},
  paneVisibility:{1:true,2:true,3:true,4:true,5:true,6:true},
@@ -64,3 +64,24 @@ for(const value of [{'rail:unknown':true},{'end:7':true},{'split:3:2':true},{'sp
  const invalid=clone(defaults);invalid.boundaryLocks=value;assert.equal(p.normalize(invalid),null)
 }
 console.log('SOUL_LAYOUT_BOUNDARY_LOCK_POLICY_PASS legacy defaults, stable sparse locks, invalid IDs/order/type refusal')
+
+// Exact known legacy tool may exist anywhere, but never remounts; other
+// ordered placements and all unrelated preferences survive unchanged.
+for(const rail of Object.keys(a.placements)){
+ const old=clone(a);old.placements[rail].splice(1,0,'back')
+ assert.deepEqual(p.decode(JSON.stringify(old)),a)
+ assert.deepEqual(p.decode(p.encode(old)),a)
+ const duplicate=clone(old);duplicate.placements[rail].push('back')
+ assert.equal(p.normalize(duplicate),null)
+}
+console.log('SOUL_LAYOUT_RETIRED_BACK_PASS exact v1 legacy removal only, retained other ordered tools and all preference fields')
+
+const oldDefault=clone(defaults);oldDefault.visibility["upper-2"]=true;oldDefault.placements["upper-2"]=["back"]
+assert.deepEqual(p.normalize(oldDefault),defaults)
+const custom=clone(oldDefault);custom.placements["upper-2"].push("help");custom.placements["upper-1"]=custom.placements["upper-1"].filter(id=>id!=="help")
+const retained=p.normalize(custom);assert.equal(retained.visibility["upper-2"],true);assert.deepEqual(retained.placements["upper-2"],["help"])
+const customPane=clone(oldDefault);customPane.panePlacements["left-inner"]=[2,4];customPane.panePlacements["upper-2"]=[3]
+assert.equal(p.normalize(customPane).visibility["upper-2"],true)
+const manuallyEnabled=clone(defaults);manuallyEnabled.visibility["upper-2"]=true
+assert.deepEqual(p.normalize(manuallyEnabled),manuallyEnabled)
+console.log("SOUL_LAYOUT_UPPER_TWO_PASS hide only obsolete default row; preserve custom populated and explicitly enabled empty rows")

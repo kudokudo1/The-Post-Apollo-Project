@@ -1,5 +1,5 @@
 """Actual Soul tool rail, framed canonical star and unchanged Canvas route."""
-import os
+import os,json
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
@@ -51,3 +51,29 @@ assert not window.property("opened") and not button.property("selected")
 # Resize the actual rail cross-axis; a centered icon's y changes.
 window.setProperty("railHeight",46);QTest.qWait(150);pixels()
 print("PASS: actual framed canonical star, co-located single sampled glow at idle/hover/selected/resize, shared ink and pointer route unchanged")
+
+# Real second-rail delegates on default and exact old saved layout restore.
+assert json.loads(window.property("currentLayout"))["placements"]["upper-2"]==[]
+assert not find("soulRail_upper-2").isVisible() and find("soulRail_upper-2").height()==0
+try:
+    find("soulRailTool_back")
+except AssertionError:
+    pass
+else:
+    raise AssertionError("default redundant Back mounted")
+assert window.restoreLegacyBack();QTest.qWait(100)
+record=json.loads(window.property("currentLayout"))
+assert record["placements"]["upper-2"]==["help"]
+assert record["placements"]["upper-1"]==["artboard","settings","pen"]
+try:
+    find("soulRailTool_back")
+except AssertionError:
+    pass
+else:
+    raise AssertionError("legacy Back remounted")
+helpButton=find("soulRailTool_help")
+assert helpButton.isVisible()
+QTest.mouseClick(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,helpButton.mapToScene(QPointF(helpButton.width()/2,helpButton.height()/2)).toPoint())
+QTest.qWait(60)
+assert window.property("helpClicked")
+print("PASS: actual upper-2 rail absent retired Back on default/legacy restore, retained moved Help pointer")

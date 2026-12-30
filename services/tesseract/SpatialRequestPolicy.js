@@ -5,7 +5,7 @@
 function reject(reason) { return { accepted: false, state: "rejected", reason: reason }; }
 
 function validate(widget, operation, args) {
-    if (widget !== "projector" && widget !== "company" && widget !== "creation-station") return "UNKNOWN_WIDGET";
+    if (widget !== "projector" && widget !== "company" && widget !== "creation-station" && widget !== "soul") return "UNKNOWN_WIDGET";
     if (!args || typeof args !== "object" || Array.isArray(args)) return "INVALID_ARGUMENTS";
     var keys = Object.keys(args).sort().join(",");
     if (operation === "size") {
@@ -13,7 +13,7 @@ function validate(widget, operation, args) {
             return "INVALID_ARGUMENTS";
         return "";
     }
-    if (widget !== "projector" && widget !== "creation-station") return "UNSUPPORTED_OPERATION";
+    if (widget !== "projector" && widget !== "creation-station" && widget !== "soul") return "UNSUPPORTED_OPERATION";
     if (operation === "size_tick") {
         if (keys !== "tick" || !Number.isInteger(args.tick) || args.tick < 0 || args.tick > 100)
             return "INVALID_ARGUMENTS";
@@ -52,13 +52,13 @@ function dispatch(backend, widget, operation, args) {
 
 // Temporary adapter only. Owns no geometry state. The exact mounted owner
 // performs its existing checks and layer-shell property updates.
-function localBackend(projector, company, creationStation) {
+function localBackend(projector, company, creationStation, soul) {
     return {
         submit: function(widget, operation, args) {
-            var owner = widget === "projector" ? projector : widget === "company" ? company : widget === "creation-station" ? creationStation : null;
+            var owner = widget === "projector" ? projector : widget === "company" ? company : widget === "creation-station" ? creationStation : widget === "soul" ? soul : null;
             if (!owner || owner.menuOpen !== true) return false;
             if (operation === "size") return owner.requestChassisLevel(args.level);
-            if (widget !== "projector" && widget !== "creation-station") return false;
+            if (widget !== "projector" && widget !== "creation-station" && widget !== "soul") return false;
             if (operation === "size_tick") return owner.requestSizeTick(args.tick);
             if (operation === "reset") return owner.resetPosition();
             if (!owner.screen || owner.screen.name !== args.output) return false;

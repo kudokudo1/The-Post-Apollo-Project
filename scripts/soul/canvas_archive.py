@@ -74,8 +74,13 @@ def document(obj):
         guide=obj["skyGuide"]
         if isinstance(guide,dict) and guide.get("mode")=="checker":
             exact(guide,("mode",))
+        elif isinstance(guide,dict) and guide.get("mode")=="live" and guide.get("observer")=="cpu":
+            exact(guide,("mode","observer"))
         else:
-            exact(guide,("mode","lat","lon","utc"))
+            if isinstance(guide,dict) and guide.get("mode")=="fixed" and guide.get("observer")=="cpu":
+                exact(guide,("mode","observer","lat","lon","utc"))
+            else:
+                exact(guide,("mode","lat","lon","utc"))
             need(guide["mode"] in ("fixed","live"))
             finite(guide["lat"],-90,90);finite(guide["lon"],-180,180)
             need(isinstance(guide["utc"],str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}",guide["utc"]))
@@ -87,6 +92,7 @@ def document(obj):
         # An absent legacy field remains absent; the shared viewer default is 40.
         integer(obj["guideOpacity"],0,100)
         common+=("guideOpacity",)
+    if "timelapse" in obj:common+=("timelapse",)
     if "layers" in obj:
         common+=("layers","selectedLayerId","nextLayerId")
         if "nextTextId" in obj:common+=("nextTextId",)
@@ -157,7 +163,8 @@ def document(obj):
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType") if k in layer))
+            if "storageType" in layer:need(layer["storageType"]=="raster","INVALID_LAYER_STORAGE")
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
             if "folderId" in layer:need(isinstance(layer["folderId"],str) and layer["folderId"] in folder_ids,"INVALID_LAYER_FOLDER")
             if "blendMode" in layer:need(layer["blendMode"] in ("normal","darken","multiply","color-burn","linear-burn","subtract","lighten","screen","color-dodge","glow-dodge","add","add-glow","overlay","soft-light","hard-light","difference","vivid-light"),"INVALID_BLEND_MODE")
@@ -171,15 +178,16 @@ def document(obj):
             image_count=0;has_stroke=False
             for mark in records:
                 need(isinstance(mark,dict),"CONTENT_NOT_SUPPORTED")
+                if layer.get("storageType")=="raster":need(mark.get("kind") in ("raster-cut","raster-patch","raster-keep"),"RASTER_LAYER_REQUIRES_PIXELS")
                 if mark.get("kind")=="image":
                     need(obj["version"]==2 and image_count==0 and not has_stroke,"CONTENT_NOT_SUPPORTED")
                     image_record(mark);images+=1;image_count+=1
                 elif mark.get("kind")=="stroke":
-                    stroke_record(mark,bw,bh);need(not image_count or mark.get("tool")!="eraser","IMAGE_ERASER_NOT_SUPPORTED");strokes+=1;points+=len(mark["points"]);has_stroke=True
+                    stroke_record(mark,bw,bh);strokes+=1;points+=len(mark["points"]);has_stroke=True
                 elif mark.get("kind")=="region-fill":
                     region_record(mark);runs+=len(mark["runs"]);strokes+=1;has_stroke=True
                 elif mark.get("kind") in ("raster-patch","raster-cut","raster-keep"):
-                    raster_record(mark);need(mark["kind"]=="raster-patch" or not image_count,"IMAGE_CUT_NOT_SUPPORTED");runs+=len(mark["runs"]);strokes+=1;has_stroke=True
+                    raster_record(mark);runs+=len(mark["runs"]);strokes+=1;has_stroke=True
                 elif mark.get("kind")=="text":
                     text_record(mark);need(mark["id"] not in text_ids and int(mark["id"][5:])<next_text,"INVALID_TEXT_ID");text_ids.add(mark["id"]);text_chars+=len(mark["text"].encode("utf-16-le"))//2;strokes+=1;has_stroke=True
                 else:raise Refused("CONTENT_NOT_SUPPORTED")
@@ -190,7 +198,42 @@ def document(obj):
             need(sum(bool(l["visible"] and l["opacity"] and l["content"]) for l in layers)<=16,"BLEND_LAYER_LIMIT")
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
 
+    if "timelapse" in obj:timelapse_record(obj["timelapse"])
     return obj
+
+
+def timelapse_record(record):
+    exact(record,("version","enabled","paused","marks","frames"))
+    need(type(record["version"]) is int and record["version"]==1 and type(record["enabled"]) is bool and type(record["paused"]) is bool,"INVALID_TIMELAPSE")
+    need(isinstance(record["marks"],list) and len(record["marks"])<=2048 and isinstance(record["frames"],list) and len(record["frames"])<=512 and len(canon(record))<=128000,"TIMELAPSE_LIMIT")
+    need(bool(record["frames"]) or record["paused"],"INVALID_TIMELAPSE_EMPTY")
+    marks=record["marks"];need(all(isinstance(m,dict) for m in marks),"INVALID_TIMELAPSE_MARK");need(len({canon(m) for m in marks})==len(marks),"DUPLICATE_TIMELAPSE_MARK")
+    used=set();prior=None
+    for frame in record["frames"]:
+        exact(frame,("width","height","paperColor","layers","folders"))
+        need(prior is None or prior!=frame,"DUPLICATE_TIMELAPSE_FRAME");prior=frame
+        w=integer(frame["width"],8,MAX_WORLD);h=integer(frame["height"],8,MAX_WORLD)
+        paper=frame["paperColor"];need(paper is None or isinstance(paper,str) and re.fullmatch(r"#[0-9a-fA-F]{6}",paper),"INVALID_TIMELAPSE_PAPER")
+        need(isinstance(frame["layers"],list) and len(frame["layers"])<=128 and isinstance(frame["folders"],list) and len(frame["folders"])<=64,"TIMELAPSE_LIMIT")
+        layers=[];folders=[];max_layer=max_folder=0;max_text=0
+        for f in frame["folders"]:
+            exact(f,("id","parentId","opacity","blendMode"));need(isinstance(f["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",f["id"]),"INVALID_TIMELAPSE_FOLDER");max_folder=max(max_folder,int(f["id"][7:]));integer(f["opacity"],1,100)
+            folders.append(dict(f,name="Folder",collapsed=False,visible=True))
+        for layer in frame["layers"]:
+            exact(layer,("id","opacity","blendMode","folderId","refs"));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
+            need(isinstance(layer["folderId"],str) and isinstance(layer["refs"],list) and 1<=len(layer["refs"])<=MAX_STROKES+1,"TIMELAPSE_LIMIT")
+            content=[]
+            for index in layer["refs"]:
+                integer(index,0,len(marks)-1);used.add(index);m=marks[index];content.append(m)
+                if m.get("kind")=="text" and isinstance(m.get("id"),str) and re.fullmatch(r"text-[1-9][0-9]{0,8}",m["id"]):max_text=max(max_text,int(m["id"][5:]))
+            value={"id":layer["id"],"name":"Layer","visible":True,"opacity":layer["opacity"],"blendMode":layer["blendMode"],"content":content}
+            if layer["folderId"]:value["folderId"]=layer["folderId"]
+            layers.append(value)
+        sample={"version":2,"name":"Timelapse","x":0,"y":0,"width":w,"height":h,"worldWidth":max(64,w),"worldHeight":max(64,h),"camera":{"x":0,"y":0,"zoom":1},"metadata":{"dpi":96,"colorExpression":"RGB","unit":"px","project":1,"paperColor":paper},"content":[],"layers":layers,"selectedLayerId":layers[0]["id"] if layers else "","nextLayerId":max_layer+1,"nextTextId":max_text+1}
+        if folders:sample.update(layerFolders=folders,nextLayerFolderId=max_folder+1,selectedFolderId="")
+        document(sample)
+    need(used==set(range(len(marks))),"UNREFERENCED_TIMELAPSE_MARK")
+    return record
 
 
 def raster_record(value):
@@ -246,8 +289,9 @@ def text_record(value):
 def stroke_record(value,w,h):
     fields=("kind","color","width","opacity","points","tool") if "tool" in value else ("kind","color","width","opacity","points")
     if value.get("tool")=="figure":fields+=("figure",)
+    if value.get("tool")=="stamp":fields+=("stamp",)
     exact(value,fields)
-    need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line","figure"),"CONTENT_NOT_SUPPORTED")
+    need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line","figure","stamp"),"CONTENT_NOT_SUPPORTED")
     need(value["kind"]=="stroke" and isinstance(value["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value["color"]))
     integer(value["width"],1,200);integer(value["opacity"],1,100)
     points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
@@ -258,6 +302,15 @@ def stroke_record(value,w,h):
         need(len(points)>=2 and (f["mode"] in ("polyline","continuous-curve") or len(points)==2),"INVALID_FIGURE_POINTS")
         integer(f["sides"],3,64);integer(f["starPoints"],3,32);integer(f["inner"],10,95);integer(f["bendA"],-100,100);integer(f["bendB"],-100,100)
         integer(f["strokeAlpha"],0,255);integer(f["fillAlpha"],0,255);need(type(f["fill"]) is bool and (not f["fill"] or f["mode"] in ("rectangle","ellipse","polygon","star")) and isinstance(f["fillHex"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",f["fillHex"]),"INVALID_FIGURE_STYLE")
+    if value.get("tool")=="stamp":
+        import math
+        r=value["stamp"];exact(r,("shape","spacing","density","scatter","rotation","jitter","followPath","inkAlpha","seed"))
+        need(r["shape"] in ("circle","diamond","star","cross","ring") and type(r["followPath"]) is bool,"INVALID_STAMP")
+        integer(r["spacing"],10,200);integer(r["density"],1,4);integer(r["scatter"],0,100);integer(r["rotation"],-180,180);integer(r["jitter"],0,180);integer(r["inkAlpha"],1,255);integer(r["seed"],1,2147483647)
+        for point in points:
+            need(isinstance(point,list) and len(point)==2);finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
+        travel=sum(math.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(points,points[1:]))
+        need((1+math.floor((travel+1e-8)/max(1,value["width"]*r["spacing"]/100)))*r["density"]<=2048,"STAMP_COUNT_LIMIT")
     # Existing marks may extend past a subsequently shrunken canvas; the real
     # renderer clips at board edges rather than deleting the original artwork.
     for point in points:
@@ -392,7 +445,8 @@ def read_asset(root,record):
 
 
 def sources(root,doc):
-    images=[image for layer in doc["layers"] for image in layer["content"] if image["kind"]=="image"] if "layers" in doc else doc["content"]
+    images=[image for layer in doc["layers"] for image in layer["content"] if image["kind"]=="image"] if "layers" in doc else list(doc["content"])
+    if doc.get("timelapse"):images+= [m for m in doc["timelapse"]["marks"] if m["kind"]=="image"]
     return {image["sha256"]:read_asset(root,image).as_uri() for image in images}
 
 

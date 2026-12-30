@@ -5,7 +5,7 @@ os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
 from PySide6.QtCore import QUrl,QEvent,Qt,QCoreApplication,QPointF,QPoint
 from PySide6.QtGui import QGuiApplication,QKeyEvent
-from PySide6.QtQuick import QQuickWindow
+from PySide6.QtQuick import QQuickWindow,QQuickItem
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtTest import QTest
 app=QGuiApplication([]);engine=QQmlApplicationEngine()
@@ -50,6 +50,23 @@ with tempfile.TemporaryDirectory() as d:
     for name,hint in expected.items():
         row=find("soulView_"+name)
         assert row.property("hotkeyHint")==hint and row.property("labelText").endswith(hint),(name,row.property("labelText"))
+    # Actual rendered label, not independent overlay or recolored command.
+    def assert_orange_hint(name,hint):
+        row=find("soulView_"+name);label=row.property("documentLabelItem")
+        assert row.property("labelText").endswith(hint)
+        markup=label.property("text").lower()
+        assert '<font color="#ed981a">'+hint.lower()+'</font>' in markup,markup
+        assert label.property("color").name()=="#55cfca",label.property("color").name()
+        p=label.mapToScene(QPointF(0,0));x,y=int(p.x()),int(p.y())
+        img=window.grabWindow();orange=[];cyan=[]
+        for yy in range(max(0,y),min(img.height(),y+int(label.height())+1)):
+            for xx in range(max(0,x),min(img.width(),x+int(label.width())+1)):
+                c=img.pixelColor(xx,yy)
+                if c.red()>140 and c.green()>65 and c.red()>c.green()*1.18 and c.green()>c.blue()*1.65:orange.append(xx)
+                if c.green()>110 and c.blue()>100 and c.red()<c.green()*.75:cyan.append(xx)
+        assert orange and cyan and sum(orange)/len(orange)>sum(cyan)/len(cyan),(name,len(orange),len(cyan))
+    QTest.mouseMove(window,QPoint(5,5));QTest.qWait(140)
+    assert_orange_hint("zoomIn","Ctrl++")
     click(find("soulView_rotate"));assert view.property("viewRotation")==30
     click(find("soulView_zoomIn"));assert view.property("zoom")==1.25
     click(find("soulView_zoom"));assert view.property("zoom")==1 and view.property("viewRotation")==30
@@ -73,6 +90,8 @@ with tempfile.TemporaryDirectory() as d:
     assert state()["marks"]==before["marks"] and state()["region"]==before["region"]
     assert window.rebindZoom()
     click(find("soulRailTool_view"));assert find("soulView_zoomIn").property("hotkeyHint")=="Ctrl+Q"
+    QTest.mouseMove(window,QPoint(5,5));QTest.qWait(140)
+    assert_orange_hint("zoomIn","Ctrl+Q")
     find("soulView_zoomIn").forceActiveFocus();key(Qt.Key_Equal,ctrl);assert view.property("zoom")==1
     key(Qt.Key_Q,ctrl);assert view.property("zoom")==1.25
     key(Qt.Key_Escape);view.forceActiveFocus();key(Qt.Key_Equal,ctrl);assert view.property("zoom")==1.25

@@ -7,6 +7,7 @@ Window {
     property int paneWidth:106
     readonly property int layerCount:documentOwner.layerList(documentOwner.selectedBoard).length
     readonly property bool selectedLocked:documentOwner.selectedLayer(documentOwner.selectedBoard).locked===true
+    readonly property string selectedStorageType:documentOwner.selectedLayer(documentOwner.selectedBoard).storageType??""
     readonly property int selectedMarkCount:documentOwner.selectedLayer(documentOwner.selectedBoard).content.length
     function drawMark(){return documentOwner.beginStroke(10,10,"#ff00ff",4,100,"pencil")&&documentOwner.appendStroke(20,20)&&documentOwner.commitStroke();}
     function undoDelete(){return documentOwner.undoStroke();}

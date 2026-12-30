@@ -68,13 +68,14 @@ for width in (106,220):
         out=Path(os.environ["POST_APOLLO_SOUL_LAYER_PREVIEWS"]);out.mkdir(parents=True,exist_ok=True)
         assert window.grabWindow().save(str(out/("p6-"+str(width)+("-shader" if shader_pixels else "-software")+".png")))
 # The real builder row and locked/confirmed owner lifecycle are unchanged:
-# Add 1, inert 2, Folder 3, Delete 8.
+# Add 1, Vector 2, Folder 3, Delete 8.
 slot2=find("soulPane6SecondRight_2");delete=find("soulPane6SecondRight_8")
-assert slot2.property("label")=="" and not slot2.property("showLabel")
+assert slot2.property("label")=="◇" and slot2.property("showLabel")
 assert find("soulPane6SecondRight_1").property("label")=="+" and find("soulPane6SecondRight_3").property("label")=="▰"
 assert delete.property("label")=="−" and delete.property("showLabel")
 assert window.property("layerCount")==2
-click(slot2);assert window.property("layerCount")==2
+click(slot2);assert window.property("layerCount")==3 and window.property("selectedStorageType")=="vector"
+assert window.undoDelete() and window.property("layerCount")==2
 click(find("soulPane6LowerButton_4"));assert window.property("selectedLocked")
 locked=find("soulLayerActive_layer-2")
 assert not locked.property("customArtwork") and locked.property("labelText")==""
@@ -85,5 +86,5 @@ click(delete);assert window.property("layerCount")==2
 confirm=find("soulConfirmDeleteLayer");click(confirm)
 assert window.property("layerCount")==1
 assert window.undoDelete() and window.property("layerCount")==2 and window.property("selectedMarkCount")==1
-print("PASS: P6 actual compact/wide editing glyph aligned, layer selection, hover, fitted text, relocated Delete inert slot2, lock, confirm and undo")
+print("PASS: P6 actual compact/wide editing glyph aligned, layer selection, hover, fitted text, relocated Delete typed Vector slot2, lock, confirm and undo")
 

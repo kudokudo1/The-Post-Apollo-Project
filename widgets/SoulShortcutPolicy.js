@@ -53,6 +53,7 @@ function defaults(){
         make("delete-outside","Delete outside selection",Delete,Shift,"view","deleteOutsideSelection",true),
         make("raster-layer","New raster layer",78,Control|Shift,"command","addRasterLayer",true),
         make("folder-layer","New folder and insert layer",71,Control,"command","createFolderForSelectedLayer",true),
+        make("clip-layer","Clip to layer below",71,Control|Alt,"command","toggleLayerClip",true),
         make("merge-below","Merge below",69,Control,"view","mergeBelow",true),
         make("merge-selected","Merge selected",69,Shift|Alt,"view","mergeSelected",true),
         make("merge-visible","Merge visible",69,Control|Shift,"view","mergeVisible",true),
@@ -86,7 +87,7 @@ function chordLabel(key,modifiers){
 function safeChord(key,modifiers){
     if(!Number.isInteger(key)||!Number.isInteger(modifiers))return false
     var c=normalizeChord(key,modifiers);key=c.key;modifiers=c.modifiers;
-    if(![0,Shift,Control,Alt,Control|Shift,Shift|Alt].includes(modifiers)&&!(key===48&&modifiers===(Control|Alt)))return false
+    if(![0,Shift,Control,Alt,Control|Shift,Shift|Alt].includes(modifiers)&&!([48,71].includes(key)&&modifiers===(Control|Alt)))return false
     if([43,45,64].includes(key)&&modifiers!==Control)return false
     if(key===Delete&&modifiers!==Shift)return false
     if(!chordLabel(key,modifiers))return false

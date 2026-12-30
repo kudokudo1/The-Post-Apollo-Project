@@ -239,6 +239,6 @@ PanelWindow {
         prismExplanation:"The full static Soul artwork and flame spectrum identify "+Identity.title+". The public instrument name does not change its local document owner."
         onManagedCloseRequested:root.requestClose()
         Keys.onPressed:event=>{if(event.key===Qt.Key_F1&&event.modifiers===Qt.NoModifier){const wasSettings=root.settingsOpen;root.settingsOpen=false;root.helpOpen=wasSettings?true:!root.helpOpen;event.accepted=true;}else if(event.key===Qt.Key_Comma&&event.modifiers===Qt.ControlModifier){root.settingsOpen=!root.settingsOpen;event.accepted=true;}else if(root.menuOpen&&!panel.managedManagementOpen&&!panel.managedContextualMenuOpen&&root.workspaceBody)root.workspaceBody.routePanelShortcut(event);}
-        Keys.onEscapePressed:event=>{if(!panel.dismissMenus()){if(root.settingsOpen)root.settingsOpen=false;else if(root.helpOpen)root.helpOpen=false;else if(root.artboardOpen)root.artboardOpen=false;else root.requestClose();}event.accepted=true;}
+        Keys.onEscapePressed:event=>{if(root.layoutDraft.cancelSnapCalibration()){event.accepted=true;return;}if(!panel.dismissMenus()){if(root.settingsOpen)root.settingsOpen=false;else if(root.helpOpen)root.helpOpen=false;else if(root.artboardOpen)root.artboardOpen=false;else root.requestClose();}event.accepted=true;}
     }
 }

@@ -40,7 +40,7 @@ ShellRoot{
    const sel=id=>h.click(get("soulLayoutSelectRail_"+id));
    if(h.step===0){if(h.click(dock.buttonItem))h.step++;return;}
    if(!work){if(h.step===150){if(h.require(!window.menuOpen,"standard X closes independent owner")&&h.click(dock.buttonItem))h.step=17;}return;}
-   if(h.step===1){if(!h.require(h.geometry(work)&&d.rails.length===6&&d.placements["upper-1"].includes("settings")&&!d.location("back")&&!get("soulRailTool_back")&&!d.visibleRail("upper-2")&&!rail("upper-2").visible&&rail("upper-2").height===0&&work.verticalStart===rail("upper-1").height+work.gap,"six actual rails ordered; top full / side outer thin"))return;h.snapshot(work,"soul-layout");return;}
+   if(h.step===1){if(!h.require(h.geometry(work)&&d.rails.length===6&&d.placements["upper-1"].includes("settings")&&!d.location("back")&&!get("soulRailTool_back")&&d.visibleRail("upper-2")&&rail("upper-2").visible&&rail("upper-2").height===22&&get("soulSnapRail")&&work.verticalStart===rail("upper-1").height+rail("upper-2").height+2*work.gap,"six actual rails ordered; top full / side outer thin"))return;h.snapshot(work,"soul-layout");return;}
    if(h.step===2){d.setRailVisible("upper-2",true);if(h.click(get("soulRailTool_settings")))h.step++;return;}
    if(h.step===3){if(!h.require(window.settingsOpen&&get("soulLayoutEditor"),"header opens real layout editor"))return;if(sel(h.ids[h.index]))h.step++;return;}
    if(h.step===4){if(h.require(h.click(get("soulLayoutVisibility")),"hide "+h.ids[h.index]))h.step++;return;}

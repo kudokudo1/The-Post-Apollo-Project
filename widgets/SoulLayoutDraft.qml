@@ -1,5 +1,6 @@
 import QtQuick
 import "SoulLayoutPreferencePolicy.js" as LayoutPolicy
+import "SoulSnapGeometry.js" as Snap
 
 // Soul's one local layout owner. Typed workspace preferences are exported
 // separately from session tools, artwork, and shortcuts. No system bindings, executable
@@ -29,9 +30,9 @@ QtObject {
         boundaryLocks=next;return true;
     }
     function snapshotLayout(){
-        return {version:3,placements:copy(placements),visibility:copy(visibility),extents:copy(extents),
+        return {version:4,placements:copy(placements),visibility:copy(visibility),extents:copy(extents),
             panePlacements:copy(panePlacements),paneVisibility:copy(paneVisibility),paneWeights:copy(paneWeights),
-            paneExtents:copy(paneExtents),paneModes:copy(paneModes),paneGroups:copy(paneGroups),scrollbarModes:copy(scrollbarModes),
+            paneExtents:copy(paneExtents),paneModes:copy(paneModes),paneGroups:copy(paneGroups),snapRail:copy(snapRail),snapGrid:copy(snapGrid),scrollbarModes:copy(scrollbarModes),
             hideSingleTab:hideSingleTab,autoHideTabs:autoHideTabs,pane6ListScrollbarMode:pane6ListScrollbarMode,boundaryLocks:copy(boundaryLocks),workspaceBackground:copy(workspaceBackground),workspaceIssEnabled:workspaceIssEnabled};
     }
     function applyLayout(record){
@@ -42,7 +43,7 @@ QtObject {
         if(!location("view")&&location("pen")){const next=copy(placements),rail=location("pen");next[rail].splice(next[rail].indexOf("pen")+1,0,"view");placements=next;}
         visibility=v.visibility;extents=v.extents;
         panePlacements=v.panePlacements;paneVisibility=v.paneVisibility;paneWeights=v.paneWeights;
-        paneExtents=v.paneExtents;paneModes=v.paneModes;paneGroupMembers=v.paneGroups.map(g=>g.members);const selections={};for(const g of v.paneGroups)selections[g.members[0]]=g.active;paneGroupSelections=selections;scrollbarModes=v.scrollbarModes;
+        paneExtents=v.paneExtents;paneModes=v.paneModes;paneGroupMembers=v.paneGroups.map(g=>g.members);const selections={};for(const g of v.paneGroups)selections[g.members[0]]=g.active;paneGroupSelections=selections;snapRail=v.snapRail;snapGrid=v.snapGrid;snapCalibration=null;scrollbarModes=v.scrollbarModes;
         hideSingleTab=v.hideSingleTab;autoHideTabs=v.autoHideTabs;pane6ListScrollbarMode=v.pane6ListScrollbarMode;boundaryLocks=v.boundaryLocks;workspaceBackground=v.workspaceBackground;workspaceIssEnabled=v.workspaceIssEnabled;
         return true;
     }
@@ -259,6 +260,28 @@ QtObject {
         const value=Math.max(minimum,Math.min(pair-minimum,initialFirst+Math.round(delta/length*total)));
         const next=copy(paneWeights);next[first]=value;next[second]=pair-value;paneWeights=next;return true;
     }
+    property var snapRail:LayoutPolicy.defaultSnapRail()
+    property var snapGrid:LayoutPolicy.defaultSnapGrid()
+    property var snapCalibration:null
+    function resizeSnapDivision(key,value){const next=copy(snapRail);if(!Object.prototype.hasOwnProperty.call(next,key)||!Number.isFinite(value))return false;next[key]=Math.round(value);const admitted=LayoutPolicy.snapRail(next);if(!admitted)return false;snapRail=admitted;return true;}
+    function snapModeKey(mode){return ({2:"parallel",3:"hash",4:"radial"})[mode]??"";}
+    function armSnap(mode,boardId){
+        if(mode===1){const next=copy(snapGrid);next.mode=1;snapGrid=next;snapCalibration=null;return true;}
+        const key=snapModeKey(mode);if(!key||typeof boardId!=="string"||!boardId)return false;
+        snapCalibration={mode:mode,boardId:boardId,value:copy(snapGrid[key]),ready:false};return true;
+    }
+    function updateSnapCalibration(boardId,x,y,w,h){
+        const prior=snapCalibration;if(!prior||prior.boardId!==boardId)return false;
+        const v=Snap.calibrate(prior.mode,x,y,w,h,prior.value);if(!v)return false;
+        snapCalibration={mode:prior.mode,boardId:boardId,value:v,ready:true};return true;
+    }
+    function commitSnapCalibration(boardId){
+        const q=snapCalibration;if(!q||!q.ready||q.boardId!==boardId)return false;
+        const next=copy(snapGrid);next.mode=q.mode;next[snapModeKey(q.mode)]=q.value;
+        const v=LayoutPolicy.snapGrid(next);if(!v)return false;snapGrid=v;snapCalibration=null;return true;
+    }
+    function cancelSnapCalibration(){if(!snapCalibration)return false;snapCalibration=null;return true;}
+    function snapSpec(boardId,preview=false){const q=snapCalibration;if(preview&&q&&q.boardId===boardId)return Object.assign({mode:q.mode},q.value);const key=snapModeKey(snapGrid.mode);return key?Object.assign({mode:snapGrid.mode},snapGrid[key]):null;}
     property var placements:defaultPlacements()
     property var visibility:defaultVisibility()
     property var extents:defaultExtents()
@@ -280,7 +303,7 @@ QtObject {
     function rail(id){return rails.find(r=>r.id===id)??null;}
     function tool(id){return tools.find(t=>t.id===id)??null;}
     function defaultPlacements(){return {"upper-1":["artboard","settings","pen","view","help"],"upper-2":[],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
-    function defaultVisibility(){const result={};for(const r of rails)result[r.id]=r.id!=="upper-2";return result;}
+    function defaultVisibility(){const result={};for(const r of rails)result[r.id]=true;return result;}
     function defaultExtents(){const result={};for(const r of rails)result[r.id]=r.initial;return result;}
     function visibleRail(id){return !!rail(id)&&visibility[id]===true;}
     function extent(id){return rail(id)?extents[id]:0;}
@@ -301,5 +324,5 @@ QtObject {
         const list=toolsFor(target),next=list.indexOf(id)+delta;
         return next>=0&&next<list.length&&moveTool(id,target,next);}
     function showAll(){const next={};for(const r of rails)next[r.id]=true;visibility=next;}
-    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneGroupMembers=[];paneGroupSelections={};paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();paneModes={1:1,2:1,3:1,4:1,5:1,6:1,7:1};pane6ListScrollbarMode="overflow";boundaryLocks={};workspaceBackground={mode:"grid"};workspaceIssEnabled=false;layoutResetRequested();}
+    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneGroupMembers=[];paneGroupSelections={};paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();paneModes={1:1,2:1,3:1,4:1,5:1,6:1,7:1};pane6ListScrollbarMode="overflow";boundaryLocks={};workspaceBackground={mode:"grid"};workspaceIssEnabled=false;snapRail=LayoutPolicy.defaultSnapRail();snapGrid=LayoutPolicy.defaultSnapGrid();snapCalibration=null;layoutResetRequested();}
 }

@@ -17,7 +17,10 @@ Item {
     signal toolRequested(string id)
     readonly property bool hasPanes:draft.visiblePanes(railId).length>0
     readonly property bool hasSpecial:railId==="right-outer"&&!horizontal
-    readonly property var geometry:Geometry.railGeometry(horizontal,width,height,toolIds,draft.visiblePanes(railId),hasSpecial,id=>draft.tool(id))
+    readonly property bool hasSnap:railId==="upper-2"&&horizontal
+    readonly property real reservedStart:hasSnap?Math.min(draft.snapRail.history+draft.snapRail.bank+draft.snapRail.dropdown+138,(hasPanes||toolIds.length)?width*.55:width):0
+    readonly property real availableRailWidth:Math.max(0,width-reservedStart)
+    readonly property var geometry:Geometry.railGeometry(horizontal,availableRailWidth,height,toolIds,draft.visiblePanes(railId),hasSpecial,id=>draft.tool(id))
     readonly property real desiredToolLength:geometry.desired
     readonly property real toolLength:geometry.toolLength
     readonly property real separation:geometry.separation
@@ -25,6 +28,7 @@ Item {
     readonly property real specialLength:geometry.specialLength
     readonly property real paneStart:geometry.paneStart
     function proposed(kind,id,point){
+        if(hasSnap&&point.x<reservedStart)return null;
         const anchor=kind==="pane"?draft.paneSlotId(id):id;
         const paneIds=draft.paneSlots(railId).filter(v=>kind!=="pane"||v!==anchor);
         const tools=toolIds.filter(v=>kind!=="tool"||v!==id);
@@ -43,7 +47,7 @@ Item {
             }
             if(stackTarget===null)paneIds.splice(index,0,anchor);
         }else{
-            const axis=horizontal?point.x+viewport.contentX:point.y+viewport.contentY;
+            const axis=horizontal?point.x-reservedStart+viewport.contentX:point.y+viewport.contentY;
             let pos=toolbar.inset;
             index=tools.length;
             for(let i=0;i<tools.length;i++){
@@ -54,9 +58,9 @@ Item {
             tools.splice(index,0,id);
         }
         const panes=paneIds.filter(v=>draft.slotVisible(v));
-        const g=Geometry.railGeometry(horizontal,width,height,tools,panes,hasSpecial,v=>draft.tool(v));
+        const g=Geometry.railGeometry(horizontal,availableRailWidth,height,tools,panes,hasSpecial,v=>draft.tool(v));
         if(kind==="pane"){
-            const start=horizontal?g.toolLength+g.separation:g.paneStart;
+            const start=horizontal?reservedStart+g.toolLength+g.separation:g.paneStart;
             const q=Geometry.paneGeometry(panes,Math.max(0,(horizontal?width:height)-start),v=>draft.fixedPaneExtent(v),v=>draft.weight(v));
             const i=panes.indexOf(stackTarget??anchor),length=q.sizes[i];
             if(!Number.isFinite(length)||length<12)return null;
@@ -71,13 +75,15 @@ Item {
         if(available<16||g.toolLength<axisSize+2*inset)return null;
         const extent=g.contentExtent;
         const scroll=Math.max(0,Math.min(extent-(g.toolLength-2*inset),horizontal?viewport.contentX:viewport.contentY));
-        return {kind:kind,id:id,railId:railId,index:index,x:horizontal?inset+offset-scroll:inset,y:horizontal?inset:inset+offset-scroll,width:horizontal?axisSize:available,height:horizontal?available:axisSize};
+        return {kind:kind,id:id,railId:railId,index:index,x:horizontal?reservedStart+inset+offset-scroll:inset,y:horizontal?inset:inset+offset-scroll,width:horizontal?axisSize:available,height:horizontal?available:axisSize};
     }
     clip:true
     Rectangle{anchors.fill:parent;color:Colors.dark;opacity:.68}
     PrismBorderGlow{objectName:"soulRailEdgeGlow_"+rail.railId;anchors.fill:parent;flameMode:true;compact:true;strength:.7;z:10}
+    Loader{id:snapInstrument;x:0;y:0;width:rail.reservedStart;height:rail.height;active:rail.hasSnap&&rail.visible&&width>0;sourceComponent:SoulSnapRail{draft:rail.draft;viewport:rail.navigatorViewport}}
     Item{
         id:toolbar
+        x:rail.reservedStart
         objectName:"soulRailToolbar_"+rail.railId
         width:rail.horizontal?rail.toolLength:rail.width
         height:rail.horizontal?rail.height:rail.toolLength
@@ -209,7 +215,7 @@ Item {
     SoulPaneStack{
         id:stack
         railId:rail.railId;draft:rail.draft;horizontal:rail.horizontal;placementHost:rail.placementHost;navigatorViewport:rail.navigatorViewport
-        x:rail.horizontal?rail.toolLength+rail.separation:0
+        x:rail.horizontal?rail.reservedStart+rail.toolLength+rail.separation:0
         y:rail.horizontal?0:rail.paneStart
         width:rail.horizontal?Math.max(0,rail.width-x):rail.width
         height:rail.horizontal?rail.height:Math.max(0,rail.height-y)

@@ -1,0 +1,135 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import "../components"
+import "CreationStationPickerIcons.js" as Icons
+
+// The secondary bar is a local instrument, not a replacement for arbitrary
+// rail tools. Three independently adjustable dividers reserve its groups.
+Item{
+    id:root
+    objectName:"soulSnapRail"
+    required property var draft
+    required property var viewport
+    readonly property real desiredWidth:draft.snapRail.history+draft.snapRail.bank+draft.snapRail.dropdown+123+15
+    readonly property real side:Math.max(14,Math.min(28,height-4))
+    readonly property int selectedMode:draft.snapCalibration?.mode??draft.snapGrid.mode
+    readonly property var selectedLayer:viewport?.doc.selectedLayer(viewport.doc.selectedBoard)??null
+    clip:true
+    function choose(mode){
+        if(mode===1){draft.armSnap(1,"");return;}
+        const doc=viewport?.doc,b=doc?.selectedBoard;if(!b||doc.pendingStroke||doc.pendingGradient||doc.transformActive)return;
+        if(draft.armSnap(mode,b.id)){viewport.cancelFlick();viewport.forceActiveFocus();}
+    }
+    Flickable{
+        id:strip;objectName:"soulSnapRailScroll";anchors.fill:parent;clip:true;boundsBehavior:Flickable.StopAtBounds
+        flickableDirection:Flickable.HorizontalFlick;contentWidth:groups.width;contentHeight:height;interactive:contentWidth>width
+        Row{
+            id:groups;height:strip.height;spacing:0
+            Item{
+                width:root.draft.snapRail.history;height:groups.height;clip:true
+                Row{
+                    anchors.left:parent.left;anchors.leftMargin:2;anchors.verticalCenter:parent.verticalCenter;spacing:2
+                    ResizeButton{
+                        objectName:"soulSnapUndo";direction:"left";width:root.side;height:width;labelPixelSize:Math.max(11,width-4)
+                        decreaseAccentColor:Colors.red;available:!!root.viewport?.doc&&(!!root.viewport.doc.transformDraft||!!root.viewport.rasterJob||!!root.viewport.doc.nextHistoryEntry(true))
+                        opacity:available?1:.38;Accessible.name:"Undo last canvas edit";activeFocusOnTab:available
+                        onResizeRequested:root.viewport.undoEdit()
+                    }
+                    ResizeButton{
+                        objectName:"soulSnapRedo";direction:"right";width:root.side;height:width;labelPixelSize:Math.max(11,width-4)
+                        increaseAccentColor:Colors.green;available:!!root.viewport?.doc&&(!!root.viewport.doc.transformDraft||!!root.viewport.rasterJob||!!root.viewport.doc.nextHistoryEntry(false))
+                        opacity:available?1:.38;Accessible.name:"Redo last canvas edit";activeFocusOnTab:available
+                        onResizeRequested:root.viewport.redoEdit()
+                    }
+                }
+            }
+            Divider{division:"history";low:40;high:180}
+            Item{
+                id:bank;width:root.draft.snapRail.bank;height:groups.height;clip:true
+                Flickable{
+                    id:choices;objectName:"soulSnapModeBank";anchors.left:parent.left;anchors.leftMargin:2;anchors.right:star.left;anchors.rightMargin:2;anchors.top:parent.top;anchors.bottom:parent.bottom
+                    clip:true;contentWidth:buttons.width;contentHeight:height;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.HorizontalFlick;interactive:contentWidth>width
+                    Row{
+                        id:buttons;anchors.verticalCenter:parent.verticalCenter;spacing:2
+                        Repeater{
+                            model:8
+                            ModeButton{
+                                id:button;required property int index
+                                readonly property int mode:index+1
+                                readonly property string title:(["Off","Parallel lines","Hash grid","Diverging / radial lines","Reserved 5","Reserved 6","Reserved 7","Reserved 8"])[index]
+                                objectName:"soulSnapMode_"+mode;width:root.side;height:width;bordered:true
+                                selected:root.selectedMode===mode;interactive:mode<=4;opacity:interactive?1:.32
+                                textOnly:true;labelFontSize:10;labelText:mode===1?"Ø":mode>4?String(mode):""
+                                customArtwork:mode>=2&&mode<=4;customPrimaryGlowSource:symbol
+                                Accessible.name:title;activeFocusOnTab:interactive&&visible;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                                Controls.ToolTip.visible:hovered&&!pressed;Controls.ToolTip.text:title
+                                Canvas{
+                                    id:symbol;anchors.centerIn:parent;width:Math.max(0,button.width-5);height:width;visible:button.customArtwork;enabled:false
+                                    property color ink:button.primaryColor
+                                    onInkChanged:requestPaint();onWidthChanged:requestPaint();onHeightChanged:requestPaint()
+                                    onPaint:{
+                                        const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);if(!visible||width<=0)return;
+                                        c.strokeStyle=ink;c.lineWidth=1.3;c.beginPath();
+                                        if(button.mode===2){for(let y of [.2,.5,.8]){c.moveTo(1,height*y);c.lineTo(width-1,height*y);}}
+                                        else if(button.mode===3){for(let p of [.25,.5,.75]){c.moveTo(width*p,1);c.lineTo(width*p,height-1);c.moveTo(1,height*p);c.lineTo(width-1,height*p);}}
+                                        else {for(let a=0;a<Math.PI*2;a+=Math.PI/4){c.moveTo(width/2,height/2);c.lineTo(width/2+Math.cos(a)*(width*.45),height/2+Math.sin(a)*(height*.45));}}
+                                        c.stroke();
+                                    }
+                                }
+                                onTriggered:root.choose(mode)
+                                Keys.onReturnPressed:if(interactive)root.choose(mode)
+                                Keys.onSpacePressed:if(interactive)root.choose(mode)
+                                onWheel:wheel=>{if(choices.contentWidth>choices.width){choices.contentX=Math.max(0,Math.min(choices.contentWidth-choices.width,choices.contentX-(wheel.pixelDelta.x||wheel.pixelDelta.y||wheel.angleDelta.y/120*24)));wheel.accepted=true;}else wheel.accepted=false;}
+                            }
+                        }
+                    }
+                }
+                Canvas{
+                    id:star;objectName:"soulSnapReservedStar";anchors.right:parent.right;anchors.rightMargin:3;anchors.verticalCenter:parent.verticalCenter;width:root.side;height:width;opacity:.68;enabled:false
+                    onWidthChanged:requestPaint();onHeightChanged:requestPaint()
+                    onPaint:{const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);Icons.fillSolarStar(c,width/2,height/2,Math.max(2,width*.42),Colors.cyan);}
+                }
+            }
+            Divider{division:"bank";low:88;high:420}
+            Item{
+                width:root.draft.snapRail.dropdown;height:groups.height;clip:true
+                ModeButton{
+                    objectName:"soulSnapReservedDropdown";anchors.left:parent.left;anchors.leftMargin:2;anchors.right:parent.right;anchors.rightMargin:2;anchors.verticalCenter:parent.verticalCenter
+                    height:root.side;bordered:true;textOnly:true;labelFontSize:10;labelText:"—  ▾";interactive:false;opacity:.45;Accessible.name:"Reserved dropdown, choices not defined"
+                }
+            }
+            Divider{division:"dropdown";low:48;high:220}
+            Item{
+                width:123;height:groups.height
+                Row{
+                    anchors.left:parent.left;anchors.leftMargin:3;anchors.verticalCenter:parent.verticalCenter;spacing:3
+                    ModeButton{
+                        id:aa;objectName:"soulSnapAntialias";width:root.side;height:width;textOnly:true;bordered:true;labelFontSize:10
+                        readonly property bool supported:typeof root.draft.antiAliasAvailable==="function"&&root.draft.antiAliasAvailable(root.draft.activeStrokeKey,root.selectedLayer)
+                        readonly property bool checked:supported&&root.draft.antiAliasFor(root.draft.activeStrokeKey)
+                        labelText:checked?"✓":"";selected:checked;interactive:supported;opacity:supported?1:.4
+                        Accessible.name:"Anti-aliasing"+(supported?(checked?" enabled":" disabled"):" unavailable")
+                        activeFocusOnTab:supported;onTriggered:root.draft.setAntiAlias(root.draft.activeStrokeKey,!checked,root.selectedLayer)
+                        Keys.onReturnPressed:if(supported)root.draft.setAntiAlias(root.draft.activeStrokeKey,!checked,root.selectedLayer)
+                        Keys.onSpacePressed:if(supported)root.draft.setAntiAlias(root.draft.activeStrokeKey,!checked,root.selectedLayer)
+                    }
+                    GohuText{height:aa.height;text:"ANTI-ALIASING";font.pixelSize:9;color:Colors.cyan;opacity:aa.supported?1:.42;verticalAlignment:Text.AlignVCenter}
+                }
+            }
+        }
+    }
+    component Divider:Item{
+        id:divider
+        required property string division
+        required property int low
+        required property int high
+        objectName:"soulSnapDivider_"+division;width:5;height:groups.height
+        Rectangle{anchors.centerIn:parent;width:1;height:Math.max(0,parent.height-4);color:drag.pressed?Colors.yellow:Colors.orange}
+        MouseArea{
+            id:drag;anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:Qt.SizeHorCursor;hoverEnabled:true
+            property real start:0;property int original:0
+            onPressed:mouse=>{start=mapToItem(root,mouse.x,mouse.y).x;original=root.draft.snapRail[divider.division];}
+            onPositionChanged:mouse=>{if(pressed)root.draft.resizeSnapDivision(divider.division,Math.max(divider.low,Math.min(divider.high,original+mapToItem(root,mouse.x,mouse.y).x-start)));}
+        }
+    }
+}

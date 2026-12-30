@@ -44,7 +44,7 @@ ShellRoot {
    if(h.step===2){
     if(!h.require(window.menuOpen&&frame.visible&&!h.musicOpen&&soul.buttonItem.selected&&frame.widgetName==="SOUL","independent opened Soul with standard header"))return;
     const front=h.find(frame,"projectorFamilyInnerGlow"),rear=h.find(frame,"projectorFamilyOuterGlow"),divider=h.find(frame,"projectorFamilyDividerGlow"),title=h.find(frame,"soulHeadingFlame");
-    if(!h.require(h.flame(front)&&h.flame(rear)&&h.flame(divider)&&h.flame(title)&&h.find(frame,"managedHeaderClose")&&!h.find(frame,"soulBackButton")&&!h.find(frame,"soulRailTool_back")&&!h.find(frame,"soulRail_upper-2").visible&&!frame.managedHeaderExtras,"actual flame header and standalone Close without redundant Back or empty extra"))return;
+    if(!h.require(h.flame(front)&&h.flame(rear)&&h.flame(divider)&&h.flame(title)&&h.find(frame,"managedHeaderClose")&&!h.find(frame,"soulBackButton")&&!h.find(frame,"soulRailTool_back")&&h.find(frame,"soulRail_upper-2").visible&&h.find(frame,"soulSnapRail")&&!frame.managedHeaderExtras,"actual flame header and standalone Close without redundant Back; secondary instrument visible"))return;
     h.capture(frame,"soul-window");return;
    }
    if(h.step===3){const manager=h.find(frame,"soulRailTool_artboard"),picture=h.find(manager,"soulCanvasManagerPictureIcon");

@@ -96,10 +96,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
             assert control.property("selected")==(other==mode)
             assert (texture_sections.findChild(QObject,"creationStationTextureContent_"+other) is not None)==(other==mode)
         editor=find(texture_sections,"creationStationTextureContent_"+mode)
-        assert editor.property("modeId")==mode
-        assert find(editor,"creationStationFxCatalog") and find(editor,"creationStationFxPreview") and find(editor,"creationStationFxImport")
-        assert find(editor,"creationStationFxCatalogList").property("count")=={"animation":4,"sound":2,"glow":4,"glitter":1}[mode]
-        assert not sections.property("importAvailable")
+        assert editor.property("modeId")==mode and editor.childItems()==[]
         assert import_panel.property("visible") and import_panel.mapToScene(QPointF(0,0)).x()>=editor.mapToScene(QPointF(editor.width(),0)).x()+7.9
         assert editor.mapToScene(QPointF(0,0)).y()>=texture_rail.mapToScene(QPointF(0,texture_rail.height())).y()+8
         assert editor.mapToScene(QPointF(0,editor.height())).y()<=rail.mapToScene(QPointF(0,0)).y()-8+.1
@@ -174,7 +171,10 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
             assert control.property("selected")==(other==mode)
             assert (sections.findChild(QObject,"creationStationEffectContent_"+other) is not None)==(other==mode)
         editor=find(sections,"creationStationEffectContent_"+mode)
-        assert editor.property("modeId")==mode and editor.childItems()==[]
+        assert editor.property("modeId")==mode
+        assert find(editor,"creationStationFxCatalog") and find(editor,"creationStationFxPreview") and find(editor,"creationStationFxImport")
+        assert find(editor,"creationStationFxCatalogList").property("count")=={"animation":4,"sound":2,"glow":4,"glitter":1}[mode]
+        assert not sections.property("importAvailable")
         assert editor.property("eventId")==frame.property("selectedEffectEventId")
         assert editor.mapToScene(QPointF(0,0)).y()>=fx_rail.mapToScene(QPointF(0,fx_rail.height())).y()+8
         assert editor.mapToScene(QPointF(0,editor.height())).y()<=rail.mapToScene(QPointF(0,0)).y()-8+.1

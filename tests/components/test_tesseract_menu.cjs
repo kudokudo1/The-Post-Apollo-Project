@@ -115,7 +115,7 @@ test("lock controls reflect owner state and leave nested management independent"
     assert.match(p,/dimensionLocked: root.dimensionLocked/);
     assert.match(p,/if \(prismFrame.managedManagementOwnerActive\) root.setGeometryLocks\(lockPosition, lockDimensions\)/);
     assert.match(p,/onManagedSizeRequested: level => root.submitSpatial\("size", \{level: level\}\)/);
-    assert.match(p,/enabled: root.menuOpen && prismFrame.managedTitleInteractionAvailable/);
+    assert.match(p,/managedTitleDragSubmit: \(operation,args\)=>root\.submitSpatial\(operation,args\)/);
 });
 
 test("DW1 extends canonical frame and lazily composes shared controls",()=>{
@@ -323,7 +323,7 @@ test("DW7d.2 optional title replaces only the allocated heading and adds no move
     assert.match(c,/property Component titleComponent/);
     assert.match(c,/id: defaultHeading\s*ownerGlowActive: root\.contextActive\s*objectName: "managedDefaultHeading"\s*visible: !titleSlot.visible/);
     assert.match(c,/sourceComponent: root.titleComponent\s*active: !!root.titleComponent\s*visible: active && status === Loader.Ready && !!item\s*width: defaultHeading.width\s*height: header.height\s*clip: true/);
-    assert.match(c,/titleInteractionAvailable: contextActive && geometryReady\s*&& positionSupported && positionAvailable && !positionLocked\s*&& !tesseractOpen && !prismOpen && !root\.contextualSoulOpen\s*&& titleSlot.visible && titleSlot.width > 0\s*&& \(!responsiveHeader \|\| \(!!responsiveAllocation && responsiveAllocation.minimumFits\)\)/);
+    assert.match(c,/titleInteractionAvailable: contextActive && geometryReady\s*&& positionSupported && positionAvailable && !positionLocked\s*&& !tesseractOpen && !prismOpen && !root\.contextualSoulOpen\s*&& \(titleSlot.visible \? titleSlot.width > 0 : defaultHeading.visible && defaultHeading.width > 0\)\s*&& \(!responsiveHeader \|\| \(!!responsiveAllocation && responsiveAllocation.minimumFits\)\)/);
     assert.equal((c.match(/\bMouseArea\s*\{/g)||[]).length,1);
     assert.match(c,/MouseArea\s*\{\s*id: legendPointer[\s\S]*?enabled: closeLegend.visible && closeLegend.interactiveLegend && close.available[\s\S]*?onClicked: close.closeRequested\(\)/);
     assert.doesNotMatch(c,/\b(?:DragHandler|TapHandler|PanelWindow|Process)\s*\{/);
@@ -331,16 +331,18 @@ test("DW7d.2 optional title replaces only the allocated heading and adds no move
     const expr=c.match(/readonly property bool titleInteractionAvailable: ([\s\S]*?)\n    property Component extrasComponent/);
     assert.ok(expr,"actual title gate expression");
     assert.match(c,/contextualSoulOpen: useLocalTrayTools \? trayRootSoulOpen : soul\.informationOpen/);
-    const fn=new Function("contextActive","geometryReady","positionSupported","positionAvailable","positionLocked","tesseractOpen","prismOpen","root","titleSlot","responsiveHeader","responsiveAllocation","return !!("+expr[1]+")");
+    const fn=new Function("contextActive","geometryReady","positionSupported","positionAvailable","positionLocked","tesseractOpen","prismOpen","root","titleSlot","defaultHeading","responsiveHeader","responsiveAllocation","return !!("+expr[1]+")");
     for(let bits=0;bits<512;bits++){
         const b=Array.from({length:9},(_,i)=>!!(bits&(1<<i)));
         for(const width of [0,64,180]){
             const expected=b[0]&&b[1]&&b[2]&&b[3]&&!b[4]&&!b[5]&&!b[6]&&!b[7]&&b[8]&&width>0;
-            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},false,null),expected);
-            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},true,null),false);
-            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},true,undefined),false);
-            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},true,{minimumFits:false}),false);
-            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},true,{minimumFits:true}),expected);
+            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},{visible:false,width:0},false,null),expected);
+            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},{visible:false,width:0},true,null),false);
+            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},{visible:false,width:0},true,undefined),false);
+            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},{visible:false,width:0},true,{minimumFits:false}),false);
+            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:b[8],width},{visible:false,width:0},true,{minimumFits:true}),expected);
+            const defaultExpected=b[0]&&b[1]&&b[2]&&b[3]&&!b[4]&&!b[5]&&!b[6]&&!b[7]&&width>0;
+            assert.equal(fn(...b.slice(0,7),{contextualSoulOpen:b[7]},{visible:false,width:0},{visible:true,width},false,null),defaultExpected);
         }
     }
 });

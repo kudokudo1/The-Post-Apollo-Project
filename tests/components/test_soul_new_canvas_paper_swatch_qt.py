@@ -32,8 +32,7 @@ click(find("soulNewSkyGuideMode_checker"));assert find("soulNewSkyGuideMode_chec
 click(find("soulNewSkyGuideMode_random"));assert find("soulNewSkyGuideMode_random").property("selected")
 chip=find("soulNewPaperColorChip");preview=find("soulNewPaperColorPreview");label=find("soulNewPaperSwatch")
 assert preview.property("color")==QColor("#ffffff") and label.property("labelText")=="#ffffff"
-assert not chip.property("interactive")
-click(find("soulNewPaperEnabled"));assert d.property("paperEnabled") and chip.property("interactive")
+assert chip.property("interactive") and label.property("interactive") and not d.property("paperEnabled")
 click(chip);popup=win.findChild(QObject,"soulNewPaperPopup")
 assert popup.property("visible")
 draftPreview=find("soulNewPaperDraftColorPreview")
@@ -42,7 +41,8 @@ assert draftPreview.property("color")==QColor("#4676a7")
 assert d.property("paperColor")=="#ffffff"
 click(find("soulNewPaperApply"))
 assert d.property("paperColor")=="#4676a7" and preview.property("color")==QColor("#4676a7")
-assert label.property("labelText")=="#4676a7"
+assert label.property("labelText")=="#4676a7" and not d.property("paperEnabled")
+click(find("soulNewPaperEnabled"));assert d.property("paperEnabled") and chip.property("interactive")
 click(label);hexInput=find("soulNewPaperHex")
 click(hexInput);hexInput.remove(0,len(hexInput.property("text")));hexInput.insert(0,"#123456")
 QTest.qWait(60)

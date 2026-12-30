@@ -89,31 +89,25 @@ Item{
         width:root.inlineOpacity?58:root.width
         height:24;spacing:2
         visible:root.width>=30&&root.height>=24
-        Controls.ComboBox{
+        SoulCanvasCombo{
             id:tagChoice;objectName:"soulPane6Choice_1"
             property alias customTagPopup:customTag
             width:root.inlineOpacity?24:Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height
             model:root.tags.concat([{id:"new",name:"+ Custom tag",hex:"transparent"}]);textRole:"name"
             currentIndex:Math.max(0,root.tags.findIndex(t=>t.id===root.selectedTag));enabled:root.layerEditable;opacity:enabled?1:.34
             Accessible.name:"Layer color tag";font.pixelSize:9;leftPadding:2;rightPadding:8
-            background:Rectangle{color:Colors.dark;border.width:1;border.color:Colors.rose}
+            indicatorWidth:8;minimumPopupWidth:145;optionPrefix:"soulLayerTagOption_";optionIdRole:"id"
+            squareSwatches:true;starGroups:model.map(t=>[t.hex])
             contentItem:Rectangle{color:"transparent";Rectangle{anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;width:8;height:8;color:root.tags[tagChoice.currentIndex]?.hex??"transparent";border.width:1;border.color:Colors.white}GohuText{anchors.left:parent.left;anchors.leftMargin:10;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;text:tagChoice.displayText;color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}}
-            indicator:GohuText{x:tagChoice.width-width-1;y:0;width:8;height:tagChoice.height;text:"▾";color:Colors.yellow;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
-            delegate:Controls.ItemDelegate{required property int index;required property var modelData;objectName:"soulLayerTagOption_"+modelData.id;width:tagChoice.popup.width;height:24;text:modelData.name;highlighted:tagChoice.highlightedIndex===index;contentItem:Row{spacing:5;Rectangle{width:12;height:12;anchors.verticalCenter:parent.verticalCenter;color:modelData.hex;border.color:Colors.white;border.width:1}GohuText{text:modelData.name;color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;height:parent.height}}}
-            popup.width:Math.max(135,width)
             onActivated:index=>{const item=model[index];if(item?.id==="new"){tagName.text="";tagHex.text=root.draft.colorDraft.selectedHex;Qt.callLater(()=>{tagChoice.currentIndex=Math.max(0,root.tags.findIndex(t=>t.id===root.selectedTag));customTag.open();});}else if(item)root.viewport.doc.setLayerTag(root.selectedLayer.id,item.id);}
         }
-        Controls.ComboBox{
+        SoulCanvasCombo{
             id:blendChoice;objectName:"soulPane6Choice_2"
             width:root.inlineOpacity?32:choiceRow.width-choiceRow.spacing-Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height
             model:Blend.modes;textRole:"label";currentIndex:Math.max(0,Blend.modes.findIndex(m=>m.id===(root.selectedFolder?.blendMode??root.selectedLayer?.blendMode??"normal")))
             enabled:!!(root.selectedFolder||root.selectedLayer)&&!root.targetLocked&&!root.actionBusy;opacity:enabled?1:.34;Accessible.name:root.selectedFolder?"Folder blend mode":"Layer blend mode"
             font.pixelSize:10;leftPadding:2;rightPadding:8;topPadding:0;bottomPadding:0
-            background:Rectangle{color:Colors.dark;border.color:blendChoice.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-            contentItem:GohuText{text:blendChoice.displayText;color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;leftPadding:blendChoice.leftPadding}
-            indicator:GohuText{x:blendChoice.width-width-1;y:0;width:8;height:blendChoice.height;text:"▾";color:Colors.yellow;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
-            delegate:Controls.ItemDelegate{required property int index;required property var modelData;objectName:"soulBlendOption_"+modelData.id;width:blendChoice.popup.width;height:24;text:modelData.label;highlighted:blendChoice.highlightedIndex===index}
-            popup.width:Math.max(145,width)
+            indicatorWidth:8;minimumPopupWidth:145;optionPrefix:"soulBlendOption_";optionIdRole:"id"
             onActivated:index=>{if(!(root.selectedFolder?root.viewport.doc.setFolderBlend(root.selectedFolder.id,Blend.modes[index].id):root.viewport.doc.setLayerBlend(root.selectedLayer.id,Blend.modes[index].id)))Qt.callLater(()=>blendChoice.currentIndex=Math.max(0,Blend.modes.findIndex(m=>m.id===(root.selectedFolder?.blendMode??root.selectedLayer?.blendMode??"normal"))));}
         }
     }

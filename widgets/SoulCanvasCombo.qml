@@ -8,6 +8,21 @@ import "CreationStationPickerIcons.js" as PickerIcons
 Controls.ComboBox {
     id: box
     property var starGroups: []
+    property bool squareSwatches: false
+    property string optionPrefix:objectName+"Option_"
+    property string optionIdRole:""
+    property int indicatorWidth:12
+    function optionCaption(value){return textRole&&typeof value==="object"?String(value[textRole]??""):String(value);}
+    function optionName(index,value){return optionPrefix+(optionIdRole&&typeof value==="object"?String(value[optionIdRole]):index);}
+    // A real complete chassis input surface, above decorative Text/Canvas.
+    // Native ComboBox still owns keyboard selection, delegateModel and signal.
+    MouseArea{
+        anchors.fill:parent;z:100;enabled:box.enabled;acceptedButtons:Qt.LeftButton
+        preventStealing:true;hoverEnabled:true;cursorShape:Qt.PointingHandCursor
+        property bool wasOpen:false
+        onPressed:mouse=>{wasOpen=box.popup.visible;box.forceActiveFocus();}
+        onClicked:if(wasOpen)box.popup.close();else box.popup.open()
+    }
     property real minimumPopupWidth:starGroups.length>0?210:150
     font.family: "GohuFont 11 Nerd Font Mono"
     font.pixelSize:10
@@ -30,8 +45,9 @@ Controls.ComboBox {
                 onPaint:{
                     const c=getContext("2d");
                     c.clearRect(0,0,width,height);
-                    PickerIcons.traceSolarStar(c,width/2,height/2,4.5);
-                    c.fillStyle=modelData;c.fill();
+                    c.fillStyle=modelData
+                    if(box.squareSwatches){c.fillRect(.5,1.5,9,9);c.strokeStyle=Colors.white;c.lineWidth=1;c.strokeRect(.5,1.5,9,9);return;}
+                    PickerIcons.traceSolarStar(c,width/2,height/2,4.5);c.fill();
                     // Preserve the actual dark swatch ink, but make it legible.
                     if(modelData.r+modelData.g+modelData.b<.5){
                         c.strokeStyle=Colors.white;c.lineWidth=.65;c.stroke();
@@ -71,7 +87,7 @@ Controls.ComboBox {
         ink:Colors.white
     }
     indicator: GohuText {
-        x:box.width-width-2;y:0;width:12;height:box.height
+        x:box.width-width-2;y:0;width:box.indicatorWidth;height:box.height
         text:box.popup.visible?"▴":"▾"
         color:box.popup.visible?Colors.magenta:Colors.yellow
         font.pixelSize:11;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignHCenter
@@ -79,10 +95,10 @@ Controls.ComboBox {
     delegate: Controls.ItemDelegate {
         id:row
         required property int index
-        required property string modelData
-        objectName:box.objectName+"Option_"+index
+        required property var modelData
+        objectName:box.optionName(index,modelData)
         width:list.width;height:27
-        text:modelData
+        text:box.optionCaption(modelData)
         highlighted:box.highlightedIndex===index
         hoverEnabled:true
         leftPadding:5;rightPadding:4;topPadding:0;bottomPadding:0
@@ -92,18 +108,26 @@ Controls.ComboBox {
             border.color:row.hovered||row.highlighted?Colors.yellow:Colors.magenta
         }
         contentItem:InkLabel {
-            caption:row.modelData;inks:box.starsAt(row.index)
+            caption:box.optionCaption(row.modelData);inks:box.starsAt(row.index)
             ink:row.down?Colors.black:row.hovered||row.highlighted?Colors.yellow:box.currentIndex===row.index?Colors.magenta:Colors.white
         }
     }
     popup: Controls.Popup {
         id: menu
         objectName:box.objectName+"Popup"
-        y:box.height
+        popupType:Controls.Popup.Item
+        parent:box
+        onAboutToShow:{
+            // Align inward at a screen/window edge and flip above when
+            // necessary, so all rows stay inside the layer-shell input mask.
+            const p=box.mapToItem(null,0,0),ww=box.Window.width,wh=box.Window.height;
+            x=Math.max(5-p.x,Math.min(0,ww-5-width-p.x));
+            y=p.y+box.height+height<=wh-5?box.height:Math.max(5-p.y,-height);
+        }
         width:Math.max(1,Math.min(Math.max(box.minimumPopupWidth,box.width),box.Window.width-10))
         height:Math.max(1,Math.min(box.count*27+2*padding,190,box.Window.height-10))
         margins:5;padding:2
-        closePolicy:Controls.Popup.CloseOnEscape|Controls.Popup.CloseOnPressOutside
+        closePolicy:Controls.Popup.CloseOnEscape|Controls.Popup.CloseOnPressOutsideParent
         background:Rectangle {color:Colors.dark;border.color:Colors.magenta;border.width:1}
         contentItem:Item {
             ListView {
@@ -119,6 +143,7 @@ Controls.ComboBox {
             }
             NeonScrollBar {
                 id:rail
+                objectName:box.objectName+"Scrollbar"
                 flickable:list;geometryHost:parent
                 handleStyle:"star";starSceneGraphRenderer:true
                 edgeInset:1;railWidth:2;boxTopInset:0;boxBottomInset:0

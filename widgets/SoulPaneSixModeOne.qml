@@ -121,50 +121,43 @@ Item{
         x:root.inlineOpacity?choiceRow.width+2:0;y:root.inlineOpacity?0:choiceRow.height+4
         width:Math.max(0,root.width-x)
         height:24;visible:choiceRow.visible&&root.height>=y+height
-        Controls.Slider{
-        id:opacitySlider
-        objectName:"soulPane6OpacitySlider"
-        anchors.left:parent.left;anchors.right:readback.left;anchors.rightMargin:1;anchors.verticalCenter:parent.verticalCenter
-        height:16;visible:width>=12
-        from:0;to:100;stepSize:1;value:root.currentOpacity;enabled:!!root.board&&(!root.selectedFolder||!root.targetLocked)
-        leftPadding:3;rightPadding:3;topPadding:0;bottomPadding:0
-        Accessible.name:root.selectedFolder?"Folder opacity":"Background guide opacity"
-        onMoved:root.setOpacity(value)
-        background:Rectangle{
-            x:opacitySlider.leftPadding;y:opacitySlider.topPadding+opacitySlider.availableHeight/2-height/2
-            width:opacitySlider.availableWidth;height:10;color:Colors.black
-            border.color:Colors.dark;border.width:1
-            Canvas{
-                id:guideTrack
-                objectName:"soulPane6OpacityGuideTrack"
-                anchors.fill:parent;anchors.margins:1
-                readonly property var mode:root.board?.skyGuide??null
-                readonly property int seed:root.board?.skySeed??0
-                readonly property var stars:root.viewport?.guideStars??[]
-                onModeChanged:requestPaint()
-                onSeedChanged:requestPaint()
-                onStarsChanged:requestPaint()
-                onWidthChanged:requestPaint()
-                onHeightChanged:requestPaint()
-                renderTarget:Canvas.Image
-                onPaint:{
-                    const ctx=getContext("2d");
-                    if(width<=0||height<=0)return;
-                    // Same active guide geometry and solid endpoint as main and navigator.
-                    // The compact fader uses a continuous readable guide-to-gray legend.
-                    const span=Math.max(100,width),oy=mode&&mode.mode!=="checker"?(span-height)/2:0;
-                    Guide.paintTrack(ctx,width,height,.40,seed,mode,stars,0,oy,span,span,6);
+        SelectorSlider{
+            id:opacitySlider
+            objectName:"soulPane6OpacitySlider"
+            anchors.left:parent.left;anchors.right:readback.left;anchors.rightMargin:1;anchors.verticalCenter:parent.verticalCenter
+            height:22;visible:width>=12
+            selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:0
+            horizontalHandlePaintWidthScale:.45;showIndexReadout:false
+            responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan
+            minimumValue:0;maximumValue:100;valueStep:1;currentValue:root.currentOpacity
+            enabledSlider:!!root.board&&(!root.selectedFolder||!root.targetLocked)
+            Accessible.name:root.selectedFolder?"Folder opacity":"Background guide opacity"
+            readonly property string targetKey:(root.board?.id??"")+"/"+(root.selectedFolder?.id??"")
+            onTargetKeyChanged:if(stepGestureActive)cancelStepPreview()
+            onValueRequested:value=>root.setOpacity(Math.round(value))
+            horizontalTrackPaint:Component{
+                Canvas{
+                    id:guideTrack
+                    objectName:"soulPane6OpacityGuideTrack"
+                    readonly property var mode:root.board?.skyGuide??null
+                    readonly property int seed:root.board?.skySeed??0
+                    readonly property var stars:root.viewport?.guideStars??[]
+                    onModeChanged:requestPaint()
+                    onSeedChanged:requestPaint()
+                    onStarsChanged:requestPaint()
+                    onWidthChanged:requestPaint()
+                    onHeightChanged:requestPaint()
+                    renderTarget:Canvas.Image
+                    onPaint:{
+                        const ctx=getContext("2d");
+                        if(width<=0||height<=0)return;
+                        // Exact existing guide-to-gray legend, on the shared STEP groove.
+                        const span=Math.max(100,width),oy=mode&&mode.mode!=="checker"?(span-height)/2:0;
+                        Guide.paintTrack(ctx,width,height,.40,seed,mode,stars,0,oy,span,span,6);
+                    }
                 }
             }
         }
-        handle:Rectangle{
-            objectName:"soulPane6OpacityHandle"
-            x:opacitySlider.leftPadding+opacitySlider.visualPosition*(opacitySlider.availableWidth-width)
-            y:opacitySlider.topPadding+opacitySlider.availableHeight/2-height/2
-            width:6;height:10;color:opacitySlider.pressed?Colors.yellow:Colors.white
-            border.width:1;border.color:Colors.rose;radius:0
-        }
-    }
         GohuText{
             id:readback
             objectName:"soulPane6OpacityReadback"

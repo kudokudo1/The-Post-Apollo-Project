@@ -41,7 +41,10 @@ assert 'function cancelStepPreview()' in slider
 assert 'slider.pendingStepValue = slider.stepValueForHandleY(' in slider
 assert 'slider.cancelStepPreview();' in slider
 assert 'slider.valueRequested(next);' in slider
-assert 'visible: slider.numericMode' in slider
+assert 'visible: slider.verticalTrackPaint === null && slider.numericMode && !slider.unpoweredMoldedSlider && !slider.slimVerticalTrack' in slider
+# The horizontal opt-in follows the same no-custom-paint default.
+assert 'property Component horizontalTrackPaint: null' in slider
+assert 'visible: !slider.horizontalTrackGradient && slider.horizontalTrackPaint === null && !slider.unpoweredMoldedSlider' in slider
 assert 'readonly property real tickValue:' in slider
 assert 'slider.handleYForValue(tickValue)' in slider
 assert 'easing.type: slider.stepMode' in slider

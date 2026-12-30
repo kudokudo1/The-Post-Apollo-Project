@@ -209,6 +209,7 @@ ShellRoot {
                 h.changed=JSON.stringify(w.exposure);
                 if(!h.check(h.changed!==h.before&&w.editHistory.current.undo.length===h.actions+1,"manual Wear stroke one action"))return;
                 if(!h.check(h.key()&&JSON.stringify(w.exposure)===h.before&&h.key(Qt.AltModifier)&&JSON.stringify(w.exposure)===h.changed,"Wear exact actual exposure undo redo"))return;
+                if(!h.check(h.click("creationStationWearHistoryUndo")&&JSON.stringify(w.exposure)===h.before&&h.click("creationStationWearHistoryRedo")&&JSON.stringify(w.exposure)===h.changed,"Wear actual visible history buttons"))return;
                 if(!h.check(h.click("creationStationWearMaterial_fur")&&!w.canUndoEdit&&h.click("creationStationWearMaterial_plastic")&&w.canUndoEdit,"Wear independent material states"))return;
                 if(!h.check(h.click("creationStationMagickMode_fonts"),"Fonts route"))return;
                 return;
@@ -225,8 +226,21 @@ ShellRoot {
             case 30:{
                 const t=surface.typographySessionLoader.item;
                 if(!h.check(h.click("creationStationFontHistoryUndo")&&surface.selectedFontFamily===""&&JSON.stringify(t.captureAuthoring())===h.changed&&h.click("creationStationFontHistoryRedo")&&surface.selectedFontFamily!=="","Fonts shared buttons restore family identity"))return;
+                if(!h.check(h.click("creationStationMagickMode_effects"),"return FX route"))return;
+                return;
+            }
+            case 31:
+                if(!h.check(h.click("creationStationEffectMode_interaction"),"Interaction route"))return;
+                return;
+            case 32:{
+                const interaction=h.find(surface,"creationStationInteractionPane");
+                h.before=JSON.stringify(interaction.recipe);
+                if(!h.check(h.click("interactionDuration",.6)&&interaction.canUndoEdit&&JSON.stringify(interaction.recipe)!==h.before&&interaction.applied.edges["hover-enter"].durationMs===interaction.recipe.edges["hover-enter"].durationMs,"actual local interaction transition edit"))return;
+                h.changed=JSON.stringify(interaction.recipe);
+                if(!h.check(h.key()&&JSON.stringify(interaction.recipe)===h.before&&h.key(Qt.AltModifier)&&JSON.stringify(interaction.recipe)===h.changed,"Interaction exact keyboard recipe history"))return;
+                if(!h.check(h.click("creationStationInteractionHistoryUndo")&&JSON.stringify(interaction.recipe)===h.before&&h.click("creationStationInteractionHistoryRedo")&&JSON.stringify(interaction.recipe)===h.changed,"Interaction visible shared history"))return;
                 if(!h.check(!surface.archiveOwner,"no archive or apply owner"))return;
-                console.info("UNDO_NATIVE_PASS palette=1 text=1 scoped=1 shared_history=1 alt_redo=1 canvas=1 transform=1 positive=1 negative=1 format=1 input=1 authored_text=1 universal=1 telemetry=1 animation=1 effects=1 wear=1 fonts=1");
+                console.info("UNDO_NATIVE_PASS palette=1 text=1 scoped=1 shared_history=1 alt_redo=1 canvas=1 transform=1 positive=1 negative=1 format=1 input=1 authored_text=1 universal=1 telemetry=1 animation=1 effects=1 wear=1 fonts=1 interaction=1");
                 Qt.quit();return;
             }
             }

@@ -21,6 +21,8 @@ on:
       - 'widgets/CreationStationEffectsPane.qml'
       - 'widgets/CreationStationWearDraft.qml'
       - 'widgets/CreationStationWearSpecimen.qml'
+      - 'widgets/CreationStationWearPane.qml'
+      - 'widgets/CreationStationInteractionPane.qml'
       - 'widgets/CreationStationTypographySession.qml'
       - 'widgets/CreationStationFontCatalog.qml'
       - 'widgets/CreationStationFontControls.qml'

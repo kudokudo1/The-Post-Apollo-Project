@@ -23,7 +23,7 @@ Item {
     Connections {target:pane.effectsDraft;function onSourceRefChanged(){if(pane.effectsStudioActive){const id=pane.effectsDraft.sourceRef?"effects-asset:"+pane.effectsDraft.sourceRef.id:"effects-studio";pane.previewSelections=Object.assign({},pane.previewSelections,{[pane.previewKey]:id});}}}
     readonly property bool effectsStudioActive:["sound","glow","glitter","wear"].includes(selectedModeId)&&(selectedSourceId==="effects-studio"||selectedSourceId.startsWith("effects-asset:"))
     readonly property bool largeStudio:studioActive||effectsStudioActive
-    readonly property var undoOwner:animationAuthoringActive?animationDraft:effectsStudioActive?effectsDraft:selectedModeId==="wear"?wearDraft:null
+    readonly property var undoOwner:animationAuthoringActive?animationDraft:effectsStudioActive?effectsDraft:selectedModeId==="wear"?wearDraft:selectedModeId==="interaction"?interactionLoader.item:null
     onUndoOwnerChanged:if(nameHistoryOwner&&nameHistoryOwner!==undoOwner){nameHistoryOwner.endHistoryGesture();nameHistoryOwner=null;}
     property var nameHistoryOwner:null
     Component.onDestruction:if(nameHistoryOwner)nameHistoryOwner.endHistoryGesture()

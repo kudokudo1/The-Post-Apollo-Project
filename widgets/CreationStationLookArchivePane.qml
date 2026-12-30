@@ -32,8 +32,12 @@ Item {
         if(!entry||!ready)return false;
         selectedId=entry.id;
         if(dirty||presetName!==sourceName){loadNotice="UNSAVED DRAFT // LOAD REFUSED";return false;}
-        if(sourceRef?.sha256===entry.ref.sha256)return true;
-        loadNotice="";loadRequested(entry);return true;
+        // Native ListView delegate modelData is a model wrapper; resolve
+        // the exact catalog row (same authority as the prior Load button).
+        const verified=saved.find(candidate=>candidate.id===selectedId);
+        if(!verified)return false;
+        if(sourceRef?.sha256===verified.ref.sha256)return true;
+        loadNotice="";loadRequested(verified);return true;
     }
     function requestSave() {
         if(!maySave)return false;

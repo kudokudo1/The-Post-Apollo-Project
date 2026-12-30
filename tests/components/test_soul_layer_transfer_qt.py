@@ -87,4 +87,36 @@ with tempfile.TemporaryDirectory() as d:
         i=find(name);g=i.grabToImage();QTest.qWait(80);im=g.image()
         assert not im.isNull() and any(im.pixelColor(x,y).alpha()>100 for x in range(im.width()) for y in range(im.height()))
     assert not find("soulPane6SecondRight_7").property("showLabel")
-    print("SOUL_LAYER_TRANSFER_NATIVE_PASS actual slots4/5, source preserved+emptied, lower exact identity/pigment, lock refusal, Undo/Redo and icons")
+    # The controls remain at the actual pane bottom while populated list scrolls.
+    assert window.manyLayers()
+    for w,h in [(240,600),(110,300)]:
+        window.resizeLayerPane(w,h);QTest.qWait(160)
+        pane=find("soulPane6ModeOne");footer=find("soulPane6ActionFooter")
+        host=find("soulPane6ListHost");listing=find("soulPane6List")
+        header=find("soulPane6Choice_1")
+        before_footer=footer.mapToScene(QPointF(0,0))
+        before_header=header.mapToScene(QPointF(0,0))
+        assert abs(footer.y()+footer.height()-pane.height())<1.1
+        assert host.y()+host.height()<footer.y() and listing.height()>20
+        assert host.property("overflow")
+        assert find("soulPane6ListBackground").property("color").alphaF()<.5
+        assert find("soulPane6ListTopDivider").height()==find("soulPane6ListBottomDivider").height()==1
+        # Native scrollbar pointer to top/bottom, not direct list content writes.
+        bar=find("soulPane6ListScrollbar")
+        def click_at(item,x,y):
+            p=item.mapToScene(QPointF(x,y)).toPoint()
+            QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,p);QTest.qWait(120)
+        click_at(bar,bar.width()/2,2)
+        y1=listing.property("contentY")
+        click_at(bar,bar.width()/2,bar.height()-2)
+        assert listing.property("contentY")>y1,(w,h,y1,listing.property("contentY"))
+        assert footer.mapToScene(QPointF(0,0))==before_footer and header.mapToScene(QPointF(0,0))==before_header
+        for n in range(1,9):
+            btn=find("soulPane6SecondRight_"+str(n))
+            assert btn.isVisible() and btn.width()>=16,(w,h,n,btn.width(),footer.height())
+        delete=find("soulPane6SecondRight_8")
+        assert abs(delete.mapToScene(QPointF(delete.width(),0)).x()-(footer.mapToScene(QPointF(footer.width(),0)).x()))<=3.1
+        count=len(state()["layers"])
+        click_at(find("soulPane6SecondRight_1"),find("soulPane6SecondRight_1").width()/2,find("soulPane6SecondRight_1").height()/2)
+        assert len(state()["layers"])==count+1
+    print("SOUL_LAYER_TRANSFER_NATIVE_PASS pinned footer/list scroll compact and tall, translucent list, dividers, actual Add and actual slots4/5, source preserved+emptied, lower exact identity/pigment, lock refusal, Undo/Redo and icons")

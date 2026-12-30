@@ -200,30 +200,25 @@ Item{
     Item{
         id:lowerHost
         anchors.top:opacityRow.bottom;anchors.topMargin:4;anchors.left:parent.left;anchors.right:parent.right
-        height:Math.max(0,Math.min(bodyMinimum+8,root.height-opacityRow.y-opacityRow.height-8-36))
+        height:Math.max(0,Math.min(bodyMinimum,footer.y-y-40))
         visible:opacityRow.visible&&height>=16;clip:true
         function plan(w,h){
             const side=w>=190,firstW=side?116:w,choiceW=side?w-firstW-2:w;
             const first=Packing.packing(5,firstW,0,true,5),cols=Math.max(1,Math.min(3,Math.floor(choiceW/30)));
-            const single=Math.min(18,Math.max(16,(w-2)/2));
-            const clusterW=Math.max(0,w-single-2)+6,cluster=Packing.packing(8,clusterW,0,true,8);
-            const firstMin=first?first.rows*18-2+10:10,clusterMin=cluster?cluster.rows*18-2+10:0;
-            const choice= Math.ceil(3/cols)*25;
-            const minimum=(side?Math.max(firstMin,choice+4):firstMin+choice)+8+Math.max(single,clusterMin);
-            const naturalFirst=first?first.height:10,naturalCluster=cluster?cluster.height:0;
-            const natural=(side?Math.max(naturalFirst,choice+4):naturalFirst+choice)+8+Math.max(single,naturalCluster);
+            const firstMin=first?first.rows*18-2+10:10,choice=Math.ceil(3/cols)*25;
+            const minimum=(side?Math.max(firstMin,choice+4):firstMin+choice);
+            const natural=(side?Math.max(first?first.height:10,choice+4):(first?first.height:10)+choice);
             const fraction=Math.max(0,Math.min(1,(h-minimum)/Math.max(1,natural-minimum)));
-            return {minimum,firstHeight:Math.floor(firstMin+(naturalFirst-firstMin)*fraction),
-                clusterHeight:Math.floor(clusterMin+(naturalCluster-clusterMin)*fraction)};
+            return {minimum,natural,firstHeight:Math.floor(firstMin+((first?first.height:10)-firstMin)*fraction)};
         }
-        readonly property real bodyMinimum:plan(width,0).minimum
-        readonly property bool scrollNeeded:bodyMinimum>height
+        readonly property real bodyMinimum:plan(width,0).natural
+        readonly property bool scrollNeeded:plan(width,0).minimum>height
         readonly property bool gutter:scrollNeeded&&width>=55
         Flickable{
             id:lowerView;objectName:"soulPane6LowerViewport"
             anchors.fill:parent;anchors.rightMargin:lowerHost.gutter?17:0
             clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
-            contentWidth:width;contentHeight:Math.max(height,secondRow.y+secondRow.height)
+            contentWidth:width;contentHeight:Math.max(height,lowerGrid.height,lowerChoices.y+lowerChoices.height)
             interactive:contentHeight>height
             Item{
                 id:lowerGrid
@@ -270,20 +265,45 @@ Item{
                     }
                 }
             }
+
+        }
+        NeonScrollBar{
+            objectName:"soulPane6LowerScrollbar";flickable:lowerHost.gutter?lowerView:null;geometryHost:lowerHost
+            handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2
+            railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
+        }
+    }
+    // Opaque control bands; the list alone lets the underlying chassis show.
+    Rectangle{anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.bottom:lowerHost.bottom;color:Colors.dark;z:-1}
+    Item{
+        id:footer
+        objectName:"soulPane6ActionFooter"
+        anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+        readonly property real availableHeight:Math.max(0,root.height-opacityRow.y-opacityRow.height-4)
+        readonly property real naturalHeight:(Packing.packing(width>=190?8:9,width>=190?width-20:width,0,true,width>=190?8:9)?.height??10)
+        height:Math.min(naturalHeight,Math.max(0,availableHeight-64))
+        visible:height>=16;clip:true
+        Rectangle{anchors.fill:parent;color:Colors.dark;z:-1}
+        Flickable{
+            id:footerView;objectName:"soulPane6FooterViewport"
+            anchors.fill:parent;clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
+            contentWidth:width;contentHeight:Math.max(height,secondRow.height)
+            interactive:contentHeight>height
             Item{
                 id:secondRow
                 objectName:"soulPane6SecondRow"
-                y:Math.max(lowerGrid.height,lowerChoices.y+lowerChoices.height)+4;width:lowerView.width
-                readonly property real solitaryCell:Math.min(18,Math.max(16,(width-2)/2))
-                readonly property real clusterWidth:Math.max(0,width-solitaryCell-2)
-                readonly property var fit:Packing.packing(8,clusterWidth+6,lowerHost.plan(lowerView.width,lowerView.height).clusterHeight,false,8)
+                y:0;width:footerView.width
+                readonly property bool separated:width>=190
+                readonly property real solitaryCell:separated?18:cell
+                readonly property real clusterWidth:separated?Math.max(0,width-solitaryCell-2):width
+                readonly property var fit:Packing.packing(separated?8:9,clusterWidth,0,true,separated?8:9)
                 readonly property real cell:fit?fit.cell:0
                 readonly property int columns:fit?fit.columns:1
-                height:Math.max(solitaryCell,fit?fit.height:0)+4
+                height:Math.max(solitaryCell+10,fit?fit.height:0)
                 ActionButton{
                     objectName:"soulPane6SecondLeft"
-                    x:0;y:5;width:secondRow.solitaryCell;height:width
-                    visible:width>=16&&Packing.complete(secondRow.y+y,height,lowerView.contentY,lowerView.height)
+                    x:secondRow.separated?0:secondRow.columns>=9?secondRow.width-3-(9*(width+2)-2):3;y:5;width:secondRow.solitaryCell;height:width
+                    visible:width>=16&&Packing.complete(y,height,footerView.contentY,footerView.height)
                     label:"";showLabel:false;accentColor:Colors.white
                     acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
                     interactive:false
@@ -295,9 +315,13 @@ Item{
                         required property int index
                         objectName:"soulPane6SecondRight_"+(index+1)
                         width:secondRow.cell;height:width
-                        x:secondRow.width-(secondRow.columns*(width+2)-2)+(index%secondRow.columns)*(width+2)
-                        y:5+Math.floor(index/secondRow.columns)*(height+2)
-                        visible:width>=16&&Packing.complete(secondRow.y+y,height,lowerView.contentY,lowerView.height)
+                        readonly property int position:index+(secondRow.separated?0:1)
+                        readonly property int row:Math.floor(position/secondRow.columns)
+                        readonly property int rowCount:Math.min(secondRow.columns,(secondRow.separated?8:9)-row*secondRow.columns)
+                        x:secondRow.separated?secondRow.width-(rowCount*(width+2)-2)+(position%secondRow.columns)*(width+2):
+                            (row===Math.floor(8/secondRow.columns)?secondRow.width-3-(rowCount*(width+2)-2):3)+(position%secondRow.columns)*(width+2)
+                        y:5+row*(height+2)
+                        visible:width>=16&&Packing.complete(y,height,footerView.contentY,footerView.height)
                         id:layerAction
                         label:index===0?"+":index===1?"◇":index===7?"−":index===2?"▰":index===5?"◩":"";showLabel:index===0||index===1||index===2||index===5||index===7;accentColor:Colors.white
                         selected:index===5&&root.viewport?.doc.maskEditing
@@ -321,11 +345,6 @@ Item{
                 }
             }
         }
-        NeonScrollBar{
-            objectName:"soulPane6LowerScrollbar";flickable:lowerHost.gutter?lowerView:null;geometryHost:lowerHost
-            handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2
-            railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
-        }
     }
     Controls.Popup{
         id:deleteDialog;width:190;height:100;x:Math.max(0,root.width-width);y:34
@@ -342,15 +361,18 @@ Item{
     Item{
         id:listHost
         objectName:"soulPane6ListHost"
-        anchors.top:lowerHost.bottom;anchors.topMargin:4;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+        anchors.top:lowerHost.bottom;anchors.topMargin:1;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:footer.top;anchors.bottomMargin:1
         visible:height>=12;clip:true
         readonly property string mode:root.draft.pane6ListScrollbarMode
         readonly property bool overflow:list.contentHeight>list.height+.1
         readonly property bool reserve:mode!=="overflow"||overflow
+        Rectangle{objectName:"soulPane6ListBackground";anchors.fill:parent;color:Qt.alpha(Colors.dark,.42);z:-1}
+        Rectangle{objectName:"soulPane6ListTopDivider";anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;height:1;color:Colors.rose;z:9}
+        Rectangle{objectName:"soulPane6ListBottomDivider";anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;height:1;color:Colors.rose;z:9}
         ListView{
             id:list
             objectName:"soulPane6List"
-            anchors.fill:parent;anchors.rightMargin:listHost.reserve?listBar.reservedExtent:0
+            anchors.fill:parent;anchors.topMargin:1;anchors.bottomMargin:1;anchors.rightMargin:listHost.reserve?listBar.reservedExtent:0
             clip:true;spacing:2;boundsBehavior:Flickable.StopAtBounds
             interactive:listHost.overflow
             model:root.rows
@@ -373,6 +395,7 @@ Item{
                         readonly property real small:Math.min(16,Math.max(8,(width-indent)*.22))
                         readonly property bool chosen:root.selectedFolder?.id===folder.id
                         readonly property bool effectiveLocked:root.viewport.doc.folderLocked(root.board,folder.id)
+                        Rectangle{anchors.fill:parent;color:Colors.dark;z:-1}
                         Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:folderEntry.chosen?Colors.magenta:Colors.rose;opacity:.75;z:3}
                         ModeButton{
                             objectName:"soulFolderVisibility_"+folderEntry.folder.id;x:folderEntry.indent;width:folderEntry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:10
@@ -383,7 +406,7 @@ Item{
                             objectName:"soulFolderActive_"+folderEntry.folder.id;x:folderEntry.indent+folderEntry.small;width:folderEntry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:9
                             labelText:folderEntry.effectiveLocked?"":folderEntry.chosen?"✎﹏":"○";labelMaximumWidth:width-2
                             Accessible.name:"Select folder "+folderEntry.folder.name
-                            onTriggered:root.viewport.doc.selectFolder(folderEntry.folder.id)
+                            onTriggered:root.viewport.doc.chooseFolderRow(folderEntry.folder.id)
                         }
                         ModeButton{
                             objectName:"soulFolderExpand_"+folderEntry.folder.id;x:folderEntry.indent+folderEntry.small*2+1;width:14;height:parent.height;textOnly:true;bordered:false;labelText:folderEntry.folder.collapsed?"▸":"▾"
@@ -392,7 +415,7 @@ Item{
                         ModeButton{
                             id:folderNameplate;objectName:"soulFolderEntry_"+folderEntry.folder.id;property alias contextMenu:folderMenu
                             x:folderEntry.indent+folderEntry.small*2+16;width:Math.max(0,parent.width-x);height:parent.height;textOnly:true;bordered:false;customArtwork:true;labelText:"";selected:folderEntry.chosen;doubleClickEnabled:true
-                            onTriggered:root.viewport.doc.selectFolder(folderEntry.folder.id)
+                            onTriggered:root.viewport.doc.chooseFolderRow(folderEntry.folder.id)
                             onDoubleTriggered:{if(folderEntry.effectiveLocked)return;root.viewport.doc.selectFolder(folderEntry.folder.id);folderRename.text=folderEntry.folder.name;root.editingLayer=folderEntry.folder.id;Qt.callLater(()=>{folderRename.forceActiveFocus();folderRename.selectAll();});}
                             onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport.doc.setFolderOpacity(folderEntry.folder.id,(folderEntry.folder.opacity??100)+(delta>0?1:-1));e.accepted=true;}
                             Column{anchors.fill:parent;anchors.margins:2
@@ -431,7 +454,8 @@ Item{
                 readonly property real tagLuma:tagColor.r*.299+tagColor.g*.587+tagColor.b*.114
                 readonly property color tagInk:tagged&&tagLuma>.52?Colors.black:Colors.white
                 readonly property color tagIdleInk:tagLuma<.16?Colors.white:tagLuma<.36?Qt.lighter(tagColor,2.5):tagColor
-                Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:entry.chosen?Colors.magenta:Colors.rose;opacity:.75;z:3}
+                Rectangle{anchors.fill:parent;color:Colors.dark;z:-1}
+                Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:entry.chosen?Colors.magenta:layerEntry.mergeIncluded?Colors.cyan:Colors.rose;opacity:.75;z:3}
                 Rectangle{x:entry.indent;width:entry.small*2;height:parent.height;color:"transparent";border.width:entry.tagged?1:0;border.color:entry.tagColor;z:4}
                 Rectangle{x:entry.indent+entry.small;width:1;height:parent.height;color:entry.tagColor;opacity:.75;z:3}
                 Rectangle{x:entry.indent+entry.small*2;width:1;height:parent.height;color:Colors.rose;opacity:.75;z:3}
@@ -462,19 +486,19 @@ Item{
                     idlePrimaryColor:entry.tagged?entry.tagIdleInk:Colors.cyan
                     idleFillColor:entry.tagged?Qt.tint(Colors.black,Qt.alpha(entry.tagColor,.24)):Colors.black
                     Accessible.name:(entry.effectiveLocked?"Locked layer ":entry.chosen?"Active layer ":"Select layer ")+entry.modelData.name
-                    onTriggered:root.viewport?.doc.selectLayer(entry.modelData.id)
+                    onTriggered:root.viewport?.doc.chooseLayerRow(entry.modelData.id)
                 }
                 ModeButton{
                     id:layerEntry
                     objectName:"soulLayerEntry_"+entry.modelData.id
                     x:entry.indent+entry.small*2+1;width:Math.max(0,parent.width-x);height:parent.height
                     textOnly:true;customArtwork:true;labelText:"";bordered:false
-                    selected:entry.chosen
+                    selected:entry.chosen||mergeIncluded
                     Accessible.name:entry.modelData.name+" "+entry.modelData.opacity+" percent"
                     doubleClickEnabled:true
-                    onTriggered:root.viewport?.doc.selectLayer(entry.modelData.id)
+                    onTriggered:root.viewport?.doc.chooseLayerRow(entry.modelData.id)
                     onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport?.doc.setLayerOpacity(entry.modelData.id,entry.modelData.opacity+(delta>0?1:-1));e.accepted=true;}
-                    DragHandler{id:layerDrag;target:null;enabled:!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
+                    DragHandler{id:layerDrag;target:null;enabled:!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;acceptedModifiers:Qt.NoModifier;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
                     onDoubleTriggered:{if(entry.effectiveLocked)return;root.viewport?.doc.selectLayer(entry.modelData.id);renameInput.text=entry.modelData.name;root.editingLayer=entry.modelData.id;Qt.callLater(()=>{renameInput.forceActiveFocus();renameInput.selectAll();});}
                     readonly property bool mergeIncluded:root.viewport?.doc.mergeSelectionIds.includes(entry.modelData.id)??false
                     GohuText{objectName:"soulLayerMaskMark_"+entry.modelData.id;anchors.right:parent.right;anchors.rightMargin:(layerEntry.mergeIncluded?12:2)+(entry.modelData.clipBaseId?14:0);anchors.top:parent.top;anchors.topMargin:2;visible:!!entry.modelData.mask;text:"◩";color:entry.modelData.mask?.enabled?Colors.rose:Colors.dark;font.pixelSize:9;z:3}
@@ -496,7 +520,18 @@ Item{
                         GohuText{objectName:"soulLayerName_"+entry.modelData.id;width:parent.width;height:layerEntry.nameLineHeight;text:root.editingLayer===entry.modelData.id?"":entry.modelData.name;font.pixelSize:layerEntry.namePixelSize;color:layerEntry.primaryColor;elide:Text.ElideRight}
                     }
                 }
-                MouseArea{anchors.fill:layerEntry;z:6;acceptedButtons:Qt.LeftButton;onPressed:mouse=>{mouse.accepted=(mouse.modifiers&Qt.ControlModifier)!==0};onClicked:root.viewport?.doc.toggleLayerMerge(entry.modelData.id)}
+                MouseArea{
+                    x:activeLayerButton.x;width:parent.width-x;height:parent.height;z:6;acceptedButtons:Qt.LeftButton
+                    property bool additive:false
+                    onPressed:mouse=>{
+                        additive=(mouse.modifiers&Qt.ShiftModifier)!==0;
+                        mouse.accepted=additive||(mouse.modifiers&Qt.ControlModifier)!==0;
+                    }
+                    onClicked:{
+                        if(additive)root.viewport?.doc.addLayerToSelection(entry.modelData.id);
+                        else root.viewport?.doc.toggleLayerMerge(entry.modelData.id);
+                    }
+                }
                 MouseArea{anchors.fill:parent;z:5;acceptedButtons:Qt.RightButton;onPressed:layerLockMenu.popup()}
                 Controls.Menu{id:layerLockMenu;objectName:"soulLayerLockMenu_"+entry.modelData.id;Controls.MenuItem{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";enabled:root.owner.canToggleArtworkLock(root.board,entry.modelData,null);opacity:enabled?1:.34;onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}
                 Controls.MenuItem{objectName:"soulLayerMaskEdit_"+entry.modelData.id;text:entry.modelData.mask?"Edit layer mask":"Create layer mask";enabled:!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);if(!root.viewport.doc.maskEditing)root.viewport.doc.toggleLayerMask();}}
@@ -526,7 +561,7 @@ Item{
                 }
             }
         }
-        Rectangle{objectName:"soulLayerDropPreview";z:8;visible:!!root.dropLayer;x:0;y:root.dropLayer?.y??0;width:list.width;height:root.dropLayer?.height??0;color:Colors.black;opacity:.15;border.width:1;border.color:Colors.rose}
+        Rectangle{objectName:"soulLayerDropPreview";z:8;visible:!!root.dropLayer;x:0;y:list.y+(root.dropLayer?.y??0);width:list.width;height:root.dropLayer?.height??0;color:Colors.black;opacity:.15;border.width:1;border.color:Colors.rose}
         NeonScrollBar{
             id:listBar
             objectName:"soulPane6ListScrollbar"

@@ -4,6 +4,7 @@ import "../components"
 import "SoulToolPacking.js" as Packing
 import "SoulTransparencyPaint.js" as Guide
 import "SoulBlendPolicy.js" as Blend
+import "SoulShortcutPolicy.js" as Shortcut
 import "CreationStationPickerIcons.js" as PickerIcons
 
 // Independent neutral settings for Pane 6 / Mode 1. No artwork or audio writes.
@@ -54,6 +55,8 @@ Item{
     function cancelLayerDrag(){dragLayer=null;dropLayer=null;}
     function commitLayerDrag(){const drag=dragLayer,drop=dropLayer;cancelLayerDrag();return !!drag&&!!drop&&drag.boardId===board?.id&&viewport.doc.moveLayerAt(drag.id,drop.folderId,drop.anchorId,drop.after);}
 
+    // Only a deliberate layer/folder selection gives the list Delete ownership.
+    function focusLayerList(){list.forceActiveFocus(Qt.MouseFocusReason);}
     function requestDelete(){
         const l=selectedLayer,f=selectedFolder;
         if(f){
@@ -469,6 +472,12 @@ Item{
             anchors.fill:parent;anchors.topMargin:1;anchors.bottomMargin:1;anchors.rightMargin:listHost.reserve?listBar.reservedExtent:0
             clip:true;spacing:2;boundsBehavior:Flickable.StopAtBounds
             interactive:listHost.overflow
+            Keys.priority:Keys.BeforeItem
+            Keys.onPressed:event=>{
+                if(event.key!==Qt.Key_Delete||event.modifiers!==Qt.NoModifier||!list.activeFocus||root.editingLayer!==""||Shortcut.protectedEditorFocus(root.Window.window?.activeFocusItem))return;
+                event.accepted=true;
+                if(!event.isAutoRepeat&&root.deleteAvailable)root.requestDelete();
+            }
             model:root.rows
             currentIndex:root.rows.findIndex(r=>r.id===(root.selectedFolder?.id??root.selectedLayer?.id))
             onCurrentIndexChanged:if(currentIndex>=0)positionViewAtIndex(currentIndex,ListView.Contain)
@@ -500,7 +509,7 @@ Item{
                             objectName:"soulFolderActive_"+folderEntry.folder.id;x:folderEntry.indent+folderEntry.small;width:folderEntry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:9
                             labelText:folderEntry.effectiveLocked?"":folderEntry.chosen?"✎﹏":"○";labelMaximumWidth:width-2
                             Accessible.name:"Select folder "+folderEntry.folder.name
-                            onTriggered:root.viewport.doc.chooseFolderRow(folderEntry.folder.id)
+                            onTriggered:{root.viewport.doc.chooseFolderRow(folderEntry.folder.id);root.focusLayerList();}
                         }
                         ModeButton{
                             objectName:"soulFolderExpand_"+folderEntry.folder.id;x:folderEntry.indent+folderEntry.small*2+1;width:14;height:parent.height;textOnly:true;bordered:false;labelText:folderEntry.folder.collapsed?"▸":"▾"
@@ -509,7 +518,7 @@ Item{
                         ModeButton{
                             id:folderNameplate;objectName:"soulFolderEntry_"+folderEntry.folder.id;property alias contextMenu:folderMenu
                             x:folderEntry.indent+folderEntry.small*2+16;width:Math.max(0,parent.width-x);height:parent.height;textOnly:true;bordered:false;customArtwork:true;labelText:"";selected:folderEntry.chosen;doubleClickEnabled:true
-                            onTriggered:root.viewport.doc.chooseFolderRow(folderEntry.folder.id)
+                            onTriggered:{root.viewport.doc.chooseFolderRow(folderEntry.folder.id);root.focusLayerList();}
                             onDoubleTriggered:{if(folderEntry.effectiveLocked)return;root.viewport.doc.selectFolder(folderEntry.folder.id);folderRename.text=folderEntry.folder.name;root.editingLayer=folderEntry.folder.id;Qt.callLater(()=>{folderRename.forceActiveFocus();folderRename.selectAll();});}
                             onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport.doc.setFolderOpacity(folderEntry.folder.id,(folderEntry.folder.opacity??100)+(delta>0?1:-1));e.accepted=true;}
                             Column{anchors.fill:parent;anchors.margins:2
@@ -588,7 +597,7 @@ Item{
                     idlePrimaryColor:entry.tagged?entry.tagIdleInk:Colors.cyan
                     idleFillColor:entry.tagged?Qt.tint(Colors.black,Qt.alpha(entry.tagColor,.24)):Colors.black
                     Accessible.name:(entry.effectiveLocked?"Locked layer ":entry.chosen?"Active layer ":"Select layer ")+entry.modelData.name
-                    onTriggered:root.viewport?.doc.chooseLayerRow(entry.modelData.id)
+                    onTriggered:{root.viewport?.doc.chooseLayerRow(entry.modelData.id);root.focusLayerList();}
                 }
                 ModeButton{
                     id:layerEntry
@@ -598,7 +607,7 @@ Item{
                     selected:entry.chosen||mergeIncluded
                     Accessible.name:entry.modelData.name+" "+entry.modelData.opacity+" percent"+(entry.modelData.draftLayer===true?", draft excluded from export":"")
                     doubleClickEnabled:true
-                    onTriggered:root.viewport?.doc.chooseLayerRow(entry.modelData.id)
+                    onTriggered:{root.viewport?.doc.chooseLayerRow(entry.modelData.id);root.focusLayerList();}
                     onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport?.doc.setLayerOpacity(entry.modelData.id,entry.modelData.opacity+(delta>0?1:-1));e.accepted=true;}
                     DragHandler{id:layerDrag;target:null;enabled:!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;acceptedModifiers:Qt.NoModifier;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
                     onDoubleTriggered:entry.beginLayerRename()
@@ -644,6 +653,7 @@ Item{
                     onClicked:{
                         if(additive)root.viewport?.doc.addLayerToSelection(entry.modelData.id);
                         else root.viewport?.doc.toggleLayerMerge(entry.modelData.id);
+                        root.focusLayerList();
                     }
                 }
                 MouseArea{anchors.fill:parent;z:5;acceptedButtons:Qt.RightButton;onPressed:layerLockMenu.popup()}

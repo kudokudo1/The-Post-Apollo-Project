@@ -40,9 +40,9 @@ ShellRoot{
   if(h.step===1){const aa=h.get("soulSnapAntialias");if(!h.check(aa.supported&&aa.checked&&h.click(aa)&&!aa.checked&&!d.antiAliasFor(d.activeStrokeKey),"native AA checkbox toggles supported Pencil"))return;if(!h.check(h.click(h.get("soulSnapMode_2"))&&d.snapCalibration?.mode===2&&d.snapGrid.mode===1,"real mode pointer arms without committing"))return;h.move(v,740,650);h.step++;return;}
   if(h.step===2){if(!h.check(d.snapCalibration.ready&&d.snapCalibration.value.angle===0&&d.snapCalibration.value.spacing===30&&h.marks(a).length===0&&h.get("soulSnapCalibrationCapture").visible,"live orientation/spacing from native pointer, zero ink"))return;h.capture(h.get("soulWidgetFrame"),"soul-snap-calibrating");return;}
   if(h.step===3){if(!h.check(h.lock(v,740,650)&&!d.snapCalibration&&d.snapGrid.mode===2&&h.marks(a).length===0&&h.get("soulSnapGuide"),"next click locks without drawing"))return;h.draw(v,620,641,700,680);h.step++;return;}
-  if(h.step===4){if(!h.check(h.sameCoord(h.last(a),1,150)&&h.last(a).antialias===false,"actual parallel snapped committed Pencil points with checkbox AA=false"))return;
+  if(h.step===4){if(!h.check(h.sameCoord(h.last(a),1,141)&&h.last(a).antialias===false,"actual parallel directional Pencil points preserve press y141 with checkbox AA=false"))return;
       const u=h.get("soulSnapUndo");if(!h.check(u.available&&h.click(u)&&h.marks(a).length===0,"real top Undo"))return;h.step++;return;}
-  if(h.step===5){const r=h.get("soulSnapRedo");if(!h.check(r.available&&h.click(r)&&h.sameCoord(h.last(a),1,150),"real top Redo exact stroke"))return;
+  if(h.step===5){const r=h.get("soulSnapRedo");if(!h.check(r.available&&h.click(r)&&h.sameCoord(h.last(a),1,141),"real top Redo exact stroke"))return;
       if(!h.check(h.click(h.get("soulSnapMode_3"))&&d.snapCalibration?.mode===3,"hash calibration armed"))return;h.move(v,660,660);h.step++;return;}
   if(h.step===6){if(!h.check(d.snapCalibration.ready&&d.snapCalibration.value.spacing===5,"hash live origin/spacing"))return;h.lock(v,660,660);h.draw(v,650,650,655,690);h.step++;return;}
   if(h.step===7){if(!h.check(d.snapGrid.mode===3&&h.marks(a).length===2&&h.sameCoord(h.last(a),0,150),"actual hash vertical line, no calibration stroke"))return;
@@ -53,7 +53,11 @@ ShellRoot{
   if(h.step===10){if(!h.check(v.viewRotation===30&&v.zoom===2&&h.click(h.get("soulSnapMode_2")),"rotated zoom calibration"))return;h.move(v,740,650);h.step++;return;}
   if(h.step===11){if(!h.check(d.snapCalibration.value.angle===0&&Math.abs(d.snapCalibration.value.spacing-30)<=1,"rotation inverse pointer document coordinates"))return;v.forceActiveFocus();if(!h.check(keys.keyClick(Qt.Key_Escape,Qt.NoModifier,0),"native Escape delivered"))return;h.step++;return;}
   if(h.step===12){if(!h.check(!d.snapCalibration&&d.snapGrid.mode===4&&h.marks(a).length===3,"Escape restores prior committed radial, no paint "+JSON.stringify(d.snapCalibration)+" mode="+d.snapGrid.mode+" marks="+h.marks(a).length+" focus="+v.activeFocus))return;
-      if(!h.check(h.click(h.get("soulSnapMode_1"))&&d.snapGrid.mode===1,"actual Off control"))return;v.displayGrid=true;h.draw(v,617,622,680,693);h.step++;return;}
+      if(!h.check(h.click(h.get("soulSnapMode_2")),"rotate/zoom diagonal calibration"))return;h.move(v,680,680);h.step=120;return;}
+  if(h.step===120){if(!h.check(d.snapCalibration.value.angle===45,"exact document-space diagonal angle "+JSON.stringify(d.snapCalibration)))return;h.lock(v,680,680);h.draw(v,617,622,690,670);h.step=121;return;}
+  if(h.step===121){const mark=h.last(a),start=mark.points[0];if(!h.check(Math.abs(start[0]-117)<1&&Math.abs(start[1]-122)<1&&mark.points.every(p=>Math.abs((p[0]-p[1])-(start[0]-start[1]))<.1),"rotated zoom diagonal starts between visual lines and preserves exact direction "+JSON.stringify(mark.points)))return;
+      if(!h.check(h.click(h.get("soulSnapUndo"))&&h.marks(a).length===3,"actual Undo diagonal witness"))return;h.step=122;return;}
+  if(h.step===122){      if(!h.check(h.click(h.get("soulSnapMode_1"))&&d.snapGrid.mode===1,"actual Off control"))return;v.displayGrid=true;h.draw(v,617,622,680,693);h.step=13;return;}
   if(h.step===13){const mark=h.last(a);if(!h.check(h.marks(a).length===4&&Math.abs(mark.points[0][0]-117)<1&&Math.abs(mark.points[0][1]-122)<1&&Math.abs(mark.points[mark.points.length-1][1]-193)<1&&v.displayGrid&&!h.get("soulSnapGuide"),"visual pixel grid does not snap with Off"))return;
       h.click(h.get("soulSnapMode_4"));h.move(v,650,650);h.step++;return;}
   if(h.step===14){h.lock(v,650,650);d.togglePixelBrush();h.draw(v,619,624,651,663);h.step++;return;}

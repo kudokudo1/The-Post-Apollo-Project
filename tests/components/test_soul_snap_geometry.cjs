@@ -1,8 +1,8 @@
 const assert=require("node:assert/strict"),S=require("../../widgets/SoulSnapGeometry.js")
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`)
 const parallel={mode:2,angle:0,spacing:20};
-let c=S.begin(parallel,[8,48],100,100);assert.deepEqual(c.point,[8,50]);assert.deepEqual(S.project(c,[79,80]),[79,50]);
-c=S.begin({mode:2,angle:45,spacing:20},[45,55],100,100);const q=S.project(c,[90,60]);close(q[0]-q[1],c.point[0]-c.point[1]);
+let c=S.begin(parallel,[8,48],100,100);assert.deepEqual(c.point,[8,48]);assert.deepEqual(S.project(c,[79,80]),[79,48]);
+c=S.begin({mode:2,angle:45,spacing:20},[45,55],100,100);assert.deepEqual(c.point,[45,55]);const q=S.project(c,[90,60]);close(q[0]-q[1],c.point[0]-c.point[1]);
 let hash=S.begin({mode:3,x:.5,y:.5,spacing:20},[44,46],100,100);assert.deepEqual(hash.point,[50,50]);assert.deepEqual(S.project(hash,[48,90]),[50,90]);assert.deepEqual(S.project(hash,[79,80]),[50,80]);
 let radial=S.begin({mode:4,x:.5,y:.5,step:30},[50,50],100,100);const rp=S.project(radial,[70,60]);close((rp[1]-50)/(rp[0]-50),Math.tan(Math.PI/6));
 assert.deepEqual(S.project(null,[11.25,9.75]),[11.25,9.75]);assert.equal(S.begin({mode:1},[4,7],10,10),null);

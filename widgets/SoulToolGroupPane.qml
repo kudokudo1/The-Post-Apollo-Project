@@ -72,7 +72,7 @@ Item{
                 sourceComponent:Column{
                     width:body.width;spacing:1
                     Readback{visible:!root.slidersOnly&&root.key==="1:5";text:"Stamp shape"}
-                    Choice{objectName:"soulStampShape";visible:!root.slidersOnly&&root.key==="1:5";model:["circle","diamond","star","cross","ring"];currentIndex:model.indexOf(root.draft.stampShape);onActivated:index=>root.draft.stampShape=model[index]}
+                    Choice{objectName:"soulStampShape";visible:!root.slidersOnly&&root.key==="1:5";model:root.draft.stampShapes;currentIndex:model.indexOf(root.draft.stampShape);onActivated:index=>root.draft.stampShape=model[index]}
                     Repeater{model:root.slidersOnly&&root.key==="1:5"?[{name:"Spacing %",key:"stampSpacing",lo:10,hi:200},{name:"Density",key:"stampDensity",lo:1,hi:4},{name:"Scatter %",key:"stampScatter",lo:0,hi:100},{name:"Rotation °",key:"stampRotation",lo:-180,hi:180},{name:"Jitter °",key:"stampJitter",lo:0,hi:180}]:[]
                         delegate:Column{required property var modelData;width:parent.width
                             Readback{text:parent.modelData.name+" "+root.draft[parent.modelData.key]}

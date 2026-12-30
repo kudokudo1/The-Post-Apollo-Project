@@ -146,6 +146,7 @@ Flickable{
                 width:Math.max(0,Math.min(view.width,docRight)-x)
                 height:Math.max(0,Math.min(view.height,docBottom)-y)
                 visible:intersects||view.draggingBoard===modelData
+                clip:true
                 z:selected?2:1
                 Loader{
                     anchors.fill:parent;active:boardHost.intersects||view.draggingBoard===boardHost.modelData
@@ -211,6 +212,19 @@ Flickable{
                                         }
                                     }
                                 }
+                            }
+                        }
+                        Repeater{
+                            model:boardHost.board?.content??[]
+                            Image{
+                                required property var modelData
+                                objectName:"soulArtboardImage_"+modelData.sha256
+                                source:boardHost.board?.assetSources?.[modelData.sha256]??""
+                                asynchronous:true;cache:false;smooth:true
+                                x:boardHost.docLeft-boardHost.x;y:boardHost.docTop-boardHost.y
+                                width:modelData.width*view.zoom;height:modelData.height*view.zoom
+                                sourceSize.width:Math.min(4096,modelData.width);sourceSize.height:Math.min(4096,modelData.height)
+                                fillMode:Image.Stretch;visible:status===Image.Ready
                             }
                         }
                         // Only real document edges that intersect the viewport

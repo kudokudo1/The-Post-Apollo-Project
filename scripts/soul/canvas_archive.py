@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Soul-owned local Canvas archive. Explicit commands, bounded data-only records."""
 import fcntl
+import io
+import selectors
+import subprocess
+import warnings
 import hashlib
 import json
 import math
@@ -16,6 +20,12 @@ import uuid
 LIMIT = 16384
 MAX_CANVASES = 256
 MAX_WORLD = 1_000_000
+MAX_IMAGE_BYTES = 16*1024*1024
+MAX_ASSET_BYTES = 64*1024*1024
+MAX_IMAGE_PIXELS = 16_000_000
+MAX_ASSETS = 256
+MAX_ASSET_TOTAL = 512*1024*1024
+IMAGE_TYPES = ("image/png","image/jpeg","image/webp")
 ID = re.compile(r"[a-f0-9]{32}\Z")
 DIGEST = re.compile(r"[a-f0-9]{64}\Z")
 
@@ -74,9 +84,21 @@ def document(obj):
     finite(cam["x"], 0, MAX_WORLD)
     finite(cam["y"], 0, MAX_WORLD)
     finite(cam["zoom"], 1 / 4096, 16)
-    # No unsupported artwork is silently omitted. Asset layer admission is separate.
-    need(obj["content"] == [], "CONTENT_NOT_SUPPORTED")
+    content=obj["content"]
+    need(isinstance(content,list) and len(content)<=1,"CONTENT_NOT_SUPPORTED")
+    if content:
+        need(obj["version"]==2,"CONTENT_NOT_SUPPORTED")
+        image_record(content[0])
     return obj
+
+
+def image_record(value):
+    need(isinstance(value,dict) and set(value)=={"kind","sha256","width","height"},"CONTENT_NOT_SUPPORTED")
+    need(value["kind"]=="image" and isinstance(value["sha256"],str) and DIGEST.fullmatch(value["sha256"]),"CONTENT_NOT_SUPPORTED")
+    w=integer(value["width"],1,8192)
+    h=integer(value["height"],1,8192)
+    need(w*h<=MAX_IMAGE_PIXELS,"IMAGE_PIXEL_LIMIT")
+    return value
 
 
 def canon(value):
@@ -137,6 +159,126 @@ def read_file(path):
         os.close(fd)
 
 
+def asset_folder(root,create):
+    p=root/"assets"
+    if create:p.mkdir(mode=0o700,exist_ok=True)
+    need(p.exists() and not p.is_symlink(),"ASSET_MISSING")
+    st=p.lstat()
+    need(stat.S_ISDIR(st.st_mode) and st.st_uid==os.getuid() and not st.st_mode&0o022,"UNSAFE_STORAGE")
+    return p
+
+
+def read_asset(root,record):
+    value=image_record(record)
+    path=asset_folder(root,False)/(value["sha256"]+".png")
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
+    try:
+        st=os.fstat(fd)
+        need(stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid() and 0<st.st_size<=MAX_ASSET_BYTES,"ASSET_INVALID")
+        with os.fdopen(fd,"rb",closefd=False) as source:
+            raw=source.read(MAX_ASSET_BYTES+1)
+        need(len(raw)==st.st_size and hashlib.sha256(raw).hexdigest()==value["sha256"],"ASSET_DIGEST_MISMATCH")
+        from PIL import Image
+        with Image.open(io.BytesIO(raw),formats=("PNG",)) as probe:
+            need(probe.size==(value["width"],value["height"]) and probe.format=="PNG","ASSET_GEOMETRY_MISMATCH")
+            probe.verify()
+        return path
+    finally:os.close(fd)
+
+
+def sources(root,doc):
+    return {image["sha256"]:read_asset(root,image).as_uri() for image in doc["content"]}
+
+
+def bounded_process(command,limit,timeout=5):
+    process=subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+    out=bytearray()
+    try:
+        with selectors.DefaultSelector() as poll:
+            poll.register(process.stdout,selectors.EVENT_READ)
+            end=time.monotonic()+timeout
+            while True:
+                remain=end-time.monotonic()
+                need(remain>0 and poll.select(remain),"CLIPBOARD_TIMEOUT")
+                chunk=os.read(process.stdout.fileno(),min(65536,limit+1-len(out)))
+                if not chunk:break
+                out.extend(chunk)
+                need(len(out)<=limit,"IMAGE_FILE_LIMIT")
+        need(process.wait(timeout=max(.01,end-time.monotonic()))==0,"CLIPBOARD_IMAGE_UNAVAILABLE")
+        return bytes(out)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+        process.stdout.close()
+
+
+def clipboard_bytes():
+    available=bounded_process(["/usr/bin/wl-paste","--list-types"],8192).decode("utf-8","strict").splitlines()
+    mime=next((x for x in IMAGE_TYPES if x in available),None)
+    need(mime is not None,"CLIPBOARD_HAS_NO_SUPPORTED_IMAGE")
+    return bounded_process(["/usr/bin/wl-paste","--no-newline","--type",mime],MAX_IMAGE_BYTES)
+
+
+def chosen_photo_bytes():
+    os.environ.setdefault("GIO_USE_VFS","local")
+    sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"hologram"))
+    import creation_picture_picker as picker
+    import picture_palette_candidate as owner
+    picker.prefer_native_wayland()
+    import gi
+    gi.require_version("Gtk","3.0")
+    from gi.repository import Gtk
+    need(Gtk.init_check([])[0],"PHOTO_PICKER_UNAVAILABLE")
+    path=picker.choose(Gtk,title="Choose a local Canvas photo")
+    need(path is not None,"PHOTO_SELECTION_CANCELLED")
+    return owner.read_picture(path)
+
+
+def normalize_picture(raw):
+    from PIL import Image, ImageFile, ImageOps
+    need(isinstance(raw,bytes) and 0<len(raw)<=MAX_IMAGE_BYTES and not ImageFile.LOAD_TRUNCATED_IMAGES,"IMAGE_FILE_LIMIT")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error",Image.DecompressionBombWarning)
+        with Image.open(io.BytesIO(raw),formats=("PNG","JPEG","WEBP")) as probe:
+            w,h=probe.size
+            need(1<=w<=8192 and 1<=h<=8192 and w*h<=MAX_IMAGE_PIXELS and getattr(probe,"n_frames",1)==1,"IMAGE_PIXEL_LIMIT")
+            probe.verify()
+        with Image.open(io.BytesIO(raw),formats=("PNG","JPEG","WEBP")) as source:
+            need(source.size==(w,h),"IMAGE_DECODE_MISMATCH")
+            source.load()
+            # Retain rendered pixel colors/alpha, strip EXIF and any source path.
+            with ImageOps.exif_transpose(source) as oriented:
+                with oriented.convert("RGBA") as pixels:
+                    w,h=pixels.size
+                    target=io.BytesIO();pixels.save(target,format="PNG")
+                png=target.getvalue()
+    need(0<len(png)<=MAX_ASSET_BYTES,"IMAGE_ASSET_LIMIT")
+    return png,w,h
+
+
+def admit_picture(raw):
+    png,w,h=normalize_picture(raw)
+    root=folder(True);assets=asset_folder(root,True)
+    sha=hashlib.sha256(png).hexdigest()
+    record={"kind":"image","sha256":sha,"width":w,"height":h}
+    path=assets/(sha+".png")
+    if not path.exists():
+        existing=[p for p in assets.iterdir() if p.suffix==".png"]
+        need(len(existing)<MAX_ASSETS and sum(p.lstat().st_size for p in existing)+len(png)<=MAX_ASSET_TOTAL,"ASSET_LIBRARY_LIMIT")
+        fd,temp=tempfile.mkstemp(prefix=".asset-",dir=assets)
+        try:
+            with os.fdopen(fd,"wb") as out:
+                out.write(png);out.flush();os.fsync(out.fileno())
+            os.replace(temp,path)
+            dir_fd=os.open(assets,os.O_DIRECTORY)
+            try:os.fsync(dir_fd)
+            finally:os.close(dir_fd)
+        finally:
+            if os.path.exists(temp):os.unlink(temp)
+    return {"ok":True,"image":record,"source":read_asset(root,record).as_uri()}
+
+
 def listing(root):
     if root is None:
         return []
@@ -186,7 +328,11 @@ def run(req):
         return {"ok": True, "entries": listing(folder(False))}
     if op == "open":
         exact(req, ("operation", "ref"))
-        return {"ok": True, "entry": get(folder(False), req["ref"])}
+        root=folder(False);entry=get(root,req["ref"])
+        return {"ok":True,"entry":entry,"assetSources":sources(root,entry["document"])}
+    if op in ("import-clipboard","import-photo"):
+        exact(req,("operation",))
+        return admit_picture(clipboard_bytes() if op=="import-clipboard" else chosen_photo_bytes())
     need(op == "save", "UNSUPPORTED_OPERATION")
     exact(req, ("operation", "source", "document"))
     doc = document(req["document"])
@@ -194,6 +340,7 @@ def run(req):
     if source is not None:
         ref(source)
     root = folder(True)
+    sources(root,doc)
     lock_fd = os.open(root / ".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     try:
         st = os.fstat(lock_fd)
@@ -226,6 +373,6 @@ if __name__ == "__main__":
         result = run(json.loads(raw))
     except Refused as exc:
         result = {"ok": False, "reason": str(exc)}
-    except (OSError, ValueError, UnicodeError, OverflowError):
+    except (OSError, ValueError, UnicodeError, OverflowError, ImportError, subprocess.TimeoutExpired, Warning):
         result = {"ok": False, "reason": "UNAVAILABLE_OR_INVALID_ARCHIVE"}
     print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))

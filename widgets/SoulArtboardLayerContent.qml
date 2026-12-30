@@ -2,6 +2,7 @@ import QtQuick
 import "SoulFolderPolicy.js" as Folders
 import "SoulTextPolicy.js" as TextPolicy
 import "SoulStampBrushPolicy.js" as Stamp
+import "SoulPixelBrushPolicy.js" as Pixel
 // Paint actual ordered document layers. This is reused by the artboard and
 // miniature; the owner supplies exact content and admitted local asset sources.
 Item{
@@ -219,12 +220,17 @@ Item{
                         if(m?.clip){ctx.beginPath();for(const r of m.clip.runs){const x=r.x*scale-panX,y=r.y*scale-panY,w=r.w*scale;if(x+w<0||x>width||y+scale<0||y>height)continue;ctx.rect(x,y,w,scale);}ctx.clip();}
                         paintMark(ctx,m);ctx.restore();
                     }
+                    function pixelBrush(ctx,m){
+                        const runs=Pixel.runs(Array.from(m.points,p=>[Number(p[0]),Number(p[1])]),Number(m.width));if(!runs)return;ctx.globalCompositeOperation=m.erase?"destination-out":"source-over";ctx.globalAlpha=m.opacity/100;ctx.fillStyle=m.color;
+                        for(const q of runs){const x=Math.round(q.x*scale-panX),y=Math.round(q.y*scale-panY),xx=Math.round((q.x+q.w)*scale-panX),yy=Math.round((q.y+1)*scale-panY);if(xx<=x||yy<=y||xx<=0||x>=width||yy<=0||y>=height)continue;ctx.fillRect(x,y,xx-x,yy-y);}
+                    }
                     function paintMark(ctx,m){
                         if(m?.kind==="raster-cut"){rasterCut(ctx,m);return;}
                         if(m?.kind==="raster-keep"){rasterKeep(ctx,m);return;}
                         if(m?.kind==="raster-patch"){rasterPatch(ctx,m);return;}
                         if(m?.kind==="text"){textMark(ctx,m);return;}
                         if(m?.tool==="figure"){figure(ctx,m);return;}
+                        if(m?.tool==="pixel"){pixelBrush(ctx,m);return;}
                         if(m?.kind==="region-fill"){regionFill(ctx,m);return;}
                         if(!m?.points?.length||scale<=0)return;
                         const radius=m.width*scale/2;

@@ -27,6 +27,9 @@ Canvas{
             path([[2,14],[6,18],[15,12],[18,8],[12,2],[8,5],[2,14]],true);
             path([[4,16],[10,10]],false);
             ctx.beginPath();ctx.arc(10,10,1.15,0,Math.PI*2);ctx.fill();
+        }else if(tool==="pixel brush"){
+            // Four crisp stepped square cells, not a pencil silhouette.
+            for(const q of [[2,14],[6,10],[10,6],[14,2],[14,10]])ctx.fillRect(q[0],q[1],3.5,3.5);
         }else if(tool==="brush"){
             // Short geometric ferrule, then a curved fire-like tuft tapering down-left.
             ctx.beginPath();ctx.moveTo(14,2);ctx.lineTo(18,6);ctx.lineTo(16,8);

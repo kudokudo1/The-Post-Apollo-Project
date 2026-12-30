@@ -291,12 +291,16 @@ def stroke_record(value,w,h):
     if value.get("tool")=="figure":fields+=("figure",)
     if value.get("tool")=="stamp":fields+=("stamp",)
     if "erase" in value:fields+=("erase",);need(value["erase"] is True and value.get("tool")!="eraser","INVALID_TRANSPARENT_INK")
-    if "clip" in value:fields+=("clip",);need(value.get("erase") is True,"INVALID_TRANSPARENT_CLIP");exact(value["clip"],("width","height","runs"));region_mask(value["clip"])
+    if "clip" in value:fields+=("clip",);need(value.get("erase") is True or value.get("tool")=="pixel","INVALID_TRANSPARENT_CLIP");exact(value["clip"],("width","height","runs"));region_mask(value["clip"])
     exact(value,fields)
-    need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line","figure","stamp"),"CONTENT_NOT_SUPPORTED")
+    need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line","figure","stamp","pixel"),"CONTENT_NOT_SUPPORTED")
     need(value["kind"]=="stroke" and isinstance(value["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value["color"]))
     integer(value["width"],1,200);integer(value["opacity"],1,100)
     points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
+    if value.get("tool")=="pixel":
+        integer(value["width"],1,3)
+        need(all(isinstance(p,list) and len(p)==2 and all(type(v) is int for v in p) for p in points),"INVALID_PIXEL_COORDINATES")
+        need(1+sum(max(abs(b[0]-a[0]),abs(b[1]-a[1])) for a,b in zip(points,points[1:]))<=32768,"PIXEL_STROKE_LIMIT")
     if value.get("tool")=="line":need(len(points)<=2,"CONTENT_NOT_SUPPORTED")
     if value.get("tool")=="figure":
         f=value["figure"];exact(f,("mode","sides","starPoints","inner","bendA","bendB","strokeAlpha","fill","fillHex","fillAlpha"))

@@ -83,11 +83,12 @@ QtObject {
     function figureSettings(){const colors=colorDraft.gradientColors();if(colorDraft.selectedAlpha===0)colors[1]={hex:colorDraft.slotHex(colorDraft.frontSlot==="primary"?"secondary":"primary"),alpha:255};return {mode:figureMode,sides:figureSides,starPoints:figureStarPoints,inner:figureInner,bendA:figureBendA,bendB:figureBendB,strokeAlpha:colors[0].alpha,fill:figureFill&&["rectangle","ellipse","polygon","star"].includes(figureMode),fillHex:colors[1].hex,fillAlpha:colors[1].alpha};}
     readonly property string activeStrokeKey:paneOneActiveButton||"workspace"
     readonly property var activeStroke:strokeFor(activeStrokeKey)
-    function strokeFor(key){return strokeByTool[key]??{thickness:10,opacity:100};}
+    function strokeFor(key){return strokeByTool[key]??{thickness:key==="pixel"?1:10,opacity:100};}
+    function togglePixelBrush(){paneOneActiveButton=paneOneActiveButton==="pixel"?"":"pixel";if(paneOneActiveButton&&paneVisible(2))setPaneMode(2,1);return true;}
     function setStroke(key,kind,value){
-        if(key!=="workspace"&&!/^([0-4]):([0-7])$/.test(key))return false;
-        if(key!=="workspace"){const parts=key.split(":").map(Number);if(!validPaneButton(parts[0],parts[1]))return false;}
-        if(!Number.isInteger(value)||!["thickness","opacity"].includes(kind)||value<0||value>(kind==="thickness"?200:100))return false;
+        if(key!=="workspace"&&key!=="pixel"&&!/^([0-4]):([0-7])$/.test(key))return false;
+        if(key!=="workspace"&&key!=="pixel"){const parts=key.split(":").map(Number);if(!validPaneButton(parts[0],parts[1]))return false;}
+        if(!Number.isInteger(value)||!["thickness","opacity"].includes(kind)||value<(key==="pixel"&&kind==="thickness"?1:0)||value>(kind==="thickness"?(key==="pixel"?3:200):100))return false;
         const next=copy(strokeByTool),record=copy(strokeFor(key));record[kind]=value;next[key]=record;strokeByTool=next;return true;
     }
     function validPaneButton(section,index){return Number.isInteger(section)&&Number.isInteger(index)&&section>=0&&section<paneOneCounts.length&&index>=0&&index<paneOneCounts[section];}

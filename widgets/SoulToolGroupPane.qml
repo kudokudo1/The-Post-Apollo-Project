@@ -14,8 +14,8 @@ Item{
     readonly property var measurements:draft.measurementDraft
     readonly property var measurement:measurements.record(doc?.selectedId??"",key==="3:4"?"protractor":"angle")
     readonly property bool numericTools:ink||wand||["2:3","3:2","3:3","3:5"].includes(key)||(doc.transformActive&&["scale","free"].includes(doc.transformDraft.mode))
-    readonly property bool ink:["1:0","1:1","1:2","1:3","1:4","1:5","1:6","3:1"].includes(key)
-    readonly property string title:({"1:0":"Pen","1:1":"Pencil","1:2":"Brush","1:3":"Eraser","1:4":"Spray Paint","2:0":"Lasso","2:1":"Wand","2:2":"Bucket","2:3":"Gradient","3:1":"Figure","1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform","3:0":"Select","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector","3:6":"Hand","3:7":"Eyedropper"})[key]??"Tool Group"
+    readonly property bool ink:["pixel","1:0","1:1","1:2","1:3","1:4","1:5","1:6","3:1"].includes(key)
+    readonly property string title:({"pixel":"Pixel Brush","1:0":"Pen","1:1":"Pencil","1:2":"Brush","1:3":"Eraser","1:4":"Spray Paint","2:0":"Lasso","2:1":"Wand","2:2":"Bucket","2:3":"Gradient","3:1":"Figure","1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform","3:0":"Select","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector","3:6":"Hand","3:7":"Eyedropper"})[key]??"Tool Group"
     readonly property bool scroll:body.implicitHeight>height
     onKeyChanged:Qt.callLater(()=>{viewport.contentY=0;})
     onSlidersOnlyChanged:Qt.callLater(()=>{viewport.contentY=0;})
@@ -34,6 +34,7 @@ Item{
         Column{
             id:body;width:viewport.width;spacing:2
             Readback{text:root.doc.transformActive?(root.doc.transformDraft.mode==="mesh"?"Mesh Transform":"Selection Transform"):root.title;color:Colors.yellow}
+            Readback{visible:!root.slidersOnly&&root.key==="pixel";text:"Grid-snapped square pixels · no antialiasing"}
             Readback{visible:root.slidersOnly&&!root.numericTools;text:"No sliders for this tool"}
             Row{visible:!root.slidersOnly&&!!root.artworkViewport&&!!root.doc.activeRegion&&!root.doc.transformActive;width:parent.width;spacing:2
                 ModeButton{visible:!root.slidersOnly;width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Move";onTriggered:root.artworkViewport.moveSelection()}
@@ -94,7 +95,7 @@ Item{
                     SelectorSlider{objectName:"soulFigureBendB";visible:root.slidersOnly&&root.key==="3:1"&&root.draft.figureMode==="bezier";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:-100;maximumValue:100;valueStep:1;currentValue:root.draft.figureBendB;onValueRequested:value=>root.draft.figureBendB=Math.round(value)}
                     ModeButton{objectName:"soulFigureFill";visible:!root.slidersOnly&&root.key==="3:1"&&["rectangle","ellipse","polygon","star"].includes(root.draft.figureMode);width:parent.width;height:22;textOnly:true;labelText:"Fill";selected:root.draft.figureFill;onTriggered:root.draft.figureFill=!root.draft.figureFill}
                     Readback{visible:root.slidersOnly&&root.ink;text:"Width "+root.draft.activeStroke.thickness+"px"}
-                    SelectorSlider{objectName:"soulToolGroupThickness";visible:root.slidersOnly&&root.ink;width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:0;maximumValue:200;valueStep:1;currentValue:root.draft.activeStroke.thickness;onValueRequested:value=>root.draft.setStroke(root.key,"thickness",Math.round(value))}
+                    SelectorSlider{objectName:"soulToolGroupThickness";visible:root.slidersOnly&&root.ink;width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:root.key==="pixel"?1:0;maximumValue:root.key==="pixel"?3:200;valueStep:1;currentValue:root.draft.activeStroke.thickness;onValueRequested:value=>root.draft.setStroke(root.key,"thickness",Math.round(value))}
                     Readback{visible:root.slidersOnly;text:"Opacity "+root.draft.activeStroke.opacity+"%"}
                     SelectorSlider{visible:root.slidersOnly;objectName:"soulToolGroupOpacity";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:0;maximumValue:100;valueStep:1;currentValue:root.draft.activeStroke.opacity;onValueRequested:value=>root.draft.setStroke(root.key,"opacity",Math.round(value))}
                 }

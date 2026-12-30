@@ -61,14 +61,13 @@ jobs:
           assert dock.size==(70,70),dock.size
           assert frame.width>=300 and frame.height>=180, frame.size
           for image,x0,y0,x1,y1 in ((dock,10,10,59,59),(frame,0,0,frame.width-1,frame.height-1)):
-              left=image.getpixel((x0,y0));right=image.getpixel((x1,y0))
-              bottom=image.getpixel((x0,y1));warm=image.getpixel((x0,(y0+y1)//2))
-              assert left==right and min(left[:3])>185, (left,right)
-              assert warm[0]>warm[2] and bottom[0]>bottom[1] and bottom[2]>bottom[1], (warm,bottom)
-              assert bottom!=left
+              tl=image.getpixel((x0,y0));tr=image.getpixel((x1,y0));bl=image.getpixel((x0,y1));br=image.getpixel((x1,y1))
+              warm=image.getpixel((x0,(y0+y1)//2));base=image.getpixel(((x0+x1)//2,y1))
+              assert min(tr[:3])>185 and min(bl[:3])>185 and max(abs(a-b) for a,b in zip(tr,bl))<10,(tr,bl)
+              assert tl[0]>tl[2]>tl[1] and br[0]>br[1]>br[2] and base[0]>base[1]>base[2] and warm[0]>warm[1]>warm[2],(tl,br,base,warm)
           # Inner edge is deliberately colored, not just an exterior dock effect.
-          y=int(frame.height*.75)
-          inside=frame.getpixel((3,y));center=frame.getpixel((12,y))
+          y=int(frame.height*.25)
+          inside=frame.getpixel((3,y));center=frame.getpixel((11,y))
           assert inside[0]>center[0]+20 and inside[2]>center[2]+20,(inside,center)
           assert len(set(dock.crop((17,12,53,58)).getdata()))>100, "full artwork not rendered"
           shell=Path("shell.qml").read_text()

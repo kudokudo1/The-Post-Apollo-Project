@@ -9,15 +9,18 @@ PanelWindow {
     id:root
     objectName:"soulWindow"
     property bool menuOpen:false
+    property bool settingsOpen:false
+    readonly property alias layoutDraft:layoutDraft
+    SoulLayoutDraft{id:layoutDraft}
     property color frameColor:Colors.white
     property real reservedRight:247
     readonly property int gutter:10
     readonly property real outputWidth:screen?screen.width:1440
     readonly property real rightOffset:Math.max(0,Math.min(reservedRight,Math.max(0,outputWidth-340)))
-    function toggle(){menuOpen=!menuOpen;}
-    function requestClose(){menuOpen=false;}
-    implicitWidth:Math.max(1,Math.min(440,outputWidth-rightOffset-12))
-    implicitHeight:Math.max(1,Math.min(260,screen?screen.height-165:260))
+    function toggle(){if(menuOpen)requestClose();else menuOpen=true;}
+    function requestClose(){menuOpen=false;settingsOpen=false;}
+    implicitWidth:Math.max(1,Math.min(580,outputWidth-rightOffset-12))
+    implicitHeight:Math.max(1,Math.min(420,screen?screen.height-165:420))
     anchors{bottom:true;right:true}
     margins{bottom:80;right:root.rightOffset}
     exclusiveZone:0
@@ -56,21 +59,41 @@ PanelWindow {
             }
         }
         managedHeaderExtras:Component{
-            ActionButton{
-                objectName:"soulBackButton"
-                implicitWidth:48;implicitHeight:32;width:implicitWidth;height:implicitHeight
-                label:"BACK";accentColor:Colors.yellow;acceptedButtons:Qt.LeftButton
-                keyboardActivationSignal:"leftClicked"
-                Accessible.name:"Back to desktop"
-                onLeftClicked:root.requestClose()
+            Row{
+                spacing:3
+                ActionButton{
+                    id:layoutKey;objectName:"soulSettingsRecoveryButton"
+                    implicitWidth:34;implicitHeight:32;width:implicitWidth;height:implicitHeight
+                    label:"⚙";accentColor:Colors.yellow;selected:root.settingsOpen
+                    visible:!layoutDraft.settingsToolReachable
+                    acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+                    Accessible.name:"Open Soul Settings (recovery)"
+                    onLeftClicked:root.settingsOpen=!root.settingsOpen
+                }
+                ActionButton{
+                    id:backKey;objectName:"soulBackButton"
+                    implicitWidth:48;implicitHeight:32;width:implicitWidth;height:implicitHeight
+                    label:"BACK";accentColor:Colors.yellow;acceptedButtons:Qt.LeftButton
+                    keyboardActivationSignal:"leftClicked"
+                    Accessible.name:"Back to desktop"
+                    onLeftClicked:root.requestClose()
+                }
+            }
+        }
+        managedBody:Component{
+            SoulWorkspace{
+                draft:layoutDraft;editorOpen:root.settingsOpen
+                onEditorRequested:on=>root.settingsOpen=on
+                onCloseRequested:root.requestClose()
             }
         }
         reloadSupported:false
         currentSize:"compact"
         sizeOptions:[{id:"compact",label:"COMPACT"}]
-        soulExplanation:"Soul is an independent Post Apollo instrument. Its workspace is currently blank."
+        soulExplanation:"Soul is an independent Post Apollo instrument. Its local workspace rails and tool placements are configurable."
         prismExplanation:"The full static Soul artwork and flame spectrum identify this instrument."
         onManagedCloseRequested:root.requestClose()
-        Keys.onEscapePressed:event=>{if(!panel.dismissMenus())root.requestClose();event.accepted=true;}
+        Keys.onPressed:event=>{if(event.key===Qt.Key_Comma&&event.modifiers===Qt.ControlModifier){root.settingsOpen=!root.settingsOpen;event.accepted=true;}}
+        Keys.onEscapePressed:event=>{if(!panel.dismissMenus()){if(root.settingsOpen)root.settingsOpen=false;else root.requestClose();}event.accepted=true;}
     }
 }

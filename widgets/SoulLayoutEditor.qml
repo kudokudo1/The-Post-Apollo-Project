@@ -1,0 +1,140 @@
+import QtQuick
+import "../components"
+
+Item {
+    id:editor
+    objectName:"soulLayoutEditor"
+    required property var draft
+    property string selectedRail:"upper-1"
+    property string selectedTool:"settings"
+    property bool externalScrollbars:false
+    readonly property alias scrollTarget:viewport
+    signal doneRequested()
+    readonly property var rail:draft.rail(selectedRail)
+    readonly property string currentLocation:draft.location(selectedTool)
+    Flickable{
+        id:viewport
+        objectName:"soulLayoutEditorViewport"
+        anchors.fill:parent;anchors.margins:4;anchors.rightMargin:editor.externalScrollbars?4:bar.reservedExtent+4
+        clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
+        contentWidth:width;contentHeight:controls.implicitHeight
+        function reveal(item){const p=item.mapToItem(viewport,0,0);
+            contentY=Math.max(0,Math.min(contentHeight-height,contentY+(p.y<0?p.y:p.y+item.height>height?p.y+item.height-height:0)));}
+        Column{
+            id:controls;width:viewport.width;spacing:3
+            GohuText{width:parent.width;text:"SOUL SETTINGS // SESSION";font.pixelSize:12;color:Colors.white;elide:Text.ElideRight}
+            Grid{
+                width:parent.width;columns:2;spacing:2
+                Repeater{
+                    model:editor.draft.rails
+                    ModeButton{
+                        id:railSelect
+                        required property var modelData
+                        objectName:"soulLayoutSelectRail_"+modelData.id
+                        width:(controls.width-2)/2;height:23
+                        textOnly:true;labelFontSize:9;bordered:false
+                        labelText:modelData.label+(editor.draft.visibleRail(modelData.id)?" • ON":" • OFF")
+                        selected:editor.selectedRail===modelData.id
+                        Accessible.name:modelData.label+" rail"
+                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                        onActiveFocusChanged:if(activeFocus)viewport.reveal(railSelect)
+                        onTriggered:editor.selectedRail=modelData.id
+                        Keys.onReturnPressed:editor.selectedRail=modelData.id
+                        Keys.onSpacePressed:editor.selectedRail=modelData.id
+                    }
+                }
+            }
+            Row{
+                width:parent.width;height:24;spacing:2
+                ModeButton{
+                    id:visibilityButton;objectName:"soulLayoutVisibility"
+                    width:Math.max(1,parent.width*.45-2);height:parent.height
+                    textOnly:true;bordered:false;labelFontSize:9
+                    labelText:editor.draft.visibleRail(editor.selectedRail)?"HIDE":"SHOW"
+                    Accessible.name:"Toggle selected rail visibility"
+                    activeFocusOnTab:visible&&enabled
+                    onActiveFocusChanged:if(activeFocus)viewport.reveal(visibilityButton)
+                    onTriggered:editor.draft.setRailVisible(editor.selectedRail,!editor.draft.visibleRail(editor.selectedRail));Keys.onReturnPressed:editor.draft.setRailVisible(editor.selectedRail,!editor.draft.visibleRail(editor.selectedRail));Keys.onSpacePressed:editor.draft.setRailVisible(editor.selectedRail,!editor.draft.visibleRail(editor.selectedRail))
+                }
+                ModeButton{
+                    objectName:"soulLayoutExtentMinus";width:24;height:parent.height;textOnly:true;labelText:"−"
+                    activeFocusOnTab:visible&&enabled
+                    enabled:editor.draft.extent(editor.selectedRail)>editor.rail.min
+                    onTriggered:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)-1);Keys.onReturnPressed:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)-1);Keys.onSpacePressed:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)-1)
+                }
+                GohuText{width:Math.max(1,parent.width*.55-53);height:parent.height;text:editor.draft.extent(editor.selectedRail)+"px";color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight}
+                ModeButton{
+                    objectName:"soulLayoutExtentPlus";width:24;height:parent.height;textOnly:true;labelText:"+"
+                    activeFocusOnTab:visible&&enabled
+                    enabled:editor.draft.extent(editor.selectedRail)<editor.rail.max
+                    onTriggered:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)+1);Keys.onReturnPressed:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)+1);Keys.onSpacePressed:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)+1)
+                }
+            }
+            GohuText{width:parent.width;text:"TOOLS // "+(editor.currentLocation?editor.draft.rail(editor.currentLocation).label:"UNASSIGNED");color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
+            Grid{
+                width:parent.width;columns:2;spacing:2
+                Repeater{
+                    model:editor.draft.tools
+                    ModeButton{
+                        id:toolSelect
+                        required property var modelData
+                        objectName:"soulLayoutSelectTool_"+modelData.id
+                        width:(controls.width-2)/2;height:23
+                        textOnly:true;bordered:false;labelFontSize:9
+                        labelText:modelData.label;selected:editor.selectedTool===modelData.id
+                        Accessible.name:modelData.label+" tool"
+                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                        onActiveFocusChanged:if(activeFocus)viewport.reveal(toolSelect)
+                        onTriggered:editor.selectedTool=modelData.id
+                        Keys.onReturnPressed:editor.selectedTool=modelData.id
+                        Keys.onSpacePressed:editor.selectedTool=modelData.id
+                    }
+                }
+            }
+            Row{
+                width:parent.width;height:23;spacing:2
+                ModeButton{objectName:"soulLayoutPlaceTool";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"PLACE";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.placeAtEnd(editor.selectedTool,editor.selectedRail);Keys.onReturnPressed:editor.draft.placeAtEnd(editor.selectedTool,editor.selectedRail);Keys.onSpacePressed:editor.draft.placeAtEnd(editor.selectedTool,editor.selectedRail)}
+                ModeButton{objectName:"soulLayoutRemoveTool";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"REMOVE";activeFocusOnTab:visible&&enabled;enabled:!!editor.currentLocation;onTriggered:editor.draft.moveTool(editor.selectedTool,"",0);Keys.onReturnPressed:editor.draft.moveTool(editor.selectedTool,"",0);Keys.onSpacePressed:editor.draft.moveTool(editor.selectedTool,"",0)}
+            }
+            Row{
+                width:parent.width;height:23;spacing:2
+                ModeButton{objectName:"soulLayoutToolEarlier";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"EARLIER";activeFocusOnTab:visible&&enabled;enabled:!!editor.currentLocation&&editor.draft.toolsFor(editor.currentLocation).indexOf(editor.selectedTool)>0;onTriggered:editor.draft.reorder(editor.selectedTool,-1);Keys.onReturnPressed:editor.draft.reorder(editor.selectedTool,-1);Keys.onSpacePressed:editor.draft.reorder(editor.selectedTool,-1)}
+                ModeButton{objectName:"soulLayoutToolLater";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"LATER";activeFocusOnTab:visible&&enabled;enabled:!!editor.currentLocation&&editor.draft.toolsFor(editor.currentLocation).indexOf(editor.selectedTool)<editor.draft.toolsFor(editor.currentLocation).length-1;onTriggered:editor.draft.reorder(editor.selectedTool,1);Keys.onReturnPressed:editor.draft.reorder(editor.selectedTool,1);Keys.onSpacePressed:editor.draft.reorder(editor.selectedTool,1)}
+            }
+            Row{
+                width:parent.width;height:23;spacing:2
+                ModeButton{objectName:"soulLayoutShowAll";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"ALL RAILS";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.showAll();Keys.onReturnPressed:editor.draft.showAll();Keys.onSpacePressed:editor.draft.showAll()}
+                ModeButton{objectName:"soulLayoutReset";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"RESET LAYOUT";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.reset();Keys.onReturnPressed:editor.draft.reset();Keys.onSpacePressed:editor.draft.reset()}
+            }
+            GohuText{width:parent.width;text:"WORKSPACE SCROLLBARS";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
+            Repeater{
+                model:["vertical","horizontal"]
+                Row{
+                    id:axisRow
+                    required property string modelData
+                    width:controls.width;height:24;spacing:2
+                    Repeater{
+                        model:["always","fade"]
+                        ModeButton{
+                            id:scrollMode
+                            required property string modelData
+                            objectName:"soulScrollbarMode_"+axisRow.modelData+"_"+modelData
+                            width:(controls.width-2)/2;height:parent.height
+                            textOnly:true;bordered:false;labelFontSize:9
+                            labelText:(axisRow.modelData==="vertical"?"V ":"H ")+modelData.toUpperCase()
+                            selected:editor.draft.scrollbarMode(axisRow.modelData)===modelData
+                            Accessible.name:axisRow.modelData+" scrollbar "+modelData
+                            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            onActiveFocusChanged:if(activeFocus)viewport.reveal(scrollMode)
+                            onTriggered:editor.draft.setScrollbarMode(axisRow.modelData,modelData)
+                            Keys.onReturnPressed:editor.draft.setScrollbarMode(axisRow.modelData,modelData)
+                            Keys.onSpacePressed:editor.draft.setScrollbarMode(axisRow.modelData,modelData)
+                        }
+                    }
+                }
+            }
+            ModeButton{objectName:"soulLayoutDone";width:parent.width;height:23;textOnly:true;bordered:false;labelFontSize:9;labelText:"DONE";activeFocusOnTab:visible&&enabled;onTriggered:editor.doneRequested();Keys.onReturnPressed:editor.doneRequested();Keys.onSpacePressed:editor.doneRequested()}
+        }
+    }
+    NeonScrollBar{id:bar;flickable:editor.externalScrollbars?null:viewport;geometryHost:editor;barAreaWidth:7;barHandleWidth:5;railWidth:2}
+}

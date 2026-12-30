@@ -41,8 +41,10 @@ jobs:
           pointer_pid=""
           trap 'if [ -n "$pointer_pid" ]; then kill "$pointer_pid" 2>/dev/null || true; fi; if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
           chmod 755 "$work"
-          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$PWD/red-automatic-document-physical-previews"
+          mkdir -p "$work/bin" "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$PWD/red-automatic-document-physical-previews"
           chmod 700 "$work/runtime"
+          printf '%s\n' '#!/bin/sh' 'exit 1' > "$work/bin/node"
+          chmod 755 "$work/bin/node"
           cp tests/fixtures/AutomaticDocumentPhysicalNative.qml "$fixture"
           printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
           chown -R nobody "$work/home" "$work/runtime"
@@ -57,11 +59,11 @@ jobs:
           done
           [ -n "$socket" ] || { cat "$work/sway.log"; exit 1; }
           touch "$work/log"
-          env PA_FINANCE_PRIVATE_POINTER=HEADLESS_TEST_ONLY PA_DOCUMENT_POINTER_MIN=8 XDG_RUNTIME_DIR="$work/runtime" WAYLAND_DISPLAY="$socket" python3 -B tests/components/finance_document_physical_pointer.py "$work/log" >"$work/pointer.log" 2>&1 &
+          env PA_FINANCE_PRIVATE_POINTER=HEADLESS_TEST_ONLY PA_DOCUMENT_POINTER_MIN=11 PA_RED_PHYSICAL_KEYBOARD=1 XDG_RUNTIME_DIR="$work/runtime" WAYLAND_DISPLAY="$socket" python3 -B tests/components/finance_document_physical_pointer.py "$work/log" >"$work/pointer.log" 2>&1 &
           pointer_pid="$!"
           # No user profile, credentials, actual ledger or provider request.
           set +e
-          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/red-automatic-document-physical-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 90s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          env PATH="$work/bin:$PATH" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/red-automatic-document-physical-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 90s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
           result=${PIPESTATUS[0]}
           cat "$work/pointer.log"
           wait "$pointer_pid"

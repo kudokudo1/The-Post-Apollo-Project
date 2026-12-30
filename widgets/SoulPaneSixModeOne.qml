@@ -14,6 +14,8 @@ Item{
     readonly property int guideOpacity:board?.guideOpacity??100
     readonly property var layers:viewport?.doc.layerList(board)??[]
     readonly property var selectedLayer:viewport?.doc.selectedLayer(board)??null
+    readonly property var tags:viewport?.doc.tagList(board)??[]
+    readonly property string selectedTag:selectedLayer?.tagId??"none"
     property string editingLayer:""
     function setOpacity(value){return viewport?.doc.setGuideOpacity(value)??false;}
     clip:true
@@ -45,8 +47,32 @@ Item{
         width:root.inlineOpacity?58:root.width
         height:24;spacing:2
         visible:root.width>=30&&root.height>=24
-        Choice{choiceIndex:0;width:root.inlineOpacity?24:Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height}
+        Controls.ComboBox{
+            id:tagChoice;objectName:"soulPane6Choice_1"
+            property alias customTagPopup:customTag
+            width:root.inlineOpacity?24:Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height
+            model:root.tags.concat([{id:"new",name:"+ Custom tag",hex:"transparent"}]);textRole:"name"
+            currentIndex:Math.max(0,root.tags.findIndex(t=>t.id===root.selectedTag));enabled:!!root.selectedLayer
+            Accessible.name:"Layer color tag";font.pixelSize:9;leftPadding:2;rightPadding:8
+            background:Rectangle{color:Colors.dark;border.width:1;border.color:Colors.rose}
+            contentItem:Rectangle{color:"transparent";Rectangle{anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;width:8;height:8;color:root.tags[tagChoice.currentIndex]?.hex??"transparent";border.width:1;border.color:Colors.white}GohuText{anchors.left:parent.left;anchors.leftMargin:10;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;text:tagChoice.displayText;color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}}
+            indicator:GohuText{x:tagChoice.width-width-1;y:0;width:8;height:tagChoice.height;text:"▾";color:Colors.yellow;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
+            delegate:Controls.ItemDelegate{required property int index;required property var modelData;objectName:"soulLayerTagOption_"+modelData.id;width:tagChoice.popup.width;height:24;text:modelData.name;highlighted:tagChoice.highlightedIndex===index;contentItem:Row{spacing:5;Rectangle{width:12;height:12;anchors.verticalCenter:parent.verticalCenter;color:modelData.hex;border.color:Colors.white;border.width:1}GohuText{text:modelData.name;color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;height:parent.height}}}
+            popup.width:Math.max(135,width)
+            onActivated:index=>{const item=model[index];if(item?.id==="new"){tagName.text="";tagHex.text=root.draft.colorDraft.selectedHex;Qt.callLater(()=>{tagChoice.currentIndex=Math.max(0,root.tags.findIndex(t=>t.id===root.selectedTag));customTag.open();});}else if(item)root.viewport.doc.setLayerTag(root.selectedLayer.id,item.id);}
+        }
         Choice{choiceIndex:1;width:root.inlineOpacity?32:choiceRow.width-choiceRow.spacing-Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height}
+    }
+    Controls.Popup{
+        id:customTag;objectName:"soulCustomLayerTagPopup";width:170;height:114
+        x:Math.max(0,Math.min(root.width-width,tagChoice.x));y:tagChoice.height+2
+        background:Rectangle{color:Colors.dark;border.width:1;border.color:Colors.rose}
+        Column{anchors.fill:parent;spacing:3
+            GohuText{text:"NEW COLOR TAG";color:Colors.yellow;font.pixelSize:10;width:parent.width;height:16}
+            TextInput{id:tagName;objectName:"soulCustomLayerTagName";width:parent.width;height:22;maximumLength:48;color:Colors.white;selectByMouse:true;font.pixelSize:10;Rectangle{anchors.fill:parent;z:-1;color:Colors.black;border.width:1;border.color:Colors.rose}}
+            TextInput{id:tagHex;objectName:"soulCustomLayerTagHex";width:parent.width;height:22;maximumLength:7;color:Colors.white;selectByMouse:true;font.pixelSize:10;Rectangle{anchors.fill:parent;z:-1;color:/^#[0-9a-fA-F]{6}$/.test(tagHex.text)?tagHex.text:Colors.black;border.width:1;border.color:Colors.rose;opacity:.35}}
+            ModeButton{objectName:"soulCustomLayerTagSave";width:parent.width;height:22;textOnly:true;labelText:"SAVE TAG";onTriggered:if(root.viewport.doc.createLayerTag(tagName.text,tagHex.text))customTag.close()}
+        }
     }
     Item{
         id:opacityRow
@@ -255,20 +281,38 @@ Item{
                 width:list.width;height:28
                 readonly property real small:Math.min(16,Math.max(8,width*.22))
                 readonly property bool chosen:root.selectedLayer?.id===modelData.id
+                readonly property var tag:root.viewport?.doc.layerTag(root.board,modelData)
+                readonly property bool tagged:tag?.id!=="none"
+                readonly property color tagColor:tagged?tag.hex:Colors.rose
+                readonly property real tagLuma:tagColor.r*.299+tagColor.g*.587+tagColor.b*.114
+                readonly property color tagInk:tagged&&tagLuma>.52?Colors.black:Colors.white
+                readonly property color tagIdleInk:tagLuma<.16?Colors.white:tagLuma<.36?Qt.lighter(tagColor,2.5):tagColor
                 Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:entry.chosen?Colors.magenta:Colors.rose;opacity:.75;z:3}
-                Rectangle{x:entry.small;width:1;height:parent.height;color:Colors.rose;opacity:.75;z:3}
+                Rectangle{x:0;width:entry.small*2;height:parent.height;color:"transparent";border.width:entry.tagged?1:0;border.color:entry.tagColor;z:4}
+                Rectangle{x:entry.small;width:1;height:parent.height;color:entry.tagColor;opacity:.75;z:3}
                 Rectangle{x:entry.small*2;width:1;height:parent.height;color:Colors.rose;opacity:.75;z:3}
                 ModeButton{
                     objectName:"soulLayerVisibility_"+entry.modelData.id
                     width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:10;labelText:entry.modelData.visible?"◉":"○"
+                    selected:entry.modelData.visible
+                    idlePrimaryColor:entry.tagged?entry.tagIdleInk:Colors.cyan
+                    idleFillColor:entry.tagged?Qt.tint(Colors.black,Qt.alpha(entry.tagColor,.24)):Colors.black
                     labelMaximumWidth:width-2
                     Accessible.name:(entry.modelData.visible?"Hide ":"Show ")+entry.modelData.name
                     onTriggered:root.viewport?.doc.setLayerVisible(entry.modelData.id,!entry.modelData.visible)
                 }
                 ModeButton{
-                    objectName:"soulLayerUnassigned_"+entry.modelData.id
-                    x:entry.small;width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"•";labelMaximumWidth:width-2
-                    Accessible.name:"Unassigned layer control"
+                    id:activeLayerButton
+                    objectName:"soulLayerActive_"+entry.modelData.id
+                    property alias contextMenu:layerLockMenu
+                    x:entry.small;width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:entry.modelData.locked?"":entry.chosen?(width>=22?"⌯✎﹏":"✎﹏"):"○";labelMaximumWidth:width-2
+                    customArtwork:entry.chosen&&!entry.modelData.locked;customPrimaryGlowSource:activeEditIcon
+                    // AppControlW controlModeIconRight: same mirrored RUN symbol, one trailing line removed.
+                    GohuText{id:activeEditIcon;visible:activeLayerButton.customArtwork;anchors.centerIn:parent;text:activeLayerButton.labelText;color:activeLayerButton.primaryColor;font.pixelSize:11;scale:Math.min(1,Math.max(0,(activeLayerButton.width-1)/Math.max(1,implicitWidth)));transform:Scale{origin.x:activeEditIcon.width/2;origin.y:activeEditIcon.height/2;xScale:-1}}
+                    idlePrimaryColor:entry.tagged?entry.tagIdleInk:Colors.cyan
+                    idleFillColor:entry.tagged?Qt.tint(Colors.black,Qt.alpha(entry.tagColor,.24)):Colors.black
+                    Accessible.name:(entry.modelData.locked?"Locked layer ":entry.chosen?"Active layer ":"Select layer ")+entry.modelData.name
+                    onTriggered:root.viewport?.doc.selectLayer(entry.modelData.id)
                 }
                 ModeButton{
                     id:layerEntry
@@ -290,6 +334,8 @@ Item{
                         GohuText{width:parent.width;height:11;text:root.editingLayer===entry.modelData.id?"":entry.modelData.name;font.pixelSize:9;color:layerEntry.primaryColor;elide:Text.ElideRight}
                     }
                 }
+                MouseArea{anchors.fill:parent;z:5;acceptedButtons:Qt.RightButton;onPressed:layerLockMenu.popup()}
+                Controls.Menu{id:layerLockMenu;objectName:"soulLayerLockMenu_"+entry.modelData.id;Controls.MenuItem{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}}
                 TextInput{
                     id:renameInput
                     objectName:"soulLayerRename_"+entry.modelData.id

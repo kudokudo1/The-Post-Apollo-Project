@@ -18,9 +18,20 @@ Item {
     // feedback, idle. The App Control shot feedback is a 420ms pulse; the
     // preceding 420ms hover is a deliberate inspection hold. Favorites
     // uses the source blink intervals instead of its random idle scheduler.
+    readonly property bool progressSpecimen:row?.specimen==="progress"
+    readonly property bool networkSpecimen:row?.specimen==="network"
     readonly property int eventState:!started?0:row.id==="animated-favorites"
         ? (elapsed<170||elapsed>=295&&elapsed<465?1:elapsed>=800&&elapsed<1220?2:0)
-        : elapsed<420?1:elapsed<840?2:0
+        :row.id==="animated-kitty"
+        ? (elapsed<155||elapsed>=295&&elapsed<450?1:elapsed>=800&&elapsed<1220?2:0)
+        :row.id==="animated-hidden"
+        ? (elapsed<165||elapsed>=300&&elapsed<465?1:0)
+        :elapsed<420?1:elapsed<840?2:0
+    readonly property string networkState:!started?"disconnected"
+        :["disconnected","weak","low","medium","strong","unknown","off"][Math.floor(elapsed/500)]
+    readonly property int cycleLength:row.id==="animated-soul"?78*33
+        :row.id==="animated-favorites"||row.id==="animated-kitty"?2000
+        :networkSpecimen?3500:progressSpecimen?2400:1500
     readonly property var clockAngles:{
         const seconds=clockSample.getSeconds(),minutes=clockSample.getMinutes()+seconds/60;
         return {hour:(clockSample.getHours()%12+minutes/60)*30,minute:minutes*6,second:seconds*6};
@@ -35,7 +46,11 @@ Item {
     function nextInterval(){
         if(row.id==="animated-clock")return 1000;
         if(row.id==="animated-soul")return 33;
-        const edges=row.id==="animated-favorites"?[170,295,465,800,1220,2000]:[420,840,1500];
+        if(networkSpecimen)return 500;
+        if(progressSpecimen)return 80;
+        const edges=row.id==="animated-favorites"?[170,295,465,800,1220,2000]
+            :row.id==="animated-kitty"?[155,295,450,800,1220,2000]
+            :row.id==="animated-hidden"?[165,300,465,1500]:[420,840,1500];
         return edges.find(v=>v>elapsed)-elapsed;
     }
     onRowChanged:reset()
@@ -47,7 +62,7 @@ Item {
         running:preview.playing&&preview.visible
         onTriggered:{
             if(preview.row.id==="animated-clock")preview.clockSample=new Date();
-            else preview.elapsed=(preview.elapsed+interval)%(preview.row.id==="animated-soul"?78*33:preview.row.id==="animated-favorites"?2000:1500);
+            else preview.elapsed=(preview.elapsed+interval)%preview.cycleLength;
         }
     }
     Item {
@@ -79,6 +94,29 @@ Item {
                     y:-Math.floor(preview.pose/13)*parent.height
                     smooth:true;cache:true
                 }
+            }
+        }
+        Loader {
+            anchors.centerIn:parent
+            active:preview.networkSpecimen
+            sourceComponent:NetworkSatelliteIcon {
+                objectName:"creationStationNetworkSpecimen"
+                glyphSize:Math.min(28,Math.max(16,viewport.width/9));slotSize:glyphSize+4
+                width:implicitWidth;height:implicitHeight
+                stateName:preview.networkState
+            }
+        }
+        Loader {
+            anchors.centerIn:parent
+            width:Math.min(parent.width*.72,220);height:Math.min(parent.height/3,34)
+            active:preview.progressSpecimen
+            sourceComponent:EnergyProgressFace {
+                objectName:"creationStationProgressSpecimen"
+                variant:preview.row.variant
+                phase:!preview.started?"idle":preview.elapsed>=1520?"success":"running"
+                progressMode:"measured";progress:Math.min(1,preview.elapsed/1520)
+                caption:"SAMPLE"
+                activityMotionEnabled:preview.playing&&preview.visible
             }
         }
         Text {

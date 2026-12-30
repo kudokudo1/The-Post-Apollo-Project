@@ -348,6 +348,52 @@ def observe_capture_scope(root, expected):
         return out
 
 
+def observe_capture_destination(root, expected, path):
+    """Review one explicitly selected PC directory using this owner.
+
+    The destination remains untouched. A receipt is a local point-in-time
+    identity only, not a permission, durable capture or NAS enrollment.
+    """
+    destination=sibling("local_backup_destination_review")
+    recovery=sibling("recovery_status_candidate")
+    scope={**recovery._status(),"captureScopeStatus":"NOT_INSPECTED","snapshotBytes":0}
+    result={"version":1,"owner":"notes","statusOnly":True,
+            "destinationStatus":"SCOPE_REVIEW_REQUIRED","path":None,"directoryIdentity":None,"scope":scope}
+    try:
+        with ownership(root,initialize=False) as marker:
+            raw=current(root)
+            if digest(raw)!=expected:
+                scope["sourceStatus"]="SOURCE_CHANGED"
+                return result
+            if raw is not None:
+                migration.legacy(raw)
+            scope["sourceStatus"]="JSON_SOURCE_EMPTY" if raw is None else "JSON_REVIEWED_SOURCE"
+            try:
+                snapshot=read_general_capture_snapshot_locked(root,expected,marker)
+            except (OSError,ValueError,TypeError,KeyError,UnicodeError,RecursionError) as error:
+                if isinstance(error,Rejected) and str(error)=="SOURCE_CHANGED":
+                    scope["sourceStatus"]="SOURCE_CHANGED"
+                else:
+                    scope["captureScopeStatus"]="JSON_ASSET_SCOPE_REVIEW_REQUIRED"
+                return result
+            scope["captureScopeStatus"]="JSON_ASSET_SCOPE_REVIEWED"
+            scope["snapshotBytes"]=len(snapshot)
+            try:
+                reviewed=destination.review_directory(root,path,len(snapshot))
+            except destination.DestinationRejected as error:
+                result["destinationStatus"]=str(error)
+                return result
+            if digest(current(root))!=expected:
+                scope.update(sourceStatus="SOURCE_CHANGED",captureScopeStatus="NOT_INSPECTED",snapshotBytes=0)
+                return result
+            result.update(reviewed,destinationStatus="PC_LOCAL_DIRECTORY_REVIEWED")
+            return result
+    except (OSError,ValueError,TypeError,KeyError,UnicodeError,RecursionError) as error:
+        scope.update(sourceStatus=recovery._source_error(sys.modules[__name__],error),
+                     captureScopeStatus="NOT_INSPECTED",snapshotBytes=0)
+        return result
+
+
 def prepare_attachment_backup_candidate(root,expected,*,reuse_exact=False):
     """Explicit offline candidate; no overwrite, no activation."""
     with ownership(root) as marker,attachment_errors():
@@ -559,7 +605,7 @@ def main():
         token=req["id"]
         op=req["op"]
         if type(token) is not str or not re.fullmatch(r"[1-9][0-9]{0,14}",token): return 2
-        if op not in ("load","save","ai_scope_check","recovery_status","capture_scope_review","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover","attachment_preflight","attachment_backup","attachment_activate"): return 2
+        if op not in ("load","save","ai_scope_check","recovery_status","capture_scope_review","capture_destination_review","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover","attachment_preflight","attachment_backup","attachment_activate"): return 2
         try:
             if op=="load":
                 if req["expected"] is not None or req["source"] is not None: return 2
@@ -586,6 +632,13 @@ def main():
                 if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
                     raise Rejected("INVALID_SOURCE_HASH")
                 data=observe_capture_scope(root,expected)
+            elif op=="capture_destination_review":
+                strict=migration.decode(frame)
+                expected=strict["expected"]
+                if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
+                    raise Rejected("INVALID_SOURCE_HASH")
+                if type(strict["source"]) is not str or len(strict["source"])>2000: return 2
+                data=observe_capture_destination(root,expected,strict["source"])
             else:
                 # Preserve the disposable fixture path; production release is
                 # independent and must be explicitly authorized.

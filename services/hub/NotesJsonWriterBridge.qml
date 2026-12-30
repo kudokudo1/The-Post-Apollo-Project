@@ -23,23 +23,35 @@ Scope {
     property int exitCode: -1
     signal completed(string operation,var data,string error)
 
+    function requestDestinationPicker() {
+        if(busy||worker.running||serial>=2147483647||dataDirectory==="") return false;
+        requestExpected=null;requestRef=null;
+        token=String(++serial);operation="capture_destination_pick";frame="";
+        busy=true;exited=false;streamed=false;timedOut=false;response="";exitCode=-1;
+        deadline.interval=180000;deadline.restart();
+        worker.exec({command:["/usr/bin/python3","-B",
+            Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),"--notes-backup-destination"]});
+        return true;
+    }
     function request(op,expected,source) {
         if (busy || worker.running || serial>=2147483647 || dataDirectory==="") return false;
         const activationOp=["attachment_preflight","attachment_backup","attachment_activate"].includes(op);
         if (activationOp) {
             if (!activationCandidateEnabled) return false;
-        } else if (op!=="load" && op!=="save" && op!=="ai_scope_check" && op!=="recovery_status" && op!=="capture_scope_review" && (!attachmentCandidateEnabled || !["attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover"].includes(op))) return false;
+        } else if (op!=="load" && op!=="save" && op!=="ai_scope_check" && op!=="recovery_status" && op!=="capture_scope_review" && op!=="capture_destination_review" && (!attachmentCandidateEnabled || !["attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover"].includes(op))) return false;
         if (["recovery_status","capture_scope_review"].includes(op) && (source!==null || typeof expected!=="string"
                 || !/^(ABSENT|[0-9a-f]{64})$/.test(expected))) return false;
+        if(op==="capture_destination_review" && (!RecoveryStatusPolicy.validDestinationPath(source)
+                || typeof expected!=="string"||!/^(ABSENT|[0-9a-f]{64})$/.test(expected))) return false;
         requestExpected=expected;
         requestRef=op==="ai_scope_check" ? JSON.parse(JSON.stringify(source)) :
-            (op==="attachment_resolve" || op==="attachment_recover" || op==="attachment_activate")?source:null;
+            (op==="attachment_resolve" || op==="attachment_recover" || op==="attachment_activate" || op==="capture_destination_review")?source:null;
         token=String(++serial);
         operation=op;
         frame=JSON.stringify({id:token,op:op,expected:expected,source:source})+"\n";
         if (frame.length>8*1024*1024) {frame="";return false;}
         busy=true;exited=false;streamed=false;timedOut=false;response="";exitCode=-1;
-        deadline.restart();
+        deadline.interval=15000;deadline.restart();
         worker.exec({command:["/usr/bin/python3","-I","-B",
             Quickshell.shellPath("scripts/notes/json_writer_authority.py"),dataDirectory]});
         return true;
@@ -56,6 +68,9 @@ Scope {
         if (op==="capture_scope_review")
             return typeof requestExpected==="string" && hash.test(requestExpected)
                 && RecoveryStatusPolicy.validCaptureReview(data);
+        if(op==="capture_destination_review")
+            return typeof requestExpected==="string"&&hash.test(requestExpected)
+                && RecoveryStatusPolicy.validDestinationReview(data,requestRef);
         if (op==="ai_scope_check")
             return !!requestRef && Object.keys(data).sort().join(",")==="fields,note,revision,sourceHash"
                 && digest(data.sourceHash) && data.sourceHash===requestExpected
@@ -98,7 +113,15 @@ Scope {
         deadline.stop();
         const op=operation;
         let data=null, error="RESULT_NOT_CONFIRMED";
-        if (!timedOut && exitCode===0 && response.length<=8*1024*1024) {
+        if(op==="capture_destination_pick") {
+            if(!timedOut&&exitCode===1&&response.trim()==="") error="PICK_CANCELLED";
+            else if(!timedOut&&exitCode===0&&response.length<=16000) {
+                try {
+                    const selected=JSON.parse(response);
+                    if(RecoveryStatusPolicy.validPickerResult(selected)) {data=selected;error="";}
+                } catch(_) {}
+            }
+        } else if (!timedOut && exitCode===0 && response.length<=8*1024*1024) {
             try {
                 const r=JSON.parse(response);
                 if (r && r.id===token && r.op===op && typeof r.ok==="boolean") {
@@ -126,7 +149,7 @@ Scope {
         stdinEnabled: true
         onStarted: {
             if (gate.timedOut) {worker.running=false;return;}
-            worker.write(gate.frame);gate.frame="";
+            if(gate.frame!=="") worker.write(gate.frame);gate.frame="";
         }
         stdout: StdioCollector {
             onStreamFinished: {

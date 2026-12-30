@@ -16,6 +16,10 @@ Column {
         canCheck, busy, !!notesStore && notesStore.recoveryStatusUnconfirmed === true)
 
     readonly property bool captureBusy: !!notesStore && notesStore.captureReviewBusy===true
+    readonly property bool destinationBusy:!!notesStore&&notesStore.destinationReviewBusy===true
+    readonly property var destinationReport:NotesRecoveryPolicy.destinationView(
+        notesStore?notesStore.captureDestination:null,!!notesStore&&notesStore.canChooseCaptureDestination===true,
+        destinationBusy,!!notesStore&&notesStore.destinationUnconfirmed===true)
     readonly property var captureReport: NotesRecoveryPolicy.captureView(
         notesStore ? notesStore.captureReview : null,
         !!notesStore && notesStore.canReviewCaptureScope===true, captureBusy,
@@ -91,8 +95,25 @@ Column {
         height: implicitHeight
         color: Colors.orange
         font.pixelSize: 10
-        text: notesRecovery.captureReport.destinationLabel
+        text: notesRecovery.destinationReport.label
         wrapMode: Text.WordWrap
+    }
+    TaskGlowText {
+        objectName:"notesCaptureDestinationDetail"
+        width:parent.width;height:implicitHeight;color:Colors.white;font.pixelSize:10
+        text:notesRecovery.destinationReport.detail;wrapMode:Text.WordWrap
+    }
+    ActionButton {
+        objectName:"chooseNotesCaptureDestination"
+        width:Math.min(parent.width,210);height:32;accentColor:Colors.cyan;labelPixelSize:10
+        label:notesRecovery.destinationBusy?"CHOOSING / REVIEWING...":"CHOOSE PC DESTINATION"
+        available:notesRecovery.destinationReport.canChoose
+        onLeftClicked:if(notesRecovery.destinationReport.canChoose)
+            notesRecovery.notesStore.requestCaptureDestination()
+    }
+    TaskGlowText {
+        width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10
+        text:notesRecovery.destinationReport.nasLabel;wrapMode:Text.WordWrap
     }
     TaskGlowText {
         width: parent.width

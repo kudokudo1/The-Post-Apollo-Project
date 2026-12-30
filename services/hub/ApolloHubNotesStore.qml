@@ -44,7 +44,7 @@ Scope {
     readonly property bool recoveryStatusBusy: recoveryStatusPendingHash!==""
     readonly property var recoveryStatus: recoveryStatusEvidence
     readonly property bool canCheckRecoveryStatus:
-        !authority.busy && !recoveryStatusBusy && !captureReviewBusy
+        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy
         && (storageState==="ready" || storageState==="empty")
         && /^(ABSENT|[0-9a-f]{64})$/.test(sourceHash)
     property string captureReviewPendingHash: ""
@@ -53,9 +53,33 @@ Scope {
     readonly property bool captureReviewBusy:captureReviewPendingHash!==""
     readonly property var captureReview:captureReviewEvidence
     readonly property bool canReviewCaptureScope: canCheckRecoveryStatus&&!captureReviewBusy
+    property string destinationPendingHash:""
+    property var destinationEvidence:null
+    property bool destinationUnconfirmed:false
+    readonly property bool destinationReviewBusy:destinationPendingHash!==""
+    readonly property var captureDestination:destinationEvidence
+    readonly property bool canChooseCaptureDestination:canCheckRecoveryStatus
+        && RecoveryStatusPolicy.validCaptureReview(captureReviewEvidence)
+        && captureReviewEvidence.captureScopeStatus==="JSON_ASSET_SCOPE_REVIEWED"
+    function clearDestinationObservation() {
+        destinationEvidence=null;
+        destinationUnconfirmed=false;
+    }
     function clearCaptureReviewObservation() {
         captureReviewEvidence=null;
         captureReviewUnconfirmed=false;
+        clearDestinationObservation();
+    }
+    function requestCaptureDestination() {
+        if(!canChooseCaptureDestination) return false;
+        clearDestinationObservation();
+        destinationPendingHash=sourceHash;
+        if(!authority.requestDestinationPicker()) {
+            destinationPendingHash="";
+            destinationUnconfirmed=true;
+            return false;
+        }
+        return true;
     }
     function clearRecoveryStatusObservation() {
         recoveryStatusEvidence=null;
@@ -296,6 +320,52 @@ Scope {
                     notes.recoveryStatusEvidence=data;
                     if(data.sourceStatus==="SOURCE_CHANGED") notes.clearCaptureReviewObservation();
                 } else notes.recoveryStatusUnconfirmed=true;
+                return;
+            }
+            if(operation==="capture_destination_pick") {
+                const reviewed=notes.destinationPendingHash;
+                if(reviewed===""||reviewed!==notes.sourceHash||
+                        (notes.storageState!=="ready"&&notes.storageState!=="empty")) {
+                    notes.destinationPendingHash="";
+                    return;
+                }
+                if(error==="PICK_CANCELLED") {notes.destinationPendingHash="";return;}
+                if(error!==""||!RecoveryStatusPolicy.validPickerResult(data)) {
+                    notes.destinationPendingHash="";
+                    notes.destinationUnconfirmed=true;
+                    return;
+                }
+                // Let the chooser Process retire before reusing the same
+                // one-flight bridge. Keep the original reviewed source.
+                const path=data.folder;
+                Qt.callLater(()=>{
+                    if(notes.destinationPendingHash!==reviewed||notes.sourceHash!==reviewed||
+                            (notes.storageState!=="ready"&&notes.storageState!=="empty")) {
+                        notes.destinationPendingHash="";
+                        return;
+                    }
+                    if(!authority.request("capture_destination_review",reviewed,path)) {
+                        notes.destinationPendingHash="";
+                        notes.destinationUnconfirmed=true;
+                    }
+                });
+                return;
+            }
+            if(operation==="capture_destination_review") {
+                const reviewed=notes.destinationPendingHash;
+                notes.destinationPendingHash="";
+                if(reviewed===""||reviewed!==notes.sourceHash||
+                        (notes.storageState!=="ready"&&notes.storageState!=="empty")) return;
+                // The bridge matched any successful directory to its exact
+                // picker path and a rechecked current capture scope.
+                if(error===""&&data&&RecoveryStatusPolicy.validCaptureReview(data.scope)) {
+                    notes.destinationEvidence=data;
+                    notes.captureReviewEvidence=data.scope;
+                    if(data.scope.sourceStatus==="SOURCE_CHANGED") {
+                        notes.recoveryStatusEvidence=null;
+                        notes.recoveryStatusUnconfirmed=false;
+                    }
+                } else notes.destinationUnconfirmed=true;
                 return;
             }
             if (operation==="capture_scope_review") {

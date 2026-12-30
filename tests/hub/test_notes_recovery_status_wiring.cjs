@@ -51,6 +51,18 @@ for(const patch of [
     {path:"private"},{receipt:{id:"private"}}
 ])assert.equal(policy.validCaptureReview({...capture,...patch}),false);
 assert.equal(policy.validCaptureReview({...capture,sourceStatus:"SOURCE_CHANGED",captureScopeStatus:"NOT_INSPECTED",snapshotBytes:0}),true);
+const destination={version:1,owner:"notes",statusOnly:true,destinationStatus:"PC_LOCAL_DIRECTORY_REVIEWED",
+    path:"/fictional/private",directoryIdentity:{device:"1",inode:"2",mountId:"3",filesystem:"ext4"},scope:capture};
+assert.equal(policy.validPickerResult({version:1,folder:destination.path}),true);
+for(const bad of ["/","//remote/path","/a/../b","relative","/a/","/a\\b"])
+    assert.equal(policy.validPickerResult({version:1,folder:bad}),false);
+assert.equal(policy.validDestinationReview(destination,destination.path),true);
+assert.equal(policy.validDestinationReview(destination,"/other"),false);
+assert.equal(policy.validDestinationReview({...destination,directoryIdentity:{...destination.directoryIdentity,filesystem:"nfs"}},destination.path),false);
+assert.equal(policy.validDestinationReview({...destination,canCapture:true},destination.path),false);
+assert.equal(policy.destinationView(destination,true,false,false).canCapture,false);
+assert.equal(policy.destinationView({...destination,path:"fictional secret"},true,false,false).label,"PC LOCAL // RESULT NOT CONFIRMED");
+assert.equal(policy.validDestinationReview({...destination,destinationStatus:"DESTINATION_PRIVATE_REQUIRED",path:null,directoryIdentity:null},null),true);
 const pane=read("widgets/tasks/TaskRecoveryStatusPaneM13q.qml");
 const section=read("widgets/tasks/NotesRecoveryStatusSection.qml");
 const store=read("services/hub/ApolloHubNotesStore.qml");
@@ -67,6 +79,10 @@ assert.match(bridge,/RecoveryStatusPolicy\.valid\(data\)/);
 assert.equal((bridge.match(/Process\s*\{/g)||[]).length,1);
 assert.match(writer,/elif op=="recovery_status":/);
 assert.match(writer,/elif op=="capture_scope_review":/);
+assert.match(writer,/elif op=="capture_destination_review":/);
+assert.match(bridge,/requestDestinationPicker\(\)/);
+assert.match(bridge,/--notes-backup-destination/);
+assert.match(section,/notesRecovery\.notesStore\.requestCaptureDestination\(\)/);
 assert.match(bridge,/RecoveryStatusPolicy\.validCaptureReview\(data\)/);
 assert.match(store,/authority\.request\("capture_scope_review",captureReviewPendingHash,null\)/);
 assert.match(section,/notesRecovery\.notesStore\.requestCaptureScopeReview\(\)/);

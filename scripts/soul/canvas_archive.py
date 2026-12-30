@@ -163,7 +163,7 @@ def document(obj):
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha") if k in layer))
             if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1"),"INVALID_LAYER_STORAGE")
             coverage=layer.get("storageType") in ("coverage8","coverage1")
             need((coverage and isinstance(layer.get("coverageTint"),str) and re.fullmatch(r"#[0-9a-fA-F]{6}",layer["coverageTint"])) or (not coverage and "coverageTint" not in layer),"INVALID_COVERAGE_TINT")
@@ -178,6 +178,8 @@ def document(obj):
             integer(layer["opacity"],0,100)
             records=layer["content"]
             need(isinstance(records,list) and len(records)<=MAX_STROKES+1,"CONTENT_NOT_SUPPORTED")
+            if "protectAlpha" in layer:
+                need(type(layer["protectAlpha"]) is bool and (not layer["protectAlpha"] or layer.get("storageType")=="raster" or ("storageType" not in layer and bool(records) and all(isinstance(m,dict) and m.get("kind") in ("raster-patch","raster-cut","raster-keep") for m in records))),"INVALID_PROTECT_ALPHA")
             image_count=0;has_stroke=False
             for mark in records:
                 need(isinstance(mark,dict),"CONTENT_NOT_SUPPORTED")

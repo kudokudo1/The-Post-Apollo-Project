@@ -1,3 +1,4 @@
+import "SoulProtectAlphaPolicy.js" as Alpha
 import "SoulCoverageLayerPolicy.js" as Coverage
 import QtQuick
 import "../components"
@@ -57,7 +58,7 @@ Flickable{
     }
     function acceptRasterTile(receipt,rgba,w,h){const j=rasterJob,t=receipt.tile;if(!j||!doc.rasterSourceValid(j.receipt)||w!==t.width||h!==t.height){cancelRaster(false);doc.notice="RASTER SOURCE CHANGED";return false;}
         if(!receipt.after){j.before=rgba;return requestRasterTile(true);}
-        const r=j.receipt,type=j.raw.storageType,result=RasterMark.diff(Coverage.normalizePixels(j.before,type),Coverage.normalizePixels(rgba,type),w,h,t.x,t.y,r.width,r.height,r.selectionRuns);j.before=null;
+        const r=j.receipt,type=j.raw.storageType,exact=r.mark.protectAlpha?Alpha.exactAlpha(j.before,rgba):rgba,result=RasterMark.diff(Coverage.normalizePixels(j.before,type),Coverage.normalizePixels(exact,type),w,h,t.x,t.y,r.width,r.height,r.selectionRuns);j.before=null;
         if(!result.ok){cancelRaster(false);doc.notice=result.reason+" // NO CHANGE";return false;}
         for(const m of result.marks){j.marks.push(m);j.runs+=m.runs.length;}
         if(j.runs>32768||j.marks.length>doc.maxDocumentStrokes||JSON.stringify(j.marks).length>780000){cancelRaster(false);doc.notice="RASTER COMPLEXITY LIMIT // NO CHANGE";return false;}
@@ -266,6 +267,56 @@ Flickable{
         onPositionChanged:mouse=>{if(pressed&&view.rightEyeHeld)view.updateRightEye(Qt.point(mouse.x,mouse.y));}
         onReleased:mouse=>view.releaseRightEye(Qt.point(mouse.x,mouse.y))
         onCanceled:view.cancelRightEye()
+    }
+    // Mouse-only middle click is a local chronological Undo. A movement
+    // beyond native drag slop commits the gesture to pan, never Undo.
+    property bool middleGestureAllowed:true
+    function middleGestureReady(){
+        return middleGestureAllowed&&!penTestActive&&!!doc.selectedBoard&&!doc.transformDraft&&
+            !doc.pendingStroke&&!doc.pendingRaster&&!doc.pendingLasso&&!doc.pendingGradient&&!doc.pendingBlend&&
+            !draggingBoard&&!brushSizingActive&&!rightEyeHeld&&!sampleBinding&&!regionJob&&!hitJob&&!mergeJob&&!rasterJob&&
+            !sampler.busy&&!Shortcuts.protectedEditorFocus(view.Window.window?.activeFocusItem);
+    }
+    function middleInsideBoard(px,py){
+        const b=doc.selectedBoard;if(!b)return false;
+        const p=logicalAt(px,py);
+        return p.x>=b.x&&p.y>=b.y&&p.x<b.x+doc.boardWidth(b)&&p.y<b.y+doc.boardHeight(b);
+    }
+    MouseArea{
+        id:middleMouse
+        objectName:"soulCanvasMiddleGesture"
+        parent:view;z:19;anchors.fill:parent
+        acceptedButtons:Qt.MiddleButton;preventStealing:true
+        enabled:view.middleGestureAllowed&&!view.penTestActive&&!view.doc.transformActive
+        property bool panning:false
+        property point start:Qt.point(0,0)
+        property point origin:Qt.point(0,0)
+        property string boardId:""
+        property bool undoCandidate:false
+        readonly property real dragSlop:6
+        cursorShape:panning?Qt.ClosedHandCursor:Qt.ArrowCursor
+        function track(x,y){
+            if(!panning&&Math.hypot(x-start.x,y-start.y)>=dragSlop){panning=true;undoCandidate=false;}
+            if(panning){
+                const p=ViewGeometry.delta(x-start.x,y-start.y,-view.viewRotation);
+                view.setPan((origin.x-p.x)/view.zoom,(origin.y-p.y)/view.zoom);
+            }
+        }
+        onPressed:mouse=>{
+            if(mouse.source!==Qt.MouseEventNotSynthesized||mouse.modifiers!==Qt.NoModifier||mouse.buttons!==Qt.MiddleButton||!view.middleGestureReady()){mouse.accepted=false;return;}
+            view.cancelFlick();panning=false;boardId=view.doc.selectedId;
+            start=Qt.point(mouse.x,mouse.y);origin=Qt.point(view.contentX,view.contentY);
+            undoCandidate=view.middleInsideBoard(mouse.x,mouse.y);
+        }
+        onPositionChanged:mouse=>{if(pressed&&boardId===view.doc.selectedId&&view.middleGestureReady())track(mouse.x,mouse.y);else if(pressed)undoCandidate=false;}
+        onReleased:mouse=>{
+            if(boardId===view.doc.selectedId&&view.middleGestureReady()){
+                track(mouse.x,mouse.y);
+                if(undoCandidate&&!panning&&view.middleInsideBoard(mouse.x,mouse.y)){view.forceActiveFocus();view.undoEdit();}
+            }
+            panning=false;undoCandidate=false;boardId="";
+        }
+        onCanceled:{panning=false;undoCandidate=false;boardId="";}
     }
     function sampleArtwork(host,p){
         const b=doc.selectedBoard;if(!b||host.modelData!==b.id)return false;

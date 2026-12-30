@@ -13,6 +13,20 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_protect_alpha_durable_raster_only(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            patch={"kind":"raster-patch","x":10,"y":10,"width":1,"height":1,"runs":[[0,0,1,255,0,0,127]]}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"storageType":"raster","protectAlpha":True,"content":[patch]}
+            board={"version":1,"name":"Protect Alpha","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":board})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],board)
+            for invalid in (dict(layer,protectAlpha="yes"),dict(layer,storageType="vector",content=[]),dict(layer,storageType="coverage8",coverageTint="#000000",content=[])):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(board,layers=[invalid])})["ok"])
+
     def test_coverage_layers_tint_and_alpha_invariants(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

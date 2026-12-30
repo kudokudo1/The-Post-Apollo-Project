@@ -84,3 +84,12 @@ assert(p.allowsRepeat(p.binding(k('J'),p.Control,{'redo-primary':{key:k('J'),mod
 assert(!p.allowsRepeat(p.binding(k('B'),0))&&!p.allowsRepeat(p.binding(k('U'),0)))
 assert(!p.allowsRepeat(p.binding(k('X'),0))&&!p.allowsRepeat(p.binding(k('X'),p.Control))&&!p.allowsRepeat(null))
 console.log('SOUL_UNDO_REPEAT_POLICY_PASS actual Undo/Redo actions including remaps, all others remain single press')
+
+assert.equal(p.binding(k('I'),0).action,'temporaryEyedropper')
+assert.equal(p.binding(k('Q'),0,{eyedropper:{key:k('Q'),modifiers:0}}).action,'temporaryEyedropper')
+assert.equal(p.binding(k('I'),0,{eyedropper:{key:k('Q'),modifiers:0}}),null)
+assert(!p.allowsRepeat(p.binding(k('I'),0)))
+
+assert.equal(p.binding(k('H'),0).tools[0].id,'3:6')
+assert.equal(p.binding(k('W'),0).tools[0].id,'2:1')
+assert.equal(p.binding(k('Q'),0,{hand:{key:k('Q'),modifiers:0}}).tools[0].id,'3:6')

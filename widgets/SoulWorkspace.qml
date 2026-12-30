@@ -92,6 +92,7 @@ Item {
         else if(entry.action==="toggleTransparency"&&entry.kind==="ink")draft.colorDraft.toggleTransparency();
         else if(entry.kind==="layer"&&entry.action==="selectLayerAbove")selectLayerRow(-1);
         else if(entry.kind==="layer"&&entry.action==="selectLayerBelow")selectLayerRow(1);
+        else if(entry.action==="temporaryEyedropper")draft.beginTemporaryEyedropper();
         else if(entry.action==="rotateView")canvasViewport.rotateView();
         else if(entry.action==="undoStroke")canvasViewport.undoEdit();
         else if(entry.action==="redoStroke")canvasViewport.redoEdit();

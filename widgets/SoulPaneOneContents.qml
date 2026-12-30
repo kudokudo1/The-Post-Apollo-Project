@@ -95,7 +95,12 @@ Item{
                                             objectName:section.first?"soulPaneOneButton":"soulPaneOneSection_"+(section.index+1)+"_button_"+(cellLoader.index+1)
                                             width:cellLoader.width;height:cellLoader.height
                                             label:root.toolName(section.index,cellLoader.index)==="Pencil"?"✎":root.toolName(section.index,cellLoader.index)==="Pen"?"✒":"";showLabel:label!=="";labelPixelSize:Math.max(12,Math.min(18,Math.round(width*.95)));contentPadding:2;accentColor:Colors.white
+                                            // Capture the untransformed host containing the mirrored glyph.
+                                            // Sampling labelItem itself loses its own Scale in the shadow texture.
+                                            // The original native glyph, state ink and shared halo stay intact.
                                             labelItem.transform:Scale{origin.x:specimen.labelItem.width/2;xScale:-1}
+                                            contentGlowSource:specimen.contentItem
+                                            trackCustomGlowLocally:specimen.showLabel
                                             Loader{
                                                 anchors.fill:parent;active:root.toolName(section.index,cellLoader.index)!==""&&!["Pencil","Pen"].includes(root.toolName(section.index,cellLoader.index))
                                                 sourceComponent:SoulDrawingToolIcon{tool:root.toolName(section.index,cellLoader.index).toLowerCase();ink:specimen.foregroundColor}

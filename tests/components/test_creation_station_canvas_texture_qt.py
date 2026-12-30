@@ -75,9 +75,20 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-texture-") as temp:
     apply_button=find(pane,"creationStationCanvasApplyTexture")
     tools=find(pane,"creationStationCanvasShapeTools")
     assert apply_button.property("label")=="Texture" and not apply_button.property("selected")
-    assert abs(apply_button.width()-tools.width()+12)<.1
-    assert abs(apply_button.mapToScene(QPointF(0,apply_button.height())).y()
-               -tools.mapToScene(QPointF(0,tools.height())).y()+6)<.1
+    # Shape now has the distinct SVG import entry beside Texture. The entire
+    # two-action row still fills the original bottom-edge allocation.
+    import_button=find(pane,"creationStationCanvasImportSvg")
+    assert import_button.property("labelText")=="IMPORT SVG" and import_button.isVisible() and import_button.isEnabled()
+    assert import_button.parentItem() is apply_button.parentItem()
+    assert abs(import_button.width()-apply_button.width())<.1
+    assert abs(import_button.width()+3+apply_button.width()-tools.width()+12)<.1
+    assert abs(import_button.mapToItem(tools,QPointF(0,0)).x()-6)<.1
+    assert abs(apply_button.mapToItem(tools,QPointF(0,0)).x()
+               -import_button.mapToItem(tools,QPointF(import_button.width(),0)).x()-3)<.1
+    assert abs(apply_button.mapToItem(tools,QPointF(apply_button.width(),0)).x()-tools.width()+6)<.1
+    for button in (import_button,apply_button):
+        assert abs(button.mapToScene(QPointF(0,button.height())).y()
+                   -tools.mapToScene(QPointF(0,tools.height())).y()+6)<.1
     before=window.grabWindow()
     p=specimen.mapToScene(QPointF(0,0))
     click(apply_button)
@@ -167,4 +178,4 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-texture-") as temp:
     assert not draft.property("textureEnabled")
     assert draft.property("appliedTexture").toVariant()==revised
     window.close()
-print("PASS: real Texture Build shared recipe, full-width Texture toggle, exact on/off pixels, retained snapshot, changed PlasticGrain pixels, unchanged geometry and transparent corners, shared Canvas preview and snapshot continuity")
+print("PASS: real Texture Build shared recipe, paired bottom-row Import SVG and Texture toggle, exact on/off pixels, retained snapshot, changed PlasticGrain pixels, unchanged geometry and transparent corners, shared Canvas preview and snapshot continuity")

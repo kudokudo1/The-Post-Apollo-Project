@@ -1,0 +1,15 @@
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const src=fs.readFileSync("widgets/SoulBrushDabPolicy.js","utf8").replace(/^\.pragma library\s*/,""),ctx=vm.createContext({});vm.runInContext(src,ctx);
+const P=x=>vm.runInContext(x,ctx),J=x=>JSON.parse(JSON.stringify(x));
+assert(P("legacy({hardness:2,density:100})"));
+assert(!P("valid({hardness:5,density:20})"));
+assert(P("coverage(8,10,0)<coverage(8,10,4)"));
+assert.deepEqual(J(P("plan([[1,1],[6,1]],10)")),J(P("plan([[1,1],[3,1],[6,1]],10)")));
+const mask=recipe=>P(`(()=>{let a=new Uint8Array(40*40);render([[20.5,20.5]],20,${JSON.stringify(recipe)},1,0,0,40,40,(x,y,w,h,v)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)a[j*40+i]=v});return [a[20*40+20],a[20*40+28],a[20*40+32]]})()`);
+assert.deepEqual(J(mask({hardness:4,density:25})),[64,64,0]);
+assert.deepEqual(J(mask({hardness:4,density:100})),[255,255,0]);
+assert(J(mask({hardness:0,density:100}))[1]<64);
+const buildup=P("(()=>{let max=0;render([[10.5,20.5],[30.5,20.5]],20,{hardness:4,density:25},1,0,0,40,40,(x,y,w,h,v)=>{if(x<=20&&20<x+w&&y===20)max=Math.max(max,v)});return max})()");
+assert(buildup>64&&buildup<255);
+assert(!P("admit([[0,0],[1000000,0]],200)"));
+console.log("SOUL_BRUSH_DAB_POLICY_PASS");

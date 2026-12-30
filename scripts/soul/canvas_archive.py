@@ -290,6 +290,7 @@ def stroke_record(value,w,h):
     fields=("kind","color","width","opacity","points","tool") if "tool" in value else ("kind","color","width","opacity","points")
     if value.get("tool")=="figure":fields+=("figure",)
     if value.get("tool")=="stamp":fields+=("stamp",)
+    if "brush" in value:fields+=("brush",);need(value.get("tool")=="brush","INVALID_BRUSH_RECIPE");exact(value["brush"],("hardness","density"));integer(value["brush"]["hardness"],0,4);integer(value["brush"]["density"],1,100);need(value["brush"]!={"hardness":2,"density":100},"LEGACY_BRUSH_RECIPE")
     if "erase" in value:fields+=("erase",);need(value["erase"] is True and value.get("tool")!="eraser","INVALID_TRANSPARENT_INK")
     if "clip" in value:fields+=("clip",);need(value.get("erase") is True or value.get("tool")=="pixel","INVALID_TRANSPARENT_CLIP");exact(value["clip"],("width","height","runs"));region_mask(value["clip"])
     exact(value,fields)
@@ -308,8 +309,13 @@ def stroke_record(value,w,h):
         need(len(points)>=2 and (f["mode"] in ("polyline","continuous-curve") or len(points)==2),"INVALID_FIGURE_POINTS")
         integer(f["sides"],3,64);integer(f["starPoints"],3,32);integer(f["inner"],10,95);integer(f["bendA"],-100,100);integer(f["bendB"],-100,100)
         integer(f["strokeAlpha"],0,255);integer(f["fillAlpha"],0,255);need(type(f["fill"]) is bool and (not f["fill"] or f["mode"] in ("rectangle","ellipse","polygon","star")) and isinstance(f["fillHex"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",f["fillHex"]),"INVALID_FIGURE_STYLE")
+    if "brush" in value:
+        for point in points:
+            need(isinstance(point,list) and len(point)==2);finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
+        travel=sum(math.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(points,points[1:]))
+        count=1+math.ceil(travel/max(0.5,value["width"]*.22))
+        need(count<=4096 and count*(value["width"]+2)**2<=16000000,"BRUSH_DAB_LIMIT")
     if value.get("tool")=="stamp":
-        import math
         r=value["stamp"];exact(r,("shape","spacing","density","scatter","rotation","jitter","followPath","inkAlpha","seed"))
         need(r["shape"] in ("circle","diamond","star","cross","ring") and type(r["followPath"]) is bool,"INVALID_STAMP")
         integer(r["spacing"],10,200);integer(r["density"],1,4);integer(r["scatter"],0,100);integer(r["rotation"],-180,180);integer(r["jitter"],0,180);integer(r["inkAlpha"],1,255);integer(r["seed"],1,2147483647)

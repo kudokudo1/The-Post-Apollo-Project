@@ -3,6 +3,7 @@ import "SoulFolderPolicy.js" as Folders
 import "SoulTextPolicy.js" as TextPolicy
 import "SoulStampBrushPolicy.js" as Stamp
 import "SoulPixelBrushPolicy.js" as Pixel
+import "SoulBrushDabPolicy.js" as Brush
 // Paint actual ordered document layers. This is reused by the artboard and
 // miniature; the owner supplies exact content and admitted local asset sources.
 Item{
@@ -286,6 +287,7 @@ Item{
                         if(m?.kind==="text"){textMark(ctx,m);return;}
                         if(m?.tool==="figure"){figure(ctx,m);return;}
                         if(m?.tool==="pixel"){pixelBrush(ctx,m);return;}
+                        if(m?.tool==="brush"&&m.brush){const pts=Array.from(m.points,p=>[Number(p[0]),Number(p[1])]);ctx.globalCompositeOperation=m.erase?"destination-out":"source-over";ctx.fillStyle=m.color;Brush.render(pts,Number(m.width),{hardness:Number(m.brush.hardness),density:Number(m.brush.density)},scale,panX,panY,width,height,(x,y,w,h,alpha)=>{ctx.globalAlpha=m.opacity/100*alpha/255;ctx.fillRect(x,y,w,h);});return;}
                         if(m?.kind==="region-fill"){regionFill(ctx,m);return;}
                         if(!m?.points?.length||scale<=0)return;
                         const radius=m.width*scale/2;

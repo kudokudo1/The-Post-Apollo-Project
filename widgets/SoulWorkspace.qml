@@ -72,7 +72,7 @@ Item {
         // Pending operations without a real owner are deliberately unhandled;
         // named pending tools may use their existing visible unavailable UI.
         if(entry.kind==="pending"||(entry.kind==="command"&&typeof artboardDraft[entry.action]!=="function")){shortcutCycleKey="";return false;}
-        if(event.isAutoRepeat){event.accepted=true;return true;}
+        if(event.isAutoRepeat&&!Shortcuts.allowsRepeat(entry)){event.accepted=true;return true;}
         if(entry.kind==="tools"){
             const choice=Shortcuts.nextTool(entry,shortcutCycleKey,draft.paneOneActiveButton);
             const parts=choice.id.split(":").map(Number);

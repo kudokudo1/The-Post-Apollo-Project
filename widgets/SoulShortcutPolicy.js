@@ -106,6 +106,9 @@ function binding(key,modifiers,overrides){
     if(first.kind==="command"||first.kind==="view"||first.kind==="ink"||first.kind==="layer")return {key:first.chord,kind:first.kind,action:first.action,label:first.label}
     return {key:first.chord,kind:"pending",label:first.label}
 }
+// Only actual Undo/Redo history actions admit native keyboard auto-repeat.
+// Tool cycles and other operations remain single-press.
+function allowsRepeat(entry){return !!entry&&entry.kind==="command"&&["undoStroke","redoStroke"].includes(entry.action)}
 function nextTool(entry,lastGroup,activeTool) {
     if(!entry ||entry.kind!=="tools"||!entry.tools.length)return null
     if(entry.tools.length===1||lastGroup!==entry.key)return entry.tools[0]
@@ -117,4 +120,4 @@ function within(item,owner) {
     while(node&&depth++<64){if(node===owner)return true;node=node.parent}
     return false
 }
-if(typeof module!=="undefined")module.exports={binding,nextTool,within,defaults,rows,preview,safeChord,chordLabel,Shift,Control,Alt,Delete}
+if(typeof module!=="undefined")module.exports={binding,allowsRepeat,nextTool,within,defaults,rows,preview,safeChord,chordLabel,Shift,Control,Alt,Delete}

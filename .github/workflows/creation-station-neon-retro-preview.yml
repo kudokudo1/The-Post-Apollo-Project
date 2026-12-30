@@ -1,0 +1,37 @@
+name: Creation Station Neon Retro GTK consumer preview
+on:
+  pull_request:
+    paths:
+      - 'scripts/hologram/neon_retro_preview.py'
+      - 'scripts/hologram/consumer_preview_contract.py'
+      - 'tests/hologram/test_neon_retro*'
+      - '.github/workflows/creation-station-neon-retro-preview.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: kudokudo1/Post-Apollo-Neon-Retro
+          ref: 6b26c2e9dec8dcccda4f739de7a39cd39a2ea7aa
+          path: .neon-retro-source
+          persist-credentials: false
+      - name: Install disposable toolkit test dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 gir1.2-gtk-4.0 xvfb xauth
+      - run: /usr/bin/python3 -B tests/hologram/test_neon_retro_preview.py
+      - name: Actual GTK3 light, GTK3 dark, GTK4 native providers
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)";trap 'rm -rf "$work"' EXIT
+          mkdir -p "$work/home" "$work/config" "$work/data" "$work/cache"
+          export HOME="$work/home" XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache"
+          unset GTK_THEME
+          export GDK_BACKEND=x11 GSK_RENDERER=cairo
+          for target in gtk3-light gtk3-dark gtk4; do
+            xvfb-run -a /usr/bin/python3 -B tests/hologram/test_neon_retro_native_gtk.py "$target" "$PWD/.neon-retro-source"
+          done

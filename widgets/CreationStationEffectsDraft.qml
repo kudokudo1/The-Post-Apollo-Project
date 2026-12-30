@@ -32,8 +32,10 @@ QtObject {
     property string catalogTarget:"effects-studio"
     property string baseline:Recipe.fingerprint(Recipe.initial())
     readonly property string domain:"authoring-effects"
-    readonly property bool dirty:Recipe.fingerprint(recipe)!==baseline||displayName!==sourceName
-    readonly property var currentDocument:Recipe.valid(recipe)?{kind:"hologram-effects",version:1,id:"effects-draft",revision:0,recipe:Recipe.clone(recipe)}:null
+    readonly property var exportRecipe:recipe.version===3&&synchronizedClock?
+        Object.assign({},recipe,{motion:{recipe:Recipe.clone(animationClock.recipe),origin:Recipe.clone(animationClock.factoryOrigin)}}):recipe
+    readonly property bool dirty:Recipe.fingerprint(exportRecipe)!==baseline||displayName!==sourceName
+    readonly property var currentDocument:Recipe.valid(exportRecipe)?{kind:"hologram-effects",version:1,id:"effects-draft",revision:0,recipe:Recipe.clone(exportRecipe)}:null
     property string notice:"LOCAL DRAFT // NO EVENT ASSIGNMENT"
     property string selectedEffect:"glow"
     property real timeMs:0
@@ -44,6 +46,25 @@ QtObject {
     readonly property real previewTime:synchronizedClock?animationClock.elapsedMs:timeMs
     readonly property bool playing:synchronizedClock?animationClock.playing:transport.running
     readonly property var sample:Recipe.sample(recipe,previewTime)
+    function layer(id){return Recipe.layer(recipe,id);}
+    readonly property bool distortionActive:sample?.distortion===true
+    readonly property bool wearVisible:sample?.wear??recipe.wear.enabled
+    readonly property var distortionRecipe:recipe.version===3?{
+        kind:recipe.distortion.kind,easing:recipe.distortion.easing,strength:recipe.distortion.strength,frequency:recipe.distortion.frequency,
+        centerX:recipe.distortion.centerX,centerY:recipe.distortion.centerY,durationMs:recipe.distortion.durationMs}:null
+    readonly property real distortionElapsed:recipe.version===3?Math.max(0,previewTime-recipe.distortion.startMs):0
+    readonly property var lightSource:recipe.version===3&&sample?.light>0?{
+        kind:recipe.light.kind,color:recipe.light.color,azimuth:recipe.light.azimuth,elevation:recipe.light.elevation,
+        intensity:Math.round(recipe.light.intensity*sample.light),distance:recipe.light.distance}:null
+    function loadManifest(){
+        if(dirty||playing||!animationClock||animationClock.dirty||animationClock.playing){
+            notice="FINISH CURRENT MOTION / EFFECTS BEFORE STARTER";return false;
+        }
+        const next=Recipe.manifest();if(!next||!animationClock.loadStarter("manifest"))return false;
+        retire();linked=true;recipe=next;selectedEffect="glow";timeMs=0;lastPreviewTime=0;
+        sourceRef=null;sourceName="Manifest FX copy";displayName=sourceName;catalogTarget="manifest-fx";
+        baseline=Recipe.fingerprint(exportRecipe);notice="EDITABLE MANIFEST // SHARED CLOCK // ARM SOUND EXPLICITLY";editHistory.clearAll();return true;
+    }
     readonly property int wearStep:Recipe.wearStep(recipe,previewTime)
     property bool soundArmed:false
     property bool cuePlayed:false
@@ -60,9 +81,9 @@ QtObject {
         target:d;property:"timeMs";easing.type:Easing.Linear
     }
     function select(id){if(!Object.prototype.hasOwnProperty.call(limits,id))return false;selectedEffect=id;return true;}
-    function edit(id,key,value){const next=Recipe.edit(recipe,id,key,value);if(!next)return false;endHistoryGesture();const before=editHistory.snap();pause();cuePlayed=false;recipe=next;timeMs=Math.min(timeMs,durationMs);editHistory.record(before);return true;}
+    function edit(id,key,value){const next=Recipe.edit(exportRecipe,id,key,value);if(!next){notice="EDIT REFUSED // BOUNDS OR FACE-SOURCE OVERLAP";return false;}if(next.version===3&&synchronizedClock&&Recipe.duration(next)>animationClock.recipe.durationMs){notice="EXTEND ANIMATION OR USE LOCAL CLOCK";return false;}endHistoryGesture();const before=editHistory.snap();pause();cuePlayed=false;recipe=next;timeMs=Math.min(timeMs,durationMs);editHistory.record(before);return true;}
     function pause(){transport.stop();if(synchronizedClock)animationClock.pause();}
-    function setLinked(value){pause();if(value&&!animationClock)return false;linked=value;return true;}
+    function setLinked(value){pause();if(value&&(!animationClock||recipe.version===3&&Recipe.duration(recipe)>animationClock.recipe.durationMs)){notice="EXTEND ANIMATION BEFORE LINKING";return false;}if(!value&&recipe.version===3)recipe=Object.assign({},recipe,{motion:null});linked=value;return true;}
     function scrub(ms){if(!Number.isFinite(ms))return false;pause();cuePlayed=false;if(synchronizedClock)return animationClock.scrub(1000*Math.max(0,Math.min(durationMs,ms))/durationMs);timeMs=Math.max(0,Math.min(durationMs,ms));return true;}
     function play(){if(playing){pause();return true;}if(previewTime>=durationMs){cuePlayed=false;if(synchronizedClock)animationClock.scrub(0);else timeMs=0;}emitInitialCue();if(synchronizedClock)return animationClock.play();transport.from=timeMs;transport.to=durationMs;transport.duration=Math.max(1,Math.round(durationMs-timeMs));transport.start();return true;}
     function reset(){endHistoryGesture();const before=editHistory.snap();retire();recipe=Recipe.initial();timeMs=0;selectedEffect="glow";editHistory.record(before);}
@@ -71,8 +92,12 @@ QtObject {
     function loadAsset(entry,action){
         if(dirty&&action!=="discard-load"){notice="UNSAVED EFFECTS // LOAD REFUSED";return false;}
         if(!Recipe.admitted(entry)){notice="INVALID EFFECT RECEIPT";return false;}
-        retire();linked=false;recipe=Recipe.clone(entry.document.recipe);sourceRef=Recipe.clone(entry.ref);sourceName=entry.name;displayName=sourceName;
-        baseline=Recipe.fingerprint(recipe);catalogTarget="effects-asset:"+entry.ref.id;selectedEffect="glow";timeMs=0;notice="LOADED // R"+entry.ref.revision;editHistory.clearAll();return true;
+        const incoming=entry.document.recipe;
+        if(incoming.version===3&&incoming.motion&&(!animationClock||!animationClock.loadCompositionMotion(incoming.motion,false))){
+            notice="FINISH CURRENT MOTION BEFORE COMPOSITION LOAD";return false;
+        }
+        retire();linked=!!incoming.motion;recipe=Recipe.clone(incoming);sourceRef=Recipe.clone(entry.ref);sourceName=entry.name;displayName=sourceName;
+        baseline=Recipe.fingerprint(exportRecipe);catalogTarget="effects-asset:"+entry.ref.id;selectedEffect="glow";timeMs=0;notice="LOADED // R"+entry.ref.revision;editHistory.clearAll();return true;
     }
     function acceptArchived(result,submitted){
         if(!result?.published||!result.document||submitted?.domain!==domain||result.published.domain!==domain)return false;
@@ -80,6 +105,7 @@ QtObject {
         const entry={name:result.displayName,ref:result.published,document:result.document};
         if(!Recipe.admitted(entry)||Recipe.fingerprint(Object.assign({},result.document,{id:"effects-draft",revision:0}))!==Recipe.fingerprint(currentDocument))return false;
         sourceRef=Recipe.clone(result.published);sourceName=result.displayName;displayName=sourceName;
-        baseline=Recipe.fingerprint(recipe);catalogTarget="effects-asset:"+sourceRef.id;notice="SAVED // R"+sourceRef.revision;editHistory.clearAll();return true;
+        recipe=Recipe.clone(result.document.recipe);baseline=Recipe.fingerprint(exportRecipe);catalogTarget="effects-asset:"+sourceRef.id;notice="SAVED // R"+sourceRef.revision;editHistory.clearAll();return true;
     }
 }
+

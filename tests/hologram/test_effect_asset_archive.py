@@ -47,4 +47,22 @@ with tempfile.TemporaryDirectory(prefix="effects-owner-") as folder:
     assert third["published"]["id"]!=ref["id"]
     result=owner.run(str(path),{"operation":"state"})
     assert result["state"]["activeAppearance"]==active and result["state"]["generation"]==3
+    composed=copy.deepcopy(original);r=composed["recipe"];r["version"]=3
+    r["glow"].update(startMs=0,durationMs=720);r["flash"].update(startMs=850,durationMs=400)
+    r["glitter"].update(startMs=950,durationMs=650);r["sound"]["atMs"]=920
+    r["wear"].update(startMs=1530,exposureSteps=1,stepMs=100)
+    r["light"]={"enabled":True,"kind":"point","color":"#F2BE4E","startMs":1030,"durationMs":500,"azimuth":300,"elevation":52,"intensity":160,"distance":100}
+    r["distortion"]={"enabled":True,"kind":"manifest","easing":"smooth","startMs":180,"durationMs":850,"strength":650,"frequency":5,"centerX":500,"centerY":500}
+    r["motion"]={"origin":None,"recipe":{"version":1,"durationMs":1800,"tracks":{
+        k:[{"time":0,"value":v,"easing":"linear"},{"time":1000,"value":end,"easing":"out-cubic"}]
+        for k,v,end in [("opacity",0,1000),("scale",100,1000),("x",0,0),("y",0,0),("rotation",0,0)]}}}
+    for field,change,reason in (("light",{"startMs":500},"INVALID_EFFECT_FACE_OVERLAP"),
+        ("distortion",{"kind":"arbitrary"},"INVALID_EFFECT_SOURCE")):
+        bad=copy.deepcopy(composed);bad["recipe"][field].update(change)
+        rejected(lambda:save("Bad composition",bad,third["snapshot"]["archiveReceipt"]),reason)
+    bad=copy.deepcopy(composed);bad["recipe"]["motion"]["recipe"]["durationMs"]=500
+    rejected(lambda:save("Bad motion",bad,third["snapshot"]["archiveReceipt"]),"INVALID_EFFECT_MOTION_DURATION")
+    fourth=save("Manifest study",composed,third["snapshot"]["archiveReceipt"])
+    assert archive.run({"operation":"open-asset","ref":fourth["published"]})["entry"]["document"]["recipe"]==r
+    assert owner.run(str(path),{"operation":"state"})["state"]["activeAppearance"]==active
 print("EFFECT_ASSET_OWNER_PASS")

@@ -1,5 +1,7 @@
 import QtQuick
 import "../components"
+import "CreationStationTextureRecipe.js" as Texture
+import "CreationStationMaterialRelief.js" as Relief
 
 Item {
     id:studio
@@ -9,10 +11,10 @@ Item {
     Component.onDestruction:if(draft)draft.retire()
     Loader {id:audition;active:studio.draft.soundArmed;source:"CreationStationFxSoundPreview.qml"}
     Connections {target:studio.draft;function onSoundCue(tone){if(audition.item)audition.item.audition(tone)}}
-    readonly property var ids:["glow","flash","glitter","sound","wear"]
-    readonly property var labels:({glow:"Glow",flash:"Flash",glitter:"Glitter",sound:"Sound",wear:"Wear",atMs:"Cue ms",startMs:"Start ms",exposureSteps:"Exposure",stepMs:"Step ms",opacity:"Strength",spread:"Spread",durationMs:"Duration",count:"Stars"})
-    readonly property var selected: draft.recipe[draft.selectedEffect]
-    readonly property bool colored:["glow","flash","glitter"].includes(draft.selectedEffect)
+    readonly property var ids:["glow","flash","glitter","sound","wear","light","distortion"]
+    readonly property var labels:({glow:"Glow",flash:"Flash",glitter:"Glitter",sound:"Sound",wear:"Wear",light:"Light",distortion:"Warp",azimuth:"Angle",elevation:"Elevate",intensity:"Intensity",distance:"Distance",strength:"Warp",frequency:"Frequency",centerX:"Center X",centerY:"Center Y",atMs:"Cue ms",startMs:"Start ms",exposureSteps:"Exposure",stepMs:"Step ms",opacity:"Strength",spread:"Spread",durationMs:"Duration",count:"Stars"})
+    readonly property var selected: draft.layer(draft.selectedEffect)
+    readonly property bool colored:["glow","flash","glitter","light"].includes(draft.selectedEffect)
     Column {
         anchors.fill:parent;spacing:4
         GohuText {
@@ -37,6 +39,8 @@ Item {
                     opacity:studio.draft.synchronizedClock?studio.draft.animationClock.sample.opacity/1000:1
                     fillColor:Colors.dark;borderColor:Colors.cyan
                     glowVisible:studio.draft.recipe.glow.enabled
+                    fillVisible:!studio.draft.distortionActive
+                    borderVisible:!studio.draft.distortionActive
                     glowColor:studio.draft.recipe.glow.color
                     closeGlowSpread:studio.draft.recipe.glow.spread
                     closeGlowOpacity:studio.draft.sample.glow
@@ -44,10 +48,33 @@ Item {
                     wideGlowOpacity:studio.draft.sample.glow*.25
                     Loader {
                         anchors.fill:parent;anchors.margins:2
-                        active:studio.draft.recipe.wear.enabled
+                        active:studio.draft.wearVisible
                         sourceComponent:CreationStationEffectsWearSpecimen {effects:studio.draft}
                     }
-                    GohuText {anchors.centerIn:parent;text:"PX //";font.pixelSize:16;color:Colors.white;visible:!studio.draft.recipe.wear.enabled}
+                    Loader {
+                        anchors.fill:parent;anchors.margins:2
+                        active:studio.draft.lightSource!==null
+                        sourceComponent:CreationStationMaterialRelief {
+                            objectName:"creationStationEffectsLightSpecimen"
+                            parameters:Texture.preset("aluminum",null).layers[0]
+                            settings:Relief.defaults;compactLightPreview:true;lightSource:studio.draft.lightSource
+                        }
+                    }
+                    Loader {
+                        anchors.fill:parent
+                        active:studio.draft.distortionActive
+                        sourceComponent:CreationStationDistortionRenderer {
+                            objectName:"creationStationEffectsDistortion"
+                            recipe:studio.draft.distortionRecipe
+                            elapsedMs:studio.draft.distortionElapsed
+                            appearanceRevision:studio.draft.distortionRecipe
+                            SurfaceFrame {
+                                anchors.fill:parent;radius:4;fillColor:Colors.dark;borderColor:Colors.cyan
+                                GohuText {anchors.centerIn:parent;text:"PX //";font.pixelSize:16;color:Colors.white}
+                            }
+                        }
+                    }
+                    GohuText {anchors.centerIn:parent;text:"PX //";font.pixelSize:16;color:Colors.white;visible:!studio.draft.wearVisible&&!studio.draft.distortionActive&&studio.draft.lightSource===null}
                     Rectangle {
                         objectName:"creationStationEffectsFlash"
                         anchors.fill:parent;radius:3
@@ -112,8 +139,8 @@ Item {
                 ModeButton {
                     required property string modelData
                     objectName:"creationStationEffectsLayer_"+modelData
-                    width:(parent.width-12)/5;height:parent.height
-                    textOnly:true;bordered:false;labelText:studio.labels[modelData]+(studio.draft.recipe[modelData].enabled?" •":"")
+                    width:(parent.width-3*(studio.ids.length-1))/studio.ids.length;height:parent.height
+                    textOnly:true;bordered:false;labelText:studio.labels[modelData]+(studio.draft.layer(modelData).enabled?" •":"")
                     selected:studio.draft.selectedEffect===modelData
                     onTriggered:studio.draft.select(modelData)
                 }
@@ -186,11 +213,39 @@ Item {
                 }
             }
         }
+        Row {
+            visible:studio.draft.selectedEffect==="light"||studio.draft.selectedEffect==="distortion"
+            width:parent.width;height:visible?25:0;spacing:3
+            Repeater {
+                model:studio.draft.selectedEffect==="light"?["directional","point"]:["glitch","ripple","twist","burst","manifest"]
+                ModeButton {
+                    required property string modelData
+                    objectName:"creationStationEffectsKind_"+modelData
+                    width:(parent.width-3*((studio.draft.selectedEffect==="light"?2:5)-1))/(studio.draft.selectedEffect==="light"?2:5);height:parent.height
+                    textOnly:true;labelText:modelData.toUpperCase();labelFontSize:9
+                    selected:studio.selected.kind===modelData
+                    onTriggered:studio.draft.edit(studio.draft.selectedEffect,"kind",modelData)
+                }
+            }
+        }
+        Row {
+            visible:studio.draft.selectedEffect==="distortion"
+            width:parent.width;height:visible?25:0;spacing:3
+            Repeater {
+                model:["linear","smooth","out"]
+                ModeButton {
+                    required property string modelData
+                    width:(parent.width-6)/3;height:parent.height;textOnly:true;labelText:modelData.toUpperCase();labelFontSize:9
+                    selected:studio.selected.easing===modelData;onTriggered:studio.draft.edit("distortion","easing",modelData)
+                }
+            }
+        }
         Repeater {
             model:Object.keys(studio.draft.limits[studio.draft.selectedEffect])
             Row {
                 required property string modelData
-                width:parent.width;height:25;spacing:4
+                visible:modelData!=="distance"||studio.selected.kind==="point"
+                width:parent.width;height:visible?25:0;spacing:4
                 GohuText {width:66;height:parent.height;text:studio.labels[modelData];font.pixelSize:10;color:Colors.white;verticalAlignment:Text.AlignVCenter}
                 SelectorSlider {
                     objectName:"creationStationEffectsParameter_"+modelData
@@ -220,7 +275,7 @@ Item {
                 objectName:"creationStationEffectsReset";width:65;height:parent.height;label:"RESET";onTriggered:studio.draft.reset()
             }
             GohuText {
-                width:parent.width-69;height:parent.height;text:"PREVIEW // "+studio.eventId.toUpperCase()+" NOT ASSIGNED"
+                width:parent.width-69;height:parent.height;text:studio.draft.notice+" // "+studio.eventId.toUpperCase()+" NOT ASSIGNED"
                 font.pixelSize:9;color:Colors.cyan;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight
             }
         }

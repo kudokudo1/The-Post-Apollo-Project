@@ -26,6 +26,11 @@ ShellRoot {
     function item(name){return find(surface,name);}
     function check(ok,label){if(!ok){console.error("ANIMATION_UNIFIED_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
     function click(name,fraction=.5){
+        if(name.startsWith("creationStationFxSource_")){
+            const pane=item("creationStationMagickEffectsSections"),list=item("creationStationFxCatalogList");
+            const index=pane?.sources.findIndex(r=>"creationStationFxSource_"+r.id===name)??-1;
+            if(index>=0&&list){list.positionViewAtIndex(index,ListView.Contain);list.forceLayout();}
+        }
         const v=item(name);return !!v&&pointer.mouseClick(v,v.width*fraction,v.height/2,Qt.LeftButton,Qt.NoModifier,0);
     }
     function capture(name){

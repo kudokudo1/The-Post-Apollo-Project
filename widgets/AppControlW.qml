@@ -1,4 +1,5 @@
 import QtQuick
+import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
@@ -13037,6 +13038,11 @@ AppControlPanel {
                 Keys.priority: Keys.BeforeItem
 
                 Keys.onShortcutOverride: function(event) {
+                    if (MenuFocus.searchNavigationReserved(event.key,event.modifiers,activeFocus,text.length>0,inputMethodComposing)) {
+                        // Native text handles the key; do not route to the menu.
+                        event.accepted=true;
+                        return;
+                    }
                     const quickSelectorMode =
                         appControlWindow.selectedModeIndex
                         === appControlWindow.runModeIndex
@@ -13060,6 +13066,10 @@ AppControlPanel {
                 }
 
                 Keys.onPressed: function (event) {
+                    if (MenuFocus.searchNavigationReserved(event.key,event.modifiers,activeFocus,text.length>0,inputMethodComposing)) {
+                        event.accepted=false;
+                        return;
+                    }
                     appControlWindow.handleKey(event);
                 }
 

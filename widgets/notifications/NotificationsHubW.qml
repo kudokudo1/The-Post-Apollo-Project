@@ -1,4 +1,5 @@
 import QtQuick
+import "../../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -68,7 +69,7 @@ PanelWindow {
     signal keyboardOwnershipRequested()
 
     function restoreKeyboardNavigationAnchor() {
-        if (!menuOpen || !keyboardActive || searchInput.activeFocus)
+        if (!menuOpen || !keyboardActive || searchInput.activeFocus || MenuFocus.protectedFocus(root.activeFocusItem))
             return;
         notificationKeyboardAnchor.forceActiveFocus();
     }
@@ -317,6 +318,7 @@ PanelWindow {
     // Do not take mode keys from the search editor or destructive dialogs.
     readonly property bool standardKeysAvailable:
         menuOpen && keyboardActive && !searchInput.activeFocus
+        && !MenuFocus.protectedFocus(root.activeFocusItem)
         && pendingClearAllKey === "" && pendingClearAllSource === ""
 
     // Tab cycles every real filter button in visual order; Shift+Tab

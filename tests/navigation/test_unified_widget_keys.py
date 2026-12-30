@@ -69,7 +69,7 @@ def test_git_shift_letter_hotkeys_yield_to_text_editors():
             r'onActivated: root\.invokeGitHotkey\("' + action + r'"\)', src)
         assert match, key
         assert match.group(1).strip() == (
-            "root.menuOpen && root.keyboardActive && !root.activeTextEditor"), key
+            "root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.activeTextEditor"), key
     # The reload path shares invokeGitHotkey and stays unguarded.
     assert 'onManagedReloadRequested: root.invokeGitHotkey("REFRESH")' in src
     body = src.split("function invokeGitHotkey(actionName) {", 1)[1][:200]

@@ -1054,6 +1054,9 @@ PanelWindow {
                             displayNameInProfile:root.activeTree.name})
                         scopeId: "forest-local-" + root.localViewEpoch
                         emptyConversationLabel: "LOCAL // NO RESPONSE YET"
+                        transcriptExportEnabled:root.localRequestState.status==="LOCAL_COMMITTED"
+                            &&root.localRequestState.localOutcome==="COMMITTED_LOCAL"&&!root.localRequestState.provisional
+                        transcriptSettledTail:transcriptExportEnabled
                     }
                 }
 

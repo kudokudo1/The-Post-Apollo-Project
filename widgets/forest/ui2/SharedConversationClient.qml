@@ -53,5 +53,9 @@ Item {
             ?String(root.rendered.state.displayLabel||root.rendered.state.status||""):""
         statusColor: Shared.Colors.cyan
         wrapStatus: true
+        transcriptExportEnabled:!!root.rendered?.state
+            && root.rendered.state.status==="LOCAL_COMMITTED"
+            && root.rendered.state.localOutcome==="COMMITTED_LOCAL"&&!root.rendered.state.provisional
+        transcriptSettledTail:transcriptExportEnabled
     }
 }

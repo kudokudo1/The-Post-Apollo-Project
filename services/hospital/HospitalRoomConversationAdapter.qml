@@ -27,6 +27,25 @@ Scope {
     property bool messagesLoading: false
     property string messagesError: ""
     property bool messageRefreshPending: false
+    // Read-only source receipt for transcript export. Existing message view
+    // delivery remains unchanged; only a completed matching-room read earns
+    // admission to copy the loaded model as a structured transcript.
+    property string messageReadRoomId: ""
+    property string messageReceiptRoomId: ""
+    property bool messageReadResultAccepted: false
+    property double messageSelectionEpoch:0
+    property double messageReadEpoch:-1
+    readonly property bool transcriptRowsCurrent:messageReceiptRoomId!==""
+        &&messageReceiptRoomId===selectedConversationId&&!messagesProcess.running
+        &&!messageRefreshPending&&!messagesLoading&&messagesError===""
+    onSelectedConversationIdChanged:{
+        messageReceiptRoomId="";
+        messageSelectionEpoch++;
+    }
+    onMessagesChanged:{
+        messageReceiptRoomId="";
+        messageReadResultAccepted=false;
+    }
 
     property bool sending: false
     property string sendError: ""
@@ -240,6 +259,10 @@ Scope {
             messagesLoading = true;
 
         messagesError = "";
+        messageReceiptRoomId = "";
+        messageReadRoomId = roomId;
+        messageReadEpoch = messageSelectionEpoch;
+        messageReadResultAccepted = false;
         messagesProcess.exec(pxArgs([
             "hospital",
             "messages",
@@ -766,6 +789,7 @@ Scope {
 
                     adapter.messages = result;
                     adapter.messagesError = "";
+                    adapter.messageReadResultAccepted = true;
                 } catch (parseError) {
                     adapter.messagesError = adapter.compactPxError(
                         body || parseError,
@@ -787,12 +811,20 @@ Scope {
         }
 
         onExited: function(code, exitStatus) {
+            const completedRoom=adapter.messageReadRoomId;
+            const accepted=adapter.messageReadResultAccepted&&adapter.messageReadEpoch===adapter.messageSelectionEpoch;
+            adapter.messageReadRoomId="";
+            adapter.messageReadEpoch=-1;
+            adapter.messageReadResultAccepted=false;
             adapter.messagesLoading = false;
 
             if (Number(code) !== 0 && !adapter.messagesError)
                 adapter.messagesError =
                     "PX HOSPITAL MESSAGES EXIT " + String(code);
 
+            adapter.messageReceiptRoomId=Number(code)===0&&accepted&&!adapter.messagesError
+                &&completedRoom!==""&&completedRoom===adapter.selectedConversationId&&!adapter.messageRefreshPending
+                ? completedRoom:"";
             if (adapter.messageRefreshPending) {
                 adapter.messageRefreshPending = false;
                 adapter.refreshMessages();

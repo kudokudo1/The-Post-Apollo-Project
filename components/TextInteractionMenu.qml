@@ -15,6 +15,10 @@ Item {
     // native line metrics. Copy through its exact plain companion.
     property var copySelection: null
     property var selectAllAction: null
+    // Optional local structured copy owned by the source, never a draft route.
+    property var copyLoadedTranscript: null
+    readonly property bool canCopyLoadedTranscript: enabled && !targetProtected
+        && typeof copyLoadedTranscript === "function"
     // The source owner supplies a destination callback only after admission.
     // No clipboard, service import, save, send, or global route is owned here.
     property var selectedTextDraftHandoff: null
@@ -83,7 +87,7 @@ Item {
         onClosed: root.openingMenu = false
         // Use the existing window rather than a native system menu.
         popupType: Popup.Item
-        width: 154
+        width: root.canCopyLoadedTranscript ? 224 : 154
         padding: 4
         background: Rectangle {
             color: Colors.black
@@ -155,6 +159,16 @@ Item {
                 root.textTarget.copy();
                 root.textTarget.deselect();
             }
+        }
+        Instantiator {
+            model: root.canCopyLoadedTranscript ? [true] : []
+            delegate: Action {
+                text: "COPY LOADED TRANSCRIPT"
+                enabled: root.canCopyLoadedTranscript
+                onTriggered: if (root.canCopyLoadedTranscript) root.copyLoadedTranscript()
+            }
+            onObjectAdded: function(index,object){menu.addAction(object);}
+            onObjectRemoved: function(index,object){menu.removeAction(object);}
         }
         Instantiator {
             model: root.canDraftHandoff ? ["notes", "cherry"] : []

@@ -35,6 +35,7 @@ FocusScope {
     property string selectedText: ""
     property bool sessionEnabled: true
     property var selectedTextDraftHandoff: null
+    property var copyLoadedTranscript: null
     readonly property bool selectionDraftEligible: fragments.some(f=>f&&f.selected)
         && fragments.every(f=>!f||!f.selected||f.draftEligible)
     // Source visibility can change without destruction. Read it afresh on
@@ -42,8 +43,8 @@ FocusScope {
     property int geometryEpoch: 0
     function geometryChanged() { geometryEpoch++; clear(); }
     function openMenu(p) {
-        if (!active || !selectedText.length) return;
-        clipboard.selectAll();
+        if ((!active || !selectedText.length) && typeof copyLoadedTranscript!=="function") return;
+        if(selectedText.length)clipboard.selectAll();
         contextMenu.openAt(p.x,p.y);
     }
     readonly property bool active: sessionEnabled && visible && enabled
@@ -136,7 +137,8 @@ FocusScope {
         copySelection: scope.copy
         selectAllAction: scope.selectAll
         selectedTextDraftHandoff: scope.selectedTextDraftHandoff
-        enabled: scope.active && scope.selectedText.length>0
+        copyLoadedTranscript: scope.copyLoadedTranscript
+        enabled: (scope.active && scope.selectedText.length>0) || typeof scope.copyLoadedTranscript==="function"
     }
     function handleKey(event) {
         if (!active) return;

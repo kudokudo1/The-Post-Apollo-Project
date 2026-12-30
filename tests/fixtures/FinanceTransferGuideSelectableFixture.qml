@@ -24,8 +24,12 @@ Window {
                 item.mapToItem(contentItem,b.x,b.y+b.height/2)]
     }
     function menuPoint(menu,i) { return pointFor(menu.itemAt(i)) }
-    Item {
-        x: 15; y: 15; width: 570; height: 800
-        FinanceTransferGuidePane { objectName: "actualTransferGuide" }
+    function reveal(item,viewport) {
+        const y=item.mapToItem(viewport.contentItem,0,0).y
+        viewport.contentY=Math.max(0,Math.min(viewport.contentHeight-viewport.height,y-35))
+    }
+    FinanceBankingPane {
+        x:15;y:15;width:570;height:680
+        active:true;selectedTool:"transfers"
     }
 }

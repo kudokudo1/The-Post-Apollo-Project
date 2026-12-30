@@ -18,29 +18,79 @@ Item{
     property var pendingGradient:null
     clip:true
     property bool isolatedLayer:false
+    // A document commit replaces layer records, not layer identity. Repeating
+    // the entire object array destroyed every texture (including unchanged
+    // image decoders) on a stroke release. Keep delegates keyed by board/layer
+    // and reconcile only actual structure; never retain another board's pixels.
+    property string layerScope:""
+    property var anonymousBoard:null
+    property int boardScopeRevision:0
+    property bool layerModelReady:false
+    property int layerStructureRevision:0
+    ListModel{id:layerIds}
+    function syncLayerIds(){
+        if(!layerModelReady)return;
+        const scope=board?.id??"";
+        let changed=false;
+        if(scope!==layerScope||!scope&&board!==anonymousBoard){layerIds.clear();layerScope=scope;anonymousBoard=scope?null:board;boardScopeRevision++;changed=true;}
+        const ids=layers.map(l=>l.id);
+        for(let i=layerIds.count-1;i>=0;i--)if(!ids.includes(layerIds.get(i).layerId)){layerIds.remove(i);changed=true;}
+        for(let i=0;i<ids.length;i++){
+            let j=i;while(j<layerIds.count&&layerIds.get(j).layerId!==ids[i])j++;
+            if(j===layerIds.count){layerIds.insert(i,{layerId:ids[i]});changed=true;}
+            else if(j!==i){layerIds.move(j,i,1);changed=true;}
+        }
+        if(changed)layerStructureRevision++;
+    }
+    Component.onCompleted:{layerModelReady=true;syncLayerIds();}
+    onLayersChanged:syncLayerIds()
+    onBoardChanged:syncLayerIds()
     readonly property var compositionBoard:isolatedLayer?null:board
     readonly property bool blending:layers.some(l=>(isolatedLayer?l.visible:Folders.visible(compositionBoard,l))&&l.opacity>0&&((l.blendMode??"normal")!=="normal"||!isolatedLayer&&!!l.folderId))
-    readonly property bool rawReady:{for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i);if(!item||!item.renderReady)return false;}return true;}
+    readonly property bool rawReady:{
+        const revision=layerStructureRevision;
+        if(!layerModelReady||layerRepeater.count!==layers.length)return false;
+        for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i);if(!item||item.layerId!==layers[i].id||!item.renderReady)return false;}return true;
+    }
     readonly property bool sampleReady:blending?blendLoader.item?.ready===true:rawReady
-    readonly property var blendSources:{const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i),l=layers[i];if(item&&l?.visible&&l.opacity>0&&(l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}return Folders.build(compositionBoard,list)??[];}
+    readonly property var blendSources:{const revision=layerStructureRevision;const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i),l=layers[i];if(item&&item.layerId===l?.id&&l.visible&&l.opacity>0&&(l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}return Folders.build(compositionBoard,list)??[];}
     readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,layers.map(l=>[l.id,l.visible,l.opacity,l.blendMode??"normal",l.folderId,l.content]),pendingStroke,pendingGradient]):""
-    Loader{id:blendLoader;anchors.fill:parent;active:root.blending;z:2;sourceComponent:SoulLayerBlendCompositor{sources:root.blendSources;sourcesReady:root.rawReady;signature:root.blendSignature;objectPrefix:root.objectPrefix;sourceZoom:root.zoom;sourceOffsetX:root.offsetX;sourceOffsetY:root.offsetY}}
+    Loader{id:blendLoader;anchors.fill:parent;active:root.blending;z:2;sourceComponent:SoulLayerBlendCompositor{sources:root.blendSources;sourcesReady:root.rawReady;signature:root.blendSignature;objectPrefix:root.objectPrefix;sourceZoom:root.zoom;sourceOffsetX:root.offsetX;sourceOffsetY:root.offsetY;sourceScope:root.boardScopeRevision}}
     Repeater{
         id:layerRepeater
-        model:root.layers
+        model:layerIds
+        onItemAdded:root.layerStructureRevision++
+        onItemRemoved:root.layerStructureRevision++
         Item{
             id:layerHost
-            required property var modelData
+            required property string layerId
+            required property int index
+            readonly property var modelData:root.layers.find(l=>l.id===layerId)??{id:layerId,visible:false,opacity:0,content:[]}
+            z:index
             objectName:root.objectPrefix+"Layer_"+modelData.id
             x:root.blending?-width-2:0;y:0;width:parent.width;height:parent.height
             visible:(root.isolatedLayer?modelData.visible:Folders.visible(root.compositionBoard,modelData))&&(!root.blending||modelData.opacity>0)
             opacity:root.blending?1:modelData.opacity/100
-            readonly property bool imagesReady:{for(let i=0;i<images.count;i++){const item=images.itemAt(i);if(!item||item.status!==Image.Ready)return false;}return true;}
-            readonly property bool renderReady:!visible||opacity===0||imagesReady&&(!strokePaint.active||strokePaint.item?.paintReady===true)
-            onImagesReadyChanged:strokePaint.item?.invalidatePaint()
+            // Keep decoded image mounts across ordinary vector/raster
+            // edits. Only changed image record lists replace image delegates.
+            property var imageMarks:[]
+            property string imageSignature:""
+            function syncImages(){
+                const marks=modelData.content.filter(mark=>mark.kind==="image"),signature=JSON.stringify(marks);
+                if(signature!==imageSignature){imageSignature=signature;imageMarks=marks;}
+            }
+            Component.onCompleted:syncImages()
+            onModelDataChanged:syncImages()
+            readonly property bool imagesReady:{if(images.count!==imageMarks.length)return false;for(let i=0;i<images.count;i++){const item=images.itemAt(i);if(!item||item.status!==Image.Ready)return false;}return true;}
+            readonly property bool renderReady:!visible||opacity===0||imagesReady&&!imageSettled.running&&(!strokePaint.active||strokePaint.item?.paintReady===true)
+            // Qt can announce asynchronous Image.Ready before the Canvas
+            // drawImage image source is usable in the next scene-graph turn.
+            // One component-owned settle repaint, only on a real decode.
+            Timer{id:imageSettled;interval:16;onTriggered:strokePaint.item?.invalidatePaint()}
+            onImagesReadyChanged:{strokePaint.item?.invalidatePaint();if(imagesReady&&imageMarks.length)imageSettled.restart();}
             Repeater{
                 id:images
-                model:layerHost.modelData.content.filter(mark=>mark.kind==="image")
+                model:layerHost.imageMarks
                 Image{
                     required property var modelData
                     objectName:root.objectPrefix+"Image_"+modelData.sha256
@@ -52,7 +102,7 @@ Item{
                     readonly property real decodeScale:Math.min(1,root.sourceLimit/Math.max(modelData.width,modelData.height),Math.pow(2,Math.ceil(Math.log2(Math.max(root.zoom,1/128)))))
                     sourceSize.width:Math.max(1,Math.ceil(modelData.width*decodeScale));sourceSize.height:Math.max(1,Math.ceil(modelData.height*decodeScale))
                     fillMode:Image.Stretch;visible:false
-                    onStatusChanged:strokePaint.item?.invalidatePaint()
+                    onStatusChanged:{strokePaint.item?.invalidatePaint();if(status===Image.Ready)imageSettled.restart();}
                     onSourceChanged:strokePaint.item?.invalidatePaint()
                 }
             }
@@ -72,6 +122,7 @@ Item{
                     property int paintRevision:0
                     property int renderedRevision:-1
                     function invalidatePaint(){paintRevision++;paintReady=false;requestPaint();}
+                    Component.onCompleted:invalidatePaint()
                     onPainted:if(renderedRevision===paintRevision)paintReady=true
                     readonly property var marks:strokePaint.marks
                     readonly property var preview:strokePaint.pending
@@ -79,9 +130,13 @@ Item{
                     readonly property real scale:root.zoom
                     readonly property real panX:root.offsetX
                     readonly property real panY:root.offsetY
-                    onMarksChanged:invalidatePaint()
-                    onPreviewChanged:invalidatePaint()
-                    onGradientPreviewChanged:invalidatePaint()
+                    // A new document object can contain identical pixels;
+                    // do not repaint untouched layers just because its JS
+                    // array identity changed. Preview and committed marks
+                    // share one exact visual recipe.
+                    readonly property var paintMarks:marks.concat(preview?[preview]:[],gradientPreview?[gradientPreview]:[])
+                    readonly property string paintSignature:JSON.stringify(paintMarks)
+                    onPaintSignatureChanged:invalidatePaint()
                     onScaleChanged:invalidatePaint()
                     onPanXChanged:invalidatePaint()
                     onPanYChanged:invalidatePaint()
@@ -255,12 +310,13 @@ Item{
                         ctx.globalCompositeOperation="source-over";
                     }
                     onPaint:{
-                        const ctx=getContext("2d");ctx.clearRect(0,0,width,height);
+                        // Keep last complete pixels while a replacement source
+                        // decodes. No cleared backing store is published.
                         if(!layerHost.imagesReady)return;
+                        const ctx=getContext("2d");ctx.clearRect(0,0,width,height);
                         ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
                         for(let i=0;i<images.count;i++){const item=images.itemAt(i),m=item.modelData;ctx.drawImage(item,-panX,-panY,m.width*scale,m.height*scale);}
-                        for(const m of marks)mark(ctx,m);
-                        if(preview)mark(ctx,preview);if(gradientPreview)mark(ctx,gradientPreview);
+                        for(const m of paintMarks)mark(ctx,m);
                         ctx.globalAlpha=1;renderedRevision=paintRevision;
                     }
                 }

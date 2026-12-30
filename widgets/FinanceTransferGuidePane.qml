@@ -5,13 +5,31 @@ import "FinanceTransferGuidePolicy.js" as TransferGuidePolicy
 // Offline guidance and fictional examples, never a linked account or payment writer.
 Item {
     id: guide
-    // Only fictional explanatory content, never account data or input, is
-    // admitted to explicit destination drafts.
-    component GuideText: SelectableGohuText {
-        selectedTextDraftHandoff: typeof SelectedTextDraftRouter.notesDestination === "function"
-            && typeof SelectedTextDraftRouter.cherryDestination === "function"
-            ? function(destination, text) { return SelectedTextDraftRouter.request(destination, text); }
-            : null
+    objectName:"financeTransferGuidePane"
+    // The actual Banking viewport supplies this document scope, with
+    // standalone guide mounts using the same local owner. The user amount
+    // input is intentionally never registered as a reading fragment.
+    property var documentSelection:localSelection
+    property int documentBase:100
+    DocumentSelectionScope {
+        id:localSelection
+        objectName:"transferGuideDocumentSelection"
+        anchors.fill:parent
+        sessionEnabled:guide.visible&&guide.documentSelection===localSelection
+        selectedTextDraftHandoff:selectionDraftEligible
+            &&typeof SelectedTextDraftRouter.notesDestination==="function"
+            &&typeof SelectedTextDraftRouter.cherryDestination==="function"
+            ? function(destination,text){return SelectedTextDraftRouter.request(destination,text);} : null
+    }
+    component GuideText: GohuText {
+        id:textLabel
+        property int documentOrder:0
+        property bool publicGuide:true
+        DocumentSelectionFragment {
+            owner:guide.documentSelection;source:textLabel
+            sequence:guide.documentBase+textLabel.documentOrder
+            draftEligible:textLabel.publicGuide
+        }
     }
     property bool expanded: false
     property int sourceIndex: 0
@@ -41,6 +59,9 @@ Item {
         width: guide.width
         spacing: 7
         ActionButton {
+            id:toggleDemo
+            acceptedButtons:Qt.LeftButton
+            DocumentSelectionFragment {owner:guide.documentSelection;source:toggleDemo.labelItem;value:toggleDemo.label;sequence:guide.documentBase+0}
             width: parent.width
             height: 30
             label: guide.expanded ? "TRANSFER HELP // CLOSE DEMO"
@@ -51,6 +72,7 @@ Item {
             onLeftClicked: guide.expanded = !guide.expanded
         }
         GuideText {
+            documentOrder:10
             width: parent.width
             visible: guide.expanded
             text: "GUIDANCE ONLY // NO ACCOUNTS CONNECTED // NO PAYMENT EXECUTED"
@@ -60,6 +82,7 @@ Item {
             wrapMode: Text.WordWrap
         }
         GuideText {
+            documentOrder:20
             width: parent.width
             visible: guide.expanded
             text: "Choose fictional accounts to preview how a real transfer works. Complete real actions in the official provider app."
@@ -69,6 +92,9 @@ Item {
             wrapMode: Text.WordWrap
         }
         ActionButton {
+            id:fromDemo
+            acceptedButtons:Qt.LeftButton
+            DocumentSelectionFragment {owner:guide.documentSelection;source:fromDemo.labelItem;value:fromDemo.label;sequence:guide.documentBase+30}
             width: parent.width
             height: 30
             visible: guide.expanded
@@ -79,6 +105,9 @@ Item {
             onLeftClicked: guide.sourceIndex = (guide.sourceIndex + 1) % guide.demoAccounts.length
         }
         ActionButton {
+            id:toDemo
+            acceptedButtons:Qt.LeftButton
+            DocumentSelectionFragment {owner:guide.documentSelection;source:toDemo.labelItem;value:toDemo.label;sequence:guide.documentBase+40}
             width: parent.width
             height: 30
             visible: guide.expanded
@@ -94,7 +123,8 @@ Item {
             visible: guide.expanded
             color: Colors.black
             border.color: Colors.cyan
-            GohuText {
+            GuideText {
+                documentOrder:50;publicGuide:false
                 anchors.left: parent.left
                 anchors.leftMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
@@ -114,11 +144,15 @@ Item {
                 color: Colors.white
                 font.pixelSize: 12
                 selectByMouse: true
+                onActiveFocusChanged:if(activeFocus&&guide.documentSelection)guide.documentSelection.clear()
                 inputMethodHints: Qt.ImhFormattedNumbersOnly
                 onTextChanged: guide.clearPlan()
             }
         }
         ActionButton {
+            id:previewDemo
+            acceptedButtons:Qt.LeftButton
+            DocumentSelectionFragment {owner:guide.documentSelection;source:previewDemo.labelItem;value:previewDemo.label;sequence:guide.documentBase+60}
             width: parent.width
             height: 30
             visible: guide.expanded
@@ -130,11 +164,12 @@ Item {
                 guide.sourceId, guide.destinationId, amountInput.text)
         }
         GuideText {
+            documentOrder:70
             width: parent.width
             visible: guide.expanded && !!guide.preview
             // User-supplied demo amount may still be private. Local copy
             // only, never route this summary into another draft.
-            selectedTextDraftHandoff: null
+            publicGuide:false
             text: !guide.preview ? ""
                 : guide.preview.ok
                   ? guide.preview.amountText + " // " + guide.preview.sourceName
@@ -146,6 +181,7 @@ Item {
             wrapMode: Text.WordWrap
         }
         GuideText {
+            documentOrder:80
             width: parent.width
             visible: guide.expanded && guide.preview && guide.preview.ok
             text: "FEES // CHECK IN PROVIDER    ARRIVAL // CHECK IN PROVIDER"
@@ -158,6 +194,7 @@ Item {
             model: guide.expanded && guide.preview && guide.preview.ok
                    ? guide.preview.steps : []
             delegate: GuideText {
+                documentOrder:100+index
                 required property string modelData
                 required property int index
                 width: content.width
@@ -169,6 +206,7 @@ Item {
             }
         }
         GuideText {
+            documentOrder:200
             width: parent.width
             visible: guide.expanded
             text: "FICTIONAL SPENDING EXAMPLE // "
@@ -181,6 +219,7 @@ Item {
             wrapMode: Text.WordWrap
         }
         GuideText {
+            documentOrder:210
             width: parent.width
             visible: guide.expanded
             text: "Sample: $75 moved from Chime to Cash App is not another $75 expense. No real transaction or balance data is read or stored."

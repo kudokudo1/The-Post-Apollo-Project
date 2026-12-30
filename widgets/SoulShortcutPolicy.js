@@ -19,6 +19,8 @@ function defaults(){
         make("wand","Wand",87,0,"tool","2:1",true),
         make("lasso","Lasso",77,0,"tool","2:0",true),
         make("text","Text",84,0,"tool","3:2",true),
+        make("eyedropper","Eyedropper · sample once",73,0,"view","temporaryEyedropper",true),
+        make("hand","Hand / pan",72,0,"tool","3:6",true),
         make("distort","Mesh Transform",74,0,"view","meshTransformSelection",true),
         make("move","Move",75,0,"view","moveSelection",true),
         make("rotate-view","Rotate view",82,0,"view","rotateView",true),
@@ -115,9 +117,22 @@ function nextTool(entry,lastGroup,activeTool) {
     var index=entry.tools.findIndex(t=>t.id===activeTool)
     return entry.tools[(index+1)%entry.tools.length]
 }
+// Native text, chord capture and active drags keep ownership. An idle
+// SelectorSlider is NOT a text editor; its own arrow handling runs first.
+function protectedEditorFocus(item){
+    var node=item,depth=0
+    while(node&&depth++<64){
+        if(node.menuKeyboardInputOwned===true||node.inputMethodComposing!==undefined||
+           (typeof node.cursorPosition==="number"&&typeof node.select==="function")||
+           (typeof node.undo==="function"&&typeof node.redo==="function")||
+           node.dragging===true||node.activeDrag===true)return true
+        node=node.parent
+    }
+    return false
+}
 function within(item,owner) {
     var node=item,depth=0
     while(node&&depth++<64){if(node===owner)return true;node=node.parent}
     return false
 }
-if(typeof module!=="undefined")module.exports={binding,allowsRepeat,nextTool,within,defaults,rows,preview,safeChord,chordLabel,Shift,Control,Alt,Delete}
+if(typeof module!=="undefined")module.exports={binding,allowsRepeat,nextTool,protectedEditorFocus,within,defaults,rows,preview,safeChord,chordLabel,Shift,Control,Alt,Delete}

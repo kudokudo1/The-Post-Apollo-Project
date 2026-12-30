@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'widgets/FinanceMarketQuotaStatusPane.qml'
+      - 'widgets/FinanceStockHistoryPane.qml'
       - 'components/SelectableGohuText.qml'
       - 'components/DocumentSelectionScope.qml'
       - 'components/DocumentSelectionFragment.qml'

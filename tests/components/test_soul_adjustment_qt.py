@@ -83,4 +83,22 @@ with tempfile.TemporaryDirectory() as d:
     assert window.groupAdjustment();p=sample("styleMiniLayerContent",15,12);assert p.red()>245 and p.green()<5,p.getRgb()
     assert window.moveSourceIntoGroup();p=sample("styleMiniLayerContent",15,12);assert p.green()>245 and p.red()<5,p.getRgb()
     assert window.selectAdjustment() and window.lockAdjustment(True) and window.rejectLocked() and window.lockAdjustment(False)
-    print("SOUL_ADJUSTMENT_QT_PASS real menu/create/edit, visible raw/alpha/opacity, Navigator, export, history and upper layer excluded, group isolation and lock")
+    click("soulPane6SecondRight_6");assert layer()["mask"]["enabled"] and window.maskStroke("#000000",100,24)
+    masked=sample("styleMiniLayerContent",12,12);assert masked.red()>245 and masked.green()<5 and abs(masked.alpha()-raw.alpha())<=2,masked.getRgb()
+    unmasked=sample("styleMiniLayerContent",18,12);assert unmasked.green()>245 and unmasked.red()<5,unmasked.getRgb()
+    assert window.maskEnabled(False);p=sample("styleMiniLayerContent",12,12);assert p.green()>245 and p.red()<5,p.getRgb()
+    assert window.maskEnabled(True);assert sample("styleMiniLayerContent",12,12).red()>245
+    assert window.undo();assert sample("styleMiniLayerContent",12,12).green()>245
+    assert window.redo();assert sample("styleMiniLayerContent",12,12).red()>245
+    assert window.toggleMask() and window.maskStroke("#808080",100,36)
+    p=sample("styleMiniLayerContent",18,12);assert abs(p.red()-127)<5 and abs(p.green()-128)<5 and abs(p.alpha()-raw.alpha())<=2,p.getRgb()
+    assert window.exportTile()
+    for _ in range(120):
+        if window.property("exported"):break
+        QTest.qWait(50)
+    exported=window.property("exported").toVariant();assert exported,window.property("error")
+    data=base64.b64decode(exported["rgba"]);black=tuple(data[(25*120+24)*4:(25*120+24)*4+4]);grey=tuple(data[(25*120+36)*4:(25*120+36)*4+4])
+    assert black[0]>245 and black[1]<5 and abs(black[3]-raw.alpha())<=2,black
+    assert abs(grey[0]-127)<5 and abs(grey[1]-128)<5 and abs(grey[3]-raw.alpha())<=2,grey
+    assert window.property("allLayers").toVariant()[0]["content"]==original
+    print("SOUL_ADJUSTMENT_QT_PASS real menu/create/edit, visible raw/alpha/opacity, Navigator, export, history and upper layer excluded, group isolation and lock, actual grayscale adjustment mask and History")

@@ -21,7 +21,10 @@ Window {
     function layerVisibility(on){return doc.setLayerVisible(liveLayer.id,on);}
     function undo(){return doc.undoEdit();}
     function redo(){return doc.redoEdit();}
-    function rejectPaint(){return !doc.beginStroke(20,20,"#ff0000",5,100,"pencil")&&!doc.toggleLayerMask()&&!doc.toggleLayerClip();}
+    function rejectPaint(){return !doc.beginStroke(20,20,"#ff0000",5,100,"pencil")&&!doc.toggleLayerClip();}
+    function maskStroke(color,opacity,x){return doc.beginStroke(x,25,color,7,opacity,"pencil")&&doc.appendStroke(x+2,25)&&doc.commitStroke();}
+    function toggleMask(){return doc.toggleLayerMask();}
+    function maskEnabled(on){return doc.setLayerMaskEnabled(liveLayer.id,on);}
     function addUpper(){return doc.addVectorLayer()&&doc.beginStroke(70,60,"#0000ff",18,100,"pencil")&&doc.appendStroke(85,60)&&doc.commitStroke();}
     function groupAdjustment(){if(!doc.selectLayer("layer-2")||!doc.createFolderForSelectedLayer())return false;return true;}
     function moveSourceIntoGroup(){const group=doc.layerList(doc.selectedBoard).find(l=>l.id==="layer-2").folderId;return doc.moveLayerAt("layer-1",group,"layer-2",false);}

@@ -45,7 +45,7 @@ function build(board,sources){
             }
             branch=groups[f.id];
         }
-        if(layer.storageType==="adjustment"){branch.children.push({kind:"adjustment",id:layer.id,item:src.item,recipe:layer.adjustment,opacity:layer.opacity/100});continue;}
+        if(layer.storageType==="adjustment"){branch.children.push({kind:"adjustment",id:layer.id,item:src.item,maskItem:src.maskItem??null,recipe:layer.adjustment,opacity:layer.opacity/100});continue;}
         branch.children.push({kind:"layer",id:layer.id,item:src.item,maskItem:src.maskItem??null,mode:layer.blendMode??"normal",opacity:layer.opacity/100,clipBaseId:base});
     }
     const ops=[];

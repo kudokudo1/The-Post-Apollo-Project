@@ -1,5 +1,7 @@
 import QtQuick
 import "../components"
+import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
+import "SoulShortcutPolicy.js" as Shortcuts
 
 Item {
     id:root
@@ -17,6 +19,51 @@ Item {
     property string placingKind:""
     property var placingId:null
     property var placementPreview:null
+    // Local document shortcut lane: native inputs, selectors and overlays
+    // keep their own event ownership. No compositor/global shortcuts.
+    property string shortcutCycleKey:""
+    property bool applyingShortcutTool:false
+    Connections{
+        target:root.draft
+        function onPaneOneActiveButtonChanged(){
+            if(!root.applyingShortcutTool)root.shortcutCycleKey="";
+        }
+    }
+    function routeToolShortcut(event){
+        const focusItem=root.Window.window?.activeFocusItem;
+        if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.placingKind||
+            !Shortcuts.within(focusItem,root)||MenuFocus.protectedFocus(focusItem)||
+            artboardDraft.pendingStroke||artboardDraft.pendingLasso||artboardDraft.pendingGradient||canvasViewport.draggingBoard)
+            return false;
+        const entry=Shortcuts.binding(event.key,event.modifiers);
+        if(!entry)return false;
+        // Pending operations without a real owner are deliberately unhandled;
+        // named pending tools may use their existing visible unavailable UI.
+        if(entry.kind==="pending"||(entry.kind==="command"&&typeof artboardDraft[entry.action]!=="function")){shortcutCycleKey="";return false;}
+        if(event.isAutoRepeat){event.accepted=true;return true;}
+        if(entry.kind==="tools"){
+            const choice=Shortcuts.nextTool(entry,shortcutCycleKey,draft.paneOneActiveButton);
+            const parts=choice.id.split(":").map(Number);
+            if(!draft.validPaneButton(parts[0],parts[1]))return false;
+            if(draft.paneOneActiveButton!==choice.id){
+                applyingShortcutTool=true;
+                let selected=false;
+                try{selected=draft.togglePaneButton(parts[0],parts[1]);}
+                finally{applyingShortcutTool=false;}
+                if(!selected)return false;
+            }
+            shortcutCycleKey=entry.key;event.accepted=true;return true;
+        }
+        shortcutCycleKey="";
+        if(entry.action==="undoStroke")artboardDraft.undoStroke();
+        else if(entry.action==="redoStroke")artboardDraft.redoStroke();
+        else if(entry.action==="createFolderForSelectedLayer"&&typeof artboardDraft.createFolderForSelectedLayer==="function")artboardDraft.createFolderForSelectedLayer();
+        else return false;
+        event.accepted=true;return true;
+    }
+    Keys.priority:Keys.AfterItem
+    Keys.onPressed:event=>root.routeToolShortcut(event)
+
     readonly property var placementRails:[dropTop1,dropTop2,dropLeftOuter,dropLeftInner,dropRightInner,dropRightOuter]
     function beginPlacement(kind,id){
         if(placingKind||editorOpen||artboardOpen||helpOpen)return false;
@@ -177,7 +224,7 @@ Item {
             SoulArtboardViewport{
                 id:canvasViewport
                 anchors.fill:parent;visible:!root.editorOpen
-                doc:root.artboardDraft;drawingTools:root.draft
+                doc:root.artboardDraft;drawingTools:root.draft;toolShortcutHandler:root.routeToolShortcut
             }
             Loader{
                 id:artboardPanel

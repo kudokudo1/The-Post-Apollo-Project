@@ -148,10 +148,22 @@ with tempfile.TemporaryDirectory() as d:
     window.resizeLayerPane(240,600);QTest.qWait(160)
     def click(name):
         i=find(name);click_at(i,i.width()/2,i.height()/2)
+    # Plain Delete is scoped to the deliberate layer/folder list selection.
+    # A control outside the list or native text input must never delete artwork.
+    click("soulPane6SecondRight_1");QTest.qWait(100)
+    lid=state()["selected"];before=state()
+    click("soulLayerEntry_"+lid)
+    assert find("soulPane6List").hasActiveFocus()
+    key(Qt.Key_Delete,Qt.NoModifier)
+    assert not any(l["id"]==lid for l in state()["layers"])
+    key(Qt.Key_Z);assert state()["layers"]==before["layers"]
+    view.forceActiveFocus();key(Qt.Key_Delete,Qt.NoModifier);assert state()["layers"]==before["layers"]
+    textfield=find("mergeText");textfield.forceActiveFocus();textfield.setProperty("cursorPosition",0)
+    key(Qt.Key_Delete,Qt.NoModifier);assert textfield.property("text")=="bc" and state()["layers"]==before["layers"]
     # Empty folder deletes immediately as its own chronological step.
     assert window.newFolder();QTest.qWait(80)
     before=state();fid=before["selectedFolder"];assert fid
-    click("soulPane6SecondRight_8")
+    click("soulFolderEntry_"+fid);assert find("soulPane6List").hasActiveFocus();key(Qt.Key_Delete,Qt.NoModifier)
     assert not any(f["id"]==fid for f in state()["folders"])
     key(Qt.Key_Z);assert state()["folders"]==before["folders"] and state()["selectedFolder"]==fid
     key(Qt.Key_Z,ctrl|Qt.ShiftModifier);assert not any(f["id"]==fid for f in state()["folders"])
@@ -167,7 +179,7 @@ with tempfile.TemporaryDirectory() as d:
     assert not delete.property("available")
     assert window.folderAncestorLock(False);QTest.qWait(60)
     before=state();assert delete.property("available")
-    click("soulPane6SecondRight_8");assert find("soulConfirmDeleteLayer").isVisible()
+    click("soulFolderEntry_"+root_id);key(Qt.Key_Delete,Qt.NoModifier);assert find("soulConfirmDeleteLayer").isVisible()
     click("soulCancelDeleteLayer");assert state()["layers"]==before["layers"] and state()["folders"]==before["folders"]
     click("soulPane6SecondRight_8")
     assert window.folderDescendantLock(True);QTest.qWait(60)

@@ -17,6 +17,7 @@ Flickable {
     property alias selectionColor: field.selectionColor
     property alias selectedTextColor: field.selectedTextColor
     property int fontPixelSize: 16
+    property string fontFamily: "GohuFont 11 Nerd Font Mono"
     property Item focusBoundary: Window.window ? Window.window.contentItem : prompt
     property string accessibleName: ""
     property string accessibleDescription: ""
@@ -105,7 +106,7 @@ Flickable {
         verticalAlignment: TextEdit.AlignTop
         selectByMouse: true
         clip: true
-        font.family: "GohuFont 11 Nerd Font Mono"
+        font.family: prompt.fontFamily
         font.pixelSize: prompt.fontPixelSize
         color: Colors.magenta
         selectionColor: Colors.magenta

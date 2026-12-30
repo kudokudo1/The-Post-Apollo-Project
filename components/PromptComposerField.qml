@@ -15,6 +15,7 @@ Rectangle {
     property alias maximumLength: viewport.maximumLength
     property alias localTextMenu: viewport.localTextMenu
     property alias fontPixelSize: viewport.fontPixelSize
+    property alias fontFamily: viewport.fontFamily
     property alias textColor: viewport.textColor
     property alias selectionColor: viewport.selectionColor
     property alias selectedTextColor: viewport.selectedTextColor
@@ -29,13 +30,20 @@ Rectangle {
     property color promptSurfaceColor: Colors.black
     property color promptRecessColor: Colors.black
     property string placeholder: ""
+    property color placeholderColor: Colors.magenta
+    property int placeholderPixelSize: 11
+    property color idleBorderColor: Colors.cyan
+    property color hoverBorderColor: Colors.orange
+    property color focusBorderColor: Colors.magenta
+    property int idleBorderWidth: 1
+    property int focusBorderWidth: 2
     // The owning workspace can draw its surrounding divider instead.
     property bool flatPresentation: false
     readonly property color promptBorderColor:
-        editor.activeFocus ? Colors.magenta
-        : promptHover.hovered ? Colors.orange : Colors.cyan
+        editor.activeFocus ? focusBorderColor
+        : promptHover.hovered ? hoverBorderColor : idleBorderColor
     color: flatPresentation ? "transparent" : promptSurfaceColor
-    border.width: flatPresentation ? 0 : editor.activeFocus ? 2 : 1
+    border.width: flatPresentation ? 0 : editor.activeFocus ? focusBorderWidth : idleBorderWidth
     border.color: promptBorderColor
     HoverHandler {
         id: promptHover
@@ -73,9 +81,10 @@ Rectangle {
         visible: frame.placeholder !== "" && frame.text.length === 0
             && !frame.editor.activeFocus
         text: frame.placeholder
-        color: Colors.magenta
+        color: frame.placeholderColor
         opacity: 0.74
-        font.pixelSize: 11
+        font.family:frame.fontFamily
+        font.pixelSize: frame.placeholderPixelSize
         elide: Text.ElideRight
     }
 }

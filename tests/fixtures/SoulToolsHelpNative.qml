@@ -78,7 +78,7 @@ ShellRoot{
    if(h.step===27){d.setExtent("left-outer",40);d.setPaneExtent(1,160);h.step++;return;}
    if(h.step===28){const body=h.get("soulPaneOneContents"),star=h.get("soulPaneOneBodyScrollbar");if(!h.require(body.needsScroll&&body.showGutter&&star&&star.scrollable&&star.starHandleSize===14&&h.visibleBoxes().length>0&&h.visibleBoxes().length<23&&h.fullyVisible(),"true overflow admits canonical Star, never clipped buttons"))return;
       if(!h.require(h.click(star,star.width/2,star.height-1)&&star.flickable.contentY>0,"actual Star pointer end"))return;h.step++;return;}
-   if(h.step===29){const b=h.get("soulPaneOneSquareButton_2");if(!h.require(b&&b.visible&&h.fullyVisible()&&h.click(b)&&d.paneOneActiveButton==="4:1","bottom tool reachable by scroll, genuine exclusive action"))return;h.capture(h.get("soulWidgetFrame"),"soul-tools-overflow");return;}
+   if(h.step===29){const b=h.get("soulPaneOneSquareButton_2");if(!h.require(b&&b.visible&&h.fullyVisible()&&h.click(b,b.width-2,b.height-2)&&d.colorDraft.activeSlot==="secondary"&&d.paneOneActiveButton==="0:0","bottom color reachable by scroll, does not replace active tool"))return;h.capture(h.get("soulWidgetFrame"),"soul-tools-overflow");return;}
    if(h.step===30){console.info("SOUL_TOOLS_HELP_NATIVE_PASS help=1 right_buttons=9 star=14 pane_modes=5 pane4_buttons=5 dropdown=1 hide_single=1 auto_reveal=1 no_doc_mutation=1 packed=23 overflow=1 complete_rows=1");Qt.quit();}
   }
  }

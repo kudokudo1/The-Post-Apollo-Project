@@ -40,9 +40,10 @@ Item{
                 id:strip
                 required property var modelData
                 width:Math.max(0,band.width-4);height:Math.max(0,(band.height-7)/2)
-                readonly property int value:band.draft.activeStroke[modelData.id]
+                readonly property real value:band.draft.activeStroke[modelData.id]
                 readonly property int minimum:band.draft.activeStrokeKey==="pixel"&&modelData.id==="thickness"?1:0
-                readonly property int maximum:band.draft.activeStrokeKey==="pixel"&&modelData.id==="thickness"?3:modelData.max
+                readonly property int maximum:modelData.id==="thickness"?band.draft.brushSizeMaximum(band.draft.activeStrokeKey):modelData.max
+                readonly property real step:modelData.id==="thickness"?band.draft.brushSizeStep(band.draft.activeStrokeKey):1
                 readonly property real level:(value-minimum)/Math.max(1,maximum-minimum)
                 property string gestureKey:""
                 objectName:"soulStrokeStrip_"+modelData.id
@@ -82,10 +83,10 @@ Item{
                     selectorProfile:"step";horizontalLayout:false;responsiveHardware:true
                     minimumValue:strip.minimum;maximumValue:strip.maximum;currentValue:strip.value
                     verticalTrackPaint:strip.modelData.id==="opacity"?opacityGuide:null
-                    enabledSlider:true;valueStep:1
+                    enabledSlider:true;valueStep:strip.step
                     Accessible.name:strip.modelData.id+" "+strip.modelData.unit
                     onStepGestureActiveChanged:strip.gestureKey=stepGestureActive?band.draft.activeStrokeKey:""
-                    onValueRequested:value=>{if(!stepGestureActive||strip.gestureKey===band.draft.activeStrokeKey)band.draft.setStroke(band.draft.activeStrokeKey,strip.modelData.id,Math.round(value));}
+                    onValueRequested:value=>{if(!stepGestureActive||strip.gestureKey===band.draft.activeStrokeKey)band.draft.setStroke(band.draft.activeStrokeKey,strip.modelData.id,Math.round(value/strip.step)*strip.step);}
                 }
             }
         }

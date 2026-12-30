@@ -370,11 +370,16 @@ def stroke_record(value,w,h,mask=False):
     need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line","figure","stamp","pixel"),"CONTENT_NOT_SUPPORTED")
     need(value["kind"]=="stroke" and isinstance(value["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value["color"]))
     if mask:need(value["color"][1:3].lower()==value["color"][3:5].lower()==value["color"][5:7].lower(),"MASK_GRAYSCALE_REQUIRED")
-    integer(value["width"],1,200);integer(value["opacity"],1,100)
+    tool=value.get("tool","pencil")
+    if tool in ("line","figure"):integer(value["width"],1,200)
+    elif tool=="pixel":integer(value["width"],1,3)
+    else:
+        finite(value["width"],1,1000);need(value["width"]*2==int(value["width"]*2),"INVALID_STROKE_WIDTH")
+    integer(value["opacity"],1,100)
     points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
     if "gridEraser" in value:
         for point in points:need(isinstance(point,list) and len(point)==2);finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
-        work=value["width"]+2+sum(math.ceil(abs(b[1]-a[1])+value["width"]+2) for a,b in zip(points,points[1:]));need(work<=2000000,"RASTER_ERASER_STROKE_LIMIT")
+        work=math.ceil(value["width"]+2)+sum(math.ceil(abs(b[1]-a[1])+value["width"]+2) for a,b in zip(points,points[1:]));need(work<=2000000,"RASTER_ERASER_STROKE_LIMIT")
     if value.get("tool")=="pixel":
         integer(value["width"],1,3)
         need(all(isinstance(p,list) and len(p)==2 and all(type(v) is int for v in p) for p in points),"INVALID_PIXEL_COORDINATES")
@@ -401,7 +406,8 @@ def stroke_record(value,w,h,mask=False):
         for point in points:
             need(isinstance(point,list) and len(point)==2);finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
         travel=sum(math.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(points,points[1:]))
-        need((1+math.floor((travel+1e-8)/max(1,value["width"]*r["spacing"]/100)))*r["density"]<=2048,"STAMP_COUNT_LIMIT")
+        count=(1+math.floor((travel+1e-8)/max(1,value["width"]*r["spacing"]/100)))*r["density"]
+        need(count<=2048 and (value["width"]<=200 or count*(value["width"]+2)**2<=64000000),"STAMP_COUNT_LIMIT")
     # Existing marks may extend past a subsequently shrunken canvas; the real
     # renderer clips at board edges rather than deleting the original artwork.
     for point in points:

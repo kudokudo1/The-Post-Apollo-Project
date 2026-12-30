@@ -21,9 +21,9 @@ QtObject {
             rotation:hasRotation&&Number.isFinite(point.rotation)?point.rotation:null,tilt:!!(caps&(PointerDevice.XTilt|PointerDevice.YTilt)),buttons:d.buttonCount,pressedButtons:point.pressedButtons};
         return true;
     }
-    function stroke(base,point){
+    function stroke(base,point,step=1){
         if(!pressureEnabled||!point?.device||base.thickness<1||base.opacity<1||!(point.device.capabilities&PointerDevice.Pressure))return base;
-        const p=ratio(point.pressure);return {thickness:pressureTarget==="width"?Math.min(200,Math.max(1,Math.round(base.thickness*p))):base.thickness,opacity:pressureTarget==="opacity"?Math.min(100,Math.max(1,Math.round(base.opacity*p))):base.opacity};
+        const p=ratio(point.pressure);return {thickness:pressureTarget==="width"?Math.min(base.thickness,Math.max(1,Math.round(base.thickness*p/step)*step)):base.thickness,opacity:pressureTarget==="opacity"?Math.min(100,Math.max(1,Math.round(base.opacity*p))):base.opacity};
     }
     function reset(){pressureEnabled=false;sensitivity=100;curve=100;pressureTarget="width";rightAction="none";middleAction="none";}
 }

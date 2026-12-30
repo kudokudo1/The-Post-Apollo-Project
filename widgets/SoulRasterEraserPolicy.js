@@ -7,10 +7,10 @@ var MAX_ROW_WORK=2000000;
 var MAX_RUNS=131072;
 var EPS=1e-8;
 function admit(points,width){
-    if(!points?.length||!Number.isInteger(width)||width<1||width>200)return false;
+    if(!points?.length||!Number.isFinite(width)||!Number.isInteger(width*2)||width<1||width>1000)return false;
     var work=0;
     for(var i=0;i<points.length;i++){var p=points[i];if(!p||!Number.isFinite(p[0])||!Number.isFinite(p[1]))return false;
-        if(!i)work+=width+2;else work+=Math.ceil(Math.abs(p[1]-points[i-1][1])+width+2);if(work>MAX_ROW_WORK)return false;}
+        if(!i)work+=Math.ceil(width+2);else work+=Math.ceil(Math.abs(p[1]-points[i-1][1])+width+2);if(work>MAX_ROW_WORK)return false;}
     return true;
 }
 function slice(a,b,r,y){

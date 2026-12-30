@@ -14,6 +14,8 @@ PanelWindow {
     required property var networkSource
     property var bluetoothSource:null // injected only for isolated fixtures
     property bool menuOpen:false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     property string selectedMode:"wifi"
     property string actionNotice:""
     readonly property var modes:[
@@ -53,8 +55,19 @@ PanelWindow {
     readonly property int gutter:12
     implicitWidth:Math.min(688,Math.max(320,(screen?.width??1920)-24))
     implicitHeight:Math.min(510,Math.max(300,(screen?.height??1080)-100))
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"network";geometryStore:root.geometryStore;outputScreen:root.screen;open:root.menuOpen
+        footprint:({width:root.implicitWidth,height:root.implicitHeight})
+        usableArea:root.screen?({x:0,y:0,width:root.screen.width,height:root.screen.height}):null
+        defaultOrigin:Qt.point((root.screen?.width??1920)-root.implicitWidth-12,72)
+        allowedLevels:["fixed"];storedLevel:"fixed";restoreLevel:level=>level==="fixed"
+    }
     anchors{top:true;right:true}
-    margins{top:72;right:12}
+    margins {
+        top:placement.top
+        right:placement.custom?Math.max(0,(root.screen?.width??1920)-root.implicitWidth-placement.left):12
+    }
     exclusiveZone:0
     color:"transparent";surfaceFormat.opaque:false
     visible:true;focusable:menuOpen
@@ -70,6 +83,21 @@ PanelWindow {
         soulExplanation:"Wi-Fi, Ethernet and Bluetooth local connection observations. Actions are explicit and scoped to the currently observed device."
         prismExplanation:"Cyan identifies connection information; green identifies actual connected state. A missing receipt is unavailable, not a verified disconnection."
         reloadSupported:false
+        geometryReady:placement.ready
+        positionSupported:placement.movable
+        geometryOutputName:root.screen?root.screen.name:""
+        geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+        managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"networkPositionDrag"
+        managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+        positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+        lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+        onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+        onManagedPositionResetRequested:placement.reset()
+        onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+        persistenceSupported:!!root.geometryStore;persistenceAvailable:placement.saveAvailable
+        persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+        onManagedGeometrySaveRequested:replace=>placement.save(replace)
+        currentSize:"fixed";sizeOptions:[{id:"fixed",label:"FIXED"}]
         onManagedCloseRequested:root.menuOpen=false
         Keys.onEscapePressed:event=>{if(!frame.dismissMenus())root.menuOpen=false;event.accepted=true;}
         managedBody:Component{

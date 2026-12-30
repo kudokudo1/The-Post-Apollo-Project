@@ -61,6 +61,7 @@ jobs:
           assert ImageChops.difference(initial,resized).convert("RGB").getbbox()
           tracks=[Image.open(root/("soul-opacity-"+name+"-track.png")).convert("RGBA") for name in ("checker","random","fixed","live")]
           assert all(sum(im.getpixel((0,y))[3] for y in range(im.height))<sum(im.getpixel((im.width-1,y))[3] for y in range(im.height)) for im in tracks)
+          assert all(all(im.getpixel((im.width-1,y))==(104,104,104,255) for y in range(im.height)) for im in tracks), "every actual guide converges to exact gray"
           assert tracks[0].tobytes()!=tracks[1].tobytes()!=tracks[2].tobytes()
           print("SOUL_PANE6_VISUAL_PASS")
           PY

@@ -76,12 +76,12 @@ ShellRoot{
    if(h.step===14){
       const view=h.get("soulWorkspaceViewport");
       if(!h.require(view.zoom>h.oldTop&&JSON.stringify(a.boards)===h.snapshot&&h.get("soulPane5Navigator").intersects,"native wheel zoom reaches same navigator without document write"))return;
-      h.step=140;return;
+      a.setGuideOpacity(37);h.step=140;return;
    }
    if(h.step===140){h.capture(h.get("soulNavigatorGuide"),"soul-navigator-random-guide");return;}
    if(h.step===141){a.setSkyGuide("checker");a.setGuideOpacity(37);h.step++;return;}
-   if(h.step===142){const mini=h.get("soulNavigatorGuide"),main=h.get("soulArtboardTransparencyPreview");if(!h.require(mini.mode.mode==="checker"&&mini.opacity===.37&&main.opacity===.37,"exact active guide mode and intensity mirrored"))return;h.capture(mini,"soul-navigator-checker-guide");return;}
-   if(h.step===143){a.setGuideOpacity(100);a.setSkyGuide("fixed",0,0,"2026-12-30T00:00:00");h.step++;return;}
+   if(h.step===142){const mini=h.get("soulNavigatorGuide"),main=h.get("soulArtboardTransparencyPreview");if(!h.require(mini.mode.mode==="checker"&&mini.opacity===1&&main.opacity===1&&mini.guideCoverage===37&&main.guideCoverage===37,"exact active guide mode and intensity mirrored"))return;h.capture(mini,"soul-navigator-checker-guide");return;}
+   if(h.step===143){a.setGuideOpacity(37);a.setSkyGuide("fixed",0,0,"2026-12-30T00:00:00");h.step++;return;}
    if(h.step===144){const mini=h.get("soulNavigatorGuide"),view=h.get("soulWorkspaceViewport"),reader=h.get("soulAstroGuideReader");if(reader.pending||reader.receiptKey!==reader.key||reader.stars.length<100)return;if(!h.require(JSON.stringify(mini.stars)===JSON.stringify(view.guideStars),"miniature uses identical actual fixed star receipt"))return;h.capture(mini,"soul-navigator-fixed-guide");return;}
    if(h.step===145){a.setSkyGuide("live",0,0,new Date().toISOString().slice(0,19));h.step++;return;}
    if(h.step===146){const mini=h.get("soulNavigatorGuide"),view=h.get("soulWorkspaceViewport"),reader=h.get("soulAstroGuideReader");if(reader.pending||reader.receiptKey!==reader.key||reader.stars.length<100)return;if(!h.require(JSON.stringify(mini.stars)===JSON.stringify(view.guideStars)&&mini.mode.mode==="live","miniature uses identical actual live receipt"))return;h.capture(mini,"soul-navigator-live-guide");return;}

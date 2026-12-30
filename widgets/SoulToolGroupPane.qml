@@ -9,9 +9,12 @@ Item{
     readonly property string key:draft.paneOneActiveButton
     readonly property bool region:["2:0","2:1","2:2","2:3"].includes(key)
     readonly property bool wand:key==="2:1"||key==="2:2"
+    readonly property var measurements:draft.measurementDraft
+    readonly property var measurement:measurements.record(doc?.selectedId??"",key==="3:4"?"protractor":"angle")
     readonly property bool ink:["1:0","1:1","1:2","1:3","1:4","3:1"].includes(key)
     readonly property string title:({"1:0":"Pen","1:1":"Pencil","1:2":"Brush","1:3":"Eraser","1:4":"Spray Paint","2:0":"Lasso","2:1":"Wand","2:2":"Bucket","2:3":"Gradient","3:1":"Figure","1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform","3:0":"Select","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector","3:6":"Hand","3:7":"Eyedropper"})[key]??"Tool Group"
     readonly property bool scroll:body.implicitHeight>height
+    onKeyChanged:Qt.callLater(()=>{viewport.contentY=0;})
     clip:true
     component Readback:GohuText{width:parent.width;height:16;font.pixelSize:9;color:Colors.white;elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter}
     component Choice:Controls.ComboBox{
@@ -22,12 +25,12 @@ Item{
         popup.width:Math.max(110,width)
     }
     Flickable{
-        id:viewport;anchors.fill:parent;anchors.rightMargin:root.scroll&&root.width>=34?17:0
+        id:viewport;objectName:"soulToolGroupViewport";anchors.fill:parent;anchors.rightMargin:root.scroll&&root.width>=34?17:0
         contentWidth:width;contentHeight:body.implicitHeight;clip:true;boundsBehavior:Flickable.StopAtBounds
         Column{
             id:body;width:viewport.width;spacing:2
             Readback{text:root.title;color:Colors.yellow}
-            Readback{visible:["1:5","1:6","1:7","3:2","3:3","3:4","3:5"].includes(root.key);text:"Not yet available"}
+            Readback{visible:["1:5","1:6","1:7","3:2","3:3"].includes(root.key);text:"Not yet available"}
             Readback{visible:root.key==="3:0";text:"Select vector layer hit"}
             Readback{visible:root.key==="3:6";text:"Drag to pan"}
             Readback{visible:root.key==="3:7";text:"Sample artwork RGB"}
@@ -37,6 +40,7 @@ Item{
                     width:body.width;spacing:1
                     Readback{visible:root.key==="3:1";text:"Figure form"}
                     Choice{objectName:"soulFigureMode";visible:root.key==="3:1";model:root.draft.figureModes.map(v=>v.label);currentIndex:root.draft.figureModes.findIndex(v=>v.id===root.draft.figureMode);onActivated:index=>root.draft.setFigureMode(root.draft.figureModes[index].id)}
+                    ModeButton{objectName:"soulFigureAngleLock";visible:root.key==="3:1"&&root.draft.figureMode==="line";width:parent.width;height:22;textOnly:true;labelText:"Angle "+root.measurements.selectedAngle+"°";selected:root.measurements.angleLock;onTriggered:root.measurements.angleLock=!root.measurements.angleLock}
                     Readback{visible:root.key==="3:1"&&root.draft.figureMode==="polygon";text:"Sides "+root.draft.figureSides}
                     SelectorSlider{objectName:"soulFigureSides";visible:root.key==="3:1"&&root.draft.figureMode==="polygon";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:3;maximumValue:64;valueStep:1;currentValue:root.draft.figureSides;onValueRequested:value=>root.draft.figureSides=Math.round(value)}
                     Readback{visible:root.key==="3:1"&&root.draft.figureMode==="star";text:"Points "+root.draft.figureStarPoints}
@@ -52,6 +56,26 @@ Item{
                     SelectorSlider{objectName:"soulToolGroupThickness";visible:root.ink;width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:0;maximumValue:200;valueStep:1;currentValue:root.draft.activeStroke.thickness;onValueRequested:value=>root.draft.setStroke(root.key,"thickness",Math.round(value))}
                     Readback{text:"Opacity "+root.draft.activeStroke.opacity+"%"}
                     SelectorSlider{objectName:"soulToolGroupOpacity";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:0;maximumValue:100;valueStep:1;currentValue:root.draft.activeStroke.opacity;onValueRequested:value=>root.draft.setStroke(root.key,"opacity",Math.round(value))}
+                }
+            }
+            Loader{
+                width:parent.width;active:root.key==="3:4"||root.key==="3:5"
+                sourceComponent:Column{
+                    width:body.width;spacing:2
+                    Readback{visible:root.key==="3:4";objectName:"soulProtractorStep";text:["Pick vertex","Pick first ray","Pick second ray","Angle complete"][root.measurement?.length??0]}
+                    Readback{visible:root.key==="3:4";objectName:"soulProtractorDegrees";text:root.measurement?.length===3?root.measurements.angleBetween(root.measurement).toFixed(2)+"°":"—°";color:Colors.yellow}
+                    Readback{visible:root.key==="3:4"&&(root.measurement?.length??0)>=2;text:(root.measurement?.length??0)>=2?"Ray A "+root.measurements.distance(root.measurement[0],root.measurement[1]).toFixed(2)+"px":""}
+                    Readback{visible:root.key==="3:4"&&(root.measurement?.length??0)>=3;text:(root.measurement?.length??0)>=3?"Ray B "+root.measurements.distance(root.measurement[0],root.measurement[2]).toFixed(2)+"px":""}
+                    Readback{visible:root.key==="3:5";text:"Drag to pick direction"}
+                    Readback{visible:root.key==="3:5";objectName:"soulAngleReadback";text:root.measurements.selectedAngle+"°";color:Colors.yellow}
+                    SelectorSlider{objectName:"soulAngleSelectorSlider";visible:root.key==="3:5";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:0;maximumValue:359;valueStep:1;currentValue:root.measurements.selectedAngle;onValueRequested:value=>root.measurements.setAngle(value,root.doc.selectedId)}
+                    Readback{visible:root.key==="3:5";text:"Snap "+root.measurements.snapStep+"°"}
+                    Row{visible:root.key==="3:5";width:parent.width;spacing:2
+                        ModeButton{objectName:"soulAngleSnapPrevious";width:(parent.width-2)/2;height:22;textOnly:true;labelText:"−";enabled:root.measurements.snapSteps.indexOf(root.measurements.snapStep)>0;onTriggered:root.measurements.setSnap(root.measurements.snapSteps[root.measurements.snapSteps.indexOf(root.measurements.snapStep)-1])}
+                        ModeButton{objectName:"soulAngleSnapNext";width:(parent.width-2)/2;height:22;textOnly:true;labelText:"+";enabled:root.measurements.snapSteps.indexOf(root.measurements.snapStep)<root.measurements.snapSteps.length-1;onTriggered:root.measurements.setSnap(root.measurements.snapSteps[root.measurements.snapSteps.indexOf(root.measurements.snapStep)+1])}
+                    }
+                    ModeButton{objectName:"soulAngleLock";visible:root.key==="3:5";width:parent.width;height:22;textOnly:true;labelText:"Lock Figure line";selected:root.measurements.angleLock;onTriggered:root.measurements.angleLock=!root.measurements.angleLock}
+                    ModeButton{objectName:"soulMeasurementClear";width:parent.width;height:22;textOnly:true;labelText:"Clear";onTriggered:root.measurements.clear(root.doc.selectedId,root.key==="3:4"?"protractor":"angle")}
                 }
             }
             Loader{

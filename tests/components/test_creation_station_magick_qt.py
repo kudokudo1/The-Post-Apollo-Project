@@ -96,7 +96,10 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
             assert control.property("selected")==(other==mode)
             assert (texture_sections.findChild(QObject,"creationStationTextureContent_"+other) is not None)==(other==mode)
         editor=find(texture_sections,"creationStationTextureContent_"+mode)
-        assert editor.property("modeId")==mode and editor.childItems()==[]
+        assert editor.property("modeId")==mode
+        assert find(editor,"creationStationFxCatalog") and find(editor,"creationStationFxPreview") and find(editor,"creationStationFxImport")
+        assert find(editor,"creationStationFxCatalogList").property("count")=={"animation":4,"sound":2,"glow":4,"glitter":1}[mode]
+        assert not sections.property("importAvailable")
         assert import_panel.property("visible") and import_panel.mapToScene(QPointF(0,0)).x()>=editor.mapToScene(QPointF(editor.width(),0)).x()+7.9
         assert editor.mapToScene(QPointF(0,0)).y()>=texture_rail.mapToScene(QPointF(0,texture_rail.height())).y()+8
         assert editor.mapToScene(QPointF(0,editor.height())).y()<=rail.mapToScene(QPointF(0,0)).y()-8+.1
@@ -243,7 +246,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     click(effects)
     assert frame.property("selectedEffectModeId")=="glitter"
     assert find(frame,"creationStationEffectMode_glitter").property("selected")
-    assert find(frame,"creationStationEffectContent_glitter").childItems()==[]
+    assert find(find(frame,"creationStationEffectContent_glitter"),"creationStationFxCatalogList").property("count")==1
     click(find(frame,"creationStationMode_palette"))
     assert doc(draft)==state and draft.property("selectedRole")=="blue"
     assert frame.findChild(QObject,"creationStationMagickSubModeRail") is None
@@ -272,4 +275,4 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert frame.property("selectedEffectModeId")=="glitter"
     assert doc(draft)==state
     window.close()
-print("PASS: native compact Magick Textures/FX/Fonts/Icons switching, selectable Texture Build/Draw/Import/Generate/Info; actual local grain draft, changes/reset native pixels; FX blank editors, independent selection, Palette draft and other views preserved, Music blank, close/Escape")
+print("PASS: native compact Magick Textures/FX/Fonts/Icons switching, selectable Texture Build/Draw/Import/Generate/Info; actual local grain draft, changes/reset native pixels; FX verified-source catalogs, independent selection, Palette draft and other views preserved, Music blank, close/Escape")

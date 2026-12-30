@@ -44,7 +44,7 @@ CONTRACT = {
         "host can avoid duplicate endpoint gaps",
     'effectiveTopInset: viewportHasEndpointClearance ? 0 : topInset':
         "host endpoint inset resolution",
-    'starStyle ? starAreaWidth : barAreaWidth': "physical width remains 10/16 by default",
+    'fixedContourSize ? starAreaWidth : barAreaWidth': "physical width remains 10/16 by default",
     'reserveGlowSpace ? 2 * effectiveGlowPadding : 0': "optional host-only glow clearance",
     'property bool containGlow: true': "contained glow",
     'clip: containGlow && trackTopExtension <= 0':

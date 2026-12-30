@@ -111,6 +111,33 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     end_slider("starHandleSize");assert bar.property("starHandleSize")==30
     assert handle().width()==handle().height()==30
     assert sample(bar)!=prior
+    # Every new contour uses the same native thumb travel/hit allocation.
+    measured={}
+    for shape in ("circle","ellipse","radius","chamfer","polygon","star"):
+        setting("Choice_handleStyle_"+shape)
+        assert bar.property("handleStyle")==shape
+        if shape=="radius":
+            end_slider("handleCornerRadius")
+            assert bar.property("handleCornerRadius")==15
+        if shape=="chamfer":
+            end_slider("handleChamfer")
+            assert bar.property("handleChamfer")==15
+        if shape=="polygon":
+            end_slider("handlePolygonSides",False)
+            assert bar.property("handlePolygonSides")==3
+        if shape=="star":
+            end_slider("handleStarPoints",False)
+            assert bar.property("handleStarPoints")==3
+            setting("Toggle_handleStarCurved")
+            assert bar.property("handleStarCurved")
+        bar.forceActiveFocus();QTest.keyClick(window,Qt.Key_Home);QTest.qWait(70)
+        measured[shape]=sample(handle())
+        click(bar,bar.width()/2,bar.height()-1)
+        assert abs(contents.property("contentY")-bar.property("contentEnd"))<1
+        click(bar,bar.width()/2,1)
+        assert abs(contents.property("contentY")-bar.property("contentStart"))<1
+        assert bar.mapToScene(QPointF(0,0)).x()>contents.mapToScene(QPointF(contents.width(),0)).x()
+    assert measured["circle"]!=measured["polygon"] and measured["ellipse"]!=measured["chamfer"]
     setting("Choice_handleStyle_bar")
     end_slider("minimumHandleHeight",False)
     cap=reveal(s("Slider_maximumBarHandleHeight"))

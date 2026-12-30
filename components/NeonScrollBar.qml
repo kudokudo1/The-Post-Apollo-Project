@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Controls
 import QtQuick.Shapes
+import "SurfaceContourGeometry.js" as Contour
 
 Item {
     id: root
@@ -107,7 +108,7 @@ Item {
                    railGlowEnabled ? railGlowSpread + 2 : 0)
         : 0
     readonly property real crossExtent:
-        starStyle ? starAreaWidth : barAreaWidth
+        fixedContourSize ? starAreaWidth : barAreaWidth
     readonly property real reservedExtent:
         reserveSpace
         ? crossExtent + edgeInset
@@ -153,6 +154,31 @@ Item {
     property bool starSceneGraphRenderer: false
     readonly property bool starStyle:
         String(root.handleStyle || "").toLowerCase() === "star"
+    readonly property bool contourStyle: ["circle","ellipse","chamfer","polygon"].includes(handleStyle) || (starStyle && customStarContour)
+    readonly property bool fixedContourSize: starStyle || handleStyle === "circle" || handleStyle === "polygon"
+    property bool customStarContour:false
+    property int handleCornerRadius:8
+    property int handleChamfer:3
+    property int handlePolygonSides:6
+    property int handleStarPoints:5
+    property int handleStarInner:453
+    property bool handleStarCurved:false
+    function contourPath(w,h) {
+        const inset=Math.min(handleBorderWidth/2,Math.min(w,h)/4), x=inset,y=inset;
+        w-=2*inset; h-=2*inset;
+        if(w<=0||h<=0)return "";
+        const pt=p=>(p[0]+x)+" "+(p[1]+y);
+        if(handleStyle==="circle"||handleStyle==="ellipse")return "M "+pt([w/2,0])+" A "+w/2+" "+h/2+" 0 1 1 "+pt([w/2,h])+" A "+w/2+" "+h/2+" 0 1 1 "+pt([w/2,0])+" Z";
+        if(handleStyle==="chamfer"){
+            const c=Math.max(0,Math.min(handleChamfer,w/2,h/2));
+            const points=[[c,0],[w-c,0],[w,c],[w,h-c],[w-c,h],[c,h],[0,h-c],[0,c]];
+            return "M "+points.map(pt).join(" L ")+" Z";
+        }
+        if(handleStyle==="polygon")return "M "+Contour.polygon(w,h,handlePolygonSides).map(pt).join(" L ")+" Z";
+        const segments=Contour.starSegments(w,h,handleStarPoints,handleStarInner,handleStarCurved);
+        if(!segments.length)return "";
+        return "M "+pt(segments[0].tip)+segments.map(s=>handleStarCurved?" Q "+pt(s.first)+" "+pt(s.valley)+" Q "+pt(s.second)+" "+pt(s.next):" L "+pt(s.valley)+" L "+pt(s.next)).join("")+" Z";
+    }
 
     // Interaction.
     property int wheelStep: 42 // Fallback / per-instance override.
@@ -545,10 +571,10 @@ Item {
     }
     function activeHandleExtent() {
         return Math.max(0, Math.min(trackLength,
-            starStyle ? starHandleSize : normalHandleHeight()));
+            fixedContourSize ? starHandleSize : normalHandleHeight()));
     }
     function activeHandleWidth() {
-        return starStyle ? starHandleSize : barHandleWidth;
+        return fixedContourSize ? starHandleSize : barHandleWidth;
     }
     function handleY() {
         return scrollRatio * Math.max(0, trackLength - activeHandleExtent());
@@ -708,7 +734,7 @@ Item {
                ? root.pressedHandleScale : 1
 
         sourceComponent:
-            root.starStyle
+            root.contourStyle ? contourHandleComponent : root.starStyle
             ? starHandleComponent
             : barHandleComponent
     }
@@ -737,12 +763,39 @@ Item {
     }
 
     Component {
+        id: contourHandleComponent
+        Item {
+            anchors.fill:parent
+            opacity:root.handleOpacity
+            Shape {
+                id:contourGraphic
+                anchors.fill:parent
+                antialiasing:true
+                ShapePath {
+                    fillColor:root.effectiveHandleColor
+                    strokeColor:root.handleBorderWidth>0?root.handleBorderColor:"transparent"
+                    strokeWidth:root.handleBorderWidth
+                    joinStyle:ShapePath.RoundJoin
+                    PathSvg {path:root.contourPath(contourGraphic.width,contourGraphic.height)}
+                }
+            }
+            RectangularShadow {
+                anchors.fill:parent;z:-1
+                visible:root.handleGlowEnabled&&!root.dropHandleGlow
+                spread:root.starStyle?(handleMouse.pressed&&handleMouse.draggingHandle?root.effectiveStarPressedSpread:root.handleHovered?root.starGlowHoverSpread:root.starGlowIdleSpread):(handleMouse.pressed&&handleMouse.draggingHandle?root.effectiveBarPressedSpread:root.handleHovered?root.barGlowHoverSpread:root.barGlowIdleSpread)
+                opacity:root.starStyle?(handleMouse.pressed&&handleMouse.draggingHandle?root.effectiveStarPressedOpacity:root.handleHovered?root.starGlowHoverOpacity:root.starGlowIdleOpacity):(handleMouse.pressed&&handleMouse.draggingHandle?root.effectiveBarPressedOpacity:root.handleHovered?root.barGlowHoverOpacity:root.barGlowIdleOpacity)
+                color:root.effectiveHandleColor
+            }
+        }
+    }
+
+    Component {
         id: barHandleComponent
 
         Rectangle {
             anchors.fill: parent
 
-            radius: root.barHandleRadius
+            radius: root.handleStyle === "radius" ? root.handleCornerRadius : root.barHandleRadius
             color: root.effectiveHandleColor
             opacity: root.handleOpacity
 

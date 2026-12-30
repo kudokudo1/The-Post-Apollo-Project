@@ -526,6 +526,13 @@ Item {
                             railGlowColor:pane.scrollbarSettings.railGlowColor??railColor
                             handleStyle:pane.scrollbarValue("handleStyle")
                             starSceneGraphRenderer:true
+                            customStarContour:true
+                            handleCornerRadius:pane.scrollbarValue("handleCornerRadius")
+                            handleChamfer:pane.scrollbarValue("handleChamfer")
+                            handlePolygonSides:pane.scrollbarValue("handlePolygonSides")
+                            handleStarPoints:pane.scrollbarValue("handleStarPoints")
+                            handleStarInner:pane.scrollbarValue("handleStarInner")
+                            handleStarCurved:pane.scrollbarValue("handleStarCurved")
                             barHandleRadius:pane.scrollbarValue("barHandleRadius")
                             minimumHandleHeight:pane.scrollbarValue("minimumHandleHeight")
                             maximumBarHandleHeight:pane.scrollbarValue("maximumBarHandleHeight")

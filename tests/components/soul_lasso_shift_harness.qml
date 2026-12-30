@@ -18,6 +18,18 @@ Window{
     function syntheticWand(){const w=doc.boardWidth(doc.selectedBoard),h=doc.boardHeight(doc.selectedBoard);return doc.acceptWand(new Uint8Array(w*h*4),w,h,0,0);}
     function baseline(operation){doc.regionOperation=operation;}
     function contains(x,y){return doc.activeRegion?.runs.some(r=>r.y===y&&x>=r.x&&x<r.x+r.w)??false;}
+    readonly property var history:doc.historyTimeline()
+    readonly property string layerId:doc.selectedLayer(doc.selectedBoard)?.id??""
+    readonly property string boardId:doc.selectedId
+    readonly property string documentNotice:doc.notice
+    function addVector(){return doc.addVectorLayer();}
+    function layerLock(on){return doc.setLayerLocked(doc.selectedLayer(doc.selectedBoard).id,on);}
+    function spawnBoard(){return doc.spawn(300,300,120,"Second");}
+    function chooseBoard(id){return doc.select(id);}
+    function markMask(){return doc.toggleLayerMask();}
+    function leaveMask(){return doc.leaveLayerMask();}
+    readonly property bool hasMask:!!doc.selectedLayer(doc.selectedBoard)?.mask
+    readonly property int layerCount:doc.layerList(doc.selectedBoard).length
     Soul.SoulArtboardDraft{id:doc}
     Soul.SoulLayoutDraft{id:layout}
     Soul.SoulWorkspace{

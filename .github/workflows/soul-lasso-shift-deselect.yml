@@ -7,6 +7,8 @@ on:
       - 'widgets/SoulWorkspace.qml'
       - 'widgets/SoulShortcutPolicy.js'
       - 'tests/components/*soul_lasso_shift*'
+      - 'tests/components/test_soul_pane6_history_qt.py'
+      - 'widgets/SoulPaneSixHistory.qml'
       - 'tests/components/test_soul_p2_tool_sliders_qt.py'
       - 'widgets/SoulToolGroupPane.qml'
       - 'widgets/SoulTextToolPane.qml'
@@ -21,6 +23,8 @@ on:
       - 'widgets/SoulWorkspace.qml'
       - 'widgets/SoulShortcutPolicy.js'
       - 'tests/components/*soul_lasso_shift*'
+      - 'tests/components/test_soul_pane6_history_qt.py'
+      - 'widgets/SoulPaneSixHistory.qml'
       - 'tests/components/test_soul_p2_tool_sliders_qt.py'
       - 'widgets/SoulToolGroupPane.qml'
       - 'widgets/SoulTextToolPane.qml'
@@ -45,4 +49,5 @@ jobs:
           python -m pip install PySide6==6.10.1
       - run: node --test tests/components/test_soul_shortcut_policy.cjs
       - run: python -B tests/components/test_soul_lasso_shift_qt.py
+      - run: python -B tests/components/test_soul_pane6_history_qt.py
       - run: python -B tests/components/test_soul_p2_tool_sliders_qt.py

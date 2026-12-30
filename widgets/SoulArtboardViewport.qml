@@ -415,6 +415,7 @@ Flickable{
         if(Object.keys(next).some(k=>next[k]!==prev[k]))paintCamera=next;
     }
     readonly property var guideStars:astro.stars
+    readonly property var guideBodies:astro.receiptKey===astro.key?astro.bodies:[]
     readonly property string guideReceiptKey:astro.receiptKey
     readonly property string guideCurrentKey:astro.key
     readonly property var guideResolvedObserver:astro.resolvedGuide
@@ -660,8 +661,9 @@ Flickable{
                             onSeedChanged:requestPaint()
                             readonly property var astroGuide:boardHost.board?.skyGuide??null
                             readonly property var astroStars:astro.stars
+                            readonly property var astroBodies:boardHost.selected?view.guideBodies:[]
                             onAstroGuideChanged:requestPaint()
-                            onAstroStarsChanged:requestPaint()
+                            onAstroStarsChanged:requestPaint();onAstroBodiesChanged:requestPaint()
                             readonly property real offsetX:boardHost.x-boardHost.docLeft
                             readonly property real offsetY:boardHost.y-boardHost.docTop
                             renderTarget:Canvas.Image
@@ -670,7 +672,7 @@ Flickable{
                             onOffsetYChanged:requestPaint()
                             onWidthChanged:requestPaint()
                             onHeightChanged:requestPaint()
-                            onPaint:Guide.paint(getContext("2d"),width,height,view.paintZoom,seed,astroGuide,astroStars,offsetX,offsetY,boardHost.docRight-boardHost.docLeft,boardHost.docBottom-boardHost.docTop,14,guideCoverage)
+                            onPaint:Guide.paint(getContext("2d"),width,height,view.paintZoom,seed,astroGuide,astroStars,offsetX,offsetY,boardHost.docRight-boardHost.docLeft,boardHost.docBottom-boardHost.docTop,14,guideCoverage,false,astroBodies)
 
                         }
                         SoulArtboardLayerContent{

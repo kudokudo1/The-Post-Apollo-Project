@@ -6,7 +6,18 @@ var fullGray=104;
 // An absent guide density is a perceptible patterned guide, not solid gray.
 var defaultCoverage=40;
 function coverage(value){return Number.isFinite(value)?Math.max(0,Math.min(100,value)):defaultCoverage;}
-function paint(ctx,width,height,zoom,seed,astroGuide,astroStars,offsetX,offsetY,bw,bh,minTile,amount,legend=false){
+// Artistic scale: physical diameter primary (logarithmic compression), then
+// current observer distance moderates each body's apparent glyph footprint.
+// Mean apparent angular reference values are deliberately approximate.
+function bodySize(p,zoom,span){
+    const diam={sun:1392000,moon:3475,mercury:4879,venus:12104,mars:6792,jupiter:142984,saturn:120536,uranus:51118,neptune:49528};
+    const mean={sun:1920,moon:1865,mercury:7,venus:22,mars:10,jupiter:38,saturn:17,uranus:3.7,neptune:2.3};
+    if(!diam[p[2]])return 0;
+    const distanceFactor=p[4]===null?1:Math.max(.78,Math.min(1.18,Math.pow(p[4]/mean[p[2]],.16)));
+    const physical=9+14*Math.log(diam[p[2]]/3475)/Math.log(1392000/3475);
+    return Math.max(7,Math.min(span*.22,27,physical*distanceFactor*Math.max(.70,Math.min(1.4,zoom))));
+}
+function paint(ctx,width,height,zoom,seed,astroGuide,astroStars,offsetX,offsetY,bw,bh,minTile,amount,legend=false,astroBodies=[]){
     const u=legend?0:coverage(amount)/100;
     if(width<=0||height<=0||zoom<=0)return;
     ctx.clearRect(0,0,width,height);
@@ -80,6 +91,19 @@ if(astroGuide){
         ctx.fillStyle=shade(222,211,245,.27+p[2]*.09);
         if(p[2]>=3)curvedStar(ctx,x,y,r,p[2]===5);else if(p[2]===2)star(ctx,x,y,r,4,.26);else{ctx.beginPath();ctx.arc(x,y,r*.55,0,Math.PI*2);ctx.fill();}
     }
+    // Body symbols are received from the same local chart as stars. They
+    // remain distinct from magnitude/star density, with no invented labels.
+    if(span>=36){
+        ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";
+        for(const p of astroBodies){
+            const x=ox+p[0]*span,y=oy+p[1]*span,size=bodySize(p,zoom,span)*(.88+.12*growth);
+            if(size<=0||x<-size||y<-size||x>width+size||y>height+size)continue;
+            ctx.font=Math.round(size)+"px sans-serif";
+            ctx.fillStyle=p[2]==="sun"?shade(250,215,146,.88):shade(225,214,245,.88);
+            ctx.fillText(p[3],x,y);
+        }
+        ctx.restore();
+    }
     return;
 }
 if(tile<=0)return;
@@ -119,10 +143,10 @@ for(let iy=y0;iy*tile-offsetY<height+margin;iy++){
 // A fader is a compact legend, not a second artboard. Keep its actual active
 // pattern recognizable at the transparent end and continuously blend to the
 // same opaque neutral gray. Horizontal: left to right; vertical: bottom to top.
-function paintTrack(ctx,width,height,zoom,seed,mode,stars,offsetX,offsetY,bw,bh,minTile,vertical=false){
+function paintTrack(ctx,width,height,zoom,seed,mode,stars,offsetX,offsetY,bw,bh,minTile,vertical=false,bodies=[]){
     if(width<=0||height<=0)return;
     ctx.save();
-    paint(ctx,width,height,zoom,seed,mode,stars,offsetX,offsetY,bw,bh,minTile,0,true);
+    paint(ctx,width,height,zoom,seed,mode,stars,offsetX,offsetY,bw,bh,minTile,0,true,bodies);
     const gradient=vertical?ctx.createLinearGradient(0,height,0,0):ctx.createLinearGradient(0,0,width,0);
     gradient.addColorStop(0,"rgba(104,104,104,0)");
     gradient.addColorStop(.35,"rgba(104,104,104,.15)");

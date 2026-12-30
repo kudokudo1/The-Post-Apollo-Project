@@ -42,10 +42,11 @@ Item{
                 readonly property int guideCoverage:root.coverage
                 readonly property var mode:root.guide===false?null:root.guide
                 readonly property var stars:astro.receiptKey===astro.key?astro.stars:[]
+                readonly property var bodies:astro.receiptKey===astro.key?astro.bodies:[]
                 readonly property real fit:root.fitScale
                 renderTarget:Canvas.Image
-                onWidthChanged:requestPaint();onHeightChanged:requestPaint();onSeedChanged:requestPaint();onGuideCoverageChanged:requestPaint();onModeChanged:requestPaint();onStarsChanged:requestPaint();onFitChanged:requestPaint()
-                onPaint:if(fit>0)Guide.paint(getContext("2d"),width,height,fit,seed,mode,stars,0,0,width,height,14,guideCoverage)
+                onWidthChanged:requestPaint();onHeightChanged:requestPaint();onSeedChanged:requestPaint();onGuideCoverageChanged:requestPaint();onModeChanged:requestPaint();onStarsChanged:requestPaint();onBodiesChanged:requestPaint();onFitChanged:requestPaint()
+                onPaint:if(fit>0)Guide.paint(getContext("2d"),width,height,fit,seed,mode,stars,0,0,width,height,14,guideCoverage,false,bodies)
             }
         }
     }

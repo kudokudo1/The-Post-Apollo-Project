@@ -135,8 +135,8 @@ Item {
                             objectName:"soulRailTool_"+key.modelData
                             width:key.width;height:key.height
                             textOnly:true;labelFontSize:rail.draft.tool(key.modelData).glyph?16:9
-                            labelText:key.modelData==="artboard"?"":rail.draft.tool(key.modelData).glyph??(rail.horizontal?rail.draft.tool(key.modelData).label:rail.draft.tool(key.modelData).short)
-                            customArtwork:key.modelData==="artboard"
+                            labelText:["artboard","pen"].includes(key.modelData)?"":rail.draft.tool(key.modelData).glyph??(rail.horizontal?rail.draft.tool(key.modelData).label:rail.draft.tool(key.modelData).short)
+                            customArtwork:["artboard","pen"].includes(key.modelData)
                             customPrimaryGlowSource:canvasPicture
                             // Source and effect siblings bind to the actual anchored
                             // picture position, not a stale cross-parent mapToItem.
@@ -158,7 +158,7 @@ Item {
                                         c.scale(width/18,height/15);c.strokeStyle=ink;c.fillStyle=ink;
                                         c.lineWidth=1.25;c.lineJoin="round";c.lineCap="round";
                                         c.strokeRect(1,1,16,13);
-                                        PickerIcons.fillSolarStar(c,9,7.5,4.5,ink);
+                                        if(key.modelData==="pen"){c.beginPath();c.moveTo(9,4);c.lineTo(9,10);c.stroke();}else PickerIcons.fillSolarStar(c,9,7.5,4.5,ink);
                                     }
                                 }
                             }

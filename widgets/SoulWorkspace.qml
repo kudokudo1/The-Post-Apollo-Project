@@ -17,6 +17,12 @@ Item {
     signal artboardRequested(bool on)
     signal editorRequested(bool on)
     signal closeRequested()
+    property bool penOpen:false
+    Component.onDestruction:if(draft?.penProfile)draft.penProfile.testMode=false
+    function closePen(){penOpen=false;draft.penProfile.testMode=false;canvasViewport.forceActiveFocus();}
+    onEditorOpenChanged:if(editorOpen&&penOpen)closePen()
+    onArtboardOpenChanged:if(artboardOpen&&penOpen)closePen()
+    onHelpOpenChanged:if(helpOpen&&penOpen)closePen()
     property string placingKind:""
     property var placingId:null
     property var placementPreview:null
@@ -54,7 +60,7 @@ Item {
     }
     function routeToolShortcut(event){
         const focusItem=root.Window.window?.activeFocusItem;
-        if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.placingKind||
+        if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.penOpen||root.placingKind||
             !Shortcuts.within(focusItem,root)||MenuFocus.protectedFocus(focusItem)||
             artboardDraft.pendingStroke||canvasViewport.draggingBoard)
             return false;
@@ -102,7 +108,7 @@ Item {
         event.accepted=true;return true;
     }
     Keys.priority:Keys.AfterItem
-    Keys.onPressed:event=>root.routeToolShortcut(event)
+    Keys.onPressed:event=>{if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else root.routeToolShortcut(event);}
 
     readonly property var placementRails:[dropTop1,dropTop2,dropLeftOuter,dropLeftInner,dropRightInner,dropRightOuter]
     function beginPlacement(kind,id){
@@ -164,7 +170,8 @@ Item {
         return draft.setExtent(id,Math.round(Math.max(rail.min,Math.min(cap,value))));
     }
     function invoke(id){
-        if(id==="settings")editorRequested(!editorOpen);
+        if(id==="pen"){if(penOpen)closePen();else{editorRequested(false);artboardRequested(false);helpRequested(false);penOpen=true;}}
+        else if(id==="settings")editorRequested(!editorOpen);
         else if(id==="artboard"){const fromSettings=editorOpen||helpOpen;editorRequested(false);helpRequested(false);artboardRequested(fromSettings?true:!artboardOpen);}
         else if(id==="help"){editorRequested(false);helpRequested(!helpOpen);}
         else if(id==="back")closeRequested();
@@ -173,32 +180,32 @@ Item {
     }
     SoulLayoutRail{
         id:dropTop1
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
+        activeToolIds:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropTop2
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-2";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
+        activeToolIds:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-2";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropLeftOuter
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-outer";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-outer";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropLeftInner
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-inner";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-inner";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropRightOuter
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-outer";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-outer";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropRightInner
-        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-inner";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-inner";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulRailBoundary{railId:"upper-1";workspace:root;horizontalRail:true;direction:1;x:0;y:root.upper1;width:root.width;height:root.gap;visible:root.upper1>0}
@@ -266,6 +273,13 @@ Item {
                 id:canvasViewport
                 anchors.fill:parent;visible:!root.editorOpen
                 doc:root.artboardDraft;drawingTools:root.draft;toolShortcutHandler:root.routeToolShortcut
+                penTestActive:root.penOpen&&root.draft.penProfile.testMode
+            }
+            SoulPenTestOverlay{id:penTest;anchors.fill:canvasViewport;z:12;visible:root.penOpen&&testing;viewport:canvasViewport;profile:root.draft.penProfile}
+            Loader{
+                id:penPanel;objectName:"soulPenPanelLoader";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
+                width:Math.min(270,Math.max(0,parent.width*.46));height:Math.min(430,Math.max(0,parent.height-8));active:root.penOpen;z:13
+                sourceComponent:SoulPenPanel{profile:root.draft.penProfile;shortcutDraft:root.draft.shortcutDraft;onCloseRequested:root.closePen();onClearTestRequested:penTest.clear()}
             }
             Loader{
                 id:artboardPanel

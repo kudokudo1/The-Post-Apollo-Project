@@ -9,6 +9,7 @@ WindowPanelFrame {
     borderWidth: 1
     borderVisible: false
     radius: 0
+    property bool flameSpectrum:false
     property real outerSpectralStrength:1.6
     property real innerSpectralStrength:1.0
     property bool innerSpectralClip:true
@@ -32,6 +33,7 @@ WindowPanelFrame {
     PrismBorderGlow {
         id:outerGlow
         objectName: "projectorFamilyOuterGlow"
+        flameMode:frame.flameSpectrum
         parent: frame
         anchors.fill: parent
         z: -1
@@ -43,6 +45,7 @@ WindowPanelFrame {
     PrismBorderGlow {
         id:innerGlow
         objectName: "projectorFamilyInnerGlow"
+        flameMode:frame.flameSpectrum
         parent: frame.contentItem
         anchors.fill: parent
         z: 3
@@ -56,6 +59,7 @@ WindowPanelFrame {
     managedDividerDecoration: Component {
         PrismBorderGlow {
             objectName: "projectorFamilyDividerGlow"
+            flameMode:frame.flameSpectrum
             anchors.fill: parent
             divider: true
         }

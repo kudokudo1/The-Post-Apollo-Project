@@ -7,13 +7,15 @@ import "PrismArtwork.js" as Artwork
 Item {
     id: halo
     property bool divider: false
+    // Soul uses the same perimeter renderer with a distinct optical palette.
+    property bool flameMode: false
     // Dock-only tighter edge profile; all existing menu callers retain the original.
     property bool compact: false
     // Rear dock profile: stronger exterior falloff within the 10px gutter.
     property bool rearDock: false
     property real strength: 1.0
     property int padding: 12
-    readonly property var palette: [
+    readonly property var palette: flameMode ? [Colors.white, Colors.yellow, Colors.orange, Colors.magenta, Colors.rose] : [
         Colors.orange, Colors.yellow, Colors.green, Colors.cyan,
         Colors.blue, Colors.purple, Colors.magenta
     ]
@@ -33,6 +35,7 @@ Item {
             target: halo
             function onStrengthChanged() { raster.requestPaint() }
             function onPaletteChanged() { raster.requestPaint() }
+            function onFlameModeChanged() { raster.requestPaint() }
             function onDividerChanged() { raster.requestPaint() }
             function onCompactChanged() { raster.requestPaint() }
             function onRearDockChanged() { raster.requestPaint() }
@@ -49,9 +52,15 @@ Item {
             const norm=1/(w*w)+1/(h*h)
             const g=halo.divider
                 ? c.createLinearGradient(p,0,p+w,0)
+                : halo.flameMode ? c.createLinearGradient(p,p,p,p+h)
                 : c.createLinearGradient(p,p+h,p+2/w/norm,p+h-2/h/norm)
             const recipe=Artwork.prismGeometry()
-            for (let i=0;i<recipe.spectrumStops.length;i++)
+            if(halo.flameMode){
+                // Both top corners stay white; the sides descend through the
+                // same five semantic inks. The divider reads left to right.
+                const stops=[0,.24,.48,.76,1];
+                for(let i=0;i<stops.length;i++)g.addColorStop(stops[i],halo.palette[i]);
+            }else for (let i=0;i<recipe.spectrumStops.length;i++)
                 g.addColorStop(recipe.spectrumStops[i],halo.palette[recipe.spectrumIndices[i]])
             c.strokeStyle=g
             // Smooth falloff using bounded vector strokes, with a thin

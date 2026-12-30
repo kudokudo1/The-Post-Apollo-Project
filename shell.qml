@@ -2592,6 +2592,16 @@ PanelWindow {
             anchors.bottom: parent.bottom
         }
 
+        // Soul is the next independent 50px face to Music's left.
+        SoulDock {
+            id: soulDock
+            menuOpen: soulWindow.menuOpen
+            onToggleRequested: soulWindow.toggle()
+            anchors.right: musicCreationStationDock.left
+            anchors.rightMargin: -12 // 70px hosts at the existing 58px face pitch.
+            anchors.bottom: parent.bottom
+        }
+
         // Preserve the previous 73 px panel inset plus the 10 px face inset.
         ShelfDock {
             id: shelfDock
@@ -2618,6 +2628,7 @@ PanelWindow {
             // Standard module hit region; workspace dispatch remains separately owned.
             Region { item: creationStationDock.buttonInteractive ? creationStationDock.buttonItem : null }
             Region { item: musicCreationStationDock.buttonInteractive ? musicCreationStationDock.buttonItem : null }
+            Region { item: soulDock.buttonInteractive ? soulDock.buttonItem : null }
             Region { item: shelfDock }
             Region {
                 // Power's area, rather than its child button, moves on resize.
@@ -2888,6 +2899,13 @@ PanelWindow {
         frameColor: musicCreationStationDock.projectorBorderColor
         reservedRight: hyperVoiceReader.screen === screen
             ? 195 + hyperVoiceReader.legacyFootprint("compact").width + 8 : 643
+    }
+
+    SoulW {
+        id: soulWindow
+        screen: shellRoot.bottomDockOutput
+        frameColor: soulDock.frameColor
+        reservedRight: hyperVoiceReader.dockRightMargin + 116
     }
 
     // Contextual Prism buttons are owner-local and never toggle Projector.

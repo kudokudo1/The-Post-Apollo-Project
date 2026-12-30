@@ -33,6 +33,7 @@ QtObject {
         if(!v)return false; // validate whole record before any owner mutation
         placements=v.placements;
         if(!location("pen")&&location("settings")){const next=copy(placements),rail=location("settings");next[rail].splice(next[rail].indexOf("settings")+1,0,"pen");placements=next;}
+        if(!location("view")&&location("pen")){const next=copy(placements),rail=location("pen");next[rail].splice(next[rail].indexOf("pen")+1,0,"view");placements=next;}
         visibility=v.visibility;extents=v.extents;
         panePlacements=v.panePlacements;paneVisibility=v.paneVisibility;paneWeights=v.paneWeights;
         paneExtents=v.paneExtents;paneModes=v.paneModes;scrollbarModes=v.scrollbarModes;
@@ -54,6 +55,7 @@ QtObject {
     readonly property var tools:[
         {id:"settings",label:"SETTINGS",short:"⚙",glyph:"⚙"},
         {id:"pen",label:"PEN / TABLET",short:"PEN",glyph:"□"},
+        {id:"view",label:"VIEW",short:"V",glyph:"V"},
         {id:"help",label:"SOUL HELP",short:"SOUL",glyph:"soul"},
         {id:"artboard",label:"CANVAS",short:"□",glyph:"□"},
         {id:"workspace",label:"WORKSPACE",short:"WK"},
@@ -169,13 +171,20 @@ QtObject {
     property bool autoHideTabs:false
     function setTabVisibility(key,on){if(typeof on!=="boolean")return false;if(key==="single")hideSingleTab=on;else if(key==="auto")autoHideTabs=on;else return false;return true;}
     property var scrollbarModes:({vertical:"always",horizontal:"always"})
+    property var priorScrollbars:({vertical:"always",horizontal:"always"})
+    function toggleCanvasScrollbars(){
+        if(scrollbarMode("vertical")==="off"&&scrollbarMode("horizontal")==="off"){
+            scrollbarModes=copy(priorScrollbars);return;
+        }
+        priorScrollbars=copy(scrollbarModes);scrollbarModes={vertical:"off",horizontal:"off"};
+    }
     function scrollbarMode(axis){return scrollbarModes[axis]??"always";}
-    function setScrollbarMode(axis,mode){if(!["vertical","horizontal"].includes(axis)||!["always","fade"].includes(mode))return false;const next=copy(scrollbarModes);next[axis]=mode;scrollbarModes=next;return true;}
+    function setScrollbarMode(axis,mode){if(!["vertical","horizontal"].includes(axis)||!["always","fade","off"].includes(mode))return false;const next=copy(scrollbarModes);next[axis]=mode;scrollbarModes=next;return true;}
     readonly property bool settingsToolReachable:!!location("settings")&&visibleRail(location("settings"))
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function rail(id){return rails.find(r=>r.id===id)??null;}
     function tool(id){return tools.find(t=>t.id===id)??null;}
-    function defaultPlacements(){return {"upper-1":["artboard","settings","pen","help"],"upper-2":[],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
+    function defaultPlacements(){return {"upper-1":["artboard","settings","pen","view","help"],"upper-2":[],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
     function defaultVisibility(){const result={};for(const r of rails)result[r.id]=r.id!=="upper-2";return result;}
     function defaultExtents(){const result={};for(const r of rails)result[r.id]=r.initial;return result;}
     function visibleRail(id){return !!rail(id)&&visibility[id]===true;}

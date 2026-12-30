@@ -19,16 +19,19 @@ Item {
     signal closeRequested()
     property bool penOpen:false
     property bool chromeMenuOpen:false
+    property bool viewOpen:false
+    readonly property bool canvasScrollbars:draft.scrollbarMode("vertical")!=="off"||draft.scrollbarMode("horizontal")!=="off"
+    function closeView(){viewOpen=false;canvasFocusTimer.restart();}
     Component.onDestruction:if(draft?.penProfile)draft.penProfile.testMode=false
     function closePen(){penOpen=false;draft.penProfile.testMode=false;canvasViewport.forceActiveFocus();}
-    onEditorOpenChanged:{if(editorOpen&&penOpen)closePen();else if(!editorOpen)canvasFocusTimer.restart()}
-    onArtboardOpenChanged:{if(artboardOpen&&penOpen)closePen();else if(!artboardOpen)canvasFocusTimer.restart()}
-    onHelpOpenChanged:{if(helpOpen&&penOpen)closePen();else if(!helpOpen)canvasFocusTimer.restart()}
+    onEditorOpenChanged:{if(editorOpen){if(penOpen)closePen();if(viewOpen)closeView();}else canvasFocusTimer.restart()}
+    onArtboardOpenChanged:{if(artboardOpen){if(penOpen)closePen();if(viewOpen)closeView();}else canvasFocusTimer.restart()}
+    onHelpOpenChanged:{if(helpOpen){if(penOpen)closePen();if(viewOpen)closeView();}else canvasFocusTimer.restart()}
     onVisibleChanged:if(visible)canvasFocusTimer.restart()
     Component.onCompleted:canvasFocusTimer.restart()
     Timer{
         id:canvasFocusTimer;interval:0
-        onTriggered:if(root.visible&&canvasViewport.visible&&!root.editorOpen&&!root.artboardOpen&&!root.helpOpen&&!root.penOpen&&!root.chromeMenuOpen&&!Shortcuts.protectedEditorFocus(root.Window.window?.activeFocusItem))canvasViewport.forceActiveFocus()
+        onTriggered:if(root.visible&&canvasViewport.visible&&!root.editorOpen&&!root.artboardOpen&&!root.helpOpen&&!root.penOpen&&!root.viewOpen&&!root.chromeMenuOpen&&!Shortcuts.protectedEditorFocus(root.Window.window?.activeFocusItem))canvasViewport.forceActiveFocus()
     }
     property string placingKind:""
     property var placingId:null
@@ -67,7 +70,7 @@ Item {
     }
     function routeToolShortcut(event,fromPanel=false){
         const focusItem=root.Window.window?.activeFocusItem;
-        if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.penOpen||root.chromeMenuOpen||root.placingKind||
+        if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.penOpen||root.viewOpen||root.chromeMenuOpen||root.placingKind||
             (!fromPanel&&!Shortcuts.within(focusItem,root))||Shortcuts.protectedEditorFocus(focusItem)||
             artboardDraft.pendingStroke||canvasViewport.draggingBoard)
             return false;
@@ -121,7 +124,7 @@ Item {
     }
     function routePanelShortcut(event){return routeToolShortcut(event,true);}
     Keys.priority:Keys.AfterItem
-    Keys.onPressed:event=>{if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else root.routeToolShortcut(event);}
+    Keys.onPressed:event=>{if(root.viewOpen&&event.key===Qt.Key_Escape){root.closeView();event.accepted=true;}else if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else root.routeToolShortcut(event);}
 
     readonly property var placementRails:[dropTop1,dropTop2,dropLeftOuter,dropLeftInner,dropRightInner,dropRightOuter]
     function beginPlacement(kind,id){
@@ -183,7 +186,8 @@ Item {
         return draft.setExtent(id,Math.round(Math.max(rail.min,Math.min(cap,value))));
     }
     function invoke(id){
-        if(id==="pen"){if(penOpen)closePen();else{editorRequested(false);artboardRequested(false);helpRequested(false);penOpen=true;}}
+        if(id==="view"){if(viewOpen)closeView();else{if(penOpen)closePen();editorRequested(false);artboardRequested(false);helpRequested(false);viewOpen=true;}}
+        else if(id==="pen"){if(viewOpen)closeView();if(penOpen)closePen();else{editorRequested(false);artboardRequested(false);helpRequested(false);penOpen=true;}}
         else if(id==="settings")editorRequested(!editorOpen);
         else if(id==="artboard"){const fromSettings=editorOpen||helpOpen;editorRequested(false);helpRequested(false);artboardRequested(fromSettings?true:!artboardOpen);}
         else if(id==="help"){editorRequested(false);helpRequested(!helpOpen);}
@@ -192,32 +196,32 @@ Item {
     }
     SoulLayoutRail{
         id:dropTop1
-        activeToolIds:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
+        activeToolIds:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropTop2
-        activeToolIds:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-2";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
+        activeToolIds:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-2";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropLeftOuter
-        activeToolIds:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-outer";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-outer";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropLeftInner
-        activeToolIds:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-inner";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-inner";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropRightOuter
-        activeToolIds:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-outer";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-outer";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
         id:dropRightInner
-        activeToolIds:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-inner";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-inner";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulRailBoundary{railId:"upper-1";workspace:root;horizontalRail:true;direction:1;x:0;y:root.upper1;width:root.width;height:root.gap;visible:root.upper1>0}
@@ -294,6 +298,11 @@ Item {
                 sourceComponent:SoulPenPanel{profile:root.draft.penProfile;shortcutDraft:root.draft.shortcutDraft;onCloseRequested:root.closePen();onClearTestRequested:penTest.clear()}
             }
             Loader{
+                id:viewPanel;objectName:"soulViewPanelLoader";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
+                width:Math.min(310,Math.max(0,parent.width-8));height:Math.min(560,Math.max(0,parent.height-8));active:root.viewOpen;z:14
+                sourceComponent:SoulViewPanel{viewport:canvasViewport;workspace:root;onCloseRequested:root.closeView()}
+            }
+            Loader{
                 id:artboardPanel
                 objectName:"soulArtboardPanel"
                 anchors.left:parent.left;anchors.top:parent.top
@@ -342,7 +351,8 @@ Item {
         NeonScrollBar{
             id:vertical
             objectName:"soulWorkspaceVerticalBar"
-            flickable:central.activeViewport;mountingParent:central;geometryHost:central
+            visible:root.editorOpen||root.draft.scrollbarMode("vertical")!=="off";enabled:visible
+            flickable:visible?central.activeViewport:null;mountingParent:central;geometryHost:central
             orientation:Qt.Vertical;placement:"right"
             handleStyle:central.canvasStarFits(false)?"star":"bar"
             starHandleSize:central.canvasStarSize;starAreaWidth:central.canvasStarGutter-2;barAreaWidth:central.canvasStarGutter-2
@@ -356,7 +366,8 @@ Item {
         NeonScrollBar{
             id:horizontal
             objectName:"soulWorkspaceHorizontalBar"
-            flickable:central.activeViewport;mountingParent:central;geometryHost:central
+            visible:root.editorOpen||root.draft.scrollbarMode("horizontal")!=="off";enabled:visible
+            flickable:visible?central.activeViewport:null;mountingParent:central;geometryHost:central
             orientation:Qt.Horizontal;placement:"bottom"
             handleStyle:central.canvasStarFits(true)?"star":"bar"
             starHandleSize:central.canvasStarSize;starAreaWidth:central.canvasStarGutter-2;barAreaWidth:central.canvasStarGutter-2

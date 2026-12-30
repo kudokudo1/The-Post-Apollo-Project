@@ -42,12 +42,12 @@ ShellRoot{
       const left=h.get("soulPane6Choice_1"),right=h.get("soulPane6Choice_2"),slider=h.get("soulPane6OpacitySlider"),handle=h.get("soulPane6OpacityHandle");
       if(!h.require(left&&right&&left.width<right.width&&left.y===right.y&&left.width===24&&right.width===32&&slider&&Math.abs(left.mapToItem(work,0,left.height/2).y-slider.mapToItem(work,0,slider.height/2).y)<1&&slider.mapToItem(work,0,0).x>right.mapToItem(work,right.width,0).x&&slider.from===0&&slider.to===100&&handle.width===6&&handle.height===10&&(a.selectedBoard?.guideOpacity??100)===100&&d.activeStroke.opacity===100,"real asymmetric dropdown pair and independent rectangular handle opacity"))return;
       if(!h.require(h.click(left)&&left.popup.visible,"first native dropdown opens"))return;
-      const opt=h.find(left.popup.contentItem,"soulPane6Choice_1Option_2");if(!h.require(opt&&h.click(opt)&&d.pane6Choices[0]===2&&d.pane6Choices[1]===1,"first choice isolated"))return;
+      const opt=h.find(left.popup.contentItem,"soulLayerTagOption_red");if(!h.require(opt&&h.click(opt)&&a.selectedLayer(a.selectedBoard).tagId==="red"&&d.pane6Choices[1]===1,"first actual layer tag isolated"))return;
       if(h.click(right))h.step=2;return;
    }
    if(h.step===2){
       const right=h.get("soulPane6Choice_2"),opt=h.find(right.popup.contentItem,"soulPane6Choice_2Option_3");
-      if(!h.require(opt&&h.click(opt)&&d.pane6Choices[0]===2&&d.pane6Choices[1]===3,"second actual dropdown stays independent"))return;
+      if(!h.require(opt&&h.click(opt)&&a.selectedLayer(a.selectedBoard).tagId==="red"&&d.pane6Choices[1]===3,"second actual dropdown stays independent"))return;
       const slider=h.get("soulPane6OpacitySlider");
       if(h.click(slider,slider.width*.50,slider.height/2))h.step++;return;
    }
@@ -68,7 +68,8 @@ ShellRoot{
    if(h.step===4){if(!h.require(!h.get("soulPane6ModeOne")&&d.paneMode(6)===3,"controls are scoped to actual Mode1"))return;if(h.click(m(6,1)))h.step++;return;}
    if(h.step===5){h.originalPaneHeight=pane(6).height;d.setPaneExtent(6,Math.floor(h.originalPaneHeight)-60);h.step=50;return;}
    if(h.step===50){h.capture(h.get("soulWidgetFrame"),"soul-pane6-compact");return;}
-   if(h.step===51){if(!h.require((a.selectedBoard?.guideOpacity??100)===h.oldTop&&d.pane6Choices.slice(0,2).join(",")==="2,3"&&h.get("soulPane6Choice_1").currentIndex===1&&h.get("soulPane6Choice_2").currentIndex===2,"mode return retains state"))return;
+   if(h.step===51){if(!h.require((a.selectedBoard?.guideOpacity??100)===h.oldTop&&a.selectedLayer(a.selectedBoard).tagId==="none"&&d.pane6Choices[1]===3&&h.get("soulPane6Choice_1").currentIndex===0&&h.get("soulPane6Choice_2").currentIndex===2,"mode return retains state"))return;
+      if(!h.require(a.selectLayer("layer-1")&&a.selectedLayer(a.selectedBoard).tagId==="red"&&a.selectLayer("layer-13"),"per-layer tag retained on mode return"))return;
       const list=h.get("soulPane6List"),bar=h.get("soulPane6ListScrollbar"),host=h.get("soulPane6ListHost");
       if(!h.require(list&&host.overflow&&host.reserve&&bar&&bar.handleStyle==="star","actual overflow list and reserved Star gutter"))return;
       h.snapshot=h.get("soulPane6Choice_1").mapToItem(work,0,0).y;
@@ -100,7 +101,20 @@ ShellRoot{
    if(h.step===125){const tr=h.get("soulPane6OpacityGuideTrack"),reader=h.get("soulAstroGuideReader");if(!reader||reader.pending||reader.stars.length<100||reader.receiptKey!==reader.key)return;if(!h.require(tr.mode.mode==="fixed"&&JSON.stringify(tr.stars)===JSON.stringify(reader.stars),"track same actual fixed AstroTerm receipt"))return;h.capture(tr,"soul-opacity-fixed-track");return;}
    if(h.step===126){a.setSkyGuide("live",0,0,new Date().toISOString().slice(0,19));h.step++;return;}
    if(h.step===127){const tr=h.get("soulPane6OpacityGuideTrack"),reader=h.get("soulAstroGuideReader");if(!reader||reader.pending||reader.stars.length<100||reader.receiptKey!==reader.key)return;if(!h.require(tr.mode.mode==="live"&&JSON.stringify(tr.stars)===JSON.stringify(reader.stars),"track same actual live AstroTerm receipt"))return;h.capture(tr,"soul-opacity-live-track");return;}
-   if(h.step===128){a.setSkyGuide("random");a.setGuideOpacity(37);const id=a.selectedId; if(!h.require(a.exportSnapshot(id).guideOpacity===37&&a.spawn(500,400,120,"Independent")&&(a.selectedBoard.guideOpacity??100)===100&&a.select(id)&&a.selectedBoard.guideOpacity===37&&d.activeStroke.opacity===100,"per-board guide opacity independent and exact archive snapshot"))return;console.info("SOUL_PANE6_NATIVE_PASS dropdowns=5 opacity=1 arrows=2 wheel=1 lower_buttons=14 rectangular=1 mode_scope=1 retained=1 pinned_header=1 actual_list=1 scrollbar_modes=3 no_art_mutation=1");Qt.quit();}
+   if(h.step===128){a.setSkyGuide("random");a.setGuideOpacity(37);const id=a.selectedId; if(!h.require(a.exportSnapshot(id).guideOpacity===37&&a.spawn(500,400,120,"Independent")&&(a.selectedBoard.guideOpacity??100)===100&&a.select(id)&&a.selectedBoard.guideOpacity===37&&d.activeStroke.opacity===100,"per-board guide opacity independent and exact archive snapshot"))return;h.step=130;return;}
+   if(h.step===130){const c=h.get("soulPane6Choice_1");if(!h.require(c&&h.click(c)&&c.popup.visible,"actual custom tag dropdown"))return;c.popup.contentItem.positionViewAtEnd();h.step=131;return;}
+   if(h.step===131){const c=h.get("soulPane6Choice_1"),option=h.find(c.popup.contentItem,"soulLayerTagOption_new");if(!h.require(option&&h.click(option),"actual custom tag choice"))return;h.step=140;return;}
+   if(h.step===140){const c=h.get("soulPane6Choice_1");if(!h.require(c.customTagPopup.visible,"actual custom tag form"))return;h.find(c.customTagPopup.contentItem,"soulCustomLayerTagName").text="Ocean";h.find(c.customTagPopup.contentItem,"soulCustomLayerTagHex").text="#123456";const save=h.find(c.customTagPopup.contentItem,"soulCustomLayerTagSave");if(h.click(save))h.step=132;return;}
+   if(h.step===132){const old=a.selectedLayer(a.selectedBoard);if(!h.require(old.tagId==="tag-1"&&a.layerTag(a.selectedBoard,old).hex==="#123456"&&a.selectedBoard.layerTags.length===1&&h.click(h.get("soulPane6LowerButton_1")),"custom tag saved and actual second layer added"))return;h.step++;return;}
+   if(h.step===133){const c=h.get("soulPane6Choice_1");if(!h.require(a.selectedLayer(a.selectedBoard).tagId==="none"&&h.click(c),"new layer independent tag"))return;c.popup.contentItem.positionViewAtEnd();h.step++;return;}
+   if(h.step===134){const c=h.get("soulPane6Choice_1"),option=h.find(c.popup.contentItem,"soulLayerTagOption_tag-1");if(!h.require(option&&h.click(option)&&a.selectedLayer(a.selectedBoard).tagId==="tag-1"&&a.selectedBoard.layerTags.length===1,"reuse exact custom tag"))return;const id=a.selectedLayer(a.selectedBoard).id,row=h.get("soulLayerActive_"+id);if(!h.require(row&&row.labelText==="✓","active layer check mark"))return;pointer.mouseClick(row,row.width/2,row.height/2,Qt.RightButton,Qt.NoModifier,0);h.step++;return;}
+   if(h.step===135){const id=a.selectedLayer(a.selectedBoard).id,menu=h.get("soulLayerActive_"+id).contextMenu,action=h.find(menu.contentItem,"soulLayerLockAction_"+id);if(!h.require(menu?.visible&&action&&h.click(action),"actual context Lock"))return;h.step++;return;}
+   if(h.step===136){const l=a.selectedLayer(a.selectedBoard),row=h.get("soulLayerActive_"+l.id);if(!h.require(l.locked===true&&row.labelText===""&&!a.beginStroke(10,10,"#ff0000",10,100)&&a.setLayerVisible(l.id,false)&&a.setLayerVisible(l.id,true),"locked actual write refused, visibility stays allowed"))return;h.step=145;h.capture(h.get("soulWidgetFrame"),"soul-layer-locked-tag");return;}
+   if(h.step===146){h.step=141;return;}
+   if(h.step===141){const row=h.get("soulLayerActive_"+a.selectedLayer(a.selectedBoard).id);pointer.mouseClick(row,row.width/2,row.height/2,Qt.RightButton,Qt.NoModifier,0);h.step=137;return;}
+   if(h.step===137){const id=a.selectedLayer(a.selectedBoard).id;if(!h.require(h.click(h.find(h.get("soulLayerActive_"+id).contextMenu.contentItem,"soulLayerLockAction_"+id)),"actual context Unlock"))return;h.step++;return;}
+   if(h.step===138){const l=a.selectedLayer(a.selectedBoard);if(!h.require(!l.locked&&a.beginStroke(10,10,"#ff0000",10,100),"unlock allows exact write"))return;a.cancelStroke();h.capture(h.get("soulWidgetFrame"),"soul-layer-tag-lock");return;}
+   if(h.step===139){console.info("SOUL_PANE6_NATIVE_PASS tags=2 custom_reuse=1 lock_context=1 active_check=1 opacity=1 arrows=2 wheel=1 lower_buttons=14 mode_scope=1 pinned_header=1 actual_list=1 scrollbar_modes=3");Qt.quit();}
   }
  }
 }

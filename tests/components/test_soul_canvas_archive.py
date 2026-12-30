@@ -68,6 +68,19 @@ class CanvasArchiveTest(unittest.TestCase):
             for invalid in (dict(mark,width=513),dict(mark,runs=[]),dict(mark,runs=[{"x":119,"y":0,"w":2}]),dict(mark,runs=[{"x":0,"y":0,"w":2},{"x":2,"y":0,"w":1}]),dict(mark,paint=dict(mark["paint"],end=[10,10]))):
                 bad=dict(doc,layers=[dict(layer,content=[invalid])]);self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
+    def test_layer_lock_and_custom_tag_exact(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"locked":True,"tagId":"tag-1","content":[]}
+            doc={"version":1,"name":"Tags","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2,"layerTags":[{"id":"tag-1","name":"Ocean","hex":"#123456"}],"nextLayerTagId":2}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for bad in (dict(doc,layers=[dict(layer,tagId="dark")]),dict(doc,layers=[dict(layer,locked=1)]),dict(doc,nextLayerTagId=1),dict(doc,layerTags=[{"id":"tag-1","name":"Red","hex":"#123456"}]),dict(doc,layerTags=[])):
+                self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
+
     def test_roundtrip_cas_copy_and_refusal(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

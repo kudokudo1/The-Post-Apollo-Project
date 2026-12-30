@@ -87,6 +87,8 @@ def document(obj):
         common+=("guideOpacity",)
     if "layers" in obj:
         common+=("layers","selectedLayerId","nextLayerId")
+        if "layerTags" in obj or "nextLayerTagId" in obj:
+            common+=("layerTags","nextLayerTagId")
     exact(obj, common + (("size",) if obj["version"] == 1 else ("width", "height", "metadata")))
     name(obj["name"])
     if obj["version"] == 1:
@@ -118,9 +120,20 @@ def document(obj):
         need(not content,"AMBIGUOUS_LAYER_CONTENT")
         layers=obj["layers"];need(isinstance(layers,list) and len(layers)<=128,"LAYER_LIMIT")
         next_id=integer(obj["nextLayerId"],1,1000000000)
+        preset_tags={"none","red","orange","yellow","green","omnitrix","cyan","blue","magenta","purple","rose","black","white"}
+        tag_ids=set(preset_tags);tag_names=set(preset_tags)
+        if "layerTags" in obj:
+            tags=obj["layerTags"];next_tag=integer(obj["nextLayerTagId"],1,1000000000);need(isinstance(tags,list) and len(tags)<=64,"TAG_LIMIT")
+            for tag in tags:
+                exact(tag,("id","name","hex"));name(tag["name"])
+                need(isinstance(tag["id"],str) and re.fullmatch(r"tag-[1-9][0-9]{0,8}",tag["id"]) and int(tag["id"][4:])<next_tag and tag["id"] not in tag_ids,"INVALID_TAG_ID")
+                need(tag["name"].strip().lower() not in tag_names and isinstance(tag["hex"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",tag["hex"]),"INVALID_TAG")
+                tag_ids.add(tag["id"]);tag_names.add(tag["name"].strip().lower())
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content"))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId") if k in layer))
+            if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
+            if "tagId" in layer:need(isinstance(layer["tagId"],str) and layer["tagId"] in tag_ids,"INVALID_LAYER_TAG")
             need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]))
             need(layer["id"] not in ids and int(layer["id"][6:])<next_id)
             ids.add(layer["id"]);name(layer["name"]);need(type(layer["visible"]) is bool)

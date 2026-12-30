@@ -13,10 +13,10 @@ Item{
     signal completed(var token,var rgba,int sampleWidth,int sampleHeight)
     signal refused(var token,string reason)
     visible:true;x:-1024;y:-1024;width:request?.width??1;height:request?.height??1
-    function start(token,board,layers,width,height,includeGroups=true,offsetX=0,offsetY=0){
+    function start(token,board,layers,width,height,includeGroups=true,offsetX=0,offsetY=0,rawCoverage=false){
         const bw=board?.width??board?.size,bh=board?.height??board?.size,tile={x:offsetX,y:offsetY,width:width,height:height};
         if(busy||!Sample.validTile(bw,bh,tile))return false;
-        request={token:token,board:board,layers:layers,width:width,height:height,includeGroups:includeGroups,offsetX:offsetX,offsetY:offsetY};attempts=0;waiter.restart();return true;
+        request={token:token,board:board,layers:layers,width:width,height:height,includeGroups:includeGroups,offsetX:offsetX,offsetY:offsetY,rawCoverage:rawCoverage===true};attempts=0;waiter.restart();return true;
     }
     function finishFailure(reason){if(!request)return;const token=request.token;retire();refused(token,reason);}
     function retire(){waiter.stop();deadline.stop();if(capture){pixels.unloadImage(capture.url);capture=null;}request=null;}
@@ -25,7 +25,7 @@ Item{
         anchors.fill:parent;active:root.busy
         sourceComponent:SoulArtboardLayerContent{
             board:root.request?.board;isolatedLayer:root.request?.includeGroups===false;layers:root.request?.layers??[];zoom:1;offsetX:root.request?.offsetX??0;offsetY:root.request?.offsetY??0
-            objectPrefix:"soulPrivateSample"
+            objectPrefix:"soulPrivateSample";rawCoverage:root.request?.rawCoverage===true
         }
     }
     Timer{

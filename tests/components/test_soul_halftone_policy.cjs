@@ -1,0 +1,11 @@
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const c=vm.createContext({Float64Array});vm.runInContext(fs.readFileSync("widgets/SoulHalftonePolicy.js","utf8").replace(/^\.pragma.*$/m,""),c);
+const plain=v=>JSON.parse(JSON.stringify(v));let recipe=plain(c.defaults());
+assert(c.normalize(recipe));assert.equal(c.normalize({...recipe,spacing:0}),null);assert.equal(c.normalize({...recipe,shape:"noise"}),null);
+const p=c.prepared(recipe),full=(a,p)=>{let n=0;for(let y=0;y<64;y++)for(let x=0;x<64;x++)n+=c.logicalPixel(a,x+.5,y+.5,p)>0;return n;};
+assert.equal(full(0,p),0);assert(full(64,p)>0&&full(64,p)<full(127,p)&&full(127,p)<full(220,p));assert.equal(full(255,p),4096);
+const shifted=c.prepared(c.shifted(recipe,9,17));for(let y=0;y<32;y++)for(let x=0;x<32;x++)assert.equal(c.logicalPixel(127,x+.5,y+.5,p),c.logicalPixel(127,x+9.5,y+17.5,shifted));
+const changed=c.prepared({...recipe,spacing:11,angle:10,shape:"diamond"});assert.notEqual(full(127,p),full(127,changed));
+const row=(x,w)=>Array.from({length:w},(_,i)=>c.projectedPixel(127,x+i+.5,31.5,1,p));
+assert.deepEqual(row(500,24),row(500,12).concat(row(512,12)));
+console.log("SOUL_HALFTONE_POLICY_PASS");

@@ -13,6 +13,22 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_halftone_single_channel_tone_recipe_and_timelapse(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            tone={"version":1,"spacing":8,"size":100,"angle":45,"shape":"circle","originX":0,"originY":0}
+            patch={"kind":"raster-patch","x":10,"y":10,"width":1,"height":1,"runs":[[0,0,1,0,0,0,127]]}
+            l={"id":"layer-1","name":"Halftone","visible":True,"opacity":100,"storageType":"halftone","coverageTint":"#ff0000","halftoneRecipe":tone,"content":[patch]}
+            frame={"width":120,"height":120,"paperColor":None,"layers":[{"id":"layer-1","opacity":100,"blendMode":"normal","folderId":"","refs":[0],"storageType":"halftone","coverageTint":"#ff0000","halftoneRecipe":tone}],"folders":[]}
+            board={"version":1,"name":"Halftone","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[l],"selectedLayerId":"layer-1","nextLayerId":2,"timelapse":{"version":1,"enabled":False,"paused":False,"marks":[patch],"frames":[frame]}}
+            entry=call({"operation":"save","source":None,"document":board})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],board)
+            for invalid in (dict(l,halftoneRecipe=dict(tone,spacing=0)),dict(l,halftoneRecipe=dict(tone,shape="noise")),dict(l,storageType="coverage8"),dict(l,content=[dict(patch,runs=[[0,0,1,10,0,0,127]])]),{k:v for k,v in l.items() if k!="halftoneRecipe"}):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(board,layers=[invalid])})["ok"])
+
     def test_optional_iss_guide_choice_round_trip(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

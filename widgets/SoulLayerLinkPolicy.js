@@ -1,4 +1,5 @@
 .pragma library
+.import "SoulHalftonePolicy.js" as Tone
 // A stable token denotes a group on this board. A singleton is inactive,
 // but retains its token so undoing deletion can restore the original group.
 function validBoard(layers,next){if(!Array.isArray(layers))return false;if(next!==undefined&&(!Number.isInteger(next)||next<1||next>1000000000))return false;return layers.every(l=>!("linkGroupId" in l)||typeof l.linkGroupId==="string"&&/^link-[1-9][0-9]{0,8}$/.test(l.linkGroupId)&&Number.isInteger(next)&&Number(l.linkGroupId.slice(5))<next);}
@@ -15,11 +16,11 @@ function mark(m,dx,dy,w,h){let n=clone(m);
  else return null;
  return n;
 }
-function snapshot(layer){return {id:layer.id,content:clone(layer.content),mask:layer.mask?clone(layer.mask):null};}
+function snapshot(layer){const v={id:layer.id,content:clone(layer.content),mask:layer.mask?clone(layer.mask):null};if(layer.storageType==="halftone")v.halftoneRecipe=clone(layer.halftoneRecipe);return v;}
 function move(layers,dx,dy,w,h){
  if(!Array.isArray(layers)||layers.length<2||layers.length>128||!Number.isSafeInteger(dx)||!Number.isSafeInteger(dy)||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1)return {ok:false,reason:"INVALID LINKED MOVE"};
  const records=[];for(const l of layers){const n=snapshot(l);n.content=l.content.map(m=>mark(m,dx,dy,w,h));if(n.content.some(m=>!m))return {ok:false,reason:"LINKED MOVE OUTSIDE PAGE OR UNSUPPORTED LAYER CONTENT"};
- if(n.mask){n.mask.content=l.mask.content.map(m=>mark(m,dx,dy,w,h));if(n.mask.content.some(m=>!m))return {ok:false,reason:"LINKED MASK OUTSIDE PAGE"};}records.push(n);}
+ if(n.mask){n.mask.content=l.mask.content.map(m=>mark(m,dx,dy,w,h));if(n.mask.content.some(m=>!m))return {ok:false,reason:"LINKED MASK OUTSIDE PAGE"};}if(n.halftoneRecipe){n.halftoneRecipe=Tone.shifted(n.halftoneRecipe,dx,dy);if(!n.halftoneRecipe)return {ok:false,reason:"HALFTONE ORIGIN LIMIT"};}records.push(n);}
  return {ok:true,records:records};
 }
-function apply(layer,record){let out=Object.assign({},layer,{content:clone(record.content)});if(record.mask)out.mask=clone(record.mask);else delete out.mask;return out;}
+function apply(layer,record){let out=Object.assign({},layer,{content:clone(record.content)});if(record.mask)out.mask=clone(record.mask);else delete out.mask;if(record.halftoneRecipe)out.halftoneRecipe=clone(record.halftoneRecipe);return out;}

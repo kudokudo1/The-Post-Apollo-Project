@@ -1,3 +1,4 @@
+import "SoulHalftonePolicy.js" as Tone
 import "SoulProtectAlphaPolicy.js" as Alpha
 import "SoulCoverageLayerPolicy.js" as Coverage
 import QtQuick
@@ -38,6 +39,11 @@ Canvas{
     onStyleSignatureChanged:invalidatePaint()
     property string coverageType:""
     property string coverageTint:"#000000"
+    property var halftoneRecipe:null
+    property bool rawCoverage:false
+    readonly property string halftoneSignature:JSON.stringify(halftoneRecipe)
+    onHalftoneSignatureChanged:invalidatePaint()
+    onRawCoverageChanged:invalidatePaint()
     onCoverageTypeChanged:invalidatePaint()
     onCoverageTintChanged:invalidatePaint()
     onMaskModeChanged:invalidatePaint()
@@ -247,6 +253,7 @@ Canvas{
         if(coverageType==="coverage1"&&paintMarks.some(m=>m.kind==="stroke"||m.kind==="region-fill")){
             const w=Math.floor(width),h=Math.floor(height);if(w>0&&h>0&&w*h<=4194304){const data=ctx.getImageData(0,0,w,h).data;ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.clearRect(0,0,w,h);ctx.fillStyle=coverageTint;for(let y=0;y<h;y++){let start=-1;for(let x=0;x<=w;x++){const on=x<w&&data[(y*w+x)*4+3]>=128;if(on&&start<0)start=x;else if(!on&&start>=0){ctx.fillRect(start,y,x-start,1);start=-1;}}}}
         }
+        if(!maskMode&&coverageType==="halftone"&&!rawCoverage&&!Tone.paint(ctx,width,height,scale,panX,panY,coverageTint,halftoneRecipe)){ctx.clearRect(0,0,width,height);styleFailure="HALFTONE RENDER LIMIT";paintReady=false;return;}
         if(!maskMode&&Style.spatialActive(layerStyle)){
             // Expanded render may extend beyond the actual document. Supply
             // true transparent boundary pixels, not off-board stroke marks.

@@ -21,6 +21,8 @@ Item{
     property alias layerDeletePopup:deleteDialog
     readonly property bool layerStyleOpen:styleDialog.visible
     SoulLayerStyleDialog{id:styleDialog;owner:root.owner;x:Math.min(0,root.width-width);y:30}
+    property alias halftonePopup:halftoneDialog
+    SoulHalftoneDialog{id:halftoneDialog;owner:root.owner;x:Math.min(0,root.width-width);y:30}
     SoulAdjustmentDialog{id:adjustmentDialog;owner:root.owner;x:Math.min(0,root.width-width);y:30}
     function openAdjustment(id,create){if(!owner?.selectLayer(id))return false;if(create&&!owner.addAdjustmentLayer())return false;const b=owner.selectedBoard,l=owner.selectedLayer(b);Qt.callLater(()=>{if(owner.selectedBoard?.id===b.id&&owner.selectedLayer(owner.selectedBoard)?.id===l.id)adjustmentDialog.edit(b,l);});return true;}
     property var dragLayer:null
@@ -341,7 +343,7 @@ Item{
         objectName:"soulPane6ActionFooter"
         anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
         readonly property real availableHeight:Math.max(0,root.height-opacityRow.y-opacityRow.height-4)
-        readonly property real naturalHeight:(Packing.packing(7,width,0,true,7)?.height??10)
+        readonly property real naturalHeight:(Packing.packing(8,width,0,true,8)?.height??10)
         height:Math.min(naturalHeight,Math.max(0,availableHeight-64))
         visible:height>=16;clip:true
         Rectangle{anchors.fill:parent;color:Colors.dark;z:-1}
@@ -354,7 +356,7 @@ Item{
                 id:secondRow
                 objectName:"soulPane6SecondRow"
                 y:0;width:footerView.width
-                readonly property var fit:Packing.packing(7,width,0,true,7)
+                readonly property var fit:Packing.packing(8,width,0,true,8)
                 readonly property real cell:fit?fit.cell:0
                 readonly property int columns:fit?fit.columns:1
                 height:fit?fit.height:10
@@ -378,6 +380,17 @@ Item{
                         onLeftClicked:root.viewport.doc.addCoverageLayer(modelData)
                     }
                 }
+                ActionButton{
+                    objectName:"soulNewHalftoneLayer"
+                    readonly property int position:4
+                    x:3+(position%secondRow.columns)*(width+2);y:5+Math.floor(position/secondRow.columns)*(height+2)
+                    width:secondRow.cell;height:width
+                    visible:width>=16&&Packing.complete(y,height,footerView.contentY,footerView.height)
+                    label:"⠿";showLabel:true;accentColor:Colors.white;available:root.addAvailable;interactive:available
+                    acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+                    Accessible.name:"Create Halftone layer";Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:600;Controls.ToolTip.text:Accessible.name
+                    onLeftClicked:if(root.owner.addHalftoneLayer())halftoneDialog.edit(root.owner.selectedBoard,root.owner.selectedLayer(root.owner.selectedBoard))
+                }
                 Repeater{
                     model:[0,1,2,5,7]
                     LayerAction{
@@ -385,7 +398,7 @@ Item{
                         required property int modelData
                         slotIndex:modelData
                         width:secondRow.cell;height:width
-                        readonly property int position:slotIndex===7?6:slotIndex===5?5:slotIndex===2?4:slotIndex
+                        readonly property int position:slotIndex===7?7:slotIndex===5?6:slotIndex===2?5:slotIndex
                         x:slotIndex===7?secondRow.width-width-3:3+(position%secondRow.columns)*(width+2)
                         y:5+Math.floor(position/secondRow.columns)*(height+2)
                         visible:width>=16&&Packing.complete(y,height,footerView.contentY,footerView.height)
@@ -633,6 +646,7 @@ Item{
                 LayerMenuAction{text:entry.modelData.name+" · "+root.owner.layerType(entry.modelData);enabled:false}
                 LayerMenuAction{objectName:"soulLayerRenameAction_"+entry.modelData.id;text:"Rename layer";enabled:!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:entry.beginLayerRename()}
                 LayerMenuAction{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";enabled:root.owner.canToggleArtworkLock(root.board,entry.modelData,null);opacity:enabled?1:.34;onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}
+                LayerMenuAction{objectName:"soulHalftoneLayerSettings";text:"Halftone settings";visible:entry.modelData.storageType==="halftone";enabled:visible&&!entry.effectiveLocked&&!root.actionBusy;onTriggered:if(root.owner.selectLayer(entry.modelData.id))halftoneDialog.edit(root.owner.selectedBoard,root.owner.selectedLayer(root.owner.selectedBoard))}
                 LayerMenuAction{objectName:"soulCoverageLayerTint";text:"Tint layer with current ink";visible:root.owner.coverageLayer(entry.modelData);enabled:visible&&!entry.effectiveLocked&&!root.actionBusy&&(root.draft?.colorDraft?.selectedAlpha??0)>0;onTriggered:root.owner.setCoverageTint(entry.modelData.id,root.draft.colorDraft.selectedHex)}
                 LayerMenuAction{objectName:"soulLayerMaskEdit_"+entry.modelData.id;text:entry.modelData.mask?"Edit layer mask":"Create layer mask";enabled:!root.owner.adjustmentLayer(entry.modelData)&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);if(!root.viewport.doc.maskEditing)root.viewport.doc.toggleLayerMask();}}
                 LayerMenuAction{objectName:"soulLayerMaskToggle_"+entry.modelData.id;text:entry.modelData.mask?.enabled?"Disable layer mask":"Enable layer mask";enabled:!!entry.modelData.mask&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:root.viewport.doc.setLayerMaskEnabled(entry.modelData.id,!entry.modelData.mask.enabled)}

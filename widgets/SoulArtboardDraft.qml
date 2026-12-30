@@ -1,3 +1,4 @@
+import "SoulHalftonePolicy.js" as Tone
 import "SoulLayerLinkPolicy.js" as Links
 import "SoulProtectAlphaPolicy.js" as Alpha
 import "SoulCoverageLayerPolicy.js" as Coverage
@@ -158,7 +159,7 @@ QtObject{
     function redoEdit(){if(transformDraft)return cancelTransform();return replayHistoryEntry(false);}
     function historyLabel(entry,scope){
         if(scope)return entry.after?"Selection · "+entry.after.pixels+" px":"Deselect";
-        const labels={"layer-add":"Add layer","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","layer-style":"Layer style","layer-adjustment":"Edit adjustment","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
+        const labels={"layer-add":"Add layer","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","halftone-recipe":"Halftone screen","layer-style":"Layer style","layer-adjustment":"Edit adjustment","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
         if(labels[entry.kind])return labels[entry.kind];
         const mark=entry.mark;
         if(mark?.kind==="region-fill")return mark.paint?.kind==="gradient"?"Gradient":"Fill selection";
@@ -597,8 +598,20 @@ QtObject{
         const entry={kind:"protect-alpha",layerId:l.id,from:!!l.protectAlpha,to:!l.protectAlpha};if(!editLayers(record=>replayProtectAlpha(record,entry,false)))return false;pushArtworkHistory(b.id,entry);notice=entry.to?"PROTECT ALPHA ON // RECOLOR EXISTING PIXELS":"PROTECT ALPHA OFF";return true;}
     function replayCoverageTint(record,entry,reverse){const l=record.layers.find(v=>v.id===entry.layerId),expected=reverse?entry.to:entry.from;if(!coverageLayer(l)||Folders.locked(record,l)||l.coverageTint!==expected)return false;l.coverageTint=reverse?entry.from:entry.to;return true;}
     function setCoverageTint(id,hex){const b=selectedBoard,l=layerList(b).find(v=>v.id===id);if(!coverageLayer(l)||!Coverage.validTint(hex)||Folders.locked(b,l))return false;const to=hex.toLowerCase();if(l.coverageTint===to)return true;const entry={kind:"layer-coverage-tint",layerId:id,from:l.coverageTint,to:to};if(!editLayers(record=>replayCoverageTint(record,entry,false)))return false;pushArtworkHistory(b.id,entry);return true;}
+    function replayHalftoneRecipe(record,entry,reverse){
+        const l=record.layers.find(v=>v.id===entry.layerId),expected=reverse?entry.to:entry.from,value=reverse?entry.from:entry.to;
+        if(l?.storageType!=="halftone"||Folders.locked(record,l)||JSON.stringify(Tone.normalize(l.halftoneRecipe))!==JSON.stringify(Tone.normalize(expected))||!Tone.normalize(value))return false;
+        l.halftoneRecipe=copy(value);return true;
+    }
+    function setHalftoneRecipe(boardId,layerId,expected,input){
+        const b=selectedBoard,l=layerList(b).find(v=>v.id===layerId),to=Tone.normalize(input);
+        if(!b||b.id!==boardId||b.selectedLayerId!==layerId||b.selectedFolderId||l?.storageType!=="halftone"||Folders.locked(b,l)||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft||!to||JSON.stringify(l.halftoneRecipe)!==JSON.stringify(expected)){notice="HALFTONE SOURCE CHANGED OR LOCKED";return false;}
+        if(JSON.stringify(to)===JSON.stringify(Tone.normalize(expected)))return true;
+        const entry={kind:"halftone-recipe",layerId:layerId,from:copy(expected),to:to};
+        if(!editLayers(record=>replayHalftoneRecipe(record,entry,false)))return false;pushArtworkHistory(b.id,entry);return true;
+    }
     function rasterLayer(layer){const m=layer?.content??[];return coverageLayer(layer)||layer?.storageType==="raster"||m.length>0&&m.every(v=>["raster-patch","raster-cut","raster-keep"].includes(v.kind));}
-    function layerType(layer){if(Adjustment.isLayer(layer))return "Adjustment";if(coverageLayer(layer))return layer.storageType==="coverage8"?"8-bit":"1-bit";if(vectorLayer(layer))return "Vector";if(layer?.storageType==="raster")return "Raster";const marks=layer?.content??[];if(marks.length&&marks.every(m=>m.kind==="raster-patch"||m.kind==="raster-cut"||m.kind==="raster-keep"))return "Raster";if(marks.length&&marks.every(m=>m.kind==="text"))return "Text";if(!marks.length)return "Empty";if(marks.every(m=>m.kind==="image"))return "Image";if(marks.every(m=>m.kind==="stroke"))return "Vector";if(marks.every(m=>m.kind==="region-fill"))return "Fill";return "Artwork";}
+    function layerType(layer){if(Adjustment.isLayer(layer))return "Adjustment";if(coverageLayer(layer))return layer.storageType==="halftone"?"Halftone":layer.storageType==="coverage8"?"8-bit":"1-bit";if(vectorLayer(layer))return "Vector";if(layer?.storageType==="raster")return "Raster";const marks=layer?.content??[];if(marks.length&&marks.every(m=>m.kind==="raster-patch"||m.kind==="raster-cut"||m.kind==="raster-keep"))return "Raster";if(marks.length&&marks.every(m=>m.kind==="text"))return "Text";if(!marks.length)return "Empty";if(marks.every(m=>m.kind==="image"))return "Image";if(marks.every(m=>m.kind==="stroke"))return "Vector";if(marks.every(m=>m.kind==="region-fill"))return "Fill";return "Artwork";}
     function setLayerVisible(id,value){return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||typeof value!=="boolean")return false;layer.visible=value;return true;});}
     function setLayerOpacity(id,value){return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||Folders.locked(b,layer)||!Number.isFinite(value))return false;layer.opacity=Math.max(0,Math.min(100,Math.round(value)));return true;});}
     function renameLayer(id,value){if(!validName(value))return false;return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||Folders.locked(b,layer))return false;layer.name=value.trim();return true;});}
@@ -619,11 +632,12 @@ QtObject{
     function addRasterLayer(){return addTypedLayer("raster");}
     function addVectorLayer(){return addTypedLayer("vector");}
     function addCoverageLayer(bits){return addTypedLayer(bits===8?"coverage8":bits===1?"coverage1":"");}
+    function addHalftoneLayer(){return addTypedLayer("halftone");}
     function addTypedLayer(type){
-        if(!["raster","vector","coverage8","coverage1","adjustment"].includes(type))return false;
+        if(!["raster","vector","coverage8","coverage1","halftone","adjustment"].includes(type))return false;
         const b=selectedBoard;if(!b||pendingRaster||pendingStroke||pendingGradient||pendingBlend||transformDraft)return false;
         const folder=b.selectedFolderId||(selectedLayer(b)?.folderId??"");if(Folders.folderLocked(b,folder)||layerList(b).length>=128||b.nextLayerId>=1000000000)return false;
-        const layer=newLayer(b.nextLayerId);layer.storageType=type;if(type==="adjustment"){layer.adjustment=Adjustment.defaults();layer.name="Adjustment "+b.nextLayerId;}if(type==="vector")layer.name="Vector Layer "+b.nextLayerId;if(Coverage.active(type)){layer.coverageTint="#000000";layer.name=(type==="coverage8"?"8-bit":"1-bit")+" Layer "+b.nextLayerId;}if(folder)layer.folderId=folder;
+        const layer=newLayer(b.nextLayerId);layer.storageType=type;if(type==="adjustment"){layer.adjustment=Adjustment.defaults();layer.name="Adjustment "+b.nextLayerId;}if(type==="vector")layer.name="Vector Layer "+b.nextLayerId;if(Coverage.active(type)){layer.coverageTint="#000000";layer.name=(type==="halftone"?"Halftone":type==="coverage8"?"8-bit":"1-bit")+" Layer "+b.nextLayerId;if(type==="halftone")layer.halftoneRecipe=Tone.defaults();}if(folder)layer.folderId=folder;
         const index=type==="adjustment"&&!b.selectedFolderId&&selectedLayer(b)?layerList(b).findIndex(v=>v.id===b.selectedLayerId)+1:layerList(b).length;
         const entry={kind:"layer-add",layer:copy(layer),index:index,selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??""};
         if(!editLayers(record=>{record.nextLayerId++;record.layers.splice(index,0,layer);record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
@@ -1019,6 +1033,7 @@ QtObject{
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,true)))return false;}
         else if(entry.kind==="layer-mask"){if(!editLayers(record=>replayLayerMask(record,entry,true)))return false;}
         else if(entry.kind==="layer-coverage-tint"){if(!editLayers(record=>replayCoverageTint(record,entry,true)))return false;}
+        else if(entry.kind==="halftone-recipe"){if(!editLayers(record=>replayHalftoneRecipe(record,entry,true)))return false;}
         else if(entry.kind==="layer-adjustment"){if(!editLayers(record=>replayAdjustment(record,entry,true)))return false;}
         else if(entry.kind==="layer-style"){if(!editLayers(record=>replayLayerStyle(record,entry,true)))return false;}
         else if(entry.kind==="protect-alpha"){if(!editLayers(record=>replayProtectAlpha(record,entry,true)))return false;}
@@ -1041,6 +1056,7 @@ QtObject{
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,false)))return false;}
         else if(entry.kind==="layer-mask"){if(!editLayers(record=>replayLayerMask(record,entry,false)))return false;}
         else if(entry.kind==="layer-coverage-tint"){if(!editLayers(record=>replayCoverageTint(record,entry,false)))return false;}
+        else if(entry.kind==="halftone-recipe"){if(!editLayers(record=>replayHalftoneRecipe(record,entry,false)))return false;}
         else if(entry.kind==="layer-adjustment"){if(!editLayers(record=>replayAdjustment(record,entry,false)))return false;}
         else if(entry.kind==="layer-style"){if(!editLayers(record=>replayLayerStyle(record,entry,false)))return false;}
         else if(entry.kind==="protect-alpha"){if(!editLayers(record=>replayProtectAlpha(record,entry,false)))return false;}

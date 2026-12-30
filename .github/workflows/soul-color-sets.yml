@@ -5,6 +5,11 @@ on:
       - 'widgets/SoulColorSet*.qml'
       - 'widgets/SoulColorSetPolicy.js'
       - 'widgets/SoulPaneFourModeOne.qml'
+      - 'widgets/SoulPaneFourColorHistory.qml'
+      - 'widgets/SoulPaneStack.qml'
+      - 'widgets/SoulColorDraft.qml'
+      - 'tests/fixtures/SoulColorHistorySetNative.qml'
+      - 'tests/components/test_soul_color_history_set_qt.py'
       - 'widgets/SoulW.qml'
       - 'widgets/SoulLayoutDraft.qml'
       - 'components/SaveButton.qml'
@@ -29,6 +34,7 @@ jobs:
           python -m pip install PySide6==6.10.1
       - run: node tests/components/test_soul_color_set_policy.cjs
       - run: python -B tests/components/test_soul_color_set_pane_qt.py
+      - run: python -B tests/components/test_soul_color_history_set_qt.py
   cold:
     runs-on: ubuntu-latest
     container: fedora:44

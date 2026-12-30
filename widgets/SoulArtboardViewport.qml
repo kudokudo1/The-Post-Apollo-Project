@@ -130,7 +130,64 @@ Flickable{
                     anchors.fill:parent;active:boardHost.intersects||view.draggingBoard===boardHost.modelData
                     sourceComponent:Item{
                         id:face
-                        Rectangle{anchors.fill:parent;color:Colors.dark}
+                        Canvas{
+                            id:checker
+                            objectName:"soulArtboardTransparencyPreview"
+                            anchors.fill:parent
+                            // A viewport-only display aid, not part of the document.
+                            readonly property int stride:Math.max(1,Math.pow(2,Math.ceil(Math.log2(14/(24*view.zoom)))))
+                            readonly property real tile:24*stride*view.zoom
+                            readonly property real offsetX:boardHost.x-boardHost.docLeft
+                            readonly property real offsetY:boardHost.y-boardHost.docTop
+                            renderTarget:Canvas.Image
+                            onTileChanged:requestPaint()
+                            onOffsetXChanged:requestPaint()
+                            onOffsetYChanged:requestPaint()
+                            onWidthChanged:requestPaint()
+                            onHeightChanged:requestPaint()
+                            function hash(x,y,salt){
+                                let v=Math.imul(x+137,374761393)^Math.imul(y+331,668265263)^Math.imul(salt+17,1274126177);
+                                v=Math.imul(v^(v>>>13),1274126177);
+                                return ((v^(v>>>16))>>>0)/4294967296;
+                            }
+                            function star(ctx,x,y,r,points,inner){
+                                ctx.beginPath();
+                                for(let i=0;i<points*2;i++){
+                                    const a=-Math.PI/2+i*Math.PI/points,rr=i%2===0?r:r*inner;
+                                    const px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;
+                                    if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+                                }
+                                ctx.closePath();ctx.fill();
+                            }
+                            onPaint:{
+                                const ctx=getContext("2d");
+                                ctx.clearRect(0,0,width,height);
+                                ctx.fillStyle="rgba(20,16,31,0.36)";ctx.fillRect(0,0,width,height);
+                                if(tile<=0)return;
+                                const x0=Math.floor(offsetX/tile)-1,y0=Math.floor(offsetY/tile)-1;
+                                for(let iy=y0;iy*tile-offsetY<height+tile;iy++){
+                                    for(let ix=x0;ix*tile-offsetX<width+tile;ix++){
+                                        const gx=ix*stride,gy=iy*stride;
+                                        if(gx<0||gy<0||hash(gx,gy,1)<.23)continue;
+                                        const x=(gx+.18+.64*hash(gx,gy,2))*24*view.zoom-offsetX;
+                                        const y=(gy+.18+.64*hash(gx,gy,3))*24*view.zoom-offsetY;
+                                        const r=Math.max(1.2,Math.min(9,(1.2+3.7*hash(gx,gy,4))*Math.max(.65,view.zoom)));
+                                        const kind=Math.floor(hash(gx,gy,5)*6);
+                                        ctx.fillStyle="rgba(222,211,245,"+(.28+.35*hash(gx,gy,6))+")";
+                                        ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=Math.max(.7,r*.18);
+                                        if(kind===0)star(ctx,x,y,r,4,.26);
+                                        else if(kind===1)star(ctx,x,y,r,5,.44);
+                                        else if(kind===2||kind===3){
+                                            ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);ctx.moveTo(x,y-r);ctx.lineTo(x,y+r);ctx.stroke();
+                                            if(kind===2){ctx.beginPath();ctx.rect(x-r*.43,y-r*.43,r*.86,r*.86);ctx.stroke();}
+                                        }else{
+                                            ctx.beginPath();ctx.arc(x,y,r*.62,0,Math.PI*2);
+                                            if(kind===4)ctx.fill();else {ctx.stroke();star(ctx,x+r*.62,y-r*.62,r*.48,4,.25);}
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         // Only real document edges that intersect the viewport
                         // are drawn; a huge board does not gain fake edges.
                         Rectangle{anchors.left:parent.left;anchors.top:parent.top;width:parent.width;height:1;visible:boardHost.docTop>=0;color:boardHost.selected?Colors.yellow:Colors.white}
@@ -161,3 +218,4 @@ Flickable{
         }
     }
 }
+

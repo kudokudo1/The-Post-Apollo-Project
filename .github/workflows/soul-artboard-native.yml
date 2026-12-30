@@ -52,6 +52,11 @@ jobs:
           root=Path("soul-artboard-previews")
           initial,distant,fit=[Image.open(root/(name+".png")).convert("RGBA") for name in ("soul-artboard-default","soul-artboard-distant","soul-artboard-fit")]
           assert initial.size==distant.size==fit.size==(1120,790)
+          sky=Image.open(root/"soul-artboard-starfield.png").convert("RGBA")
+          colors=sky.getcolors(100000)
+          assert sky.size==(120,120) and len(colors)>8
+          alpha=[pixel[3] for _,pixel in colors]
+          assert min(alpha)<max(alpha)<255, "transparent display aid"
           assert ImageChops.difference(initial,distant).convert("RGB").getbbox()
           assert ImageChops.difference(distant,fit).convert("RGB").getbbox()
           print("SOUL_ARTBOARD_VISUAL_PASS")

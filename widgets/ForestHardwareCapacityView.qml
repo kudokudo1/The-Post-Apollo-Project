@@ -8,28 +8,30 @@ import "../services/forest/ForestCapacityPolicy.js" as CapacityPolicy
 // This view does not change the shared P0 source for header/model LIVE badges.
 Item {
     id: hardware
-    // Only explanatory static copy may be sent to another unsaved draft.
-    // Owner-reported host/model/counter values remain local-copy only.
-    component CapacityValueText: SelectableGohuText {
+    // The actual Diagnostics menu supplies one document scope spanning the
+    // heading, status, report, and subordinate visible labels. Standalone
+    // mounts retain a local scope. Mixed/dynamic report is local-copy only.
+    property var documentSelection: localSelection
+    DocumentSelectionScope {
+        id:localSelection
+        anchors.fill:parent
+        sessionEnabled:hardware.documentSelection===localSelection&&hardware.visible
+        selectedTextDraftHandoff: selectionDraftEligible
+            && typeof SelectedTextDraftRouter.notesDestination==="function"
+            && typeof SelectedTextDraftRouter.cherryDestination==="function"
+            ? function(destination,text){return SelectedTextDraftRouter.request(destination,text);} : null
+    }
+    component CapacityValueText: GohuText {
         id: reportText
+        property int documentOrder: 0
+        property bool guide: false
         textFormat: text.indexOf("<") >= 0 ? Text.AutoText : Text.PlainText
-        // The native read-only text editor may otherwise consume wheel
-        // events before this scroll viewport. Reuse its existing rail's
-        // canonical pixel/angle/containment behavior only on admitted text.
-        WheelHandler {
-            target: null
-            blocking: true
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            enabled: reportText.surfaceEditor !== null
-            onWheel: event => hardwareReportRail.handleWheel(event)
+        DocumentSelectionFragment {
+            owner:hardware.documentSelection;source:reportText
+            sequence:reportText.documentOrder;draftEligible:reportText.guide
         }
     }
-    component CapacityGuideText: CapacityValueText {
-        selectedTextDraftHandoff: typeof SelectedTextDraftRouter.notesDestination === "function"
-            && typeof SelectedTextDraftRouter.cherryDestination === "function"
-            ? function(destination, text) { return SelectedTextDraftRouter.request(destination, text); }
-            : null
-    }
+    component CapacityGuideText: CapacityValueText {guide:true}
     // Selected Tree is a UI presentation choice, not a C5 access grant.
     property string selectedModelName: ""
     property bool checkEnabled: false
@@ -83,6 +85,15 @@ Item {
         contentHeight: reportColumn.height
         contentWidth: width
         flickableDirection: Flickable.VerticalFlick
+        onContentYChanged:if(hardware.documentSelection)hardware.documentSelection.geometryEpoch++
+        onWidthChanged:if(hardware.documentSelection)hardware.documentSelection.geometryChanged()
+        // Same canonical wheel owner as the previous per-text editor, now
+        // across the report instead of each independent surface.
+        WheelHandler {
+            target:null;blocking:true
+            acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad
+            onWheel:event=>hardwareReportRail.handleWheel(event)
+        }
 
         Column {
             id: reportColumn
@@ -96,6 +107,7 @@ Item {
                 border.width: 1
                 border.color: Colors.cyan
                 CapacityValueText {
+                    documentOrder:100
                     anchors.left: parent.left
                     anchors.leftMargin: 7
                     anchors.right: checkButton.left
@@ -123,7 +135,9 @@ Item {
                     border.color: Colors.cyan
                     Accessible.name: "Check local Forest P2C hardware diagnostics, read-only"
                     GohuText {
+                        id:checkLabel
                         anchors.centerIn: parent
+                        DocumentSelectionFragment {owner:hardware.documentSelection;source:checkLabel;sequence:110}
                         text: capacity.scanning ? "..." : "CHECK"
                         font.pixelSize: 9
                         color: Colors.cyan
@@ -138,6 +152,8 @@ Item {
             }
 
             CapacityValueText {
+
+                documentOrder:120
                 width: parent.width
                 text: "MODEL PREFLIGHT // " + (hardware.selectedModelName || "NONE SELECTED")
                 textFormat: Text.PlainText
@@ -152,6 +168,7 @@ Item {
                 border.width: 1
                 border.color: Colors.cyan
                 CapacityValueText {
+                    documentOrder:130
                     anchors.top: parent.top
                     anchors.topMargin: 8
                     anchors.left: parent.left
@@ -170,6 +187,7 @@ Item {
                     color: hardware.currentModelObservation ? Colors.green : Colors.orange
                 }
                 CapacityValueText {
+                    documentOrder:140
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 8
                     anchors.left: parent.left
@@ -188,6 +206,7 @@ Item {
                 }
             }
             CapacityValueText {
+                documentOrder:150
                 width: parent.width
                 text: hardware.currentModelObservation
                     ? "P2C TAGS/PS CROSS-CHECK // MATCH (ONE RESPONSE)"
@@ -211,6 +230,7 @@ Item {
                     anchors.margins: 6
                     spacing: 4
                     CapacityGuideText {
+                        documentOrder:160
                         width: parent.width
                         text: "MODEL MEMORY // REPORTED VRAM SHARE"
                         font.pixelSize: 10
@@ -218,6 +238,7 @@ Item {
                         wrapMode: Text.WordWrap
                     }
                     CapacityValueText {
+                        documentOrder:170
                         width: parent.width
                         text: hardware.memoryPlacement.state === "NOT_RESIDENT"
                             ? "NOT RESIDENT // NO SHARE"
@@ -247,6 +268,7 @@ Item {
                         }
                     }
                     CapacityGuideText {
+                        documentOrder:180
                         width: parent.width
                         text: "CPU/GPU EXECUTION SHARE // UNKNOWN"
                         font.pixelSize: 9
@@ -254,6 +276,7 @@ Item {
                         wrapMode: Text.WordWrap
                     }
                     CapacityGuideText {
+                        documentOrder:190
                         width: parent.width
                         text: "MEMORY COUNTERS ONLY // NOT GPU UTILIZATION OR HOST RAM SHARE"
                         font.pixelSize: 9
@@ -276,6 +299,7 @@ Item {
                     anchors.margins: 6
                     spacing: 4
                     CapacityGuideText {
+                        documentOrder:200
                         width: parent.width
                         text: "CONTEXT // MEMORY OBSERVATIONS"
                         color: Colors.magenta
@@ -283,6 +307,7 @@ Item {
                         wrapMode: Text.WordWrap
                     }
                     CapacityValueText {
+                        documentOrder:210
                         width: parent.width
                         text: hardware.currentModelObservation
                             && capacity.data.model.contextTokens !== null
@@ -299,6 +324,7 @@ Item {
                             model: ["HOLD A", "HOLD B", "CLEAR"]
                             delegate: Rectangle {
                                 required property string modelData
+                                required property int index
                                 width: (sampleColumn.width - 6) / 3
                                 height: 23
                                 readonly property bool available: modelData === "CLEAR"
@@ -309,7 +335,9 @@ Item {
                                 border.color: available ? Colors.cyan : Colors.orange
                                 Accessible.name: modelData + " historical resident memory observation"
                                 GohuText {
+                                    id:sampleActionLabel
                                     anchors.centerIn: parent
+                                    DocumentSelectionFragment {owner:hardware.documentSelection;source:sampleActionLabel;sequence:220+sampleActionLabel.parent.index}
                                     text: parent.modelData
                                     font.pixelSize: 9
                                     color: parent.available ? Colors.cyan : Colors.orange
@@ -329,6 +357,7 @@ Item {
                     Repeater {
                         model: [hardware.observationA, hardware.observationB]
                         delegate: CapacityValueText {
+                            documentOrder:230+index
                             required property var modelData
                             required property int index
                             width: sampleColumn.width
@@ -346,6 +375,7 @@ Item {
                         }
                     }
                     CapacityValueText {
+                        documentOrder:240
                         width: parent.width
                         text: CapacityPolicy.observationComparison(hardware.observationA, hardware.observationB)
                         font.pixelSize: 9
@@ -353,6 +383,7 @@ Item {
                         wrapMode: Text.WordWrap
                     }
                     CapacityGuideText {
+                        documentOrder:250
                         width: parent.width
                         text: "HISTORICAL COUNTERS ONLY // NO PEAK OR MINIMUM REQUIREMENT"
                         font.pixelSize: 9
@@ -362,6 +393,7 @@ Item {
                 }
             }
             CapacityGuideText {
+                documentOrder:260
                 width: parent.width
                 text: "MODEL MEMORY REQUIREMENTS UNCALIBRATED // BENCHMARK HOLD"
                 textFormat: Text.PlainText
@@ -371,6 +403,8 @@ Item {
             }
 
             CapacityGuideText {
+
+                documentOrder:270
                 width: parent.width
                 text: "HOST // SYSTEM HINTS, NOT MODEL REQUIREMENTS"
                 textFormat: Text.PlainText
@@ -386,6 +420,7 @@ Item {
                 border.width: 1
                 border.color: Colors.cyan
                 CapacityValueText {
+                    documentOrder:280
                     anchors.centerIn: parent
                     text: "MEM AVAILABLE // " + capacity.data.hostRam + " MiB"
                     textFormat: Text.PlainText
@@ -400,6 +435,7 @@ Item {
                 border.width: 1
                 border.color: Colors.cyan
                 CapacityValueText {
+                    documentOrder:290
                     anchors.centerIn: parent
                     text: "CPU VISIBLE " + capacity.data.cpuVisible
                         + " // AFFINITY " + capacity.data.cpuAffinity
@@ -409,6 +445,7 @@ Item {
                 }
             }
             CapacityValueText {
+                documentOrder:300
                 width: parent.width
                 text: "DRM GPU // " + capacity.data.gpuHint
                     + " (" + capacity.data.gpuCount + " COUNTER SETS)"
@@ -420,12 +457,16 @@ Item {
             Repeater {
                 model: capacity.data.gpuCards
                 delegate: Rectangle {
+                    id:gpuRow
+                    required property int index
+                    required property var modelData
                     width: reportColumn.width
                     height: 44
                     color: Colors.dark
                     border.width: 1
                     border.color: Colors.magenta
                     CapacityValueText {
+                        documentOrder:310+gpuRow.index*2
                         anchors.top: parent.top
                         anchors.topMargin: 6
                         anchors.left: parent.left
@@ -441,6 +482,7 @@ Item {
                         elide: Text.ElideRight
                     }
                     CapacityValueText {
+                        documentOrder:311+gpuRow.index*2
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 6
                         anchors.left: parent.left
@@ -457,12 +499,15 @@ Item {
                 }
             }
             ForestGroupObservationView {
+                documentSelection:hardware.documentSelection;documentBase:500
                 width: parent.width
             }
             ForestResourceFitExample {
+                documentSelection:hardware.documentSelection;documentBase:700
                 width: parent.width
             }
             CapacityGuideText {
+                documentOrder:900
                 width: parent.width
                 text: "NO VERIFIED OLLAMA GPU MAPPING OR C5 PERMIT"
                 textFormat: Text.PlainText
@@ -471,6 +516,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
             CapacityGuideText {
+                documentOrder:910
                 width: parent.width
                 text: "NO BENCHMARK / NO INFERENCE / CHECK AGAIN TO REFRESH"
                 textFormat: Text.PlainText

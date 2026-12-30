@@ -1,8 +1,4 @@
-"""Actual diagnostics/capacity presentation, inert synthetic adapter only.
-
-The two separately owned Quickshell Process-backed subpanels are inert
-fixture stubs; this does not run real diagnostics or activate Forest.
-"""
+"""Actual full Forest diagnostics document, inert synthetic adapter/processes only."""
 import os,shutil,tempfile
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
@@ -24,7 +20,16 @@ for part in ("widgets/ForestDiagnosticsMenu.qml","widgets/ForestHardwareCapacity
              "services/forest/ForestCapacityPolicy.js","tests/fixtures/ForestCapacitySelectableFixture.qml"):
     shutil.copy2(root/part,scene/part)
 for child in ("ForestGroupObservationView.qml","ForestResourceFitExample.qml"):
-    (scene/"widgets"/child).write_text("import QtQuick\nItem {height:0}\n")
+    shutil.copy2(root/"widgets"/child,scene/"widgets"/child)
+for child in ("ForestGroupObservationPolicy.js","ForestResourceFitExamplePolicy.js"):
+    shutil.copy2(root/"services/forest"/child,scene/"services/forest"/child)
+stub=scene/"Quickshell";stub.mkdir()
+(stub/"qmldir").write_text("module Quickshell\nsingleton Quickshell 1.0 Quickshell.qml\n")
+(stub/"Quickshell.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject { function shellPath(p){return p} }\n")
+io=stub/"Io";io.mkdir()
+(io/"qmldir").write_text("module Quickshell.Io\nProcess 1.0 Process.qml\nStdioCollector 1.0 StdioCollector.qml\n")
+(io/"Process.qml").write_text("import QtQuick\nQtObject {property bool running:false;property var stdout;property var stderr;signal exited(int code,int status);function exec(args){throw 'NO REAL PROCESS ALLOWED'}}\n")
+(io/"StdioCollector.qml").write_text("import QtQuick\nQtObject {property string text:'';signal streamFinished()}\n")
 (scene/"services/forest/ForestCapacityAdapter.qml").write_text('''import QtQuick
 import "ForestCapacityPolicy.js" as Policy
 QtObject {
@@ -52,13 +57,14 @@ QtObject {
     }
 }
 ''')
-engine=QQmlApplicationEngine()
+engine=QQmlApplicationEngine();engine.addImportPath(str(scene))
 engine.load(QUrl.fromLocalFile(str(scene/"tests/fixtures/ForestCapacitySelectableFixture.qml")))
 assert engine.rootObjects()
 window=engine.rootObjects()[0]
 menu_item=window.findChild(QObject,"actualDiagnostics")
 owner=menu_item.findChild(QObject,"syntheticCapacityAdapter")
-QTest.qWait(120)
+scope=menu_item.findChild(QObject,"forestDiagnosticsDocumentSelection")
+QTest.qWait(150)
 def descendants(item):
     for child in item.childItems():
         yield child
@@ -69,100 +75,114 @@ def click(p,button=Qt.MouseButton.LeftButton):
     QTest.mouseClick(window,button,Qt.KeyboardModifier.NoModifier,point(p));QTest.qWait(60)
 def key(k,modifier=Qt.KeyboardModifier.NoModifier):
     QTest.keyClick(window,k,modifier);QTest.qWait(20)
-def surfaces():return [o for o in descendants(menu_item) if o.metaObject().indexOfProperty("surfaceEditor")>=0]
-def surface(prefix):return next(o for o in surfaces() if o.isVisible() and o.property("text").startswith(prefix))
-def legacy(text):
-    return next(o for o in descendants(menu_item) if o.isVisible() and o.metaObject().className().startswith("GohuText") and o.property("text")==text)
-def reveal(item):
-    window.reveal(item,viewport);QTest.qWait(60)
-def drag(item,expected,scroll=True):
-    if scroll:reveal(item)
-    editor=item.property("surfaceEditor")
-    assert editor is not None
-    a,b=window.hitRange(editor,0,len(expected.encode("utf-16-le"))//2).toVariant()
-    click(window.pointFor(item));QTest.qWait(500)
+def fragments():
+    return [f for f in scope.property("fragments").toVariant() if f and f.property("admitted")]
+def fragment(prefix):
+    return next(f for f in fragments() if f.property("renderedValue").startswith(prefix))
+def reveal(f):
+    window.reveal(f.property("source"),viewport);QTest.qWait(70)
+def loc(f,left=False,right=False):
+    source=f.property("source")
+    return source.mapToScene(QPointF(1 if left else source.width()-1 if right else source.width()/2,source.height()/2))
+def drag(a,b):
     QTest.mousePress(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,point(a))
+    QTest.mouseMove(window,point((a+b)/2),25)
     QTest.mouseMove(window,point(b),25)
-    QTest.mouseRelease(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,point(b));QTest.qWait(30)
-    assert editor.property("selectedText")==expected,repr(editor.property("selectedText"))
-    return editor
-def popup(item):
-    click(window.pointFor(item),Qt.MouseButton.RightButton)
-    return next(m for m in item.findChildren(QObject,"postApolloTextMenu") if m.property("opened"))
+    QTest.mouseRelease(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,point(b));QTest.qWait(60)
+def menu_for(f):
+    click(loc(f),Qt.MouseButton.RightButton)
+    return next(m for m in scope.findChildren(QObject,"postApolloTextMenu") if m.property("opened"))
 def choose(m,i):click(window.menuPoint(m,i))
-def press(item):reveal(item);click(window.pointFor(item))
+def wheel(p,pixel,angle):
+    QCoreApplication.sendEvent(window,QWheelEvent(QPointF(p),QPointF(p),QPoint(0,pixel),QPoint(0,angle),
+      Qt.MouseButton.NoButton,Qt.KeyboardModifier.NoModifier,Qt.ScrollPhase.ScrollUpdate if pixel else Qt.ScrollPhase.NoScrollPhase,False))
+    QTest.qWait(100)
 
-image=window.grabWindow()
-for s in surfaces():s.setProperty("surfaceSelectable",False)
-QTest.qWait(60)
+image=window.grabWindow();scope.setProperty("sessionEnabled",False);QTest.qWait(60)
 assert image==window.grabWindow()
-for s in surfaces():s.setProperty("surfaceSelectable",True)
-QTest.qWait(60)
-heading=surface("FOREST // DIAGNOSTICS")
-drag(heading,"FOREST",False)
-key(Qt.Key.Key_C,Qt.KeyboardModifier.ControlModifier)
-assert app.clipboard().text()=="FOREST"
-app.clipboard().setText("sentinel")
-m=popup(heading);assert m.property("count")==9
-choose(m,7)
-assert window.property("notesCalls")==1 and window.property("selected")=="FOREST"
-assert app.clipboard().text()=="sentinel" and owner.property("checkCalls")==0
-warning=surface("MEMORY COUNTERS ONLY")
-drag(warning,"MEMORY COUNTERS ONLY")
-m=popup(warning);choose(m,8)
-assert window.property("cherryCalls")==1 and window.property("selected")=="MEMORY COUNTERS ONLY"
+scope.setProperty("sessionEnabled",True);QTest.qWait(60)
+heading=fragment("FOREST // DIAGNOSTICS")
+check=fragment("CHECK")
+preflight=fragment("MODEL PREFLIGHT")
+drag(loc(heading,left=True),loc(preflight,right=True))
+text=scope.property("selectedText")
+assert "FOREST // DIAGNOSTICS" in text and "\nCHECK\n" in text and "MODEL PREFLIGHT" in text,repr(text)
 assert owner.property("checkCalls")==0
-print("Native actual Forest diagnostics idle pixel equality, generic selected routes and no implicit check PASS")
-
-# User must actually click the existing CHECK control. All model/host values
-# are local-copy only, never included in destination handoffs.
-check=legacy("CHECK")
-assert not check.findChildren(QObject,"postApolloSurfaceSelection")
-press(check)
-assert owner.property("checkCalls")==1
-label=surface("MODEL PREFLIGHT")
-drag(label,"MODEL PREFLIGHT")
-m=popup(label);assert m.property("count")==7
-choose(m,3);assert app.clipboard().text()=="MODEL PREFLIGHT"
-host=surface("MEM AVAILABLE // 12345")
-drag(host,"MEM AVAILABLE // 12345")
-m=popup(host);assert m.property("count")==7
-choose(m,3);assert app.clipboard().text()=="MEM AVAILABLE // 12345"
-assert owner.property("checkCalls")==1
-assert window.property("notesCalls")==1 and window.property("cherryCalls")==1
-print("Actual explicit CHECK, model/host report selection and local-only clipboard PASS")
-
-hold=legacy("HOLD A")
-assert not hold.findChildren(QObject,"postApolloSurfaceSelection")
-press(hold)
-held=surface("A // SyntheticTree")
-drag(held,"A // SyntheticTree")
-m=popup(held);assert m.property("count")==7
-choose(m,3);assert app.clipboard().text()=="A // SyntheticTree"
-press(legacy("CLEAR"))
-assert surface("A // NO HELD OBSERVATION")
-assert owner.property("checkCalls")==1
-# Native wheel scrolling remains available.
-viewport.setProperty("contentY",0);QTest.qWait(40)
-p=window.pointFor(surface("MODEL PREFLIGHT"))
-QCoreApplication.sendEvent(window,QWheelEvent(QPointF(p),QPointF(p),QPoint(),QPoint(0,-120),Qt.MouseButton.NoButton,Qt.KeyboardModifier.NoModifier,Qt.ScrollPhase.NoScrollPhase,False))
-QTest.qWait(120)
-assert viewport.property("contentY")>0
-# Trackpad-style pixel delta is also owned by the same canonical rail.
-viewport.setProperty("contentY",0);QTest.qWait(40)
-QCoreApplication.sendEvent(window,QWheelEvent(QPointF(p),QPointF(p),QPoint(0,-25),QPoint(),Qt.MouseButton.NoButton,Qt.KeyboardModifier.NoModifier,Qt.ScrollPhase.ScrollUpdate,False))
-QTest.qWait(60)
-assert abs(viewport.property("contentY")-25)<1
-# Existing canonical rail now receives the delta on selectable report text.
+assert not scope.property("selectionDraftEligible")
+key(Qt.Key.Key_C,Qt.KeyboardModifier.ControlModifier);assert app.clipboard().text()==text
+assert menu_for(check).property("count")==7
+key(Qt.Key.Key_Escape)
+# Drag directly from the real CHECK action must not activate it.
+drag(loc(check,left=True),loc(preflight,right=True));assert owner.property("checkCalls")==0
+click(loc(check));assert owner.property("checkCalls")==1
+# Explicitly selected static heading alone retains exact existing draft route.
+drag(loc(heading,left=True),loc(heading,right=True))
+assert scope.property("selectionDraftEligible"),scope.property("selectedText")
+selected=scope.property("selectedText")
+m=menu_for(heading);assert m.property("count")==9
+app.clipboard().setText("sentinel");choose(m,7)
+assert window.property("notesCalls")==1 and window.property("selected")==selected and app.clipboard().text()=="sentinel"
+# Mixed report including check/labels is local-only, clipboard exact and no routes.
+click(loc(heading));key(Qt.Key.Key_A,Qt.KeyboardModifier.ControlModifier)
+all_text=scope.property("selectedText")
+for required in ("FOREST // DIAGNOSTICS","CHECK","MODEL PREFLIGHT // SyntheticTree","HOLD A","HOLD B","CLEAR","MEM AVAILABLE // 12345","RESOURCE GROUP","RESOURCE FIT","NO BENCHMARK"):
+    assert required in all_text,(required,all_text)
+assert "ENTER EXISTING GROUP PATH" not in all_text and "HYPOTHETICAL VALUES ONLY" not in all_text
+assert not scope.property("selectionDraftEligible")
+key(Qt.Key.Key_C,Qt.KeyboardModifier.ControlModifier)
+assert app.clipboard().text()==all_text
+# Native wheel with selection preserves the document range and no implicit check.
+p=loc(preflight)
+wheel(p,0,-120);assert viewport.property("contentY")>0
+assert scope.property("selectedText")==all_text
 viewport.setProperty("contentY",0);QTest.qWait(30)
+wheel(p,-25,0);assert abs(viewport.property("contentY")-25)<1,viewport.property("contentY")
+assert scope.property("selectedText")==all_text
+key(Qt.Key.Key_Escape);assert not scope.property("selectedText")
+# Static-only guidance retains the previous explicit Cherry route.
+warning=fragment("MEMORY COUNTERS ONLY");reveal(warning)
+editor=warning.property("preciseEditor");assert editor is not None
+a,b=window.hitRange(editor,0,len("MEMORY COUNTERS ONLY")).toVariant();drag(a,b)
+assert scope.property("selectionDraftEligible") and scope.property("selectedText")=="MEMORY COUNTERS ONLY"
+m=menu_for(warning);choose(m,8)
+assert window.property("cherryCalls")==1 and window.property("selected")=="MEMORY COUNTERS ONLY"
+key(Qt.Key.Key_Escape)
+# Actual HOLD action, held report and CLEAR preserve private route exclusion.
+hold=fragment("HOLD A");reveal(hold);click(loc(hold))
+held=fragment("A // SyntheticTree");reveal(held)
+editor=held.property("preciseEditor")
+assert editor is not None
+a,b=window.hitRange(editor,0,18).toVariant();drag(a,b)
+assert scope.property("selectedText"),(held.property("renderedValue"),held.property("selected"),loc(held))
+assert not scope.property("selectionDraftEligible")
+assert menu_for(held).property("count")==7
+key(Qt.Key.Key_Escape)
+clear=fragment("CLEAR");reveal(clear);click(loc(clear))
+assert fragment("A // NO HELD OBSERVATION")
+# Actual nested subpanels expand but editable inputs never join selection.
+group=fragment("+ RESOURCE GROUP");reveal(group);click(loc(group))
+assert fragment("SELECT YOUR EXISTING NON-ROOT")
+field=next(o for o in descendants(menu_item) if o.inherits("QQuickTextInput") and o.isVisible())
+field.setProperty("text","private/group/path")
+fit=fragment("+ RESOURCE FIT");reveal(fit);click(loc(fit))
+assert fragment("HYPOTHETICAL VALUES ONLY")
+# Focus document, not protected editor, then Ctrl+A includes visible headings only.
+guide=fragment("NO BENCHMARK");reveal(guide);click(loc(guide));key(Qt.Key.Key_A,Qt.KeyboardModifier.ControlModifier)
+expanded=scope.property("selectedText")
+assert "SELECT YOUR EXISTING NON-ROOT" in expanded and "HYPOTHETICAL VALUES ONLY" in expanded
+assert "private/group/path" not in expanded and "ENTER EXISTING GROUP PATH" not in expanded
+assert "EVALUATE" in expanded and "NEED" in expanded
+assert not scope.property("selectionDraftEligible")
+# Selection geometry is invalidated on true reflow.
+menu_item.setWidth(490);QTest.qWait(70);assert not scope.property("selectedText")
+assert owner.property("checkCalls")==1 and window.property("notesCalls")==1 and window.property("cherryCalls")==1
+# Existing mechanical scrollbar still accepts the original click.
+viewport.setProperty("contentY",0);QTest.qWait(40)
 rail=next(o for o in descendants(menu_item) if o.metaObject().className().startswith("NeonScrollBar") and o.isVisible())
 r=window.pointFor(rail)
 bottom=QPointF(r.x(),r.y()+rail.property("height")/2-5)
-QTest.mouseMove(window,point(r),30);QTest.qWait(60)
-click(bottom)
-assert viewport.property("contentY")>0,(viewport.property("contentY"),rail.property("height"),bottom)
-print("Native wheel forwarding through existing rail and scrollbar click PASS")
+QTest.mouseMove(window,point(r),30);QTest.qWait(60);click(bottom)
+assert viewport.property("contentY")>0
 close=next(o for o in descendants(menu_item) if o.metaObject().className().startswith("CrossCloseButton"))
-click(window.pointFor(close))
-assert window.property("closes")==1
-print("Original HOLD A/CLEAR, actual scrollbar and close control PASS")
+click(window.pointFor(close));assert window.property("closes")==1
+print("PASS: real Forest Diagnostics document cross-heading/button/body drag and local-only copy, static route, action clicks, wheel/expanded protected exclusions and reflow")

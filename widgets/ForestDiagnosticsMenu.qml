@@ -20,6 +20,15 @@ Rectangle {
         onWheel: function(wheel) { wheel.accepted = true; }
     }
 
+    DocumentSelectionScope {
+        id:diagnosticsSelection
+        objectName:"forestDiagnosticsDocumentSelection"
+        anchors.fill:parent;sessionEnabled:menu.visible
+        selectedTextDraftHandoff:selectionDraftEligible
+            && typeof SelectedTextDraftRouter.notesDestination==="function"
+            && typeof SelectedTextDraftRouter.cherryDestination==="function"
+            ? function(destination,text){return SelectedTextDraftRouter.request(destination,text);} : null
+    }
     Item {
         id: diagnosticsHeader
         anchors.top: parent.top
@@ -27,11 +36,9 @@ Rectangle {
         anchors.right: parent.right
         anchors.margins: 7
         height: 34
-        SelectableGohuText {
-            selectedTextDraftHandoff: typeof SelectedTextDraftRouter.notesDestination === "function"
-                && typeof SelectedTextDraftRouter.cherryDestination === "function"
-                ? function(destination, text) { return SelectedTextDraftRouter.request(destination, text); }
-                : null
+        GohuText {
+            id:heading
+            DocumentSelectionFragment {owner:diagnosticsSelection;source:heading;sequence:0;draftEligible:true}
             anchors.left: parent.left
             anchors.right: diagnosticsClose.left
             anchors.rightMargin: 5
@@ -50,9 +57,10 @@ Rectangle {
             onCloseRequested: menu.closeRequested()
         }
     }
-    SelectableGohuText {
+    GohuText {
         // Observed time/status is local Copy only.
         id: diagnosticsStatus
+        DocumentSelectionFragment {owner:diagnosticsSelection;source:diagnosticsStatus;sequence:10}
         anchors.top: diagnosticsHeader.bottom
         anchors.left: parent.left
         anchors.right: parent.right
@@ -72,6 +80,7 @@ Rectangle {
     }
     ForestHardwareCapacityView {
         id: capacityView
+        documentSelection:diagnosticsSelection
         selectedModelName: menu.selectedModelName
         checkEnabled: menu.checkEnabled && menu.visible
         anchors.top: diagnosticsStatus.bottom

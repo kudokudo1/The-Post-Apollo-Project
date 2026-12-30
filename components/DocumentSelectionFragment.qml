@@ -9,6 +9,8 @@ Item {
     property Item source: null
     property string value: source ? source.text : ""
     property int sequence: 0
+    // An owning instrument must explicitly classify public explanatory text.
+    property bool draftEligible: false
     readonly property bool safeElision: !!source && source.truncated
         && source.fontSizeMode===Text.FixedSize && source.lineCount===1
         && source.text===value && value.indexOf("<")<0 && source.elide!==Text.ElideNone

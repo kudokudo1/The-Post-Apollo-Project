@@ -6,6 +6,7 @@ import "SoulBlendPolicy.js" as Blend
 import "SoulFolderPolicy.js" as Folders
 import "SoulTextPolicy.js" as TextPolicy
 import "SoulSelectionTransform.js" as Selection
+import "SoulSelectionMesh.js" as Mesh
 
 // Session-owned logical document. Never allocate a bitmap proportional to
 // document size. The camera is separate from the exact board geometry.
@@ -41,6 +42,8 @@ QtObject{
     property var transformDraft:null
     readonly property bool transformActive:!!transformDraft&&transformSourceValid(transformDraft.receipt)
     readonly property var transformSelection:transformActive?transformDraft.selection:null
+    onBoardsChanged:if(transformDraft&&!transformSourceValid(transformDraft.receipt))transformDraft=null
+    onRegionHistoriesChanged:if(transformDraft&&!transformSourceValid(transformDraft.receipt))transformDraft=null
     property var selectionClipboard:null // private local artwork clipboard; no OS clipboard authority
     // Transient per-artboard/layer selectors; never exported as artwork.
     property var regionHistories:({})
@@ -311,12 +314,12 @@ QtObject{
         const b=selectedBoard,l=selectedLayer(b);return !!r&&!!b&&!!l&&r.boardId===b.id&&r.layerId===l.id&&r.signature===regionSignature(b)&&r.selectionSignature===JSON.stringify(activeRegion)&&r.width===boardWidth(b)&&r.height===boardHeight(b)&&Folders.visible(b,l)&&!Folders.locked(b,l)&&!pendingStroke&&!pendingGradient;
     }
     function beginTransform(receipt,payload){
-        if(!transformSourceValid(receipt)||!["move","scale","free"].includes(receipt.mode))return false;
-        transformDraft={receipt:receipt,payload:payload,mode:receipt.mode,dx:0,dy:0,sx:100,sy:100,angle:0,shear:0,selection:copy(activeRegion),marks:[]};
-        notice="DRAG SELECTION // APPLY OR CANCEL";return true;
+        if(!transformSourceValid(receipt)||!["move","scale","free","mesh"].includes(receipt.mode))return false;
+        transformDraft={receipt:receipt,payload:payload,mode:receipt.mode,nodes:receipt.mode==="mesh"?Mesh.defaultPoints(payload):null,dx:0,dy:0,sx:100,sy:100,angle:0,shear:0,selection:copy(activeRegion),marks:[]};
+        notice=receipt.mode==="mesh"?"DRAG MESH HANDLES // APPLY OR CANCEL":"DRAG SELECTION // APPLY OR CANCEL";return true;
     }
     function updateTransform(changes){
-        const d=transformDraft;if(!transformSourceValid(d?.receipt)){cancelTransform();notice="TRANSFORM SOURCE CHANGED";return false;}
+        const d=transformDraft;if(d?.mode==="mesh")return false;if(!transformSourceValid(d?.receipt)){cancelTransform();notice="TRANSFORM SOURCE CHANGED";return false;}
         const q=Object.assign({},d,changes);if(![q.dx,q.dy,q.sx,q.sy,q.angle,q.shear].every(Number.isFinite)||q.sx<10||q.sx>400||q.sy<10||q.sy>400||Math.abs(q.shear)>150)return false;
         const p=d.payload,cx=p.x+p.width/2,cy=p.y+p.height/2,t=q.angle*Math.PI/180;
         const a=Math.cos(t)*q.sx/100,b=Math.sin(t)*q.sx/100,c=Math.cos(t)*q.shear/100-Math.sin(t)*q.sy/100,f=Math.sin(t)*q.shear/100+Math.cos(t)*q.sy/100;
@@ -332,6 +335,21 @@ QtObject{
         q.selection={boardId:d.receipt.boardId,layerId:d.receipt.layerId,width:d.receipt.width,height:d.receipt.height,runs:mask.runs,pixels:mask.pixels,bounds:mask.bounds};
         q.marks=[{kind:"raster-cut",width:d.receipt.width,height:d.receipt.height,runs:copy(d.receipt.runs)},patch];transformDraft=q;notice="TRANSFORM PREVIEW // APPLY OR CANCEL";return true;
     }
+    function updateMeshNode(index,x,y){
+        const d=transformDraft;if(!transformSourceValid(d?.receipt)||d.mode!=="mesh"||!Number.isInteger(index)||index<0||index>=9||!Number.isFinite(x)||!Number.isFinite(y)){notice="MESH SOURCE CHANGED";return false;}
+        const nodes=copy(d.nodes);nodes[index]=[Math.round(x*10)/10,Math.round(y*10)/10];
+        if(nodes.some(v=>v[0]<0||v[1]<0||v[0]>d.receipt.width||v[1]>d.receipt.height)){notice="MESH OUTSIDE PAGE";return false;}
+        const result=Mesh.transform(d.payload,nodes,d.receipt.width,d.receipt.height);if(!result.ok){notice=result.reason;return false;}
+        const patch=rasterPatchRecord(result.payload),runs=Selection.boardRuns(result.payload);if(!patch||!runs.ok)return false;
+        const mask=Sparse.combine(d.receipt.width,d.receipt.height,[],runs.runs,"replace");if(!mask.ok)return false;
+        const selection={boardId:d.receipt.boardId,layerId:d.receipt.layerId,width:d.receipt.width,height:d.receipt.height,runs:mask.runs,pixels:mask.pixels,bounds:mask.bounds};
+        const marks=[{kind:"raster-cut",width:d.receipt.width,height:d.receipt.height,runs:copy(d.receipt.runs)},patch];
+        transformDraft=Object.assign({},d,{nodes:nodes,selection:selection,marks:marks});notice="MESH PREVIEW // APPLY OR CANCEL";return true;
+    }
+    function resetMesh(){
+        const d=transformDraft;if(!transformActive||d.mode!=="mesh")return false;
+        transformDraft=Object.assign({},d,{nodes:Mesh.defaultPoints(d.payload),selection:copy(activeRegion),marks:[]});notice="MESH RESET";return true;
+    }
     function transformLayers(board){
         const ls=layerList(board),d=transformDraft;if(!transformActive||board.id!==d.receipt.boardId||!d.marks.length)return ls;
         return ls.map(l=>l.id===d.receipt.layerId?Object.assign({},l,{content:l.content.concat(d.marks)}):l);
@@ -339,7 +357,7 @@ QtObject{
     function cancelTransform(){transformDraft=null;notice="";return true;}
     function applyTransform(){
         const d=transformDraft,b=selectedBoard,l=selectedLayer(b);if(!transformActive||!d.marks.length){notice="NO VALID TRANSFORM PREVIEW";return false;}
-        if(d.dx===0&&d.dy===0&&d.sx===100&&d.sy===100&&d.angle===0&&d.shear===0)return cancelTransform();
+        if(d.mode==="mesh"?JSON.stringify(d.nodes)===JSON.stringify(Mesh.defaultPoints(d.payload)):d.dx===0&&d.dy===0&&d.sx===100&&d.sy===100&&d.angle===0&&d.shear===0)return cancelTransform();
         const stats=inkStats(b);if(stats.strokes+2>maxDocumentStrokes||stats.runs+d.marks[0].runs.length+d.marks[1].runs.length>32768){notice="TRANSFORM DOCUMENT LIMIT";return false;}
         const key=regionKey(b,l),h=selectionHistory(),next=Object.assign({},regionHistories);
         next[key]=Object.assign({},h,{current:d.selection,redo:[]});if(JSON.stringify(next).length>maxRegionHistoryBytes){notice="TRANSFORM SELECTION LIMIT";return false;}

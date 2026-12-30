@@ -89,6 +89,7 @@ Item {
         else if(entry.action==="undoStroke")canvasViewport.undoEdit();
         else if(entry.action==="redoStroke")canvasViewport.redoEdit();
         else if(entry.action==="clearRegion")canvasViewport.deselectRegion();
+        else if(entry.action==="meshTransformSelection"){if(draft.paneOneActiveButton!=="1:7")draft.togglePaneButton(1,7);else canvasViewport.meshTransformSelection();}
         else if(entry.action==="moveSelection")canvasViewport.moveSelection();
         else if(entry.action==="scaleRotateSelection")canvasViewport.scaleRotateSelection();
         else if(entry.action==="freeTransformSelection")canvasViewport.freeTransformSelection();

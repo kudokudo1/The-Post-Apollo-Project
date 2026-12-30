@@ -45,6 +45,7 @@ Flickable{
     function moveSelection(){return beginSelectionTransform("move");}
     function scaleRotateSelection(){return beginSelectionTransform("scale");}
     function freeTransformSelection(){return beginSelectionTransform("free");}
+    function meshTransformSelection(){if(!doc.activeRegion){doc.notice="SELECT ARTWORK BEFORE MESH TRANSFORM";return false;}return beginSelectionTransform("mesh");}
     function copySelection(){return requestClipboard("copy");}
     function cutSelection(){return requestClipboard("cut");}
     function pasteSelection(){if(regionJob)cancelTiledRegion();if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}return doc.pasteSelection();}
@@ -114,9 +115,9 @@ Flickable{
         function onRegionContiguousChanged(){view.restartTiledControls();}
         function onRegionOperationChanged(){view.restartTiledControls();}
         function onRegionSampleVisibleChanged(){view.cancelTiledRegion(true);}
-        function onSelectedIdChanged(){view.cancelTiledRegion(true);view.doc.cancelTransform();}
+        function onSelectedIdChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();}
     }
-    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelTiledRegion(true);view.doc.cancelTransform();}}
+    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
     function sampleArtwork(host,p){
         const b=doc.selectedBoard;if(!b||host.modelData!==b.id)return false;if(regionJob)cancelTiledRegion();if(sampler.busy)return false;
         const q=strokeAt(host,p),w=doc.boardWidth(b),h=doc.boardHeight(b),x=Math.floor(q.x),y=Math.floor(q.y);
@@ -148,7 +149,8 @@ Flickable{
     }
     GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
-    readonly property string pendingTool:({"1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform"})[drawingTools?.paneOneActiveButton]??""
+    readonly property bool meshToolActive:drawingTools?.paneOneActiveButton==="1:7"
+    readonly property string pendingTool:({"1:5":"Effects","1:6":"Blend"})[drawingTools?.paneOneActiveButton]??""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/paintZoom,(host.y-host.docTop+p.y)/paintZoom);}
     function startInk(host,p){if(drawingTool!=="eraser"&&drawingTool!=="figure"&&drawingTools.colorDraft.selectedAlpha===0)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.thickness,drawingTools.activeStroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null);}
@@ -263,15 +265,16 @@ Flickable{
     function createCanvas(width,height,metadata,name,skyGuide=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide);}
     function undoEdit(){sampleBinding=null;return doc.undoEdit();}
     function redoEdit(){sampleBinding=null;return doc.redoEdit();}
+    function cancelTransformCapture(){if(sampleBinding?.action==="selection-capture"&&sampleBinding.receipt?.action==="transform"){sampleBinding=null;if(sampler.busy)sampler.retire();}return doc.cancelTransform();}
     function deselectRegion(){
-        doc.cancelTransform();
+        cancelTransformCapture();
         // A previously requested asynchronous Wand sample must not resurrect
         // the selection after an explicit clear. No document content changes.
         cancelTiledRegion();sampleBinding=null;
         return doc.clearRegion();
     }
     Keys.onPressed:event=>{
-        if(doc.transformDraft&&event.key===Qt.Key_Escape){doc.cancelTransform();event.accepted=true;return;}
+        if(doc.transformDraft&&event.key===Qt.Key_Escape){view.cancelTransformCapture();event.accepted=true;return;}
         if(doc.transformDraft&&event.key===Qt.Key_Return){doc.applyTransform();event.accepted=true;return;}
         if(view.toolShortcutHandler&&view.toolShortcutHandler(event))return;
         if(!view.toolShortcutHandler&&event.modifiers===Qt.NoModifier&&event.key===Qt.Key_R){if(!event.isAutoRepeat)view.rotateView();event.accepted=true;return;}
@@ -409,7 +412,7 @@ Flickable{
                         MouseArea{
                             id:grip
                             objectName:"soulArtboardGrip_"+boardHost.modelData
-                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.doc.transformActive&&!view.brushActive&&!view.handActive&&!view.selectActive&&!view.eyedropperActive&&!view.regionActive&&!view.measurementActive&&!view.textActive&&view.pendingTool===""
+                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.doc.transformActive&&!view.brushActive&&!view.handActive&&!view.selectActive&&!view.eyedropperActive&&!view.regionActive&&!view.measurementActive&&!view.textActive&&!view.meshToolActive&&view.pendingTool===""
                             cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
                             property point start:Qt.point(0,0)
                             property point initial:Qt.point(0,0)
@@ -470,7 +473,7 @@ Flickable{
                             onCanceled:{if(measuring)view.drawingTools.measurementDraft.cancelDirection();measuring=false;}
                         }
                         MouseArea{
-                            id:transformDrag;objectName:"soulTransformDrag";anchors.fill:parent;z:5;enabled:boardHost.selected&&view.doc.transformActive;acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:Qt.SizeAllCursor
+                            id:transformDrag;objectName:"soulTransformDrag";anchors.fill:parent;z:5;enabled:boardHost.selected&&view.doc.transformActive&&view.doc.transformDraft.mode!=="mesh";acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:Qt.SizeAllCursor
                             property var initial:null
                             property point start:Qt.point(0,0)
                             function moveTo(x,y){if(!initial)return;const p=view.strokeAt(boardHost,Qt.point(x,y));view.doc.updateTransform({dx:Math.round(initial.dx+p.x-start.x),dy:Math.round(initial.dy+p.y-start.y)});}
@@ -478,6 +481,10 @@ Flickable{
                             onPositionChanged:mouse=>{if(pressed)moveTo(mouse.x,mouse.y);}
                             onReleased:mouse=>{moveTo(mouse.x,mouse.y);initial=null;}
                             onCanceled:{if(initial)view.doc.updateTransform({dx:initial.dx,dy:initial.dy});initial=null;}
+                        }
+                        SoulMeshHandles{
+                            anchors.fill:parent;z:6;visible:boardHost.selected&&view.doc.transformActive&&view.doc.transformDraft?.mode==="mesh"
+                            doc:view.doc;zoom:view.paintZoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop
                         }
                         SoulRegionOverlay{
                             objectName:"soulRegionSelectionOverlay";anchors.fill:parent;z:2

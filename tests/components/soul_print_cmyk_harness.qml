@@ -12,7 +12,7 @@ Window{
     readonly property var currentPrint:art.printMark(art.selectedBoard)
     function createPrint(mark,source){return art.createPrintCanvas(mark,source,60,60,{dpi:mark.cmyk.dpi,colorExpression:"CMYK",unit:"px",project:1,paperColor:null},"Print Fixture");}
     function applyPrint(expected,newMark,source){return art.applyPrintEdit(art.selectedId,expected,newMark,source);}
-    function attemptsRgb(){return !art.beginStroke(10,10,"#ff0000",10,100,"pencil")&&!art.addVectorLayer()&&!art.toggleLayerMask()&&!art.resizeSelectedDimensions(40,40)&&!art.setTimelapseEnabled(true)&&!art.setLayerOpacity("layer-1",50);}
+    function attemptsRgb(){return !art.beginStroke(10,10,"#ff0000",10,100,"pencil")&&!art.addVectorLayer()&&!art.toggleLayerMask()&&!art.resizeSelectedDimensions(40,40)&&!art.setTimelapseEnabled(true)&&!art.setLayerBlend("layer-1","multiply");}
     function undo(){return art.undoEdit();}
     function redo(){return art.redoEdit();}
     function snapshot(){return JSON.stringify(art.exportSnapshot(art.selectedId));}

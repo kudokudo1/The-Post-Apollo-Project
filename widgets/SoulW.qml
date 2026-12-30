@@ -116,11 +116,7 @@ PanelWindow {
         if(move&&!positionLocked&&!requestPosition(positionLeft,outputHeight-positionBottom-implicitHeight))return false;
         positionLocked=move;dimensionLocked=size;return true;
     }
-    function positionDragSnapshot(){
-        if(!menuOpen||tesseractOpen||!geometryReady||positionLocked||!positionPresetAvailable)return null;
-        return {output:screen.name,screenWidth:outputWidth,screenHeight:outputHeight,width:implicitWidth,height:implicitHeight,left:positionLeft,bottom:positionBottom};
-    }
-    function positionDragStillCurrent(start){const now=positionDragSnapshot();return !!start&&!!now&&Object.keys(start).every(k=>start[k]===now[k]);}
+    function positionDragSnapshot(){return panel.titleDragSnapshot();}
     function requestSizeTick(tick){
         if(!menuOpen||!geometryReady||dimensionLocked||!ResizeCurve.validTick(tick)||tick===sizeTick
                 ||(panel.managedManagementOpen&&!panel.managedManagementOwnerActive))return false;
@@ -176,23 +172,6 @@ PanelWindow {
                 PrismTextGlow{objectName:"soulHeadingFlame";labelItem:title;flameMode:true}
                 GohuText{id:title;objectName:"soulHeading";anchors.fill:parent;anchors.leftMargin:6;anchors.rightMargin:6;text:Identity.title;font.pixelSize:17;font.bold:true
                     verticalAlignment:Text.AlignVCenter;color:root.frameColor;elide:Text.ElideRight}
-                // Release-only, like Projector: no moving surface feedback
-                // while Wayland pointer coordinates are sampled.
-                MouseArea{
-                    objectName:"soulPositionDrag";anchors.fill:title
-                    enabled:root.menuOpen&&!root.tesseractOpen&&panel.managedTitleInteractionAvailable&&root.positionPresetAvailable&&!root.positionLocked
-                    acceptedButtons:Qt.LeftButton|Qt.RightButton;preventStealing:true
-                    cursorShape:pressed&&pressedButtons===Qt.LeftButton?Qt.ClosedHandCursor:Qt.OpenHandCursor
-                    property var start:null;property point pressPoint:Qt.point(0,0)
-                    onPressed:mouse=>{start=root.positionDragSnapshot();pressPoint=Qt.point(mouse.x,mouse.y);}
-                    onCanceled:start=null
-                    onEnabledChanged:if(!enabled)start=null
-                    onReleased:mouse=>{const captured=start;start=null;if(!root.positionDragStillCurrent(captured))return;
-                        const dx=mouse.x-pressPoint.x,dy=mouse.y-pressPoint.y,moved=Math.abs(dx)>=6||Math.abs(dy)>=6;
-                        if(mouse.button===Qt.RightButton&&!moved)root.submitSpatial("reset",{});
-                        else if(mouse.button===Qt.LeftButton&&moved)root.submitSpatial("move",{output:captured.output,x:captured.left+dx,y:captured.screenHeight-captured.bottom-captured.height+dy});
-                    }
-                }
             }
         }
         // No duplicate desktop-return control: the shared header X owns
@@ -230,6 +209,9 @@ PanelWindow {
         positionSupported:!root.fullscreen
         geometryOutputName:root.screen?root.screen.name:""
         geometryOutput:root.positionOutput;geometryArea:root.positionArea;geometryFootprint:root.positionFootprint
+        managedTitlePosition:({left:root.positionLeft,bottom:root.positionBottom})
+        managedTitleDragObjectName:"soulPositionDrag"
+        managedTitleDragSubmit:(operation,args)=>root.submitSpatial(operation,args)
         positionCustom:root.requestedPosition!==null
         positionReadout:root.fullscreen?"FULLSCREEN // RESIZE TO MOVE":(root.manualPositionActive?"CUSTOM":"DOCK DEFAULT")+" // X "+root.positionLeft+" / Y "+(root.outputHeight-root.positionBottom-root.implicitHeight)
         managedSemanticPresets:true

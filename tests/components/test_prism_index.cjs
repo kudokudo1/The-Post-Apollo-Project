@@ -331,8 +331,8 @@ test("DW7d.4b mounted Projector has one shared header and keeps spatial authorit
     assert.match(widget,/onManagedCloseRequested: root.requestClose\(true\)/);
     assert.match(widget,/onManagedObservationRequested: \{/);
     assert.match(widget,/onManagedGeometrySaveRequested: replaceOtherOutput =>/);
-    assert.match(widget,/enabled: root.menuOpen && prismFrame.managedTitleInteractionAvailable/);
-    assert.match(widget,/positionDragStillCurrent\(captured\)/);
+    assert.match(widget,/managedTitleDragSubmit: \(operation,args\)=>root\.submitSpatial\(operation,args\)/);
+    assert.match(file("components/WindowPanelFrame.qml"),/enabled:panelFrame\.managedTitleInteractionAvailable&&panelFrame\.managedTitleDragSupported/);
     assert.match(widget,/root.submitSpatial\("preset", \{output: output, horizontal: horizontal, vertical: vertical\}\)/);
     assert.match(widget,/geometryStore.save\("prism",/);
     assert.match(widget,/if \(!prismFrame.dismissMenus\(\) && !prismHelpContent.closeDescendant\(\)\)/);

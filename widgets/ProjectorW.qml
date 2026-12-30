@@ -266,19 +266,8 @@ PanelWindow {
 
     // Freeze geometry for a release-only drag. Moving the actual Wayland
     // surface while sampling local mouse coordinates would feed motion back.
-    function positionDragSnapshot() {
-        if (!menuOpen || tesseractOpen || !geometryReady || positionLocked || !root.screen) return null;
-        return { output: root.screen.name, screenWidth: root.screen.width,
-            screenHeight: root.screen.height, width: implicitWidth, height: implicitHeight,
-            left: positionLeft, bottom: positionBottom };
-    }
-    function positionDragStillCurrent(start) {
-        var now = positionDragSnapshot();
-        return !!start && !!now && start.output === now.output
-            && start.screenWidth === now.screenWidth && start.screenHeight === now.screenHeight
-            && start.width === now.width && start.height === now.height
-            && start.left === now.left && start.bottom === now.bottom;
-    }
+    function positionDragSnapshot(){return prismFrame.titleDragSnapshot();}
+    function positionDragStillCurrent(captured){return prismFrame.titleDragStillCurrent(captured);}
 
     function setLifecyclePreferences(keep, reopen) {
         if (!menuOpen || !tesseractOpen || !geometryReady
@@ -421,6 +410,9 @@ PanelWindow {
         geometryOutput: root.positionOutput
         geometryArea: root.positionArea
         geometryFootprint: root.positionFootprint
+        managedTitlePosition: ({left:root.positionLeft,bottom:root.positionBottom})
+        managedTitleDragObjectName: "prismPositionDrag"
+        managedTitleDragSubmit: (operation,args)=>root.submitSpatial(operation,args)
         positionCustom: root.requestedPosition !== null
         positionReadout: !root.positionPresetAvailable ? "POSITION UNAVAILABLE"
             : (root.manualPositionActive ? "CUSTOM" : "DOCK DEFAULT")
@@ -478,37 +470,6 @@ PanelWindow {
                     verticalAlignment: Text.AlignVCenter
                     color: root.projectorBorderColor
                     elide: Text.ElideRight
-                }
-                MouseArea {
-                    id: prismPositionDrag
-                    objectName: "prismPositionDrag"
-                    anchors.fill: prismTitleText
-                    enabled: root.menuOpen && prismFrame.managedTitleInteractionAvailable
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    cursorShape: pressed && pressedButtons === Qt.LeftButton
-                        ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                    property var start: null
-                    property real pressX: 0
-                    property real pressY: 0
-                    onPressed: function(mouse) {
-                        start = root.positionDragSnapshot();
-                        pressX = mouse.x;
-                        pressY = mouse.y;
-                    }
-                    onCanceled: start = null
-                    onEnabledChanged: if (!enabled) start = null
-                    onReleased: function(mouse) {
-                        var captured = start;
-                        start = null;
-                        if (!root.positionDragStillCurrent(captured)) return;
-                        var dx = mouse.x - pressX;
-                        var dy = mouse.y - pressY;
-                        var moved = Math.abs(dx) >= 6 || Math.abs(dy) >= 6;
-                        if (mouse.button === Qt.RightButton && !moved) root.submitSpatial("reset", {});
-                        else if (mouse.button === Qt.LeftButton && moved)
-                            root.submitSpatial("move", {output: captured.output, x: captured.left + dx,
-                                y: captured.screenHeight - captured.bottom - captured.height + dy});
-                    }
                 }
     
                 }

@@ -12,9 +12,9 @@ Item{
     signal completed(var token,var rgba,int sampleWidth,int sampleHeight)
     signal refused(var token,string reason)
     visible:true;x:-1024;y:-1024;width:request?.width??1;height:request?.height??1
-    function start(token,board,layers,width,height){
+    function start(token,board,layers,width,height,includeGroups=true){
         if(busy||!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>512||height>512)return false;
-        request={token:token,board:board,layers:layers,width:width,height:height};attempts=0;waiter.restart();return true;
+        request={token:token,board:board,layers:layers,width:width,height:height,includeGroups:includeGroups};attempts=0;waiter.restart();return true;
     }
     function finishFailure(reason){if(!request)return;const token=request.token;retire();refused(token,reason);}
     function retire(){waiter.stop();deadline.stop();if(capture){pixels.unloadImage(capture.url);capture=null;}request=null;}
@@ -22,7 +22,7 @@ Item{
         id:source
         anchors.fill:parent;active:root.busy
         sourceComponent:SoulArtboardLayerContent{
-            board:root.request?.board;layers:root.request?.layers??[];zoom:1
+            board:root.request?.board;isolatedLayer:root.request?.includeGroups===false;layers:root.request?.layers??[];zoom:1
             objectPrefix:"soulPrivateSample"
         }
     }

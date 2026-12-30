@@ -10,6 +10,7 @@ import qs.services.notifications
 import "../../services/notifications/NotificationFacets.js" as NotificationFacets
 import "../../services/notifications/BrowserSiteIdentity.js" as BrowserSiteIdentity
 import "../../services/notifications/NotificationNativeIcon.js" as NotificationNativeIcon
+import "../../services/notifications/NotificationGroupMedia.js" as GroupMedia
 import "../../services/notifications/WeatherNotificationPresentation.js" as WeatherPresentation
 import "../../services/notifications/EmailNotificationActions.js" as EmailNotificationActions
 import "../ApolloMixerSizePolicy.js" as CustomSize
@@ -1193,6 +1194,7 @@ PanelWindow {
                     "attachmentPreviewJson":String(entry.attachmentPreviewJson||""),
                     "youtubeMediaJson":String(entry.youtubeMediaJson||""),
                     "messagePresentation":entry.messagePresentation===true,
+                    "groupMediaJson":String(entry.groupMediaJson||""),
                     "messageAvatarProvided":entry.messageAvatarProvided===true,
                     "inlineReplyReceipt":String(entry.inlineReplyReceipt||""),
                     "website": String(entry.website || ""),
@@ -3220,6 +3222,8 @@ PanelWindow {
                         readonly property var youtubeMedia:YouTubeMedia.parse(youtubeMediaJson,websiteHost)
                         readonly property bool youtubeUnavailable: BrowserSiteIdentity.iconKindFor(websiteHost)==="youtube"&&NotificationsService.externalActionsRevision>=0&&!NotificationsService.hasExternalDefaultAction(notificationId)&&!youtubeMedia?.videoUrl
                         readonly property bool photoOnly:AttachmentPreview.imageOnly(attachmentPreviewJson,message)
+                        required property string groupMediaJson
+                        readonly property var groupInfo:BrowserSiteIdentity.iconKindFor(websiteHost)==="youtube"?null:GroupMedia.describe(JSON.parse(scopeInfoJson||"{}"),groupMediaJson)
                         required property bool messagePresentation
                         required property bool messageAvatarProvided
                         required property string inlineReplyReceipt
@@ -3566,7 +3570,7 @@ PanelWindow {
                                     anchors.margins: root.appIconInnerMargin
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true
-                                    source: notificationEntry.internalIcon?"":notificationEntry.youtubeMedia?.creatorAvatarPng?"data:image/png;base64,"+notificationEntry.youtubeMedia.creatorAvatarPng
+                                    source: notificationEntry.internalIcon||notificationEntry.groupInfo?"":notificationEntry.youtubeMedia?.creatorAvatarPng?"data:image/png;base64,"+notificationEntry.youtubeMedia.creatorAvatarPng
                                         : notificationEntry.messagePresentation&&!notificationEntry.messageAvatarProvided
                                         ? "" : NotificationNativeIcon.historyImage(
                                         notificationEntry.website, notificationEntry.nativeImage,
@@ -3600,6 +3604,7 @@ PanelWindow {
                                     role:notificationEntry.iconRole;weatherSnapshot:notificationEntry.weatherSnapshot
                                     visible:root.menuOpen&&notificationEntry.internalIcon
                                 }
+                                NotificationGroupAvatar {objectName:"hubGroupAvatar";anchors.fill:parent;anchors.margins:root.appIconInnerMargin;visible:!!notificationEntry.groupInfo;groupInfo:notificationEntry.groupInfo}
                                 NetworkSatelliteIcon{
                                     objectName:"hubMessageSignalFallback"
                                     anchors.centerIn:parent
@@ -3611,7 +3616,7 @@ PanelWindow {
                                     coreGlyphSize:18
                                     markSpacing:1
                                     slotSize:26
-                                    visible:!notificationEntry.internalIcon&&notificationEntry.messagePresentation&&nativeAppIconImage.status!==Image.Ready
+                                    visible:!notificationEntry.internalIcon&&!notificationEntry.groupInfo&&notificationEntry.messagePresentation&&nativeAppIconImage.status!==Image.Ready
                                 }
                                 // ONE icon only:
                                 // real app icon when available,
@@ -3858,7 +3863,7 @@ PanelWindow {
 
                                 z: 1
 
-                                text: YouTubeMedia.titleFor(notificationEntry.youtubeMediaJson,notificationEntry.websiteHost,notificationEntry.title)
+                                text: GroupMedia.titleFor(notificationEntry.groupInfo,YouTubeMedia.titleFor(notificationEntry.youtubeMediaJson,notificationEntry.websiteHost,notificationEntry.title))
 
                                 pixelSize: root.notificationTitleFontSize
 

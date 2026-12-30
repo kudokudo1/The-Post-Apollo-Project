@@ -16,6 +16,9 @@ on:
       - "tests/notifications/test_youtube_notification_media.py"
       - "services/notifications/NotificationRollingPolicy.js"
       - "tests/notifications/test_notification_rolling_policy.py"
+      - "components/NotificationGroupAvatar.qml"
+      - "services/notifications/NotificationGroupMedia.js"
+      - "tests/notifications/test_notification_group_media.py"
       - "components/NotificationSemanticIcon.qml"
       - "services/notifications/NotificationSemanticIconPolicy.js"
       - "tests/notifications/test_notification_semantic_icon_policy.py"
@@ -40,6 +43,9 @@ on:
       - "tests/notifications/test_youtube_notification_media.py"
       - "services/notifications/NotificationRollingPolicy.js"
       - "tests/notifications/test_notification_rolling_policy.py"
+      - "components/NotificationGroupAvatar.qml"
+      - "services/notifications/NotificationGroupMedia.js"
+      - "tests/notifications/test_notification_group_media.py"
       - "components/NotificationSemanticIcon.qml"
       - "services/notifications/NotificationSemanticIconPolicy.js"
       - "tests/notifications/test_notification_semantic_icon_policy.py"
@@ -92,3 +98,6 @@ jobs:
 
       - name: Validate canonical semantic icon role recovery
         run: python3 tests/notifications/test_notification_semantic_icon_policy.py
+
+      - name: Validate typed group notification presentation and bounded media
+        run: python3 tests/notifications/test_notification_group_media.py

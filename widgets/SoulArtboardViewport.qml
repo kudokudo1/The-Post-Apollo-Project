@@ -68,7 +68,7 @@ Flickable{
     onWidthChanged:viewportSizeChanged()
     onHeightChanged:viewportSizeChanged()
     function centerSelected(){
-        const b=doc.selectedBoard, x=b?b.x+b.size/2:doc.documentWidth/2,y=b?b.y+b.size/2:doc.documentHeight/2;
+        const b=doc.selectedBoard, x=b?b.x+doc.boardWidth(b)/2:doc.documentWidth/2,y=b?b.y+doc.boardHeight(b)/2:doc.documentHeight/2;
         setPan(x-(width/2-originScreenX)/zoom,y-(height/2-originScreenY)/zoom);
     }
     function zoomAt(value,px,py){
@@ -82,6 +82,7 @@ Flickable{
     function zoomCenter(value){return zoomAt(value,width/2,height/2);}
     function fitDocument(){return zoomCenter(Math.min(width/doc.documentWidth,height/doc.documentHeight));}
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
+    function createCanvas(width,height,metadata,name){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name);}
     Keys.onPressed:event=>{
         if(event.modifiers===Qt.ControlModifier){
             if(event.key===Qt.Key_Plus||event.key===Qt.Key_Equal){view.zoomCenter(view.zoom*1.25);event.accepted=true;}
@@ -136,8 +137,8 @@ Flickable{
                 readonly property var board:view.doc.board(modelData)
                 readonly property real docLeft:board?view.originScreenX+board.x*view.zoom-view.contentX:0
                 readonly property real docTop:board?view.originScreenY+board.y*view.zoom-view.contentY:0
-                readonly property real docRight:docLeft+(board?.size??0)*view.zoom
-                readonly property real docBottom:docTop+(board?.size??0)*view.zoom
+                readonly property real docRight:docLeft+view.doc.boardWidth(board)*view.zoom
+                readonly property real docBottom:docTop+view.doc.boardHeight(board)*view.zoom
                 readonly property bool intersects:!!board&&view.doc.selectedId===modelData&&docRight>0&&docBottom>0&&docLeft<view.width&&docTop<view.height
                 readonly property bool selected:view.doc.selectedId===modelData
                 objectName:modelData==="square-1"?"soulWorkspaceSquare":"soulArtboard_"+modelData
@@ -150,8 +151,10 @@ Flickable{
                     anchors.fill:parent;active:boardHost.intersects||view.draggingBoard===boardHost.modelData
                     sourceComponent:Item{
                         id:face
+                        Rectangle{objectName:"soulArtboardPaper";anchors.fill:parent;visible:!!boardHost.board?.metadata?.paperColor;color:boardHost.board?.metadata?.paperColor??"transparent"}
                         Canvas{
                             id:checker
+                            visible:!boardHost.board?.metadata?.paperColor
                             objectName:"soulArtboardTransparencyPreview"
                             anchors.fill:parent
                             // A viewport-only display aid, not part of the document.

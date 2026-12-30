@@ -50,14 +50,25 @@ def name(v):
 
 
 def document(obj):
-    exact(obj, ("version", "name", "x", "y", "size", "worldWidth", "worldHeight", "camera", "content"))
-    need(obj["version"] == 1 and type(obj["version"]) is int)
+    need(isinstance(obj, dict) and type(obj.get("version")) is int and obj["version"] in (1, 2))
+    common=("version", "name", "x", "y", "worldWidth", "worldHeight", "camera", "content")
+    exact(obj, common + (("size",) if obj["version"] == 1 else ("width", "height", "metadata")))
     name(obj["name"])
-    size = integer(obj["size"], 8, MAX_WORLD)
+    if obj["version"] == 1:
+        bw=bh=integer(obj["size"],8,MAX_WORLD)
+    else:
+        bw=integer(obj["width"],8,MAX_WORLD)
+        bh=integer(obj["height"],8,MAX_WORLD)
+        meta=obj["metadata"]
+        exact(meta,("dpi","colorExpression","unit","project","paperColor"))
+        integer(meta["dpi"],1,2400)
+        need(meta["colorExpression"] in ("RGB","CMYK","Grayscale") and meta["unit"] in ("px","in","cm"))
+        integer(meta["project"],1,6)
+        need(meta["paperColor"] is None or isinstance(meta["paperColor"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",meta["paperColor"]))
     width = integer(obj["worldWidth"], 64, MAX_WORLD)
     height = integer(obj["worldHeight"], 64, MAX_WORLD)
-    integer(obj["x"], 0, width - size)
-    integer(obj["y"], 0, height - size)
+    integer(obj["x"], 0, width - bw)
+    integer(obj["y"], 0, height - bh)
     cam = obj["camera"]
     exact(cam, ("x", "y", "zoom"))
     finite(cam["x"], 0, MAX_WORLD)
@@ -133,7 +144,7 @@ def listing(root):
     need(len(paths) <= MAX_CANVASES, "ARCHIVE_LIMIT")
     records = [read_file(p) for p in paths]
     records.sort(key=lambda r: (r["updatedNs"], r["ref"]["id"]), reverse=True)
-    return [{"ref": r["ref"], "name": r["document"]["name"], "size": r["document"]["size"],
+    return [{"ref": r["ref"], "name": r["document"]["name"], "width": r["document"].get("width",r["document"].get("size")), "height": r["document"].get("height",r["document"].get("size")),
              "updatedNs": str(r["updatedNs"])} for r in records]
 
 

@@ -1,0 +1,211 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import "../components"
+
+Item{
+    id:root
+    objectName:"soulCanvasNewDialog"
+    required property var doc
+    required property var canvas
+    property string initialName:""
+    property int project:1
+    property int pixelWidth:120
+    property int pixelHeight:120
+    property int dpi:96
+    property int paperPreset:0
+    property string unit:"px"
+    property string colorExpression:"RGB"
+    property bool paperEnabled:false
+    property string paperColor:"#ffffff"
+    property string notice:""
+    readonly property alias paperPopup:colorPopup
+    signal canceled()
+    signal created()
+    readonly property var paperNames:["Custom","A4 · 210×297 mm","US Letter · 8.5×11 in","JIS B4 · 257×364 mm","Tabloid · 11×17 in"]
+    readonly property var paperInches:[[0,0],[210/25.4,297/25.4],[8.5,11],[257/25.4,364/25.4],[11,17]]
+    function factor(){return unit==="in"?dpi:unit==="cm"?dpi/2.54:1;}
+    function display(value){return unit==="px"?String(value):String(Math.round(value/factor()*1000)/1000);}
+    function setDimension(axis,text){
+        const amount=Number(text),px=Math.round(amount*factor());if(!Number.isFinite(amount)||!doc.validSize(px)){notice="INVALID DIMENSION";return false;}
+        if(axis==="width")pixelWidth=px;else pixelHeight=px;paperPreset=0;notice="";return true;
+    }
+    function applyPreset(index){
+        if(index<=0||index>=paperInches.length)return false;
+        pixelWidth=Math.round(paperInches[index][0]*dpi);pixelHeight=Math.round(paperInches[index][1]*dpi);paperPreset=index;notice="";return true;
+    }
+    function setDpi(value){const n=Number(value);if(!Number.isInteger(n)||n<1||n>2400){notice="INVALID DPI";return false;}dpi=n;paperPreset=0;notice="";return true;}
+    function submit(){
+        const name=fileName.text;
+        if(name.trim()&&!doc.validName(name)){notice="INVALID FILE NAME";return false;}
+        const metadata={dpi:dpi,colorExpression:colorExpression,unit:unit,project:project,paperColor:paperEnabled?paperColor.toLowerCase():null};
+        if(canvas.createCanvas(pixelWidth,pixelHeight,metadata,name)){created();return true;}
+        notice=doc.notice;return false;
+    }
+    clip:true
+    Rectangle{anchors.fill:parent;color:Colors.black;opacity:.99}
+    PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:1}
+    component Combo:Controls.ComboBox{
+        id:box
+        font.pixelSize:10;leftPadding:3;rightPadding:14;topPadding:0;bottomPadding:0
+        background:Rectangle{color:Colors.dark;border.color:box.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+        contentItem:GohuText{text:box.displayText;color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;leftPadding:box.leftPadding}
+        indicator:GohuText{x:box.width-width-1;width:12;height:box.height;text:"⮟";color:Colors.rose;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+        delegate:Controls.ItemDelegate{
+            required property int index
+            required property string modelData
+            objectName:box.objectName+"Option_"+index
+            width:box.popup.width;height:27;text:modelData
+            highlighted:box.highlightedIndex===index
+        }
+        popup.width:Math.max(150,width)
+    }
+    GohuText{
+        id:heading;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:5
+        height:15;text:"PROJECTS";color:Colors.yellow;font.pixelSize:12
+    }
+    Row{
+        id:header
+        anchors.top:heading.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:5
+        height:26;spacing:2
+        readonly property real projectWidth:Math.max(12,Math.min(26,(width-114)/7))
+        Repeater{
+            model:6
+            ModeButton{
+                required property int index
+                objectName:"soulNewProject_"+(index+1)
+                width:header.projectWidth;height:header.height;textOnly:true;bordered:false;labelFontSize:10;labelText:String(index+1)
+                selected:root.project===index+1;onTriggered:root.project=index+1
+            }
+        }
+        ModeButton{
+            objectName:"soulNewProjectMore";width:header.projectWidth;height:header.height
+            textOnly:true;bordered:false;labelText:"⮟";interactive:false;opacity:.4
+            Accessible.description:"No additional project types connected"
+        }
+        Item{width:Math.max(0,header.width-7*header.projectWidth-8*header.spacing-100);height:header.height}
+        ModeButton{objectName:"soulNewOkay";width:45;height:header.height;textOnly:true;bordered:false;labelText:"OK";onTriggered:root.submit()}
+        ModeButton{objectName:"soulNewCancel";width:55;height:header.height;textOnly:true;bordered:false;labelText:"CANCEL";labelFontSize:9;onTriggered:root.canceled()}
+    }
+    Flickable{
+        id:view;objectName:"soulNewCanvasViewport"
+        anchors.top:header.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+        anchors.margins:5;anchors.rightMargin:scroll.reservedExtent+5
+        contentWidth:width;contentHeight:body.implicitHeight;clip:true;boundsBehavior:Flickable.StopAtBounds
+        flickableDirection:Flickable.VerticalFlick
+        Column{
+            id:body;width:view.width;spacing:5
+            Row{
+                width:parent.width;height:25;spacing:4
+                GohuText{width:75;height:parent.height;text:"FILE NAME";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                Item{
+                    width:Math.max(0,parent.width-79);height:parent.height
+                    Rectangle{anchors.fill:parent;color:Colors.dark;border.color:fileName.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+                    TextInput{id:fileName;objectName:"soulNewFileName";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:11;maximumLength:48;selectByMouse:true;clip:true;text:root.initialName;verticalAlignment:TextInput.AlignVCenter
+                        Keys.onEscapePressed:event=>{root.canceled();event.accepted=true;}
+                    }
+                    GohuText{anchors.fill:fileName;visible:!fileName.text&&!fileName.activeFocus;text:"Square "+root.doc.nextId;color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                }
+            }
+            Row{
+                width:parent.width;height:25;spacing:3
+                GohuText{width:50;height:parent.height;text:"PRESET";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                Combo{objectName:"soulNewPreset";width:Math.max(40,parent.width-188);height:parent.height;model:["Custom"]}
+                SaveButton{objectName:"soulNewPresetSave";width:26;height:25;available:false;opacity:.45;Accessible.description:"Preset storage not connected"}
+                ActionButton{objectName:"soulNewPresetTrash";width:26;height:25;label:"♻︎";labelPixelSize:15;available:false;opacity:.45;Accessible.description:"No saved preset to delete"}
+                Combo{
+                    objectName:"soulNewUnit";width:77;height:parent.height
+                    model:["Pixels","Inches","Centimeters"];currentIndex:["px","in","cm"].indexOf(root.unit)
+                    onActivated:index=>root.unit=["px","in","cm"][index]
+                }
+            }
+            Item{width:parent.width;height:6;PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;divider:true;strength:.65}}
+            GohuText{width:parent.width;height:17;text:"CANVAS";color:Colors.yellow;font.pixelSize:12}
+            Row{
+                width:parent.width;spacing:4
+                Column{
+                    width:34;spacing:3
+                    ModeButton{objectName:"soulNewSwap";width:parent.width;height:25;textOnly:true;bordered:false;labelText:"↕";onTriggered:{const x=root.pixelWidth;root.pixelWidth=root.pixelHeight;root.pixelHeight=x;root.paperPreset=0;}}
+                    ModeButton{objectName:"soulNewEqual";width:parent.width;height:25;textOnly:true;bordered:false;labelText:"=";onTriggered:{root.pixelHeight=root.pixelWidth;root.paperPreset=0;}}
+                }
+                Column{
+                    width:parent.width-38;spacing:3
+                    Repeater{
+                        model:["width","height"]
+                        Row{
+                            id:dim
+                            required property string modelData
+                            width:parent.width;height:25;spacing:3
+                            GohuText{width:53;height:parent.height;text:dim.modelData.toUpperCase();color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                            Item{
+                                width:Math.max(45,parent.width*.27);height:parent.height
+                                Rectangle{anchors.fill:parent;color:Colors.dark;border.color:dimInput.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+                                TextInput{
+                                    id:dimInput
+                                    objectName:"soulNewDimension_"+dim.modelData
+                                    anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:10;selectByMouse:true;clip:true
+                                    verticalAlignment:TextInput.AlignVCenter
+                                    text:root.display(dim.modelData==="width"?root.pixelWidth:root.pixelHeight)
+                                    validator:DoubleValidator{bottom:0;top:1000000;decimals:3}
+                                    onEditingFinished:{root.setDimension(dim.modelData,text);text=root.display(dim.modelData==="width"?root.pixelWidth:root.pixelHeight);}
+                                    Connections{target:root;function onPixelWidthChanged(){if(dim.modelData==="width"&&!dimInput.activeFocus)dimInput.text=root.display(root.pixelWidth);}function onPixelHeightChanged(){if(dim.modelData==="height"&&!dimInput.activeFocus)dimInput.text=root.display(root.pixelHeight);}function onDpiChanged(){dimInput.text=root.display(dim.modelData==="width"?root.pixelWidth:root.pixelHeight);}function onUnitChanged(){dimInput.text=root.display(dim.modelData==="width"?root.pixelWidth:root.pixelHeight);}}
+                                }
+                            }
+                            Combo{objectName:"soulNewPaper_"+dim.modelData;width:Math.max(0,parent.width-59-Math.max(45,parent.width*.27));height:parent.height;model:root.paperNames;currentIndex:root.paperPreset;onActivated:index=>root.applyPreset(index)}
+                        }
+                    }
+                }
+            }
+            Row{
+                width:parent.width;height:25;spacing:3
+                GohuText{width:88;height:parent.height;text:"RESOLUTION";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                Item{
+                    width:55;height:parent.height
+                    Rectangle{anchors.fill:parent;color:Colors.dark;border.color:Colors.rose;border.width:1}
+                    TextInput{id:dpiInput;objectName:"soulNewDpi";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:10;text:String(root.dpi);selectByMouse:true;validator:IntValidator{bottom:1;top:2400}
+                        onEditingFinished:{root.setDpi(text);text=String(root.dpi);}}
+                }
+                Combo{objectName:"soulNewDpiPreset";width:Math.max(0,parent.width-149);height:parent.height;model:["72","96","150","300","600"];currentIndex:[72,96,150,300,600].indexOf(root.dpi);onActivated:index=>{root.setDpi([72,96,150,300,600][index]);dpiInput.text=String(root.dpi);}}
+            }
+            Row{
+                width:parent.width;height:25;spacing:3
+                GohuText{width:142;height:parent.height;text:"BASIC COLOR EXPRESSION";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
+                Combo{objectName:"soulNewColorExpression";width:Math.max(0,parent.width-145);height:parent.height;model:["RGB","CMYK (intent only)","Grayscale (intent only)"];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>root.colorExpression=["RGB","CMYK","Grayscale"][index]}
+            }
+            GohuText{width:parent.width;text:root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+            Item{width:parent.width;height:7}
+            Row{
+                width:parent.width;height:25;spacing:4
+                Controls.CheckBox{objectName:"soulNewPaperEnabled";height:parent.height;text:"Paper Color";checked:root.paperEnabled;onToggled:root.paperEnabled=checked}
+                ModeButton{
+                    objectName:"soulNewPaperSwatch";width:70;height:parent.height;textOnly:true;bordered:false;labelText:root.paperColor;interactive:root.paperEnabled
+                    onTriggered:colorPopup.open()
+                    Rectangle{width:12;height:12;anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;color:root.paperColor;border.color:Colors.white;border.width:1}
+                }
+            }
+            Controls.CheckBox{objectName:"soulNewTemplate";text:"Template (not connected)";enabled:false}
+            GohuText{width:parent.width;text:root.notice;color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
+        }
+    }
+    NeonScrollBar{id:scroll;flickable:view;geometryHost:root;handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2;boxTopInset:header.y+header.height+5;railColor:Colors.orange;handleColor:Colors.rose}
+    Controls.Popup{
+        id:colorPopup;objectName:"soulNewPaperPopup"
+        parent:root;x:Math.max(0,(root.width-width)/2);y:Math.max(0,(root.height-height)/2)
+        width:Math.min(220,root.width-8);height:112
+        background:Rectangle{color:Colors.black;border.color:Colors.rose;border.width:1}
+        contentItem:Column{
+            spacing:5
+            GohuText{width:parent.width;text:"PAPER COLOR";color:Colors.yellow;font.pixelSize:11}
+            Row{
+                width:parent.width;spacing:3
+                Repeater{model:["#ffffff","#000000","#f5e8d0","#4676a7","#a64d79"];Rectangle{required property string modelData;width:24;height:24;color:modelData;border.color:Colors.white;border.width:1;MouseArea{anchors.fill:parent;onClicked:hex.text=parent.modelData}}}
+            }
+            TextInput{id:hex;objectName:"soulNewPaperHex";width:parent.width;height:24;text:root.paperColor;color:Colors.white;selectByMouse:true;maximumLength:7;validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}}
+            Row{
+                width:parent.width;spacing:3
+                ModeButton{objectName:"soulNewPaperApply";width:(parent.width-3)/2;height:22;textOnly:true;bordered:false;labelText:"OK";onTriggered:if(hex.acceptableInput){root.paperColor=hex.text;colorPopup.close();}}
+                ModeButton{width:(parent.width-3)/2;height:22;textOnly:true;bordered:false;labelText:"CANCEL";onTriggered:colorPopup.close()}
+            }
+        }
+        onOpened:hex.text=root.paperColor
+    }
+}

@@ -160,7 +160,7 @@ Item {
             HoverHandler{id:revealHover;target:null;onHoveredChanged:central.synchronizeTabs()}
         }
         SoulStrokeFaderBand{
-            id:strokeBand;draft:root.draft
+            id:strokeBand;draft:root.draft;viewport:canvasViewport
             anchors.left:parent.left;anchors.top:parent.top;anchors.bottom:parent.bottom
             anchors.topMargin:central.reservedTabHeight+2;anchors.bottomMargin:horizontal.reservedExtent+2
             width:Math.max(0,Math.min(36,central.width*.20))

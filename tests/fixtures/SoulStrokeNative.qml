@@ -43,8 +43,9 @@ ShellRoot{
         &&pane(1).height===480&&stack("left-outer").height>pane(1).height+30&&h.get("soulPaneEnd_1")
         &&band.y>=tabs.y+tabs.height&&band.y+band.height<=h.get("soulWorkspaceHorizontalBar").y&&band.x+band.width<=viewArea.x
         &&top.maximumValue===200&&top.currentValue===10&&bottom.maximumValue===100&&bottom.currentValue===100
+        &&top.verticalTrackPaint===null&&bottom.verticalTrackPaint!==null&&h.get("soulStrokeOpacityGuideTrack")?.height>0
         &&top.quietVerticalGripLight&&top.emissiveVerticalRail&&top.insetMetalVerticalTrack&&top.compactVerticalStep&&top.slimVerticalTrack,
-        "real initial artboard, independent pane1 gap, central faders and exact PX6 recipe"))return;
+        "real initial artboard, independent pane1 gap, central faders and exact stacked PX6 geometry with guide paint only on opacity"))return;
      h.capture(h.get("soulWidgetFrame"),"soul-faders-default");return;}
    if(h.step===2){if(h.click(h.get("soulRailTool_artboard")))h.step++;return;}
    if(h.step===3){if(h.click(h.get("soulArtboardDelete")))h.step++;return;}

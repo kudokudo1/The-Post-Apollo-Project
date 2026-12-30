@@ -12,7 +12,10 @@ Item{
     property var guideViewport:null
     clip:true
     readonly property int minimumCell:16
-    function toolName(section,index){return section===1?["Pen","Pencil","Brush","Eraser","Spray Paint","Effects","Blend","Mesh Transform"][index]??"":section===2?["Lasso","Wand","Bucket","Gradient"][index]??"":section===3?["Select","Figure","Text","Text Bubble","Protractor","Angle Selector","Hand","Eyedropper"][index]??"":"";}
+    readonly property var visualCounts:draft.paneOneCounts.map((count,index)=>index===1?count+1:count)
+    function pixelButton(section,index){return section===1&&index===3;}
+    function stableIndex(section,index){return section===1&&index>3?index-1:index;}
+    function toolName(section,index){if(pixelButton(section,index))return "Pixel Brush";index=stableIndex(section,index);return section===1?["Pen","Pencil","Brush","Eraser","Spray Paint","Effects","Blend","Mesh Transform"][index]??"":section===2?["Lasso","Wand","Bucket","Gradient"][index]??"":section===3?["Select","Figure","Text","Text Bubble","Protractor","Angle Selector","Hand","Eyedropper"][index]??"":"";}
 
     readonly property int maximumCell:22
     readonly property int spacing:2
@@ -24,10 +27,10 @@ Item{
         const w=Math.max(0,Math.min(36,width-2*swatchPadding(width))),compact=w<26,offset=compact ? .25 : .40;
         let side=Math.max(0,Math.min(22,Math.floor((w-(compact?2:4))/(1+offset))));
         function required(s){const tight=compact||s<=16;return s+Math.max(1,Math.round(s*(tight ? .25 : .40)))+2+Math.max(8,Math.floor(s*.42))+(tight?2:4)+8;}
-        const minCore=Packing.paneOnePlan(draft.paneOneCounts.slice(0,4),width,0).height;
+        const minCore=Packing.paneOnePlan(visualCounts.slice(0,4),width,0).height;
         while(side>16&&minCore+required(side)>height)side--;
         const swatchHeight=required(side);
-        const core=Packing.paneOnePlan(draft.paneOneCounts.slice(0,4),width,Math.max(0,height-swatchHeight));
+        const core=Packing.paneOnePlan(visualCounts.slice(0,4),width,Math.max(0,height-swatchHeight));
         return {height:core.height+swatchHeight,heights:core.heights.concat([swatchHeight]),groups:core.groups.concat([{columns:2,rows:1,cell:side,height:swatchHeight}])};
     }
     readonly property var ungutteredPlan:plan(width,height)
@@ -47,7 +50,7 @@ Item{
         Item{
             id:body;width:bodyView.contentWidth;height:bodyView.contentHeight
             Repeater{
-                model:root.draft.paneOneCounts
+                model:root.visualCounts
                 Item{
                     id:section
                     required property int index
@@ -94,7 +97,7 @@ Item{
                                         id:physicalButton
                                         ActionButton{
                                             id:specimen
-                                            objectName:section.first?"soulPaneOneButton":"soulPaneOneSection_"+(section.index+1)+"_button_"+(cellLoader.index+1)
+                                            objectName:root.pixelButton(section.index,cellLoader.index)?"soulPixelBrushButton":section.first?"soulPaneOneButton":"soulPaneOneSection_"+(section.index+1)+"_button_"+(root.stableIndex(section.index,cellLoader.index)+1)
                                             width:cellLoader.width;height:cellLoader.height
                                             label:root.toolName(section.index,cellLoader.index)==="Pencil"?"✎":root.toolName(section.index,cellLoader.index)==="Pen"?"✒":"";showLabel:label!=="";labelPixelSize:Math.max(12,Math.min(18,Math.round(width*.95)));contentPadding:2;accentColor:Colors.white
                                             // Capture the untransformed host containing the mirrored glyph.
@@ -107,8 +110,8 @@ Item{
                                                 anchors.fill:parent;active:root.toolName(section.index,cellLoader.index)!==""&&!["Pencil","Pen"].includes(root.toolName(section.index,cellLoader.index))
                                                 sourceComponent:SoulDrawingToolIcon{tool:root.toolName(section.index,cellLoader.index).toLowerCase();ink:specimen.foregroundColor}
                                             }
-                                            selected:root.draft.paneButtonOpen(section.index,cellLoader.index)
-                                            onLeftClicked:root.draft.togglePaneButton(section.index,cellLoader.index)
+                                            selected:root.pixelButton(section.index,cellLoader.index)?root.draft.paneOneActiveButton==="pixel":root.draft.paneButtonOpen(section.index,root.stableIndex(section.index,cellLoader.index))
+                                            onLeftClicked:root.pixelButton(section.index,cellLoader.index)?root.draft.togglePixelBrush():root.draft.togglePaneButton(section.index,root.stableIndex(section.index,cellLoader.index))
                                             onWheel:wheel=>bodyBar.handleWheel(wheel)
                                             acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
                                             Accessible.name:root.toolName(section.index,cellLoader.index)||("Unassigned pane 1 section "+(section.index+1)+" button "+(cellLoader.index+1))

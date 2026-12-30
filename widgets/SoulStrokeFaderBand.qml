@@ -41,7 +41,9 @@ Item{
                 required property var modelData
                 width:Math.max(0,band.width-4);height:Math.max(0,(band.height-7)/2)
                 readonly property int value:band.draft.activeStroke[modelData.id]
-                readonly property real level:value/modelData.max
+                readonly property int minimum:band.draft.activeStrokeKey==="pixel"&&modelData.id==="thickness"?1:0
+                readonly property int maximum:band.draft.activeStrokeKey==="pixel"&&modelData.id==="thickness"?3:modelData.max
+                readonly property real level:(value-minimum)/Math.max(1,maximum-minimum)
                 property string gestureKey:""
                 objectName:"soulStrokeStrip_"+modelData.id
                 Rectangle{
@@ -78,7 +80,7 @@ Item{
                     slimVerticalTrack:true;quietVerticalGripLight:true;emissiveVerticalRail:true
                     insetMetalVerticalTrack:true;compactVerticalStep:true;insetPlastic:band.plastic
                     selectorProfile:"step";horizontalLayout:false;responsiveHardware:true
-                    minimumValue:0;maximumValue:strip.modelData.max;currentValue:strip.value
+                    minimumValue:strip.minimum;maximumValue:strip.maximum;currentValue:strip.value
                     verticalTrackPaint:strip.modelData.id==="opacity"?opacityGuide:null
                     enabledSlider:true;valueStep:1
                     Accessible.name:strip.modelData.id+" "+strip.modelData.unit

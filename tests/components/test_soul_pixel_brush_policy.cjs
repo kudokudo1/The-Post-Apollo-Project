@@ -1,0 +1,14 @@
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const src=fs.readFileSync("widgets/SoulPixelBrushPolicy.js","utf8").replace(/^\.pragma library\s*/,""),ctx=vm.createContext({});vm.runInContext(src,ctx);
+const J=x=>JSON.parse(JSON.stringify(x)),P=x=>vm.runInContext(x,ctx);
+assert.deepEqual(J(P("snap(2.99,4.7,16,16)")),[2,4]);
+assert.deepEqual(J(P("snap(16,16,16,16)")),[15,15]);
+assert.deepEqual(J(P("cells([[0,0],[4,2]])")),[[0,0],[1,1],[2,1],[3,2],[4,2]]);
+assert.deepEqual(J(P("cells([[0,0],[2,0],[0,0]])")),[[0,0],[1,0],[2,0]]);
+assert.equal(P("cells([[0,0],[32768,0]])"),null);
+assert.equal(P("cells([[0.2,0],[1,1]])"),null);
+assert.deepEqual(J(P("square(5,4,3)")),{x:4,y:3,w:3,h:3});
+assert.deepEqual(J(P("square(5,4,2)")),{x:5,y:4,w:2,h:2});
+assert.equal(P("square(5,4,4)"),null);
+assert.deepEqual(J(P("runs([[0,0],[1,0]],2)")),[{x:0,y:0,w:3},{x:0,y:1,w:3}]);
+console.log("SOUL_PIXEL_POLICY_PASS");

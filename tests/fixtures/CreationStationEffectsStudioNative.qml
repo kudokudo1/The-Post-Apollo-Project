@@ -70,7 +70,37 @@ ShellRoot {
             case 13:if(!h.check(!d.playing&&h.click("creationStationFxSource_effects-studio"),"preview unload and same studio source"))return;h.step++;return;
             case 14:
                 if(!h.check(JSON.stringify(d.recipe)===h.savedRecipe&&h.geo()===h.geometry&&h.pal()===h.palette&&d.synchronizedClock,"retained effect recipe and no live geometry/palette mutation"))return;
-                console.info("EFFECTS_STUDIO_NATIVE_PASS glow=1 flash=1 glitter=1 clock=1 isolation=1");Qt.quit();return;
+                if(!h.check(h.click("creationStationEffectsLayer_sound"),"actual sound layer pointer"))return;h.step++;return;
+            case 15:
+                if(!h.check(h.click("creationStationEffectsEnabled")&&h.click("creationStationEffectsTone_press")&&h.click("creationStationEffectsSoundArm"),"explicit sound layer and arm"))return;
+                if(!h.check(d.scrub(500),"silent scrub across cue"))return;h.step++;return;
+            case 16:
+                if(!h.check(h.item("creationStationFxSoundAudition")&&h.item("creationStationFxSoundAudition").requestId===""&&d.scrub(0)&&h.click("creationStationEffectsPlay"),"silent scrub then explicit play"))return;h.step++;return;
+            case 17:
+                if(!d.cuePlayed)return;
+                if(!h.check(h.item("creationStationFxSoundAudition").requestId.length>0&&h.click("creationStationEffectsPlay"),"actual H7 owner request and pause"))return;
+                if(!h.check(h.click("creationStationEffectsLayer_wear"),"Wear layer pointer"))return;h.step++;return;
+            case 18:
+                if(!h.check(h.click("creationStationEffectsEnabled")&&d.scrub(540),"actual Wear timeline enable and scrub"))return;h.step++;return;
+            case 19:{
+                const wear=h.item("creationStationEffectsWearSpecimen");
+                if(!h.check(wear&&wear.totalWear>0,"actual simulated material wear"))return;
+                h.pausedAt=wear.totalWear;d.scrub(1080);h.step++;return;
+            }
+            case 20:
+                if(!h.check(h.item("creationStationEffectsWearSpecimen").totalWear<h.pausedAt,"simulated recovery reduces exposure"))return;
+                if(!h.check(h.click("creationStationEffectMode_wear"),"independent Wear menu pointer"))return;
+                h.step++;return;
+            case 21:{
+                const w=surface.wearDraftLoader.item;
+                if(!h.check(w&&!d.playing&&!d.soundArmed,"retired sound arm and timeline"))return;
+                w.sampleWear();const original=JSON.stringify(w.exposure);
+                w.setSimulation(true);w.scrubSimulation(12);
+                if(!h.check(w.totalWear>0&&JSON.stringify(w.exposure)===original&&!w.press(.5,.5),"separate deterministic Wear study, manual grid preserved"))return;
+                w.scrubSimulation(60);if(!h.check(w.totalWear===0&&JSON.stringify(w.exposure)===original,"long recovery without manual mutation"))return;
+                w.setSimulation(false);if(!h.check(JSON.stringify(w.exposure)===original&&w.totalWear>0,"manual exposure restored"))return;
+                console.info("EFFECTS_STUDIO_NATIVE_PASS glow=1 flash=1 glitter=1 clock=1 sound_cue=1 wear_time=1 isolation=1");Qt.quit();return;
+            }
             }
         }
     }

@@ -1,25 +1,27 @@
 // Local bounded effect composition. Preview only, no runtime target.
-const defaults={version:1,glow:{enabled:true,color:"#00FFFF",opacity:550,spread:10},
+const defaults={version:2,glow:{enabled:true,color:"#00FFFF",opacity:550,spread:10},
     flash:{enabled:false,color:"#FFD94A",opacity:400,durationMs:450},
-    glitter:{enabled:false,color:"#FF00FF",opacity:700,count:5,durationMs:650}};
+    glitter:{enabled:false,color:"#FF00FF",opacity:700,count:5,durationMs:650},
+    sound:{enabled:false,tone:"hover",atMs:150},wear:{enabled:false,material:"plastic",startMs:0,exposureSteps:3,stepMs:180}};
 const limits={glow:{opacity:[0,1000],spread:[1,20]},
-    flash:{opacity:[0,700],durationMs:[300,1500]},glitter:{opacity:[0,1000],count:[1,10],durationMs:[300,1800]}};
+    flash:{opacity:[0,700],durationMs:[300,1500]},glitter:{opacity:[0,1000],count:[1,10],durationMs:[300,1800]},sound:{atMs:[0,1500]},wear:{startMs:[0,1500],exposureSteps:[1,12],stepMs:[80,500]}};
 function clone(v){return JSON.parse(JSON.stringify(v));}
 function initial(){return clone(defaults);}
 function keys(v,k){return !!v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===k.length&&k.every(x=>Object.prototype.hasOwnProperty.call(v,x));}
 function valid(v){
-    if(!keys(v,["version","glow","flash","glitter"])||v.version!==1)return false;
+    if(!keys(v,["version","glow","flash","glitter","sound","wear"])||v.version!==2)return false;
     return Object.keys(limits).every(id=>{
         const e=v[id],spec=limits[id];
-        return keys(e,["enabled","color"].concat(Object.keys(spec)))&&typeof e.enabled==="boolean"
-            &&typeof e.color==="string"&&/^#[0-9A-F]{6}$/.test(e.color)&&Object.keys(spec).every(k=>Number.isInteger(e[k])&&e[k]>=spec[k][0]&&e[k]<=spec[k][1]);
+        const kind=id==="sound"?"tone":id==="wear"?"material":"color";
+        const valueOk=id==="sound"?["hover","press"].includes(e?.tone):id==="wear"?["plastic","fur"].includes(e?.material):typeof e?.color==="string"&&/^#[0-9A-F]{6}$/.test(e.color);
+        return keys(e,["enabled",kind].concat(Object.keys(spec)))&&typeof e.enabled==="boolean"&&valueOk&&Object.keys(spec).every(k=>Number.isInteger(e[k])&&e[k]>=spec[k][0]&&e[k]<=spec[k][1]);
     });
 }
 function edit(v,id,key,value){
     if(!valid(v)||!Object.prototype.hasOwnProperty.call(limits,id)||!Object.prototype.hasOwnProperty.call(v[id],key))return null;
     const next=clone(v);next[id][key]=key==="color"&&typeof value==="string"?value.toUpperCase():value;return valid(next)?next:null;
 }
-function duration(v){return valid(v)?Math.max(v.flash.enabled?v.flash.durationMs:0,v.glitter.enabled?v.glitter.durationMs:0,300):300;}
+function duration(v){return valid(v)?Math.max(v.flash.enabled?v.flash.durationMs:0,v.glitter.enabled?v.glitter.durationMs:0,v.sound.enabled?v.sound.atMs+100:0,v.wear.enabled?v.wear.startMs+2*v.wear.exposureSteps*v.wear.stepMs:0,300):300;}
 function strength(t,ms){
     // One soft, nonperiodic pulse. No repetitive or full-screen flash.
     if(t<0||t>=ms)return 0;
@@ -32,3 +34,7 @@ function sample(v,t){
         glitter:v.glitter.enabled?strength(t,v.glitter.durationMs)*v.glitter.opacity/1000:0};
 }
 if(typeof module!=="undefined")module.exports={initial,valid,edit,duration,sample,limits};
+
+function cueCrossed(v,previous,next){return valid(v)&&v.sound.enabled&&Number.isFinite(previous)&&Number.isFinite(next)&&next>previous&&previous<v.sound.atMs&&next>=v.sound.atMs;}
+function wearStep(v,t){return valid(v)&&v.wear.enabled?Math.max(0,Math.min(60,Math.floor((t-v.wear.startMs)/v.wear.stepMs))):0;}
+if(typeof module!=="undefined"){module.exports.cueCrossed=cueCrossed;module.exports.wearStep=wearStep;}

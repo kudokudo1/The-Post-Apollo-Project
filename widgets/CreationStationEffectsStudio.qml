@@ -6,10 +6,13 @@ Item {
     objectName:"creationStationEffectsStudio"
     required property var draft
     property string eventId:"open"
-    Component.onDestruction:if(draft)draft.pause()
-    readonly property var ids:["glow","flash","glitter"]
-    readonly property var labels:({glow:"Glow",flash:"Flash",glitter:"Glitter",opacity:"Strength",spread:"Spread",durationMs:"Duration",count:"Stars"})
+    Component.onDestruction:if(draft)draft.retire()
+    Loader {id:audition;active:studio.draft.soundArmed;source:"CreationStationFxSoundPreview.qml"}
+    Connections {target:studio.draft;function onSoundCue(tone){if(audition.item)audition.item.audition(tone)}}
+    readonly property var ids:["glow","flash","glitter","sound","wear"]
+    readonly property var labels:({glow:"Glow",flash:"Flash",glitter:"Glitter",sound:"Sound",wear:"Wear",atMs:"Cue ms",startMs:"Start ms",exposureSteps:"Exposure",stepMs:"Step ms",opacity:"Strength",spread:"Spread",durationMs:"Duration",count:"Stars"})
     readonly property var selected: draft.recipe[draft.selectedEffect]
+    readonly property bool colored:["glow","flash","glitter"].includes(draft.selectedEffect)
     Column {
         anchors.fill:parent;spacing:4
         GohuText {
@@ -39,7 +42,12 @@ Item {
                     closeGlowOpacity:studio.draft.sample.glow
                     wideGlowSpread:studio.draft.recipe.glow.spread*2
                     wideGlowOpacity:studio.draft.sample.glow*.25
-                    GohuText {anchors.centerIn:parent;text:"PX //";font.pixelSize:16;color:Colors.white}
+                    Loader {
+                        anchors.fill:parent;anchors.margins:2
+                        active:studio.draft.recipe.wear.enabled
+                        sourceComponent:CreationStationEffectsWearSpecimen {effects:studio.draft}
+                    }
+                    GohuText {anchors.centerIn:parent;text:"PX //";font.pixelSize:16;color:Colors.white;visible:!studio.draft.recipe.wear.enabled}
                     Rectangle {
                         objectName:"creationStationEffectsFlash"
                         anchors.fill:parent;radius:3
@@ -104,7 +112,7 @@ Item {
                 ModeButton {
                     required property string modelData
                     objectName:"creationStationEffectsLayer_"+modelData
-                    width:(parent.width-6)/3;height:parent.height
+                    width:(parent.width-12)/5;height:parent.height
                     textOnly:true;bordered:false;labelText:studio.labels[modelData]+(studio.draft.recipe[modelData].enabled?" •":"")
                     selected:studio.draft.selectedEffect===modelData
                     onTriggered:studio.draft.select(modelData)
@@ -119,21 +127,21 @@ Item {
                 label:studio.selected.enabled?"LAYER ON":"LAYER OFF"
                 onTriggered:studio.draft.edit(studio.draft.selectedEffect,"enabled",!studio.selected.enabled)
             }
-            GohuText {width:46;height:parent.height;text:"Color";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+            GohuText {visible:studio.colored;width:46;height:parent.height;text:"Color";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
             SurfaceFrame {
-                width:Math.max(1,parent.width-85-46-62-3*parent.spacing);height:parent.height
+                visible:studio.colored;width:Math.max(1,parent.width-85-46-62-3*parent.spacing);height:parent.height
                 fillColor:Colors.black;borderColor:Colors.cyan
                 PromptCompactInput {
                     objectName:"creationStationEffectsColor";anchors.fill:parent;anchors.margins:3
-                    text:studio.selected.color;color:Colors.white;maximumLength:7;useNativeCaret:true
+                    text:studio.selected.color??"";color:Colors.white;maximumLength:7;useNativeCaret:true
                     verticalAlignment:TextInput.AlignVCenter;accessibleName:"Effect color hex"
                     onTextEdited:if(/^#[0-9a-fA-F]{6}$/.test(text))studio.draft.edit(studio.draft.selectedEffect,"color",text)
                 }
             }
-            SurfaceFrame {width:62;height:parent.height;fillColor:studio.selected.color;borderColor:Colors.white}
+            SurfaceFrame {visible:studio.colored;width:62;height:parent.height;fillColor:studio.selected.color??Colors.black;borderColor:Colors.white}
         }
         Row {
-            width:parent.width;height:24;spacing:4
+            visible:studio.colored;width:parent.width;height:visible?24:0;spacing:4
             Repeater {
                 model:[Colors.cyan,Colors.magenta,Colors.yellow,Colors.orange,Colors.green,Colors.white]
                 ActionButton {
@@ -143,6 +151,37 @@ Item {
                     width:(parent.width-20)/6;height:parent.height;label:"◆";accentColor:modelData
                     selected:String(modelData).toUpperCase()===studio.selected.color
                     onTriggered:studio.draft.edit(studio.draft.selectedEffect,"color",String(modelData))
+                }
+            }
+        }
+        Row {
+            visible:studio.draft.selectedEffect==="sound";width:parent.width;height:visible?25:0;spacing:3
+            Repeater {
+                model:["hover","press"]
+                ModeButton {
+                    required property string modelData
+                    objectName:"creationStationEffectsTone_"+modelData
+                    width:(parent.width-90-6)/2;height:parent.height;textOnly:true;labelText:modelData.toUpperCase()
+                    selected:studio.selected.tone===modelData
+                    onTriggered:studio.draft.edit("sound","tone",modelData)
+                }
+            }
+            ActionButton {
+                objectName:"creationStationEffectsSoundArm";width:90;height:parent.height
+                label:studio.draft.soundArmed?"SOUND ARMED":"ARM SOUND";labelPixelSize:9
+                selected:studio.draft.soundArmed;onTriggered:studio.draft.setSoundArmed(!studio.draft.soundArmed)
+            }
+        }
+        Row {
+            visible:studio.draft.selectedEffect==="wear";width:parent.width;height:visible?25:0;spacing:3
+            Repeater {
+                model:["plastic","fur"]
+                ModeButton {
+                    required property string modelData
+                    objectName:"creationStationEffectsWearMaterial_"+modelData
+                    width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:modelData.toUpperCase()
+                    selected:studio.selected.material===modelData
+                    onTriggered:studio.draft.edit("wear","material",modelData)
                 }
             }
         }
@@ -165,9 +204,14 @@ Item {
                 }
                 GohuText {
                     width:56;height:parent.height;font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter
-                    text:studio.selected[modelData]+(modelData==="durationMs"?"ms":modelData==="spread"?"px":"")
+                    text:studio.selected[modelData]+(["durationMs","atMs","startMs","stepMs"].includes(modelData)?"ms":modelData==="spread"?"px":"")
                 }
             }
+        }
+        GohuText {
+            width:parent.width;height:13;visible:studio.draft.selectedEffect==="sound"||studio.draft.selectedEffect==="wear"
+            text:studio.draft.selectedEffect==="sound"?(audition.item?.outcome??"DISARMED")+" // play only; scrub silent":"TIME STUDY // "+studio.draft.wearStep+" simulated steps"
+            color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight
         }
         Row {
             width:parent.width;height:23;spacing:4

@@ -75,3 +75,12 @@ console.log('SOUL_LAYER_NAV_SHORTCUT_POLICY_PASS precise Alt bracket bindings an
 
 assert.equal(p.binding(k('Q'),0,{copy:{key:k('Q'),modifiers:0}}).action,'copySelection')
 assert.equal(p.binding(k('C'),p.Control,{copy:{key:k('Q'),modifiers:0}}),null)
+
+assert(p.allowsRepeat(p.binding(k('Z'),p.Control)))
+assert(p.allowsRepeat(p.binding(k('H'),p.Control,{undo:{key:k('H'),modifiers:p.Control}})))
+assert(p.allowsRepeat(p.binding(k('Z'),p.Control|p.Shift)))
+assert(p.allowsRepeat(p.binding(k('Z'),p.Alt)))
+assert(p.allowsRepeat(p.binding(k('J'),p.Control,{'redo-primary':{key:k('J'),modifiers:p.Control}})))
+assert(!p.allowsRepeat(p.binding(k('B'),0))&&!p.allowsRepeat(p.binding(k('U'),0)))
+assert(!p.allowsRepeat(p.binding(k('X'),0))&&!p.allowsRepeat(p.binding(k('X'),p.Control))&&!p.allowsRepeat(null))
+console.log('SOUL_UNDO_REPEAT_POLICY_PASS actual Undo/Redo actions including remaps, all others remain single press')

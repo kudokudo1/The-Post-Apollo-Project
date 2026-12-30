@@ -28,11 +28,16 @@ Column {
             {key:"railOpacity",label:"OPACITY",kind:"number",unit:"%"},{key:"railBorderWidth",label:"BORDER",kind:"number"},
             {key:"railGlowEnabled",label:"GLOW",kind:"toggle"}];
         if(page==="handle")return [
-            {key:"handleStyle",label:"SHAPE",kind:"choice",choices:[{id:"bar",label:"Bar"},{id:"star",label:"Star"}]},
-            ... (selectedHandleStyle==="bar"?[
-                {key:"barHandleRadius",label:"RADIUS",kind:"number"},{key:"minimumHandleHeight",label:"MIN LENGTH",kind:"number"},
-                {key:"maximumBarHandleHeight",label:"MAX (0=AUTO)",kind:"number"},{key:"handleBorderWidth",label:"BORDER",kind:"number"}]:
-                [{key:"starHandleSize",label:"STAR SIZE",kind:"number"}]),
+            {key:"handleStyle",label:"SHAPE",kind:"choice",choices:[{id:"bar",label:"Bar"},{id:"circle",label:"Circle"},{id:"ellipse",label:"Ellipse"},{id:"radius",label:"Radius"},{id:"chamfer",label:"Chamfer"},{id:"polygon",label:"Polygon"},{id:"star",label:"Star"}]},
+            ... (["circle","polygon","star"].includes(selectedHandleStyle)?[
+                {key:"starHandleSize",label:"HANDLE SIZE",kind:"number"}]:[
+                {key:"barHandleWidth",label:"WIDTH",kind:"number"},
+                {key:"minimumHandleHeight",label:"MIN LENGTH",kind:"number"},{key:"maximumBarHandleHeight",label:"MAX (0=AUTO)",kind:"number"}]),
+            ... (selectedHandleStyle==="bar"?[{key:"barHandleRadius",label:"RADIUS",kind:"number"}]:selectedHandleStyle==="radius"?[{key:"handleCornerRadius",label:"RADIUS",kind:"number"}]:[]),
+            ... (selectedHandleStyle==="chamfer"?[{key:"handleChamfer",label:"CUT",kind:"number"}]:[]),
+            ... (selectedHandleStyle==="polygon"?[{key:"handlePolygonSides",label:"SIDES",kind:"number"}]:[]),
+            ... (selectedHandleStyle==="star"?[{key:"handleStarPoints",label:"POINTS",kind:"number"},{key:"handleStarInner",label:"VALLEY",kind:"number"},{key:"handleStarCurved",label:"CURVED",kind:"toggle"}]:[]),
+            {key:"handleBorderWidth",label:"BORDER",kind:"number"},
             {key:"handleOpacity",label:"OPACITY",kind:"number",unit:"%"},{key:"handleGlowEnabled",label:"GLOW",kind:"toggle"}];
         if(page==="rules")return [
             {key:"boxTopInset",label:"TOP END",kind:"number"},{key:"boxBottomInset",label:"BOTTOM END",kind:"number"},
@@ -152,7 +157,7 @@ Column {
                 color:Colors.white;font.pixelSize:9;elide:Text.ElideRight
             }
             Loader {
-                width:parent.width;height:24
+                width:parent.width;height:modelData.kind==="choice"&&modelData.choices.length>4?78:24
                 sourceComponent:modelData.kind==="number"?numberControl:modelData.kind==="toggle"?toggleControl:choiceControl
             }
             Component {
@@ -185,14 +190,15 @@ Column {
             }
             Component {
                 id:choiceControl
-                Row {
-                    width:setting.width;height:24;spacing:3
+                Grid {
+                    width:setting.width;columns:setting.modelData.choices.length>4?3:setting.modelData.choices.length;spacing:3
+                    height:Math.ceil(setting.modelData.choices.length/columns)*27-3
                     Repeater {
                         model:setting.modelData.choices
                         ModeButton {
                             required property var modelData
                             objectName:"creationStationScrollbarChoice_"+setting.modelData.key+"_"+modelData.id
-                            width:(parent.width-3*(setting.modelData.choices.length-1))/setting.modelData.choices.length;height:parent.height
+                            width:(parent.width-3*(parent.columns-1))/parent.columns;height:24
                             textOnly:true;bordered:false;labelFontSize:9;labelText:modelData.label;selected:setting.current===modelData.id
                             Accessible.name:setting.modelData.key+" "+modelData.label
                             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus

@@ -27,13 +27,14 @@ Item{
         readonly property var frame:root.camera
         readonly property string mode:root.backgroundSpec.mode
         readonly property var receipt:root.reader&&root.reader.receiptKey===root.reader.key?root.reader.stars:[]
+        readonly property var bodies:root.reader&&root.reader.receiptKey===root.reader.key?root.reader.bodies:[]
         readonly property real holeX:root.board?frame.ox+root.board.x*frame.zoom-frame.x-root.renderLeft:0
         readonly property real holeY:root.board?frame.oy+root.board.y*frame.zoom-frame.y-root.renderTop:0
         readonly property real holeW:root.boardWidth*frame.zoom
         readonly property real holeH:root.boardHeight*frame.zoom
         onFrameChanged:if(visible)requestPaint()
         onModeChanged:requestPaint()
-        onReceiptChanged:requestPaint()
+        onReceiptChanged:requestPaint();onBodiesChanged:requestPaint()
         onHoleXChanged:requestPaint();onHoleYChanged:requestPaint();onHoleWChanged:requestPaint();onHoleHChanged:requestPaint()
         onWidthChanged:requestPaint();onHeightChanged:requestPaint()
         onAvailableChanged:if(available)requestPaint()
@@ -45,7 +46,7 @@ Item{
                 // One real celestial display field mapped to the viewport
                 // without stretching or tiling its sky positions. Rotates
                 // with the view, but is a far-field backdrop when panning.
-                Guide.paint(c,width,height,1,21404,root.backgroundSpec,receipt,0,0,width,height,22,40);
+                Guide.paint(c,width,height,1,21404,root.backgroundSpec,receipt,0,0,width,height,22,40,false,bodies);
             }else{
                 // Procedural stars stay registered to the logical world
                 // under pan and zoom, like the original workspace grid.

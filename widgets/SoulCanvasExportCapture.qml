@@ -62,7 +62,7 @@ Item{
             if(!root.busy||!root.capture||!isImageLoaded(root.capture.url))return;
             const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);
             const g=root.request.guide;
-            if(g)Guide.paint(c,width,height,1,g.seed,g.mode,g.stars,root.tile.x,root.tile.y,root.request.width,root.request.height,14,g.coverage);
+            if(g)Guide.paint(c,width,height,1,g.seed,g.mode,g.stars,root.tile.x,root.tile.y,root.request.width,root.request.height,14,g.coverage,false,g.bodies??[]);
             c.drawImage(root.capture.url,0,0,width,height);
             const expected=root.tile,rgba=c.getImageData(0,0,width,height).data;
             const record={x:expected.x,y:expected.y,width:expected.width,height:expected.height,rgba:root.b64(rgba)};

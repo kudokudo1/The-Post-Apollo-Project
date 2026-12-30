@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "../components/TimePunctuation.js" as Typography
 
 // Session display only; no artwork, export, print, or external OS authority.
 Item{
@@ -47,6 +48,14 @@ Item{
                             readonly property bool checkable:["scroll","selection","selectionLauncher","transform","text","object","grid","ruler","border","margin","safety"].includes(parent.modelData.id)
                             readonly property string hotkeyHint:panel.shortcutHint(parent.modelData.id)
                             labelText:(checkable?(selected?"✓  ":"□  "):"")+(parent.modelData.label===undefined?"":parent.modelData.id==="zoom"?("Zoom: "+Math.round(panel.viewport.zoom*100)+"%"):parent.modelData.label+(parent.modelData.unavailable?" // UNAVAILABLE":""))+(hotkeyHint?"   "+hotkeyHint:"")
+                            // Preserve the canonical ModeButton label/glow and the
+                            // underlying plain value; tint only its key-chord run.
+                            labelTextFormatter:value=>{
+                                const text=String(value),hint=row.hotkeyHint;
+                                if(!hint||!text.endsWith(hint))return Typography.plain(text);
+                                const prefix=text.slice(0,-hint.length);
+                                return Typography.plain(prefix)+'<font color="'+String(row.pressed?row.pressedPrimaryColor:Colors.orange)+'">'+Typography.escapePart(hint)+'</font>';
+                            }
                             enabled:!parent.modelData.unavailable
                             selected:parent.modelData.id==="scroll"?panel.workspace.canvasScrollbars:parent.modelData.id==="selection"?panel.viewport.selectionBorderVisible:parent.modelData.id==="grid"?panel.viewport.displayGrid:parent.modelData.id==="border"?panel.viewport.canvasBorderVisible:parent.modelData.id==="gridSettings"?panel.gridSettings:false
                             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus

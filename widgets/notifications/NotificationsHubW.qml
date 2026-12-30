@@ -1185,6 +1185,7 @@ PanelWindow {
                     "attachmentPreviewJson":String(entry.attachmentPreviewJson||""),
                     "messagePresentation":entry.messagePresentation===true,
                     "messageAvatarProvided":entry.messageAvatarProvided===true,
+                    "inlineReplyReceipt":String(entry.inlineReplyReceipt||""),
                     "website": String(entry.website || ""),
                     "websiteHost": String(entry.websiteHost || ""),
                     "websiteIcon": String(entry.websiteIcon || ""),
@@ -3134,6 +3135,10 @@ PanelWindow {
                         required property string attachmentPreviewJson
                         required property bool messagePresentation
                         required property bool messageAvatarProvided
+                        required property string inlineReplyReceipt
+                        readonly property var replyCapability:NotificationsService.externalActionsRevision>=0?NotificationsService.inlineReplyCapability(notificationId):null
+                        readonly property int replyEpoch:replyCapability?.epoch??-1
+                        onReplyEpochChanged:if(replyField)replyField.text=""
                         required property string website
                         required property string websiteHost
                         required property string websiteIcon
@@ -3284,6 +3289,7 @@ PanelWindow {
                             + root.cardContentMargin + 4
                             + (notificationEntry.isUpdateOffer ? 32 : 0)
                         ) + (notificationEntry.emailDeckOpen && notificationEntry.isEmailCard ? 102 : 0)
+                          + (notificationEntry.replyCapability||notificationEntry.inlineReplyReceipt?36:0)
                         readonly property real extendedReportCardHeight: Math.max(
                             root.reportCardHeight,
                             reportText.y + reportText.contentHeight
@@ -3984,6 +3990,34 @@ PanelWindow {
                             //     BRING APP HERE / OPEN HERE
 
                             Row {
+                                id: replyRow
+                                objectName:"notificationInlineReply"
+                                anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                                anchors.leftMargin:root.cardContentMargin;anchors.rightMargin:root.cardContentMargin;anchors.bottomMargin:6
+                                height:28;spacing:5;z:5
+                                visible:!!notificationEntry.replyCapability||notificationEntry.inlineReplyReceipt!==""
+                                Rectangle {
+                                    color:Colors.black;border.color:Colors.cyan;border.width:1
+                                    width:Math.max(0,replyRow.width-sendReply.width-replyRow.spacing);height:28
+                                    visible:!!notificationEntry.replyCapability
+                                    TextInput {
+                                        id:replyField;objectName:"notificationInlineReplyField"
+                                        anchors.fill:parent;anchors.margins:5;color:Colors.white;selectByMouse:true;maximumLength:4096
+                                        clip:true;font.pixelSize:12
+                                        Accessible.name:"Reply text"
+                                        onActiveFocusChanged:if(activeFocus)root.keyboardOwnershipRequested()
+                                    }
+                                    GohuText {anchors.fill:replyField;color:Colors.cyan;font.pixelSize:9;text:notificationEntry.replyCapability?.placeholder||"TYPE A REPLY";visible:!replyField.text&&!replyField.activeFocus;elide:Text.ElideRight}
+                                }
+                                MiniButton {
+                                    id:sendReply;objectName:"notificationInlineReplySend"
+                                    width:56;height:28;label:"SEND";labelPixelSize:9
+                                    visible:!!notificationEntry.replyCapability;enabled:visible&&replyField.text.trim()!==""
+                                    onTriggered:{const draft=replyField.text,epoch=notificationEntry.replyEpoch;NotificationsService.dispatchInlineReply(notificationEntry.notificationId,epoch,draft);replyField.text="";}
+                                }
+                                GohuText {height:28;color:Colors.cyan;font.pixelSize:9;visible:!notificationEntry.replyCapability&&notificationEntry.inlineReplyReceipt!=="";text:notificationEntry.inlineReplyReceipt==="handed-to-source"?"REPLY HANDED TO SOURCE":"REPLY OUTCOME UNKNOWN • NO RETRY";verticalAlignment:Text.AlignVCenter}
+                            }
+                            Row {
                                 id: cardFooterActions
                                 visible: !notificationEntry.isReport
                                          && !notificationEntry.isUpdateOffer
@@ -3991,8 +4025,9 @@ PanelWindow {
                                     bottom: parent.bottom
                                     right: parent.right
                                 }
-                                anchors.bottomMargin: notificationEntry.emailDeckOpen
-                                    && notificationEntry.isEmailCard ? 110 : 8
+                                anchors.bottomMargin: (notificationEntry.emailDeckOpen
+                                    && notificationEntry.isEmailCard ? 110 : 8)
+                                    + (replyRow.visible?36:0)
                                 anchors.rightMargin: root.cardContentMargin
                                 spacing: 5
                                 z: 3

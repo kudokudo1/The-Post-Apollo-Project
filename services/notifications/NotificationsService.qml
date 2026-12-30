@@ -25,6 +25,7 @@ Singleton {
     // persistent JSON history. They exist only while the sender is live.
     property var liveExternalNotifications: ({})
     property int externalActionsRevision: 0
+    property int nativeReplyEpoch: 0
     // Optional, metadata-presence-only feasibility check. Off by default;
     // never serialized, never an authenticated mailbox binding.
     readonly property bool protonNativeAuditEnabled:
@@ -671,6 +672,7 @@ Singleton {
         // select the desktop-native notifications backend.
         bodySupported: true
         actionsSupported: true
+        inlineReplySupported: true
         // Post-Apollo stores notification history even after popups expire,
         // and its popup supports images supplied by native applications.
         persistenceSupported: true
@@ -703,12 +705,33 @@ Singleton {
             return;
 
         const next = Object.assign({}, liveExternalNotifications);
+        // Replaced native object: old history may remain but it has no reply capability.
+        for(const previousId of Object.keys(next))if(next[previousId].notification===nativeNotification)
+            next[previousId]=Object.assign({},next[previousId],{replyDisabled:true});
         next[id] = {
+            "replyEpoch":++nativeReplyEpoch,
+            "replyDisabled":false,
             "notification": nativeNotification,
             "expiresAt": Date.now() + timeoutFor(normalize(converted))
         };
         liveExternalNotifications = next;
         externalActionsRevision += 1;
+
+        // A live sender can edit or replace the underlying notification.
+        // Invalidate the token and any draft rather than handing it to a
+        // changed destination. Never bind the route using a display name.
+        function invalidateReply(){
+            const current=root.liveExternalNotifications[id];
+            if(!current||current.notification!==nativeNotification)return;
+            const changed=Object.assign({},root.liveExternalNotifications);
+            changed[id]=Object.assign({},current,{replyDisabled:true});
+            root.liveExternalNotifications=changed;
+            root.externalActionsRevision++;
+        }
+        if(nativeNotification.hasInlineReplyChanged)nativeNotification.hasInlineReplyChanged.connect(invalidateReply);
+        if(nativeNotification.summaryChanged)nativeNotification.summaryChanged.connect(invalidateReply);
+        if(nativeNotification.bodyChanged)nativeNotification.bodyChanged.connect(invalidateReply);
+        if(nativeNotification.actionsChanged)nativeNotification.actionsChanged.connect(invalidateReply);
 
         // Release native objects before Qt destroys them. No destroyed
         // QObject reference is ever retained for saved history.
@@ -763,6 +786,34 @@ Singleton {
             activeNotifications.remove(activeIndex);
         }
         return true;
+    }
+
+    function inlineReplyCapability(eventId){
+        const id=String(eventId||""),live=liveExternalNotifications[id];
+        const i=indexOfNotification(notifications,id);
+        if(i<0||!live||live.replyDisabled||live.expiresAt<=Date.now()
+                ||!live.notification||live.notification.hasInlineReply!==true)return null;
+        const entry=notifications.get(i);
+        // BlueFerry's phone messages have their own separately scoped owner.
+        // Do not reinterpret its native action or display sender as a thread.
+        if(String(entry.source||"").toLowerCase()==="blueferry")return null;
+        return {epoch:live.replyEpoch,placeholder:String(live.notification.inlineReplyPlaceholder||"").slice(0,120)};
+    }
+    function dispatchInlineReply(eventId,epoch,text){
+        const id=String(eventId||""),cap=inlineReplyCapability(id);
+        if(!cap||cap.epoch!==epoch||typeof text!=="string"||!text.trim()||text.length>4096)return false;
+        const live=liveExternalNotifications[id],next=Object.assign({},liveExternalNotifications);
+        // Reserve before calling the sender; synchronous close, reentry, or
+        // ambiguous outcome must never create an automatic duplicate.
+        next[id]=Object.assign({},live,{replyDisabled:true});
+        liveExternalNotifications=next;externalActionsRevision++;
+        const receipt=(status)=>{
+            const i=indexOfNotification(notifications,id);
+            if(i>=0){notifications.setProperty(i,"inlineReplyReceipt",status);markNotificationsChanged();scheduleHistorySave();}
+        };
+        receipt("outcome-unknown");
+        try{live.notification.sendInlineReply(text);receipt("handed-to-source");return true;}
+        catch(_){return false;}
     }
 
     function externalActionsFor(eventId) {
@@ -918,6 +969,7 @@ Singleton {
             "attachmentPreviewJson": AttachmentPreview.normalize(notification.attachmentPreviewJson,notification.category),
             "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[]),
             "messageAvatarProvided":notification.messageAvatarProvided===true,
+            "inlineReplyReceipt": ["handed-to-source","outcome-unknown"].includes(notification.inlineReplyReceipt)?notification.inlineReplyReceipt:"",
 
             // Classification
             "category": notification.category || "generic",
@@ -1302,6 +1354,7 @@ Singleton {
             "attachmentPreviewJson": AttachmentPreview.normalize(notification.attachmentPreviewJson,notification.category),
             "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[]),
             "messageAvatarProvided":notification.messageAvatarProvided===true,
+            "inlineReplyReceipt": ["handed-to-source","outcome-unknown"].includes(notification.inlineReplyReceipt)?notification.inlineReplyReceipt:"",
 
             // Classification
             "category": String(notification.category || "generic"),

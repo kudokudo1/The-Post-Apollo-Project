@@ -10,7 +10,7 @@ function defaults(){
     return [
         make("pencil","Pencil",80,0,"tool","1:1",true),
         make("brush","Brush",66,0,"tool","1:2",true),
-        make("decoration","Effects / Decoration",66,0,"tool","1:5",false),
+        make("decoration","Effects / Decoration",66,0,"tool","1:5",true),
         make("eraser","Eraser",69,0,"tool","1:3",true),
         make("bucket","Bucket",86,0,"tool","2:2",true),
         make("gradient","Gradient",71,0,"tool","2:3",true),
@@ -18,7 +18,7 @@ function defaults(){
         make("ruler","Ruler / Protractor",85,0,"tool","3:4",true),
         make("wand","Wand",87,0,"tool","2:1",true),
         make("lasso","Lasso",77,0,"tool","2:0",true),
-        make("text","Text",84,0,"tool","3:2",false),
+        make("text","Text",84,0,"tool","3:2",true),
         make("distort","Mesh Transform",74,0,"view","meshTransformSelection",true),
         make("move","Move",75,0,"view","moveSelection",true),
         make("rotate-view","Rotate view",82,0,"view","rotateView",true),

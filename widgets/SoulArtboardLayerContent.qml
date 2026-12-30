@@ -1,6 +1,7 @@
 import QtQuick
 import "SoulFolderPolicy.js" as Folders
 import "SoulTextPolicy.js" as TextPolicy
+import "SoulStampBrushPolicy.js" as Stamp
 // Paint actual ordered document layers. This is reused by the artboard and
 // miniature; the owner supplies exact content and admitted local asset sources.
 Item{
@@ -104,6 +105,20 @@ Item{
                             travel+=len;
                         }
                     }
+                    function stampBrush(ctx,m){
+                        const p=m.stamp,plan=Stamp.plan(m.points,m.width,p);if(!plan)return;
+                        const r=m.width*scale/2;ctx.save();ctx.globalCompositeOperation="source-over";ctx.globalAlpha=m.opacity/100*p.inkAlpha/255;ctx.fillStyle=m.color;
+                        for(const s of plan){
+                            const x=s.x*scale-panX,y=s.y*scale-panY;if(x+r<0||x-r>width||y+r<0||y-r>height)continue;
+                            ctx.save();ctx.translate(x,y);ctx.rotate(s.angle);ctx.beginPath();
+                            if(p.shape==="circle")ctx.arc(0,0,r,0,Math.PI*2);
+                            else if(p.shape==="ring"){ctx.arc(0,0,r*.78,0,Math.PI*2);ctx.strokeStyle=m.color;ctx.lineWidth=r*.44;ctx.stroke();ctx.restore();continue;}
+                            else if(p.shape==="cross"){const a=r*.28;const pts=[[-a,-r],[a,-r],[a,-a],[r,-a],[r,a],[a,a],[a,r],[-a,r],[-a,a],[-r,a],[-r,-a],[-a,-a]];for(let i=0;i<pts.length;i++){const q=pts[i];if(i===0)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);}ctx.closePath();}
+                            else{const count=p.shape==="star"?8:4;for(let i=0;i<count;i++){const angle=i*2*Math.PI/count-Math.PI/2,rr=p.shape==="star"&&i%2?r*.32:r;if(i===0)ctx.moveTo(Math.cos(angle)*rr,Math.sin(angle)*rr);else ctx.lineTo(Math.cos(angle)*rr,Math.sin(angle)*rr);}ctx.closePath();}
+                            ctx.fill();ctx.restore();
+                        }
+                        ctx.restore();
+                    }
                     function regionFill(ctx,m){
                         const p=m.paint;ctx.globalCompositeOperation="source-over";ctx.globalAlpha=p.opacity/100;
                         if(p.kind==="solid")ctx.fillStyle=p.color;else{
@@ -205,8 +220,10 @@ Item{
                         // Reject marks outside this clipped viewport; no document-size bitmap.
                         let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
                         for(const p of m.points){const x=p[0]*scale-panX,y=p[1]*scale-panY;left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
-                        if(right+radius<0||left-radius>width||bottom+radius<0||top-radius>height)return;
+                        const pad=m.tool==="stamp"?radius*(1+m.stamp.scatter/100):radius;
+                        if(right+pad<0||left-pad>width||bottom+pad<0||top-pad>height)return;
                         const tool=m.tool??"pencil";
+                        if(tool==="stamp"){stampBrush(ctx,m);return;}
                         if(tool==="spray"){ctx.globalCompositeOperation="source-over";ctx.fillStyle=m.color;spray(ctx,m);return;}
                         ctx.globalCompositeOperation=tool==="eraser"?"destination-out":"source-over";
                         ctx.strokeStyle=m.color;ctx.fillStyle=m.color;

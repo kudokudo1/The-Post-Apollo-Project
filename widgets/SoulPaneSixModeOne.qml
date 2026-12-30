@@ -12,7 +12,7 @@ Item{
     required property var draft
     property var viewport:null
     readonly property var board:viewport?.doc.selectedBoard??null
-    readonly property int guideOpacity:board?.guideOpacity??100
+    readonly property int guideOpacity:Guide.coverage(board?.guideOpacity)
     readonly property var layers:viewport?.doc.layerList(board)??[]
     readonly property var rows:viewport?.doc.layerRows(board)??[]
     property var deleteCandidate:null

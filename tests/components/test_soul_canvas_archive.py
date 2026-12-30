@@ -142,6 +142,10 @@ class CanvasArchiveTest(unittest.TestCase):
             rect["skyGuide"]={"mode":"fixed","lat":0,"lon":0,"utc":"2026-12-30T00:00:00"}
             typed=call({"operation":"save","source":None,"document":rect})["entry"]
             self.assertEqual(call({"operation":"open","ref":typed["ref"]})["entry"]["document"],rect)
+            opaque=dict(rect,guideOpacity=100)
+            opaque_entry=call({"operation":"save","source":None,"document":opaque})["entry"]
+            self.assertEqual(call({"operation":"open","ref":opaque_entry["ref"]})["entry"]["document"],opaque)
+            self.assertNotIn("guideOpacity",first["document"])
             checker=dict(rect,skyGuide={"mode":"checker"})
             checker_entry=call({"operation":"save","source":None,"document":checker})["entry"]
             self.assertEqual(call({"operation":"open","ref":checker_entry["ref"]})["entry"]["document"],checker)

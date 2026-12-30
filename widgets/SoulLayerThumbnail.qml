@@ -20,7 +20,7 @@ Item{
             anchors.fill:parent;visible:!root.board?.metadata?.paperColor&&root.fit>0
             readonly property var mode:root.board?.skyGuide??null
             readonly property int seed:root.board?.skySeed??0
-            readonly property int coverage:root.board?.guideOpacity??100
+            readonly property int coverage:Guide.coverage(root.board?.guideOpacity)
             readonly property var stars:root.stars
             onWidthChanged:requestPaint();onHeightChanged:requestPaint();onModeChanged:requestPaint();onSeedChanged:requestPaint();onCoverageChanged:requestPaint();onStarsChanged:requestPaint()
             onPaint:if(root.fit>0)Guide.paint(getContext("2d"),width,height,root.fit,seed,mode,stars,0,0,width,height,6,coverage)

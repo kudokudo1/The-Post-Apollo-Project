@@ -91,7 +91,8 @@ QtObject{
     function setGuideOpacity(value){
         const b=selectedBoard;if(!b||!Number.isFinite(value))return false;
         const next=copy(boards),amount=Math.max(0,Math.min(100,Math.round(value)));
-        if(amount===100)delete next[b.id].guideOpacity;else next[b.id].guideOpacity=amount;
+        // Explicit full coverage is a real setting; absence now means the patterned default.
+        next[b.id].guideOpacity=amount;
         boards=next;return true;
     }
     function newLayer(n,content=[]){return {id:"layer-"+n,name:"Layer "+n,visible:true,opacity:100,locked:false,tagId:"none",blendMode:"normal",content:copy(content)};}

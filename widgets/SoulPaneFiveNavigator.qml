@@ -46,7 +46,7 @@ Item{
             Canvas{
                 id:miniGuide;objectName:"soulNavigatorGuide";anchors.fill:parent
                 visible:!root.board?.metadata?.paperColor
-                readonly property int guideCoverage:root.board?.guideOpacity??100
+                readonly property int guideCoverage:Guide.coverage(root.board?.guideOpacity)
                 onGuideCoverageChanged:requestPaint()
                 readonly property var mode:root.board?.skyGuide??null
                 readonly property int seed:root.board?.skySeed??0

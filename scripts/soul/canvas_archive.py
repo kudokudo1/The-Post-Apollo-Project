@@ -96,6 +96,7 @@ def document(obj):
     if "layers" in obj:
         common+=("layers","selectedLayerId","nextLayerId")
         if "nextTextId" in obj:common+=("nextTextId",)
+        if "nextLinkGroupId" in obj:common+=("nextLinkGroupId",);integer(obj["nextLinkGroupId"],1,1000000000)
         if "layerTags" in obj or "nextLayerTagId" in obj:
             common+=("layerTags","nextLayerTagId")
         if any(k in obj for k in ("layerFolders","nextLayerFolderId","selectedFolderId")):
@@ -163,11 +164,12 @@ def document(obj):
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId") if k in layer))
             if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1"),"INVALID_LAYER_STORAGE")
             coverage=layer.get("storageType") in ("coverage8","coverage1")
             need((coverage and isinstance(layer.get("coverageTint"),str) and re.fullmatch(r"#[0-9a-fA-F]{6}",layer["coverageTint"])) or (not coverage and "coverageTint" not in layer),"INVALID_COVERAGE_TINT")
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
+            if "linkGroupId" in layer:need(isinstance(layer["linkGroupId"],str) and re.fullmatch(r"link-[1-9][0-9]{0,8}",layer["linkGroupId"]) and "nextLinkGroupId" in obj and int(layer["linkGroupId"][5:])<obj["nextLinkGroupId"],"INVALID_LAYER_LINK")
             if "clipBaseId" in layer:need(isinstance(layer["clipBaseId"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["clipBaseId"]) and layer["clipBaseId"]!=layer["id"] and int(layer["clipBaseId"][6:])<next_id,"INVALID_CLIP_BASE")
             if "folderId" in layer:need(isinstance(layer["folderId"],str) and layer["folderId"] in folder_ids,"INVALID_LAYER_FOLDER")
             if "blendMode" in layer:need(layer["blendMode"] in ("normal","darken","multiply","color-burn","linear-burn","subtract","lighten","screen","color-dodge","glow-dodge","add","add-glow","overlay","soft-light","hard-light","difference","vivid-light"),"INVALID_BLEND_MODE")

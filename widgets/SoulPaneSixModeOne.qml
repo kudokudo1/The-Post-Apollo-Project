@@ -12,6 +12,7 @@ Item{
     required property var draft
     property var viewport:null
     readonly property var board:viewport?.doc.selectedBoard??null
+    readonly property var linkPlan:viewport?.doc.linkPlan()??({ok:false,reason:"Select artwork layers"})
     readonly property int guideOpacity:Guide.coverage(board?.guideOpacity)
     readonly property var layers:viewport?.doc.layerList(board)??[]
     readonly property var rows:viewport?.doc.layerRows(board)??[]
@@ -259,16 +260,16 @@ Item{
                         x:(lowerGrid.width-(lowerGrid.columns*(width+2)-2))/2+(index%lowerGrid.columns)*(width+2)
                         y:5+Math.floor(index/lowerGrid.columns)*(height+2)
                         visible:width>=16&&Packing.complete(y,height,lowerView.contentY,lowerView.height)
-                        label:index===0?"↳":index===1?"α":index===3?(root.targetLocked?"":"☍"):"";showLabel:index===0||index===1||index===3;selected:index===0?!!root.selectedLayer?.clipBaseId:index===1?!!root.selectedLayer?.protectAlpha:index===3&&root.targetLocked;accentColor:Colors.white
-                        available:index===0?root.clipAvailable:index===1?!!root.viewport?.doc.canProtectAlpha(root.selectedLayer):index===3?root.lockAvailable:true
-                        interactive:(index===0||index===1||index===3)&&available
-                        hoverWhenUnavailable:index===0||index===1||index===3
-                        Accessible.description:available?"":index===0?(root.targetLocked?"Layer or folder locked":root.selectedLayer?"No eligible lower sibling or active edit":"Select an artwork layer"):index===1?"Select an unlocked color Raster layer":index===3?"No selectable target or inherited lock":""
+                        label:index===0?"↳":index===1?"α":index===2?"":index===3?(root.targetLocked?"":"☍"):"";showLabel:index===0||index===1||index===2||index===3;selected:index===0?!!root.selectedLayer?.clipBaseId:index===1?!!root.selectedLayer?.protectAlpha:index===2?!!root.linkPlan.unlink&&root.viewport.doc.layerLinked(root.board,root.selectedLayer):index===3&&root.targetLocked;accentColor:Colors.white
+                        available:index===0?root.clipAvailable:index===1?!!root.viewport?.doc.canProtectAlpha(root.selectedLayer):index===2?root.linkPlan.ok:index===3?root.lockAvailable:true
+                        interactive:(index===0||index===1||index===2||index===3)&&available
+                        hoverWhenUnavailable:index===0||index===1||index===2||index===3
+                        Accessible.description:available?"":index===0?(root.targetLocked?"Layer or folder locked":root.selectedLayer?"No eligible lower sibling or active edit":"Select an artwork layer"):index===1?"Select an unlocked color Raster layer":index===2?root.linkPlan.reason??"Select linked layers":index===3?"No selectable target or inherited lock":""
                         Controls.ToolTip.visible:hovered&&!available&&Accessible.description!==""
                         Controls.ToolTip.delay:600;Controls.ToolTip.text:Accessible.description
                         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                        Accessible.name:index===0?root.selectedLayer?.clipBaseId?"Remove clipping to lower layer":"Clip to layer below":index===1?"Protect Alpha":index===3?"Lock or unlock selected layer":"Unassigned Pane 6 button "+(index+1)
-                        onLeftClicked:if(index===0)root.viewport.doc.toggleLayerClip();else if(index===1)root.viewport.doc.toggleProtectAlpha();else if(index===3){if(root.selectedFolder)root.viewport.doc.setFolderLocked(root.selectedFolder.id,!root.selectedFolder.locked);else if(root.selectedLayer)root.viewport.doc.setLayerLocked(root.selectedLayer.id,!root.selectedLayer.locked)}
+                        Accessible.name:index===0?root.selectedLayer?.clipBaseId?"Remove clipping to lower layer":"Clip to layer below":index===1?"Protect Alpha":index===2?(root.linkPlan.unlink?"Unlink layers":"Link layers"):index===3?"Lock or unlock selected layer":"Unassigned Pane 6 button "+(index+1)
+                        onLeftClicked:if(index===0)root.viewport.doc.toggleLayerClip();else if(index===1)root.viewport.doc.toggleProtectAlpha();else if(index===2)root.viewport.doc.toggleLayerLink();else if(index===3){if(root.selectedFolder)root.viewport.doc.setFolderLocked(root.selectedFolder.id,!root.selectedFolder.locked);else if(root.selectedLayer)root.viewport.doc.setLayerLocked(root.selectedLayer.id,!root.selectedLayer.locked)}
                     }
                 }
             }
@@ -578,7 +579,7 @@ Item{
                         x:layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4);y:layerEntry.compact?layerEntry.thumbnailSize+2:2;width:Math.max(0,parent.width-x-2);height:Math.max(0,parent.height-y-2);spacing:0
                         GohuText{
                             objectName:"soulLayerOpacity_"+entry.modelData.id
-                            width:parent.width;height:layerEntry.opacityLineHeight;text:entry.modelData.opacity+"% "+root.viewport.doc.layerType(entry.modelData);font.pixelSize:10;color:layerEntry.primaryColor;elide:Text.ElideRight
+                            width:parent.width;height:layerEntry.opacityLineHeight;text:(root.viewport.doc.layerLinked(root.board,entry.modelData)?" ":"")+entry.modelData.opacity+"% "+root.viewport.doc.layerType(entry.modelData);font.pixelSize:10;color:layerEntry.primaryColor;elide:Text.ElideRight
                         }
                         GohuText{objectName:"soulLayerName_"+entry.modelData.id;width:parent.width;height:layerEntry.nameLineHeight;text:root.editingLayer===entry.modelData.id?"":entry.modelData.name;font.pixelSize:layerEntry.namePixelSize;color:layerEntry.primaryColor;elide:Text.ElideRight}
                     }

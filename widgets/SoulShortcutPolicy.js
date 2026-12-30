@@ -58,7 +58,9 @@ function defaults(){
         locked("zoom-equal","Zoom in · alternate",61,Control,"Ctrl+="),
         locked("zoom-out","Zoom out",45,Control,"Ctrl+-"),
         locked("zoom-reset","Reset zoom",48,Control,"Ctrl+0"),
-        locked("zoom-wheel","Pointer zoom",0,Control,"Ctrl+wheel")
+        locked("zoom-wheel","Pointer zoom",0,Control,"Ctrl+wheel"),
+        locked("straight-brush-gesture","Straight brush stroke",0,Shift,"Shift+drag"),
+        locked("brush-size-gesture","Drag brush size",0,Control|Alt,"Ctrl+Alt+drag")
     ]
 }
 function chordLabel(key,modifiers){

@@ -26,6 +26,7 @@ Flickable{
     property var toolShortcutHandler:null
     readonly property string drawingTool:drawingTools?.paneOneActiveButton==="3:1"?(drawingTools.figureMode==="line"?"line":"figure"):({"pixel":"pixel","1:0":"pen","1:1":"pencil","1:2":"brush","1:3":"eraser","1:4":"spray","1:5":"stamp","3:1":"line"})[drawingTools?.paneOneActiveButton]??""
     readonly property bool brushActive:drawingTool!==""
+    property bool brushSizingActive:false
     readonly property bool selectActive:drawingTools?.paneOneActiveButton==="3:0"
     readonly property bool lassoActive:drawingTools?.paneOneActiveButton==="2:0"
     readonly property bool wandActive:drawingTools?.paneOneActiveButton==="2:1"
@@ -315,7 +316,7 @@ Flickable{
     readonly property string pendingTool:""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/paintZoom,(host.y-host.docTop+p.y)/paintZoom);}
-    function startInk(host,p,penPoint=null){if(rightEyeHeld)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();const stroke=penPoint&&penProfile&&drawingTool!=="pixel"?penProfile.stroke(drawingTools.activeStroke,penPoint):drawingTools.activeStroke;return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,stroke.thickness,stroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null,drawingTool==="stamp"?drawingTools.stampSettings():null,drawingTools.colorDraft.selectedAlpha===0,drawingTool==="brush"?drawingTools.brushSettings():null);}
+    function startInk(host,p,penPoint=null,straight=false){if(rightEyeHeld)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();const stroke=penPoint&&penProfile&&drawingTool!=="pixel"?penProfile.stroke(drawingTools.activeStroke,penPoint):drawingTools.activeStroke;return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,stroke.thickness,stroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null,drawingTool==="stamp"?drawingTools.stampSettings():null,drawingTools.colorDraft.selectedAlpha===0,drawingTool==="brush"?drawingTools.brushSettings():null,straight);}
     function addInk(host,p){const q=strokeAt(host,p),mark=doc.pendingStroke?.mark;if(mark?.tool==="line"&&drawingTools.measurementDraft.angleLock){const endpoint=drawingTools.measurementDraft.constrained(mark.points[0],q.x,q.y,doc.boardWidth(host.board),doc.boardHeight(host.board));doc.appendStroke(endpoint[0],endpoint[1]);}else doc.appendStroke(q.x,q.y);}
     property bool syncingCamera:false
     property bool viewportReady:false
@@ -620,10 +621,25 @@ Flickable{
                             acceptedButtons:Qt.LeftButton;preventStealing:true
                             cursorShape:Qt.CrossCursor
                             property bool drawing:false
-                            onPressed:mouse=>{drawing=view.startInk(boardHost,Qt.point(mouse.x,mouse.y));}
-                            onPositionChanged:mouse=>{if(pressed&&drawing)view.addInk(boardHost,Qt.point(mouse.x,mouse.y));}
-                            onReleased:mouse=>{if(drawing){view.addInk(boardHost,Qt.point(mouse.x,mouse.y));view.doc.commitStroke();}drawing=false;}
-                            onCanceled:{if(drawing)view.doc.cancelStroke();drawing=false;}
+                            property bool sizing:false
+                            property string sizeTool:""
+                            property real sizeOriginX:0
+                            property int sizeOrigin:0
+                            function resizeAt(mouse){
+                                if(!sizing||view.drawingTools.activeStrokeKey!==sizeTool)return;
+                                const p=mapToItem(view,mouse.x,mouse.y),maximum=sizeTool==="pixel"?3:200;
+                                view.drawingTools.setStroke(sizeTool,"thickness",Math.max(1,Math.min(maximum,sizeOrigin+Math.round(p.x-sizeOriginX))));
+                            }
+                            onPressed:mouse=>{
+                                if((mouse.modifiers&(Qt.ControlModifier|Qt.AltModifier))===(Qt.ControlModifier|Qt.AltModifier)){
+                                    view.cancelFlick();view.forceActiveFocus();sizing=true;view.brushSizingActive=true;sizeTool=view.drawingTools.activeStrokeKey;sizeOrigin=view.drawingTools.activeStroke.thickness;
+                                    sizeOriginX=mapToItem(view,mouse.x,mouse.y).x;return;
+                                }
+                                drawing=view.startInk(boardHost,Qt.point(mouse.x,mouse.y),null,(mouse.modifiers&Qt.ShiftModifier)!==0);
+                            }
+                            onPositionChanged:mouse=>{if(pressed&&sizing)resizeAt(mouse);else if(pressed&&drawing)view.addInk(boardHost,Qt.point(mouse.x,mouse.y));}
+                            onReleased:mouse=>{if(sizing){resizeAt(mouse);sizing=false;view.brushSizingActive=false;}else if(drawing){view.addInk(boardHost,Qt.point(mouse.x,mouse.y));view.doc.commitStroke();}drawing=false;}
+                            onCanceled:{if(sizing){view.drawingTools.setStroke(sizeTool,"thickness",sizeOrigin);sizing=false;view.brushSizingActive=false;}if(drawing)view.doc.cancelStroke();drawing=false;}
                         }
                         DragHandler{
                             id:inkDrag
@@ -636,7 +652,7 @@ Flickable{
                             cursorShape:Qt.CrossCursor
                             property bool drawing:false
                             onActiveChanged:{
-                                if(active){drawing=view.startInk(boardHost,centroid.pressPosition,centroid);if(drawing)view.addInk(boardHost,centroid.position);}
+                                if(active){drawing=view.startInk(boardHost,centroid.pressPosition,centroid,(centroid.modifiers&Qt.ShiftModifier)!==0);if(drawing)view.addInk(boardHost,centroid.position);}
                                 else if(drawing)Qt.callLater(()=>{if(drawing&&!active){view.doc.commitStroke();drawing=false;}})
                             }
                             onActiveTranslationChanged:if(active&&drawing)view.addInk(boardHost,centroid.position)

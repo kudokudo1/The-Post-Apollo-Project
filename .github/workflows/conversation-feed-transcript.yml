@@ -4,6 +4,7 @@ on:
     paths:
       - 'components/ConversationFeed.qml'
       - 'components/NeonScrollBar.qml'
+      - "components/SurfaceContourGeometry.js"
       - 'components/SafeDropShadow.qml'
       - 'components/Colors.qml'
       - 'components/qmldir'
@@ -49,7 +50,7 @@ jobs:
           mkdir -p "$work/config/feed/components"
           scene="$work/config/feed"
           cp "$GITHUB_WORKSPACE/tests/components/conversation_feed_transcript/shell.qml" "$scene/shell.qml"
-          for file in ConversationFeed.qml NeonScrollBar.qml SafeDropShadow.qml Colors.qml; do
+          for file in ConversationFeed.qml NeonScrollBar.qml SurfaceContourGeometry.js SafeDropShadow.qml Colors.qml; do
             cp "$GITHUB_WORKSPACE/components/$file" "$scene/components/$file"
             cmp "$GITHUB_WORKSPACE/components/$file" "$scene/components/$file"
           done

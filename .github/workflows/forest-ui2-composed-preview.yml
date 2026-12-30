@@ -5,6 +5,7 @@ on:
       - 'widgets/forest/ui2/**'
       - 'components/ConversationFeed.qml'
       - 'components/NeonScrollBar.qml'
+      - "components/SurfaceContourGeometry.js"
       - 'components/SafeDropShadow.qml'
       - 'components/Colors.qml'
       - 'components/qmldir'
@@ -52,7 +53,7 @@ jobs:
           scene="$work/config/preview"
           mkdir -p "$scene/components" "$scene/widgets/forest/ui2"
           cp "$GITHUB_WORKSPACE/tests/forest/ui21c_composed_preview/shell.qml" "$scene/shell.qml"
-          for file in ConversationFeed.qml NeonScrollBar.qml SafeDropShadow.qml Colors.qml; do
+          for file in ConversationFeed.qml NeonScrollBar.qml SurfaceContourGeometry.js SafeDropShadow.qml Colors.qml; do
             cp "$GITHUB_WORKSPACE/components/$file" "$scene/components/$file"
             cmp "$GITHUB_WORKSPACE/components/$file" "$scene/components/$file"
           done

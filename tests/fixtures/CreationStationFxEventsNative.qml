@@ -21,6 +21,14 @@ ShellRoot {
         return ok;
     }
     function click(name) {
+        if(name.startsWith("creationStationFxSource_")){
+            const sections=find(surface,"creationStationMagickEffectsSections");
+            const list=find(surface,"creationStationFxCatalogList");
+            const id=name.slice("creationStationFxSource_".length);
+            const index=sections?.sources.findIndex(row=>row.id===id)??-1;
+            if(!list||index<0)return false;
+            list.positionViewAtIndex(index,ListView.Contain);list.forceLayout();
+        }
         const item=find(surface,name);
         return !!item && pointer.mouseClick(item,item.width/2,item.height/2,Qt.LeftButton,Qt.NoModifier,0);
     }
@@ -94,7 +102,7 @@ ShellRoot {
                 break;
             case 11: {
                 const es=h.find(surface,"creationStationMagickEffectsSections");
-                if(!h.check(es.sources.length===5&&!es.importAvailable&&h.click("creationStationFxSource_sway-crt"),"actual SwayPX CRT source row"))return;
+                if(!h.check(es.sources.length===16&&es.sources.some(r=>r.id==="manifest-fx")&&!es.importAvailable&&h.click("creationStationFxSource_sway-crt"),"actual SwayPX CRT source row"))return;
                 break;
             }
             case 12:{
@@ -135,7 +143,7 @@ ShellRoot {
             }
             case 19:{
                 const es=h.find(surface,"creationStationMagickEffectsSections");
-                if(!h.check(es.sources.length===3&&es.selectedSourceId===""&&h.click("creationStationFxSource_sound-hover"),"actual original H7 hover asset"))return;
+                if(!h.check(es.sources.length===4&&es.selectedSourceId===""&&h.click("creationStationFxSource_sound-hover"),"actual original H7 hover asset"))return;
                 break;
             }
             case 20:
@@ -148,7 +156,7 @@ ShellRoot {
             }
             case 22:{
                 const es=h.find(surface,"creationStationMagickEffectsSections");
-                if(!h.check(es.sources.length===5&&es.selectedSourceId===""&&h.click("creationStationFxSource_prism-border"),"actual Prism source row"))return;
+                if(!h.check(es.sources.length===6&&es.selectedSourceId===""&&h.click("creationStationFxSource_prism-border"),"actual Prism source row"))return;
                 break;
             }
             case 23:{

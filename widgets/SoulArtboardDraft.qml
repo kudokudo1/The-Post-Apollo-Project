@@ -618,8 +618,10 @@ QtObject{
     }
     function beginTransform(receipt,payload){
         if(!transformSourceValid(receipt)||!["move","scale","free","mesh"].includes(receipt.mode))return false;
-        transformDraft={receipt:receipt,payload:payload,mode:receipt.mode,nodes:receipt.mode==="mesh"?Mesh.defaultPoints(payload):null,dx:0,dy:0,sx:100,sy:100,angle:0,shear:0,selection:copy(activeRegion),marks:[]};
-        notice=receipt.mode==="mesh"?"DRAG MESH HANDLES // APPLY OR CANCEL":"DRAG SELECTION // APPLY OR CANCEL";return true;
+        const mesh=receipt.mode==="mesh"?Mesh.planFor(payload):null;
+        if(mesh&&!mesh.ok){notice=mesh.reason;return false;}
+        transformDraft={receipt:receipt,payload:payload,mode:receipt.mode,mesh:mesh,nodes:mesh?copy(mesh.points):null,dx:0,dy:0,sx:100,sy:100,angle:0,shear:0,selection:copy(activeRegion),marks:[]};
+        notice=receipt.mode==="mesh"?(mesh.kind==="contour"?"DRAG CONTOUR MESH // APPLY OR CANCEL":"DRAG MESH HANDLES // APPLY OR CANCEL"):"DRAG SELECTION // APPLY OR CANCEL";return true;
     }
     function updateTransform(changes){
         const d=transformDraft;if(d?.mode==="mesh")return false;if(!transformSourceValid(d?.receipt)){cancelTransform();notice="TRANSFORM SOURCE CHANGED";return false;}
@@ -639,10 +641,10 @@ QtObject{
         q.marks=[{kind:"raster-cut",width:d.receipt.width,height:d.receipt.height,runs:copy(d.receipt.runs)},patch];transformDraft=q;notice="TRANSFORM PREVIEW // APPLY OR CANCEL";return true;
     }
     function updateMeshNode(index,x,y){
-        const d=transformDraft;if(!transformSourceValid(d?.receipt)||d.mode!=="mesh"||!Number.isInteger(index)||index<0||index>=9||!Number.isFinite(x)||!Number.isFinite(y)){notice="MESH SOURCE CHANGED";return false;}
+        const d=transformDraft;if(!transformSourceValid(d?.receipt)||d.mode!=="mesh"||!Number.isInteger(index)||index<0||index>=d.nodes.length||!Number.isFinite(x)||!Number.isFinite(y)){notice="MESH SOURCE CHANGED";return false;}
         const nodes=copy(d.nodes);nodes[index]=[Math.round(x*10)/10,Math.round(y*10)/10];
         if(nodes.some(v=>v[0]<0||v[1]<0||v[0]>d.receipt.width||v[1]>d.receipt.height)){notice="MESH OUTSIDE PAGE";return false;}
-        const result=Mesh.transform(d.payload,nodes,d.receipt.width,d.receipt.height);if(!result.ok){notice=result.reason;return false;}
+        const result=Mesh.transform(d.payload,nodes,d.receipt.width,d.receipt.height,d.mesh);if(!result.ok){notice=result.reason;return false;}
         const patch=rasterPatchRecord(result.payload),runs=Selection.boardRuns(result.payload);if(!patch||!runs.ok)return false;
         const mask=Sparse.combine(d.receipt.width,d.receipt.height,[],runs.runs,"replace");if(!mask.ok)return false;
         const selection={boardId:d.receipt.boardId,layerId:d.receipt.layerId,width:d.receipt.width,height:d.receipt.height,runs:mask.runs,pixels:mask.pixels,bounds:mask.bounds};
@@ -651,7 +653,7 @@ QtObject{
     }
     function resetMesh(){
         const d=transformDraft;if(!transformActive||d.mode!=="mesh")return false;
-        transformDraft=Object.assign({},d,{nodes:Mesh.defaultPoints(d.payload),selection:copy(activeRegion),marks:[]});notice="MESH RESET";return true;
+        transformDraft=Object.assign({},d,{nodes:copy(d.mesh.points),selection:copy(activeRegion),marks:[]});notice="MESH RESET";return true;
     }
     function transformLayers(board){
         const ls=layerList(board),d=transformDraft;if(!transformActive||board.id!==d.receipt.boardId||!d.marks.length)return ls;
@@ -660,7 +662,7 @@ QtObject{
     function cancelTransform(){transformDraft=null;notice="";return true;}
     function applyTransform(){
         const d=transformDraft,b=selectedBoard,l=selectedLayer(b);if(!transformActive||!d.marks.length){notice="NO VALID TRANSFORM PREVIEW";return false;}
-        if(d.mode==="mesh"?JSON.stringify(d.nodes)===JSON.stringify(Mesh.defaultPoints(d.payload)):d.dx===0&&d.dy===0&&d.sx===100&&d.sy===100&&d.angle===0&&d.shear===0)return cancelTransform();
+        if(d.mode==="mesh"?JSON.stringify(d.nodes)===JSON.stringify(d.mesh.points):d.dx===0&&d.dy===0&&d.sx===100&&d.sy===100&&d.angle===0&&d.shear===0)return cancelTransform();
         const stats=inkStats(b);if(stats.strokes+2>maxDocumentStrokes||stats.runs+d.marks[0].runs.length+d.marks[1].runs.length>32768||stats.layers>=maxStrokeLayers&&!l.content.some(v=>v.kind!=="image")){notice="TRANSFORM DOCUMENT LIMIT";return false;}
         const key=regionKey(b,l),h=selectionHistory(),next=Object.assign({},regionHistories);
         next[key]=Object.assign({},h,{current:d.selection,redo:[]});if(JSON.stringify(next).length>maxRegionHistoryBytes){notice="TRANSFORM SELECTION LIMIT";return false;}

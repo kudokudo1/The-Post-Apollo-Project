@@ -44,7 +44,7 @@ Item{
             Loader{width:parent.width;active:root.doc.transformActive
                 sourceComponent:Column{
                     width:body.width;spacing:2
-                    Readback{visible:!root.slidersOnly;text:root.doc.transformDraft.mode==="mesh"?"Drag any of nine mesh points":"Drag to move · "+root.doc.transformDraft.dx+", "+root.doc.transformDraft.dy+" px"}
+                    Readback{visible:!root.slidersOnly;text:root.doc.transformDraft.mode==="mesh"?"Drag "+root.doc.transformDraft.nodes.length+" "+(root.doc.transformDraft.mesh?.kind==="contour"?"contour":"grid")+" points":"Drag to move · "+root.doc.transformDraft.dx+", "+root.doc.transformDraft.dy+" px"}
                     ModeButton{objectName:"soulMeshReset";visible:!root.slidersOnly&&root.doc.transformDraft.mode==="mesh";width:parent.width;height:22;textOnly:true;labelText:"Reset mesh";onTriggered:root.doc.resetMesh()}
                     Repeater{model:!root.slidersOnly?[]:root.doc.transformDraft.mode==="free"?[{key:"sx",name:"Width %",lo:10,hi:400},{key:"sy",name:"Height %",lo:10,hi:400},{key:"angle",name:"Angle °",lo:-180,hi:180},{key:"shear",name:"Shear %",lo:-150,hi:150}]:root.doc.transformDraft.mode==="scale"?[{key:"sx",name:"Scale %",lo:10,hi:400},{key:"angle",name:"Angle °",lo:-180,hi:180}]:[]
                         delegate:Column{required property var modelData;width:parent.width

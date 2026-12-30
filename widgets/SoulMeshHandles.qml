@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "SoulSelectionMesh.js" as Mesh
 
 Item {
     id:root
@@ -8,19 +9,21 @@ Item {
     required property real panX
     required property real panY
     readonly property var nodes:visible?doc.transformDraft?.nodes??[]:[]
+    readonly property var edges:visible&&doc.transformDraft?.mesh?Mesh.meshEdges(doc.transformDraft.mesh.triangles):[]
     function px(i){return nodes[i][0]*zoom-panX;}
     function py(i){return nodes[i][1]*zoom-panY;}
     Canvas{
         id:grid;anchors.fill:parent;renderTarget:Canvas.Image
         onPaint:{
             const ctx=getContext("2d");ctx.clearRect(0,0,width,height);
-            if(root.nodes.length!==9)return;
+            if(!root.nodes.length)return;
             ctx.lineWidth=1;ctx.strokeStyle=Colors.yellow;ctx.beginPath();
-            for(let i=0;i<3;i++){ctx.moveTo(root.px(i*3),root.py(i*3));for(let k=1;k<3;k++)ctx.lineTo(root.px(i*3+k),root.py(i*3+k));ctx.moveTo(root.px(i),root.py(i));for(let k=1;k<3;k++)ctx.lineTo(root.px(i+k*3),root.py(i+k*3));}
+            for(const e of root.edges){ctx.moveTo(root.px(e[0]),root.py(e[0]));ctx.lineTo(root.px(e[1]),root.py(e[1]));}
             ctx.stroke();
         }
     }
     onNodesChanged:grid.requestPaint()
+    onEdgesChanged:grid.requestPaint()
     onZoomChanged:grid.requestPaint()
     onPanXChanged:grid.requestPaint()
     onPanYChanged:grid.requestPaint()

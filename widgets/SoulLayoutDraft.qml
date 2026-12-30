@@ -14,6 +14,7 @@ QtObject {
     ]
     readonly property var tools:[
         {id:"settings",label:"SETTINGS",short:"⚙",glyph:"⚙"},
+        {id:"artboard",label:"ARTBOARDS",short:"□",glyph:"□"},
         {id:"back",label:"BACK",short:"BACK"},
         {id:"workspace",label:"WORKSPACE",short:"WK"},
         {id:"show-all",label:"SHOW RAILS",short:"ALL"}
@@ -64,7 +65,7 @@ QtObject {
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function rail(id){return rails.find(r=>r.id===id)??null;}
     function tool(id){return tools.find(t=>t.id===id)??null;}
-    function defaultPlacements(){return {"upper-1":["settings"],"upper-2":["back"],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
+    function defaultPlacements(){return {"upper-1":["settings","artboard"],"upper-2":["back"],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
     function defaultVisibility(){const result={};for(const r of rails)result[r.id]=true;return result;}
     function defaultExtents(){const result={};for(const r of rails)result[r.id]=r.initial;return result;}
     function visibleRail(id){return !!rail(id)&&visibility[id]===true;}

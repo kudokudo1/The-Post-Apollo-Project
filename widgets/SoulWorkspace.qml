@@ -6,6 +6,9 @@ Item {
     objectName:"soulWorkspace"
     required property var draft
     required property bool editorOpen
+    required property var artboardDraft
+    required property bool artboardOpen
+    signal artboardRequested(bool on)
     signal editorRequested(bool on)
     signal closeRequested()
     readonly property int gap:5
@@ -34,32 +37,33 @@ Item {
     }
     function invoke(id){
         if(id==="settings")editorRequested(!editorOpen);
+        else if(id==="artboard"){const fromSettings=editorOpen;editorRequested(false);artboardRequested(fromSettings?true:!artboardOpen);}
         else if(id==="back")closeRequested();
         else if(id==="workspace"){editorRequested(false);central.forceActiveFocus();}
         else if(id==="show-all")draft.showAll();
     }
     SoulLayoutRail{
-        activeToolId:root.editorOpen?"settings":"";railId:"upper-1";draft:root.draft;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
+        activeToolIds:root.editorOpen?["settings"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolId:root.editorOpen?"settings":"";railId:"upper-2";draft:root.draft;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
+        activeToolIds:root.editorOpen?["settings"]:root.artboardOpen?["artboard"]:[];railId:"upper-2";draft:root.draft;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolId:root.editorOpen?"settings":"";railId:"left-outer";draft:root.draft;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.editorOpen?["settings"]:root.artboardOpen?["artboard"]:[];railId:"left-outer";draft:root.draft;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolId:root.editorOpen?"settings":"";railId:"left-inner";draft:root.draft;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.editorOpen?["settings"]:root.artboardOpen?["artboard"]:[];railId:"left-inner";draft:root.draft;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolId:root.editorOpen?"settings":"";railId:"right-outer";draft:root.draft;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.editorOpen?["settings"]:root.artboardOpen?["artboard"]:[];railId:"right-outer";draft:root.draft;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolId:root.editorOpen?"settings":"";railId:"right-inner";draft:root.draft;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.editorOpen?["settings"]:root.artboardOpen?["artboard"]:[];railId:"right-inner";draft:root.draft;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulRailBoundary{railId:"upper-1";workspace:root;horizontalRail:true;direction:1;x:0;y:root.upper1;width:root.width;height:root.gap;visible:root.upper1>0}
@@ -82,34 +86,23 @@ Item {
             anchors.rightMargin:vertical.reservedExtent+2
             anchors.bottomMargin:horizontal.reservedExtent+2
             clip:true
-            Flickable{
+            SoulArtboardViewport{
                 id:canvasViewport
-                objectName:"soulWorkspaceViewport"
                 anchors.fill:parent;visible:!root.editorOpen
-                contentWidth:Math.max(width,960);contentHeight:Math.max(height,720)
-                flickableDirection:Flickable.HorizontalAndVerticalFlick
-                boundsBehavior:Flickable.StopAtBounds;clip:true
-                property bool initialCenterReady:false
-                function centerOnce(){if(initialCenterReady||width<=0||height<=0)return;contentX=Math.max(0,(contentWidth-width)/2);contentY=Math.max(0,(contentHeight-height)/2);initialCenterReady=true;}
-                Component.onCompleted:Qt.callLater(centerOnce)
-                onWidthChanged:if(!initialCenterReady)Qt.callLater(centerOnce)
-                onHeightChanged:if(!initialCenterReady)Qt.callLater(centerOnce)
-                // Empty bounded working world, not a fabricated project.
-                // Quiet fixed guides make actual panning spatially legible.
-                Item{
-                    width:canvasViewport.contentWidth;height:canvasViewport.contentHeight
-                    Repeater{
-                        model:Math.floor(parent.width/96)+1
-                        Rectangle{required property int index;x:index*96;y:0;width:1;height:canvasViewport.contentHeight;color:Colors.rose;opacity:.10}
-                    }
-                    Repeater{
-                        model:Math.floor(parent.height/96)+1
-                        Rectangle{required property int index;x:0;y:index*96;width:canvasViewport.contentWidth;height:1;color:Colors.magenta;opacity:.10}
-                    }
-                    Rectangle{objectName:"soulWorkspaceSquare";anchors.centerIn:parent;width:120;height:120;color:Colors.dark;border.width:1;border.color:Colors.white}
-                    GohuText{x:6;y:6;text:"0, 0";color:Colors.white;opacity:.48;font.pixelSize:10}
-                    GohuText{anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.margins:6
-                        text:Math.round(parent.width)+", "+Math.round(parent.height);color:Colors.white;opacity:.48;font.pixelSize:10}
+                doc:root.artboardDraft
+            }
+            Loader{
+                id:artboardPanel
+                objectName:"soulArtboardPanel"
+                anchors.left:parent.left;anchors.top:parent.top
+                anchors.margins:4
+                width:Math.max(0,Math.min(245,parent.width-8))
+                height:Math.max(0,Math.min(340,parent.height-8))
+                active:root.artboardOpen&&!root.editorOpen
+                z:10
+                sourceComponent:SoulArtboardControls{
+                    doc:root.artboardDraft;canvas:canvasViewport
+                    onCloseRequested:root.artboardRequested(false)
                 }
             }
             Loader{

@@ -5,6 +5,7 @@ import "../../components"
 import "../weather" as WeatherStage
 import "../../services/messaging/adapters" as PhoneAdapters
 import "PhoneDirectorySearch.js" as DirectorySearch
+import "PhoneReadPermissionView.js" as ReadPermission
 
 // PHONE stays in Social. CONNECT PHONE performs an explicit read-only check
 // of existing provider observations; no pairing, permission or link is granted.
@@ -64,6 +65,33 @@ Rectangle {
     property int personalReadGeneration: 0
     property string personalConsentStatus: "IDLE"
     property bool personalApproved: false
+    // The status/approval receipt, not Bluetooth presence or a UI toggle,
+    // is the only source of these read preference indicators.
+    property var deviceReadPermissionTicket: null
+    readonly property string deviceReadPermissionMode: deviceReadPermissionTicket
+        ? deviceReadPermissionTicket.mode : "UNKNOWN"
+    readonly property bool deviceReadPermissionBusy: personalStatusProcess.running
+        || personalConsentProcess.running || personalRevokeProcess.running
+        || personalReadProcess.running
+    function toggleDeviceReadPermission(capability) {
+        if (!visible || selectedSection !== "DEVICE" || stageWanted
+                || deviceReadPermissionBusy || !deviceReadPermissionTicket)
+            return;
+        const ticket = deviceReadPermissionTicket;
+        const choice = ReadPermission.toggle(ticket.mode, capability);
+        if (choice === "") return;
+        deviceReadPermissionTicket = null;
+        personalReadGeneration += 1;
+        personalConsentStatus = "SAVING";
+        personalReadStatus = "SAVING_APPROVAL";
+        personalConsentProcess.requestGeneration = personalReadGeneration;
+        personalConsentProcess.deviceChange = true;
+        personalConsentProcess.command = [
+            "python3", Quickshell.shellPath("services/phone/PhoneRememberedRead.py"),
+            "--change-read", choice, ticket.profileId, ticket.contextKey, String(ticket.epoch)
+        ];
+        personalConsentProcess.running = true;
+    }
     property bool personalPermissionOpen: false
     // BlueFerry's encrypted history key is separate from Social consent.
     // Never prompt the desktop wallet without an explicit user click.
@@ -104,6 +132,7 @@ Rectangle {
         contactSearchQuery = "";
         messageSearchQuery = "";
         personalApproved = false;
+        deviceReadPermissionTicket = null;
         personalPermissionOpen = false;
         personalNeedsExplicitReload = true;
         personalReadStatus = "IDENTITY_CHANGED";
@@ -688,6 +717,10 @@ Rectangle {
             personalReadProcess.running = false;
         if (personalStatusProcess.running)
             personalStatusProcess.running = false;
+        if (visible && selectedSection === "DEVICE") {
+            deviceReadPermissionTicket = null;
+            checkPersonalApproval(false, false);
+        }
         if (visible && (selectedSection === "MESSAGES"
                         || selectedSection === "CONTACTS")) {
             if (personalApproved && !personalNeedsExplicitReload)
@@ -798,6 +831,7 @@ Rectangle {
             messageSearchQuery = "";
             personalPermissionOpen = false;
             personalApproved = false;
+            deviceReadPermissionTicket = null;
         }
         if (visible) {
             callsWorkspaceGeneration += 1;
@@ -815,6 +849,7 @@ Rectangle {
             personalConsentStatus = "IDLE";
             personalPermissionOpen = false;
             personalApproved = false;
+            deviceReadPermissionTicket = null;
             phoneReadAdapter.forgetHostView();
             selectedPhoneContactId = "";
             selectedSection = "MESSAGES";
@@ -1177,6 +1212,7 @@ Rectangle {
         case "STATUS_UNAVAILABLE": return "PHONE STATUS CHECK FAILED // Local data hidden.";
         case "BRIDGE_UNAVAILABLE": return "PHONE READ COMMAND FAILED // The bridge did not start.";
         case "APPROVAL_FAILED": return "COULD NOT SAVE APPROVAL // Check phone connection and storage.";
+        case "PERMISSION_CHANGED": return "PHONE OR PERMISSION CHANGED // Review current permissions before changing again.";
         default: return "PERSONAL READ ONLY // Approval is remembered until revoked.";
         }
     }
@@ -1192,9 +1228,11 @@ Rectangle {
         if (!visible || !personalPermissionOpen || personalConsentProcess.running
                 || ["m", "c", "b"].indexOf(choice) < 0)
             return;
+        deviceReadPermissionTicket = null;
         personalConsentStatus = "SAVING";
         personalReadStatus = "SAVING_APPROVAL";
         personalConsentProcess.requestGeneration = personalReadGeneration;
+        personalConsentProcess.deviceChange = false;
         personalConsentProcess.command = [
             "python3", Quickshell.shellPath("services/phone/PhoneRememberedRead.py"),
             "--approve", choice
@@ -1217,9 +1255,10 @@ Rectangle {
         personalStatusProcess.requestedEpoch = phoneReadAdapter._contextEpoch;
         personalStatusProcess.wantsAutoRead = autoRead;
         personalStatusProcess.promptIfMissing = promptIfMissing;
+        personalStatusProcess.devicePermissionStatus = selectedSection === "DEVICE";
         personalStatusProcess.command = [
             "python3", Quickshell.shellPath("services/phone/PhoneRememberedRead.py"),
-            "--status"
+            personalStatusProcess.devicePermissionStatus ? "--permission-status" : "--status"
         ];
         personalStatusProcess.running = true;
     }
@@ -1264,6 +1303,7 @@ Rectangle {
             personalReadProcess.running = false;
         phoneReadAdapter.forgetHostView();
         personalApproved = false;
+        deviceReadPermissionTicket = null;
         personalPermissionOpen = false;
         personalReadStatus = "VIEW_CLEARED";
         personalRevokeProcess.command = [
@@ -1431,6 +1471,7 @@ Rectangle {
 
     Process {
         id: personalConsentProcess
+        property bool deviceChange: false
         property int requestGeneration: 0
         stdout: StdioCollector {
             onStreamFinished: {
@@ -1446,6 +1487,23 @@ Rectangle {
                             || result.organizationAccess !== false
                             || result.sendingEnabled !== false)
                         throw new Error("invalid Personal preference response");
+                    if (personalConsentProcess.deviceChange) {
+                        // Only a fresh result of the exact same Preference
+                        // owner counts. No optimistic ON/OFF state.
+                        if (result.state === "APPROVED" || result.state === "REVOKED") {
+                            phoneReadAdapter.forgetHostView();
+                            phonePane.personalApproved = result.state === "APPROVED";
+                            phonePane.personalReadStatus = result.state;
+                        } else {
+                            phonePane.personalReadStatus = result.state === "PERMISSION_CHANGED"
+                                ? "PERMISSION_CHANGED" : "APPROVAL_FAILED";
+                        }
+                        Qt.callLater(function() {
+                            if (phonePane.visible && phonePane.selectedSection === "DEVICE")
+                                phonePane.checkPersonalApproval(false, false);
+                        });
+                        return;
+                    }
                     if (result.state !== "APPROVED") {
                         phonePane.personalReadStatus =
                             result.state === "STORAGE_UNAVAILABLE" ? result.state
@@ -1551,6 +1609,7 @@ Rectangle {
                 if (!phonePane.visible) return;
                 try {
                     var result = JSON.parse(String(text || ""));
+                    phonePane.deviceReadPermissionTicket = null;
                     phonePane.personalReadStatus =
                         result.schema === "post-apollo.phone.personal-remembered-read.v0"
                         && result.execution === "LOCAL_USER_PREFERENCE_NOT_AUTHORITY"
@@ -1573,6 +1632,7 @@ Rectangle {
 
     Process {
         id: personalStatusProcess
+        property bool devicePermissionStatus: false
         property int requestGeneration: 0
         property string requestedContext: ""
         property int requestedEpoch: 0
@@ -1595,6 +1655,8 @@ Rectangle {
                             || value.organizationAccess !== false
                             || value.sendingEnabled !== false)
                         throw new Error("invalid permission status");
+                    if (personalStatusProcess.devicePermissionStatus)
+                        phonePane.deviceReadPermissionTicket = ReadPermission.ticket(value);
                     if (value.state === "APPROVED") {
                         if (phoneReadAdapter._contextKey !== ""
                                 && (value.contextKey !== phoneReadAdapter._contextKey
@@ -1628,6 +1690,7 @@ Rectangle {
                             phonePane.openPersonalConsent();
                     }
                 } catch (error) {
+                    phonePane.deviceReadPermissionTicket = null;
                     phonePane.personalApproved = false;
                     phonePane.clearPersonalView();
                     phonePane.personalReadStatus = "STATUS_UNAVAILABLE";
@@ -1637,6 +1700,7 @@ Rectangle {
         onExited: function(code) {
             if (code !== 0 && phonePane.visible
                     && requestGeneration === phonePane.personalReadGeneration) {
+                phonePane.deviceReadPermissionTicket = null;
                 phonePane.personalApproved = false;
                 phonePane.clearPersonalView();
                 phonePane.personalReadStatus = "STATUS_UNAVAILABLE";
@@ -1647,9 +1711,13 @@ Rectangle {
     Timer {
         interval: 8000
         repeat: true
-        running: phonePane.visible && phonePane.personalApproved
-                 && (phonePane.selectedSection === "MESSAGES"
-                     || phonePane.selectedSection === "CONTACTS")
+        running: phonePane.visible
+                 && (phonePane.selectedSection === "DEVICE"
+                     || (phonePane.personalApproved
+                         && (phonePane.selectedSection === "MESSAGES"
+                             || phonePane.selectedSection === "CONTACTS")))
+                 && !personalConsentProcess.running && !personalRevokeProcess.running
+                 && !personalReadProcess.running
         onTriggered: phonePane.checkPersonalApproval(false, false)
     }
 
@@ -1713,6 +1781,9 @@ Rectangle {
                         throw new Error("Unexpected phone setup report");
                     phonePane.setupReport = report;
                     phonePane.setupState = "CHECKED";
+                    if (phonePane.selectedSection === "DEVICE"
+                            && !phonePane.deviceReadPermissionBusy)
+                        phonePane.checkPersonalApproval(false, false);
                 } catch (error) {
                     phonePane.setupReport = ({});
                     phonePane.setupState = "UNAVAILABLE";
@@ -3381,6 +3452,18 @@ Rectangle {
                 y: 14
                 width: Math.max(1, setupScroll.width - 32)
                 spacing: 13
+
+                PhoneReadPermissions {
+                    id: devicePermissions
+                    width: parent.width
+                    mode: phonePane.deviceReadPermissionMode
+                    busy: phonePane.deviceReadPermissionBusy
+                    stageBlocked: phonePane.stageWanted
+                    statusDetail: phonePane.personalReadMessage()
+                    onToggleRequested: function(capability) {
+                        phonePane.toggleDeviceReadPermission(capability);
+                    }
+                }
 
                 Text {
                     width: parent.width

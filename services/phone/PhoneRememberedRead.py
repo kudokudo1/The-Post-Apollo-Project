@@ -227,17 +227,35 @@ def action(
     location: Path | None = None,
 ) -> dict[str, object]:
     """Every read and write is explicitly called; import does nothing."""
-    if (not isinstance(argv, list) or
-            not (len(argv) == 1 and argv[0] in ("--status", "--revoke")
+    if (not isinstance(argv, list) or any(type(arg) is not str for arg in argv) or
+            not (len(argv) == 1 and argv[0] in ("--status", "--revoke", "--permission-status")
                  or len(argv) == 2 and (
                      argv[0] == "--approve" and argv[1] in CHOICES
-                     or argv[0] == "--read" and argv[1] in OPERATIONS))):
+                     or argv[0] == "--read" and argv[1] in OPERATIONS)
+                 or len(argv) == 5 and argv[0] == "--change-read"
+                     and argv[1] in (*CHOICES, "revoke")
+                     and PROFILE.fullmatch(argv[2])
+                     and (argv[3] == "none" or KEY.fullmatch(argv[3]))
+                     and re.fullmatch(r"[0-9]{1,10}", argv[4])
+                     and int(argv[4]) <= MAX_EPOCH)):
         return _reply("REFUSED")
     cmd = argv[0]
     path = location if location is not None else _path()
-    create = cmd == "--approve"
+    create = cmd == "--approve" or cmd == "--change-read" and argv[1] != "revoke"
     if not _private_directory(path, create=create):
         return _reply("STORAGE_UNAVAILABLE")
+    if cmd == "--permission-status":
+        record = _load(path)
+        if record is None:
+            return _reply("STORAGE_UNAVAILABLE")
+        profile = _device(observer)
+        if not profile or (record and record["approved"] and record["profileId"] != profile):
+            return _reply("DEVICE_UNAVAILABLE")
+        if not record or not record["approved"]:
+            return _reply("APPROVAL_REQUIRED", profileId=profile,
+                          contextKey=record.get("contextKey", "none"),
+                          epoch=record.get("epoch", 0))
+        return {**_approved_summary(record), "profileId": profile}
     if cmd == "--status":
         record = _load(path)
         if record is None:
@@ -249,7 +267,7 @@ def action(
             return _reply("DEVICE_UNAVAILABLE")
         return _approved_summary(record)
 
-    if cmd != "--approve" and not path.exists():
+    if cmd not in ("--approve", "--change-read") and not path.exists():
         return _reply("REVOKED" if cmd == "--revoke" else "APPROVAL_REQUIRED")
 
     try:
@@ -257,6 +275,16 @@ def action(
             record = _load(path)
             if record is None:
                 return _reply("STORAGE_UNAVAILABLE")
+            if cmd == "--change-read":
+                # DEVICE toggle is a compare-and-swap against the displayed
+                # local preference and exact current paired profile. A refresh,
+                # another writer or a different phone requires a new review.
+                if (record.get("contextKey", "none") != argv[3]
+                        or record.get("epoch", 0) != int(argv[4])
+                        or _device(observer) != argv[2]
+                        or (record and record["approved"] and record["profileId"] != argv[2])):
+                    return _reply("PERMISSION_CHANGED")
+                cmd = "--revoke" if argv[1] == "revoke" else "--approve"
             if cmd == "--revoke":
                 if not record:
                     return _reply("REVOKED")
@@ -281,6 +309,8 @@ def action(
                 source = source_factory()
                 if not _source_binding(source, profile):
                     return _reply("PROVIDER_UNAVAILABLE")
+                if len(argv) == 5 and (profile != argv[2] or _device(observer) != profile):
+                    return _reply("PERMISSION_CHANGED")
                 next_epoch = int(record.get("epoch", 0)) + 1
                 if next_epoch > MAX_EPOCH:
                     return _reply("STORAGE_UNAVAILABLE")

@@ -10,6 +10,7 @@ ShellRoot{
  property int ticks:0
  property string pageId:""
  TestEvent{id:pointer}
+ TestCase{id:keys;when:false}
  PanelWindow{screen:Quickshell.screens[0];anchors{bottom:true;right:true}
     implicitWidth:70;implicitHeight:70;color:"transparent"
     SoulDock{id:dock;menuOpen:window.menuOpen;onToggleRequested:window.toggle()}}
@@ -40,6 +41,11 @@ ShellRoot{
     if(h.step===7){if(view.sampleBinding)return;if(!h.check(d.colorDraft.selectedAlpha===0,"paper/guide excluded; actual blank artwork transparent"))return;
         for(let i=0;i<11;i++)view.rotateView();const b=a.selectedBoard;view.setPan(b.x+2478-view.width/(2*view.zoom),b.y+3506-view.height/(2*view.zoom));h.step=71;return;}
     if(h.step===71){if(!h.check(view.viewRotation===0&&h.pick(view,a.selectedBoard,2478,3506)&&sampler.request?.offsetX===2416&&sampler.request?.offsetY===3444,"actual board-edge point tile clamps to page"))return;h.step=72;return;}
-    if(h.step===72){if(view.sampleBinding)return;if(!h.check(d.colorDraft.selectedHex.toLowerCase()==="#00ff00","actual board-edge green"))return;console.warn("SOUL_POINT_PASS");Qt.quit();}
+    if(h.step===72){if(view.sampleBinding)return;if(!h.check(d.colorDraft.selectedHex.toLowerCase()==="#00ff00","actual board-edge green"))return;if(!h.check(d.togglePaneButton(1,1)&&d.setStroke("1:1","thickness",37),"prior pencil and settings"))return;view.forceActiveFocus();h.step=73;return;}
+    if(h.step===73){if(!h.check(pointer.keyClick(Qt.Key_I,Qt.NoModifier,0)&&view.eyedropperActive&&d.temporaryEyedropper,"I temporary selection"))return;if(h.pick(view,a.selectedBoard,2478,3506))h.step++;return;}
+    if(h.step===74){if(view.sampleBinding)return;if(!h.check(d.paneOneActiveButton==="1:1"&&d.activeStroke.thickness===37&&d.colorDraft.selectedHex.toLowerCase()==="#00ff00","actual sample restores prior pencil"))return;view.forceActiveFocus();h.step++;return;}
+    if(h.step===75){if(!h.check(pointer.keyClick(Qt.Key_I,Qt.NoModifier,0)&&d.temporaryEyedropper&&h.click(h.get("soulPaneOneSection_4_button_8"))&&view.eyedropperActive&&!d.temporaryEyedropper,"click converts temporary to persistent"))return;h.step++;return;}
+    if(h.step===76){if(!h.check(h.pick(view,a.selectedBoard,2478,3506),"persistent native sample"))return;h.step++;return;}
+    if(h.step===77){if(view.sampleBinding)return;if(!h.check(view.eyedropperActive&&!d.temporaryEyedropper,"persistent pick stays selected"))return;console.warn("SOUL_POINT_PASS");Qt.quit();}
  }}
 }

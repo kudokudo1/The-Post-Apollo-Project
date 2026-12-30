@@ -220,7 +220,7 @@ Flickable{
             if(w!==receipt.tile.width||h!==receipt.tile.height||rgba.length!==w*h*4){view.doc.notice="ARTWORK SAMPLE RECEIPT MISMATCH";return;}
             if(receipt.action==="wand")view.doc.acceptWand(rgba,w,h,receipt.x,receipt.y);
             else if(receipt.action==="bucket"){if(view.drawingTools.colorDraft.selectedAlpha!==0)view.doc.bucket(rgba,w,h,receipt.x,receipt.y,view.drawingTools.colorDraft.selectedHex,receipt.opacity);}
-            else {const i=Sample.pixelIndex(receipt.tile,rgba,w,h);if(i<0){view.doc.notice="POINT SAMPLE RECEIPT MISMATCH";return;}view.drawingTools.colorDraft.sampleRgba(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]);}
+            else {const i=Sample.pixelIndex(receipt.tile,rgba,w,h);if(i<0){view.doc.notice="POINT SAMPLE RECEIPT MISMATCH";return;}if(view.drawingTools.colorDraft.sampleRgba(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]))view.drawingTools.finishTemporaryEyedropper();}
         }
         onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){const tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit",merge=view.sampleBinding.action==="merge-tile",raster=view.sampleBinding.action==="raster-tile";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();if(merge)view.cancelMerge(false);if(raster)view.cancelRaster(false);view.doc.notice=reason;}}
     }

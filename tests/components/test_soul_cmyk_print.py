@@ -155,6 +155,40 @@ class PrintCmykTest(unittest.TestCase):
             (archive.asset_folder(root,False)/(last["cmyk"]["alphaSha256"]+".png")).write_bytes(b"corrupt")
             with self.assertRaises((ValueError,OSError)):archive.read_asset(root,last)
 
+    def test_normal_layer_stack_exact_and_refuses_forged_composite(self):
+        import canvas_archive as archive
+        with tempfile.TemporaryDirectory() as td,patch.dict(os.environ,{"XDG_DATA_HOME":td}):
+            r,p,a=P.create_transparent(12,10,300,self.icc)
+            base=archive.admit_print_pair(r,p,300,a)["image"]
+            base=archive.run({"operation":"stroke-print-cmyk","image":base,"rect":[2,2,1,1],"ink":[100,0,0,10],"coverage":base64.b64encode(bytes([128])).decode()})["image"]
+            rows=[{"id":"layer-1","image":base,"visible":True,"opacity":100}]
+            def edit(rows,action,id,value):
+                return archive.run({"operation":"edit-print-stack","layers":json.loads(json.dumps(rows)),"action":action,"id":id,"value":value})
+            add=edit(rows,"add","layer-2",None)
+            top=edit(add["layers"],"stroke","layer-2",{"rect":[2,2,1,1],"ink":[0,200,0,90],"coverage":base64.b64encode(bytes([128])).decode()})
+            half=edit(top["layers"],"opacity","layer-2",50)
+            root=archive.folder(False);comp=half["composite"]
+            pixels,_=P.decode(archive.read_print_source(root,comp))
+            alpha=P.decode_alpha(archive.read_print_alpha(root,comp),pixels.size)
+            # Exact quantized source alpha 64 over 128 destination.
+            n=64*255+128*(255-64)
+            self.assertEqual(alpha.getpixel((2,2)),(n+127)//255)
+            self.assertEqual(pixels.getpixel((2,2)),tuple((v*64*255+b*128*(255-64)+n//2)//n for v,b in zip((0,200,0,90),(100,0,0,10))))
+            self.assertEqual(alpha.getpixel((0,0)),0)
+            self.assertEqual(half["layers"][0]["image"],base)
+            # Actual separated composite TIFF output, explicitly flatten
+            # against uninked white and retain the exact source ICC.
+            tiff=P.alpha_tiff(archive.read_print_source(root,comp),comp["cmyk"]["profileSha256"],300,archive.read_print_alpha(root,comp),True)
+            opaque,icc=P.decode(tiff);self.assertEqual(icc,self.icc)
+            self.assertEqual(opaque.getpixel((2,2)),tuple((v*alpha.getpixel((2,2))+127)//255 for v in pixels.getpixel((2,2))))
+            layers=[{"id":l["id"],"name":l["id"],"visible":l["visible"],"opacity":l["opacity"],"content":[l["image"]]} for l in half["layers"]]
+            doc={"version":2,"name":"Stack print","x":0,"y":0,"width":12,"height":10,"worldWidth":64,"worldHeight":64,"camera":{"x":0,"y":0,"zoom":1},"metadata":{"dpi":300,"colorExpression":"CMYK","unit":"px","project":1,"paperColor":None},"content":[],"layers":layers,"selectedLayerId":"layer-2","nextLayerId":3,"printComposite":comp}
+            saved=archive.run({"operation":"save","source":None,"document":doc})
+            self.assertEqual(archive.run({"operation":"open","ref":saved["entry"]["ref"]})["entry"]["document"],doc)
+            with self.assertRaises(ValueError):archive.run({"operation":"save","source":None,"document":dict(doc,printComposite=base)})
+            with self.assertRaises(ValueError):archive.document(dict(doc,layers=[dict(layers[0],blendMode="multiply"),layers[1]]))
+            with self.assertRaises(ValueError):archive.run({"operation":"compose-print-cmyk","layers":[half["layers"][0],half["layers"][0]]})
+
     def test_refuse_rgb_wrong_profile_bad_channels_rect_and_limits(self):
         wrong=ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
         with self.assertRaises(P.Refused):P.create(12,10,300,wrong,(0,0,0,0))

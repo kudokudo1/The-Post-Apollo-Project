@@ -15,6 +15,10 @@ Item{
     objectName:objectPrefix+"LayerContent"
     required property var board
     required property var layers
+    // Full artwork uses a single ICC proof of the native separated
+    // composite, never composited per-layer display RGB. Isolated or
+    // synthetic coverage layers retain their own source.
+    readonly property var renderLayers:!isolatedLayer&&board?.printComposite&&layers.length===board.layers?.length&&layers.every((l,i)=>l.id===board.layers[i].id)?[{id:"print-composite",visible:true,opacity:100,content:[board.printComposite]}]:layers
     required property real zoom
     property real offsetX:0
     property real offsetY:0
@@ -43,7 +47,7 @@ Item{
         const scope=board?.id??"";
         let changed=false;
         if(scope!==layerScope||!scope&&board!==anonymousBoard){layerIds.clear();layerScope=scope;anonymousBoard=scope?null:board;boardScopeRevision++;changed=true;}
-        const ids=layers.map(l=>l.id);
+        const ids=renderLayers.map(l=>l.id);
         for(let i=layerIds.count-1;i>=0;i--)if(!ids.includes(layerIds.get(i).layerId)){layerIds.remove(i);changed=true;}
         for(let i=0;i<ids.length;i++){
             let j=i;while(j<layerIds.count&&layerIds.get(j).layerId!==ids[i])j++;
@@ -53,14 +57,14 @@ Item{
         if(changed)layerStructureRevision++;
     }
     Component.onCompleted:{layerModelReady=true;syncLayerIds();}
-    onLayersChanged:syncLayerIds()
+    onRenderLayersChanged:syncLayerIds()
     onBoardChanged:syncLayerIds()
     readonly property var compositionBoard:isolatedLayer?null:board
-    readonly property bool blending:layers.some(l=>(isolatedLayer?l.visible:Folders.visible(compositionBoard,l))&&l.opacity>0&&(!isolatedLayer&&Adjustment.isLayer(l)||(l.blendMode??"normal")!=="normal"||!isolatedLayer&&!!l.folderId||!isolatedLayer&&!!l.clipBaseId||!isolatedLayer&&!!l.mask?.enabled&&(l.mask.content.length>0||pendingStroke?.maskTarget&&pendingStroke.layerId===l.id)))
+    readonly property bool blending:renderLayers.some(l=>(isolatedLayer?l.visible:Folders.visible(compositionBoard,l))&&l.opacity>0&&(!isolatedLayer&&Adjustment.isLayer(l)||(l.blendMode??"normal")!=="normal"||!isolatedLayer&&!!l.folderId||!isolatedLayer&&!!l.clipBaseId||!isolatedLayer&&!!l.mask?.enabled&&(l.mask.content.length>0||pendingStroke?.maskTarget&&pendingStroke.layerId===l.id)))
     readonly property bool rawReady:{
         const revision=layerStructureRevision;
-        if(!layerModelReady||layerRepeater.count!==layers.length)return false;
-        for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i);if(!item||item.layerId!==layers[i].id||!item.renderReady)return false;}return true;
+        if(!layerModelReady||layerRepeater.count!==renderLayers.length)return false;
+        for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i);if(!item||item.layerId!==renderLayers[i].id||!item.renderReady)return false;}return true;
     }
     readonly property string styleFailure:{
         const revision=layerStructureRevision;
@@ -69,8 +73,8 @@ Item{
     }
     Text{anchors.centerIn:parent;z:3;visible:root.styleFailure!=="";text:root.styleFailure;color:"#f2be4e";font.pixelSize:10}
     readonly property bool sampleReady:styleFailure===""&&(blending?blendLoader.item?.ready===true:rawReady)
-    readonly property var blendSources:{const revision=layerStructureRevision;const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i),l=layers[i];if(item&&item.layerId===l?.id&&l.visible&&l.opacity>0&&(!isolatedLayer&&Adjustment.isLayer(l)||l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,maskItem:!isolatedLayer?item.maskSource:null,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}return Folders.build(compositionBoard,list)??[];}
-    readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,layers.map(l=>[l.id,l.visible,l.opacity,l.blendMode??"normal",l.folderId,l.clipBaseId,l.mask,l.layerStyle,l.adjustment,l.storageType,l.coverageTint,l.halftoneRecipe,l.content]),pendingStroke,pendingGradient]):""
+    readonly property var blendSources:{const revision=layerStructureRevision;const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i) ,l=renderLayers[i];if(item&&item.layerId===l?.id&&l.visible&&l.opacity>0&&(!isolatedLayer&&Adjustment.isLayer(l)||l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,maskItem:!isolatedLayer?item.maskSource:null,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}return Folders.build(compositionBoard,list)??[];}
+    readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,renderLayers.map(l=>[l.id,l.visible,l.opacity,l.blendMode??"normal",l.folderId,l.clipBaseId,l.mask,l.layerStyle,l.adjustment,l.storageType,l.coverageTint,l.halftoneRecipe,l.content]),pendingStroke,pendingGradient]):""
     Loader{id:blendLoader;anchors.fill:parent;active:root.blending;z:2;sourceComponent:SoulLayerBlendCompositor{sources:root.blendSources;sourcesReady:root.rawReady;signature:root.blendSignature;objectPrefix:root.objectPrefix;sourceZoom:root.zoom;sourceOffsetX:root.offsetX;sourceOffsetY:root.offsetY;sourceScope:root.boardScopeRevision}}
     Repeater{
         id:layerRepeater
@@ -81,7 +85,7 @@ Item{
             id:layerHost
             required property string layerId
             required property int index
-            readonly property var modelData:root.layers.find(l=>l.id===layerId)??{id:layerId,visible:false,opacity:0,content:[]}
+            readonly property var modelData:root.renderLayers.find(l=>l.id===layerId)??{id:layerId,visible:false,opacity:0,content:[]}
             z:index
             objectName:root.objectPrefix+"Layer_"+modelData.id
             x:root.blending?-width-2:0;y:0;width:parent.width;height:parent.height

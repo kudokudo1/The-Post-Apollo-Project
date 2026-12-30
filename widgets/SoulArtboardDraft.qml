@@ -56,6 +56,8 @@ QtObject{
     property var pendingStroke:null
     property var pendingPrint:null
     signal printStrokeRequested(var receipt)
+    signal printStackRequested(var receipt)
+    property var pendingPrintStack:null
     property var pendingRaster:null
     signal rasterMarkRequested(var receipt)
     property var pendingBlend:null
@@ -170,6 +172,7 @@ QtObject{
         if(scope)return entry.after?"Selection · "+entry.after.pixels+" px":"Deselect";
         const labels={"layer-add":"Add layer","layer-duplicate":"Duplicate layer","layer-properties":"Layer properties","folder-properties":"Folder properties","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","layer-reference":entry.on?"Reference layers on":"Reference layers off","halftone-recipe":"Halftone screen","layer-style":"Layer style","layer-adjustment":"Edit adjustment","print-cmyk-edit":"CMYK separation edit","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
         if(entry.kind==="print-cmyk-edit"&&entry.tool)return "CMYK "+entry.tool+" stroke";
+        if(entry.kind==="print-stack")return "CMYK "+entry.action;
         if(labels[entry.kind])return labels[entry.kind];
         const mark=entry.mark;
         if(mark?.kind==="region-fill")return mark.paint?.kind==="gradient"?"Gradient":"Fill selection";
@@ -369,13 +372,14 @@ QtObject{
         if(!on&&!r.timelapse)return true;
         r.timelapse=Object.assign({},r.timelapse??Timelapse.start(),{enabled:on});if(on)recordTimelapseCheckpoint(r);boards=next;notice=on?(r.timelapse.paused?"TIMELAPSE LIMIT":"TIMELAPSE RECORDING ARTWORK"):"TIMELAPSE STOPPED // CHECKPOINTS RETAINED";return true;
     }
-    function printMark(b=selectedBoard){return PrintDoc.mark(b);}
-    function printEditable(b=selectedBoard){return !!printMark(b)&&PrintDoc.valid(b)&&!Folders.locked(b,selectedLayer(b))&&!pendingPrint&&!pendingStroke&&!pendingRaster&&!pendingGradient&&!pendingBlend&&!transformDraft;}
+    function printMark(b=selectedBoard){return PrintDoc.active(b)??PrintDoc.mark(b);}
+    function printComposite(b=selectedBoard){return b?.printComposite??printMark(b);}
+    function printEditable(b=selectedBoard){return !!printMark(b)&&PrintDoc.valid(b)&&Folders.visible(b,selectedLayer(b))&&!Folders.locked(b,selectedLayer(b))&&!pendingPrintStack&&!pendingPrint&&!pendingStroke&&!pendingRaster&&!pendingGradient&&!pendingBlend&&!transformDraft;}
     function editLayers(edit,printTransition=false){
         const b=selectedBoard;if(!b)return false;const next=copy(boards),record=next[b.id];
         if(!record.layers){record.layers=layerList(record);record.selectedLayerId="layer-1";record.nextLayerId=2;delete record.content;}
         if(!edit(record))return false;
-        if(!PrintDoc.valid(record)||printMark(b)&&(!printMark(record)||!printTransition&&JSON.stringify(printMark(b))!==JSON.stringify(printMark(record)))){notice="PROFILED CMYK // USE PRINT CHANNEL FILL";return false;}if(!record.layers.every(l=>!("draftLayer" in l)||typeof l.draftLayer==="boolean")){notice="INVALID DRAFT LAYER FLAG";return false;}if(!record.layers.every(l=>(l.referenceLayer===undefined||typeof l.referenceLayer==="boolean"&&(!l.referenceLayer||!Adjustment.isLayer(l))))){notice="INVALID REFERENCE LAYER";return false;}if(!record.layers.every(l=>Adjustment.validLayer(l))){notice="ADJUSTMENT LAYER: NO PIXELS, CLIP, LINKS OR STYLE";return false;}if(!record.layers.every(l=>Style.validLayer(l))){notice="INVALID LAYER STYLE";return false;}if(!Links.validBoard(record.layers,record.nextLinkGroupId)){notice="INVALID LAYER LINK GROUP";return false;}if(!record.layers.every(l=>Alpha.validLayer(l))){notice="PROTECT ALPHA REQUIRES A COLOR RASTER LAYER";return false;}if(!record.layers.every(l=>Coverage.validLayer(l))){notice="INVALID COVERAGE LAYER PIXELS";return false;}if(!vectorLayersValid(record.layers)){notice="VECTOR LAYER REQUIRES EDITABLE PATHS OR TEXT // USE RASTER LAYER";return false;}if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}recordTimelapseCheckpoint(record);boards=next;notice="";return true;
+        if(!PrintDoc.valid(record)||printMark(b)&&(!printMark(record)||!printTransition&&(JSON.stringify(PrintDoc.rows(b))!==JSON.stringify(PrintDoc.rows(record))||JSON.stringify(b.printComposite??null)!==JSON.stringify(record.printComposite??null)))){notice="PROFILED CMYK // USE PRINT CHANNEL FILL";return false;}if(!record.layers.every(l=>!("draftLayer" in l)||typeof l.draftLayer==="boolean")){notice="INVALID DRAFT LAYER FLAG";return false;}if(!record.layers.every(l=>(l.referenceLayer===undefined||typeof l.referenceLayer==="boolean"&&(!l.referenceLayer||!Adjustment.isLayer(l))))){notice="INVALID REFERENCE LAYER";return false;}if(!record.layers.every(l=>Adjustment.validLayer(l))){notice="ADJUSTMENT LAYER: NO PIXELS, CLIP, LINKS OR STYLE";return false;}if(!record.layers.every(l=>Style.validLayer(l))){notice="INVALID LAYER STYLE";return false;}if(!Links.validBoard(record.layers,record.nextLinkGroupId)){notice="INVALID LAYER LINK GROUP";return false;}if(!record.layers.every(l=>Alpha.validLayer(l))){notice="PROTECT ALPHA REQUIRES A COLOR RASTER LAYER";return false;}if(!record.layers.every(l=>Coverage.validLayer(l))){notice="INVALID COVERAGE LAYER PIXELS";return false;}if(!vectorLayersValid(record.layers)){notice="VECTOR LAYER REQUIRES EDITABLE PATHS OR TEXT // USE RASTER LAYER";return false;}if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}recordTimelapseCheckpoint(record);boards=next;notice="";return true;
     }
     // Additive pointer selection shares the existing board-local merge set.
     // Keep exactly one active editing layer; never broadcast brush edits.
@@ -659,8 +663,8 @@ QtObject{
     }
     function rasterLayer(layer){const m=layer?.content??[];return coverageLayer(layer)||layer?.storageType==="raster"||m.length>0&&m.every(v=>["raster-patch","raster-cut","raster-keep"].includes(v.kind));}
     function layerType(layer){if(layer?.content?.[0]?.cmyk)return "CMYK Print";if(Adjustment.isLayer(layer))return "Adjustment";if(coverageLayer(layer))return layer.storageType==="halftone"?"Halftone":layer.storageType==="coverage8"?"8-bit":"1-bit";if(vectorLayer(layer))return "Vector";if(layer?.storageType==="raster")return "Raster";const marks=layer?.content??[];if(marks.length&&marks.every(m=>m.kind==="raster-patch"||m.kind==="raster-cut"||m.kind==="raster-keep"))return "Raster";if(marks.length&&marks.every(m=>m.kind==="text"))return "Text";if(!marks.length)return "Empty";if(marks.every(m=>m.kind==="image"))return "Image";if(marks.every(m=>m.kind==="stroke"))return "Vector";if(marks.every(m=>m.kind==="region-fill"))return "Fill";return "Artwork";}
-    function setLayerVisible(id,value){return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||typeof value!=="boolean")return false;layer.visible=value;return true;});}
-    function setLayerOpacity(id,value){return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||Folders.locked(b,layer)||!Number.isFinite(value))return false;layer.opacity=Math.max(0,Math.min(100,Math.round(value)));return true;});}
+    function setLayerVisible(id,value){if(printMark())return requestPrintStack("visible",id,value);return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||typeof value!=="boolean")return false;layer.visible=value;return true;});}
+    function setLayerOpacity(id,value){if(printMark())return requestPrintStack("opacity",id,Math.max(0,Math.min(100,Math.round(value))));return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||Folders.locked(b,layer)||!Number.isFinite(value))return false;layer.opacity=Math.max(0,Math.min(100,Math.round(value)));return true;});}
     function renameLayer(id,value){if(!validName(value))return false;return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||Folders.locked(b,layer))return false;layer.name=value.trim();return true;});}
     // Exact, type-aware local transaction for Layer Properties. Keep raw
     // property presence on replay so legacy optional fields are not invented.
@@ -724,7 +728,7 @@ QtObject{
         if(!editLayers(record=>replayFolderProperties(record,entry,false)))return false;pushArtworkHistory(b.id,entry);return true;
     }
     function canCreateArtworkLayer(){
-        const b=selectedBoard;if(printMark(b))return false;if(!b||pendingRaster||pendingStroke||pendingGradient||pendingBlend||transformDraft)return false;
+        const b=selectedBoard;if(printMark(b))return !pendingPrint&&!pendingPrintStack&&!pendingStroke&&b.layers.length<8&&b.width*b.height*(b.layers.length+1)<=8388608&&b.nextLayerId<1000000000;if(!b||pendingRaster||pendingStroke||pendingGradient||pendingBlend||transformDraft)return false;
         const folder=b.selectedFolderId||(selectedLayer(b)?.folderId??"");
         return !Folders.folderLocked(b,folder)&&layerList(b).length<128&&b.nextLayerId<1000000000;
     }
@@ -822,7 +826,7 @@ QtObject{
         if(!editLayers(record=>{record.nextLayerId++;record.layers.splice(index,0,layer);record.selectedLayerId=layer.id;record.selectedFolderId="";return true;}))return false;
         pushArtworkHistory(b.id,entry);notice="NEW "+layerType(layer).toUpperCase()+" LAYER";return true;
     }
-    function addLayer(){return editLayers(b=>{if(b.layers.length>=128||b.nextLayerId>=1000000000)return false;const layer=newLayer(b.nextLayerId++);const folder=b.selectedFolderId||(b.layers.find(l=>l.id===b.selectedLayerId)?.folderId??"");if(Folders.folderLocked(b,folder))return false;if(folder)layer.folderId=folder;b.layers=b.layers.concat([layer]);b.selectedLayerId=layer.id;b.selectedFolderId="";return true;});}
+    function addLayer(){if(printMark())return canCreateArtworkLayer()&&requestPrintStack("add","layer-"+selectedBoard.nextLayerId,null);return editLayers(b=>{if(b.layers.length>=128||b.nextLayerId>=1000000000)return false;const layer=newLayer(b.nextLayerId++);const folder=b.selectedFolderId||(b.layers.find(l=>l.id===b.selectedLayerId)?.folderId??"");if(Folders.folderLocked(b,folder))return false;if(folder)layer.folderId=folder;b.layers=b.layers.concat([layer]);b.selectedLayerId=layer.id;b.selectedFolderId="";return true;});}
     // A folder deletion is one sparse structural journal entry. The exact
     // descendant closure includes hidden and collapsed members and refuses any lock.
     function folderDeletePlan(id,b=selectedBoard){
@@ -877,6 +881,7 @@ QtObject{
     function deleteLayer(id,confirmed=false){
         const b=selectedBoard,l=layerList(b).find(v=>v.id===id);if(!b||!l||Folders.locked(b,l)){notice="LAYER LOCKED OR UNAVAILABLE";return false;}
         if(l.content.length&&!confirmed){notice="CONFIRM NONEMPTY LAYER DELETION";return false;}
+        if(printMark(b))return b.layers.length>1&&requestPrintStack("delete",id,null);
         if(pendingStroke||pendingGradient){notice="FINISH ACTIVE STROKE";return false;}
         const index=layerList(b).findIndex(v=>v.id===id),entry={kind:"layer-delete",layer:copy(l),index:index,selectedBefore:b.selectedLayerId};
         if(!editLayers(record=>{record.layers=record.layers.filter(v=>v.id!==id);if(record.selectedLayerId===id)record.selectedLayerId=record.layers[Math.min(index,record.layers.length-1)]?.id??"";record.selectedFolderId="";return true;}))return false;
@@ -1221,7 +1226,7 @@ QtObject{
         history.undo=history.undo.concat([{layerId:p.layerId,mark:copy(p.mark),sequence:++editSequence}]).slice(-64);history.redo=[];histories[p.boardId]=history;strokeHistories=histories;clearRegionRedos(p.boardId);return true;
     }
     function undoStroke(){
-        if(pendingStroke||pendingRaster)return false;const b=selectedBoard,history=strokeHistories[b?.id];if(!history?.undo.length)return false;
+        if(pendingStroke||pendingRaster||pendingPrint||pendingPrintStack)return false;const b=selectedBoard,history=strokeHistories[b?.id];if(!history?.undo.length)return false;
         const entry=history.undo[history.undo.length-1];
         if(entry.kind==="layer-delete"){if(!editLayers(record=>{if(record.layers.some(l=>l.id===entry.layer.id))return false;if(Folders.folderLocked(record,entry.layer.folderId??"")||entry.layer.folderId&&!folders(record).some(f=>f.id===entry.layer.folderId))return false;record.layers.splice(Math.min(entry.index,record.layers.length),0,copy(entry.layer));record.selectedLayerId=entry.layer.id;record.selectedFolderId="";return true;}))return false;}
         else if(entry.kind==="folder-delete"){if(!editLayers(record=>replayFolderDelete(record,entry,true)))return false;}
@@ -1235,6 +1240,7 @@ QtObject{
         else if(entry.kind==="layer-coverage-tint"){if(!editLayers(record=>replayCoverageTint(record,entry,true)))return false;}
         else if(entry.kind==="layer-reference"){if(!editLayers(record=>replayReferenceLayer(record,entry,true)))return false;}
         else if(entry.kind==="halftone-recipe"){if(!editLayers(record=>replayHalftoneRecipe(record,entry,true)))return false;}
+        else if(entry.kind==="print-stack"){if(!editLayers(record=>replayPrintStack(record,entry,true),true))return false;}
         else if(entry.kind==="print-cmyk-edit"){if(!editLayers(record=>replayPrintEdit(record,entry,true),true))return false;}
         else if(entry.kind==="layer-adjustment"){if(!editLayers(record=>replayAdjustment(record,entry,true)))return false;}
         else if(entry.kind==="layer-style"){if(!editLayers(record=>replayLayerStyle(record,entry,true)))return false;}
@@ -1249,7 +1255,7 @@ QtObject{
         const next=copy(strokeHistories),h=next[b.id];h.undo.pop();h.redo.push(Object.assign({},entry,{undoOrder:++editSequence}));strokeHistories=next;return true;
     }
     function redoStroke(){
-        if(pendingStroke||pendingRaster)return false;const b=selectedBoard,history=strokeHistories[b?.id];if(!history?.redo.length)return false;
+        if(pendingStroke||pendingRaster||pendingPrint||pendingPrintStack)return false;const b=selectedBoard,history=strokeHistories[b?.id];if(!history?.redo.length)return false;
         const entry=history.redo[history.redo.length-1];
         if(entry.kind==="layer-delete"){if(!editLayers(record=>{const i=record.layers.findIndex(l=>l.id===entry.layer.id&&!Folders.locked(record,l)&&JSON.stringify(l)===JSON.stringify(entry.layer));if(i<0)return false;record.layers.splice(i,1);if(record.selectedLayerId===entry.layer.id)record.selectedLayerId=record.layers[Math.min(i,record.layers.length-1)]?.id??"";record.selectedFolderId="";return true;}))return false;}
         else if(entry.kind==="folder-delete"){if(!editLayers(record=>replayFolderDelete(record,entry,false)))return false;}
@@ -1263,6 +1269,7 @@ QtObject{
         else if(entry.kind==="layer-coverage-tint"){if(!editLayers(record=>replayCoverageTint(record,entry,false)))return false;}
         else if(entry.kind==="layer-reference"){if(!editLayers(record=>replayReferenceLayer(record,entry,false)))return false;}
         else if(entry.kind==="halftone-recipe"){if(!editLayers(record=>replayHalftoneRecipe(record,entry,false)))return false;}
+        else if(entry.kind==="print-stack"){if(!editLayers(record=>replayPrintStack(record,entry,false),true))return false;}
         else if(entry.kind==="print-cmyk-edit"){if(!editLayers(record=>replayPrintEdit(record,entry,false),true))return false;}
         else if(entry.kind==="layer-adjustment"){if(!editLayers(record=>replayAdjustment(record,entry,false)))return false;}
         else if(entry.kind==="layer-style"){if(!editLayers(record=>replayLayerStyle(record,entry,false)))return false;}
@@ -1348,6 +1355,7 @@ QtObject{
         if(Number.isInteger(b.nextTextId))body.nextTextId=b.nextTextId;
         if(Number.isInteger(b.nextLinkGroupId))body.nextLinkGroupId=b.nextLinkGroupId;
         if(b.timelapse)body.timelapse=copy(b.timelapse);
+        if(b.printComposite)body.printComposite=copy(b.printComposite);
         if(b.metadata){body.width=boardWidth(b);body.height=boardHeight(b);body.metadata=copy(b.metadata);}else body.size=b.size;
         return body;
     }
@@ -1374,6 +1382,7 @@ QtObject{
         if(Number.isInteger(b.nextTextId))next[id].nextTextId=b.nextTextId;
         if(Number.isInteger(b.nextLinkGroupId))next[id].nextLinkGroupId=b.nextLinkGroupId;
         if(b.timelapse)next[id].timelapse=copy(b.timelapse);
+        if(b.printComposite)next[id].printComposite=copy(b.printComposite);
         if(b.version===2)Object.assign(next[id],{width:width,height:height,metadata:copy(b.metadata)});else next[id].size=b.size;
         next[id].layers=copy(b.layers??[newLayer(1,b.content??[])]);
         next[id].selectedLayerId=b.selectedLayerId??"layer-1";next[id].nextLayerId=b.nextLayerId??2;if(b.layerFolders){next[id].layerFolders=copy(b.layerFolders);next[id].nextLayerFolderId=b.nextLayerFolderId??1;next[id].selectedFolderId=b.selectedFolderId??"";}if(b.layerTags){next[id].layerTags=copy(b.layerTags);next[id].nextLayerTagId=b.nextLayerTagId??1;}
@@ -1417,14 +1426,54 @@ QtObject{
         if(!spawnCanvas(cx,cy,record.width,record.height,metadata,name))return false;
         const id=selectedId,next=copy(boards);next[id].layers=[newLayer(1,[record])];next[id].layers[0].name="CMYK separations";next[id].assetSources={};next[id].assetSources[record.sha256]=source;boards=next;notice=record.cmyk.version===2?"ICC PRINT CANVAS // STRAIGHT CMYK + ALPHA":"ICC PRINT CANVAS // OPAQUE SEPARATIONS";return true;
     }
+    function printStackSnapshot(b){return {layers:copy(b.layers),selectedLayerId:b.selectedLayerId,nextLayerId:b.nextLayerId,composite:copy(b.printComposite??null),assetSources:copy(b.assetSources??{})};}
+    function printStackSignature(b){return JSON.stringify([PrintDoc.rows(b),b?.printComposite??null]);}
+    function requestPrintStack(action,id,value,stroke=null){
+        const b=selectedBoard,l=b?.layers?.find(v=>v.id===id);
+        if(!printMark(b)||pendingPrintStack||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft||pendingPrint&&!stroke)return false;
+        if(action!=="add"&&(!l||Folders.locked(b,l)))return false;
+        if(action==="opacity"&&l.opacity===value||action==="visible"&&l.visible===value)return true;
+        if(action==="add"&&!canCreateArtworkLayer())return false;
+        const q={boardId:b.id,id:id,action:action,value:copy(value),rows:copy(PrintDoc.rows(b)),signature:printStackSignature(b),selectedId:b.selectedLayerId,serial:++printSerial,strokeSerial:stroke?.serial??0};
+        if(stroke&&!printStrokeValid(stroke))return false;
+        pendingPrintStack=q;notice="COMPOSING CMYK LAYERS";printStackRequested(q);return true;
+    }
+    function cancelPrintStack(serial){if(pendingPrintStack?.serial!==serial)return false;const stroke=pendingPrintStack.strokeSerial;pendingPrintStack=null;if(stroke&&pendingPrint?.serial===stroke)cancelPrintStroke();return true;}
+    function finishPrintStack(serial,result){
+        const q=pendingPrintStack,b=selectedBoard;
+        if(!q||q.serial!==serial)return false;
+        if(!b||b.id!==q.boardId||q.signature!==printStackSignature(b)||q.selectedId!==b.selectedLayerId||q.strokeSerial&&(!pendingPrint||pendingPrint.serial!==q.strokeSerial)){cancelPrintStack(serial);notice="PRINT STACK SOURCE CHANGED";return false;}
+        const from=printStackSnapshot(b),target=copy(b),rows=result?.layers;
+        if(!Array.isArray(rows)||!PrintDoc.receipt(result.composite)||!result.assetSources){cancelPrintStack(serial);notice="PRINT STACK INVALID RECEIPT";return false;}
+        const ids=q.action==="add"?q.rows.map(l=>l.id).concat([q.id]):q.rows.filter(l=>q.action!=="delete"||l.id!==q.id).map(l=>l.id);
+        if(JSON.stringify(ids)!==JSON.stringify(rows.map(l=>l.id))||rows.some(l=>{const prior=q.rows.find(v=>v.id===l.id);if(!prior)return l.id!==q.id||l.image?.cmyk?.version!==2||!l.visible||l.opacity!==100;const target=l.id===q.id,mutation=target&&["patch","stroke"].includes(q.action);return !PrintDoc.sameProfile(prior.image,l.image)||l.visible!==(target&&q.action==="visible"?q.value:prior.visible)||l.opacity!==(target&&q.action==="opacity"?q.value:prior.opacity)||!mutation&&prior.image.cmyk.sourceSha256!==l.image.cmyk.sourceSha256;})){cancelPrintStack(serial);notice="PRINT STACK RESULT SCOPE CHANGED";return false;}
+        target.layers=rows.map(row=>{
+            const old=b.layers.find(l=>l.id===row.id),layer=old?copy(old):newLayer(b.nextLayerId,[row.image]);layer.content=[copy(row.image)];layer.visible=row.visible;layer.opacity=row.opacity;if(!old)layer.name="CMYK Layer "+b.nextLayerId;return layer;
+        });
+        if(q.action==="add"){target.nextLayerId++;target.selectedLayerId=q.id;}
+        if(q.action==="delete"&&target.selectedLayerId===q.id)target.selectedLayerId=target.layers[Math.min(b.layers.findIndex(l=>l.id===q.id),target.layers.length-1)].id;
+        target.printComposite=copy(result.composite);target.assetSources=copy(result.assetSources);
+        if(!PrintDoc.valid(target)||!target.layers.every(l=>typeof target.assetSources[l.content[0].sha256]==="string"&&target.assetSources[l.content[0].sha256].startsWith("file:"))||typeof target.assetSources[target.printComposite.sha256]!=="string"||!target.assetSources[target.printComposite.sha256].startsWith("file:")){cancelPrintStack(serial);notice="PRINT STACK INVALID SOURCE";return false;}
+        const to=printStackSnapshot(target),entry={kind:"print-stack",action:q.action,from:from,to:to};
+        pendingPrintStack=null;if(q.strokeSerial)pendingPrint=null;
+        if(!editLayers(record=>replayPrintStack(record,entry,false),true))return false;
+        pushArtworkHistory(b.id,entry);notice="CMYK LAYERS UPDATED";return true;
+    }
+    function replayPrintStack(record,entry,reverse){
+        const expected=reverse?entry.to:entry.from,value=reverse?entry.from:entry.to;
+        if(JSON.stringify(PrintDoc.rows(record))!==JSON.stringify(expected.layers.map(l=>({id:l.id,image:l.content[0],visible:l.visible,opacity:l.opacity})))||JSON.stringify(record.printComposite??null)!==JSON.stringify(expected.composite)||record.layers.some(l=>{const to=value.layers.find(t=>t.id===l.id);return Folders.locked(record,l)&&(!to||JSON.stringify([l.content,l.visible,l.opacity])!==JSON.stringify([to.content,to.visible,to.opacity]));}))return false;
+        record.layers=value.layers.map(l=>{const current=record.layers.find(t=>t.id===l.id);return current?Object.assign({},current,{content:copy(l.content),visible:l.visible,opacity:l.opacity}):copy(l);});record.selectedLayerId=value.selectedLayerId;record.nextLayerId=Math.max(record.nextLayerId,value.nextLayerId);record.assetSources=copy(value.assetSources);
+        if(value.composite)record.printComposite=copy(value.composite);else delete record.printComposite;
+        return PrintDoc.valid(record);
+    }
     function replayPrintEdit(record,entry,reverse){
         const expected=reverse?entry.to:entry.from,value=reverse?entry.from:entry.to,source=reverse?entry.fromSource:entry.toSource;
-        if(!PrintDoc.compatible(expected,value)||!PrintDoc.valid(record)||JSON.stringify(printMark(record))!==JSON.stringify(expected)||Folders.locked(record,record.layers[0])||typeof source!=="string"||!source.startsWith("file:"))return false;
+        if(record.printComposite||!PrintDoc.compatible(expected,value)||!PrintDoc.valid(record)||JSON.stringify(printMark(record))!==JSON.stringify(expected)||Folders.locked(record,record.layers[0])||typeof source!=="string"||!source.startsWith("file:"))return false;
         record.layers[0].content=[copy(value)];
         record.assetSources={};record.assetSources[value.sha256]=source;return true;
     }
     function applyPrintEdit(boardId,expected,value,source,tool=""){
-        const b=selectedBoard;if(b?.id!==boardId||!printEditable(b)||JSON.stringify(printMark(b))!==JSON.stringify(expected)||!PrintDoc.compatible(expected,value)||typeof source!=="string"||!source.startsWith("file:")){notice="PRINT SOURCE CHANGED OR LOCKED";return false;}
+        const b=selectedBoard;if(b?.id!==boardId||b.printComposite||!printEditable(b)||JSON.stringify(printMark(b))!==JSON.stringify(expected)||!PrintDoc.compatible(expected,value)||typeof source!=="string"||!source.startsWith("file:")){notice="PRINT SOURCE CHANGED OR LOCKED";return false;}
         if(JSON.stringify(expected)===JSON.stringify(value))return true;
         const entry={kind:"print-cmyk-edit",layerId:b.layers[0].id,from:copy(expected),to:copy(value),fromSource:b.assetSources[expected.sha256],toSource:source};if(tool)entry.tool=tool;
         if(!editLayers(record=>replayPrintEdit(record,entry,false),true))return false;pushArtworkHistory(b.id,entry);notice="CMYK SEPARATIONS UPDATED";return true;
@@ -1433,7 +1482,7 @@ QtObject{
     function printStrokeValid(r){
         const b=selectedBoard,l=selectedLayer(b);return !!r&&!!pendingPrint&&r.serial===pendingPrint.serial&&r.boardId===b?.id&&r.layerId===l?.id&&!Folders.locked(b,l)&&JSON.stringify(printMark(b))===JSON.stringify(r.image);
     }
-    function cancelPrintStroke(){if(!pendingPrint)return false;pendingPrint=null;notice="CMYK STROKE CANCELLED // NO CHANGE";return true;}
+    function cancelPrintStroke(){if(!pendingPrint)return false;if(pendingPrintStack?.strokeSerial===pendingPrint.serial)pendingPrintStack=null;pendingPrint=null;notice="CMYK STROKE CANCELLED // NO CHANGE";return true;}
     function finishPrintStroke(serial,boardId,expected,value,source){
         if(!pendingPrint||pendingPrint.serial!==serial||pendingPrint.boardId!==boardId||JSON.stringify(pendingPrint.image)!==JSON.stringify(expected))return false;
         if(!printStrokeValid(pendingPrint)){cancelPrintStroke();notice="PRINT STROKE SOURCE CHANGED";return false;}

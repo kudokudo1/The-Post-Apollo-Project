@@ -58,7 +58,7 @@ Item {
             Accessible.name:"Duplicate selected color as a new draft swatch"
             activeFocusOnTab:visible&&enabled
             keyboardActive:activeFocus;keyboardSelected:activeFocus
-            function addColor() { draft.addSwatch(); Qt.callLater(()=>swatchScroll.revealSelection()); }
+            function addColor() { draft.addSwatch(); swatchReveal.restart(); }
             Keys.onReturnPressed:addColor()
             Keys.onSpacePressed:addColor()
             onTriggered:addColor()
@@ -85,8 +85,10 @@ Item {
                 else if(itemX+itemWidth>contentX+width)
                     contentX=itemX+itemWidth-width;
             }
-            Component.onCompleted:Qt.callLater(()=>swatchScroll.revealSelection())
-            onWidthChanged:Qt.callLater(()=>swatchScroll.revealSelection())
+            // Owned one-shot: destroying the pane cancels pending work.
+            Timer { id:swatchReveal; interval:0; repeat:false; onTriggered:swatchScroll.revealSelection() }
+            Component.onCompleted:swatchReveal.restart()
+            onWidthChanged:if(swatchReveal)swatchReveal.restart()
             // A wheel-only surface over the swatch buttons preserves
             // actual click and Flickable drag ownership below. It forwards
             // both mouse detents and touchpad pixels to the shared rail.
@@ -213,13 +215,20 @@ Item {
                     model:draft.catalogEntries
                     function revealTarget() {
                         const index=draft.catalogEntries.findIndex(entry=>entry.key===draft.catalogTargetKey);
-                        if(index>=0) {currentIndex=index;positionViewAtIndex(index,ListView.Contain);}
+                        if(index>=0) {
+                            forceLayout();
+                            currentIndex=index;positionViewAtIndex(index,ListView.Contain);
+                        }
                     }
-                    Component.onCompleted:Qt.callLater(revealTarget)
+                    // Coalesce owner/model changes into one component-owned
+                    // reveal. A destroyed ListView cannot leave a JS closure
+                    // referring to its deleted native object on the event queue.
+                    Timer { id:catalogReveal; interval:0;repeat:false;onTriggered:catalogList.revealTarget() }
+                    Component.onCompleted:catalogReveal.restart()
                     Connections {
                         target:draft
-                        function onCatalogTargetKeyChanged(){Qt.callLater(()=>catalogList.revealTarget())}
-                        function onCatalogEntriesChanged(){Qt.callLater(()=>catalogList.revealTarget())}
+                        function onCatalogTargetKeyChanged(){catalogReveal.restart()}
+                        function onCatalogEntriesChanged(){catalogReveal.restart()}
                     }
                     boundsBehavior:Flickable.StopAtBounds
                     clip:true
@@ -256,10 +265,10 @@ Item {
                     addAvailable:draft.catalogTargetIsSource&&draft.gestureBefore===null
                     discardAvailable:draft.draftDirty&&draft.gestureBefore===null
                     loadAvailable:draft.catalogTargetIsSource&&!draft.draftDirty&&draft.gestureBefore===null
-                    onNewRequested:if(draft.newPaletteDraft())Qt.callLater(()=>swatchScroll.revealSelection())
-                    onAddRequested:if(draft.addCatalogTarget())Qt.callLater(()=>swatchScroll.revealSelection())
-                    onDiscardRequested:if(draft.discardCatalogDraft())Qt.callLater(()=>swatchScroll.revealSelection())
-                    onLoadRequested:if(draft.loadCatalogTarget())Qt.callLater(()=>swatchScroll.revealSelection())
+                    onNewRequested:if(draft.newPaletteDraft())swatchReveal.restart()
+                    onAddRequested:if(draft.addCatalogTarget())swatchReveal.restart()
+                    onDiscardRequested:if(draft.discardCatalogDraft())swatchReveal.restart()
+                    onLoadRequested:if(draft.loadCatalogTarget())swatchReveal.restart()
                 }
                 NeonScrollBar {
                     id: catalogRail

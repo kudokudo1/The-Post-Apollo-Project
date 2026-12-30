@@ -222,6 +222,30 @@ ShellRoot {
                         && h.captureItem("format-divider",divider),"actual Format star pattern and endpoint paint"))return;
                 break;
             case 25:
+                if(!h.check(h.click("creationStationMode_palette"),"reopen Palette for lifecycle witness"))return;
+                break;
+            case 26:
+                if(!h.check(!!h.find(surface,"creationStationCatalogList")&&draft.chooseCatalogEntry("bundled:extra-23")
+                    &&surface.selectWorkshopMode("surface")&&!h.find(surface,"creationStationCatalogList"),
+                    "same-turn queued catalog reveal then actual Loader teardown"))return;
+                break;
+            case 27:
+                if(!h.check(h.click("creationStationMode_palette"),"actual Palette reopen"))return;
+                break;
+            case 28:
+                const reopened=h.find(surface,"creationStationCatalogList");
+                const target=h.find(surface,"creationStationCatalogEntry_bundled:extra-23");
+                if(!h.check(!!reopened&&!!target&&target.selected&&reopened.contentY>0
+                    &&target.mapToItem(reopened,0,0).y>=-1&&target.mapToItem(reopened,0,target.height).y<=reopened.height+1,
+                    "fresh owned reveal scrolls actual target on reopen"))return;
+                if(!h.check(draft.chooseCatalogEntry("original")&&surface.selectWorkshopMode("surface"),"second teardown with queued reveal"))return;
+                break;
+            case 29:
+                if(!h.check(h.click("creationStationMode_palette"),"second Palette reopen"))return;
+                break;
+            case 30:
+                const original=h.find(surface,"creationStationCatalogEntry_original");
+                if(!h.check(!!original&&original.selected,"reopened owner reveals original target, current source unchanged"))return;
                 console.info("SWATCH_CONTRAST_NATIVE_PASS");
                 Qt.callLater(()=>Qt.exit(0));
                 return;

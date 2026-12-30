@@ -173,7 +173,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
         editor=find(sections,"creationStationEffectContent_"+mode)
         assert editor.property("modeId")==mode
         assert find(editor,"creationStationFxCatalog") and find(editor,"creationStationFxPreview") and find(editor,"creationStationFxImport")
-        assert find(editor,"creationStationFxCatalogList").property("count")=={"animation":4,"sound":2,"glow":4,"glitter":1}[mode]
+        assert find(editor,"creationStationFxCatalogList").property("count")=={"animation":5,"sound":2,"glow":4,"glitter":1}[mode]
         assert not sections.property("importAvailable")
         assert editor.property("eventId")==frame.property("selectedEffectEventId")
         assert editor.mapToScene(QPointF(0,0)).y()>=fx_rail.mapToScene(QPointF(0,fx_rail.height())).y()+8

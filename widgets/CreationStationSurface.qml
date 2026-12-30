@@ -337,6 +337,11 @@ ProjectorPanelFrame {
         {id: "wear", label: "Wear"}
     ]
     property string selectedEffectModeId: "animation"
+    property bool animationDraftRequested:false
+    property Loader animationDraftLoader:Loader {
+        active:surface.modeRailEnabled&&surface.animationDraftRequested
+        sourceComponent:CreationStationAnimationDraft {}
+    }
     property bool wearDraftRequested:false
     property Loader wearDraftLoader:Loader {
         active:surface.modeRailEnabled&&surface.wearDraftRequested
@@ -1062,6 +1067,8 @@ ProjectorPanelFrame {
                             anchors.top:fxLookReceipt.bottom;anchors.bottom:parent.bottom
                             anchors.left:parent.left;anchors.right:parent.right
                             wearDraft:surface.wearDraftLoader.item
+                            animationDraft:surface.animationDraftLoader.item
+                            onAnimationStudioRequested:surface.animationDraftRequested=true
                             modes: surface.effectModes
                             selectedModeId: surface.selectedEffectModeId
                             onModeRequested: modeId => surface.selectEffectMode(modeId)

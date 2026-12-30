@@ -7,6 +7,9 @@ Item{
     id:tabs
     objectName:"soulArtboardTabs"
     required property var doc
+    readonly property bool pointerWithin:tabHover.hovered
+    readonly property bool keyboardWithin:list.activeFocus
+    HoverHandler{id:tabHover;target:null}
     signal tabActivated(string id)
     implicitHeight:34
     Rectangle{anchors.fill:parent;color:Colors.dark;opacity:.8}

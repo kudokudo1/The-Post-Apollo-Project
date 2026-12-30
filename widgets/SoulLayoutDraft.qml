@@ -7,13 +7,14 @@ QtObject {
     readonly property var rails:[
         {id:"upper-1",label:"TOP 1",horizontal:true,min:18,max:180,initial:26},
         {id:"upper-2",label:"TOP 2",horizontal:true,min:18,max:180,initial:22},
-        {id:"left-outer",label:"LEFT OUTER",horizontal:false,min:18,max:240,initial:28},
+        {id:"left-outer",label:"LEFT OUTER",horizontal:false,min:18,max:240,initial:40},
         {id:"left-inner",label:"LEFT INNER",horizontal:false,min:18,max:240,initial:48},
         {id:"right-inner",label:"RIGHT INNER",horizontal:false,min:18,max:240,initial:48},
         {id:"right-outer",label:"RIGHT OUTER",horizontal:false,min:18,max:240,initial:28}
     ]
     readonly property var tools:[
         {id:"settings",label:"SETTINGS",short:"⚙",glyph:"⚙"},
+        {id:"help",label:"SOUL HELP",short:"SOUL",glyph:"soul"},
         {id:"artboard",label:"ARTBOARDS",short:"□",glyph:"□"},
         {id:"back",label:"BACK",short:"BACK"},
         {id:"workspace",label:"WORKSPACE",short:"WK"},
@@ -37,6 +38,12 @@ QtObject {
     function togglePaneButton(section,index){if(!validPaneButton(section,index))return false;const key=section+":"+index;paneOneActiveButton=paneOneActiveButton===key?"":key;return true;}
     property var panePlacements:defaultPanePlacements()
     property var paneVisibility:defaultPaneVisibility()
+    property int pane4Choice:1
+    function setPane4Choice(choice){if(![1,2,3].includes(choice))return false;pane4Choice=choice;return true;}
+    property var paneModes:({1:1,3:1,4:1,5:1,6:1})
+    function paneModeCount(id){return [1,6].includes(id)?3:[3,4,5].includes(id)?2:0;}
+    function paneMode(id){return paneModes[id]??1;}
+    function setPaneMode(id,mode){if(!Number.isInteger(mode)||mode<1||mode>paneModeCount(id))return false;const next=copy(paneModes);next[id]=mode;paneModes=next;return true;}
     property var paneWeights:defaultPaneWeights()
     // Explicit independent axial sizes are logical pixels, not normalized
     // weights. Pane 1 starts shorter, with real free rail space beneath it.
@@ -76,6 +83,9 @@ QtObject {
     property var placements:defaultPlacements()
     property var visibility:defaultVisibility()
     property var extents:defaultExtents()
+    property bool hideSingleTab:false
+    property bool autoHideTabs:false
+    function setTabVisibility(key,on){if(typeof on!=="boolean")return false;if(key==="single")hideSingleTab=on;else if(key==="auto")autoHideTabs=on;else return false;return true;}
     property var scrollbarModes:({vertical:"always",horizontal:"always"})
     function scrollbarMode(axis){return scrollbarModes[axis]??"always";}
     function setScrollbarMode(axis,mode){if(!["vertical","horizontal"].includes(axis)||!["always","fade"].includes(mode))return false;const next=copy(scrollbarModes);next[axis]=mode;scrollbarModes=next;return true;}
@@ -83,7 +93,7 @@ QtObject {
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function rail(id){return rails.find(r=>r.id===id)??null;}
     function tool(id){return tools.find(t=>t.id===id)??null;}
-    function defaultPlacements(){return {"upper-1":["artboard","settings"],"upper-2":["back"],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
+    function defaultPlacements(){return {"upper-1":["artboard","settings","help"],"upper-2":["back"],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
     function defaultVisibility(){const result={};for(const r of rails)result[r.id]=true;return result;}
     function defaultExtents(){const result={};for(const r of rails)result[r.id]=r.initial;return result;}
     function visibleRail(id){return !!rail(id)&&visibility[id]===true;}
@@ -105,5 +115,5 @@ QtObject {
         const list=toolsFor(target),next=list.indexOf(id)+delta;
         return next>=0&&next<list.length&&moveTool(id,target,next);}
     function showAll(){visibility=defaultVisibility();}
-    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};panePlacements=defaultPanePlacements();paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();}
+    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();}
 }

@@ -8,6 +8,8 @@ Item {
     required property bool editorOpen
     required property var artboardDraft
     required property bool artboardOpen
+    required property bool helpOpen
+    signal helpRequested(bool on)
     signal artboardRequested(bool on)
     signal editorRequested(bool on)
     signal closeRequested()
@@ -37,33 +39,34 @@ Item {
     }
     function invoke(id){
         if(id==="settings")editorRequested(!editorOpen);
-        else if(id==="artboard"){const fromSettings=editorOpen;editorRequested(false);artboardRequested(fromSettings?true:!artboardOpen);}
+        else if(id==="artboard"){const fromSettings=editorOpen||helpOpen;editorRequested(false);helpRequested(false);artboardRequested(fromSettings?true:!artboardOpen);}
+        else if(id==="help"){editorRequested(false);helpRequested(!helpOpen);}
         else if(id==="back")closeRequested();
         else if(id==="workspace"){editorRequested(false);central.forceActiveFocus();}
         else if(id==="show-all")draft.showAll();
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;x:0;y:0;width:root.width;height:root.upper1;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.artboardOpen?["artboard"]:[];railId:"upper-2";draft:root.draft;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-2";draft:root.draft;x:0;y:root.upper1+root.gapFor(root.upper1);width:root.width;height:root.upper2;visible:height>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.artboardOpen?["artboard"]:[];railId:"left-outer";draft:root.draft;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-outer";draft:root.draft;x:0;y:root.verticalStart;width:root.lo;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.artboardOpen?["artboard"]:[];railId:"left-inner";draft:root.draft;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"left-inner";draft:root.draft;x:root.lo+root.gapFor(root.lo);y:root.verticalStart;width:root.li;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.artboardOpen?["artboard"]:[];railId:"right-outer";draft:root.draft;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-outer";draft:root.draft;x:root.width-root.ro;y:root.verticalStart;width:root.ro;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulLayoutRail{
-        activeToolIds:root.editorOpen?["settings"]:root.artboardOpen?["artboard"]:[];railId:"right-inner";draft:root.draft;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
+        activeToolIds:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"right-inner";draft:root.draft;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
     SoulRailBoundary{railId:"upper-1";workspace:root;horizontalRail:true;direction:1;x:0;y:root.upper1;width:root.width;height:root.gap;visible:root.upper1>0}
@@ -79,22 +82,50 @@ Item {
         clip:true;activeFocusOnTab:true
         Rectangle{anchors.fill:parent;color:Colors.black;opacity:.30}
         PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:.48}
+        readonly property bool tabsEligible:!root.draft.hideSingleTab||root.artboardDraft.boardIds.length>1
+        readonly property int reservedTabHeight:tabsEligible?34:0
+        property bool tabsRevealed:false
+        property bool tabsRendered:false
+        function synchronizeTabs(){
+            if(!tabsEligible){tabHold.stop();tabFade.stop();tabsRendered=false;tabsRevealed=false;return;}
+            if(!root.draft.autoHideTabs||revealHover.hovered||tabBar.pointerWithin||tabBar.keyboardWithin){
+                tabHold.stop();tabFade.stop();tabsRendered=true;tabsRevealed=true;
+            }else if(tabsRendered&&!tabHold.running)tabHold.restart();
+        }
+        onTabsEligibleChanged:synchronizeTabs()
+        Connections{target:root.draft;function onAutoHideTabsChanged(){central.synchronizeTabs();}}
+        Timer{id:tabHold;interval:350;onTriggered:{if(root.draft.autoHideTabs&&!revealHover.hovered&&!tabBar.pointerWithin&&!tabBar.keyboardWithin){central.tabsRevealed=false;tabFade.restart();}}}
+        Timer{id:tabFade;interval:180;onTriggered:if(!central.tabsRevealed)central.tabsRendered=false}
+        Component.onCompleted:Qt.callLater(synchronizeTabs)
         SoulArtboardTabs{
             id:tabBar;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
-            height:implicitHeight;doc:root.artboardDraft
-            onTabActivated:id=>{if(root.editorOpen)root.editorRequested(false);}
+            height:central.reservedTabHeight;doc:root.artboardDraft
+            visible:central.tabsEligible&&(!root.draft.autoHideTabs||central.tabsRendered)
+            enabled:visible&&(!root.draft.autoHideTabs||central.tabsRevealed)
+            opacity:!root.draft.autoHideTabs||central.tabsRevealed?1:0
+            Behavior on opacity{NumberAnimation{duration:180}}
+            onPointerWithinChanged:central.synchronizeTabs()
+            onKeyboardWithinChanged:central.synchronizeTabs()
+            onTabActivated:id=>{if(root.editorOpen)root.editorRequested(false);if(root.helpOpen)root.helpRequested(false);}
+        }
+        Item{
+            objectName:"soulTabsRevealZone"
+            anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+            height:Math.min(12,central.reservedTabHeight);z:90
+            visible:central.tabsEligible&&root.draft.autoHideTabs
+            HoverHandler{id:revealHover;target:null;onHoveredChanged:central.synchronizeTabs()}
         }
         SoulStrokeFaderBand{
             id:strokeBand;draft:root.draft
-            anchors.left:parent.left;anchors.top:tabBar.bottom;anchors.bottom:parent.bottom
-            anchors.topMargin:2;anchors.bottomMargin:horizontal.reservedExtent+2
+            anchors.left:parent.left;anchors.top:parent.top;anchors.bottom:parent.bottom
+            anchors.topMargin:central.reservedTabHeight+2;anchors.bottomMargin:horizontal.reservedExtent+2
             width:Math.max(0,Math.min(36,central.width*.20))
         }
         Item{
             id:contentArea
             objectName:"soulWorkspaceViewportArea"
             anchors.fill:parent;anchors.margins:2
-            anchors.topMargin:tabBar.height+2
+            anchors.topMargin:central.reservedTabHeight+2
             anchors.leftMargin:strokeBand.width+2
             anchors.rightMargin:vertical.reservedExtent+2
             anchors.bottomMargin:horizontal.reservedExtent+2
@@ -111,12 +142,20 @@ Item {
                 anchors.margins:4
                 width:Math.max(0,Math.min(245,parent.width-8))
                 height:Math.max(0,Math.min(340,parent.height-8))
-                active:root.artboardOpen&&!root.editorOpen
+                active:root.artboardOpen&&!root.editorOpen&&!root.helpOpen
                 z:10
                 sourceComponent:SoulArtboardControls{
                     doc:root.artboardDraft;canvas:canvasViewport
                     onCloseRequested:root.artboardRequested(false)
                 }
+            }
+            Loader{
+                id:helpPanel
+                objectName:"soulHelpPanelLoader"
+                anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
+                width:Math.max(0,Math.min(330,parent.width-8));height:Math.max(0,Math.min(370,parent.height-8))
+                active:root.helpOpen&&!root.editorOpen;z:11
+                sourceComponent:SoulHelpPanel{onCloseRequested:root.helpRequested(false)}
             }
             Loader{
                 id:settings
@@ -134,7 +173,7 @@ Item {
             objectName:"soulWorkspaceVerticalBar"
             flickable:central.activeViewport;mountingParent:central;geometryHost:central
             orientation:Qt.Vertical;placement:"right"
-            boxTopInset:tabBar.height+2;boxBottomInset:horizontal.reservedExtent+2
+            boxTopInset:central.reservedTabHeight+2;boxBottomInset:horizontal.reservedExtent+2
             visibilityMode:root.draft.scrollbarMode("vertical")==="fade"?"reveal":"persistent"
             revealMode:"combined";edgeInset:2
             railColor:Colors.orange;handleColor:Colors.rose;handleBorderColor:Colors.magenta

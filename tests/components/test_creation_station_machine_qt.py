@@ -126,7 +126,10 @@ with tempfile.TemporaryDirectory(prefix="creation-machine-") as temp:
                 QCoreApplication.sendEvent(window,event);QTest.qWait(140)
             part_rail=u("PartsRail");part_scroll=u("PartsScrollbar")
             assert part_scroll.property("scrollable")
-            old_part=part_rail.property("contentX");wheel(u("Plane_fill"),-120)
+            part_fill=u("Plane_fill");part_fill.forceActiveFocus();QTest.qWait(80)
+            local=part_fill.mapToItem(workspace,QPointF(part_fill.width()/2,part_fill.height()/2))
+            assert 0<=local.x()<=workspace.width() and 0<=local.y()<=workspace.height()
+            old_part=part_rail.property("contentX");wheel(part_fill,-120)
             assert part_rail.property("contentX")>old_part+1
             # Focus reveals the actual last part; pointer click must still
             # select it in the narrow horizontal rail.

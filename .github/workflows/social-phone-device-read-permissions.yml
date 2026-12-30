@@ -1,0 +1,29 @@
+name: Social PHONE Device permissions
+on:
+  pull_request:
+    paths:
+      - 'widgets/messanger/PhonePane.qml'
+      - 'widgets/messanger/PhoneReadPermission*'
+      - 'services/phone/PhoneRememberedRead.py'
+      - 'tests/phone/test_phone_remembered_read*.py'
+      - 'tests/phone/tst_phone_device_read_permissions.qml'
+      - '.github/workflows/social-phone-device-read-permissions.yml'
+permissions:
+  contents: read
+jobs:
+  device-read:
+    runs-on: ubuntu-latest
+    container: {image: 'fedora:44'}
+    timeout-minutes: 8
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False git python3 qt6-qtbase-gui qt6-qtdeclarative qt6-qtdeclarative-devel qt6-qtsvg qt6-qt5compat
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B tests/phone/test_phone_remembered_read.py
+      - run: python3 -B tests/phone/test_phone_remembered_read_device_controls.py
+      - name: Real native Device permission button clicks
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: /usr/lib64/qt6/bin/qmltestrunner -input tests/phone/tst_phone_device_read_permissions.qml

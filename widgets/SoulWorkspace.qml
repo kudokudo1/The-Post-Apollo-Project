@@ -314,11 +314,28 @@ Item {
             }
         }
         readonly property var activeViewport:root.editorOpen?settings.item?.scrollTarget??null:canvasViewport
+        // The two artboard controls use the same fixed curved star silhouette
+        // and real normalized scroll travel. Budget against the worst-case
+        // opposite star gutter so choosing one shape cannot oscillate the other.
+        readonly property int canvasStarSize:14
+        readonly property int canvasStarGutter:18
+        readonly property int canvasStarTravel:8
+        function canvasStarFits(horizontal){
+            if(root.editorOpen)return false;
+            const axis=horizontal?width-2-(canvasStarGutter+2):height-(reservedTabHeight+2)-(canvasStarGutter+2);
+            const cross=horizontal?height:width;
+            return axis>=canvasStarSize+canvasStarTravel&&cross>=canvasStarGutter+canvasStarTravel;
+        }
+
         NeonScrollBar{
             id:vertical
             objectName:"soulWorkspaceVerticalBar"
             flickable:central.activeViewport;mountingParent:central;geometryHost:central
             orientation:Qt.Vertical;placement:"right"
+            handleStyle:central.canvasStarFits(false)?"star":"bar"
+            starHandleSize:central.canvasStarSize;starAreaWidth:central.canvasStarGutter-2;barAreaWidth:central.canvasStarGutter-2
+            customStarContour:true;handleStarPoints:4;handleStarInner:453;handleStarCurved:true
+            minimumHandleHeight:root.editorOpen?24:Math.min(24,Math.max(4,trackLength-5))
             boxTopInset:central.reservedTabHeight+2;boxBottomInset:horizontal.reservedExtent+2
             visibilityMode:root.draft.scrollbarMode("vertical")==="fade"?"reveal":"persistent"
             revealMode:"combined";rearmPaneHoverOnTargetChange:true;edgeInset:2
@@ -329,6 +346,10 @@ Item {
             objectName:"soulWorkspaceHorizontalBar"
             flickable:central.activeViewport;mountingParent:central;geometryHost:central
             orientation:Qt.Horizontal;placement:"bottom"
+            handleStyle:central.canvasStarFits(true)?"star":"bar"
+            starHandleSize:central.canvasStarSize;starAreaWidth:central.canvasStarGutter-2;barAreaWidth:central.canvasStarGutter-2
+            customStarContour:true;handleStarPoints:4;handleStarInner:453;handleStarCurved:true
+            minimumHandleHeight:root.editorOpen?24:Math.min(24,Math.max(4,trackLength-5))
             boxLeftInset:2;boxRightEndInset:vertical.reservedExtent+2
             visibilityMode:root.draft.scrollbarMode("horizontal")==="fade"?"reveal":"persistent"
             revealMode:"combined";rearmPaneHoverOnTargetChange:true;edgeInset:2;horizontalWheelMode:"directional"

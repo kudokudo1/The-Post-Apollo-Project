@@ -388,6 +388,44 @@ Column {
             }
         }
     }
+    ActionButton {
+        objectName:"chooseNotesRecoveryTarget"
+        width:Math.min(parent.width,210);height:visible?32:0
+        visible:notesRecovery.notesStore?.recoveryPlanEvidence?.status==="VERIFIED_PLAN"
+        accentColor:Colors.cyan;labelPixelSize:10
+        label:notesRecovery.notesStore?.recoveryTargetBusy?"REVIEWING TARGET...":"REVIEW DETACHED TARGET"
+        available:visible&&notesRecovery.notesStore?.canReviewRecoveryTarget===true
+        onLeftClicked:if(available)notesRecovery.notesStore.chooseRecoveryTarget()
+    }
+    TaskGlowText {
+        objectName:"notesRecoveryTargetHold"
+        width:parent.width;height:visible?implicitHeight:0;color:Colors.orange;font.pixelSize:10;wrapMode:Text.WordWrap
+        visible:notesRecovery.notesStore?.recoveryTargetUnconfirmed===true
+        text:"DETACHED TARGET // HOLD; CHOOSE AN INDEPENDENT PRIVATE LOCAL FOLDER AND RECHECK PLAN."
+    }
+    Column {
+        id:recoveryTarget
+        objectName:"notesRecoveryTargetResult"
+        width:parent.width;spacing:3
+        readonly property var evidence:notesRecovery.notesStore?.recoveryTargetEvidence
+        readonly property var t:evidence?.target
+        visible:evidence?.status==="VERIFIED_TARGET"&&!!t
+        height:visible?implicitHeight:0
+        Repeater {
+            model:recoveryTarget.evidence?.status==="VERIFIED_TARGET"&&!!recoveryTarget.t?[
+                "VERIFIED DETACHED TARGET // REVIEW ONLY",
+                recoveryTarget.t.path+" / "+recoveryTarget.t.candidateName,
+                "NEW CHILD NAME AVAILABLE // SPACE REVIEW "+recoveryTarget.t.requiredBytes+" BYTES",
+                "TARGET RECEIPT SHA-256 // "+recoveryTarget.evidence.targetSha256,
+                "NO CHILD CREATED, NO RECOVERY COPY, NO ACTIVE REPLACEMENT OR WRITE GRANT."
+            ]:[]
+            TaskGlowText {
+                required property string modelData
+                width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10
+                text:modelData;wrapMode:Text.WordWrap
+            }
+        }
+    }
     TaskGlowText {
         width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10
         text:notesRecovery.destinationReport.nasLabel;wrapMode:Text.WordWrap

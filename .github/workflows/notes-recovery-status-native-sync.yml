@@ -14,6 +14,9 @@ on:
       - 'tests/hub/test_notes_pc_history_integrity_audit.py'
       - 'tests/hub/test_notes_pc_recovery_preview.py'
       - 'tests/hub/test_notes_pc_recovery_plan.py'
+      - 'scripts/notes/pc_detached_recovery_target.py'
+      - 'scripts/notes/pc_detached_recovery_candidate.py'
+      - 'tests/hub/test_notes_pc_detached_recovery_candidate.py'
       - 'tests/hub/test_notes_pc_backup_history.py'
       - 'tests/hub/test_notes_pc_destination_enrollment.py'
       - 'scripts/media/hifi_choose_directory.py'
@@ -41,6 +44,9 @@ on:
       - 'tests/hub/test_notes_pc_history_integrity_audit.py'
       - 'tests/hub/test_notes_pc_recovery_preview.py'
       - 'tests/hub/test_notes_pc_recovery_plan.py'
+      - 'scripts/notes/pc_detached_recovery_target.py'
+      - 'scripts/notes/pc_detached_recovery_candidate.py'
+      - 'tests/hub/test_notes_pc_detached_recovery_candidate.py'
       - 'tests/hub/test_notes_pc_backup_history.py'
       - 'tests/hub/test_notes_pc_destination_enrollment.py'
       - 'scripts/media/hifi_choose_directory.py'
@@ -70,6 +76,7 @@ jobs:
       - run: python3 -B tests/hub/test_notes_pc_backup_history.py
       - run: python3 -B tests/hub/test_notes_pc_recovery_preview.py
       - run: python3 -B tests/hub/test_notes_pc_recovery_plan.py
+      - run: python3 -B tests/hub/test_notes_pc_detached_recovery_candidate.py
       - run: python3 -B tests/hub/test_notes_pc_history_integrity_audit.py
       - run: node --test tests/tasks/test_task_recovery_status_m13q.cjs tests/tasks/test_task_draft_target_selection_m15d.cjs
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0

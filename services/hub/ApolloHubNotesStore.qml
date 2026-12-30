@@ -44,7 +44,7 @@ Scope {
     readonly property bool recoveryStatusBusy: recoveryStatusPendingHash!==""
     readonly property var recoveryStatus: recoveryStatusEvidence
     readonly property bool canCheckRecoveryStatus:
-        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy && !enrollmentBusy && !historyBusy && !recoveryPreviewBusy && !historyAuditBusy && !recoveryPlanBusy
+        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy && !enrollmentBusy && !historyBusy && !recoveryPreviewBusy && !historyAuditBusy && !recoveryPlanBusy && !recoveryTargetBusy
         && (storageState==="ready" || storageState==="empty")
         && /^(ABSENT|[0-9a-f]{64})$/.test(sourceHash)
     property string captureReviewPendingHash: ""
@@ -204,6 +204,7 @@ Scope {
         &&recoveryPreviewEvidence.currentSourceHash===sourceHash
     readonly property bool canBuildRecoveryPlan:canCheckHistory&&recoveryPlanEligible
     function clearRecoveryPlan() {
+        clearRecoveryTarget();
         recoveryPlanEvidence=null;
         recoveryPlanUnconfirmed=false;
     }
@@ -215,6 +216,24 @@ Scope {
             enrollmentReceiptSha256:enrollmentStatusEvidence.receiptSha256,auditAnchor:historyAuditAnchor};
         if(!authority.request("pc_recovery_plan",sourceHash,selection)) {
             recoveryPlanBusy=false;recoveryPlanUnconfirmed=true;return false;
+        }
+        return true;
+    }
+    property string recoveryTargetPending:""
+    property var recoveryTargetEvidence:null
+    property bool recoveryTargetUnconfirmed:false
+    readonly property bool recoveryTargetBusy:recoveryTargetPending!==""
+    readonly property bool canReviewRecoveryTarget:canBuildRecoveryPlan&&recoveryPlanEvidence?.status==="VERIFIED_PLAN"
+    function clearRecoveryTarget() {
+        recoveryTargetEvidence=null;
+        recoveryTargetUnconfirmed=false;
+    }
+    function chooseRecoveryTarget() {
+        if(!canReviewRecoveryTarget)return false;
+        clearRecoveryTarget();
+        recoveryTargetPending=recoveryPlanEvidence.planSha256;
+        if(!authority.requestRecoveryTargetPicker()) {
+            recoveryTargetPending="";recoveryTargetUnconfirmed=true;return false;
         }
         return true;
     }
@@ -470,6 +489,39 @@ Scope {
         attachmentCandidateEnabled: notes.attachmentImportReady
         activationCandidateEnabled: notes.attachmentActivationReady
         onCompleted: function(operation,data,error) {
+            if(operation==="recovery_target_pick") {
+                const digest=notes.recoveryTargetPending;
+                if(digest===""||digest!==notes.recoveryPlanEvidence?.planSha256) {
+                    notes.recoveryTargetPending="";return;
+                }
+                if(error==="PICK_CANCELLED") {notes.recoveryTargetPending="";return;}
+                if(error!==""||!RecoveryStatusPolicy.validPickerResult(data)) {
+                    notes.recoveryTargetPending="";notes.recoveryTargetUnconfirmed=true;return;
+                }
+                const path=data.folder;
+                Qt.callLater(()=>{
+                    if(notes.recoveryTargetPending!==digest||notes.recoveryPlanEvidence?.planSha256!==digest) {
+                        notes.recoveryTargetPending="";return;
+                    }
+                    const plan=notes.recoveryPlanEvidence.plan;
+                    const selection={generation:plan.generation,receiptSha256:plan.receiptSha256,
+                        enrollmentReceiptSha256:plan.enrollmentReceiptSha256,auditAnchor:plan.auditAnchor};
+                    if(!authority.request("pc_recovery_target_review",notes.sourceHash,{selection:selection,planSha256:digest,path:path})) {
+                        notes.recoveryTargetPending="";notes.recoveryTargetUnconfirmed=true;
+                    }
+                });
+                return;
+            }
+            if(operation==="pc_recovery_target_review") {
+                const digest=notes.recoveryTargetPending;
+                notes.recoveryTargetPending="";
+                if(digest===""||digest!==notes.recoveryPlanEvidence?.planSha256)return;
+                if(error!==""||data?.status!=="VERIFIED_TARGET"||data.target.planSha256!==digest) {
+                    notes.recoveryTargetUnconfirmed=true;return;
+                }
+                notes.recoveryTargetEvidence=data;
+                return;
+            }
             if(operation==="pc_recovery_plan") {
                 if(!notes.recoveryPlanBusy)return;
                 notes.recoveryPlanBusy=false;

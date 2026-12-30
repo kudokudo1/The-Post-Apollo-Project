@@ -23,14 +23,16 @@ Scope {
     property int exitCode: -1
     signal completed(string operation,var data,string error)
 
-    function requestDestinationPicker() {
+    function requestDestinationPicker() { return requestLocalDirectoryPicker(false); }
+    function requestRecoveryTargetPicker() { return requestLocalDirectoryPicker(true); }
+    function requestLocalDirectoryPicker(recoveryTarget) {
         if(busy||worker.running||serial>=2147483647||dataDirectory==="") return false;
         requestExpected=null;requestRef=null;
-        token=String(++serial);operation="capture_destination_pick";frame="";
+        token=String(++serial);operation=recoveryTarget===true?"recovery_target_pick":"capture_destination_pick";frame="";
         busy=true;exited=false;streamed=false;timedOut=false;response="";exitCode=-1;
         deadline.interval=180000;deadline.restart();
         worker.exec({command:["/usr/bin/python3","-B",
-            Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),"--notes-backup-destination"]});
+            Quickshell.shellPath("scripts/media/hifi_choose_directory.py"),recoveryTarget===true?"--notes-recovery-target":"--notes-backup-destination"]});
         return true;
     }
     function request(op,expected,source) {
@@ -38,16 +40,16 @@ Scope {
         const activationOp=["attachment_preflight","attachment_backup","attachment_activate"].includes(op);
         if (activationOp) {
             if (!activationCandidateEnabled) return false;
-        } else if (op!=="load" && op!=="save" && op!=="ai_scope_check" && op!=="recovery_status" && op!=="capture_scope_review" && op!=="capture_destination_review" && !["pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status","pc_history_prepare","pc_history_confirm","pc_history_status","pc_recovery_preview","pc_history_audit","pc_recovery_plan"].includes(op) && (!attachmentCandidateEnabled || !["attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover"].includes(op))) return false;
+        } else if (op!=="load" && op!=="save" && op!=="ai_scope_check" && op!=="recovery_status" && op!=="capture_scope_review" && op!=="capture_destination_review" && !["pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status","pc_history_prepare","pc_history_confirm","pc_history_status","pc_recovery_preview","pc_history_audit","pc_recovery_plan","pc_recovery_target_review"].includes(op) && (!attachmentCandidateEnabled || !["attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover"].includes(op))) return false;
         if (["recovery_status","capture_scope_review"].includes(op) && (source!==null || typeof expected!=="string"
                 || !/^(ABSENT|[0-9a-f]{64})$/.test(expected))) return false;
         if(op==="capture_destination_review" && (!RecoveryStatusPolicy.validDestinationPath(source)
                 || typeof expected!=="string"||!/^(ABSENT|[0-9a-f]{64})$/.test(expected))) return false;
-        if (["pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status","pc_history_prepare","pc_history_confirm","pc_history_status","pc_recovery_preview","pc_history_audit","pc_recovery_plan"].includes(op)
+        if (["pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status","pc_history_prepare","pc_history_confirm","pc_history_status","pc_recovery_preview","pc_history_audit","pc_recovery_plan","pc_recovery_target_review"].includes(op)
                 && (typeof expected!=="string"||!/^(ABSENT|[0-9a-f]{64})$/.test(expected))) return false;
         if(op==="pc_enrollment_status"&&source!==null) return false;
         requestExpected=expected;
-        requestRef=(op==="ai_scope_check"||op==="pc_enrollment_prepare"||op==="pc_enrollment_confirm"||op.startsWith("pc_history_")||op==="pc_recovery_preview"||op==="pc_recovery_plan") ? JSON.parse(JSON.stringify(source)) :
+        requestRef=(op==="ai_scope_check"||op==="pc_enrollment_prepare"||op==="pc_enrollment_confirm"||op.startsWith("pc_history_")||op==="pc_recovery_preview"||op==="pc_recovery_plan"||op==="pc_recovery_target_review") ? JSON.parse(JSON.stringify(source)) :
             (op==="attachment_resolve" || op==="attachment_recover" || op==="attachment_activate" || op==="capture_destination_review")?source:null;
         token=String(++serial);
         operation=op;
@@ -95,6 +97,8 @@ Scope {
             return RecoveryStatusPolicy.validHistoryAudit(data,requestRef);
         if(op==="pc_recovery_plan")
             return RecoveryStatusPolicy.validRecoveryPlan(data,requestExpected,requestRef);
+        if(op==="pc_recovery_target_review")
+            return RecoveryStatusPolicy.validRecoveryTarget(data,requestRef);
         if (op==="ai_scope_check")
             return !!requestRef && Object.keys(data).sort().join(",")==="fields,note,revision,sourceHash"
                 && digest(data.sourceHash) && data.sourceHash===requestExpected
@@ -137,7 +141,7 @@ Scope {
         deadline.stop();
         const op=operation;
         let data=null, error="RESULT_NOT_CONFIRMED";
-        if(op==="capture_destination_pick") {
+        if(op==="capture_destination_pick"||op==="recovery_target_pick") {
             if(!timedOut&&exitCode===1&&response.trim()==="") error="PICK_CANCELLED";
             else if(!timedOut&&exitCode===0&&response.length<=16000) {
                 try {

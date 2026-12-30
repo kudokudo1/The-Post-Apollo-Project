@@ -90,6 +90,7 @@ def main(argv):
     if len(argv) != 1:
         return INVALID
     notes_destination=argv[0]=="--notes-backup-destination"
+    recovery_target=argv[0]=="--notes-recovery-target"
     prefer_native_wayland()
     try:
         import gi
@@ -97,8 +98,14 @@ def main(argv):
         from gi.repository import Gtk
         if not Gtk.init_check([])[0]:
             return UNAVAILABLE
-        code, folder = (choose(Gtk,None,"Choose an existing private Notes backup folder",
-            "post-apollo-notes-backup-folder") if notes_destination else choose(Gtk,checked_directory(argv[0])))
+        if recovery_target:
+            code, folder=choose(Gtk,None,"Review an independent private Notes recovery destination",
+                "post-apollo-notes-recovery-target")
+        elif notes_destination:
+            code, folder=choose(Gtk,None,"Choose an existing private Notes backup folder",
+                "post-apollo-notes-backup-folder")
+        else:
+            code, folder=choose(Gtk,checked_directory(argv[0]))
     except (ImportError, ValueError, RuntimeError):
         return UNAVAILABLE
     if code == 0:

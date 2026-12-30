@@ -308,3 +308,21 @@ function validRecoveryPlan(data,expected,request) {
         &&c.snapshotExact===(p.current.snapshotSha256===p.retained.snapshotSha256)
         &&c.assetInventoryExact===(p.current.assetManifestSha256===p.retained.assetManifestSha256);
 }
+
+
+function validRecoveryTarget(data,request) {
+    if(!data||!request||Object.keys(data).sort().join(",")!=="canDelete,canMaterialize,canRestore,canWrite,owner,status,target,targetSha256,version"
+        ||data.version!==1||data.owner!=="notes"||data.canMaterialize!==false||data.canRestore!==false
+        ||data.canWrite!==false||data.canDelete!==false)return false;
+    if(data.status==="HOLD")return data.target===null&&data.targetSha256===null;
+    const t=data.target;
+    if(data.status!=="VERIFIED_TARGET"||!t||!/^[0-9a-f]{64}$/.test(data.targetSha256)
+        ||Object.keys(t).sort().join(",")!=="candidateName,directoryIdentity,mode,path,planSha256,preserveCurrent,preserveHistory,requiredBytes,version"
+        ||t.version!==1||t.mode!=="DETACHED_TARGET_REVIEW_ONLY"||t.planSha256!==request.planSha256
+        ||t.path!==request.path||!validDestinationPath(t.path)||t.candidateName!=="notes-recovery-"+t.planSha256
+        ||t.preserveCurrent!==true||t.preserveHistory!==true||!Number.isInteger(t.requiredBytes)||t.requiredBytes<=65536||t.requiredBytes>33619968)return false;
+    const id=t.directoryIdentity;
+    return !!id&&Object.keys(id).sort().join(",")==="device,filesystem,inode,mountId"
+        &&["device","inode","mountId"].every(k=>typeof id[k]==="string"&&/^[0-9]{1,20}$/.test(id[k]))
+        &&["ext2","ext3","ext4","btrfs","xfs","f2fs","zfs","vfat","exfat","ntfs3"].includes(id.filesystem);
+}

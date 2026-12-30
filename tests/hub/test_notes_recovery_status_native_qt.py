@@ -114,12 +114,12 @@ class Process(QObject):
         self._running = True
         self.runningChanged.emit()
         launches.append(list(command))
-        self._is_picker=command[-1]=="--notes-backup-destination"
+        self._is_picker=command[-1] in ("--notes-backup-destination","--notes-recovery-target")
         if self._is_picker:
             # Only external chooser UI response is instrumented. The exact
             # production command is asserted; owner review uses real CLI.
             assert command==["/usr/bin/python3","-B",str(ROOT/"scripts/media/hifi_choose_directory.py"),
-                             "--notes-backup-destination"]
+                             command[-1]]
             selected=picker_choices.pop(0)
             payload="" if selected is None else json.dumps({"version":1,"folder":str(selected)})
             self._child.start(sys.executable,["-I","-B","-c",
@@ -286,7 +286,7 @@ import QtQuick
 import "../../widgets/tasks"
 import qs.services.hub as Hub
 Window {
-    width: 620; height: 1840; visible: true
+    width: 620; height: 2100; visible: true
     property var ownerStore: Hub.ApolloHubNotesStore
     NotesRecoveryStatusSection {
         id: section
@@ -720,25 +720,55 @@ Window {
         assert earlier["status"]=="VERIFIED_PLAN" and earlier["plan"]["receiptSha256"]==second["receiptSha256"]
         assert earlier["planSha256"]!=planned["planSha256"]
         assert files(data)==audited_owner and files(good)==audited_destination
+        # Explicit target chooser: actual owner review only, never a
+        # materializer. Independent sibling accepted, archive itself held.
+        independent=target/"detached-review";independent.mkdir(mode=0o700)
+        picker_choices.append(independent)
+        click_enrollment("chooseNotesRecoveryTarget")
+        drain_until(lambda:len(replies)==42 and not store.property("recoveryTargetBusy"))
+        reviewed_target=replies[-1]["data"]
+        assert reviewed_target["status"]=="VERIFIED_TARGET",reviewed_target
+        assert reviewed_target["target"]["path"]==str(independent)
+        assert reviewed_target["target"]["planSha256"]==earlier["planSha256"]
+        assert not reviewed_target["canMaterialize"] and not reviewed_target["canWrite"]
+        targetpanel=window.findChild(QQuickItem,"notesRecoveryTargetResult")
+        QTest.qWait(100)
+        assert targetpanel.isVisible()
+        labels=[str(item.property("text") or "") for item in targetpanel.childItems()]
+        assert any("VERIFIED DETACHED TARGET" in line for line in labels),labels
+        assert any("NO CHILD CREATED" in line for line in labels),labels
+        assert not list(independent.iterdir()) and files(data)==audited_owner and files(good)==audited_destination
+        assert requests[-1]["op"]=="pc_recovery_target_review"
+        picker_choices.append(good)
+        click_enrollment("chooseNotesRecoveryTarget")
+        drain_until(lambda:len(replies)==43 and not store.property("recoveryTargetBusy"))
+        assert replies[-1]["data"]["status"]=="HOLD" and not targetpanel.isVisible()
+        assert store.property("recoveryTargetUnconfirmed")
+        picker_count=len(picker_replies)
+        picker_choices.append(None)
+        click_enrollment("chooseNotesRecoveryTarget")
+        drain_until(lambda:len(picker_replies)==picker_count+1 and not store.property("recoveryTargetBusy"))
+        assert len(replies)==43 and not targetpanel.isVisible()
+        assert files(data)==audited_owner and files(good)==audited_destination
         enrolled=files(data)
         (good/enrollment.MARKER).write_bytes(b"damaged marker")
         click_enrollment("prepareNotesRecoveryPlan")
-        drain_until(lambda:len(replies)==42 and not store.property("recoveryPlanBusy"))
+        drain_until(lambda:len(replies)==44 and not store.property("recoveryPlanBusy"))
         assert replies[-1]["data"]["status"]=="HOLD" and not planpanel.isVisible()
         assert store.property("recoveryPlanUnconfirmed")
         click_enrollment("previewNotesRecoveryGeneration")
-        drain_until(lambda:len(replies)==43 and not store.property("recoveryPreviewBusy"))
+        drain_until(lambda:len(replies)==45 and not store.property("recoveryPreviewBusy"))
         assert replies[-1]["data"]["status"]=="HOLD" and not panel.isVisible()
         assert store.property("recoveryPreviewUnconfirmed")
         click_enrollment("startNotesHistoryAudit")
-        drain_until(lambda:len(replies)==44 and not store.property("historyAuditBusy"))
+        drain_until(lambda:len(replies)==46 and not store.property("historyAuditBusy"))
         assert replies[-1]["data"]["status"]=="HOLD" and store.property("historyAuditHold")
         click_enrollment("checkNotesEnrollmentStatus")
-        drain_until(lambda:len(replies)==45 and not store.property("enrollmentBusy"))
+        drain_until(lambda:len(replies)==47 and not store.property("enrollmentBusy"))
         assert replies[-1]["data"]["status"]=="HOLD"
         assert not store.property("canConfirmEnrollment") and files(data)==enrolled
     window.close()
     window.deleteLater()
     QTest.qWait(20)
 
-print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, exact PC chooser receipt, no-write enrollment plan preview, refusal/cancel/replacement, exact confirmed marker/receipt and restart HOLD, two confirmed append-only generations with previous/next pointer verification and exact selected recovery preview (historical/current/HOLD), two explicit integrity batches detecting corrupt archived generation and distinct unchecked counts, deterministic audited selected recovery plan, no mutation and HOLD PASS")
+print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, exact PC chooser receipt, no-write enrollment plan preview, refusal/cancel/replacement, exact confirmed marker/receipt and restart HOLD, two confirmed append-only generations with previous/next pointer verification and exact selected recovery preview (historical/current/HOLD), two explicit integrity batches detecting corrupt archived generation and distinct unchecked counts, deterministic audited selected recovery plan, explicit no-write detached target review/refusal/cancel and HOLD PASS")

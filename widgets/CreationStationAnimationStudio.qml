@@ -8,6 +8,8 @@ Item {
     required property var draft
     property string sourceId:""
     property string eventId:"open"
+    property int starterIndex:0
+    readonly property var chosenStarter:Recipe.beginnerPresets[starterIndex]
     signal copyRequested()
     readonly property var sourceInfo:Recipe.sourceInfo(sourceId,eventId)
     readonly property bool sourceMode:!!sourceInfo
@@ -110,6 +112,30 @@ Item {
             GohuText {
                 width:52;height:parent.height;text:studio.durationMs+"ms";font.pixelSize:10;color:Colors.cyan
                 verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignRight
+            }
+        }
+        Row {
+            visible:!studio.sourceMode
+            width:parent.width;height:visible?27:0;spacing:3
+            ModeButton {
+                objectName:"creationStationStarterPrevious";width:24;height:parent.height;textOnly:true;bordered:false;labelText:"‹"
+                onTriggered:studio.starterIndex=(studio.starterIndex+Recipe.beginnerPresets.length-1)%Recipe.beginnerPresets.length
+            }
+            GohuText {
+                objectName:"creationStationStarterChoice";width:Math.max(30,parent.width-24-24-66-66-4*parent.spacing);height:parent.height
+                text:studio.chosenStarter.title;color:Colors.cyan;font.pixelSize:10;elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter
+            }
+            ModeButton {
+                objectName:"creationStationStarterNext";width:24;height:parent.height;textOnly:true;bordered:false;labelText:"›"
+                onTriggered:studio.starterIndex=(studio.starterIndex+1)%Recipe.beginnerPresets.length
+            }
+            ModeButton {
+                objectName:"creationStationStarterAppend";width:66;height:parent.height;textOnly:true;bordered:false;labelText:"Append";labelFontSize:10
+                enabled:!studio.draft.playing;onTriggered:studio.draft.combineStarter(studio.chosenStarter.id,"append")
+            }
+            ModeButton {
+                objectName:"creationStationStarterOverlay";width:66;height:parent.height;textOnly:true;bordered:false;labelText:"Overlay";labelFontSize:10
+                enabled:!studio.draft.playing;onTriggered:studio.draft.combineStarter(studio.chosenStarter.id,"overlay")
             }
         }
         Item {

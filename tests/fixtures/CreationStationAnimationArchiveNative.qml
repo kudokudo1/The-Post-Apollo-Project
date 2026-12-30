@@ -57,9 +57,9 @@ ShellRoot {
                 if(!d)return;
                 if(h.reopen){
                     if(owner.busy)return;
-                    if(!h.check(d.sourceRef?.id===assets[0].id&&d.recipe.durationMs===3200,"single catalog row loads exact animation"))return;
+                    if(!h.check(d.sourceRef?.id===assets[0].id&&d.recipe.durationMs===3200&&d.recipe.tracks.scale[0].value===100&&d.recipe.tracks.opacity[0].value===0,"single catalog row loads exact animation"))return;
                 }else{
-                    if(!h.check(d.setDuration(3200)&&d.selectTrack("rotation")&&d.scrub(530)&&d.addKey()&&d.setKeyValue(118)&&d.setEasing("hold"),"author exact recipe"))return;
+                    if(!h.check(d.loadStarter("appear")&&d.setDuration(3200)&&d.selectTrack("rotation")&&d.scrub(530)&&d.addKey()&&d.setKeyValue(118)&&d.setEasing("hold"),"author exact recipe"))return;
                     const name=h.item("creationStationAnimationName");
                     if(!h.check(name&&h.click("creationStationAnimationName"),"name input pointer"))return;
                     name.text="Orbit Widget";name.textEdited();

@@ -96,6 +96,22 @@ QtObject {
     }
     function setKeyValue(v){return commit(Recipe.change(recipe,selectedTrack,"value",selectedTime,v));}
     function setEasing(e){return commit(Recipe.change(recipe,selectedTrack,"easing",selectedTime,e));}
+    function loadStarter(id){
+        if(dirty||playing){notice="UNSAVED ANIMATION // STARTER LOAD REFUSED";return false;}
+        const next=Recipe.starter(id),info=Recipe.beginnerPresets.find(p=>p.id===id);
+        if(!next||!info)return false;
+        pause();factoryOrigin=null;recipe=next;selectedTrack="opacity";selectedTime=0;playhead=0;
+        sourceRef=null;sourceName=info.title+" copy";displayName=sourceName;catalogTarget="starter:"+id;
+        baseline=Recipe.fingerprint(recipe);notice="EDITABLE STARTER // "+info.title;editHistory.clearAll();return true;
+    }
+    function combineStarter(id,mode){
+        const next=Recipe.combineStarter(recipe,id,mode);
+        if(!next){notice=mode==="overlay"?"OVERLAY REFUSED // TRACK COLLISION":"APPEND REFUSED // DURATION / KEY LIMIT";return false;}
+        if(!commit(next))return false;
+        selectedTime=keys[0].time;playhead=selectedTime;
+        notice=mode==="overlay"?"ADDED NON-COLLIDING TRACKS // SHARED DURATION":"APPENDED STAGE // "+recipe.durationMs+" ms";
+        return true;
+    }
     function copyFactory(id,event){if(dirty||playing){notice="UNSAVED DRAFT // COPY REFUSED";return false;}const f=Recipe.factory(id,event);if(!f)return false;
         pause();sourceRef=null;sourceName="New Animation";displayName=Recipe.sourceInfo(id,event).title+" "+event+" copy";factoryOrigin=f.origin;recipe=f.recipe;selectedTrack="opacity";selectedTime=0;playhead=0;catalogTarget="studio";notice="DERIVED // "+id+" "+event;editHistory.clearAll();return true;}
     function newDraft(){pause();factoryOrigin=null;recipe=Recipe.initial();selectedTrack="opacity";selectedTime=0;playhead=0;sourceRef=null;sourceName="New Animation";displayName=sourceName;catalogTarget="studio";baseline=Recipe.fingerprint(recipe);notice="LOCAL DRAFT // NO EVENT ASSIGNMENT";editHistory.clearAll();return true;}
@@ -120,3 +136,4 @@ QtObject {
     }
 
 }
+

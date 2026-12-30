@@ -102,3 +102,64 @@ function admitted(entry){
         &&typeof r.id==="string"&&/^[a-z][a-z0-9-]{0,63}$/.test(r.id)&&r.id===d.id&&r.revision===d.revision&&integer(r.revision,1,Number.MAX_SAFE_INTEGER)
         &&typeof r.sha256==="string"&&/^[0-9a-f]{64}$/.test(r.sha256);
 }
+
+// Original beginner motion recipes: editable ordinary five-track data,
+// independent of stock Sway source provenance.
+var beginnerPresets=[
+    {id:"slide",title:"Slide",detail:"Horizontal slide and settle"},
+    {id:"drop",title:"Drop",detail:"Lower into view; ease to a stop"},
+    {id:"blink",title:"Blink",detail:"One discrete opacity blink"},
+    {id:"spin",title:"Spin",detail:"One smooth rotation"},
+    {id:"fade-in",title:"Fade In",detail:"Opacity from clear to solid"},
+    {id:"fade-out",title:"Fade Out",detail:"Opacity from solid to clear"},
+    {id:"appear",title:"Appear / Zoom In",detail:"Near-zero size and opacity to visible"},
+    {id:"pop",title:"Pop",detail:"Scale overshoots and settles"},
+    {id:"bounce",title:"Bounce",detail:"Drop with two damped rebounds"},
+    {id:"manifest",title:"Manifest Motion",detail:"Slow appear, expand, settle (motion only)"}
+];
+function neutral(track){return track==="opacity"||track==="scale"?1000:0;}
+function starter(id){
+    const info=beginnerPresets.find(p=>p.id===id);if(!info)return null;
+    const pair=(a,b,e="linear")=>[key(0,a,"linear"),key(1000,b,e)];
+    const r={version:1,durationMs:700,tracks:{}};
+    for(const t of tracks)r.tracks[t]=pair(neutral(t),neutral(t));
+    if(id==="slide")r.tracks.x=pair(-1000,0,"out-cubic");
+    if(id==="drop")r.tracks.y=pair(-1000,0,"out-cubic");
+    if(id==="blink"){r.durationMs=650;r.tracks.opacity=[key(0,1000,"linear"),key(280,1000,"hold"),key(281,0,"hold"),key(500,0,"hold"),key(501,1000,"hold"),key(1000,1000,"hold")];}
+    if(id==="spin"){r.durationMs=950;r.tracks.rotation=pair(0,360,"in-out-quad");}
+    if(id==="fade-in")r.tracks.opacity=pair(0,1000,"out-cubic");
+    if(id==="fade-out")r.tracks.opacity=pair(1000,0,"in-out-quad");
+    if(id==="appear"){r.durationMs=1100;r.tracks.opacity=[key(0,0,"linear"),key(180,150,"in-quad"),key(760,1000,"out-cubic"),key(1000,1000,"linear")];r.tracks.scale=[key(0,100,"linear"),key(180,180,"in-quad"),key(850,1000,"out-cubic"),key(1000,1000,"linear")];}
+    if(id==="pop"){r.durationMs=700;r.tracks.opacity=pair(0,1000,"out-cubic");r.tracks.scale=[key(0,500,"linear"),key(620,1160,"out-cubic"),key(1000,1000,"in-out-quad")];}
+    if(id==="bounce"){r.durationMs=1150;r.tracks.y=[key(0,-1000,"linear"),key(460,0,"in-quad"),key(620,-240,"out-cubic"),key(770,0,"in-quad"),key(865,-75,"out-cubic"),key(1000,0,"in-quad")];}
+    if(id==="manifest"){r.durationMs=1800;r.tracks.opacity=[key(0,0,"linear"),key(230,300,"in-quad"),key(650,1000,"out-cubic"),key(1000,1000,"linear")];r.tracks.scale=[key(0,100,"linear"),key(220,200,"in-quad"),key(680,1090,"out-cubic"),key(1000,1000,"in-out-quad")];}
+    return valid(r)?r:null;
+}
+function activeTrack(rows,track){return rows.some(k=>k.value!==neutral(track));}
+function combineStarter(doc,id,mode){
+    const next=starter(id);if(!valid(doc)||!next||!["append","overlay"].includes(mode))return null;
+    const out=clone(doc);
+    if(mode==="overlay"){
+        for(const t of tracks){
+            if(!activeTrack(next.tracks[t],t))continue;
+            if(activeTrack(doc.tracks[t],t))return null;
+            out.tracks[t]=clone(next.tracks[t]);
+        }
+        return valid(out)?out:null;
+    }
+    const total=doc.durationMs+next.durationMs;if(total>5000)return null;
+    const boundary=Math.round(doc.durationMs/total*1000);
+    if(boundary<2||boundary>998)return null;
+    out.durationMs=total;
+    for(const t of tracks){
+        const left=doc.tracks[t].map(k=>key(Math.round(k.time*boundary/1000),k.value,k.easing));
+        const right=next.tracks[t].map(k=>key(boundary+Math.round(k.time*(1000-boundary)/1000),k.value,k.easing));
+        // Explicit stage boundary: identical values share one key; different
+        // values step at the next normalized tick. Never overwrite a key.
+        if(left[left.length-1].value===right[0].value)right.shift();
+        else{right[0].time=boundary+1;right[0].easing="hold";}
+        out.tracks[t]=left.concat(right);
+    }
+    return valid(out)?out:null;
+}
+

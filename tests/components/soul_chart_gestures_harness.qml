@@ -16,6 +16,8 @@ Window {
     function point(x,y){const v=walk(work,"soulWorkspaceViewport"),b=doc.selectedBoard,p=v.screenAt(b.x+x,b.y+y);return v.mapToItem(root.contentItem,p.x,p.y);}
     function prep(){return doc.beginStroke(25,25,"#ff0000",12,100,"pencil")&&doc.appendStroke(50,25)&&doc.commitStroke()&&layout.setStroke("1:1","thickness",37);}
     function state(){return JSON.stringify({tool:layout.paneOneActiveButton,temp:layout.temporaryEyedropper,hex:layout.colorDraft.selectedHex,alpha:layout.colorDraft.selectedAlpha,thickness:layout.activeStroke.thickness,marks:doc.selectedLayer(doc.selectedBoard).content.length,figure:layout.figureMode,stamp:layout.stampShape,history:layout.colorDraft.colorHistory.length});}
+    function selection(){return JSON.stringify(doc.activeRegion);}
+    function makeRegion(){return doc.beginLasso(20,20)&&doc.appendLasso(55,20)&&doc.appendLasso(55,55)&&doc.appendLasso(20,55)&&doc.finishLasso();}
     function pending(){return JSON.stringify(doc.pendingStroke?.mark??null);}
     function records(){return JSON.stringify(doc.selectedLayer(doc.selectedBoard).content);}
     function pixel(){return layout.togglePixelBrush();}

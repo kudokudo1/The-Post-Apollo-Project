@@ -132,9 +132,14 @@ with tempfile.TemporaryDirectory(prefix="creation-machine-") as temp:
             # select it in the narrow horizontal rail.
             last=u("Plane_glow");last.forceActiveFocus();QTest.qWait(70);click(last)
             assert universal.property("selectedPlane")=="glow"
-            old_x=ink.property("contentX");wheel(u("Ink_red"),-120)
+            red=u("Ink_red");red.forceActiveFocus();QTest.qWait(70)
+            assert 0<=red.mapToItem(ink,QPointF(red.width()/2,red.height()/2)).x()<=ink.width()
+            local=red.mapToItem(workspace,QPointF(red.width()/2,red.height()/2))
+            assert 0<=local.x()<=workspace.width() and 0<=local.y()<=workspace.height()
+            old_y=workspace.property("contentY")
+            old_x=ink.property("contentX");wheel(red,-120)
             assert ink.property("contentX")>old_x+1
-            assert workspace.property("contentY")==0
+            assert workspace.property("contentY")==old_y
             assert bar.property("scrollable") and outer.property("scrollable")
             # Actual track click makes the anchored bottom state rail reachable.
             point=outer.mapToScene(QPointF(outer.width()/2,outer.height()-3))

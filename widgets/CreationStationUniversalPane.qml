@@ -25,16 +25,23 @@ Item {
     signal dimensionsRequested(var value)
     function assignDimensions(value){if(historyOwner)dimensionsRequested(value);else dimensions=value;}
     property string selectedState:"idle"
-    property bool iconAssignmentOpen:false
+    readonly property bool hasIconEditor:selectedFamily!=="scrollbar"
+    property string importFamily:""
+    function chooseImport(){
+        if(!hasIconEditor||iconCatalog.picking)return false;
+        importFamily=selectedFamily;
+        return iconCatalog.choose();
+    }
     CreationStationIconDraft {id:iconBrowser}
     function iconFor(family){return stateDraft[family]?.iconAssignment??null;}
     function assignIcon(){
-        if(selectedFamily==="scrollbar"||!iconCatalog.assignable)return false;
+        if(!hasIconEditor||!iconCatalog.assignable)return false;
         const record=iconBrowser.importedSelected
             ?{kind:"png",receipt:JSON.parse(JSON.stringify(iconBrowser.importedIcon))}
             :{kind:"catalog",id:iconBrowser.selectedId};
         const next=JSON.parse(JSON.stringify(stateDraft));
         next[selectedFamily]=Object.assign({},next[selectedFamily],{iconAssignment:record});
+        if(JSON.stringify(next)===JSON.stringify(stateDraft))return true;
         stateDraftRequested(next);return true;
     }
     function clearIcon(){
@@ -139,6 +146,12 @@ Item {
         return shape==="square"?0:shape==="circle"?Math.min(width,height)/2:
             shape==="rounded"?Math.min(Math.min(width,height)/2,buttonValue(family,"radius")):reference;
     }
+    // The enlarged actual instrument uses the same authored physical
+    // dimensions and mechanics. Its small reference below is a local native
+    // grab at those dimensions rather than a second independent control.
+    readonly property real specimenZoom:hasIconEditor&&liveSpecimen
+        ?Math.max(1,Math.min(3,(normalSpecimenHost.width-14)/Math.max(1,liveSpecimen.width),
+            (normalSpecimenHost.height-14)/Math.max(1,liveSpecimen.height))):1
     function buttonScale(family,pressed,hovered){
         return (pressed?buttonValue(family,"pressScale"):hovered?buttonValue(family,"hoverScale"):100)/100;
     }
@@ -173,7 +186,7 @@ Item {
     function choose(id) {
         if(!families.some(f=>f.id===id))return;
         selectedFamily=id;
-        if(id==="scrollbar")iconAssignmentOpen=false;
+        if(iconFor(id)?.kind==="catalog")iconBrowser.selectIcon(iconFor(id).id);
         if(!planes.some(p=>p.id===selectedPlane))selectedPlane="fill";
     }
     function adjust(delta) {
@@ -191,12 +204,12 @@ Item {
     }
     CreationStationEditorHistoryButtons {
         id:universalHistory;namePrefix:"creationStationUniversalHistory";owner:pane.historyOwner
-        visible:!!pane.historyOwner;anchors.right:iconsToggle.left;anchors.rightMargin:3;anchors.top:parent.top;height:28
+        visible:!!pane.historyOwner;anchors.right:parent.right;anchors.top:parent.top;height:28
     }
     Flickable {
         id: rail
         objectName:"creationStationUniversalFamilyRail"
-        anchors.top:parent.top;anchors.left:parent.left;anchors.right:universalHistory.visible?universalHistory.left:iconsToggle.left;anchors.rightMargin:4
+        anchors.top:parent.top;anchors.left:parent.left;anchors.right:universalHistory.visible?universalHistory.left:parent.right;anchors.rightMargin:4
         height:28
         contentWidth:Math.max(width,pane.families.length*98+(pane.families.length-1)*5)
         contentHeight:height
@@ -228,47 +241,59 @@ Item {
             }
         }
     }
-    ModeButton {
-        id:iconsToggle
-        objectName:"creationStationUniversalIcons"
-        anchors.top:parent.top;anchors.right:parent.right;width:78;height:28
-        textOnly:true;bordered:false;labelText:"ICONS";labelFontSize:10
-        enabled:pane.selectedFamily!=="scrollbar";selected:pane.iconAssignmentOpen
-        Accessible.name:"Open current button icon catalog and import"
-        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
-        onTriggered:pane.iconAssignmentOpen=!pane.iconAssignmentOpen
-        Keys.onReturnPressed:pane.iconAssignmentOpen=!pane.iconAssignmentOpen
-        Keys.onSpacePressed:pane.iconAssignmentOpen=!pane.iconAssignmentOpen
-    }
-    CreationStationIconCatalog {
-        id:iconCatalog
-        anchors.top:rail.bottom;anchors.topMargin:8;anchors.bottom:parent.bottom
-        anchors.left:parent.left;anchors.right:parent.right
-        visible:pane.iconAssignmentOpen
-        draft:iconBrowser;assignmentMode:true
-        assignmentLabel:pane.selectedFamily.toUpperCase()+" // "+(pane.iconFor(pane.selectedFamily)?"CUSTOM":"REFERENCE")
-        hasAssignment:!!pane.iconFor(pane.selectedFamily)
-        onAssignRequested:pane.assignIcon()
-        onClearAssignmentRequested:pane.clearIcon()
-    }
     Flickable {
         id: work
-        visible:!pane.iconAssignmentOpen
         objectName:"creationStationUniversalWorkspace"
         anchors.top:rail.bottom;anchors.topMargin:8
         anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
         anchors.rightMargin:workRail.reservedExtent+2
-        contentWidth:Math.max(width,470)
+        anchors.bottomMargin:workHorizontal.reservedExtent+2
+        contentWidth:Math.max(width,pane.hasIconEditor?550:470)
         contentHeight:Math.max(height,pane.selectedFamily==="scrollbar"?222:350,
             controlColumn.implicitHeight+16+(stateRail.visible?stateRail.height+9:0))
         clip:true;boundsBehavior:Flickable.StopAtBounds
         interactive:contentWidth>width||contentHeight>height
         flickableDirection:Flickable.AutoFlickDirection
+        // Focus in a nested catalog/paint rail must reveal the owner's
+        // horizontally clipped part of the central workspace as well.
+        function revealFocused(item){
+            if(!item)return;
+            let owner=item;
+            while(owner&&owner!==contentItem)owner=owner.parent;
+            if(!owner)return;
+            const p=item.mapToItem(work,0,0),q=item.mapToItem(work,item.width,item.height);
+            if(p.x<0)contentX=Math.max(0,contentX+p.x);
+            else if(q.x>width)contentX=Math.max(0,Math.min(contentWidth-width,contentX+q.x-width));
+            if(p.y<0)contentY=Math.max(0,contentY+p.y);
+            else if(q.y>height)contentY=Math.max(0,Math.min(contentHeight-height,contentY+q.y-height));
+        }
+        Connections {
+            target:pane.Window.window
+            function onActiveFocusItemChanged(){
+                const item=pane.Window.window?.activeFocusItem;
+                Qt.callLater(()=>work.revealFocused(item));
+            }
+        }
         Row {
             width:work.contentWidth;height:work.contentHeight;spacing:8
+            readonly property real availableWidth:width-spacing*(pane.hasIconEditor?2:1)-(pane.hasIconEditor?iconCatalog.width:0)
+            CreationStationIconCatalog {
+                id:iconCatalog
+                visible:pane.hasIconEditor
+                width:Math.max(152,Math.min(240,parent.width*.23))
+                height:Math.min(parent.height,Math.max(220,work.height))
+                draft:iconBrowser;contextualMode:true
+                appliedSourceId:pane.iconFor(pane.selectedFamily)?.id??""
+                onSourceChosen:pane.assignIcon()
+                onImportAccepted:{
+                    if(pane.importFamily===pane.selectedFamily&&pane.hasIconEditor)pane.assignIcon();
+                    else iconBrowser.importNotice="BUTTON CHANGED // NOT ASSIGNED";
+                    pane.importFamily="";
+                }
+            }
             SectionFrame {
                 id:specimenFrame
-                width:(parent.width-parent.spacing)*.60;height:parent.height
+                width:pane.hasIconEditor?parent.availableWidth*.40:parent.availableWidth*.60;height:pane.hasIconEditor?Math.min(parent.height,Math.max(240,work.height)):parent.height
                 inset:8;fillColor:Colors.black;fillOpacity:.4
                 borderColor:Colors.white;borderOpacity:.35
                 GohuText {
@@ -281,13 +306,34 @@ Item {
                     id:normalSpecimenHost
                     anchors.top:reference.bottom;anchors.topMargin:8
                     anchors.left:parent.left;anchors.right:parent.right
+                    anchors.bottom:pane.hasIconEditor?smallReference.top:readback.top;anchors.bottomMargin:5
+                }
+                Item {
+                    id:smallReference
+                    visible:pane.hasIconEditor
+                    anchors.left:parent.left;anchors.right:parent.right
                     anchors.bottom:readback.top;anchors.bottomMargin:5
+                    height:visible?Math.max(42,(pane.liveSpecimen?.height??32)+18):0
+                    GohuText {
+                        anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;height:12
+                        text:"ACTUAL SIZE // "+Math.round(pane.liveSpecimen?.width??0)+" × "+Math.round(pane.liveSpecimen?.height??0)
+                        color:Colors.cyan;font.pixelSize:9;horizontalAlignment:Text.AlignHCenter
+                    }
+                    CreationStationButtonReferencePreview {
+                        objectName:"creationStationUniversalReference"
+                        anchors.top:parent.top;anchors.topMargin:14
+                        anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                        sourceItem:pane.hasIconEditor?pane.liveSpecimen:null
+                        appearanceRevision:[pane.stateDraft,pane.dimensions,pane.liveState,pane.modeSelected,pane.trashOpen,
+                            assignedClose.ready,assignedSize.ready,assignedHelp.ready,assignedMode.ready,assignedTrash.ready]
+                    }
                 }
                 Item {
                     id: specimen
                     objectName:"creationStationUniversalSpecimen"
-                    parent:pane.iconAssignmentOpen?iconCatalog.assignmentHost:normalSpecimenHost
+                    parent:normalSpecimenHost
                     anchors.fill:parent
+                    scale:pane.specimenZoom
                     CrossCloseButton {
                         id: close
                         authoredStateColors:pane.buttonPaint("close")
@@ -578,7 +624,7 @@ Item {
             SectionFrame {
                 id: controlFrame
                 objectName:"creationStationUniversalControlSquare"
-                width:(parent.width-parent.spacing)*.40;height:parent.height
+                width:pane.hasIconEditor?parent.availableWidth*.60:parent.availableWidth*.40;height:parent.height
                 inset:8;fillColor:Colors.black;fillOpacity:.4
                 borderColor:Colors.white;borderOpacity:.35
                 readonly property bool stateEditing:pane.selectedFamily!=="scrollbar"
@@ -586,7 +632,34 @@ Item {
                     id:controlColumn
                     anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
                     spacing:6
-                    GohuText {text:"UNIVERSAL // DRAFT";font.pixelSize:11;color:Colors.white}
+                    Row {
+                        width:parent.width;height:24;spacing:4
+                        GohuText {
+                            width:controlFrame.stateEditing?Math.min(70,parent.width*.33):parent.width
+                            height:parent.height;text:"UNIVERSAL";font.pixelSize:10;color:Colors.white
+                            elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter
+                        }
+                        ModeButton {
+                            objectName:"creationStationUniversalImportIcon"
+                            visible:controlFrame.stateEditing
+                            width:Math.max(1,(parent.width-Math.min(70,parent.width*.33)-8)/2);height:24;textOnly:true;bordered:false;labelFontSize:9;labelText:"IMPORT"
+                            enabled:!iconCatalog.picking
+                            Accessible.name:"Choose local PNG for this button"
+                            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            onTriggered:pane.chooseImport()
+                            Keys.onReturnPressed:pane.chooseImport();Keys.onSpacePressed:pane.chooseImport()
+                        }
+                        ModeButton {
+                            objectName:"creationStationUniversalClearIcon"
+                            visible:controlFrame.stateEditing
+                            width:Math.max(1,(parent.width-Math.min(70,parent.width*.33)-8)/2);height:24;textOnly:true;bordered:false;labelFontSize:9;labelText:"RESTORE"
+                            enabled:!!pane.iconFor(pane.selectedFamily)
+                            Accessible.name:"Restore original button artwork"
+                            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            onTriggered:pane.clearIcon()
+                            Keys.onReturnPressed:pane.clearIcon();Keys.onSpacePressed:pane.clearIcon()
+                        }
+                    }
                     // Parts select the visual plane; the immediately
                     // following palette supplies its color. One horizontal
                     // rail at every size, not a wrapping grid.
@@ -787,6 +860,11 @@ Item {
                         }
                     }
                     GohuText {
+                        visible:controlFrame.stateEditing;width:parent.width;height:visible?14:0
+                        text:iconBrowser.importNotice+" // PNG"
+                        color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight
+                    }
+                    GohuText {
                         width:parent.width;wrapMode:Text.WordWrap
                         text:pane.selectedFamily==="size"?"Fixed multicolor cube ink / SVG glow. Other channels are local preview only.":pane.selectedFamily==="help"?"Fixed Soul SVG artwork; editable actual glow. Local preview only.":pane.selectedFamily==="trash"?"Actual Trash dock visual. Idle/Hover/Press colors are local drafts; click toggles the Open reference only. No trash, restore or burn actions.":"Actual shared controls. Local preview only. No global Apply or saved look coverage yet."
                         font.pixelSize:10;color:Colors.cyan
@@ -825,10 +903,19 @@ Item {
         }
     }
     NeonScrollBar {
+        id:workHorizontal
+        objectName:"creationStationUniversalWorkspaceHorizontal"
+        flickable:work;geometryMode:"viewport";orientation:Qt.Horizontal
+        x:work.x;y:work.y+work.height+2;width:work.width
+        handleStyle:"bar";horizontalWheelMode:"convert";visible:scrollable
+        railColor:Colors.cyan;handleColor:Colors.magenta
+    }
+    NeonScrollBar {
         id:workRail
         objectName:"creationStationUniversalWorkspaceScrollbar"
-        flickable:work;geometryMode:"box";geometryHost:pane
-        handleStyle:"bar";visible:scrollable&&!pane.iconAssignmentOpen
+        flickable:work;geometryMode:"viewport"
+        x:work.x+work.width+2;y:work.y;height:work.height
+        handleStyle:"bar";visible:scrollable
         railColor:Colors.cyan;handleColor:Colors.magenta
     }
 }

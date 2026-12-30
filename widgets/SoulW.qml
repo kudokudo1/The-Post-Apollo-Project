@@ -56,6 +56,8 @@ PanelWindow {
     SoulColorSetStore{id:colorSets;draft:layoutDraft.colorSetDraft}
     readonly property alias layoutPreferences:layoutPreferences
     SoulLayoutPreferences{id:layoutPreferences;draft:layoutDraft}
+    readonly property alias newCanvasPreferences:newCanvasPreferences
+    SoulCanvasNewPreferences{id:newCanvasPreferences;doc:artboardDraft}
     property color frameColor:Colors.white
     property real reservedRight:247
     // Exact GitW physical size family, independent Soul owner and anchors.
@@ -199,7 +201,7 @@ PanelWindow {
         }
         managedBody:Component{
             SoulWorkspace{
-                draft:layoutDraft;layoutPreferences:root.layoutPreferences;editorOpen:root.settingsOpen
+                draft:layoutDraft;layoutPreferences:root.layoutPreferences;newCanvasPreferences:root.newCanvasPreferences;editorOpen:root.settingsOpen
                 artboardDraft:root.artboardDraft;canvasArchive:root.canvasArchive;artboardOpen:root.artboardOpen;helpOpen:root.helpOpen
                 onHelpRequested:on=>root.helpOpen=on
                 onArtboardRequested:on=>root.artboardOpen=on

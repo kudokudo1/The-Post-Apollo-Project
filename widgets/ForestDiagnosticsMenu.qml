@@ -4,6 +4,7 @@ import "../components"
 // Shared original Forest diagnostics presentation; mounting owner controls CHECK.
 Rectangle {
     id: menu
+    property string documentSelectionRole:"owned"
     property string selectedModelName: ""
     property bool checkEnabled: false
     readonly property var passiveCapacityReport: capacityView.passiveCapacityReport

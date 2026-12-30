@@ -5,6 +5,7 @@ import "../services/finance" as FinanceServices
 // M21 status only. Never launches provider APIs, reserves quota or resets DB.
 Rectangle {
     id: quotaPane
+    property string documentSelectionRole:"owned"
     objectName: "marketQuotaRealPane"
     property bool active: false
     // M25: compact layouts keep all quota semantics visible without clipped copy.

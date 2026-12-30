@@ -3,6 +3,7 @@ import QtQuick.Effects
 
 Item {
     id: dialRoot
+    property string documentSelectionRole:"exclude"
 
     property string labelText: "SELECT"
     property color titleColor: Colors.magenta

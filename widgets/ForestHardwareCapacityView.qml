@@ -8,6 +8,7 @@ import "../services/forest/ForestCapacityPolicy.js" as CapacityPolicy
 // This view does not change the shared P0 source for header/model LIVE badges.
 Item {
     id: hardware
+    property string documentSelectionRole:"owned"
     // The actual Diagnostics menu supplies one document scope spanning the
     // heading, status, report, and subordinate visible labels. Standalone
     // mounts retain a local scope. Mixed/dynamic report is local-copy only.

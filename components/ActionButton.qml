@@ -4,6 +4,7 @@ import QtQuick.Effects
 
 Rectangle {
     id: actionButton
+    property string documentSelectionRole:"control"
 
     // Arbitrary action artwork/content belongs inside this shell.
     // Simple consumers can use label; rich consumers can compose their own
@@ -866,6 +867,11 @@ Rectangle {
 
             GohuText {
                 id: labelText
+                documentSelectionRole:actionButton.leftHoldEnabled||actionButton.destructive||actionButton.mediaRoundHardware||actionButton.beanMoldedFace?"exclude":"action"
+                documentSelectionValue:actionButton.label
+                // Existing right-action owners keep their own pointer;
+                // Copy can still be invoked on ordinary selected prose or Ctrl+C.
+                documentSelectionContextMenuAllowed:!(actionButton.acceptedButtons&Qt.RightButton)
                 objectName: "actionButtonRenderedLabel"
 
                 anchors.centerIn: parent

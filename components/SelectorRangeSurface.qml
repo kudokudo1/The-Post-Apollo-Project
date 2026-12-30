@@ -8,6 +8,7 @@ import QtQuick.Effects
 // No Decision 036 minimum/maximum interval-width constraint is invented.
 Item {
     id: range
+    property string documentSelectionRole:"exclude"
     property real minimumValue: 0
     property real maximumValue: 100
     property real lowerValue: 25

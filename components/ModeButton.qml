@@ -7,6 +7,7 @@ import "TimePunctuation.js" as WidgetTypography
 // No existing widget is automatically migrated by its presence.
 Rectangle {
     id: modeButton
+    property string documentSelectionRole:"control"
 
     // Supply menu-specific artwork as direct children; it will live inside
     // customContentHost. Set customArtwork: true and supply the relevant
@@ -224,6 +225,8 @@ Rectangle {
                 }
                 QuietText {
                     id: defaultLabel
+                    documentSelectionRole:modeButton.doubleClickEnabled?"exclude":"action"
+                    documentSelectionValue:modeButton.labelText
                     visible: modeButton.labelText.length > 0
                     textFormat: modeButton.labelTextFormatter ? Text.StyledText : Text.AutoText
                     text: modeButton.labelTextFormatter

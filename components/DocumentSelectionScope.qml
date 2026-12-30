@@ -6,6 +6,28 @@ FocusScope {
     id: scope
     objectName: "postApolloDocumentSelection"
     property var fragments: []
+    // Automatic chassis scopes use the actual visual content tree's
+    // ordered children, not asynchronous registration order. Explicit
+    // published readers keep their owner-supplied sequence unchanged.
+    property bool automaticScope:false
+    property Item documentRoot:parent
+    function visualOrder(fragment){
+        const path=[];let node=fragment.source;
+        while(node&&node!==documentRoot){
+            const host=node.parent;if(!host)return [];
+            let index=-1;
+            for(let i=0;i<host.children.length;i++)if(host.children[i]===node){index=i;break;}
+            if(index<0)return [];
+            path.unshift(index);
+            node=host;
+        }
+        return node===documentRoot?path:[];
+    }
+    function compareVisual(x,y){
+        const n=Math.min(x.length,y.length);
+        for(let i=0;i<n;i++)if(x[i]!==y[i])return x[i]-y[i];
+        return x.length-y.length;
+    }
     property var anchorFragment: null
     property int anchorOffset: 0
     property string selectedText: ""
@@ -40,13 +62,18 @@ FocusScope {
     onWidthChanged: geometryChanged()
     onHeightChanged: geometryChanged()
     function admitted() {
-        return fragments.filter(f => f && f.admitted)
-            .sort((a,b) => a.sequence-b.sequence);
+        const activeFragments=fragments.filter(f=>f&&f.admitted);
+        if(!automaticScope)return activeFragments.sort((a,b)=>a.sequence-b.sequence);
+        return activeFragments.map(f=>({fragment:f,path:visualOrder(f)}))
+            .filter(row=>row.path.length>0)
+            .sort((a,b)=>compareVisual(a.path,b.path)).map(row=>row.fragment);
+
     }
     function begin(fragment, p) {
         clear();
         if (!active || !fragment.admitted || !fragment.hitVisible) return false;
         anchorFragment = fragment;
+        fragment.prepareGeometry();
         anchorOffset = fragment.offsetAt(p);
         forceActiveFocus(Qt.MouseFocusReason);
         return true;
@@ -66,6 +93,7 @@ FocusScope {
             if (d<nearest) { nearest=d; to=i; }
         }
         if (to<0) return;
+        list[to].prepareGeometry();
         const offset=list[to].offsetAt(p);
         const forward=from<to || (from===to && anchorOffset<=offset);
         const a=Math.min(from,to), b=Math.max(from,to);

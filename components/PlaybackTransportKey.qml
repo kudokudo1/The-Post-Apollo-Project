@@ -5,6 +5,7 @@ import QtQuick.Effects
 // Visual switch only. Mini Forest and Hi-Fi keep their own action custody.
 DeckButton {
     id: key
+    property string documentSelectionRole:"exclude"
     property string symbol: "play"
     property color symbolInk: symbol === "play" ? Colors.green : Colors.white
     property var compactMaterial: null

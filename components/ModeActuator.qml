@@ -3,6 +3,7 @@ import QtQuick.Effects
 
 Rectangle {
     id: actuator
+    property string documentSelectionRole:"exclude"
 
     property string icon: "⏭"
     property string tag: "FF"

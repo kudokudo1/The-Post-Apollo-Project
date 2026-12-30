@@ -16,6 +16,7 @@ import QtQuick
 // signal). Its color/glow overrides are deliberately NOT copied.
 ActionButton {
     id: crossCloseButton
+    documentSelectionRole:"exclude"
 
     // 17:16 frame. Scaling width preserves the exact shape.
     implicitWidth: 34

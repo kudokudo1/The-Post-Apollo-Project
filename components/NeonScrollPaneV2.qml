@@ -31,6 +31,23 @@ Item {
     property int contentGutter: 22
     property string handleStyle: "bar"
     property int rightInset: 2
+    // Common reader ownership: mouse-left drag selects document text,
+    // while the mechanical rail, wheel and touch/trackpad keep scrolling.
+    // A true content-panning instrument may explicitly opt out.
+    property bool documentMouseSelectionEnabled:true
+    readonly property bool documentReadingActive:documentMouseSelectionEnabled&&findReadingOwner()
+    function findReadingOwner(){
+        let node=parent;
+        while(node){
+            if(node.documentSelectionRole==="exclude"||node.documentSelectionRole==="owned")return false;
+            if(node.documentSelectionBoundary===true){
+                const scope=node.documentSelectionOwner;
+                return !!scope&&scope.active&&scope.automaticScope;
+            }
+            node=node.parent;
+        }
+        return false;
+    }
     implicitHeight: preferredExtent
 
     Flickable {
@@ -40,6 +57,13 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
+        acceptedButtons:root.documentReadingActive?Qt.NoButton:Qt.LeftButton
+        WheelHandler{
+            target:null;blocking:true
+            acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad
+            enabled:root.documentReadingActive
+            onWheel:event=>rail.handleWheel(event)
+        }
         contentWidth: width
         contentHeight: Math.max(0, root.contentExtent)
         Item {

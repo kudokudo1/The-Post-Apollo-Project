@@ -5,6 +5,7 @@ import "FinanceTransferGuidePolicy.js" as TransferGuidePolicy
 // Offline guidance and fictional examples, never a linked account or payment writer.
 Item {
     id: guide
+    property string documentSelectionRole:"owned"
     objectName:"financeTransferGuidePane"
     // The actual Banking viewport supplies this document scope, with
     // standalone guide mounts using the same local owner. The user amount

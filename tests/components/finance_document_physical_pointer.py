@@ -113,7 +113,7 @@ for _ in range(900):
             drag(row["x"],row["y"],row["endX"]-row["x"],row["endY"]-row["y"])
         seen.add(seq)
     if any("FINANCE_PHYSICAL_NATIVE_PASS" in l for l in lines):
-        assert len(seen)>=12
+        assert len(seen)>=int(os.environ.get("PA_DOCUMENT_POINTER_MIN","12"))
         break
     time.sleep(.1)
 else:

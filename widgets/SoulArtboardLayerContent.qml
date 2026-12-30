@@ -57,6 +57,30 @@ Item{
                     onPanYChanged:requestPaint()
                     onWidthChanged:requestPaint()
                     onHeightChanged:requestPaint()
+                    // Deterministic bounded scatter in document coordinates; same recipe
+                    // renders in the viewport and navigator, including after reopen.
+                    function spray(ctx,m){
+                        const pts=m.points,span=m.width/2,first=pts[0];
+                        let seed=(Math.imul(Math.round(first[0]*100),73856093)^Math.imul(Math.round(first[1]*100),19349663)^Math.imul(m.width,83492791))|0;
+                        function rand(){seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296;}
+                        let total=0;for(let i=1;i<pts.length;i++)total+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+                        const spacing=Math.max(2,m.width*.22,total/512);
+                        function stamp(px,py){
+                            for(let j=0;j<8;j++){
+                                const angle=rand()*Math.PI*2,distance=Math.sqrt(rand())*span;
+                                const r=Math.max(.5,m.width*(.018+.035*rand()))*scale;
+                                const x=(px+Math.cos(angle)*distance)*scale-panX,y=(py+Math.sin(angle)*distance)*scale-panY;
+                                if(x+r<0||x-r>width||y+r<0||y-r>height)continue;
+                                ctx.globalAlpha=m.opacity/100*.65;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+                            }
+                        }
+                        stamp(first[0],first[1]);let next=spacing,travel=0;
+                        for(let i=1;i<pts.length;i++){
+                            const a=pts[i-1],b=pts[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<=0)continue;
+                            while(next<=travel+len){const t=(next-travel)/len;stamp(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t);next+=spacing;}
+                            travel+=len;
+                        }
+                    }
                     function mark(ctx,m){
                         if(!m?.points?.length||scale<=0)return;
                         const radius=m.width*scale/2;
@@ -65,6 +89,7 @@ Item{
                         for(const p of m.points){const x=p[0]*scale-panX,y=p[1]*scale-panY;left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
                         if(right+radius<0||left-radius>width||bottom+radius<0||top-radius>height)return;
                         const tool=m.tool??"pencil";
+                        if(tool==="spray"){ctx.globalCompositeOperation="source-over";ctx.fillStyle=m.color;spray(ctx,m);return;}
                         ctx.globalCompositeOperation=tool==="eraser"?"destination-out":"source-over";
                         ctx.strokeStyle=m.color;ctx.fillStyle=m.color;
                         function band(fraction,alpha){

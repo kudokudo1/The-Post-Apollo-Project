@@ -281,17 +281,17 @@ Item{
                         y:5+Math.floor(index/secondRow.columns)*(height+2)
                         visible:width>=16&&Packing.complete(secondRow.y+y,height,lowerView.contentY,lowerView.height)
                         id:layerAction
-                        label:index===0?"+":index===7?"−":index===2?"▰":"";showLabel:index===0||index===2||index===7;accentColor:Colors.white
+                        label:index===0?"+":index===1?"◇":index===7?"−":index===2?"▰":"";showLabel:index===0||index===1||index===2||index===7;accentColor:Colors.white
                         contentGlowEnabled:index!==3&&index!==4
                         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                        Accessible.name:index===0?"Create layer":index===7?"Delete selected layer":index===2?"Create folder":index===3?"Transfer to lower layer":index===4?"Combine to layer below":index===5?"Layer Mask (reserved)":"Unassigned Pane 6 second-row right button "+(index+1)
+                        Accessible.name:index===0?"Create layer":index===1?"Create vector layer":index===7?"Delete selected layer":index===2?"Create folder":index===3?"Transfer to lower layer":index===4?"Combine to layer below":index===5?"Layer Mask (reserved)":"Unassigned Pane 6 second-row right button "+(index+1)
                         SoulLayerActionIcon{
                             objectName:index===3?"soulLayerTransferIcon":index===4?"soulLayerCombineIcon":""
                             visible:index===3||index===4;anchors.centerIn:parent
                             width:Math.max(0,Math.min(layerAction.artworkFaceWidth-2,18));height:width
                             kind:index===3?"transfer":"combine";ink:layerAction.foregroundColor
                         }
-                        onLeftClicked:{if(index===0)root.viewport?.doc.addLayer();else if(index===7)root.requestDelete();else if(index===2)root.viewport?.doc.createFolder();else if(index===3)root.viewport?.mergeLayers("transfer");else if(index===4)root.viewport?.mergeLayers("below");}
+                        onLeftClicked:{if(index===0)root.viewport?.doc.addLayer();else if(index===1)root.viewport?.doc.addVectorLayer();else if(index===7)root.requestDelete();else if(index===2)root.viewport?.doc.createFolder();else if(index===3)root.viewport?.mergeLayers("transfer");else if(index===4)root.viewport?.mergeLayers("below");}
                     }
                 }
             }
@@ -475,6 +475,7 @@ Item{
                 Controls.MenuItem{text:"Move to root";enabled:!!entry.modelData.folderId&&!entry.effectiveLocked;onTriggered:root.viewport.doc.moveLayerToFolder(entry.modelData.id,"")}
                 Controls.MenuItem{objectName:"soulLayerMergeToggle_"+entry.modelData.id;text:layerEntry.mergeIncluded?"Remove from merge selection":"Include in merge selection";onTriggered:root.viewport.doc.toggleLayerMerge(entry.modelData.id)}
                 Controls.MenuItem{text:"Clear merge selection ("+root.viewport.doc.mergeSelectionIds.length+")";enabled:root.viewport.doc.mergeSelectionIds.length>0;onTriggered:root.viewport.doc.clearLayerMerge()}
+                Controls.MenuItem{objectName:"soulNewVectorLayer";text:"New vector layer";onTriggered:root.viewport.doc.addVectorLayer()}
                 Controls.MenuItem{objectName:"soulNewRasterLayer";text:"New raster layer";onTriggered:root.viewport.doc.addRasterLayer()}
                 Controls.MenuItem{text:"Merge below";onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);root.viewport.mergeLayers("below")}}
                 Controls.MenuItem{text:"Merge selected";enabled:root.viewport.doc.mergeSelectionIds.length>=2;onTriggered:root.viewport.mergeLayers("selected")}

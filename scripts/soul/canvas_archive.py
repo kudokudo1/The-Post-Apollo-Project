@@ -164,7 +164,7 @@ def document(obj):
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
             exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType") if k in layer))
-            if "storageType" in layer:need(layer["storageType"]=="raster","INVALID_LAYER_STORAGE")
+            if "storageType" in layer:need(layer["storageType"] in ("raster","vector"),"INVALID_LAYER_STORAGE")
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
             if "folderId" in layer:need(isinstance(layer["folderId"],str) and layer["folderId"] in folder_ids,"INVALID_LAYER_FOLDER")
             if "blendMode" in layer:need(layer["blendMode"] in ("normal","darken","multiply","color-burn","linear-burn","subtract","lighten","screen","color-dodge","glow-dodge","add","add-glow","overlay","soft-light","hard-light","difference","vivid-light"),"INVALID_BLEND_MODE")
@@ -179,6 +179,7 @@ def document(obj):
             for mark in records:
                 need(isinstance(mark,dict),"CONTENT_NOT_SUPPORTED")
                 if layer.get("storageType")=="raster":need(mark.get("kind") in ("raster-cut","raster-patch","raster-keep"),"RASTER_LAYER_REQUIRES_PIXELS")
+                if layer.get("storageType")=="vector":need(mark.get("kind")=="text" or mark.get("kind")=="stroke" and mark.get("tool")!="pixel" and "clip" not in mark,"VECTOR_LAYER_REQUIRES_PATHS_OR_TEXT")
                 if mark.get("kind")=="image":
                     need(obj["version"]==2 and image_count==0 and not has_stroke,"CONTENT_NOT_SUPPORTED")
                     image_record(mark);images+=1;image_count+=1

@@ -360,5 +360,39 @@ sys.exit(a.main())
     click(find(pane,"creationStationLoadoutEntry_native-reviewed-copy"));click(find(pane,"creationStationLoadoutEdit"));wait(restarted);QTest.qWait(100)
     assert surface.property("loadoutActive") and variant(palette.property("document"))["palette"]==richdoc["palette"]
     assert not surface.property("loadoutDirty")
+    # Every shipped rich default, when present, also enters the actual editor
+    # from its packaged receipt, not merely the synthetic catalog fixture.
+    shipped=next((r for r in owner_api.factory_catalog.entries(owner_api) if r.get("default") and r["ref"]["version"]==4),None)
+    if shipped:
+        assert surface.selectWorkshopMode("saved");QTest.qWait(100)
+        pane=find(surface,"creationStationLoadoutPane");click(find(pane,"creationStationLoadoutEdit"))
+        actual_base=Path(temp)/"shipped-default-user";actual_base.mkdir()
+        actual=Bridge(actual_base);window.setProperty("archiveOwner",actual);actual.read();wait(actual);QTest.qWait(100)
+        click(find(pane,"creationStationLoadoutEntry_"+shipped["id"]));click(find(pane,"creationStationLoadoutEdit"));wait(actual);QTest.qWait(100)
+        assert surface.property("loadoutActive") and not surface.property("factoryLoadout") and not surface.property("loadoutDirty")
+        assert not (actual_base/"post-apollo").exists()
+        shipped_doc=owner_api.factory_catalog.resolve(shipped["ref"],owner_api)["document"]
+        assert variant(palette.property("document"))["palette"]==shipped_doc["palette"]
+        assert surface.selectWorkshopMode("surface");QTest.qWait(100)
+        selected=variant(surface.property("loadoutTargetFrame"))
+        specimen=find(surface,"creationStationLoadoutActualFramePreview")
+        assert specimen.property("fillColor").name().upper()==selected["fill"]["color"][:7]
+        assert surface.selectWorkshopMode("palette");QTest.qWait(100)
+        assert palette.selectRole("red") and palette.editHsv(.44,.8,.9)
+        assert surface.selectWorkshopMode("saved");QTest.qWait(100)
+        pane=find(surface,"creationStationLoadoutPane")
+        click(find(pane,"creationStationLoadoutSave"));wait(actual);QTest.qWait(100)
+        assert actual.last["ok"],actual.last
+        authored=actual.last["document"];authored_ref=actual.last["published"]
+        assert authored["derivedFrom"]==shipped["ref"]
+        assert all(authored[k]==shipped_doc[k] for k in ("widgets","modules","shared","omissions"))
+        assert actual.snapshot["factoryLoadouts"][0]["ref"]==shipped["ref"] and len(actual.snapshot["loadouts"])==1
+        assert not surface.property("loadoutDirty")
+        click(find(pane,"creationStationLoadoutEdit"));assert not surface.property("loadoutActive")
+        actual_fresh=Bridge(actual_base);window.setProperty("archiveOwner",actual_fresh);actual_fresh.read();wait(actual_fresh);QTest.qWait(100)
+        click(find(pane,"creationStationLoadoutEntry_"+authored_ref["id"]));click(find(pane,"creationStationLoadoutEdit"));wait(actual_fresh);QTest.qWait(100)
+        assert surface.property("loadoutActive") and variant(palette.property("document"))["palette"]==authored["palette"]
+        assert owner_api.factory_catalog.resolve(shipped["ref"],owner_api)["document"]==shipped_doc
+        print("PASS: packaged rich default actual editor, derived Save and restart, all target receipts retained")
     window.close()
 print("PASS: actual Qt running frame/dock override colors, shared tokens, partial inventory, no automatic capture, exact owner Save/restart/Inspect/revision, private title excluded, bound editor palette/font edits, derived revision/reopen, unchanged activation")

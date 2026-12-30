@@ -132,10 +132,10 @@ Flickable{
     function createCanvas(width,height,metadata,name,skyGuide=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide);}
     Keys.onPressed:event=>{
         if(view.toolShortcutHandler&&view.toolShortcutHandler(event))return;
-        if(event.modifiers===(Qt.ControlModifier|Qt.ShiftModifier)&&event.key===Qt.Key_Z){doc.redoStroke();event.accepted=true;return;}
+        if(!view.toolShortcutHandler&&event.modifiers===(Qt.ControlModifier|Qt.ShiftModifier)&&event.key===Qt.Key_Z){doc.redoStroke();event.accepted=true;return;}
         if(event.modifiers===Qt.ControlModifier){
-            if(event.key===Qt.Key_Z){doc.undoStroke();event.accepted=true;return;}
-            if(event.key===Qt.Key_Y){doc.redoStroke();event.accepted=true;return;}
+            if(!view.toolShortcutHandler&&event.key===Qt.Key_Z){doc.undoStroke();event.accepted=true;return;}
+            if(!view.toolShortcutHandler&&event.key===Qt.Key_Y){doc.redoStroke();event.accepted=true;return;}
             if(event.key===Qt.Key_Plus||event.key===Qt.Key_Equal){view.zoomCenter(view.zoom*1.25);event.accepted=true;}
             else if(event.key===Qt.Key_Minus){view.zoomCenter(view.zoom/1.25);event.accepted=true;}
             else if(event.key===Qt.Key_0){view.zoomCenter(1);event.accepted=true;}

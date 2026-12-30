@@ -38,7 +38,7 @@ ShellRoot{
    if(h.step===1){
     const manager=h.get("soulRailTool_artboard"),gear=h.get("soulRailTool_settings"),help=h.get("soulRailTool_help");
     if(!h.require(manager.mapToItem(work,0,0).x<gear.mapToItem(work,0,0).x&&gear.mapToItem(work,0,0).x<help.mapToItem(work,0,0).x&&help.soulName==="Kudo//Kudo2"&&!help.informationEnabled
-      &&[1,3,4,5,6].every(id=>m(id,1)&&m(id,1).selected)&&!m(2,1)&&m(1,3)&&m(6,3)&&!m(3,3)&&!m(4,3)&&!m(5,3),"actual manager/gear/Soul order and final mode counts"))return;
+      &&[1,2,3,4,5,6].every(id=>m(id,1)&&m(id,1).selected)&&m(2,1).labelText==="Tool Group"&&m(2,3)&&m(1,3)&&m(6,3)&&!m(3,3)&&!m(4,3)&&!m(5,3),"actual manager/gear/Soul order and final mode counts"))return;
     for(let i=1;i<=5;i++)if(!h.require(h.get("soulRightOuterGroupButton_"+i),"right group "+i))return;
     for(let i=1;i<=4;i++)if(!h.require(h.get("soulRightOuterIndividualButton_"+i),"right individual "+i))return;
     const divider=h.get("soulRightOuterDivider"),last=h.get("soulRightOuterGroupButton_5"),first=h.get("soulRightOuterIndividualButton_1"),rail=h.get("soulRail_right-outer");
@@ -53,8 +53,8 @@ ShellRoot{
    if(h.step===5){if(!h.require(!window.helpOpen&&h.click(h.get("soulPaneOneButton"))&&d.paneOneActiveButton==="0:0","actual initial palette tool"))return;if(h.click(m(1,2)))h.step++;return;}
    if(h.step===6){if(!h.require(d.paneMode(1)===2&&!h.get("soulPaneOneButton")&&d.paneOneActiveButton==="0:0"&&h.get("soulPane1ModeStatus").text==="MODE 2","Pane 1 mode separate from palette tool"))return;if(h.click(m(1,3)))h.step++;return;}
    if(h.step===7){if(!h.require(d.paneMode(1)===3&&h.get("soulPane1ModeStatus").text==="MODE 3"&&h.click(m(1,1)),"Pane 1 mode three and return"))return;h.step++;return;}
-   if(h.step===8){if(!h.require(h.get("soulPaneOneButton").selected&&h.click(m(3,2))&&h.click(m(4,2))&&h.click(m(5,2))&&h.click(m(6,3)),"actual independent mode pointers"))return;h.step++;return;}
-   if(h.step===9){if(!h.require(d.paneMode(3)===2&&d.paneMode(4)===2&&d.paneMode(5)===2&&d.paneMode(6)===3&&!h.get("soulPane4TopButton_1")&&!h.get("soulPane4CornerButton_1"),"all independent, Pane 4 mode 2 no action specimens"))return;if(h.click(m(4,1)))h.step++;return;}
+   if(h.step===8){if(!h.require(h.get("soulPaneOneButton").selected&&h.click(m(2,2))&&h.click(m(3,2))&&h.click(m(4,2))&&h.click(m(5,2))&&h.click(m(6,3)),"actual independent mode pointers"))return;h.step++;return;}
+   if(h.step===9){if(!h.require(d.paneMode(2)===2&&h.get("soulPane2ModeStatus").text==="MODE 2"&&d.paneMode(3)===2&&d.paneMode(4)===2&&d.paneMode(5)===2&&d.paneMode(6)===3&&!h.get("soulPane4TopButton_1")&&!h.get("soulPane4CornerButton_1"),"all independent, Pane 4 mode 2 no action specimens"))return;if(h.click(m(4,1)))h.step++;return;}
    if(h.step===10){const b=h.get("soulPane4ModeScrollbar");const topButton=h.get("soulPane4TopButton_1"),bottomButton=h.get("soulPane4CornerButton_1");if(!h.require(topButton&&bottomButton&&topButton.width===bottomButton.width&&topButton.height===bottomButton.height,"identical Pane4 top/bottom action button metrics"))return;if(!h.require(h.get("soulPane4TopButton_1")&&h.get("soulPane4TopButton_2")&&h.get("soulPane4CornerButton_1")&&h.get("soulPane4CornerButton_2")&&h.get("soulPane4CornerButton_3")&&b&&b.handleStyle==="star"&&b.flickable===h.get("soulPane4ModeOneViewport"),"Pane4 mode1 pinned 2 top +3 bottom and actual scroll owner"))return;
       const choice=h.get("soulPane4Choice");if(!h.require(choice&&choice.currentIndex===0&&h.click(choice),"actual Pane4 native dropdown"))return;const opt=h.find(choice.popup.contentItem,"soulPane4ChoiceOption_2");if(!h.require(choice.popup.visible&&opt&&h.click(opt)&&d.pane4Choice===2&&d.paneMode(4)===1,"dropdown changes mode-1 content only"))return;
       const specimen=h.get("soulPane4CornerButton_3");pointer.mousePress(specimen,specimen.width/2,specimen.height/2,Qt.LeftButton,Qt.NoModifier,0);if(!h.require(specimen.pressed,"native Pane4 specimen press"))return;pointer.mouseRelease(specimen,specimen.width/2,specimen.height/2,Qt.LeftButton,Qt.NoModifier,0);
@@ -79,7 +79,13 @@ ShellRoot{
    if(h.step===28){const body=h.get("soulPaneOneContents"),star=h.get("soulPaneOneBodyScrollbar");if(!h.require(body.needsScroll&&body.showGutter&&star&&star.scrollable&&star.starHandleSize===14&&h.visibleBoxes().length>0&&h.visibleBoxes().length<23&&h.fullyVisible(),"true overflow admits canonical Star, never clipped buttons"))return;
       if(!h.require(h.click(star,star.width/2,star.height-1)&&star.flickable.contentY>0,"actual Star pointer end"))return;h.step++;return;}
    if(h.step===29){const b=h.get("soulPaneOneSquareButton_2");if(!h.require(b&&b.visible&&h.fullyVisible()&&h.click(b)&&d.paneOneActiveButton==="4:1","bottom tool reachable by scroll, genuine exclusive action"))return;h.capture(h.get("soulWidgetFrame"),"soul-tools-overflow");return;}
-   if(h.step===30){console.info("SOUL_TOOLS_HELP_NATIVE_PASS help=1 right_buttons=9 star=14 pane_modes=5 pane4_buttons=5 dropdown=1 hide_single=1 auto_reveal=1 no_doc_mutation=1 packed=23 overflow=1 complete_rows=1");Qt.quit();}
+   if(h.step===30){d.setExtent("left-inner",120);h.step++;return;}
+   if(h.step===31){if(!h.require(h.click(m(2,3))&&d.paneMode(2)===3&&h.get("soulPane2ModeStatus").text==="MODE 3","Pane2 third independent mode"))return;d.setPaneVisible(2,false);h.step++;return;}
+   if(h.step===32){if(!h.require(!pane(2)&&d.paneMode(2)===3,"hidden pane keeps mode"))return;d.setPaneVisible(2,true);h.step++;return;}
+   if(h.step===33){if(!h.require(m(2,3)?.selected&&d.paneMode(2)===3&&h.click(m(2,1))&&h.get("soulPane2ModeStatus").text==="Tool Group","reopened pane mode retained and actual Tool Group route"))return;h.step++;return;}
+   if(h.step===34){d.placePane(2,"upper-2");h.step++;return;}
+   if(h.step===35){if(!h.require(d.paneLocation(2)==="upper-2"&&m(2,1)?.selected&&h.click(m(2,2))&&d.paneMode(2)===2,"relocation retains actual mode and pointer switch"))return;h.step++;return;}
+   if(h.step===36){console.info("SOUL_TOOLS_HELP_NATIVE_PASS help=1 right_buttons=9 star=14 pane_modes=6 pane4_buttons=5 dropdown=1 hide_single=1 auto_reveal=1 no_doc_mutation=1 packed=23 overflow=1 complete_rows=1");Qt.quit();}
   }
  }
 }

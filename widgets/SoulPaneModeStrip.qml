@@ -6,8 +6,8 @@ Grid{
     required property int paneId
     required property var draft
     property real availableHeight:20
-    columns:Math.max(1,Math.min(draft.paneModeCount(paneId),Math.floor((width+2)/([3,4,5,6].includes(paneId)?44:16))))
-    function label(i){if(paneId===3&&i===1)return "Color Wheel";if(paneId===4)return i===1?"Color Set":"Color History";if(paneId===5&&i===1)return "Navigation";if(paneId===6&&i===1)return "Layer";return String(i);}
+    columns:Math.max(1,Math.min(draft.paneModeCount(paneId),Math.floor((width+2)/([2,3,4,5,6].includes(paneId)?44:16))))
+    function label(i){if(paneId===2&&i===1)return "Tool Group";if(paneId===3&&i===1)return "Color Wheel";if(paneId===4)return i===1?"Color Set":"Color History";if(paneId===5&&i===1)return "Navigation";if(paneId===6&&i===1)return "Layer";return String(i);}
     spacing:2
     objectName:"soulPaneModeStrip_"+paneId
     Repeater{

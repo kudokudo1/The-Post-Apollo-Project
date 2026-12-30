@@ -52,6 +52,49 @@ Singleton {
     // Its deadline is runtime-only, never part of saved notification history.
     property var popupExpirationHold:null
     readonly property double popupHeldDeadline:Number.MAX_SAFE_INTEGER
+    // Native reply focus may suspend only an admitted, unexpired sender
+    // callback, cumulatively at most two minutes; the popup's visual timeout
+    // remains independent. These two holders transfer the one native budget.
+    property var replyFocusHold:null
+    readonly property int maxReplyFocusHoldMs:120000
+    function beginReplyFocusHold(eventId,epoch){
+        const id=String(eventId||""),cap=inlineReplyCapability(id);
+        if(!cap||cap.epoch!==epoch)return false;
+        if(replyFocusHold?.id===id&&replyFocusHold.epoch===epoch)return true;
+        if(replyFocusHold)endReplyFocusHold(replyFocusHold.id,replyFocusHold.epoch);
+        const live=liveExternalNotifications[id],now=Date.now();
+        const budget=Math.min(maxReplyFocusHoldMs,Number(live.replyFocusBudgetMs??maxReplyFocusHoldMs));
+        if(budget<=0)return false;
+        const popupOwns=popupExpirationHold?.id===id&&popupExpirationHold.nativeRemaining>0;
+        const remaining=popupOwns?popupExpirationHold.nativeRemaining:Number(live.expiresAt)-now;
+        if(remaining<=0||remaining>=popupHeldDeadline-now)return false;
+        if(popupOwns)popupExpirationHold=Object.assign({},popupExpirationHold,{nativeRemaining:0});
+        replyFocusHold={id:id,epoch:epoch,remaining:remaining,started:now,budget:budget};
+        const next=Object.assign({},liveExternalNotifications);
+        next[id]=Object.assign({},live,{expiresAt:popupHeldDeadline});liveExternalNotifications=next;
+        return true;
+    }
+    function endReplyFocusHold(eventId,epoch){
+        const hold=replyFocusHold;
+        if(!hold||hold.id!==String(eventId||"")||hold.epoch!==epoch)return false;
+        replyFocusHold=null;
+        const now=Date.now(),live=liveExternalNotifications[hold.id];
+        if(!live||live.replyEpoch!==hold.epoch||live.expiresAt!==popupHeldDeadline)return false;
+        const popupOwns=popupExpirationHold?.id===hold.id;
+        if(popupOwns)popupExpirationHold=Object.assign({},popupExpirationHold,{nativeRemaining:hold.remaining});
+        const next=Object.assign({},liveExternalNotifications);
+        next[hold.id]=Object.assign({},live,{expiresAt:popupOwns?popupHeldDeadline:now+hold.remaining,
+            replyFocusBudgetMs:Math.max(0,hold.budget-(now-hold.started))});
+        liveExternalNotifications=next;return true;
+    }
+    function syncReplyFocusHold(){
+        const hold=replyFocusHold;
+        if(!hold)return;
+        const live=liveExternalNotifications[hold.id];
+        if(!live||live.replyEpoch!==hold.epoch){replyFocusHold=null;return;}
+        if(live.replyDisabled||indexOfNotification(notifications,hold.id)<0||Date.now()-hold.started>=hold.budget)
+            endReplyFocusHold(hold.id,hold.epoch);
+    }
     function topPopupId(){
         return activeNotifications.count?String(activeNotifications.get(activeNotifications.count-1).id||""):"";
     }
@@ -65,7 +108,7 @@ Singleton {
         const remaining=Number(activeNotifications.get(i).expiresAt||0)-now;
         if(remaining<=0)return false;
         const live=liveExternalNotifications[id];
-        const nativeRemaining=live?Math.max(0,Number(live.expiresAt||0)-now):0;
+        const nativeRemaining=live&&replyFocusHold?.id!==id?Math.max(0,Number(live.expiresAt||0)-now):0;
         popupExpirationHold={id:id,remaining:remaining,nativeRemaining:nativeRemaining};
         activeNotifications.setProperty(i,"expiresAt",popupHeldDeadline);
         if(live&&nativeRemaining>0){
@@ -711,6 +754,7 @@ Singleton {
         next[id] = {
             "replyEpoch":++nativeReplyEpoch,
             "replyDisabled":false,
+            "replyFocusBudgetMs":maxReplyFocusHoldMs,
             "notification": nativeNotification,
             "expiresAt": Date.now() + timeoutFor(normalize(converted))
         };
@@ -727,6 +771,7 @@ Singleton {
             changed[id]=Object.assign({},current,{replyDisabled:true});
             root.liveExternalNotifications=changed;
             root.externalActionsRevision++;
+            root.syncReplyFocusHold();
         }
         if(nativeNotification.hasInlineReplyChanged)nativeNotification.hasInlineReplyChanged.connect(invalidateReply);
         if(nativeNotification.summaryChanged)nativeNotification.summaryChanged.connect(invalidateReply);
@@ -756,6 +801,7 @@ Singleton {
             return;
         const next = Object.assign({}, liveExternalNotifications);
         delete next[id];
+        if(replyFocusHold?.id===id)replyFocusHold=null;
         liveExternalNotifications = next;
         externalActionsRevision += 1;
 
@@ -802,6 +848,7 @@ Singleton {
     function dispatchInlineReply(eventId,epoch,text){
         const id=String(eventId||""),cap=inlineReplyCapability(id);
         if(!cap||cap.epoch!==epoch||typeof text!=="string"||!text.trim()||text.length>4096)return false;
+        if(replyFocusHold?.id===id)endReplyFocusHold(id,epoch);
         const live=liveExternalNotifications[id],next=Object.assign({},liveExternalNotifications);
         // Reserve before calling the sender; synchronous close, reentry, or
         // ambiguous outcome must never create an automatic duplicate.
@@ -2010,6 +2057,7 @@ Singleton {
         // Close expired native notifications as well as fading the UI.
         // A displaced/suppressed popup cannot retain a native action forever.
         syncPopupExpirationHold();
+        syncReplyFocusHold();
         expireExternalNotifications();
         const now = Date.now();
 

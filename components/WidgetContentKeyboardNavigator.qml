@@ -220,10 +220,11 @@ Item {
             // clickable surface. Navigation-only owners opt in explicitly.
             const kind=button.keyboardActivationSignal;
             if(kind!=="leftClicked" && kind!=="triggered"
-                    && kind!=="clicked")
+                    && kind!=="clicked" && kind!=="modeTriggered")
                 return false;
             reset();  // route changes may destroy this delegate synchronously
-            if(kind==="leftClicked") button.leftClicked(null);
+            if(kind==="modeTriggered") button.triggered();
+            else if(kind==="leftClicked") button.leftClicked(null);
             else if(kind==="clicked") button.clicked(null);
             else button.triggered(null);
             return true;

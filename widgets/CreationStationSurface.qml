@@ -476,6 +476,90 @@ ProjectorPanelFrame {
         const redo=event.modifiers!==Qt.ControlModifier;
         return redo?owner.redoEdit()===true:owner.undoEdit()===true;
     }
+    // Syntagma: window-local keyboard grammar. Main, submode and spatial
+    // content selection are separate operations; native text/dial focus wins.
+    readonly property bool standardNavigationAvailable:menuOpen&&modeRailEnabled&&!managedContextualMenuOpen
+        && !!surface.Window.window && focusAllowsNavigation(surface.Window.window.activeFocusItem)
+    readonly property alias contentKeyboardSelector:contentKeys
+    function focusAllowsNavigation(item) {
+        if(!item)return false;
+        let p=item;
+        while(p){
+            if(p===surface)return true;
+            if(p.inputMethodComposing!==undefined||p.cursorPosition!==undefined
+                ||p.inputMethodHints!==undefined||p.activeDrag===true||p.dragging===true
+                ||p.pressed===true||p.selectorProfile!==undefined)return false;
+            p=p.parent;
+        }
+        return false;
+    }
+    function cycleModes(rows,current,direction,select) {
+        if(!rows||rows.length<2)return false;
+        const index=rows.findIndex(row=>row.id===current);
+        if(index<0)return false;
+        return select(rows[(index+direction+rows.length)%rows.length].id)===true;
+    }
+    readonly property var archiveModes:[{id:"colors",label:"Colors"},{id:"looks",label:"Widget Looks"},
+        {id:"forms",label:"Forms"},{id:"materials",label:"Materials"},{id:"typography",label:"Typography"},{id:"loadouts",label:"Loadouts"}]
+    function standardModeKey(key,modifiers) {
+        if(!standardNavigationAvailable)return false;
+        if(key===Qt.Key_Backtab&&(modifiers===Qt.NoModifier||modifiers===Qt.ShiftModifier)||(key===Qt.Key_Tab&&modifiers===Qt.ShiftModifier))
+            return cycleModes(workshopModes,selectedModeId,-1,selectWorkshopMode);
+        if(key===Qt.Key_Tab&&modifiers===Qt.NoModifier)
+            return cycleModes(workshopModes,selectedModeId,1,selectWorkshopMode);
+        if(key!==Qt.Key_Left&&key!==Qt.Key_Right)return false;
+        const d=key===Qt.Key_Left?-1:1;
+        if(modifiers===Qt.ControlModifier){
+            if(selectedModeId==="surface"&&(!loadoutActive||factoryLoadout))return cycleModes(canvasModes,selectedCanvasModeId,d,selectCanvasMode);
+            if(selectedModeId==="actions"&&(!loadoutActive||factoryLoadout))return cycleModes(machineModes,selectedMachineModeId,d,selectMachineMode);
+            if(selectedModeId==="textures"&&(!loadoutActive||factoryLoadout||selectedMagickModeId==="fonts"&&loadoutTarget?.fontEditable))
+                return cycleModes(magickModes,selectedMagickModeId,d,selectMagickMode);
+            if(selectedModeId==="saved"&&!loadoutActive)return cycleModes(libraryModes,selectedLibraryModeId,d,selectLibraryMode);
+        }
+        if(modifiers===Qt.ShiftModifier){
+            if(selectedModeId==="textures"&&(!loadoutActive||factoryLoadout)){
+                if(selectedMagickModeId==="textures")return cycleModes(textureModes,selectedTextureModeId,d,selectTextureMode);
+                if(selectedMagickModeId==="effects")return cycleModes(effectModes,selectedEffectModeId,d,selectEffectMode);
+            }
+            if(selectedModeId==="saved"&&selectedLibraryModeId==="archive"&&!loadoutActive)
+                return cycleModes(archiveModes,archiveKind,d,id=>{archiveKind=id;return true;});
+        }
+        return false;
+    }
+    function resetContentKeys(){
+        contentKeys.reset();
+        Qt.callLater(()=>{if(standardNavigationAvailable)contentKeys.selectInitial();});
+    }
+    onSelectedModeIdChanged:resetContentKeys()
+    onSelectedCanvasModeIdChanged:resetContentKeys()
+    onSelectedMachineModeIdChanged:resetContentKeys()
+    onSelectedMagickModeIdChanged:resetContentKeys()
+    onSelectedLibraryModeIdChanged:resetContentKeys()
+    onSelectedTextureModeIdChanged:resetContentKeys()
+    onSelectedEffectModeIdChanged:resetContentKeys()
+    onArchiveKindChanged:resetContentKeys()
+    onStandardNavigationAvailableChanged:if(standardNavigationAvailable)resetContentKeys()
+    // Forwarding leaves other owner shortcuts (history and zoom) untouched.
+    Keys.forwardTo:[keyRouter]
+    Item {
+        id:keyRouter;parent:surface;visible:surface.menuOpen;focus:false
+        Keys.onPressed:event=>{
+            if(!surface.standardNavigationAvailable)return;
+            if(surface.standardModeKey(event.key,event.modifiers)){
+                surface.forceActiveFocus();
+                event.accepted=true;return;
+            }
+            if(event.modifiers===Qt.NoModifier&&(event.key===Qt.Key_Return||event.key===Qt.Key_Enter)){
+                event.accepted=contentKeys.activate();return;
+            }
+            event.accepted=contentKeys.handleDirectionKey(event.key,event.modifiers);
+        }
+    }
+    WidgetContentKeyboardNavigator {
+        id:contentKeys;objectName:"creationStationContentKeyboardNavigator";parent:surface;anchors.fill:parent
+        contentRoot:surface.managedBodyHost
+        navigationActive:surface.standardNavigationAvailable
+    }
     signal closeRequested(bool explicitClose)
     visible: menuOpen
     focus: menuOpen
@@ -684,12 +768,14 @@ ProjectorPanelFrame {
                             keyboardActive: activeFocus
                             keyboardSelected: activeFocus
                             Accessible.name: modelData.label
-                            onActiveFocusChanged: if (activeFocus) {
+                            function revealKeyboardMode() {
                                 // Keep focused modes in view on narrow panels.
                                 if (x < rail.contentX) rail.contentX = x;
                                 else if (x + width > rail.contentX + rail.width)
                                     rail.contentX = x + width - rail.width;
                             }
+                            onActiveFocusChanged:if(activeFocus)revealKeyboardMode()
+                            onSelectedChanged:if(selected)revealKeyboardMode()
                             Keys.onReturnPressed: surface.selectWorkshopMode(modelData.id)
                             Keys.onSpacePressed: surface.selectWorkshopMode(modelData.id)
                             onTriggered: surface.selectWorkshopMode(modelData.id)
@@ -789,11 +875,13 @@ ProjectorPanelFrame {
                             keyboardActive: activeFocus
                             keyboardSelected: activeFocus
                             Accessible.name: modelData.label
-                            onActiveFocusChanged: if (activeFocus) {
+                            function revealKeyboardMode() {
                                 if (x<canvasRail.contentX) canvasRail.contentX=x;
                                 else if (x+width>canvasRail.contentX+canvasRail.width)
                                     canvasRail.contentX=x+width-canvasRail.width;
                             }
+                            onActiveFocusChanged:if(activeFocus)revealKeyboardMode()
+                            onSelectedChanged:if(selected)revealKeyboardMode()
                             Keys.onReturnPressed: surface.selectCanvasMode(modelData.id)
                             Keys.onSpacePressed: surface.selectCanvasMode(modelData.id)
                             onTriggered: surface.selectCanvasMode(modelData.id)
@@ -909,11 +997,13 @@ ProjectorPanelFrame {
                             keyboardActive: activeFocus
                             keyboardSelected: activeFocus
                             Accessible.name: modelData.label
-                            onActiveFocusChanged: if (activeFocus) {
+                            function revealKeyboardMode() {
                                 if (x<machineRail.contentX) machineRail.contentX=x;
                                 else if (x+width>machineRail.contentX+machineRail.width)
                                     machineRail.contentX=x+width-machineRail.width;
                             }
+                            onActiveFocusChanged:if(activeFocus)revealKeyboardMode()
+                            onSelectedChanged:if(selected)revealKeyboardMode()
                             Keys.onReturnPressed: surface.selectMachineMode(modelData.id)
                             Keys.onSpacePressed: surface.selectMachineMode(modelData.id)
                             onTriggered: surface.selectMachineMode(modelData.id)
@@ -998,11 +1088,13 @@ ProjectorPanelFrame {
                             keyboardActive: activeFocus
                             keyboardSelected: activeFocus
                             Accessible.name: modelData.label
-                            onActiveFocusChanged: if (activeFocus) {
+                            function revealKeyboardMode() {
                                 if (x<libraryRail.contentX) libraryRail.contentX=x;
                                 else if (x+width>libraryRail.contentX+libraryRail.width)
                                     libraryRail.contentX=x+width-libraryRail.width;
                             }
+                            onActiveFocusChanged:if(activeFocus)revealKeyboardMode()
+                            onSelectedChanged:if(selected)revealKeyboardMode()
                             Keys.onReturnPressed: surface.selectLibraryMode(modelData.id)
                             Keys.onSpacePressed: surface.selectLibraryMode(modelData.id)
                             onTriggered: surface.selectLibraryMode(modelData.id)
@@ -1038,7 +1130,7 @@ ProjectorPanelFrame {
                             anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
                             height:26;spacing:5
                             Repeater {
-                                model:[{id:"colors",label:"Colors"},{id:"looks",label:"Widget Looks"},{id:"forms",label:"Forms"},{id:"materials",label:"Materials"},{id:"typography",label:"Typography"},{id:"loadouts",label:"Loadouts"}]
+                                model:surface.archiveModes
                                 ModeButton {
                                     required property var modelData
                                     objectName:"creationStationArchiveKind_"+modelData.id
@@ -1155,11 +1247,13 @@ ProjectorPanelFrame {
                             keyboardActive: activeFocus
                             keyboardSelected: activeFocus
                             Accessible.name: modelData.label
-                            onActiveFocusChanged: if (activeFocus) {
+                            function revealKeyboardMode() {
                                 if (x<magickRail.contentX) magickRail.contentX=x;
                                 else if (x+width>magickRail.contentX+magickRail.width)
                                     magickRail.contentX=x+width-magickRail.width;
                             }
+                            onActiveFocusChanged:if(activeFocus)revealKeyboardMode()
+                            onSelectedChanged:if(selected)revealKeyboardMode()
                             Keys.onReturnPressed: surface.selectMagickMode(modelData.id)
                             Keys.onSpacePressed: surface.selectMagickMode(modelData.id)
                             onTriggered: surface.selectMagickMode(modelData.id)

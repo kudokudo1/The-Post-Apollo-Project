@@ -51,14 +51,35 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     art=find(icon_catalog,"creationStationIconSpecimen")
     from PySide6.QtSvg import QSvgRenderer
     rows=icon_draft.property("catalog").toVariant()
-    assert len(rows)==249 and len(set(row["id"] for row in rows))==len(rows)
-    artwork=[r for r in rows if r["group"]=="artwork"]
+    assert len(rows)==270 and len(set(row["id"] for row in rows))==len(rows)
+    artwork=[r for r in rows if r["group"]=="artwork" and "path" in r]
     assert {r["path"] for r in artwork}=={p.relative_to(ROOT/"assets").as_posix() for p in (ROOT/"assets").rglob("*.svg") if p.name!="soul-sc10j-atlas.svg"}
     for row in artwork:
         assert QSvgRenderer(str(ROOT/"assets"/row["path"])).isValid(),row
     for row in (r for r in rows if r["group"] in ("glyph","emoji")):
         assert '"'+row["glyph"]+'"' in (ROOT/row["source"]).read_text(),row
-    assert len([r for r in rows if r["group"]=="animated"])==13
+    assert len([r for r in rows if r["group"]=="animated"])==17
+    # Keep the CAVA rehearsal's three exact paint blocks tied to their source
+    # without ever mounting the real Mediaplayer (which owns audio/processes).
+    media=(ROOT/"modules/Mediaplayer.qml").read_text()
+    cava=(ROOT/"widgets/CreationStationCavaSpecimen.qml").read_text()
+    def source_block(text,needle):
+        start=text.index(needle);brace=text.index("{",start);depth=0
+        for i in range(brace,len(text)):
+            if text[i]=="{":depth+=1
+            elif text[i]=="}":
+                depth-=1
+                if not depth:return text[start:i+1]
+        raise AssertionError(needle)
+    for needle in ("    readonly property Gradient cavaVerticalGradient:",
+        "    readonly property real cavaAmbientTargetHeight:",
+        "        Item {\n            id: spectrum"):
+        expected=source_block(media,needle)
+        if "id: spectrum" in needle:
+            expected=expected.replace("anchors.verticalCenter: parent.verticalCenter","anchors.centerIn: parent",1)
+        assert source_block(cava,needle)==expected,needle
+    assert "import Quickshell" not in cava and "Process {" not in cava
+
     for row in (r for r in rows if r.get("states")):
         assert all('"'+g+'"' in (ROOT/row["source"]).read_text() for g in row["states"]),row
     def sample(view):
@@ -77,6 +98,36 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         button=find(icon_catalog,"creationStationIconRow_wand")
         assert button.property("textOnly") and button.height()==24 and not button.property("bordered")
     window.setProperty("workshopWidth",860);QTest.qWait(100)
+    def select_catalog(group,id):
+        listing=find(icon_catalog,"creationStationIconList")
+        selected=[r for r in rows if r["group"]==group]
+        idx=next(i for i,r in enumerate(selected) if r["id"]==id)
+        listing.setProperty("contentY",max(0,min(idx*26,int(listing.property("contentHeight")-listing.height()))))
+        QTest.qWait(55)
+        click(find(icon_catalog,"creationStationIconRow_"+id))
+        assert icon_draft.property("selectedId")==id
+    for id,specimen in (("art-app-bottles","Bottles"),("art-app-toolbox","Toolbox"),
+        ("art-app-thermal","Thermal"),("art-app-combi","Combi"),("art-app-volume","Volume")):
+        select_catalog("artwork",id)
+        view=find(icon_catalog,"creationStationIconVisualSpecimen")
+        assert view.property("ready") and find(view,"creationStation"+specimen+"Specimen").property("visible")
+    for family in ("cloud","rain","snow","haze"):
+        images=[]
+        for tier in (1,2,3):
+            ident=f"art-weather-{family}-{tier}"
+            select_catalog("artwork",ident)
+            view=find(icon_catalog,"creationStationIconVisualSpecimen")
+            for _ in range(30):
+                if view.property("ready"):break
+                QTest.qWait(30)
+            assert view.property("ready"),ident
+            expected=next(r["expectedCandidate"] for r in rows if r["id"]==ident)
+            assert view.property("candidate")==expected,(ident,view.property("candidate"),expected)
+            QTest.qWait(100);images.append(sample(view))
+        assert images[0]!=images[1] and images[1]!=images[2] and images[0]!=images[2],family
+    select_catalog("artwork","wand")
+    clicked_art=find(icon_catalog,"creationStationIconSpecimen")
+    assert clicked_art.property("previewReady")
     click(find(icon_catalog,"creationStationIconGroup_glyph"))
     assert icon_draft.property("selectedGroup")=="glyph"
     glyph=find(icon_catalog,"creationStationGlyphSpecimen")
@@ -180,10 +231,31 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         assert progress.property("phase")=="running" and progress.property("progress")>0
         click(find(animation,"creationStationIconAnimationPlay"))
         assert not progress.property("animationActive")
+    select_animation("animated-hub-glint")
+    hub=find(animation,"creationStationHubGlintSpecimen")
+    idle=hub.property("ornamentInk")
+    click(find(animation,"creationStationIconAnimationPlay"))
+    assert hub.property("ornamentGlintRunning") and hub.property("ornamentGlint")>0 and hub.property("ornamentInk")!=idle
+    QTest.qWait(440)
+    assert not hub.property("ornamentGlintRunning") and hub.property("ornamentGlint")==0 and hub.property("ornamentInk")==idle
+    for mode in ("playing","idle","open"):
+        select_animation("animated-cava-"+mode)
+        specimen=find(animation,"creationStationCavaSpecimen")
+        assert specimen.property("appearance")==mode and specimen.property("barCount")==20
+        initial=sample(find(animation,"creationStationAnimatedIconViewport"))
+        click(find(animation,"creationStationIconAnimationPlay"));QTest.qWait(220)
+        values=specimen.property("levels").toVariant()
+        assert len(values)==20 and min(values)>=0 and max(values)<=7 and max(values)>0
+        visible=sample(find(animation,"creationStationAnimatedIconViewport"))
+        assert visible!=initial
+        QTest.qWait(270);assert sample(find(animation,"creationStationAnimatedIconViewport"))!=visible
+        click(find(animation,"creationStationIconAnimationPlay"));QTest.qWait(80)
+        frozen=specimen.property("levels").toVariant()
+        QTest.qWait(220);assert specimen.property("levels").toVariant()==frozen
     select_animation("animated-soul")
     click(find(animation,"creationStationIconAnimationPlay"))
     click(find(frame,"creationStationMagickMode_fonts"))
     assert visual_find(frame,"creationStationAnimatedIconPreview") is None
     click(find(frame,"creationStationMagickMode_icons"))
     assert not find(frame,"creationStationAnimatedIconPreview").property("running")
-    print("PASS: 142 actual bundled SVG resources, expanded exact source glyph/emoji strings, grouped shared catalog and gutters, real Favorites/Process thumbs-up then feedback rendered sequence, shared read-only Clock and SC10J animated pixels, pause and hidden suspension")
+    print("PASS: 142 actual bundled SVG resources, expanded exact source glyph/emoji strings, grouped shared catalog and gutters, real Favorites/Process thumbs-up then feedback rendered sequence, shared read-only Clock and SC10J animated pixels, composed AppControl paint, actual Weather tier variants, Hub glint, synthetic CAVA, pause and hidden suspension")

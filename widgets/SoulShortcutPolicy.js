@@ -117,9 +117,22 @@ function nextTool(entry,lastGroup,activeTool) {
     var index=entry.tools.findIndex(t=>t.id===activeTool)
     return entry.tools[(index+1)%entry.tools.length]
 }
+// Native text, chord capture and active drags keep ownership. An idle
+// SelectorSlider is NOT a text editor; its own arrow handling runs first.
+function protectedEditorFocus(item){
+    var node=item,depth=0
+    while(node&&depth++<64){
+        if(node.menuKeyboardInputOwned===true||node.inputMethodComposing!==undefined||
+           (typeof node.cursorPosition==="number"&&typeof node.select==="function")||
+           (typeof node.undo==="function"&&typeof node.redo==="function")||
+           node.dragging===true||node.activeDrag===true)return true
+        node=node.parent
+    }
+    return false
+}
 function within(item,owner) {
     var node=item,depth=0
     while(node&&depth++<64){if(node===owner)return true;node=node.parent}
     return false
 }
-if(typeof module!=="undefined")module.exports={binding,allowsRepeat,nextTool,within,defaults,rows,preview,safeChord,chordLabel,Shift,Control,Alt,Delete}
+if(typeof module!=="undefined")module.exports={binding,allowsRepeat,nextTool,protectedEditorFocus,within,defaults,rows,preview,safeChord,chordLabel,Shift,Control,Alt,Delete}

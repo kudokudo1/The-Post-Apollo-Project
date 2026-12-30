@@ -47,6 +47,7 @@ PanelWindow {
     property bool settingsOpen:false
     property bool artboardOpen:false
     property bool helpOpen:false
+    property Item workspaceBody:null
     readonly property alias artboardDraft:artboardDraft
     SoulArtboardDraft{id:artboardDraft}
     readonly property alias canvasArchive:canvasArchive
@@ -201,6 +202,10 @@ PanelWindow {
         }
         managedBody:Component{
             SoulWorkspace{
+                id:workspace
+                Component.onCompleted:root.workspaceBody=workspace
+                Component.onDestruction:if(root.workspaceBody===workspace)root.workspaceBody=null
+                chromeMenuOpen:panel.managedManagementOpen||panel.managedContextualMenuOpen
                 draft:layoutDraft;layoutPreferences:root.layoutPreferences;newCanvasPreferences:root.newCanvasPreferences;editorOpen:root.settingsOpen
                 artboardDraft:root.artboardDraft;canvasArchive:root.canvasArchive;artboardOpen:root.artboardOpen;helpOpen:root.helpOpen
                 onHelpRequested:on=>root.helpOpen=on
@@ -233,7 +238,7 @@ PanelWindow {
         soulExplanation:Identity.title+" is the independent Post Apollo creative instrument. Its local workspace rails and tool placements are configurable. F1 opens its dedicated Help panel."
         prismExplanation:"The full static Soul artwork and flame spectrum identify "+Identity.title+". The public instrument name does not change its local document owner."
         onManagedCloseRequested:root.requestClose()
-        Keys.onPressed:event=>{if(event.key===Qt.Key_F1&&event.modifiers===Qt.NoModifier){const wasSettings=root.settingsOpen;root.settingsOpen=false;root.helpOpen=wasSettings?true:!root.helpOpen;event.accepted=true;}else if(event.key===Qt.Key_Comma&&event.modifiers===Qt.ControlModifier){root.settingsOpen=!root.settingsOpen;event.accepted=true;}}
+        Keys.onPressed:event=>{if(event.key===Qt.Key_F1&&event.modifiers===Qt.NoModifier){const wasSettings=root.settingsOpen;root.settingsOpen=false;root.helpOpen=wasSettings?true:!root.helpOpen;event.accepted=true;}else if(event.key===Qt.Key_Comma&&event.modifiers===Qt.ControlModifier){root.settingsOpen=!root.settingsOpen;event.accepted=true;}else if(root.menuOpen&&!panel.managedManagementOpen&&!panel.managedContextualMenuOpen&&root.workspaceBody)root.workspaceBody.routePanelShortcut(event);}
         Keys.onEscapePressed:event=>{if(!panel.dismissMenus()){if(root.settingsOpen)root.settingsOpen=false;else if(root.helpOpen)root.helpOpen=false;else if(root.artboardOpen)root.artboardOpen=false;else root.requestClose();}event.accepted=true;}
     }
 }

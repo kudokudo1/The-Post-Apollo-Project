@@ -62,6 +62,9 @@ def name(v):
 def document(obj):
     need(isinstance(obj, dict) and type(obj.get("version")) is int and obj["version"] in (1, 2))
     common=("version", "name", "x", "y", "worldWidth", "worldHeight", "camera", "content")
+    if "skySeed" in obj:
+        integer(obj["skySeed"],1,2**31-1)
+        common+=("skySeed",)
     exact(obj, common + (("size",) if obj["version"] == 1 else ("width", "height", "metadata")))
     name(obj["name"])
     if obj["version"] == 1:

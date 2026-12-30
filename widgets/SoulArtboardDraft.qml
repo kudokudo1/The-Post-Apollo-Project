@@ -13,7 +13,7 @@ QtObject{
     property var boardIds:["square-1"]
     property var closedIds:[]
     readonly property var openBoardIds:boardIds.filter(id=>!closedIds.includes(id))
-    property var boards:({"square-1":{id:"square-1",x:420,y:300,size:120}})
+    property var boards:({"square-1":{id:"square-1",x:420,y:300,size:120,skySeed:newSkySeed()}})
     property string selectedId:"square-1"
     property int nextId:2
     property var deleted:null
@@ -26,6 +26,7 @@ QtObject{
     property int cameraRevision:0
     property var cameras:({})
     readonly property var selectedBoard:board(selectedId)
+    function newSkySeed(){return Math.floor(Math.random()*2147483647)+1;}
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function board(id){return boards[id]??null;}
     function boardWidth(b){return b?.width??b?.size??0;}
@@ -64,6 +65,7 @@ QtObject{
         const b=board(id);if(!b)return null;
         const cam=id===selectedId?{x:cameraX,y:cameraY,zoom:zoom}:cameras[cameraKey(id)]??{x:0,y:0,zoom:1};
         const body={version:b.metadata?2:1,name:label(id),x:b.x,y:b.y,worldWidth:documentWidth,worldHeight:documentHeight,camera:{x:cam.x,y:cam.y,zoom:cam.zoom},content:copy(b.content??[])};
+        if(Number.isInteger(b.skySeed))body.skySeed=b.skySeed;
         if(b.metadata){body.width=boardWidth(b);body.height=boardHeight(b);body.metadata=copy(b.metadata);}else body.size=b.size;
         return body;
     }
@@ -82,6 +84,7 @@ QtObject{
         documentWidth=Math.max(documentWidth,b.worldWidth);documentHeight=Math.max(documentHeight,b.worldHeight);
         const id="square-"+nextId++,next=copy(boards);
         next[id]={id:id,x:b.x,y:b.y,name:b.name,archiveRef:copy(entry.ref)};
+        if(Number.isInteger(b.skySeed))next[id].skySeed=b.skySeed;
         if(b.version===2)Object.assign(next[id],{width:width,height:height,metadata:copy(b.metadata)});else next[id].size=b.size;
         if(b.content?.length)Object.assign(next[id],{content:copy(b.content),assetSources:copy(assetSources)});
         const nextCameras=copy(cameras);nextCameras[cameraKey(id)]=copy(b.camera);cameras=nextCameras;
@@ -103,14 +106,14 @@ QtObject{
         if(boardIds.length>=maxBoards||!validSize(size)||!Number.isFinite(cx)||!Number.isFinite(cy)){notice="ARTBOARD CREATE REFUSED";return false;}
         const x=Math.min(maxWorld-size,Math.max(0,Math.round(cx-size/2))),y=Math.min(maxWorld-size,Math.max(0,Math.round(cy-size/2)));
         if(!growFor(x,y,size))return false;
-        const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,size:size};if(typeof name==="string"&&name.trim())next[id].name=name.trim();
+        const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,size:size,skySeed:newSkySeed()};if(typeof name==="string"&&name.trim())next[id].name=name.trim();
         boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
     function spawnCanvas(cx,cy,width,height,metadata,name){
         if(boardIds.length>=maxBoards||!validSize(width)||!validSize(height)||!validMetadata(metadata)||!Number.isFinite(cx)||!Number.isFinite(cy)||name&&name.trim()&&!validName(name)){notice="INVALID CANVAS";return false;}
         const x=Math.min(maxWorld-width,Math.max(0,Math.round(cx-width/2))),y=Math.min(maxWorld-height,Math.max(0,Math.round(cy-height/2)));
         if(!growFor(x,y,width,height))return false;
-        const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,width:width,height:height,metadata:copy(metadata)};
+        const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,width:width,height:height,metadata:copy(metadata),skySeed:newSkySeed()};
         if(typeof name==="string"&&name.trim())next[id].name=name.trim();boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
     function importImage(record,source,cx,cy,labelPrefix){

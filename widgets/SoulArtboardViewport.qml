@@ -170,6 +170,8 @@ Flickable{
                             // A viewport-only display aid, not part of the document.
                             readonly property int stride:Math.max(1,Math.pow(2,Math.ceil(Math.log2(14/(22*view.zoom)))))
                             readonly property real tile:22*stride*view.zoom
+                            readonly property int seed:boardHost.board?.skySeed??0
+                            onSeedChanged:requestPaint()
                             readonly property real offsetX:boardHost.x-boardHost.docLeft
                             readonly property real offsetY:boardHost.y-boardHost.docTop
                             renderTarget:Canvas.Image
@@ -179,7 +181,7 @@ Flickable{
                             onWidthChanged:requestPaint()
                             onHeightChanged:requestPaint()
                             function hash(x,y,salt){
-                                let v=Math.imul(x+137,374761393)^Math.imul(y+331,668265263)^Math.imul(salt+17,1274126177);
+                                let v=Math.imul(x+137,374761393)^Math.imul(y+331,668265263)^Math.imul(salt+17,1274126177)^Math.imul(seed,1597334677);
                                 v=Math.imul(v^(v>>>13),1274126177);
                                 return ((v^(v>>>16))>>>0)/4294967296;
                             }
@@ -219,13 +221,18 @@ Flickable{
                                 for(let iy=y0;iy*tile-offsetY<height+tile;iy++){
                                     for(let ix=x0;ix*tile-offsetX<width+tile;ix++){
                                         const gx=ix*stride,gy=iy*stride;
-                                        if(gx<0||gy<0||hash(gx,gy,1)<.15)continue;
+                                        if(gx<0||gy<0)continue;
+                                        // At each LOD, distribute empty cells rather than permitting clusters.
+                                        const blockX=Math.floor(ix/3),blockY=Math.floor(iy/3);
+                                        if(ix%3===Math.floor(hash(blockX,blockY,31)*3)&&iy%3===Math.floor(hash(blockX,blockY,32)*3))continue;
                                         const x=(gx+.18+.64*hash(gx,gy,2))*22*view.zoom-offsetX;
                                         const y=(gy+.18+.64*hash(gx,gy,3))*22*view.zoom-offsetY;
                                         const choice=hash(gx,gy,5),size=hash(gx,gy,4);
-                                        const kind=choice<.34?0:choice<.47?1:choice<.56?2:choice<.65?3:choice<.74?4:choice<.82?5:choice<.90?6:choice<.97?7:8;
+                                        const regionX=Math.floor(ix/7),regionY=Math.floor(iy/7);
+                                        const rare=ix%7===2+Math.floor(hash(regionX,regionY,21)*3)&&iy%7===2+Math.floor(hash(regionX,regionY,22)*3);
+                                        const kind=rare?8:choice<.34?0:choice<.47?1:choice<.56?2:choice<.65?3:choice<.74?4:choice<.82?5:choice<.90?6:7;
                                         const tiers=kind===0?[1.4,2.4,3.7,5.2,7.2,10.5]:kind===1?[2.7,4.4]:kind===8?[9.5,13.5,17.5]:[1.3,2.1,3.0];
-                                        const r=Math.max(1.0,Math.min(18,tiers[Math.min(tiers.length-1,Math.floor(size*tiers.length))]*Math.max(.65,Math.min(2.2,view.zoom))));
+                                        const r=Math.max(1.0,Math.min(18,tiers[Math.min(tiers.length-1,Math.floor(Math.pow(size,kind===0?1.55:1)*tiers.length))]*Math.max(.65,Math.min(2.2,view.zoom))));
                                         ctx.fillStyle="rgba(222,211,245,"+(.28+.35*hash(gx,gy,6))+")";
                                         ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=Math.max(.7,r*.18);
                                         if(kind===0){if(hash(gx,gy,7)<.28)curvedStar(ctx,x,y,r,hash(gx,gy,8)<.5);else star(ctx,x,y,r,4,.26);}

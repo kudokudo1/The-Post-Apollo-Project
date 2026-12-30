@@ -279,7 +279,7 @@ Canvas{
         const ctx=getContext("2d");ctx.clearRect(0,0,width,height);
         ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
         if(maskMode){ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);}
-        if(imageRepeater)for(let i=0;i<imageRepeater.count;i++){const item=imageRepeater.itemAt(i),m=item.modelData;ctx.drawImage(item,-panX,-panY,m.width*scale,m.height*scale);}
+        if(imageRepeater)for(let i=0;i<imageRepeater.count;i++){const item=imageRepeater.itemAt(i),m=item.modelData;ctx.drawImage(item,(m.x??0)*scale-panX,(m.y??0)*scale-panY,m.width*scale,m.height*scale);}
         for(const m of paintMarks)mark(ctx,m);
         if(coverageType==="coverage1"&&paintMarks.some(m=>m.kind==="stroke"||m.kind==="region-fill")){
             const w=Math.floor(width),h=Math.floor(height);if(w>0&&h>0&&w*h<=4194304){const data=ctx.getImageData(0,0,w,h).data;ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.clearRect(0,0,w,h);ctx.fillStyle=coverageTint;for(let y=0;y<h;y++){let start=-1;for(let x=0;x<=w;x++){const on=x<w&&data[(y*w+x)*4+3]>=128;if(on&&start<0)start=x;else if(!on&&start>=0){ctx.fillRect(start,y,x-start,1);start=-1;}}}}

@@ -23,10 +23,10 @@ Item{
             if(!archive.submit({operation:"edit-print-stack",layers:r.rows,id:r.id,action:r.action,value:r.value},r.boardId,"","",r.serial))archive.doc.cancelPrintStack(r.serial);
         }
     }
-    function createPrint(width,height,metadata,name,point,transparent=false){
-        if(busy||!point||!Number.isInteger(width)||!Number.isInteger(height)||width<8||height<8||width>8192||height>8192||width*height>4194304||metadata?.colorExpression!=="CMYK"||metadata?.paperColor!==null||!doc.validMetadata(metadata)||name.trim()&&!doc.validName(name))return false;
+    function createPrint(width,height,metadata,name,point,transparent=false,tiled=false){
+        if(busy||!point||!Number.isInteger(width)||!Number.isInteger(height)||width<8||height<8||width>8192||height>8192||width*height>(tiled?16000000:4194304)||metadata?.colorExpression!=="CMYK"||metadata?.paperColor!==null||!doc.validMetadata(metadata)||name.trim()&&!doc.validName(name))return false;
         printRequest={metadata:doc.copy(metadata),name:name,point:Qt.point(point.x,point.y)};
-        if(submit({operation:"create-print-cmyk",width:width,height:height,dpi:metadata.dpi,ink:[0,0,0,0],transparent:transparent}))return true;printRequest=null;return false;
+        if(submit({operation:"create-print-cmyk",width:width,height:height,dpi:metadata.dpi,ink:[0,0,0,0],transparent:transparent,tiled:tiled}))return true;printRequest=null;return false;
     }
     function patchPrint(ink,rect=null){
         const b=doc.selectedBoard,m=doc.printMark(b);
@@ -79,14 +79,14 @@ Item{
                 archive.notice=archive.doc.openArchived(result.entry,result.assetSources??{})?"OPENED // "+result.entry.document.name:"OPEN REFUSED";
             }else if(submitted.request.operation==="create-print-cmyk"){
                 const q=archive.printRequest;archive.printRequest=null;
-                const ok=!!q&&archive.doc.createPrintCanvas(result.image,result.source,q.point.x,q.point.y,q.metadata,q.name);
+                const ok=!!q&&archive.doc.createPrintCanvas(result.image,result.assetSources??result.source,q.point.x,q.point.y,q.metadata,q.name);
                 archive.notice=ok?"ICC CMYK PRINT CANVAS // PROFILED PROOF":"PRINT CANVAS REFUSED";archive.printCreated(ok);
             }else if(submitted.request.operation==="edit-print-stack"){
                 archive.notice=archive.doc.finishPrintStack(submitted.printSerial,result)?"CMYK STACK UPDATED":"PRINT STACK CHANGED // NO DOCUMENT EDIT";
             }else if(submitted.request.operation==="patch-print-cmyk"){
-                archive.notice=archive.doc.applyPrintEdit(submitted.boardId,submitted.request.image,result.image,result.source)?"CMYK SEPARATIONS UPDATED":"PRINT SOURCE CHANGED // NO DOCUMENT EDIT";
+                archive.notice=archive.doc.applyPrintEdit(submitted.boardId,submitted.request.image,result.image,result.assetSources??result.source)?"CMYK SEPARATIONS UPDATED":"PRINT SOURCE CHANGED // NO DOCUMENT EDIT";
             }else if(submitted.request.operation==="stroke-print-cmyk"){
-                archive.notice=archive.doc.finishPrintStroke(submitted.printSerial,submitted.boardId,submitted.request.image,result.image,result.source)?"CMYK BRUSH SEPARATIONS UPDATED":"PRINT STROKE CANCELLED OR SOURCE CHANGED";
+                archive.notice=archive.doc.finishPrintStroke(submitted.printSerial,submitted.boardId,submitted.request.image,result.image,result.assetSources??result.source)?"CMYK BRUSH SEPARATIONS UPDATED":"PRINT STROKE CANCELLED OR SOURCE CHANGED";
             }else if(submitted.request.operation==="export-print-cmyk"){
                 archive.notice="EXPORTED CMYK TIFF // "+result.name;
             }else if(["import-clipboard","import-photo"].includes(submitted.request.operation)){

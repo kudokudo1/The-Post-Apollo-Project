@@ -9,6 +9,7 @@ function locked(id,label,key,modifiers,display){return {id:id,label:label,key:ke
 function defaults(){
     return [
         make("pencil","Pencil",80,0,"tool","1:1",true),
+        make("pen","Pen",80,0,"tool","1:0",true),
         make("brush","Brush",66,0,"tool","1:2",true),
         make("decoration","Effects / Decoration",66,0,"tool","1:5",true),
         make("eraser","Eraser",69,0,"tool","1:3",true),
@@ -19,6 +20,12 @@ function defaults(){
         make("wand","Wand",87,0,"tool","2:1",true),
         make("lasso","Lasso",77,0,"tool","2:0",true),
         make("text","Text",84,0,"tool","3:2",true),
+        make("balloon","Text / balloon",84,0,"tool","3:3",true),
+        make("select-layer","Select artwork layer",68,0,"tool","3:0",true),
+        make("brush-size-smaller","Smaller brush size preset",91,0,"view","smallerBrushPreset",true),
+        make("brush-size-larger","Larger brush size preset",93,0,"view","largerBrushPreset",true),
+        make("subtool-previous","Previous active subtool",44,0,"view","previousSubtool",true),
+        make("subtool-next","Next active subtool",46,0,"view","nextSubtool",true),
         make("eyedropper","Eyedropper · sample once",73,0,"view","temporaryEyedropper",true),
         make("hand","Hand / pan",72,0,"tool","3:6",true),
         make("distort","Mesh Transform",74,0,"view","meshTransformSelection",true),
@@ -51,11 +58,13 @@ function defaults(){
         locked("zoom-equal","Zoom in · alternate",61,Control,"Ctrl+="),
         locked("zoom-out","Zoom out",45,Control,"Ctrl+-"),
         locked("zoom-reset","Reset zoom",48,Control,"Ctrl+0"),
-        locked("zoom-wheel","Pointer zoom",0,Control,"Ctrl+wheel")
+        locked("zoom-wheel","Pointer zoom",0,Control,"Ctrl+wheel"),
+        locked("straight-brush-gesture","Straight brush stroke",0,Shift,"Shift+drag"),
+        locked("brush-size-gesture","Drag brush size",0,Control|Alt,"Ctrl+Alt+drag")
     ]
 }
 function chordLabel(key,modifiers){
-    var k=key===Delete?"Delete":(key>=48&&key<=57||key>=65&&key<=90||key===91||key===93)?String.fromCharCode(key):""
+    var k=key===Delete?"Delete":(key>=48&&key<=57||key>=65&&key<=90||key===91||key===93||key===44||key===46)?String.fromCharCode(key):""
     if(!k)return ""
     var prefix=[]
     if(modifiers&Control)prefix.push("Ctrl")

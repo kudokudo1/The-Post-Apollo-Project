@@ -72,7 +72,7 @@ Item {
         const focusItem=root.Window.window?.activeFocusItem;
         if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.penOpen||root.viewOpen||root.chromeMenuOpen||root.placingKind||
             (!fromPanel&&!Shortcuts.within(focusItem,root))||Shortcuts.protectedEditorFocus(focusItem)||
-            artboardDraft.pendingStroke||canvasViewport.draggingBoard)
+            artboardDraft.pendingStroke||canvasViewport.draggingBoard||canvasViewport.brushSizingActive)
             return false;
         const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft?.overrides??{});
         if(!entry)return false;
@@ -101,6 +101,10 @@ Item {
         else if(entry.action==="toggleTransparency"&&entry.kind==="ink")draft.colorDraft.toggleTransparency();
         else if(entry.kind==="layer"&&entry.action==="selectLayerAbove")selectLayerRow(-1);
         else if(entry.kind==="layer"&&entry.action==="selectLayerBelow")selectLayerRow(1);
+        else if(entry.action==="smallerBrushPreset")draft.stepBrushSize(-1);
+        else if(entry.action==="largerBrushPreset")draft.stepBrushSize(1);
+        else if(entry.action==="previousSubtool")draft.stepSubtool(-1);
+        else if(entry.action==="nextSubtool")draft.stepSubtool(1);
         else if(entry.action==="temporaryEyedropper")draft.beginTemporaryEyedropper();
         else if(entry.action==="rotateView")canvasViewport.rotateView();
         else if(entry.action==="undoStroke")canvasViewport.undoEdit();
@@ -295,7 +299,7 @@ Item {
             Loader{
                 id:penPanel;objectName:"soulPenPanelLoader";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
                 width:Math.min(270,Math.max(0,parent.width*.46));height:Math.min(430,Math.max(0,parent.height-8));active:root.penOpen;z:13
-                sourceComponent:SoulPenPanel{profile:root.draft.penProfile;shortcutDraft:root.draft.shortcutDraft;onCloseRequested:root.closePen();onClearTestRequested:penTest.clear()}
+                sourceComponent:SoulPenPanel{profile:root.draft.penProfile;onCloseRequested:root.closePen();onClearTestRequested:penTest.clear()}
             }
             Loader{
                 id:viewPanel;objectName:"soulViewPanelLoader";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4

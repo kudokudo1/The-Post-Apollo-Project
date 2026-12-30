@@ -3,6 +3,8 @@
 The shell launcher supplies a private Wayland socket and fixed 1920x1080
 headless output; never point this fixture at an operator desktop.
 """
+import array
+import ctypes
 import json
 import os
 import socket
@@ -44,6 +46,8 @@ def recv(n):
 send(1, 1, u(2))
 send(1, 0, u(3))
 manager = None
+keyboard_manager = None
+seat = None
 while True:
     obj, header = struct.unpack("=II", recv(8))
     payload = recv((header >> 16) - 8)
@@ -52,11 +56,38 @@ while True:
         interface = payload[8:8 + n - 1].decode()
         if interface == "zwlr_virtual_pointer_manager_v1":
             manager = name
+        if interface == "zwp_virtual_keyboard_manager_v1":
+            keyboard_manager=name
+        if interface == "wl_seat":
+            seat=name
     if obj == 3:
         break
 assert manager is not None, "headless Sway virtual pointer manager unavailable"
 send(2, 0, u(manager) + string("zwlr_virtual_pointer_manager_v1") + u(1, 4))
 send(4, 0, u(0, 5))
+if os.environ.get("PA_RED_PHYSICAL_KEYBOARD") == "1":
+    assert keyboard_manager and seat
+    send(2,0,u(seat)+string("wl_seat")+u(1,6))
+    send(2,0,u(keyboard_manager)+string("zwp_virtual_keyboard_manager_v1")+u(1,7))
+    send(7,0,u(6,8))
+    lib=ctypes.CDLL("libxkbcommon.so.0")
+    lib.xkb_context_new.argtypes=[ctypes.c_int];lib.xkb_context_new.restype=ctypes.c_void_p
+    lib.xkb_keymap_new_from_names.argtypes=[ctypes.c_void_p,ctypes.c_void_p,ctypes.c_int];lib.xkb_keymap_new_from_names.restype=ctypes.c_void_p
+    lib.xkb_keymap_get_as_string.argtypes=[ctypes.c_void_p,ctypes.c_int];lib.xkb_keymap_get_as_string.restype=ctypes.c_char_p
+    lib.xkb_keymap_mod_get_index.argtypes=[ctypes.c_void_p,ctypes.c_char_p];lib.xkb_keymap_mod_get_index.restype=ctypes.c_uint
+    ctx=lib.xkb_context_new(0); km=lib.xkb_keymap_new_from_names(ctx,None,0)
+    assert km
+    data=lib.xkb_keymap_get_as_string(km,1)+b"\0"; control=1<<lib.xkb_keymap_mod_get_index(km,b"Control")
+    fd=os.memfd_create("private-red-keymap");os.write(fd,data);os.lseek(fd,0,0)
+    assert s.sendmsg([u(8,(16<<16)|0,1,len(data))],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array("i",[fd]))]) == 16
+    os.close(fd)
+    time.sleep(.2)
+
+def ctrl(key):
+    send(8,1,u(millis(),29,1));send(8,2,u(control,0,0,0));time.sleep(.15)
+    send(8,1,u(millis(),key,1));time.sleep(.15);send(8,1,u(millis(),key,0))
+    send(8,1,u(millis(),29,0));send(8,2,u(0,0,0,0));time.sleep(.15)
+
 
 
 def millis():
@@ -106,7 +137,15 @@ for _ in range(900):
         assert seq==len(seen)+1,row
         assert 0<=row["x"]<1920 and 0<=row["y"]<1080,row
         print("physical pointer",row,flush=True)
-        if row["kind"]=="click":
+        if row["kind"]=="wheel":
+            assert row["delta"] in (-120,120)
+            motion(row["x"],row["y"])
+            for _ in range(3):
+                send(5,3,u(millis(),0,(row["delta"]*256)&0xffffffff));send(5,4);time.sleep(.12)
+        elif row["kind"]=="key":
+            assert os.environ.get("PA_RED_PHYSICAL_KEYBOARD") == "1"
+            assert row["key"] in (30,46);ctrl(row["key"])
+        elif row["kind"]=="click":
             assert row["button"] in (272,273);click(row["x"],row["y"],row["button"])
         else:
             assert row["kind"]=="drag" and 0<=row["endX"]<1920 and 0<=row["endY"]<1080,row

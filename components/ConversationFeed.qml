@@ -6,6 +6,18 @@ import Qt5Compat.GraphicalEffects
 Rectangle {
     id: chatFeed
 
+    // Private conversation content never joins the outer widget's automatic
+    // reading scope. This feed owns local text selection and no draft handoff.
+    property string documentSelectionRole: "owned"
+    readonly property var transcriptSelection: privateReader
+    DocumentSelectionScope {
+        id: privateReader
+        anchors.fill: chatFeed
+        documentRoot: chatFeed
+        visibleFragmentsOnly: true
+        sessionEnabled: messageList.visible && chatFeed.messageTextFormat === Text.PlainText
+    }
+
     // Host semantic family: ordinary messaging bar; Hospital star.
     property string scrollbarHandleStyle: "bar"
 
@@ -95,8 +107,8 @@ Rectangle {
         if (!streamingTailEligible)
             clearStreamingTail();
     }
-    onMessagesChanged: clearStreamingTail()
-    onConversationChanged: clearStreamingTail()
+    onMessagesChanged: { privateReader.clear(); clearStreamingTail(); }
+    onConversationChanged: { privateReader.clear(); clearStreamingTail(); }
 
     onShowComposerChanged: {
         if (!showComposer && messageInput)
@@ -374,6 +386,11 @@ Rectangle {
         clip: true
 
         model: chatFeed.messages
+        // Browser-like left drag owns plain message text. Wheel, rail and
+        // touchscreen scroll remain available; rich/linked text retains the
+        // previous mouse pan instead of inventing a rendered markup mapping.
+        acceptedButtons: privateReader.active ? Qt.NoButton : Qt.LeftButton
+        onContentYChanged: privateReader.geometryChanged()
 
         onCountChanged: {
             if (count > 0) {
@@ -470,6 +487,7 @@ Rectangle {
 
                 Text {
                     id: messageText
+                    objectName: "conversationMessageBody"
 
                     x: 12
                     y: 12
@@ -487,6 +505,13 @@ Rectangle {
 
                     color: messageDelegate.outgoing ? Colors.orange : Colors.cyan
 
+                    DocumentSelectionFragment {
+                        automatic: true
+                        owner: chatFeed.messageTextFormat === Text.PlainText ? privateReader : null
+                        source: messageText
+                        sequence: messageDelegate.index
+                        focusOnPlainTap: true
+                    }
                     onLinkActivated: function(link) {
                         chatFeed.messageActionRequested(
                             "LINK",
@@ -748,6 +773,7 @@ Rectangle {
 
         TextInput {
             id: messageInput
+            onActiveFocusChanged: if (activeFocus) privateReader.clear()
             objectName: "conversationInput"
 
             anchors {
@@ -1001,6 +1027,7 @@ Rectangle {
     // Preserve separate drafts. A late acknowledgement from a previous
     // provider/thread is never allowed to erase the text being composed now.
     onEffectiveScopeChanged: {
+        privateReader.clear();
         clearStreamingTail();
         if (previousScope !== "")
             draftByScope[previousScope] = messageInput.text;

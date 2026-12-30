@@ -11,10 +11,10 @@ ShellRoot {
     property int index:0
     property string before:""
     property var sequence:[
-        [Qt.Key_P,"1:1"],[Qt.Key_B,"1:2"],[Qt.Key_B,"1:5"],[Qt.Key_B,"1:2"],
+        [Qt.Key_P,"1:1"],[Qt.Key_P,"1:0"],[Qt.Key_P,"1:1"],[Qt.Key_B,"1:2"],[Qt.Key_B,"1:5"],[Qt.Key_B,"1:2"],
         [Qt.Key_E,"1:3"],[Qt.Key_U,"3:1"],[Qt.Key_U,"3:4"],[Qt.Key_U,"3:1"],
         [Qt.Key_W,"2:1"],[Qt.Key_M,"2:0"],[Qt.Key_V,"2:2"],[Qt.Key_G,"2:3"],
-        [Qt.Key_T,"3:2"],[Qt.Key_U,"3:1"],[Qt.Key_U,"3:4"]
+        [Qt.Key_T,"3:2"],[Qt.Key_T,"3:3"],[Qt.Key_D,"3:0"],[Qt.Key_U,"3:1"],[Qt.Key_U,"3:4"]
     ]
     SoulArtboardDraft{id:doc}
     SoulLayoutDraft{id:layout}

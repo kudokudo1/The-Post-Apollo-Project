@@ -9,6 +9,7 @@ Window{
         id:work;anchors.fill:parent;draft:layout;artboardDraft:doc;canvasArchive:null;editorOpen:false;artboardOpen:false;helpOpen:false
         TextInput{objectName:"undoNativeText";x:400;y:35;width:130;height:24;z:100;color:"white";text:"native"}
     }
+    function resizeGridBoard(){return doc.resizeSelectedDimensions(140,90);}
     function stroke(y){return doc.beginStroke(25,y,"#ff0000",8,100,"pencil")&&doc.appendStroke(45,y)&&doc.commitStroke();}
     function select(){return doc.beginLasso(15,15)&&doc.appendLasso(70,15)&&doc.appendLasso(70,70)&&doc.appendLasso(15,70)&&doc.finishLasso();}
     function state(){return JSON.stringify({marks:doc.selectedLayer(doc.selectedBoard).content.length,region:doc.activeRegion?.pixels??0,tool:layout.paneOneActiveButton,document:doc.exportSnapshot(doc.selectedId)});}

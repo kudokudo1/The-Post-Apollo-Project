@@ -37,7 +37,7 @@ ShellRoot {
     return {x:Math.round(p.x+shelf.margins.left),y:Math.round(p.y+shelf.margins.top)};
  }
  function anchor(item,side){
-    return coords(item,side==="left"?1:side==="right"?item.width-1:item.width/2,item.height/2);
+    return coords(item,side==="left"?1:side==="right"?item.width-1:item.width/2,side==="left"?Math.min(item.height/2,8):side==="right"?Math.max(item.height/2,item.height-8):item.height/2);
  }
  function emitClick(item,button=272){
     if(!item||!item.visible||item.width<1||item.height<1)return false;
@@ -60,7 +60,7 @@ ShellRoot {
     return true;
  }
  function copyMenu(scope){
-    const popup=find(scope,i=>i.objectName==="postApolloTextMenu");
+    const popup=scope?.children.find(i=>i.popupMenu!==undefined)?.popupMenu;
     // A Qt Quick Popup is QObject-owned, not always inside the visual
     // descendants. Also examine the explicitly anchored window overlay.
     if(popup?.opened)return popup;
@@ -100,7 +100,7 @@ ShellRoot {
         if(!h.guard(q.visible,"stock page did not intercept click"))return;
         h.capture(q,"quota-compact-selection",6);return;
       case 6:
-        shelf.sizeTick=38;h.waitUntil=h.ticks+6;h.phase++;return;
+        shelf.requestSizeTick(38);h.waitUntil=h.ticks+6;h.phase++;return;
       case 7:
         if(!h.guard(!qs.selectedText.length,"real Finance chassis reflow clears prior selection"))return;
         if(h.fragment(qs,"LOCAL FREE API")&&h.fragment(qs,"REFRESH LOCAL STATUS"))h.capture(q,"quota-expanded-idle",8);return;

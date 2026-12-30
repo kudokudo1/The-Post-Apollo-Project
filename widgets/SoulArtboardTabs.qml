@@ -65,15 +65,12 @@ Item{
                 Keys.onEscapePressed:event=>{cancel();event.accepted=true;}
                 onActiveFocusChanged:if(!activeFocus&&visible)tabs.editingId=""
             }
-            ModeButton{
+            CrossCloseButton{
                 objectName:"soulArtboardTabClose_"+tabRow.modelData
                 anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;width:20;height:parent.height
-                textOnly:true;bordered:false;labelFontSize:11;labelText:"×"
                 Accessible.name:"Close "+tabs.doc.label(tabRow.modelData)+" (reopen in manager)"
-                activeFocusOnTab:visible&&enabled
-                onTriggered:tabs.doc.closeTab(tabRow.modelData)
-                Keys.onReturnPressed:tabs.doc.closeTab(tabRow.modelData)
-                Keys.onSpacePressed:tabs.doc.closeTab(tabRow.modelData)
+                activeFocusOnTab:visible&&enabled;keyboardActivationSignal:"leftClicked"
+                onCloseRequested:tabs.doc.closeTab(tabRow.modelData)
             }
         }
         Component.onCompleted:Qt.callLater(()=>reveal(tabs.doc.selectedId))

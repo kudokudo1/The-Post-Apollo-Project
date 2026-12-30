@@ -9,8 +9,13 @@ on:
       - 'services/hologram/loadouts/**'
       - 'scripts/hologram/profile_store_candidate.py'
       - 'scripts/hologram/creation_archive.py'
+      - 'scripts/hologram/*consumer_preview*.py'
+      - 'scripts/hologram/lunar_landing_preview.py'
+      - 'scripts/hologram/neon_retro_preview.py'
+      - 'tests/hologram/test_consumer_preview_dispatch.py'
       - 'scripts/hologram/creation_catalog_read.py'
       - 'widgets/CreationStationLoadoutPane.qml'
+      - 'widgets/CreationStationConsumerPreviewPane.qml'
       - 'widgets/CreationStationSurface.qml'
       - 'widgets/CreationStationPaletteDraft.qml'
       - 'widgets/CreationStationFontDraft.qml'
@@ -34,6 +39,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0
       - run: python3 -m pip install --disable-pip-version-check 'PySide6==6.10.1'
+      - run: python3 -B tests/hologram/test_consumer_preview_dispatch.py
       - run: python3 -B tests/components/test_creation_station_loadout_qt.py
   native:
     runs-on: ubuntu-latest
@@ -75,6 +81,7 @@ jobs:
           done
           grep -q LOADOUT_NATIVE_SAVE_PASS "$work/save.log"
           grep -q LOADOUT_NATIVE_REOPEN_PASS "$work/reopen.log"
+          grep -q LOADOUT_NATIVE_CONSUMER_PASS "$work/reopen.log"
           grep -q LOADOUT_NATIVE_EDIT_PASS "$work/reopen.log"
           python3 -B - "$work/data/post-apollo/hologram" <<'PYVERIFY'
           import sys

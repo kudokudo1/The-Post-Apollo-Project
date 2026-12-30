@@ -477,6 +477,10 @@ def run(request):
     if request.get("operation")=="open-form":return open_form(path,request)
     if request.get("operation") in ("save-loadout","save-loadout-edit","save-loadout-starter"):return save_loadout(path,request)
     if request.get("operation")=="open-loadout":return open_loadout(path,request)
+    if request.get("operation")=="preview-consumer":
+        # Reuse the current exact receipt reader; the adapter has no writer.
+        import consumer_preview_dispatch
+        return consumer_preview_dispatch.preview(path,request)
     raise owner.Rejected("INVALID_REQUEST")
 
 def main():

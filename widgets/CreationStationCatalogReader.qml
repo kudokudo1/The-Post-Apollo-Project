@@ -19,6 +19,11 @@ Item {
         return submit({operation:"open-asset",ref:ref},action);
     }
     signal loadoutOpened(var entry)
+    signal consumerPreviewed(var result,var submitted)
+    function previewConsumer(ref,targetFamily) {
+        return !!ref && typeof targetFamily==="string"
+            && submit({operation:"preview-consumer",ref:ref,targetFamily:targetFamily});
+    }
     function openLoadout(ref){return !!ref&&submit({operation:"open-loadout",ref:ref});}
     function openForm(ref,action) {
         if(!ref || !["load","discard-load","combine"].includes(action))return false;
@@ -51,6 +56,10 @@ Item {
             reader.pending=null;reader.pendingFormAction="";
             let result=null;
             try { result=JSON.parse(reply.text); } catch (error) {}
+            if(code===0 && result?.ok===true && submitted?.operation==="preview-consumer"
+                    && result.preview?.kind==="hologram-consumer-preview") {
+                reader.consumerPreviewed(result.preview,submitted);return;
+            }
             if(code===0 && result?.ok===true && submitted?.operation==="open-loadout" && result.entry?.kind==="loadout"){
                 reader.loadoutOpened(result.entry);return;
             }

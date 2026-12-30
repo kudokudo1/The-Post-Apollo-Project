@@ -8,6 +8,11 @@ Item {
     required property var captureCurrent
     required property var session
     property bool editRequested:false
+    property bool consumerOpen:false
+    Connections {
+        target:pane.session
+        function onLoadoutActiveChanged() { if(pane.session.loadoutActive)pane.consumerOpen=false; }
+    }
     readonly property var entries:(owner?.snapshot?.factoryLoadouts??[]).concat(owner?.snapshot?.loadouts??[])
     readonly property bool ready:!!owner&&!owner?.busy&&!!owner.snapshot&&["ready","empty"].includes(owner.snapshot.userStatus)
     property string selectedId:""
@@ -53,7 +58,7 @@ Item {
             anchors.top:parent.top;anchors.right:refresh.left;anchors.rightMargin:3;width:44;height:21
             textOnly:true;labelText:"New";labelFontSize:10
             enabled:pane.ready&&!session.loadoutActive
-            onTriggered:{pane.selectedId="";pane.title="";pane.opened=null;pane.notice="NAME A NEW LIVE CAPTURE";}
+            onTriggered:{pane.consumerOpen=false;pane.selectedId="";pane.title="";pane.opened=null;pane.notice="NAME A NEW LIVE CAPTURE";}
         }
         ModeButton {
             id:refresh;objectName:"creationStationLoadoutRefresh"
@@ -141,8 +146,18 @@ Item {
                 session.loadoutActive?(owner?.notice||session.loadoutNotice):(session.loadoutNotice||owner?.notice||pane.notice)
             color:Colors.cyan;font.pixelSize:10;elide:Text.ElideRight;textFormat:Text.PlainText
         }
+        ModeButton {
+            id:consumerToggle;objectName:"creationStationLoadoutConsumers"
+            anchors.top:status.bottom;anchors.topMargin:visible?4:0
+            anchors.left:parent.left;anchors.right:parent.right
+            visible:!session.loadoutActive&&!!pane.selectedEntry;height:visible?24:0
+            textOnly:true;labelText:pane.consumerOpen?"BACK TO LOADOUT":"CONSUMER PREVIEWS";labelFontSize:10
+            enabled:!!pane.selectedEntry&&(pane.owner?.snapshot?.consumerTargets?.length??0)>0
+                &&typeof pane.owner?.previewConsumer==="function"
+            onTriggered:pane.consumerOpen=!pane.consumerOpen
+        }
         Row {
-            id:targetTools;anchors.top:status.bottom;anchors.topMargin:4
+            id:targetTools;anchors.top:consumerToggle.bottom;anchors.topMargin:consumerToggle.visible?0:4
             anchors.left:parent.left;anchors.right:parent.right
             visible:session.loadoutActive;height:visible?24:0;spacing:4
             ModeButton {
@@ -167,8 +182,19 @@ Item {
                 onTriggered:session.endLoadout()
             }
         }
+        Loader {
+            objectName:"creationStationConsumerPreviewLoader"
+            anchors.top:targetTools.bottom;anchors.topMargin:5;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+            active:pane.consumerOpen&&!session.loadoutActive&&!!pane.selectedEntry
+            visible:active
+            sourceComponent:CreationStationConsumerPreviewPane {
+                owner:pane.owner
+                sourceRef:pane.selectedEntry?.ref??null
+            }
+        }
         Flickable {
             id:manifest
+            visible:!pane.consumerOpen||session.loadoutActive||!pane.selectedEntry
             anchors.top:targetTools.bottom;anchors.topMargin:5;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
             anchors.rightMargin:manifestRail.reservedExtent+2
             contentWidth:width;contentHeight:receipt.implicitHeight;clip:true
@@ -213,7 +239,7 @@ Item {
         }
         NeonScrollBar {
             id:manifestRail;flickable:manifest;geometryMode:"box";geometryHost:right
-            visible:scrollable
+            visible:manifest.visible&&scrollable
         }
     }
 }

@@ -15,8 +15,9 @@ class Bridge(QObject):
     changed=Signal()
     published=Signal("QVariant","QVariant")
     loadoutOpened=Signal("QVariant")
+    consumerPreviewed=Signal("QVariant","QVariant")
     def __init__(self,base,script=SCRIPT):
-        super().__init__();self.base=base;self._snapshot=None;self._busy=False;self._notice="";self.last=None;self.script=script
+        super().__init__();self.base=base;self._snapshot=None;self._busy=False;self._notice="";self.last=None;self.script=script;self.deferConsumer=False;self.delayedConsumer=None
     @Property("QVariant",notify=changed)
     def snapshot(self):return self._snapshot
     @Property(bool,notify=changed)
@@ -29,6 +30,9 @@ class Bridge(QObject):
     def save(self,request):return self.submit(request.toVariant() if hasattr(request,"toVariant") else request)
     @Slot("QVariant",result=bool)
     def openLoadout(self,ref):return self.submit({"operation":"open-loadout","ref":ref.toVariant() if hasattr(ref,"toVariant") else ref})
+    @Slot("QVariant",str,result=bool)
+    def previewConsumer(self,ref,target):
+        return self.submit({"operation":"preview-consumer","ref":ref.toVariant() if hasattr(ref,"toVariant") else ref,"targetFamily":target})
     def submit(self,request):
         if self._busy:return False
         self._busy=True;self._notice="";self.changed.emit()
@@ -42,6 +46,9 @@ class Bridge(QObject):
             self.changed.emit()
             if result["ok"] and request["operation"] in ("save-loadout","save-loadout-edit","save-loadout-starter"):self.published.emit(result,request)
             if result["ok"] and request["operation"]=="open-loadout":self.loadoutOpened.emit(result["entry"])
+            if result["ok"] and request["operation"]=="preview-consumer":
+                if self.deferConsumer:self.delayedConsumer=(result["preview"],request)
+                else:self.consumerPreviewed.emit(result["preview"],request)
             p.deleteLater()
         p.started.connect(started);p.finished.connect(finished);p.start();return True
 
@@ -83,6 +90,41 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     assert window.property("captures")==0 and not store.exists()
     click(find(pane,"creationStationLoadoutRefresh"));wait(bridge)
     assert window.property("captures")==0 and not store.exists()
+    # REAL Loadouts pane -> single existing owner subprocess -> receipt, then
+    # explicit native clipboard. No palette capture, archive initialization,
+    # profile/theme activation or external process is executed by preview.
+    factory_entry=bridge.snapshot["factoryLoadouts"][0]
+    click(find(pane,"creationStationLoadoutEntry_"+factory_entry["id"]))
+    click(find(pane,"creationStationLoadoutConsumers"))
+    consumer=find(pane,"creationStationConsumerPreviewPane")
+    for target in ("lunar-landing","pretty-kitty","zellij","btop","gtk3-light","gtk3-dark","gtk4"):
+        click(find(consumer,"creationStationConsumerTarget_"+target))
+        assert not find(consumer,"creationStationConsumerCopyArtifact").property("enabled")
+        click(find(consumer,"creationStationConsumerPreview"));wait(bridge);QTest.qWait(80)
+        receipt=bridge.last["preview"]
+        assert receipt["sourceRef"]==factory_entry["ref"] and receipt["targetFamily"]==target
+        assert not receipt["canApply"] and not receipt["activeEligible"]
+        assert consumer.property("receiptCurrent"),(target,variant(consumer.property("pending")),variant(consumer.property("receipt")),variant(consumer.property("sourceRef")))
+        app.clipboard().setText("sentinel")
+        click(find(consumer,"creationStationConsumerCopyArtifact"))
+        assert app.clipboard().text()==receipt["artifacts"][0]["text"]
+        click(find(consumer,"creationStationConsumerCopyReceipt"))
+        assert json.loads(app.clipboard().text())==receipt
+        assert not store.exists() and window.property("captures")==0
+    # Late response after switching a target cannot re-enable either Copy.
+    bridge.deferConsumer=True
+    click(find(consumer,"creationStationConsumerTarget_lunar-landing"))
+    click(find(consumer,"creationStationConsumerPreview"));wait(bridge)
+    assert bridge.delayedConsumer is not None
+    click(find(consumer,"creationStationConsumerTarget_btop"))
+    bridge.consumerPreviewed.emit(*bridge.delayedConsumer);QTest.qWait(80)
+    assert not consumer.property("receiptCurrent")
+    assert not find(consumer,"creationStationConsumerCopyArtifact").property("enabled")
+    assert not find(consumer,"creationStationConsumerCopyReceipt").property("enabled")
+    bridge.deferConsumer=False
+    click(find(pane,"creationStationLoadoutConsumers"))
+    click(find(pane,"creationStationLoadoutNewCapture"))
+    print("PASS: actual Loadouts seven shared consumer targets, exact artifact + receipt clipboard, stale response refusal and no archive/capture writes")
     name=find(pane,"creationStationLoadoutName");click(name)
     for key in (Qt.Key_L,Qt.Key_O,Qt.Key_A,Qt.Key_D):
         QTest.keyClick(window,key)

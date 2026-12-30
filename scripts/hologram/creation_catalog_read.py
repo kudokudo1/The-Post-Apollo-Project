@@ -6,6 +6,7 @@ import json
 import sys
 import theme_catalog_candidate as catalog
 import profile_store_candidate as profiles
+import consumer_preview_dispatch as consumers
 
 
 def archive_reason(exc):
@@ -101,7 +102,8 @@ def snapshot(fixture_root=None):
         factory=[];factory_status="unavailable"
     return {"ok": True, "catalogSha256": browse["catalogSha256"],
             "bundled": bundled, "user": user, "looks":looks, "forms":forms, "loadouts":loadouts, "factoryLoadouts":factory, "assets":assets, "factoryStatus":factory_status, "userStatus": status,
-            "archiveReceipt":receipt,"archiveReason":reason}
+            "archiveReceipt":receipt,"archiveReason":reason,
+            "consumerTargets":consumers.descriptors()}
 
 
 def main():

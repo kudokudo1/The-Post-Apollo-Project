@@ -1,0 +1,24 @@
+name: Creation Station Wear FX localized native preview
+on:
+  pull_request:
+    paths:
+      - 'widgets/CreationStationWear*'
+      - 'widgets/CreationStationTextureRenderer.qml'
+      - 'widgets/CreationStationTexturePattern.qml'
+      - 'tests/components/*creation_station_wear*'
+      - '.github/workflows/creation-station-wear-preview.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/components/test_creation_station_wear_policy.cjs
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0
+      - run: python3 -m pip install --disable-pip-version-check 'PySide6==6.10.1'
+      - run: python3 -B tests/components/test_creation_station_wear_qt.py

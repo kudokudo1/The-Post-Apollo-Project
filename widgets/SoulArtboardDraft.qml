@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "SoulRegionPolicy.js" as Region
+import "SoulBlendPolicy.js" as Blend
 
 // Session-owned logical document. Never allocate a bitmap proportional to
 // document size. The camera is separate from the exact board geometry.
@@ -93,19 +94,21 @@ QtObject{
         if(amount===100)delete next[b.id].guideOpacity;else next[b.id].guideOpacity=amount;
         boards=next;return true;
     }
-    function newLayer(n,content=[]){return {id:"layer-"+n,name:"Layer "+n,visible:true,opacity:100,locked:false,tagId:"none",content:copy(content)};}
+    function newLayer(n,content=[]){return {id:"layer-"+n,name:"Layer "+n,visible:true,opacity:100,locked:false,tagId:"none",blendMode:"normal",content:copy(content)};}
     readonly property var presetLayerTags:[{id:"none",name:"None",hex:"transparent"},{id:"red",name:"Red",hex:String(Colors.red)},{id:"orange",name:"Orange",hex:String(Colors.orange)},{id:"yellow",name:"Yellow",hex:String(Colors.yellow)},{id:"green",name:"Green",hex:String(Colors.green)},{id:"omnitrix",name:"Omnitrix",hex:String(Colors.omnitrix)},{id:"cyan",name:"Cyan",hex:String(Colors.cyan)},{id:"blue",name:"Blue",hex:String(Colors.blue)},{id:"magenta",name:"Magenta",hex:String(Colors.magenta)},{id:"purple",name:"Purple",hex:String(Colors.purple)},{id:"rose",name:"Rose",hex:String(Colors.rose)},{id:"black",name:"Black",hex:String(Colors.black)},{id:"white",name:"White",hex:String(Colors.white)}]
     function tagList(board){return presetLayerTags.concat(board?.layerTags??[]);}
     function layerTag(board,layer){return tagList(board).find(tag=>tag.id===(layer?.tagId??"none"))??presetLayerTags[0];}
     function setLayerTag(id,tagId){return editLayers(b=>{const l=b.layers.find(v=>v.id===id);if(!l||!tagList(b).some(v=>v.id===tagId))return false;l.tagId=tagId;return true;});}
     function createLayerTag(name,hex){if(!validName(name)||!/^#[0-9a-fA-F]{6}$/.test(hex))return false;const n=name.trim(),color=hex.toLowerCase();return editLayers(b=>{const l=b.layers.find(v=>v.id===b.selectedLayerId);if(!l)return false;const prior=tagList(b).find(v=>v.name.toLowerCase()===n.toLowerCase());if(prior){if(prior.hex.toLowerCase()!==color){notice="TAG NAME ALREADY EXISTS";return false;}l.tagId=prior.id;return true;}const tags=b.layerTags??[],serial=b.nextLayerTagId??1;if(tags.length>=64||serial>=1000000000){notice="TAG LIMIT";return false;}const tag={id:"tag-"+serial,name:n,hex:color};b.layerTags=tags.concat([tag]);b.nextLayerTagId=serial+1;l.tagId=tag.id;return true;});}
+    function blendAllowed(record){const layers=record.layers??[];return !layers.some(l=>l.visible&&l.opacity>0&&(l.blendMode??"normal")!=="normal")||layers.filter(l=>l.visible&&l.opacity>0&&l.content.length>0).length<=16;}
+    function setLayerBlend(id,mode){if(!Blend.validMode(mode))return false;return editLayers(b=>{const l=b.layers.find(v=>v.id===id);if(!l||l.locked){notice="LAYER LOCKED";return false;}l.blendMode=mode;return true;});}
     function setLayerLocked(id,on){if(typeof on!=="boolean")return false;if(on){if(pendingStroke?.layerId===id)cancelStroke();if(pendingGradient?.layerId===id)pendingGradient=null;}return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer)return false;layer.locked=on;return true;});}
     function layerList(b){return b?.layers??(b?[newLayer(1,b.content??[])]:[]);}
     function selectedLayer(b){return layerList(b).find(l=>l.id===(b?.selectedLayerId??"layer-1"))??null;}
     function editLayers(edit){
         const b=selectedBoard;if(!b)return false;const next=copy(boards),record=next[b.id];
         if(!record.layers){record.layers=layerList(record);record.selectedLayerId="layer-1";record.nextLayerId=2;delete record.content;}
-        if(!edit(record))return false;boards=next;notice="";return true;
+        if(!edit(record))return false;if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}boards=next;notice="";return true;
     }
     // Select an actual visible vector mark layer, not the guide.
     // Raster or masked layers await exact sampling, rather than inferred hits.

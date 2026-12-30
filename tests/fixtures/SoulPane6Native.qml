@@ -42,12 +42,12 @@ ShellRoot{
       const left=h.get("soulPane6Choice_1"),right=h.get("soulPane6Choice_2"),slider=h.get("soulPane6OpacitySlider"),handle=h.get("soulPane6OpacityHandle");
       if(!h.require(left&&right&&left.width<right.width&&left.y===right.y&&left.width===24&&right.width===32&&slider&&Math.abs(left.mapToItem(work,0,left.height/2).y-slider.mapToItem(work,0,slider.height/2).y)<1&&slider.mapToItem(work,0,0).x>right.mapToItem(work,right.width,0).x&&slider.from===0&&slider.to===100&&handle.width===6&&handle.height===10&&(a.selectedBoard?.guideOpacity??100)===100&&d.activeStroke.opacity===100,"real asymmetric dropdown pair and independent rectangular handle opacity"))return;
       if(!h.require(h.click(left)&&left.popup.visible,"first native dropdown opens"))return;
-      const opt=h.find(left.popup.contentItem,"soulLayerTagOption_red");if(!h.require(opt&&h.click(opt)&&a.selectedLayer(a.selectedBoard).tagId==="red"&&d.pane6Choices[1]===1,"first actual layer tag isolated"))return;
+      const opt=h.find(left.popup.contentItem,"soulLayerTagOption_red");if(!h.require(opt&&h.click(opt)&&a.selectedLayer(a.selectedBoard).tagId==="red"&&(a.selectedLayer(a.selectedBoard).blendMode??"normal")==="normal","first actual layer tag isolated"))return;
       if(h.click(right))h.step=2;return;
    }
    if(h.step===2){
-      const right=h.get("soulPane6Choice_2"),opt=h.find(right.popup.contentItem,"soulPane6Choice_2Option_3");
-      if(!h.require(opt&&h.click(opt)&&a.selectedLayer(a.selectedBoard).tagId==="red"&&d.pane6Choices[1]===3,"second actual dropdown stays independent"))return;
+      const right=h.get("soulPane6Choice_2"),opt=h.find(right.popup.contentItem,"soulBlendOption_multiply");
+      if(!h.require(opt&&h.click(opt)&&a.selectedLayer(a.selectedBoard).tagId==="red"&&a.selectedLayer(a.selectedBoard).blendMode==="multiply","second actual dropdown stays independent"))return;
       const slider=h.get("soulPane6OpacitySlider");
       if(h.click(slider,slider.width*.50,slider.height/2))h.step++;return;
    }
@@ -68,8 +68,8 @@ ShellRoot{
    if(h.step===4){if(!h.require(!h.get("soulPane6ModeOne")&&d.paneMode(6)===3,"controls are scoped to actual Mode1"))return;if(h.click(m(6,1)))h.step++;return;}
    if(h.step===5){h.originalPaneHeight=pane(6).height;d.setPaneExtent(6,Math.floor(h.originalPaneHeight)-60);h.step=50;return;}
    if(h.step===50){h.capture(h.get("soulWidgetFrame"),"soul-pane6-compact");return;}
-   if(h.step===51){if(!h.require((a.selectedBoard?.guideOpacity??100)===h.oldTop&&a.selectedLayer(a.selectedBoard).tagId==="none"&&d.pane6Choices[1]===3&&h.get("soulPane6Choice_1").currentIndex===0&&h.get("soulPane6Choice_2").currentIndex===2,"mode return retains state"))return;
-      if(!h.require(a.selectLayer("layer-1")&&a.selectedLayer(a.selectedBoard).tagId==="red"&&a.selectLayer("layer-13"),"per-layer tag retained on mode return"))return;
+   if(h.step===51){if(!h.require((a.selectedBoard?.guideOpacity??100)===h.oldTop&&a.selectedLayer(a.selectedBoard).tagId==="none"&&(a.selectedLayer(a.selectedBoard).blendMode??"normal")==="normal"&&h.get("soulPane6Choice_1").currentIndex===0&&h.get("soulPane6Choice_2").currentIndex===0,"mode return retains state"))return;
+      if(!h.require(a.selectLayer("layer-1")&&a.selectedLayer(a.selectedBoard).tagId==="red"&&a.selectedLayer(a.selectedBoard).blendMode==="multiply"&&a.selectLayer("layer-13"),"per-layer tag retained on mode return"))return;
       const list=h.get("soulPane6List"),bar=h.get("soulPane6ListScrollbar"),host=h.get("soulPane6ListHost");
       if(!h.require(list&&host.overflow&&host.reserve&&bar&&bar.handleStyle==="star","actual overflow list and reserved Star gutter"))return;
       h.snapshot=h.get("soulPane6Choice_1").mapToItem(work,0,0).y;

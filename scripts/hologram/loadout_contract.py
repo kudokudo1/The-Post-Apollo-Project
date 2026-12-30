@@ -116,8 +116,8 @@ def normalize(v,o,saved=True):
 
 
 def validate_derivation(draft,source,source_ref,o):
-    """The v2 authoring seam may alter shared palette and managed heading
-    typography/ink only. All other exact captured target records survive."""
+    """The v2 authoring seam admits shared palette, exact target heading
+    and explicitly supported frame paint/halo fields only."""
     o.require(draft["version"]==2 and draft["derivedFrom"]==source_ref,"INVALID_LOADOUT_ORIGIN")
     test=copy.deepcopy(draft);test.pop("derivedFrom")
     original=copy.deepcopy(source);original.pop("derivedFrom",None)
@@ -127,6 +127,16 @@ def validate_derivation(draft,source,source_ref,o):
     for n,(w,prior) in enumerate(zip(test["widgets"],original["widgets"])):
         o.require(w["id"]==prior["id"] and len(w["frames"])==len(prior["frames"]),"LOADOUT_TARGETS_CHANGED")
         for f,base in zip(w["frames"],prior["frames"]):
+            # Exact allowlisted sections of the same frame; all material,
+            # heading exceptions, target identity and other records remain.
+            allowed={"fill":("color","opacity"),"border":("color","opacity","width"),
+                "surface":("radius",),"halo":("color","closeSpread","closeOpacity","wideSpread","wideOpacity"),
+                "optical":("borderColor","borderWidth","outerStrength","innerStrength")}
+            for section,fields in allowed.items():
+                if f[section] is None or base[section] is None:continue
+                if section=="surface" and (base[section]["chamferCut"] or base[section]["ellipse"] or base[section]["polygonSides"] or base[section]["starPoints"]):
+                    continue
+                for field in fields:f[section][field]=base[section][field]
             h,b=f["heading"],base["heading"]
             if h and b and h["kind"]==b["kind"]=="managed-default":
                 h["font"]=b["font"];h["color"]=b["color"]
@@ -135,7 +145,7 @@ def validate_derivation(draft,source,source_ref,o):
 
 def apply_edit(source,ref,edit,o):
     """Rebuild from immutable owner bytes, never a UI copy of untouched fields."""
-    o.require(o.keys(edit,"palette","headings") and o.keys(edit["palette"],*PALETTE)
+    o.require((o.keys(edit,"palette","headings") or o.keys(edit,"palette","headings","frames")) and o.keys(edit["palette"],*PALETTE)
         and all(color(c) for c in edit["palette"].values()) and type(edit["headings"]) is list
         and len(edit["headings"])<=192,"INVALID_LOADOUT_EDIT")
     draft=copy.deepcopy(source);draft["version"]=2;draft["derivedFrom"]=ref;draft["palette"]=edit["palette"]
@@ -150,4 +160,19 @@ def apply_edit(source,ref,edit,o):
         h=w["frames"][key[1]]["heading"]
         o.require(h is not None and h["kind"]=="managed-default","INVALID_LOADOUT_TARGET")
         h["font"]=item["font"];h["color"]=item["color"]
+    frames=edit.get("frames",[])
+    o.require(type(frames) is list and len(frames)<=192,"INVALID_LOADOUT_EDIT")
+    seen=set()
+    for item in frames:
+        o.require(o.keys(item,"widgetId","frameIndex","sections") and o.valid_id(item["widgetId"])
+            and type(item["frameIndex"]) is int and item["frameIndex"]>=0,"INVALID_LOADOUT_TARGET")
+        key=(item["widgetId"],item["frameIndex"])
+        w=next((w for w in draft["widgets"] if w["id"]==key[0]),None)
+        o.require(key not in seen and w is not None and key[1]<len(w["frames"]),"INVALID_LOADOUT_TARGET")
+        seen.add(key)
+        f=w["frames"][key[1]]
+        allowed=("fill","border","surface","halo","optical")
+        changes=item["sections"]
+        o.require(type(changes) is dict and changes and all(k in allowed for k in changes),"UNSUPPORTED_LOADOUT_EDIT")
+        for k,v in changes.items():f[k]=v
     return normalize(draft,o,False)

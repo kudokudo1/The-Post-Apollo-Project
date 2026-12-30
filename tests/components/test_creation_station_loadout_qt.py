@@ -134,8 +134,9 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     before=palette.property("selectedHex");assert palette.editHsv(.11,.9,.8)
     assert palette.property("selectedHex")!=before and surface.property("loadoutDirty")
     color=palette.property("selectedHex")
-    assert not surface.selectWorkshopMode("surface")
-    assert surface.selectWorkshopMode("saved")
+    assert surface.selectWorkshopMode("surface");QTest.qWait(100)
+    assert find(surface,"creationStationLoadoutWorkspace")
+    assert surface.selectWorkshopMode("saved");QTest.qWait(100)
     pane=find(surface,"creationStationLoadoutPane")
     assert surface.property("loadoutTarget") is not None
     for _ in range(10):
@@ -143,6 +144,35 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
         if target["widgetId"]=="test-actual":break
         click(find(pane,"creationStationLoadoutTarget"))
     assert target["widgetId"]=="test-actual"
+    # Actual captured frame, not a synthetic preview, follows the selected
+    # target. Mouse interaction reaches the same shared SelectorSlider.
+    click(find(surface,"creationStationMode_surface"))
+    preview=find(surface,"creationStationLoadoutActualFramePreview")
+    assert preview.property("borderWidth")==5 and preview.property("fillColor").name()=="#123456"
+    width=find(surface,"creationStationLoadoutFrame_border_width")
+    before=window.grabWindow().copy()
+    click(width);QTest.qWait(100)
+    new_width=preview.property("borderWidth")
+    assert new_width!=5,(new_width,width.property("currentValue"))
+    assert before!=window.grabWindow()
+    # Actual module state, texture and FX captured receipts remain navigable.
+    click(find(surface,"creationStationMode_actions"))
+    assert "CAPTURED PROJECTOR-FAMILY DOCK" in find(surface,"creationStationLoadoutModeReceipt").property("text")
+    click(find(surface,"creationStationMode_textures"))
+    click(find(surface,"creationStationLoadoutMode_effects"))
+    assert "SHARED EFFECTS" in find(surface,"creationStationLoadoutModeReceipt").property("text")
+    close=find(surface,"creationStationLoadoutFrame_halo_closeOpacity")
+    prior=variant(surface.property("loadoutTargetFrame"))["halo"]["closeOpacity"]
+    pos=close.mapToScene(QPointF(close.width()*.82,close.height()/2))
+    QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(pos.x()),round(pos.y())));QTest.qWait(100)
+    glow=variant(surface.property("loadoutTargetFrame"))["halo"]["closeOpacity"]
+    assert glow!=prior,(prior,glow,close.property("currentValue"),close.width(),pos)
+    click(find(surface,"creationStationLoadoutMode_textures"))
+    assert "CAPTURED SHARED MATERIALS" in find(surface,"creationStationLoadoutModeReceipt").property("text")
+    click(find(surface,"creationStationLoadoutMode_icons"))
+    assert "artwork asset bytes" in find(surface,"creationStationLoadoutModeReceipt").property("text")
+    click(find(surface,"creationStationMode_saved"))
+    pane=find(surface,"creationStationLoadoutPane")
     click(find(pane,"creationStationLoadoutFonts"))
     font=find(surface,"creationStationFontDraft")
     sample=find(surface,"creationStationFontSample")
@@ -158,7 +188,10 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     assert fresh.last["published"]["revision"]==3
     assert derived["palette"]["blue"]==color and derived["shared"]==source_doc["shared"]
     assert derived["modules"]==source_doc["modules"] and derived["omissions"]==source_doc["omissions"]
-    assert next(w for w in derived["widgets"] if w["id"]=="test-actual")["frames"][0]["heading"]["font"]["pixelSize"]==21
+    edited=next(w for w in derived["widgets"] if w["id"]=="test-actual")["frames"][0]
+    assert edited["heading"]["font"]["pixelSize"]==21
+    assert edited["border"]["width"]==new_width and edited["halo"]["closeOpacity"]==glow
+    assert len(fresh.last["snapshot"]["loadouts"])==1
     assert next(w for w in derived["widgets"] if w["id"]=="test-optical")==next(w for w in source_doc["widgets"] if w["id"]=="test-optical")
     assert window.property("captures")==2 and not surface.property("loadoutDirty"),surface.property("loadoutNotice")
     assert find(window,"loadoutLiveFrame").property("borderWidth")==5
@@ -185,6 +218,7 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     click(find(pane,"creationStationLoadoutSave"));wait(restart);QTest.qWait(100)
     assert restart.last["ok"],restart.last
     copy=restart.last["document"]
+    assert len(restart.last["snapshot"]["loadouts"])==2
     assert copy["id"]=="copy" and copy["revision"]==1 and copy["derivedFrom"]==old
     env=dict(os.environ,XDG_DATA_HOME=str(base))
     def archive(request):

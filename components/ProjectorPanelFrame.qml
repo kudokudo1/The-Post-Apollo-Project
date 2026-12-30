@@ -9,6 +9,9 @@ WindowPanelFrame {
     borderWidth: 1
     borderVisible: false
     radius: 0
+    property real outerSpectralStrength:1.6
+    property real innerSpectralStrength:1.0
+    property bool innerSpectralClip:true
     glowVisible: false // no ordinary monochrome shadow behind the spectrum
 
     // Projector's existing fixed one-pixel line sits below its spectral
@@ -32,7 +35,7 @@ WindowPanelFrame {
         parent: frame
         anchors.fill: parent
         z: -1
-        strength: 1.6
+        strength:frame.outerSpectralStrength
     }
 
     // Preserve the existing Projector inner edge and falloff. Its exterior
@@ -43,7 +46,8 @@ WindowPanelFrame {
         parent: frame.contentItem
         anchors.fill: parent
         z: 3
-        clip: true
+        strength:frame.innerSpectralStrength
+        clip:frame.innerSpectralClip
     }
 
     loadoutOpticalReader:()=>({borderColor:Loadout.color(opticalBorder.border.color),borderWidth:opticalBorder.border.width,

@@ -49,12 +49,12 @@ ProjectorPanelFrame {
         const rows=[];
         for(const w of loadoutWorking?.widgets??[])for(let i=0;i<w.frames.length;i++){
             const h=w.frames[i].heading;
-            if(h?.kind==="managed-default"&&Number.isInteger(h.font.pixelSize)&&h.font.pixelSize>=8&&h.font.pixelSize<=48)
-                rows.push({widgetId:w.id,frameIndex:i,label:w.id+" / "+(i+1)});
+            rows.push({widgetId:w.id,frameIndex:i,label:w.id+" / "+(i+1),
+                fontEditable:h?.kind==="managed-default"&&Number.isInteger(h.font.pixelSize)&&h.font.pixelSize>=8&&h.font.pixelSize<=48});
         }
         return rows;
     }
-    readonly property var loadoutTargetFrame:loadoutTarget ? loadoutWorking?.widgets.find(w=>w.id===loadoutTarget.widgetId)?.frames[loadoutTarget.frameIndex]:null
+    readonly property var loadoutTargetFrame:loadoutTarget ? currentLoadoutDocument?.widgets.find(w=>w.id===loadoutTarget.widgetId)?.frames[loadoutTarget.frameIndex]:null
     FontInfo {
         id:loadoutFontInfo
         font:Qt.font({family:surface.selectedFontFamily,pixelSize:surface.fontDraftLoader.item?.size??14,
@@ -80,7 +80,7 @@ ProjectorPanelFrame {
     readonly property var currentLoadoutEdit:{
         const d=currentLoadoutDocument,original=loadoutEntry?.document;
         if(!d||!original)return null;
-        const headings=[];
+        const headings=[],frames=[];
         for(const w of d.widgets){
             const old=original.widgets.find(item=>item.id===w.id);
             for(let i=0;i<w.frames.length;i++){
@@ -88,20 +88,27 @@ ProjectorPanelFrame {
                 if(h?.kind==="managed-default"&&b?.kind==="managed-default"&&
                         (h.color!==b.color||Object.keys(h.font).some(k=>h.font[k]!==b.font[k])))
                     headings.push({widgetId:w.id,frameIndex:i,font:h.font,color:h.color});
+                const sections={};
+                for(const name of ["fill","border","surface","halo","optical"]){
+                    const v=w.frames[i][name],previous=old?.frames[i]?.[name];
+                    if(v&&previous&&Object.keys(v).some(k=>v[k]!==previous[k]))sections[name]=v;
+                }
+                if(Object.keys(sections).length)frames.push({widgetId:w.id,frameIndex:i,sections:sections});
             }
         }
-        return {palette:d.palette,headings:headings};
+        return {palette:d.palette,headings:headings,frames:frames};
     }
     readonly property bool loadoutDirty:!!currentLoadoutEdit&&
         (Object.keys(currentLoadoutEdit.palette).some(k=>currentLoadoutEdit.palette[k]!==loadoutEntry?.document.palette[k])
-        ||currentLoadoutEdit.headings.length>0)
+        ||currentLoadoutEdit.headings.length>0||currentLoadoutEdit.frames.length>0)
     function selectLoadoutTarget(target){
         if(!loadoutActive||!currentLoadoutDocument||!target)return false;
         const record=currentLoadoutDocument.widgets.find(w=>w.id===target.widgetId)?.frames[target.frameIndex];
         const font=fontDraftLoader.item,h=record?.heading;
-        if(!h?.font||!font||!loadoutTargets.some(t=>t.widgetId===target.widgetId&&t.frameIndex===target.frameIndex))return false;
+        if(!record||!font||!loadoutTargets.some(t=>t.widgetId===target.widgetId&&t.frameIndex===target.frameIndex))return false;
         const next=currentLoadoutDocument;
         loadoutTarget=null;loadoutTargetBaseline=null;loadoutWorking=next;
+        if(!target.fontEditable){loadoutTarget=target;return true;}
         const requested=h.font.family, resolved=h.font.resolvedFamily;
         const family=font.originalFamilies.includes(requested)?requested:font.originalFamilies.includes(resolved)?resolved:"";
         font.headingOnly=true;font.capturedHeadingColor=h.color;font.setColor("default");
@@ -110,6 +117,17 @@ ProjectorPanelFrame {
         loadoutTargetBaseline={size:font.size,bold:font.bold,italic:font.italic,family:family};
         loadoutTarget=target;
         return true;
+    }
+    function editLoadoutFrame(section,key,value){
+        if(!loadoutActive||!loadoutTargetFrame||!currentLoadoutDocument)return false;
+        const limits={fill:{opacity:1},border:{opacity:1,width:64},surface:{radius:64},halo:{closeSpread:64,wideSpread:64,closeOpacity:1,wideOpacity:1},optical:{outerStrength:8,innerStrength:8,borderWidth:8}};
+        const colorFields={fill:"color",border:"color",halo:"color",optical:"borderColor"};
+        if(colorFields[section]===key){if(typeof value!=="string"||!/^#[0-9A-F]{6}$/.test(value))return false;}
+        else if(!Number.isFinite(limits[section]?.[key])||!Number.isFinite(value)||value<0||value>limits[section][key])return false;
+        const doc=currentLoadoutDocument, f=doc.widgets.find(w=>w.id===loadoutTarget.widgetId).frames[loadoutTarget.frameIndex];
+        if(!f[section]||!(key in f[section]))return false;
+        if(section==="surface"&&(f.surface.chamferCut||f.surface.ellipse||f.surface.polygonSides||f.surface.starPoints))return false;
+        f[section][key]=value;loadoutWorking=doc;return true;
     }
     function beginLoadout(entry){
         const p=paletteDraftLoader.item,f=fontDraftLoader.item,c=canvasDraftLoader.item;
@@ -145,6 +163,11 @@ ProjectorPanelFrame {
                     const other=then.headings[i];
                     return h.widgetId!==other.widgetId||h.frameIndex!==other.frameIndex||h.color!==other.color
                         ||Object.keys(h.font).some(k=>h.font[k]!==other.font[k]);
+                })||now.frames.length!==then.frames.length||now.frames.some((f,i)=>{
+                    const other=then.frames[i];
+                    return f.widgetId!==other.widgetId||f.frameIndex!==other.frameIndex
+                        ||Object.keys(f.sections).length!==Object.keys(other.sections).length
+                        ||Object.keys(f.sections).some(k=>Object.keys(f.sections[k]).some(v=>f.sections[k][v]!==other.sections[k]?.[v]));
                 })){
             loadoutNotice="SAVED SNAPSHOT // CURRENT DRAFT CHANGED";return false;
         }
@@ -244,7 +267,6 @@ ProjectorPanelFrame {
         if (!modeRailEnabled || selectedModeId !== "textures"
                 || !magickModes.some(mode => mode.id === modeId))
             return false;
-        if(loadoutActive&&(modeId!=="fonts"||!loadoutTarget))return false;
         selectedMagickModeId=modeId;
         return true;
     }
@@ -338,10 +360,6 @@ ProjectorPanelFrame {
     function selectWorkshopMode(modeId) {
         if (!modeRailEnabled || !workshopModes.some(mode => mode.id === modeId))
             return false;
-        if(loadoutActive){
-            if(!["palette","textures","saved"].includes(modeId)||modeId==="textures"&&!loadoutTarget)return false;
-            if(modeId==="textures")selectedMagickModeId="fonts";
-        }
         selectedModeId = modeId;
         return true;
     }
@@ -460,7 +478,6 @@ ProjectorPanelFrame {
                             labelFontSize: 12
                             bordered: false
                             selected: surface.selectedModeId === modelData.id
-                            enabled:!surface.loadoutActive||["palette","saved"].includes(modelData.id)||(modelData.id==="textures"&&!!surface.loadoutTarget)
                             activeFocusOnTab: visible && enabled
                             keyboardActive: activeFocus
                             keyboardSelected: activeFocus
@@ -496,17 +513,17 @@ ProjectorPanelFrame {
                 Loader {
                     anchors.fill: parent
                     active: surface.selectedModeId === "surface"
-                    sourceComponent: canvasBody
+                    sourceComponent:surface.loadoutActive?loadoutCanvasBody:canvasBody
                 }
                 Loader {
                     anchors.fill: parent
                     active: surface.selectedModeId === "actions"
-                    sourceComponent: machineBody
+                    sourceComponent:surface.loadoutActive?loadoutMachineBody:machineBody
                 }
                 Loader {
                     anchors.fill: parent
                     active: surface.selectedModeId === "textures"
-                    sourceComponent: magickBody
+                    sourceComponent:surface.loadoutActive&&(surface.selectedMagickModeId!=="fonts"||!surface.loadoutTarget?.fontEditable)?loadoutMagickBody:magickBody
                 }
                 Loader {
                     anchors.fill: parent
@@ -517,6 +534,18 @@ ProjectorPanelFrame {
         }
     }
 
+    Component {
+        id:loadoutCanvasBody
+        CreationStationLoadoutWorkspace {session:surface;workspaceKind:"canvas"}
+    }
+    Component {
+        id:loadoutMachineBody
+        CreationStationLoadoutWorkspace {session:surface;workspaceKind:"machine"}
+    }
+    Component {
+        id:loadoutMagickBody
+        CreationStationLoadoutWorkspace {session:surface;workspaceKind:"magick"}
+    }
     Component {
         id: canvasBody
         Item {
@@ -888,7 +917,6 @@ ProjectorPanelFrame {
                             labelText: modelData.label
                             labelFontSize: 10
                             bordered: false
-                            enabled:!surface.loadoutActive||modelData.id==="fonts"
                             selected: surface.selectedMagickModeId===modelData.id
                             activeFocusOnTab: visible&&enabled
                             keyboardActive: activeFocus

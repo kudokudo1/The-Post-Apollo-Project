@@ -98,9 +98,10 @@ function begin(spec,p,w,h){
     }
     const origin=anchor(spec,w,h),ctx={mode:spec.mode,w:w,h:h,origin:origin,raw:p.slice(),line:null,point:null,step:spec.step??30};
     if(spec.mode===2){
-        const d=direction(spec.angle),n=[-d[1],d[0]],k=Math.round(dot(sub(p,origin),n)/spec.spacing);
-        const offsets=[k,k-1,k+1];for(const i of offsets){ctx.line=line(pointOn(origin,n,i*spec.spacing),d,w,h);if(ctx.line)break;}
-        if(!ctx.line)return null;ctx.point=projectLine(ctx.line,p);
+        // The visible repeated lines communicate direction, not a required
+        // stroke origin. Lock the calibrated axis through the exact press.
+        ctx.line=line(p,direction(spec.angle),w,h);
+        if(!ctx.line)return null;ctx.point=p.slice();
     }else if(spec.mode===3){
         ctx.point=[gridCoord(p[0],origin[0],spec.spacing,w),gridCoord(p[1],origin[1],spec.spacing,h)];
     }else{

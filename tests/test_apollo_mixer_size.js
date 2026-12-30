@@ -59,7 +59,13 @@ test("only one size owner, focused grave enables a masked perimeter",()=>{
 
 test("active drag targets survive layer-shell size and padding updates",()=>{
     const owner=read("widgets/ApolloMixerW.qml");
-    const strips=owner.slice(owner.indexOf("Repeater {"));
+    // The gear drawer has its own Repeater before the actual resize strips.
+    // Scope this witness to the live fixed perimeter delegate, not gear rows.
+    const perimeter=owner.indexOf('objectName: "apolloMixerResizePerimeter"');
+    assert.ok(perimeter>0);
+    const repeat=owner.lastIndexOf("Repeater {",perimeter);
+    assert.ok(repeat>0);
+    const strips=owner.slice(repeat);
     assert.match(strips,/model: 4\s+delegate: MouseArea/);
     assert.match(strips,/required property int index/);
     assert.match(strips,/width: horizontal \? mixer.resizeHitWidth/);

@@ -43,9 +43,14 @@ Item {
                 borderColor:Colors.white;borderOpacity:.35;borderWidth:1
                 GohuText {
                     id: heading
-                    anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+                    anchors.top:parent.top;anchors.left:parent.left;anchors.right:canvasHistory.left;anchors.rightMargin:4
+                    height:canvasHistory.height;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight
                     text:pane.look?"PREVIEW // SHARED LOOK DRAFT":"PREVIEW // DRAFT"
                     font.pixelSize:10;color:Colors.white
+                }
+                CreationStationEditorHistoryButtons {
+                    id:canvasHistory;namePrefix:"creationStationCanvasHistory";owner:pane.draft
+                    anchors.top:parent.top;anchors.right:parent.right;height:20
                 }
                 Item {
                     id: previewArea

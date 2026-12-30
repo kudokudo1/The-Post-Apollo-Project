@@ -14,6 +14,27 @@ QtObject {
     property var authored:({})
     property var drafts:({})
     property var localSubmissions:({})
+    property QtObject editHistory:CreationStationEditHistory {
+        scope:draft.selectedFamily
+        capture:()=>draft.spec
+        restore:value=>draft.restoreAuthoring(value)
+    }
+    property string historyNotice:""
+    readonly property bool canUndoEdit:editHistory.canUndo
+    readonly property bool canRedoEdit:editHistory.canRedo
+    function beginHistoryGesture(){return editHistory.begin();}
+    function endHistoryGesture(){return editHistory.end();}
+    function undoEdit(){historyNotice="";return editHistory.traverse(false); }
+    function redoEdit(){historyNotice="";return editHistory.traverse(true); }
+    function restoreAuthoring(value){
+        if(!value||typeof value!=="object")return false;
+        if(value.singleLine&&/[\r\n\u0085\u2028\u2029]/.test(text)){historyNotice="UNDO/REDO REFUSED // clear or edit multiline sample first";return false;}
+        resetVoiceMode();
+        if(!value.slot&&slotSeated)toggleSampleSlot();
+        authored=Object.assign({},authored,{[selectedFamily]:value});
+        // History never silently truncates or replaces the local text draft.
+        return true;
+    }
     property var localSlots:({})
     readonly property bool slotSeated:localSlots[selectedFamily]===true
     property var voicePreview:({mode:1,active:false,count:0,last:"Idle"})
@@ -35,24 +56,25 @@ QtObject {
         return edit(r.key,false);
     }
     function moveButton(id,direction){
-        const order=spec.buttonOrder.slice(), i=order.indexOf(id);
+        endHistoryGesture();const before=editHistory.snap(),order=spec.buttonOrder.slice(), i=order.indexOf(id);
         if(i<0||!buttonEnabled(id)||![1,-1].includes(direction))return false;
         let j=i+direction;while(j>=0&&j<order.length&&(!buttonEnabled(order[j])||isVoiceRole(order[j])!==isVoiceRole(id)))j+=direction;
         if(j<0||j>=order.length)return false;
         [order[i],order[j]]=[order[j],order[i]];
         authored=Object.assign({},authored,{[selectedFamily]:Object.assign({},spec,{buttonOrder:order})});
-        return true;
+        editHistory.record(before);return true;
     }
     function buttonStyle(id){return spec.buttonStyles[id]??null;}
-    function editButton(id,key,value){
+    function editButton(id,key,value,textGesture=false){
         if(!role(id))return false;
         if(key==="label"){if(typeof value!=="string"||value.length>24||/[\r\n\u2028\u2029]/.test(value))return false;}
         else if(key==="width"){if(!Number.isInteger(value)||value<40||value>120)return false;}
         else if(key==="accent"||key==="fill"){if(typeof value!=="string"||!/^#[0-9a-fA-F]{6}$/.test(value))return false;}
         else return false;
-        const styles=Object.assign({},spec.buttonStyles,{[id]:Object.assign({},buttonStyle(id),{[key]:value})});
+        if(textGesture){if(editHistory.gesture===null)beginHistoryGesture();}else endHistoryGesture();
+        const before=editHistory.snap(),styles=Object.assign({},spec.buttonStyles,{[id]:Object.assign({},buttonStyle(id),{[key]:value})});
         authored=Object.assign({},authored,{[selectedFamily]:Object.assign({},spec,{buttonStyles:styles})});
-        return true;
+        editHistory.record(before);return true;
     }
     function toggleSampleSlot(){localSlots=Object.assign({},localSlots,{[selectedFamily]:!slotSeated});return true;}
     function insertSample(){return editText("Sample input");}
@@ -93,8 +115,8 @@ QtObject {
             buttonOrder:["submit","select","clear","sample","slot","talk","stop","dictate"],buttonStyles,
             bayRecess:String(Colors.forestPlastic("post-apollo-black").recess),bayRim:String(Colors.white),bayUpper:String(Colors.cyan),bayLower:String(Colors.magenta)};
     }
-    function choose(id){if(!families.some(row=>row.id===id))return false;if(id!==selectedFamily)stopVoicePreview();selectedFamily=id;return true;}
-    function edit(key,value){
+    function choose(id){if(!families.some(row=>row.id===id))return false;if(id!==selectedFamily){endHistoryGesture();stopVoicePreview();historyNotice="";}selectedFamily=id;return true;}
+    function edit(key,value,textGesture=false){
         const ranges={height:[selectedFamily==="cherry"&&spec.mechanical?108:28,190],width:[selectedFamily==="cherry"&&spec.mechanical?390:160,620],radius:[0,40],borderWidth:[0,6],focusWidth:[0,6],padding:[2,24],fontSize:[8,28]};
         if(Object.prototype.hasOwnProperty.call(ranges,key)){
             if(!Number.isInteger(value)||value<ranges[key][0]||value>ranges[key][1])return false;
@@ -111,12 +133,13 @@ QtObject {
             if(typeof value!=="boolean"
                 ||(key==="microscope"&&selectedFamily==="cherry")||(["mechanical","mediaBay","talk","stop","dictate"].includes(key)&&selectedFamily!=="cherry"))return false;
         }else return false;
-        const next=Object.assign({},spec,{[key]:value});
+        if(textGesture){if(editHistory.gesture===null)beginHistoryGesture();}else endHistoryGesture();
+        const before=editHistory.snap(),next=Object.assign({},spec,{[key]:value});
         if(key==="mechanical"&&!value)stopVoicePreview();
         if(key==="mechanical"&&value){next.width=Math.max(390,next.width);next.height=Math.max(108,next.height);}
         authored=Object.assign({},authored,{[selectedFamily]:next});
         if(key==="singleLine"&&value)editText(text.replace(/\r\n|[\r\n\u0085\u2028\u2029]/g," "));
-        return true;
+        editHistory.record(before);return true;
     }
     function editText(value){
         if(typeof value!=="string"||value.length>4096)return false;
@@ -131,8 +154,9 @@ QtObject {
         return true;
     }
     function resetStyle(){
-        stopVoicePreview();
+        endHistoryGesture();const before=editHistory.snap();stopVoicePreview();
         const next=Object.assign({},authored);delete next[selectedFamily];authored=next;
         if(spec.singleLine)editText(text.replace(/\r\n|[\r\n\u0085\u2028\u2029]/g," "));
+        editHistory.record(before);
     }
 }

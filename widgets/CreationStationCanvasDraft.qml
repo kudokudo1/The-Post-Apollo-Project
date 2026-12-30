@@ -71,8 +71,30 @@ QtObject {
     readonly property var currentFormDocument:Form.document({shapes:shapes,selectedShapeId:selectedShapeId,
         nextShape:nextShape,nextPositiveLayer:nextPositiveLayer,nextNegativeHole:nextNegativeHole,ingredients:formIngredients})
     readonly property bool formDirty:!currentFormDocument || Form.fingerprint(currentFormDocument.assembly)!==formBaseline
+    property QtObject editHistory:CreationStationEditHistory {
+        capture:()=>draft.currentFormDocument?.assembly??null
+        restore:value=>draft.restoreAssembly(value)
+        fingerprint:value=>Form.fingerprint(value)
+    }
+    readonly property bool canUndoEdit:editHistory.canUndo
+    readonly property bool canRedoEdit:editHistory.canRedo
+    function beginHistoryGesture(){return editHistory.begin();}
+    function endHistoryGesture(){return editHistory.end();}
+    function clearHistory(){editHistory.clearAll();}
+    function undoEdit(){
+        if(!editHistory.traverse(false))return false;
+        formNotice=formDirty?"UNDO // UNSAVED FORM":"UNDO // SOURCE MATCH";return true;
+    }
+    function redoEdit(){
+        if(!editHistory.traverse(true))return false;
+        formNotice=formDirty?"REDO // UNSAVED FORM":"REDO // SOURCE MATCH";return true;
+    }
     Component.onCompleted:formBaseline=Form.fingerprint(currentFormDocument?.assembly)
-    function replaceForm(assembly) {
+    function replaceForm(assembly){
+        if(!restoreAssembly(assembly))return false;
+        clearHistory();return true;
+    }
+    function restoreAssembly(assembly) {
         const normalized=Form.canonical(assembly);
         if(!normalized)return false;
         shapes=normalized.shapes;selectedShapeId=normalized.selectedShapeId;
@@ -90,10 +112,10 @@ QtObject {
         return true;
     }
     function combineForm(entry) {
-        const a=Form.combine(currentFormDocument?.assembly,entry);
+        const before=editHistory.snap(),a=Form.combine(currentFormDocument?.assembly,entry);
         if(!a){formNotice="COMBINE REFUSED // LIMIT OR INCOMPATIBLE FORM";return false;}
-        if(!replaceForm(a))return false;
-        formNotice="ADDED // "+entry.name+" // DRAFT NOT SAVED";return true;
+        if(!restoreAssembly(a))return false;
+        editHistory.record(before);formNotice="ADDED // "+entry.name+" // DRAFT NOT SAVED";return true;
     }
     function newBlankForm() {
         if(!replaceForm({shapes:[newShape("base",320,180,0,0)],selectedShapeId:"base",
@@ -110,7 +132,7 @@ QtObject {
             formNotice="SAVED SNAPSHOT // CURRENT FORM CHANGED; REFRESH AND LOAD";return false;
         }
         formSourceRef=entry.ref;formSourceName=entry.name;
-        formBaseline=Form.fingerprint(a);formNotice="SAVED // "+entry.name+" R"+entry.ref.revision;
+        formBaseline=Form.fingerprint(a);clearHistory();formNotice="SAVED // "+entry.name+" R"+entry.ref.revision;
         return true;
     }
     function sameFormSnapshot(snapshot) {return Form.same(snapshot,currentFormDocument);}
@@ -126,19 +148,19 @@ QtObject {
     }
     function addShape() {
         if(shapes.length>=maxShapes || nextShape>=1000000000)return false;
-        const number=nextShape++, id="shape-"+number;
+        const before=editHistory.snap(),number=nextShape++, id="shape-"+number;
         const sign=number%2?1:-1, slot=Math.floor((number-1)/2);
         const x=Math.max(-maxOffsetX,Math.min(maxOffsetX,baseShape.centerX+sign*(baseShape.logicalWidth/2+88+slot*168)));
         shapes=shapes.concat([newShape(id,160,120,Math.round(x),baseShape.centerY)]);
         selectedShapeId=id;
-        return true;
+        editHistory.record(before);return true;
     }
     function removeShape() {
         if(selectedShapeId==="base")return false;
-        const id=selectedShapeId;
+        const before=editHistory.snap(),id=selectedShapeId;
         selectedShapeId="base";
         shapes=shapes.filter(shape=>shape.id!==id);
-        return true;
+        editHistory.record(before);return true;
     }
     function selectTransformTarget(kind,shapeId,id) {
         if(!selectShape(shapeId))return false;
@@ -159,13 +181,15 @@ QtObject {
         return admitted?updateSelected(admitted):false;
     }
     function updateSelected(changes) {
+        const before=editHistory.gesture===null?editHistory.snap():null;
         shapes=shapes.map(shape=>shape.id===selectedShapeId?Object.assign({},shape,changes):shape);
-        return true;
+        editHistory.record(before);return true;
     }
     function addNegativeHole() {
         if(negativeHoles.length>=maxNegativeHoles || nextNegativeHole>=1000000000) return false
-        const id="negative-"+nextNegativeHole++
-        return updateSelected({negativeHoles:negativeHoles.concat([Negative.newHole(id)]),selectedNegativeId:id})
+        const transaction=beginHistoryGesture(),id="negative-"+nextNegativeHole++
+        const result=updateSelected({negativeHoles:negativeHoles.concat([Negative.newHole(id)]),selectedNegativeId:id});
+        if(transaction)endHistoryGesture();return result;
     }
     function selectNegativeHole(id) {
         if(!negativeHoles.some(h=>h.id===id)) return false
@@ -192,11 +216,12 @@ QtObject {
     }
     function addPositiveLayer(color) {
         if(!validLayerColor(color)||positiveLayers.length>=maxPositiveLayers||nextPositiveLayer>=1000000000)return false;
-        const id="positive-"+nextPositiveLayer++;
+        const transaction=beginHistoryGesture(),id="positive-"+nextPositiveLayer++;
         const inset=80+positiveLayers.length*50;
         const layer={id:id,insetX:inset,insetY:inset,opacity:1000,color:color.toLowerCase(),
             contour:"inherit",radius:150,cut:150,sides:6,starPoints:4,starInner:453,starCurved:true};
-        return updateSelected({positiveLayers:positiveLayers.concat([layer]),selectedPositiveId:id});
+        const result=updateSelected({positiveLayers:positiveLayers.concat([layer]),selectedPositiveId:id});
+        if(transaction)endHistoryGesture();return result;
     }
     function removePositiveLayer() {
         if(selectedPositiveIndex<0)return false;

@@ -37,6 +37,7 @@ Item {
     }
     readonly property var parsedHoles: Recipe.normalize(negativeHoles)
     readonly property bool masking: parsedHoles !== null && (parsedHoles.length > 0 || outerClip)
+    readonly property real artworkPreviewOffsetX:artwork.x
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     readonly property bool snapshotNeeded: masking && software
     readonly property bool ready: parsedHoles !== null

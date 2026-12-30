@@ -21,6 +21,11 @@ SectionFrame {
         if(!next)return false;
         return draft.updateSelected({format:Format.isDefault(next)?null:next});
     }
+    function selectDirect(kind,id) {
+        if(kind==="vertical"){pageId="Vertical";verticalEditor.selectedId=id;}
+        else if(kind==="subheader"){pageId="Subheaders";subheaderEditor.selectedId=id;}
+        else pageId=kind==="horizontal"?"Detail":"Basic";
+    }
     property string pageId:"Basic"
     readonly property bool detailPage:pageId==="Detail"
     Column {
@@ -313,11 +318,13 @@ SectionFrame {
             NeonScrollBar {id:detailScrollRail;flickable:details;orientation:Qt.Vertical;geometryMode:"viewport"}
         }
         CreationStationCanvasVerticalDividerPane {
+            id:verticalEditor
             visible:pane.pageId==="Vertical"
             width:parent.width;height:Math.max(0,pane.contentItem.height-y)
             formatPane:pane
         }
         CreationStationCanvasSubheaderPane {
+            id:subheaderEditor
             visible:pane.pageId==="Subheaders"
             width:parent.width;height:Math.max(0,pane.contentItem.height-y)
             formatPane:pane

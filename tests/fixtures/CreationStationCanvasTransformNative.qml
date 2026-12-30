@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import "widgets"
+import "widgets/CreationStationCanvasFormatPolicy.js" as Format
 ShellRoot {
  id:h
  TestEvent{id:pointer}
@@ -93,10 +94,35 @@ ShellRoot {
         h.capturing=false;h.step++;
     }),"actual alpha capture request"))return;
     return;
-  case 12:if(!h.check(h.click("creationStationCanvasMode_format"),"Format route"))return;h.step++;return;
+  case 12:
+    const f=Format.edited(null,{headerPlacement:"top",dividerVisible:true,dividerLength:60,
+        verticalDividers:[Object.assign(Format.verticalDefaults("vertical-1"),{position:30,offset:50,dividerLength:50})],
+        subheaders:[{id:"subheader-1",title:"DEMO",placement:"bottom",size:12,gap:4,divider:true}]});
+    if(!h.check(c.updateSelected({format:f})&&h.click("creationStationCanvasMode_format"),"Format route"))return;h.step++;return;
   case 13:
     if(!h.check(e.kind==="shape"&&e.selectedId==="base"&&!!h.item("canvasTransformHandle_n"),"Format same physical frame transform"))return;
-    console.info("CANVAS_TRANSFORM_NATIVE_PASS shape=1 side=1 aspect=1 center=1 positive=1 negative=1 format_frame=1");Qt.quit();return;
+    if(!h.check(h.drag("canvasFormatTransformMove_vertical-1",22,12,Qt.NoModifier),"actual vertical move"))return;h.step++;return;
+  case 14:
+    const v=c.baseShape.format.verticalDividers[0];
+    if(!h.check(v.position>30&&v.offset>50&&h.item("creationStationCanvasVerticalDividerPane").selectedId==="vertical-1","vertical actual controls sync"))return;
+    h.before=v;if(!h.check(h.drag("canvasFormatTransformHandle_vertical-1_top",0,-12,Qt.NoModifier),"actual vertical top endpoint"))return;h.step++;return;
+  case 15:
+    const v2=c.baseShape.format.verticalDividers[0];
+    if(!h.check(v2.dividerLength>h.before.dividerLength,"vertical actual length changed"))return;
+    if(!h.check(h.click("canvasFormatTransformMove_horizontal")&&h.drag("canvasFormatTransformHandle_horizontal_right",18,0,Qt.NoModifier),"actual horizontal length handle"))return;
+    h.step++;return;
+  case 16:
+    if(!h.check(c.baseShape.format.dividerLength>60,"horizontal documented centered length"))return;
+    if(!h.check(h.drag("canvasFormatTransformMove_header",0,160,Qt.NoModifier),"actual header placement drag"))return;h.step++;return;
+  case 17:
+    if(!h.check(c.baseShape.format.headerPlacement==="bottom","header actual bottom placement"))return;
+    if(!h.check(h.drag("canvasFormatTransformMove_subheader-1",0,-130,Qt.NoModifier),"real subheader placement drag"))return;h.step++;return;
+  case 18:
+    if(!h.check(c.baseShape.format.subheaders[0].placement==="top"&&h.item("creationStationCanvasSubheaderPane").selectedId==="subheader-1","subheader real row and placement"))return;
+    if(!h.check(h.drag("canvasFormatTransformHandle_subheader-1_bottom",0,6,Qt.NoModifier),"actual text row size"))return;h.step++;return;
+  case 19:
+    if(!h.check(c.baseShape.format.subheaders[0].size>12&&!!c.currentFormDocument,"subheader actual durable size"))return;
+    console.info("CANVAS_TRANSFORM_NATIVE_PASS shape=1 side=1 aspect=1 center=1 positive=1 negative=1 format_frame=1 vertical=1 horizontal=1 header=1 subheader=1");Qt.quit();return;
   }
  }
  }

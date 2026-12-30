@@ -7,6 +7,23 @@ Item{
     objectName:"soulPane4ModeOne"
     required property var draft
     readonly property var sets:draft.colorSetDraft
+    property bool gearOpen:false
+    property string gearMode:"colors"
+    property string confirmAction:""
+    property string confirmId:""
+    property string draggedId:""
+    property int dropIndex:-1
+    function requestRemove(kind,id){confirmId=id;confirmAction=kind;}
+    function closeConfirmation(){confirmAction="";confirmId="";}
+    function updateDrop(cell,point){
+        const p=cell.mapToItem(swatches,point.x,point.y),stepX=cell.width+swatches.spacing,stepY=cell.height+swatches.spacing;
+        if(p.x< -8||p.x>swatches.width+8||p.y< -8||p.y>swatches.height+8){dropIndex=-1;return;}
+        dropIndex=Math.max(0,Math.min(sets.colors.length-1,Math.max(0,Math.floor(p.y/stepY))*swatches.columns+Math.max(0,Math.min(swatches.columns-1,Math.floor(p.x/stepX)))));
+    }
+    function finishDrag(commit){
+        const id=draggedId,index=dropIndex;draggedId="";dropIndex=-1;
+        if(commit&&id&&index>=0)sets.moveColor(id,index);
+    }
     clip:true
     readonly property real actionCell:Math.max(0,Math.min(18,(width-18-4)/2,height*.20))
     component BlankAction:ActionButton{
@@ -29,7 +46,7 @@ Item{
             currentIndex:Math.max(0,root.sets.choices.findIndex(v=>v.id===root.sets.selectedId))
             font.pixelSize:10;leftPadding:2;rightPadding:8;topPadding:0;bottomPadding:0
             Accessible.name:"Soul Color Set selection"
-            onActivated:index=>{root.sets.selectSet(root.sets.choices[index].id);choice.currentIndex=Math.max(0,root.sets.choices.findIndex(v=>v.id===root.sets.selectedId));}
+            onActivated:index=>{root.closeConfirmation();root.sets.selectSet(root.sets.choices[index].id);choice.currentIndex=Math.max(0,root.sets.choices.findIndex(v=>v.id===root.sets.selectedId));}
             background:Rectangle{color:Colors.dark;border.color:choice.activeFocus?Colors.yellow:Colors.rose;border.width:1}
             contentItem:GohuText{text:choice.displayText;color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;leftPadding:choice.leftPadding}
             indicator:GohuText{x:choice.width-width-1;y:0;width:8;height:choice.height;text:"▾";color:Colors.yellow;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
@@ -44,7 +61,10 @@ Item{
         BlankAction{
             objectName:"soulPane4TopButton_1"
             width:root.actionCell;height:root.actionCell;visible:width>=6
-            Accessible.name:"Pane 4 mode 1 top unassigned button 1"
+            label:root.draft.tool("settings").glyph;showLabel:true;labelPixelSize:Math.max(8,width*.78);selected:root.gearOpen
+            Accessible.name:"Manage Color Sets"
+            Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:500;Controls.ToolTip.text:"Manage Color Sets"
+            onLeftClicked:{root.gearOpen=!root.gearOpen;root.closeConfirmation();}
         }
         SaveButton{
             objectName:"soulPane4TopButton_2"
@@ -110,27 +130,101 @@ Item{
                     objectName:"soulPane4ModeStatus";width:parent.width;color:Colors.yellow;font.pixelSize:9;wrapMode:Text.Wrap
                     text:root.sets.colors.length+" COLORS"+(root.sets.dirty?" // UNSAVED":"")
                 }
+                Column{
+                    objectName:"soulColorSetGearMenu";width:parent.width;spacing:2;visible:root.gearOpen
+                    Row{
+                        width:parent.width;height:20;spacing:2
+                        ModeButton{objectName:"soulColorSetManageSets";width:(parent.width-2)/2;height:20;textOnly:true;labelText:"SETS";selected:root.gearMode==="sets";onTriggered:{root.gearMode="sets";root.closeConfirmation();}}
+                        ModeButton{objectName:"soulColorSetManageColors";width:(parent.width-2)/2;height:20;textOnly:true;labelText:"COLORS";selected:root.gearMode==="colors";onTriggered:{root.gearMode="colors";root.closeConfirmation();}}
+                    }
+                    Column{
+                        width:parent.width;spacing:2;visible:root.gearMode==="sets"
+                        GohuText{width:parent.width;text:"Set "+(root.sets.working.sets.findIndex(s=>s.id===root.sets.selectedId)+1)+" / "+root.sets.working.sets.length;color:Colors.cyan;font.pixelSize:9}
+                        Row{
+                            width:parent.width;height:20;spacing:2
+                            ModeButton{objectName:"soulColorSetPrevious";width:(parent.width-2)/2;height:20;textOnly:true;labelText:"‹ SET";interactive:root.sets.working.sets.findIndex(s=>s.id===root.sets.selectedId)>0;onTriggered:{const i=root.sets.working.sets.findIndex(s=>s.id===root.sets.selectedId);root.sets.selectSet(root.sets.working.sets[i-1].id);}}
+                            ModeButton{objectName:"soulColorSetNext";width:(parent.width-2)/2;height:20;textOnly:true;labelText:"SET ›";interactive:root.sets.working.sets.findIndex(s=>s.id===root.sets.selectedId)<root.sets.working.sets.length-1;onTriggered:{const i=root.sets.working.sets.findIndex(s=>s.id===root.sets.selectedId);root.sets.selectSet(root.sets.working.sets[i+1].id);}}
+                        }
+                        Row{
+                            width:parent.width;height:20;spacing:2
+                            ModeButton{objectName:"soulColorSetMoveEarlier";width:(parent.width-2)/2;height:20;textOnly:true;labelText:"↑ MOVE";interactive:root.sets.working.sets.findIndex(s=>s.id===root.sets.selectedId)>0;onTriggered:root.sets.moveSet(root.sets.selectedId,root.sets.working.sets.findIndex(s=>s.id===root.sets.selectedId)-1)}
+                            ModeButton{objectName:"soulColorSetMoveLater";width:(parent.width-2)/2;height:20;textOnly:true;labelText:"↓ MOVE";interactive:root.sets.working.sets.findIndex(s=>s.id===root.sets.selectedId)<root.sets.working.sets.length-1;onTriggered:root.sets.moveSet(root.sets.selectedId,root.sets.working.sets.findIndex(s=>s.id===root.sets.selectedId)+1)}
+                        }
+                        Row{
+                            width:parent.width;height:20;spacing:2
+                            ModeButton{objectName:"soulColorSetNew";width:(parent.width-2)/2;height:20;textOnly:true;labelText:"+ SET";onTriggered:root.sets.selectSet("")}
+                            ModeButton{objectName:"soulColorSetDelete";width:(parent.width-2)/2;height:20;textOnly:true;labelText:"DELETE";interactive:root.sets.working.sets.length>1;onTriggered:root.requestRemove("set",root.sets.selectedId)}
+                        }
+                    }
+                    Column{
+                        width:parent.width;spacing:2;visible:root.gearMode==="colors"
+                        GohuText{width:parent.width;text:root.sets.selectedColor?root.sets.selectedColor.hex:"SELECT A COLOR";color:Colors.cyan;font.pixelSize:9}
+                        Item{
+                            width:parent.width;height:18;visible:!!root.sets.selectedColor
+                            Rectangle{anchors.fill:parent;color:Colors.dark;border.width:1;border.color:colorName.activeFocus?Colors.magenta:Colors.rose}
+                            TextInput{id:colorName;objectName:"soulColorSetColorName";anchors.fill:parent;anchors.margins:2
+                                text:root.sets.selectedColor?.name??"";color:Colors.white;font.pixelSize:9;clip:true;maximumLength:48;selectByMouse:true
+                                Accessible.name:"Selected color name"
+                                property string editingId:""
+                                onActiveFocusChanged:if(activeFocus)editingId=root.sets.selectedColorId
+                                onEditingFinished:if(editingId){root.sets.renameColor(editingId,text);editingId="";}
+                                Keys.onEscapePressed:event=>{editingId="";text=root.sets.selectedColor?.name??"";focus=false;event.accepted=true;}
+                            }
+                        }
+                        Row{
+                            width:parent.width;height:20;spacing:2;visible:!!root.sets.selectedColor
+                            ModeButton{objectName:"soulColorSetColorEarlier";width:(parent.width-2)/2;height:20;textOnly:true;labelText:"‹ MOVE";interactive:root.sets.colors.findIndex(c=>c.id===root.sets.selectedColorId)>0;onTriggered:root.sets.moveColor(root.sets.selectedColorId,root.sets.colors.findIndex(c=>c.id===root.sets.selectedColorId)-1)}
+                            ModeButton{objectName:"soulColorSetColorLater";width:(parent.width-2)/2;height:20;textOnly:true;labelText:"MOVE ›";interactive:root.sets.colors.findIndex(c=>c.id===root.sets.selectedColorId)<root.sets.colors.length-1;onTriggered:root.sets.moveColor(root.sets.selectedColorId,root.sets.colors.findIndex(c=>c.id===root.sets.selectedColorId)+1)}
+                        }
+                        ModeButton{objectName:"soulColorSetColorDelete";width:parent.width;height:20;textOnly:true;labelText:"DELETE COLOR";visible:!!root.sets.selectedColor;onTriggered:root.requestRemove("color",root.sets.selectedColorId)}
+                    }
+                    ModeButton{objectName:"soulColorSetDiscard";width:parent.width;height:20;textOnly:true;labelText:"DISCARD UNSAVED";interactive:root.sets.dirty;onTriggered:root.requestRemove("discard","")}
+                    Row{
+                        width:parent.width;height:22;spacing:2;visible:root.confirmAction!==""
+                        ModeButton{objectName:"soulColorSetConfirm";width:(parent.width-2)/2;height:22;textOnly:true;labelText:"CONFIRM";onTriggered:{
+                            const kind=root.confirmAction,id=root.confirmId;root.closeConfirmation();
+                            if(kind==="color")root.sets.removeColor(id);else if(kind==="set")root.sets.removeSet(id,true);else if(kind==="discard")root.sets.cancelEdits(true);
+                        }}
+                        ModeButton{objectName:"soulColorSetCancel";width:(parent.width-2)/2;height:22;textOnly:true;labelText:"CANCEL";onTriggered:root.closeConfirmation()}
+                    }
+                }
                 Grid{
                     id:swatches;width:parent.width;spacing:2
-                    columns:Math.max(1,Math.floor((width+spacing)/20))
+                    columns:Math.max(1,Math.floor((width+spacing)/36))
                     Repeater{
                         model:root.sets.colors
-                        ActionButton{
+                        Item{
+                            id:cell
                             required property var modelData
                             required property int index
-                            objectName:"soulColorSetSwatch_"+index
                             width:Math.max(1,(swatches.width-(swatches.columns-1)*swatches.spacing)/swatches.columns)
-                            height:Math.min(width,25)
-                            label:modelData.alpha===0?"∅":"";showLabel:modelData.alpha===0
-                            readonly property color sample:modelData.alpha===0?Colors.dark:modelData.hex
-                            idleFillColor:sample;hoverFillColor:sample;pressedFillColor:sample;selectedFillColor:sample
-                            idleBorderColor:Colors.white;idleBorderWidth:1;accentColor:Colors.white
-                            selected:root.draft.colorDraft.selectedAlpha===modelData.alpha&&(modelData.alpha===0||root.draft.colorDraft.selectedHex===modelData.hex)
-                            acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                            Accessible.name:modelData.alpha===0?"Transparent ink":modelData.hex
-                            Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:400;Controls.ToolTip.text:Accessible.name
-                            activeFocusOnTab:visible&&enabled
-                            onLeftClicked:root.sets.chooseColor(index,root.draft.colorDraft)
+                            height:32
+                            ActionButton{
+                                objectName:"soulColorSetSwatch_"+cell.index
+                                width:parent.width;height:21
+                                label:cell.modelData.alpha===0?"∅":"";showLabel:cell.modelData.alpha===0
+                                readonly property color sample:cell.modelData.alpha===0?Colors.dark:cell.modelData.hex
+                                idleFillColor:sample;hoverFillColor:sample;pressedFillColor:sample;selectedFillColor:sample
+                                idleBorderColor:Colors.white;idleBorderWidth:1;accentColor:Colors.white
+                                selected:root.sets.selectedColorId===cell.modelData.id
+                                acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+                                Accessible.name:cell.modelData.name
+                                Controls.ToolTip.visible:hovered;Controls.ToolTip.delay:400;Controls.ToolTip.text:cell.modelData.name+" // "+cell.modelData.hex
+                                activeFocusOnTab:visible&&enabled
+                                onLeftClicked:{root.closeConfirmation();root.sets.chooseColor(cell.index,root.draft.colorDraft);}
+                            }
+                            GohuText{anchors.bottom:parent.bottom;width:parent.width;height:10;text:cell.modelData.name;color:Colors.white;font.pixelSize:8;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight}
+                            Rectangle{anchors.fill:parent;visible:root.draggedId!==""&&root.dropIndex===cell.index;color:"#26000000";border.width:1;border.color:Colors.magenta;z:4}
+                            DragHandler{
+                                id:drag;target:null;acceptedButtons:Qt.LeftButton
+                                enabled:!root.sets.saving
+                                onActiveChanged:{
+                                    if(active){root.draggedId=cell.modelData.id;root.updateDrop(cell,centroid.position);}
+                                    else if(root.draggedId===cell.modelData.id)root.finishDrag(true);
+                                }
+                                onActiveTranslationChanged:if(active)root.updateDrop(cell,centroid.position)
+                                onCanceled:if(root.draggedId===cell.modelData.id)root.finishDrag(false)
+                            }
                         }
                     }
                 }

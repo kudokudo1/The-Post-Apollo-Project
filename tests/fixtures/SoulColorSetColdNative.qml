@@ -32,17 +32,17 @@ ShellRoot{
                 i.editHsv(0,1,1);if(!h.check(h.click("soulPane4CornerButton_1")&&s.dirty&&s.colors[0].hex==="#FF0000"&&s.record.sets[0].colors.length===0,"bottom adds draft only"))return;
                 i.editHsv(2/3,1,1);if(!h.check(h.click("soulPane4CornerButton_1")&&s.colors.length===2,"second distinct color"))return;
                 i.selectSlot("transparent");if(!h.check(h.click("soulPane4CornerButton_1")&&s.colors[2].alpha===0,"transparent color retained"))return;
-                if(!h.check(s.setName("Studio")&&h.click("soulPane4TopButton_2"),"top actual Save whole set"))return;
+                if(!h.check(s.setName("Studio")&&s.renameColor(s.colors[0].id,"Red")&&s.moveColor(s.colors[0].id,1)&&s.selectSet("set-2")&&s.addColor("#123456",255)&&s.moveSet("set-2",0)&&s.removeSet("set-3",true)&&s.selectSet("set-1")&&h.click("soulPane4TopButton_2"),"top actual Save complete multi-set catalog"))return;
                 h.step++;return;
             }
             if(s.saving)return;
-            if(!h.check(!s.dirty&&s.notice==="COLOR SET SAVED"&&s.record.sets[0].name==="Studio","actual durable receipt"))return;
+            if(!h.check(!s.dirty&&s.notice==="COLOR SET SAVED"&&s.record.sets[1].name==="Studio","actual durable receipt"))return;
             console.info("SOUL_COLOR_SET_PATH",storage.path);console.info("SOUL_COLOR_SET_COLD_PASS write");Qt.quit();return;
         }
         if(h.phase==="read"){
-            if(!h.check(s.name==="Studio"&&s.colors.length===3&&s.colors[0].hex==="#FF0000"&&s.colors[1].hex==="#0000FF"&&s.colors[2].alpha===0&&!s.dirty,"cold exact name, colors, alpha"))return;
-            if(!h.check(h.click("soulColorSetSwatch_1")&&i.selectedHex==="#0000FF"&&i.selectedAlpha===255,"actual saved color recall")||!h.check(h.click("soulColorSetSwatch_2")&&i.selectedAlpha===0,"actual transparent recall"))return;
-            if(!h.check(s.selectSet("set-2")&&s.colors.length===0,"separate set scope")||!h.check(s.addColor("#123456",255)&&!s.selectSet("set-1")&&s.selectedId==="set-2","dirty switch refuses without data loss"))return;
+            if(!h.check(s.selectedId==="set-2"&&s.colors.length===1&&s.colors[0].hex==="#123456"&&s.working.sets.length===2&&s.selectSet("set-1")&&s.name==="Studio"&&s.colors.length===3&&s.colors[0].hex==="#0000FF"&&s.colors[1].hex==="#FF0000"&&s.colors[1].name==="Red"&&s.colors[1].id==="ink-1"&&s.colors[2].alpha===0&&!s.dirty,"cold exact reordered sets, IDs, names, colors, alpha"))return;
+            if(!h.check(h.click("soulColorSetSwatch_0")&&i.selectedHex==="#0000FF"&&i.selectedAlpha===255,"actual saved color recall")||!h.check(h.click("soulColorSetSwatch_2")&&i.selectedAlpha===0,"actual transparent recall"))return;
+            if(!h.check(s.selectSet("set-2")&&s.colors.length===1,"separate set scope")||!h.check(s.addColor("#987654",255)&&s.selectSet("set-1")&&s.selectSet("set-2")&&s.colors.length===2&&s.dirty&&s.cancelEdits(true)&&s.colors.length===1,"dirty navigation retains draft; explicit discard restores confirmed catalog"))return;
             console.info("SOUL_COLOR_SET_COLD_PASS read");Qt.quit();
         }
     }}

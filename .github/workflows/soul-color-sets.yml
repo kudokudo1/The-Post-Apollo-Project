@@ -74,7 +74,8 @@ jobs:
           from pathlib import Path
           import sys,json
           r=json.loads(Path(sys.argv[1]).read_text())
-          assert r["sets"][0]["name"]=="Studio" and r["sets"][0]["colors"]==[{"hex":"#FF0000","alpha":255},{"hex":"#0000FF","alpha":255},{"hex":"#000000","alpha":0}]
+          assert r["version"]==2 and [s["id"] for s in r["sets"]]==["set-2","set-1"] and r["sets"][1]["name"]=="Studio"
+          assert [(c["id"],c["name"],c["hex"],c["alpha"]) for c in r["sets"][1]["colors"]]==[("ink-2","#0000FF","#0000FF",255),("ink-1","Red","#FF0000",255),("ink-3","Transparent","#000000",0)]
           PY
           run_phase read
           printf '%s' '{corrupt' > "$path"

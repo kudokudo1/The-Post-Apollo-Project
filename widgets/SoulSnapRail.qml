@@ -113,9 +113,12 @@ Item{
             Divider{division:"bank";low:88;high:420}
             Item{
                 width:root.draft.snapRail.dropdown;height:groups.height;clip:true
-                ModeButton{
-                    objectName:"soulSnapReservedDropdown";anchors.left:parent.left;anchors.leftMargin:2;anchors.right:parent.right;anchors.rightMargin:2;anchors.verticalCenter:parent.verticalCenter
-                    height:root.side;bordered:true;textOnly:true;labelFontSize:10;labelText:"—  ▾";interactive:false;opacity:.45;Accessible.name:"Reserved dropdown, choices not defined"
+                SoulCanvasCombo{
+                    objectName:"soulSnapGestureDropdown";anchors.left:parent.left;anchors.leftMargin:2;anchors.right:parent.right;anchors.rightMargin:2;anchors.verticalCenter:parent.verticalCenter
+                    height:root.side;model:["Freehand"];currentIndex:0;minimumPopupWidth:96
+                    // Freehand is the existing drawing gesture. No alternate
+                    // modes or additional owner state until they are defined.
+                    Accessible.name:"Drawing gesture"
                 }
             }
             Divider{division:"dropdown";low:48;high:220}

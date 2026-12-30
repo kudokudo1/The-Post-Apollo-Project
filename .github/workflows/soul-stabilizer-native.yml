@@ -1,0 +1,92 @@
+name: Soul native stabilizer and Soft Edge
+on:
+  pull_request:
+    paths:
+      - 'widgets/Soul*.qml'
+      - 'widgets/SoulStrokeStabilizer.js'
+      - 'widgets/SoulBrushDabPolicy.js'
+      - 'widgets/SoulLogicalStrokePolicy.js'
+      - 'widgets/SoulCoverageLayerPolicy.js'
+      - 'widgets/SoulLayerLinkPolicy.js'
+      - 'tests/components/test_soul_stabilizer.cjs'
+      - 'widgets/SoulFolderPolicy.js'
+      - 'widgets/SoulBlendPolicy.js'
+      - 'widgets/SoulTimelapsePolicy.js'
+      - 'tests/components/soul_image_edit_fixture.py'
+      - 'tests/components/test_soul_layer_mask_policy.cjs'
+      - 'widgets/SoulSparseRegionPolicy.js'
+      - 'tests/components/test_soul_selection_transform.cjs'
+      - 'scripts/soul/canvas_archive.py'
+      - 'tests/components/test_soul_canvas_archive.py'
+      - 'tests/components/soul_photo_chooser_native.py'
+      - 'components/NeonScrollBar.qml'
+      - 'components/SoulButton.qml'
+      - 'tests/fixtures/SoulStabilizerRenderNative.qml'
+      - 'tests/fixtures/SoulStabilizerPointerNative.qml'
+      - '.github/workflows/soul-stabilizer-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow python3-gobject gtk3 wl-clipboard git nodejs
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/components/test_soul_canvas_archive.py && node tests/components/test_soul_stabilizer.cjs
+      - name: Actual stabilized path, Soft Edge, rotated pointer and snap bypass
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-soul-stabilizer-native.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$PWD/soul-stabilizer-previews"
+          chmod 700 "$work/runtime"
+          cp tests/fixtures/SoulStabilizerRenderNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          for specimen in SoulStabilizerRenderNative SoulStabilizerPointerNative; do
+            cp "tests/fixtures/$specimen.qml" "$fixture"
+            env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/soul-stabilizer-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 180s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log-$specimen"
+          done
+          grep -q STABILIZER_QT_OWNER_RENDER_PASS "$work/log-SoulStabilizerRenderNative"
+          grep -q SOUL_STABILIZER_POINTER_PASS "$work/log-SoulStabilizerPointerNative"
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          p=Path('soul-stabilizer-previews')
+          names=('raw','medium','strong','straight','pixel','soft','hard','hard-density','hard-legacy','reverse')
+          def img(name):return Image.open(p/(name+'.png')).convert('RGBA')
+          for name in names:
+              a,b=img(name+'-held'),img(name+'-commit')
+              assert a.size==b.size and a.tobytes()==b.tobytes(),name
+          def alpha(name):return set(img(name+'-held').getchannel('A').getdata())
+          assert any(0<x<255 for x in alpha('soft')) and alpha('hard')=={0,255} and alpha('hard-legacy')=={0,255}
+          assert any(0<x<255 for x in alpha('hard-density'))
+          rev=img('reverse-held')
+          assert rev.getpixel((55,50))[3]==0 and rev.getpixel((20,20))[3]==255
+          print('STABILIZER_SOFT_EDGE_EXACT_RGBA_PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soul-stabilizer-native
+          path: soul-stabilizer-previews/*.png
+          if-no-files-found: ignore

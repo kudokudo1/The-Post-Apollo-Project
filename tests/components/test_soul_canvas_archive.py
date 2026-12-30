@@ -13,6 +13,20 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_stabilizer_and_soft_edge_exact_cold_reopen(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                return json.loads(subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True).stdout)
+            mark={"kind":"stroke","tool":"brush","color":"#ff0000","width":5,"opacity":100,"points":[[10,10],[20,18.5],[30,30]],"stabilizer":85,"softEdge":False,"brush":{"hardness":1,"density":75}}
+            layer={"id":"layer-1","name":"Brush","visible":True,"opacity":100,"content":[mark]}
+            board={"version":1,"name":"Stabilizer","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":board})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],board)
+            for change in ({"stabilizer":0},{"stabilizer":101},{"stabilizer":True},{"softEdge":True},{"softEdge":0},{"tool":"pixel"}):
+                bad=dict(board,layers=[dict(layer,content=[dict(mark,**change)])])
+                self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
+
     def test_logical_hard_stroke_recipe_cold_reopen(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

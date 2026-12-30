@@ -235,8 +235,8 @@ Canvas{
         if(m?.tool==="figure"){figure(ctx,m);return;}
         if(m?.tool==="pixel"){pixelBrush(ctx,m);return;}
         if(m?.tool==="eraser"&&m.gridEraser){gridEraser(ctx,m);return;}
-        if(m?.tool==="brush"&&m.brush){
-            const pts=Array.from(m.points,p=>[Number(p[0]),Number(p[1])]),recipe={hardness:Number(m.brush.hardness),density:Number(m.brush.density)};
+        if(m?.tool==="brush"&&(m.brush||m.softEdge===false)){
+            const pts=Array.from(m.points,p=>[Number(p[0]),Number(p[1])]),recipe={hardness:m.softEdge===false?4:Number(m.brush.hardness),density:Number(m.brush?.density??100)};
             ctx.globalCompositeOperation=Alpha.paintOp(m,m.erase?"destination-out":"source-over");ctx.fillStyle=m.color;
             if(m.antialias===false){
                 const c=logicalClip();Brush.render(pts,Number(m.width),recipe,1,c[0],c[1],c[2]-c[0],c[3]-c[1],(x,y,w,h,a)=>{ctx.globalAlpha=m.opacity/100*a/255;gridRect(ctx,x+c[0],y+c[1],w,h);},true);

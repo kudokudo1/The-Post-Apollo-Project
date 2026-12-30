@@ -88,6 +88,8 @@ QtObject {
     }
     property var strokeByTool:({})
     property var antiAliasByTool:({})
+    property var stabilizerByTool:({})
+    property var softEdgeByTool:({})
     readonly property var figureModes:[{id:"line",label:"Straight Line"},{id:"curve",label:"Curve"},{id:"polyline",label:"Polyline"},{id:"continuous-curve",label:"Continuous Curve"},{id:"bezier",label:"Bézier"},{id:"rectangle",label:"Rectangle"},{id:"ellipse",label:"Ellipse"},{id:"polygon",label:"Polygon"},{id:"star",label:"Star"}]
     readonly property var brushHardnessLabels:["Soft","Soft-medium","Medium","Firm","Hard"]
     property int brushHardness:2
@@ -114,6 +116,12 @@ QtObject {
     function figureSettings(){const colors=colorDraft.gradientColors();if(colorDraft.selectedAlpha===0)colors[1]={hex:colorDraft.slotHex(colorDraft.frontSlot==="primary"?"secondary":"primary"),alpha:255};return {mode:figureMode,sides:figureSides,starPoints:figureStarPoints,inner:figureInner,bendA:figureBendA,bendB:figureBendB,strokeAlpha:colors[0].alpha,fill:figureFill&&["rectangle","ellipse","polygon","star"].includes(figureMode),fillHex:colors[1].hex,fillAlpha:colors[1].alpha};}
     readonly property string activeStrokeKey:paneOneActiveButton||"workspace"
     readonly property var activeStroke:strokeFor(activeStrokeKey)
+    function stabilizerAvailable(key){return ["1:0","1:1","1:2","1:3","1:4","1:5"].includes(key);}
+    function stabilizerFor(key){return stabilizerAvailable(key)?stabilizerByTool[key]??0:0;}
+    function setStabilizer(key,value){if(!stabilizerAvailable(key)||!Number.isInteger(value)||value<0||value>100)return false;const next=Object.assign({},stabilizerByTool);next[key]=value;stabilizerByTool=next;return true;}
+    function softEdgeAvailable(key,layer=null){return key==="1:2"&&layer?.storageType!=="coverage1"&&layer?.storageType!=="adjustment";}
+    function softEdgeFor(key){return key==="1:2"&&softEdgeByTool[key]!==false;}
+    function setSoftEdge(key,on,layer=null){if(typeof on!=="boolean"||!softEdgeAvailable(key,layer))return false;const next=Object.assign({},softEdgeByTool);next[key]=on;softEdgeByTool=next;return true;}
     function antiAliasAvailable(key,layer=null){
         if(layer?.storageType==="coverage1"||key==="pixel")return false;
         if(key==="1:3"&&(layer?.storageType==="raster"||["coverage8","halftone"].includes(layer?.storageType)||(layer?.content?.length>0&&layer.content.every(m=>["raster-patch","raster-cut","raster-keep"].includes(m.kind)))))return false;

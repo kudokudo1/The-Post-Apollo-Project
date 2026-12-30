@@ -89,6 +89,7 @@ def document(obj):
         common+=("guideOpacity",)
     if "layers" in obj:
         common+=("layers","selectedLayerId","nextLayerId")
+        if "nextTextId" in obj:common+=("nextTextId",)
         if "layerTags" in obj or "nextLayerTagId" in obj:
             common+=("layerTags","nextLayerTagId")
         if any(k in obj for k in ("layerFolders","nextLayerFolderId","selectedFolderId")):
@@ -153,7 +154,8 @@ def document(obj):
                     need(cursor in folder_map and cursor not in seen and len(seen)<8,"FOLDER_CYCLE_OR_DEPTH")
                     seen.add(cursor);cursor=folder_map[cursor]
             need(isinstance(obj["selectedFolderId"],str) and obj["selectedFolderId"] in folder_ids,"INVALID_SELECTED_FOLDER")
-        ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0
+        ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
+        next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
             exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId") if k in layer))
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
@@ -176,15 +178,35 @@ def document(obj):
                     stroke_record(mark,bw,bh);need(not image_count or mark.get("tool")!="eraser","IMAGE_ERASER_NOT_SUPPORTED");strokes+=1;points+=len(mark["points"]);has_stroke=True
                 elif mark.get("kind")=="region-fill":
                     region_record(mark);runs+=len(mark["runs"]);strokes+=1;has_stroke=True
+                elif mark.get("kind")=="text":
+                    text_record(mark);need(mark["id"] not in text_ids and int(mark["id"][5:])<next_text,"INVALID_TEXT_ID");text_ids.add(mark["id"]);text_chars+=len(mark["text"].encode("utf-16-le"))//2;strokes+=1;has_stroke=True
                 else:raise Refused("CONTENT_NOT_SUPPORTED")
             if has_stroke:stroke_layers+=1
-        need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and runs<=20000 and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
+        need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and runs<=20000 and text_chars<=32768 and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
         need(images<=32,"IMAGE_LAYER_LIMIT")
         if any(l["visible"] and l["opacity"] and l.get("blendMode","normal")!="normal" for l in layers):
             need(sum(bool(l["visible"] and l["opacity"] and l["content"]) for l in layers)<=16,"BLEND_LAYER_LIMIT")
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
 
     return obj
+
+
+def text_record(value):
+    exact(value,("kind","id","tool","x","y","width","height","text","size","align","ink","fill","opacity"))
+    need(value["kind"]=="text" and value["tool"] in ("text","bubble"),"INVALID_TEXT")
+    need(isinstance(value["id"],str) and re.fullmatch(r"text-[1-9][0-9]{0,8}",value["id"]),"INVALID_TEXT_ID")
+    finite(value["x"],0,MAX_WORLD);finite(value["y"],0,MAX_WORLD)
+    integer(value["width"],24,2048);integer(value["height"],24,2048);integer(value["size"],8,200);integer(value["opacity"],1,100)
+    label=value["text"]
+    need(isinstance(label,str) and bool(label.strip()) and not re.search(r"[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\ud800-\udfff]",label) and len(label.encode("utf-16-le"))//2<=512,"INVALID_TEXT")
+    need(value["align"] in ("left","center","right"),"INVALID_TEXT_ALIGNMENT")
+    def ink(c):
+        exact(c,("hex","alpha"));need(isinstance(c["hex"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",c["hex"]),"INVALID_TEXT_INK");integer(c["alpha"],0,255)
+    ink(value["ink"])
+    if value["tool"]=="bubble":
+        ink(value["fill"]);need(value["ink"]["alpha"]>0 or value["fill"]["alpha"]>0,"INVALID_TEXT_INK")
+    else:need(value["fill"] is None and value["ink"]["alpha"]>0,"INVALID_TEXT_INK")
+    return value
 
 
 def stroke_record(value,w,h):

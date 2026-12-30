@@ -30,7 +30,7 @@ Item{
         Column{
             id:body;width:viewport.width;spacing:2
             Readback{text:root.title;color:Colors.yellow}
-            Readback{visible:["1:5","1:6","1:7","3:2","3:3"].includes(root.key);text:"Not yet available"}
+            Readback{visible:["1:5","1:6","1:7"].includes(root.key);text:"Not yet available"}
             Readback{visible:root.key==="3:0";text:"Select vector layer hit"}
             Readback{visible:root.key==="3:6";text:"Drag to pan"}
             Readback{visible:root.key==="3:7";text:"Sample artwork RGB"}
@@ -57,6 +57,14 @@ Item{
                     Readback{text:"Opacity "+root.draft.activeStroke.opacity+"%"}
                     SelectorSlider{objectName:"soulToolGroupOpacity";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:0;maximumValue:100;valueStep:1;currentValue:root.draft.activeStroke.opacity;onValueRequested:value=>root.draft.setStroke(root.key,"opacity",Math.round(value))}
                 }
+            }
+            Loader{
+                width:parent.width;active:root.key==="3:2"
+                sourceComponent:SoulTextToolPane{width:body.width;layoutDraft:root.draft;doc:root.doc;kind:"text"}
+            }
+            Loader{
+                width:parent.width;active:root.key==="3:3"
+                sourceComponent:SoulTextToolPane{width:body.width;layoutDraft:root.draft;doc:root.doc;kind:"bubble"}
             }
             Loader{
                 width:parent.width;active:root.key==="3:4"||root.key==="3:5"

@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "SoulTransparencyPaint.js" as Guide
+import "SoulViewGeometry.js" as ViewGeometry
 
 // Virtual document math only. Flickable owns the actual scroll ranges. The
 // paint layer contains only viewport-sized intersections and a bounded grid,
@@ -66,6 +67,12 @@ Flickable{
     property var resizeAnchor:null
     property string draggingBoard:""
     readonly property real zoom:doc.zoom
+    readonly property int viewRotation:doc.cameraRotation
+    readonly property var renderBounds:ViewGeometry.bounds(width,height,viewRotation)
+    readonly property real renderWidth:Math.max(0,renderBounds.width)
+    readonly property real renderHeight:Math.max(0,renderBounds.height)
+    readonly property real renderLeft:(width-renderWidth)/2
+    readonly property real renderTop:(height-renderHeight)/2
     readonly property var guideStars:astro.stars
     readonly property real worldWidth:doc.documentWidth*zoom
     readonly property real worldHeight:doc.documentHeight*zoom
@@ -73,14 +80,22 @@ Flickable{
     readonly property real originScreenY:Math.max(0,(height-worldHeight)/2)
     readonly property real gridStep:Math.pow(2,Math.floor(Math.log2(64/zoom)))
     readonly property real gridPixels:gridStep*zoom
-    readonly property real firstGridX:Math.floor((contentX-originScreenX)/gridPixels)*gridPixels
-    readonly property real firstGridY:Math.floor((contentY-originScreenY)/gridPixels)*gridPixels
+    readonly property real firstGridX:Math.floor((contentX+renderLeft-originScreenX)/gridPixels)*gridPixels
+    readonly property real firstGridY:Math.floor((contentY+renderTop-originScreenY)/gridPixels)*gridPixels
     contentWidth:Math.max(width,worldWidth);contentHeight:Math.max(height,worldHeight)
     flickableDirection:Flickable.HorizontalAndVerticalFlick
     boundsBehavior:Flickable.StopAtBounds;clip:true
+    interactive:viewRotation===0
     activeFocusOnTab:true
     function clamp(value,max){return Math.max(0,Math.min(value,Math.max(0,max)));}
-    function logicalAt(px,py){return Qt.point((contentX+px-originScreenX)/zoom,(contentY+py-originScreenY)/zoom);}
+    function inverseScreen(px,py){return ViewGeometry.rotateAround(px,py,width,height,-viewRotation);}
+    function logicalAt(px,py){const p=inverseScreen(px,py);return Qt.point((contentX+p.x-originScreenX)/zoom,(contentY+p.y-originScreenY)/zoom);}
+    function screenAt(x,y){const p=ViewGeometry.rotateAround(x*zoom+originScreenX-contentX,y*zoom+originScreenY-contentY,width,height,viewRotation);return Qt.point(p.x,p.y);}
+    function rotateView(){
+        if(draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||rotatedPan.pressed)return false;
+        cancelFlick();doc.cameraRotation=ViewGeometry.normalized(viewRotation+30);
+        return true;
+    }
     function setPan(x,y){
         syncingCamera=true;contentX=clamp(x*zoom,contentWidth-width);contentY=clamp(y*zoom,contentHeight-height);syncingCamera=false;
         doc.cameraX=contentX/zoom;doc.cameraY=contentY/zoom;doc.cameraReady=true;
@@ -124,13 +139,13 @@ Flickable{
     function zoomAt(value,px,py){
         if(draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||!Number.isFinite(value)||!Number.isFinite(px)||!Number.isFinite(py))return false;
         value=Math.max(doc.minZoom,Math.min(doc.maxZoom,value));if(value===zoom)return false;
-        cancelFlick();const point=logicalAt(px,py);syncingCamera=true;doc.zoom=value;
-        contentX=clamp(point.x*zoom+originScreenX-px,contentWidth-width);
-        contentY=clamp(point.y*zoom+originScreenY-py,contentHeight-height);
+        cancelFlick();const point=logicalAt(px,py),screen=inverseScreen(px,py);syncingCamera=true;doc.zoom=value;
+        contentX=clamp(point.x*zoom+originScreenX-screen.x,contentWidth-width);
+        contentY=clamp(point.y*zoom+originScreenY-screen.y,contentHeight-height);
         syncingCamera=false;noteCamera();return true;
     }
     function zoomCenter(value){return zoomAt(value,width/2,height/2);}
-    function fitDocument(){return zoomCenter(Math.min(width/doc.documentWidth,height/doc.documentHeight));}
+    function fitDocument(){const b=ViewGeometry.bounds(doc.documentWidth,doc.documentHeight,viewRotation);return zoomCenter(Math.min(width/b.width,height/b.height));}
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
     function createCanvas(width,height,metadata,name,skyGuide=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide);}
     function deselectRegion(){
@@ -141,6 +156,7 @@ Flickable{
     }
     Keys.onPressed:event=>{
         if(view.toolShortcutHandler&&view.toolShortcutHandler(event))return;
+        if(!view.toolShortcutHandler&&event.modifiers===Qt.NoModifier&&event.key===Qt.Key_R){if(!event.isAutoRepeat)view.rotateView();event.accepted=true;return;}
         if(!view.toolShortcutHandler&&event.modifiers===(Qt.ControlModifier|Qt.ShiftModifier)&&event.key===Qt.Key_Z){doc.redoStroke();event.accepted=true;return;}
         if(event.modifiers===Qt.ControlModifier){
             if(!view.toolShortcutHandler&&event.key===Qt.Key_Z){doc.undoStroke();event.accepted=true;return;}
@@ -164,31 +180,47 @@ Flickable{
             event.accepted=true;
         }
     }
+    // Rotated hand/blank-space drag pans in logical axes using the inverse
+    // screen delta. Unrotated mode retains the native Flickable including
+    // its original inertia. Board-local drawing/measurement handlers remain
+    // above this background and use their own inverse-mapped positions.
+    MouseArea{
+        id:rotatedPan
+        objectName:"soulRotatedPan"
+        parent:view;anchors.fill:parent;z:-1
+        enabled:view.viewRotation!==0;acceptedButtons:Qt.LeftButton;preventStealing:true
+        cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
+        property point start:Qt.point(0,0)
+        property point origin:Qt.point(0,0)
+        onPressed:mouse=>{view.cancelFlick();view.forceActiveFocus();start=Qt.point(mouse.x,mouse.y);origin=Qt.point(view.contentX,view.contentY);}
+        onPositionChanged:mouse=>{if(pressed){const p=ViewGeometry.delta(mouse.x-start.x,mouse.y-start.y,-view.viewRotation);view.setPan((origin.x-p.x)/view.zoom,(origin.y-p.y)/view.zoom);}}
+    }
     Item{
         id:paintLayer
-        parent:view;anchors.fill:parent;clip:true
+        parent:view;x:view.renderLeft;y:view.renderTop;width:view.renderWidth;height:view.renderHeight
+        rotation:view.viewRotation;transformOrigin:Item.Center;clip:true
         objectName:"soulVirtualArtboardPaint"
         Repeater{
-            model:Math.min(80,Math.ceil(view.width/view.gridPixels)+3)
+            model:Math.min(80,Math.ceil(paintLayer.width/view.gridPixels)+3)
             Rectangle{
                 required property int index
                 readonly property real gx:view.firstGridX+index*view.gridPixels
-                x:view.originScreenX+gx-view.contentX
+                x:view.originScreenX+gx-view.contentX-paintLayer.x
                 y:0
-                width:1;height:view.height
-                visible:x>=0&&x<=view.width
+                width:1;height:paintLayer.height
+                visible:x>=0&&x<=paintLayer.width
                 color:Colors.rose;opacity:.10
             }
         }
         Repeater{
-            model:Math.min(80,Math.ceil(view.height/view.gridPixels)+3)
+            model:Math.min(80,Math.ceil(paintLayer.height/view.gridPixels)+3)
             Rectangle{
                 required property int index
                 readonly property real gy:view.firstGridY+index*view.gridPixels
                 x:0
-                y:view.originScreenY+gy-view.contentY
-                height:1;width:view.width
-                visible:y>=0&&y<=view.height
+                y:view.originScreenY+gy-view.contentY-paintLayer.y
+                height:1;width:paintLayer.width
+                visible:y>=0&&y<=paintLayer.height
                 color:Colors.magenta;opacity:.10
             }
         }
@@ -198,16 +230,16 @@ Flickable{
                 id:boardHost
                 required property string modelData
                 readonly property var board:view.doc.board(modelData)
-                readonly property real docLeft:board?view.originScreenX+board.x*view.zoom-view.contentX:0
-                readonly property real docTop:board?view.originScreenY+board.y*view.zoom-view.contentY:0
+                readonly property real docLeft:board?view.originScreenX+board.x*view.zoom-view.contentX-paintLayer.x:0
+                readonly property real docTop:board?view.originScreenY+board.y*view.zoom-view.contentY-paintLayer.y:0
                 readonly property real docRight:docLeft+view.doc.boardWidth(board)*view.zoom
                 readonly property real docBottom:docTop+view.doc.boardHeight(board)*view.zoom
-                readonly property bool intersects:!!board&&view.doc.selectedId===modelData&&docRight>0&&docBottom>0&&docLeft<view.width&&docTop<view.height
+                readonly property bool intersects:!!board&&view.doc.selectedId===modelData&&docRight>0&&docBottom>0&&docLeft<paintLayer.width&&docTop<paintLayer.height
                 readonly property bool selected:view.doc.selectedId===modelData
                 objectName:modelData==="square-1"?"soulWorkspaceSquare":"soulArtboard_"+modelData
                 x:Math.max(0,docLeft);y:Math.max(0,docTop)
-                width:Math.max(0,Math.min(view.width,docRight)-x)
-                height:Math.max(0,Math.min(view.height,docBottom)-y)
+                width:Math.max(0,Math.min(paintLayer.width,docRight)-x)
+                height:Math.max(0,Math.min(paintLayer.height,docBottom)-y)
                 visible:intersects||view.draggingBoard===modelData
                 clip:false
                 z:selected?2:1
@@ -217,8 +249,8 @@ Flickable{
                 // viewport itself clips the result, not the fractional content clip.
                 readonly property real edgeLeft:Math.max(0,Math.floor(docLeft))
                 readonly property real edgeTop:Math.max(0,Math.floor(docTop))
-                readonly property real edgeRight:Math.min(view.width,Math.ceil(docRight))
-                readonly property real edgeBottom:Math.min(view.height,Math.ceil(docBottom))
+                readonly property real edgeRight:Math.min(paintLayer.width,Math.ceil(docRight))
+                readonly property real edgeBottom:Math.min(paintLayer.height,Math.ceil(docBottom))
                 readonly property color edgeInk:selected?Colors.yellow:Colors.white
                 Loader{
                     anchors.fill:parent;clip:true;active:boardHost.intersects||view.draggingBoard===boardHost.modelData
@@ -340,9 +372,9 @@ Flickable{
                     }
                 }
                 Rectangle{objectName:"soulArtboardTopEdge";x:boardHost.edgeLeft-boardHost.x;y:boardHost.edgeTop-boardHost.y;width:Math.max(0,boardHost.edgeRight-boardHost.edgeLeft);height:1;visible:boardHost.intersects&&boardHost.docTop>=0;color:boardHost.edgeInk;z:2}
-                Rectangle{objectName:"soulArtboardBottomEdge";x:boardHost.edgeLeft-boardHost.x;y:boardHost.edgeBottom-1-boardHost.y;width:Math.max(0,boardHost.edgeRight-boardHost.edgeLeft);height:1;visible:boardHost.intersects&&boardHost.docBottom<=view.height;color:boardHost.edgeInk;z:2}
+                Rectangle{objectName:"soulArtboardBottomEdge";x:boardHost.edgeLeft-boardHost.x;y:boardHost.edgeBottom-1-boardHost.y;width:Math.max(0,boardHost.edgeRight-boardHost.edgeLeft);height:1;visible:boardHost.intersects&&boardHost.docBottom<=paintLayer.height;color:boardHost.edgeInk;z:2}
                 Rectangle{objectName:"soulArtboardLeftEdge";x:boardHost.edgeLeft-boardHost.x;y:boardHost.edgeTop-boardHost.y;width:1;height:Math.max(0,boardHost.edgeBottom-boardHost.edgeTop);visible:boardHost.intersects&&boardHost.docLeft>=0;color:boardHost.edgeInk;z:2}
-                Rectangle{objectName:"soulArtboardRightEdge";x:boardHost.edgeRight-1-boardHost.x;y:boardHost.edgeTop-boardHost.y;width:1;height:Math.max(0,boardHost.edgeBottom-boardHost.edgeTop);visible:boardHost.intersects&&boardHost.docRight<=view.width;color:boardHost.edgeInk;z:2}
+                Rectangle{objectName:"soulArtboardRightEdge";x:boardHost.edgeRight-1-boardHost.x;y:boardHost.edgeTop-boardHost.y;width:1;height:Math.max(0,boardHost.edgeBottom-boardHost.edgeTop);visible:boardHost.intersects&&boardHost.docRight<=paintLayer.width;color:boardHost.edgeInk;z:2}
             }
         }
     }

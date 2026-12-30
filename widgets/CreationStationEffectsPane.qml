@@ -9,6 +9,9 @@ Item {
     id: pane
     objectName: "creationStationMagickEffectsSections"
     property var wearDraft:null
+    property var animationDraft:null
+    signal animationStudioRequested()
+    readonly property bool studioActive:selectedModeId==="animation"&&selectedSourceId==="studio"
     required property var modes
     required property string selectedModeId
     signal modeRequested(string modeId)
@@ -17,6 +20,7 @@ Item {
     signal effectEventRequested(string eventId)
 
     readonly property var sources: selectedModeId==="animation" ? [
+        {id:"studio",name:"Animation Studio",source:"Local keyframe draft",detail:"Author bounded motion tracks; not assigned to events"},
         {id:"sway-default",name:"SwayPX Default",source:"SwayPX animation manager / transaction",detail:"Native cubic pop-in/out or geometry motion"},
         {id:"sway-crt",name:"SwayPX CRT",source:"SwayPX transaction / Post Apollo config",detail:"Native CRT Open/Close; Move/Resize use normal geometry"},
         {id:"sway-inherit",name:"SwayPX Inherit",source:"SwayPX global default / event style",detail:"Inherit global Default; not a separate native curve"},
@@ -39,6 +43,7 @@ Item {
     readonly property var selectedSource:sources.find(row=>row.id===selectedSourceId)||null
     function chooseSource(id) {
         if(!sources.some(row=>row.id===id))return false;
+        if(id==="studio")animationStudioRequested();
         previewSelections=Object.assign({},previewSelections,{[previewKey]:id});
         return true;
     }
@@ -127,8 +132,11 @@ Item {
                 id:work
                 objectName:"creationStationFxWorkspace"
                 anchors.fill:parent
-                contentWidth:Math.max(width,520)
-                contentHeight:Math.max(height,108)
+                anchors.rightMargin:pane.studioActive?studioVertical.reservedExtent+3:0
+                anchors.bottomMargin:pane.studioActive?studioHorizontal.reservedExtent+3:0
+                Connections {target:pane;function onStudioActiveChanged(){work.contentX=0;work.contentY=0}}
+                contentWidth:Math.max(width,pane.studioActive?840:520)
+                contentHeight:Math.max(height,pane.studioActive?414:108)
                 clip:true;interactive:contentWidth>width||contentHeight>height
                 boundsBehavior:Flickable.StopAtBounds
                 flickableDirection:Flickable.AutoFlickDirection
@@ -199,14 +207,21 @@ Item {
                         width:parent.width-sourceCatalog.width-importSection.width-2*parent.spacing
                         height:parent.height;inset:5
                         fillColor:Colors.black;fillOpacity:.4;borderColor:Colors.white;borderOpacity:.35
+                        Loader {
+                            anchors.fill:parent
+                            active:pane.studioActive&&!!pane.animationDraft
+                            sourceComponent:CreationStationAnimationStudio {draft:pane.animationDraft}
+                        }
                         GohuText {
                             id:previewTitle
+                            visible:!pane.studioActive
                             width:parent.width;height:13
                             text:"SOURCE PREVIEW // "+pane.selectedEffectEventId.toUpperCase()
                             font.pixelSize:9;color:Colors.white;elide:Text.ElideRight
                         }
                         GohuText {
                             id:sourceName
+                            visible:!pane.studioActive
                             anchors.top:previewTitle.bottom;anchors.topMargin:1
                             width:parent.width;height:12
                             text:pane.selectedSource?.source??"CHOOSE A VERIFIED SOURCE"
@@ -214,6 +229,7 @@ Item {
                         }
                         Item {
                             id:specimen
+                            visible:!pane.studioActive
                             anchors.top:sourceName.bottom;anchors.bottom:caption.top
                             anchors.left:parent.left;anchors.right:parent.right
                             Loader {
@@ -370,6 +386,7 @@ Item {
                         }
                         GohuText {
                             id:caption
+                            visible:!pane.studioActive
                             anchors.bottom:parent.bottom
                             width:parent.width;height:23
                             wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight
@@ -392,11 +409,30 @@ Item {
                             objectName:"creationStationFxImportStatus"
                             anchors.top:importTitle.bottom;anchors.topMargin:3
                             anchors.left:parent.left;anchors.right:parent.right
-                            text:pane.importNotice
+                            text:pane.studioActive?"CUSTOM ANIMATION // local draft only. Archive admission is not connected yet. "+pane.importNotice:pane.importNotice
                             color:Colors.cyan;font.pixelSize:10;wrapMode:Text.WordWrap
                         }
                     }
                 }
+            }
+
+            NeonScrollBar {
+                id:studioVertical
+                objectName:"creationStationAnimationVerticalScrollbar"
+                flickable:work;geometryMode:"viewport"
+                x:work.x+work.width+3;y:work.y;height:work.height
+                visible:pane.studioActive&&scrollable
+                preserveDragOffset:true;protectHandleDragFromAncestor:true
+                accountForContentOrigin:true;handleStyle:"star"
+            }
+            NeonScrollBar {
+                id:studioHorizontal
+                objectName:"creationStationAnimationHorizontalScrollbar"
+                flickable:work;orientation:Qt.Horizontal;geometryMode:"viewport"
+                x:work.x;y:work.y+work.height+3;width:work.width
+                visible:pane.studioActive&&scrollable
+                preserveDragOffset:true;protectHandleDragFromAncestor:true
+                accountForContentOrigin:true;handleStyle:"bar"
             }
         }
     }

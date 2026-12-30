@@ -94,7 +94,7 @@ ShellRoot {
                 break;
             case 11: {
                 const es=h.find(surface,"creationStationMagickEffectsSections");
-                if(!h.check(es.sources.length===4&&!es.importAvailable&&h.click("creationStationFxSource_sway-crt"),"actual SwayPX CRT source row"))return;
+                if(!h.check(es.sources.length===5&&!es.importAvailable&&h.click("creationStationFxSource_sway-crt"),"actual SwayPX CRT source row"))return;
                 break;
             }
             case 12:{

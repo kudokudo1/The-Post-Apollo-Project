@@ -85,10 +85,13 @@ class HostTests(unittest.TestCase):
             issuer=ISSUER, authorization_endpoint=AUTH,
             client_id=CLIENT, redirect_uri=REDIRECT, api_audience=AUDIENCE,
         )
+        self.principals={(ISSUER,"synthetic-subject"):"canonical-fixture",
+                         (ISSUER,"fictional-other-subject"):"canonical-other"}
         self.host = DesktopSessionHost(
             config=self.config, browser_open=open_browser,
             exchange_and_verify=exchange, api_get=api_get,
             clock=lambda: self.now,
+            resolve_connection_principal=lambda issuer,subject:self.principals.get((issuer,subject)),
         )
 
     def callback_url(self, *, state=None, issuer=ISSUER, code="test-authorization-code",
@@ -109,6 +112,27 @@ class HostTests(unittest.TestCase):
         self.assertEqual(self.host.refresh_context()["status"], "SIGNED_OUT")
         self.assertFalse(self.host.snapshot()["canSwitchOrganization"])
         self.assertEqual(self.api_received, [])
+
+    def test_private_connections_principal_and_session_lifetime(self):
+        self.assertIsNone(self.host._private_connection_binding())
+        self.assertEqual(self.login(), {"status":"SIGNED_IN"})
+        first=self.host._private_connection_binding()
+        self.assertEqual(first.principal_ref,"canonical-fixture")
+        self.assertNotIn("synthetic-subject",repr(first))
+        self.assertNotIn(first.principal_ref,json.dumps(self.host.refresh_context()))
+        self.assertNotIn(first.session_ref,json.dumps(self.host.snapshot()))
+        self.host.logout()
+        self.assertIsNone(self.host._private_connection_binding())
+        self.assertEqual(self.login(), {"status":"SIGNED_IN"})
+        second=self.host._private_connection_binding()
+        self.assertEqual(first.principal_ref,second.principal_ref)
+        self.assertNotEqual(first.session_ref,second.session_ref)
+        self.host.logout()
+        self.override["subject"]="fictional-other-subject"
+        self.assertEqual(self.login(), {"status":"SIGNED_IN"})
+        self.assertNotEqual(first.principal_ref,self.host._private_connection_binding().principal_ref)
+        self.now+=181
+        self.assertIsNone(self.host._private_connection_binding())
 
     def test_browser_pkce_s256_state_nonce_and_loopback_callback(self):
         self.assertEqual(self.host.start_login(), {"status": "LOGIN_PENDING"})

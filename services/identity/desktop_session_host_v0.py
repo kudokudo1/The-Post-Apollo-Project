@@ -79,6 +79,19 @@ class VerifiedCodeExchange:
     signed_id_token_verified: bool
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class PrivateConnectionIdentity:
+    """Host-lifetime reference to the verified OIDC principal/session.
+
+    In-process ONLY. Not a signed receipt, grant, credential, membership,
+    installed-release proof or IPC response. A Connections owner must still
+    verify actual host provenance, consent and provider scope independently.
+    """
+    principal_ref: str
+    session_ref: str
+    expires_at: int
+
+
 @dataclass(frozen=True, slots=True)
 class _Pending:
     verifier: str = field(repr=False)
@@ -102,10 +115,13 @@ class DesktopSessionHost:
                  browser_open: Callable[[str], None],
                  exchange_and_verify: Callable[[str, str, str, str], VerifiedCodeExchange],
                  api_get: Callable[[str], HostContextReply],
-                 clock: Callable[[], int]) -> None:
+                 clock: Callable[[], int],
+                 resolve_connection_principal: Callable[[str, str], str | None] | None = None) -> None:
         if (type(config) is not TrustedHostConfig
                 or not all(callable(x) for x in
-                           (browser_open, exchange_and_verify, api_get, clock))):
+                           (browser_open, exchange_and_verify, api_get, clock))
+                or (resolve_connection_principal is not None
+                    and not callable(resolve_connection_principal))):
             raise ValueError("Host-owned dependencies required")
         self._config = config
         self._browser_open = browser_open
@@ -115,6 +131,9 @@ class DesktopSessionHost:
         self._pending: _Pending | None = None
         self._access_token: str | None = None
         self._expires_at: int | None = None
+        self._connection_identity: PrivateConnectionIdentity | None = None
+        self._connection_subject: tuple[str, str] | None = None
+        self._resolve_connection_principal = resolve_connection_principal
         self._last_clock: int | None = None
         self._display = DesktopContextProjection(
             host_fetch=self._host_fetch, clock=self._clock,
@@ -132,6 +151,8 @@ class DesktopSessionHost:
         self._pending = None
         self._access_token = None
         self._expires_at = None
+        self._connection_identity = None
+        self._connection_subject = None
         self._display.disconnect()
 
     def logout(self) -> dict[str, object]:
@@ -209,7 +230,8 @@ class DesktopSessionHost:
                     or verified.issuer != self._config.issuer
                     or verified.client_id != self._config.client_id
                     or not hmac.compare_digest(verified.nonce, pending.nonce)
-                    or type(verified.subject) is not str or not verified.subject
+                    or type(verified.subject) is not str
+                    or not 0 < len(verified.subject) <= 128
                     or verified.token_type != "Bearer"
                     or type(verified.expires_at) is not int
                     or not now < verified.expires_at <= now + _MAX_TOKEN_SECONDS
@@ -217,6 +239,20 @@ class DesktopSessionHost:
                     or not 0 < len(verified.access_token) <= 8192
                     or any(c.isspace() for c in verified.access_token)):
                 raise ValueError("Host token attestation refused")
+            # Resolve the existing canonical Identity owner, not a newly
+            # derived principal. Missing resolver does not break ordinary
+            # sign-in/display, but no Connections identity is admitted.
+            if self._resolve_connection_principal is not None:
+                try:
+                    principal = self._resolve_connection_principal(verified.issuer, verified.subject)
+                    if type(principal) is str and _SAFE_ID.fullmatch(principal):
+                        self._connection_identity = PrivateConnectionIdentity(
+                            principal_ref=principal, session_ref=secrets.token_urlsafe(32),
+                            expires_at=verified.expires_at,
+                        )
+                        self._connection_subject = (verified.issuer, verified.subject)
+                except Exception:
+                    pass
             self._access_token = verified.access_token
             self._expires_at = verified.expires_at
             return {"status": "SIGNED_IN"}
@@ -263,6 +299,24 @@ class DesktopSessionHost:
             pass
         self._clear()
         return False
+
+    def _private_connection_binding(self) -> PrivateConnectionIdentity | None:
+        """Called only by the owning host lifecycle, never display or IPC."""
+        if (not self.has_active_session() or self._connection_identity is None
+                or self._connection_subject is None or self._resolve_connection_principal is None):
+            return None
+        try:
+            principal = self._resolve_connection_principal(*self._connection_subject)
+            if (type(principal) is str and principal == self._connection_identity.principal_ref
+                    and self.has_active_session()):
+                return self._connection_identity
+        except Exception:
+            pass
+        # Mapping loss/replacement invalidates this connection lifetime;
+        # a later restored map cannot implicitly revive a protected preparation.
+        self._connection_identity = None
+        self._connection_subject = None
+        return None
 
     def snapshot(self) -> dict[str, object]:
         try:

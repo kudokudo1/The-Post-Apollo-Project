@@ -1,0 +1,45 @@
+name: Social PHONE Universal Connections preparation
+on:
+  pull_request:
+    paths:
+      - 'services/identity/desktop_session_host_v0.py'
+      - 'services/identity/desktop_host_lifecycle_v0.py'
+      - 'services/connections/phone/**'
+      - 'services/connections/ConnectionsBrokerPolicy.js'
+      - 'services/phone/BlueFerryHostReplyPort.py'
+      - 'widgets/messanger/PhoneReadPermissions.qml'
+      - 'tests/phone/test_phone_connections_signed_preparation.py'
+      - 'tests/phone/tst_phone_universal_send_policy.qml'
+      - '.github/workflows/social-phone-universal-send-preparation.yml'
+permissions:
+  contents: read
+jobs:
+  signed-preparation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install -r services/identity/requirements-jwks-verifier-v0.txt
+      - run: python3 -B tests/phone/test_phone_connections_signed_preparation.py
+      - run: python3 -B tests/identity/test_desktop_session_host_v0.py
+      - run: python3 -B tests/phone/test_blueferry_host_reply_port.py
+  native-closed-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    container: {image: 'fedora:44'}
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False git qt6-qtbase-gui qt6-qtdeclarative qt6-qtdeclarative-devel qt6-qtsvg qt6-qt5compat
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Native canonical grant closure and existing Device permission controls
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: |
+          /usr/lib64/qt6/bin/qmltestrunner -input tests/phone/tst_phone_universal_send_policy.qml
+          /usr/lib64/qt6/bin/qmltestrunner -input tests/phone/tst_phone_device_read_permissions.qml

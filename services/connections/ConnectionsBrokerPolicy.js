@@ -13,6 +13,13 @@ var PROVIDERS = {
         allowedOperations: ["fires.hotspots.read"],
         authentication: "keyring-key+provider-validation"
     },
+    "blueferry-phone": {
+        title: "PHONE // BLUEFERRY",
+        kind: "paired-phone-line",
+        intendedConsumers: ["social-phone"],
+        allowedOperations: ["messages.send"],
+        authentication: "universal-sign-in+verified-phone-line+explicit-send-consent"
+    },
     "proton-mail": {
         title: "PROTON MAIL",
         kind: "mail-session",

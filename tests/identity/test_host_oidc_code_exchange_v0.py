@@ -254,7 +254,7 @@ class HostOidcCodeExchangeTests(unittest.TestCase):
         self.server.challenge = query["code_challenge"][0]
         self.server.redirect_uri = query["redirect_uri"][0]
 
-    def _host(self):
+    def _host(self, seat=None, resolver=None):
         return DesktopHostLifecycle(
             config=HostLifecycleConfig(
                 issuer=self.server.issuer,
@@ -265,7 +265,8 @@ class HostOidcCodeExchangeTests(unittest.TestCase):
             browser_open=self._browser,
             exchange_and_verify=self.exchange.exchange_and_verify,
             api_get=self.transport.get_contexts,
-            clock=lambda: self.now,
+            clock=lambda: self.now, session_is_active=seat,
+            resolve_connection_principal=resolver,
         )
 
     def _start_and_callback(self):
@@ -308,6 +309,38 @@ class HostOidcCodeExchangeTests(unittest.TestCase):
             self.assertNotIn(secret.encode("ascii"), body)
         self.assertEqual(self.server.api_calls, 1)
         self.assertEqual(self.host.begin_login(), {"status": "UNAVAILABLE"})
+
+    def test_authenticated_phone_connection_preparation_real_signed_jwt(self):
+        from dataclasses import replace
+        sys.path.insert(0,str(ROOT/"services/phone"))
+        sys.path.insert(0,str(ROOT/"services/connections/phone"))
+        from BlueFerryHostReplyPort import OriginalReply
+        from PhoneSendConnectionPreparation import PhoneSendConnectionPreparation
+        self.host.close()
+        self.seat_active=True
+        self.host=self._host(seat=lambda:self.seat_active,
+            resolver=lambda issuer,subject:"canonical-fixture"
+            if (issuer,subject)==(self.server.issuer,"ci-person") else None)
+        connector=PhoneSendConnectionPreparation(self.host)
+        profile="123e4567-e89b-42d3-a456-426614174000"
+        original=OriginalReply("fixture-original-001",profile,"fictional-line-001",
+            profile+":fictional-thread","fixture@example.invalid","invented reply")
+        self.assertIsNone(connector.prepare(original))
+        self.assertEqual(self._start_and_callback()[0],200)
+        prepared=connector.prepare(original)
+        self.assertIsNotNone(prepared)
+        self.assertTrue(connector.still_matches(prepared,original))
+        self.assertFalse(connector.still_matches(prepared,replace(original,body="different reply")))
+        self.assertFalse(connector.still_matches(prepared,replace(original,line="different-line-001")))
+        self.assertEqual(connector.status()["state"],"VERIFIED_LINE_AND_SEND_CONSENT_REQUIRED")
+        self.assertFalse(connector.status()["routeEligible"])
+        display=self._display()
+        self.assertNotIn(prepared.identity.principal_ref,json.dumps(display))
+        self.assertNotIn(prepared.identity.session_ref,json.dumps(display))
+        self.seat_active=False
+        self.assertFalse(connector.still_matches(prepared,original))
+        self.assertIsNone(connector.prepare(original))
+        self.assertFalse(connector.status()["canSend"])
 
     def test_signed_jwt_failures_reject_callback_and_keep_company_empty(self):
         for mode in (

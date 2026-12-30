@@ -466,6 +466,7 @@ ProjectorPanelFrame {
     readonly property var activeUndoOwner:!menuOpen||!modeRailEnabled?null:
         selectedModeId==="palette"?paletteDraftLoader.item:
         selectedModeId==="surface"&&(!loadoutActive||factoryLoadout)?canvasDraftLoader.item:
+        selectedModeId==="textures"&&selectedMagickModeId==="textures"&&(!loadoutActive||factoryLoadout)?textureDraftLoader.item:
         selectedModeId==="actions"&&selectedMachineModeId==="input"&&(!loadoutActive||factoryLoadout)?inputDraftLoader.item:null
     function dispatchEditorUndo(event) {
         if(event.key!==Qt.Key_Z||(event.modifiers!==Qt.ControlModifier&&event.modifiers!==Qt.AltModifier

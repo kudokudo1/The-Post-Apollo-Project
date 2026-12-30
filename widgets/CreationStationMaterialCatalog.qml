@@ -7,6 +7,7 @@ SectionFrame {
     id: catalog
     objectName:"creationStationMaterialCatalog"
     required property var draft
+    Component.onDestruction:if(draft)draft.endHistoryGesture?.()
     property var owner:null
     signal openRequested(var ref,string action)
     readonly property bool durable:!!owner
@@ -53,7 +54,7 @@ SectionFrame {
         return owner.save({operation:"save-asset",domain:draft.materialDomain,displayName:draft.materialName,
             draft:draft.currentMaterialDocument,sourceRef:draft.materialSourceRef,expected:owner.snapshot.archiveReceipt});
     }
-    function saveAs(){draft.materialName="";nameField.forceActiveFocus();}
+    function saveAs(){draft.renameMaterial("");nameField.forceActiveFocus();}
     function revealSelected(){
         if(!durable)return;
         const index=rows.findIndex(r=>r.id===draft.materialCatalogId);
@@ -65,15 +66,20 @@ SectionFrame {
     property bool verticalCatalog:true
     // One actual 24px row plus title, source, padding and independent
     // horizontal rail clearance. The narrow preview owns this height.
-    implicitHeight: verticalCatalog?245:2*inset+title.implicitHeight+sourceLabel.height+5+24+catalogRail.reservedExtent+2+(durable?nameRow.height+saveAsButton.height+catalogActions.height+9:0)
+    implicitHeight: verticalCatalog?245:2*inset+title.height+sourceLabel.height+5+24+catalogRail.reservedExtent+2+(durable?nameRow.height+saveAsButton.height+catalogActions.height+9:0)
     inset:5;fillColor:Colors.black;fillOpacity:.4
     borderColor:Colors.white;borderOpacity:.35;borderWidth:1
     GohuText {
         id:title
-        anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+        anchors.top:parent.top;anchors.left:parent.left;anchors.right:materialHistory.left;anchors.rightMargin:3
+        height:materialHistory.height;verticalAlignment:Text.AlignVCenter
         text:catalog.durable?"MATERIALS // "+catalog.saved.length:"MATERIAL CATALOG // COPY"
         color:Colors.white;font.pixelSize:9
         elide:Text.ElideRight
+    }
+    CreationStationEditorHistoryButtons {
+        id:materialHistory;owner:catalog.draft;namePrefix:"creationStationMaterialHistory"
+        anchors.top:parent.top;anchors.right:parent.right;height:20
     }
     GohuText {
         id:sourceLabel
@@ -101,7 +107,9 @@ SectionFrame {
             PromptCompactInput {
                 id:nameField;objectName:"creationStationMaterialName"
                 anchors.fill:parent;anchors.margins:3
-                text:catalog.draft.materialName;onTextEdited:catalog.draft.materialName=text
+                text:catalog.draft.materialName
+                onActiveFocusChanged:{if(activeFocus)catalog.draft.beginHistoryGesture();else catalog.draft.endHistoryGesture()}
+                onTextEdited:catalog.draft.renameMaterial(text,true)
                 color:Colors.white;font.pixelSize:10;useNativeCaret:true;maximumLength:96
                 verticalAlignment:TextInput.AlignVCenter;accessibleName:"Material name"
             }
@@ -171,7 +179,7 @@ SectionFrame {
             onActiveFocusChanged:if(activeFocus)catalogList.reveal(index)
             Keys.onReturnPressed:catalog.choose(modelData)
             Keys.onSpacePressed:catalog.choose(modelData)
-            onTriggered:catalog.choose(modelData)
+            onTriggered:{forceActiveFocus();catalog.choose(modelData)}
             onWheel:wheel=>catalogRail.handleWheel(wheel)
         }
         MouseArea {

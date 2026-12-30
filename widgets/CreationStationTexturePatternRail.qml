@@ -41,7 +41,7 @@ Item {
                     onActiveFocusChanged:if(activeFocus)scroll.reveal(index)
                     Keys.onReturnPressed:rail.draft.setPattern(modelData)
                     Keys.onSpacePressed:rail.draft.setPattern(modelData)
-                    onTriggered:rail.draft.setPattern(modelData)
+                    onTriggered:{forceActiveFocus();rail.draft.setPattern(modelData)}
                     onWheel:wheel=>scrollBar.handleWheel(wheel)
                 }
             }

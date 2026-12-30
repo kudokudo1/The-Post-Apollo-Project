@@ -86,7 +86,7 @@ Item {
                             activeFocusOnTab:visible&&enabled
                             keyboardActive:activeFocus;keyboardSelected:activeFocus
                             function choose() {
-                                pane.draft.reliefEnabled=modelData.id==="relief";
+                                forceActiveFocus();pane.draft.setReliefEnabled(modelData.id==="relief");
                             }
                             Keys.onReturnPressed:choose()
                             Keys.onSpacePressed:choose()
@@ -196,7 +196,7 @@ Item {
                             keyboardActive: activeFocus; keyboardSelected: activeFocus
                             Keys.onReturnPressed: pane.draft.reset()
                             Keys.onSpacePressed: pane.draft.reset()
-                            onTriggered: pane.draft.reset()
+                            onTriggered:{forceActiveFocus();pane.draft.reset()}
                         }
                     }
                     Row {
@@ -212,7 +212,7 @@ Item {
                             keyboardActive:activeFocus;keyboardSelected:activeFocus
                             Keys.onReturnPressed:pane.draft.removeLayer()
                             Keys.onSpacePressed:pane.draft.removeLayer()
-                            onTriggered:pane.draft.removeLayer()
+                            onTriggered:{forceActiveFocus();pane.draft.removeLayer()}
                         }
                         Repeater {
                             model:pane.draft.layers.length
@@ -242,7 +242,7 @@ Item {
                             keyboardActive:activeFocus;keyboardSelected:activeFocus
                             Keys.onReturnPressed:pane.draft.addLayer()
                             Keys.onSpacePressed:pane.draft.addLayer()
-                            onTriggered:pane.draft.addLayer()
+                            onTriggered:{forceActiveFocus();pane.draft.addLayer()}
                         }
                     }
                     CreationStationTexturePatternRail {
@@ -295,7 +295,7 @@ Item {
                         selected:pane.draft.pixelArt
                         Accessible.name:"Copper pixel-art pigment"
                         activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
-                        onTriggered:pane.draft.setParameter("pixelArt",!selected)
+                        onTriggered:{forceActiveFocus();pane.draft.setParameter("pixelArt",!selected)}
                         Keys.onReturnPressed:pane.draft.setParameter("pixelArt",!selected)
                         Keys.onSpacePressed:pane.draft.setParameter("pixelArt",!selected)
                     }

@@ -8,6 +8,49 @@ QtObject {
     id:draft
     objectName:"creationStationTextureDraft"
     property var paletteDraft:null
+    property QtObject editHistory:CreationStationEditHistory {
+        capture:()=>draft.captureMaterialEdit()
+        restore:value=>draft.restoreMaterialEdit(value)
+        fingerprint:value=>draft.materialEditFingerprint(value)
+    }
+    readonly property bool canUndoEdit:!importedTexture&&editHistory.canUndo
+    readonly property bool canRedoEdit:!importedTexture&&editHistory.canRedo
+    function captureMaterialEdit(){
+        if(!rawMaterialDocument||importedTexture)return null;
+        return {document:copy(rawMaterialDocument),name:materialName,nextLayer:nextLayer,selectedPresetId:selectedPresetId};
+    }
+    function materialEditFingerprint(value){
+        if(!value)return "";
+        const v=copy(value);delete v.document.selectedLayerId;
+        delete v.document.inspection.water.phase;delete v.document.inspection.caustic.phase;
+        return canonical(v);
+    }
+    function restoreMaterialEdit(value){
+        if(importedTexture||!value||!value.document||typeof value.name!=="string"
+            ||!Number.isInteger(value.nextLayer)||value.nextLayer<1||value.nextLayer>1000000000)return false;
+        const doc=copy(value.document);
+        if(!doc.recipe?.layers||value.nextLayer<=Math.max(...doc.recipe.layers.map(l=>Number(l.id.slice(6)))))return false;
+        // Authoring history never rewinds an advancing inspection clock or
+        // re-resolves a linked tint into its raw fallback slot.
+        doc.inspection.water.phase=waterPhase;doc.inspection.caustic.phase=causticPhase;
+        if(!admitMaterialDocument(doc))return false;
+        nextLayer=value.nextLayer;selectedPresetId=value.selectedPresetId;materialName=value.name;
+        materialNotice=materialDirty?"LOCAL MATERIAL DRAFT":"SOURCE MATCH";return true;
+    }
+    function beginHistoryGesture(){return editHistory.begin();}
+    function endHistoryGesture(){return editHistory.end();}
+    function clearHistory(){editHistory.clearAll();}
+    function undoEdit(){return canUndoEdit&&editHistory.traverse(false);}
+    function redoEdit(){return canRedoEdit&&editHistory.traverse(true);}
+    function startMaterialEdit(){
+        endHistoryGesture();return editHistory.snap();
+    }
+    function renameMaterial(value,gesture=false){
+        if(typeof value!=="string"||value.length>96)return false;
+        if(gesture){if(editHistory.gesture===null)beginHistoryGesture();materialName=value;return true;}
+        const before=startMaterialEdit();materialName=value;editHistory.record(before);return true;
+    }
+
     readonly property var original:Colors.forestPlastic("original-crt").grain
     readonly property var patterns:Recipe.patterns
     readonly property int maxLayers:Recipe.maxLayers
@@ -54,25 +97,25 @@ QtObject {
     property string waterGeometry:"surface"
     function setWaterGeometry(mode) {
         if(pattern!=="waves"||!["surface","body"].includes(mode))return false;
-        waterGeometry=mode;return true;
+        const before=startMaterialEdit();waterGeometry=mode;editHistory.record(before);return true;
     }
     property bool waterPlaying:false
     property real waterPhase:0
     property var waterSettings:Object.assign({},Relief.waterDefaults)
     function setWaterParameter(key,value) {
         if(!Relief.validWaterParameter(key,value))return false;
-        waterSettings=Object.assign({},waterSettings,{[key]:value});
-        return true;
+        const before=startMaterialEdit();waterSettings=Object.assign({},waterSettings,{[key]:value});
+        editHistory.record(before);return true;
     }
     function setWaterMode(enabled) {
         if(typeof enabled!=="boolean"||pattern!=="waves")return false;
-        waterMotionEnabled=enabled;
+        const before=startMaterialEdit();waterMotionEnabled=enabled;
         if(!enabled)waterPlaying=false;
-        return true;
+        editHistory.record(before);return true;
     }
     function toggleWaterPlaying() {
         if(pattern!=="waves")return false;
-        waterMotionEnabled=true;
+        if(!waterMotionEnabled)setWaterMode(true);
         waterPlaying=!waterPlaying;
         return true;
     }
@@ -81,10 +124,11 @@ QtObject {
         waterPhase=(waterPhase+Math.min(.25,delta)*waterSettings.speed/100)%100000;
         return true;
     }
+    function setReliefEnabled(enabled){if(typeof enabled!=="boolean")return false;const before=startMaterialEdit();reliefEnabled=enabled;editHistory.record(before);return true;}
     function setReliefParameter(key,value) {
         if(!Relief.validParameter(key,value))return false;
-        reliefSettings=Object.assign({},reliefSettings,{[key]:value});
-        return true;
+        const before=startMaterialEdit();reliefSettings=Object.assign({},reliefSettings,{[key]:value});
+        editHistory.record(before);return true;
     }
     // Independent optical appearance state, not a second 3D water body.
     property bool causticMotionEnabled:false
@@ -93,15 +137,15 @@ QtObject {
     property var causticSettings:Object.assign({},Relief.waterDefaults,{amplitude:85,flow:65})
     function setCausticParameter(key,value) {
         if(!Relief.validWaterParameter(key,value))return false;
-        causticSettings=Object.assign({},causticSettings,{[key]:value});return true;
+        const before=startMaterialEdit();causticSettings=Object.assign({},causticSettings,{[key]:value});editHistory.record(before);return true;
     }
     function setCausticMode(enabled) {
         if(typeof enabled!=="boolean"||pattern!=="caustics")return false;
-        causticMotionEnabled=enabled;if(!enabled)causticPlaying=false;return true;
+        const before=startMaterialEdit();causticMotionEnabled=enabled;if(!enabled)causticPlaying=false;editHistory.record(before);return true;
     }
     function toggleCausticPlaying() {
         if(pattern!=="caustics")return false;
-        causticMotionEnabled=true;causticPlaying=!causticPlaying;return true;
+        if(!causticMotionEnabled)setCausticMode(true);causticPlaying=!causticPlaying;return true;
     }
     function advanceCaustics(delta) {
         if(!causticMotionEnabled||!causticPlaying||pattern!=="caustics"||!Number.isFinite(delta)||delta<=0)return false;
@@ -135,9 +179,9 @@ QtObject {
     readonly property bool tintSourceAvailable:!!selectedTint&&!!Recipe.paletteColor(paletteDraft,selectedTint.swatchId)
     function changeTint(value){
         if(!tintSupported||!Recipe.validPaletteTint(value))return false;
-        selectedPresetId="";
+        const before=startMaterialEdit();selectedPresetId="";
         layers=layers.map(l=>l.id===selectedLayerId?Object.assign({},l,{paletteTint:value}):l);
-        return true;
+        editHistory.record(before);return true;
     }
     function chooseTint(id){
         if(!tintSupported)return false;
@@ -156,8 +200,8 @@ QtObject {
     }
     function clearTint(){
         if(!selectedTint)return false;
-        layers=layers.map(l=>{if(l.id!==selectedLayerId)return l;const next=Object.assign({},l);delete next.paletteTint;return next;});
-        selectedPresetId="";return true;
+        const before=startMaterialEdit();layers=layers.map(l=>{if(l.id!==selectedLayerId)return l;const next=Object.assign({},l);delete next.paletteTint;return next;});
+        selectedPresetId="";editHistory.record(before);return true;
     }
     // Durable authoring metadata is held by the same draft owner across
     // method switches. Imported image receipts remain preview-only.
@@ -221,7 +265,7 @@ QtObject {
         if(!loadPreset(id))return false;
         resetInspection();materialIngredients=[];materialSourceRef=null;materialSourceName="";materialName="";
         materialCatalogId="factory:"+id;materialNew=false;materialBeforeNew=null;importedTexture=null;
-        markMaterialBaseline();materialNotice="FACTORY COPY // "+originPreset.source;return true;
+        markMaterialBaseline();clearHistory();materialNotice="FACTORY COPY // "+originPreset.source;return true;
     }
     function newMaterial(){
         if(playing||materialDirty)return false;
@@ -229,7 +273,7 @@ QtObject {
         if(!loadPreset("plastic"))return false;
         originPresetId="";selectedPresetId="";resetInspection();materialIngredients=[];
         materialSourceRef=null;materialSourceName="";materialName="";materialCatalogId="draft:material";materialNew=true;
-        markMaterialBaseline();materialNotice="NEW MATERIAL // DRAFT";return true;
+        markMaterialBaseline();clearHistory();materialNotice="NEW MATERIAL // DRAFT";return true;
     }
     function discardMaterial(){
         if(playing||!materialBaseline)return false;
@@ -240,13 +284,13 @@ QtObject {
             materialSourceRef=copy(previous.ref);materialSourceName=previous.name;materialName=previous.name;
             materialNew=false;materialBeforeNew=null;materialCatalogId=previous.catalogId;
             if(!materialSourceRef&&originPresetId)selectedPresetId=originPresetId;
-            markMaterialBaseline();materialNotice="DRAFT DISCARDED";return true;
+            markMaterialBaseline();clearHistory();materialNotice="DRAFT DISCARDED";return true;
         }
         if(!admitMaterialDocument(materialBaseline))return false;
         materialName=materialSourceName;
         materialCatalogId=materialSourceRef?"asset:"+materialSourceRef.id:materialNew?"draft:material":"factory:"+(originPresetId||"plastic");
         if(!materialSourceRef&&!materialNew&&originPresetId)selectedPresetId=originPresetId;
-        materialNotice="DRAFT RESTORED";return true;
+        clearHistory();materialNotice="DRAFT RESTORED";return true;
     }
     function openMaterial(entry){
         if(!entry)return false;entry=copy(entry);
@@ -254,17 +298,17 @@ QtObject {
         materialSourceRef=copy(entry.ref);materialSourceName=entry.name;materialName=entry.name;
         materialCatalogId="asset:"+entry.id;materialNew=false;materialBeforeNew=null;
         materialBaseline=Object.assign({},copy(entry.document),{id:"material-draft",revision:0});
-        materialNotice="LOADED // R"+entry.ref.revision+(!sameDocument(rawMaterialDocument,currentMaterialDocument)?" // LINKED PALETTE UPDATED":"");return true;
+        clearHistory();materialNotice="LOADED // R"+entry.ref.revision+(!sameDocument(rawMaterialDocument,currentMaterialDocument)?" // LINKED PALETTE UPDATED":"");return true;
     }
     function combineMaterial(incoming,ingredient){
         if(!incoming||!ingredient)return false;
         const normalized=Recipe.normalize(copy(incoming));
         if(playing||!!importedTexture||!normalized||layers.length+normalized.layers.length>maxLayers||materialIngredients.length>=4
             ||nextLayer+normalized.layers.length>=1000000000)return false;
-        const added=normalized.layers.map(l=>Object.assign({},l,{id:"layer-"+nextLayer++}));
+        const before=startMaterialEdit(),added=normalized.layers.map(l=>Object.assign({},l,{id:"layer-"+nextLayer++}));
         layers=layers.concat(added);selectedLayerId=added[0].id;selectedPresetId="";
         materialIngredients=materialIngredients.concat([copy(ingredient)]);
-        materialNotice="COMBINED // "+added.length+" LAYERS";return true;
+        materialNotice="COMBINED // "+added.length+" LAYERS";editHistory.record(before);return true;
     }
     function combineFactory(id){
         const source=Recipe.preset(id,originalLayer());
@@ -282,7 +326,7 @@ QtObject {
         if(!sameDocument(restored,submitted.draft))return false;
         materialSourceRef=copy(result.published);materialSourceName=result.displayName;materialName=result.displayName;
         materialCatalogId="asset:"+result.published.id;materialNew=false;materialBeforeNew=null;layers=copy(restored.recipe.layers);markMaterialBaseline();
-        materialNotice="SAVED // R"+result.published.revision;return true;
+        clearHistory();materialNotice="SAVED // R"+result.published.revision;return true;
     }
     Component.onCompleted:markMaterialBaseline()
     function originalLayer() {
@@ -296,24 +340,24 @@ QtObject {
     }
     function addLayer() {
         if(layers.length>=maxLayers||nextLayer>=1000000000)return false;
-        const id="layer-"+nextLayer++;
+        const before=startMaterialEdit(),id="layer-"+nextLayer++;
         selectedPresetId="";
         layers=layers.concat([Object.assign({},selectedResolvedLayer,{id:id,opacity:500})]);
         selectedLayerId=id;
-        return true;
+        editHistory.record(before);return true;
     }
     function removeLayer() {
         if(layers.length<=1)return false;
-        const i=layers.findIndex(item=>item.id===selectedLayerId), id=selectedLayerId;
+        const before=startMaterialEdit(),i=layers.findIndex(item=>item.id===selectedLayerId), id=selectedLayerId;
         selectedLayerId=layers[i>0?i-1:i+1].id;
         selectedPresetId="";
         layers=layers.filter(item=>item.id!==id);
-        return true;
+        editHistory.record(before);return true;
     }
     function setPattern(value) {
         if(patterns.indexOf(value)<0)return false;
         if(selectedTint&&!Recipe.supportsPaletteTint(value)){materialNotice="CLEAR PALETTE TINT BEFORE UNSUPPORTED PATTERN";return false;}
-        if(value!==pattern)selectedPresetId="";
+        const before=startMaterialEdit();if(value!==pattern)selectedPresetId="";
         layers=layers.map(item=>{
             if(item.id!==selectedLayerId)return item;
             const next=Object.assign({},item,{pattern:value});
@@ -321,23 +365,23 @@ QtObject {
             else{delete next.oxidation;delete next.pixelArt;}
             return next;
         });
-        return true;
+        editHistory.record(before);return true;
     }
     function setParameter(key,value) {
         if(!Recipe.parameter(key,value)||(["oxidation","pixelArt"].includes(key)&&pattern!=="copper"))return false;
-        if(selectedLayer[key]!==value)selectedPresetId="";
+        const before=startMaterialEdit();if(selectedLayer[key]!==value)selectedPresetId="";
         layers=layers.map(item=>item.id===selectedLayerId?Object.assign({},item,{[key]:value}):item);
-        return true;
+        editHistory.record(before);return true;
     }
     function loadPreset(id) {
         const candidate=Recipe.preset(id,originalLayer());
         if(!candidate)return false;
-        layers=candidate.layers;
+        const before=startMaterialEdit();layers=candidate.layers;
         selectedLayerId=layers[0].id;
         nextLayer=Math.max(nextLayer,layers.length+1);
         selectedPresetId=id;
         originPresetId=id;
-        return true;
+        editHistory.record(before);return true;
     }
     function loadRecipe(recipe) {
         const candidate=Recipe.normalize(recipe);
@@ -348,7 +392,7 @@ QtObject {
         selectedPresetId="";
         originPresetId="";
         materialSourceRef=null;materialSourceName="";materialName="";materialNew=true;materialCatalogId="draft:material";
-        materialIngredients=[];markMaterialBaseline();
+        materialIngredients=[];markMaterialBaseline();clearHistory();
         return true;
     }
     function reset() { loadPreset("plastic"); }

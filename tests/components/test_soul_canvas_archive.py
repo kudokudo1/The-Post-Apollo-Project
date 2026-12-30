@@ -104,6 +104,21 @@ class CanvasArchiveTest(unittest.TestCase):
             for bad in (dict(doc,layers=[dict(layer,tagId="dark")]),dict(doc,layers=[dict(layer,locked=1)]),dict(doc,layers=[dict(layer,blendMode="fake")]),dict(doc,nextLayerTagId=1),dict(doc,layerTags=[{"id":"tag-1","name":"Red","hex":"#123456"}]),dict(doc,layerTags=[])):
                 self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
+    def test_raster_patch_and_cut_exact_sparse_records(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            patch={"kind":"raster-patch","x":1240,"y":1754,"width":24,"height":16,"runs":[[0,0,4,255,0,0,255],[4,0,2,0,255,0,128],[6,1,1,0,0,255,255]]}
+            cut={"kind":"raster-cut","width":2480,"height":3508,"runs":[{"x":1240,"y":1754,"w":10},{"x":1240,"y":1755,"w":10}]}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[patch,cut]}
+            doc={"version":2,"name":"Raster patch","x":20,"y":30,"width":2480,"height":3508,"worldWidth":4000,"worldHeight":4000,"metadata":{"dpi":300,"unit":"px","colorExpression":"RGB","project":1,"paperColor":None},"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for invalid in (dict(patch,width=513),dict(patch,x=1000000),dict(patch,runs=[[0,0,4,1,2,3,0]]),dict(patch,runs=[[0,0,4,1,2,3,4],[4,0,2,1,2,3,4]]),dict(patch,runs=[[0,0,4,1,2,3,4],[3,0,2,4,3,2,1]]),dict(cut,runs=[{"x":0,"y":0,"w":513}]),dict(cut,runs=[{"x":0,"y":0,"w":1},{"x":1,"y":0,"w":1}])):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,content=[invalid])])})["ok"])
+
     def test_editable_text_records_exact_and_invalid_refusal(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

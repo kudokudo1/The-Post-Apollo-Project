@@ -33,6 +33,17 @@ Flickable{
     property int sampleSequence:0
     property var sampleBinding:null
     property var regionJob:null
+    function requestClipboard(action){
+        if(regionJob)cancelTiledRegion();if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}
+        const receipt=doc.clipboardCaptureReceipt(action);if(!receipt)return false;
+        const b=doc.selectedBoard,l=doc.selectedLayer(b),tile=receipt.bounds,token=++sampleSequence;
+        const raw=Object.assign({},l,{visible:true,opacity:100,blendMode:"normal",folderId:""});
+        sampleBinding={action:"selection-capture",token:token,receipt:receipt};doc.notice="COPYING SELECTED ARTWORK";
+        if(!sampler.start(token,b,[raw],tile.w,tile.h,false,tile.x,tile.y)){sampleBinding=null;doc.notice="CLIPBOARD SAMPLE REFUSED";return false;}return true;
+    }
+    function copySelection(){return requestClipboard("copy");}
+    function cutSelection(){return requestClipboard("cut");}
+    function pasteSelection(){if(regionJob)cancelTiledRegion();if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}return doc.pasteSelection();}
     function cancelTiledRegion(clearNotice=false){
         if(!regionJob)return false;
         Sparse.cancel(regionJob.job);regionJob=null;
@@ -122,6 +133,7 @@ Flickable{
         onCompleted:(token,rgba,w,h)=>{
             const receipt=view.sampleBinding;view.sampleBinding=null;
             if(receipt?.action==="region-tile"&&receipt.token===token){view.acceptRegionTile(receipt,rgba,w,h);return;}
+            if(receipt?.action==="selection-capture"&&receipt.token===token){view.doc.acceptClipboardCapture(receipt.receipt,rgba,w,h);return;}
             if(!receipt||receipt.token!==token||view.doc.selectedId!==receipt.boardId||view.drawingTools.paneOneActiveButton!==receipt.tool||view.doc.selectedLayer(view.doc.selectedBoard)?.id!==receipt.layerId||(receipt.action!=="eyedropper"&&view.doc.regionSampleVisible!==receipt.useVisible)||(receipt.action==="bucket"&&view.drawingTools.activeStroke.opacity!==receipt.opacity)||JSON.stringify([view.doc.layerList(view.doc.selectedBoard),view.doc.selectedBoard.layerFolders,view.doc.selectedBoard.assetSources])!==receipt.signature||view.doc.boardWidth(view.doc.selectedBoard)!==receipt.width||view.doc.boardHeight(view.doc.selectedBoard)!==receipt.height||JSON.stringify([view.drawingTools.colorDraft.slots,view.drawingTools.colorDraft.activeSlot])!==receipt.inkSignature)return;
             if(w!==receipt.tile.width||h!==receipt.tile.height||rgba.length!==w*h*4){view.doc.notice="ARTWORK SAMPLE RECEIPT MISMATCH";return;}
             if(receipt.action==="wand")view.doc.acceptWand(rgba,w,h,receipt.x,receipt.y);
@@ -130,7 +142,7 @@ Flickable{
         }
         onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){const tiled=view.sampleBinding.action==="region-tile";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();view.doc.notice=reason;}}
     }
-    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive)&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
+    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
     readonly property string pendingTool:({"1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform"})[drawingTools?.paneOneActiveButton]??""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}

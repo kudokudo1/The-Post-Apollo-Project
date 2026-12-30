@@ -97,7 +97,7 @@ PanelWindow {
         managedHeaderTitle:Component{
             Item{
                 PrismTextGlow{objectName:"soulHeadingFlame";labelItem:title;flameMode:true}
-                GohuText{id:title;objectName:"soulHeading";anchors.fill:parent;text:"SOUL //";font.pixelSize:17;font.bold:true
+                GohuText{id:title;objectName:"soulHeading";anchors.fill:parent;anchors.leftMargin:6;anchors.rightMargin:6;text:"SOUL //";font.pixelSize:17;font.bold:true
                     verticalAlignment:Text.AlignVCenter;color:root.frameColor;elide:Text.ElideRight}
             }
         }

@@ -57,28 +57,28 @@ Item {
             if(!Number.isFinite(length)||length<12)return null;
             return {kind:kind,id:id,railId:railId,index:index,x:horizontal?start+q.starts[i]:0,y:horizontal?0:start+q.starts[i],width:horizontal?length:width,height:horizontal?height:length};
         }
-        const cross=horizontal?height:width,inset=cross<20?1:2;
-        const overflow=(horizontal?g.desired-6:tools.length*26-2)>g.toolLength-2*inset;
+        const cross=horizontal?height:width,inset=g.inset;
+        const overflow=g.contentExtent>g.toolLength-2*inset;
         const gutter=overflow&&cross>=16+17+2*inset?17:0;
         const available=cross-2*inset-gutter;
         const offset=tools.slice(0,index).reduce((sum,v)=>sum+(horizontal?(draft.tool(v).glyph?28:64):24)+2,0);
         const axisSize=horizontal?(draft.tool(id).glyph?28:64):24;
         if(available<16||g.toolLength<axisSize+2*inset)return null;
-        const extent=horizontal?g.desired-6:tools.length*26-2;
+        const extent=g.contentExtent;
         const scroll=Math.max(0,Math.min(extent-(g.toolLength-2*inset),horizontal?viewport.contentX:viewport.contentY));
         return {kind:kind,id:id,railId:railId,index:index,x:horizontal?inset+offset-scroll:inset,y:horizontal?inset:inset+offset-scroll,width:horizontal?axisSize:available,height:horizontal?available:axisSize};
     }
     clip:true
     Rectangle{anchors.fill:parent;color:Colors.dark;opacity:.68}
-    PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:.7}
+    PrismBorderGlow{objectName:"soulRailEdgeGlow_"+rail.railId;anchors.fill:parent;flameMode:true;compact:true;strength:.7;z:10}
     Item{
         id:toolbar
         objectName:"soulRailToolbar_"+rail.railId
         width:rail.horizontal?rail.toolLength:rail.width
         height:rail.horizontal?rail.height:rail.toolLength
         visible:rail.toolLength>0
-        readonly property int inset:(rail.horizontal?height:width)<20?1:2
-        readonly property bool overflow:(rail.horizontal?rail.desiredToolLength-6:rail.toolIds.length*26-2)>(rail.horizontal?width:height)-2*inset
+        readonly property int inset:rail.geometry.inset
+        readonly property bool overflow:rail.geometry.contentExtent>(rail.horizontal?width:height)-2*inset
         readonly property bool showGutter:overflow&&(rail.horizontal?height:width)>=16+17+2*inset
     Flickable{
         id:viewport
@@ -97,8 +97,8 @@ Item {
         }
         Item{
             id:buttons
-            width:rail.horizontal?Math.max(0,rail.desiredToolLength-6):viewport.width
-            height:rail.horizontal?viewport.height:Math.max(0,rail.toolIds.length*26-2)
+            width:rail.horizontal?rail.geometry.contentExtent:viewport.width
+            height:rail.horizontal?viewport.height:rail.geometry.contentExtent
             Repeater{
                 model:rail.toolIds
                 Loader{

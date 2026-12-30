@@ -134,7 +134,7 @@ def document(obj):
                     need(obj["version"]==2 and image_count==0 and not has_stroke,"CONTENT_NOT_SUPPORTED")
                     image_record(mark);images+=1;image_count+=1
                 elif mark.get("kind")=="stroke":
-                    stroke_record(mark,bw,bh);strokes+=1;points+=len(mark["points"]);has_stroke=True
+                    stroke_record(mark,bw,bh);need(not image_count or mark.get("tool")!="eraser","IMAGE_ERASER_NOT_SUPPORTED");strokes+=1;points+=len(mark["points"]);has_stroke=True
                 else:raise Refused("CONTENT_NOT_SUPPORTED")
             if has_stroke:stroke_layers+=1
         need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
@@ -145,10 +145,12 @@ def document(obj):
 
 
 def stroke_record(value,w,h):
-    exact(value,("kind","color","width","opacity","points"))
+    exact(value,("kind","color","width","opacity","points","tool") if "tool" in value else ("kind","color","width","opacity","points"))
+    need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line"),"CONTENT_NOT_SUPPORTED")
     need(value["kind"]=="stroke" and isinstance(value["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value["color"]))
     integer(value["width"],1,200);integer(value["opacity"],1,100)
     points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
+    if value.get("tool")=="line":need(len(points)<=2,"CONTENT_NOT_SUPPORTED")
     # Existing marks may extend past a subsequently shrunken canvas; the real
     # renderer clips at board edges rather than deleting the original artwork.
     for point in points:

@@ -49,7 +49,8 @@ class CanvasArchiveTest(unittest.TestCase):
             doc={"version":1,"name":"Vector","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
             entry=call({"operation":"save","source":None,"document":doc})["entry"]
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
-            for value in (dict(mark,width=0),dict(mark,opacity=101),dict(mark,color="red"),dict(mark,points=[]),dict(mark,points=[[0,0]]*2049),dict(mark,points=[[True,0]])):
+            typed=dict(doc,layers=[dict(layer,content=[dict(mark,tool=x) for x in ("pen","pencil","brush","eraser","spray","line")])]); typed_entry=call({"operation":"save","source":None,"document":typed})["entry"];self.assertEqual(call({"operation":"open","ref":typed_entry["ref"]})["entry"]["document"],typed)
+            for value in (dict(mark,tool="unknown"),dict(mark,width=0),dict(mark,opacity=101),dict(mark,color="red"),dict(mark,points=[]),dict(mark,points=[[0,0]]*2049),dict(mark,points=[[True,0]])):
                 bad=dict(doc,layers=[dict(layer,content=[value])]);self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
     def test_roundtrip_cas_copy_and_refusal(self):

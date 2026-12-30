@@ -22,6 +22,8 @@ Rectangle {
     property bool horizontalTrackGradientFill: false
     property bool horizontalTrackNeutralMark: false
     property color verticalGrooveGlowColor: "transparent"
+    // Optional paint for the existing vertical groove, with unchanged grip/geometry.
+    property Component verticalTrackPaint: null
     property color horizontalTickColor: railInk
     property color handleColor: Colors.white
     property bool facetedJoystickGrip: false
@@ -733,6 +735,13 @@ Rectangle {
                 }
             }
 
+            Loader {
+                objectName: "selectorCustomVerticalTrackPaint"
+                anchors.fill: parent
+                active: slot.visible && slider.verticalTrackPaint !== null
+                sourceComponent: slider.verticalTrackPaint
+            }
+
             // Paint light on the groove floor, not as an exterior shadow.
             Rectangle {
                 id: verticalGrooveLight
@@ -740,7 +749,7 @@ Rectangle {
                 anchors.fill: parent
                 anchors.margins: 2
                 radius: Math.max(0, slot.radius - 2)
-                visible: slider.enabledSlider && !slider.quietVerticalGripLight && slider.verticalGrooveGlowColor.a > 0
+                visible: slider.verticalTrackPaint === null && slider.enabledSlider && !slider.quietVerticalGripLight && slider.verticalGrooveGlowColor.a > 0
                 color: slider.verticalGrooveGlowColor
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
@@ -824,7 +833,7 @@ Rectangle {
                 color: slider.px6LevelInk
                 opacity: slider.emissiveVerticalRail ? .65 + .35 * slider.px6TravelLevel
                     : .28 + .72 * slider.px6TravelLevel
-                visible: slider.quietVerticalGripLight && slider.slimVerticalTrack && slider.enabledSlider
+                visible: slider.verticalTrackPaint === null && slider.quietVerticalGripLight && slider.slimVerticalTrack && slider.enabledSlider
                     && slider.px6TravelLevel > 0
             }
 
@@ -837,7 +846,7 @@ Rectangle {
             }
 
             Rectangle {
-                visible: !slider.slimVerticalTrack && !verticalGrooveLight.visible
+                visible: slider.verticalTrackPaint === null && !slider.slimVerticalTrack && !verticalGrooveLight.visible
                 width: 2
                 anchors {
                     top: parent.top
@@ -877,7 +886,7 @@ Rectangle {
             // This is not a claim that an external operation completed.
             Rectangle {
                 id: valueFill
-                visible: slider.numericMode && !slider.unpoweredMoldedSlider && !slider.slimVerticalTrack
+                visible: slider.verticalTrackPaint === null && slider.numericMode && !slider.unpoweredMoldedSlider && !slider.slimVerticalTrack
                 objectName: "selectorNumericFill"
                 width: slider.energizedValueFill ? Math.max(4,slot.width-4) : 4
                 x: (parent.width - width) / 2

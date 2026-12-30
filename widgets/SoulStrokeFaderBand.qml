@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "SoulTransparencyPaint.js" as Guide
 
 // Visual hardware is the same shared PX-6 SelectorSlider configuration,
 // without the media or PipeWire owner. These are local stroke settings only.
@@ -7,10 +8,30 @@ Item{
     id:band
     objectName:"soulStrokeFaderBand"
     required property var draft
+    property var viewport:null
+    readonly property var board:viewport?.doc.selectedBoard??null
     readonly property var plastic:Object.assign({},Colors.forestPlastic("post-apollo-black"),{shallowSliderBevel:true,deeperInnerCornerFacets:true,solidUnpowered:true,unpoweredGrayWash:.10})
     clip:true
     Rectangle{anchors.fill:parent;color:Colors.dark;opacity:.72}
     PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:.55}
+    Component{
+        id:opacityGuide
+        Canvas{
+            objectName:"soulStrokeOpacityGuideTrack"
+            renderTarget:Canvas.Image
+            readonly property var mode:band.board?.skyGuide??null
+            readonly property int seed:band.board?.skySeed??0
+            readonly property var stars:band.viewport?.guideStars??[]
+            onModeChanged:requestPaint();onSeedChanged:requestPaint();onStarsChanged:requestPaint()
+            onWidthChanged:requestPaint();onHeightChanged:requestPaint()
+            onPaint:{
+                if(width<=0||height<=0)return;
+                const ctx=getContext("2d");ctx.save();
+                const span=Math.max(100,height),ox=mode&&mode.mode!=="checker"?(span-width)/2:0;
+                Guide.paintTrack(ctx,width,height,.40,seed,mode,stars,ox,0,span,span,6,true);ctx.restore();
+            }
+        }
+    }
     Column{
         anchors.fill:parent;anchors.margins:2;spacing:3
         Repeater{
@@ -58,6 +79,7 @@ Item{
                     insetMetalVerticalTrack:true;compactVerticalStep:true;insetPlastic:band.plastic
                     selectorProfile:"step";horizontalLayout:false;responsiveHardware:true
                     minimumValue:0;maximumValue:strip.modelData.max;currentValue:strip.value
+                    verticalTrackPaint:strip.modelData.id==="opacity"?opacityGuide:null
                     enabledSlider:true;valueStep:1
                     Accessible.name:strip.modelData.id+" "+strip.modelData.unit
                     onStepGestureActiveChanged:strip.gestureKey=stepGestureActive?band.draft.activeStrokeKey:""

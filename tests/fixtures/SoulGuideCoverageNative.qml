@@ -94,7 +94,7 @@ ShellRoot {
       const mode=h.modes[h.modeIndex],m=h.mainGuide(),n=find(nav,"soulNavigatorGuide"),slider=find(controls,"soulPane6OpacitySlider");
       if(!m||!n||!slider)return;
       if(mode==="live"||mode==="fixed"){const reader=find(v,"soulAstroGuideReader");if(!reader||reader.pending||reader.receiptKey!==reader.key||reader.stars.length<100)return;}
-      if(!h.check(m.guideCoverage===40&&n.guideCoverage===40&&controls.guideOpacity===40&&slider.value===40&&m.visible&&n.visible,"canonical patterned New default and actual slider"))return;
+      if(!h.check(m.guideCoverage===40&&n.guideCoverage===40&&controls.guideOpacity===40&&slider.currentValue===40&&m.visible&&n.visible,"canonical patterned New default and actual slider"))return;
       h.capture(m,"default-"+mode+"-main",13);return;
    }
    if(h.phase===13){h.capture(find(nav,"soulNavigatorGuide"),"default-"+h.modes[h.modeIndex]+"-nav",14);return;}

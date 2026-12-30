@@ -24,6 +24,8 @@ Rectangle {
     property color verticalGrooveGlowColor: "transparent"
     // Optional paint for the existing vertical groove, with unchanged grip/geometry.
     property Component verticalTrackPaint: null
+    // Same opt-in surface for horizontal STEP owners; default remains unchanged.
+    property Component horizontalTrackPaint: null
     property color horizontalTickColor: railInk
     property color handleColor: Colors.white
     property bool facetedJoystickGrip: false
@@ -1545,9 +1547,16 @@ Rectangle {
             height: slider.slimHorizontalMetalTrack ? 2 : 3
             radius: 1
             color: slider.valueFillColor
-            visible: !slider.horizontalTrackGradient && !slider.unpoweredMoldedSlider
+            visible: !slider.horizontalTrackGradient && slider.horizontalTrackPaint === null && !slider.unpoweredMoldedSlider
                 && (!slider.slimHorizontalMetalTrack || slider.enabledSlider)
             opacity: slider.enabledSlider ? (slider.slimHorizontalMetalTrack ? 0.58 : 0.7) : 0.35
+        }
+        Loader {
+            objectName: "selectorCustomHorizontalTrackPaint"
+            x: horizontalGroove.x; y: horizontalGroove.y
+            width: Math.floor(horizontalGroove.width); height: horizontalGroove.height
+            active: horizontalTrack.visible && slider.horizontalTrackPaint !== null
+            sourceComponent: slider.horizontalTrackPaint
         }
         // Existing users never construct the opt-in semantic art.
         Loader {

@@ -31,7 +31,7 @@ test("radio station load is explicit and does not autoplay", () => {
     assert.doesNotMatch(deck, /onClicked:\s*headless\.loadRadio/);
     assert.match(bridge, /issue\("load",\s*\["--source",\s*"direct-stream",\s*"--uri",\s*url\]\)/);
     assert.doesNotMatch(bridge, /--autoplay/);
-    assert.match(deck, /LOAD DOES NOT AUTOPLAY/);
+    assert.match(deck, /LOAD REQUESTED \/ PLAY SEPARATELY/);
     assert.match(bridge, /Quickshell\.shellPath\("scripts\/media\/media_controller_cli\.py"\)/);
 });
 
@@ -58,8 +58,8 @@ test("live streams disallow seek/next and transport requires ownership", () => {
 });
 
 test("Empress exposes persistent audio controls only for a pinned exact stream", () => {
-    assert.match(deck, /id: empressAudioRail[\s\S]*?visible: deck\.transportMode === "mpris"\s+enabled: visible/);
-    assert.match(deck, /id: externalStreamGain[\s\S]*?active: deck\.menuOpen && deck\.transportMode === "mpris"/);
+    assert.match(deck, /id: empressAudioRail[\s\S]*?visible: deck\.transportMode === "mpris" \|\| \(deck\.weatherBrowserVisible\s*&& px9RcaAudio\.eligible && px9RcaAudio\.sourceKind==="weather"\)\s+enabled: visible/);
+    assert.match(deck, /id: externalStreamGain[\s\S]*?active: \(deck\.menuOpen \|\| deck\.empressCableKeepsSelection\) && deck\.transportMode === "mpris"/);
     assert.doesNotMatch(deck, /temporary_audio_test|audioProbe|AUTO_TITLE|set-sink-input|\/ 3S/);
     const stream = fs.readFileSync(path.join(base, "widgets/MediaDeckMprisStreamGain.qml"), "utf8");
     assert.match(stream, /directAttribution: false/);
@@ -73,10 +73,11 @@ test("background snapshot polling never flashes or disables radio cassette contr
     assert.match(bridge, /readonly property bool busy:\s*commandProcess\.running\s*&&\s*pendingAction\s*!==\s*"snapshot"/);
     assert.match(bridge, /onTriggered:\s*bridge\.refresh\(\)/);
     assert.match(bridge, /issue\("snapshot",\s*\[\]\)/);
-    // The cassette bay is now display-only. Polling still never disables it.
-    assert.match(deck, /id:\s*grooveCassette/);
+    // Cassette mechanical seating stays mounted independently of snapshot polling.
+    assert.match(deck, /id:\s*cassetteSection\s*objectName: "mediaDeckCassetteScreenPocket"/);
     assert.doesNotMatch(deck, /id:\s*grooveMouse/);
-    assert.match(deck, /height:\s*38/);
+    assert.match(deck, /id: loadedMp3Cassette[\s\S]*?active: deck\.menuOpen\s*visible: active\s*sourceComponent: MediaCassetteBay/);
+    assert.match(deck, /id: loadedMp3Cassette[\s\S]*?height: parent.height \+ 28\s*active: deck.menuOpen/);
 });
 
 test("search and explicit staged selection are controller-only operations", () => {
@@ -161,10 +162,10 @@ test("Escape notifies the owning dock without severing the panel's binding", () 
     assert.match(mediaDock, /property bool deckOpen:\s*false/);
     assert.match(mediaDock, /open:\s*mediaRoot\.deckOpen/);
     assert.match(mediaDock, /mediaRoot\.deckOpen\s*=\s*!mediaRoot\.deckOpen/);
-    assert.match(mediaDock, /MediaDeckW\s*\{\s*id:\s*deckPanel\b[\s\S]*?menuOpen:\s*mediaRoot\.deckOpen\s*onCloseRequested:\s*mediaRoot\.deckOpen\s*=\s*false/);
+    assert.match(mediaDock, /MediaDeckW\s*\{\s*pxNativeDetachAvailable: true\s*id:\s*deckPanel\b[\s\S]*?menuOpen:\s*mediaRoot\.deckOpen\s*onCloseRequested:\s*mediaRoot\.deckOpen\s*=\s*false/);
     assert.match(deck, /signal closeRequested\(\)/);
     assert.match(deck, /Shortcut\s*\{\s*sequence:\s*"Esc"\s*context:\s*Qt\.WindowShortcut\s*enabled:\s*deck\.menuOpen\s*onActivated:\s*\{[\s\S]*?if \(!deck\.dismissHifiScreenOrMenus\(\)\) deck\.closeRequested\(\);/);
-    assert.match(deck, /if\s*\(event\.key\s*===\s*Qt\.Key_Escape\)\s*\{\s*if \(!deck\.dismissHifiScreenOrMenus\(\)\) deck\.closeRequested\(\);\s*event\.accepted\s*=\s*true;\s*return;/);
+    assert.match(deck, /if\s*\(event\.key\s*===\s*Qt\.Key_Escape\)\s*\{\s*if \(modeRow\.discovering\) discoveryPane\.back\(\);\s*else if \(!deck\.dismissHifiScreenOrMenus\(\)\) deck\.closeRequested\(\);\s*event\.accepted\s*=\s*true;\s*return;/);
     assert.doesNotMatch(deck, /\bdeck\.menuOpen\s*=/,
         "a direct write to the bound child would break dock-to-panel sync");
     assert.match(deck, /visible:\s*menuOpen/);
@@ -183,14 +184,14 @@ test("Shift selection remains fail-closed; bare grave is reserved", () => {
     assert.doesNotMatch(deck, /Qt\.Key_QuoteLeft|Qt\.Key_AsciiTilde/);
 });
 
-test("radio cassette is display-only; its SELECT and LOAD are on the bay", () => {
+test("cassette seating is mechanical; explicit SELECT and LOAD remain on the control bay", () => {
     const ui = fs.readFileSync(path.join(base, "widgets/MediaDeckBrowserControls.qml"), "utf8");
     assert.match(deck, /catalogSource === "direct-stream"/);
     assert.match(deck, /controller\.loadRadio\(ref\.id\)/);
     assert.match(deck, /controller\.loadMedia\(ref, favorite\)/);
     assert.match(deck, /function selectHighlighted\(\)/);
     assert.match(bridge, /ref\.source !== "direct-stream"/);
-    assert.match(ui, /modeName: bay\.deckHost\.catalogSource === "youtube"/);
+    assert.match(ui, /modeName: bay\.discovery \? bay\.discovery\.sourceName : bay\.empressMode \? String\(bay\.empressPlayer\?\.identity \|\| "Empress"\) : bay\.deckHost\.catalogSource === "youtube"/);
     assert.match(deck, /ref\.source === "direct-stream" \|\| ref\.source === "radio-browser"/);
     assert.doesNotMatch(deck, /id:\s*grooveMouse/);
 });
@@ -214,10 +215,10 @@ test("SEARCH and source button positions are swapped, input uses magenta and the
     assert.match(ui, /id:\s*searchKey[\s\S]*?x:\s*Number\.isFinite\(bay\.searchKeyCenterX\)/);
     assert.match(ui, /id:\s*sourceKey[\s\S]*?right:\s*bay\.hasQueue \? queueKey\.left : parent\.right/);
     assert.match(ui, /left: searchKey\.right; right: sourceKey\.left/);
-    assert.match(ui, /PlasticEngravedInset\s*\{\s*id:\s*searchCut[\s\S]*?anchors\.fill:\s*queryBezel[\s\S]*?ink:\s*Colors\.magenta[\s\S]*?lipWidth:\s*searchInput\.activeFocus/);
+    assert.match(ui, /PlasticEngravedInset\s*\{\s*id:\s*searchCut[\s\S]*?anchors\.fill:\s*queryBezel[\s\S]*?ink:\s*bay\.searchPowered \? Colors\.magenta : bay\.plasticMaterial\.recess[\s\S]*?lipWidth:\s*bay\.searchPowered && bay\.searchEditing \? 2 : 1/);
     assert.match(ui, /id:\s*searchInput[\s\S]*?color:\s*Colors\.magenta/);
     assert.match(ui, /cursorDelegate:\s*Item\s*\{ width: 0; height: 0; visible: false \}/);
-    assert.match(ui, /AnimatedTextCursor\s*\{\s*objectName: "mediaDeckSearchWritingCaret"\s*input: searchInput/);
+    assert.match(ui, /AnimatedTextCursor\s*\{\s*objectName: "mediaDeckSearchWritingCaret"\s*input: bay\.searchFocusEditor[\s\S]*?visible: bay\.searchFocusEditor\.activeFocus && bay\.searchFocusEditor\.enabled && !bay\.searchFocusEditor\.readOnly/);
     assert.match(ui, /GohuText\s*\{[\s\S]*?FAVORITES \/ CHOOSE A SAVED STATION[\s\S]*?color:\s*Colors\.magenta/);
 });
 
@@ -231,8 +232,8 @@ test("browser action controls retain ordinary ActionButton variants", () => {
     }
     assert.doesNotMatch(ui, /selected:\s*bay\.deckHost\.navigationZone/);
     assert.doesNotMatch(ui, /destructive:\s*true|variant:\s*"special"/);
-    assert.match(ui, /id:\s*sourceKey[\s\S]*?onTriggered:\s*bay\.deckHost\.toggleCatalogSource/);
-    assert.match(ui, /id:\s*searchKey[\s\S]*?onClicked:\s*bay\.deckHost\.searchLibrary/);
+    assert.match(ui, /id:\s*sourceKey[\s\S]*?onTriggered:\s*\{\s*if \(bay\.empressMode\) \{\s*if \(bay\.empressCanCycle\) bay\.empressAdapter\.selectNextPlayer\(\);\s*\} else if \(bay\.discovery\) bay\.discovery\.cycle\(\);\s*else bay\.deckHost\.toggleCatalogSource\(\);/);
+    assert.match(ui, /id:\s*searchKey[\s\S]*?onClicked:\s*\{ if \(bay\.discovery\) bay\.discovery\.search\(\); else bay\.deckHost\.searchLibrary\(\); \}/);
 });
 
 test("radio directory supports paging and station-specific guarded loading", () => {
@@ -245,7 +246,7 @@ test("radio directory supports paging and station-specific guarded loading", () 
     assert.match(deck, /headless\.browse\.nextCursor/);
     assert.match(ui, /label: "NEXT 50"/);
     assert.match(ui, /onClicked: if \(available\) bay\.deckHost\.nextRadioPage\(\)/);
-    assert.match(ui, /modeName: bay\.deckHost\.catalogSource === "youtube"/);
+    assert.match(ui, /modeName: bay\.discovery \? bay\.discovery\.sourceName : bay\.empressMode \? String\(bay\.empressPlayer\?\.identity \|\| "Empress"\) : bay\.deckHost\.catalogSource === "youtube"/);
     assert.match(bridge, /source !== "radio-browser"/);
     assert.match(bridge, /ref\.source !== "radio-browser"/);
     assert.match(bridge, /issue\("load", \["--uri", ref\.id, "--source", ref\.source\]\)/);
@@ -303,14 +304,17 @@ test("Weather RADIO opts into shared Hi-Fi client scope without new playback own
 test("DW6r shared Media Deck chrome keeps dock authority and all section heights", () => {
     assert.match(deck, /WindowPanelFrame\s*\{\s*id: deckFrame/);
     assert.match(deck, /managed: true/);
-    assert.match(deck, /receiverGrowthRoom: Math\.max\(0,\s*deckUsableHeight - panelTopMargin - baseChassisHeight - reservedJackDepth\)/);
+    assert.match(deck, /receiverGrowthRoom: Math\.max\(0,\s*deckUsableHeight - effectivePanelTop - baseChassisHeight - reservedJackDepth\)/);
     assert.match(deck, /chassisHeight: baseChassisHeight\s*\+ receiverOuterGrowth/);
     assert.match(deck, /receiverOuterGrowth: Math\.round\(\s*\(fullyOpenReceiverChassisHeight - baseChassisHeight\) \* receiverReveal\)/);
     assert.match(deck, /receiverBayHeight: Math\.max\(0,\s*receiverOuterGrowth \+ receiverInteriorSpend - receiverBayGap\)/);
     assert.match(deck, /sectionHeightBudget: Math\.max\(0, deck\.baseChassisHeight[\s\S]*?deck\.extraScreenGap - deck\.receiverInteriorSpend\)/);
     assert.match(deck, /fullyOpenReceiverChassisHeight: baseChassisHeight\s*\+ \(receiverBayOpenHeight > 0 \? Math\.min\(receiverBayOpenHeight \+ sectionSpacing, receiverGrowthRoom\) : 0\)/);
     assert.match(deck, /reservedReceiverChassisHeight: receiverSurfaceReserved\s*\? fullyOpenReceiverChassisHeight : baseChassisHeight/);
-    assert.match(deck, /implicitHeight: reservedReceiverChassisHeight \+ castTop \+ receiverSurfaceBottomFor\(reservedReceiverChassisHeight\)/);
+    assert.match(deck, /effectivePanelTop: Math\.max\(panelTopMargin, closeTopTabDepth\)/);
+    assert.match(deck, /normalSurfaceHeight: Math\.max\(baselineSurfaceHeight,/);
+    assert.match(deck, /implicitHeight: Math\.max\(normalSurfaceHeight,/);
+    assert.match(deck, /baselineSurfaceHeight: reservedReceiverChassisHeight \+ castTop\s*\+ receiverSurfaceBottomFor\(reservedReceiverChassisHeight\)/);
     assert.match(deck, /anchors.topMargin: deck.contentInset \+ deck.managedHeaderHeight/);
     assert.match(deck, /onManagedCloseRequested: deck.closeRequested\(\)/);
     assert.match(deck, /sizeOptions: \[\{ id: "fixed", label: "STANDARD" \}\]/);
@@ -323,9 +327,12 @@ test("media plastic retains one molded paint recipe around an open Receiver join
     assert.match(deck, /Colors\.forestPlastic\(plasticPreset\)/);
     assert.match(deck, /Item\s*\{\s*id: housing\s*objectName: "mediaDeckPlasticHousing"\s*parent: deckFrame.contentItem\s*anchors.fill: parent/);
     assert.match(deck, /Component\s*\{\s*id: receiverSplitHousingPaint\s*PlasticTopDeck\s*\{/);
-    assert.equal((deck.match(/sourceComponent: receiverSplitHousingPaint/g) || []).length, 2);
+    assert.equal((deck.match(/sourceComponent: receiverSplitHousingPaint/g) || []).length, 3);
+    assert.match(deck, /objectName: "mediaDeckReceiverDockedSeamBacking"[\s\S]*?height: housing\.seamBacked \? housing\.apertureDepth : 0[\s\S]*?clip: true[\s\S]*?sourceComponent: receiverSplitHousingPaint/);
+    assert.match(deck, /seamBacked: apertureDepth > 0 && !deck\.receiverDetached/);
     assert.match(deck, /straightCornerCut: topHousing\.item\?\.straightCornerCut/);
-    assert.equal((deck.match(/PlasticTopDeck\s*\{/g) || []).length, 1);
+    assert.equal((deck.match(/PlasticTopDeck\s*\{/g) || []).length, 2);
+    assert.match(deck, /PlasticTopDeck\s*\{\s*id: contextTrayChassis[\s\S]*?plastic: deck\.housingMaterial\.base/);
     assert.match(deck, /plasticEdge: deck\.housingMaterial\.edge/);
     assert.match(deck, /\? Colors\.shelfPlastic : plasticMaterial/);
     const shelf = fs.readFileSync(path.join(base, "widgets/ShelfW.qml"), "utf8");
@@ -338,13 +345,15 @@ test("media plastic retains one molded paint recipe around an open Receiver join
     const panelBody = middle.slice(0, railStart) + middle.slice(railEnd);
     assert.doesNotMatch(panelBody, /PlasticTopDeck|PlasticGrain/);
     assert.match(panelBody, /id: hifiSetup[\s\S]*?material: deck\.plasticMaterial/);
-    assert.equal((panelBody.match(/\bplasticMaterial\b/g) || []).length, 1);
+    assert.match(panelBody, /objectName: "mediaDeckPx5StorageClose"[\s\S]*?plasticMaterial: deck\.plasticMaterial/);
+    assert.match(panelBody, /visible: deck\.receiverDetached\s*available: visible\s*label: "×"\s*plasticMaterial: deck\.plasticMaterial/);
+    assert.equal((panelBody.match(/(?:material|plasticMaterial): deck\.plasticMaterial/g) || []).length, 3);
     const rail = middle.slice(railStart, railEnd);
     const hush = fs.readFileSync(path.join(base, "widgets/MediaDeckHushMuteKey.qml"), "utf8");
     assert.match(hush, /plasticMaterial: muteKey\.volumeActionPlastic/);
     assert.match(hush, /ticket === target && pressedMuted === muted/);
     assert.doesNotMatch(rail, /PlasticTopDeck|PlasticGrain/);
-    assert.match(middle, /id: grooveCassette/);
+    assert.match(middle, /id: cassetteSection\s*objectName: "mediaDeckCassetteScreenPocket"/);
     assert.equal((middle.match(/fillOpacity: 1\b/g) || []).length, 2);
     const controls = deck.slice(deck.indexOf("id: controlSection"));
     assert.match(controls, /fillVisible: false\s*borderVisible: false/);

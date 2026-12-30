@@ -65,7 +65,7 @@ MediaDeckNameplateGrip {
         moved=false; previewPose=Qt.point(-1,-1); railDragging=false;
     }
     function finishDrag(mouse) { finishAt(Qt.point(sceneX(mouse),sceneY(mouse))); }
-    function cancelDrag() { moved=false; previewTravel=-1; previewSide=-1; railDragging=false; }
+    function cancelDrag() { moved=false; previewPose=Qt.point(-1,-1); railDragging=false; }
     onPressed: mouse => { if (!beginDrag(mouse)) mouse.accepted=false; }
     onReleased: mouse => finishDrag(mouse)
     onCanceled: cancelDrag()

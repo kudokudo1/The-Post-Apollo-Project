@@ -193,6 +193,21 @@ class CanvasArchiveTest(unittest.TestCase):
             for invalid in (dict(mark,stamp=dict(recipe,seed=0)),dict(mark,stamp=dict(recipe,shape="unknown")),dict(mark,stamp=dict(recipe,density=5)),dict(mark,stamp=dict(recipe,followPath=1)),dict(mark,points=[[0,0],[1000000,1000000]])):
                 self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,content=[invalid])])})["ok"])
 
+    def test_timelapse_exact_visible_checkpoints_and_refusal(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True);return json.loads(proc.stdout)
+            mark={"kind":"stroke","color":"#ff0000","width":10,"opacity":100,"points":[[10,10]]}
+            blank={"width":120,"height":120,"paperColor":None,"layers":[],"folders":[]}
+            layer={"id":"layer-1","opacity":100,"blendMode":"normal","folderId":"","refs":[0]}
+            frame=dict(blank,layers=[layer])
+            record={"version":1,"enabled":False,"paused":False,"marks":[mark],"frames":[blank,frame]}
+            doc={"version":1,"name":"Timeline","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[{"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[mark]}],"selectedLayerId":"layer-1","nextLayerId":2,"timelapse":record}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"];self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for bad in (dict(record,frames=[blank,blank]),dict(record,frames=[blank,dict(frame,layers=[dict(layer,refs=[1])])]),dict(record,frames=[blank]),dict(record,enabled=1),dict(record,frames=[dict(blank,camera={"zoom":1}),frame])):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,timelapse=bad)})["ok"])
+
     def test_pixel_only_raster_layer_type(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

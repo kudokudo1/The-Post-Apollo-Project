@@ -108,7 +108,7 @@ Item{
             }
             readonly property bool imagesReady:{if(images.count!==imageMarks.length)return false;for(let i=0;i<images.count;i++){const item=images.itemAt(i);if(!item||item.status!==Image.Ready)return false;}return true;}
             readonly property alias maskSource:maskPaint.item
-            readonly property string styleFailure:strokePaint.active&&strokePaint.geometryRefused?"OUTLINE RENDER LIMIT":strokePaint.item?.styleFailure??""
+            readonly property string styleFailure:strokePaint.active&&strokePaint.geometryRefused?"LAYER STYLE RENDER LIMIT":strokePaint.item?.styleFailure??""
             readonly property bool renderReady:!visible||opacity===0||imagesReady&&!imageSettled.running&&(!strokePaint.active||strokePaint.item?.paintReady===true)&&(!maskPaint.active||maskPaint.item?.paintReady===true)
             // Qt can announce asynchronous Image.Ready before the Canvas
             // drawImage image source is usable in the next scene-graph turn.
@@ -152,7 +152,7 @@ Item{
                 // and after the atomic raster tile commit.
                 readonly property real paintScale:layerHost.rasterView?1:root.zoom
                 readonly property var resolvedStyle:root.renderLayerStyles?layerHost.modelData.layerStyle??null:null
-                readonly property int requestedMargin:Style.outlinePadding(resolvedStyle,paintScale)
+                readonly property int requestedMargin:Style.spatialPadding(resolvedStyle,paintScale)
                 readonly property real baseWidth:layerHost.rasterView?.w??layerHost.width
                 readonly property real baseHeight:layerHost.rasterView?.h??layerHost.height
                 readonly property bool geometryRefused:requestedMargin>0&&(Math.ceil(baseWidth+2*requestedMargin)*Math.ceil(baseHeight+2*requestedMargin)>Outline.MAX_PIXELS||paintScale>16)

@@ -218,15 +218,21 @@ def document(obj):
 
 
 def layer_style_record(style):
-    need(isinstance(style,dict) and type(style.get("version")) is int and style["version"] in (1,2),"INVALID_LAYER_STYLE")
-    exact(style,("version","colorOverlay")+(("outline",) if style["version"]==2 else ()))
+    need(isinstance(style,dict) and type(style.get("version")) is int and style["version"] in (1,2,3),"INVALID_LAYER_STYLE")
+    exact(style,("version","colorOverlay")+(("outline",) if style["version"]>=2 else ())+(("dropShadow","outerGlow") if style["version"]==3 else ()))
     overlay=style["colorOverlay"];exact(overlay,("enabled","color","opacity"))
     need(type(overlay["enabled"]) is bool and isinstance(overlay["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",overlay["color"]),"INVALID_LAYER_STYLE")
     integer(overlay["opacity"],0,100)
-    if style["version"]==2:
+    if style["version"]>=2:
         outline=style["outline"];exact(outline,("enabled","color","opacity","size"))
         need(type(outline["enabled"]) is bool and isinstance(outline["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",outline["color"]),"INVALID_LAYER_OUTLINE")
         integer(outline["opacity"],0,100);integer(outline["size"],1,32)
+    if style["version"]==3:
+        for key in ("dropShadow","outerGlow"):
+            fx=style[key];exact(fx,("enabled","color","opacity","size")+(("offsetX","offsetY") if key=="dropShadow" else ()))
+            need(type(fx["enabled"]) is bool and isinstance(fx["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",fx["color"]),"INVALID_LAYER_STYLE_BLUR")
+            integer(fx["opacity"],0,100);integer(fx["size"],1,32)
+            if key=="dropShadow":integer(fx["offsetX"],-32,32);integer(fx["offsetY"],-32,32)
     return style
 
 

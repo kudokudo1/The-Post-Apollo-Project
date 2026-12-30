@@ -10,3 +10,5 @@ assert.equal(T.utf8("aé😀"),7);console.log("SOUL_TIMELAPSE_POLICY_PASS visibl
 board.layers[0].layerStyle={version:1,colorOverlay:{enabled:true,color:"#00ff00",opacity:50}};t=T.capture(board,t);assert.deepEqual(JSON.parse(JSON.stringify(T.materialize(t,3).layers[0].layerStyle)),board.layers[0].layerStyle);assert.equal(t.frames.length,4);
 
 board.layers[0].layerStyle={version:2,colorOverlay:{enabled:false,color:"#00ff00",opacity:50},outline:{enabled:true,color:"#ffffff",opacity:80,size:6}};t=T.capture(board,t);assert.deepEqual(JSON.parse(JSON.stringify(T.materialize(t,4).layers[0].layerStyle)),board.layers[0].layerStyle);assert.equal(t.frames.length,5);
+
+board.layers[0].layerStyle={version:3,colorOverlay:Style.defaults().colorOverlay,outline:Style.outlineDefaults(),dropShadow:{enabled:true,color:"#0000ff",opacity:80,size:8,offsetX:12,offsetY:-4},outerGlow:{enabled:true,color:"#ff00ff",opacity:100,size:10}};t=T.capture(board,t);assert.deepEqual(JSON.parse(JSON.stringify(T.materialize(t,5).layers[0].layerStyle)),board.layers[0].layerStyle);assert.equal(t.frames.length,6);

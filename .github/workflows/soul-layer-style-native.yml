@@ -14,6 +14,7 @@ on:
       - 'scripts/soul/canvas_archive.py'
       - 'tests/components/*soul_layer_style*'
       - 'tests/components/*soul_layer_outline*'
+      - 'tests/components/test_soul_layer_shadow_glow_qt.py'
       - 'tests/components/test_soul_canvas_archive.py'
       - 'tests/components/test_soul_timelapse_policy.cjs'
       - '.github/workflows/soul-layer-style-native.yml'
@@ -36,3 +37,4 @@ jobs:
       - run: python -B tests/components/test_soul_canvas_archive.py -k layer_style
       - run: python -B tests/components/test_soul_layer_style_qt.py
       - run: python -B tests/components/test_soul_layer_outline_qt.py
+      - run: python -B tests/components/test_soul_layer_shadow_glow_qt.py

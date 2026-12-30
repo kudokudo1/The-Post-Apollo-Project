@@ -1,0 +1,68 @@
+name: Creation Station real GTK icon import and local preview
+on:
+  pull_request:
+    paths:
+      - 'widgets/CreationStationIcon*.qml'
+      - 'scripts/hologram/creation_icon_picker.py'
+      - 'scripts/hologram/creation_picture_picker.py'
+      - 'scripts/hologram/creation_texture_picker.py'
+      - 'tests/fixtures/CreationIconImportNative.qml'
+      - 'tests/hologram/prepare_icon_import_native.py'
+      - 'tests/hologram/test_creation_icon_picker.py'
+      - '.github/workflows/creation-station-icon-import-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtsvg qt6-qt5compat qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-gobject gtk3 python3-pillow git gobject-introspection /usr/lib64/girepository-1.0/xlib-2.0.typelib
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/hologram/test_creation_icon_picker.py
+      - name: Real chooser select, reject malformed PNG, cancel, preview and clear
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$work/candidate/scripts/hologram"
+          chmod 700 "$work/runtime"
+          chown -R nobody "$work/home" "$work/runtime"
+          for entry in widgets components assets services modules; do ln -s "$PWD/$entry" "$work/candidate/$entry"; done
+          ln -s "$PWD/scripts/media" "$work/candidate/scripts/media"
+          for entry in creation_icon_picker.py creation_texture_picker.py picture_palette_candidate.py; do
+            ln -s "$PWD/scripts/hologram/$entry" "$work/candidate/scripts/hologram/$entry"
+          done
+          python3 tests/hologram/prepare_icon_import_native.py "$PWD" "$work"
+          cp tests/fixtures/CreationIconImportNative.qml "$work/candidate/shell.qml"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= PA_ICON_CAPTURE="$work" PA_ICON_EXPECTED_SHA="$(sha256sum "$work/selected.png" | cut -d' ' -f1)" timeout 45s dbus-run-session quickshell --no-color -p "$work/candidate/shell.qml" |& tee "$work/icon.log"
+          ! grep -q ICON_IMPORT_FAIL "$work/icon.log"
+          grep -q CREATION_ICON_IMPORT_NATIVE_PASS "$work/icon.log"
+          python3 - "$work" <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import sys
+          with Image.open(Path(sys.argv[1])/"icon.png") as image:
+              colors=set(image.convert("RGBA").getdata())
+              assert (255,152,31,255) in colors and (0,215,235,255) in colors
+              assert any(c[3]==0 for c in colors),"transparent imported icon preserved"
+          print("ICON_NATIVE_RGBA_PASS")
+          PY

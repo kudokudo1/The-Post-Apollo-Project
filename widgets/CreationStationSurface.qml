@@ -299,6 +299,10 @@ ProjectorPanelFrame {
         lookNotice="SAVED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
         return true;
     }
+    property Loader iconDraftLoader: Loader {
+        active: surface.modeRailEnabled
+        sourceComponent: CreationStationIconDraft {}
+    }
     property Loader fontDraftLoader: Loader {
         active: surface.modeRailEnabled
         sourceComponent: CreationStationFontDraft { paletteDraft: surface.paletteDraftLoader.item }
@@ -1018,6 +1022,14 @@ ProjectorPanelFrame {
                             selectedModeId: surface.selectedTextureModeId
                             onModeRequested: modeId => surface.selectTextureMode(modeId)
                         }
+                    }
+                }
+                Loader {
+                    anchors.fill: parent
+                    active: surface.menuOpen && surface.selectedMagickModeId === "icons"
+                    sourceComponent: CreationStationIconCatalog {
+                        draft: surface.iconDraftLoader.item
+                        capturedLook: surface.loadoutActive || !!surface.lookBaseline
                     }
                 }
                 // Separate selectable FX editors. Navigation alone carries no

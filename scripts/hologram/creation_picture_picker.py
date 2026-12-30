@@ -15,7 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "media"))
 from hifi_choose_directory import prefer_native_wayland, show_over_deck
 
 
-def choose(Gtk, title="Choose a local Palette picture"):
+def choose(Gtk, title="Choose a local Palette picture",
+           mime_types=("image/png", "image/jpeg", "image/webp"), filter_name="PNG, JPEG, WebP"):
     dialog = Gtk.FileChooserDialog(title=title,
                                    action=Gtk.FileChooserAction.OPEN)
     dialog.add_buttons("_Cancel", Gtk.ResponseType.CANCEL, "_Select", Gtk.ResponseType.OK)
@@ -24,8 +25,8 @@ def choose(Gtk, title="Choose a local Palette picture"):
     dialog.set_select_multiple(False)
     dialog.set_create_folders(False)
     file_filter = Gtk.FileFilter()
-    file_filter.set_name("PNG, JPEG, WebP")
-    for mime in ("image/png", "image/jpeg", "image/webp"):
+    file_filter.set_name(filter_name)
+    for mime in mime_types:
         file_filter.add_mime_type(mime)
     dialog.add_filter(file_filter)
     show_over_deck(dialog)

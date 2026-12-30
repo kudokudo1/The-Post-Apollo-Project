@@ -227,9 +227,39 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert icons.property("selected") and not fonts.property("selected")
     assert content.property("modeId")=="icons"
     assert content.findChild(QObject,"creationStationMagickEffectsSections") is None
+    icon_catalog=find(content,"creationStationIconCatalog")
+    icon_draft=find(frame,"creationStationIconDraft")
+    art=find(icon_catalog,"creationStationIconSpecimen")
+    from PySide6.QtSvg import QSvgRenderer
+    rows=icon_draft.property("catalog").toVariant()
+    assert len(rows)==20 and len(set(row["id"] for row in rows))==20
+    for row in rows:
+        assert QSvgRenderer(str(ROOT/"assets"/row["path"])).isValid(),row
+    assert icon_draft.property("selectedId")=="chair"
+    assert art.property("previewReady")
+    p=art.mapToScene(QPointF(0,0))
+    before=window.grabWindow().copy(round(p.x()),round(p.y()),int(art.width()),int(art.height()))
+    click(find(icon_catalog,"creationStationIconRow_wand"))
+    QTest.qWait(100)
+    assert icon_draft.property("selectedId")=="wand"
+    assert art.property("previewReady")
+    assert before!=window.grabWindow().copy(round(p.x()),round(p.y()),int(art.width()),int(art.height()))
+    for w in (860,620):
+        window.setProperty("workshopWidth",w);QTest.qWait(100)
+        a=find(icon_catalog,"creationStationIconListPanel")
+        b=find(icon_catalog,"creationStationIconPreviewPanel")
+        c=find(icon_catalog,"creationStationIconImportPanel")
+        assert a.mapToScene(QPointF(a.width(),0)).x()<b.mapToScene(QPointF(0,0)).x()
+        assert b.mapToScene(QPointF(b.width(),0)).x()<c.mapToScene(QPointF(0,0)).x()
+        l=find(icon_catalog,"creationStationIconList")
+        rail=find(icon_catalog,"creationStationIconScrollRail")
+        assert l.mapToScene(QPointF(l.width(),0)).x()<rail.mapToScene(QPointF(0,0)).x()
+    window.setProperty("workshopWidth",860);QTest.qWait(100)
+
     click(find(frame,"creationStationMode_surface"))
     click(find(frame,"creationStationMode_textures"))
     assert find(frame,"creationStationMagickModeContent").property("modeId")=="icons"
+    assert icon_draft.property("selectedId")=="wand"
     content=find(frame,"creationStationMagickModeContent")
     texture=find(frame,"creationStationMagickMode_textures")
     effects=find(frame,"creationStationMagickMode_effects")

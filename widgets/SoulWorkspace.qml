@@ -137,7 +137,7 @@ Item {
     }
     function routePanelShortcut(event){return routeToolShortcut(event,true);}
     Keys.priority:Keys.AfterItem
-    Keys.onPressed:event=>{if(root.viewOpen&&event.key===Qt.Key_Escape){root.closeView();event.accepted=true;}else if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else if(!root.routeViewShortcut(event))root.routeToolShortcut(event);}
+    Keys.onPressed:event=>{if(root.draft.snapCalibration&&event.key===Qt.Key_Escape){root.draft.cancelSnapCalibration();event.accepted=true;}else if(root.viewOpen&&event.key===Qt.Key_Escape){root.closeView();event.accepted=true;}else if(root.penOpen&&event.key===Qt.Key_Escape){root.closePen();event.accepted=true;}else if(!root.routeViewShortcut(event))root.routeToolShortcut(event);}
 
     readonly property var placementRails:[dropTop1,dropTop2,dropLeftOuter,dropLeftInner,dropRightInner,dropRightOuter]
     function beginPlacement(kind,id){

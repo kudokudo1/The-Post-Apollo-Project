@@ -1,6 +1,6 @@
 // Versioned Soul WORKSPACE preferences only. No artwork, text, document,
 // tool actions, hotkeys, or operating-system geometry in this schema.
-var VERSION=3
+var VERSION=4
 var MAX_TEXT=16384
 var rails=["upper-1","upper-2","left-outer","left-inner","right-inner","right-outer"]
 var legacyPanes=["1","2","3","4","5","6"]
@@ -77,12 +77,25 @@ function groups(value,placements){
     }
     return out;
 }
+function defaultSnapRail(){return {history:56,bank:210,dropdown:96};}
+function defaultSnapGrid(){return {mode:1,parallel:{angle:0,spacing:32},hash:{x:.5,y:.5,spacing:32},radial:{x:.5,y:.5,step:30}};}
+function snapRail(value){return map(value,["history","bank","dropdown"],(v,k)=>k==="history"?int(v,40,180):k==="bank"?int(v,88,420):int(v,48,220));}
+function snapGrid(value){
+    const unit=v=>Number.isFinite(v)&&v>=0&&v<=1,space=v=>int(v,4,512);
+    if(!exact(value,["mode","parallel","hash","radial"])||!int(value.mode,1,4)||
+       !exact(value.parallel,["angle","spacing"])||!int(value.parallel.angle,0,179)||!space(value.parallel.spacing)||
+       !exact(value.hash,["x","y","spacing"])||!unit(value.hash.x)||!unit(value.hash.y)||!space(value.hash.spacing)||
+       !exact(value.radial,["x","y","step"])||!unit(value.radial.x)||!unit(value.radial.y)||![5,10,15,20,30,45,60,90].includes(value.radial.step))return null;
+    return {mode:value.mode,parallel:{angle:value.parallel.angle,spacing:value.parallel.spacing},hash:{x:value.hash.x,y:value.hash.y,spacing:value.hash.spacing},radial:{x:value.radial.x,y:value.radial.y,step:value.radial.step}};
+}
 function normalize(value){
     // Earlier v1 records predate lock flags. Absence means all unlocked.
     // Earlier v1 records also predate workspace backgrounds. Admit only
     // the two documented optional fields, with their own strict schemas.
     var variants=[keys];for(var optional of ["boundaryLocks","workspaceBackground","workspaceIssEnabled"])variants=variants.concat(variants.map(k=>k.concat([optional])))
-    if(!value||![1,2,VERSION].includes(value.version)||!(value.version===VERSION?variants.map(k=>k.concat(["paneGroups"])):variants).some(k=>exact(value,k)))return null
+    if(!value||![1,2,3,VERSION].includes(value.version))return null;
+    const expected=value.version===VERSION?variants.map(k=>k.concat(["paneGroups","snapRail","snapGrid"])):value.version===3?variants.map(k=>k.concat(["paneGroups"])):variants;
+    if(!expected.some(k=>exact(value,k)))return null;
     var legacy=value.version===1, inventory=legacy?legacyPanes:panes
     var workspaceIssEnabled=Object.prototype.hasOwnProperty.call(value,"workspaceIssEnabled")?value.workspaceIssEnabled:false
     if(typeof workspaceIssEnabled!=="boolean")return null
@@ -100,7 +113,7 @@ function normalize(value){
     var panePlacements=ordered(value.panePlacements,inventory,true,true)
     // An old default second row carrying only Back has no remaining purpose.
     // Preserve a deliberately populated or separately enabled user rail.
-    if(placements&&visibility&&panePlacements&&value.placements["upper-2"].length===1
+    if(value.version<4&&placements&&visibility&&panePlacements&&value.placements["upper-2"].length===1
         &&value.placements["upper-2"][0]==="back"&&panePlacements["upper-2"].length===0)
         visibility["upper-2"]=false
     var paneVisibility=map(value.paneVisibility,inventory,v=>typeof v==="boolean")
@@ -121,9 +134,13 @@ function normalize(value){
         left.splice(insertion,0,7);
         paneVisibility[7]=unchanged;paneWeights[7]=pane7Weight;paneExtents[7]=null;paneModes[7]=1;
     }
-    var paneGroups=groups(value.version===VERSION?value.paneGroups:[],panePlacements);if(!paneGroups)return null;
+    var paneGroups=groups(value.version>=3?value.paneGroups:[],panePlacements);if(!paneGroups)return null;
+    const railConfig=snapRail(value.version===VERSION?value.snapRail:defaultSnapRail()),grid=snapGrid(value.version===VERSION?value.snapGrid:defaultSnapGrid());if(!railConfig||!grid)return null;
+    // Old untouched hidden secondary rail now has a real purpose. Preserve
+    // deliberately placed tools/panes, changed extents/locks and v4 visibility.
+    if(value.version<4&&!visibility["upper-2"]&&!placements["upper-2"].length&&!panePlacements["upper-2"].length&&extents["upper-2"]===22&&!boundaryLocks["rail:upper-2"])visibility["upper-2"]=true;
     if(typeof value.hideSingleTab!=="boolean"||typeof value.autoHideTabs!=="boolean"||!["always","fade","overflow"].includes(value.pane6ListScrollbarMode))return null
-    return {version:VERSION,placements:placements,visibility:visibility,extents:extents,panePlacements:panePlacements,paneVisibility:paneVisibility,paneWeights:paneWeights,paneExtents:paneExtents,paneModes:paneModes,paneGroups:paneGroups,scrollbarModes:scrollbarModes,hideSingleTab:value.hideSingleTab,autoHideTabs:value.autoHideTabs,pane6ListScrollbarMode:value.pane6ListScrollbarMode,boundaryLocks:boundaryLocks,workspaceBackground:workspaceBackground,workspaceIssEnabled:workspaceIssEnabled}
+    return {version:VERSION,placements:placements,visibility:visibility,extents:extents,panePlacements:panePlacements,paneVisibility:paneVisibility,paneWeights:paneWeights,paneExtents:paneExtents,paneModes:paneModes,paneGroups:paneGroups,snapRail:railConfig,snapGrid:grid,scrollbarModes:scrollbarModes,hideSingleTab:value.hideSingleTab,autoHideTabs:value.autoHideTabs,pane6ListScrollbarMode:value.pane6ListScrollbarMode,boundaryLocks:boundaryLocks,workspaceBackground:workspaceBackground,workspaceIssEnabled:workspaceIssEnabled}
 }
 function encode(value){
     var normalized=normalize(value)
@@ -135,4 +152,4 @@ function decode(text){
     if(typeof text!=="string"||text.length>MAX_TEXT||!text.trim())return null
     try{return normalize(JSON.parse(text))}catch(error){return null}
 }
-if(typeof module!=="undefined")module.exports={normalize,encode,decode,MAX_TEXT,background,railBoundaryKey,paneEndBoundaryKey,splitterBoundaryKey,validBoundaryKey}
+if(typeof module!=="undefined")module.exports={normalize,encode,decode,MAX_TEXT,background,defaultSnapRail,defaultSnapGrid,snapRail,snapGrid,railBoundaryKey,paneEndBoundaryKey,splitterBoundaryKey,validBoundaryKey}

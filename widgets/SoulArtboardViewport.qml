@@ -4,6 +4,7 @@ import QtQuick
 import "../components"
 import "SoulTransparencyPaint.js" as Guide
 import "SoulViewGeometry.js" as ViewGeometry
+import "SoulSnapGeometry.js" as Snap
 import "SoulShortcutPolicy.js" as Shortcuts
 import "SoulArtworkSamplePolicy.js" as Sample
 import "SoulSparseRegionPolicy.js" as Sparse
@@ -370,8 +371,49 @@ Flickable{
     readonly property string pendingTool:""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/paintZoom,(host.y-host.docTop+p.y)/paintZoom);}
-    function startInk(host,p,penPoint=null,straight=false){if(rightEyeHeld)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();const stroke=penPoint&&penProfile&&drawingTool!=="pixel"?penProfile.stroke(drawingTools.activeStroke,penPoint,drawingTools.brushSizeStep?.(drawingTools.activeStrokeKey)??1):drawingTools.activeStroke;return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,stroke.thickness,stroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null,drawingTool==="stamp"?drawingTools.stampSettings():null,drawingTools.colorDraft.selectedAlpha===0,drawingTool==="brush"?drawingTools.brushSettings():null,straight,drawingTools.antiAliasAvailable?.(drawingTools.activeStrokeKey,doc.selectedLayer(doc.selectedBoard))===true?drawingTools.antiAliasFor(drawingTools.activeStrokeKey):true);}
-    function addInk(host,p){const q=strokeAt(host,p),mark=doc.pendingStroke?.mark;if(mark?.tool==="line"&&drawingTools.measurementDraft.angleLock){const endpoint=drawingTools.measurementDraft.constrained(mark.points[0],q.x,q.y,doc.boardWidth(host.board),doc.boardHeight(host.board));doc.appendStroke(endpoint[0],endpoint[1]);}else doc.appendStroke(q.x,q.y);}
+    property var snapStrokeContext:null
+    function startInk(host,p,penPoint=null,straight=false){
+        if(rightEyeHeld||drawingTools?.snapCalibration)return false;
+        const q=strokeAt(host,p);cancelFlick();forceActiveFocus();
+        const stroke=penPoint&&penProfile&&drawingTool!=="pixel"?penProfile.stroke(drawingTools.activeStroke,penPoint,drawingTools.brushSizeStep?.(drawingTools.activeStrokeKey)??1):drawingTools.activeStroke;
+        const spec=drawingTool!=="pixel"&&drawingTool!=="figure"&&!(drawingTool==="line"&&drawingTools.measurementDraft.angleLock)?drawingTools.snapSpec?.(host.board.id):null;
+        const context=Snap.begin(spec,[q.x,q.y],doc.boardWidth(host.board),doc.boardHeight(host.board));
+        const point=context?.point??[q.x,q.y];
+        const started=doc.beginStroke(point[0],point[1],drawingTools.colorDraft.selectedHex,stroke.thickness,stroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null,drawingTool==="stamp"?drawingTools.stampSettings():null,drawingTools.colorDraft.selectedAlpha===0,drawingTool==="brush"?drawingTools.brushSettings():null,straight,drawingTools.antiAliasAvailable?.(drawingTools.activeStrokeKey,doc.selectedLayer(doc.selectedBoard))===true?drawingTools.antiAliasFor(drawingTools.activeStrokeKey):true);
+        snapStrokeContext=started?context:null;return started;
+    }
+    function addInk(host,p){
+        const q=strokeAt(host,p),mark=doc.pendingStroke?.mark;
+        if(mark?.tool==="line"&&drawingTools.measurementDraft.angleLock){const endpoint=drawingTools.measurementDraft.constrained(mark.points[0],q.x,q.y,doc.boardWidth(host.board),doc.boardHeight(host.board));doc.appendStroke(endpoint[0],endpoint[1]);}
+        else{const point=Snap.project(snapStrokeContext,[q.x,q.y]);doc.appendStroke(point[0],point[1]);}
+    }
+    Connections{target:view.doc
+        function onPendingStrokeChanged(){if(!view.doc.pendingStroke)view.snapStrokeContext=null;}
+        function onSelectedIdChanged(){if(view.drawingTools?.snapCalibration?.boardId!==view.doc.selectedId)view.drawingTools?.cancelSnapCalibration?.();view.snapStrokeContext=null;}
+    }
+    // Capture calibration before any board grip, pan or drawing handler.
+    // The selected canvas and inverse view transform alone define the point.
+    MouseArea{
+        id:snapCapture;objectName:"soulSnapCalibrationCapture";parent:view;anchors.fill:parent;z:22
+        enabled:!!view.drawingTools?.snapCalibration;visible:enabled
+        hoverEnabled:true;acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:Qt.CrossCursor
+        property bool pressAdmitted:false
+        function update(x,y){
+            const b=view.doc.selectedBoard;if(!b)return false;
+            const p=view.logicalAt(x,y);
+            return view.drawingTools.updateSnapCalibration(b.id,p.x-b.x,p.y-b.y,view.doc.boardWidth(b),view.doc.boardHeight(b));
+        }
+        onPositionChanged:mouse=>update(mouse.x,mouse.y)
+        onPressed:mouse=>{view.cancelFlick();view.forceActiveFocus();pressAdmitted=update(mouse.x,mouse.y);mouse.accepted=true;}
+        onReleased:mouse=>{const admitted=update(mouse.x,mouse.y);if(pressAdmitted&&admitted)view.drawingTools.commitSnapCalibration(view.doc.selectedId);pressAdmitted=false;mouse.accepted=true;}
+        onCanceled:pressAdmitted=false
+        onWheel:wheel=>{wheel.accepted=true;}
+    }
+    GohuText{
+        objectName:"soulSnapCalibrationCue";parent:view;z:23;visible:!!view.drawingTools?.snapCalibration
+        anchors.horizontalCenter:parent.horizontalCenter;anchors.top:parent.top;anchors.topMargin:5
+        width:Math.min(parent.width-6,implicitWidth);text:"MOVE GUIDES · LEFT CLICK LOCK · ESC CANCEL";color:Colors.orange;font.pixelSize:10;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight
+    }
     property bool syncingCamera:false
     property bool viewportReady:false
     property bool componentReady:false
@@ -523,6 +565,7 @@ Flickable{
         return doc.clearRegion();
     }
     Keys.onPressed:event=>{
+        if(view.drawingTools?.snapCalibration&&event.key===Qt.Key_Escape){view.drawingTools.cancelSnapCalibration();event.accepted=true;return;}
         if(rasterJob&&event.key===Qt.Key_Escape){view.cancelRaster();event.accepted=true;return;}
         if(mergeJob&&event.key===Qt.Key_Escape){view.cancelMerge();event.accepted=true;return;}
         if((doc.pendingBlend||sampleBinding?.action==="blend-brush")&&event.key===Qt.Key_Escape){view.cancelBlend();doc.notice="";event.accepted=true;return;}
@@ -809,6 +852,12 @@ Flickable{
                             lasso:boardHost.selected?view.doc.pendingLasso:null
                             gradient:boardHost.selected?view.doc.pendingGradient:null
                             zoom:view.paintZoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop
+                        }
+                        Loader{
+                            id:snapGuideLoader;objectName:"soulSnapGuideLoader";anchors.fill:parent;z:6;enabled:false
+                            readonly property var spec:boardHost.selected?view.drawingTools?.snapSpec?.(boardHost.board.id,true)??null:null
+                            active:!!spec&&boardHost.selected
+                            sourceComponent:SoulSnapGuide{spec:snapGuideLoader.spec;documentWidth:view.doc.boardWidth(boardHost.board);documentHeight:view.doc.boardHeight(boardHost.board);zoom:view.paintZoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop;calibrating:!!view.drawingTools?.snapCalibration}
                         }
                         Canvas{
                             objectName:"soulCanvasViewGrid";anchors.fill:parent;z:5

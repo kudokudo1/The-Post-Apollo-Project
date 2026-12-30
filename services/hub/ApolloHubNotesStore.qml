@@ -44,7 +44,7 @@ Scope {
     readonly property bool recoveryStatusBusy: recoveryStatusPendingHash!==""
     readonly property var recoveryStatus: recoveryStatusEvidence
     readonly property bool canCheckRecoveryStatus:
-        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy && !enrollmentBusy && !historyBusy && !recoveryPreviewBusy && !historyAuditBusy
+        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy && !enrollmentBusy && !historyBusy && !recoveryPreviewBusy && !historyAuditBusy && !recoveryPlanBusy
         && (storageState==="ready" || storageState==="empty")
         && /^(ABSENT|[0-9a-f]{64})$/.test(sourceHash)
     property string captureReviewPendingHash: ""
@@ -142,6 +142,7 @@ Scope {
     readonly property bool recoveryPreviewBusy:recoveryPreviewPendingHash!==""
     readonly property bool canPreviewRecovery:canCheckHistory&&!historyUnconfirmed&&historyEvidence?.status==="VERIFIED"
     function clearRecoveryPreview() {
+        clearRecoveryPlan();
         recoveryPreviewEvidence=null;
         recoveryPreviewUnconfirmed=false;
     }
@@ -161,12 +162,15 @@ Scope {
     property var historyAuditAnchor:null
     property var historyAuditNext:null
     property var historyAuditBatch:[]
+    property var historyAuditVerifiedReceipts:({})
     property double historyAuditVerified:0
     property double historyAuditFailed:0
     property var historyAuditFirstFailed:null
     readonly property bool canStartHistoryAudit:canCheckHistory
     readonly property bool canContinueHistoryAudit:canStartHistoryAudit&&!historyAuditHold&&historyAuditAnchor!==null&&historyAuditNext!==null
     function clearHistoryAudit() {
+        clearRecoveryPlan();
+        historyAuditVerifiedReceipts=({});
         historyAuditHold=false;
         historyAuditAnchor=null;
         historyAuditNext=null;
@@ -185,6 +189,32 @@ Scope {
         historyAuditBusy=true;
         if(!authority.request("pc_history_audit",sourceHash,request)) {
             historyAuditBusy=false;historyAuditHold=true;return false;
+        }
+        return true;
+    }
+    property bool recoveryPlanBusy:false
+    property bool recoveryPlanUnconfirmed:false
+    property var recoveryPlanEvidence:null
+    readonly property bool recoveryPlanEligible:!historyAuditHold&&historyAuditAnchor!==null
+        &&historyEvidence?.status==="VERIFIED"&&!historyUnconfirmed
+        &&historyAuditVerifiedReceipts[String(historyEvidence.sequence)]===historyEvidence.receiptSha256
+        &&recoveryPreviewEvidence?.status==="VERIFIED_PREVIEW"
+        &&recoveryPreviewEvidence.generation===historyEvidence.generation
+        &&recoveryPreviewEvidence.receiptSha256===historyEvidence.receiptSha256
+        &&recoveryPreviewEvidence.currentSourceHash===sourceHash
+    readonly property bool canBuildRecoveryPlan:canCheckHistory&&recoveryPlanEligible
+    function clearRecoveryPlan() {
+        recoveryPlanEvidence=null;
+        recoveryPlanUnconfirmed=false;
+    }
+    function requestRecoveryPlan() {
+        if(!canBuildRecoveryPlan)return false;
+        clearRecoveryPlan();
+        recoveryPlanBusy=true;
+        const selection={generation:historyEvidence.generation,receiptSha256:historyEvidence.receiptSha256,
+            enrollmentReceiptSha256:enrollmentStatusEvidence.receiptSha256,auditAnchor:historyAuditAnchor};
+        if(!authority.request("pc_recovery_plan",sourceHash,selection)) {
+            recoveryPlanBusy=false;recoveryPlanUnconfirmed=true;return false;
         }
         return true;
     }
@@ -440,24 +470,43 @@ Scope {
         attachmentCandidateEnabled: notes.attachmentImportReady
         activationCandidateEnabled: notes.attachmentActivationReady
         onCompleted: function(operation,data,error) {
+            if(operation==="pc_recovery_plan") {
+                if(!notes.recoveryPlanBusy)return;
+                notes.recoveryPlanBusy=false;
+                if(error!==""||data?.status!=="VERIFIED_PLAN"||!notes.recoveryPlanEligible||
+                    data.plan.current.sourceHash!==notes.sourceHash||data.plan.generation!==notes.historyEvidence?.generation||
+                    data.plan.receiptSha256!==notes.historyEvidence?.receiptSha256) {
+                    notes.recoveryPlanUnconfirmed=true;
+                    return;
+                }
+                notes.recoveryPlanEvidence=data;
+                return;
+            }
             if(operation==="pc_history_audit") {
                 if(!notes.historyAuditBusy)return;
                 notes.historyAuditBusy=false;
                 if(error!==""||!data||data.status==="HOLD") {
                     notes.historyAuditHold=true;
+                    notes.historyAuditVerifiedReceipts=({});
+                    notes.clearRecoveryPlan();
                     notes.historyAuditBatch=[];
                     return;
                 }
                 notes.historyAuditAnchor=data.anchor;
                 notes.historyAuditNext=data.nextSequence;
                 notes.historyAuditBatch=data.results;
+                const verified=Object.assign({},notes.historyAuditVerifiedReceipts);
                 for(const r of data.results) {
-                    if(r.status==="VERIFIED")notes.historyAuditVerified++;
+                    if(r.status==="VERIFIED") {
+                        notes.historyAuditVerified++;
+                        verified[String(r.sequence)]=r.receiptSha256;
+                    }
                     else {
                         notes.historyAuditFailed++;
                         if(notes.historyAuditFirstFailed===null)notes.historyAuditFirstFailed=r.sequence;
                     }
                 }
+                notes.historyAuditVerifiedReceipts=verified;
                 return;
             }
             if(operation==="pc_recovery_preview") {

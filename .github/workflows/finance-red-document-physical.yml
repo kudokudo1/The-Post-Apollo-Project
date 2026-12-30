@@ -1,0 +1,86 @@
+name: Finance Red full panel compositor pointer
+on:
+  pull_request:
+    paths:
+      - 'widgets/FinanceW.qml'
+      - 'widgets/FinanceMarketPane.qml'
+      - 'widgets/FinanceMarketQuotaStatusPane.qml'
+      - 'widgets/FinanceStockHistoryPane.qml'
+      - 'widgets/FinanceBankingPane.qml'
+      - 'widgets/FinanceTransferGuidePane.qml'
+      - 'components/DocumentSelection*.qml'
+      - 'components/NeonScrollBar.qml'
+      - 'components/NeonScrollPaneV2.qml'
+      - 'tests/fixtures/FinanceDocumentPhysicalNative.qml'
+      - 'tests/components/finance_document_physical_pointer.py'
+      - '.github/workflows/finance-red-document-physical.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git
+      - uses: actions/checkout@v4
+      - name: Actual full Finance window and private compositor mouse
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-finance-document-physical.qml"
+          sway_pid=""
+          pointer_pid=""
+          trap 'if [ -n "$pointer_pid" ]; then kill "$pointer_pid" 2>/dev/null || true; fi; if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$PWD/finance-document-physical-previews"
+          chmod 700 "$work/runtime"
+          cp tests/fixtures/FinanceDocumentPhysicalNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log"; exit 1; }
+          touch "$work/log"
+          env PA_FINANCE_PRIVATE_POINTER=HEADLESS_TEST_ONLY XDG_RUNTIME_DIR="$work/runtime" WAYLAND_DISPLAY="$socket" python3 -B tests/components/finance_document_physical_pointer.py "$work/log" >"$work/pointer.log" 2>&1 &
+          pointer_pid="$!"
+          # No user profile, credentials, actual ledger or provider request.
+          set +e
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/finance-document-physical-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 90s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          result=${PIPESTATUS[0]}
+          cat "$work/pointer.log"
+          wait "$pointer_pid"
+          pointer_result=$?
+          set -e
+          [ "$result" = 0 ] && [ "$pointer_result" = 0 ]
+          ! grep -q FINANCE_PHYSICAL_FAIL "$work/log"
+          grep -q FINANCE_PHYSICAL_NATIVE_PASS "$work/log"
+          python3 -B - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          root=Path("finance-document-physical-previews")
+          for mode in ("quota-compact","quota-expanded","transfer"):
+              a=Image.open(root/f"{mode}-idle.png").convert("RGB")
+              b=Image.open(root/f"{mode}-selection.png").convert("RGB")
+              assert a.size==b.size
+              changed=sum((r>g+45 and z>g+35 and (r+z)>u+w+25) for (u,v,w),(r,g,z) in zip(a.getdata(),b.getdata()))
+              assert changed>30,(mode,changed)
+              print("FINANCE_PHYSICAL_HIGHLIGHT_PIXELS",mode,changed)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finance-document-physical-previews
+          path: finance-document-physical-previews/*.png
+          if-no-files-found: ignore

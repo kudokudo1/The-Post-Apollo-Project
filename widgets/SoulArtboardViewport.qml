@@ -188,28 +188,99 @@ Flickable{
         function onRegionContiguousChanged(){view.restartTiledControls();}
         function onRegionOperationChanged(){view.restartTiledControls();}
         function onRegionSampleVisibleChanged(){view.cancelTiledRegion(true);}
-        function onSelectedIdChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);}
+        function onSelectedIdChanged(){view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);}
     }
-    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
+    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelRightEye();view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
+    property var rightEye:null
+    property int rightEyeSerial:0
+    readonly property bool rightEyeHeld:!!rightEye&&!rightEye.released
+    function cancelRightEye(){rightEye=null;rightEyeFlash.stop();}
+    function beginRightEye(p){
+        const b=doc.selectedBoard,ink=drawingTools?.colorDraft,logical=logicalAt(p.x,p.y);
+        if(!b||!ink||sampler.busy||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||doc.transformActive||regionJob||draggingBoard||logical.x<b.x||logical.y<b.y||logical.x>=b.x+doc.boardWidth(b)||logical.y>=b.y+doc.boardHeight(b))return false;
+        cancelRightEye();cancelFlick();forceActiveFocus();
+        const color=ink.selectedHex;
+        rightEye={serial:++rightEyeSerial,boardId:b.id,tool:drawingTools.paneOneActiveButton,original:[parseInt(color.slice(1,3),16),parseInt(color.slice(3,5),16),parseInt(color.slice(5,7),16),ink.selectedAlpha],sampled:null,queued:null,last:null,released:false,point:p};
+        updateRightEye(p);return true;
+    }
+    function updateRightEye(p){
+        if(!rightEye||rightEye.released)return;
+        const b=doc.selectedBoard,q=logicalAt(p.x,p.y),x=Math.floor(q.x-b.x),y=Math.floor(q.y-b.y);
+        if(b.id!==rightEye.boardId||drawingTools.paneOneActiveButton!==rightEye.tool){cancelRightEye();return;}
+        let next=Object.assign({},rightEye,{point:p});
+        if(x>=0&&y>=0&&x<doc.boardWidth(b)&&y<doc.boardHeight(b)&&(!next.last||next.last.x!==x||next.last.y!==y)){
+            next.last={x:x,y:y};next.queued=next.last;
+        }
+        rightEye=next;pumpRightEye();
+    }
+    function releaseRightEye(p){if(!rightEye)return;updateRightEye(p);if(!rightEye)return;rightEye=Object.assign({},rightEye,{released:true});pumpRightEye();}
+    function pumpRightEye(){
+        if(!rightEye||sampler.busy)return;
+        if(rightEye.queued){
+            const pos=rightEye.queued,serial=rightEye.serial;
+            rightEye=Object.assign({},rightEye,{queued:null});
+            if(samplePoint(pos.x,pos.y,serial))return;
+        }
+        if(rightEye.released&&!rightEye.committed){
+            const rgba=rightEye.sampled;
+            if(rgba){
+                rightEye=Object.assign({},rightEye,{committed:true});
+                drawingTools.colorDraft.sampleRgba(rgba[0],rgba[1],rgba[2],rgba[3]);
+                // A completed right-gesture commits once, never invokes the I return
+                // unless the operator was already using temporary I.
+                drawingTools.finishTemporaryEyedropper();
+                rightEyeFlash.restart();
+            }else cancelRightEye();
+        }
+    }
+    Timer{id:rightEyeFlash;interval:280;onTriggered:view.cancelRightEye()}
+    SoulEyedropperPreview{
+        parent:view;z:20;visible:!!view.rightEye
+        x:Math.max(0,Math.min(view.width-width,(view.rightEye?.point.x??0)+15))
+        y:Math.max(0,Math.min(view.height-height,(view.rightEye?.point.y??0)-height-10))
+        original:view.rightEye?.original??null;sampled:view.rightEye?.sampled??null
+        board:view.doc.selectedBoard;stars:view.guideStars
+    }
+    MouseArea{
+        parent:view;z:19;anchors.fill:parent;acceptedButtons:Qt.RightButton;preventStealing:true
+        enabled:!view.penTestActive&&!view.doc.transformActive
+        cursorShape:view.rightEyeHeld?Qt.CrossCursor:Qt.ArrowCursor
+        onPressed:mouse=>{if(mouse.source!==Qt.MouseEventNotSynthesized||!view.beginRightEye(Qt.point(mouse.x,mouse.y)))mouse.accepted=false;}
+        onPositionChanged:mouse=>{if(pressed&&view.rightEyeHeld)view.updateRightEye(Qt.point(mouse.x,mouse.y));}
+        onReleased:mouse=>view.releaseRightEye(Qt.point(mouse.x,mouse.y))
+        onCanceled:view.cancelRightEye()
+    }
     function sampleArtwork(host,p){
-        const b=doc.selectedBoard;if(!b||host.modelData!==b.id)return false;if(regionJob)cancelTiledRegion();if(sampler.busy)return false;
-        const q=strokeAt(host,p),w=doc.boardWidth(b),h=doc.boardHeight(b),x=Math.floor(q.x),y=Math.floor(q.y);
+        const b=doc.selectedBoard;if(!b||host.modelData!==b.id)return false;
+        const q=strokeAt(host,p);return samplePoint(Math.floor(q.x),Math.floor(q.y),0);
+    }
+    function samplePoint(x,y,rightSerial=0){
+        const b=doc.selectedBoard;if(!b)return false;if(regionJob)cancelTiledRegion();if(sampler.busy)return false;
+        const w=doc.boardWidth(b),h=doc.boardHeight(b);
         if(x<0||y<0||x>=w||y>=h)return false;
         const token=++sampleSequence;const activeLayer=doc.selectedLayer(b);
-        const useVisible=eyedropperActive||doc.regionSampleVisible;
+        const useVisible=rightSerial!==0||eyedropperActive||doc.regionSampleVisible;
         const sampleLayers=useVisible?doc.layerList(b):activeLayer?[activeLayer]:[];
         if(!sampleLayers.length){doc.notice="CHOOSE A LAYER";return false;}
-        const action=eyedropperActive?"eyedropper":wandActive?"wand":"bucket";
+        const action=rightSerial!==0||eyedropperActive?"eyedropper":wandActive?"wand":"bucket";
         if(action==="bucket"&&doc.activeRegion)return doc.bucket(null,w,h,x,y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.opacity,drawingTools.colorDraft.selectedAlpha===0);
         const tile=action==="eyedropper"?Sample.pointTile(w,h,x,y):Sample.fullRegion(w,h);
         if(!tile){if(action==="eyedropper"){doc.notice="POINT SAMPLE INVALID";return false;}return startTiledRegion(action,x,y);}
-        sampleBinding={action:action,opacity:drawingTools.activeStroke.opacity,layerId:activeLayer?.id,useVisible:useVisible,token:token,boardId:b.id,signature:JSON.stringify([doc.layerList(b),b.layerFolders,b.assetSources]),width:w,height:h,tile:tile,inkSignature:JSON.stringify([drawingTools.colorDraft.slots,drawingTools.colorDraft.activeSlot]),x:x,y:y,tool:drawingTools.paneOneActiveButton};
+        sampleBinding={action:action,rightSerial:rightSerial,opacity:drawingTools.activeStroke.opacity,layerId:activeLayer?.id,useVisible:useVisible,token:token,boardId:b.id,signature:JSON.stringify([doc.layerList(b),b.layerFolders,b.assetSources]),width:w,height:h,tile:tile,inkSignature:JSON.stringify([drawingTools.colorDraft.slots,drawingTools.colorDraft.activeSlot]),x:x,y:y,tool:drawingTools.paneOneActiveButton};
         doc.notice="";if(!sampler.start(token,b,sampleLayers,tile.width,tile.height,useVisible,tile.x,tile.y)){sampleBinding=null;doc.notice="ARTWORK SAMPLE REFUSED";return false;}return true;
     }
     SoulArtworkSampler{
         id:sampler;parent:view
         onCompleted:(token,rgba,w,h)=>{
             const receipt=view.sampleBinding;view.sampleBinding=null;
+            if(receipt?.rightSerial){
+                const state=view.rightEye;
+                if(!state||state.serial!==receipt.rightSerial)return;
+                if(receipt.token!==token||state.boardId!==view.doc.selectedId||state.tool!==view.drawingTools.paneOneActiveButton||view.doc.selectedLayer(view.doc.selectedBoard)?.id!==receipt.layerId||JSON.stringify([view.drawingTools.colorDraft.slots,view.drawingTools.colorDraft.activeSlot])!==receipt.inkSignature||JSON.stringify([view.doc.layerList(view.doc.selectedBoard),view.doc.selectedBoard.layerFolders,view.doc.selectedBoard.assetSources])!==receipt.signature||view.doc.boardWidth(view.doc.selectedBoard)!==receipt.width||view.doc.boardHeight(view.doc.selectedBoard)!==receipt.height){view.cancelRightEye();return;}
+                const i=Sample.pixelIndex(receipt.tile,rgba,w,h);
+                if(i>=0)view.rightEye=Object.assign({},state,{sampled:rgba.slice(i,i+4)});
+                view.pumpRightEye();return;
+            }
             if(receipt?.action==="region-tile"&&receipt.token===token){view.acceptRegionTile(receipt,rgba,w,h);return;}
             if(receipt?.action==="raster-tile"&&receipt.token===token){view.acceptRasterTile(receipt,rgba,w,h);return;}
             if(receipt?.action==="merge-tile"&&receipt.token===token){view.acceptMergeTile(receipt.tile,rgba,w,h);return;}
@@ -220,9 +291,9 @@ Flickable{
             if(w!==receipt.tile.width||h!==receipt.tile.height||rgba.length!==w*h*4){view.doc.notice="ARTWORK SAMPLE RECEIPT MISMATCH";return;}
             if(receipt.action==="wand")view.doc.acceptWand(rgba,w,h,receipt.x,receipt.y);
             else if(receipt.action==="bucket")view.doc.bucket(rgba,w,h,receipt.x,receipt.y,view.drawingTools.colorDraft.selectedHex,receipt.opacity,view.drawingTools.colorDraft.selectedAlpha===0);
-            else {const i=Sample.pixelIndex(receipt.tile,rgba,w,h);if(i<0){view.doc.notice="POINT SAMPLE RECEIPT MISMATCH";return;}view.drawingTools.colorDraft.sampleRgba(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]);}
+            else {const i=Sample.pixelIndex(receipt.tile,rgba,w,h);if(i<0){view.doc.notice="POINT SAMPLE RECEIPT MISMATCH";return;}if(view.drawingTools.colorDraft.sampleRgba(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]))view.drawingTools.finishTemporaryEyedropper();}
         }
-        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){const tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit",merge=view.sampleBinding.action==="merge-tile",raster=view.sampleBinding.action==="raster-tile";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();if(merge)view.cancelMerge(false);if(raster)view.cancelRaster(false);view.doc.notice=reason;}}
+        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){if(view.sampleBinding.rightSerial){view.sampleBinding=null;view.pumpRightEye();return;}const tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit",merge=view.sampleBinding.action==="merge-tile",raster=view.sampleBinding.action==="raster-tile";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();if(merge)view.cancelMerge(false);if(raster)view.cancelRaster(false);view.doc.notice=reason;}}
     }
     GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.blendActive||view.mergeJob||view.rasterJob||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
@@ -231,7 +302,7 @@ Flickable{
     readonly property string pendingTool:""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/paintZoom,(host.y-host.docTop+p.y)/paintZoom);}
-    function startInk(host,p,penPoint=null){const q=strokeAt(host,p);cancelFlick();forceActiveFocus();const stroke=penPoint&&penProfile&&drawingTool!=="pixel"?penProfile.stroke(drawingTools.activeStroke,penPoint):drawingTools.activeStroke;return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,stroke.thickness,stroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null,drawingTool==="stamp"?drawingTools.stampSettings():null,drawingTools.colorDraft.selectedAlpha===0);}
+    function startInk(host,p,penPoint=null){if(rightEyeHeld)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();const stroke=penPoint&&penProfile&&drawingTool!=="pixel"?penProfile.stroke(drawingTools.activeStroke,penPoint):drawingTools.activeStroke;return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,stroke.thickness,stroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null,drawingTool==="stamp"?drawingTools.stampSettings():null,drawingTools.colorDraft.selectedAlpha===0);}
     function addInk(host,p){const q=strokeAt(host,p),mark=doc.pendingStroke?.mark;if(mark?.tool==="line"&&drawingTools.measurementDraft.angleLock){const endpoint=drawingTools.measurementDraft.constrained(mark.points[0],q.x,q.y,doc.boardWidth(host.board),doc.boardHeight(host.board));doc.appendStroke(endpoint[0],endpoint[1]);}else doc.appendStroke(q.x,q.y);}
     property bool syncingCamera:false
     property bool viewportReady:false
@@ -310,7 +381,7 @@ Flickable{
     function activateCamera(){if(!componentReady||!visible)return;if(!doc.cameraReady){initialCenterPending=true;settleInitial();}else if(!viewportReady&&!initialCenterPending)restoreCamera();}
     Component.onCompleted:{observedWidth=width;observedHeight=height;componentReady=true;publishPaintCamera();Qt.callLater(activateCamera);}
     Component.onDestruction:viewportReady=false
-    onVisibleChanged:if(visible)Qt.callLater(activateCamera);else {cancelTiledRegion(true);doc.cancelStroke();doc.pendingLasso=null;doc.pendingGradient=null;}
+    onVisibleChanged:if(visible)Qt.callLater(activateCamera);else {cancelRightEye();cancelTiledRegion(true);doc.cancelStroke();doc.pendingLasso=null;doc.pendingGradient=null;}
     function viewportSizeChanged(){
         if(componentReady&&visible&&viewportReady&&doc.cameraReady&&!doc.switchingCamera&&observedWidth>0&&observedHeight>0&&!resizeAnchor){
             const oldX=Math.max(0,(observedWidth-worldWidth)/2),oldY=Math.max(0,(observedHeight-worldHeight)/2);

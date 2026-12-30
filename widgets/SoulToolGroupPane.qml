@@ -33,7 +33,9 @@ Item{
             Readback{visible:["1:5","1:6","1:7"].includes(root.key);text:"Not yet available"}
             Readback{visible:root.key==="3:0";text:"Select vector layer hit"}
             Readback{visible:root.key==="3:6";text:"Drag to pan"}
-            Readback{visible:root.key==="3:7";text:"Sample artwork RGB"}
+            Readback{visible:root.key==="3:7";text:"Visible artwork RGBA"}
+            Readback{visible:root.key==="3:7";text:"Point sample · any page size"}
+            Readback{visible:root.region&&!!root.doc&&(root.doc.boardWidth(root.doc.selectedBoard)>512||root.doc.boardHeight(root.doc.selectedBoard)>512);text:"Region limit 512×512";color:Colors.yellow}
             Loader{
                 width:parent.width;active:root.ink||root.key==="2:3"||root.key==="2:2"
                 sourceComponent:Column{

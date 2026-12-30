@@ -1,0 +1,15 @@
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const c=vm.createContext({});vm.runInContext(fs.readFileSync("widgets/SoulArtworkSamplePolicy.js","utf8").replace(".pragma library",""),c);
+const equal=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
+equal(c.pointTile(2480,3508,1240,1754),{x:1208,y:1722,width:64,height:64,sampleX:32,sampleY:32});
+equal(c.pointTile(1000000,1000000,999999,999999),{x:999936,y:999936,width:64,height:64,sampleX:63,sampleY:63});
+equal(c.pointTile(8,10,0,0),{x:0,y:0,width:8,height:10,sampleX:0,sampleY:0});
+assert.equal(c.pointTile(2480,3508,2480,0),null);
+assert.equal(c.fullRegion(2480,3508),null);
+assert.equal(c.fullRegion(512,512).width,512);
+assert.equal(c.validTile(1000000,1000000,{x:999936,y:999936,width:64,height:64}),true);
+assert.equal(c.validTile(1000000,1000000,{x:999950,y:999950,width:64,height:64}),false);
+const t=c.pointTile(2480,3508,1240,1754),a=new Uint8Array(64*64*4);
+assert.equal(c.pixelIndex(t,a,64,64),(32*64+32)*4);
+assert.equal(c.pixelIndex(t,a,32,64),-1);
+console.log("POINT TILE POLICY PASS");

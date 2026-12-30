@@ -35,7 +35,11 @@ QtObject{
     property int cameraRevision:0
     property var cameras:({})
     property var pendingStroke:null
-    property var regionSelection:null
+    // Transient per-artboard/layer selectors; never exported as artwork.
+    property var regionHistories:({})
+    property real editSequence:0
+    readonly property int maxRegionHistoryBytes:8388608
+    readonly property var regionSelection:selectionHistory()?.current??null
     property var pendingLasso:null
     property var pendingGradient:null
     property var wandWitness:null
@@ -48,12 +52,66 @@ QtObject{
     onRegionContiguousChanged:recomputeWand()
     onRegionOperationChanged:recomputeWand()
     onRegionSampleVisibleChanged:wandWitness=null
-    function clearRegion(){regionSelection=null;pendingLasso=null;pendingGradient=null;wandWitness=null;notice="";return true;}
+    function regionKey(board=selectedBoard,layer=selectedLayer(board)){return board&&layer?board.id+"/"+layer.id:"";}
+    function selectionHistory(){
+        const b=selectedBoard,l=selectedLayer(b),h=regionHistories[regionKey(b,l)];
+        return h&&h.width===boardWidth(b)&&h.height===boardHeight(b)?h:null;
+    }
+    function cancelRegionScratch(){pendingLasso=null;pendingGradient=null;wandWitness=null;}
+    function clearRegion(){
+        cancelRegionScratch();
+        if(!activeRegion){notice="";return true;}
+        return recordRegion(null);
+    }
+    function recordRegion(after){
+        const b=selectedBoard,l=selectedLayer(b),key=regionKey(b,l);if(!key)return false;
+        const prior=selectionHistory()??{boardId:b.id,layerId:l.id,width:boardWidth(b),height:boardHeight(b),current:null,undo:[],redo:[]};
+        if(JSON.stringify(prior.current)===JSON.stringify(after))return true;
+        const next=Object.assign({},regionHistories),h=Object.assign({},prior,{current:after,undo:prior.undo.concat([{before:prior.current,after:after,sequence:editSequence+1}]).slice(-32),redo:[]});
+        next[key]=h;
+        for(const other of Object.keys(next)){const r=next[other];if(other!==key&&r.boardId===b.id&&r.redo.length)next[other]=Object.assign({},r,{redo:[]});}
+        // Bound retained masks and history globally. Drop oldest entries from
+        // this scope only; if even its current+last edit cannot fit, refuse
+        // rather than silently losing another layer's selection history.
+        while(h.undo.length>1&&JSON.stringify(next).length>maxRegionHistoryBytes)h.undo.shift();
+        if(JSON.stringify(next).length>maxRegionHistoryBytes){notice="SELECTION HISTORY LIMIT // CHANGE NOT RECORDED";return false;}
+        editSequence++;regionHistories=next;
+        const art=strokeHistories[b.id];
+        if(art?.redo.length){const histories=Object.assign({},strokeHistories);histories[b.id]=Object.assign({},art,{redo:[]});strokeHistories=histories;}
+        notice=after?after.pixels+" PIXELS SELECTED":"";return true;
+    }
+    function clearRegionRedos(boardId){
+        const next=Object.assign({},regionHistories);let changed=false;
+        for(const key of Object.keys(next)){const h=next[key];if(h.boardId===boardId&&h.redo.length){next[key]=Object.assign({},h,{redo:[]});changed=true;}}
+        if(changed)regionHistories=next;
+    }
+    function replayRegion(reverse){
+        const h=selectionHistory(),key=regionKey(),entries=reverse?h?.undo:h?.redo;if(!entries?.length)return false;
+        const entry=entries[entries.length-1],expected=reverse?entry.after:entry.before,value=reverse?entry.before:entry.after;
+        if(JSON.stringify(h.current)!==JSON.stringify(expected)){notice="SELECTION HISTORY CHANGED";return false;}
+        cancelRegionScratch();
+        const next=Object.assign({},regionHistories),moved=Object.assign({},entry);
+        if(reverse)moved.undoOrder=++editSequence;
+        next[key]=Object.assign({},h,{current:value,undo:reverse?h.undo.slice(0,-1):h.undo.concat([moved]),redo:reverse?h.redo.concat([moved]):h.redo.slice(0,-1)});
+        regionHistories=next;notice=value?value.pixels+" PIXELS SELECTED":"";return true;
+    }
+    // Keyboard history follows the latest admitted logical edit. Retain
+    // undoStroke/redoStroke as the existing explicit artwork-only API.
+    function undoEdit(){
+        const h=selectionHistory(),r=h?.undo[h.undo.length-1],art=strokeHistories[selectedId],a=art?.undo[art.undo.length-1];
+        if(r&&(!a||r.sequence>(a.sequence??0)))return replayRegion(true);
+        return undoStroke();
+    }
+    function redoEdit(){
+        const h=selectionHistory(),r=h?.redo[h.redo.length-1],art=strokeHistories[selectedId],a=art?.redo[art.redo.length-1];
+        if(r&&(!a||r.undoOrder>(a.undoOrder??0)))return replayRegion(false);
+        return redoStroke();
+    }
     function maskReceipt(result,operation,existing){
         const b=selectedBoard,l=selectedLayer(b);if(!b||!l||!result.ok){notice=result.reason??"REGION UNAVAILABLE";return false;}
         const w=boardWidth(b),h=boardHeight(b),combined=Region.combine(w,h,existing??[],result.runs,operation);
         if(!combined.ok){notice=combined.reason;return false;}
-        regionSelection={boardId:b.id,layerId:l.id,width:w,height:h,runs:combined.runs,pixels:combined.pixels,bounds:combined.bounds};notice=combined.pixels+" PIXELS SELECTED";return true;
+        return recordRegion({boardId:b.id,layerId:l.id,width:w,height:h,runs:combined.runs,pixels:combined.pixels,bounds:combined.bounds});
     }
     function beginLasso(x,y,addForGesture=false){const b=selectedBoard,l=selectedLayer(b);if(!b||!l||!Region.dimensions(boardWidth(b),boardHeight(b))){notice="REGION BOARD LIMIT // 512×512";return false;}const p=strokePoint(x,y,b);if(!p)return false;wandWitness=null;pendingLasso={boardId:b.id,layerId:l.id,operation:addForGesture===true?"add":regionOperation,points:[p]};return true;}
     function appendLasso(x,y){const b=selectedBoard,q=pendingLasso;if(!q||q.boardId!==b?.id||q.layerId!==selectedLayer(b)?.id)return false;const p=strokePoint(x,y,b);if(!p||q.points.length>=Region.MAX_VERTICES)return false;const last=q.points[q.points.length-1];if(Math.hypot(p[0]-last[0],p[1]-last[1])<.25)return true;const next=copy(q);next.points.push(p);pendingLasso=next;return true;}
@@ -69,7 +127,7 @@ QtObject{
         if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(!b||!l||!Folders.visible(b,l)||!Region.validRuns(w,h,runs)||runs.length>8192||stats.runs+runs.length>20000||stats.strokes>=maxDocumentStrokes||stats.layers>=maxStrokeLayers&&!l.content.some(v=>v.kind!=="image")){notice="REGION FILL LIMIT OR EMPTY";return false;}
         const mark={kind:"region-fill",width:w,height:h,runs:copy(runs),paint:copy(paint)};
         if(!editLayers(record=>{const layer=record.layers.find(v=>v.id===l.id);if(!layer||!Folders.visible(record,layer)||Folders.locked(record,layer))return false;layer.content=layer.content.concat([mark]);return true;}))return false;
-        const histories=copy(strokeHistories),history=histories[b.id]??{undo:[],redo:[]};history.undo=history.undo.concat([{layerId:l.id,mark:copy(mark)}]).slice(-64);history.redo=[];histories[b.id]=history;strokeHistories=histories;wandWitness=null;return true;
+        const histories=copy(strokeHistories),history=histories[b.id]??{undo:[],redo:[]};history.undo=history.undo.concat([{layerId:l.id,mark:copy(mark),sequence:++editSequence}]).slice(-64);history.redo=[];histories[b.id]=history;strokeHistories=histories;clearRegionRedos(b.id);wandWitness=null;return true;
     }
     function bucket(rgba,w,h,x,y,color,opacity){if(!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;const r=activeRegion;let runs;
         if(r){if(!Region.contains(r.runs,x,y)){notice="CLICK INSIDE SELECTION";return false;}runs=r.runs;}else{const result=Region.flood(rgba,w,h,x,y,wandTolerance);if(!result.ok){notice=result.reason;return false;}runs=result.runs;}return commitRegion(runs,{kind:"solid",color:color.toLowerCase(),opacity:opacity});}
@@ -168,7 +226,7 @@ QtObject{
         const entry={kind:"layer-move",layerId:id,fromIndex:from,toIndex:dest,fromFolder:layer.folderId??"",toFolder:folderId};
         if(!editLayers(b=>placeLayer(b,id,folderId,dest)))return false;
         const histories=copy(strokeHistories),history=histories[board.id]??{undo:[],redo:[]};
-        history.undo=history.undo.concat([entry]).slice(-64);history.redo=[];histories[board.id]=history;strokeHistories=histories;return true;
+        entry.sequence=++editSequence;history.undo=history.undo.concat([entry]).slice(-64);history.redo=[];histories[board.id]=history;strokeHistories=histories;clearRegionRedos(board.id);return true;
     }
     function replayLayerMove(record,entry,reverse){
         const expectedIndex=reverse?entry.toIndex:entry.fromIndex,index=reverse?entry.fromIndex:entry.toIndex;
@@ -188,8 +246,8 @@ QtObject{
         if(pendingStroke||pendingGradient){notice="FINISH ACTIVE STROKE";return false;}
         const index=layerList(b).findIndex(v=>v.id===id),entry={kind:"layer-delete",layer:copy(l),index:index,selectedBefore:b.selectedLayerId};
         if(!editLayers(record=>{record.layers=record.layers.filter(v=>v.id!==id);if(record.selectedLayerId===id)record.selectedLayerId=record.layers[Math.min(index,record.layers.length-1)]?.id??"";record.selectedFolderId="";return true;}))return false;
-        const histories=copy(strokeHistories),h=histories[b.id]??{undo:[],redo:[]};h.undo=h.undo.concat([entry]).slice(-64);h.redo=[];
-        while(h.undo.length>1&&JSON.stringify(h.undo).length>2097152)h.undo.shift();histories[b.id]=h;strokeHistories=histories;clearRegion();notice="LAYER DELETED // UNDO AVAILABLE";return true;
+        const histories=copy(strokeHistories),h=histories[b.id]??{undo:[],redo:[]};entry.sequence=++editSequence;h.undo=h.undo.concat([entry]).slice(-64);h.redo=[];
+        while(h.undo.length>1&&JSON.stringify(h.undo).length>2097152)h.undo.shift();histories[b.id]=h;strokeHistories=histories;clearRegionRedos(b.id);cancelRegionScratch();notice="LAYER DELETED // UNDO AVAILABLE";return true;
     }
     function inkStats(board){
         let points=0,strokes=0,layers=0,runs=0;
@@ -225,7 +283,7 @@ QtObject{
         if(!p||selectedId!==p.boardId||selectedLayer(selectedBoard)?.id!==p.layerId||p.mark.tool==="figure"&&p.mark.points.length<2)return false;
         if(!editLayers(b=>{const l=b.layers.find(v=>v.id===p.layerId);if(!l||!Folders.visible(b,l)||Folders.locked(b,l))return false;l.content=l.content.concat([p.mark]);return true;}))return false;
         const histories=copy(strokeHistories),history=histories[p.boardId]??{undo:[],redo:[]};
-        history.undo=history.undo.concat([{layerId:p.layerId,mark:copy(p.mark)}]).slice(-64);history.redo=[];histories[p.boardId]=history;strokeHistories=histories;return true;
+        history.undo=history.undo.concat([{layerId:p.layerId,mark:copy(p.mark),sequence:++editSequence}]).slice(-64);history.redo=[];histories[p.boardId]=history;strokeHistories=histories;clearRegionRedos(p.boardId);return true;
     }
     function undoStroke(){
         if(pendingStroke)return false;const b=selectedBoard,history=strokeHistories[b?.id];if(!history?.undo.length)return false;
@@ -233,7 +291,7 @@ QtObject{
         if(entry.kind==="layer-delete"){if(!editLayers(record=>{if(record.layers.some(l=>l.id===entry.layer.id))return false;if(Folders.folderLocked(record,entry.layer.folderId??"")||entry.layer.folderId&&!folders(record).some(f=>f.id===entry.layer.folderId))return false;record.layers.splice(Math.min(entry.index,record.layers.length),0,copy(entry.layer));record.selectedLayerId=entry.layer.id;record.selectedFolderId="";return true;}))return false;}
         else if(entry.kind==="layer-move"){if(!editLayers(record=>replayLayerMove(record,entry,true)))return false;}
         else if(!editLayers(record=>{const l=record.layers.find(v=>v.id===entry.layerId);if(!l||Folders.locked(record,l)||JSON.stringify(l.content[l.content.length-1])!==JSON.stringify(entry.mark))return false;l.content=l.content.slice(0,-1);return true;}))return false;
-        const next=copy(strokeHistories),h=next[b.id];h.undo.pop();h.redo.push(entry);strokeHistories=next;return true;
+        const next=copy(strokeHistories),h=next[b.id];h.undo.pop();h.redo.push(Object.assign({},entry,{undoOrder:++editSequence}));strokeHistories=next;return true;
     }
     function redoStroke(){
         if(pendingStroke)return false;const b=selectedBoard,history=strokeHistories[b?.id];if(!history?.redo.length)return false;

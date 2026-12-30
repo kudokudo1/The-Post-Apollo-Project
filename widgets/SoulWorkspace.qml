@@ -61,8 +61,8 @@ Item {
         }
         shortcutCycleKey="";
         if(entry.action==="rotateView")canvasViewport.rotateView();
-        else if(entry.action==="undoStroke")artboardDraft.undoStroke();
-        else if(entry.action==="redoStroke")artboardDraft.redoStroke();
+        else if(entry.action==="undoStroke")canvasViewport.undoEdit();
+        else if(entry.action==="redoStroke")canvasViewport.redoEdit();
         else if(entry.action==="clearRegion")canvasViewport.deselectRegion();
         else if(entry.action==="createFolderForSelectedLayer"&&typeof artboardDraft.createFolderForSelectedLayer==="function")artboardDraft.createFolderForSelectedLayer();
         else return false;

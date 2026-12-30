@@ -90,4 +90,41 @@ QtObject{
         assert not window.property("selecting") and not window.property("hasRegion")
     drag(60,60,20,20,shift,mid=cancel)
     assert not window.property("hasRegion") and window.property("artwork")==artwork
-print("PASS: native Lasso union (overlap/disjoint/from empty), Shift release, baseline replace/subtract, Ctrl+D focus/cancel, no artwork writes")
+    def chord(key,mods=Qt.KeyboardModifier.ControlModifier):
+        view.forceActiveFocus();QTest.qWait(20);QTest.keyClick(window,key,mods);QTest.qWait(80)
+    def undo():chord(Qt.Key.Key_Z)
+    def redo():chord(Qt.Key.Key_Z,Qt.KeyboardModifier.ControlModifier|Qt.KeyboardModifier.ShiftModifier)
+    window.baseline("replace");drag(20,20,40,40);a=window.property("maskSnapshot")
+    drag(40,40,40,40,shift);b=window.property("maskSnapshot")
+    assert a!=b and window.property("pixels")==2800
+    undo();assert window.property("maskSnapshot")==a
+    redo();assert window.property("maskSnapshot")==b
+    chord(Qt.Key.Key_D);assert not window.property("hasRegion")
+    undo();assert window.property("maskSnapshot")==b
+    chord(Qt.Key.Key_Z,Qt.KeyboardModifier.AltModifier);assert not window.property("hasRegion")
+    undo();assert window.property("maskSnapshot")==b and window.property("artwork")==artwork
+    # The actual fill is newer than selection, so undo removes fill first,
+    # then the previous selection edit. Redo reconstructs in original order.
+    assert window.fillSelection(25,25) and window.property("marks")==1
+    filled=window.property("artwork")
+    undo();assert window.property("marks")==0 and window.property("maskSnapshot")==b
+    undo();assert window.property("maskSnapshot")==a
+    redo();assert window.property("maskSnapshot")==b and window.property("marks")==0
+    redo();assert window.property("artwork")==filled and window.property("marks")==1
+    # Per-layer masks are separate; selecting another layer never copies its
+    # mask or history to the current owner.
+    assert window.addLayer();assert not window.property("hasRegion")
+    drag(100,100,10,10);other=window.property("maskSnapshot")
+    assert window.chooseLayer("layer-1");assert window.property("maskSnapshot")==b
+    assert window.chooseLayer("layer-2");assert window.property("maskSnapshot")==other
+    undo();assert not window.property("hasRegion")
+    redo();assert window.property("maskSnapshot")==other
+    assert window.chooseLayer("layer-1") and window.property("maskSnapshot")==b and window.property("marks")==1
+    window.baseline("intersect");drag(20,20,20,20);intersection=window.property("maskSnapshot")
+    assert window.property("pixels")==400
+    undo();assert window.property("maskSnapshot")==b
+    redo();assert window.property("maskSnapshot")==intersection
+    window.baseline("replace");assert window.syntheticWand() and window.property("pixels")==240*240
+    undo();assert window.property("maskSnapshot")==intersection
+    redo();assert window.property("pixels")==240*240
+print("PASS: native Shift Lasso union, Ctrl+D focus/cancel, exact selection undo/redo, reversible clear, chronological fill, isolated layer mask history")

@@ -90,6 +90,8 @@ Flickable{
             else if(event.key===Qt.Key_0){view.zoomCenter(1);event.accepted=true;}
         }
     }
+    SoulSkyGuideReader{id:astro;objectName:"soulAstroGuideReader";guide:view.doc.selectedBoard?.skyGuide??null;sampling:view.visible&&!!guide&&!view.doc.selectedBoard?.metadata?.paperColor}
+    GohuText{parent:view;z:6;visible:astro.sampling;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:3;text:astro.notice+" • "+Number(astro.guide?.lat??0).toFixed(2)+", "+Number(astro.guide?.lon??0).toFixed(2);width:Math.min(parent.width-6,implicitWidth);elide:Text.ElideRight;font.pixelSize:9;color:Colors.white;opacity:.8}
     WheelHandler{
         id:zoomWheel;parent:view
         target:null;acceptedModifiers:Qt.KeyboardModifierMask
@@ -172,6 +174,10 @@ Flickable{
                             readonly property real tile:22*stride*view.zoom
                             readonly property int seed:boardHost.board?.skySeed??0
                             onSeedChanged:requestPaint()
+                            readonly property var astroGuide:boardHost.board?.skyGuide??null
+                            readonly property var astroStars:astro.stars
+                            onAstroGuideChanged:requestPaint()
+                            onAstroStarsChanged:requestPaint()
                             readonly property real offsetX:boardHost.x-boardHost.docLeft
                             readonly property real offsetY:boardHost.y-boardHost.docTop
                             renderTarget:Canvas.Image
@@ -216,6 +222,18 @@ Flickable{
                                 const ctx=getContext("2d");
                                 ctx.clearRect(0,0,width,height);
                                 ctx.fillStyle="rgba(20,16,31,0.36)";ctx.fillRect(0,0,width,height);
+                                if(astroGuide){
+                                    // Terminal cells are a sampled stereographic/azimuthal display receipt, not raw RA/Dec. Map its square field without stretching.
+                                    const bw=boardHost.docRight-boardHost.docLeft,bh=boardHost.docBottom-boardHost.docTop,span=Math.min(bw,bh),ox=(bw-span)/2-offsetX,oy=(bh-span)/2-offsetY;
+                                    for(const p of astroStars){
+                                        const x=ox+p[0]*span,y=oy+p[1]*span;
+                                        if(x<-14||y<-14||x>width+14||y>height+14||span<200&&p[2]<2)continue;
+                                        const r=Math.max(.8,Math.min(14,(1.1+p[2]*.75)*Math.max(.65,Math.min(2.2,view.zoom))));
+                                        ctx.fillStyle="rgba(222,211,245,"+(.27+p[2]*.09)+")";
+                                        if(p[2]>=3)curvedStar(ctx,x,y,r,p[2]===5);else if(p[2]===2)star(ctx,x,y,r,4,.26);else{ctx.beginPath();ctx.arc(x,y,r*.55,0,Math.PI*2);ctx.fill();}
+                                    }
+                                    return;
+                                }
                                 if(tile<=0)return;
                                 const x0=Math.floor(offsetX/tile)-1,y0=Math.floor(offsetY/tile)-1;
                                 for(let iy=y0;iy*tile-offsetY<height+tile;iy++){

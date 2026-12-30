@@ -206,7 +206,7 @@ Item {
                 objectName:"soulSettingsPanel"
                 anchors.fill:parent;active:root.editorOpen
                 sourceComponent:SoulLayoutEditor{
-                    draft:root.draft;externalScrollbars:true
+                    draft:root.draft;canvasDoc:root.artboardDraft;externalScrollbars:true
                     onDoneRequested:{root.editorRequested(false);central.forceActiveFocus();}
                 }
             }

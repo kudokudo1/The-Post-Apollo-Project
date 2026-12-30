@@ -38,3 +38,13 @@ if(typeof module!=="undefined")module.exports={initial,valid,edit,duration,sampl
 function cueCrossed(v,previous,next){return valid(v)&&v.sound.enabled&&Number.isFinite(previous)&&Number.isFinite(next)&&next>previous&&previous<v.sound.atMs&&next>=v.sound.atMs;}
 function wearStep(v,t){return valid(v)&&v.wear.enabled?Math.max(0,Math.min(60,Math.floor((t-v.wear.startMs)/v.wear.stepMs))):0;}
 if(typeof module!=="undefined"){module.exports.cueCrossed=cueCrossed;module.exports.wearStep=wearStep;}
+
+function ordered(v){if(Array.isArray(v))return v.map(ordered);if(v!==null&&typeof v==="object"){const out={};for(const k of Object.keys(v).sort())out[k]=ordered(v[k]);return out;}return v;}
+function fingerprint(v){return JSON.stringify(ordered(v));}
+function admitted(entry){
+    const d=entry?.document,r=entry?.ref;
+    return !!entry&&typeof entry.name==="string"&&entry.name.length>0&&keys(d,["kind","version","id","revision","recipe"])
+        &&d.kind==="hologram-effects"&&d.version===1&&valid(d.recipe)&&keys(r,["domain","id","version","revision","sha256"])
+        &&r.domain==="authoring-effects"&&r.version===1&&typeof r.id==="string"&&/^[a-z][a-z0-9-]{0,63}$/.test(r.id)&&r.id===d.id
+        &&r.revision===d.revision&&Number.isInteger(r.revision)&&r.revision>0&&typeof r.sha256==="string"&&/^[0-9a-f]{64}$/.test(r.sha256);
+}

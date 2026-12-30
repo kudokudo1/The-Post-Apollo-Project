@@ -489,6 +489,8 @@ ProjectorPanelFrame {
                 surface.textureDraftLoader.item?.acceptSavedMaterial(result,submitted);
             } else if(submitted?.operation==="save-asset"&&submitted.domain==="authoring-typography"){
                 surface.typographySessionLoader.item?.acceptSaved(result,submitted);
+            } else if(submitted?.operation==="save-asset"&&submitted.domain==="authoring-effects"){
+                surface.effectsDraftLoader.item?.acceptArchived(result,submitted);
             } else if(submitted?.operation==="save-asset"&&submitted.domain==="authoring-animation"){
                 surface.animationDraftLoader.item?.acceptArchived(result,submitted);
             } else if(submitted?.operation==="save-asset") { /* other typed family owns acknowledgement */ }
@@ -503,6 +505,7 @@ ProjectorPanelFrame {
         function onAssetOpened(entry,submitted){
             if(entry.ref?.domain==="authoring-material")surface.acceptOpenedMaterial(entry,submitted);
             else if(entry.ref?.domain==="authoring-animation")surface.acceptOpenedAnimation(entry,submitted);
+            else if(entry.ref?.domain==="authoring-effects")surface.acceptOpenedEffects(entry,submitted);
             else if(entry.ref?.domain==="authoring-typography"&&surface.typographySessionLoader.item?.acceptOpened(entry,submitted)){
                 if(surface.selectedModeId==="saved"){surface.selectedModeId="textures";surface.selectedMagickModeId="fonts";}
             }
@@ -511,6 +514,7 @@ ProjectorPanelFrame {
             if(!surface.archiveOwner?.busy)Qt.callLater(()=>{
                 const t=surface.typographySessionLoader.item;
                 if(t?.pending&&!surface.archiveOwner?.busy){t.pending=null;t.notice="ARCHIVE OPEN REFUSED // REFRESH";}
+                if(surface.pendingEffectsSnapshot&&!surface.archiveOwner?.busy){surface.pendingEffectsSnapshot=null;if(surface.effectsDraftLoader.item)surface.effectsDraftLoader.item.notice="ARCHIVE OPEN REFUSED // REFRESH";}
                 if(surface.pendingAnimationSnapshot&&!surface.archiveOwner?.busy){
                     surface.pendingAnimationSnapshot=null;
                     if(surface.animationDraftLoader.item)surface.animationDraftLoader.item.notice="ARCHIVE OPEN REFUSED // REFRESH";
@@ -548,6 +552,22 @@ ProjectorPanelFrame {
         sourceComponent: CreationStationCanvasDraft {}
     }
 
+    property var pendingEffectsSnapshot:null
+    function requestEffects(ref,action){
+        const d=effectsDraftLoader.item;
+        if(!d||!archiveOwner||archiveOwner.busy||d.playing||!d.currentDocument||ref?.domain!=="authoring-effects"
+            ||!["load","discard-load"].includes(action)||(action==="load"&&d.dirty))return false;
+        d.catalogTarget="effects-asset:"+ref.id;
+        pendingEffectsSnapshot={token:d.snapshotToken(),ref:JSON.stringify(ref),action:action};
+        if(!archiveOwner.openAsset(ref,action)){pendingEffectsSnapshot=null;return false;}return true;
+    }
+    function acceptOpenedEffects(entry,submitted){
+        const d=effectsDraftLoader.item,snapshot=pendingEffectsSnapshot;pendingEffectsSnapshot=null;
+        if(!d||!snapshot||d.playing||snapshot.token!==d.snapshotToken()||snapshot.ref!==JSON.stringify(submitted.ref)||snapshot.action!==submitted.action){
+            if(d)d.notice="EFFECTS CHANGED WHILE OPENING // REFRESH";return false;
+        }
+        return d.loadAsset(entry,submitted.action);
+    }
     property var pendingAnimationSnapshot:null
     function requestAnimation(ref,action){
         const d=animationDraftLoader.item;
@@ -1199,6 +1219,7 @@ ProjectorPanelFrame {
                             animationDraft:surface.animationDraftLoader.item
                             effectsDraft:surface.effectsDraftLoader.item
                             onEffectsStudioRequested:{surface.animationDraftRequested=true;surface.effectsDraftRequested=true}
+                            onEffectsOpenRequested:(ref,action)=>surface.requestEffects(ref,action)
                             archiveOwner:surface.archiveOwner
                             onAnimationStudioRequested:surface.animationDraftRequested=true
                             onAnimationOpenRequested:(ref,action)=>surface.requestAnimation(ref,action)

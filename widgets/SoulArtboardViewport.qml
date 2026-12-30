@@ -146,10 +146,19 @@ Flickable{
                 width:Math.max(0,Math.min(view.width,docRight)-x)
                 height:Math.max(0,Math.min(view.height,docBottom)-y)
                 visible:intersects||view.draggingBoard===modelData
-                clip:true
+                clip:false
                 z:selected?2:1
+                // Keep the preview clipped to the exact fractional intersection,
+                // but align the outline in viewport pixels independently of that clip.
+                // Floor the leading edge and ceil the trailing edge inward; the
+                // viewport itself clips the result, not the fractional content clip.
+                readonly property real edgeLeft:Math.max(0,Math.floor(docLeft))
+                readonly property real edgeTop:Math.max(0,Math.floor(docTop))
+                readonly property real edgeRight:Math.min(view.width,Math.ceil(docRight))
+                readonly property real edgeBottom:Math.min(view.height,Math.ceil(docBottom))
+                readonly property color edgeInk:selected?Colors.yellow:Colors.white
                 Loader{
-                    anchors.fill:parent;active:boardHost.intersects||view.draggingBoard===boardHost.modelData
+                    anchors.fill:parent;clip:true;active:boardHost.intersects||view.draggingBoard===boardHost.modelData
                     sourceComponent:Item{
                         id:face
                         Rectangle{objectName:"soulArtboardPaper";anchors.fill:parent;visible:!!boardHost.board?.metadata?.paperColor;color:boardHost.board?.metadata?.paperColor??"transparent"}
@@ -227,12 +236,6 @@ Flickable{
                                 fillMode:Image.Stretch;visible:status===Image.Ready
                             }
                         }
-                        // Only real document edges that intersect the viewport
-                        // are drawn; a huge board does not gain fake edges.
-                        Rectangle{anchors.left:parent.left;anchors.top:parent.top;width:parent.width;height:1;visible:boardHost.docTop>=0;color:boardHost.selected?Colors.yellow:Colors.white}
-                        Rectangle{anchors.left:parent.left;anchors.bottom:parent.bottom;width:parent.width;height:1;visible:boardHost.docBottom<=view.height;color:boardHost.selected?Colors.yellow:Colors.white}
-                        Rectangle{anchors.left:parent.left;anchors.top:parent.top;width:1;height:parent.height;visible:boardHost.docLeft>=0;color:boardHost.selected?Colors.yellow:Colors.white}
-                        Rectangle{anchors.right:parent.right;anchors.top:parent.top;width:1;height:parent.height;visible:boardHost.docRight<=view.width;color:boardHost.selected?Colors.yellow:Colors.white}
                         MouseArea{
                             id:grip
                             objectName:"soulArtboardGrip_"+boardHost.modelData
@@ -253,6 +256,10 @@ Flickable{
                         }
                     }
                 }
+                Rectangle{objectName:"soulArtboardTopEdge";x:boardHost.edgeLeft-boardHost.x;y:boardHost.edgeTop-boardHost.y;width:Math.max(0,boardHost.edgeRight-boardHost.edgeLeft);height:1;visible:boardHost.intersects&&boardHost.docTop>=0;color:boardHost.edgeInk;z:2}
+                Rectangle{objectName:"soulArtboardBottomEdge";x:boardHost.edgeLeft-boardHost.x;y:boardHost.edgeBottom-1-boardHost.y;width:Math.max(0,boardHost.edgeRight-boardHost.edgeLeft);height:1;visible:boardHost.intersects&&boardHost.docBottom<=view.height;color:boardHost.edgeInk;z:2}
+                Rectangle{objectName:"soulArtboardLeftEdge";x:boardHost.edgeLeft-boardHost.x;y:boardHost.edgeTop-boardHost.y;width:1;height:Math.max(0,boardHost.edgeBottom-boardHost.edgeTop);visible:boardHost.intersects&&boardHost.docLeft>=0;color:boardHost.edgeInk;z:2}
+                Rectangle{objectName:"soulArtboardRightEdge";x:boardHost.edgeRight-1-boardHost.x;y:boardHost.edgeTop-boardHost.y;width:1;height:Math.max(0,boardHost.edgeBottom-boardHost.edgeTop);visible:boardHost.intersects&&boardHost.docRight<=view.width;color:boardHost.edgeInk;z:2}
             }
         }
     }

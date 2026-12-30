@@ -390,6 +390,8 @@ def main():
                 except Exception:
                     traceback.print_exc()
                 print(f"POST APOLLO STARTUP // {reason}; measurement continues", flush=True)
+                if manual and report.ended is not None and report_written:
+                    return quit_overlay("measured failure receipt retained; user closed")
                 return False
 
             def apply_input_shape():
@@ -536,10 +538,16 @@ def main():
                         if (now - report.ended) / 1e9 < FIRST_PAINT_LIMIT_S:
                             return True
                         print("POST APOLLO STARTUP // terminal frame not presented; handing off measured receipt", flush=True)
+                    # A failed/dead child cannot display the notification.
+                    # Keep its actual terminal red report until explicitly
+                    # closed; the next healthy shell imports the stored
+                    # receipt without a duplicate popup if already presented.
+                    orphan_failure = (report.is_failed and terminal_painted
+                                      and (target is None or target.poll() is not None))
                     if not report_written and not receipt_failed:
                         try:
                             from startup_notification_receipts import from_report, write
-                            write(from_report(report,generation,user_closed))
+                            write(from_report(report,generation,user_closed or orphan_failure))
                             report_written=True
                         except (OSError, ValueError, ImportError):
                             # The existing report remains truthful; never imply
@@ -555,6 +563,11 @@ def main():
                     if receipt_failed:
                         if dismissed:return quit_overlay("notification receipt refused; hidden")
                         return True
+                    if orphan_failure and not dismissed:
+                        print("POST APOLLO STARTUP // failed terminal frame retained; close to dismiss", flush=True)
+                        # Stop the collection timer; the GTK Close control
+                        # still runs, and a dead shell cannot take custody.
+                        return False
                     return quit_overlay("measured terminal receipt handed to Apollo")
                 if not dismissed:
                     area.queue_draw()

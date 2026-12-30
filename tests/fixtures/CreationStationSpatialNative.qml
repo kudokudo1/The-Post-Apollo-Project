@@ -62,7 +62,7 @@ ShellRoot {
             if (++h.ticks>75) { h.require(false,"timeout step "+h.phase);return; }
             if (!creation.geometryRecovered || !projector.geometryRecovered || !creation.screen || !projector.screen) return;
             if (h.restore) {
-                if (!h.require(creation.chassisLevel==="expanded" && creation.sizeTick===33 && creation.implicitWidth===1440 && creation.implicitHeight===600
+                if (!h.require(creation.chassisLevel==="compact" && creation.sizeTick===0 && creation.implicitWidth===1120 && creation.implicitHeight===400
                     && creation.positionLocked && creation.dimensionLocked
                     && creation.requestedPosition?.x===468 && creation.requestedPosition?.y===85
                     && projector.chassisLevel==="expanded" && projector.requestedPosition?.x===75
@@ -72,7 +72,18 @@ ShellRoot {
                 Qt.callLater(()=>Qt.exit(0)); return;
             }
             if (h.phase===0) {
-                creation.menuOpen=true;projector.menuOpen=true;h.phase=1;return;
+                if(!h.require(!creation.menuOpen&&creation.chassisLevel==="expanded"&&creation.sizeTick===33
+                    &&creation.implicitWidth===1440&&creation.implicitHeight===600
+                    &&creation.toggle()&&creation.menuOpen,"fresh default is actual Tesseract Expanded 33"))return;
+                projector.menuOpen=true;h.phase=1;return;
+            }
+            // Close intentionally hides widget chrome, so reopen before
+            // the normal visible-cube guard below.
+            if(h.phase===50){
+                if(!h.require(creation.toggle()&&creation.menuOpen&&creation.sizeTick===0
+                    &&creation.implicitWidth===1120&&creation.implicitHeight===400
+                    &&h.unchanged(projector,h.projectorBefore),"dock reopen retains explicit Compact"))return;
+                h.phase=51;return;
             }
             const cf=h.find(creation.contentItem,"creationStationWidgetFrame");
             const pf=h.find(projector.contentItem,"projectorWidgetFrame");
@@ -96,8 +107,8 @@ ShellRoot {
                 if(!h.require(cf.paletteDraftLoader.item.selectedCatalogKey==="bundled:dracula-oss"
                     && cf.paletteDraftLoader.item.selectedHex==="#282A36"
                     && cf.paletteDraftLoader.item.selectCatalogEntry("original"),"actual pinned palette pointer load with exact source color"))return;
-                if (!h.require(creation.positionLeft===464 && creation.implicitWidth===1120
-                    && creation.implicitHeight===400 && creation.chassisLevel==="compact" && creation.sizeTick===0 && creation.requestedPosition===null &&
+                if (!h.require(creation.positionLeft===464 && creation.implicitWidth===1440
+                    && creation.implicitHeight===600 && creation.chassisLevel==="expanded" && creation.sizeTick===33 && creation.requestedPosition===null &&
                     registry.ownerFor("creation-station")===creation &&
                     registry.ownerFor("projector")===projector,"distinct default dock and registrations")) return;
                 h.dockBefore=h.pose(creation);
@@ -127,16 +138,34 @@ ShellRoot {
             case 4:
                 if (!h.require(creation.tesseractOpen && cf.widgetName==="CREATION STATION" &&
                     cf.tesseractResizeParent && cf.positionSupported && cf.lockSupported &&
-                    cf.persistenceSupported && cc.stepSize(1),"Creation Station actual Tesseract independent controls"))return;
+                    cf.persistenceSupported && cc.stepSize(-1),"Creation Station actual Tesseract independent controls, Compact remains available"))return;
                 h.phase=5;break;
             case 5:
+                if(!h.require(creation.chassisLevel==="compact"&&creation.sizeTick===0
+                    &&creation.implicitWidth===1120&&creation.implicitHeight===400
+                    &&creation.requestClose(true)&&!creation.menuOpen,"explicit Compact and close"))return;
+                h.phase=50;break;
+            case 51:
+                if(!creation.tesseractOpen){
+                    if(!h.require(pointer.mouseClick(cube,cube.width/2,cube.height/2,Qt.MiddleButton,Qt.NoModifier,0),"reopen Tesseract after independent dock reopen"))return;
+                    h.phase=52;break;
+                }
+                h.phase=52;break;
+            case 52:
+                if(!h.require(creation.tesseractOpen&&cc.stepSize(1),"actual Tesseract step returns to Expanded 33"))return;
+                h.phase=53;break;
+            case 53:
                 if (!h.require(creation.chassisLevel==="expanded" && creation.implicitWidth===1440 &&
                     creation.implicitHeight===600 && creation.sizeTick===33 && h.unchanged(projector,h.projectorBefore) &&
                     cf.requestPreset(1,0),"Creation Station resized independently then own position preset"))return;
                 h.phase=6;break;
             case 6:
                 if (!h.require(creation.requestedPosition?.x===468 && creation.requestedPosition?.y===85 &&
-                    h.unchanged(projector,h.projectorBefore) && creation.setGeometryLocks(true,true) &&
+                    h.unchanged(projector,h.projectorBefore) && cc.stepSize(-1),"right preset retained; choose explicit Compact before saving"))return;
+                h.phase=60;break;
+            case 60:
+                if(!h.require(creation.sizeTick===0&&creation.implicitWidth===1120&&creation.implicitHeight===400
+                    &&creation.setGeometryLocks(true,true) &&
                     !router.request("creation-station","move",{output:"HEADLESS-1",x:1,y:1}).accepted &&
                     !router.request("creation-station","size",{level:"large"}).accepted &&
                     creation.saveGeometry(false),"Creation Station own lock and explicit save"))return;
@@ -144,7 +173,7 @@ ShellRoot {
                 h.phase=7;break;
             case 7:
                 if (store.storageState==="saving") return;
-                if (!h.require(store.recordForOutput("creation-station","HEADLESS-1")?.level==="expanded"
+                if (!h.require(store.recordForOutput("creation-station","HEADLESS-1")?.level==="compact"
                     && !store.recordForOutput("prism","HEADLESS-1") && h.unchanged(projector,h.projectorBefore)
                     && pointer.mouseClick(pcube,pcube.width/2,pcube.height/2,Qt.MiddleButton,Qt.NoModifier,0),
                     "only Creation Station saved, then open own Projector controls"))return;

@@ -27,7 +27,9 @@ PanelWindow {
         return result.accepted === true;
     }
 
-    property string chassisLevel: "compact"
+    // Fresh instrument opens at Tesseract EXPANDED (33). Explicit saved
+    // geometry and subsequent session resizing retain their own authority.
+    property string chassisLevel: "expanded"
     property int customSizeTick: -1
     readonly property int sizeTick: customSizeTick >= 0 ? customSizeTick
         : chassisLevel === "large" ? 100 : chassisLevel === "expanded" ? 33 : 0

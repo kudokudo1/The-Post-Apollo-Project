@@ -130,7 +130,7 @@ test("Creation Station has its own exact router identity and no neighbor fallbac
 
 test("Creation Station promoted footprint and bounded monotonic preset curve",()=>{
     const q=read("widgets/CreationStationW.qml");
-    assert.match(q,/property string chassisLevel: "compact"/);
+    assert.match(q,/property string chassisLevel: "expanded"/);
     const start=q.indexOf("    function legacySize(");
     const fn=q.slice(start,q.indexOf("\n    }",start)+6);
     const startStops=q.indexOf("readonly property var sizeStops: {");

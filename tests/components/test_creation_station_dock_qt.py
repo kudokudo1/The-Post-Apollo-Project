@@ -23,7 +23,7 @@ assert "dockDefaultReserve: 464" in owner
 # The operator promoted former Expanded to the first preset in #5513.
 # Keep the owner/dock assertion aligned with the new actual size policy;
 # test_spatial_requests.cjs evaluates the full preset curve separately.
-assert 'property string chassisLevel: "compact"' in owner
+assert 'property string chassisLevel: "expanded"' in owner
 assert 'const width = level === "large" ? 1760 : level === "expanded" ? 1440 : 1120;' in owner
 assert 'const height = level === "large" ? 800 : level === "expanded" ? 600 : 400;' in owner
 assert "Math.min(maxWidth,width)" in owner and "Math.min(maxHeight,height)" in owner

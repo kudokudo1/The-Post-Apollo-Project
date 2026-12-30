@@ -8,21 +8,30 @@ Item {
     required property bool editorOpen
     signal editorRequested(bool on)
     signal closeRequested()
-    readonly property int gap:3
+    readonly property int gap:5
     function raw(id){return draft.visibleRail(id)?draft.extent(id):0;}
     function gapFor(size){return size>0?gap:0;}
-    readonly property real topFactor:Math.min(1,height*.42/Math.max(1,raw("upper-1")+raw("upper-2")))
+    readonly property real topBudget:Math.max(0,height-Math.min(80,height*.40)-gapFor(raw("upper-1"))-gapFor(raw("upper-2")))
+    readonly property real topFactor:Math.min(1,topBudget/Math.max(1,raw("upper-1")+raw("upper-2")))
     readonly property real upper1:Math.floor(raw("upper-1")*topFactor)
     readonly property real upper2:Math.floor(raw("upper-2")*topFactor)
     readonly property real verticalStart:upper1+gapFor(upper1)+upper2+gapFor(upper2)
     readonly property real bodyHeight:Math.max(0,height-verticalStart)
-    readonly property real sideFactor:Math.min(1,width*.48/Math.max(1,raw("left-outer")+raw("left-inner")+raw("right-inner")+raw("right-outer")))
+    readonly property real sideBudget:Math.max(0,width-Math.min(100,width*.40)-gapFor(raw("left-outer"))-gapFor(raw("left-inner"))-gapFor(raw("right-inner"))-gapFor(raw("right-outer")))
+    readonly property real sideFactor:Math.min(1,sideBudget/Math.max(1,raw("left-outer")+raw("left-inner")+raw("right-inner")+raw("right-outer")))
     readonly property real lo:Math.floor(raw("left-outer")*sideFactor)
     readonly property real li:Math.floor(raw("left-inner")*sideFactor)
     readonly property real ri:Math.floor(raw("right-inner")*sideFactor)
     readonly property real ro:Math.floor(raw("right-outer")*sideFactor)
     readonly property real leftInset:lo+gapFor(lo)+li+gapFor(li)
     readonly property real rightInset:ro+gapFor(ro)+ri+gapFor(ri)
+    function railActual(id){return ({"upper-1":upper1,"upper-2":upper2,"left-outer":lo,"left-inner":li,"right-inner":ri,"right-outer":ro})[id]??0;}
+    function resizeRail(id,value){
+        const rail=draft.rail(id);if(!rail||!draft.visibleRail(id)||!Number.isFinite(value))return false;
+        const others=draft.rails.filter(r=>r.id!==id&&r.horizontal===rail.horizontal&&draft.visibleRail(r.id)).reduce((sum,r)=>sum+draft.extent(r.id),0);
+        const cap=Math.max(rail.min,Math.min(rail.max,Math.floor((rail.horizontal?topBudget:sideBudget)-others)));
+        return draft.setExtent(id,Math.round(Math.max(rail.min,Math.min(cap,value))));
+    }
     function invoke(id){
         if(id==="settings")editorRequested(!editorOpen);
         else if(id==="back")closeRequested();
@@ -53,6 +62,12 @@ Item {
         activeToolId:root.editorOpen?"settings":"";railId:"right-inner";draft:root.draft;x:root.width-root.ro-root.gapFor(root.ro)-root.ri;y:root.verticalStart;width:root.ri;height:root.bodyHeight;visible:width>0
         onToolRequested:id=>root.invoke(id)
     }
+    SoulRailBoundary{railId:"upper-1";workspace:root;horizontalRail:true;direction:1;x:0;y:root.upper1;width:root.width;height:root.gap;visible:root.upper1>0}
+    SoulRailBoundary{railId:"upper-2";workspace:root;horizontalRail:true;direction:1;x:0;y:root.upper1+root.gapFor(root.upper1)+root.upper2;width:root.width;height:root.gap;visible:root.upper2>0}
+    SoulRailBoundary{railId:"left-outer";workspace:root;horizontalRail:false;direction:1;x:root.lo;y:root.verticalStart;width:root.gap;height:root.bodyHeight;visible:root.lo>0}
+    SoulRailBoundary{railId:"left-inner";workspace:root;horizontalRail:false;direction:1;x:root.lo+root.gapFor(root.lo)+root.li;y:root.verticalStart;width:root.gap;height:root.bodyHeight;visible:root.li>0}
+    SoulRailBoundary{railId:"right-outer";workspace:root;horizontalRail:false;direction:-1;x:root.width-root.ro-root.gap;y:root.verticalStart;width:root.gap;height:root.bodyHeight;visible:root.ro>0}
+    SoulRailBoundary{railId:"right-inner";workspace:root;horizontalRail:false;direction:-1;x:root.width-root.ro-root.gapFor(root.ro)-root.ri-root.gap;y:root.verticalStart;width:root.gap;height:root.bodyHeight;visible:root.ri>0}
     FocusScope{
         id:central
         objectName:"soulCentralWorkspace"

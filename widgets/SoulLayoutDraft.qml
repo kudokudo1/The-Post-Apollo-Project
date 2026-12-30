@@ -36,7 +36,7 @@ QtObject {
     }
     function validPaneButton(section,index){return Number.isInteger(section)&&Number.isInteger(index)&&section>=0&&section<paneOneCounts.length&&index>=0&&index<paneOneCounts[section];}
     function paneButtonOpen(section,index){return validPaneButton(section,index)&&paneOneActiveButton===section+":"+index;}
-    function togglePaneButton(section,index){if(!validPaneButton(section,index))return false;const key=section+":"+index;paneOneActiveButton=paneOneActiveButton===key?"":key;return true;}
+    function togglePaneButton(section,index){if(!validPaneButton(section,index))return false;const key=section+":"+index;paneOneActiveButton=paneOneActiveButton===key?"":key;if(paneOneActiveButton&&paneVisible(2)&&["1:0","1:1","1:2","1:3","1:4","1:5","1:7","2:0","2:1","2:2","2:3","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(key))setPaneMode(2,1);return true;}
     property var panePlacements:defaultPanePlacements()
     property var paneVisibility:defaultPaneVisibility()
     property int pane4Choice:1

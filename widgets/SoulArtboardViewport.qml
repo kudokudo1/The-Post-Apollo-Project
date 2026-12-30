@@ -13,6 +13,11 @@ Flickable{
     readonly property string drawingTool:({"1:0":"pen","1:1":"pencil","1:2":"brush","1:3":"eraser","1:4":"spray","3:1":"line"})[drawingTools?.paneOneActiveButton]??""
     readonly property bool brushActive:drawingTool!==""
     readonly property bool selectActive:drawingTools?.paneOneActiveButton==="3:0"
+    readonly property bool lassoActive:drawingTools?.paneOneActiveButton==="2:0"
+    readonly property bool wandActive:drawingTools?.paneOneActiveButton==="2:1"
+    readonly property bool bucketActive:drawingTools?.paneOneActiveButton==="2:2"
+    readonly property bool gradientActive:drawingTools?.paneOneActiveButton==="2:3"
+    readonly property bool regionActive:lassoActive||wandActive||bucketActive||gradientActive
     readonly property bool eyedropperActive:drawingTools?.paneOneActiveButton==="3:7"
     property int sampleSequence:0
     property var sampleBinding:null
@@ -20,23 +25,29 @@ Flickable{
         const b=doc.selectedBoard;if(!b||host.modelData!==b.id||sampler.busy)return false;
         const q=strokeAt(host,p),w=doc.boardWidth(b),h=doc.boardHeight(b),x=Math.floor(q.x),y=Math.floor(q.y);
         if(x<0||y<0||x>=w||y>=h)return false;
-        const token=++sampleSequence;
-        sampleBinding={token:token,boardId:b.id,signature:JSON.stringify(doc.layerList(b)),width:w,height:h,inkSignature:JSON.stringify([drawingTools.colorDraft.slots,drawingTools.colorDraft.activeSlot]),x:x,y:y,tool:drawingTools.paneOneActiveButton};
-        doc.notice="";if(!sampler.start(token,b,doc.layerList(b),w,h)){sampleBinding=null;doc.notice="ARTWORK SAMPLE LIMITED TO 512×512";return false;}return true;
+        const token=++sampleSequence;const activeLayer=doc.selectedLayer(b);
+        const useVisible=eyedropperActive||doc.regionSampleVisible;
+        const sampleLayers=useVisible?doc.layerList(b):activeLayer?[activeLayer]:[];
+        if(!sampleLayers.length){doc.notice="CHOOSE A LAYER";return false;}
+        const action=eyedropperActive?"eyedropper":wandActive?"wand":"bucket";
+        if(action==="bucket"&&doc.activeRegion){if(drawingTools.colorDraft.selectedAlpha===0)return false;return doc.bucket(null,w,h,x,y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.opacity);}
+        sampleBinding={action:action,opacity:drawingTools.activeStroke.opacity,layerId:activeLayer?.id,useVisible:useVisible,token:token,boardId:b.id,signature:JSON.stringify(doc.layerList(b)),width:w,height:h,inkSignature:JSON.stringify([drawingTools.colorDraft.slots,drawingTools.colorDraft.activeSlot]),x:x,y:y,tool:drawingTools.paneOneActiveButton};
+        doc.notice="";if(!sampler.start(token,b,sampleLayers,w,h)){sampleBinding=null;doc.notice="ARTWORK SAMPLE LIMITED TO 512×512";return false;}return true;
     }
     SoulArtworkSampler{
         id:sampler;parent:view
         onCompleted:(token,rgba,w,h)=>{
             const receipt=view.sampleBinding;view.sampleBinding=null;
-            if(!receipt||receipt.token!==token||view.doc.selectedId!==receipt.boardId||view.drawingTools.paneOneActiveButton!==receipt.tool||JSON.stringify(view.doc.layerList(view.doc.selectedBoard))!==receipt.signature||view.doc.boardWidth(view.doc.selectedBoard)!==receipt.width||view.doc.boardHeight(view.doc.selectedBoard)!==receipt.height||JSON.stringify([view.drawingTools.colorDraft.slots,view.drawingTools.colorDraft.activeSlot])!==receipt.inkSignature)return;
-            const i=(receipt.y*w+receipt.x)*4;
-            view.drawingTools.colorDraft.sampleRgba(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]);
+            if(!receipt||receipt.token!==token||view.doc.selectedId!==receipt.boardId||view.drawingTools.paneOneActiveButton!==receipt.tool||view.doc.selectedLayer(view.doc.selectedBoard)?.id!==receipt.layerId||(receipt.action!=="eyedropper"&&view.doc.regionSampleVisible!==receipt.useVisible)||(receipt.action==="bucket"&&view.drawingTools.activeStroke.opacity!==receipt.opacity)||JSON.stringify(view.doc.layerList(view.doc.selectedBoard))!==receipt.signature||view.doc.boardWidth(view.doc.selectedBoard)!==receipt.width||view.doc.boardHeight(view.doc.selectedBoard)!==receipt.height||JSON.stringify([view.drawingTools.colorDraft.slots,view.drawingTools.colorDraft.activeSlot])!==receipt.inkSignature)return;
+            if(receipt.action==="wand")view.doc.acceptWand(rgba,w,h,receipt.x,receipt.y);
+            else if(receipt.action==="bucket"){if(view.drawingTools.colorDraft.selectedAlpha!==0)view.doc.bucket(rgba,w,h,receipt.x,receipt.y,view.drawingTools.colorDraft.selectedHex,receipt.opacity);}
+            else {const i=(receipt.y*w+receipt.x)*4;view.drawingTools.colorDraft.sampleRgba(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]);}
         }
         onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){view.sampleBinding=null;view.doc.notice=reason;}}
     }
-    GohuText{parent:view;z:7;visible:view.eyedropperActive&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
+    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive)&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
-    readonly property string pendingTool:({"1:5":"Effects","1:7":"Mesh Transform","2:0":"Lasso","2:1":"Wand","2:2":"Bucket","2:3":"Gradient","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector"})[drawingTools?.paneOneActiveButton]??""
+    readonly property string pendingTool:({"1:5":"Effects","1:7":"Mesh Transform","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector"})[drawingTools?.paneOneActiveButton]??""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/zoom,(host.y-host.docTop+p.y)/zoom);}
     function startInk(host,p){if(drawingTool!=="eraser"&&drawingTools.colorDraft.selectedAlpha===0)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.thickness,drawingTools.activeStroke.opacity,drawingTool);}
@@ -84,7 +95,7 @@ Flickable{
     function activateCamera(){if(!componentReady||!visible)return;if(!doc.cameraReady){initialCenterPending=true;settleInitial();}else if(!viewportReady&&!initialCenterPending)restoreCamera();}
     Component.onCompleted:{observedWidth=width;observedHeight=height;componentReady=true;Qt.callLater(activateCamera);}
     Component.onDestruction:viewportReady=false
-    onVisibleChanged:if(visible)Qt.callLater(activateCamera);else doc.cancelStroke()
+    onVisibleChanged:if(visible)Qt.callLater(activateCamera);else {doc.cancelStroke();doc.pendingLasso=null;doc.pendingGradient=null;}
     function viewportSizeChanged(){
         if(componentReady&&visible&&viewportReady&&doc.cameraReady&&!doc.switchingCamera&&observedWidth>0&&observedHeight>0&&!resizeAnchor){
             const oldX=Math.max(0,(observedWidth-worldWidth)/2),oldY=Math.max(0,(observedHeight-worldHeight)/2);
@@ -106,7 +117,7 @@ Flickable{
         setPan(x-(width/2-originScreenX)/zoom,y-(height/2-originScreenY)/zoom);
     }
     function zoomAt(value,px,py){
-        if(draggingBoard||doc.pendingStroke||!Number.isFinite(value)||!Number.isFinite(px)||!Number.isFinite(py))return false;
+        if(draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||!Number.isFinite(value)||!Number.isFinite(px)||!Number.isFinite(py))return false;
         value=Math.max(doc.minZoom,Math.min(doc.maxZoom,value));if(value===zoom)return false;
         cancelFlick();const point=logicalAt(px,py);syncingCamera=true;doc.zoom=value;
         contentX=clamp(point.x*zoom+originScreenX-px,contentWidth-width);
@@ -229,13 +240,13 @@ Flickable{
 
                         }
                         SoulArtboardLayerContent{
-                            anchors.fill:parent;board:boardHost.board;layers:view.doc.layerList(boardHost.board);pendingStroke:view.doc.pendingStroke
+                            anchors.fill:parent;board:boardHost.board;layers:view.doc.layerList(boardHost.board);pendingStroke:view.doc.pendingStroke;pendingGradient:view.doc.pendingGradient
                             zoom:view.zoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop
                         }
                         MouseArea{
                             id:grip
                             objectName:"soulArtboardGrip_"+boardHost.modelData
-                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.brushActive&&!view.handActive&&!view.selectActive&&!view.eyedropperActive&&view.pendingTool===""
+                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.brushActive&&!view.handActive&&!view.selectActive&&!view.eyedropperActive&&!view.regionActive&&view.pendingTool===""
                             cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
                             property point start:Qt.point(0,0)
                             property point initial:Qt.point(0,0)
@@ -268,8 +279,24 @@ Flickable{
                             onCanceled:{if(drawing)view.doc.cancelStroke();drawing=false;}
                         }
                         TapHandler{
-                            enabled:view.eyedropperActive;acceptedButtons:Qt.LeftButton;gesturePolicy:TapHandler.WithinBounds
+                            enabled:view.eyedropperActive||view.wandActive||view.bucketActive;acceptedButtons:Qt.LeftButton;gesturePolicy:TapHandler.WithinBounds
                             onTapped:eventPoint=>view.sampleArtwork(boardHost,eventPoint.position)
+                        }
+                        SoulRegionOverlay{
+                            objectName:"soulRegionSelectionOverlay";anchors.fill:parent;z:2
+                            selection:boardHost.selected?view.doc.activeRegion:null
+                            lasso:boardHost.selected?view.doc.pendingLasso:null
+                            gradient:boardHost.selected?view.doc.pendingGradient:null
+                            zoom:view.zoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop
+                        }
+                        DragHandler{
+                            id:regionDrag;target:null;enabled:view.lassoActive||view.gradientActive;acceptedButtons:Qt.LeftButton;dragThreshold:0
+                            grabPermissions:PointerHandler.CanTakeOverFromAnything;cursorShape:Qt.CrossCursor
+                            property bool tracing:false
+                            property bool gradient:false
+                            onActiveChanged:{if(active){const q=view.strokeAt(boardHost,centroid.pressPosition);gradient=view.gradientActive;const colors=view.drawingTools.colorDraft.gradientColors();tracing=gradient?view.doc.beginGradient(q.x,q.y,colors[0],colors[1],view.drawingTools.activeStroke.opacity):view.doc.beginLasso(q.x,q.y);if(tracing){const end=view.strokeAt(boardHost,centroid.position);if(gradient)view.doc.appendGradient(end.x,end.y);else view.doc.appendLasso(end.x,end.y);}}else if(tracing)Qt.callLater(()=>{if(tracing&&!active){if(gradient)view.doc.finishGradient();else view.doc.finishLasso();tracing=false;}});}
+                            onActiveTranslationChanged:if(active&&tracing){const p=view.strokeAt(boardHost,centroid.position);if(gradient)view.doc.appendGradient(p.x,p.y);else view.doc.appendLasso(p.x,p.y);}
+                            onCanceled:{view.doc.pendingLasso=null;view.doc.pendingGradient=null;tracing=false;}
                         }
                         TapHandler{
                             enabled:view.selectActive;acceptedButtons:Qt.LeftButton;gesturePolicy:TapHandler.WithinBounds

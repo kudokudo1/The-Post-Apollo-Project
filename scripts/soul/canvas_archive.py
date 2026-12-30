@@ -118,7 +118,7 @@ def document(obj):
         need(not content,"AMBIGUOUS_LAYER_CONTENT")
         layers=obj["layers"];need(isinstance(layers,list) and len(layers)<=128,"LAYER_LIMIT")
         next_id=integer(obj["nextLayerId"],1,1000000000)
-        ids=set();images=0;strokes=0;points=0;stroke_layers=0
+        ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0
         for layer in layers:
             exact(layer,("id","name","visible","opacity","content"))
             need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]))
@@ -135,9 +135,11 @@ def document(obj):
                     image_record(mark);images+=1;image_count+=1
                 elif mark.get("kind")=="stroke":
                     stroke_record(mark,bw,bh);need(not image_count or mark.get("tool")!="eraser","IMAGE_ERASER_NOT_SUPPORTED");strokes+=1;points+=len(mark["points"]);has_stroke=True
+                elif mark.get("kind")=="region-fill":
+                    region_record(mark);runs+=len(mark["runs"]);strokes+=1;has_stroke=True
                 else:raise Refused("CONTENT_NOT_SUPPORTED")
             if has_stroke:stroke_layers+=1
-        need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
+        need(strokes<=MAX_STROKES and points<=MAX_DOCUMENT_POINTS and runs<=20000 and stroke_layers<=MAX_STROKE_LAYERS,"DRAWING_LIMIT")
         need(images<=32,"IMAGE_LAYER_LIMIT")
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
 
@@ -156,6 +158,32 @@ def stroke_record(value,w,h):
     for point in points:
         need(isinstance(point,list) and len(point)==2)
         finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
+    return value
+
+
+def region_record(value):
+    exact(value,("kind","width","height","runs","paint"))
+    need(value["kind"]=="region-fill","CONTENT_NOT_SUPPORTED")
+    w=integer(value["width"],1,512);h=integer(value["height"],1,512)
+    runs=value["runs"];need(isinstance(runs,list) and 1<=len(runs)<=8192,"REGION_LIMIT")
+    prior_y=-1;prior_end=-1
+    for run in runs:
+        exact(run,("x","y","w"));x=integer(run["x"],0,w-1);y=integer(run["y"],0,h-1);n=integer(run["w"],1,w)
+        need(x+n<=w and (y>prior_y or y==prior_y and x>prior_end),"REGION_RUN_ORDER")
+        prior_y=y;prior_end=x+n
+    paint=value["paint"];need(isinstance(paint,dict),"CONTENT_NOT_SUPPORTED")
+    def rgb(color):need(isinstance(color,str) and re.fullmatch(r"#[0-9a-fA-F]{6}",color),"CONTENT_NOT_SUPPORTED")
+    if paint.get("kind")=="solid":
+        exact(paint,("kind","color","opacity"));rgb(paint["color"])
+    elif paint.get("kind")=="gradient":
+        exact(paint,("kind","colorA","colorB","opacity","start","end"))
+        for key in ("colorA","colorB"):
+            c=paint[key];exact(c,("hex","alpha"));rgb(c["hex"]);integer(c["alpha"],0,255)
+        for key in ("start","end"):
+            point=paint[key];need(isinstance(point,list) and len(point)==2);finite(point[0],0,w);finite(point[1],0,h)
+        dx=paint["start"][0]-paint["end"][0];dy=paint["start"][1]-paint["end"][1];need(dx*dx+dy*dy>=1,"CONTENT_NOT_SUPPORTED")
+    else:raise Refused("CONTENT_NOT_SUPPORTED")
+    integer(paint["opacity"],1,100)
     return value
 
 

@@ -11,23 +11,8 @@ Item {
     clip:true
     readonly property var rgb:ColorMath.rgb(draft.hue,draft.saturation,draft.brightness)
     readonly property bool showFooter:width>=28&&height>=48
-    function setChannel(key,value){
-        if(!Number.isFinite(value))return false;
-        const integer=Math.round(value);
-        if(key==="h")return draft.editHsv(Math.max(0,Math.min(359,integer))/360,draft.saturation,draft.brightness);
-        if(key==="s")return draft.editHsv(draft.hue,Math.max(0,Math.min(100,integer))/100,draft.brightness);
-        if(key==="v")return draft.editHsv(draft.hue,draft.saturation,Math.max(0,Math.min(100,integer))/100);
-        const p={r:Math.round(rgb.r*255),g:Math.round(rgb.g*255),b:Math.round(rgb.b*255)};
-        if(!["r","g","b"].includes(key))return false;
-        p[key]=Math.max(0,Math.min(255,integer));
-        const hex="#"+[p.r,p.g,p.b].map(v=>v.toString(16).padStart(2,"0")).join("");
-        const hsv=ColorMath.fromHex(hex,draft.hue);
-        return draft.editHsv(hsv.h,hsv.s,hsv.v);
-    }
-    function channelValue(key){
-        return key==="h"?Math.min(359,Math.round(draft.hue*360)):
-            key==="s"?Math.round(draft.saturation*100):key==="v"?Math.round(draft.brightness*100):Math.round(rgb[key]*255);
-    }
+    function setChannel(key,value){return draft.setChannel(key,value);}
+    function channelValue(key){return draft.channelValue(key);}
     function channelInk(key,x){
         if(key==="h")return ColorMath.hex(x,1,1);
         if(key==="s")return ColorMath.hex(draft.hue,x,draft.brightness);

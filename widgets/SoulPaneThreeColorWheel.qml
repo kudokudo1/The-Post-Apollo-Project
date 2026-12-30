@@ -10,6 +10,9 @@ Item {
     objectName: "soulPane3ColorWheel"
     required property var draft
     property var guideViewport:null
+    readonly property var activeBoard:guideViewport?.doc?.selectedBoard??null
+    readonly property bool cmyk:activeBoard?.metadata?.colorExpression==="CMYK"
+    readonly property string boardScope:activeBoard?.id??""
     clip:true
     readonly property int gap:2
     readonly property real buttonSize:Math.max(0,Math.min(24,(width-gap)/2))
@@ -17,8 +20,8 @@ Item {
     readonly property real actualCell:Math.max(0,Math.min(buttonSize,(width-(columns-1)*gap)/columns))
     readonly property real railHeight:Math.ceil(4/columns)*actualCell+(Math.ceil(4/columns)-1)*gap
     readonly property bool showRail:actualCell>=8&&height>=railHeight+12
-    readonly property bool showReadout:width>=56&&height>=railHeight+48
-    readonly property real readoutHeight:showReadout?14:0
+    readonly property bool showReadout:width>=18&&height>=railHeight+48
+    readonly property real readoutHeight:showReadout?readout.childrenRect.height:0
     readonly property real swatchHeight:height>=70?inkSwatches.implicitHeight:0
     readonly property bool sharedFooter:width>=100&&swatchHeight>0
     readonly property int footerInset:sharedFooter?38:0
@@ -89,23 +92,37 @@ Item {
             }
         }
     }
-    Row {
-        id: readout
+    Flow {
+        id:readout
         objectName:"soulPane3InkReadout"
-        anchors.top:shapes.bottom;anchors.topMargin:1
-        x:root.footerInset+Math.max(0,(parent.width-root.footerInset-width)/2)
-        width:Math.min(parent.width-root.footerInset,92);height:root.readoutHeight;spacing:3
+        anchors.top:root.showRail?shapes.bottom:wheel.bottom;anchors.topMargin:1
+        x:root.footerInset
+        width:Math.max(0,parent.width-root.footerInset);height:root.readoutHeight;spacing:2
         visible:root.showReadout
-        Rectangle {
-            objectName:"soulPane3SelectedColor"
-            width:12;height:12;anchors.verticalCenter:parent.verticalCenter
-            color:root.draft.selectedColor;border.width:1;border.color:Colors.white
+        // On the normal width the RGB boxes sit immediately right of the
+        // hex. On skinny rails the same fields wrap instead of clipping.
+        Row{
+            width:Math.min(readout.width,root.draft.selectedAlpha===0?76:50);height:14;spacing:2
+            Rectangle {
+                objectName:"soulPane3SelectedColor"
+                width:10;height:10;anchors.verticalCenter:parent.verticalCenter
+                color:root.draft.selectedColor;border.width:1;border.color:Colors.white
+            }
+            GohuText {
+                objectName:"soulPane3SelectedHex"
+                width:Math.max(0,parent.width-12);height:parent.height
+                text:root.draft.selectedAlpha===0?"TRANSPARENT":root.draft.selectedHex;color:Colors.white;font.pixelSize:9
+                elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter
+            }
         }
-        GohuText {
-            objectName:"soulPane3SelectedHex"
-            width:Math.max(0,parent.width-15);height:parent.height
-            text:root.draft.selectedAlpha===0?"TRANSPARENT":root.draft.selectedHex;color:Colors.white;font.pixelSize:9
-            elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter
+        Repeater{
+            model:root.cmyk?["c","m","y","k"]:["r","g","b"]
+            SoulWheelRgbInput{
+                required property string modelData
+                channel:modelData;draft:root.draft;cmyk:root.cmyk;boardScope:root.boardScope
+                width:Math.min(readout.width,readout.width<58?Math.max(18,Math.floor((readout.width-2)/2)):Math.max(28,Math.min(32,Math.floor((readout.width-50-(root.cmyk?8:6))/(root.cmyk?4:3)))))
+                height:width<22?23:14
+            }
         }
     }
     SoulInkSwatches{

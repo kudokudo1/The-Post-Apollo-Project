@@ -17,7 +17,22 @@ a.equal(P.normalize(p([{index:1,png:'https://remote.invalid/a.png'}]),'im.receiv
 a.equal(P.normalize(p([{index:1,png:data.large}]),'im.received'),'');
 a.equal(P.normalize(p([{index:1,png:data.small},{index:1,png:data.small}]),'im.received'),'');
 a.deepStrictEqual(JSON.parse(P.countOnly(p(items),'im.received')),{version:1,count:4,items:[]});
-a.equal(P.normalize(p([],1001),'im.received'),'');a.equal(P.normalize(p([{index:5,png:data.small}]),'im.received'),'');
+a.equal(P.normalize(p([],1001),'im.received'),'');
+a(P.imageOnly(p(items),''));a(!P.imageOnly(p(items),'4 photos'));
+const explicit=JSON.stringify({version:1,count:4,items,attachmentOnly:true});
+a(P.imageOnly(explicit,'4 photos'));a(!P.imageOnly(explicit,'Other text'));a(!P.imageOnly(explicit,'3 photos'));
+a.equal(JSON.parse(P.countOnly(explicit,'im.received')).attachmentOnly,true);a.equal(P.normalize(p([{index:5,png:data.small}]),'im.received'),'');
 console.log('Notification PNG bounded, exact, source-only attachment policy: PASS');
 '''
 subprocess.run(['node','-e',js,str(root/'services/notifications/NotificationAttachmentPreview.js'),json.dumps({'small':png(32,24),'large':png(161,24)})],check=True)
+
+# Preserve canonical filled star path and verify hollow outline has the same
+# exact quadratic contour, stroke-only with no fill operation.
+star_js=r'''
+const fs=require('fs'),vm=require('vm'),a=require('assert');const p={};vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8').replace(/^\s*\.pragma library\s*$/m,''),p);
+function recorder(){const calls=[];const ctx=Object.fromEntries(['save','restore','translate','rotate','beginPath','moveTo','quadraticCurveTo','closePath','fill','stroke'].map(k=>[k,(...args)=>calls.push([k,...args])]));return [ctx,calls];}
+const [fill,f]=recorder(),[outline,o]=recorder();p.fill(fill,9,9,8,'#00ffff');p.outline(outline,9,9,8,'#00ffff',1.5);
+const coords=x=>x.filter(y=>['moveTo','quadraticCurveTo','closePath'].includes(y[0]));a.deepStrictEqual(coords(f),coords(o));a(f.some(x=>x[0]==='fill'));a(!o.some(x=>x[0]==='fill'));a(o.some(x=>x[0]==='stroke'));a.equal(outline.strokeStyle,'#00ffff');a.equal(outline.lineWidth,1.5);
+console.log('Hollow canonical star exact contour, stroke only: PASS');
+'''
+subprocess.run(['node','-e',star_js,str(root/'components/MediaDeckCelestialStar.js')],check=True)

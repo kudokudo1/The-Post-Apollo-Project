@@ -1,4 +1,5 @@
 import QtQuick
+import "../services/notifications/NotificationAttachmentPreview.js" as AttachmentPreview
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -38,7 +39,7 @@ PanelWindow {
     // The visible card remains 420x150. The native window is slightly larger
     // only to host the glow without clipping it.
     implicitWidth: 444
-    implicitHeight: 164
+    implicitHeight: 164 + (topHasPreview ? 40 : 0)
 
     anchors {
         top: true
@@ -71,6 +72,8 @@ PanelWindow {
     surfaceFormat.opaque: false
 
     visible: NotificationsService.activeNotifications.count > 0
+
+    readonly property bool topHasPreview: NotificationsService.notificationsRevision>=0&&NotificationsService.activeNotifications.count>0&&!!AttachmentPreview.parse(NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1).attachmentPreviewJson,"im.received")
 
     // New popups are pointer-click-through for their first 750ms, avoiding
     // immediate interception of a click in progress beneath their position.
@@ -162,7 +165,7 @@ PanelWindow {
             rightMargin: 12
         }
 
-        height: 150
+        height: 150 + (notificationsWindow.topHasPreview ? 40 : 0)
 
         Repeater {
             model: NotificationsService.activeNotifications
@@ -179,6 +182,7 @@ PanelWindow {
                 required property string appIcon
                 required property string image
                 required property string attachmentPreviewJson
+                readonly property bool photoOnly:AttachmentPreview.imageOnly(attachmentPreviewJson,message)
                 required property bool messagePresentation
                 required property bool messageAvatarProvided
                 required property string website
@@ -384,7 +388,7 @@ PanelWindow {
                 // Show the armed state without changing the 420x150 geometry
                 // or obscuring the notification's original timestamp.
                 GohuText {
-                    anchors.right: popupAttachments.visible?popupAttachments.left:parent.right
+                    anchors.right: parent.right
                     anchors.top: parent.top
                     anchors.rightMargin: 15
                     anchors.topMargin: 8
@@ -483,6 +487,7 @@ PanelWindow {
                     width:implicitWidth;height:implicitHeight
                     stateName:"medium"
                     coreGlyph:"✦"
+                    coreOutlineStar:true
                     glyphSize:9
                     coreGlyphSize:18
                     markSpacing:1
@@ -502,9 +507,8 @@ PanelWindow {
                 NotificationAttachmentStack {
                     id:popupAttachments
                     objectName:"popupAttachmentStack"
-                    anchors.right:parent.right
-                    anchors.top:parent.top
-                    anchors.topMargin:12
+                    anchors.left:popupTextColumn.left
+                    y:popupTextColumn.y+popupTitle.y+popupTitle.height+6
                     anchors.rightMargin:12
                     eventKey:notificationCard.notificationId
                     previewJson:notificationCard.attachmentPreviewJson
@@ -515,9 +519,10 @@ PanelWindow {
                 // ===== TEXT ====================================
 
                 Column {
+                    id:popupTextColumn
                     anchors.left: notificationIcon.source.toString() !== ""||notificationCard.messagePresentation ? notificationIcon.right : parent.left
 
-                    anchors.right: popupAttachments.visible?popupAttachments.left:parent.right
+                    anchors.right: parent.right
                     anchors.top: parent.top
 
                     anchors.leftMargin: 15
@@ -560,6 +565,7 @@ PanelWindow {
                     Text {
                         width: parent.width
 
+                        id:popupTitle
                         text: notificationCard.title
                         textFormat: Text.PlainText
 
@@ -571,9 +577,12 @@ PanelWindow {
                     }
 
                     Text {
-                        width: parent.width
+                        x:popupAttachments.visible?popupAttachments.width+8:0
+                        width:parent.width-x
 
+                        objectName:"popupNotificationMessage"
                         text: notificationCard.message
+                        visible:!notificationCard.photoOnly
                         textFormat: Text.PlainText
 
                         color: Colors.white
@@ -588,9 +597,10 @@ PanelWindow {
                     }
 
                     Text {
-                        width: parent.width
+                        x:popupAttachments.visible?popupAttachments.width+8:0
+                        width:parent.width-x
 
-                        visible: !externalActionRow.visible
+                        visible: !externalActionRow.visible&&!notificationCard.photoOnly
                         text: "CATEGORY: " + notificationCard.category + "    SEVERITY: " + notificationCard.severity
 
                         color: Colors.cyan

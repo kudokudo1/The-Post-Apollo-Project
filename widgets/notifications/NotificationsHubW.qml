@@ -1,4 +1,5 @@
 import QtQuick
+import "../../services/notifications/NotificationAttachmentPreview.js" as AttachmentPreview
 import "../../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import Quickshell
 import Quickshell.Io
@@ -3133,6 +3134,7 @@ PanelWindow {
                         required property string nativeImage
                         required property string nativeImagePreview
                         required property string attachmentPreviewJson
+                        readonly property bool photoOnly:AttachmentPreview.imageOnly(attachmentPreviewJson,message)
                         required property bool messagePresentation
                         required property bool messageAvatarProvided
                         required property string inlineReplyReceipt
@@ -3504,6 +3506,7 @@ PanelWindow {
                                     width:implicitWidth;height:implicitHeight
                                     stateName:"medium"
                                     coreGlyph:"✦"
+                                    coreOutlineStar:true
                                     glyphSize:9
                                     coreGlyphSize:18
                                     markSpacing:1
@@ -3769,7 +3772,7 @@ PanelWindow {
                                 objectName:"hubAttachmentStack"
                                 anchors.top:notificationTitle.bottom
                                 anchors.topMargin:2
-                                anchors.right:parent.right
+                                anchors.left:notificationTitle.left
                                 anchors.rightMargin:root.cardContentMargin
                                 eventKey:notificationEntry.notificationId
                                 previewJson:notificationEntry.attachmentPreviewJson
@@ -3785,20 +3788,21 @@ PanelWindow {
 
                                 anchors {
                                     top: notificationTitle.bottom
-                                    left: parent.left
-                                    right: hubAttachments.visible?hubAttachments.left:cardFooterActions.left
+                                    left: hubAttachments.visible?hubAttachments.right:parent.left
+                                    right: cardFooterActions.left
                                 }
 
                                 anchors.topMargin: 2
-                                anchors.leftMargin: root.cardContentMargin + 8
+                                anchors.leftMargin: hubAttachments.visible?8:root.cardContentMargin + 8
                                 anchors.rightMargin: 8
 
                                 height: Math.max(19, Math.ceil(fullTextHeight))
 
                                 z: 1
 
+                                objectName:"hubNotificationMessage"
                                 text: notificationEntry.message
-                                visible: !notificationEntry.isReport
+                                visible: !notificationEntry.isReport&&!notificationEntry.photoOnly
 
                                 pixelSize: root.notificationMessageFontSize
 

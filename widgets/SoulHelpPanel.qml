@@ -1,0 +1,41 @@
+import QtQuick
+import "../components"
+
+Item{
+    id:panel
+    objectName:"soulHelpPanel"
+    signal closeRequested()
+    clip:true
+    Rectangle{anchors.fill:parent;color:Colors.black;opacity:.98}
+    PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:1}
+    Flickable{
+        id:scroll;anchors.fill:parent;anchors.margins:5;anchors.rightMargin:bar.reservedExtent+5
+        clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
+        contentWidth:width;contentHeight:body.implicitHeight
+        Column{
+            id:body;width:scroll.width;spacing:6
+            Row{
+                width:parent.width;height:26;spacing:3
+                SelectableGohuText{width:Math.max(1,parent.width-48);height:parent.height;text:"SOUL // HELP";color:Colors.white;font.pixelSize:14;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
+                ModeButton{objectName:"soulHelpBack";width:45;height:parent.height;textOnly:true;bordered:false;labelText:"BACK";labelFontSize:9;onTriggered:panel.closeRequested()}
+            }
+            Repeater{
+                model:[
+                    {label:"WORKSPACE",body:"Drag empty workspace to pan. Scroll either axis, or Ctrl + wheel to zoom at the pointer. Ctrl + Plus/Minus/0 changes zoom."},
+                    {label:"SQUARE MANAGER",body:"Use □ to create an empty square, resize the selected square, set world bounds, jump to coordinates, delete only the selected board, or restore the last deletion. Each Square tab has its own retained view."},
+                    {label:"SETTINGS",body:"Use ⚙ to hide, show and resize rails, move tools or numbered panes, control scrollbars, and choose when the artboard tab strip appears."},
+                    {label:"PANES",body:"Drag rail boundaries for width/height. Drag between adjacent panes to redistribute their lengths; drag an individual end handle to leave free space. Pane modes retain their own local choice."},
+                    {label:"STROKE SPECIMENS",body:"Top fader adjusts thickness in pixels; bottom adjusts opacity in percent. Settings stay with the active tool. Drawing and unassigned tool actions are not connected yet."},
+                    {label:"RECOVERY",body:"F1 opens this help. Ctrl + comma opens Settings. Esc closes contextual panels before leaving Soul."}
+                ]
+                Column{
+                    required property var modelData
+                    width:body.width;spacing:2
+                    SelectableGohuText{width:parent.width;text:modelData.label;color:Colors.yellow;font.pixelSize:11;wrapMode:Text.Wrap}
+                    SelectableGohuText{width:parent.width;text:modelData.body;color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap}
+                }
+            }
+        }
+    }
+    NeonScrollBar{id:bar;flickable:scroll;geometryHost:panel;barAreaWidth:8;barHandleWidth:5;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
+}

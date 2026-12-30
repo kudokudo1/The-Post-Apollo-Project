@@ -49,13 +49,39 @@ Item{
             clip:true
             Rectangle{anchors.fill:parent;color:Colors.black;opacity:.72}
             PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:.55}
-            Loader{
-                anchors.fill:parent;anchors.bottomMargin:stack.horizontal?0:5;anchors.rightMargin:stack.horizontal?5:0;active:modelData===1
-                sourceComponent:SoulPaneOneContents{draft:stack.draft}
-            }
-            GohuText{
-                anchors.left:parent.left;anchors.top:parent.top;anchors.margins:3
-                text:String(modelData);font.pixelSize:10;color:Colors.white;visible:parent.width>=10&&parent.height>=12
+            Item{
+                id:paneContent
+                anchors.fill:parent;anchors.bottomMargin:stack.horizontal?0:5;anchors.rightMargin:stack.horizontal?5:0
+                readonly property bool hasModes:stack.draft.paneModeCount(pane.modelData)>0
+                Column{
+                    id:modeHeader
+                    anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:2
+                    visible:paneContent.hasModes;spacing:1
+                    GohuText{width:parent.width;height:11;text:"P"+pane.modelData;color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
+                    SoulPaneModeStrip{width:parent.width;paneId:pane.modelData;draft:stack.draft}
+                }
+                Loader{
+                    anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                    anchors.top:paneContent.hasModes?modeHeader.bottom:parent.top
+                    active:pane.modelData===1&&stack.draft.paneMode(1)===1
+                    sourceComponent:SoulPaneOneContents{draft:stack.draft}
+                }
+                Loader{
+                    anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                    anchors.top:modeHeader.bottom;anchors.margins:2
+                    active:pane.modelData===4&&stack.draft.paneMode(4)===1
+                    sourceComponent:SoulPaneFourModeOne{draft:stack.draft}
+                }
+                GohuText{
+                    objectName:"soulPane"+pane.modelData+"ModeStatus"
+                    anchors.top:modeHeader.bottom;anchors.left:parent.left;anchors.right:parent.right
+                    anchors.margins:3;height:15;visible:paneContent.hasModes&&(pane.modelData!==1||stack.draft.paneMode(1)!==1)&&(pane.modelData!==4||stack.draft.paneMode(4)!==1)
+                    text:"MODE "+stack.draft.paneMode(pane.modelData);color:Colors.yellow;font.pixelSize:9;elide:Text.ElideRight
+                }
+                GohuText{
+                    anchors.left:parent.left;anchors.top:parent.top;anchors.margins:3
+                    text:String(pane.modelData);font.pixelSize:10;color:Colors.white;visible:!paneContent.hasModes&&parent.width>=10&&parent.height>=12
+                }
             }
             Item{
                 id:endGrip

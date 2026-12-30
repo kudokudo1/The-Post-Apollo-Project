@@ -12,6 +12,7 @@ PanelWindow {
     property bool menuOpen:false
     property bool settingsOpen:false
     property bool artboardOpen:false
+    property bool helpOpen:false
     readonly property alias artboardDraft:artboardDraft
     SoulArtboardDraft{id:artboardDraft}
     readonly property alias layoutDraft:layoutDraft
@@ -58,7 +59,7 @@ PanelWindow {
     }
     function requestWindowSize(level){const i=managedSizeIds.indexOf(level);return i>=0&&requestSizeTick(sizeTicks[i]);}
     function toggle(){if(menuOpen)requestClose();else menuOpen=true;}
-    function requestClose(){menuOpen=false;settingsOpen=false;artboardOpen=false;}
+    function requestClose(){menuOpen=false;settingsOpen=false;artboardOpen=false;helpOpen=false;}
     implicitWidth:Math.min(outputWidth,panelWidth+2*gutter)
     implicitHeight:Math.min(outputHeight,panelHeight+2*gutter)
     anchors{bottom:true;right:true}
@@ -123,7 +124,8 @@ PanelWindow {
         managedBody:Component{
             SoulWorkspace{
                 draft:layoutDraft;editorOpen:root.settingsOpen
-                artboardDraft:root.artboardDraft;artboardOpen:root.artboardOpen
+                artboardDraft:root.artboardDraft;artboardOpen:root.artboardOpen;helpOpen:root.helpOpen
+                onHelpRequested:on=>root.helpOpen=on
                 onArtboardRequested:on=>root.artboardOpen=on
                 onEditorRequested:on=>root.settingsOpen=on
                 onCloseRequested:root.requestClose()
@@ -137,10 +139,10 @@ PanelWindow {
         tesseractResizeStops:root.sizeStops
         onManagedResizeProgressRequested:tick=>root.requestSizeTick(tick)
         onManagedSizeRequested:level=>root.requestWindowSize(level)
-        soulExplanation:"Soul is an independent Post Apollo instrument. Its local workspace rails and tool placements are configurable."
+        soulExplanation:"Soul is an independent Post Apollo instrument. Its local workspace rails and tool placements are configurable. F1 opens the dedicated Soul Help panel."
         prismExplanation:"The full static Soul artwork and flame spectrum identify this instrument."
         onManagedCloseRequested:root.requestClose()
-        Keys.onPressed:event=>{if(event.key===Qt.Key_Comma&&event.modifiers===Qt.ControlModifier){root.settingsOpen=!root.settingsOpen;event.accepted=true;}}
-        Keys.onEscapePressed:event=>{if(!panel.dismissMenus()){if(root.settingsOpen)root.settingsOpen=false;else if(root.artboardOpen)root.artboardOpen=false;else root.requestClose();}event.accepted=true;}
+        Keys.onPressed:event=>{if(event.key===Qt.Key_F1&&event.modifiers===Qt.NoModifier){const wasSettings=root.settingsOpen;root.settingsOpen=false;root.helpOpen=wasSettings?true:!root.helpOpen;event.accepted=true;}else if(event.key===Qt.Key_Comma&&event.modifiers===Qt.ControlModifier){root.settingsOpen=!root.settingsOpen;event.accepted=true;}}
+        Keys.onEscapePressed:event=>{if(!panel.dismissMenus()){if(root.settingsOpen)root.settingsOpen=false;else if(root.helpOpen)root.helpOpen=false;else if(root.artboardOpen)root.artboardOpen=false;else root.requestClose();}event.accepted=true;}
     }
 }

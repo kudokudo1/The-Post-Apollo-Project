@@ -11,9 +11,13 @@ Item {
     property var activeToolIds:[]
     signal toolRequested(string id)
     readonly property bool hasPanes:draft.visiblePanes(railId).length>0
+    readonly property bool hasSpecial:railId==="right-outer"&&!horizontal
     readonly property real desiredToolLength:horizontal?toolIds.reduce((sum,id)=>sum+(rail.draft.tool(id).glyph?28:64)+2,0)+4:toolIds.length*26+4
-    readonly property real toolLength:toolIds.length===0?0:hasPanes?Math.min(desiredToolLength,(horizontal?width:height)*.45):(horizontal?width:height)
-    readonly property int separation:hasPanes&&toolLength>0?3:0
+    readonly property real toolLength:toolIds.length===0?0:(hasPanes||hasSpecial)?Math.min(desiredToolLength,(horizontal?width:height)*.45):(horizontal?width:height)
+    readonly property int separation:(hasPanes||hasSpecial)&&toolLength>0?3:0
+    readonly property real specialStart:toolLength+separation
+    readonly property real specialLength:hasSpecial?Math.max(0,Math.min(240,(height-specialStart)*(hasPanes?.32:1))):0
+    readonly property real paneStart:specialStart+specialLength+(hasPanes&&specialLength>0?3:0)
     clip:true
     Rectangle{anchors.fill:parent;color:Colors.dark;opacity:.68}
     PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:.7}
@@ -44,36 +48,63 @@ Item {
             spacing:2
             Repeater{
                 model:rail.toolIds
-                ModeButton{
-                    id:button
+                Loader{
+                    id:key
                     required property string modelData
-                    objectName:"soulRailTool_"+modelData
                     width:rail.horizontal?(rail.draft.tool(modelData).glyph?28:64):viewport.width
                     height:rail.horizontal?viewport.height:24
-                    visible:width>0&&height>0
-                    textOnly:true;labelFontSize:rail.draft.tool(modelData).glyph?16:9
-                    labelText:rail.draft.tool(modelData).glyph??(rail.horizontal?rail.draft.tool(modelData).label:rail.draft.tool(modelData).short)
-                    selected:rail.activeToolIds.includes(modelData)
-                    Accessible.name:rail.draft.tool(modelData).label
-                    activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
-                    onActiveFocusChanged:if(activeFocus)viewport.reveal(button)
-                    onTriggered:rail.toolRequested(modelData)
-                    Keys.onReturnPressed:rail.toolRequested(modelData)
-                    Keys.onSpacePressed:rail.toolRequested(modelData)
+                    active:width>0&&height>0
+                    sourceComponent:modelData==="help"?helpButton:modeButton
+                    Component{
+                        id:modeButton
+                        ModeButton{
+                            id:button
+                            objectName:"soulRailTool_"+key.modelData
+                            width:key.width;height:key.height
+                            textOnly:true;labelFontSize:rail.draft.tool(key.modelData).glyph?16:9
+                            labelText:rail.draft.tool(key.modelData).glyph??(rail.horizontal?rail.draft.tool(key.modelData).label:rail.draft.tool(key.modelData).short)
+                            selected:rail.activeToolIds.includes(key.modelData)
+                            Accessible.name:rail.draft.tool(key.modelData).label
+                            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                            onActiveFocusChanged:if(activeFocus)viewport.reveal(button)
+                            onTriggered:rail.toolRequested(key.modelData)
+                            Keys.onReturnPressed:rail.toolRequested(key.modelData)
+                            Keys.onSpacePressed:rail.toolRequested(key.modelData)
+                        }
+                    }
+                    Component{
+                        id:helpButton
+                        SoulButton{
+                            id:help
+                            objectName:"soulRailTool_help"
+                            width:key.width;height:key.height
+                            informationEnabled:false
+                            selected:rail.activeToolIds.includes("help")
+                            Accessible.name:"Soul Help"
+                            activeFocusOnTab:visible&&enabled
+                            onActiveFocusChanged:if(activeFocus)viewport.reveal(help)
+                            onLeftClicked:rail.toolRequested("help")
+                        }
+                    }
                 }
             }
         }
     }
     NeonScrollBar{
-        id:scroll;flickable:viewport;geometryHost:toolbar;orientation:rail.horizontal?Qt.Horizontal:Qt.Vertical
-        barAreaWidth:6;barHandleWidth:4;railWidth:2;edgeInset:1;railColor:Colors.orange;handleColor:Colors.rose
+        id:scroll;objectName:"soulRailToolScrollbar_"+rail.railId;flickable:viewport;geometryHost:toolbar;orientation:rail.horizontal?Qt.Horizontal:Qt.Vertical
+        handleStyle:"star";starSceneGraphRenderer:true;railWidth:2;edgeInset:1;railColor:Colors.orange;handleColor:Colors.rose
         railGlowEnabled:false;handleGlowEnabled:false
     }
+    }
+    Loader{
+        x:0;y:rail.specialStart;width:rail.width;height:rail.specialLength
+        active:rail.hasSpecial&&height>0
+        sourceComponent:SoulRightOuterTools{}
     }
     SoulPaneStack{
         railId:rail.railId;draft:rail.draft;horizontal:rail.horizontal
         x:rail.horizontal?rail.toolLength+rail.separation:0
-        y:rail.horizontal?0:rail.toolLength+rail.separation
+        y:rail.horizontal?0:rail.paneStart
         width:rail.horizontal?Math.max(0,rail.width-x):rail.width
         height:rail.horizontal?rail.height:Math.max(0,rail.height-y)
         visible:rail.hasPanes&&width>0&&height>0

@@ -38,7 +38,7 @@ Item{
                     readonly property int baseColumns:first?1:Math.max(1,Math.min(2,Math.floor((baseWidth+2)/24)))
                     readonly property real baseCell:Math.max(0,Math.min(22,(baseWidth-(baseColumns-1)*2)/baseColumns))
                     readonly property bool overflow:Math.ceil(count/baseColumns)*(baseCell+2)-2>baseHeight
-                    readonly property real usableWidth:Math.max(0,baseWidth-(overflow?6:0))
+                    readonly property real usableWidth:Math.max(0,baseWidth-(overflow?17:0))
                     readonly property int columns:first?1:Math.max(1,Math.min(2,Math.floor((usableWidth+2)/24)))
                     readonly property real cell:Math.max(0,Math.min(22,(usableWidth-(columns-1)*2)/columns))
                     Flickable{
@@ -100,8 +100,9 @@ Item{
                         }
                     }
                     NeonScrollBar{
+                        objectName:"soulPaneOneSectionScrollbar_"+(section.index+1)
                         flickable:section.overflow?sectionView:null
-                        geometryHost:section;barAreaWidth:5;barHandleWidth:4;edgeInset:1;railWidth:2
+                        geometryHost:section;handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2
                         railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
                     }
                 }
@@ -121,7 +122,7 @@ Item{
         }
     }
     NeonScrollBar{
-        id:bodyBar;flickable:bodyView;geometryHost:root;barAreaWidth:5;barHandleWidth:4;edgeInset:1;railWidth:2
+        id:bodyBar;objectName:"soulPaneOneBodyScrollbar";flickable:bodyView;geometryHost:root;handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2
         railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
     }
 }

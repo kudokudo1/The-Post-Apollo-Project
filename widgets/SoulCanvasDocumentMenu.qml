@@ -8,6 +8,7 @@ Item{
     signal closePageRequested()
     signal saveRequested()
     signal saveAsRequested()
+    signal exportRequested()
     signal catalogRequested()
     signal importClipboardRequested()
     signal importPhotoRequested()
@@ -22,7 +23,7 @@ Item{
         {id:"close",label:"Close",ready:root.canClose},
         {id:"save",label:"Save",ready:root.canClose&&!root.busy},{id:"save-as",label:"Save As",ready:root.canClose&&!root.busy},
         {id:"save-duplicate",label:"Save Duplicate",submenu:true},{id:"revert",label:"Revert"},
-        {id:"export",label:"Export"},{id:"export-layer",label:"Export Single Layer",submenu:true},
+        {id:"export",label:"Export",ready:root.canClose},{id:"export-layer",label:"Export Single Layer",submenu:true},
         {id:"export-pages",label:"Export Multiple Pages",submenu:true},{id:"export-animation",label:"Export Animation",submenu:true},
         {divider:true},
         {id:"import",label:"Import",submenu:true},{id:"batch",label:"Batch Process"},{id:"share",label:"Quick Share"}
@@ -61,7 +62,7 @@ Item{
                                 Accessible.name:labelText
                                 Accessible.description:interactive?"Canvas document command":"Unavailable: document workflow not connected"
                                 activeFocusOnTab:interactive
-                                onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();else if(commandRow.row.id==="save")root.saveRequested();else if(commandRow.row.id==="save-as")root.saveAsRequested();else if(commandRow.row.id==="open"||commandRow.row.id==="recent")root.catalogRequested();else if(commandRow.row.id==="new-clipboard")root.importClipboardRequested();else if(commandRow.row.id==="new-library")root.importPhotoRequested();}
+                                onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();else if(commandRow.row.id==="save")root.saveRequested();else if(commandRow.row.id==="save-as")root.saveAsRequested();else if(commandRow.row.id==="export")root.exportRequested();else if(commandRow.row.id==="open"||commandRow.row.id==="recent")root.catalogRequested();else if(commandRow.row.id==="new-clipboard")root.importClipboardRequested();else if(commandRow.row.id==="new-library")root.importPhotoRequested();}
                             }
                             GohuText{
                                 objectName:"soulCanvasSubmenuArrow_"+commandRow.row.id

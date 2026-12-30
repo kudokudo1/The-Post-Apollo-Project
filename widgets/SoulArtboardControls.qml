@@ -10,6 +10,7 @@ Item{
     property bool catalogVisible:false
     property bool saveAsPending:false
     property bool newDialogOpen:false
+    property bool exportDialogOpen:false
     signal closeRequested()
     function createNamed(){if(saveAsPending){if(archive.saveSelected(true,newName.text)){saveAsPending=false;newName.text="";return true;}return false;}if(panel.canvas.spawnHere(newName.text)){newName.text="";return true;}return false;}
     Component.onCompleted:archive.refresh()
@@ -34,6 +35,7 @@ Item{
         canClose:!!panel.doc.selectedBoard
         busy:panel.archive.busy
         onSaveRequested:panel.archive.saveSelected(false)
+        onExportRequested:panel.exportDialogOpen=true
         onImportClipboardRequested:panel.archive.importPicture("clipboard",panel.canvas.logicalAt(panel.canvas.width/2,panel.canvas.height/2))
         onImportPhotoRequested:panel.archive.importPicture("photo",panel.canvas.logicalAt(panel.canvas.width/2,panel.canvas.height/2))
         onSaveAsRequested:{panel.saveAsPending=true;newName.text=panel.doc.label(panel.doc.selectedId);if(panel.compactDocumentMenu)panel.commandsVisible=false;newName.forceActiveFocus();newName.selectAll();}
@@ -161,6 +163,7 @@ Item{
         anchors.fill:parent;z:100;active:panel.newDialogOpen
         sourceComponent:SoulCanvasNewDialog{doc:panel.doc;canvas:panel.canvas;initialName:newName.text;onCanceled:panel.newDialogOpen=false;onCreated:{panel.newDialogOpen=false;newName.text="";}}
     }
+    Loader{anchors.fill:parent;z:101;active:panel.exportDialogOpen;sourceComponent:SoulCanvasExportDialog{doc:panel.doc;canvas:panel.canvas;exporter:panel.archive.exporter;onCloseRequested:panel.exportDialogOpen=false}}
     NeonScrollBar{id:bar;flickable:scroll.visible?scroll:null;geometryHost:panel;barAreaWidth:6;barHandleWidth:4;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
 }
 

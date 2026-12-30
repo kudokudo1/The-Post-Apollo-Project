@@ -6,6 +6,8 @@ import Quickshell.Io
 Item{
     id:archive
     required property var doc
+    readonly property alias exporter:exporter
+    SoulCanvasExport{id:exporter;doc:archive.doc}
     property var entries:[]
     property var pending:null
     readonly property bool busy:pending!==null

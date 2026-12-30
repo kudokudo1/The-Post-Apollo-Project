@@ -257,7 +257,17 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert art.property("previewReady")
     p=art.mapToScene(QPointF(0,0))
     before=window.grabWindow().copy(round(p.x()),round(p.y()),int(art.width()),int(art.height()))
-    click(find(icon_catalog,"creationStationIconRow_wand"))
+    wand=find(icon_catalog,"creationStationIconRow_wand")
+    l=find(icon_catalog,"creationStationIconList")
+    # The grouped catalog is only 33px tall in this compact workspace.
+    # Focus invokes the actual shared ListView reveal without selecting;
+    # prove the whole row is exposed before the real pointer gesture.
+    assert wand.mapToItem(l,QPointF(0,wand.height())).y()>l.height()
+    wand.forceActiveFocus();QTest.qWait(100)
+    assert icon_draft.property("selectedId")=="chair"
+    assert wand.mapToItem(l,QPointF(0,0)).y()>=-.1
+    assert wand.mapToItem(l,QPointF(0,wand.height())).y()<=l.height()+.1
+    click(wand)
     QTest.qWait(100)
     assert icon_draft.property("selectedId")=="wand"
     assert art.property("previewReady")

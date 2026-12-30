@@ -32,6 +32,7 @@ Window{
                     width:parent.width;height:20
                     GohuText{objectName:"protectedOutput";text:"PROTECTED OUTPUT MUST NOT COPY";font.pixelSize:12}
                 }
+                Item {objectName:"blankDismissSurface";width:parent.width;height:32}
                 TextInput {objectName:"actualInput";width:parent.width;height:24;text:"PRIVATE EDITOR";selectByMouse:true;color:Colors.white}
                 GohuText{objectName:"rawFooter";width:parent.width;text:"ORDINARY RAW FOOTER";font.pixelSize:13;color:Colors.white}
                 SelectableGohuText{objectName:"legacySelectable";width:parent.width;text:"EXISTING SELECTABLE WRAPPER";font.pixelSize:12;color:Colors.white}

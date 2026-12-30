@@ -10,6 +10,11 @@ from PySide6.QtGui import QGuiApplication,QWheelEvent
 from PySide6.QtQuick import QQuickWindow,QQuickItem
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtTest import QTest
+# Quickshell exposes named component types through this explicit manifest;
+# unlike PySide's implicit directory search, it does not discover an unlisted
+# nested type. Guard the exact module seam before any reader is constructed.
+manifest=(Path(__file__).resolve().parents[2]/"components/qmldir").read_text()
+assert "SpacedReadonlyText 1.0 SpacedReadonlyText.qml" in manifest.splitlines()
 app=QGuiApplication([])
 engine=QQmlApplicationEngine()
 engine.load(QUrl.fromLocalFile(str(Path(__file__).parents[1]/"fixtures"/"PrismSoulDocumentSelectionFixture.qml")))

@@ -287,7 +287,8 @@ Item{
                 readonly property real tagLuma:tagColor.r*.299+tagColor.g*.587+tagColor.b*.114
                 readonly property color tagInk:tagged&&tagLuma>.52?Colors.black:Colors.white
                 readonly property color tagIdleInk:tagLuma<.16?Colors.white:tagLuma<.36?Qt.lighter(tagColor,2.5):tagColor
-                Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:entry.tagged?entry.tagColor:entry.chosen?Colors.magenta:Colors.rose;opacity:.75;z:3}
+                Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:entry.chosen?Colors.magenta:Colors.rose;opacity:.75;z:3}
+                Rectangle{x:0;width:entry.small*2;height:parent.height;color:"transparent";border.width:entry.tagged?1:0;border.color:entry.tagColor;z:4}
                 Rectangle{x:entry.small;width:1;height:parent.height;color:entry.tagColor;opacity:.75;z:3}
                 Rectangle{x:entry.small*2;width:1;height:parent.height;color:Colors.rose;opacity:.75;z:3}
                 ModeButton{
@@ -314,11 +315,6 @@ Item{
                     x:entry.small*2+1;width:Math.max(0,parent.width-x);height:parent.height
                     textOnly:true;customArtwork:true;labelText:"";bordered:false
                     selected:entry.chosen
-                    idleFillColor:entry.tagged?Qt.tint(Colors.black,Qt.alpha(entry.tagColor,.24)):Colors.black
-                    idlePrimaryColor:entry.tagged?entry.tagIdleInk:Colors.cyan
-                    selectedFillColor:entry.tagged?entry.tagColor:Colors.yellow
-                    selectedPrimaryColor:entry.tagged?entry.tagInk:Colors.magenta
-                    perimeterGlowColor:entry.chosen?Colors.magenta:Colors.orange
                     Accessible.name:entry.modelData.name+" "+entry.modelData.opacity+" percent"
                     doubleClickEnabled:true
                     onTriggered:root.viewport?.doc.selectLayer(entry.modelData.id)

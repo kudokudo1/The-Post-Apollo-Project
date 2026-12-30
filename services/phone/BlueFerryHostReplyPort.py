@@ -6,6 +6,8 @@ original operation before dispatch. The current Personal read preference is
 not such authority. This module has no production caller.
 """
 from dataclasses import dataclass
+import hashlib
+import json
 import re
 
 from BlueFerryHostReadPort import UniqueOwnerBlueFerrySource, _status_ok, _owner_valid
@@ -23,6 +25,36 @@ class OriginalReply:
     conversation: str
     recipient: str
     body: str
+
+def valid_original(original):
+    """One syntactic original check, shared by provider and private owner prep."""
+    try:
+        return (type(original) is OriginalReply
+            and all(type(x) is str for x in (original.operation_id, original.profile,
+                original.line, original.conversation, original.recipient, original.body))
+            and REF.fullmatch(original.operation_id) is not None
+            and PROFILE.fullmatch(original.profile) is not None
+            and REF.fullmatch(original.line) is not None
+            and original.conversation.startswith(original.profile + ":")
+            and 0 < len(original.conversation) - len(original.profile) - 1 <= 1024
+            and all(ord(c) >= 32 and ord(c) != 127 for c in original.conversation)
+            and bool(original.recipient.strip()) and len(original.recipient) <= 254
+            and bool(original.body.strip()) and len(original.body.encode("utf-8")) <= 4096
+            and not any((ord(c) < 32 and c not in "\n\r\t") or ord(c) == 127 for c in original.body)
+            and not any(ord(c) < 32 or ord(c) == 127 for c in original.recipient))
+    except (UnicodeError, ValueError, TypeError):
+        return False
+
+
+def original_commitment(original):
+    """Exact private original commitment; not a consent or grant receipt."""
+    if not valid_original(original):
+        raise ValueError("invalid original reply")
+    raw = json.dumps([original.operation_id, original.profile, original.line,
+                      original.conversation, original.recipient, original.body],
+                     ensure_ascii=False, separators=(",",":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
 
 class BlueFerryReplySource(UniqueOwnerBlueFerrySource):
     """Same existing session bus and unique-owner binding; exact recipient send."""
@@ -43,20 +75,9 @@ def reply_for_trusted_host(original, *, source, guard, reserve, finish):
         return {"operationId": original.operation_id if isinstance(original, OriginalReply)
                 and type(original.operation_id) is str and REF.fullmatch(original.operation_id)
                 else "", "state": state}
-    if not isinstance(original, OriginalReply):
+    if not valid_original(original):
         return result("REFUSED")
     try:
-        if not all(type(x) is str for x in (
-                original.operation_id, original.profile, original.line,
-                original.conversation, original.recipient, original.body)):
-            return result("REFUSED")
-        if (not REF.fullmatch(original.operation_id) or not PROFILE.fullmatch(original.profile)
-                or not REF.fullmatch(original.line) or not original.conversation.startswith(original.profile + ":")
-                or not original.recipient.strip() or len(original.recipient) > 254
-                or not original.body.strip() or len(original.body.encode("utf-8")) > 4096
-                or any(ord(c) < 32 and c not in "\n\r\t" or ord(c) == 127 for c in original.body)
-                or any(ord(c) < 32 or ord(c) == 127 for c in original.recipient)):
-            return result("REFUSED")
         owner = source.owner()
         if not _owner_valid(owner) or guard(OPERATION, original, owner) is not True:
             return result("AUTHORIZATION_REQUIRED")

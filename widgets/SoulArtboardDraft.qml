@@ -114,29 +114,103 @@ QtObject{
         for(const key of Object.keys(next)){const h=next[key];if(h.boardId===boardId&&h.redo.length){next[key]=Object.assign({},h,{redo:[]});changed=true;}}
         if(changed)regionHistories=next;
     }
-    function replayRegion(reverse){
-        const h=selectionHistory(),key=regionKey(),entries=reverse?h?.undo:h?.redo;if(!entries?.length)return false;
+    function boardRegionScopes(b=selectedBoard){
+        return b?Object.keys(regionHistories).filter(key=>{
+            const h=regionHistories[key];return h.boardId===b.id&&h.width===boardWidth(b)&&h.height===boardHeight(b);
+        }):[];
+    }
+    function replayRegion(reverse,key=regionKey()){
+        const b=selectedBoard,h=regionHistories[key],entries=reverse?h?.undo:h?.redo;
+        if(!boardRegionScopes(b).includes(key)||!entries?.length||!layerList(b).some(l=>l.id===h.layerId))return false;
         const entry=entries[entries.length-1],expected=reverse?entry.after:entry.before,value=reverse?entry.before:entry.after;
         if(JSON.stringify(h.current)!==JSON.stringify(expected)){notice="SELECTION HISTORY CHANGED";return false;}
+        if(selectedLayer(b)?.id!==h.layerId&&!selectLayer(h.layerId))return false;
         cancelRegionScratch();
         const next=Object.assign({},regionHistories),moved=Object.assign({},entry);
         if(reverse)moved.undoOrder=++editSequence;
         next[key]=Object.assign({},h,{current:value,undo:reverse?h.undo.slice(0,-1):h.undo.concat([moved]),redo:reverse?h.redo.concat([moved]):h.redo.slice(0,-1)});
         regionHistories=next;notice=value?value.pixels+" PIXELS SELECTED":"";return true;
     }
-    // Keyboard history follows the latest admitted logical edit. Retain
-    // undoStroke/redoStroke as the existing explicit artwork-only API.
-    function undoEdit(){
-        if(transformDraft)return cancelTransform();
-        const h=selectionHistory(),r=h?.undo[h.undo.length-1],art=strokeHistories[selectedId],a=art?.undo[art.undo.length-1];
-        if(r&&(!a||r.sequence>(a.sequence??0)))return replayRegion(true);
-        return undoStroke();
+    // Both keyboard and History use the same board-scoped journal. The
+    // actual per-layer mask is conserved, and replay selects its owner.
+    function nextHistoryEntry(reverse,b=selectedBoard){
+        if(!b)return null;
+        const side=reverse?"undo":"redo",art=strokeHistories[b.id]?.[side];
+        let best=art?.length?{entry:art[art.length-1],scope:""}:null;
+        const order=e=>reverse?(e.sequence??0):(e.undoOrder??0);
+        for(const scope of boardRegionScopes(b)){
+            const entries=regionHistories[scope][side],entry=entries[entries.length-1];
+            if(entry&&(!best||order(entry)>order(best.entry)))best={entry,scope};
+        }
+        return best;
     }
-    function redoEdit(){
-        if(transformDraft)return cancelTransform();
-        const h=selectionHistory(),r=h?.redo[h.redo.length-1],art=strokeHistories[selectedId],a=art?.redo[art.redo.length-1];
-        if(r&&(!a||r.undoOrder>(a.undoOrder??0)))return replayRegion(false);
-        return redoStroke();
+    function replayHistoryEntry(reverse){
+        const next=nextHistoryEntry(reverse);
+        if(!next)return false;
+        return next.scope?replayRegion(reverse,next.scope):reverse?undoStroke():redoStroke();
+    }
+    function undoEdit(){if(transformDraft)return cancelTransform();return replayHistoryEntry(true);}
+    function redoEdit(){if(transformDraft)return cancelTransform();return replayHistoryEntry(false);}
+    function historyLabel(entry,scope){
+        if(scope)return entry.after?"Selection · "+entry.after.pixels+" px":"Deselect";
+        const labels={"layer-add":"Add layer","layer-delete":"Delete layer","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
+        if(labels[entry.kind])return labels[entry.kind];
+        const mark=entry.mark;
+        if(mark?.kind==="region-fill")return mark.paint?.kind==="gradient"?"Gradient":"Fill selection";
+        if(mark?.kind==="text")return "Text";
+        if(mark?.kind==="raster-cut"||mark?.kind==="raster-keep")return "Cut / mask artwork";
+        const tool=mark?.tool;
+        return tool?tool[0].toUpperCase()+tool.slice(1):"Artwork edit";
+    }
+    function historyTimeline(b=selectedBoard){
+        if(!b)return {rows:[],current:-1,boardId:"",receipt:""};
+        const before=[],after=[];
+        function collect(history,scope){
+            if(!history)return;
+            for(const entry of history.undo)before.push({entry,scope});
+            for(const entry of history.redo)after.push({entry,scope});
+        }
+        collect(strokeHistories[b.id],"");
+        for(const scope of boardRegionScopes(b))collect(regionHistories[scope],scope);
+        before.sort((a,z)=>a.entry.sequence-z.entry.sequence);
+        after.sort((a,z)=>(z.entry.undoOrder??0)-(a.entry.undoOrder??0));
+        const current=before.length,rows=[{key:0,label:"Earliest retained state",scope:"",current:current===0,future:false}];
+        for(const item of before.concat(after)){
+            const e=item.entry,at=rows.length;
+            rows.push({key:e.sequence,label:historyLabel(e,item.scope),
+                scope:item.scope?regionHistories[item.scope].layerId:e.layerId??e.layer?.id??"",
+                current:at===current,future:at>current});
+        }
+        // Metadata-only stable token: never duplicate an artwork snapshot.
+        const receipt=JSON.stringify([b.id,current,rows.map(r=>r.key)]);
+        return {rows,current,boardId:b.id,receipt};
+    }
+    function jumpHistory(boardId,key,receipt){
+        const t=historyTimeline();
+        const target=t.rows.findIndex(r=>r.key===key);
+        if(t.boardId!==boardId||t.receipt!==receipt||target<0){notice="HISTORY CHANGED // SELECT AGAIN";return false;}
+        if(target===t.current)return true;
+        if(pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft){notice="FINISH CURRENT ARTWORK EDIT FIRST";return false;}
+        // One synchronous owner transaction. Roll back exact original references
+        // on refusal (locked/changed source), never leave a half-jumped canvas.
+        // No retained duplicate history and no new redo/branch semantics.
+        const saved={boards:boards,art:strokeHistories,region:regionHistories,merge:mergeSelections,sequence:editSequence,
+            maskBoard:maskEditBoardId,maskLayer:maskEditLayerId,wand:wandWitness};
+        const backwards=target<t.current;
+        for(let step=0;step<Math.abs(target-t.current);step++){
+            if(!replayHistoryEntry(backwards)){
+                boards=saved.boards;strokeHistories=saved.art;regionHistories=saved.region;mergeSelections=saved.merge;
+                editSequence=saved.sequence;maskEditBoardId=saved.maskBoard;maskEditLayerId=saved.maskLayer;wandWitness=saved.wand;
+                notice="HISTORY MOVE REFUSED // CANVAS UNCHANGED";return false;
+            }
+        }
+        const result=historyTimeline();
+        if(result.rows[result.current]?.key!==key){
+            boards=saved.boards;strokeHistories=saved.art;regionHistories=saved.region;mergeSelections=saved.merge;
+            editSequence=saved.sequence;maskEditBoardId=saved.maskBoard;maskEditLayerId=saved.maskLayer;wandWitness=saved.wand;
+            notice="HISTORY DIVERGED // CANVAS UNCHANGED";return false;
+        }
+        notice="";return true;
     }
     function maskReceipt(result,operation,existing){
         const b=selectedBoard,l=selectedLayer(b);if(!b||!l||!result.ok){notice=result.reason??"REGION UNAVAILABLE";return false;}
@@ -595,12 +669,12 @@ QtObject{
         regionHistories=next;transformDraft=null;pushArtworkHistory(b.id,entry);notice="TRANSFORM APPLIED // UNDO AVAILABLE";return true;
     }
     function replayTransform(entry,reverse){
-        const b=selectedBoard,l=selectedLayer(b),h=selectionHistory(),key=regionKey(b,l);
-        if(!l||l.id!==entry.layerId||!h||JSON.stringify(h.current)!==JSON.stringify(reverse?entry.afterSelection:entry.beforeSelection))return false;
+        const b=selectedBoard,l=layerList(b).find(v=>v.id===entry.layerId),key=regionKey(b,l),h=regionHistories[key];
+        if(!l||!h||JSON.stringify(h.current)!==JSON.stringify(reverse?entry.afterSelection:entry.beforeSelection))return false;
         if(!editLayers(record=>{const t=record.layers.find(v=>v.id===entry.layerId);if(!t||Folders.locked(record,t))return false;
             if(reverse){if(t.content.length!==entry.beforeCount+2||JSON.stringify(t.content.slice(-2))!==JSON.stringify(entry.marks))return false;t.content=t.content.slice(0,-2);}
             else{if(t.content.length!==entry.beforeCount)return false;t.content=t.content.concat(copy(entry.marks));}return true;}))return false;
-        const next=Object.assign({},regionHistories);next[key]=Object.assign({},h,{current:copy(reverse?entry.beforeSelection:entry.afterSelection)});regionHistories=next;return true;
+        const next=Object.assign({},regionHistories);next[key]=Object.assign({},h,{current:copy(reverse?entry.beforeSelection:entry.afterSelection)});regionHistories=next;if(selectedLayer(selectedBoard)?.id!==entry.layerId)selectLayer(entry.layerId);return true;
     }
     function blendSourceValid(r){
         const b=selectedBoard,l=selectedLayer(b);return !!r&&!!b&&!!l&&r.boardId===b.id&&r.layerId===l.id&&r.signature===regionSignature(b)&&r.selectionSignature===JSON.stringify(activeRegion)&&r.width===boardWidth(b)&&r.height===boardHeight(b)&&Folders.visible(b,l)&&!Folders.locked(b,l)&&!pendingStroke&&!pendingGradient&&!transformDraft;

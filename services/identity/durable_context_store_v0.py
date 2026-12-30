@@ -40,6 +40,30 @@ class DurableContextStore:
         db.execute("PRAGMA query_only=ON")
         return db
 
+    def resolve_principal(self, issuer: str, provider_subject: str) -> str | None:
+        """Host-only lookup of the existing canonical provider-subject map.
+
+        Caller must already verify the exact signed issuer+subject. This
+        read-only owner method is NOT a permission, proof of caller identity,
+        or an HTTP/UI endpoint. Missing/remapped state fails closed.
+        """
+        if (type(issuer) is not str or not issuer
+                or type(provider_subject) is not str or not provider_subject):
+            return None
+        try:
+            with closing(self._connect()) as db:
+                if db.execute("PRAGMA user_version").fetchone()[0] != 1:
+                    return None
+                row = db.execute(
+                    """SELECT ps.principal_id FROM provider_subjects AS ps
+                       JOIN principals AS p ON p.principal_id = ps.principal_id
+                       WHERE ps.issuer = ? AND ps.subject = ?""",
+                    (issuer, provider_subject),
+                ).fetchone()
+                return row[0] if row and type(row[0]) is str and row[0] else None
+        except (sqlite3.Error, OSError, ValueError):
+            return None
+
     def summary(self, issuer: str, provider_subject: str, *,
                 now: int) -> dict[str, object] | None:
         """Read only the *verified issuer+subject* principal's memberships.

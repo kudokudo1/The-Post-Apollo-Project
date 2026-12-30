@@ -10,6 +10,8 @@ on:
       - 'scripts/notes/pc_destination_enrollment.py'
       - 'scripts/notes/pc_backup_history.py'
       - 'scripts/notes/pc_recovery_preview.py'
+      - 'scripts/notes/pc_history_integrity_audit.py'
+      - 'tests/hub/test_notes_pc_history_integrity_audit.py'
       - 'tests/hub/test_notes_pc_recovery_preview.py'
       - 'tests/hub/test_notes_pc_backup_history.py'
       - 'tests/hub/test_notes_pc_destination_enrollment.py'
@@ -34,6 +36,8 @@ on:
       - 'scripts/notes/pc_destination_enrollment.py'
       - 'scripts/notes/pc_backup_history.py'
       - 'scripts/notes/pc_recovery_preview.py'
+      - 'scripts/notes/pc_history_integrity_audit.py'
+      - 'tests/hub/test_notes_pc_history_integrity_audit.py'
       - 'tests/hub/test_notes_pc_recovery_preview.py'
       - 'tests/hub/test_notes_pc_backup_history.py'
       - 'tests/hub/test_notes_pc_destination_enrollment.py'
@@ -63,6 +67,7 @@ jobs:
       - run: python3 -B tests/hub/test_notes_pc_destination_enrollment.py
       - run: python3 -B tests/hub/test_notes_pc_backup_history.py
       - run: python3 -B tests/hub/test_notes_pc_recovery_preview.py
+      - run: python3 -B tests/hub/test_notes_pc_history_integrity_audit.py
       - run: node --test tests/tasks/test_task_recovery_status_m13q.cjs tests/tasks/test_task_draft_target_selection_m15d.cjs
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0
       - run: python3 -m venv /tmp/notes-recovery-qt && /tmp/notes-recovery-qt/bin/pip install --disable-pip-version-check PySide6==6.10.1

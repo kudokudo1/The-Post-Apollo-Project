@@ -286,7 +286,7 @@ import QtQuick
 import "../../widgets/tasks"
 import qs.services.hub as Hub
 Window {
-    width: 620; height: 1360; visible: true
+    width: 620; height: 1580; visible: true
     property var ownerStore: Hub.ApolloHubNotesStore
     NotesRecoveryStatusSection {
         id: section
@@ -652,18 +652,51 @@ Window {
         assert preview["comparison"]["snapshotExact"] is True
         assert preview["comparison"]["notes"]["same"]==1
         assert files(data)==recovery_before and files(good)==destination_before
+        # Third confirmed fixture generation makes the audit a true two-batch
+        # operation; only the explicitly corrupted historical first fails.
+        click_enrollment("prepareNotesHistory")
+        drain_until(lambda:len(replies)==32 and not store.property("historyBusy"))
+        click_enrollment("confirmNotesHistory")
+        drain_until(lambda:len(replies)==33 and not store.property("historyBusy"))
+        third=replies[-1]["data"]
+        assert third["status"]=="VERIFIED" and third["sequence"]==3,third
+        firstartifact=good/first["generation"]/history.SNAPSHOT
+        firstartifact.write_bytes(firstartifact.read_bytes()[:-1]+b" ")
+        audited_owner=files(data);audited_destination=files(good)
+        click_enrollment("startNotesHistoryAudit")
+        drain_until(lambda:len(replies)==34 and not store.property("historyAuditBusy"))
+        audit=replies[-1]["data"]
+        assert audit["status"]=="BATCH" and audit["nextSequence"]==3,audit
+        assert [r["status"] for r in audit["results"]]==["FAILED","VERIFIED"]
+        assert store.property("historyAuditVerified")==1 and store.property("historyAuditFailed")==1
+        QTest.qWait(100)
+        label=window.findChild(QQuickItem,"notesHistoryAuditStatus")
+        assert "NOT YET CHECKED 1" in label.property("text"),label.property("text")
+        assert "FAILED 1" in label.property("text")
+        assert files(data)==audited_owner and files(good)==audited_destination
+        click_enrollment("nextNotesHistoryAudit")
+        drain_until(lambda:len(replies)==35 and not store.property("historyAuditBusy"))
+        audit=replies[-1]["data"]
+        assert audit["nextSequence"] is None and audit["results"][0]["receiptSha256"]==third["receiptSha256"]
+        assert store.property("historyAuditVerified")==2 and store.property("historyAuditFailed")==1
+        QTest.qWait(100)
+        assert "NOT YET CHECKED 0" in label.property("text") and "FAILED 1" in label.property("text")
+        assert files(data)==audited_owner and files(good)==audited_destination
         enrolled=files(data)
         (good/enrollment.MARKER).write_bytes(b"damaged marker")
         click_enrollment("previewNotesRecoveryGeneration")
-        drain_until(lambda:len(replies)==32 and not store.property("recoveryPreviewBusy"))
+        drain_until(lambda:len(replies)==36 and not store.property("recoveryPreviewBusy"))
         assert replies[-1]["data"]["status"]=="HOLD" and not panel.isVisible()
         assert store.property("recoveryPreviewUnconfirmed")
+        click_enrollment("startNotesHistoryAudit")
+        drain_until(lambda:len(replies)==37 and not store.property("historyAuditBusy"))
+        assert replies[-1]["data"]["status"]=="HOLD" and store.property("historyAuditHold")
         click_enrollment("checkNotesEnrollmentStatus")
-        drain_until(lambda:len(replies)==33 and not store.property("enrollmentBusy"))
+        drain_until(lambda:len(replies)==38 and not store.property("enrollmentBusy"))
         assert replies[-1]["data"]["status"]=="HOLD"
         assert not store.property("canConfirmEnrollment") and files(data)==enrolled
     window.close()
     window.deleteLater()
     QTest.qWait(20)
 
-print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, exact PC chooser receipt, no-write enrollment plan preview, refusal/cancel/replacement, exact confirmed marker/receipt and restart HOLD, two confirmed append-only generations with previous/next pointer verification and exact selected recovery preview (historical/current/HOLD) PASS")
+print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, exact PC chooser receipt, no-write enrollment plan preview, refusal/cancel/replacement, exact confirmed marker/receipt and restart HOLD, two confirmed append-only generations with previous/next pointer verification and exact selected recovery preview (historical/current/HOLD), two explicit integrity batches detecting corrupt archived generation and distinct unchecked counts PASS")

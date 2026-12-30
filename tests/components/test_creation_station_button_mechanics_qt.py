@@ -100,7 +100,8 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     QTest.qWait(duration+100)
     assert close.property("pressed") and abs(close.scale()-read("pressScale")/100)<.01
     moved=close.mapToScene(QPointF(close.width()/2,close.height()/2))
-    assert abs(moved.x()-before.x()-px)<.25 and abs(moved.y()-before.y()-py)<.25
+    zoom=pane.property("specimenZoom")
+    assert abs(moved.x()-before.x()-px*zoom)<.25 and abs(moved.y()-before.y()-py*zoom)<.25
     assert events()["press"]>=1
     QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(p.x()),round(p.y())))
     QTest.qWait(duration+100)

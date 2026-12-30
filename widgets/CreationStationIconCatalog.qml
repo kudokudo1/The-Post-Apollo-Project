@@ -6,15 +6,25 @@ Item {
     objectName:"creationStationIconCatalog"
     required property var draft
     property bool capturedLook:false
-    property bool assignmentMode:false
-    property string assignmentLabel:""
-    property bool hasAssignment:false
+    // Embedded catalog for another instrument. The caller owns the central
+    // specimen and import/restore controls; Magick keeps its standalone UI.
+    property bool contextualMode:false
+    property string appliedSourceId:""
+    signal sourceChosen()
+    signal importAccepted()
+    function chooseRow(id){
+        if(!draft.selectIcon(id))return false;
+        sourceChosen();
+        return true;
+    }
+    function acceptReceipt(value){
+        if(!draft.acceptImport(value))return false;
+        importAccepted();
+        return true;
+    }
     readonly property bool assignable: !!draft && (draft.importedSelected ? !!draft.importedIcon :
         !!draft.selectedRow && (["glyph","emoji"].includes(draft.selectedRow.group) ||
             (draft.selectedRow.group==="artwork" && !!draft.selectedRow.path && !draft.selectedRow.specimen)))
-    property alias assignmentHost:assignedButtonHost
-    signal assignRequested()
-    signal clearAssignmentRequested()
     property string familyOverride:""
     readonly property var installedFamilies:Qt.fontFamilies()
     property bool picking:false
@@ -30,7 +40,7 @@ Item {
         if(code===1){draft.importNotice=draft.importedIcon?"SELECTION CANCELLED // KEPT":"SELECTION CANCELLED";return;}
         if(code!==0){draft.importNotice=code===65?"INVALID PNG // KEPT":code===78?"PILLOW UNAVAILABLE":"PICKER UNAVAILABLE";return;}
         try{
-            if(!draft.acceptImport(JSON.parse(payload)))draft.importNotice="INVALID RECEIPT // KEPT";
+            if(!acceptReceipt(JSON.parse(payload)))draft.importNotice="INVALID RECEIPT // KEPT";
         }catch(_){draft.importNotice="INVALID RECEIPT // KEPT";}
     }
     Loader {
@@ -54,7 +64,7 @@ Item {
         SectionFrame {
             id:catalog
             objectName:"creationStationIconListPanel"
-            width:Math.floor((layout.width-2*layout.spacing)*.34);height:parent.height
+            width:panel.contextualMode?layout.width:Math.floor((layout.width-2*layout.spacing)*.34);height:parent.height
             inset:4;fillColor:Colors.black;fillOpacity:.35;borderColor:Colors.white;borderOpacity:.35;borderWidth:1
             GohuText {
                 id:heading
@@ -84,7 +94,7 @@ Item {
             ListView {
                 id:list
                 objectName:"creationStationIconList"
-                anchors.top:groupRail.bottom;anchors.topMargin:2;anchors.bottom:parent.bottom
+                anchors.top:groupRail.bottom;anchors.topMargin:2;anchors.bottom:statusNote.top;anchors.bottomMargin:statusNote.visible?2:0
                 anchors.left:parent.left;anchors.right:parent.right;anchors.rightMargin:rail.reservedExtent+3
                 clip:true;spacing:2;model:panel.draft.groupRows
                 boundsBehavior:Flickable.StopAtBounds;interactive:contentHeight>height
@@ -96,15 +106,23 @@ Item {
                     required property int index
                     objectName:"creationStationIconRow_"+modelData.id
                     width:list.width;height:24;textOnly:true;bordered:false;labelFontSize:10;labelText:modelData.label
-                    selected:!panel.draft.importedSelected&&panel.draft.selectedId===modelData.id
+                    selected:panel.contextualMode?panel.appliedSourceId===modelData.id:!panel.draft.importedSelected&&panel.draft.selectedId===modelData.id
                     activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
                     Accessible.name:labelText
                     onActiveFocusChanged:if(activeFocus)list.positionViewAtIndex(index,ListView.Contain)
-                    onTriggered:panel.draft.selectIcon(modelData.id)
+                    onTriggered:panel.chooseRow(modelData.id)
                     onWheel:wheel=>rail.handleWheel(wheel)
-                    Keys.onReturnPressed:panel.draft.selectIcon(modelData.id)
-                    Keys.onSpacePressed:panel.draft.selectIcon(modelData.id)
+                    Keys.onReturnPressed:panel.chooseRow(modelData.id)
+                    Keys.onSpacePressed:panel.chooseRow(modelData.id)
                 }
+            }
+            GohuText {
+                id:statusNote
+                objectName:"creationStationContextualIconNotice"
+                anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                visible:panel.contextualMode;height:visible?26:0
+                text:panel.assignable?"CHOOSE TO CHANGE ICON":"PREVIEW ONLY // MAGICK"
+                color:Colors.cyan;font.pixelSize:9;wrapMode:Text.WordWrap;clip:true
             }
             NeonScrollBar {
                 id:rail
@@ -122,6 +140,7 @@ Item {
         SectionFrame {
             id:preview
             objectName:"creationStationIconPreviewPanel"
+            visible:!panel.contextualMode
             width:Math.max(0,layout.width-2*layout.spacing-catalog.width-importPanel.width);height:parent.height
             inset:4;fillColor:Colors.black;fillOpacity:.35;borderColor:Colors.white;borderOpacity:.35;borderWidth:1
             GohuText {
@@ -146,7 +165,7 @@ Item {
                 }
                 Loader {
                     anchors.fill:parent
-                    active:!panel.draft.importedSelected&&panel.draft.selectedRow?.group==="artwork"&&!!panel.draft.selectedRow?.specimen
+                    active:!panel.contextualMode&&!panel.draft.importedSelected&&panel.draft.selectedRow?.group==="artwork"&&!!panel.draft.selectedRow?.specimen
                     sourceComponent:CreationStationIconVisualSpecimen {row:panel.draft.selectedRow}
                 }
                 Text {
@@ -163,7 +182,7 @@ Item {
                 FontInfo {id:glyphInfo;font:glyph.font}
                 Loader {
                     anchors.fill:parent
-                    active:!panel.draft.importedSelected&&panel.draft.selectedRow?.group==="animated"
+                    active:!panel.contextualMode&&!panel.draft.importedSelected&&panel.draft.selectedRow?.group==="animated"
                     sourceComponent:CreationStationAnimatedIconPreview {
                         row:panel.draft.selectedRow
                         familyOverride:panel.familyOverride
@@ -177,7 +196,7 @@ Item {
             }
             GohuText {
                 id:details;objectName:"creationStationIconIdentity"
-                anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:assignmentControls.top;height:panel.draft.importedSelected||panel.draft.selectedRow?.group==="artwork"&&!panel.draft.selectedRow?.specimen?31:Math.min(66,preview.height*.38)
+                anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;height:panel.draft.importedSelected||panel.draft.selectedRow?.group==="artwork"&&!panel.draft.selectedRow?.specimen?31:Math.min(66,preview.height*.38)
                 text:panel.draft.importedSelected&&panel.draft.importedIcon
                     ?"PNG // "+panel.draft.importedIcon.source.width+" × "+panel.draft.importedIcon.source.height+"\nSHA-256 "+panel.draft.importedIcon.source.sha256
                     :panel.draft.selectedRow?.group==="artwork"?(panel.draft.selectedRow?.specimen?panel.draft.selectedRow.description+"\n"+panel.draft.selectedRow.source:"BUNDLED SVG // "+(panel.draft.selectedRow?.path??""))
@@ -187,45 +206,11 @@ Item {
                         +((glyph.font.family&&!panel.installedFamilies.includes(glyph.font.family))?" // REQUESTED FONT UNAVAILABLE; QT FALLBACK":" // GLYPH FALLBACK MAY APPLY"))
                 textFormat:Text.PlainText;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap;clip:true
             }
-            Row {
-                id:assignmentControls
-                objectName:"creationStationIconAssignmentControls"
-                anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
-                visible:panel.assignmentMode;height:visible?76:0;spacing:4
-                Item {
-                    id:assignedButtonHost
-                    objectName:"creationStationIconAssignedButtonHost"
-                    width:Math.min(100,Math.max(36,parent.width*.38));height:parent.height
-                }
-                Column {
-                    width:Math.max(0,parent.width-assignedButtonHost.width-parent.spacing);spacing:2
-                    GohuText {width:parent.width;height:14;text:panel.assignmentLabel;color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
-                    ModeButton {
-                        objectName:"creationStationUniversalAssignIcon"
-                        width:parent.width;height:24;textOnly:true;bordered:false;labelFontSize:9
-                        labelText:panel.assignable?"ASSIGN":"PREVIEW ONLY";enabled:panel.assignable&&!panel.picking
-                        Accessible.name:"Assign selected source to the current local button specimen"
-                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
-                        onTriggered:panel.assignRequested()
-                        Keys.onReturnPressed:if(enabled)panel.assignRequested()
-                        Keys.onSpacePressed:if(enabled)panel.assignRequested()
-                    }
-                    ModeButton {
-                        objectName:"creationStationUniversalClearIcon"
-                        width:parent.width;height:24;textOnly:true;bordered:false;labelFontSize:9
-                        labelText:"RESTORE ICON";enabled:panel.hasAssignment
-                        Accessible.name:"Restore original button artwork"
-                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
-                        onTriggered:panel.clearAssignmentRequested()
-                        Keys.onReturnPressed:if(enabled)panel.clearAssignmentRequested()
-                        Keys.onSpacePressed:if(enabled)panel.clearAssignmentRequested()
-                    }
-                }
-            }
         }
         SectionFrame {
             id:importPanel
             objectName:"creationStationIconImportPanel"
+            visible:!panel.contextualMode
             width:Math.min(145,Math.floor((layout.width-2*layout.spacing)*.29));height:parent.height
             inset:4;fillColor:Colors.black;fillOpacity:.45;borderColor:Colors.white;borderOpacity:.35;borderWidth:1
             GohuText {

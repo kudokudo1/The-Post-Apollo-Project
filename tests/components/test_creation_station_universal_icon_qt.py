@@ -50,67 +50,107 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         item=u("Family_"+name);item.forceActiveFocus();QTest.qWait(70);click(item)
         assert pane.property("selectedFamily")==name
     def sample(item):
-        QTest.qWait(120);p=item.mapToScene(QPointF(0,0))
-        return window.grabWindow().copy(round(p.x()),round(p.y()),int(item.width()),int(item.height()))
+        QTest.qWait(120);p=item.mapToScene(QPointF(0,0));q=item.mapToScene(QPointF(item.width(),item.height()))
+        return window.grabWindow().copy(round(p.x()),round(p.y()),round(q.x()-p.x()),round(q.y()-p.y()))
     def rec(f):
         value=pane.iconFor(f)
         return value.toVariant() if hasattr(value,"toVariant") else value
+    def bounds(item):
+        p=item.mapToScene(QPointF(0,0));q=item.mapToScene(QPointF(item.width(),item.height()))
+        return p.x(),p.y(),q.x(),q.y()
+    def row_choice(id):
+        row=find(catalog,"creationStationIconRow_"+id)
+        row.forceActiveFocus();QTest.qWait(100);click(row)
+        assert browser.property("selectedId")==id
+    def group(id):
+        click(find(catalog,"creationStationIconGroup_"+id))
+        return browser.property("selectedId")
     close=u("CloseSpecimen")
     baseline=sample(close)
-    click(u("Icons"))
     catalog=find(pane,"creationStationIconCatalog");browser=find(pane,"creationStationIconDraft")
     assert catalog.isVisible() and len(browser.property("catalog").toVariant())==273
-    assert u("CloseSpecimen").isVisible() and not u("Workspace").isVisible()
-    left=find(catalog,"creationStationIconListPanel");center=find(catalog,"creationStationIconPreviewPanel");right=find(catalog,"creationStationIconImportPanel")
+    assert close.isVisible() and u("Workspace").isVisible() and u("ControlSquare").isVisible()
+    assert not find(catalog,"creationStationIconPreviewPanel").isVisible()
+    assert not find(catalog,"creationStationIconImportPanel").isVisible()
+    left=find(catalog,"creationStationIconListPanel");center=u("Specimen");right=u("ControlSquare")
     for width in (1120,620,440):
-        window.setProperty("workshopWidth",width);QTest.qWait(100)
-        assert left.mapToScene(QPointF(left.width(),0)).x()<center.mapToScene(QPointF(0,0)).x()<right.mapToScene(QPointF(0,0)).x()
-        assert find(catalog,"creationStationIconAssignmentControls").isVisible()
-    window.setProperty("workshopWidth",1120);QTest.qWait(90)
-    row=find(catalog,"creationStationIconRow_wand");row.forceActiveFocus();QTest.qWait(70);click(row)
-    assert browser.property("selectedId")=="wand" and not rec("close")
-    click(u("AssignIcon"))
+        window.setProperty("workshopWidth",width);QTest.qWait(140)
+        assert bounds(left)[2]<bounds(center)[0]+(center.width()*(pane.property("specimenZoom")-1)/2)+1
+        assert bounds(u("Reference"))[2]<bounds(right)[0]
+        assert u("ImportIcon").isVisible() and u("MechanicsToggle").isVisible()
+        assert u("StateRail").isVisible() and u("Parts").isVisible()
+        if width==440:
+            horizontal=u("WorkspaceHorizontal")
+            assert horizontal.property("scrollable")
+            click(horizontal,horizontal.width()-3,horizontal.height()/2)
+            assert u("Workspace").property("contentX")>0
+            u("ImportIcon").forceActiveFocus();QTest.qWait(100)
+            assert bounds(u("ImportIcon"))[2]<=bounds(u("Workspace"))[2]+1
+            # Return to the catalog using its real keyboard focus reveal.
+            find(catalog,"creationStationIconGroup_artwork").forceActiveFocus();QTest.qWait(100)
+            assert u("Workspace").property("contentX")<5
+    window.setProperty("workshopWidth",1120);QTest.qWait(140)
+    assert pane.property("specimenZoom")>1.5 and close.width()==34
+    assert u("Reference").property("ready")
+    image=u("ReferenceImage");assert image.width()==close.width() and image.height()==close.height()
+    small_before=sample(image)
+    row_choice("wand")
     assert rec("close")=={"kind":"catalog","id":"wand"}
     assigned=u("AssignedIcon_close");assert assigned.property("ready") and not close.property("showLabel")
-    assert sample(close)!=baseline
+    QTest.qWait(160)
+    assert sample(close)!=baseline and sample(image)!=small_before
+    assert u("Workspace").isVisible() and u("ControlSquare").isVisible()
     click(close);assert pane.property("closeRequests")==1 and window.property("creationOpen")
+    click(u("Dimension_plus"));assert close.width()==35 and rec("close")["id"]=="wand"
+    click(u("Dimension_minus"));assert close.width()==34
+    click(u("MechanicsToggle"));assert pane.property("buttonMechanicsExpanded")
+    click(u("MechanicsToggle"));assert not pane.property("buttonMechanicsExpanded")
     family("size");cube=u("SizeSpecimen");assert cube.property("referenceArtworkVisible") and not rec("size")
-    click(find(catalog,"creationStationIconGroup_glyph"));click(u("AssignIcon"))
-    assert rec("size")["kind"]=="catalog" and not cube.property("referenceArtworkVisible")
+    glyph=group("glyph");assert not rec("size")
+    row_choice(glyph)
+    assert rec("size")=={"kind":"catalog","id":glyph} and not cube.property("referenceArtworkVisible")
     assert u("AssignedIcon_size").property("ready")
-    family("help");click(find(catalog,"creationStationIconGroup_emoji"));click(u("AssignIcon"))
+    family("help");emoji=group("emoji");assert not rec("help");row_choice(emoji)
     assert not u("HelpSpecimen").property("referenceArtworkVisible") and u("AssignedIcon_help").property("ready")
-    family("mode");click(find(catalog,"creationStationIconGroup_artwork"));click(u("AssignIcon"))
+    family("mode");art=group("artwork");row_choice(art)
     assert u("ModeSpecimen").property("customArtwork") and u("AssignedIcon_mode").property("ready")
     family("trash")
-    # Reuse actual bounded PNG receipt owner, not a fabricated path or data URL.
+    # The native UI receives the exact verified local PNG receipt from the
+    # existing reader; no real desktop file chooser in a synthetic fixture.
     sys.path.insert(0,str(ROOT/"scripts/hologram"))
     from creation_icon_picker import candidate
-    image=QImage(24,24,QImage.Format_ARGB32);image.fill(QColor("#00FF00"))
-    path=Path(temp)/"icon.png";assert image.save(str(path))
+    image_fixture=QImage(24,24,QImage.Format_ARGB32);image_fixture.fill(QColor("#00FF00"))
+    path=Path(temp)/"icon.png";assert image_fixture.save(str(path))
     receipt=candidate(str(path))
-    assert browser.acceptImport(receipt)
-    click(u("AssignIcon"));assert rec("trash")["receipt"]["source"]["sha256"]==receipt["source"]["sha256"]
+    pane.setProperty("importFamily","trash")
+    assert catalog.acceptReceipt(receipt)
+    assert rec("trash")["receipt"]["source"]["sha256"]==receipt["source"]["sha256"]
+    QTest.qWait(180)
     assert u("AssignedIcon_trash").property("ready") and not u("TrashGlyph").isVisible()
-    assert sample(u("TrashSpecimen")).pixelColor(25,25).green()>180
-    # Animation remains previewable but cannot silently become a static substitute.
-    click(find(catalog,"creationStationIconGroup_animated"));assert not u("AssignIcon").isEnabled()
-    assert not pane.assignIcon() and rec("trash")["kind"]=="png"
+    ref=u("ReferenceImage");QTest.qWait(150)
+    im=sample(u("TrashSpecimen"));assert im.pixelColor(im.width()//2,im.height()//2).green()>180
+    assert sample(ref).pixelColor(ref.width()//2,ref.height()//2).green()>180
+    # A late completion after changing the button never assigns to the wrong owner.
+    family("close");pane.setProperty("importFamily","trash");assert catalog.acceptReceipt(receipt)
+    assert rec("close")["id"]=="wand"
+    family("trash")
+    # Unsupported animated source does not replace existing actual art.
+    animated=group("animated");row_choice(animated)
+    assert not catalog.property("assignable") and rec("trash")["kind"]=="png"
+    assert find(catalog,"creationStationContextualIconNotice").property("text")=="PREVIEW ONLY // MAGICK"
     family("close");assert rec("close")["id"]=="wand"
-    click(u("Icons"));assert u("Workspace").isVisible() and u("AssignedIcon_close").property("ready")
     click(u("ResetStates"));assert rec("close")["id"]=="wand" and frame.property("universalStateDirty")
     click(find(frame,"creationStationMode_palette"));click(find(frame,"creationStationMode_actions"))
-    pane=find(frame,"creationStationUniversalPane")
+    pane=find(frame,"creationStationUniversalPane");catalog=find(pane,"creationStationIconCatalog");browser=find(pane,"creationStationIconDraft")
     assert rec("close")["id"]=="wand" and rec("trash")["kind"]=="png"
-    click(u("Icons"))
-    u("ClearIcon").forceActiveFocus();QTest.keyClick(window,Qt.Key_Return);QTest.qWait(80)
+    u("ClearIcon").forceActiveFocus();QTest.keyClick(window,Qt.Key_Return);QTest.qWait(100)
     assert not rec("close") and u("CloseSpecimen").property("showLabel")
     assert rec("trash")["kind"]=="png"
     family("trash");click(u("ClearIcon"));assert not rec("trash") and u("TrashGlyph").isVisible()
     family("size");click(u("ClearIcon"));assert u("SizeSpecimen").property("referenceArtworkVisible")
     family("help");click(u("ClearIcon"));assert u("HelpSpecimen").property("referenceArtworkVisible")
     family("mode");click(u("ClearIcon"));assert not u("ModeSpecimen").property("customArtwork")
-    family("scrollbar");assert not u("Icons").isEnabled() and not pane.property("iconAssignmentOpen")
+    family("scrollbar");assert not catalog.isVisible() and not u("ImportIcon").isVisible()
     assert not frame.property("universalStateDirty")
     window.close()
-print("PASS: existing catalog and isolated PNG receipt, actual five Universal button artwork, pointer assignment and local action, session retention, independent clear and compact layout")
+print("PASS: contextual catalog directly edits actual large button + native-size reference; paint/mechanics remain; independent assignment, import, restore, unsupported sources and compact scrolling")

@@ -437,10 +437,15 @@ jobs:
                       }
                       console.info("HIFI_SHARED_PLAYBACK_GRID_PASS");
                       console.info("HIFI_UPPER_KEYS_PASS");
-                      if (housing && well && !well.backingEnabled && !deck.menuOpen && Qt.colorEqual(housing.plastic, finish.base) &&
-                          Qt.colorEqual(housing.plasticEdge, finish.edge) &&
-                          Qt.colorEqual(housing.plasticHighlight, finish.highlight) &&
-                          Qt.colorEqual(housing.recessShadow, finish.recess) && deck.housingMaterial.base === finish.base &&
+                      // Split receiver housing is an Item with clipped real PlasticTopDeck
+                      // painters. Verify the mounted top painter containing the actual seam,
+                      // not obsolete color properties on its composition wrapper.
+                      const paintedHousing = seam.parent;
+                      if (housing && paintedHousing && well && !well.backingEnabled && !deck.menuOpen &&
+                          Qt.colorEqual(paintedHousing.plastic, finish.base) &&
+                          Qt.colorEqual(paintedHousing.plasticEdge, finish.edge) &&
+                          Qt.colorEqual(paintedHousing.plasticHighlight, finish.highlight) &&
+                          Qt.colorEqual(paintedHousing.recessShadow, finish.recess) && deck.housingMaterial.base === finish.base &&
                           deck.housingMaterial.edge === finish.edge &&
                           deck.housingMaterial.highlight === finish.highlight &&
                           deck.housingMaterial.recess === finish.recess &&
@@ -571,41 +576,37 @@ jobs:
                       }
                       console.info("HIFI_HEADER_STATE_RIM_PASS");
                       const selectKey = named(deck.contentItem, "mediaDeckBrowserSelectKey");
-                      const selectInk = named(selectKey, "actionButtonRenderedLabel");
-                      const selectLip = named(selectKey, "moldedLegendLowerLip");
-                      const selectCut = named(selectKey, "moldedLegendUpperWall");
+                      // Select is now an actual engraved four-point star Canvas,
+                      // not a visible letter A or its retired Text-based cut walls.
+                      const selectStar = named(selectKey, "mediaDeckSelectStarEngraving");
                       const housingTitle = named(deck.contentItem, "mediaDeckEngravedTitle");
                       const housingTitleCut = named(housingTitle, "engravedTextUpperWall");
                       const screen = named(deck.contentItem, "mediaDeckMainScreenPocket");
                       const housingLip = named(deck.contentItem, "plasticTopDeckChamferLip");
                       const transport = named(deck.contentItem, "mediaDeckTransportKey_play");
                       const transportCap = named(transport, "mediaDeckTransportInsetCap");
-                      if (!selectInk || !selectLip || !selectCut || !housingTitle?.sharpDeepCut || !housingTitleCut ||
-                          String(selectCut.color) !== String(Qt.darker(selectKey.plasticMaterial.recess, 1.30)) ||
-                          selectCut.y !== -1.5 || selectLip.y !== 1 ||
-                          !screen || !housingLip || !transportCap ||
-                          selectKey.available || !Qt.colorEqual(selectInk.color, Components.Colors.black) ||
-                          selectLip.opacity !== 0.86 || selectLip.text !== "A" ||
-                          !Qt.colorEqual(screen.fillColor, Components.Colors.dark) ||
-                          housingLip.edge.a <= 0) {
+                      if (!selectStar || !selectStar.visible || selectStar.symbol !== "four-point-star" ||
+                          selectKey.showLabel || !housingTitle?.sharpDeepCut || !housingTitleCut ||
+                          !Qt.colorEqual(selectStar.engravedCut, Qt.darker(selectKey.plasticMaterial.recess, 1.30)) ||
+                          selectStar.engravedDepth !== .75 || selectStar.engravedLeftDepth !== .35 ||
+                          !screen || !housingLip || !transportCap || selectKey.available ||
+                          !Qt.colorEqual(selectStar.ink, Components.Colors.black) ||
+                          Math.abs(selectStar.engravedLip.a-.86) > .01 ||
+                          !Qt.colorEqual(screen.fillColor, Components.Colors.dark) || housingLip.edge.a <= 0) {
                           console.error("HIFI_ETCHED_SOCKET_FAIL", JSON.stringify({
-                              ink: !!selectInk, lip: !!selectLip, cut: !!selectCut, title: !!housingTitle,
-                              titleCut: !!housingTitleCut, titleOpt: housingTitle?.sharpDeepCut,
-                              cutColor: String(selectCut?.color), expectedCut: String(Qt.darker(selectKey.plasticMaterial.recess, 1.30)),
-                              cutY: selectCut?.y, lipY: selectLip?.y, screen: !!screen, housingLip: !!housingLip,
-                              cap: !!transportCap, available: selectKey?.available, inkColor: String(selectInk?.color),
-                              lipOpacity: selectLip?.opacity, lipText: selectLip?.text, screenFill: String(screen?.fillColor),
-                              housingEdge: String(housingLip?.edge), housingAlpha: housingLip?.edge.a,
-                              blackInk: Qt.colorEqual(selectInk?.color, Components.Colors.black),
-                              blackScreen: Qt.colorEqual(screen?.fillColor, Components.Colors.black)
+                              star: !!selectStar, visible:selectStar?.visible, symbol:selectStar?.symbol,
+                              title: !!housingTitle, titleCut: !!housingTitleCut, titleOpt: housingTitle?.sharpDeepCut,
+                              cutColor: String(selectStar?.engravedCut), expectedCut: String(Qt.darker(selectKey.plasticMaterial.recess, 1.30)),
+                              depth:selectStar?.engravedDepth, lip:selectStar?.engravedLip.a, screen: !!screen,
+                              housingLip: !!housingLip, cap: !!transportCap, available: selectKey?.available,
+                              inkColor: String(selectStar?.ink), screenFill: String(screen?.fillColor), housingAlpha: housingLip?.edge.a
                           }));
                           Qt.quit();
                           return;
                       }
-                      const legend = selectLip.mapToItem(frame, 0, 0);
-                      const cut = selectCut.mapToItem(frame, 0, 0);
-                      console.info("HIFI_SHARP_CUT_SAMPLE", Math.round(cut.x), Math.round(cut.y),
-                          Math.round(selectCut.width), Math.round(selectCut.height));
+                      const legend = selectStar.mapToItem(frame, 0, 0);
+                      console.info("HIFI_SHARP_CUT_SAMPLE", Math.round(legend.x), Math.round(legend.y),
+                          Math.round(selectStar.width), Math.round(selectStar.height));
                       console.info("HIFI_SHARP_CAP_BASE", String(transportCap.color));
                       const screenInside = screen.mapToItem(frame, screen.width - 18, screen.height - 18);
                       const transportRoot = transport.mapToItem(frame, 0, 0);
@@ -627,7 +628,7 @@ jobs:
                               Math.round(glyph.width), Math.round(glyph.height));
                       }
                       console.info("HIFI_ETCHED_SOCKET_POINTS", Math.round(legend.x), Math.round(legend.y),
-                          Math.round(selectLip.width), Math.round(selectLip.height), Math.round(screenInside.x),
+                          Math.round(selectStar.width), Math.round(selectStar.height), Math.round(screenInside.x),
                           Math.round(screenInside.y), Math.round(transportRoot.x), Math.round(transportRoot.y),
                           Math.round(transport.height));
                       console.info("HIFI_ETCHED_SOCKET_PASS");

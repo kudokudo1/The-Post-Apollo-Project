@@ -101,7 +101,9 @@ test("perimeter accepts deeper inside starts without capturing the center",()=>{
     }
     assert.equal(policy.perimeterAxes(19,400,1000,700).hit,false);
     const owner=read("widgets/ApolloMixerW.qml");
-    assert.match(owner,/margins \{ top: 0; right: 0 \}/);
+    assert.match(owner,/defaultOrigin:Qt.point\(mixer.viewportWidth-mixer.implicitWidth,0\)/);
+    assert.match(owner,/top:placement.custom\?/);
+    assert.match(owner,/right:placement.custom\?/);
     assert.match(owner,/right: \(mixer.sizeBeforeDrag \? mixer.sizeBeforeDrag.surfaceWidth : scope.width\) - point.x,\s*top: point.y/);
     assert.match(owner,/mixer.resizeKeyHeld \? Math.min\(mixer.width, mixer.resizeHitWidth\)/);
 });

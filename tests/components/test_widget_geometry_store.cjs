@@ -222,7 +222,10 @@ test("Creation Station geometry is a distinct record without replacing Projector
     assert.deepEqual(plain(next.document.records["creation-station"]),workshop);
     assert.deepEqual(plain(policy.forOutput(next.document,"creation-station","DP-5")),{...workshop,positionDeferred:false});
     assert.equal(policy.forOutput(next.document,"creation-station","DP-1").positionDeferred,true);
-    assert.equal(policy.put(prism,"music-creation-station",workshop).reason,"UNKNOWN_WIDGET");
+    assert.equal(policy.put(prism,"music-creation-station",workshop).reason,"INVALID_RECORD");
+    const music=policy.put(next.document,"music-creation-station",{...workshop,level:"fixed"});
+    assert.ok(music.ok);assert.deepEqual(plain(music.document.records["creation-station"]),workshop);
+    assert.equal(music.document.records["music-creation-station"].level,"fixed");
 });
 
 test("Soul record is independent, saved own requested position, defers other output",()=>{

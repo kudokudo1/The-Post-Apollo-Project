@@ -1974,6 +1974,7 @@ PanelWindow {
             onWireRevealRequested: shellRoot.cordsVisible = !shellRoot.cordsVisible
             mixerOutput: shellRoot.preferredShellOutput
             mixerNotificationsReference: notificationsHubWindow
+            mixerGeometryStore: widgetGeometryStore
         }
 
         // Messaging
@@ -2911,6 +2912,7 @@ PanelWindow {
 
     MusicCreationStationW {
         id: musicCreationStationWindow
+        geometryStore: widgetGeometryStore
         TesseractBackend.SpatialWidgetRegistration {
             registry: sharedWidgetRegistry
             owner: musicCreationStationWindow
@@ -2962,6 +2964,7 @@ PanelWindow {
     // The file window is independent of the shared tray/Shelf launch panel.
     ShelfW {
         id: shelfWindow
+        geometryStore: widgetGeometryStore
         shelfMediaDeck: sharedMediaDock.systemMonitorDeck
         onShelfDvdRequested: request => sharedMediaDock.setOutShelfDvd(request)
         opticalUsbLink: sharedMediaDock.systemMonitorDeck.shelfOpticalUsbLink

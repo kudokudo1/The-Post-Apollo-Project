@@ -10,6 +10,9 @@ QtObject {
     property var outputScreen:null
     property bool open:false
     property bool movable:true
+    // A temporary interaction hold can suppress new moves without dropping
+    // an already committed pose (e.g. a physically seated Shelf carrier).
+    property bool retainPlacement:movable
     property var usableArea:null
     property var footprint:null
     property point defaultOrigin:Qt.point(0,0)
@@ -22,7 +25,7 @@ QtObject {
     property bool recovered:false
     readonly property bool ready:!geometryStore||recovered
     readonly property var output:outputScreen?({x:0,y:0,width:outputScreen.width,height:outputScreen.height}):null
-    readonly property var resolved:movable&&requestedPosition&&outputScreen&&requestedPosition.output===outputScreen.name
+    readonly property var resolved:retainPlacement&&requestedPosition&&outputScreen&&requestedPosition.output===outputScreen.name
         ?Position.leftBottomMargins(output,usableArea,footprint,requestedPosition):null
     readonly property bool custom:!!resolved&&resolved.ok
     readonly property real left:custom?resolved.left:defaultOrigin.x

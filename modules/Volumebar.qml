@@ -242,6 +242,7 @@ DockButton {
     // Right-click and wheel remain the existing audio mutations below.
     property var mixerOutput: null
     property var mixerNotificationsReference: null
+    property var mixerGeometryStore:null
     readonly property var mixerWindow: mixerLoader.item
     function openMixer() {
         if (!mixerOutput) return false;
@@ -264,6 +265,7 @@ DockButton {
         onLoaded: {
             item.screen = Qt.binding(() => volumebarDock.mixerOutput);
             item.notificationsReference = Qt.binding(() => volumebarDock.mixerNotificationsReference);
+            item.geometryStore = Qt.binding(() => volumebarDock.mixerGeometryStore);
             item.toggle();
         }
     }

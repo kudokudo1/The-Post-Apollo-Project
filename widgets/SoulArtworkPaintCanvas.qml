@@ -1,3 +1,4 @@
+import "SoulProtectAlphaPolicy.js" as Alpha
 import "SoulCoverageLayerPolicy.js" as Coverage
 import QtQuick
 import "SoulTextPolicy.js" as TextPolicy
@@ -69,7 +70,7 @@ Canvas{
     }
     function stampBrush(ctx,m){
         const p=m.stamp,plan=Stamp.plan(m.points,m.width,p);if(!plan)return;
-        const r=m.width*scale/2;ctx.save();ctx.globalCompositeOperation=m.erase?"destination-out":"source-over";ctx.globalAlpha=m.opacity/100*p.inkAlpha/255;ctx.fillStyle=m.color;
+        const r=m.width*scale/2;ctx.save();ctx.globalCompositeOperation=Alpha.paintOp(m,m.erase?"destination-out":"source-over");ctx.globalAlpha=m.opacity/100*p.inkAlpha/255;ctx.fillStyle=m.color;
         for(const s of plan){
             const x=s.x*scale-panX,y=s.y*scale-panY;if(x+r<0||x-r>width||y+r<0||y-r>height)continue;
             ctx.save();ctx.translate(x,y);ctx.rotate(s.angle);ctx.beginPath();
@@ -82,7 +83,7 @@ Canvas{
         ctx.restore();
     }
     function regionFill(ctx,m){
-        const p=m.paint;ctx.globalCompositeOperation=p.kind==="erase"?"destination-out":"source-over";ctx.globalAlpha=p.opacity/100;
+        const p=m.paint;ctx.globalCompositeOperation=Alpha.paintOp(m,p.kind==="erase"?"destination-out":"source-over");ctx.globalAlpha=p.opacity/100;
         if(p.kind==="erase")ctx.fillStyle="#000000";else if(p.kind==="solid")ctx.fillStyle=p.color;else{
             const g=ctx.createLinearGradient(p.start[0]*scale-panX,p.start[1]*scale-panY,p.end[0]*scale-panX,p.end[1]*scale-panY);
             function rgba(c){return "rgba("+parseInt(c.hex.slice(1,3),16)+","+parseInt(c.hex.slice(3,5),16)+","+parseInt(c.hex.slice(5,7),16)+","+(c.alpha/255)+")";}
@@ -95,7 +96,7 @@ Canvas{
         const X=v=>v*scale-panX,Y=v=>v*scale-panY,first=pts[0],last=pts[pts.length-1];
         const ax=X(first[0]),ay=Y(first[1]),bx=X(last[0]),by=Y(last[1]);
         const cx=(ax+bx)/2,cy=(ay+by)/2,rx=Math.abs(bx-ax)/2,ry=Math.abs(by-ay)/2;
-        ctx.globalCompositeOperation="source-over";ctx.lineWidth=m.width*scale;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();
+        ctx.globalCompositeOperation=Alpha.paintOp(m,"source-over");ctx.lineWidth=m.width*scale;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();
         if(q.mode==="rectangle")ctx.rect(Math.min(ax,bx),Math.min(ay,by),rx*2,ry*2);
         else if(q.mode==="ellipse"){
             const k=.5522847498;ctx.moveTo(cx+rx,cy);ctx.bezierCurveTo(cx+rx,cy+k*ry,cx+k*rx,cy+ry,cx,cy+ry);ctx.bezierCurveTo(cx-k*rx,cy+ry,cx-rx,cy+k*ry,cx-rx,cy);ctx.bezierCurveTo(cx-rx,cy-k*ry,cx-k*rx,cy-ry,cx,cy-ry);ctx.bezierCurveTo(cx+k*rx,cy-ry,cx+rx,cy-k*ry,cx+rx,cy);ctx.closePath();
@@ -112,7 +113,7 @@ Canvas{
             else {for(let i=1;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];ctx.quadraticCurveTo(X(a[0]),Y(a[1]),X((a[0]+b[0])/2),Y((a[1]+b[1])/2));}ctx.lineTo(bx,by);}
         }
         if(q.fill&&q.fillAlpha>0){ctx.globalAlpha=m.opacity/100*q.fillAlpha/255;ctx.fillStyle=q.fillHex;ctx.fill();}
-        if(m.erase||q.strokeAlpha>0){ctx.globalCompositeOperation=m.erase?"destination-out":"source-over";ctx.globalAlpha=m.opacity/100*(m.erase?1:q.strokeAlpha/255);ctx.strokeStyle=m.color;ctx.stroke();}
+        if(m.erase||q.strokeAlpha>0){ctx.globalCompositeOperation=Alpha.paintOp(m,m.erase?"destination-out":"source-over");ctx.globalAlpha=m.opacity/100*(m.erase?1:q.strokeAlpha/255);ctx.strokeStyle=m.color;ctx.stroke();}
     }
     function textMark(ctx,m){
         const x=m.x*scale-panX,y=m.y*scale-panY,w=m.width*scale,h=m.height*scale;
@@ -177,7 +178,7 @@ Canvas{
         paintMark(ctx,Coverage.active(coverageType)?Coverage.transient(m,coverageTint):m);ctx.restore();
     }
     function pixelBrush(ctx,m){
-        const runs=Pixel.runs(Array.from(m.points,p=>[Number(p[0]),Number(p[1])]),Number(m.width));if(!runs)return;ctx.globalCompositeOperation=m.erase?"destination-out":"source-over";ctx.globalAlpha=m.opacity/100;ctx.fillStyle=m.color;
+        const runs=Pixel.runs(Array.from(m.points,p=>[Number(p[0]),Number(p[1])]),Number(m.width));if(!runs)return;ctx.globalCompositeOperation=Alpha.paintOp(m,m.erase?"destination-out":"source-over");ctx.globalAlpha=m.opacity/100;ctx.fillStyle=m.color;
         for(const q of runs){const x=Math.round(q.x*scale-panX),y=Math.round(q.y*scale-panY),xx=Math.round((q.x+q.w)*scale-panX),yy=Math.round((q.y+1)*scale-panY);if(xx<=x||yy<=y||xx<=0||x>=width||yy<=0||y>=height)continue;ctx.fillRect(x,y,xx-x,yy-y);}
     }
     function gridEraser(ctx,m){
@@ -194,7 +195,7 @@ Canvas{
         if(m?.tool==="figure"){figure(ctx,m);return;}
         if(m?.tool==="pixel"){pixelBrush(ctx,m);return;}
         if(m?.tool==="eraser"&&m.gridEraser){gridEraser(ctx,m);return;}
-        if(m?.tool==="brush"&&m.brush){const pts=Array.from(m.points,p=>[Number(p[0]),Number(p[1])]);ctx.globalCompositeOperation=m.erase?"destination-out":"source-over";ctx.fillStyle=m.color;Brush.render(pts,Number(m.width),{hardness:Number(m.brush.hardness),density:Number(m.brush.density)},scale,panX,panY,width,height,(x,y,w,h,alpha)=>{ctx.globalAlpha=m.opacity/100*alpha/255;ctx.fillRect(x,y,w,h);});return;}
+        if(m?.tool==="brush"&&m.brush){const pts=Array.from(m.points,p=>[Number(p[0]),Number(p[1])]);ctx.globalCompositeOperation=Alpha.paintOp(m,m.erase?"destination-out":"source-over");ctx.fillStyle=m.color;Brush.render(pts,Number(m.width),{hardness:Number(m.brush.hardness),density:Number(m.brush.density)},scale,panX,panY,width,height,(x,y,w,h,alpha)=>{ctx.globalAlpha=m.opacity/100*alpha/255;ctx.fillRect(x,y,w,h);});return;}
         if(m?.kind==="region-fill"){regionFill(ctx,m);return;}
         if(!m?.points?.length||scale<=0)return;
         const radius=m.width*scale/2;
@@ -205,8 +206,8 @@ Canvas{
         if(right+pad<0||left-pad>width||bottom+pad<0||top-pad>height)return;
         const tool=m.tool??"pencil";
         if(tool==="stamp"){stampBrush(ctx,m);return;}
-        if(tool==="spray"){ctx.globalCompositeOperation=m.erase?"destination-out":"source-over";ctx.fillStyle=m.color;spray(ctx,m);return;}
-        ctx.globalCompositeOperation=!maskMode&&(tool==="eraser"||m.erase)?"destination-out":"source-over";
+        if(tool==="spray"){ctx.globalCompositeOperation=Alpha.paintOp(m,m.erase?"destination-out":"source-over");ctx.fillStyle=m.color;spray(ctx,m);return;}
+        ctx.globalCompositeOperation=Alpha.paintOp(m,!maskMode&&(tool==="eraser"||m.erase)?"destination-out":"source-over");
         ctx.strokeStyle=m.color;ctx.fillStyle=m.color;
         function band(fraction,alpha){
             ctx.globalAlpha=alpha;

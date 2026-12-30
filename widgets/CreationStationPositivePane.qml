@@ -21,6 +21,7 @@ SectionFrame {
     borderColor:Colors.white;borderOpacity:.35;borderWidth:1
     Flickable {
         id:positiveScroll
+        objectName:"creationStationPositiveToolsScroll"
         anchors.fill:parent;anchors.rightMargin:positiveRail.reservedExtent+3
         contentWidth:width;contentHeight:controls.implicitHeight
         boundsBehavior:Flickable.StopAtBounds;clip:true
@@ -320,7 +321,10 @@ SectionFrame {
         id:positiveRail
         objectName:"creationStationPositiveToolsScrollbar"
         flickable:positiveScroll;geometryMode:"viewport"
-        accountForContentOrigin:true;protectHandleDragFromAncestor:true
+        mountingParent:pane
+        x:pane.leftInset+positiveScroll.x+positiveScroll.width+3
+        y:pane.topInset+positiveScroll.y;height:positiveScroll.height
+        preserveDragOffset:true;accountForContentOrigin:true;protectHandleDragFromAncestor:true
         visible:scrollable
     }
 }

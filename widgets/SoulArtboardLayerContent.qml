@@ -11,6 +11,7 @@ Item{
     property int sourceLimit:4096
     property string objectPrefix:"soulArtboard"
     property var pendingStroke:null
+    property var pendingGradient:null
     clip:true
     readonly property bool sampleReady:{for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i);if(!item||!item.renderReady)return false;}return true;}
     Repeater{
@@ -41,9 +42,10 @@ Item{
             Loader{
                 id:strokePaint
                 anchors.fill:parent
-                readonly property var marks:layerHost.modelData.content.filter(mark=>mark.kind==="stroke")
+                readonly property var marks:layerHost.modelData.content.filter(mark=>mark.kind==="stroke"||mark.kind==="region-fill")
                 readonly property var pending:root.pendingStroke?.boardId===root.board?.id&&root.pendingStroke?.layerId===layerHost.modelData.id?root.pendingStroke.mark:null
-                active:layerHost.visible&&layerHost.opacity>0&&(marks.length>0||pending!==null)
+                readonly property var gradient:root.pendingGradient?.boardId===root.board?.id&&root.pendingGradient?.layerId===layerHost.modelData.id&&Math.hypot(root.pendingGradient.end[0]-root.pendingGradient.start[0],root.pendingGradient.end[1]-root.pendingGradient.start[1])>=1?{kind:"region-fill",runs:root.pendingGradient.runs,paint:{kind:"gradient",colorA:root.pendingGradient.colorA,colorB:root.pendingGradient.colorB,opacity:root.pendingGradient.opacity,start:root.pendingGradient.start,end:root.pendingGradient.end}}:null
+                active:layerHost.visible&&layerHost.opacity>0&&(marks.length>0||pending!==null||gradient!==null)
                 sourceComponent:Canvas{
                     id:ink
                     objectName:root.objectPrefix+"StrokePaint_"+layerHost.modelData.id
@@ -53,11 +55,13 @@ Item{
                     onPainted:paintReady=true
                     readonly property var marks:strokePaint.marks
                     readonly property var preview:strokePaint.pending
+                    readonly property var gradientPreview:strokePaint.gradient
                     readonly property real scale:root.zoom
                     readonly property real panX:root.offsetX
                     readonly property real panY:root.offsetY
                     onMarksChanged:requestPaint()
                     onPreviewChanged:requestPaint()
+                    onGradientPreviewChanged:requestPaint()
                     onScaleChanged:requestPaint()
                     onPanXChanged:requestPaint()
                     onPanYChanged:requestPaint()
@@ -87,7 +91,17 @@ Item{
                             travel+=len;
                         }
                     }
+                    function regionFill(ctx,m){
+                        const p=m.paint;ctx.globalCompositeOperation="source-over";ctx.globalAlpha=p.opacity/100;
+                        if(p.kind==="solid")ctx.fillStyle=p.color;else{
+                            const g=ctx.createLinearGradient(p.start[0]*scale-panX,p.start[1]*scale-panY,p.end[0]*scale-panX,p.end[1]*scale-panY);
+                            function rgba(c){return "rgba("+parseInt(c.hex.slice(1,3),16)+","+parseInt(c.hex.slice(3,5),16)+","+parseInt(c.hex.slice(5,7),16)+","+(c.alpha/255)+")";}
+                            g.addColorStop(0,rgba(p.colorA));g.addColorStop(1,rgba(p.colorB));ctx.fillStyle=g;
+                        }
+                        ctx.beginPath();for(const run of m.runs){const x=run.x*scale-panX,y=run.y*scale-panY,w=run.w*scale;if(x+w<0||x>width||y+scale<0||y>height)continue;ctx.rect(x,y,w,scale);}ctx.fill();
+                    }
                     function mark(ctx,m){
+                        if(m?.kind==="region-fill"){regionFill(ctx,m);return;}
                         if(!m?.points?.length||scale<=0)return;
                         const radius=m.width*scale/2;
                         // Reject marks outside this clipped viewport; no document-size bitmap.
@@ -117,7 +131,7 @@ Item{
                     onPaint:{
                         const ctx=getContext("2d");ctx.clearRect(0,0,width,height);
                         for(const m of marks)mark(ctx,m);
-                        if(preview)mark(ctx,preview);
+                        if(preview)mark(ctx,preview);if(gradientPreview)mark(ctx,gradientPreview);
                         ctx.globalAlpha=1;
                     }
                 }

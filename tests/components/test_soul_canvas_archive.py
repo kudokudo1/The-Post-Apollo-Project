@@ -53,6 +53,21 @@ class CanvasArchiveTest(unittest.TestCase):
             for value in (dict(mark,tool="unknown"),dict(mark,width=0),dict(mark,opacity=101),dict(mark,color="red"),dict(mark,points=[]),dict(mark,points=[[0,0]]*2049),dict(mark,points=[[True,0]])):
                 bad=dict(doc,layers=[dict(layer,content=[value])]);self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
+    def test_region_marks_exact_and_bounded(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            runs=[{"x":10,"y":10,"w":20},{"x":10,"y":11,"w":20}]
+            mark={"kind":"region-fill","width":120,"height":120,"runs":runs,"paint":{"kind":"gradient","colorA":{"hex":"#ff0000","alpha":0},"colorB":{"hex":"#0000ff","alpha":255},"opacity":80,"start":[10,10],"end":[30,10]}}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[mark]}
+            doc={"version":1,"name":"Region","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for invalid in (dict(mark,width=513),dict(mark,runs=[]),dict(mark,runs=[{"x":119,"y":0,"w":2}]),dict(mark,runs=[{"x":0,"y":0,"w":2},{"x":2,"y":0,"w":1}]),dict(mark,paint=dict(mark["paint"],end=[10,10]))):
+                bad=dict(doc,layers=[dict(layer,content=[invalid])]);self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
+
     def test_roundtrip_cas_copy_and_refusal(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

@@ -10,7 +10,7 @@ Item{
     property int sideLimit:22
     // Both swatches use one diagonal footprint; leave space for the
     // existing ActionButton perimeter halo, including narrow rails.
-    readonly property bool compactPair:width<26
+    readonly property bool compactPair:width<26||sideLimit<=16
     readonly property real overlapOffset:compactPair ? .25 : .40
     readonly property real side:Math.max(0,Math.min(sideLimit,Math.floor((width-(compactPair?2:4))/(1+overlapOffset))))
     readonly property real shift:Math.max(1,Math.round(side*overlapOffset))

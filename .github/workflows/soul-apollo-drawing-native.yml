@@ -21,9 +21,10 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow python3-gobject gtk3 wl-clipboard git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow python3-gobject gtk3 wl-clipboard git nodejs
       - uses: actions/checkout@v4
       - run: python3 -B tests/components/test_soul_canvas_archive.py
+      - run: node --test tests/components/test_soul_region_policy.cjs
       - name: Draw actual native vector marks and cold reopen
         shell: bash
         run: |
@@ -53,7 +54,7 @@ jobs:
           done
           grep -q SOUL_DRAW_WRITE_PASS "$work/log-write"
           grep -q SOUL_DRAW_READ_PASS "$work/log-read"
-          python3 -c 'from PIL import Image; p="soul-apollo-drawing-previews/soul-drawing-"; a,b,c=[Image.open(p+n+".png").convert("RGBA") for n in ("red","green","red-reopened")];  assert a.tobytes()==Image.open(p+"red-guide65.png").convert("RGBA").tobytes(); n,m=[Image.open(p+q+".png").convert("RGBA") for q in ("nav-before","nav-after")]; assert n.size==m.size and n.tobytes()==m.tobytes() and any(r>200 and g<40 and b<40 and alpha>0 for r,g,b,alpha in n.getdata()); assert a.getpixel((90,75))[:3]==(255,0,0) and 203<=a.getpixel((90,75))[3]<=204; assert b.getpixel((120,160))==(0,255,0,255); e=Image.open(p+"erased.png").convert("RGBA"); assert e.tobytes()==c.tobytes(); assert e.getpixel((90,75))[3]==0 and e.getpixel((52,64))[3]>0; brush=Image.open(p+"brush.png").convert("RGBA"); assert brush.getpixel((210,200))[3]>=250 and 0<brush.getpixel((218,200))[3]<200; spray=Image.open(p+"spray.png").convert("RGBA"); restored=Image.open(p+"spray-reopened.png").convert("RGBA"); assert spray.tobytes()==restored.tobytes(); area=[spray.getpixel((x,y))[3] for y in range(228,275) for x in range(36,170)]; assert sum(v>0 for v in area)>80 and sum(v==0 for v in area)>500; print("SOUL_DRAW_NATIVE_PIXELS_PASS")'
+          python3 -c 'from PIL import Image; p="soul-apollo-drawing-previews/soul-drawing-"; a,b,c=[Image.open(p+n+".png").convert("RGBA") for n in ("red","green","red-reopened")];  assert a.tobytes()==Image.open(p+"red-guide65.png").convert("RGBA").tobytes(); n,m=[Image.open(p+q+".png").convert("RGBA") for q in ("nav-before","nav-after")]; assert n.size==m.size and n.tobytes()==m.tobytes() and any(r>200 and g<40 and b<40 and alpha>0 for r,g,b,alpha in n.getdata()); assert a.getpixel((90,75))[:3]==(255,0,0) and 203<=a.getpixel((90,75))[3]<=204; assert b.getpixel((120,160))==(0,255,0,255); e=Image.open(p+"erased.png").convert("RGBA"); assert e.tobytes()==c.tobytes(); assert e.getpixel((90,75))[3]==0 and e.getpixel((52,64))[3]>0; brush=Image.open(p+"brush.png").convert("RGBA"); assert brush.getpixel((210,200))[3]>=250 and 0<brush.getpixel((218,200))[3]<200; spray=Image.open(p+"spray.png").convert("RGBA"); restored=Image.open(p+"spray-reopened.png").convert("RGBA"); assert spray.tobytes()==restored.tobytes(); area=[spray.getpixel((x,y))[3] for y in range(228,275) for x in range(36,170)]; assert sum(v>0 for v in area)>80 and sum(v==0 for v in area)>500; gradient=Image.open(p+"gradient.png").convert("RGBA"); assert gradient.getpixel((25,50))[0]>gradient.getpixel((25,50))[2] and gradient.getpixel((75,50))[2]>gradient.getpixel((75,50))[0] and gradient.getpixel((90,50))[3]==0; filled=Image.open(p+"region-filled.png").convert("RGBA"); reopened=Image.open(p+"region-reopened.png").convert("RGBA"); assert filled.tobytes()==reopened.tobytes() and filled.getpixel((220,40))==(0,255,0,255) and filled.getpixel((190,40))[3]==0; print("SOUL_DRAW_NATIVE_PIXELS_PASS")'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

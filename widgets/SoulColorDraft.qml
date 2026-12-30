@@ -29,6 +29,7 @@ QtObject {
         if(gestureBefore===null)gestureBefore={h:hue,s:saturation,v:brightness};
     }
     function endEditGesture() { gestureBefore=null; }
+    function gradientColors(){const first=frontSlot,other=first==="primary"?"secondary":"primary";return [{hex:slotHex(first),alpha:selectedAlpha},{hex:slotHex(activeSlot==="transparent"?first:other),alpha:255}];}
     function sampleRgba(r,g,b,a){
         if(![r,g,b,a].every(v=>Number.isInteger(v)&&v>=0&&v<=255))return false;
         if(a===0)return selectSlot("transparent");

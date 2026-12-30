@@ -52,4 +52,15 @@ with tempfile.TemporaryDirectory(prefix="material-owner-") as folder:
     result=owner.run(str(path),{"operation":"state"})
     assert result["state"]["activeAppearance"]==active and result["state"]["generation"]==3
     assert result["state"]["format"]==7
+    linked=copy.deepcopy(original);layer=linked["recipe"]["layers"][0];layer["pattern"]="aluminum"
+    del layer["oxidation"];del layer["pixelArt"]
+    linked["recipe"]["version"]=3
+    layer["paletteTint"]={"mode":"linked","swatchId":"dark","color":"#16051F","brightness":12,"variation":9}
+    for invalid in ({"swatchId":"custom-1"},{"color":"#ffffff"},{"brightness":71},{"variation":41}):
+        bad=copy.deepcopy(linked);bad["recipe"]["layers"][0]["paletteTint"].update(invalid)
+        rejected(lambda:save("Invalid tint",bad,third["snapshot"]["archiveReceipt"]),"INVALID_LOOK_TEXTURE")
+    fourth=save("Dark alloy",linked,third["snapshot"]["archiveReceipt"])
+    actual=archive.run({"operation":"open-asset","ref":fourth["published"]})["entry"]["document"]
+    assert actual["recipe"]==linked["recipe"]
+    assert owner.run(str(path),{"operation":"state"})["state"]["activeAppearance"]==active
 print("MATERIAL_ASSET_OWNER_PASS")

@@ -60,7 +60,7 @@ ShellRoot {
                     const row=reader.snapshot.assets["authoring-material"][0];
                     if(h.require(h.click(h.find(catalog,"creationStationMaterialEntry_"+row.id)),"choose saved Material"))h.step=10;
                 }else{
-                    if(!h.require(d.loadFactoryMaterial("copper")&&d.setParameter("oxidation",537)&&d.setParameter("pixelArt",true),"typed copper draft"))return;
+                    if(!h.require(d.loadFactoryMaterial("copper")&&d.setParameter("oxidation",537)&&d.setParameter("pixelArt",true)&&d.addLayer()&&d.setPattern("aluminum")&&d.chooseTint("dark")&&d.setTintMode("linked")&&d.setTintParameter("brightness",12)&&d.setTintParameter("variation",8),"typed copper and linked alloy draft"))return;
                     h.step++;
                 }
                 return;
@@ -81,10 +81,10 @@ ShellRoot {
                 if(h.require(d.materialSourceRef?.revision===1,"single row pointer cold Load"))h.step++;
                 return;
             case 11:
-                if(!h.require(d.materialSourceRef?.revision===1&&!d.materialDirty&&d.oxidation===537&&d.pixelArt&&d.pattern==="copper","exact reopened recipe"))return;
+                if(!h.require(d.materialSourceRef?.revision===1&&!d.materialDirty&&d.pattern==="aluminum"&&d.selectedTint?.mode==="linked"&&d.selectedTint?.swatchId==="dark"&&d.selectedTint.brightness===12&&d.selectedTint.variation===8&&d.recipe.layers[0].oxidation===537&&d.recipe.layers[0].pixelArt,"exact reopened recipe"))return;
                 h.capture(h.find(s,"creationStationTextureSpecimen"),"reopened-material");return;
             case 12:
-                if(!h.require(d.setParameter("oxidation",805)&&h.click(h.find(catalog,"creationStationMaterialSave")),"revision actual Save"))return;
+                if(!h.require(d.selectLayer("layer-1")&&d.setParameter("oxidation",805)&&h.click(h.find(catalog,"creationStationMaterialSave")),"revision actual Save"))return;
                 h.step++;return;
             case 13:
                 if(!h.require(d.materialSourceRef?.revision===2&&!d.materialDirty&&reader.snapshot.assets["authoring-material"].length===1,"same identity revision"))return;

@@ -34,20 +34,32 @@ def parent(owner):
 def integer(n,lo,hi):
     return type(n) is int and lo<=n<=hi
 
+PALETTE_TINT_PATTERNS=("aluminum","plastic-purple","plastic-black","paint")
+PALETTE_ROLES=("red","orange","yellow","green","omnitrix","cyan","blue","magenta","rose","purple","white","black","dark")
 def normalize_recipe(recipe,owner):
     owner.require(owner.keys(recipe,"version","layers") and type(recipe["version"]) is int
-        and recipe["version"]==2 and type(recipe["layers"]) is list
+        and recipe["version"] in (2,3) and type(recipe["layers"]) is list
         and 1<=len(recipe["layers"])<=4,"INVALID_LOOK_TEXTURE")
-    ids=set()
+    ids=set();tints=0
     for layer in recipe["layers"]:
         copper=type(layer) is dict and layer.get("pattern")=="copper"
         extra=("oxidation","pixelArt") if copper else ()
+        if type(layer) is dict and "paletteTint" in layer:
+            tint=layer["paletteTint"];tints+=1;extra=extra+("paletteTint",)
+            owner.require(recipe["version"]==3 and layer.get("pattern") in PALETTE_TINT_PATTERNS
+                and owner.keys(tint,"mode","swatchId","color","brightness","variation")
+                and tint["mode"] in ("fixed","linked") and type(tint["swatchId"]) is str
+                and re.fullmatch(r"[a-z][a-z0-9-]{0,63}",tint["swatchId"])
+                and (tint["mode"]!="linked" or tint["swatchId"] in PALETTE_ROLES)
+                and type(tint["color"]) is str and re.fullmatch(r"#[0-9A-F]{6}",tint["color"])
+                and integer(tint["brightness"],-70,70) and integer(tint["variation"],0,40),"INVALID_LOOK_TEXTURE")
         owner.require(owner.keys(layer,"id","pattern",*LIMITS,*extra)
             and (not copper or (integer(layer["oxidation"],0,1000) and type(layer["pixelArt"]) is bool))
             and type(layer["id"]) is str and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"])
             and layer["id"] not in ids and layer["pattern"] in PATTERNS
             and all(integer(layer[key],*limits) for key,limits in LIMITS.items()),"INVALID_LOOK_TEXTURE")
         ids.add(layer["id"])
+    owner.require(recipe["version"]==2 or tints>0,"INVALID_LOOK_TEXTURE")
     return copy.deepcopy(recipe)
 
 def validate_sections(obj,owner,saved):

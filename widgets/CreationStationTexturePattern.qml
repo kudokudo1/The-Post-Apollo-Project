@@ -62,7 +62,12 @@ Canvas {
         if(parameters.pattern==="paint") {
             // A solid painted pigment, never an artificial grain. The
             // sheen is retained in the recipe for the local-light preview.
-            c.fillStyle=Qt.rgba(...Fields.paintColor(parameters),1);
+            if(parameters.paletteTint){
+                const field=c.createLinearGradient(0,0,0,h);
+                field.addColorStop(0,Qt.rgba(...Fields.palettePigment(parameters,0),1));
+                field.addColorStop(1,Qt.rgba(...Fields.palettePigment(parameters,1),1));
+                c.fillStyle=field;
+            }else c.fillStyle=Qt.rgba(...Fields.paintColor(parameters),1);
             c.fillRect(0,0,w,h);
         } else if(parameters.pattern==="fibers"||parameters.pattern==="scratches") {
             const scratch=parameters.pattern==="scratches";
@@ -161,10 +166,13 @@ Canvas {
             // contrast, seed and tint without touching the real cap owner.
             const base=Colors.hifiBrushedKeyBase(Colors.black);
             const metal=tint>0?Qt.tint(base,Qt.hsla(hue,.60,.40,tint*.6)):base;
-            function shine(a){return Qt.tint(metal,Qt.rgba(.66,.59,.72,a));}
+            function shine(a,t){
+                const pigment=parameters.paletteTint?Qt.rgba(...Fields.palettePigment(parameters,t),1):metal;
+                return Qt.tint(pigment,Qt.rgba(.66,.59,.72,a));
+            }
             const sheen=c.createLinearGradient(0,0,w*.30,h);
-            sheen.addColorStop(0,shine(.13));sheen.addColorStop(.15,shine(.07));
-            sheen.addColorStop(.82,shine(.03));sheen.addColorStop(1,shine(.09));
+            sheen.addColorStop(0,shine(.13,0));sheen.addColorStop(.15,shine(.07,.15));
+            sheen.addColorStop(.82,shine(.03,.82));sheen.addColorStop(1,shine(.09,1));
             c.fillStyle=sheen;c.fillRect(0,0,w,h);
             const step=Math.max(1,2*scale/Math.max(.1,density));
             function brushLines(start,end,left,right) {

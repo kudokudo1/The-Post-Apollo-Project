@@ -13,7 +13,7 @@ Column {
     }
     SectionFrame {
         width:parent.width;height:25;inset:3;fillOpacity:1
-        readonly property var pigment:Relief.paintColor(controls.draft.selectedLayer)
+        readonly property var pigment:Relief.paintColor(controls.draft.selectedResolvedLayer)
         fillColor:Qt.rgba(...pigment,1);borderColor:Colors.white;borderWidth:1
         GohuText {
             anchors.centerIn:parent
@@ -29,7 +29,8 @@ Column {
             id:row
             required property var modelData
             readonly property int val:controls.draft[row.modelData.id]
-            width:parent.width;height:24
+            visible:!controls.draft.selectedTint||row.modelData.id==="mottle"
+            width:parent.width;height:visible?24:0
             GohuText {
                 width:60;height:parent.height;text:row.modelData.label
                 color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter

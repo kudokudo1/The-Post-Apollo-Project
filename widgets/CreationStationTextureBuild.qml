@@ -117,7 +117,7 @@ Item {
                         anchors.fill:parent;anchors.margins:2
                         active:pane.draft.reliefEnabled&&!pane.opticalSelected
                         sourceComponent:CreationStationMaterialRelief {
-                            parameters:pane.draft.selectedLayer
+                            parameters:pane.draft.selectedResolvedLayer
                             settings:pane.draft.reliefSettings
                             motionController:pane.draft
                             canvasDraft:pane.canvasDraft
@@ -323,7 +323,7 @@ Item {
                             id:detail
                             required property var modelData
                             readonly property int value:pane.draft[modelData.id]
-                            visible:pane.draft.detailsOpen&&!pane.draft.grainLike&&!pane.paintSelected&&
+                            visible:pane.draft.detailsOpen&&!pane.draft.grainLike&&!pane.paintSelected&&(!pane.draft.selectedTint||!["tintHue","tintStrength"].includes(modelData.id))&&
                                 (modelData.id!=="bend"||pane.draft.bendable)
                             width:parent.width;height:visible?24:0
                             GohuText {
@@ -347,6 +347,13 @@ Item {
                                 color:Colors.cyan;font.pixelSize:10
                                 horizontalAlignment:Text.AlignRight;verticalAlignment:Text.AlignVCenter
                             }
+                        }
+                    }
+                    Loader {
+                        active:pane.draft.tintSupported
+                        width:parent.width;height:active&&item?item.implicitHeight:0
+                        sourceComponent:CreationStationMaterialTintControls {
+                            width:parent.width;draft:pane.draft
                         }
                     }
                     Loader {

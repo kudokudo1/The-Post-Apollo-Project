@@ -9,6 +9,7 @@ import "../components/SurfaceContourGeometry.js" as Contour
 QtObject {
     id: draft
     objectName: "creationStationCanvasDraft"
+    property var paletteDraft:null
     readonly property int minWidth: 80
     readonly property int maxWidth: 640
     readonly property int minHeight: 60
@@ -68,11 +69,15 @@ QtObject {
     property string formSourceName:""
     property string formNotice:""
     property string formBaseline:""
-    readonly property var currentFormDocument:Form.document({shapes:shapes,selectedShapeId:selectedShapeId,
+    readonly property var rawFormDocument:Form.document({shapes:shapes,selectedShapeId:selectedShapeId,
         nextShape:nextShape,nextPositiveLayer:nextPositiveLayer,nextNegativeHole:nextNegativeHole,ingredients:formIngredients})
-    readonly property bool formDirty:!currentFormDocument || Form.fingerprint(currentFormDocument.assembly)!==formBaseline
+    readonly property var currentFormDocument:rawFormDocument?Form.document(Object.assign({},rawFormDocument.assembly,{shapes:shapes.map(s=>{
+        return Object.assign({},s,{appliedTexture:s.appliedTexture?TextureRecipe.resolve(s.appliedTexture,paletteDraft):null,
+            positiveLayers:s.positiveLayers.map(l=>l.appliedTexture?Object.assign({},l,{appliedTexture:TextureRecipe.resolve(l.appliedTexture,paletteDraft)}):l)});
+    })})):null
+    readonly property bool formDirty:!rawFormDocument || Form.fingerprint(rawFormDocument.assembly)!==formBaseline
     property QtObject editHistory:CreationStationEditHistory {
-        capture:()=>draft.currentFormDocument?.assembly??null
+        capture:()=>draft.rawFormDocument?.assembly??null
         restore:value=>draft.restoreAssembly(value)
         fingerprint:value=>Form.fingerprint(value)
     }
@@ -89,7 +94,7 @@ QtObject {
         if(!editHistory.traverse(true))return false;
         formNotice=formDirty?"REDO // UNSAVED FORM":"REDO // SOURCE MATCH";return true;
     }
-    Component.onCompleted:formBaseline=Form.fingerprint(currentFormDocument?.assembly)
+    Component.onCompleted:formBaseline=Form.fingerprint(rawFormDocument?.assembly)
     function replaceForm(assembly){
         if(!restoreAssembly(assembly))return false;
         clearHistory();return true;
@@ -107,12 +112,12 @@ QtObject {
         if(!a||(!discard&&formDirty)){formNotice=formDirty?"UNSAVED FORM // EXPLICIT DISCARD OR SAVE":"INVALID FORM";return false;}
         if(!replaceForm(a))return false;
         formSourceRef=entry.ref;formSourceName=entry.name;
-        formBaseline=Form.fingerprint(currentFormDocument.assembly);
+        formBaseline=Form.fingerprint(rawFormDocument.assembly);
         formNotice="LOADED // "+entry.name+" R"+entry.ref.revision;
         return true;
     }
     function combineForm(entry) {
-        const before=editHistory.snap(),a=Form.combine(currentFormDocument?.assembly,entry);
+        const before=editHistory.snap(),a=Form.combine(rawFormDocument?.assembly,entry);
         if(!a){formNotice="COMBINE REFUSED // LIMIT OR INCOMPATIBLE FORM";return false;}
         if(!restoreAssembly(a))return false;
         editHistory.record(before);formNotice="ADDED // "+entry.name+" // DRAFT NOT SAVED";return true;
@@ -121,7 +126,7 @@ QtObject {
         if(!replaceForm({shapes:[newShape("base",320,180,0,0)],selectedShapeId:"base",
             nextShape:1,nextPositiveLayer:1,nextNegativeHole:1,ingredients:[]}))return false;
         formSourceRef=null;formSourceName="";
-        formBaseline=Form.fingerprint(currentFormDocument.assembly);
+        formBaseline=Form.fingerprint(rawFormDocument.assembly);
         formNotice="BLANK FORM // DRAFT";return true;
     }
     function acceptArchivedForm(result,submitted) {
@@ -132,6 +137,7 @@ QtObject {
             formNotice="SAVED SNAPSHOT // CURRENT FORM CHANGED; REFRESH AND LOAD";return false;
         }
         formSourceRef=entry.ref;formSourceName=entry.name;
+        if(!replaceForm(a))return false;
         formBaseline=Form.fingerprint(a);clearHistory();formNotice="SAVED // "+entry.name+" R"+entry.ref.revision;
         return true;
     }
@@ -342,3 +348,4 @@ QtObject {
         return false;
     }
 }
+

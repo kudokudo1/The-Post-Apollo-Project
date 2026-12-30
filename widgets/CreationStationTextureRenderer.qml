@@ -7,12 +7,13 @@ import "CreationStationTextureRecipe.js" as Recipe
 Item {
     id: renderer
     required property var recipe
+    property var paletteDraft:null
     property real chamferCut: 0
     property var causticMotion:null
     property var wearMask:null // optional specimen-only fiber attenuation
     property real roundedRadius: 0
     property string grainObjectName: "creationStationTextureGrain"
-    readonly property var normalized: Recipe.normalize(recipe)
+    readonly property var normalized: Recipe.resolve(recipe,paletteDraft)
     Repeater {
         model:renderer.normalized?renderer.normalized.layers.length:0
         Item {

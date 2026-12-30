@@ -54,6 +54,8 @@ with tempfile.TemporaryDirectory(prefix="form-owner-") as path:
     revised=copy.deepcopy(doc);revised["assembly"]["shapes"][1]["logicalWidth"]=360
     selected=revised["assembly"]["shapes"][0]["positiveLayers"][0]
     selected.update(appliedTexture=copy.deepcopy(base["appliedTexture"]),textureEnabled=False,centerX=620,centerY=440)
+    selected["appliedTexture"]["version"]=3
+    selected["appliedTexture"]["layers"][0].update(pattern="aluminum",paletteTint={"mode":"linked","swatchId":"dark","color":"#16051F","brightness":8,"variation":10})
     revised["assembly"]["shapes"][0]["centerX"]=14
     revised["assembly"]["shapes"][0]["centerY"]=-9
     for bad in ({"textureEnabled":"false"},{"appliedTexture":None}):

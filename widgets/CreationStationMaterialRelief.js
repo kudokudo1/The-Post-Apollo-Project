@@ -57,8 +57,16 @@ function pigment(hue,saturation,value) {
     return [[value,t,p],[q,value,p],[p,value,t],[p,q,value],[t,p,value],[value,p,q]][k];
 }
 // Paint pigment is actual HSV, separate from geometry and finish.
-function paintColor(layer) {return pigment(layer.tintHue,layer.tintStrength/1000,layer.strength/1000);}
+function palettePigment(layer,t=.5){
+    if(!layer?.paletteTint)return null;
+    const tint=layer.paletteTint,base=hexRgb(tint.color);
+    if(!base)return null;
+    const amount=clamp(tint.brightness/100+(clamp(t,0,1)-.5)*tint.variation/50,-1,1);
+    return base.map(v=>amount<0?v*(1+amount):v+(1-v)*amount);
+}
+function paintColor(layer) {return palettePigment(layer)||pigment(layer.tintHue,layer.tintStrength/1000,layer.strength/1000);}
 function baseColor(layer) {
+    const palette=palettePigment(layer);if(palette)return palette;
     if(layer.pattern==="paint")return paintColor(layer);
     if(layer.pattern==="copper")return copperColorAt(layer,0,0);
     if(animalPrint(layer.pattern))return animalBase(layer);
@@ -83,14 +91,14 @@ function shade(n,light,view,base,gloss) {
 // A local finite point light illuminates the same perfectly flat plane.
 // Finish controls the strength and width of an analytic specular lobe,
 // not measured paint reflectance or a physically calibrated BRDF.
-function paintInk(vertices,settings,view,base,sheen) {
+function paintInk(vertices,settings,view,base,sheen,sample=null) {
     const az=settings.lightAngle*Math.PI/180,el=settings.lightElevation*Math.PI/180,r=.9;
     const lamp=vector(r*Math.cos(az),r*Math.sin(az),.25+r*Math.tan(el));
     const power=5+115*Math.pow(sheen,1.35),intensity=.94*Math.pow(sheen,1.25);
     const colors=vertices.map(p=>{
         const light=unit(sub(lamp,p)),half=unit(vector(light.x+view.x,light.y+view.y,light.z+view.z));
         const diffuse=Math.max(0,light.z),spec=intensity*Math.pow(Math.max(0,half.z),power);
-        return base.map(c=>clamp(c*(.35+.65*diffuse)+spec,0,1));
+        return (sample?sample(p):base).map(c=>clamp(c*(.35+.65*diffuse)+spec,0,1));
     });
     return {colors:colors.map(colorString),
         average:colorString([0,1,2].map(i=>(colors[0][i]+colors[1][i]+colors[2][i])/3)),
@@ -369,9 +377,9 @@ function makeNormalSampler(heightAt,epsilon) {
         const n=unit(vector(-dx,-dy,1));cache.set(key,n);return n;
     };
 }
-function smoothInk(vertices,normalAt,light,view,color,gloss) {
+function smoothInk(vertices,normalAt,light,view,color,gloss,sample=null) {
     const normals=vertices.map(v=>normalAt(v.x,v.y));
-    const inks=normals.map(n=>shade(n,light,view,color,gloss));
+    const inks=normals.map((n,i)=>shade(n,light,view,sample?sample(vertices[i]):color,gloss));
     const average=[0,1,2].map(i=>(inks[0][i]+inks[1][i]+inks[2][i])/3);
     return {colors:inks.map(colorString),average:colorString(average),normals:normals};
 }
@@ -396,6 +404,7 @@ function validLayer(layer) {
     const ranges={density:[0,1000],strength:[0,1000],mottle:[0,1000],angle:[0,359],opacity:[0,1000],
         scale:[25,300],bend:[0,1000],seed:[0,9999],tintHue:[0,359],tintStrength:[0,1000]};
     return !!layer&&["grain","fibers","waves","cells","speckles","scratches","drips","wood","rubber","aluminum","leather","paper","plastic-purple","plastic-black","paint","leopard","zebra","tiger","cow","copper"].includes(layer.pattern)
+        &&(!layer.paletteTint||(["aluminum","plastic-purple","plastic-black","paint"].includes(layer.pattern)&&hexRgb(layer.paletteTint.color)&&Number.isInteger(layer.paletteTint.brightness)&&layer.paletteTint.brightness>=-70&&layer.paletteTint.brightness<=70&&Number.isInteger(layer.paletteTint.variation)&&layer.paletteTint.variation>=0&&layer.paletteTint.variation<=40))
         &&(layer.pattern!=="copper"||Number.isInteger(layer.oxidation)&&layer.oxidation>=0&&layer.oxidation<=1000&&typeof layer.pixelArt==="boolean")
         &&Object.keys(ranges).every(key=>Number.isInteger(layer[key])&&layer[key]>=ranges[key][0]&&layer[key]<=ranges[key][1]);
 }
@@ -420,7 +429,8 @@ function buildScene(layer,settings,motion) {
     }
     function triangle(a,b,c,smoothTop) {
         const vertices=[a,b,c],n=normal(a,b,c),pts=vertices.map(v=>project(v,s.tilt));
-        const ink=smoothTop?(layer.pattern==="paint"?paintInk(vertices,s,view,base,layer.mottle/1000):colorField(layer.pattern)?fieldInk(vertices,normalAt,light,view,layer,gloss,p=>[p.x,p.y],[]):smoothInk(vertices,normalAt,light,view,base,gloss)):null;
+        const sample=layer.paletteTint?p=>palettePigment(layer,p.y/length+.5):null;
+        const ink=smoothTop?(layer.pattern==="paint"?paintInk(vertices,s,view,base,layer.mottle/1000,sample):colorField(layer.pattern)?fieldInk(vertices,normalAt,light,view,layer,gloss,p=>[p.x,p.y],[]):smoothInk(vertices,normalAt,light,view,base,gloss,sample)):null;
         elements.push({kind:"facet",points:pts,vertices:vertices,normal:n,
             depth:(pts[0].depth+pts[1].depth+pts[2].depth)/3,
             color:ink?ink.average:colorString(shade(n,light,view,base,gloss)),
@@ -833,7 +843,12 @@ function buildAssembly(layer,settings,domains,motion) {
         const normalAt=makeNormalSampler(heightAt,Math.min(width/nx,height/ny)*.22);
         function face(a,b,c,color,kind,mixes) {
             const vertices=[a,b,c],n=normal(a,b,c),pts=vertices.map(v=>project(v,s.tilt));
-            const ink=kind==="facet"?(layer.pattern==="paint"?paintInk(vertices,s,view,color,layer.mottle/1000):colorField(layer.pattern)?fieldInk(vertices,normalAt,light,view,layer,gloss,p=>[(p.x-domain.centerX)/unitScale,(p.y-domain.centerY)/unitScale],mixes):smoothInk(vertices,normalAt,light,view,color,gloss)):null;
+            const sample=layer.paletteTint?p=>{
+                let c=palettePigment(layer,(p.y-domain.y)/height);
+                for(const q of mixes||[])c=c.map((v,i)=>mix(v,q.color[i],q.opacity));
+                return c;
+            }:null;
+            const ink=kind==="facet"?(layer.pattern==="paint"?paintInk(vertices,s,view,color,layer.mottle/1000,sample):colorField(layer.pattern)?fieldInk(vertices,normalAt,light,view,layer,gloss,p=>[(p.x-domain.centerX)/unitScale,(p.y-domain.centerY)/unitScale],mixes):smoothInk(vertices,normalAt,light,view,color,gloss,sample)):null;
             elements.push({kind:kind||"facet",shapeId:domain.id,points:pts,vertices:vertices,normal:n,
                 depth:(pts[0].depth+pts[1].depth+pts[2].depth)/3,
                 color:ink?ink.average:colorString(shade(n,light,view,color,gloss)),pigment:colorString(color),

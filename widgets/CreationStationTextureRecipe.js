@@ -8,6 +8,30 @@ var paintSheens=Object.freeze([{label:"Flat",value:0},{label:"Matte",value:95},{
     {label:"Satin",value:450},{label:"Semi-Gloss",value:720},{label:"Gloss",value:1000}]);
 var maxLayers=4;
 var version=2;
+var paletteRoles=["red","orange","yellow","green","omnitrix","cyan","blue","magenta","rose","purple","white","black","dark"];
+function supportsPaletteTint(pattern){return ["aluminum","plastic-purple","plastic-black","paint"].includes(pattern);}
+function isRole(id){return paletteRoles.includes(id);}
+function validPaletteTint(t){
+    return hasKeys(t,["mode","swatchId","color","brightness","variation"])&&["fixed","linked"].includes(t.mode)
+        &&typeof t.swatchId==="string"&&/^[a-z][a-z0-9-]{0,63}$/.test(t.swatchId)
+        &&(t.mode!=="linked"||isRole(t.swatchId))&&typeof t.color==="string"&&/^#[0-9A-F]{6}$/.test(t.color)
+        &&integer(t.brightness,-70,70)&&integer(t.variation,0,40);
+}
+function fromLayers(layers){return normalize({version:layers.some(l=>l.paletteTint)?3:2,layers:layers});}
+function paletteColor(palette,id) {
+    if(!palette)return null;
+    const value=typeof palette.colorFor==="function"?(palette.swatchNames.includes(id)?palette.colorFor(id):null):palette[id];
+    const color=value===undefined||value===null?"":String(value).toUpperCase();
+    return /^#[0-9A-F]{6}$/.test(color)?color:null;
+}
+function resolve(recipe,palette){
+    const result=normalize(recipe);if(!result||!palette)return result;
+    return fromLayers(result.layers.map(l=>{
+        const t=l.paletteTint;if(!t||t.mode!=="linked")return l;
+        const color=paletteColor(palette,t.swatchId);
+        return color?Object.assign({},l,{paletteTint:Object.assign({},t,{color:color})}):l;
+    }));
+}
 var presets=Object.freeze([
     {id:"plastic",label:"Original Plastic",source:"POST APOLLO / CRT PlasticGrain",kind:"source"},
     {id:"fur",label:"Fur",source:"Procedural curved fibers",kind:"generator"},
@@ -55,20 +79,24 @@ function parameter(key,value) {
 function normalize(recipe) {
     if(hasKeys(recipe,["density","strength","mottle"]))
         recipe={version:2,layers:[layer("layer-1","grain",recipe.density,recipe.strength,recipe.mottle,0,1000)]};
-    if(!hasKeys(recipe,["version","layers"])||[1,2].indexOf(recipe.version)<0||!Array.isArray(recipe.layers)
+    if(!hasKeys(recipe,["version","layers"])||[1,2,3].indexOf(recipe.version)<0||!Array.isArray(recipe.layers)
             ||recipe.layers.length<1||recipe.layers.length>maxLayers) return null;
-    var ids=[],layers=[];
+    var ids=[],layers=[],tints=0;
     var legacyKeys=["id","pattern","density","strength","mottle","angle","opacity"];
     for(var i=0;i<recipe.layers.length;i++) {
         var item=recipe.layers[i];
-        if(!hasKeys(item,recipe.version===1?legacyKeys:["id","pattern"].concat(Object.keys(limits),item?.pattern==="copper"?["oxidation","pixelArt"]:[]))
+        const hasTint=Object.prototype.hasOwnProperty.call(item||{},"paletteTint");
+        if(hasTint&&(!supportsPaletteTint(item.pattern)||!validPaletteTint(item.paletteTint)||recipe.version!==3))return null;
+        if(hasTint)tints++;
+        if(!hasKeys(item,recipe.version===1?legacyKeys:["id","pattern"].concat(Object.keys(limits),item?.pattern==="copper"?["oxidation","pixelArt"]:[],hasTint?["paletteTint"]:[]))
                 ||typeof item.id!=="string"||!/^layer-[1-9][0-9]{0,8}$/.test(item.id)||ids.indexOf(item.id)>=0
                 ||patterns.indexOf(item.pattern)<0||(recipe.version===1&&!legacyPatterns.includes(item.pattern))) return null;
         var next=Object.assign({},layer(item.id,item.pattern,item.density,item.strength,item.mottle,item.angle,item.opacity),item);
         if(!Object.keys(limits).every(key=>parameter(key,next[key]))||(item.pattern==="copper"&&(!parameter("oxidation",item.oxidation)||!parameter("pixelArt",item.pixelArt))))return null;
         ids.push(item.id); layers.push(next);
     }
-    return {version:version,layers:layers};
+    if(recipe.version===3&&tints===0)return null;
+    return {version:tints?3:version,layers:layers};
 }
 function preset(id,original) {
     function shaped(id,pattern,density,strength,mottle,angle,opacity,scale,bend,seed,tintHue,tintStrength) {

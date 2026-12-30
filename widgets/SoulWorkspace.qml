@@ -303,6 +303,7 @@ Item {
                 anchors.fill:parent;visible:!root.editorOpen
                 doc:root.artboardDraft;drawingTools:root.draft;toolShortcutHandler:root.routeToolShortcut
                 penTestActive:root.penOpen&&root.draft.penProfile.testMode
+                middleGestureAllowed:!root.editorOpen&&!root.artboardOpen&&!root.helpOpen&&!root.penOpen&&!root.viewOpen&&!root.chromeMenuOpen&&!root.placingKind
             }
             SoulPenTestOverlay{id:penTest;anchors.fill:canvasViewport;z:12;visible:root.penOpen&&testing;viewport:canvasViewport;profile:root.draft.penProfile}
             Loader{

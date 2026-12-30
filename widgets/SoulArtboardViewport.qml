@@ -267,6 +267,56 @@ Flickable{
         onReleased:mouse=>view.releaseRightEye(Qt.point(mouse.x,mouse.y))
         onCanceled:view.cancelRightEye()
     }
+    // Mouse-only middle click is a local chronological Undo. A movement
+    // beyond native drag slop commits the gesture to pan, never Undo.
+    property bool middleGestureAllowed:true
+    function middleGestureReady(){
+        return middleGestureAllowed&&!penTestActive&&!!doc.selectedBoard&&!doc.transformDraft&&
+            !doc.pendingStroke&&!doc.pendingRaster&&!doc.pendingLasso&&!doc.pendingGradient&&!doc.pendingBlend&&
+            !draggingBoard&&!brushSizingActive&&!rightEyeHeld&&!sampleBinding&&!regionJob&&!hitJob&&!mergeJob&&!rasterJob&&
+            !sampler.busy&&!Shortcuts.protectedEditorFocus(view.Window.window?.activeFocusItem);
+    }
+    function middleInsideBoard(px,py){
+        const b=doc.selectedBoard;if(!b)return false;
+        const p=logicalAt(px,py);
+        return p.x>=b.x&&p.y>=b.y&&p.x<b.x+doc.boardWidth(b)&&p.y<b.y+doc.boardHeight(b);
+    }
+    MouseArea{
+        id:middleMouse
+        objectName:"soulCanvasMiddleGesture"
+        parent:view;z:19;anchors.fill:parent
+        acceptedButtons:Qt.MiddleButton;preventStealing:true
+        enabled:view.middleGestureAllowed&&!view.penTestActive&&!view.doc.transformActive
+        property bool panning:false
+        property point start:Qt.point(0,0)
+        property point origin:Qt.point(0,0)
+        property string boardId:""
+        property bool undoCandidate:false
+        readonly property real dragSlop:6
+        cursorShape:panning?Qt.ClosedHandCursor:Qt.ArrowCursor
+        function track(x,y){
+            if(!panning&&Math.hypot(x-start.x,y-start.y)>=dragSlop){panning=true;undoCandidate=false;}
+            if(panning){
+                const p=ViewGeometry.delta(x-start.x,y-start.y,-view.viewRotation);
+                view.setPan((origin.x-p.x)/view.zoom,(origin.y-p.y)/view.zoom);
+            }
+        }
+        onPressed:mouse=>{
+            if(mouse.source!==Qt.MouseEventNotSynthesized||mouse.modifiers!==Qt.NoModifier||mouse.buttons!==Qt.MiddleButton||!view.middleGestureReady()){mouse.accepted=false;return;}
+            view.cancelFlick();panning=false;boardId=view.doc.selectedId;
+            start=Qt.point(mouse.x,mouse.y);origin=Qt.point(view.contentX,view.contentY);
+            undoCandidate=view.middleInsideBoard(mouse.x,mouse.y);
+        }
+        onPositionChanged:mouse=>{if(pressed&&boardId===view.doc.selectedId&&view.middleGestureReady())track(mouse.x,mouse.y);else if(pressed)undoCandidate=false;}
+        onReleased:mouse=>{
+            if(boardId===view.doc.selectedId&&view.middleGestureReady()){
+                track(mouse.x,mouse.y);
+                if(undoCandidate&&!panning&&view.middleInsideBoard(mouse.x,mouse.y)){view.forceActiveFocus();view.undoEdit();}
+            }
+            panning=false;undoCandidate=false;boardId="";
+        }
+        onCanceled:{panning=false;undoCandidate=false;boardId="";}
+    }
     function sampleArtwork(host,p){
         const b=doc.selectedBoard;if(!b||host.modelData!==b.id)return false;
         const q=strokeAt(host,p);return samplePoint(Math.floor(q.x),Math.floor(q.y),0);

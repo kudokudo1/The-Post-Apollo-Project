@@ -3,7 +3,7 @@ import os,tempfile,json
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
-from PySide6.QtCore import QUrl,QEvent,Qt,QCoreApplication
+from PySide6.QtCore import QUrl,QEvent,Qt,QCoreApplication,QPoint,QPointF
 from PySide6.QtGui import QGuiApplication,QKeyEvent
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtQml import QQmlApplicationEngine
@@ -60,4 +60,48 @@ with tempfile.TemporaryDirectory() as d:
     # Ordinary unmodified gesture preserves the existing polyline behavior.
     QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,start);QTest.mouseMove(window,mid,50);QTest.mouseMove(window,end,50);QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,end);QTest.qWait(100)
     assert len(records())==2 and len(records()[1]["points"])>=3
-    print("SOUL_CHART_GESTURES_NATIVE_PASS actual bent pointer path produces two endpoint Brush stroke, size drag no artwork, ordinary stroke unchanged")
+    # Physical middle mouse is scoped to the selected board and shares
+    # chronological Undo. A drag (even returning to start) only pans.
+    def middle(point):
+        QTest.mouseClick(window,Qt.MiddleButton,Qt.NoModifier,point);QTest.qWait(140)
+    middle(pt(35,35));assert records()==r
+    key(Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier);assert len(records())==2
+    initial=records()
+    start=pt(40,40);moved=start+QPoint(38,25)
+    camera=(view.property("contentX"),view.property("contentY"))
+    QTest.mousePress(window,Qt.MiddleButton,Qt.NoModifier,start);QTest.mouseMove(window,moved,70);QTest.qWait(70)
+    assert (view.property("contentX"),view.property("contentY"))!=camera and records()==initial
+    QTest.mouseMove(window,start,70);QTest.mouseRelease(window,Qt.MiddleButton,Qt.NoModifier,start);QTest.qWait(100)
+    assert records()==initial
+    key(Qt.Key_R);assert view.property("viewRotation")==30
+    middle(pt(35,35));assert records()==r
+    # Native editor focus keeps ownership even if user middle-clicks canvas.
+    text=find("eyedropperText");text.forceActiveFocus();assert text.hasActiveFocus()
+    middle(pt(35,35));assert records()==r
+    view.forceActiveFocus()
+    # A held paint gesture cannot be interrupted by a middle-button Undo.
+    start=pt(35,35);end=pt(48,48)
+    QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,start);QTest.qWait(50)
+    assert json.loads(window.pending()) is not None
+    middle(start);assert records()==r and json.loads(window.pending()) is not None
+    QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,end);QTest.qWait(100)
+    assert len(records())==2
+    middle(pt(35,35));assert records()==r
+    # A real selection receipt is chronological, like Ctrl+Z.
+    assert window.makeRegion() and json.loads(window.selection())
+    middle(pt(35,35));assert json.loads(window.selection()) is None and records()==r
+    # The middle-button rail-divider receiver still owns its local lock.
+    divider=find("soulRailBoundary_left-inner")
+    locked=divider.property("locked")
+    middle(divider.mapToScene(QPointF(divider.width()/2,divider.height()/2)).toPoint())
+    assert divider.property("locked")!=locked and records()==r
+    middle(divider.mapToScene(QPointF(divider.width()/2,divider.height()/2)).toPoint())
+    assert divider.property("locked")==locked and records()==r
+    # Right-held eye has its own exclusive sampling receipt.
+    QTest.mousePress(window,Qt.RightButton,Qt.NoModifier,pt(35,35));QTest.qWait(80)
+    assert view.property("rightEyeHeld")
+    middle(pt(35,35));assert records()==r
+    QTest.mouseRelease(window,Qt.RightButton,Qt.NoModifier,pt(35,35));QTest.qWait(350)
+    middle(pt(35,35));assert records()==[]
+    middle(pt(35,35));assert records()==[]
+    print("SOUL_CHART_GESTURES_NATIVE_PASS actual bent pointer path produces two endpoint Brush stroke, size drag no artwork, ordinary stroke unchanged, middle Undo, drag pan, rotated and focused-editor guards")

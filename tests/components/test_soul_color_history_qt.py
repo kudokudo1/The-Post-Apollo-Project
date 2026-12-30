@@ -27,6 +27,27 @@ assert win.choose("#FF0000") and len(history())==1
 assert win.choose("#FF0000") and len(history())==1
 wheel=find("soulPane3HsvWheel")
 cx=wheel.property("centerX");cy=wheel.property("centerY");r=wheel.property("outerRadius")-4
+# Compare the real composited vacant angular gap before and after the
+# translucent well, and verify unchanged opaque hue ring / adjacent controls.
+well=find("soulPane3WheelWell")
+assert abs(well.property("color").alphaF()-.08)<.005
+assert well.width()==wheel.width() and well.height()==wheel.height()
+import math
+def screenpoint(item,x,y):
+    return item.mapToScene(QPointF(x,y)).toPoint()
+gap_radius=wheel.property("outerRadius")*.765
+gap=screenpoint(wheel,cx+gap_radius,cy)
+ring=screenpoint(wheel,cx+wheel.property("ringMarkerRadius")*math.cos(.8),cy+wheel.property("ringMarkerRadius")*math.sin(.8))
+rail=find("soulPane3PickerShapeRail");outside=screenpoint(rail,rail.width()/2,rail.height()/2)
+after=win.grabWindow()
+well.setVisible(False);QTest.qWait(100);before=win.grabWindow()
+well.setVisible(True);QTest.qWait(100)
+old=before.pixelColor(gap);new=after.pixelColor(gap)
+assert 0<new.red()-old.red()<35 and 0<new.green()-old.green()<35,(old.name(),new.name())
+assert before.pixelColor(ring)==after.pixelColor(ring) and before.pixelColor(outside)==after.pixelColor(outside)
+grab=well.grabToImage();QTest.qWait(100);im=grab.image()
+assert 18<=im.pixelColor(im.width()//2,im.height()//2).alpha()<=22 and im.pixelColor(0,0).alpha()==0
+
 p=wheel.mapToScene(QPointF(cx+r,cy)).toPoint();q=wheel.mapToScene(QPointF(cx,cy+r)).toPoint()
 QTest.mousePress(win,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,p)
 QTest.mouseMove(win,q,30);QTest.qWait(100)

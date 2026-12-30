@@ -1,4 +1,5 @@
 import QtQuick
+import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import Quickshell
 import Quickshell.Wayland
 import qs.components
@@ -83,7 +84,8 @@ PanelWindow {
             root.keyboardOwnershipRequested();
             Qt.callLater(function() {
                 if (root.menuOpen && root.keyboardActive
-                        && !root.intercomTyping && !root.receptionistTyping)
+                        && !root.intercomTyping && !root.receptionistTyping
+                        && !MenuFocus.protectedFocus(root.activeFocusItem))
                     keyboardFocusAnchor.forceActiveFocus();
             });
         }
@@ -1212,10 +1214,13 @@ PanelWindow {
         "reception", "surgery", "attention", "archive",
         "reports", "rounds", "staff"
     ]
+    readonly property bool menuShortcutFocusAvailable:keyboardFocusAnchor.Window.active
+        && !MenuFocus.protectedFocus(root.activeFocusItem)
     readonly property bool mainModeKeysAvailable:
         root.menuOpen
         && root.keyboardActive
         && keyboardFocusAnchor.activeFocus
+        && root.menuShortcutFocusAvailable
         && !root.intercomTyping
         && !root.receptionistTyping
         && !root.intercomMenuOpen
@@ -1297,7 +1302,7 @@ PanelWindow {
     Shortcut {
         sequence: "Esc"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive
+        enabled: root.menuOpen && root.keyboardActive && keyboardFocusAnchor.Window.active
         onActivated: {
             if (root.intercomMenuOpen) {
                 root.intercomMenuOpen = false;
@@ -1323,126 +1328,126 @@ PanelWindow {
     Shortcut {
         sequence: "Up"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.moveRoomControl(0, -1)
     }
 
     Shortcut {
         sequence: "Down"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.moveRoomControl(0, 1)
     }
 
     Shortcut {
         sequence: "Left"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.moveRoomControl(-1, 0)
     }
 
     Shortcut {
         sequence: "Right"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.moveRoomControl(1, 0)
     }
 
     Shortcut {
         sequence: "Return"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.handleRoomEnter()
     }
 
     Shortcut {
         sequence: "Enter"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.handleRoomEnter()
     }
 
     Shortcut {
         sequence: "Shift+Left"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.cycleBed(-1)
     }
 
     Shortcut {
         sequence: "Shift+Right"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.cycleBed(1)
     }
 
     Shortcut {
         sequence: "Shift+S"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.invokeRoomShortcut("STATUS")
     }
 
     Shortcut {
         sequence: "Shift+D"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.invokeRoomShortcut("DIFF")
     }
 
     Shortcut {
         sequence: "Shift+F"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.invokeRoomShortcut("LOG")
     }
 
     Shortcut {
         sequence: "Shift+R"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.invokeRoomShortcut("REFRESH")
     }
 
     Shortcut {
         sequence: "Shift+G"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.invokeRoomShortcut("LAZYGIT")
     }
 
     Shortcut {
         sequence: "Shift+P"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.invokeRoomShortcut("PREPARE")
     }
 
     Shortcut {
         sequence: "Shift+M"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.invokeRoomShortcut("REHEARSE")
     }
 
     Shortcut {
         sequence: "Shift+A"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.invokeRoomShortcut("ARM")
     }
 
     Shortcut {
         sequence: "Shift+I"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.invokeRoomShortcut("INTEGRATE")
     }
 
     Shortcut {
         sequence: "Shift+B"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.intercomTyping && !root.receptionistTyping
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.intercomTyping && !root.receptionistTyping
         onActivated: root.invokeMoveBed()
     }
 

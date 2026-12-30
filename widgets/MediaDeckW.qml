@@ -5,6 +5,7 @@ import "../components/MediaFormatReference.js" as FormatReference
 import "../components/Px9NumericEntry.js" as Px9Numeric
 import "MediaDeckOpticalDropGeometry.js" as OpticalDropGeometry
 import QtQuick
+import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import "MediaDeckConnectedRail.js" as ConnectedRail
 import "MediaDeckElevationLighting.js" as ElevationLighting
 import "MediaDeckInstrumentShape.js" as InstrumentShape
@@ -325,6 +326,7 @@ PanelWindow {
     readonly property bool hifiOutputCanOpen: menuOpen && !deckQueueOpen && (hifiSetup.outputChoiceAvailable || hifiDeckOutCanStart || radioDeckOutCanStart)
     readonly property bool jackOutputUsable: hifiOutputCanOpen && jackHousing.visible
     readonly property bool hifiOutputShortcutAvailable: hifiOutputCanOpen && !jackHousing.visible
+        && !MenuFocus.protectedFocus(deck.activeFocusItem)
     property bool systemMixerAvailable: false
     signal systemMixerOpenRequested()
     property bool sysApolloSongHomeOccupied: true
@@ -10612,7 +10614,7 @@ PanelWindow {
         property bool showsTransport: false
         property bool recorderShiftDown: false
         readonly property bool recorderFocusWithin: {
-            if (!showsTransport || !Window.active) return false;
+            if (!showsTransport || !Window.active || MenuFocus.protectedFocus(Window.window?.activeFocusItem)) return false;
             let item = Window.window?.activeFocusItem;
             while (item) {
                 if (item === moduleFace) return true;

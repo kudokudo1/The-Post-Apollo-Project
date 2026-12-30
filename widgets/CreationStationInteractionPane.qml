@@ -14,6 +14,15 @@ Item {
     readonly property var easingIds:["linear","in-quad","out-cubic","in-out-quad"]
     readonly property var tones:[{id:"cyan",hex:"#00FFFF"},{id:"magenta",hex:"#FF00FF"},{id:"yellow",hex:"#FFFF00"},{id:"white",hex:"#FFFFFF"}]
     property var recipe:initial()
+    property QtObject editHistory:CreationStationEditHistory {
+        capture:()=>pane.recipe
+        restore:value=>pane.restoreRecipe(value)
+    }
+    readonly property bool canUndoEdit:editHistory.canUndo
+    readonly property bool canRedoEdit:editHistory.canRedo
+    function undoEdit(){return editHistory.traverse(false);}
+    function redoEdit(){return editHistory.traverse(true);}
+    function restoreRecipe(value){if(!fx.applyTransition(value))return false;recipe=value;return true;}
     readonly property var applied:fx.transitionRecord
     readonly property int clicks:button.clickCount
     function initial(){
@@ -25,8 +34,8 @@ Item {
                 press:{durationMs:160,easing:"out-cubic"},release:{durationMs:260,easing:"out-cubic"}}};
     }
     function replace(next){
-        if(!fx.applyTransition(next))return false;
-        recipe=next;return true;
+        const before=editHistory.snap();if(!restoreRecipe(next))return false;
+        editHistory.record(before);return true;
     }
     function editEdge(field,value){
         const next=JSON.parse(JSON.stringify(recipe));next.edges[selectedEdge][field]=value;return replace(next);
@@ -38,7 +47,11 @@ Item {
     Column {
         id:body
         anchors.fill:parent;spacing:5
-        GohuText {width:parent.width;height:16;text:"INTERACTION // LOCAL BUTTON PREVIEW";color:Colors.white;font.pixelSize:10;elide:Text.ElideRight}
+        Row {
+            width:parent.width;height:20;spacing:3
+            GohuText {width:Math.max(0,parent.width-70);height:parent.height;text:"INTERACTION // LOCAL BUTTON PREVIEW";color:Colors.white;font.pixelSize:10;elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter}
+            CreationStationEditorHistoryButtons {owner:pane;namePrefix:"creationStationInteractionHistory";height:parent.height}
+        }
         SectionFrame {
             width:parent.width;height:80;inset:6;fillColor:Colors.black;fillOpacity:.5;borderColor:Colors.cyan;borderOpacity:.4
             ActionButton {
@@ -71,7 +84,7 @@ Item {
             Repeater {model:pane.tones
                 CreationStationSwatchButton {
                     swatchInk:modelData.hex;required property var modelData;width:(parent.width-9)/4;height:parent.height;label:modelData.id.toUpperCase();labelPixelSize:9;accentColor:modelData.hex;selected:pane.recipe.states[pane.selectedState].color===modelData.hex
-                    objectName:"interactionColor-"+modelData.id;onTriggered:pane.editState("color",modelData.hex)}
+                    objectName:"interactionColor-"+modelData.id;onTriggered:{forceActiveFocus();pane.editState("color",modelData.hex)}}
             }
         }
         GohuText {width:parent.width;height:14;text:"TRANSITION // DURATION + EASING";color:Colors.white;font.pixelSize:10}
@@ -93,10 +106,10 @@ Item {
             width:parent.width;height:25;spacing:3
             Repeater {model:pane.easingIds
                 ActionButton {required property string modelData;width:(parent.width-9)/4;height:parent.height;label:modelData.toUpperCase();labelPixelSize:9;selected:pane.recipe.edges[pane.selectedEdge].easing===modelData
-                    objectName:"interactionEase-"+modelData;onTriggered:pane.editEdge("easing",modelData)}
+                    objectName:"interactionEase-"+modelData;onTriggered:{forceActiveFocus();pane.editEdge("easing",modelData)}}
             }
         }
-        ActionButton {objectName:"interactionReset";width:parent.width;height:25;label:"RESET LOCAL RECIPE";onTriggered:pane.replace(pane.initial())}
+        ActionButton {objectName:"interactionReset";width:parent.width;height:25;label:"RESET LOCAL RECIPE";onTriggered:{forceActiveFocus();pane.replace(pane.initial())}}
         GohuText {width:parent.width;height:14;text:"LOCAL PREVIEW // NO LIVE ASSIGNMENT OR SAVE";color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
     }
 }

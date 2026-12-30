@@ -1,4 +1,5 @@
 import QtQuick
+import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import Quickshell
 import Quickshell.Wayland
 import "../components"
@@ -147,6 +148,7 @@ PanelWindow {
         layout, selectedModeIndex, selectedSubModeIndex, transferTileIndex)
     readonly property bool standardKeysAvailable:
         menuOpen && keyboardActive
+        && !MenuFocus.protectedFocus(hub.activeFocusItem)
         && (!relationshipFocusModeActive || relationshipFocused)
         && !modeNameInput.activeFocus
         && !gearDrawerOpen

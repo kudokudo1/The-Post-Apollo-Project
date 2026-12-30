@@ -41,6 +41,21 @@ def setprop(obj,name,value):
     assert obj.setProperty(name,value);QTest.qWait(35)
 
 query=input_visible()
+if "--legacy" not in sys.argv:
+    fill(query,"Alpha Beta")
+    assert not window.property("menuShortcutAllowed")
+    key(Qt.Key_End);key(Qt.Key_Left,Qt.ShiftModifier)
+    assert query.property("selectedText")
+    ctrl(Qt.Key_Left)
+    original=query.property("text")
+    key(Qt.Key_S,Qt.ShiftModifier)
+    assert len(query.property("text"))==len(original)+1
+    ctrl(Qt.Key_Z);assert query.property("text")==original
+    key(Qt.Key_Z,Qt.AltModifier)
+    click(query);key(Qt.Key_Tab)
+    click(query);key(Qt.Key_Tab,Qt.ShiftModifier)
+    assert count("menuShortcutCount")==0
+    print("QUERY actual Notes local input menu shortcut suppression and native selection/undo PASS")
 raw="α\r\nSecond\nThird\u2028Tail"
 fill(query,raw)
 assert query.property("activeFocus") and notes.property("typing")

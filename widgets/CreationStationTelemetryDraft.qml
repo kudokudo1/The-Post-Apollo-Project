@@ -5,6 +5,14 @@ QtObject {
     id:d
     objectName:"creationStationTelemetryDraft"
     property var style:Policy.initial()
+    property QtObject editHistory:CreationStationEditHistory {
+        capture:()=>d.style
+        restore:value=>{d.style=value;d.revision++;return true;}
+    }
+    readonly property bool canUndoEdit:editHistory.canUndo
+    readonly property bool canRedoEdit:editHistory.canRedo
+    function undoEdit(){return editHistory.traverse(false);}
+    function redoEdit(){return editHistory.traverse(true);}
     property string metric:"cpu"
     property string selectedInk:"trace"
     property int phase:0
@@ -16,7 +24,7 @@ QtObject {
     readonly property real maximum:Math.max(...samples)
     function selectMetric(id){if(!metricIds.includes(id))return false;metric=id;revision++;return true;}
     function selectInk(id){if(!["trace","grid","fill"].includes(id))return false;selectedInk=id;return true;}
-    function set(key,value){const next=Policy.edit(style,key,value);if(!next)return false;const resize=next.slots!==style.slots;style=next;if(resize)revision++;return true;}
+    function set(key,value){const next=Policy.edit(style,key,value);if(!next)return false;const before=editHistory.snap(),resize=next.slots!==style.slots;style=next;if(resize)revision++;editHistory.record(before);return true;}
     function advance(){phase=(phase+13)%10000;revision++;}
-    function reset(){style=Policy.initial();phase=0;revision++;}
+    function reset(){const before=editHistory.snap();style=Policy.initial();phase=0;revision++;editHistory.record(before);}
 }

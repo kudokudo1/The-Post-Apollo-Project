@@ -6,6 +6,13 @@ on:
       - "components/ActionButton.qml"
       - "components/ModeButton.qml"
       - "components/WidgetContentKeyboardNavigator.qml"
+      - "components/MenuKeyboardFocusPolicy.js"
+      - "widgets/ApolloHubW.qml"
+      - "widgets/TimeW.qml"
+      - "widgets/MediaDeckW.qml"
+      - "shell.qml"
+      - "tests/hub/NotesQueryOwnerFixture.qml"
+      - "tests/hub/test_notes_query_owner_qt.py"
       - "tests/components/test_unified_hover_activation_contracts.py"
       - "components/WidgetContentSpatialPolicy.js"
       - "widgets/weather/StationSubjectOverviewRail.qml"
@@ -58,11 +65,18 @@ jobs:
       - name: Run read-only navigation source contracts
         run: |
           python3 tests/navigation/test_unified_widget_keys.py
+          python3 tests/navigation/test_menu_keyboard_focus_census.py
+          node --test tests/navigation/test_menu_keyboard_focus_policy.cjs
           python3 tests/navigation/test_widget_keys_tasks_company_weather.py
           python3 tests/components/test_unified_hover_activation_contracts.py
           python3 tests/components/test_mode_button_contracts.py
           node --test tests/navigation/test_weather_lower_tabs_keys.cjs
           node --test tests/navigation/test_widget_content_spatial_keys.cjs
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0
+      - run: python3 -m pip install --disable-pip-version-check "PySide6==6.10.1"
+      - run: python3 -B tests/navigation/test_menu_keyboard_focus_qt.py
+      - run: python3 -B tests/hub/test_notes_query_owner_qt.py
+      - run: python3 -B tests/hub/test_notes_compact_prompt_qt.py
 
   native-spatial-content:
     name: Native Quickshell content cursor, HJKL and safe Enter

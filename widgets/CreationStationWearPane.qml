@@ -15,9 +15,14 @@ Item {
             width:Math.floor((parent.width-parent.spacing)*.56);height:parent.height;inset:6
             fillColor:Colors.black;fillOpacity:.45;borderColor:Colors.white;borderWidth:1
             GohuText {
-                id:title;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+                id:title;anchors.top:parent.top;anchors.left:parent.left;anchors.right:wearHistory.left;anchors.rightMargin:3
+                height:wearHistory.height;verticalAlignment:Text.AlignVCenter
                 text:"WEAR SPECIMEN // "+pane.draft.selectedMaterial.toUpperCase()
                 font.pixelSize:10;color:Colors.white;elide:Text.ElideRight
+            }
+            CreationStationEditorHistoryButtons {
+                id:wearHistory;owner:pane.draft;namePrefix:"creationStationWearHistory"
+                anchors.top:parent.top;anchors.right:parent.right;height:20
             }
             CreationStationWearSpecimen {
                 anchors.top:title.bottom;anchors.topMargin:5;anchors.left:parent.left;anchors.right:parent.right

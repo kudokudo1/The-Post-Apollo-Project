@@ -1,4 +1,5 @@
 import QtQuick
+import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Wayland
@@ -475,6 +476,7 @@ PanelWindow {
                                WorldZoneSearch.MAX_ZONES, worldCountryIndex)
     readonly property bool navigationKeysAvailable:
         standardKeysAvailable && !worldSearchInput.activeFocus
+        && !MenuFocus.protectedFocus(timew.activeFocusItem)
         && !converterSourcePicker.searchFocused
         && !converterTargetPicker.searchFocused
         && !mathZonePicker.searchFocused
@@ -2202,7 +2204,7 @@ PanelWindow {
     }
 
     function restoreKeyboardFocus() {
-        if (standardKeysAvailable)
+        if (standardKeysAvailable && !MenuFocus.protectedFocus(timew.activeFocusItem))
             keyboardAnchor.forceActiveFocus();
     }
 

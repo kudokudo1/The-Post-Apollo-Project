@@ -301,4 +301,15 @@ with tempfile.TemporaryDirectory(prefix="creation-palette-") as temp:
     assert music.findChild(QObject,"creationStationPaletteDraft") is None and music.findChild(QObject,"creationStationPalettePane") is None
     assert doc()==final
     print("PASS: HSV faders, isolated role edits, latent hue, unchanged canonical theme, mode/close continuity, no Music inheritance")
+    # Native owner sample uses the same HSV transaction and exact RGB.
+    pane=find(frame,"creationStationPalettePane")
+    before_count=len(tovar(draft.property("undoActions")))
+    before_hex=draft.property("selectedHex")
+    assert find(pane,"creationStationScreenPick").property("visible")
+    assert not draft.applyScreenSample("#123") and not draft.applyScreenSample("#ABCD1234")
+    assert draft.applyScreenSample("#123ABC") and draft.property("selectedHex")=="#123ABC"
+    assert len(tovar(draft.property("undoActions")))==before_count+1 and draft.undoEdit()
+    assert draft.property("selectedHex")==before_hex and draft.redoEdit()
+    assert draft.property("selectedHex")=="#123ABC" and draft.undoEdit()
+    assert draft.property("selectedHex")==before_hex
     window.close()

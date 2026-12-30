@@ -2,6 +2,7 @@ name: Creator Soul Red document selection
 on:
   pull_request:
     paths:
+      - 'components/qmldir'
       - 'widgets/PrismSoulReader.qml'
       - 'widgets/ProjectorW.qml'
       - 'widgets/PrismHelpContent.qml'

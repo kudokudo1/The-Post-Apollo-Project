@@ -1,0 +1,24 @@
+name: Creation Station distortion specimen preview
+on:
+  pull_request:
+    paths:
+      - 'widgets/CreationStationDistortion*.qml'
+      - 'widgets/CreationStationDistortionRecipe.js'
+      - 'tests/components/test_creation_station_distortion_qt.py'
+      - '.github/workflows/creation-station-distortion-preview.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install PySide6==6.10.1
+      - run: python -B tests/components/test_creation_station_distortion_qt.py
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software

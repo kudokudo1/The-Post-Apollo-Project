@@ -1,4 +1,5 @@
 import QtQuick
+import "MenuKeyboardFocusPolicy.js" as MenuFocus
 import "WidgetContentSpatialPolicy.js" as Spatial
 
 // Coordinates one REAL button selector. Keyboard movement separates it
@@ -9,6 +10,8 @@ Item {
     id: navigator
     property Item contentRoot: null
     property bool navigationActive: false
+    readonly property bool inputAvailable:navigationActive&&!MenuFocus.protectedFocus(navigator.Window.window?.activeFocusItem)
+    onInputAvailableChanged:if(!inputAvailable)reset()
     property var selectedItem: null
     property bool keyboardPrimaryActive: false
     // Never replace a button's pre-existing keyboardSelected QML binding.
@@ -78,7 +81,7 @@ Item {
 
     function candidates() {
         const result=[];
-        if(!navigationActive || !contentRoot || !contentRoot.visible)
+        if(!inputAvailable || !contentRoot || !contentRoot.visible)
             return result;
         collect(contentRoot,true,result,0);
         return result;
@@ -113,7 +116,7 @@ Item {
     // passive hover, keyboard movement nor focus restoration may steal
     // the keyboard-primary cursor.
     function followPointer(item) {
-        if(!navigationActive || !item || !item.available
+        if(!inputAvailable || !item || !item.available
                 || !item.interactive || !item.keyboardNavTarget)
             return false;
         if(registeredControls.indexOf(item)<0)
@@ -169,7 +172,7 @@ Item {
     }
 
     function selectInitial() {
-        if(!navigationActive) return false;
+        if(!inputAvailable) return false;
         const controls=candidates();
         let next=controls.findIndex(function(entry) {
             return entry.item.hovered === true && entry.visible;
@@ -184,7 +187,7 @@ Item {
     }
 
     function move(dx,dy) {
-        if(!navigationActive) return false;
+        if(!inputAvailable) return false;
         const current=candidates();
         if(current.length===0) {reset();return false;}
         let index=-1;
@@ -204,13 +207,13 @@ Item {
     }
 
     function handleDirectionKey(key,modifiers) {
-        if(!navigationActive || modifiers!==Qt.NoModifier) return false;
+        if(!inputAvailable || modifiers!==Qt.NoModifier) return false;
         const direction=Spatial.directionForKey(key);
         return direction ? move(direction[0],direction[1]) : false;
     }
 
     function activate() {
-        if(!navigationActive || !selectedItem) return false;
+        if(!inputAvailable || !selectedItem) return false;
         const button=selectedItem;
         try {
             if(!button.visible || !button.available || !button.interactive
@@ -220,10 +223,11 @@ Item {
             // clickable surface. Navigation-only owners opt in explicitly.
             const kind=button.keyboardActivationSignal;
             if(kind!=="leftClicked" && kind!=="triggered"
-                    && kind!=="clicked")
+                    && kind!=="clicked" && kind!=="modeTriggered")
                 return false;
             reset();  // route changes may destroy this delegate synchronously
-            if(kind==="leftClicked") button.leftClicked(null);
+            if(kind==="modeTriggered") button.triggered();
+            else if(kind==="leftClicked") button.leftClicked(null);
             else if(kind==="clicked") button.clicked(null);
             else button.triggered(null);
             return true;

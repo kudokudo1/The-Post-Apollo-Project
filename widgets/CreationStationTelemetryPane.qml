@@ -48,12 +48,14 @@ Item {
                 Column {
                     anchors.fill:parent;spacing:5
                     GohuText {
-                        width:parent.width;height:16;text:"TELEMETRY // "+pane.labels[pane.draft.metric]
+                        width:parent.width;height:20;text:"TELEMETRY // "+pane.labels[pane.draft.metric]
                         color:Colors.white;font.pixelSize:10;elide:Text.ElideRight
+                        rightPadding:70
+                        CreationStationEditorHistoryButtons {owner:pane.draft;namePrefix:"creationStationTelemetryHistory";anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;height:20}
                     }
                     SectionFrame {
                         id:stage;objectName:"creationStationTelemetryStage"
-                        width:parent.width;height:Math.max(100,parent.height-124);inset:7
+                        width:parent.width;height:Math.max(100,parent.height-128);inset:7
                         fillColor:Colors.black;borderColor:Colors.cyan;borderOpacity:.35
                         Graph.ProcessMiniGraph {
                             id:graph
@@ -139,7 +141,7 @@ Item {
                                 required property var modelData;required property int index
                                 objectName:"creationStationTelemetrySwatch_"+index
                                 width:(parent.width-15)/6;height:parent.height;label:"◆";accentColor:modelData
-                                onTriggered:pane.draft.set(pane.draft.selectedInk,String(modelData))
+                                onTriggered:{forceActiveFocus();pane.draft.set(pane.draft.selectedInk,String(modelData))}
                             }
                         }
                     }

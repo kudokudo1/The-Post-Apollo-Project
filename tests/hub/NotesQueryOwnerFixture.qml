@@ -1,11 +1,21 @@
 import QtQuick
 import QtQuick.Window
+import "../../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import "../../widgets/hub"
 
 Window {
     id: fixture
     width: 650; height: 500; visible: true
     property alias actualNotes: notes
+    property int menuShortcutCount:0
+    readonly property bool menuShortcutAllowed:!MenuFocus.protectedFocus(activeFocusItem)
+    Shortcut {sequence:"Shift+S";context:Qt.WindowShortcut;enabled:fixture.menuShortcutAllowed;onActivated:fixture.menuShortcutCount++}
+    Shortcut {sequence:"Shift+Left";context:Qt.WindowShortcut;enabled:fixture.menuShortcutAllowed;onActivated:fixture.menuShortcutCount++}
+    Shortcut {sequence:"Ctrl+Left";context:Qt.WindowShortcut;enabled:fixture.menuShortcutAllowed;onActivated:fixture.menuShortcutCount++}
+    Shortcut {sequence:"Tab";context:Qt.WindowShortcut;enabled:fixture.menuShortcutAllowed;onActivated:fixture.menuShortcutCount++}
+    Shortcut {sequence:"Shift+Tab";context:Qt.WindowShortcut;enabled:fixture.menuShortcutAllowed;onActivated:fixture.menuShortcutCount++}
+    Shortcut {sequence:"Ctrl+Z";context:Qt.WindowShortcut;enabled:fixture.menuShortcutAllowed;onActivated:fixture.menuShortcutCount++}
+    Shortcut {sequence:"Alt+Z";context:Qt.WindowShortcut;enabled:fixture.menuShortcutAllowed;onActivated:fixture.menuShortcutCount++}
     property alias store: fakeStore
     property int localCalls: 0
     property int asyncCalls: 0

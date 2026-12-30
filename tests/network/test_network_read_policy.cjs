@@ -113,3 +113,20 @@ test("watchdog runs only during pending acquisition; no new poll cadence",()=>{
     assert.match(qml,/source !== worker \|\| !pending \|\| expired/);
     assert.equal((qml.match(/interval: 2000/g)||[]).length,1);
 });
+
+
+test("unified launcher preserves one observer and explicit current saved Wi-Fi action boundary",()=>{
+    const shell=fs.readFileSync(path.join(root,"shell.qml"),"utf8");
+    assert.equal((shell.match(/\bNetwork\s*\{/g)||[]).length,1);
+    assert.equal((shell.match(/\bNetworkW\s*\{/g)||[]).length,1);
+    assert.doesNotMatch(shell,/\bBluetooth\s*\{\s*\}/);
+    const start=qml.indexOf("    function requestWifiNetwork("),end=qml.indexOf("    // Semantic border",start);
+    const owner=new Function(`let menuOpen=true,wifiObservedEnabled=true,wifiObservedNetworks=[];
+${qml.slice(start,end)}
+return {requestWifiNetwork,setRows(rows){wifiObservedNetworks=rows},setOpen(v){menuOpen=v},setEnabled(v){wifiObservedEnabled=v}};`)();
+    let calls=0;const saved={known:true,connected:false,stateChanging:false,connect(){calls++},disconnect(){calls++}},unsaved={known:false,connected:false,connect(){calls++}};
+    owner.setRows([saved,unsaved]);assert.equal(owner.requestWifiNetwork(unsaved),false);assert.equal(owner.requestWifiNetwork({...saved}),false);
+    assert.equal(owner.requestWifiNetwork(saved),true);assert.equal(calls,1);
+    saved.connected=true;assert.equal(owner.requestWifiNetwork(saved),true);assert.equal(calls,2);
+    owner.setOpen(false);assert.equal(owner.requestWifiNetwork(saved),false);owner.setOpen(true);owner.setEnabled(false);assert.equal(owner.requestWifiNetwork(saved),false);assert.equal(calls,2);
+});

@@ -48,7 +48,13 @@ ShellRoot{
    if(h.step===6){pointer.mouseWheel(view,view.width*.8,view.height*.65,Qt.NoButton,Qt.ControlModifier,0,-120,0);h.step++;return;}
    if(h.step===7){if(!h.require(d.zoom<1&&d.cameraX>3000&&d.cameraY>3000,"Square 2 distinct camera"))return;h.camera2=h.camera();if(h.tab("square-1"))h.step++;return;}
    if(h.step===8){if(!h.require(d.selectedId==="square-1"&&h.same(h.camera(),h.camera1)&&h.get("soulArtboardTab_square-1").selected&&!h.get("soulArtboardGrip_square-2")&&JSON.stringify(d.board("square-1"))===JSON.stringify(h.originalBoard),"actual click restores independent Square 1 camera and no other artboard paint"))return; if(h.tab("square-2"))h.step++;return;}
-   if(h.step===9){if(!h.require(d.selectedId==="square-2"&&h.same(h.camera(),h.camera2)&&h.get("soulArtboardTab_square-2").selected,"actual click restores independent Square 2 camera"))return;h.step++;return;}
+   if(h.step===9){if(!h.require(d.selectedId==="square-2"&&h.same(h.camera(),h.camera2)&&h.get("soulArtboardTab_square-2").selected,"actual click restores independent Square 2 camera"))return;
+      if(h.click(h.get("soulArtboardTabClose_square-2")))h.step=91;return;}
+   if(h.step===91){if(!h.require(d.selectedId==="square-1"&&h.same(h.camera(),h.camera1)&&list.count===1&&d.closedIds.includes("square-2")&&!!d.board("square-2")&&!h.get("soulArtboardTab_square-2"),"actual X closes active and selects surviving camera"))return;if(h.click(h.get("soulArtboardReopen_square-2")))h.step=92;return;}
+   if(h.step===92){if(!h.require(d.selectedId==="square-2"&&h.same(h.camera(),h.camera2)&&list.count===2,"actual manager reopens exact saved tab/camera"))return;if(h.click(h.get("soulArtboardTabClose_square-1")))h.step=93;return;}
+   if(h.step===93){if(!h.require(d.selectedId==="square-2"&&h.same(h.camera(),h.camera2)&&d.closedIds.includes("square-1")&&list.count===1,"inactive tab close does not change selected camera"))return;if(h.click(h.get("soulArtboardTabClose_square-2")))h.step=94;return;}
+   if(h.step===94){if(!h.require(d.selectedId===""&&list.count===0&&d.boardIds.length===2,"all closed, no ghost tab, documents retained"))return;if(h.click(h.get("soulArtboardReopen_square-1")))h.step=95;return;}
+   if(h.step===95){if(!h.require(d.selectedId==="square-1"&&h.same(h.camera(),h.camera1)&&list.count===1,"reopen from zero exact camera"))return;if(h.click(h.get("soulArtboardReopen_square-2")))h.step=10;return;}
    if(h.step===10){if(d.boardIds.length<18){if(!h.require(h.click(h.get("soulArtboardNew")),"native create many tabs"))return;return;}h.step++;return;}
    if(h.step===11){const tab=h.get("soulArtboardTab_square-18"),scroll=h.get("soulArtboardTabScrollbar");if(!h.require(list.count===18&&list.contentWidth>list.width&&scroll.visible&&tab&&tab.selected&&tab.mapToItem(list,0,0).x>=-1&&tab.mapToItem(list,tab.width,0).x<=list.width+1,"overflow native tabs scrollbar and selected revealed"))return;h.snapshot(h.get("soulWidgetFrame"),"soul-artboard-tabs");return;}
    if(h.step===12){if(h.tab("square-1"))h.step++;return;}
@@ -57,7 +63,7 @@ ShellRoot{
    if(h.step===14){if(!h.require(!d.board("square-1")&&list.count===17&&!d.selectedId,"delete selected tab only"))return;if(h.click(h.get("soulArtboardRestore")))h.step++;return;}
    if(h.step===15){if(!h.require(list.count===18&&d.selectedId==="square-1"&&h.same(h.camera(),h.camera1)&&h.get("soulArtboardTab_square-1").selected,"restore stable tab and exact camera"))return;
       h.snapshot(h.get("soulWidgetFrame"),"soul-artboard-restored-tab");return;}
-   if(h.step===16){console.info("SOUL_TABS_NATIVE_PASS central_strip=1 stable_tabs=18 independent_camera=2 exclusive_paint=1 overflow=1 restore=1 geometry=1");Qt.quit();}
+   if(h.step===16){console.info("SOUL_TABS_NATIVE_PASS central_strip=1 stable_tabs=18 independent_camera=2 exclusive_paint=1 overflow=1 restore=1 geometry=1 active_close=1 inactive_close=1 all_closed=1 exact_reopen=2");Qt.quit();}
   }
  }
 }

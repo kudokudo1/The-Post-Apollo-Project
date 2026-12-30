@@ -31,7 +31,7 @@ for needle in [
 assert popup.count("textFormat: Text.PlainText")>=3
 assert 'notificationCard.source + " // " + notificationCard.website' in popup
 assert 'notificationCard.source + "  [" + notificationCard.sourceId + "]"' in popup
-assert "text: notificationCard.title" in popup
+assert "YouTubeMedia.titleFor(notificationCard.youtubeMediaJson,notificationCard.websiteHost,notificationCard.title)" in popup
 assert "text: notificationCard.message" in popup
 assert "NotificationsService.externalActionsFor(notificationCard.notificationId)" in popup
 assert "NotificationsService.invokeExternalAction(" in popup
@@ -86,7 +86,9 @@ vm.runInNewContext(scopeSrc,Scope);
 const AttachmentPreview={},NativeIcon={};
 vm.runInNewContext(fs.readFileSync(process.argv[6],'utf8').replace(/^\s*\.pragma library\s*$/m,''),AttachmentPreview);
 vm.runInNewContext(fs.readFileSync(process.argv[7],'utf8').replace(/^\s*\.pragma library\s*$/m,''),NativeIcon);
-const C={AttachmentPreview,NativeIcon,
+const YouTubeMedia={Preview:AttachmentPreview};
+vm.runInNewContext(fs.readFileSync(process.argv[8],'utf8').replace(/^\s*\.pragma library\s*$/m,'').replace(/^\s*\.import[^\n]*$/m,''),YouTubeMedia);
+const C={AttachmentPreview,NativeIcon,YouTubeMedia,
  String,NotificationUrgency:{Critical:2,Normal:1,Low:0},root:{},
  BrowserSiteIdentity:{fromNotification:Sites.fromNotification},
  NotificationScopePolicy:{scopeFromHints:Scope.scopeFromHints}
@@ -206,7 +208,7 @@ assert.strictEqual(S.invokeExternalDefaultAction('event-1'),false);
 assert.strictEqual(invokeCount,3);
 console.log('Synthetic native metadata, classification, live-action routing: PASS');
 """
-subprocess.run(["node","-e",NODE,str(CONVERTER),str(SERVER),str(FACETS),str(SITES),str(SCOPE),str(SERVER.with_name("NotificationAttachmentPreview.js")),str(SERVER.with_name("NotificationNativeIcon.js"))],check=True)
+subprocess.run(["node","-e",NODE,str(CONVERTER),str(SERVER),str(FACETS),str(SITES),str(SCOPE),str(SERVER.with_name("NotificationAttachmentPreview.js")),str(SERVER.with_name("NotificationNativeIcon.js")),str(SERVER.with_name("YouTubeNotificationMedia.js"))],check=True)
 print("External native/browser intake contracts: PASS")
 
 # A browser/native avatar may use a volatile image provider. Only pixels

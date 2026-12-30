@@ -71,7 +71,7 @@ test("single shell route, preserved owner guards, no focus or native writer clai
     assert.match(router,/registry.ownerFor\("soul"\)/);
     assert.match(router,/readonly property string backendName: "quickshell"/);
     assert.doesNotMatch(router,/Process\s*\{|Timer\s*\{|IpcHandler|stageDirector|onBackendNameChanged/);
-    assert.match(projector,/root.submitSpatial\("move", \{output: captured.output/);
+    assert.match(projector,/managedTitleDragSubmit: \(operation,args\)=>root\.submitSpatial\(operation,args\)/);
     assert.match(projector,/root.submitSpatial\("preset", \{/);
     assert.match(projector,/root.submitSpatial\("reset", \{\}\)/);
     for(const owner of [projector,company]){
@@ -123,7 +123,7 @@ test("Creation Station has its own exact router identity and no neighbor fallbac
     assert.match(mount,/geometryStore: widgetGeometryStore/);
     assert.doesNotMatch(mount,/projectorWindow/);
     assert.match(owner,/geometryStore.save\("creation-station"/);
-    assert.match(owner,/root.submitSpatial\("move"/);
+    assert.match(owner,/managedTitleDragSubmit: \(operation,args\)=>root\.submitSpatial\(operation,args\)/);
     assert.match(owner,/root.submitSpatial\("preset"/);
     assert.match(owner,/root.submitSpatial\("size_tick"/);
     assert.doesNotMatch(owner,/projectorWindow|Process\s*\{|IpcHandler/);

@@ -1,6 +1,7 @@
 import "SoulProtectAlphaPolicy.js" as Alpha
 import "SoulCoverageLayerPolicy.js" as Coverage
 import QtQuick
+import "SoulLayerStylePolicy.js" as Style
 import "../components"
 import "SoulRegionPolicy.js" as Region
 import "SoulSparseRegionPolicy.js" as Sparse
@@ -154,7 +155,7 @@ QtObject{
     function redoEdit(){if(transformDraft)return cancelTransform();return replayHistoryEntry(false);}
     function historyLabel(entry,scope){
         if(scope)return entry.after?"Selection · "+entry.after.pixels+" px":"Deselect";
-        const labels={"layer-add":"Add layer","layer-delete":"Delete layer","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
+        const labels={"layer-add":"Add layer","layer-delete":"Delete layer","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","layer-style":"Layer style","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
         if(labels[entry.kind])return labels[entry.kind];
         const mark=entry.mark;
         if(mark?.kind==="region-fill")return mark.paint?.kind==="gradient"?"Gradient":"Fill selection";
@@ -282,6 +283,19 @@ QtObject{
     function blendAllowed(record){const layers=record.layers??[];return !layers.some(l=>Folders.visible(record,l)&&l.opacity>0&&((l.blendMode??"normal")!=="normal"||!!l.folderId||!!l.clipBaseId||l.mask?.enabled&&l.mask.content.length>0))||layers.filter(l=>Folders.visible(record,l)&&l.opacity>0&&l.content.length>0).length<=16;}
     function layerLocked(board,layer){return Folders.locked(board,layer);}
     function layerVisible(board,layer){return Folders.visible(board,layer);}
+    function layerStyleDefaults(){return Style.defaults();}
+    function replayLayerStyle(record,entry,reverse){
+        const l=record.layers.find(v=>v.id===entry.layerId),expected=reverse?entry.to:entry.from,value=reverse?entry.from:entry.to;
+        if(!l||Folders.locked(record,l)||JSON.stringify(l.layerStyle??null)!==JSON.stringify(expected))return false;
+        if(value)l.layerStyle=copy(value);else delete l.layerStyle;return true;
+    }
+    function setLayerStyle(boardId,id,expected,value){
+        const b=selectedBoard,l=layerList(b).find(v=>v.id===id),to=Style.normalize(value);
+        if(!b||b.id!==boardId||selectedLayer(b)?.id!==id||!l||!to||Folders.locked(b,l)||pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft||JSON.stringify(l.layerStyle??null)!==JSON.stringify(expected??null)){notice="LAYER STYLE SOURCE CHANGED OR LOCKED";return false;}
+        if(JSON.stringify(l.layerStyle??null)===JSON.stringify(to)||!l.layerStyle&&JSON.stringify(to)===JSON.stringify(Style.defaults()))return true;
+        const entry={kind:"layer-style",layerId:id,from:l.layerStyle?copy(l.layerStyle):null,to:to};
+        if(!editLayers(record=>replayLayerStyle(record,entry,false)))return false;pushArtworkHistory(b.id,entry);return true;
+    }
     function setLayerBlend(id,mode){if(!Blend.validMode(mode))return false;return editLayers(b=>{const l=b.layers.find(v=>v.id===id);if(!l||Folders.locked(b,l)){notice="LAYER LOCKED";return false;}l.blendMode=mode;return true;});}
     function toggleLayerMask(){
         const b=selectedBoard,l=selectedLayer(b);if(!b||!l||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft||Folders.locked(b,l)){notice="SELECT AN UNLOCKED ARTWORK LAYER";return false;}
@@ -333,7 +347,7 @@ QtObject{
     function editLayers(edit){
         const b=selectedBoard;if(!b)return false;const next=copy(boards),record=next[b.id];
         if(!record.layers){record.layers=layerList(record);record.selectedLayerId="layer-1";record.nextLayerId=2;delete record.content;}
-        if(!edit(record))return false;if(!record.layers.every(l=>Alpha.validLayer(l))){notice="PROTECT ALPHA REQUIRES A COLOR RASTER LAYER";return false;}if(!record.layers.every(l=>Coverage.validLayer(l))){notice="INVALID COVERAGE LAYER PIXELS";return false;}if(!vectorLayersValid(record.layers)){notice="VECTOR LAYER REQUIRES EDITABLE PATHS OR TEXT // USE RASTER LAYER";return false;}if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}recordTimelapseCheckpoint(record);boards=next;notice="";return true;
+        if(!edit(record))return false;if(!record.layers.every(l=>Style.validLayer(l))){notice="INVALID LAYER STYLE";return false;}if(!record.layers.every(l=>Alpha.validLayer(l))){notice="PROTECT ALPHA REQUIRES A COLOR RASTER LAYER";return false;}if(!record.layers.every(l=>Coverage.validLayer(l))){notice="INVALID COVERAGE LAYER PIXELS";return false;}if(!vectorLayersValid(record.layers)){notice="VECTOR LAYER REQUIRES EDITABLE PATHS OR TEXT // USE RASTER LAYER";return false;}if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}recordTimelapseCheckpoint(record);boards=next;notice="";return true;
     }
     // Additive pointer selection shares the existing board-local merge set.
     // Keep exactly one active editing layer; never broadcast brush edits.
@@ -384,6 +398,7 @@ QtObject{
         // member while its other dependents remain. Full visible merge is
         // separately composed by the actual renderer.
         if(mode!=="visible"&&layers.some(v=>ids.includes(v.id)&&(v.clipBaseId||!!v.mask?.content.length)||v.clipBaseId&&ids.includes(v.clipBaseId))){return refuse("CLIPPED OR MASKED LAYERS REQUIRE FULL VISIBLE MERGE // NO CHANGE");}
+        if(mode!=="visible"&&layers.some(v=>ids.includes(v.id)&&Style.active(v.layerStyle)))return refuse("STYLED LAYERS REQUIRE FULL VISIBLE MERGE // NO CHANGE");
         if(mode==="transfer"&&ids.some(id=>layers.find(v=>v.id===id)?.protectAlpha))return refuse("PROTECT ALPHA // TRANSFER REFUSED");
         if(mode==="transfer"&&ids.some(id=>coverageLayer(layers.find(v=>v.id===id))))return refuse("TRANSFER COVERAGE LAYERS AS COLOR RASTER VIA MERGE INSTEAD");
         if(mode==="transfer"&&(!l.content.length||layers.find(v=>v.id===ids[0])?.storageType==="vector")){return refuse("TRANSFER REQUIRES SOURCE INK AND RASTER-CAPABLE LOWER LAYER");}
@@ -861,6 +876,7 @@ QtObject{
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,true)))return false;}
         else if(entry.kind==="layer-mask"){if(!editLayers(record=>replayLayerMask(record,entry,true)))return false;}
         else if(entry.kind==="layer-coverage-tint"){if(!editLayers(record=>replayCoverageTint(record,entry,true)))return false;}
+        else if(entry.kind==="layer-style"){if(!editLayers(record=>replayLayerStyle(record,entry,true)))return false;}
         else if(entry.kind==="protect-alpha"){if(!editLayers(record=>replayProtectAlpha(record,entry,true)))return false;}
         else if(entry.kind==="text-edit"){if(!editLayers(record=>replayTextEdit(record,entry,true)))return false;}
         else if(entry.kind==="selection-transform"){if(!replayTransform(entry,true))return false;}
@@ -878,6 +894,7 @@ QtObject{
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,false)))return false;}
         else if(entry.kind==="layer-mask"){if(!editLayers(record=>replayLayerMask(record,entry,false)))return false;}
         else if(entry.kind==="layer-coverage-tint"){if(!editLayers(record=>replayCoverageTint(record,entry,false)))return false;}
+        else if(entry.kind==="layer-style"){if(!editLayers(record=>replayLayerStyle(record,entry,false)))return false;}
         else if(entry.kind==="protect-alpha"){if(!editLayers(record=>replayProtectAlpha(record,entry,false)))return false;}
         else if(entry.kind==="text-edit"){if(!editLayers(record=>replayTextEdit(record,entry,false)))return false;}
         else if(entry.kind==="selection-transform"){if(!replayTransform(entry,false))return false;}

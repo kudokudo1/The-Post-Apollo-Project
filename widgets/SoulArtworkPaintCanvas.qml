@@ -6,6 +6,7 @@ import "SoulStampBrushPolicy.js" as Stamp
 import "SoulPixelBrushPolicy.js" as Pixel
 import "SoulBrushDabPolicy.js" as Brush
 import "SoulRasterEraserPolicy.js" as RasterEraser
+import "SoulLayerStylePolicy.js" as Style
 
 // The same native artwork renderer owns both artwork and grayscale mask strokes.
 Canvas{
@@ -26,6 +27,9 @@ Canvas{
     property bool imagesReady:true
     property var imageRepeater:null
     property bool maskMode:false
+    property var layerStyle:null
+    readonly property string styleSignature:JSON.stringify(layerStyle)
+    onStyleSignatureChanged:invalidatePaint()
     property string coverageType:""
     property string coverageTint:"#000000"
     onCoverageTypeChanged:invalidatePaint()
@@ -237,6 +241,7 @@ Canvas{
         if(coverageType==="coverage1"&&paintMarks.some(m=>m.kind==="stroke"||m.kind==="region-fill")){
             const w=Math.floor(width),h=Math.floor(height);if(w>0&&h>0&&w*h<=4194304){const data=ctx.getImageData(0,0,w,h).data;ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.clearRect(0,0,w,h);ctx.fillStyle=coverageTint;for(let y=0;y<h;y++){let start=-1;for(let x=0;x<=w;x++){const on=x<w&&data[(y*w+x)*4+3]>=128;if(on&&start<0)start=x;else if(!on&&start>=0){ctx.fillRect(start,y,x-start,1);start=-1;}}}}
         }
+        if(!maskMode)Style.paint(ctx,layerStyle,width,height);
         ctx.globalAlpha=1;renderedRevision=paintRevision;
     }
 }

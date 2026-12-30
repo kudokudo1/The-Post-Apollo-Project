@@ -163,7 +163,8 @@ def document(obj):
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","layerStyle") if k in layer))
+            if "layerStyle" in layer:layer_style_record(layer["layerStyle"])
             if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1"),"INVALID_LAYER_STORAGE")
             coverage=layer.get("storageType") in ("coverage8","coverage1")
             need((coverage and isinstance(layer.get("coverageTint"),str) and re.fullmatch(r"#[0-9a-fA-F]{6}",layer["coverageTint"])) or (not coverage and "coverageTint" not in layer),"INVALID_COVERAGE_TINT")
@@ -214,6 +215,15 @@ def document(obj):
     return obj
 
 
+def layer_style_record(style):
+    exact(style,("version","colorOverlay"))
+    need(type(style["version"]) is int and style["version"]==1,"INVALID_LAYER_STYLE")
+    overlay=style["colorOverlay"];exact(overlay,("enabled","color","opacity"))
+    need(type(overlay["enabled"]) is bool and isinstance(overlay["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",overlay["color"]),"INVALID_LAYER_STYLE")
+    integer(overlay["opacity"],0,100)
+    return style
+
+
 def timelapse_record(record):
     exact(record,("version","enabled","paused","marks","frames"))
     need(type(record["version"]) is int and record["version"]==1 and type(record["enabled"]) is bool and type(record["paused"]) is bool,"INVALID_TIMELAPSE")
@@ -232,7 +242,7 @@ def timelapse_record(record):
             exact(f,("id","parentId","opacity","blendMode"));need(isinstance(f["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",f["id"]),"INVALID_TIMELAPSE_FOLDER");max_folder=max(max_folder,int(f["id"][7:]));integer(f["opacity"],1,100)
             folders.append(dict(f,name="Folder",collapsed=False,visible=True))
         for layer in frame["layers"]:
-            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs","storageType","coverageTint") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
+            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs","storageType","coverageTint","layerStyle") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
             need(isinstance(layer["folderId"],str) and isinstance(layer["refs"],list) and 1<=len(layer["refs"])<=MAX_STROKES+1,"TIMELAPSE_LIMIT")
             content=[]
             for index in layer["refs"]:
@@ -241,6 +251,7 @@ def timelapse_record(record):
             value={"id":layer["id"],"name":"Layer","visible":True,"opacity":layer["opacity"],"blendMode":layer["blendMode"],"content":content}
             if layer["folderId"]:value["folderId"]=layer["folderId"]
             if "clipBaseId" in layer:value["clipBaseId"]=layer["clipBaseId"]
+            if "layerStyle" in layer:value["layerStyle"]=layer_style_record(layer["layerStyle"])
             if "storageType" in layer or "coverageTint" in layer:
                 need(layer.get("storageType") in ("coverage8","coverage1") and "coverageTint" in layer,"INVALID_TIMELAPSE_COVERAGE")
                 value.update(storageType=layer["storageType"],coverageTint=layer["coverageTint"])

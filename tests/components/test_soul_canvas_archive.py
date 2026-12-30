@@ -13,6 +13,22 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_layer_style_durable_and_strict(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            art={"kind":"stroke","tool":"pen","color":"#ff0000","width":12,"opacity":50,"points":[[15,15]]}
+            style={"version":1,"colorOverlay":{"enabled":True,"color":"#00ff00","opacity":50}}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[art],"layerStyle":style}
+            frame={"width":120,"height":120,"paperColor":None,"layers":[{"id":"layer-1","opacity":100,"blendMode":"normal","folderId":"","refs":[0],"layerStyle":style}],"folders":[]}
+            doc={"version":1,"name":"Style","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2,"timelapse":{"version":1,"enabled":False,"paused":False,"marks":[art],"frames":[frame]}}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for invalid in (dict(style,version=2),dict(style,outline={}),dict(style,colorOverlay={"enabled":True,"color":"red","opacity":50}),dict(style,colorOverlay={"enabled":True,"color":"#00ff00","opacity":101})):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,layerStyle=invalid)])})["ok"])
+
     def test_protect_alpha_durable_raster_only(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

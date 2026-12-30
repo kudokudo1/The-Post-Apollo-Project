@@ -21,12 +21,12 @@ for name in ("weather-hub-normal.png","weather-hub-compact.png"):
     # temperature text. Their strip sits immediately above the receipt footer.
     for i in range(4):
         x0=(i*w)//4;x1=((i+1)*w)//4
-        assert counts(out/name,(x0,h-33,x1,h-13),warm)>8,(name,i)
+        assert counts(out/name,(x0,h-52,x1,h-25),warm)>8,(name,i)
 for name in ("weather-popup-normal.png","weather-aqi-popup.png"):
     im=Image.open(out/name);w,h=im.size
     assert w>=400
-    assert counts(out/name,(0,h//3,80,h-20),green)>15,name
+    assert counts(out/name,(0,h//3,145,h-20),green)>15,name
     if name=="weather-popup-normal.png":
-        assert counts(out/name,(0,60,80,150),blue)>30,name
-        assert counts(out/name,(w-100,60,w,150),warm)>6,name
+        assert counts(out/name,(0,100,130,205),blue)>30,name
+        assert counts(out/name,(w-190,105,w-12,205),warm)>6,name
 print("WEATHER_NOTIFICATION_ACTUAL_PIXELS_PASS")

@@ -83,7 +83,7 @@ PanelWindow {
         const e=NotificationsService.activeNotifications.get(NotificationsService.activeNotifications.count-1);
         return WeatherPresentation.describe(e.sourceId,e.category,e.context,e.metrics);
     }
-    readonly property int weatherExtraHeight: topWeather?.kind==="weather"?116+(topWeather.forecasts.length>0?80:0):topWeather?.kind==="aqi"?36:0
+    readonly property int weatherExtraHeight: topWeather?.kind==="weather"?308+(topWeather.forecasts.length>0?122:0):topWeather?.kind==="aqi"?50:0
 
     // New popups are pointer-click-through for their first 750ms, avoiding
     // immediate interception of a click in progress beneath their position.

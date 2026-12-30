@@ -7,6 +7,7 @@ import "SoulLayoutPreferencePolicy.js" as LayoutPolicy
 QtObject {
     id:draft
     readonly property SoulColorDraft colorDraft: SoulColorDraft {}
+    readonly property SoulColorSetDraft colorSetDraft: SoulColorSetDraft {}
     // Only fields admitted by the exact versioned layout schema.
     readonly property string layoutSnapshotText:LayoutPolicy.encode(snapshotLayout())??""
     signal layoutResetRequested()

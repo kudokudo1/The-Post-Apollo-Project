@@ -65,8 +65,7 @@ QtObject {
         {id:"view",label:"VIEW",short:"V",glyph:"V"},
         {id:"help",label:"SOUL HELP",short:"SOUL",glyph:"soul"},
         {id:"artboard",label:"CANVAS",short:"□",glyph:"□"},
-        {id:"workspace",label:"WORKSPACE",short:"WK"},
-        {id:"show-all",label:"SHOW RAILS",short:"ALL"}
+        {id:"workspace",label:"WORKSPACE",short:"WK"}
     ]
     readonly property var panes:[1,2,3,4,5,6,7]
     readonly property var paneOneCounts:[1,8,4,8,2]
@@ -316,7 +315,7 @@ QtObject {
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function rail(id){return rails.find(r=>r.id===id)??null;}
     function tool(id){return tools.find(t=>t.id===id)??null;}
-    function defaultPlacements(){return {"upper-1":["artboard","settings","pen","view","help"],"upper-2":[],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
+    function defaultPlacements(){return {"upper-1":["artboard","settings","pen","view","help"],"upper-2":[],"left-outer":[],"left-inner":["workspace"],"right-inner":[],"right-outer":[]};}
     function defaultVisibility(){const result={};for(const r of rails)result[r.id]=true;return result;}
     function defaultExtents(){const result={};for(const r of rails)result[r.id]=r.initial;return result;}
     function visibleRail(id){return !!rail(id)&&visibility[id]===true;}

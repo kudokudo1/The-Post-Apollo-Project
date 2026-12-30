@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),p=require('../../widgets/SoulLayoutPr
 const clone=x=>JSON.parse(JSON.stringify(x))
 const defaults={
  version:5,
- placements:{'upper-1':['artboard','settings','pen','help'],'upper-2':[],'left-outer':[],'left-inner':['workspace'],'right-inner':['show-all'],'right-outer':[]},
+ placements:{'upper-1':['artboard','settings','pen','help'],'upper-2':[],'left-outer':[],'left-inner':['workspace'],'right-inner':[],'right-outer':[]},
  visibility:{'upper-1':true,'upper-2':true,'left-outer':true,'left-inner':true,'right-inner':true,'right-outer':true},
  extents:{'upper-1':26,'upper-2':22,'left-outer':40,'left-inner':48,'right-inner':48,'right-outer':28},
  panePlacements:{'upper-1':[],'upper-2':[],'left-outer':[1],'left-inner':[2,3,7,4],'right-inner':[5,6],'right-outer':[]},
@@ -13,7 +13,7 @@ const defaults={
  scrollbarModes:{vertical:'always',horizontal:'always'},hideSingleTab:false,autoHideTabs:false,pane6ListScrollbarMode:'overflow',boundaryLocks:{},workspaceBackground:{mode:'grid'},workspaceIssEnabled:false
 }
 const a=clone(defaults);a.extents['upper-2']=100;a.extents['left-inner']=180;a.visibility['right-outer']=false
-a.placements['upper-1']=['settings','artboard'];a.placements['right-inner']=['help','show-all'];a.placements['upper-2']=[]
+a.placements['upper-1']=['settings','artboard'];a.placements['right-inner']=['help'];a.placements['upper-2']=[]
 a.panePlacements['left-inner']=[7,4,2];a.paneVisibility[7]=false;a.panePlacements['upper-2']=[3];a.paneVisibility[5]=false
 a.paneExtents[3]=225;a.paneExtents[4]=198;a.paneModes[3]=2;a.paneModes[6]=3
 a.paneWeights[2]=450;a.paneWeights[4]=300;a.scrollbarModes.horizontal='fade';a.hideSingleTab=true;a.autoHideTabs=true;a.pane6ListScrollbarMode='always'
@@ -122,3 +122,9 @@ console.log("SOUL_SNAP_LAYOUT_POLICY_PASS one-time old default rail enable, expl
 const old4=clone(defaults);old4.version=4;delete old4.snapGrid.circle;delete old4.snapGrid.arc;delete old4.snapGrid.perspective;old4.snapGrid.mode=4;const migrated4=p.normalize(old4);assert.equal(migrated4.version,5);assert.equal(migrated4.snapGrid.mode,4);assert.deepEqual(migrated4.snapGrid.radial,old4.snapGrid.radial);
 for(const mode of [5,7,8]){const t=clone(defaults);t.snapGrid.mode=mode;assert.deepEqual(p.decode(p.encode(t)),t);}
 for(const points of [[[0,0],[.5,.5],[1,1]],[[0,0],[0,0],[1,1]]]){const t=clone(defaults);t.snapGrid.arc={points};assert.equal(p.normalize(t),null);}
+
+for(const rail of Object.keys(a.placements)){
+ const old=clone(a);old.placements[rail].splice(1,0,'show-all');assert.deepEqual(p.decode(JSON.stringify(old)),a);
+ const duplicate=clone(old);duplicate.placements[rail].push('show-all');assert.equal(p.normalize(duplicate),null);
+}
+console.log("SOUL_LAYOUT_RETIRED_SHOW_RAILS_PASS");

@@ -30,6 +30,10 @@ Item {
         const c=findChild(pane,"phoneReadPermissionCONTACTS");
         verify(m);verify(c);
         compare(pane.mode,"UNKNOWN");
+        verify(pane.sendRequirement.known);
+        compare(pane.sendRequirement.operations[0],"messages.send");
+        compare(pane.sendDecision.allowed,false);
+        compare(pane.sendDecision.reason,"TRUSTED_BROKER_NOT_ACTIVATED");
         verify(!m.interactive);verify(!c.interactive);
         mouseClick(m,20,16);compare(choices.length,0);
         const off=approved(false,false); off.state="APPROVAL_REQUIRED";

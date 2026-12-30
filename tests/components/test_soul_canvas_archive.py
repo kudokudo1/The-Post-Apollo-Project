@@ -98,6 +98,24 @@ class CanvasArchiveTest(unittest.TestCase):
             for bad in (dict(doc,layers=[dict(layer,tagId="dark")]),dict(doc,layers=[dict(layer,locked=1)]),dict(doc,layers=[dict(layer,blendMode="fake")]),dict(doc,nextLayerTagId=1),dict(doc,layerTags=[{"id":"tag-1","name":"Red","hex":"#123456"}]),dict(doc,layerTags=[])):
                 self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
+    def test_editable_text_records_exact_and_invalid_refusal(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            mark={"kind":"text","id":"text-1","tool":"text","x":12.5,"y":10,"width":130,"height":80,"text":"Hello\n世界 🔥","size":22,"align":"left","ink":{"hex":"#ff0000","alpha":255},"fill":None,"opacity":100}
+            bubble=dict(mark,id="text-2",tool="bubble",fill={"hex":"#00ff00","alpha":120},align="center")
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[mark,bubble]}
+            doc={"version":1,"name":"Text","x":20,"y":30,"size":320,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2,"nextTextId":3}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for invalid in (dict(mark,text=""),dict(mark,text="x"*513),dict(mark,text="a\u0000b"),dict(mark,text="a\ud800"),dict(mark,size=201),dict(mark,align="justify"),dict(mark,fill=bubble["fill"]),dict(mark,ink={"hex":"#ff0000","alpha":0}),dict(mark,id="text-3")):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,content=[invalid])])})["ok"])
+            self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,content=[mark,mark])])})["ok"])
+            bad=dict(doc);del bad["nextTextId"]
+            self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
+
     def test_figure_mark_exact_and_invalid_refusal(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

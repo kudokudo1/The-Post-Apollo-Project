@@ -1,5 +1,6 @@
 import QtQuick
 import "SoulFolderPolicy.js" as Folders
+import "SoulTextPolicy.js" as TextPolicy
 // Paint actual ordered document layers. This is reused by the artboard and
 // miniature; the owner supplies exact content and admitted local asset sources.
 Item{
@@ -51,7 +52,7 @@ Item{
             Loader{
                 id:strokePaint
                 anchors.fill:parent
-                readonly property var marks:layerHost.modelData.content.filter(mark=>mark.kind==="stroke"||mark.kind==="region-fill")
+                readonly property var marks:layerHost.modelData.content.filter(mark=>mark.kind==="stroke"||mark.kind==="region-fill"||mark.kind==="text")
                 readonly property var pending:root.pendingStroke?.boardId===root.board?.id&&root.pendingStroke?.layerId===layerHost.modelData.id?root.pendingStroke.mark:null
                 readonly property var gradient:root.pendingGradient?.boardId===root.board?.id&&root.pendingGradient?.layerId===layerHost.modelData.id&&Math.hypot(root.pendingGradient.end[0]-root.pendingGradient.start[0],root.pendingGradient.end[1]-root.pendingGradient.start[1])>=1?{kind:"region-fill",runs:root.pendingGradient.runs,paint:{kind:"gradient",colorA:root.pendingGradient.colorA,colorB:root.pendingGradient.colorB,opacity:root.pendingGradient.opacity,start:root.pendingGradient.start,end:root.pendingGradient.end}}:null
                 active:layerHost.visible&&layerHost.opacity>0&&(marks.length>0||pending!==null||gradient!==null)
@@ -133,7 +134,32 @@ Item{
                         if(q.fill&&q.fillAlpha>0){ctx.globalAlpha=m.opacity/100*q.fillAlpha/255;ctx.fillStyle=q.fillHex;ctx.fill();}
                         if(q.strokeAlpha>0){ctx.globalAlpha=m.opacity/100*q.strokeAlpha/255;ctx.strokeStyle=m.color;ctx.stroke();}
                     }
+                    function textMark(ctx,m){
+                        const x=m.x*scale-panX,y=m.y*scale-panY,w=m.width*scale,h=m.height*scale;
+                        if(x+w<0||x>width||y+h<0||y>height||scale<=0)return;
+                        ctx.save();ctx.globalCompositeOperation="source-over";ctx.translate(x,y);ctx.scale(scale,scale);
+                        const bw=m.width,bh=m.height,isBubble=m.tool==="bubble",margin=isBubble?8:2,tail=isBubble?Math.min(12,bh*.2):0;
+                        const bodyHeight=bh-tail;
+                        function ink(c){return "rgba("+parseInt(c.hex.slice(1,3),16)+","+parseInt(c.hex.slice(3,5),16)+","+parseInt(c.hex.slice(5,7),16)+","+(c.alpha/255)+")";}
+                        ctx.beginPath();ctx.rect(0,0,bw,bh);ctx.clip();
+                        if(isBubble){
+                            const r=Math.min(8,bw*.2,bodyHeight*.2),a=Math.min(bw*.22,18),b=Math.min(bw*.42,a+18);
+                            ctx.beginPath();ctx.moveTo(r,1);ctx.lineTo(bw-r,1);ctx.quadraticCurveTo(bw-1,1,bw-1,r);
+                            ctx.lineTo(bw-1,bodyHeight-r);ctx.quadraticCurveTo(bw-1,bodyHeight-1,bw-r,bodyHeight-1);
+                            ctx.lineTo(b,bodyHeight-1);ctx.lineTo(Math.max(2,a-3),bh-2);ctx.lineTo(a,bodyHeight-1);ctx.lineTo(r,bodyHeight-1);
+                            ctx.quadraticCurveTo(1,bodyHeight-1,1,bodyHeight-r);ctx.lineTo(1,r);ctx.quadraticCurveTo(1,1,r,1);ctx.closePath();
+                            ctx.globalAlpha=m.opacity/100;ctx.fillStyle=ink(m.fill);ctx.fill();ctx.strokeStyle=ink(m.ink);ctx.lineWidth=1.5;ctx.stroke();
+                        }
+                        ctx.beginPath();ctx.rect(margin,margin,Math.max(0,bw-margin*2),Math.max(0,bodyHeight-margin*2));ctx.clip();
+                        ctx.globalAlpha=m.opacity/100;ctx.fillStyle=ink(m.ink);ctx.font=m.size+"px sans-serif";ctx.textBaseline="top";ctx.textAlign=m.align;
+                        const lineHeight=m.size*1.2,maxWidth=Math.max(1,bw-margin*2);
+                        const rows=TextPolicy.wrap(ctx,m.text,maxWidth,Math.max(1,Math.min(64,Math.ceil((bodyHeight-margin*2)/lineHeight))));
+                        const tx=m.align==="center"?bw/2:m.align==="right"?bw-margin:margin;
+                        for(let i=0;i<rows.length;i++)ctx.fillText(rows[i],tx,margin+i*lineHeight);
+                        ctx.restore();
+                    }
                     function mark(ctx,m){
+                        if(m?.kind==="text"){textMark(ctx,m);return;}
                         if(m?.tool==="figure"){figure(ctx,m);return;}
                         if(m?.kind==="region-fill"){regionFill(ctx,m);return;}
                         if(!m?.points?.length||scale<=0)return;

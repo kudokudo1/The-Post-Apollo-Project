@@ -25,6 +25,9 @@ Flickable{
     readonly property bool protractorActive:drawingTools?.paneOneActiveButton==="3:4"
     readonly property bool angleActive:drawingTools?.paneOneActiveButton==="3:5"
     readonly property bool measurementActive:protractorActive||angleActive
+    readonly property string textTool:({"3:2":"text","3:3":"bubble"})[drawingTools?.paneOneActiveButton]??""
+    readonly property bool textActive:textTool!==""
+    function placeOrEditText(host,p){const q=strokeAt(host,p),tool=textTool,b=doc.selectedBoard,l=doc.selectedLayer(b);if(!tool||!b||!l)return false;cancelFlick();forceActiveFocus();const draft=drawingTools.textDraft,hit=doc.textHit(q.x,q.y,tool);if(hit){drawingTools.setStroke(drawingTools.paneOneActiveButton,"opacity",hit.opacity);return draft.beginEdit(b.id,l.id,hit);}if(draft.context(tool)){doc.notice="UPDATE CURRENT TEXT OR CHOOSE NEW";return false;}return doc.placeText(q.x,q.y,draft.recipe(tool,drawingTools.colorDraft.gradientColors(),drawingTools.activeStroke.opacity));}
     property int sampleSequence:0
     property var sampleBinding:null
     function sampleArtwork(host,p){
@@ -51,9 +54,9 @@ Flickable{
         }
         onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){view.sampleBinding=null;view.doc.notice=reason;}}
     }
-    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive)&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
+    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive)&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
-    readonly property string pendingTool:({"1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform","3:2":"Text","3:3":"Text Bubble"})[drawingTools?.paneOneActiveButton]??""
+    readonly property string pendingTool:({"1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform"})[drawingTools?.paneOneActiveButton]??""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
     function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/zoom,(host.y-host.docTop+p.y)/zoom);}
     function startInk(host,p){if(drawingTool!=="eraser"&&drawingTool!=="figure"&&drawingTools.colorDraft.selectedAlpha===0)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.thickness,drawingTools.activeStroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null);}
@@ -293,7 +296,7 @@ Flickable{
                         MouseArea{
                             id:grip
                             objectName:"soulArtboardGrip_"+boardHost.modelData
-                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.brushActive&&!view.handActive&&!view.selectActive&&!view.eyedropperActive&&!view.regionActive&&!view.measurementActive&&view.pendingTool===""
+                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.brushActive&&!view.handActive&&!view.selectActive&&!view.eyedropperActive&&!view.regionActive&&!view.measurementActive&&!view.textActive&&view.pendingTool===""
                             cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
                             property point start:Qt.point(0,0)
                             property point initial:Qt.point(0,0)
@@ -329,6 +332,15 @@ Flickable{
                             enabled:view.eyedropperActive||view.wandActive||view.bucketActive;acceptedButtons:Qt.LeftButton;gesturePolicy:TapHandler.WithinBounds
                             onTapped:eventPoint=>view.sampleArtwork(boardHost,eventPoint.position)
                         }
+                        Rectangle{
+                            id:textBounds
+                            objectName:"soulTextEditBounds"
+                            readonly property var receipt:view.textActive?view.drawingTools.textDraft.context(view.textTool):null
+                            readonly property var target:receipt?.boardId===boardHost.modelData&&receipt?.layerId===view.doc.selectedLayer(boardHost.board)?.id?receipt.expected:null
+                            visible:!!target;x:target?target.x*view.zoom-(boardHost.x-boardHost.docLeft):0;y:target?target.y*view.zoom-(boardHost.y-boardHost.docTop):0
+                            width:target?target.width*view.zoom:0;height:target?target.height*view.zoom:0;color:"transparent";border.width:1;border.color:Colors.yellow;z:3
+                        }
+                        TapHandler{enabled:view.textActive;acceptedButtons:Qt.LeftButton;gesturePolicy:TapHandler.WithinBounds;onTapped:eventPoint=>view.placeOrEditText(boardHost,eventPoint.position)}
                         SoulMeasurementOverlay{
                             anchors.fill:parent;z:3;points:view.measurementActive?view.drawingTools.measurementDraft.record(boardHost.modelData,view.protractorActive?"protractor":"angle"):null
                             mode:view.protractorActive?"protractor":"angle";zoom:view.zoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop

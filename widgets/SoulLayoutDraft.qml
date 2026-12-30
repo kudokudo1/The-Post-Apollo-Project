@@ -117,13 +117,15 @@ QtObject {
     function setStroke(key,kind,value){
         if(key!=="workspace"&&key!=="pixel"&&!/^([0-4]):([0-7])$/.test(key))return false;
         if(key!=="workspace"&&key!=="pixel"){const parts=key.split(":").map(Number);if(!validPaneButton(parts[0],parts[1]))return false;}
-        if(!Number.isInteger(value)||!["thickness","opacity"].includes(kind)||value<(key==="pixel"&&kind==="thickness"?1:0)||value>(kind==="thickness"?(key==="pixel"?3:200):100))return false;
+        if(!["thickness","opacity"].includes(kind)||!Number.isFinite(value))return false;
+        if(kind==="thickness"){if(value<(key==="pixel"?1:0)||value>brushSizeMaximum(key)||!Number.isInteger(value/brushSizeStep(key)))return false;}
+        else if(!Number.isInteger(value)||value<0||value>100)return false;
         const next=copy(strokeByTool),record=copy(strokeFor(key));record[kind]=value;next[key]=record;strokeByTool=next;return true;
     }
     readonly property var brushSizePresets:[1,1.5,2,2.5,3,4,5,7,10,12,15,20,25,30,40,50,60,70,80,90,100,150,200,300,400,500,600,700,1000]
     function hasBrushSize(key){return ["pixel","1:0","1:1","1:2","1:3","1:4","1:5","1:6","3:1"].includes(key);}
-    function brushSizeMaximum(key){return key==="pixel"?3:200;}
-    function brushSizeStep(key){return 1;}
+    function brushSizeMaximum(key){return key==="pixel"?3:["1:0","1:1","1:2","1:3","1:4","1:5"].includes(key)?1000:200;}
+    function brushSizeStep(key){return ["1:0","1:1","1:2","1:3","1:4","1:5"].includes(key) ? 0.5 : 1;}
     function canBrushSize(key,value){return hasBrushSize(key)&&Number.isFinite(value)&&value>=1&&value<=brushSizeMaximum(key)&&Number.isInteger(value/brushSizeStep(key));}
     function chooseBrushSize(value){return canBrushSize(activeStrokeKey,value)&&setStroke(activeStrokeKey,"thickness",value);}
     function stepBrushSize(delta){

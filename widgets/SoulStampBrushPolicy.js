@@ -5,9 +5,10 @@ function valid(r){
     return !!r&&SHAPES.includes(r.shape)&&Number.isInteger(r.spacing)&&r.spacing>=10&&r.spacing<=200&&Number.isInteger(r.density)&&r.density>=1&&r.density<=4&&Number.isInteger(r.scatter)&&r.scatter>=0&&r.scatter<=100&&Number.isInteger(r.rotation)&&Math.abs(r.rotation)<=180&&Number.isInteger(r.jitter)&&r.jitter>=0&&r.jitter<=180&&typeof r.followPath==="boolean"&&Number.isInteger(r.inkAlpha)&&r.inkAlpha>=1&&r.inkAlpha<=255&&Number.isInteger(r.seed)&&r.seed>=1&&r.seed<=2147483647
 }
 function step(width,r){return Math.max(1,width*r.spacing/100)}
-function count(points,width,r){if(!valid(r)||!points.length)return Infinity;var total=0;for(var i=1;i<points.length;i++)total+=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);return (1+Math.floor((total+1e-8)/step(width,r)))*r.density}
+function count(points,width,r){if(!valid(r)||!points?.length||!Number.isFinite(width)||!Number.isInteger(width*2)||width<1||width>1000)return Infinity;var total=0;for(var i=1;i<points.length;i++)total+=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);return (1+Math.floor((total+1e-8)/step(width,r)))*r.density}
+function admit(points,width,r){var n=count(points,width,r);return n<=MAX_STAMPS&&(width<=200||n*(width+2)*(width+2)<=64000000);}
 function plan(points,width,r){
-    if(count(points,width,r)>MAX_STAMPS)return null;
+    if(!admit(points,width,r))return null;
     var out=[],state=r.seed>>>0,spacing=step(width,r),radius=width/2;
     function rand(){state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;}
     function stamp(x,y,heading){for(var j=0;j<r.density;j++){

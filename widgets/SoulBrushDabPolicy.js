@@ -9,7 +9,7 @@ function valid(r){return !!r&&Number.isInteger(r.hardness)&&r.hardness>=0&&r.har
 function legacy(r){return valid(r)&&r.hardness===2&&r.density===100;}
 function spacing(width){return Math.max(.5,width*.22);}
 function count(points,width){
-    if(!points?.length||!Number.isFinite(width)||width<1||width>200)return Infinity;
+    if(!points?.length||!Number.isFinite(width)||!Number.isInteger(width*2)||width<1||width>1000)return Infinity;
     var total=0;for(var i=0;i<points.length;i++){var p=points[i];if(!p||!Number.isFinite(p[0])||!Number.isFinite(p[1]))return Infinity;if(i)total+=Math.hypot(p[0]-points[i-1][0],p[1]-points[i-1][1]);}
     return 1+Math.ceil(total/spacing(width));
 }

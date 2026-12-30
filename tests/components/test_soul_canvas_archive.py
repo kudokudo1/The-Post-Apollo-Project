@@ -13,6 +13,20 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_fractional_large_brush_width_exact_cold_roundtrip(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                return json.loads(subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True).stdout)
+            marks=[{"kind":"stroke","tool":tool,"color":"#ff0000","width":size,"opacity":100,"points":[[600,600]]} for tool in ("pen","pencil","brush","eraser","spray") for size in (1.5,1000)]
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":marks}
+            board={"version":1,"name":"Widths","x":20,"y":30,"size":1200,"worldWidth":2000,"worldHeight":2000,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":board})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],board)
+            for tool,size in (("pen",1.25),("brush",1001),("pixel",1.5),("pixel",4),("line",1000)):
+                bad=dict(board,layers=[dict(layer,content=[dict(marks[0],tool=tool,width=size)])])
+                self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
+
     def test_halftone_single_channel_tone_recipe_and_timelapse(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

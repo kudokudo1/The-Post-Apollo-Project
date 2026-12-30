@@ -229,3 +229,28 @@ function validHistoryPlan(data,expected,receipt) {
         &&["device","inode","mountId"].every(k=>typeof id[k]==="string"&&/^[0-9]{1,20}$/.test(id[k]))
         &&["ext2","ext3","ext4","btrfs","xfs","f2fs","zfs","vfat","exfat","ntfs3"].includes(id.filesystem);
 }
+
+
+function validRecoveryPreview(data,expected,selection) {
+    if(!data||Object.keys(data).sort().join(",")!=="canDelete,canRestore,canWrite,comparison,currentSourceHash,generation,owner,receiptSha256,scope,sequence,status,version"
+        ||data.version!==1||data.owner!=="notes"||data.scope!=="JSON_SOURCE_AND_ASSETS_ONLY"
+        ||data.canRestore!==false||data.canWrite!==false||data.canDelete!==false)return false;
+    if(data.status==="HOLD")return data.comparison===null&&data.currentSourceHash===null&&data.generation===null
+        &&data.receiptSha256===null&&data.sequence===0;
+    if(data.status!=="VERIFIED_PREVIEW"||!selection||data.currentSourceHash!==expected
+        ||data.generation!==selection.generation||data.receiptSha256!==selection.receiptSha256
+        ||!/^g-[0-9]{12}-[0-9a-f]{32}$/.test(data.generation)||data.sequence!==Number(data.generation.slice(2,14)))return false;
+    const c=data.comparison;
+    if(!c||Object.keys(c).sort().join(",")!=="allocationChanged,assetInventoryExact,assets,backupAssetBytes,backupReferences,backupSchema,currentAssetBytes,currentReferences,currentSchema,folderOrderChanged,folders,noteOrderChanged,notes,ownerPolicyExact,snapshotExact,sourceExact")return false;
+    const bounded=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
+    const row=(r,max)=>!!r&&Object.keys(r).sort().join(",")==="backup,backupOnly,changed,current,currentOnly,same"
+        &&Object.keys(r).every(k=>bounded(r[k],max))
+        &&r.current===r.currentOnly+r.changed+r.same&&r.backup===r.backupOnly+r.changed+r.same;
+    return row(c.notes,100)&&row(c.folders,100)&&row(c.assets,64)
+        &&bounded(c.currentAssetBytes,16777216)&&bounded(c.backupAssetBytes,16777216)
+        &&bounded(c.currentReferences,64)&&bounded(c.backupReferences,64)
+        &&bounded(c.currentSchema,4)&&bounded(c.backupSchema,4)
+        &&["allocationChanged","assetInventoryExact","folderOrderChanged","noteOrderChanged","ownerPolicyExact","snapshotExact","sourceExact"].every(k=>typeof c[k]==="boolean")
+        &&(!c.snapshotExact||(c.sourceExact&&c.assetInventoryExact&&c.ownerPolicyExact))
+        &&(!c.assetInventoryExact||c.assets.currentOnly+c.assets.backupOnly+c.assets.changed===0);
+}

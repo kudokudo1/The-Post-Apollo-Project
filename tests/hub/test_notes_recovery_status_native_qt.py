@@ -286,7 +286,7 @@ import QtQuick
 import "../../widgets/tasks"
 import qs.services.hub as Hub
 Window {
-    width: 620; height: 1200; visible: true
+    width: 620; height: 1360; visible: true
     property var ownerStore: Hub.ApolloHubNotesStore
     NotesRecoveryStatusSection {
         id: section
@@ -621,17 +621,49 @@ Window {
         click_enrollment("previousNotesGeneration")
         drain_until(lambda:len(replies)==28 and not store.property("historyBusy"))
         assert replies[-1]["data"]["receiptSha256"]==first["receiptSha256"]
+        # Actual selected recovery preview compares historical/current source
+        # and full retained asset inventory, with no mutation on either side.
+        recovery_before=files(data);destination_before=files(good)
+        click_enrollment("previewNotesRecoveryGeneration")
+        drain_until(lambda:len(replies)==29 and not store.property("recoveryPreviewBusy"))
+        preview=replies[-1]["data"]
+        assert preview["status"]=="VERIFIED_PREVIEW" and preview["receiptSha256"]==first["receiptSha256"],preview
+        assert preview["comparison"]["notes"]["changed"]==1
+        assert preview["comparison"]["assetInventoryExact"] is True
+        assert preview["comparison"]["assets"]["backup"]==1
+        assert preview["comparison"]["sourceExact"] is False
+        assert not preview["canRestore"] and not preview["canWrite"] and not preview["canDelete"]
+        panel=window.findChild(QQuickItem,"notesRecoveryPreviewResult")
+        QTest.qWait(100)
+        assert panel.isVisible()
+        displayed=[str(item.property("text") or "") for item in panel.childItems()]
+        assert any("HISTORICAL DIFFERENCE" in line for line in displayed),displayed
+        assert any("NOTES // CURRENT 1 / BACKUP 1" in line and "CHANGED 1" in line for line in displayed),displayed
+        assert any("NO RESTORE" in line for line in displayed),displayed
+        assert files(data)==recovery_before and files(good)==destination_before
         click_enrollment("nextNotesGeneration")
-        drain_until(lambda:len(replies)==29 and not store.property("historyBusy"))
+        drain_until(lambda:len(replies)==30 and not store.property("historyBusy"))
         assert replies[-1]["data"]["receiptSha256"]==second["receiptSha256"]
+        assert not panel.isVisible()
+        click_enrollment("previewNotesRecoveryGeneration")
+        drain_until(lambda:len(replies)==31 and not store.property("recoveryPreviewBusy"))
+        preview=replies[-1]["data"]
+        assert preview["status"]=="VERIFIED_PREVIEW" and preview["receiptSha256"]==second["receiptSha256"]
+        assert preview["comparison"]["snapshotExact"] is True
+        assert preview["comparison"]["notes"]["same"]==1
+        assert files(data)==recovery_before and files(good)==destination_before
         enrolled=files(data)
         (good/enrollment.MARKER).write_bytes(b"damaged marker")
+        click_enrollment("previewNotesRecoveryGeneration")
+        drain_until(lambda:len(replies)==32 and not store.property("recoveryPreviewBusy"))
+        assert replies[-1]["data"]["status"]=="HOLD" and not panel.isVisible()
+        assert store.property("recoveryPreviewUnconfirmed")
         click_enrollment("checkNotesEnrollmentStatus")
-        drain_until(lambda:len(replies)==30 and not store.property("enrollmentBusy"))
+        drain_until(lambda:len(replies)==33 and not store.property("enrollmentBusy"))
         assert replies[-1]["data"]["status"]=="HOLD"
         assert not store.property("canConfirmEnrollment") and files(data)==enrolled
     window.close()
     window.deleteLater()
     QTest.qWait(20)
 
-print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, exact PC chooser receipt, no-write enrollment plan preview, refusal/cancel/replacement, exact confirmed marker/receipt and restart HOLD, two confirmed append-only generations with previous/next pointer verification PASS")
+print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, exact PC chooser receipt, no-write enrollment plan preview, refusal/cancel/replacement, exact confirmed marker/receipt and restart HOLD, two confirmed append-only generations with previous/next pointer verification and exact selected recovery preview (historical/current/HOLD) PASS")

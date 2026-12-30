@@ -150,7 +150,7 @@ def _artifact(fd,g,owner,p):
                 or (visible.st_dev,visible.st_ino,visible.st_size,visible.st_mtime_ns,visible.st_ctime_ns)!=(b.st_dev,b.st_ino,b.st_size,b.st_mtime_ns,b.st_ctime_ns)):
                 raise owner.Rejected("BACKUP_ARTIFACT_CHANGED")
         exact()
-        return True
+        return raw
 
 
 def _write_artifact(fd,plan,snapshot,owner,checkpoint):

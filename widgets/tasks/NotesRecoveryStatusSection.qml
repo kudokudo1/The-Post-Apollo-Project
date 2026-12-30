@@ -240,6 +240,54 @@ Column {
         available:visible
         onLeftClicked:if(available)notesRecovery.notesStore.confirmHistoryCapture()
     }
+    ActionButton {
+        objectName:"previewNotesRecoveryGeneration"
+        width:Math.min(parent.width,210);height:visible?32:0
+        visible:notesRecovery.notesStore?.historyEvidence?.status==="VERIFIED"
+        accentColor:Colors.cyan;labelPixelSize:10;label:notesRecovery.notesStore?.recoveryPreviewBusy?"VERIFYING PREVIEW...":"PREVIEW SELECTED RECOVERY"
+        available:visible&&notesRecovery.notesStore?.canPreviewRecovery===true
+        onLeftClicked:if(available)notesRecovery.notesStore.requestRecoveryPreview()
+    }
+    TaskGlowText {
+        objectName:"notesRecoveryPreviewHold"
+        width:parent.width;height:visible?implicitHeight:0;color:Colors.orange;font.pixelSize:10
+        wrapMode:Text.WordWrap
+        visible:notesRecovery.notesStore?.recoveryPreviewUnconfirmed===true
+        text:"RECOVERY PREVIEW // HOLD; RECHECK CURRENT SOURCE AND SELECTED HISTORY"
+    }
+    Column {
+        id:previewResult
+        objectName:"notesRecoveryPreviewResult"
+        width:parent.width;spacing:3
+        readonly property var p:notesRecovery.notesStore?.recoveryPreviewEvidence
+        readonly property var c:p?.comparison
+        visible:p?.status==="VERIFIED_PREVIEW"
+        height:visible?implicitHeight:0
+        function row(label,r) {
+            return !r?"":label+" // CURRENT "+r.current+" / BACKUP "+r.backup+
+                " // CURRENT ONLY "+r.currentOnly+" / BACKUP ONLY "+r.backupOnly+
+                " / CHANGED "+r.changed+" / SAME "+r.same
+        }
+        Repeater {
+            model:previewResult.p?.status==="VERIFIED_PREVIEW"&&!!previewResult.c?[
+                "GENERATION "+previewResult.p.sequence+" // "+(previewResult.c.snapshotExact?"EXACT CURRENT SNAPSHOT MATCH":"HISTORICAL DIFFERENCE"),
+                "JSON SOURCE "+(previewResult.c.sourceExact?"EXACT":"DIFFERENT")+" // ASSET INVENTORY "+(previewResult.c.assetInventoryExact?"EXACT":"DIFFERENT")+
+                    " // OWNER POLICY "+(previewResult.c.ownerPolicyExact?"EXACT":"DIFFERENT"),
+                previewResult.row("NOTES",previewResult.c.notes),previewResult.row("FOLDERS",previewResult.c.folders),previewResult.row("ASSETS",previewResult.c.assets),
+                "ASSET BYTES // CURRENT "+previewResult.c.currentAssetBytes+" / BACKUP "+previewResult.c.backupAssetBytes+
+                    " // REFERENCED ASSETS "+previewResult.c.currentReferences+" / "+previewResult.c.backupReferences,
+                "SOURCE SCHEMA // CURRENT "+previewResult.c.currentSchema+" / BACKUP "+previewResult.c.backupSchema+
+                    " // ID ALLOCATION "+(previewResult.c.allocationChanged?"CHANGED":"SAME")+
+                    " // NOTE/FOLDER ORDER "+(previewResult.c.noteOrderChanged?"CHANGED":"SAME")+"/"+(previewResult.c.folderOrderChanged?"CHANGED":"SAME"),
+                "READ-ONLY RECOVERY SCOPE // JSON SOURCE + ASSETS ONLY. NO RESTORE, REPLACEMENT OR DELETE."
+            ]:[]
+            TaskGlowText {
+                required property string modelData
+                width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10
+                text:modelData;wrapMode:Text.WordWrap
+            }
+        }
+    }
     TaskGlowText {
         width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10
         text:notesRecovery.destinationReport.nasLabel;wrapMode:Text.WordWrap

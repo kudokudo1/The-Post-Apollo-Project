@@ -44,7 +44,7 @@ Scope {
     readonly property bool recoveryStatusBusy: recoveryStatusPendingHash!==""
     readonly property var recoveryStatus: recoveryStatusEvidence
     readonly property bool canCheckRecoveryStatus:
-        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy && !enrollmentBusy && !historyBusy
+        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy && !enrollmentBusy && !historyBusy && !recoveryPreviewBusy
         && (storageState==="ready" || storageState==="empty")
         && /^(ABSENT|[0-9a-f]{64})$/.test(sourceHash)
     property string captureReviewPendingHash: ""
@@ -74,6 +74,7 @@ Scope {
     readonly property bool canConfirmEnrollment:canPrepareEnrollment&&enrollmentPlanEvidence!==null
     function requestEnrollmentStatus() {
         if(!canCheckRecoveryStatus)return false;
+        clearRecoveryPreview();
         enrollmentPending="pc_enrollment_status";
         if(!authority.request(enrollmentPending,sourceHash,null)) {enrollmentPending="";return false;}
         return true;
@@ -107,6 +108,7 @@ Scope {
     readonly property bool canConfirmHistory:canPrepareHistory&&historyPlanEvidence!==null
     function requestHistoryStatus(sequence) {
         if(!canCheckHistory)return false;
+        clearRecoveryPreview();
         historyPlanEvidence=null;
         historyPending="pc_history_status";
         if(!authority.request(historyPending,sourceHash,sequence)) {historyPending="";return false;}
@@ -114,6 +116,7 @@ Scope {
     }
     function requestHistoryPlan() {
         if(!canPrepareHistory)return false;
+        clearRecoveryPreview();
         historyPlanEvidence=null;
         historyPending="pc_history_prepare";
         if(!authority.request(historyPending,sourceHash,enrollmentStatusEvidence.receiptSha256)) {historyPending="";return false;}
@@ -121,6 +124,7 @@ Scope {
     }
     function confirmHistoryCapture() {
         if(!canConfirmHistory)return false;
+        clearRecoveryPreview();
         const exact=historyPlanEvidence;
         historyPlanEvidence=null;
         historyPending="pc_history_confirm";
@@ -130,9 +134,30 @@ Scope {
         }
         return true;
     }
+    property string recoveryPreviewPendingHash:""
+    property var recoveryPreviewEvidence:null
+    property bool recoveryPreviewUnconfirmed:false
+    readonly property bool recoveryPreviewBusy:recoveryPreviewPendingHash!==""
+    readonly property bool canPreviewRecovery:canCheckHistory&&!historyUnconfirmed&&historyEvidence?.status==="VERIFIED"
+    function clearRecoveryPreview() {
+        recoveryPreviewEvidence=null;
+        recoveryPreviewUnconfirmed=false;
+    }
+    function requestRecoveryPreview() {
+        if(!canPreviewRecovery)return false;
+        clearRecoveryPreview();
+        recoveryPreviewPendingHash=sourceHash;
+        const selection={generation:historyEvidence.generation,receiptSha256:historyEvidence.receiptSha256,
+            enrollmentReceiptSha256:enrollmentStatusEvidence.receiptSha256};
+        if(!authority.request("pc_recovery_preview",recoveryPreviewPendingHash,selection)) {
+            recoveryPreviewPendingHash="";recoveryPreviewUnconfirmed=true;return false;
+        }
+        return true;
+    }
     function clearDestinationObservation() {
         enrollmentPlanEvidence=null;
         historyPlanEvidence=null;
+        clearRecoveryPreview();
         destinationEvidence=null;
         destinationUnconfirmed=false;
     }
@@ -381,6 +406,18 @@ Scope {
         attachmentCandidateEnabled: notes.attachmentImportReady
         activationCandidateEnabled: notes.attachmentActivationReady
         onCompleted: function(operation,data,error) {
+            if(operation==="pc_recovery_preview") {
+                const reviewed=notes.recoveryPreviewPendingHash;
+                notes.recoveryPreviewPendingHash="";
+                if(reviewed===""||reviewed!==notes.sourceHash)return;
+                if(error!==""||data?.status!=="VERIFIED_PREVIEW"||
+                    data.generation!==notes.historyEvidence?.generation||data.receiptSha256!==notes.historyEvidence?.receiptSha256) {
+                    notes.recoveryPreviewUnconfirmed=true;
+                    return;
+                }
+                notes.recoveryPreviewEvidence=data;
+                return;
+            }
             if(["pc_history_prepare","pc_history_confirm","pc_history_status"].includes(operation)) {
                 if(notes.historyPending!==operation)return;
                 notes.historyPending="";

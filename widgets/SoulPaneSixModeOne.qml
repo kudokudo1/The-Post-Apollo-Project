@@ -302,9 +302,13 @@ Item{
                     onTriggered:root.viewport?.doc.setLayerVisible(entry.modelData.id,!entry.modelData.visible)
                 }
                 ModeButton{
+                    id:activeLayerButton
                     objectName:"soulLayerActive_"+entry.modelData.id
                     property alias contextMenu:layerLockMenu
-                    x:entry.small;width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:entry.modelData.locked?"":entry.chosen?"✓":"○";labelMaximumWidth:width-2
+                    x:entry.small;width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:entry.modelData.locked?"":entry.chosen?(width>=22?"⌯✎﹏":"✎﹏"):"○";labelMaximumWidth:width-2
+                    customArtwork:entry.chosen&&!entry.modelData.locked;customPrimaryGlowSource:activeEditIcon
+                    // AppControlW controlModeIconRight: same mirrored RUN symbol, one trailing line removed.
+                    GohuText{id:activeEditIcon;visible:activeLayerButton.customArtwork;anchors.centerIn:parent;text:activeLayerButton.labelText;color:activeLayerButton.primaryColor;font.pixelSize:11;scale:Math.min(1,Math.max(0,(activeLayerButton.width-1)/Math.max(1,implicitWidth)));transform:Scale{origin.x:activeEditIcon.width/2;origin.y:activeEditIcon.height/2;xScale:-1}}
                     idlePrimaryColor:entry.tagged?entry.tagIdleInk:Colors.cyan
                     idleFillColor:entry.tagged?Qt.tint(Colors.black,Qt.alpha(entry.tagColor,.24)):Colors.black
                     Accessible.name:(entry.modelData.locked?"Locked layer ":entry.chosen?"Active layer ":"Select layer ")+entry.modelData.name

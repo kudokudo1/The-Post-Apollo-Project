@@ -26,7 +26,7 @@ ShellRoot {
   if(r.phase===0&&r.ticks>=12&&s.policyReady&&s.historyReady){
    s.normalTimeoutMs=4000;s.pushRich({id:r.eventId,category:"im.received",source:"Synthetic Messages",title:"Synthetic",message:"4 photos",attachmentPreviewJson:r.payload});r.phase=1;
   }else if(r.phase===1&&p&&p.visible&&p.frontReady&&popup.popupPointerReady){
-   if(p.visibleCards!==3||p.currentPhoto!==1||!r.find(p.parent,"popupMessageSignalFallback").visible){r.fail("initial popup");return;}r.req("move",popup,p);r.phase=2;
+   if(p.x>150||!r.find(p.parent,"popupNotificationMessage")?.visible||r.find(p.parent,"popupNotificationMessage").mapToItem(p.parent,0,0).x<p.x+p.width||p.visibleCards!==3||p.currentPhoto!==1||!r.find(p.parent,"popupMessageSignalFallback").visible){r.fail("initial popup");return;}r.req("move",popup,p);r.phase=2;
   }else if(r.phase===2&&s.popupExpirationHold?.id===r.eventId){r.heldRemaining=s.popupExpirationHold.remaining;r.req("wheel",popup,p);r.phase=3;r.ticks=0;
   }else if(r.phase===3&&r.ticks>=20){
    if(!p||!p.frontReady||p.currentPhoto!==4||s.popupExpirationHold?.id!==r.eventId){r.fail("hold/wheel "+p?.currentPhoto);return;}
@@ -34,7 +34,7 @@ ShellRoot {
   }else if(r.phase===4&&!s.popupExpirationHold){r.releasedAt=Date.now();r.phase=5;
   }else if(r.phase===5&&s.indexOfNotification(s.activeNotifications,r.eventId)<0){
    if(Date.now()-r.releasedAt<r.heldRemaining-650){r.fail("expired too early");return;}hub.menuOpen=true;r.phase=6;
-  }else if(r.phase===6&&h&&h.visible&&h.frontReady){if(h.currentPhoto!==1||h.visibleCards!==3){r.fail("history stack");return;}r.req("wheel",hub,h);r.phase=7;r.ticks=0;
+  }else if(r.phase===6&&h&&h.visible&&h.frontReady){if(h.x>150||!r.find(h.parent,"hubNotificationMessage")?.visible||r.find(h.parent,"hubNotificationMessage").x<h.x+h.width||h.currentPhoto!==1||h.visibleCards!==3){r.fail("history stack");return;}r.req("wheel",hub,h);r.phase=7;r.ticks=0;
   }else if(r.phase===7&&r.ticks>3){if(h?.currentPhoto!==4||!h.frontReady){r.fail("hub wheel "+h?.currentPhoto);return;}console.info("FINANCE_PHYSICAL_NATIVE_PASS popup/Hub actual stacked photos, wheel and resume");Qt.quit();}
  }}
 }

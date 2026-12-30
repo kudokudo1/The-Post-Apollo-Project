@@ -51,7 +51,8 @@ function parse(value,category){
     let parsed;
     try{parsed=JSON.parse(value);}catch(_){return null;}
     if(!parsed||typeof parsed!=="object"||Array.isArray(parsed)
-            ||Object.keys(parsed).sort().join(",")!=="count,items,version"||parsed.version!==1
+            ||!["count,items,version","attachmentOnly,count,items,version"].includes(Object.keys(parsed).sort().join(","))
+            ||(parsed.attachmentOnly!==undefined&&typeof parsed.attachmentOnly!=="boolean")||parsed.version!==1
             ||!Number.isSafeInteger(parsed.count)||parsed.count<1||parsed.count>1000
             ||!Array.isArray(parsed.items)||parsed.items.length>MAX_ITEMS)return null;
     const items=[],seen={};
@@ -65,7 +66,9 @@ function parse(value,category){
         items.push({index:item.index,png:data});
     }
     items.sort((a,b)=>a.index-b.index);
-    return {version:1,count:parsed.count,items:items};
+    const normalized={version:1,count:parsed.count,items:items};
+    if(parsed.attachmentOnly===true)normalized.attachmentOnly=true;
+    return normalized;
 }
 function normalize(value,category){
     const payload=parse(value,category);
@@ -73,5 +76,17 @@ function normalize(value,category){
 }
 function countOnly(value,category){
     const payload=parse(value,category);
-    return payload?JSON.stringify({version:1,count:payload.count,items:[]}):"";
+    if(!payload)return "";
+    const count={version:1,count:payload.count,items:[]};
+    if(payload.attachmentOnly===true)count.attachmentOnly=true;
+    return JSON.stringify(count);
+}
+
+// Empty content is intrinsically image-only. Nonempty text is never
+// inferred from wording alone: require producer-declared attachmentOnly
+// AND the exact count label consistent with the admitted envelope.
+function imageOnly(value,body){
+    const p=parse(value,"im.received");if(!p)return false;
+    const b=String(body??"").trim();
+    return !b||(p.attachmentOnly===true&&b.toLowerCase()===p.count+" "+(p.count===1?"photo":"photos"));
 }

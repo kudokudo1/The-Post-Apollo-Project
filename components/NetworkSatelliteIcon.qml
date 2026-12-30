@@ -1,4 +1,5 @@
 import QtQuick
+import "MediaDeckCelestialStar.js" as CelestialStar
 
 // The original Network module's satellite, wave brackets and offline stars,
 // now one paint-only vocabulary reusable by scoped instruments. No radio
@@ -10,6 +11,7 @@ Item {
     property real slotSize: 20
     property string coreGlyph:"🛰"
     property real coreGlyphSize:glyphSize
+    property bool coreOutlineStar:false
     property real markSpacing:0
     readonly property bool off: stateName==="off"
     readonly property bool wide: ["low","medium","strong"].includes(stateName)
@@ -49,10 +51,22 @@ Item {
             Text {
                 required property string modelData
                 objectName: modelData===icon.coreGlyph?"networkSatelliteGlyph":"networkWaveGlyph"
-                text:modelData
+                readonly property bool outlined:modelData===icon.coreGlyph&&icon.coreOutlineStar
+                text:outlined?"":modelData
+                width:outlined?icon.coreGlyphSize:implicitWidth
+                height:outlined?icon.coreGlyphSize:implicitHeight
                 font.pixelSize:modelData===icon.coreGlyph?icon.coreGlyphSize:icon.glyphSize
                 anchors.verticalCenter:icon.coreGlyphSize!==icon.glyphSize?parent.verticalCenter:undefined
                 color:modelData===icon.coreGlyph?icon.satelliteInk:Colors.white
+                Canvas{
+                    objectName:"networkOutlineStar"
+                    anchors.fill:parent;visible:parent.outlined;antialiasing:true
+                    property color ink:icon.satelliteInk
+                    onInkChanged:requestPaint()
+                    onVisibleChanged:if(visible)requestPaint()
+                    onWidthChanged:requestPaint();onHeightChanged:requestPaint()
+                    onPaint:{const ctx=getContext("2d");ctx.reset();if(visible)CelestialStar.outline(ctx,width/2,height/2,Math.min(width,height)/2-1,ink,1.5);}
+                }
             }
         }
     }

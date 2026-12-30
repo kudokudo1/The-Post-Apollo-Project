@@ -224,7 +224,7 @@ assert 'notificationEntry.targetWholeApp ? "APP"' not in top_buttons
 assert 'notificationEntry.targetWholeApp ? "APP"' in footer_buttons
 assert footer_buttons.index('notificationEntry.targetWholeApp ? "APP"') < footer_buttons.index('id: bringHereButton')
 assert 'spacing: 5' in footer_buttons
-assert 'right: hubAttachments.visible?hubAttachments.left:cardFooterActions.left' in HUB, "reserve actual footer row width beside message"
+assert 'right: cardFooterActions.left' in HUB, "reserve actual footer row width beside message"
 assert 'label: "ZZ"' in top_buttons and 'label: "DND"' in top_buttons
 assert 'label: "CLEAR ALL"' in top_buttons
 assert 'CloseButton {' in top_buttons

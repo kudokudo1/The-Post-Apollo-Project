@@ -54,6 +54,8 @@ for kind in ("glitch","ripple","twist","burst","manifest"):
     assert warp.property("ready"),kind
     a=image()
     assert diff(a,baseline)>500,(kind,diff(a,baseline))
+    # An opaque central source area must not acquire a perforated tile grid.
+    assert all(a.pixelColor(x,y).name()!="#173a24" for y in range(56,72) for x in range(82,110)),kind
     warp.setProperty("elapsedMs",540)
     b=image()
     assert diff(a,b)>100,(kind,diff(a,b))

@@ -92,7 +92,8 @@ Item {
                 for(let x=0;x<w;x+=step){
                     const dw=Math.min(step,w-x)
                     const uv=Recipe.sourceAt(warp.parsed.kind,(x+dw/2)/w,(y+dh/2)/h,a,aspect)
-                    const sx=uv[0]*w-dw/2,sy=uv[1]*h-dh/2
+                    // Integer sample origins avoid fractional software Canvas tile seams.
+                    const sx=Math.round(uv[0]*w-dw/2),sy=Math.round(uv[1]*h-dh/2)
                     const left=Math.max(0,sx),top=Math.max(0,sy),right=Math.min(w,sx+dw),bottom=Math.min(h,sy+dh)
                     if(right<=left||bottom<=top)continue
                     ctx.drawImage(sourceUrl,left,top,right-left,bottom-top,x+left-sx,y+top-sy,right-left,bottom-top)

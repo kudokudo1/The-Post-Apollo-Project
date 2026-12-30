@@ -97,6 +97,7 @@ function unsupported(canvas,font,paletteDraft) {
     const base=canvas.baseShape || canvas;
     if (canvas.shapes && canvas.shapes.length!==1) return "EXTRA SHAPES NOT IN LOOK SCHEMA";
     if ((base.centerX||0)!==0||(base.centerY||0)!==0) return "FORM POSITION NOT IN LOOK SCHEMA";
+    if (base.vectorContour) return "IMPORTED VECTOR NOT IN LOOK SCHEMA";
     if ((base.starPoints||0)>0) return "STAR NOT IN LOOK SCHEMA";
     if (base.ellipse===true || (base.polygonSides||0)>0) return "ELLIPSE/POLYGON NOT IN LOOK SCHEMA";
     if (base.positiveLayers && base.positiveLayers.length) return "POSITIVE LAYERS NOT IN LOOK SCHEMA";

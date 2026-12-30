@@ -2,6 +2,7 @@ import QtQuick
 import "CreationStationNegativeRecipe.js" as Negative
 import "CreationStationTextureRecipe.js" as TextureRecipe
 import "CreationStationFormRecipe.js" as Form
+import "CreationStationVectorContourRecipe.js" as Vector
 import "../components/SurfaceContourGeometry.js" as Contour
 
 // One temporary Canvas assembly document for all four views. Each independently
@@ -26,6 +27,7 @@ QtObject {
     property string selectedShapeId: "base"
     readonly property var baseShape: shapes[0]
     readonly property var selectedShape: shapes.find(shape=>shape.id===selectedShapeId)||baseShape
+    readonly property var vectorContour:selectedShape.vectorContour??null
     readonly property int logicalWidth: selectedShape.logicalWidth
     readonly property int logicalHeight: selectedShape.logicalHeight
     readonly property int centerX: selectedShape.centerX
@@ -53,7 +55,7 @@ QtObject {
     readonly property string selectedNegativeId: selectedShape.selectedNegativeId
     readonly property var selectedNegativeHole: negativeHoles.find(h=>h.id===selectedNegativeId)||null
     readonly property int maxRadius: Math.floor(Math.min(logicalWidth,logicalHeight)/2)
-    readonly property string cornerMode: starPoints>0?"star":ellipse?"ellipse":polygonSides>0?"polygon":chamferCut>0?"chamfered":cornerRadius>0?"rounded":"square"
+    readonly property string cornerMode: vectorContour?"vector":starPoints>0?"star":ellipse?"ellipse":polygonSides>0?"polygon":chamferCut>0?"chamfered":cornerRadius>0?"rounded":"square"
     readonly property var bounds: {
         const left=Math.min(...shapes.map(s=>s.centerX-s.logicalWidth/2));
         const right=Math.max(...shapes.map(s=>s.centerX+s.logicalWidth/2));
@@ -122,6 +124,52 @@ QtObject {
         if(!restoreAssembly(a))return false;
         editHistory.record(before);formNotice="ADDED // "+entry.name+" // DRAFT NOT SAVED";return true;
     }
+    function acceptVectorImport(receipt) {
+        if(!receipt||Object.keys(receipt).sort().join(",")!=="assembly,sourceSha256,version"
+                ||receipt.version!==1||typeof receipt.sourceSha256!=="string"
+                ||!/^[0-9a-f]{64}$/.test(receipt.sourceSha256))return false;
+        const imported=Form.canonical(receipt.assembly);
+        const current=Form.canonical(rawFormDocument?.assembly);
+        if(!imported||!current||imported.ingredients.length
+                ||!imported.shapes.every((s,i)=>s.vectorContour?.sourceSha256===receipt.sourceSha256
+                    &&s.vectorContour.sourcePart===i+1))return false;
+        // Replace only the actual untouched blank; otherwise append beside
+        // the current composition, preserving all prior parts and history.
+        const blank=Form.canonical({shapes:[newShape("base",320,180,0,0)],selectedShapeId:"base",
+            nextShape:1,nextPositiveLayer:1,nextNegativeHole:1,ingredients:[]});
+        const replace=!formSourceRef&&!formDirty&&Form.same(current,blank);
+        let next=imported;
+        if(!replace){
+            if(current.shapes.length+imported.shapes.length>maxShapes)return false;
+            next=current;
+            const right=Math.max(...current.shapes.map(s=>s.centerX+s.logicalWidth/2));
+            const left=Math.min(...imported.shapes.map(s=>s.centerX-s.logicalWidth/2));
+            const dx=Math.ceil(right+24-left);
+            let first="";
+            for(const raw of imported.shapes){
+                if(next.nextShape>=1000000000||Math.abs(raw.centerX+dx)>maxOffsetX)return false;
+                const part=Object.assign({},raw,{id:"shape-"+next.nextShape++,centerX:raw.centerX+dx});
+                if(!first)first=part.id;
+                next.shapes.push(part);
+            }
+            next.selectedShapeId=first;
+        }
+        const admitted=Form.canonical(next);
+        if(!admitted||JSON.stringify(admitted).length>45000)return false;
+        const before=editHistory.snap();
+        if(!restoreAssembly(admitted))return false;
+        editHistory.record(before);
+        formNotice="SVG IMPORTED // "+imported.shapes.length+" EDITABLE VECTOR PARTS // DRAFT NOT SAVED";
+        return true;
+    }
+    function setVectorColor(color) {
+        if(!vectorContour||!validLayerColor(color))return false;
+        return updateSelected({vectorContour:Object.assign({},vectorContour,{color:color.toUpperCase()})});
+    }
+    function setVectorOpacity(value) {
+        if(!vectorContour||!Number.isInteger(value)||value<1||value>1000)return false;
+        return updateSelected({vectorContour:Object.assign({},vectorContour,{opacity:value})});
+    }
     function newBlankForm() {
         if(!replaceForm({shapes:[newShape("base",320,180,0,0)],selectedShapeId:"base",
             nextShape:1,nextPositiveLayer:1,nextNegativeHole:1,ingredients:[]}))return false;
@@ -187,12 +235,13 @@ QtObject {
         return admitted?updateSelected(admitted):false;
     }
     function updateSelected(changes) {
+        if(vectorContour&&!Form.canonicalShape(Object.assign({},selectedShape,changes),selectedShapeId==="base"))return false;
         const before=editHistory.gesture===null?editHistory.snap():null;
         shapes=shapes.map(shape=>shape.id===selectedShapeId?Object.assign({},shape,changes):shape);
         editHistory.record(before);return true;
     }
     function addNegativeHole() {
-        if(negativeHoles.length>=maxNegativeHoles || nextNegativeHole>=1000000000) return false
+        if(vectorContour||negativeHoles.length>=maxNegativeHoles || nextNegativeHole>=1000000000) return false
         const transaction=beginHistoryGesture(),id="negative-"+nextNegativeHole++
         const result=updateSelected({negativeHoles:negativeHoles.concat([Negative.newHole(id)]),selectedNegativeId:id});
         if(transaction)endHistoryGesture();return result;
@@ -221,7 +270,7 @@ QtObject {
         return updateSelected({selectedPositiveId:id});
     }
     function addPositiveLayer(color) {
-        if(!validLayerColor(color)||positiveLayers.length>=maxPositiveLayers||nextPositiveLayer>=1000000000)return false;
+        if(vectorContour||!validLayerColor(color)||positiveLayers.length>=maxPositiveLayers||nextPositiveLayer>=1000000000)return false;
         const transaction=beginHistoryGesture(),id="positive-"+nextPositiveLayer++;
         const inset=80+positiveLayers.length*50;
         const layer={id:id,insetX:inset,insetY:inset,opacity:1000,color:color.toLowerCase(),

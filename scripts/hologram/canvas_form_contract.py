@@ -2,6 +2,7 @@
 import copy
 import re
 import widget_look_contract as texture
+import vector_contour_contract as vector
 
 FORM_DOMAIN="authoring-form"
 FORM_LIMIT=48*1024
@@ -74,7 +75,8 @@ def format_record(v,o):
         ids.add(row["id"])
 
 def shape(s,o,first):
-    o.require(o.keys(s,*SHAPE_KEYS) and (s["id"]=="base" if first else identity(s["id"],"shape"))
+    imported=type(s) is dict and "vectorContour" in s
+    o.require(o.keys(s,*(SHAPE_KEYS+("vectorContour",) if imported else SHAPE_KEYS)) and (s["id"]=="base" if first else identity(s["id"],"shape"))
         and int_range(s["logicalWidth"],80,640) and int_range(s["logicalHeight"],60,420)
         and int_range(s["centerX"],-960,960) and int_range(s["centerY"],-630,630),"INVALID_FORM_SHAPE")
     limit=min(s["logicalWidth"],s["logicalHeight"])//2
@@ -89,6 +91,10 @@ def shape(s,o,first):
     o.require(boolean(s["textureEnabled"]) and (not s["textureEnabled"] or s["appliedTexture"] is not None),
         "INVALID_FORM_TEXTURE")
     if s["appliedTexture"] is not None:texture.normalize_recipe(s["appliedTexture"],o)
+    if imported:
+        o.require(vector.validate(s["vectorContour"]) and not any(s[k] for k in ("ellipse","polygonSides","starPoints","cornerRadius","chamferCut"))
+            and s["appliedTexture"] is None and not s["textureEnabled"] and not s["positiveLayers"]
+            and not s["negativeHoles"] and s["format"] is None, "INVALID_FORM_VECTOR_CONTOUR")
     p=s["positiveLayers"];n=s["negativeHoles"]
     o.require(type(p) is list and len(p)<=6 and type(n) is list and len(n)<=8,"INVALID_FORM_LAYERS")
     for l in p:
@@ -142,5 +148,7 @@ def normalize(obj,o,saved=True):
         and a["nextShape"]>max([suffix(v) for v in ids[1:]]+[0])
         and a["nextPositiveLayer"]>max([suffix(v) for v in allp]+[0])
         and a["nextNegativeHole"]>max([suffix(v) for v in alln]+[0]),"INVALID_FORM_IDENTITIES")
+    o.require(sum(len(s["vectorContour"]["commands"]) for s in a["shapes"] if "vectorContour" in s)
+              <=vector.MAX_TOTAL_COMMANDS,"INVALID_FORM_VECTOR_SIZE")
     o.require(len(o.encode(obj))<=FORM_LIMIT,"INVALID_FORM_SIZE")
     return copy.deepcopy(obj)

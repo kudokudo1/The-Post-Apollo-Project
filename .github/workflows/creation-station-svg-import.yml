@@ -1,0 +1,42 @@
+name: Creation Station editable SVG Form
+on:
+  pull_request:
+    paths:
+      - 'widgets/CreationStationCanvas*.qml'
+      - 'widgets/CreationStationSvg*.qml'
+      - 'widgets/CreationStationVectorContour*'
+      - 'widgets/CreationStationFormRecipe.js'
+      - 'scripts/hologram/*form*'
+      - 'scripts/hologram/*svg*'
+      - 'scripts/hologram/vector_contour_contract.py'
+      - 'tests/components/test_creation_station_svg_import_qt.py'
+      - 'tests/hologram/test_svg_form_candidate.py'
+      - '.github/workflows/creation-station-svg-import.yml'
+permissions:
+  contents: read
+jobs:
+  owner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -B tests/hologram/test_svg_form_candidate.py
+          python3 -B tests/hologram/test_canvas_form_archive.py
+  native:
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libopengl0 libgl1 libxkbcommon0 libdbus-1-3
+          python -m pip install PySide6==6.10.1
+      - run: |
+          python -B tests/components/test_creation_station_svg_import_qt.py
+          python -B tests/components/test_creation_station_canvas_assembly_qt.py
+          python -B tests/components/test_creation_station_canvas_negative_qt.py

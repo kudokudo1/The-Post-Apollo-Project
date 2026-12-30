@@ -12,14 +12,27 @@ Item {
     property int selectedPane:2
     readonly property string paneRail:draft.paneLocation(selectedPane)
     property bool externalScrollbars:false
-    readonly property alias scrollTarget:viewport
+    property bool hotkeysMode:false
+    readonly property Item scrollTarget:hotkeysMode?null:viewport
     signal doneRequested()
     readonly property var rail:draft.rail(selectedRail)
     readonly property string currentLocation:draft.location(selectedTool)
+    Row{
+        id:settingsModes;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:4
+        height:26;spacing:3
+        ModeButton{objectName:"soulSettingsWorkspaceMode";width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:"WORKSPACE";selected:!editor.hotkeysMode;onTriggered:editor.hotkeysMode=false}
+        ModeButton{objectName:"soulSettingsHotkeysMode";width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:"HOTKEYS";selected:editor.hotkeysMode;onTriggered:editor.hotkeysMode=true}
+    }
+    Loader{
+        objectName:"soulSettingsHotkeysLoader";anchors.top:settingsModes.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.margins:4
+        active:editor.hotkeysMode
+        sourceComponent:SoulShortcutEditor{draft:editor.draft.shortcutDraft}
+    }
     Flickable{
         id:viewport
+        visible:!editor.hotkeysMode;enabled:visible
         objectName:"soulLayoutEditorViewport"
-        anchors.fill:parent;anchors.margins:4;anchors.rightMargin:editor.externalScrollbars?4:bar.reservedExtent+4
+        anchors.top:settingsModes.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.margins:4;anchors.rightMargin:editor.externalScrollbars?4:bar.reservedExtent+4
         clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
         contentWidth:width;contentHeight:controls.implicitHeight
         function reveal(item){const p=item.mapToItem(viewport,0,0);
@@ -212,5 +225,5 @@ Item {
             ModeButton{objectName:"soulLayoutDone";width:parent.width;height:23;textOnly:true;bordered:false;labelFontSize:9;labelText:"DONE";activeFocusOnTab:visible&&enabled;onTriggered:editor.doneRequested();Keys.onReturnPressed:editor.doneRequested();Keys.onSpacePressed:editor.doneRequested()}
         }
     }
-    NeonScrollBar{id:bar;flickable:editor.externalScrollbars?null:viewport;geometryHost:editor;barAreaWidth:7;barHandleWidth:5;railWidth:2}
+    NeonScrollBar{id:bar;flickable:editor.externalScrollbars||editor.hotkeysMode?null:viewport;geometryHost:editor;barAreaWidth:7;barHandleWidth:5;railWidth:2}
 }

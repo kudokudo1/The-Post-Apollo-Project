@@ -299,7 +299,7 @@ Item {
             Loader{
                 id:penPanel;objectName:"soulPenPanelLoader";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
                 width:Math.min(270,Math.max(0,parent.width*.46));height:Math.min(430,Math.max(0,parent.height-8));active:root.penOpen;z:13
-                sourceComponent:SoulPenPanel{profile:root.draft.penProfile;shortcutDraft:root.draft.shortcutDraft;onCloseRequested:root.closePen();onClearTestRequested:penTest.clear()}
+                sourceComponent:SoulPenPanel{profile:root.draft.penProfile;onCloseRequested:root.closePen();onClearTestRequested:penTest.clear()}
             }
             Loader{
                 id:viewPanel;objectName:"soulViewPanelLoader";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4

@@ -7,11 +7,12 @@ Item {
     id: halo
     required property Text labelItem
     property real strength: 1.0
+    property bool flameMode: false
     // Opt-in monochrome halo; ordinary Prism consumers keep the same spectrum.
     property bool solidColorEnabled: false
     property color solidColor: Colors.cyan
     readonly property int padding: 5
-    readonly property var palette: [
+    readonly property var palette: flameMode ? [Colors.white, Colors.yellow, Colors.orange, Colors.magenta, Colors.rose] : [
         Colors.orange, Colors.yellow, Colors.green, Colors.cyan,
         Colors.blue, Colors.purple, Colors.magenta
     ]
@@ -47,6 +48,7 @@ Item {
         Connections {
             target: halo
             function onStrengthChanged() { raster.requestPaint() }
+            function onFlameModeChanged() { raster.requestPaint() }
             function onPaletteChanged() { raster.requestPaint() }
             function onSolidColorEnabledChanged() { raster.requestPaint() }
             function onSolidColorChanged() { raster.requestPaint() }
@@ -72,7 +74,10 @@ Item {
             const y=p+label.baselineOffset
             const gradient=c.createLinearGradient(x,0,x+inkWidth,0)
             const recipe=Artwork.prismGeometry()
-            for (let i=0;i<recipe.spectrumStops.length;i++)
+            if(halo.flameMode){
+                const stops=[0,.24,.48,.76,1];
+                for(let i=0;i<stops.length;i++)gradient.addColorStop(stops[i],halo.palette[i]);
+            }else for (let i=0;i<recipe.spectrumStops.length;i++)
                 gradient.addColorStop(recipe.spectrumStops[i],halo.palette[recipe.spectrumIndices[i]])
             c.strokeStyle=halo.solidColorEnabled ? halo.solidColor : gradient
             c.lineJoin="round"

@@ -10,6 +10,7 @@ on:
       - 'components/PromptCompactInput.qml'
       - 'components/ForestPromptComposerField.qml'
       - 'components/PromptComposerRow.qml'
+      - 'components/PromptAttachmentIngress.qml'
       - 'tests/fixtures/CreationStationInputNative.qml'
       - '.github/workflows/creation-station-input-native.yml'
 permissions:
@@ -63,4 +64,8 @@ jobs:
           a,b=[Image.open(p/(x+".png")).convert("RGB") for x in ("prompt-original","prompt-edited")]
           assert a.size==b.size and ImageChops.difference(a,b).getbbox(),"actual style pixels unchanged"
           print("INPUT_NATIVE_PIXELS_CHANGED")
+          a,b,c=[Image.open(p/(x+".png")).convert("RGB") for x in ("cherry-bay-original","cherry-bay-edited","cherry-bay-compact")]
+          assert a.size==b.size==c.size and ImageChops.difference(a,b).getbbox()
+          assert not ImageChops.difference(b,c).getbbox(),"compact media bay pixels differed"
+          print("INPUT_MEDIA_BAY_WIDE_COMPACT_PIXELS_MATCH")
           PY

@@ -8,7 +8,7 @@ QtObject {
         {id:"prompt",label:"Prompt",reference:"PromptComposerField / PromptTextEditor · shared Forest prompt",detail:"Native multiline or compact editor"},
         {id:"search",label:"Search",reference:"ApolloHubNotesMini · PromptCompactInput + microscope",detail:"Local query field; no search provider"},
         {id:"message",label:"Message",reference:"ConversationFeed · native conversationInput / Send chassis",detail:"Shared compact input specimen of Social message geometry; no conversation owner"},
-        {id:"cherry",label:"Cherry",reference:"CherryCompactSurface / ForestW · ForestPromptComposerField + PromptComposerRow",detail:"Actual mechanical prompt; attachment, microphone and model execution are not admitted"}
+        {id:"cherry",label:"Cherry",reference:"CherryCompactSurface / ForestW · ForestPromptComposerField + PromptComposerRow",detail:"Actual mechanical prompt and two-slot media bay; attachment, microphone and model execution are not admitted"}
     ]
     property string selectedFamily:"prompt"
     property var authored:({})
@@ -26,7 +26,8 @@ QtObject {
             idle:String(Colors.cyan),hover:String(message?Colors.cyan:Colors.orange),focus:String(message?Colors.orange:Colors.magenta),
             selection:String(message?Colors.orange:id==="search"?Colors.yellow:Colors.magenta),selectedInk:String(Colors.black),
             placeholderInk:String(message?Colors.cyan:Colors.magenta),singleLine:compact,primary:true,clear:true,select:true,enterSubmits:compact,
-            microscope:id==="search",mechanical:id==="cherry"};
+            microscope:id==="search",mechanical:id==="cherry",mediaBay:id==="cherry",
+            bayRecess:String(Colors.forestPlastic("post-apollo-black").recess),bayRim:String(Colors.white),bayUpper:String(Colors.cyan),bayLower:String(Colors.magenta)};
     }
     function choose(id){if(!families.some(row=>row.id===id))return false;selectedFamily=id;return true;}
     function edit(key,value){
@@ -35,13 +36,15 @@ QtObject {
             if(!Number.isInteger(value)||value<ranges[key][0]||value>ranges[key][1])return false;
         }else if(["fill","ink","idle","hover","focus","selection","selectedInk","placeholderInk"].includes(key)){
             if(typeof value!=="string"||!/^#[0-9a-fA-F]{6}$/.test(value))return false;
+        }else if(["bayRecess","bayRim","bayUpper","bayLower"].includes(key)){
+            if(selectedFamily!=="cherry"||typeof value!=="string"||!/^#[0-9a-fA-F]{6}$/.test(value))return false;
         }else if(key==="placeholder"){
             if(typeof value!=="string"||value.length>96||/[\r\n\u2028\u2029]/.test(value))return false;
         }else if(key==="fontFamily"){
             if(typeof value!=="string"||value.length>128||/[\r\n\u2028\u2029]/.test(value))return false;
-        }else if(["singleLine","primary","clear","select","enterSubmits","microscope","mechanical"].includes(key)){
+        }else if(["singleLine","primary","clear","select","enterSubmits","microscope","mechanical","mediaBay"].includes(key)){
             if(typeof value!=="boolean"||(key==="singleLine"&&["search","message"].includes(selectedFamily))
-                ||(key==="microscope"&&selectedFamily!=="search")||(key==="mechanical"&&selectedFamily!=="cherry"))return false;
+                ||(key==="microscope"&&selectedFamily!=="search")||(["mechanical","mediaBay"].includes(key)&&selectedFamily!=="cherry"))return false;
         }else return false;
         const next=Object.assign({},spec,{[key]:value});
         if(key==="mechanical"&&value){next.width=Math.max(390,next.width);next.height=Math.max(108,next.height);}

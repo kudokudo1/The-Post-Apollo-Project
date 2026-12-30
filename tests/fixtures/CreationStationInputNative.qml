@@ -9,6 +9,7 @@ ShellRoot {
     property int ticks:0
     property bool capturing:false
     property string originalColor:""
+    property string bayOriginal:""
     TestEvent {id:pointer}
     Window {
         id:window
@@ -65,18 +66,29 @@ ShellRoot {
                 h.step++;return;
             case 9:
                 if(!h.check(h.click(g("Family_cherry"))&&g("CherrySpecimen")&&g("Editor")&&g("CherrySpecimen").mechanicalDeck,"real Cherry mechanical component"))return;
-                h.step++;return;
+                {
+                    const row=g("CherrySpecimen"),bay=h.find(row,"promptAttachmentMediaBay"),upper=h.find(row,"promptAttachmentMediaSlotUpper"),lower=h.find(row,"promptAttachmentMediaSlotLower");
+                    if(!h.check(bay?.visible&&upper?.visible&&lower?.visible&&upper.y===14&&upper.height===10&&lower.y===29&&lower.height===12&&upper.width===lower.width&&upper.width>12,"actual two live-source media slots"))return;
+                    if(!h.check(h.click(upper)&&h.click(lower)&&!row.speechModeField.attachmentIngress.pickerVisible&&!row.speechModeField.attachmentAvailable&&!row.speechModeField.attachmentDropEnabled,"both slots inert, no real picker"))return;
+                    h.bayOriginal=String(upper.border.color);
+                    h.capture(bay,"cherry-bay-original");return;
+                }
             case 10:
                 if(!h.check(h.click(g("Editor"))&&h.key(Qt.Key_E)&&h.click(g("Submit"))&&d.receipt.count===1&&d.text.toLowerCase()==="e","Cherry local input, no runtime action"))return;
+                const w=g("Workspace"),plane=g("Plane_bayRim");
+                w.contentY=Math.max(0,Math.min(w.contentHeight-w.height,plane.mapToItem(w.contentItem,0,0).y-w.height/2));
                 h.step++;return;
             case 11:
+                if(!h.check(h.click(g("Plane_bayRim"))&&h.click(g("Swatch_blue"))&&String(h.find(g("CherrySpecimen"),"promptAttachmentMediaSlotUpper").border.color)!==h.bayOriginal,"real bay rim swatch style"))return;
+                h.capture(h.find(g("CherrySpecimen"),"promptAttachmentMediaBay"),"cherry-bay-edited");return;
+            case 12:
                 if(!h.check(h.click(h.find(s,"creationStationMachineMode_action"))&&h.click(h.find(s,"creationStationMachineMode_input")),"Machine mode continuity"))return;
                 h.step++;return;
-            case 12:
+            case 13:
                 if(!p)return;
                 if(!h.check(d.selectedFamily==="cherry"&&d.text.toLowerCase()==="e"&&h.click(g("Family_prompt"))&&d.text.toLowerCase()==="ab","independent family text and retained style"))return;
                 h.step++;return;
-            case 13:{
+            case 14:{
                 const slider=g("Slider_radius");
                 if(!h.check(pointer.mouseClick(slider,slider.width*.65,slider.height/2,Qt.LeftButton,Qt.NoModifier,0)
                     &&d.spec.radius>8&&g("PromptSpecimen").radius===d.spec.radius,"actual radius fader"))return;
@@ -85,7 +97,7 @@ ShellRoot {
                     &&d.spec.width>320&&g("Specimen").width===d.spec.width,"actual width fader and preview"))return;
                 h.step++;return;
             }
-            case 14:{
+            case 15:{
                 const field=g("Placeholder");
                 if(!h.check(h.click(field)&&h.key(Qt.Key_A,Qt.ControlModifier)&&h.key(Qt.Key_X)&&d.spec.placeholder.toLowerCase()==="x"
                     &&g("PromptSpecimen").placeholder.toLowerCase()==="x","native configurable placeholder"))return;
@@ -93,15 +105,25 @@ ShellRoot {
                 if(!h.check(h.click(g("MagickFont"))&&d.spec.fontFamily===surface.selectedFontFamily&&g("Editor").font.family===d.spec.fontFamily,"actual Magick font family binding"))return;
                 h.step++;return;
             }
-            case 15:
+            case 16:
                 if(!h.check(h.click(g("Toggle_primary"))&&!d.spec.primary&&!g("Submit").visible
                     &&h.click(g("Toggle_primary"))&&d.spec.primary&&g("Submit").visible,"actual optional submit button visibility"))return;
                 surface.width=620;surface.height=320;h.step++;return;
-            case 16:{
+            case 17:{
                 if(!p)return;
                 const w=g("Workspace"),bar=g("WorkspaceScrollbar");
                 if(!h.check(w&&w.width>0&&w.contentHeight>=w.height&&bar&&bar.x>=w.x+w.width+2&&surface.menuOpen,"compact actual separate gutter"))return;
-                console.info("INPUT_NATIVE_PASS shared_prompt=1 search=1 message=1 cherry=1 local_only=1 compact=1");
+                if(!h.check(h.click(g("Family_cherry")),"compact Cherry family pointer"))return;
+                h.step++;return;
+            }
+            case 18:{
+                const row=g("CherrySpecimen"),bay=h.find(row,"promptAttachmentMediaBay"),upper=h.find(row,"promptAttachmentMediaSlotUpper"),lower=h.find(row,"promptAttachmentMediaSlotLower");
+                if(!h.check(row?.mechanicalDeck&&bay?.visible&&upper?.visible&&lower?.visible&&upper.width>12&&upper.y+upper.height<lower.y,"compact same two-slot artwork"))return;
+                if(!h.check(h.click(upper)&&h.click(lower)&&!row.speechModeField.attachmentIngress.pickerVisible,"compact slots local only"))return;
+                h.capture(bay,"cherry-bay-compact");return;
+            }
+            case 19:{
+                console.info("INPUT_NATIVE_PASS shared_prompt=1 search=1 message=1 cherry=1 media_bay=2 local_only=1 compact=1");
                 Qt.quit();return;
             }
             }

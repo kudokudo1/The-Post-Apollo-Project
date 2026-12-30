@@ -35,3 +35,7 @@ searched, sent to another person or model, recorded, saved, or globally
 applied. The Cherry deck keeps its actual source plastic/controls; only
 its editable prompt style changes. No new Hologram asset domain or runtime
 installation in this first slice.
+
+### Cherry media bay
+
+The Cherry input preset mounts the same PromptAttachmentIngress source through ForestPromptComposerField. The exact mechanical panel includes both upper (10 px) and lower (12 px) slot artworks; the compact non-mechanical source falls back to its paperclip. Visibility and slot recess/rim/upper/lower inks are session-local editable properties. The picker remains unavailable, drops disabled, and no file picker request handler is installed. Native pointer tests assert both slots remain inert and compare the exact edited bay pixels between compact and wide workspaces.

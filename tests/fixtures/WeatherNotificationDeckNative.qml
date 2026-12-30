@@ -47,9 +47,10 @@ ShellRoot {
         if(!i||!wind||wind.status!==Image.Ready||!aqi)return false;
         if(kind==="aqi")return aqi.text==="US AQI 170"&&wind.width>=38;
         const art=e(i,"weatherNotificationConditionArtwork"),therm=e(i,"weatherNotificationThermometer"),condition=e(i,"weatherNotificationCondition"),temp=e(i,"weatherNotificationTemperature");
-        if(!art?.available||!therm?.available||!temp)return false;
+        const humid=e(i,"weatherNotificationHumidity"),track=e(i,"weatherNotificationHumidityTrack"),fill=e(i,"weatherNotificationHumidityFill");
+        if(!art?.available||!therm?.available||!temp||!humid||!track||!fill)return false;
         const left=condition.mapToItem(i,0,0),middle=temp.mapToItem(i,0,0),right=therm.mapToItem(i,0,0),air=wind.mapToItem(i,0,0);
-        return art.candidate==="rain-light"&&temp.text==="71°F"&&aqi.text==="US AQI 87"&&temp.font.pixelSize>=22&&condition.width>=44&&therm.width>condition.width&&left.x<middle.x&&middle.x<right.x&&right.x+therm.width<=i.width+.1&&air.y>left.y+condition.height&&air.x===left.x;
+        return art.candidate==="rain-light"&&temp.text==="71°F"&&aqi.text==="US AQI 87"&&temp.font.pixelSize>=22&&condition.width>=44&&therm.width>condition.width&&left.x<middle.x&&middle.x<right.x&&Math.abs(right.x-(middle.x+temp.width))<=1&&right.x+therm.width<=i.width+.1&&humid.text==="HUMID 66%"&&track.visible&&track.width>=48&&Math.abs(fill.width/(track.width-2)-.66)<.001&&air.y>left.y+condition.height&&air.x===left.x;
     }
     function capture(item,name,next){waiting=true;if(!item.grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/"+name+".png");waiting=false;step=next;}))fail("actual capture denied "+name);}
     Timer{interval:300;repeat:true;running:true;onTriggered:{
@@ -76,7 +77,7 @@ ShellRoot {
             const i=h.deck(popup,"popupWeatherDeck","weather");if(!i||i.snapshot.temperatureF!==65)return;
             const art=h.e(i,"weatherNotificationConditionArtwork"),therm=h.e(i,"weatherNotificationThermometer"),aqi=h.e(i,"weatherNotificationAqi");
             if(!therm?.available)return;
-            if(i.conditionState.label!=="UNKNOWN CONDITION"||art.available||aqi.text!=="US AQI --"){h.fail("legacy missing observation code must not infer weather or AQI");return;}
+            if(i.conditionState.label!=="UNKNOWN CONDITION"||art.available||aqi.text!=="US AQI --"||h.e(i,"weatherNotificationHumidityTrack").visible||h.e(i,"weatherNotificationHumidity").text!=="HUMID --"){h.fail("legacy missing observation code must not infer weather or AQI");return;}
             console.info("WEATHER_DECK_PASS actual typed producer, popup/history, large shared condition/thermal/wind, compact, AQI transition and honest legacy fallback");Qt.quit();}
     }}
 }

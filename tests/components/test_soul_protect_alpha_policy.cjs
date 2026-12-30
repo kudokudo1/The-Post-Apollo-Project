@@ -1,0 +1,12 @@
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const ctx=vm.createContext({Uint8ClampedArray});
+vm.runInContext(fs.readFileSync("widgets/SoulProtectAlphaPolicy.js","utf8").replace(/^\.pragma.*$/m,""),ctx);
+const before=[255,0,0,127,0,0,255,255,0,0,0,0,17,20,30,1],after=[0,255,0,128,0,255,0,255,255,255,255,255,0,0,0,0];
+assert.deepEqual(Array.from(ctx.exactAlpha(before,after)),[0,255,0,127,0,255,0,255,0,0,0,0,17,20,30,1]);
+assert.equal(ctx.paintOp({protectAlpha:true},"source-over"),"source-atop");
+assert.equal(ctx.paintOp({},"source-over"),"source-over");
+assert.equal(ctx.permitted({storageType:"raster",content:[]}),true);
+for(const storageType of ["vector","coverage8","coverage1"])assert.equal(ctx.permitted({storageType,content:[]}),false);
+assert.equal(ctx.validLayer({storageType:"raster",protectAlpha:true,content:[]}),true);
+assert.equal(ctx.validLayer({storageType:"raster",protectAlpha:"true",content:[]}),false);
+console.log("PROTECT_ALPHA_POLICY_PASS");

@@ -8,6 +8,7 @@ import "../services/sounds/SemanticSoundPolicy.js" as SoundPolicy
 Item {
     id: pane
     objectName: "creationStationMagickEffectsSections"
+    property var wearDraft:null
     required property var modes
     required property string selectedModeId
     signal modeRequested(string modeId)
@@ -114,7 +115,15 @@ Item {
             anchors.fill:parent
             readonly property string modeId:pane.selectedModeId
             readonly property string eventId:pane.selectedEffectEventId
+            Loader {
+                anchors.fill:parent
+                active:pane.selectedModeId==="wear"&&!!pane.wearDraft
+                sourceComponent:CreationStationWearPane {
+                    draft:pane.wearDraft;eventId:pane.selectedEffectEventId
+                }
+            }
             Flickable {
+                visible:pane.selectedModeId!=="wear"
                 id:work
                 objectName:"creationStationFxWorkspace"
                 anchors.fill:parent

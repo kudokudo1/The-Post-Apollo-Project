@@ -21,12 +21,12 @@ assert '"sourceId": "weather-brief"' in src
 assert '"category": "internal"' in src
 assert '"severity": "normal"' in src
 assert '"id": id' in src
-assert 'function historyContains(id)' in src
+assert 'function historyContains(id)' not in src
 assert "NotificationsService.historyReady" in src
 assert '"eventType": "weather-daily-report"' in src
 assert '"weatherSource": "wttr.in"' in src
 assert '"airQualitySource": record.aqi === null' in src
-assert 'NotificationsService.pushRich({' in src
+assert 'NotificationsService.upsertWeatherReport({' in src
 assert 'firstWeatherReadyMs < 90000' in src
 assert 'function onAqiReadyChanged()' in src
 assert 'function onLastUpdatedChanged()' in src

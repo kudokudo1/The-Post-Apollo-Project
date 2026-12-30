@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import "NotificationRollingPolicy.js" as RollingPolicy
 import "YouTubeNotificationMedia.js" as YouTubeMedia
 import Quickshell
 import Quickshell.Io
@@ -28,6 +29,7 @@ Singleton {
     property var liveExternalNotifications: ({})
     property int externalActionsRevision: 0
     property int nativeReplyEpoch: 0
+    property var rollingDismissedIds:[]
     // Optional, metadata-presence-only feasibility check. Off by default;
     // never serialized, never an authenticated mailbox binding.
     readonly property bool protonNativeAuditEnabled:
@@ -739,6 +741,8 @@ Singleton {
             const eventId = root.makeNotificationId();
             const converted = NotificationsBackend.NotificationsConverter.convert(notification);
             converted.id = eventId;
+            converted.logicalSource=String(converted.sourceId||converted.source||"");
+            converted.logicalKey=eventId;converted.rollingKind="native-live";converted.eventRevision=1;
             root.pushConverted(converted);
             root.trackExternalNotification(eventId, notification, converted);
         }
@@ -760,6 +764,9 @@ Singleton {
             next[previousId]=Object.assign({},next[previousId],{replyDisabled:true});
         next[id] = {
             "replyEpoch":++nativeReplyEpoch,
+            "sourcePin":RollingPolicy.nativeScope(converted),
+            "routeDisabled":false,
+            "updateQueued":false,
             "replyDisabled":false,
             "replyFocusBudgetMs":maxReplyFocusHoldMs,
             "notification": nativeNotification,
@@ -771,25 +778,60 @@ Singleton {
         // A live sender can edit or replace the underlying notification.
         // Invalidate the token and any draft rather than handing it to a
         // changed destination. Never bind the route using a display name.
-        function invalidateReply(){
-            const current=root.liveExternalNotifications[id];
-            if(!current||current.notification!==nativeNotification)return;
-            const changed=Object.assign({},root.liveExternalNotifications);
-            changed[id]=Object.assign({},current,{replyDisabled:true});
-            root.liveExternalNotifications=changed;
-            root.externalActionsRevision++;
-            root.syncReplyFocusHold();
-        }
-        if(nativeNotification.hasInlineReplyChanged)nativeNotification.hasInlineReplyChanged.connect(invalidateReply);
-        if(nativeNotification.summaryChanged)nativeNotification.summaryChanged.connect(invalidateReply);
-        if(nativeNotification.bodyChanged)nativeNotification.bodyChanged.connect(invalidateReply);
-        if(nativeNotification.actionsChanged)nativeNotification.actionsChanged.connect(invalidateReply);
+        function nativeChanged(){root.queueNativeRevision(id);}
+        if(nativeNotification.hasInlineReplyChanged)nativeNotification.hasInlineReplyChanged.connect(nativeChanged);
+        if(nativeNotification.summaryChanged)nativeNotification.summaryChanged.connect(nativeChanged);
+        if(nativeNotification.bodyChanged)nativeNotification.bodyChanged.connect(nativeChanged);
+        if(nativeNotification.actionsChanged)nativeNotification.actionsChanged.connect(nativeChanged);
+        if(nativeNotification.appIconChanged)nativeNotification.appIconChanged.connect(nativeChanged);
+        if(nativeNotification.appNameChanged)nativeNotification.appNameChanged.connect(nativeChanged);
+        if(nativeNotification.desktopEntryChanged)nativeNotification.desktopEntryChanged.connect(nativeChanged);
+        if(nativeNotification.imageChanged)nativeNotification.imageChanged.connect(()=>root.queueNativeRevision(id,true));
+        if(nativeNotification.urgencyChanged)nativeNotification.urgencyChanged.connect(nativeChanged);
+        if(nativeNotification.hintsChanged)nativeNotification.hintsChanged.connect(nativeChanged);
 
         // Release native objects before Qt destroys them. No destroyed
         // QObject reference is ever retained for saved history.
         nativeNotification.closed.connect(function(reason) {
             root.releaseExternalNotification(id);
         });
+    }
+
+    // Native Notify(replacesId) mutates the existing tracked QObject. Qt
+    // emits several property changes for one update, so coalesce one tick.
+    function queueNativeRevision(id,mediaChanged){
+        const live=liveExternalNotifications[id];if(!live||live.routeDisabled)return;
+        const next=Object.assign({},liveExternalNotifications);
+        next[id]=Object.assign({},live,{replyDisabled:true,updateQueued:true,mediaChanged:live.mediaChanged===true||mediaChanged===true});liveExternalNotifications=next;
+        externalActionsRevision++;syncReplyFocusHold();
+        if(!live.updateQueued)Qt.callLater(()=>root.applyNativeRevision(id));
+    }
+    function applyNativeRevision(id){
+        const live=liveExternalNotifications[id];if(!live||live.routeDisabled||!live.updateQueued||live.expiresAt<=Date.now())return false;
+        const next=Object.assign({},liveExternalNotifications);next[id]=Object.assign({},live,{updateQueued:false,mediaChanged:false});liveExternalNotifications=next;
+        const converted=NotificationsBackend.NotificationsConverter.convert(live.notification);
+        if(RollingPolicy.nativeScope(converted)!==live.sourcePin){
+            const changed=Object.assign({},liveExternalNotifications);
+            changed[id]=Object.assign({},changed[id],{routeDisabled:true,replyDisabled:true});liveExternalNotifications=changed;
+            const a=indexOfNotification(activeNotifications,id);if(a>=0)activeNotifications.remove(a);
+            pendingPolicyIntakeEntries=pendingPolicyIntakeEntries.filter(e=>String(e.id)!==id);
+            pendingPolicyDeliveryIds=pendingPolicyDeliveryIds.filter(e=>String(e)!==id);
+            externalActionsRevision++;return false;
+        }
+        const h=indexOfNotification(notifications,id),a=indexOfNotification(activeNotifications,id);
+        const pending=pendingPolicyIntakeEntries.findIndex(e=>String(e.id)===id);
+        if(h<0&&a<0&&pending<0)return false; // dismissed, cleared or no longer retained
+        const prior=h>=0?notifications.get(h):a>=0?activeNotifications.get(a):pendingPolicyIntakeEntries[pending];
+        const incoming=normalize(Object.assign({},converted,{id:id}));
+        const update=RollingPolicy.nativeRevision(prior,incoming,Date.now());if(!update)return false;
+        if(live.mediaChanged===true)update.imagePreview="";
+        if(!policyReady&&pending>=0){const q=pendingPolicyIntakeEntries.slice();q[pending]=update;pendingPolicyIntakeEntries=q;return true;}
+        if(!policyReady||policyStatus==="parse-error"||policyStatus==="load-error"||shouldBlockNotification(update)){if(a>=0)activeNotifications.remove(a);return false;}
+        // Keep current popup deadline, including any hover hold. Never
+        // resurrect an expired/dismissed popup or write a cleared history row.
+        if(h>=0)replaceModelEntry(notifications,h,update);
+        if(a>=0){if(shouldSuppress(update.sourceId,update.source,update.websiteHost)||shouldSuppressScoped(update))activeNotifications.remove(a);else replaceModelEntry(activeNotifications,a,Object.assign({},update,{expiresAt:activeNotifications.get(a).expiresAt}));}
+        pruneHistoryAttachmentPreviews();markNotificationsChanged();scheduleHistorySave();return true;
     }
 
     function releaseExternalNotification(eventId) {
@@ -872,7 +914,7 @@ Singleton {
 
     function externalActionsFor(eventId) {
         const live = liveExternalNotifications[String(eventId || "")];
-        if (!live || live.expiresAt <= Date.now())
+        if (!live || live.routeDisabled || live.updateQueued || live.expiresAt <= Date.now())
             return [];
         const nativeActions = live.notification.actions || [];
         const result = [];
@@ -896,7 +938,7 @@ Singleton {
         const id = String(eventId || "");
         const identifier = String(actionIdentifier || "");
         const live = liveExternalNotifications[id];
-        if (!live || live.expiresAt <= Date.now() || identifier === "")
+        if (!live || live.routeDisabled || live.updateQueued || live.expiresAt <= Date.now() || identifier === "")
             return false;
 
         const nativeActions = live.notification.actions || [];
@@ -953,7 +995,7 @@ Singleton {
     // It must NEVER be reconstructed from saved history or inferred from text.
     function hasExternalDefaultAction(eventId) {
         const live = liveExternalNotifications[String(eventId || "")];
-        if (!live || live.expiresAt <= Date.now())
+        if (!live || live.routeDisabled || live.updateQueued || live.expiresAt <= Date.now())
             return false;
         const actions = live.notification.actions || [];
         for (let i = 0; i < actions.length; i++) {
@@ -975,6 +1017,7 @@ Singleton {
     }
     function hasYoutubeVideoDestination(eventId){return youtubeVideoDestinationFor(eventId)!=="";}
     function requestYoutubeVideoDestination(eventId){
+        const live=liveExternalNotifications[String(eventId||"")];if(live?.updateQueued)return false;
         const url=youtubeVideoDestinationFor(eventId);if(!url)return false;
         Quickshell.execDetached(["xdg-open",url]);return true;
     }
@@ -1012,6 +1055,10 @@ Singleton {
             "id": eventId,
             // Alias for Repeater delegates where QML reserves the id keyword.
             "notificationId": String(eventId),
+            "logicalSource":String(notification.logicalSource||""),
+            "logicalKey":String(notification.logicalKey||""),
+            "rollingKind":["native-live","trusted-topic"].includes(notification.rollingKind)?notification.rollingKind:"",
+            "eventRevision":Math.max(0,Math.floor(Number(notification.eventRevision)||0)),
 
             // Source
             "source": notification.source || "",
@@ -1173,8 +1220,10 @@ Singleton {
 
     function pruneHistory() {
         const surplus = notifications.count - maxHistoryEntries;
-        if (surplus > 0)
+        if (surplus > 0){
+            for(let i=0;i<surplus;i++)rememberRollingDismissal(notifications.get(i));
             notifications.remove(0, surplus);
+        }
     }
 
     function appendNotification(notification) {
@@ -1321,6 +1370,22 @@ Singleton {
         return historyUpdated || activeUpdated;
     }
 
+    // Trusted internal daily Weather producer only; its existing exact
+    // source/day key is an admitted topic, not a text dedup heuristic.
+    function rememberRollingDismissal(entry){
+        if(RollingPolicy.weatherTopic(entry))rollingDismissedIds=RollingPolicy.tombstones(rollingDismissedIds.concat([String(entry.id)]));
+    }
+    function upsertWeatherReport(record){
+        if(!historyReady||!policyReady||policyStatus==="parse-error"||policyStatus==="load-error"||!RollingPolicy.weatherTopic(record)||rollingDismissedIds.includes(record.id))return false;
+        const h=indexOfNotification(notifications,record.id),a=indexOfNotification(activeNotifications,record.id);
+        const prior=h>=0?notifications.get(h):a>=0?activeNotifications.get(a):null;
+        const update=RollingPolicy.weatherRevision(prior,record,Date.now());if(!update||shouldBlockNotification(update))return false;
+        if(!prior){appendNotification(update);return true;}
+        const entry=normalize(update);if(h>=0)replaceModelEntry(notifications,h,entry);
+        if(a>=0){if(shouldSuppress(entry.sourceId,entry.source,entry.websiteHost)||shouldSuppressScoped(entry))activeNotifications.remove(a);else replaceModelEntry(activeNotifications,a,Object.assign({},entry,{expiresAt:activeNotifications.get(a).expiresAt}));}
+        markNotificationsChanged();scheduleHistorySave();return true;
+    }
+
     function clearNotificationsForSource(appKey) {
         const key = String(appKey || "").trim().toLowerCase();
 
@@ -1333,6 +1398,7 @@ Singleton {
             const entry = notifications.get(i);
 
             if (sourceKey(entry.sourceId, entry.source) === key) {
+                rememberRollingDismissal(entry);
                 notifications.remove(i);
                 removed += 1;
             }
@@ -1401,6 +1467,10 @@ Singleton {
         return {
             // Identity
             "id": String(notification.id || ""),
+            "logicalSource":String(notification.logicalSource||""),
+            "logicalKey":String(notification.logicalKey||""),
+            "rollingKind":["native-live","trusted-topic"].includes(notification.rollingKind)?notification.rollingKind:"",
+            "eventRevision":Math.max(0,Math.floor(Number(notification.eventRevision)||0)),
 
             // Source
             "source": String(notification.source || ""),
@@ -1498,6 +1568,7 @@ Singleton {
             "version": historyVersion,
             "maxHistoryEntries": maxHistoryEntries,
             "historyCapacityLocked": historyCapacityLocked,
+            "rollingDismissedIds":RollingPolicy.tombstones(rollingDismissedIds),
             "savedAt": Date.now(),
             "notifications": entries
         };
@@ -1530,6 +1601,7 @@ Singleton {
     function clearHistory() {
         historySaveTimer.stop();
 
+        for(let i=0;i<notifications.count;i++)rememberRollingDismissal(notifications.get(i));
         notifications.clear();
         markNotificationsChanged();
 
@@ -1539,6 +1611,7 @@ Singleton {
             "version": historyVersion,
             "maxHistoryEntries": maxHistoryEntries,
             "historyCapacityLocked": historyCapacityLocked,
+            "rollingDismissedIds":RollingPolicy.tombstones(rollingDismissedIds),
             "savedAt": Date.now(),
             "notifications": []
         }, null, 4) + "\n");
@@ -1575,6 +1648,7 @@ Singleton {
                 maxHistoryEntries = normalizeHistoryCapacity(document.maxHistoryEntries);
             // Legacy files without this setting default to unlocked.
             historyCapacityLocked = document.historyCapacityLocked === true;
+            rollingDismissedIds=RollingPolicy.tombstones(document.rollingDismissedIds);
         }
 
         // Allows an old raw-array history file too.

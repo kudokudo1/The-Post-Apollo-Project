@@ -184,6 +184,7 @@ PanelWindow {
 
                 required property int index
                 required property string notificationId
+                required property int eventRevision
                 required property string source
                 required property string sourceId
                 required property string title
@@ -284,6 +285,7 @@ PanelWindow {
                         clearOpenIntent();
                     syncPopupHover();
                 }
+                onEventRevisionChanged:Qt.callLater(notificationCard.clearOpenIntent)
                 onNotificationIdChanged:{
                     Qt.callLater(notificationCard.clearOpenIntent);
                     syncPopupHover();

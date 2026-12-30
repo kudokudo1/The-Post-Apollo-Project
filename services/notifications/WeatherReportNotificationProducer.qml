@@ -9,17 +9,10 @@ import "../weather/WeatherCyclePolicy.js" as WeatherCyclePolicy
 Scope {
     id: producer
     required property var weatherService
-    property string deliveredDay: ""
     property double firstWeatherReadyMs: 0
+    property bool publishQueued:false
+    function queuePublish(){if(publishQueued)return;publishQueued=true;Qt.callLater(()=>{producer.publishQueued=false;producer.maybePublish();});}
 
-    function historyContains(id) {
-        const history = NotificationsService.notifications;
-        for (let i = 0; i < history.count; ++i) {
-            if (String(history.get(i).id || "") === id)
-                return true;
-        }
-        return false;
-    }
 
     function maybePublish() {
         if (!NotificationsService.historyReady || !weatherService)
@@ -29,12 +22,7 @@ Scope {
         const day = WeatherReportPolicy.localDayKey(now);
         const id = "apollo-weather-report-" + day;
 
-        if (deliveredDay === day)
-            return;
-        if (historyContains(id)) {
-            deliveredDay = day;
-            return;
-        }
+        
 
         const record = WeatherReportPolicy.snapshot(
             weatherService, now.getTime());
@@ -50,11 +38,17 @@ Scope {
                 return;
         }
 
-        // Pin the shared Weather observation cycle, not the later render time.
-        const cycle = WeatherCyclePolicy.atObservation(
-            Date.parse(record.observedAtUtc), weatherService.localObservationDateTime,
-            weatherService.localObservationAnchorMs, weatherService.dailyForecast);
-        NotificationsService.pushRich({
+        // If AQI is temporarily unavailable retain last actual same-topic observation.
+        const previousIndex=NotificationsService.indexOfNotification(NotificationsService.notifications,id);
+        if(previousIndex>=0&&record.aqi===null){
+            const previous=NotificationsService.notifications.get(previousIndex),old=previous.metrics||{},ctx=previous.context||{};
+            if(old.aqi!==null&&old.aqi!==undefined&&ctx.aqiObservedAtUtc){
+                record.aqi=old.aqi;record.aqiLabel=old.aqiLabel;record.pm25=old.pm25;record.pm10=old.pm10;record.aqiObservedAtUtc=ctx.aqiObservedAtUtc;
+            }
+        }
+        // Pin the actual observation cycle, not later renderer time.
+        const cycle=WeatherCyclePolicy.atObservation(Date.parse(record.observedAtUtc),weatherService.localObservationDateTime,weatherService.localObservationAnchorMs,weatherService.dailyForecast);
+        NotificationsService.upsertWeatherReport({
             "id": id,
             "source": "WEATHER REPORT",
             "sourceId": "weather-brief",
@@ -67,11 +61,11 @@ Scope {
                 "temperatureF": record.temperatureF,
                 "feelsLikeF": record.feelsLikeF,
                 "condition": record.condition,
-                "weatherCode": record.weatherCode,
-                "cloudCover": record.cloudCover,
-                "uvIndex": record.uvIndex,
-                "solar": cycle.solar,
-                "moonPhase": cycle.moonPhase,
+                "weatherCode":record.weatherCode,
+                "cloudCover":record.cloudCover,
+                "uvIndex":record.uvIndex,
+                "solar":cycle.solar,
+                "moonPhase":cycle.moonPhase,
                 "humidityPercent": record.humidityPercent,
                 "windMph": record.windMph,
                 "windDirection": record.windDirection,
@@ -84,26 +78,27 @@ Scope {
                 "eventType": "weather-daily-report",
                 "localDay": day,
                 "observedAtUtc": record.observedAtUtc,
+                "aqiObservedAtUtc":record.aqiObservedAtUtc,
                 "weatherSource": "wttr.in",
                 "airQualitySource": record.aqi === null
                                    ? "" : "Open-Meteo",
                 "airQualityTiming": "last available AQI; separate observation"
             }
         });
-        deliveredDay = day;
     }
 
     Connections {
         target: producer.weatherService
-        function onReadyChanged() { producer.maybePublish(); }
-        function onLastUpdatedChanged() { producer.maybePublish(); }
-        function onAqiReadyChanged() { producer.maybePublish(); }
-        function onAqiChanged() { producer.maybePublish(); }
+        function onReadyChanged() { producer.queuePublish(); }
+        function onLastUpdatedChanged() { producer.queuePublish(); }
+        function onAqiReadyChanged() { producer.queuePublish(); }
+        function onAqiChanged() { producer.queuePublish(); }
+        function onAqiLastUpdatedChanged() { producer.queuePublish(); }
     }
 
     Connections {
         target: NotificationsService
-        function onHistoryReadyChanged() { producer.maybePublish(); }
+        function onHistoryReadyChanged() { producer.queuePublish(); }
     }
 
     // Used only for the new day and the bounded wait for optional AQI.

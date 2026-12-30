@@ -1176,6 +1176,7 @@ PanelWindow {
                 ordinal: i,
                 data: {
                     "notificationId": String(entry.id || ""),
+                    "eventRevision":Number(entry.eventRevision||0),
                     "source": String(entry.source || ""),
                     "sourceId": String(entry.sourceId || ""),
                     "title": String(entry.title || ""),
@@ -1372,6 +1373,7 @@ PanelWindow {
             var entry = NotificationsService.notifications.get(historyIndex);
 
             if (String(entry.id || "") === eventId) {
+                NotificationsService.rememberRollingDismissal(entry);
                 NotificationsService.notifications.remove(historyIndex);
                 break;
             }
@@ -3159,6 +3161,7 @@ PanelWindow {
 
                         required property int index
                         required property string notificationId
+                        required property int eventRevision
                         required property string source
                         required property string sourceId
                         required property string title
@@ -3392,6 +3395,8 @@ PanelWindow {
                             // Otherwise website home, then app fallback.
                             MouseArea {
                                 id: cardClickArea
+                                property int priorClickRevision:-1
+                                onClicked: priorClickRevision=notificationEntry.eventRevision
 
                                 anchors.fill: parent
 
@@ -3402,6 +3407,7 @@ PanelWindow {
                                 z: 0
 
                                 onDoubleClicked: {
+                                    if(priorClickRevision!==notificationEntry.eventRevision)return;
                                     root.openNotificationDestination(
                                         notificationEntry.notificationId,
                                         notificationEntry.sourceId,

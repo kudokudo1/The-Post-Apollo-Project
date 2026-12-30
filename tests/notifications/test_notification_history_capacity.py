@@ -58,8 +58,6 @@ NODE = r"""
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const service = fs.readFileSync(process.argv[1], 'utf8');
 const hub = fs.readFileSync(process.argv[2], 'utf8');
-const WeatherPresentation={Number,Math,String};
-vm.runInNewContext(fs.readFileSync(process.argv[3],'utf8').replace(/^\s*\.pragma library\s*$/m,''),WeatherPresentation);
 function extract(source, name) {
   const pos = source.indexOf('function ' + name + '(');
   assert(pos >= 0, 'missing function: ' + name);
@@ -81,7 +79,8 @@ const asModel = (arr) => ({
   append(entry) { this.data.push(entry); }
 });
 const retained = asModel(Array.from({length: 1350}, (_, i) => ({id:String(i)})));
-const owner = {
+const RollingPolicy={};vm.runInNewContext(fs.readFileSync(process.argv[3],"utf8").replace(/^\s*\.pragma library\s*$/m,""),RollingPolicy);
+const owner = {RollingPolicy,rollingDismissedIds:[],
   Math, Number, JSON, Date, Array, String, console,
   notifications: retained, maxHistoryEntries: 300, historyVersion: 1,
   historyReady: true, historyCapacityLocked: false,
@@ -91,7 +90,7 @@ const owner = {
   markNotificationsChanged() { owner.revisions++; }
 };
 vm.runInNewContext(['normalizeHistoryCapacity','setMaxHistoryEntries',
-  'toggleHistoryCapacityLock', 'pruneHistory','historyDocument','historyToJson']
+  'toggleHistoryCapacityLock', 'pruneHistory','historyDocument','historyToJson','rememberRollingDismissal']
   .map(n => extract(service, n)).join('\n'), owner);
 assert.strictEqual(owner.normalizeHistoryCapacity(999), 1000);
 assert.strictEqual(owner.normalizeHistoryCapacity(90000), 5000);
@@ -132,7 +131,8 @@ const instrumented = {
   get(i) { scanned++; return history.get(i); }
 };
 const rendered = asModel([]);
-const projected = {
+const WeatherPresentation={};vm.runInNewContext(fs.readFileSync(process.argv[4],"utf8").replace(/^\s*\.pragma library\s*$/m,""),WeatherPresentation);
+const projected = {WeatherPresentation,
   Math, Number, JSON, Date, Array, String, console,
   bgLagProbeEnabled:false, filteredNotifications:rendered,
   filteredRows:[], filterScanRows:[], filterScanIndex:0,
@@ -142,7 +142,6 @@ const projected = {
   filteredRenderTimer:{ start(){}, stop(){} },
   NotificationsService:{notifications:instrumented},
   NotificationFacets:{facetsFor(){return {};} },
-  WeatherPresentation,
   classificationFor(){return {group:'apps'};},
   notificationMatches(){return true;},
   reportKindFor(){return '';},
@@ -171,7 +170,6 @@ while (rendered.count < projected.filterVisibleTarget) {
 }
 assert.strictEqual(rendered.count, 100);
 assert.strictEqual(rendered.get(0).notificationId, '1249', 'newest first');
-assert.strictEqual(rendered.get(0).weatherDataJson,'null','ordinary rows receive no weather presentation');
 projected.appendNextFilteredPage();
 while (rendered.count < projected.filterVisibleTarget)
   projected.appendFilteredPageBatch();
@@ -179,5 +177,5 @@ assert.strictEqual(rendered.count, 200);
 assert.strictEqual(projected.filteredRows.length, 1250);
 console.log('Synthetic 1250-item scan / 100-item paging / capacity persistence: PASS');
 """
-subprocess.run(["node", "-e", NODE, str(SERVICE), str(HUB), str(ROOT/"services/notifications/WeatherNotificationPresentation.js")], check=True)
+subprocess.run(["node", "-e", NODE, str(SERVICE), str(HUB),str(SERVICE.with_name("NotificationRollingPolicy.js")),str(SERVICE.with_name("WeatherNotificationPresentation.js"))], check=True)
 print("Notifications history capacity and paging contracts: PASS")

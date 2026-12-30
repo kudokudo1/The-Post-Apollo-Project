@@ -50,7 +50,8 @@ assert "PopupInteraction.isExplicitOpenLabel(modelData.label)" in POPUP
 assert "mouse.accepted = nativeActionButton.explicitOpen" in native_buttons
 history_row = HUB.split("id: cardClickArea", 1)[1].split("// Small internal accent rail.", 1)[0]
 assert "onDoubleClicked:" in history_row
-assert "onClicked:" not in history_row
+assert "onClicked: priorClickRevision=notificationEntry.eventRevision" in history_row
+assert history_row.index("onClicked: priorClickRevision")<history_row.index("onDoubleClicked:")<history_row.index("root.openNotificationDestination(")
 assert "root.openNotificationDestination(" in history_row
 assert "function activateCurrentHistoryItem()" in HUB
 assert "allowPopupButtonOpen(intent, nativeActionButton.explicitOpen)" in native_buttons

@@ -5,6 +5,8 @@ on:
       - 'widgets/CreationStationUniversalPane.qml'
       - 'widgets/CreationStationScrollbarControls.qml'
       - 'widgets/CreationStationScrollbarPolicy.js'
+      - 'widgets/CreationStationButtonMechanics.qml'
+      - 'widgets/CreationStationButtonPolicy.js'
       - 'widgets/CreationStationSurface.qml'
       - 'components/CloseButton.qml'
       - 'components/CrossCloseButton.qml'

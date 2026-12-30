@@ -95,6 +95,9 @@ on:
       - 'tests/components/test_creation_station_icon_catalog_qt.py'
       - 'tests/components/test_creation_station_machine_qt.py'
       - 'tests/components/test_creation_station_scrollbar_settings_qt.py'
+      - 'tests/components/test_creation_station_button_mechanics_qt.py'
+      - 'widgets/CreationStationButtonMechanics.qml'
+      - 'widgets/CreationStationButtonPolicy.js'
       - 'widgets/CreationStationScrollbarControls.qml'
       - 'widgets/CreationStationScrollbarPolicy.js'
       - 'tests/components/test_creation_station_library_qt.py'
@@ -151,6 +154,7 @@ jobs:
           python3 tests/components/test_creation_station_magick_qt.py
           python3 tests/components/test_creation_station_machine_qt.py
           python3 tests/components/test_creation_station_scrollbar_settings_qt.py
+          python3 tests/components/test_creation_station_button_mechanics_qt.py
           python3 tests/components/test_creation_station_library_qt.py
           python3 tests/hologram/test_material_asset_archive.py
           python3 tests/hologram/test_creation_archive.py

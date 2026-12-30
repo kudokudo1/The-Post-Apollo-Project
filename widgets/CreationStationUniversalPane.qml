@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "CreationStationScrollbarPolicy.js" as ScrollPolicy
+import "CreationStationButtonPolicy.js" as ButtonPolicy
 
 Item {
     id: pane
@@ -43,9 +44,17 @@ Item {
         return true;
     }
     function chooseState(value) { if(["idle","hover","press"].includes(value))selectedState=value; }
+    function buttonPaint(family){
+        const map=stateDraft[family];
+        if(!map)return null;
+        const result={};for(const key of ["idle","hover","press"])if(map[key])result[key]=map[key];
+        return Object.keys(result).length?result:null;
+    }
     function resetStates() {
         const next=JSON.parse(JSON.stringify(stateDraft));
+        const mechanics=next[selectedFamily]?.mechanics;
         delete next[selectedFamily];
+        if(mechanics&&Object.keys(mechanics).length)next[selectedFamily]={mechanics:mechanics};
         stateDraftRequested(next);
     }
     function actualColor(plane) {
@@ -73,6 +82,57 @@ Item {
         const next=JSON.parse(JSON.stringify(stateDraft));delete next.scrollbar;
         stateDraftRequested(next);
         const sizes=Object.assign({},dimensions);delete sizes.scrollbar;dimensions=sizes;
+    }
+    property bool buttonMechanicsExpanded:false
+    readonly property var buttonMechanics:stateDraft[selectedFamily]?.mechanics??({})
+    property var buttonEvents:({})
+    readonly property var selectedButtonEvents:buttonEvents[selectedFamily]??({})
+    function buttonValue(family,key){return ButtonPolicy.value(stateDraft[family]?.mechanics,family,key);}
+    function setButtonParameter(key,value){
+        if(!ButtonPolicy.valid(selectedFamily,key,value))return false;
+        const next=JSON.parse(JSON.stringify(stateDraft));
+        if(!next[selectedFamily])next[selectedFamily]={};
+        const values=Object.assign({},next[selectedFamily].mechanics,{[key]:value});
+        if(ButtonPolicy.defaultValue(selectedFamily,key)===value)delete values[key];
+        if(Object.keys(values).length)next[selectedFamily].mechanics=values;
+        else delete next[selectedFamily].mechanics;
+        if(!Object.keys(next[selectedFamily]).length)delete next[selectedFamily];
+        stateDraftRequested(next);return true;
+    }
+    function resetButtonMechanics(){
+        const next=JSON.parse(JSON.stringify(stateDraft));
+        if(next[selectedFamily]){
+            delete next[selectedFamily].mechanics;
+            if(!Object.keys(next[selectedFamily]).length)delete next[selectedFamily];
+        }
+        stateDraftRequested(next);
+    }
+    function buttonHeight(family,width,reference){
+        const shape=buttonValue(family,"shape");
+        return shape==="square"||shape==="circle"?width:buttonValue(family,"height")??reference;
+    }
+    function buttonRadius(family,width,height,reference){
+        const shape=buttonValue(family,"shape");
+        return shape==="square"?0:shape==="circle"?Math.min(width,height)/2:
+            shape==="rounded"?Math.min(Math.min(width,height)/2,buttonValue(family,"radius")):reference;
+    }
+    function buttonScale(family,pressed,hovered){
+        return (pressed?buttonValue(family,"pressScale"):hovered?buttonValue(family,"hoverScale"):100)/100;
+    }
+    function buttonReference(family){return buttonValue(family,"activationPolicy")==="reference";}
+    function recordButtonEvent(event){
+        if(selectedFamily==="scrollbar"||!liveSpecimen)return;
+        const events=Object.assign({},selectedButtonEvents);
+        events[event]=(events[event]??0)+1;
+        buttonEvents=Object.assign({},buttonEvents,{[selectedFamily]:events});
+    }
+    Connections {
+        target:pane.liveSpecimen;ignoreUnknownSignals:true
+        function onPressedChanged(){pane.recordButtonEvent(pane.liveSpecimen.pressed?"press":"release")}
+        function onLeftClicked(){if(pane.selectedFamily!=="mode")pane.recordButtonEvent("click")}
+        function onTriggered(){if(pane.selectedFamily==="mode")pane.recordButtonEvent("click")}
+        function onLeftHeld(){pane.recordButtonEvent("hold")}
+        function onLeftDoubleClicked(){pane.recordButtonEvent("double")}
     }
     property var dimensions: ({})
     property int closeRequests: 0
@@ -172,46 +232,100 @@ Item {
                     anchors.bottom:readback.top;anchors.bottomMargin:5
                     CrossCloseButton {
                         id: close
-                        authoredStateColors:pane.stateDraft.close ?? null
+                        authoredStateColors:pane.buttonPaint("close")
                         objectName:"creationStationUniversalCloseSpecimen"
                         visible:pane.selectedFamily==="close"
                         anchors.centerIn:parent
                         width:pane.dimensions.close ?? implicitWidth
+                        height:pane.buttonHeight("close",width,width*16/17)
+                        radius:pane.buttonRadius("close",width,height,0)
+                        interactive:pane.buttonValue("close","interactive")&&available
+                        scale:pane.buttonScale("close",close.pressed,close.hovered)
+                        Behavior on scale { NumberAnimation { duration:pane.buttonValue("close","motionDuration") } }
+                        transform:Translate {
+                            x:close.pressed?pane.buttonValue("close","pressOffsetX"):0
+                            y:close.pressed?pane.buttonValue("close","pressOffsetY"):0
+                            Behavior on x { NumberAnimation { duration:pane.buttonValue("close","motionDuration") } }
+                            Behavior on y { NumberAnimation { duration:pane.buttonValue("close","motionDuration") } }
+                        }
+                        available:pane.buttonValue("close","available")
+                        leftHoldEnabled:pane.buttonValue("close","leftHoldEnabled")
+                        leftDoubleClickEnabled:pane.buttonValue("close","leftDoubleClickEnabled")
                         // Match ordinary WidgetChrome managed header exactly.
                         useStandardActionFace:true
                         washSafePerimeter:true
-                        onCloseRequested:pane.closeRequests++
+                        onCloseRequested:if(pane.buttonReference("close"))pane.closeRequests++
                     }
                     ResizeCubeButton {
                         id: cube
-                        authoredStateColors:pane.stateDraft.size ?? null
+                        authoredStateColors:pane.buttonPaint("size")
                         objectName:"creationStationUniversalSizeSpecimen"
                         visible:pane.selectedFamily==="size"
                         anchors.centerIn:parent
                         width:pane.dimensions.size ?? implicitWidth
+                        height:pane.buttonHeight("size",width,width*16/17)
+                        radius:pane.buttonRadius("size",width,height,0)
+                        interactive:pane.buttonValue("size","interactive")&&available
+                        scale:pane.buttonScale("size",cube.pressed,cube.hovered)
+                        Behavior on scale { NumberAnimation { duration:pane.buttonValue("size","motionDuration") } }
+                        transform:Translate {
+                            x:cube.pressed?pane.buttonValue("size","pressOffsetX"):0
+                            y:cube.pressed?pane.buttonValue("size","pressOffsetY"):0
+                            Behavior on x { NumberAnimation { duration:pane.buttonValue("size","motionDuration") } }
+                            Behavior on y { NumberAnimation { duration:pane.buttonValue("size","motionDuration") } }
+                        }
+                        available:pane.buttonValue("size","available")
+                        leftHoldEnabled:pane.buttonValue("size","leftHoldEnabled")
+                        leftDoubleClickEnabled:pane.buttonValue("size","leftDoubleClickEnabled")
                         managementEnabled:true
-                        onResizeStepRequested:delta=>pane.resizeLevel=Math.max(0,Math.min(2,pane.resizeLevel+delta))
-                        onMenuRequested:pane.resizeMenu=!pane.resizeMenu
+                        onResizeStepRequested:delta=>{if(pane.buttonReference("size"))pane.resizeLevel=Math.max(0,Math.min(2,pane.resizeLevel+delta))}
+                        onMenuRequested:if(pane.buttonReference("size"))pane.resizeMenu=!pane.resizeMenu
                     }
                     SoulButton {
                         id: soul
-                        authoredStateColors:pane.stateDraft.help ?? null
+                        authoredStateColors:pane.buttonPaint("help")
                         objectName:"creationStationUniversalHelpSpecimen"
                         visible:pane.selectedFamily==="help"
                         anchors.centerIn:parent
                         width:pane.dimensions.help ?? 32
+                        height:pane.buttonHeight("help",width,width)
+                        radius:pane.buttonRadius("help",width,height,0)
+                        interactive:pane.buttonValue("help","interactive")&&available
+                        scale:pane.buttonScale("help",soul.pressed,soul.hovered)
+                        Behavior on scale { NumberAnimation { duration:pane.buttonValue("help","motionDuration") } }
+                        transform:Translate {
+                            x:soul.pressed?pane.buttonValue("help","pressOffsetX"):0
+                            y:soul.pressed?pane.buttonValue("help","pressOffsetY"):0
+                            Behavior on x { NumberAnimation { duration:pane.buttonValue("help","motionDuration") } }
+                            Behavior on y { NumberAnimation { duration:pane.buttonValue("help","motionDuration") } }
+                        }
+                        available:pane.buttonValue("help","available")
+                        leftHoldEnabled:pane.buttonValue("help","leftHoldEnabled")
+                        leftDoubleClickEnabled:pane.buttonValue("help","leftDoubleClickEnabled")
+                        informationEnabled:pane.buttonReference("help")
                         contextId:"creation-station-universal-specimen"
                     }
                     ModeButton {
                         id: mode
-                        authoredStateColors:pane.stateDraft.mode ?? null
+                        authoredStateColors:pane.buttonPaint("mode")
                         objectName:"creationStationUniversalModeSpecimen"
                         anchors.centerIn:parent
                         visible:pane.selectedFamily==="mode"
-                        width:pane.dimensions.mode ?? 78;height:28
+                        width:pane.dimensions.mode ?? 78
+                        height:pane.buttonHeight("mode",width,28)
+                        radius:pane.buttonRadius("mode",width,height,0)
+                        interactive:pane.buttonValue("mode","interactive")
+                        scale:pane.buttonScale("mode",mode.pressed,mode.hovered)
+                        Behavior on scale { NumberAnimation { duration:pane.buttonValue("mode","motionDuration") } }
+                        transform:Translate {
+                            x:mode.pressed?pane.buttonValue("mode","pressOffsetX"):0
+                            y:mode.pressed?pane.buttonValue("mode","pressOffsetY"):0
+                            Behavior on x { NumberAnimation { duration:pane.buttonValue("mode","motionDuration") } }
+                            Behavior on y { NumberAnimation { duration:pane.buttonValue("mode","motionDuration") } }
+                        }
                         textOnly:true;labelText:"MODE";labelFontSize:10
                         selected:pane.modeSelected
-                        onTriggered:pane.modeSelected=!pane.modeSelected
+                        onTriggered:if(pane.buttonReference("mode"))pane.modeSelected=!pane.modeSelected
                     }
                     // Exact Trash dock visual source (modules/Trash.qml):
                     // real shared DockButton, monochrome recycle mark, green
@@ -222,7 +336,18 @@ Item {
                         objectName:"creationStationUniversalTrashSpecimen"
                         visible:pane.selectedFamily==="trash"
                         anchors.centerIn:parent
-                        width:pane.dimensions.trash??50;height:width;radius:width/100
+                        width:pane.dimensions.trash??50
+                        height:pane.buttonHeight("trash",width,width)
+                        radius:pane.buttonRadius("trash",width,height,width/100)
+                        interactive:pane.buttonValue("trash","interactive")
+                        scale:pane.buttonScale("trash",trash.pressed,trash.hovered)
+                        Behavior on scale { NumberAnimation { duration:pane.buttonValue("trash","motionDuration") } }
+                        transform:Translate {
+                            x:trash.pressed?pane.buttonValue("trash","pressOffsetX"):0
+                            y:trash.pressed?pane.buttonValue("trash","pressOffsetY"):0
+                            Behavior on x { NumberAnimation { duration:pane.buttonValue("trash","motionDuration") } }
+                            Behavior on y { NumberAnimation { duration:pane.buttonValue("trash","motionDuration") } }
+                        }
                         acceptedButtons:Qt.LeftButton
                         open:pane.trashOpen
                         readonly property string authoredPaintState:open?"open":pressed?"press":hovered?"hover":"idle"
@@ -253,7 +378,7 @@ Item {
                             font.pixelSize:Math.max(1,Math.round(trash.width*35/50))
                             color:trash.foregroundColor
                         }
-                        onLeftClicked:{pane.trashOpen=!pane.trashOpen;pane.trashRequests++}
+                        onLeftClicked:if(pane.buttonReference("trash")){pane.trashOpen=!pane.trashOpen;pane.trashRequests++}
                     }
                     Item {
                         id: scrollPreview
@@ -500,6 +625,29 @@ Item {
                         Keys.onSpacePressed:pane.resetDimension()
                         onTriggered:pane.resetDimension()
                         onWheel:wheel=>workRail.handleWheel(wheel)
+                    }
+                    ModeButton {
+                        objectName:"creationStationUniversalMechanicsToggle"
+                        visible:controlFrame.stateEditing
+                        width:parent.width;height:26;textOnly:true;bordered:false;labelFontSize:9
+                        labelText:pane.buttonMechanicsExpanded?"MECHANICS −":"MECHANICS +"
+                        selected:pane.buttonMechanicsExpanded
+                        Accessible.name:"Expand actual button shape motion and input settings"
+                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                        onTriggered:pane.buttonMechanicsExpanded=!pane.buttonMechanicsExpanded
+                        Keys.onReturnPressed:pane.buttonMechanicsExpanded=!pane.buttonMechanicsExpanded
+                        Keys.onSpacePressed:pane.buttonMechanicsExpanded=!pane.buttonMechanicsExpanded
+                    }
+                    Loader {
+                        width:parent.width
+                        active:controlFrame.stateEditing&&pane.buttonMechanicsExpanded
+                        visible:active;height:active?item?.implicitHeight??0:0
+                        sourceComponent:CreationStationButtonMechanics {
+                            family:pane.selectedFamily;settings:pane.buttonMechanics
+                            specimen:pane.liveSpecimen;eventCounts:pane.selectedButtonEvents
+                            onParameterRequested:(key,value)=>pane.setButtonParameter(key,value)
+                            onResetRequested:pane.resetButtonMechanics()
+                        }
                     }
                     CreationStationScrollbarControls {
                         visible:pane.selectedFamily==="scrollbar"

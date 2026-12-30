@@ -11,9 +11,6 @@ Item {
     property string selectedId:""
     property bool sidebar:false
     signal selectionRequested(string id)
-    // At narrow vertical allocations keep a real list and let the existing
-    // editor controls scroll, never overlay the list or preview.
-    readonly property real sidebarToolsHeight: Math.min(66,Math.max(0,height-115))
     Connections {
         target:pane.draft
         function onFormSourceNameChanged(){pane.title=pane.draft.formSourceName;}
@@ -34,8 +31,8 @@ Item {
     SectionFrame {
         id:catalog
         objectName:"creationStationFormCatalogSection"
-        width:pane.sidebar?pane.width:Math.floor(pane.width*.42)
-        height:pane.sidebar?Math.max(0,pane.height-pane.sidebarToolsHeight-6):pane.height
+        width:pane.width
+        height:pane.height
         inset:5
         fillColor:Colors.black;fillOpacity:.4;borderColor:Colors.white;borderOpacity:.35
         GohuText {
@@ -49,9 +46,39 @@ Item {
             interactive:!!pane.owner&&!pane.owner.busy
             onTriggered:pane.owner.read()
         }
+        GohuText {
+            id:nameLabel
+            anchors.top:refresh.bottom;anchors.topMargin:2
+            anchors.left:parent.left;anchors.right:parent.right
+            height:12;elide:Text.ElideRight
+            text:"FORM NAME // "+pane.draft.shapes.length+" / 6 SHAPES"
+            font.pixelSize:10;color:Colors.white
+        }
+        Row {
+            id:nameRow
+            objectName:"creationStationFormNameRow"
+            anchors.top:nameLabel.bottom;anchors.topMargin:2
+            anchors.left:parent.left;anchors.right:parent.right
+            spacing:5;height:28
+            SurfaceFrame {
+                width:parent.width-51;height:parent.height
+                fillColor:Colors.black;borderColor:Colors.cyan;borderWidth:1
+                PromptCompactInput {
+                    objectName:"creationStationFormName";anchors.fill:parent;anchors.margins:4
+                    text:pane.title;onTextEdited:pane.title=text
+                    color:Colors.white;font.pixelSize:12;useNativeCaret:true;maximumLength:96
+                    verticalAlignment:TextInput.AlignVCenter;accessibleName:"Form name"
+                }
+            }
+            SaveButton {
+                objectName:"creationStationFormSave";width:46;height:parent.height
+                available:pane.maySave;enabled:pane.maySave;activeFocusOnTab:enabled
+                onSaveRequested:pane.saveForm()
+            }
+        }
         ListView {
             id:list;objectName:"creationStationFormCatalogList"
-            anchors.top:refresh.bottom;anchors.topMargin:3
+            anchors.top:nameRow.bottom;anchors.topMargin:3
             anchors.bottom:catalogActions.top;anchors.bottomMargin:2
             anchors.left:parent.left;anchors.right:parent.right;anchors.rightMargin:listBar.reservedExtent+3
             model:pane.saved;clip:true;spacing:2
@@ -78,7 +105,7 @@ Item {
             id:catalogActions
             objectName:"creationStationFormCatalogActions"
             anchors.left:parent.left;anchors.right:parent.right
-            anchors.bottom:parent.bottom
+            anchors.bottom:catalogStatus.top;anchors.bottomMargin:2
             // Use two rows for the longer Form verbs even at short heights.
             fitLongCaptions:true
             actionPrefix:"creationStationForm"
@@ -100,6 +127,19 @@ Item {
             onDiscardRequested:pane.openRequested(pane.selectedEntry.ref,"discard-load")
             onLoadRequested:pane.openRequested(pane.selectedEntry.ref,"load")
         }
+        GohuText {
+            id:catalogStatus
+            objectName:"creationStationFormStatus"
+            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+            height:24;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight
+            text:pane.owner?.busy?"WORKING...":!pane.ready?"ARCHIVE UNAVAILABLE":
+                !pane.draft.currentFormDocument?"UNSUPPORTED FORM // SAVE REFUSED":
+                pane.collision?"NAME EXISTS // SELECT ANOTHER NAME":
+                (pane.draft.formDirty?"UNSAVED FORM":pane.revise?"SAVE FORM REVISION":"SAVE FORM AS")
+                +" // "+(pane.draft.formNotice||pane.owner.notice||"SHAPE + POSITIVE + NEGATIVE + FORMAT")
+            color:Colors.cyan;font.pixelSize:10
+            Accessible.name:text
+        }
         NeonScrollBar {
             id:listBar
             objectName:"creationStationFormCatalogScrollbar"
@@ -117,56 +157,5 @@ Item {
             y:catalog.y+catalog.topInset+list.y
             height:list.height
         }
-    }
-    Flickable {
-        id:tools
-        objectName:"creationStationFormCatalogTools"
-        x:pane.sidebar?0:catalog.width+8
-        y:pane.sidebar?catalog.height+6:0
-        width:pane.sidebar?pane.width:Math.max(0,pane.width-x)
-        height:pane.sidebar?pane.sidebarToolsHeight:pane.height
-        contentWidth:width;contentHeight:editor.height;clip:interactive
-        interactive:contentHeight>height;boundsBehavior:Flickable.StopAtBounds
-        Column {
-            id:editor;objectName:"creationStationFormCatalogToolEditor"
-            width:Math.max(0,tools.width-toolsBar.reservedExtent-3);spacing:5
-            GohuText {text:"FORM NAME // "+pane.draft.shapes.length+" / 6 SHAPES";font.pixelSize:10;color:Colors.white}
-            Row {
-                width:parent.width;spacing:5;height:32
-                SurfaceFrame {
-                    width:parent.width-51;height:32;fillColor:Colors.black;borderColor:Colors.cyan;borderWidth:1
-                    PromptCompactInput {
-                        objectName:"creationStationFormName";anchors.fill:parent;anchors.margins:5
-                        text:pane.title;onTextEdited:pane.title=text
-                        color:Colors.white;font.pixelSize:12;useNativeCaret:true;maximumLength:96
-                        verticalAlignment:TextInput.AlignVCenter;accessibleName:"Form name"
-                    }
-                }
-                SaveButton {
-                    objectName:"creationStationFormSave";width:46;height:32
-                    available:pane.maySave;enabled:pane.maySave;activeFocusOnTab:enabled
-                    onSaveRequested:pane.saveForm()
-                }
-            }
-            GohuText {
-                objectName:"creationStationFormStatus";width:parent.width;wrapMode:Text.Wrap
-                text:pane.owner?.busy?"WORKING...":!pane.ready?"ARCHIVE UNAVAILABLE":
-                    !pane.draft.currentFormDocument?"UNSUPPORTED FORM // SAVE REFUSED":
-                    pane.collision?"NAME EXISTS // SELECT ANOTHER NAME":
-                    (pane.draft.formDirty?"UNSAVED FORM":pane.revise?"SAVE FORM REVISION":"SAVE FORM AS")
-                    +" // "+(pane.draft.formNotice||pane.owner.notice||"SHAPE + POSITIVE + NEGATIVE + FORMAT")
-                color:Colors.cyan;font.pixelSize:10
-            }
-        }
-    }
-    NeonScrollBar {
-        id:toolsBar
-        objectName:"creationStationFormToolsScrollbar"
-        flickable:tools
-        mountingParent:pane
-        geometryMode:"viewport"
-        x:tools.x+tools.width-toolsBar.crossExtent-toolsBar.rightInset
-        y:tools.y
-        height:tools.height
     }
 }

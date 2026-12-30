@@ -133,6 +133,8 @@ Flickable{
     function fitDocument(){return zoomCenter(Math.min(width/doc.documentWidth,height/doc.documentHeight));}
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
     function createCanvas(width,height,metadata,name,skyGuide=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide);}
+    function undoEdit(){sampleBinding=null;return doc.undoEdit();}
+    function redoEdit(){sampleBinding=null;return doc.redoEdit();}
     function deselectRegion(){
         // A previously requested asynchronous Wand sample must not resurrect
         // the selection after an explicit clear. No document content changes.
@@ -141,10 +143,10 @@ Flickable{
     }
     Keys.onPressed:event=>{
         if(view.toolShortcutHandler&&view.toolShortcutHandler(event))return;
-        if(!view.toolShortcutHandler&&event.modifiers===(Qt.ControlModifier|Qt.ShiftModifier)&&event.key===Qt.Key_Z){doc.redoStroke();event.accepted=true;return;}
+        if(!view.toolShortcutHandler&&event.modifiers===(Qt.ControlModifier|Qt.ShiftModifier)&&event.key===Qt.Key_Z){view.redoEdit();event.accepted=true;return;}
         if(event.modifiers===Qt.ControlModifier){
-            if(!view.toolShortcutHandler&&event.key===Qt.Key_Z){doc.undoStroke();event.accepted=true;return;}
-            if(!view.toolShortcutHandler&&event.key===Qt.Key_Y){doc.redoStroke();event.accepted=true;return;}
+            if(!view.toolShortcutHandler&&event.key===Qt.Key_Z){view.undoEdit();event.accepted=true;return;}
+            if(!view.toolShortcutHandler&&event.key===Qt.Key_Y){view.redoEdit();event.accepted=true;return;}
             if(!view.toolShortcutHandler&&event.key===Qt.Key_D&&!doc.pendingStroke&&!view.draggingBoard){view.deselectRegion();event.accepted=true;return;}
             if(event.key===Qt.Key_Plus||event.key===Qt.Key_Equal){view.zoomCenter(view.zoom*1.25);event.accepted=true;}
             else if(event.key===Qt.Key_Minus){view.zoomCenter(view.zoom/1.25);event.accepted=true;}

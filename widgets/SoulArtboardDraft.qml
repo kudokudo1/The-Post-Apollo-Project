@@ -312,7 +312,7 @@ QtObject{
     }
     function setLayerBlend(id,mode){if(!Blend.validMode(mode))return false;return editLayers(b=>{const l=b.layers.find(v=>v.id===id);if(!l||Folders.locked(b,l)){notice="LAYER LOCKED";return false;}l.blendMode=mode;return true;});}
     function toggleLayerMask(){
-        const b=selectedBoard,l=selectedLayer(b);if(!b||!l||Adjustment.isLayer(l)||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft||Folders.locked(b,l)){notice="SELECT AN UNLOCKED ARTWORK LAYER";return false;}
+        const b=selectedBoard,l=selectedLayer(b);if(!b||!l||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft||Folders.locked(b,l)){notice="SELECT AN UNLOCKED ARTWORK LAYER";return false;}
         if(maskEditing){leaveLayerMask();notice="EDITING ARTWORK";return true;}
         if(!l.mask||!l.mask.enabled){const next=l.mask?Object.assign({},l.mask,{enabled:true}):{version:1,enabled:true,content:[]};if(!changeLayerMask(b,l,next))return false;}
         maskEditBoardId=b.id;maskEditLayerId=l.id;notice="EDITING LAYER MASK // WHITE REVEALS · BLACK HIDES";return true;
@@ -361,7 +361,7 @@ QtObject{
     function editLayers(edit){
         const b=selectedBoard;if(!b)return false;const next=copy(boards),record=next[b.id];
         if(!record.layers){record.layers=layerList(record);record.selectedLayerId="layer-1";record.nextLayerId=2;delete record.content;}
-        if(!edit(record))return false;if(!record.layers.every(l=>Adjustment.validLayer(l))){notice="ADJUSTMENT LAYER: NO PIXELS, MASK, CLIP, LINKS OR STYLE";return false;}if(!record.layers.every(l=>Style.validLayer(l))){notice="INVALID LAYER STYLE";return false;}if(!Links.validBoard(record.layers,record.nextLinkGroupId)){notice="INVALID LAYER LINK GROUP";return false;}if(!record.layers.every(l=>Alpha.validLayer(l))){notice="PROTECT ALPHA REQUIRES A COLOR RASTER LAYER";return false;}if(!record.layers.every(l=>Coverage.validLayer(l))){notice="INVALID COVERAGE LAYER PIXELS";return false;}if(!vectorLayersValid(record.layers)){notice="VECTOR LAYER REQUIRES EDITABLE PATHS OR TEXT // USE RASTER LAYER";return false;}if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}recordTimelapseCheckpoint(record);boards=next;notice="";return true;
+        if(!edit(record))return false;if(!record.layers.every(l=>Adjustment.validLayer(l))){notice="ADJUSTMENT LAYER: NO PIXELS, CLIP, LINKS OR STYLE";return false;}if(!record.layers.every(l=>Style.validLayer(l))){notice="INVALID LAYER STYLE";return false;}if(!Links.validBoard(record.layers,record.nextLinkGroupId)){notice="INVALID LAYER LINK GROUP";return false;}if(!record.layers.every(l=>Alpha.validLayer(l))){notice="PROTECT ALPHA REQUIRES A COLOR RASTER LAYER";return false;}if(!record.layers.every(l=>Coverage.validLayer(l))){notice="INVALID COVERAGE LAYER PIXELS";return false;}if(!vectorLayersValid(record.layers)){notice="VECTOR LAYER REQUIRES EDITABLE PATHS OR TEXT // USE RASTER LAYER";return false;}if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}recordTimelapseCheckpoint(record);boards=next;notice="";return true;
     }
     // Additive pointer selection shares the existing board-local merge set.
     // Keep exactly one active editing layer; never broadcast brush edits.
@@ -1040,7 +1040,7 @@ QtObject{
     function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null,erase=false,brush=null,straight=false){
         if(pendingRaster)return false;
         const b=selectedBoard,l=selectedLayer(b);
-        if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(Adjustment.isLayer(l)){notice="SELECT A PAINTABLE LAYER";return false;}if(pendingStroke||!b||!l||!Folders.visible(b,l)||!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(width)||width<1||width>200||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
+        if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(Adjustment.isLayer(l)&&!maskEditing){notice="SELECT A PAINTABLE LAYER OR EDIT MASK";return false;}if(pendingStroke||!b||!l||!Folders.visible(b,l)||!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(width)||width<1||width>200||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
         if(!["pen","pencil","brush","eraser","spray","line","figure","stamp","pixel"].includes(tool)||tool==="pixel"&&width>3)return false;
         if(!maskEditing&&vectorLayer(l)&&(tool==="pixel"||(erase||tool==="eraser")&&activeRegion)){notice="PIXEL BRUSH OR RASTER SELECTION MASK REQUIRES RASTER OR ARTWORK LAYER";return false;}
         if(!maskEditing&&l.protectAlpha&&(erase||tool==="eraser")){notice="PROTECT ALPHA // CAN NOT ERASE COVERAGE";return false;}

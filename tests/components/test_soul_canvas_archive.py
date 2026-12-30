@@ -55,7 +55,12 @@ class CanvasArchiveTest(unittest.TestCase):
             doc={"version":1,"name":"Adjustment","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[source,adjustment],"selectedLayerId":"layer-2","nextLayerId":3,"timelapse":{"version":1,"enabled":False,"paused":False,"marks":[art],"frames":[frame]}}
             entry=call({"operation":"save","source":None,"document":doc})["entry"]
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
-            for bad in (dict(adjustment,adjustment=dict(recipe,hue=181)),dict(adjustment,content=[art]),dict(adjustment,clipBaseId="layer-1"),dict(adjustment,blendMode="multiply"),dict(adjustment,storageType="raster"),dict(adjustment,mask={"version":1,"enabled":True,"content":[]})):
+            grey=dict(art,color="#808080")
+            masked=dict(adjustment,mask={"version":1,"enabled":True,"content":[grey]})
+            saved=dict(doc,layers=[source,masked],timelapse=dict(doc["timelapse"],marks=[art,grey],frames=[dict(frame,layers=[frame["layers"][0],dict(frame["layers"][1],maskRefs=[1])])]))
+            entry=call({"operation":"save","source":None,"document":saved})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],saved)
+            for bad in (dict(adjustment,adjustment=dict(recipe,hue=181)),dict(adjustment,content=[art]),dict(adjustment,clipBaseId="layer-1"),dict(adjustment,blendMode="multiply"),dict(adjustment,storageType="raster"),dict(adjustment,mask={"version":1,"enabled":True,"content":[art]})):
                 self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[source,bad])})["ok"])
 
     def test_layer_style_durable_and_strict(self):

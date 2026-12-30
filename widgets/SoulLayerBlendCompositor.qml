@@ -86,7 +86,7 @@ Item{
             const parent=groupStack.pop();if(!parent||parent.id!==q.id||!Blend.compose(parent.rgba,accumulator,q.mode,q.opacity)){fail("GROUP COMPOSITE INVALID");return;}
             accumulator=parent.rgba;index++;nextSource();return;
         }
-        if(q.kind==="adjustment"){if(!Adjustment.apply(accumulator,q.recipe,q.opacity)){fail("INVALID ADJUSTMENT");return;}index++;nextSource();return;}
+        if(q.kind==="adjustment"){if(q.maskItem){captureItem(q.maskItem,"adjustment-mask",token);return;}if(!Adjustment.apply(accumulator,q.recipe,q.opacity)){fail("INVALID ADJUSTMENT");return;}index++;nextSource();return;}
         rawSource=null;captureItem(q.item,"artwork",token);
     }
     function captureItem(item,phase,token){
@@ -113,6 +113,10 @@ Item{
             let src=new Uint8Array(ctx.getImageData(0,0,width,height).data);
             const current=root.queue[root.index];
             const token=root.runningRevision;
+            if(current&&root.capturePhase==="adjustment-mask"){
+                const ok=Adjustment.apply(root.accumulator,current.recipe,current.opacity,src);
+                Qt.callLater(()=>{if(!root.busy||token!==root.runningRevision)return;if(token!==root.revision){root.abandon();return;}if(!ok){root.fail("ADJUSTMENT MASK SAMPLE INVALID");return;}root.deadlineStop();root.releaseCapture();root.index++;root.nextSource();});return;
+            }
             if(current&&root.capturePhase==="artwork"&&current.maskItem){root.rawSource=src;Qt.callLater(()=>{if(!root.busy||token!==root.runningRevision)return;if(token!==root.revision){root.abandon();return;}root.deadlineStop();root.releaseCapture();root.captureItem(current.maskItem,"mask",token);});return;}
             if(root.capturePhase==="mask"){if(!Blend.applyMask(root.rawSource,src)){Qt.callLater(()=>{if(root.busy&&token===root.runningRevision)root.fail("LAYER MASK SAMPLE INVALID");});return;}src=root.rawSource;root.rawSource=null;}
             if(!current||!(current.clipped?Blend.clipCompose(root.accumulator,src,current.mode,current.opacity):Blend.compose(root.accumulator,src,current.mode,current.opacity))){

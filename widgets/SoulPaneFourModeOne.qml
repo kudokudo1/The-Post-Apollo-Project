@@ -9,14 +9,15 @@ Item{
     objectName:"soulPane4ModeOne"
     required property var draft
     clip:true
+    readonly property real actionCell:Math.max(0,Math.min(18,(width-18-4)/2,height*.20))
     component Buttons:Grid{
         required property int count
         required property string groupName
         required property real heightBudget
-        columns:Math.max(1,Math.min(count,Math.floor((root.width+2)/20)))
+        columns:Math.max(1,Math.min(count,Math.floor((root.width+2)/(root.actionCell+2))))
         spacing:2
         readonly property int rowCount:Math.ceil(count/columns)
-        readonly property real cell:Math.max(0,Math.min(22,(root.width-(columns-1)*2)/columns,(heightBudget-(rowCount-1)*2)/rowCount))
+        readonly property real cell:root.actionCell
         visible:cell>=6
         Repeater{
             model:parent.count
@@ -32,16 +33,16 @@ Item{
         }
     }
     Row{
-        id:top
+        id:topRow
         anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
         spacing:2
-        readonly property real actionSize:Math.max(0,Math.min(22,(width-18-2*spacing)/2,root.height*.27))
+        readonly property real actionSize:root.actionCell
         height:Math.max(12,actionSize)
         visible:root.height>=18
         Controls.ComboBox{
             id:choice
             objectName:"soulPane4Choice"
-            width:Math.max(1,top.width-2*top.actionSize-2*top.spacing);height:top.height
+            width:Math.max(1,topRow.width-2*topRow.actionSize-2*topRow.spacing);height:topRow.height
             model:["1","2","3"]
             currentIndex:root.draft.pane4Choice-1
             font.pixelSize:10;leftPadding:2;rightPadding:8;topPadding:0;bottomPadding:0
@@ -63,7 +64,7 @@ Item{
             ActionButton{
                 required property int index
                 objectName:"soulPane4TopButton_"+(index+1)
-                width:top.actionSize;height:width;visible:width>=6
+                width:root.actionCell;height:root.actionCell;visible:width>=6
                 label:"";showLabel:false;accentColor:Colors.white
                 acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
                 Accessible.name:"Pane 4 mode 1 top unassigned button "+(index+1)
@@ -79,7 +80,7 @@ Item{
     Item{
         id:scrollHost
         anchors.left:parent.left;anchors.right:parent.right
-        y:top.visible?top.height+3:0
+        y:topRow.visible?topRow.height+3:0
         height:Math.max(0,root.height-y-(bottom.visible?bottom.height+3:0))
         clip:true
         Flickable{

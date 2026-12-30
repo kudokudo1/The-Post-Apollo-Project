@@ -27,6 +27,17 @@ Item{
                 ModeButton{objectName:"soulArtboardDelete";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"DELETE";enabled:!!panel.doc.selectedBoard;onTriggered:panel.doc.deleteSelected()}
                 ModeButton{objectName:"soulArtboardRestore";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"RESTORE";enabled:!!panel.doc.deleted;onTriggered:panel.doc.restoreDeleted()}
             }
+            GohuText{width:parent.width;text:"CLOSED // "+panel.doc.closedIds.length;color:Colors.rose;font.pixelSize:10;visible:panel.doc.closedIds.length>0}
+            Repeater{
+                model:panel.doc.closedIds
+                ModeButton{
+                    required property string modelData
+                    objectName:"soulArtboardReopen_"+modelData
+                    width:body.width;height:24;textOnly:true;bordered:false;labelFontSize:9
+                    labelText:"REOPEN SQUARE "+modelData.slice(7)
+                    onTriggered:panel.doc.reopenTab(modelData)
+                }
+            }
             GohuText{width:parent.width;text:panel.doc.selectedId?panel.doc.selectedId.toUpperCase()+" // "+panel.doc.selectedBoard.x+", "+panel.doc.selectedBoard.y:"NO SELECTION";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
             SoulNumberField{
                 fieldId:"square";sourceKey:panel.doc.selectedId;label:"SIZE";width:parent.width;value:panel.doc.selectedBoard?.size??8;minimum:8;maximum:panel.doc.maxWorld
@@ -55,3 +66,4 @@ Item{
     }
     NeonScrollBar{id:bar;flickable:scroll;geometryHost:panel;barAreaWidth:6;barHandleWidth:4;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
 }
+

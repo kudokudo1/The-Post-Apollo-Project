@@ -125,7 +125,7 @@ Item {
         clip:true;activeFocusOnTab:true
         Rectangle{anchors.fill:parent;color:Colors.black;opacity:.30}
         PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:.48}
-        readonly property bool tabsEligible:!root.draft.hideSingleTab||root.artboardDraft.boardIds.length>1
+        readonly property bool tabsEligible:!root.draft.hideSingleTab||root.artboardDraft.openBoardIds.length>1
         readonly property int reservedTabHeight:tabsEligible?34:0
         property bool tabsRevealed:false
         property bool tabsRendered:false

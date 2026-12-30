@@ -20,15 +20,19 @@ Item{
         anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:2
         height:24;orientation:ListView.Horizontal;spacing:2;clip:true
         boundsBehavior:Flickable.StopAtBounds
-        model:tabs.doc.boardIds
+        model:tabs.doc.openBoardIds
         interactive:contentWidth>width
-        function reveal(id){const index=tabs.doc.boardIds.indexOf(id);if(index>=0){positionViewAtIndex(index,ListView.Contain);forceLayout();}}
-        delegate:ModeButton{
-            id:tab
+        function reveal(id){const index=tabs.doc.openBoardIds.indexOf(id);if(index>=0){positionViewAtIndex(index,ListView.Contain);forceLayout();}}
+        delegate:Item{
+            id:tabRow
             required property string modelData
             required property int index
+            width:104;height:list.height
+            ModeButton{
+            id:tab
+            readonly property string modelData:tabRow.modelData
             objectName:"soulArtboardTab_"+modelData
-            width:84;height:list.height
+            width:84;height:parent.height
             textOnly:true;bordered:false;labelFontSize:10
             labelText:"Square "+modelData.slice(7)
             selected:tabs.doc.selectedId===modelData
@@ -37,6 +41,17 @@ Item{
             onActiveFocusChanged:if(activeFocus)list.reveal(modelData)
             function choose(){if(tabs.doc.select(modelData))tabs.tabActivated(modelData);}
             onTriggered:choose();Keys.onReturnPressed:choose();Keys.onSpacePressed:choose()
+            }
+            ModeButton{
+                objectName:"soulArtboardTabClose_"+tabRow.modelData
+                anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;width:20;height:parent.height
+                textOnly:true;bordered:false;labelFontSize:11;labelText:"×"
+                Accessible.name:"Close Square "+tabRow.modelData.slice(7)+" (reopen in manager)"
+                activeFocusOnTab:visible&&enabled
+                onTriggered:tabs.doc.closeTab(tabRow.modelData)
+                Keys.onReturnPressed:tabs.doc.closeTab(tabRow.modelData)
+                Keys.onSpacePressed:tabs.doc.closeTab(tabRow.modelData)
+            }
         }
         Component.onCompleted:Qt.callLater(()=>reveal(tabs.doc.selectedId))
     }
@@ -48,3 +63,4 @@ Item{
         railGlowEnabled:false;handleGlowEnabled:false
     }
 }
+

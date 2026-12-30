@@ -28,34 +28,36 @@ Item{
             id:tabRow
             required property string modelData
             required property int index
-            readonly property real labelWidth:Math.min(200,Math.max(tabs.editingId===modelData?114:84,tabs.doc.label(modelData).length*7+18))
+            readonly property real baseLabelWidth:Math.min(200,Math.max(84,tabs.doc.label(modelData).length*7+18))
+            readonly property real labelWidth:tabs.editingId===modelData?Math.min(200,Math.max(baseLabelWidth,renameInput.contentWidth+18)):baseLabelWidth
             width:labelWidth+20;height:list.height
             ModeButton{
             id:tab
             readonly property string modelData:tabRow.modelData
             objectName:"soulArtboardTab_"+modelData
             width:tabRow.labelWidth;height:parent.height
-            visible:tabs.editingId!==modelData
+            interactive:tabs.editingId!==modelData
             textOnly:true;bordered:false;labelFontSize:10
-            labelText:tabs.doc.label(modelData)
+            labelText:tabs.editingId===modelData?"":tabs.doc.label(modelData)
+            labelMaximumWidth:width-12
             selected:tabs.doc.selectedId===modelData
-            Accessible.name:labelText+" artboard tab"
+            Accessible.name:tabs.doc.label(modelData)+" artboard tab"
             activeFocusOnTab:true;keyboardActive:activeFocus;keyboardSelected:activeFocus
             onActiveFocusChanged:if(activeFocus)list.reveal(modelData)
             function choose(){if(tabs.doc.select(modelData))tabs.tabActivated(modelData);}
             onTriggered:choose();Keys.onReturnPressed:choose();Keys.onSpacePressed:choose()
             doubleClickEnabled:true
-            onDoubleTriggered:{tabs.editingId=tabRow.modelData;Qt.callLater(()=>{renameInput.text=tabs.doc.label(tabRow.modelData);renameInput.forceActiveFocus();renameInput.selectAll();});}
+            onDoubleTriggered:{renameInput.text=tabs.doc.label(tabRow.modelData);tabs.editingId=tabRow.modelData;Qt.callLater(()=>{renameInput.forceActiveFocus();renameInput.selectAll();});}
             }
             TextInput{
                 id:renameInput
                 objectName:"soulArtboardTabRename_"+tabRow.modelData
-                width:tabRow.labelWidth;height:parent.height
+                x:6;width:tabRow.labelWidth-12;height:parent.height
                 visible:tabs.editingId===tabRow.modelData
-                color:Colors.white;font.pixelSize:10;verticalAlignment:TextInput.AlignVCenter
+                color:tab.primaryColor;font:tab.documentLabelItem.font;verticalAlignment:TextInput.AlignVCenter
+                horizontalAlignment:contentWidth>width?TextInput.AlignLeft:TextInput.AlignHCenter
                 selectByMouse:true;clip:true;maximumLength:48
                 Accessible.name:"Rename "+tabs.doc.label(tabRow.modelData)
-                Rectangle{anchors.fill:parent;z:-1;color:Colors.dark;border.color:Colors.yellow;border.width:1}
                 function commit(){if(tabs.doc.rename(tabRow.modelData,text)){tabs.editingId="";tab.forceActiveFocus();return true;}return false;}
                 function cancel(){tabs.editingId="";tab.forceActiveFocus();}
                 Keys.onReturnPressed:event=>{commit();event.accepted=true;}

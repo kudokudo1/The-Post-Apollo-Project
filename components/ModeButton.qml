@@ -114,6 +114,8 @@ Rectangle {
     property var labelTextFormatter: WidgetTypography.plain
     property int iconFontSize: 17
     property int labelFontSize: 11
+    // Optional bound for text-only labels in compact document tabs.
+    property real labelMaximumWidth: 0
     property real contentSpacing: 2
 
     // Provisional until the orange-vs-magenta caption glow screen comparison.
@@ -227,6 +229,8 @@ Rectangle {
                     text: modeButton.labelTextFormatter
                         ? modeButton.labelTextFormatter(modeButton.labelText) : modeButton.labelText
                     font.pixelSize: modeButton.labelFontSize
+                    width: modeButton.labelMaximumWidth > 0 ? Math.min(implicitWidth, modeButton.labelMaximumWidth) : implicitWidth
+                    elide: modeButton.labelMaximumWidth > 0 ? Text.ElideRight : Text.ElideNone
                     color: modeButton.textOnly
                            ? modeButton.primaryColor : modeButton.labelColor
                     quietOpacity: modeButton.textOnly

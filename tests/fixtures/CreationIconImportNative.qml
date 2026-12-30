@@ -26,7 +26,7 @@ ShellRoot {
     Timer {
         interval:180;repeat:true;running:true
         onTriggered:{
-            if(++root.ticks>160){root.check(false,"timeout "+root.phase);return;}
+            if(++root.ticks>160){root.check(false,"timeout "+root.phase+" picking="+pane.picking+" notice="+draft.importNotice+" imported="+!!draft.importedIcon);return;}
             const art=root.find(pane,"creationStationIconSpecimen");
             if(!art)return;
             switch(root.phase){
@@ -36,7 +36,9 @@ ShellRoot {
                     &&root.click("creationStationIconImport"),"actual catalog and import pointer"))return;
                 root.phase++;break;
             case 1:
-                if(pane.picking||!art.previewReady)return;
+                if(pane.picking)return;
+                if(!root.check(!!draft.importedIcon,"picker settled: "+draft.importNotice))return;
+                if(!art.previewReady)return;
                 if(!root.check(!!draft.importedIcon&&draft.importedSelected
                     &&draft.importedIcon.source.sha256===Quickshell.env("PA_ICON_EXPECTED_SHA")
                     &&draft.importedIcon.source.width===64&&draft.importedIcon.source.height===64,

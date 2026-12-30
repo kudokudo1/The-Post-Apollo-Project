@@ -53,7 +53,10 @@ jobs:
             sleep .25
           done
           [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
-          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= PA_ICON_CAPTURE="$work" PA_ICON_EXPECTED_SHA="$(sha256sum "$work/selected.png" | cut -d' ' -f1)" timeout 45s dbus-run-session quickshell --no-color -p "$work/candidate/shell.qml" |& tee "$work/icon.log"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= PA_ICON_CAPTURE="$work" PA_ICON_EXPECTED_SHA="$(sha256sum "$work/selected.png" | cut -d' ' -f1)" timeout 45s dbus-run-session quickshell --no-color -p "$work/candidate/shell.qml" |& tee "$work/icon.log" || {
+            if [ -f "$work/picker.err" ]; then cat "$work/picker.err"; fi
+            exit 1
+          }
           ! grep -q ICON_IMPORT_FAIL "$work/icon.log"
           grep -q CREATION_ICON_IMPORT_NATIVE_PASS "$work/icon.log"
           python3 - "$work" <<'PY'

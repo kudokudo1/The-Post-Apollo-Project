@@ -25,7 +25,7 @@ def main():
         gi.require_version("Gtk","3.0")
         from gi.repository import Gtk
         if not Gtk.init_check([])[0]:return 69
-        path=choose(Gtk,"Choose a local PNG icon",("image/png",),"PNG icon")
+        path=choose(Gtk,"Choose a local PNG icon",("image/png",),"PNG icon",("*.png","*.PNG"))
     except (ImportError,ValueError,RuntimeError):return 69
     if not path:return 1
     try:import picture_palette_candidate as owner

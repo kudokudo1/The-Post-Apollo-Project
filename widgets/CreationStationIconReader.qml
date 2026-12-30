@@ -10,8 +10,10 @@ Item {
     property bool exited: false
     property int resultCode: 69
     property string payload: ""
+    property bool delivered: false
     function finish() {
-        if (!outputDone || !exited) return;
+        if (!outputDone || !exited || delivered) return;
+        delivered=true;
         completed(resultCode, payload);
     }
     Process {
@@ -26,7 +28,7 @@ Item {
             }
         }
         onExited: function(code, status) {
-            reader.resultCode=status===0?code:69;
+            reader.resultCode=Number(status)===0&&[0,1,65,69,78].includes(code)?code:69;
             reader.exited=true;
             reader.finish();
         }

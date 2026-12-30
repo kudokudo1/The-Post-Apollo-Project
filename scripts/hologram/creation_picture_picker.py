@@ -16,7 +16,7 @@ from hifi_choose_directory import prefer_native_wayland, show_over_deck
 
 
 def choose(Gtk, title="Choose a local Palette picture",
-           mime_types=("image/png", "image/jpeg", "image/webp"), filter_name="PNG, JPEG, WebP"):
+           mime_types=("image/png", "image/jpeg", "image/webp"), filter_name="PNG, JPEG, WebP", patterns=()):
     dialog = Gtk.FileChooserDialog(title=title,
                                    action=Gtk.FileChooserAction.OPEN)
     dialog.add_buttons("_Cancel", Gtk.ResponseType.CANCEL, "_Select", Gtk.ResponseType.OK)
@@ -28,6 +28,8 @@ def choose(Gtk, title="Choose a local Palette picture",
     file_filter.set_name(filter_name)
     for mime in mime_types:
         file_filter.add_mime_type(mime)
+    for pattern in patterns:
+        file_filter.add_pattern(pattern)
     dialog.add_filter(file_filter)
     show_over_deck(dialog)
     try:

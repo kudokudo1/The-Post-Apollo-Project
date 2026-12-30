@@ -3,6 +3,7 @@ import "SoulTextPolicy.js" as TextPolicy
 import "SoulStampBrushPolicy.js" as Stamp
 import "SoulPixelBrushPolicy.js" as Pixel
 import "SoulBrushDabPolicy.js" as Brush
+import "SoulRasterEraserPolicy.js" as RasterEraser
 
 // The same native artwork renderer owns both artwork and grayscale mask strokes.
 Canvas{
@@ -133,16 +134,16 @@ Canvas{
         ctx.restore();
     }
     function rasterCut(ctx,m){
-        ctx.save();ctx.globalCompositeOperation="destination-out";ctx.globalAlpha=1;ctx.fillStyle="#000000";ctx.beginPath();
-        for(const run of m.runs){const x=run.x*scale-panX,y=run.y*scale-panY,w=run.w*scale;if(x+w<0||x>width||y+scale<0||y>height)continue;ctx.rect(x,y,w,scale);}
-        ctx.fill();ctx.restore();
+        ctx.save();ctx.globalCompositeOperation="destination-out";ctx.globalAlpha=1;ctx.fillStyle="#000000";
+        for(const run of m.runs){const x=Math.round(run.x*scale-panX),y=Math.round(run.y*scale-panY),xx=Math.round((run.x+run.w)*scale-panX),yy=Math.round((run.y+1)*scale-panY);if(xx<=x||yy<=y||xx<=0||x>=width||yy<=0||y>=height)continue;ctx.fillRect(x,y,xx-x,yy-y);}
+        ctx.restore();
     }
     // A sparse inverse mask. Clear only the projected viewport
     // complement, grouping untouched rows into whole bands.
     // No iteration or allocation proportional to page dimensions.
     function rasterKeep(ctx,m){
-        ctx.save();ctx.globalCompositeOperation="destination-out";ctx.globalAlpha=1;ctx.fillStyle="#000";ctx.beginPath();
-        function rect(x0,y0,x1,y1){x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(width,x1);y1=Math.min(height,y1);if(x1>x0&&y1>y0)ctx.rect(x0,y0,x1-x0,y1-y0);}
+        ctx.save();ctx.globalCompositeOperation="destination-out";ctx.globalAlpha=1;ctx.fillStyle="#000";
+        function rect(x0,y0,x1,y1){x0=Math.max(0,Math.round(x0));y0=Math.max(0,Math.round(y0));x1=Math.min(width,Math.round(x1));y1=Math.min(height,Math.round(y1));if(x1>x0&&y1>y0)ctx.fillRect(x0,y0,x1-x0,y1-y0); }
         let lastBottom=0,index=0;
         while(index<m.runs.length){
             const row=m.runs[index].y,top=row*scale-panY,bottom=top+scale;
@@ -153,24 +154,30 @@ Canvas{
             }
             rect(end,top,width,bottom);lastBottom=Math.max(lastBottom,bottom);
         }
-        rect(0,lastBottom,width,height);ctx.fill();ctx.restore();
+        rect(0,lastBottom,width,height);ctx.restore();
     }
     function rasterPatch(ctx,m){
         ctx.save();ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
         for(const run of m.runs){
-            const x=(m.x+run[0])*scale-panX,y=(m.y+run[1])*scale-panY,w=run[2]*scale;
-            if(x+w<0||x>width||y+scale<0||y>height)continue;
-            ctx.fillStyle="rgba("+run[3]+","+run[4]+","+run[5]+","+(run[6]/255)+")";ctx.fillRect(x,y,w,scale);
+            const x=Math.round((m.x+run[0])*scale-panX),y=Math.round((m.y+run[1])*scale-panY),xx=Math.round((m.x+run[0]+run[2])*scale-panX),yy=Math.round((m.y+run[1]+1)*scale-panY);
+            if(xx<=x||yy<=y||xx<=0||x>=width||yy<=0||y>=height)continue;
+            ctx.fillStyle="rgba("+run[3]+","+run[4]+","+run[5]+","+(run[6]/255)+")";ctx.fillRect(x,y,xx-x,yy-y);
         }
         ctx.restore();
     }
     function mark(ctx,m){
         ctx.save();
-        if(m?.clip){ctx.beginPath();for(const r of m.clip.runs){const x=r.x*scale-panX,y=r.y*scale-panY,w=r.w*scale;if(x+w<0||x>width||y+scale<0||y>height)continue;ctx.rect(x,y,w,scale);}ctx.clip();}
+        if(m?.clip){ctx.beginPath();for(const r of m.clip.runs){const x=Math.round(r.x*scale-panX),y=Math.round(r.y*scale-panY),xx=Math.round((r.x+r.w)*scale-panX),yy=Math.round((r.y+1)*scale-panY);if(xx<=x||yy<=y||xx<=0||x>=width||yy<=0||y>=height)continue;ctx.rect(x,y,xx-x,yy-y);}ctx.clip();}
         paintMark(ctx,m);ctx.restore();
     }
     function pixelBrush(ctx,m){
         const runs=Pixel.runs(Array.from(m.points,p=>[Number(p[0]),Number(p[1])]),Number(m.width));if(!runs)return;ctx.globalCompositeOperation=m.erase?"destination-out":"source-over";ctx.globalAlpha=m.opacity/100;ctx.fillStyle=m.color;
+        for(const q of runs){const x=Math.round(q.x*scale-panX),y=Math.round(q.y*scale-panY),xx=Math.round((q.x+q.w)*scale-panX),yy=Math.round((q.y+1)*scale-panY);if(xx<=x||yy<=y||xx<=0||x>=width||yy<=0||y>=height)continue;ctx.fillRect(x,y,xx-x,yy-y);}
+    }
+    function gridEraser(ctx,m){
+        const pts=Array.from(m.points,p=>[Number(p[0]),Number(p[1])]),x0=Math.floor(panX/scale),y0=Math.floor(panY/scale),x1=Math.ceil((panX+width)/scale),y1=Math.ceil((panY+height)/scale);
+        const runs=RasterEraser.runs(pts,Number(m.width),x0,y0,x1,y1);if(!runs)return;
+        ctx.globalCompositeOperation="destination-out";ctx.globalAlpha=m.opacity/100;ctx.fillStyle="#000000";
         for(const q of runs){const x=Math.round(q.x*scale-panX),y=Math.round(q.y*scale-panY),xx=Math.round((q.x+q.w)*scale-panX),yy=Math.round((q.y+1)*scale-panY);if(xx<=x||yy<=y||xx<=0||x>=width||yy<=0||y>=height)continue;ctx.fillRect(x,y,xx-x,yy-y);}
     }
     function paintMark(ctx,m){
@@ -180,6 +187,7 @@ Canvas{
         if(m?.kind==="text"){textMark(ctx,m);return;}
         if(m?.tool==="figure"){figure(ctx,m);return;}
         if(m?.tool==="pixel"){pixelBrush(ctx,m);return;}
+        if(m?.tool==="eraser"&&m.gridEraser){gridEraser(ctx,m);return;}
         if(m?.tool==="brush"&&m.brush){const pts=Array.from(m.points,p=>[Number(p[0]),Number(p[1])]);ctx.globalCompositeOperation=m.erase?"destination-out":"source-over";ctx.fillStyle=m.color;Brush.render(pts,Number(m.width),{hardness:Number(m.brush.hardness),density:Number(m.brush.density)},scale,panX,panY,width,height,(x,y,w,h,alpha)=>{ctx.globalAlpha=m.opacity/100*alpha/255;ctx.fillRect(x,y,w,h);});return;}
         if(m?.kind==="region-fill"){regionFill(ctx,m);return;}
         if(!m?.points?.length||scale<=0)return;

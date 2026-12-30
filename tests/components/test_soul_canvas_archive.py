@@ -13,6 +13,22 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_raster_eraser_grid_receipt_and_selected_strokes(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            clip={"width":120,"height":120,"runs":[{"x":10,"y":10,"w":20}]}
+            mark={"kind":"stroke","tool":"eraser","color":"#000000","width":7,"opacity":100,"points":[[10,10],[20,10]],"gridEraser":True,"clip":clip}
+            positive={"kind":"stroke","tool":"pen","color":"#ff0000","width":2,"opacity":100,"points":[[10,10],[20,10]],"clip":clip}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[mark,positive]}
+            doc={"version":1,"name":"Raster Eraser Receipt","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for invalid in (dict(mark,tool="pen"),dict(mark,gridEraser=False),dict(mark,points=[[0,0],[0,1000000],[0,0],[0,1000000]])):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,content=[invalid])])})["ok"])
+
     def test_layer_mask_exact_and_strict_grayscale(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

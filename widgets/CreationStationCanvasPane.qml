@@ -11,11 +11,19 @@ Item {
     required property string modeId
     property var look: null
     property var lookPalette: null
+    Keys.onPressed:event=>{
+        if(!(event.modifiers&Qt.ControlModifier)||(event.modifiers&(Qt.AltModifier|Qt.MetaModifier)))return;
+        const focused=pane.Window.window?.activeFocusItem;
+        if(focused&&focused.cursorPosition!==undefined&&focused.selectionStart!==undefined)return;
+        if(event.key===Qt.Key_Plus||event.key===Qt.Key_Equal){previewArea.zoom(1);event.accepted=true;}
+        else if(event.key===Qt.Key_Minus){previewArea.zoom(-1);event.accepted=true;}
+        else if(event.key===Qt.Key_0){previewArea.zoom(0);event.accepted=true;}
+    }
     Flickable {
         id: workspace
         anchors.fill:parent
         contentWidth:Math.max(width,570)
-        contentHeight:Math.max(height,pane.modeId==="holes"?330:pane.modeId==="layers"?220:pane.draft.cornerMode==="star"?320:pane.draft.selectedShapeId==="base"?190:246)
+        contentHeight:Math.max(height,pane.modeId==="holes"?330:pane.modeId==="layers"?220:pane.draft.cornerMode==="star"?370:246)
         clip:interactive
         interactive:contentWidth>width||contentHeight>height
         boundsBehavior:Flickable.StopAtBounds
@@ -47,19 +55,43 @@ Item {
                     anchors.left:parent.left;anchors.right:parent.right
                     // Only display scale is constrained by the preview box.
                     // Logical dimensions and native corner radius stay exact.
-                    readonly property real previewScale:Math.max(0,Math.min(1,
-                        (width-8)/pane.draft.bounds.width,(height-8)/pane.draft.bounds.height))
+                    property var fixedCamera:null
+                    property real zoomFactor:1
+                    clip:true
+                    function zoom(direction) {
+                        if(transform.interacting)return false;
+                        if(direction===0){zoomFactor=1;fixedCamera=null;return true;}
+                        const next=Math.max(.25,Math.min(8,zoomFactor*Math.pow(1.25,direction)));
+                        if(next===zoomFactor)return false;
+                        const c=camera;
+                        fixedCamera={cx:c.cx,cy:c.cy,scale:Math.min(4,fitCamera.scale*next)};
+                        zoomFactor=next;
+                        return true;
+                    }
+                    readonly property var fitCamera:({cx:pane.draft.bounds.centerX,cy:pane.draft.bounds.centerY,
+                        scale:Math.max(0,Math.min(1,(width-24)/pane.draft.bounds.width,(height-24)/pane.draft.bounds.height))})
+                    readonly property var camera:fixedCamera||fitCamera
+                    readonly property real previewScale:camera.scale
+                    function beginTransform(){if(!fixedCamera)fixedCamera=Object.assign({},camera);}
+                    function endTransform(){
+                        const b=pane.draft.bounds,c=camera;
+                        if(zoomFactor===1&&((b.left-c.cx)*c.scale< -width/2+8||(b.right-c.cx)*c.scale>width/2-8
+                            ||(b.top-c.cy)*c.scale< -height/2+8||(b.bottom-c.cy)*c.scale>height/2-8))fixedCamera=null;
+                    }
+                    onWidthChanged:if(!transform.interacting){fixedCamera=null;zoomFactor=1;}
+                    onHeightChanged:if(!transform.interacting){fixedCamera=null;zoomFactor=1;}
+                    Connections {target:pane.draft;function onBoundsChanged(){if(!transform.interacting&&previewArea.fixedCamera)previewArea.endTransform();}}
                     CreationStationNegativeSurface {
                         id: specimen
                         objectName:"creationStationCanvasSpecimen"
-                        x:previewArea.width/2-(pane.draft.bounds.centerX+pane.draft.baseShape.logicalWidth/2)*previewArea.previewScale
-                        y:previewArea.height/2-(pane.draft.bounds.centerY+pane.draft.baseShape.logicalHeight/2)*previewArea.previewScale
+                        x:previewArea.width/2+(pane.draft.baseShape.centerX-previewArea.camera.cx-pane.draft.baseShape.logicalWidth/2)*previewArea.previewScale
+                        y:previewArea.height/2+(pane.draft.baseShape.centerY-previewArea.camera.cy-pane.draft.baseShape.logicalHeight/2)*previewArea.previewScale
                         width:pane.draft.baseShape.logicalWidth*previewArea.previewScale
                         height:pane.draft.baseShape.logicalHeight*previewArea.previewScale
                         negativeHoles:pane.draft.baseShape.negativeHoles
                         ellipseClip:pane.draft.baseShape.ellipse===true
                         polygonClipSides:pane.draft.baseShape.polygonSides||0
-                        readonly property bool independentPositive:pane.draft.baseShape.positiveLayers.some(layer=>layer.contour&&layer.contour!=="inherit")
+                        readonly property bool independentPositive:pane.draft.baseShape.positiveLayers.some(layer=>(layer.contour&&layer.contour!=="inherit")||(layer.centerX??500)!==500||(layer.centerY??500)!==500)
                         roundedClipRadius:(independentPositive||pane.draft.baseShape.format?.verticalDividers?.length)?pane.draft.baseShape.cornerRadius*previewArea.previewScale:0
                         chamferClipCut:(independentPositive||pane.draft.baseShape.format?.verticalDividers?.length)?pane.draft.baseShape.chamferCut*previewArea.previewScale:0
                         starClipPoints:pane.draft.baseShape.starPoints||0
@@ -177,14 +209,14 @@ Item {
                                 id: extraShape
                                 readonly property var shape:shapeSlot.shape||pane.draft.baseShape
                                 objectName:"creationStationCanvasSpecimen_"+shape.id
-                                x:previewArea.width/2+(shape.centerX-pane.draft.bounds.centerX-shape.logicalWidth/2)*previewArea.previewScale
-                                y:previewArea.height/2+(shape.centerY-pane.draft.bounds.centerY-shape.logicalHeight/2)*previewArea.previewScale
+                                x:previewArea.width/2+(shape.centerX-previewArea.camera.cx-shape.logicalWidth/2)*previewArea.previewScale
+                                y:previewArea.height/2+(shape.centerY-previewArea.camera.cy-shape.logicalHeight/2)*previewArea.previewScale
                                 width:shape.logicalWidth*previewArea.previewScale
                                 height:shape.logicalHeight*previewArea.previewScale
                                 negativeHoles:shape.negativeHoles
                                 ellipseClip:shape.ellipse===true
                                 polygonClipSides:shape.polygonSides||0
-                                readonly property bool independentPositive:shape.positiveLayers.some(layer=>layer.contour&&layer.contour!=="inherit")
+                                readonly property bool independentPositive:shape.positiveLayers.some(layer=>(layer.contour&&layer.contour!=="inherit")||(layer.centerX??500)!==500||(layer.centerY??500)!==500)
                                 roundedClipRadius:(independentPositive||shape.format?.verticalDividers?.length)?shape.cornerRadius*previewArea.previewScale:0
                                 chamferClipCut:(independentPositive||shape.format?.verticalDividers?.length)?shape.chamferCut*previewArea.previewScale:0
                                 starClipPoints:shape.starPoints||0
@@ -249,6 +281,13 @@ Item {
                             }
                         }
                     }
+                    CreationStationCanvasTransformOverlay {
+                        id:transform
+                        anchors.fill:parent;z:20
+                        draft:pane.draft;modeId:pane.modeId;camera:previewArea.camera
+                        onBeginCamera:previewArea.beginTransform()
+                        onEndCamera:previewArea.endTransform()
+                    }
                 }
                 GohuText {
                     id: readout
@@ -257,7 +296,7 @@ Item {
                     horizontalAlignment:Text.AlignHCenter
                     font.pixelSize:10;color:Colors.cyan
                     text:(pane.draft.selectedShapeId==="base"?"BASE":pane.draft.selectedShapeId.toUpperCase())+" // "+pane.draft.logicalWidth+" × "+pane.draft.logicalHeight+(pane.draft.cornerMode==="star"?" // STAR "+pane.draft.starPoints:pane.draft.cornerMode==="ellipse"?" // ELLIPSE":pane.draft.cornerMode==="polygon"?" // "+pane.draft.polygonSides+" SIDES":pane.draft.cornerMode==="chamfered"?" // CUT "+pane.draft.chamferCut:" // R "+pane.draft.cornerRadius)
-                        +(pane.draft.selectedShapeId!=="base"?" // "+pane.draft.centerX+", "+pane.draft.centerY:"")+" // "+Math.round(previewArea.previewScale*100)+"%"
+                        +" // "+pane.draft.centerX+", "+pane.draft.centerY+" // "+Math.round(previewArea.previewScale*100)+"%"
                 }
             }
             Item {
@@ -411,7 +450,7 @@ Item {
                                     readonly property int value:controlId==="width"?pane.draft.logicalWidth:controlId==="height"?pane.draft.logicalHeight:controlId==="x"?pane.draft.centerX:controlId==="y"?pane.draft.centerY:controlId==="points"?pane.draft.starPoints:controlId==="inner"?pane.draft.starInner:controlId==="sides"?pane.draft.polygonSides:controlId==="cut"?pane.draft.chamferCut:pane.draft.cornerRadius
                                     readonly property int minimum:controlId==="width"?pane.draft.minWidth:controlId==="height"?pane.draft.minHeight:controlId==="x"?-pane.draft.maxOffsetX:controlId==="y"?-pane.draft.maxOffsetY:controlId==="points"||controlId==="sides"?3:controlId==="inner"?100:controlId==="cut"?1:0
                                     readonly property int maximum:modelData.id==="width"?pane.draft.maxWidth:modelData.id==="height"?pane.draft.maxHeight:controlId==="x"?pane.draft.maxOffsetX:controlId==="y"?pane.draft.maxOffsetY:controlId==="points"?pane.draft.maxStarPoints:controlId==="inner"?950:controlId==="sides"?pane.draft.maxPolygonSides:pane.draft.maxRadius
-                                    visible:(!offsetControl||pane.draft.selectedShapeId!=="base")&&(modelData.id!=="corner"||pane.draft.cornerMode!=="ellipse")&&(modelData.id!=="inner"||pane.draft.cornerMode==="star")
+                                    visible:(modelData.id!=="corner"||pane.draft.cornerMode!=="ellipse")&&(modelData.id!=="inner"||pane.draft.cornerMode==="star")
                                     width:parent.width;height:visible?25:0
                                     GohuText {
                                         width:45;height:parent.height

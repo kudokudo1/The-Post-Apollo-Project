@@ -41,9 +41,9 @@ ShellRoot {
         }))h.require(false,"capture "+name);
     }
     function makeForm(c,t) {
-        if(!c.setDimension("width",360)||!c.setDimension("height",220)||!c.setStarPoints(5)||!c.setStarInner(390)
+        if(!c.setOffset("x",12)||!c.setOffset("y",-8)||!c.setDimension("width",360)||!c.setDimension("height",220)||!c.setStarPoints(5)||!c.setStarInner(390)
            ||!c.setStarCurved(false)||!c.addPositiveLayer("#55CFCA")||!c.setPositiveParameter("contour","polygon")
-           ||!c.setPositiveParameter("sides",7)||!c.setPositiveParameter("insetX",160)||!c.setPositiveParameter("opacity",800)
+           ||!c.setPositiveParameter("sides",7)||!c.setPositiveParameter("centerX",540)||!c.setPositiveParameter("centerY",470)||!c.setPositiveParameter("insetX",160)||!c.setPositiveParameter("opacity",800)
            ||!c.addNegativeHole()||!c.setNegativeParameter("kind","star")||!c.setNegativeParameter("starPoints",5)
            ||!c.setNegativeParameter("starInner",360)||!c.setNegativeParameter("rotation",37)||!t.loadPreset("metal")||!c.applyTexture(t.recipe)||!c.setTextureEnabled(false)||!c.setPositiveTextureEnabled(true,t.recipe))return false;
         const format=Format.edited(null,{borderWidth:3,borderSwatchId:"cyan",borderColor:"#55CFCA",
@@ -107,7 +107,7 @@ ShellRoot {
                 h.step++;return;
             case 11:
                 if(!h.require(c.formSourceRef?.sha256===h.firstRef.sha256&&!c.formDirty&&c.shapes.length===2
-                    &&c.baseShape.starPoints===5&&c.baseShape.positiveLayers[0].sides===7
+                    &&c.baseShape.starPoints===5&&c.baseShape.centerX===12&&c.baseShape.centerY===-8&&c.baseShape.positiveLayers[0].centerX===540&&c.baseShape.positiveLayers[0].centerY===470&&c.baseShape.positiveLayers[0].sides===7
                     &&c.baseShape.negativeHoles[0].kind==="star"&&c.baseShape.negativeHoles[0].rotation===37&&c.baseShape.format.dividerPattern==="wave"
                     &&c.baseShape.format.version===4&&c.baseShape.format.verticalDividers.length===2&&c.baseShape.format.verticalDividers[0].color==="#F3AA55"
                     &&c.baseShape.format.verticalDividers[0].position===63&&c.baseShape.format.verticalDividers[1].endpoint==="star"

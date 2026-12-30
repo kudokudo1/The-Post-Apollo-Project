@@ -1,0 +1,76 @@
+name: Creation Station Canvas direct transforms native
+on:
+  pull_request:
+    paths:
+      - 'widgets/CreationStationCanvas*.qml'
+      - 'widgets/CreationStationCanvasTransform.js'
+      - 'widgets/CreationStationPositive*.qml'
+      - 'widgets/CreationStationNegative*.qml'
+      - 'widgets/CreationStationFormRecipe.js'
+      - 'scripts/hologram/canvas_form_contract.py'
+      - 'tests/fixtures/CreationStationCanvasTransformNative.qml'
+      - '.github/workflows/creation-station-canvas-transform-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 10
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3-pillow git
+      - uses: actions/checkout@v4
+      - name: Actual Canvas pointer, anchors, zoom and composed alpha
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-creation-canvas-transform-native.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$work/bin" "$PWD/canvas-transform-previews"
+          chmod 700 "$work/runtime"
+          printf '%s\n' '#!/bin/sh' 'exit 96' > "$work/bin/git"
+          cp "$work/bin/git" "$work/bin/gh"
+          chmod +x "$work/bin/git" "$work/bin/gh"
+          cp tests/fixtures/CreationStationCanvasTransformNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_TRANSFORM_OUT="$PWD/canvas-transform-previews" PIPEWIRE_RUNTIME_DIR="$work/runtime" PIPEWIRE_REMOTE=no-pipewire PULSE_SERVER="unix:$work/no-pulse" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system-bus" PATH="$work/bin:$PATH" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 30s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/fx.log"
+          ! grep -q CANVAS_TRANSFORM_FAIL "$work/fx.log"
+          grep -q CANVAS_TRANSFORM_NATIVE_PASS "$work/fx.log"
+          python3 -B - "$work/fx.log" <<'PY'
+          from PIL import Image
+          import re,sys
+          log=open(sys.argv[1]).read()
+          m=re.search(r"CANVAS_TRANSFORM_RASTER (\d+) (\d+) (\d+) (\d+)",log)
+          assert m,log
+          x,y,px,py=map(int,m.groups())
+          im=Image.open("canvas-transform-previews/transformed.png").convert("RGBA")
+          w,h=im.size
+          assert im.getpixel((round(w*x/1000),round(h*y/1000)))[3]==0
+          assert im.getpixel((round(w*px/1000),round(h*py/1000)))==(85,207,202,255)
+          assert im.getpixel((round(w*.10),round(h*.10)))[3]==255
+          print("CANVAS_TRANSFORM_RASTER_PASS local_hole=1 moved_positive=1 base=1")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: canvas-transform-native
+          path: canvas-transform-previews/*.png
+          if-no-files-found: ignore
+

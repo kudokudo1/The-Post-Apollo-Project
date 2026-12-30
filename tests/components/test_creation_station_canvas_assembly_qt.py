@@ -57,7 +57,7 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     original=shapes()[0]
     assert len(shapes())==1 and draft.property("selectedShapeId")=="base"
     assert not find(pane,"creationStationCanvasRemoveShape").isEnabled()
-    assert not draft.removeShape() and not draft.setOffset("x",40)
+    assert not draft.removeShape() and draft.setOffset("x",40) and draft.setOffset("x",0)
     click(find(pane,"creationStationCanvasAddShape"))
     assert draft.property("selectedShapeId")=="shape-1" and len(shapes())==2
     right=find(pane,"creationStationCanvasSpecimen_shape-1")

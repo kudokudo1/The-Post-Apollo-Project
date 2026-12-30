@@ -36,7 +36,8 @@ Item{
             required property int modelData
             required property int index
             id:pane
-            objectName:"soulNumberedPane_"+modelData
+            readonly property int activePaneId:stack.draft.activePaneForSlot(modelData)
+            objectName:"soulNumberedPane_"+activePaneId
             x:stack.horizontal?stack.startAt(index):0
             y:stack.horizontal?0:stack.startAt(index)
             width:stack.horizontal?stack.lengthAt(index):stack.width
@@ -49,80 +50,87 @@ Item{
                 // Preserve the rail/pane optical edge while retaining the existing 48px compact content band. Its fit-first
                 // controls already supply their own internal padding; a new inset
                 // must not turn two complete 16px buttons into a single column.
-                readonly property real edgeInset:pane.modelData===1?0:Math.max(0,Math.min(4,Math.floor((Math.min(pane.width,pane.height)-48)/2)))
+                readonly property real edgeInset:pane.activePaneId===1?0:Math.max(0,Math.min(4,Math.floor((Math.min(pane.width,pane.height)-48)/2)))
                 anchors.fill:parent;anchors.margins:edgeInset
                 anchors.bottomMargin:stack.horizontal?edgeInset:Math.max(5,edgeInset)
                 anchors.rightMargin:stack.horizontal?Math.max(5,edgeInset):edgeInset
-                readonly property bool hasModes:stack.draft.paneModeCount(pane.modelData)>0
-                Column{
+                readonly property bool hasModes:stack.draft.paneModeCount(pane.activePaneId)>0
+                SoulPaneGroupSelector{
+                    id:groupSelector;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+                    height:visible?Math.min(20,Math.max(14,parent.height)):0;draft:stack.draft;anchorPane:pane.modelData
+                }
+                Item{
+                    id:activeBody;anchors.top:groupSelector.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                    Column{
                     id:modeHeader
                     anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:2
                     visible:paneContent.hasModes;spacing:1
-                    GohuText{visible:paneContent.height>=38;width:parent.width;height:visible?11:0;text:"P"+pane.modelData;color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
-                    SoulPaneModeStrip{width:parent.width;paneId:pane.modelData;draft:stack.draft;availableHeight:paneContent.height-(paneContent.height>=38?15:4)}
+                    GohuText{visible:activeBody.height>=38;width:parent.width;height:visible?11:0;text:"P"+pane.activePaneId;color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
+                    SoulPaneModeStrip{width:parent.width;paneId:pane.activePaneId;draft:stack.draft;availableHeight:activeBody.height-(activeBody.height>=38?15:4)}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:paneContent.hasModes?modeHeader.bottom:parent.top
-                    active:pane.modelData===1&&stack.draft.paneMode(1)===1
+                    active:pane.activePaneId===1&&stack.draft.paneMode(1)===1
                     sourceComponent:SoulPaneOneContents{draft:stack.draft;guideViewport:stack.navigatorViewport}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
-                    active:pane.modelData===2&&[1,2].includes(stack.draft.paneMode(2))&&!!stack.navigatorViewport?.doc&&(!!stack.navigatorViewport?.doc?.activeRegion||!!stack.navigatorViewport?.doc?.transformActive||["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(stack.draft.paneOneActiveButton))
+                    active:pane.activePaneId===2&&[1,2].includes(stack.draft.paneMode(2))&&!!stack.navigatorViewport?.doc&&(!!stack.navigatorViewport?.doc?.activeRegion||!!stack.navigatorViewport?.doc?.transformActive||["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(stack.draft.paneOneActiveButton))
                     sourceComponent:SoulToolGroupPane{slidersOnly:stack.draft.paneMode(2)===2;draft:stack.draft;doc:stack.navigatorViewport.doc;artworkViewport:stack.navigatorViewport}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
-                    active:pane.modelData===3&&stack.draft.paneMode(3)===1
+                    active:pane.activePaneId===3&&stack.draft.paneMode(3)===1
                     sourceComponent:SoulPaneThreeColorWheel{draft:stack.draft.colorDraft;guideViewport:stack.navigatorViewport}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
-                    active:pane.modelData===3&&stack.draft.paneMode(3)===2
+                    active:pane.activePaneId===3&&stack.draft.paneMode(3)===2
                     sourceComponent:SoulPaneThreeColorSliders{draft:stack.draft.colorDraft}
                 }
                 Loader{
                     anchors.fill:parent;anchors.margins:2
-                    active:pane.modelData===7
+                    active:pane.activePaneId===7
                     sourceComponent:SoulPaneSevenBrushSizes{draft:stack.draft}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
-                    active:pane.modelData===4&&[1,2].includes(stack.draft.paneMode(4))
+                    active:pane.activePaneId===4&&[1,2].includes(stack.draft.paneMode(4))
                     sourceComponent:SoulPaneFourModeOne{draft:stack.draft;historyMode:stack.draft.paneMode(4)===2}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
-                    active:pane.modelData===6&&stack.draft.paneMode(6)===1
+                    active:pane.activePaneId===6&&stack.draft.paneMode(6)===1
                     sourceComponent:SoulPaneSixModeOne{draft:stack.draft;viewport:stack.navigatorViewport}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
-                    active:pane.modelData===6&&stack.draft.paneMode(6)===2&&!!stack.navigatorViewport?.doc
+                    active:pane.activePaneId===6&&stack.draft.paneMode(6)===2&&!!stack.navigatorViewport?.doc
                     sourceComponent:SoulPaneSixHistory{viewport:stack.navigatorViewport}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
-                    active:pane.modelData===5&&stack.draft.paneMode(5)===1&&!!stack.navigatorViewport
+                    active:pane.activePaneId===5&&stack.draft.paneMode(5)===1&&!!stack.navigatorViewport
                     sourceComponent:SoulPaneFiveNavigator{viewport:stack.navigatorViewport}
                 }
                 GohuText{
-                    objectName:"soulPane"+pane.modelData+"ModeStatus"
+                    objectName:"soulPane"+pane.activePaneId+"ModeStatus"
                     anchors.top:modeHeader.bottom;anchors.left:parent.left;anchors.right:parent.right
-                    anchors.margins:3;height:15;visible:paneContent.hasModes&&!(pane.modelData===2&&[1,2].includes(stack.draft.paneMode(2))&&(!!stack.navigatorViewport?.doc?.activeRegion||!!stack.navigatorViewport?.doc?.transformActive||["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(stack.draft.paneOneActiveButton)))&&(pane.modelData!==1||stack.draft.paneMode(1)!==1)&&(pane.modelData!==3||![1,2].includes(stack.draft.paneMode(3)))&&(pane.modelData!==4||stack.draft.paneMode(4)!==1)&&(pane.modelData!==5||stack.draft.paneMode(5)!==1)&&(pane.modelData!==6||![1,2].includes(stack.draft.paneMode(6)))
-                    text:pane.modelData===2&&stack.draft.paneMode(2)===1?"Tool Group":pane.modelData===2&&stack.draft.paneMode(2)===2?"Sliders":pane.modelData===6&&stack.draft.paneMode(6)===3?"Magick":"MODE "+stack.draft.paneMode(pane.modelData);color:Colors.yellow;font.pixelSize:9;elide:Text.ElideRight
+                    anchors.margins:3;height:15;visible:paneContent.hasModes&&!(pane.activePaneId===2&&[1,2].includes(stack.draft.paneMode(2))&&(!!stack.navigatorViewport?.doc?.activeRegion||!!stack.navigatorViewport?.doc?.transformActive||["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(stack.draft.paneOneActiveButton)))&&(pane.activePaneId!==1||stack.draft.paneMode(1)!==1)&&(pane.activePaneId!==3||![1,2].includes(stack.draft.paneMode(3)))&&(pane.activePaneId!==4||stack.draft.paneMode(4)!==1)&&(pane.activePaneId!==5||stack.draft.paneMode(5)!==1)&&(pane.activePaneId!==6||![1,2].includes(stack.draft.paneMode(6)))
+                    text:pane.activePaneId===2&&stack.draft.paneMode(2)===1?"Tool Group":pane.activePaneId===2&&stack.draft.paneMode(2)===2?"Sliders":pane.activePaneId===6&&stack.draft.paneMode(6)===3?"Magick":"MODE "+stack.draft.paneMode(pane.activePaneId);color:Colors.yellow;font.pixelSize:9;elide:Text.ElideRight
                 }
                 GohuText{
                     anchors.left:parent.left;anchors.top:parent.top;anchors.margins:3
-                    text:pane.modelData===2?"Tool Group":String(pane.modelData);font.pixelSize:pane.modelData===2?9:10;color:Colors.white;elide:Text.ElideRight;width:parent.width;horizontalAlignment:Text.AlignHCenter;visible:pane.modelData!==7&&!paneContent.hasModes&&parent.width>=10&&parent.height>=12
+                    text:pane.activePaneId===2?"Tool Group":String(pane.activePaneId);font.pixelSize:pane.activePaneId===2?9:10;color:Colors.white;elide:Text.ElideRight;width:parent.width;horizontalAlignment:Text.AlignHCenter;visible:pane.activePaneId!==7&&!paneContent.hasModes&&parent.width>=10&&parent.height>=12
+                }
                 }
             }
             MouseArea{

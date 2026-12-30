@@ -164,14 +164,17 @@ Item {
         updatePlacement(point);
         const plan=placementPreview;cancelPlacement();
         if(!plan)return false;
-        return plan.kind==="pane"?draft.movePane(plan.id,plan.railId,plan.index):draft.moveTool(plan.id,plan.railId,plan.index);
+        return plan.kind==="pane"?(plan.stackTarget!==null&&plan.stackTarget!==undefined?draft.stackPane(plan.id,plan.stackTarget):draft.movePane(plan.id,plan.railId,plan.index)):draft.moveTool(plan.id,plan.railId,plan.index);
     }
     Rectangle{
         objectName:"soulPlacementPreview"
         z:1000;visible:root.placementPreview!==null
         x:root.placementPreview?.x??0;y:root.placementPreview?.y??0
         width:root.placementPreview?.width??0;height:root.placementPreview?.height??0
-        color:Colors.black;opacity:.15
+        color:root.placementPreview?.stackTarget?Colors.magenta:Colors.black
+        opacity:root.placementPreview?.stackTarget ? .45 : .15
+        border.width:root.placementPreview?.stackTarget?2:0;border.color:Colors.magenta
+        GohuText{anchors.centerIn:parent;width:parent.width;visible:!!root.placementPreview?.stackTarget;text:"STACK";font.pixelSize:9;color:Colors.white;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight}
     }
     readonly property int gap:5
     function raw(id){return draft.visibleRail(id)?draft.extent(id):0;}

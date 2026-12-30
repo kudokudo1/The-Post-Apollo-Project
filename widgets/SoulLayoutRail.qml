@@ -25,19 +25,23 @@ Item {
     readonly property real specialLength:geometry.specialLength
     readonly property real paneStart:geometry.paneStart
     function proposed(kind,id,point){
-        const paneIds=draft.panePlacements[railId].filter(v=>kind!=="pane"||v!==id);
+        const anchor=kind==="pane"?draft.paneSlotId(id):id;
+        const paneIds=draft.paneSlots(railId).filter(v=>kind!=="pane"||v!==anchor);
         const tools=toolIds.filter(v=>kind!=="tool"||v!==id);
-        const visible=paneIds.filter(v=>draft.paneVisible(v));
-        let index=0;
+        const visible=paneIds.filter(v=>draft.slotVisible(v));
+        let index=0,stackTarget=null;
         if(kind==="pane"){
             const axis=horizontal?point.x:point.y;
             index=paneIds.length;
+            // Center is an intentional group drop. Edge quarters keep the
+            // existing insertion/reorder action; the preview distinguishes them.
             for(const existing of visible){
-                const i=stack.ids.indexOf(existing);
-                const center=(horizontal?stack.x:stack.y)+stack.startAt(i)+stack.lengthAt(i)/2;
-                if(axis<center){index=paneIds.indexOf(existing);break;}
+                const i=stack.ids.indexOf(existing),length=stack.lengthAt(i);
+                const start=(horizontal?stack.x:stack.y)+stack.startAt(i);
+                if(length>=32&&axis>=start+length*.25&&axis<=start+length*.75){stackTarget=existing;break;}
+                if(axis<start+length/2){index=paneIds.indexOf(existing);break;}
             }
-            paneIds.splice(index,0,id);
+            if(stackTarget===null)paneIds.splice(index,0,anchor);
         }else{
             const axis=horizontal?point.x+viewport.contentX:point.y+viewport.contentY;
             let pos=toolbar.inset;
@@ -49,14 +53,14 @@ Item {
             }
             tools.splice(index,0,id);
         }
-        const panes=paneIds.filter(v=>draft.paneVisible(v));
+        const panes=paneIds.filter(v=>draft.slotVisible(v));
         const g=Geometry.railGeometry(horizontal,width,height,tools,panes,hasSpecial,v=>draft.tool(v));
         if(kind==="pane"){
             const start=horizontal?g.toolLength+g.separation:g.paneStart;
             const q=Geometry.paneGeometry(panes,Math.max(0,(horizontal?width:height)-start),v=>draft.fixedPaneExtent(v),v=>draft.weight(v));
-            const i=panes.indexOf(id),length=q.sizes[i];
+            const i=panes.indexOf(stackTarget??anchor),length=q.sizes[i];
             if(!Number.isFinite(length)||length<12)return null;
-            return {kind:kind,id:id,railId:railId,index:index,x:horizontal?start+q.starts[i]:0,y:horizontal?0:start+q.starts[i],width:horizontal?length:width,height:horizontal?height:length};
+            return {kind:kind,id:anchor,railId:railId,index:index,stackTarget:stackTarget,x:horizontal?start+q.starts[i]:0,y:horizontal?0:start+q.starts[i],width:horizontal?length:width,height:horizontal?height:length};
         }
         const cross=horizontal?height:width,inset=g.inset;
         const overflow=g.contentExtent>g.toolLength-2*inset;

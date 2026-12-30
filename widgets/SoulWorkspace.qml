@@ -35,10 +35,13 @@ Item {
         const focusItem=root.Window.window?.activeFocusItem;
         if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.placingKind||
             !Shortcuts.within(focusItem,root)||MenuFocus.protectedFocus(focusItem)||
-            artboardDraft.pendingStroke||artboardDraft.pendingLasso||artboardDraft.pendingGradient||canvasViewport.draggingBoard)
+            artboardDraft.pendingStroke||canvasViewport.draggingBoard)
             return false;
         const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft?.overrides??{});
         if(!entry)return false;
+        // Deselect may deliberately cancel a transient region gesture; other
+        // commands retain the existing in-gesture guard.
+        if((artboardDraft.pendingLasso||artboardDraft.pendingGradient)&&entry.action!=="clearRegion")return false;
         // Pending operations without a real owner are deliberately unhandled;
         // named pending tools may use their existing visible unavailable UI.
         if(entry.kind==="pending"||(entry.kind==="command"&&typeof artboardDraft[entry.action]!=="function")){shortcutCycleKey="";return false;}
@@ -59,6 +62,7 @@ Item {
         shortcutCycleKey="";
         if(entry.action==="undoStroke")artboardDraft.undoStroke();
         else if(entry.action==="redoStroke")artboardDraft.redoStroke();
+        else if(entry.action==="clearRegion")canvasViewport.deselectRegion();
         else if(entry.action==="createFolderForSelectedLayer"&&typeof artboardDraft.createFolderForSelectedLayer==="function")artboardDraft.createFolderForSelectedLayer();
         else return false;
         event.accepted=true;return true;

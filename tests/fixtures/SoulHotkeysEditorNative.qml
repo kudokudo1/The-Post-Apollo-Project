@@ -42,7 +42,7 @@ ShellRoot {
             if(h.step===1){if(h.click(h.get("soulRailTool_help")))h.step++;return;}
             if(h.step===2){if(!h.check(window.helpOpen&&h.get("soulHelpHeading")&&h.click(h.get("soulHelpHotkeysTab")),"actual inner Help opens Hotkeys tab"))return;h.step++;return;}
             if(h.step===3){
-                if(!h.check(h.get("soulHotkeysPage")&&h.get("soulHotkeysLifetime").text.includes("SESSION ONLY")&&short.rows.length===37&&h.row("help").locked&&h.row("ruler").cycle&&!h.row("ruler").available,"complete catalog, pending, fixed recovery and session lifetime"))return;
+                if(!h.check(h.get("soulHotkeysPage")&&h.get("soulHotkeysLifetime").text.includes("SESSION ONLY")&&short.rows.length===38&&h.row("deselect-region").chord==="Ctrl+D"&&h.row("help").locked&&h.row("ruler").cycle&&!h.row("ruler").available,"complete catalog, pending, fixed recovery and session lifetime"))return;
                 h.grabbing=true;h.get("soulHelpPanel").grabToImage(img=>{img.saveToFile(Quickshell.env("PA_MANIFEST_OUT")+"/soul-hotkeys-help.png");h.grabbing=false;h.step++;});return;
             }
             if(h.step===4){if(!h.check(h.capture("pencil",Qt.Key_Q)&&h.row("pencil").chord==="Q"&&d.paneOneActiveButton==="","native key capture edits local chord without switching tool"))return;h.step++;return;}

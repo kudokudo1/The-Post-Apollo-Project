@@ -2912,6 +2912,8 @@ PanelWindow {
         screen: shellRoot.bottomDockOutput
         frameColor: soulDock.frameColor
         reservedRight: hyperVoiceReader.dockRightMargin + 116
+        spatialRouter: sharedSpatialRouter
+        geometryStore: widgetGeometryStore
     }
 
     // Contextual Prism buttons are owner-local and never toggle Projector.

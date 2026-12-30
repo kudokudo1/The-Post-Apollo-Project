@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Actual grouped icon sources, real local animated visual previews and lifecycle."""
+import os,tempfile
+from pathlib import Path
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+os.environ.setdefault("QT_QUICK_BACKEND","software")
+from PySide6.QtCore import QObject,QPoint,QPointF,QUrl,Qt
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQuick import QQuickItem,QQuickWindow
+from PySide6.QtTest import QTest
+
+ROOT=Path(__file__).resolve().parents[2]
+app=QGuiApplication([])
+with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
+    stub=Path(temp)/"Quickshell";stub.mkdir()
+    (stub/"qmldir").write_text("module Quickshell\nStub 1.0 Stub.qml\nLazyLoader 1.0 LazyLoader.qml\n")
+    (stub/"Stub.qml").write_text("import QtQuick\nItem {}\n")
+    (stub/"LazyLoader.qml").write_text("import QtQuick\nLoader { id: deferred; default property alias body: deferred.sourceComponent }\n")
+    engine=QQmlApplicationEngine();engine.addImportPath(temp)
+    engine.load(QUrl.fromLocalFile(str(ROOT/"tests/components/creation_station_mode_rail_native_harness.qml")))
+    assert engine.rootObjects()
+    window=engine.rootObjects()[0]
+    window.resize(1340,600)
+    window.setProperty("workshopHeight",450)
+    QTest.qWait(100)
+    def visual_find(owner,name):
+        if owner.objectName()==name:return owner
+        if isinstance(owner,QQuickItem):
+            for child in owner.childItems():
+                found=visual_find(child,name)
+                if found is not None:return found
+        return None
+    def find(owner,name):
+        item=owner.findChild(QObject,name)
+        if item is None:item=visual_find(owner,name)
+        assert item is not None,name
+        return item
+    def click(item,x=None,y=None):
+        p=item.mapToScene(QPointF(item.width()/2 if x is None else x,item.height()/2 if y is None else y))
+        QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(p.x()),round(p.y())))
+        QTest.qWait(70)
+    window.resize(1340,700);window.setProperty("workshopWidth",860);window.setProperty("workshopHeight",480)
+    QTest.qWait(100)
+    frame=find(window,"creationStationWidgetFrame")
+    click(find(window,"postApolloCreationStationButton"))
+    click(find(frame,"creationStationMode_textures"))
+    click(find(frame,"creationStationMagickMode_icons"))
+    icon_catalog=find(frame,"creationStationIconCatalog")
+    icon_draft=find(frame,"creationStationIconDraft")
+    art=find(icon_catalog,"creationStationIconSpecimen")
+    from PySide6.QtSvg import QSvgRenderer
+    rows=icon_draft.property("catalog").toVariant()
+    assert len(rows)==206 and len(set(row["id"] for row in rows))==len(rows)
+    artwork=[r for r in rows if r["group"]=="artwork"]
+    assert {r["path"] for r in artwork}=={p.relative_to(ROOT/"assets").as_posix() for p in (ROOT/"assets").rglob("*.svg") if p.name!="soul-sc10j-atlas.svg"}
+    for row in artwork:
+        assert QSvgRenderer(str(ROOT/"assets"/row["path"])).isValid(),row
+    for row in (r for r in rows if r["group"] in ("glyph","emoji")):
+        assert '"'+row["glyph"]+'"' in (ROOT/row["source"]).read_text(),row
+    assert len([r for r in rows if r["group"]=="animated"])==4
+    def sample(view):
+        p=view.mapToScene(QPointF(0,0))
+        return window.grabWindow().copy(round(p.x()),round(p.y()),int(view.width()),int(view.height()))
+    assert art.property("previewReady")
+    before=sample(art);click(find(icon_catalog,"creationStationIconRow_wand"));QTest.qWait(100)
+    assert icon_draft.property("selectedId")=="wand" and art.property("previewReady") and before!=sample(art)
+    for w in (860,620):
+        window.setProperty("workshopWidth",w);QTest.qWait(100)
+        a=find(icon_catalog,"creationStationIconListPanel");b=find(icon_catalog,"creationStationIconPreviewPanel");c=find(icon_catalog,"creationStationIconImportPanel")
+        assert a.mapToScene(QPointF(a.width(),0)).x()<b.mapToScene(QPointF(0,0)).x()
+        assert b.mapToScene(QPointF(b.width(),0)).x()<c.mapToScene(QPointF(0,0)).x()
+        l=find(icon_catalog,"creationStationIconList");rail=find(icon_catalog,"creationStationIconScrollRail")
+        assert l.mapToScene(QPointF(l.width(),0)).x()<rail.mapToScene(QPointF(0,0)).x()
+        button=find(icon_catalog,"creationStationIconRow_wand")
+        assert button.property("textOnly") and button.height()==24 and not button.property("bordered")
+    window.setProperty("workshopWidth",860);QTest.qWait(100)
+    click(find(icon_catalog,"creationStationIconGroup_glyph"))
+    assert icon_draft.property("selectedGroup")=="glyph"
+    glyph=find(icon_catalog,"creationStationGlyphSpecimen")
+    assert glyph.property("visible") and glyph.property("text")=="(˵✧ᴗ✧˵)"
+    click(find(icon_catalog,"creationStationIconRow_app-apps"))
+    assert glyph.property("text")=="-⋆♱⋆-" and icon_draft.property("selectedId")=="app-apps"
+    click(find(icon_catalog,"creationStationIconGroup_emoji"))
+    assert icon_draft.property("selectedGroup")=="emoji" and glyph.property("text")=="🗄"
+    click(find(icon_catalog,"creationStationIconGroup_animated"))
+    animation=find(icon_catalog,"creationStationAnimatedIconPreview")
+    state_glyph=find(animation,"creationStationAnimatedStateGlyph")
+    assert state_glyph.property("text")=="(˵✧ᴗ✧˵)" and not animation.property("running")
+    click(find(animation,"creationStationIconAnimationPlay"))
+    assert animation.property("running") and state_glyph.property("text")=="(˵-ᴗ-˵)"
+    QTest.qWait(520)
+    assert state_glyph.property("text")!="(˵-ᴗ-˵)"
+    click(find(animation,"creationStationIconAnimationPlay"))
+    before=animation.property("elapsed");QTest.qWait(230)
+    assert not animation.property("running") and animation.property("elapsed")==before
+    click(find(icon_catalog,"creationStationIconRow_animated-process"))
+    assert state_glyph.property("text")=="(-_•)︻デ═一"
+    click(find(animation,"creationStationIconAnimationPlay"))
+    assert state_glyph.property("text")=="(=ᗜ=)デ╾━ ๋࣭⭑"
+    click(find(icon_catalog,"creationStationIconRow_animated-clock"))
+    click(find(animation,"creationStationIconAnimationPlay"))
+    before=animation.property("clockSample");QTest.qWait(1250)
+    assert animation.property("clockSample")!=before
+    click(find(icon_catalog,"creationStationIconRow_animated-soul"))
+    view=find(animation,"creationStationAnimatedIconViewport")
+    QTest.qWait(160);before=sample(view)
+    click(find(animation,"creationStationIconAnimationPlay"));QTest.qWait(620)
+    assert animation.property("pose")>0
+    assert before!=sample(view)
+    click(find(animation,"creationStationIconAnimationPlay"))
+    before=sample(view);pose=animation.property("pose");QTest.qWait(220)
+    assert animation.property("pose")==pose and before==sample(view)
+    click(find(icon_catalog,"creationStationIconGroup_artwork"))
+    assert icon_draft.property("selectedId")=="wand"
+    assert visual_find(icon_catalog,"creationStationAnimatedIconPreview") is None
+    click(find(icon_catalog,"creationStationIconGroup_animated"))
+    animation=find(icon_catalog,"creationStationAnimatedIconPreview")
+    assert icon_draft.property("selectedId")=="animated-soul" and not animation.property("running")
+    click(find(animation,"creationStationIconAnimationPlay"))
+    click(find(frame,"creationStationMagickMode_fonts"))
+    assert visual_find(frame,"creationStationAnimatedIconPreview") is None
+    click(find(frame,"creationStationMagickMode_icons"))
+    assert not find(frame,"creationStationAnimatedIconPreview").property("running")
+    print("PASS: 142 actual bundled SVG resources, 60 exact source glyph/emoji strings, grouped shared catalog and gutters, real Favorites/Process state preview, shared read-only Clock and SC10J animated pixels, pause and hidden suspension")

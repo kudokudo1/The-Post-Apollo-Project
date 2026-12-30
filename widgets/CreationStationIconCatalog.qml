@@ -6,6 +6,8 @@ Item {
     objectName:"creationStationIconCatalog"
     required property var draft
     property bool capturedLook:false
+    property string familyOverride:""
+    readonly property var installedFamilies:Qt.fontFamilies()
     property bool picking:false
     Component.onDestruction:if(picking&&draft)draft.importNotice="SELECTION CANCELLED"
     function choose(){
@@ -48,30 +50,48 @@ Item {
             GohuText {
                 id:heading
                 anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;height:14
-                text:"ICONS // "+panel.draft.catalog.length+" BUNDLED";color:Colors.white;font.pixelSize:9;elide:Text.ElideRight
+                text:"CATALOG // "+panel.draft.groupRows.length+" "+panel.draft.selectedGroup.toUpperCase();color:Colors.white;font.pixelSize:9;elide:Text.ElideRight
+            }
+            Row {
+                id:groupRail
+                anchors.top:heading.bottom;anchors.topMargin:2
+                anchors.left:parent.left;anchors.right:parent.right;height:24;spacing:2
+                Repeater {
+                    model:panel.draft.groups
+                    ModeButton {
+                        required property var modelData
+                        objectName:"creationStationIconGroup_"+modelData.id
+                        width:(groupRail.width-3*groupRail.spacing)/4;height:parent.height
+                        textOnly:true;bordered:false;labelFontSize:8
+                        labelText:modelData.label;selected:panel.draft.selectedGroup===modelData.id
+                        Accessible.name:modelData.label+" icon sources"
+                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                        onTriggered:panel.draft.selectGroup(modelData.id)
+                        Keys.onReturnPressed:panel.draft.selectGroup(modelData.id)
+                        Keys.onSpacePressed:panel.draft.selectGroup(modelData.id)
+                    }
+                }
             }
             ListView {
                 id:list
                 objectName:"creationStationIconList"
-                anchors.top:heading.bottom;anchors.topMargin:3;anchors.bottom:parent.bottom
+                anchors.top:groupRail.bottom;anchors.topMargin:2;anchors.bottom:parent.bottom
                 anchors.left:parent.left;anchors.right:parent.right;anchors.rightMargin:rail.reservedExtent+3
-                clip:true;spacing:2;model:panel.draft.catalog
+                clip:true;spacing:2;model:panel.draft.groupRows
                 boundsBehavior:Flickable.StopAtBounds;interactive:contentHeight>height
                 keyNavigationEnabled:false
-                currentIndex:panel.draft.catalog.findIndex(row=>row.id===panel.draft.selectedId)
+                currentIndex:panel.draft.groupRows.findIndex(row=>row.id===panel.draft.selectedId)
                 Component.onCompleted:positionViewAtIndex(Math.max(0,currentIndex),ListView.Contain)
-                delegate:ActionButton {
+                delegate:ModeButton {
                     required property var modelData
                     required property int index
                     objectName:"creationStationIconRow_"+modelData.id
-                    width:list.width;height:25;label:modelData.label;contentPadding:6
-                    labelPixelSize:10;labelHorizontalAlignment:Text.AlignLeft
-                    accentColor:Colors.cyan;selected:!panel.draft.importedSelected&&panel.draft.selectedId===modelData.id
-                    acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                    activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
-                    Accessible.name:label
+                    width:list.width;height:24;textOnly:true;bordered:false;labelFontSize:10;labelText:modelData.label
+                    selected:!panel.draft.importedSelected&&panel.draft.selectedId===modelData.id
+                    activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                    Accessible.name:labelText
                     onActiveFocusChanged:if(activeFocus)list.positionViewAtIndex(index,ListView.Contain)
-                    onLeftClicked:panel.draft.selectIcon(modelData.id)
+                    onTriggered:panel.draft.selectIcon(modelData.id)
                     onWheel:wheel=>rail.handleWheel(wheel)
                     Keys.onReturnPressed:panel.draft.selectIcon(modelData.id)
                     Keys.onSpacePressed:panel.draft.selectIcon(modelData.id)
@@ -81,10 +101,13 @@ Item {
                 id:rail
                 objectName:"creationStationIconScrollRail"
                 flickable:list;accountForContentOrigin:true;geometryMode:"viewport"
-                anchors.top:list.top;anchors.bottom:list.bottom;anchors.right:parent.right
-                minimumHandleHeight:12;topInset:1;bottomInset:1;edgeInset:0
-                handleStyle:"bar";railColor:Colors.cyan;handleColor:Colors.magenta;handleBorderColor:Colors.magenta
-                visible:list.height>0&&list.contentHeight>list.height
+                mountingParent:panel
+                x:layout.x+catalog.x+catalog.leftInset+list.x+list.width+3
+                y:layout.y+catalog.y+catalog.topInset+list.y
+                height:list.height
+                preserveDragOffset:true;protectHandleDragFromAncestor:true
+                handleStyle:"star";railColor:Colors.cyan;handleColor:Colors.magenta;handleBorderColor:Colors.magenta
+                visible:scrollable
             }
         }
         SectionFrame {
@@ -107,22 +130,47 @@ Item {
                     readonly property bool previewReady: status===Image.Ready
                     anchors.centerIn:parent
                     width:Math.max(0,Math.min(parent.width,parent.height,160));height:width
-                    source:panel.draft.previewSource;fillMode:Image.PreserveAspectFit
+                    visible:panel.draft.importedSelected||panel.draft.selectedRow?.group==="artwork"
+                    source:visible?panel.draft.previewSource:"";fillMode:Image.PreserveAspectFit
                     sourceSize:Qt.size(256,256);smooth:true;cache:false
                     Accessible.name:panel.draft.previewLabel+" icon preview"
                 }
+                Text {
+                    id:glyph
+                    objectName:"creationStationGlyphSpecimen"
+                    anchors.fill:parent
+                    visible:!panel.draft.importedSelected&&["glyph","emoji"].includes(panel.draft.selectedRow?.group)
+                    text:visible?panel.draft.selectedRow.glyph:"";textFormat:Text.PlainText
+                    font.family:panel.familyOverride||panel.draft.selectedRow?.font||""
+                    font.pixelSize:Math.min(44,Math.max(10,parent.width/Math.max(2,text.length)*1.5))
+                    fontSizeMode:Text.Fit;minimumPixelSize:8
+                    color:Colors.cyan;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter
+                }
+                FontInfo {id:glyphInfo;font:glyph.font}
+                Loader {
+                    anchors.fill:parent
+                    active:!panel.draft.importedSelected&&panel.draft.selectedRow?.group==="animated"
+                    sourceComponent:CreationStationAnimatedIconPreview {
+                        row:panel.draft.selectedRow
+                        familyOverride:panel.familyOverride
+                    }
+                }
                 GohuText {
-                    anchors.fill:parent;visible:art.status===Image.Error
+                    anchors.fill:parent;visible:art.visible&&art.status===Image.Error
                     text:"PREVIEW UNAVAILABLE";color:Colors.cyan;font.pixelSize:9
                     wrapMode:Text.WordWrap;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter
                 }
             }
             GohuText {
                 id:details;objectName:"creationStationIconIdentity"
-                anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;height:31
+                anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;height:panel.draft.importedSelected||panel.draft.selectedRow?.group==="artwork"?31:Math.min(66,preview.height*.38)
                 text:panel.draft.importedSelected&&panel.draft.importedIcon
                     ?"PNG // "+panel.draft.importedIcon.source.width+" × "+panel.draft.importedIcon.source.height+"\nSHA-256 "+panel.draft.importedIcon.source.sha256
-                    :"BUNDLED SVG // "+(panel.draft.selectedRow?.path??"")
+                    :panel.draft.selectedRow?.group==="artwork"?"BUNDLED SVG // "+(panel.draft.selectedRow?.path??"")
+                    :panel.draft.selectedRow?.group==="animated"?(panel.draft.selectedRow.description+"\n"+panel.draft.selectedRow.source)
+                    :("SOURCE "+panel.draft.selectedRow.source+"\n"+Array.from(glyph.text).map(c=>"U+"+c.codePointAt(0).toString(16).toUpperCase().padStart(4,"0")).join(" ")
+                        +"\nSOURCE FONT "+(panel.draft.selectedRow.font||"Qt default")+" // PREVIEW "+glyphInfo.family
+                        +((glyph.font.family&&!panel.installedFamilies.includes(glyph.font.family))?" // REQUESTED FONT UNAVAILABLE; QT FALLBACK":" // GLYPH FALLBACK MAY APPLY"))
                 textFormat:Text.PlainText;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap;clip:true
             }
         }

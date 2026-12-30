@@ -1,43 +1,37 @@
 import QtQuick
+import "CreationStationIconInventory.js" as Inventory
 
 // Explicit, vetted existing artwork sources, never a directory scan.
 // This is a session preview inventory, not an icon-theme install or Loadout edit.
 QtObject {
     id:draft
     objectName:"creationStationIconDraft"
-    readonly property var catalog:[
-        {id:"chair",label:"Creation Station",path:"creation/creation-station-chair.svg"},
-        {id:"wand",label:"Music Creation Station",path:"creation/music/wand-v26-dock.svg"},
-        {id:"soul",label:"Soul",path:"prism/soul-kudo-compact.svg"},
-        {id:"tomograph",label:"Tomograph",path:"tomograph/tomograph.svg"},
-        {id:"tesseract",label:"Tesseract",path:"resize/cube-v14a.svg"},
-        {id:"shelf",label:"Shelf",path:"shelf/shelf-s47.svg"},
-        {id:"microscope",label:"Local search",path:"icons/local-search-microscope.svg"},
-        {id:"telescope",label:"Remote search",path:"icons/remote-search-telescope.svg"},
-        {id:"save",label:"Save card",path:"icons/save-card.svg"},
-        {id:"weather",label:"Weather sun",path:"icons/hifi-weather-sun.svg"},
-        {id:"queue",label:"Hi-Fi queue",path:"icons/hifi-queue.svg"},
-        {id:"library",label:"Hi-Fi library",path:"icons/hifi-library-shelf.svg"},
-        {id:"ethernet",label:"Ethernet plug",path:"icons/apollosong-rj45-plug.svg"},
-        {id:"clock-face",label:"Clock face",path:"time/clock-s14-face.svg"},
-        {id:"clock-hour",label:"Clock hour hand",path:"time/clock-s14-hour.svg"},
-        {id:"clock-minute",label:"Clock minute hand",path:"time/clock-s14-minute.svg"},
-        {id:"picker-star",label:"Palette star",path:"creation/picker/star.svg"},
-        {id:"picker-circle",label:"Palette circle",path:"creation/picker/circle.svg"},
-        {id:"picker-square",label:"Palette square",path:"creation/picker/square.svg"},
-        {id:"picker-triangle",label:"Palette triangle",path:"creation/picker/triangle.svg"}
-    ]
+    readonly property var catalog:Inventory.rows
+    readonly property var groups:[{id:"artwork",label:"Artwork"},{id:"glyph",label:"Glyphs"},{id:"emoji",label:"Emoji"},{id:"animated",label:"Animated"}]
+    property string selectedGroup:"artwork"
+    property var groupSelection:({"artwork":"chair"})
+    readonly property var groupRows:catalog.filter(row=>row.group===selectedGroup)
     property string selectedId:"chair"
     property var importedIcon:null
     property bool importedSelected:false
     property string importNotice:"LOCAL ICON // CHOOSE"
     readonly property var selectedRow:catalog.find(row=>row.id===selectedId)||null
     readonly property url previewSource:importedSelected&&importedIcon
-        ?"data:image/png;base64,"+importedIcon.png:selectedRow?Qt.resolvedUrl("../assets/"+selectedRow.path):""
+        ?"data:image/png;base64,"+importedIcon.png:selectedRow?.path?Qt.resolvedUrl("../assets/"+selectedRow.path):""
     readonly property string previewLabel:importedSelected&&importedIcon?"Imported PNG":selectedRow?.label??""
+    function selectGroup(group){
+        if(!groups.some(row=>row.id===group))return false;
+        const rows=catalog.filter(row=>row.group===group);
+        if(!rows.length)return false;
+        selectedGroup=group;
+        return selectIcon(rows.some(row=>row.id===groupSelection[group])?groupSelection[group]:rows[0].id);
+    }
     function selectIcon(id){
-        if(!catalog.some(row=>row.id===id))return false;
-        selectedId=id;importedSelected=false;return true;
+        const row=catalog.find(row=>row.id===id);
+        if(!row)return false;
+        selectedGroup=row.group;selectedId=id;
+        groupSelection=Object.assign({},groupSelection,{[row.group]:id});
+        importedSelected=false;return true;
     }
     function validReceipt(value){
         if(!value||value.version!==1||value.kind!=="hologram-local-icon-preview-v1"||!value.source||!value.preview)return false;

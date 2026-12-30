@@ -231,10 +231,11 @@ Item{
                         x:(lowerGrid.width-(lowerGrid.columns*(width+2)-2))/2+(index%lowerGrid.columns)*(width+2)
                         y:5+Math.floor(index/lowerGrid.columns)*(height+2)
                         visible:width>=16&&Packing.complete(y,height,lowerView.contentY,lowerView.height)
-                        label:index===3?(root.targetLocked?"":"☍"):"";showLabel:index===3;selected:index===3&&root.targetLocked;accentColor:Colors.white
+                        label:index===0?"↳":index===3?(root.targetLocked?"":"☍"):"";showLabel:index===0||index===3;selected:index===0?!!root.selectedLayer?.clipBaseId:index===3&&root.targetLocked;accentColor:Colors.white
+                        enabled:index!==0||!!root.selectedLayer&&!root.targetLocked&&(!!root.selectedLayer.clipBaseId||!!root.viewport.doc.layerClipTarget(root.board,root.selectedLayer))
                         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                        Accessible.name:index===3?"Lock or unlock selected layer":"Unassigned Pane 6 button "+(index+1)
-                        onLeftClicked:if(index===3){if(root.selectedFolder)root.viewport.doc.setFolderLocked(root.selectedFolder.id,!root.selectedFolder.locked);else if(root.selectedLayer)root.viewport.doc.setLayerLocked(root.selectedLayer.id,!root.selectedLayer.locked)}
+                        Accessible.name:index===0?root.selectedLayer?.clipBaseId?"Remove clipping to lower layer":"Clip to layer below":index===3?"Lock or unlock selected layer":"Unassigned Pane 6 button "+(index+1)
+                        onLeftClicked:if(index===0)root.viewport.doc.toggleLayerClip();else if(index===3){if(root.selectedFolder)root.viewport.doc.setFolderLocked(root.selectedFolder.id,!root.selectedFolder.locked);else if(root.selectedLayer)root.viewport.doc.setLayerLocked(root.selectedLayer.id,!root.selectedLayer.locked)}
                     }
                 }
             }
@@ -452,6 +453,7 @@ Item{
                     DragHandler{id:layerDrag;target:null;enabled:!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
                     onDoubleTriggered:{if(entry.effectiveLocked)return;root.viewport?.doc.selectLayer(entry.modelData.id);renameInput.text=entry.modelData.name;root.editingLayer=entry.modelData.id;Qt.callLater(()=>{renameInput.forceActiveFocus();renameInput.selectAll();});}
                     readonly property bool mergeIncluded:root.viewport?.doc.mergeSelectionIds.includes(entry.modelData.id)??false
+                    GohuText{objectName:"soulLayerClipMark_"+entry.modelData.id;anchors.right:parent.right;anchors.rightMargin:layerEntry.mergeIncluded?12:2;anchors.top:parent.top;anchors.topMargin:2;visible:!!entry.modelData.clipBaseId;text:root.viewport.doc.layerClipResolved(root.board,entry.modelData)?"↳":"!↳";color:root.viewport.doc.layerClipResolved(root.board,entry.modelData)?Colors.rose:Colors.yellow;font.pixelSize:9;z:3}
                     GohuText{objectName:"soulLayerMergeMark_"+entry.modelData.id;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:2;visible:layerEntry.mergeIncluded;text:"+";color:Colors.cyan;font.pixelSize:10;z:3}
                     readonly property bool compact:entry.width<100
                     readonly property real thumbnailSize:Math.max(0,Math.min(compact?21:24,compact?width-8:height-4))

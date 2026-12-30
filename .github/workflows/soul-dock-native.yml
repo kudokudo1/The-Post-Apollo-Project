@@ -73,7 +73,13 @@ jobs:
           shell=Path("shell.qml").read_text()
           assert re.search(r'SoulDock\s*\{[^}]+id:\s*soulDock[^}]+anchors.right:\s*musicCreationStationDock.left',shell,re.S)
           assert 'Region { item: soulDock.buttonInteractive ? soulDock.buttonItem : null }' in shell
-          assert re.search(r'SoulW\s*\{[^}]+id:\s*soulWindow[^}]+screen:\s*shellRoot.bottomDockOutput',shell,re.S)
+          # The independent Tesseract registration is a nested block inside SoulW.
+          # Match the entire top-level owner, not text only before its first closing brace.
+          owner=re.search(r'(?ms)^    SoulW\s*\{(.*?)^    \}',shell)
+          assert owner, "Soul window owner absent"
+          assert re.search(r'(?m)^        id:\s*soulWindow$',owner.group(1))
+          assert re.search(r'(?m)^        screen:\s*shellRoot\.bottomDockOutput$',owner.group(1))
+          assert re.search(r'SpatialWidgetRegistration\s*\{[^}]+owner:\s*soulWindow[^}]+widgetId:\s*"soul"',owner.group(1),re.S)
           print("SOUL_DOCK_VISUAL_PASS")
           PY
       - uses: actions/upload-artifact@v4

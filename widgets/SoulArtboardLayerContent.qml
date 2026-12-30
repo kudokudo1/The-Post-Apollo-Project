@@ -1,4 +1,6 @@
 import "SoulCoverageLayerPolicy.js" as Coverage
+import "SoulLayerStylePolicy.js" as Style
+import "SoulLayerOutlinePolicy.js" as Outline
 import QtQuick
 import "SoulFolderPolicy.js" as Folders
 import "SoulTextPolicy.js" as TextPolicy
@@ -58,7 +60,13 @@ Item{
         if(!layerModelReady||layerRepeater.count!==layers.length)return false;
         for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i);if(!item||item.layerId!==layers[i].id||!item.renderReady)return false;}return true;
     }
-    readonly property bool sampleReady:blending?blendLoader.item?.ready===true:rawReady
+    readonly property string styleFailure:{
+        const revision=layerStructureRevision;
+        for(let i=0;i<layerRepeater.count;i++){const error=layerRepeater.itemAt(i)?.styleFailure;if(error)return error;}
+        return "";
+    }
+    Text{anchors.centerIn:parent;z:3;visible:root.styleFailure!=="";text:root.styleFailure;color:"#f2be4e";font.pixelSize:10}
+    readonly property bool sampleReady:styleFailure===""&&(blending?blendLoader.item?.ready===true:rawReady)
     readonly property var blendSources:{const revision=layerStructureRevision;const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i),l=layers[i];if(item&&item.layerId===l?.id&&l.visible&&l.opacity>0&&(l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,maskItem:!isolatedLayer?item.maskSource:null,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}return Folders.build(compositionBoard,list)??[];}
     readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,layers.map(l=>[l.id,l.visible,l.opacity,l.blendMode??"normal",l.folderId,l.clipBaseId,l.mask,l.layerStyle,l.content]),pendingStroke,pendingGradient]):""
     Loader{id:blendLoader;anchors.fill:parent;active:root.blending;z:2;sourceComponent:SoulLayerBlendCompositor{sources:root.blendSources;sourcesReady:root.rawReady;signature:root.blendSignature;objectPrefix:root.objectPrefix;sourceZoom:root.zoom;sourceOffsetX:root.offsetX;sourceOffsetY:root.offsetY;sourceScope:root.boardScopeRevision}}
@@ -100,6 +108,7 @@ Item{
             }
             readonly property bool imagesReady:{if(images.count!==imageMarks.length)return false;for(let i=0;i<images.count;i++){const item=images.itemAt(i);if(!item||item.status!==Image.Ready)return false;}return true;}
             readonly property alias maskSource:maskPaint.item
+            readonly property string styleFailure:strokePaint.active&&strokePaint.geometryRefused?"OUTLINE RENDER LIMIT":strokePaint.item?.styleFailure??""
             readonly property bool renderReady:!visible||opacity===0||imagesReady&&!imageSettled.running&&(!strokePaint.active||strokePaint.item?.paintReady===true)&&(!maskPaint.active||maskPaint.item?.paintReady===true)
             // Qt can announce asynchronous Image.Ready before the Canvas
             // drawImage image source is usable in the next scene-graph turn.
@@ -134,14 +143,25 @@ Item{
                     scale:root.zoom;panX:root.offsetX;panY:root.offsetY
                 }
             }
+            Item{
+                anchors.fill:parent;clip:true
             Loader{
                 id:strokePaint
                 // Scene scale is separate from Canvas paint scale; the native
                 // source is exact 1:1 and the same texture is used while held
                 // and after the atomic raster tile commit.
-                x:layerHost.rasterView?layerHost.rasterView.x*root.zoom-root.offsetX:0
-                y:layerHost.rasterView?layerHost.rasterView.y*root.zoom-root.offsetY:0
-                width:layerHost.rasterView?.w??layerHost.width;height:layerHost.rasterView?.h??layerHost.height
+                readonly property real paintScale:layerHost.rasterView?1:root.zoom
+                readonly property var resolvedStyle:root.renderLayerStyles?layerHost.modelData.layerStyle??null:null
+                readonly property int requestedMargin:Style.outlinePadding(resolvedStyle,paintScale)
+                readonly property real baseWidth:layerHost.rasterView?.w??layerHost.width
+                readonly property real baseHeight:layerHost.rasterView?.h??layerHost.height
+                readonly property bool geometryRefused:requestedMargin>0&&(Math.ceil(baseWidth+2*requestedMargin)*Math.ceil(baseHeight+2*requestedMargin)>Outline.MAX_PIXELS||paintScale>16)
+                readonly property int margin:geometryRefused?0:requestedMargin
+                readonly property real baseX:layerHost.rasterView?layerHost.rasterView.x*root.zoom-root.offsetX:0
+                readonly property real baseY:layerHost.rasterView?layerHost.rasterView.y*root.zoom-root.offsetY:0
+                x:baseX-margin*(layerHost.rasterView?root.zoom:1)
+                y:baseY-margin*(layerHost.rasterView?root.zoom:1)
+                width:baseWidth+2*margin;height:baseHeight+2*margin
                 scale:layerHost.rasterView?root.zoom:1;transformOrigin:Item.TopLeft
                 readonly property var marks:layerHost.modelData.content.filter(mark=>mark.kind==="stroke"||mark.kind==="region-fill"||mark.kind==="text"||mark.kind==="raster-patch"||mark.kind==="raster-cut"||mark.kind==="raster-keep")
                 readonly property var pending:!root.pendingStroke?.maskTarget&&root.pendingStroke?.boardId===root.board?.id&&root.pendingStroke?.layerId===layerHost.modelData.id?root.pendingStroke.mark:null
@@ -151,9 +171,11 @@ Item{
                     objectName:root.objectPrefix+"StrokePaint_"+layerHost.modelData.id;anchors.fill:parent
                     marks:strokePaint.marks;preview:strokePaint.pending;gradientPreview:strokePaint.gradient
                     coverageType:Coverage.active(layerHost.modelData.storageType)?layerHost.modelData.storageType:"";coverageTint:layerHost.modelData.coverageTint??"#000000"
-                    layerStyle:root.renderLayerStyles?layerHost.modelData.layerStyle??null:null
-                    scale:layerHost.rasterView?1:root.zoom;panX:layerHost.rasterView?.x??root.offsetX;panY:layerHost.rasterView?.y??root.offsetY;smooth:!layerHost.rasterView;imagesReady:layerHost.imagesReady;imageRepeater:images
+                    layerStyle:strokePaint.geometryRefused?null:strokePaint.resolvedStyle
+                    styleBoardWidth:root.board?.width??root.board?.size??0;styleBoardHeight:root.board?.height??root.board?.size??0
+                    scale:strokePaint.paintScale;panX:(layerHost.rasterView?.x??root.offsetX)-strokePaint.margin;panY:(layerHost.rasterView?.y??root.offsetY)-strokePaint.margin;smooth:!layerHost.rasterView;imagesReady:layerHost.imagesReady;imageRepeater:images
                 }
+            }
             }
         }
     }

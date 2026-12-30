@@ -264,7 +264,7 @@ Item{
                         x:(lowerGrid.width-(lowerGrid.columns*(width+2)-2))/2+(index%lowerGrid.columns)*(width+2)
                         y:5+Math.floor(index/lowerGrid.columns)*(height+2)
                         visible:width>=16&&Packing.complete(y,height,lowerView.contentY,lowerView.height)
-                        label:index===0?"↳":index===1?"α":index===2?"":index===3?(root.targetLocked?"":"☍"):"";showLabel:index===0||index===1||index===2||index===3;selected:index===0?!!root.selectedLayer?.clipBaseId:index===1?!!root.selectedLayer?.protectAlpha:index===2?!!root.linkPlan.unlink&&root.viewport.doc.layerLinked(root.board,root.selectedLayer):index===3?root.targetLocked:index===4?!!root.selectedLayer?.layerStyle?.colorOverlay?.enabled:false;accentColor:Colors.white
+                        label:index===0?"↳":index===1?"α":index===2?"":index===3?(root.targetLocked?"":"☍"):"";showLabel:index===0||index===1||index===2||index===3;selected:index===0?!!root.selectedLayer?.clipBaseId:index===1?!!root.selectedLayer?.protectAlpha:index===2?!!root.linkPlan.unlink&&root.viewport.doc.layerLinked(root.board,root.selectedLayer):index===3?root.targetLocked:index===4?!!(root.selectedLayer?.layerStyle?.colorOverlay?.enabled||root.selectedLayer?.layerStyle?.outline?.enabled):false;accentColor:Colors.white
                         available:index===0?root.clipAvailable:index===1?!!root.viewport?.doc.canProtectAlpha(root.selectedLayer):index===2?root.linkPlan.ok:index===3?root.lockAvailable:index===4?root.layerEditable:true
                         interactive:(index===0||index===1||index===2||index===3||index===4)&&available
                         hoverWhenUnavailable:index===0||index===1||index===2||index===3||index===4

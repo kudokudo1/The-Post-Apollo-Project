@@ -218,11 +218,15 @@ def document(obj):
 
 
 def layer_style_record(style):
-    exact(style,("version","colorOverlay"))
-    need(type(style["version"]) is int and style["version"]==1,"INVALID_LAYER_STYLE")
+    need(isinstance(style,dict) and type(style.get("version")) is int and style["version"] in (1,2),"INVALID_LAYER_STYLE")
+    exact(style,("version","colorOverlay")+(("outline",) if style["version"]==2 else ()))
     overlay=style["colorOverlay"];exact(overlay,("enabled","color","opacity"))
     need(type(overlay["enabled"]) is bool and isinstance(overlay["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",overlay["color"]),"INVALID_LAYER_STYLE")
     integer(overlay["opacity"],0,100)
+    if style["version"]==2:
+        outline=style["outline"];exact(outline,("enabled","color","opacity","size"))
+        need(type(outline["enabled"]) is bool and isinstance(outline["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",outline["color"]),"INVALID_LAYER_OUTLINE")
+        integer(outline["opacity"],0,100);integer(outline["size"],1,32)
     return style
 
 

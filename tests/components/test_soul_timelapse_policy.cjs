@@ -8,3 +8,5 @@ assert.equal(T.state({...t,enabled:false}),"off");assert.equal(T.capture(board,{
 assert.equal(T.utf8("aé😀"),7);console.log("SOUL_TIMELAPSE_POLICY_PASS visible only, immutable mark pool, exact replay, duplicate suppression, off/limit");
 
 board.layers[0].layerStyle={version:1,colorOverlay:{enabled:true,color:"#00ff00",opacity:50}};t=T.capture(board,t);assert.deepEqual(JSON.parse(JSON.stringify(T.materialize(t,3).layers[0].layerStyle)),board.layers[0].layerStyle);assert.equal(t.frames.length,4);
+
+board.layers[0].layerStyle={version:2,colorOverlay:{enabled:false,color:"#00ff00",opacity:50},outline:{enabled:true,color:"#ffffff",opacity:80,size:6}};t=T.capture(board,t);assert.deepEqual(JSON.parse(JSON.stringify(T.materialize(t,4).layers[0].layerStyle)),board.layers[0].layerStyle);assert.equal(t.frames.length,5);

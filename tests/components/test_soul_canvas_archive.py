@@ -46,7 +46,11 @@ class CanvasArchiveTest(unittest.TestCase):
             linked=dict(doc,layers=[dict(layer,linkGroupId="link-1"),dict(layer,id="layer-2",name="Other",linkGroupId="link-1",content=[])],nextLayerId=3,nextLinkGroupId=2)
             entry=call({"operation":"save","source":None,"document":linked})["entry"]
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],linked)
-            for invalid in (dict(style,version=2),dict(style,outline={}),dict(style,colorOverlay={"enabled":True,"color":"red","opacity":50}),dict(style,colorOverlay={"enabled":True,"color":"#00ff00","opacity":101})):
+            outline=dict(style,version=2,outline={"enabled":True,"color":"#ffffff","opacity":80,"size":7})
+            styled=dict(doc,layers=[dict(layer,layerStyle=outline)],timelapse=dict(doc["timelapse"],frames=[dict(frame,layers=[dict(frame["layers"][0],layerStyle=outline)])]))
+            entry=call({"operation":"save","source":None,"document":styled})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],styled)
+            for invalid in (dict(outline,outline=dict(outline["outline"],size=33)),dict(outline,outline=dict(outline["outline"],size=0)),dict(style,version=2),dict(style,outline={}),dict(style,colorOverlay={"enabled":True,"color":"red","opacity":50}),dict(style,colorOverlay={"enabled":True,"color":"#00ff00","opacity":101})):
                 self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,layerStyle=invalid)])})["ok"])
 
     def test_protect_alpha_durable_raster_only(self):

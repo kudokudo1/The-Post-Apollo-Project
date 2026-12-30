@@ -1,0 +1,17 @@
+name: Hologram terminal consumer preview
+on:
+  pull_request:
+    paths:
+      - 'scripts/hologram/**'
+      - 'services/hologram/**'
+      - 'tests/hologram/test_terminal_consumer_preview.py'
+      - '.github/workflows/hologram-terminal-consumer-preview.yml'
+jobs:
+  preview-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: python3 -B tests/hologram/test_terminal_consumer_preview.py

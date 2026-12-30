@@ -101,3 +101,47 @@ unchanged.
 Actual destination eligibility, independent PC/NAS custody/enrollment,
 complete history/branch coverage and explicit authorized capture/recovery
 remain separate owner decisions. This preflight grants none of them.
+
+
+## Explicit existing PC-local destination review
+
+After a successful capture-scope review, **CHOOSE PC DESTINATION** uses the
+existing external GTK directory chooser implementation (same chooser
+mechanics as Hi-Fi, distinct Notes title and namespace). It opens only on
+an explicit click; no default path, directory creation, multiple selection
+or background scan. Cancel creates no review request. The Notes singleton
+reuses the same one-flight Process, then sends the selected exact directory
+and the existing reviewed source digest to its own read-only CLI. This is
+not a second writer or a grant.
+
+The owner rechecks the bounded source/asset snapshot under its existing
+noninitializing lock. It only opens the selected existing directory, refuses
+symlink aliases, owner-root ancestors/descendants, insufficient ownership
+or privacy, unknown/remote/nonpersistent filesystem types, read-only mount,
+insufficient reported free space and changed identity. Linux mount
+identity is read from the exact directory FD and mountinfo, not inferred
+from a path string. It does not enumerate the directory or probe-write.
+On success the local UI displays the exact explicitly selected directory;
+its device/inode/mount/type identity remains a transient local review,
+not a persistent storage grant, independent custody proof or capture
+receipt. The latest review says NOT ENROLLED OR SAVED. Source change,
+reload or new selection retires the earlier observation. Apollo NAS
+remains explicitly not enrolled; selecting a remote-looking local path
+does not bypass Connections/Sign-In.
+
+The native fixture instruments only the external chooser's GUI answer and
+runs the actual owner subprocess, using a newly created disposable private
+disk-backed destination. It checks exact picker command, cancel, owner
+review, replacement identity, privacy rejection, symlink/source-root
+refusal, stale scope and tmpfs rejection; no destination/source bytes
+change. For a cloud fixture whose checkout is tmpfs, set
+PA_NOTES_DESTINATION_TEST_ROOT to an authorized disposable disk-backed
+scratch directory; real production review never uses this test variable.
+The chooser's GTK mechanics are also verified with a synthetic GUI
+primitive, not a live desktop interaction.
+
+Canonical Notes writer and existing disposable capture receipts are
+unchanged. This selection does not enable actual capture: durable
+notebook identity, destination custody and retention policy must still be
+explicitly admitted before general production capture and recovery;
+independent NAS enrollment and complete history coverage remain separate.

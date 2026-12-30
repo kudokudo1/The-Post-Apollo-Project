@@ -23,7 +23,7 @@ def checked_directory(path):
     return path
 
 
-def show_over_deck(dialog):
+def show_over_deck(dialog, namespace="post-apollo-hifi-folder"):
     """The Deck is a layer-shell overlay, above normal Wayland windows."""
     if not os.environ.get("WAYLAND_DISPLAY"):
         return
@@ -36,15 +36,15 @@ def show_over_deck(dialog):
     if not layer.is_supported():
         return
     layer.init_for_window(dialog)
-    layer.set_namespace(dialog, "post-apollo-hifi-folder")
+    layer.set_namespace(dialog, namespace)
     layer.set_layer(dialog, layer.Layer.OVERLAY)
     layer.set_exclusive_zone(dialog, 0)
     layer.set_keyboard_mode(dialog, layer.KeyboardMode.EXCLUSIVE)
 
 
-def choose(gtk, parent_folder):
+def choose(gtk, parent_folder, title="Choose your local Hi-Fi music folder", namespace="post-apollo-hifi-folder"):
     dialog = gtk.FileChooserDialog(
-        title="Choose your local Hi-Fi music folder",
+        title=title,
         action=gtk.FileChooserAction.SELECT_FOLDER,
     )
     dialog.add_buttons("_Cancel", gtk.ResponseType.CANCEL, "_Select", gtk.ResponseType.OK)
@@ -52,7 +52,7 @@ def choose(gtk, parent_folder):
     dialog.set_local_only(True)
     dialog.set_select_multiple(False)
     dialog.set_create_folders(False)
-    show_over_deck(dialog)
+    show_over_deck(dialog,namespace)
     if parent_folder:
         dialog.set_current_folder(parent_folder)
     try:
@@ -89,6 +89,7 @@ def main(argv):
         return 0
     if len(argv) != 1:
         return INVALID
+    notes_destination=argv[0]=="--notes-backup-destination"
     prefer_native_wayland()
     try:
         import gi
@@ -96,7 +97,8 @@ def main(argv):
         from gi.repository import Gtk
         if not Gtk.init_check([])[0]:
             return UNAVAILABLE
-        code, folder = choose(Gtk, checked_directory(argv[0]))
+        code, folder = (choose(Gtk,None,"Choose an existing private Notes backup folder",
+            "post-apollo-notes-backup-folder") if notes_destination else choose(Gtk,checked_directory(argv[0])))
     except (ImportError, ValueError, RuntimeError):
         return UNAVAILABLE
     if code == 0:

@@ -112,3 +112,56 @@ function captureView(value, available, busy, unconfirmed) {
     return {label:label,explanation:explanation,canReview:available===true&&busy!==true,
         destinationLabel:"DESTINATION // NOT SELECTED OR ENROLLED",canCapture:false,canRestore:false};
 }
+
+
+var DESTINATION_STATES={
+    PC_LOCAL_DIRECTORY_REVIEWED:"PC LOCAL // DIRECTORY REVIEWED",
+    SCOPE_REVIEW_REQUIRED:"PC LOCAL // SOURCE OR ASSET REVIEW REQUIRED",
+    DESTINATION_INVALID:"PC LOCAL // INVALID FOLDER",
+    DESTINATION_CANONICAL_REQUIRED:"PC LOCAL // CHOOSE THE ACTUAL FOLDER, NOT A LINK",
+    DESTINATION_NOT_INDEPENDENT:"PC LOCAL // CHOOSE A SEPARATE BACKUP FOLDER",
+    DESTINATION_UNAVAILABLE:"PC LOCAL // FOLDER UNAVAILABLE",
+    DESTINATION_PRIVATE_REQUIRED:"PC LOCAL // CHOOSE A PRIVATE OWNER-ONLY FOLDER",
+    DESTINATION_NOT_WRITABLE:"PC LOCAL // FOLDER NOT WRITABLE",
+    DESTINATION_LOCALITY_UNCONFIRMED:"PC LOCAL // STORAGE LOCALITY NOT CONFIRMED",
+    DESTINATION_SPACE_INSUFFICIENT:"PC LOCAL // SPACE NOT SUFFICIENT",
+    DESTINATION_CHANGED:"PC LOCAL // FOLDER CHANGED"
+};
+function validDestinationPath(path) {
+    return typeof path==="string"&&path.length>1&&path.length<=2000&&path.startsWith("/")
+        && !/[\u0000-\u001f"\\]/.test(path) && !path.endsWith("/")
+        && !path.includes("//") && !path.split("/").some(v=>v==="."||v==="..");
+}
+function validPickerResult(data) {
+    return !!data&&Object.keys(data).sort().join(",")==="folder,version"
+        && data.version===1&&validDestinationPath(data.folder);
+}
+function validDestinationReview(data,expectedPath) {
+    if(!data||Object.keys(data).sort().join(",")!=="destinationStatus,directoryIdentity,owner,path,scope,statusOnly,version"
+            || data.version!==1||data.owner!=="notes"||data.statusOnly!==true
+            || !Object.prototype.hasOwnProperty.call(DESTINATION_STATES,data.destinationStatus)
+            || !validCaptureReview(data.scope)) return false;
+    const reviewed=data.scope.captureScopeStatus==="JSON_ASSET_SCOPE_REVIEWED";
+    if(data.destinationStatus==="PC_LOCAL_DIRECTORY_REVIEWED") {
+        const id=data.directoryIdentity;
+        return reviewed&&validDestinationPath(data.path)&&data.path===expectedPath
+            && !!id&&Object.keys(id).sort().join(",")==="device,filesystem,inode,mountId"
+            && ["device","inode","mountId"].every(k=>typeof id[k]==="string"&&/^[0-9]{1,20}$/.test(id[k]))
+            && ["ext2","ext3","ext4","btrfs","xfs","f2fs","zfs","vfat","exfat","ntfs3"].includes(id.filesystem);
+    }
+    return data.path===null&&data.directoryIdentity===null
+        && (data.destinationStatus==="SCOPE_REVIEW_REQUIRED"?!reviewed:reviewed);
+}
+function destinationView(data,available,busy,unconfirmed) {
+    let label="PC LOCAL // NOT SELECTED",detail="Choose one existing private local folder; nothing is written.";
+    if(busy===true) {label="PC LOCAL // CHOOSING / REVIEWING";detail="Choose the folder explicitly. No backup will be saved.";}
+    else if(validDestinationReview(data,data?.path)) {
+        label=DESTINATION_STATES[data.destinationStatus];
+        detail=data.destinationStatus==="PC_LOCAL_DIRECTORY_REVIEWED"?
+            data.path+" // Current folder identity and available space checked; NOT ENROLLED OR SAVED."
+            :"Choose another folder or explicitly review the current source and assets again.";
+    } else if(data!==null&&data!==undefined||unconfirmed===true) {label="PC LOCAL // RESULT NOT CONFIRMED";detail="No verified directory selection was received.";}
+    else if(available!==true) {label="PC LOCAL // REVIEW CAPTURE SCOPE FIRST";detail="Review current source and assets before selecting a folder.";}
+    return {label:label,detail:detail,canChoose:available===true&&busy!==true,
+        canCapture:false,canRestore:false,nasLabel:"APOLLO NAS // NOT ENROLLED"};
+}

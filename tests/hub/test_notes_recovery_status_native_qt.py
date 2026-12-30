@@ -5,6 +5,7 @@ Only Quickshell's process/scope/path primitives are replaced by a Qt QProcess
 harness; no fake owner result, no live shell, no credential or NAS access.
 """
 import json
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -29,6 +30,8 @@ app = QGuiApplication([])
 requests = []
 replies = []
 launches = []
+picker_choices = []
+picker_replies = []
 
 
 class Collector(QObject):
@@ -67,6 +70,7 @@ class Process(QObject):
         self._child.started.connect(self.started.emit)
         self._child.finished.connect(self.finish)
         self._current = None
+        self._is_picker = False
 
     @Property(bool, notify=runningChanged)
     def running(self):
@@ -110,7 +114,19 @@ class Process(QObject):
         self._running = True
         self.runningChanged.emit()
         launches.append(list(command))
-        self._child.start(command[0], command[1:])
+        self._is_picker=command[-1]=="--notes-backup-destination"
+        if self._is_picker:
+            # Only external chooser UI response is instrumented. The exact
+            # production command is asserted; owner review uses real CLI.
+            assert command==["/usr/bin/python3","-B",str(ROOT/"scripts/media/hifi_choose_directory.py"),
+                             "--notes-backup-destination"]
+            selected=picker_choices.pop(0)
+            payload="" if selected is None else json.dumps({"version":1,"folder":str(selected)})
+            self._child.start(sys.executable,["-I","-B","-c",
+                "import sys;sys.stdout.write(sys.argv[1]);sys.exit(int(sys.argv[2]))",
+                payload,"1" if selected is None else "0"])
+        else:
+            self._child.start(command[0], command[1:])
 
     @Slot(str)
     def write(self, frame):
@@ -123,7 +139,9 @@ class Process(QObject):
     def finish(self, code, exit_status):
         raw = bytes(self._child.readAllStandardOutput())
         err = bytes(self._child.readAllStandardError())
-        if raw:
+        if self._is_picker:
+            picker_replies.append((code, json.loads(raw) if raw else None))
+        elif raw:
             replies.append(json.loads(raw))
         self._running = False
         self.runningChanged.emit()
@@ -137,6 +155,7 @@ class Process(QObject):
         if self._stderr is not None:
             self._stderr.finish(err)
         self._current = None
+        self._is_picker = False
 
 
 qmlRegisterType(Process, "Quickshell.Io", 1, 0, "Process")
@@ -267,7 +286,7 @@ import QtQuick
 import "../../widgets/tasks"
 import qs.services.hub as Hub
 Window {
-    width: 620; height: 520; visible: true
+    width: 620; height: 690; visible: true
     property var ownerStore: Hub.ApolloHubNotesStore
     NotesRecoveryStatusSection {
         id: section
@@ -407,8 +426,113 @@ Window {
     assert replies[-1]["data"]["captureScopeStatus"]=="NOT_INSPECTED"
     assert capture_report()["label"]=="CAPTURE SCOPE // SOURCE NOT CONFIRMED"
     assert files(data)==latest and len(launches)==10
+    # Current source must again be explicitly reviewed before choosing.
+    assert store.reloadFromDisk()
+    drain_until(lambda:len(replies)==11 and capture_button.property("available"))
+    capture_click()
+    drain_until(lambda:len(replies)==12 and not store.property("captureReviewBusy"))
+    source_hash=requests[-1]["expected"]
+    dest_button=window.findChild(QQuickItem,"chooseNotesCaptureDestination")
+    assert dest_button is not None and dest_button.property("available")
+    def dest_click():
+        pos=dest_button.mapToScene(QPointF(dest_button.width()/2,dest_button.height()/2))
+        QTest.mouseClick(window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,
+                         QPoint(round(pos.x()),round(pos.y())))
+    def dest_report():
+        value=section.property("destinationReport")
+        return value.toVariant() if hasattr(value,"toVariant") else value
+    # CI checkout and explicit local scratch root are actual disk-backed
+    # filesystems; do not pretend tmpfs is a PC backup destination.
+    disk_root=os.environ.get("PA_NOTES_DESTINATION_TEST_ROOT",str(ROOT))
+    with tempfile.TemporaryDirectory(prefix="notes-destination-native-",dir=disk_root) as target:
+        target=Path(target).resolve()
+        good=target/"private-backups";good.mkdir(mode=0o700)
+        marker=good/"existing-fictional-file";marker.write_bytes(b"preserve me")
+        before=files(good)
+        # Existing GTK chooser mechanics, with only GUI primitive substituted:
+        # destination-specific title, one existing local folder, no creation.
+        picker_spec=importlib.util.spec_from_file_location("directory_picker",ROOT/"scripts/media/hifi_choose_directory.py")
+        picker_module=importlib.util.module_from_spec(picker_spec);picker_spec.loader.exec_module(picker_module)
+        def exercise_chooser(notes):
+            calls={}
+            class Dialog:
+                def __init__(self,**kwargs): calls.update(kwargs)
+                def add_buttons(self,*args): calls["buttons"]=args
+                def set_default_response(self,value): calls["default"]=value
+                def set_local_only(self,value): calls["local"]=value
+                def set_select_multiple(self,value): calls["multiple"]=value
+                def set_create_folders(self,value): calls["create"]=value
+                def set_current_folder(self,value): calls["start"]=value
+                def run(self): return 1
+                def get_filename(self): return str(good)
+                def destroy(self): calls["destroy"]=True
+            class Gtk:
+                FileChooserDialog=Dialog
+                class FileChooserAction: SELECT_FOLDER=7
+                class ResponseType: CANCEL=0; OK=1
+            if notes:
+                status,selected=picker_module.choose(Gtk,None,"Choose an existing private Notes backup folder",
+                    "post-apollo-notes-backup-folder")
+                assert "Notes backup" in calls["title"] and "start" not in calls
+            else:
+                status,selected=picker_module.choose(Gtk,str(good))
+                assert "Hi-Fi" in calls["title"] and calls["start"]==str(good)
+            assert status==0 and selected==str(good) and calls["local"] is True
+            assert calls["multiple"] is False and calls["create"] is False and calls["destroy"]
+        exercise_chooser(True);exercise_chooser(False)
+        picker_choices.append(good)
+        dest_click()
+        drain_until(lambda:len(replies)==13 and not store.property("destinationReviewBusy"))
+        assert picker_replies[-1]==(0,{"version":1,"folder":str(good)})
+        assert requests[-1]["op"]=="capture_destination_review" and requests[-1]["source"]==str(good)
+        selected=replies[-1]["data"]
+        assert selected["destinationStatus"]=="PC_LOCAL_DIRECTORY_REVIEWED",selected
+        assert selected["path"]==str(good) and selected["directoryIdentity"]["inode"]==str(good.stat().st_ino)
+        safe(selected["scope"])
+        assert dest_report()["label"]=="PC LOCAL // DIRECTORY REVIEWED"
+        assert str(good) in dest_report()["detail"]
+        assert dest_report()["canCapture"] is False and dest_report()["canRestore"] is False
+        assert files(data)==latest and files(good)==before
+        # Cancel explicitly: no review request and no retained false identity.
+        picker_choices.append(None);dest_click()
+        drain_until(lambda:len(picker_replies)==2 and not store.property("destinationReviewBusy"))
+        assert len(replies)==13 and dest_report()["label"]=="PC LOCAL // NOT SELECTED"
+        # Group/world-readable or writable is not a private owner target.
+        public=target/"public";public.mkdir(mode=0o755)
+        picker_choices.append(public);dest_click()
+        drain_until(lambda:len(replies)==14 and not store.property("destinationReviewBusy"))
+        refused=replies[-1]["data"]
+        assert refused["destinationStatus"]=="DESTINATION_PRIVATE_REQUIRED"
+        assert refused["path"] is None and refused["directoryIdentity"] is None
+        assert not list(public.iterdir())
+        # Replaced folder receives a new exact identity, not old custody.
+        held=target/"held";good.rename(held);good.mkdir(mode=0o700)
+        picker_choices.append(good);dest_click()
+        drain_until(lambda:len(replies)==15 and not store.property("destinationReviewBusy"))
+        replacement=replies[-1]["data"]
+        assert replacement["destinationStatus"]=="PC_LOCAL_DIRECTORY_REVIEWED"
+        assert replacement["directoryIdentity"]!=selected["directoryIdentity"]
+        assert files(held)==before and not list(good.iterdir())
+        link=target/"redirect";link.symlink_to(good,target_is_directory=True)
+        direct=json.loads(actual_cli(data,source_hash,str(link),op="capture_destination_review").stdout)["data"]
+        assert direct["destinationStatus"]=="DESTINATION_CANONICAL_REQUIRED" and direct["path"] is None
+        direct=json.loads(actual_cli(data,source_hash,str(data),op="capture_destination_review").stdout)["data"]
+        assert direct["destinationStatus"]=="DESTINATION_NOT_INDEPENDENT"
+        direct=json.loads(actual_cli(data,"0"*64,str(good),op="capture_destination_review").stdout)["data"]
+        assert direct["destinationStatus"]=="SCOPE_REVIEW_REQUIRED" and direct["scope"]["sourceStatus"]=="SOURCE_CHANGED"
+        assert direct["path"] is None and direct["directoryIdentity"] is None
+        if Path("/dev/shm").is_dir():
+            with tempfile.TemporaryDirectory(prefix="notes-not-disk-",dir="/dev/shm") as ram:
+                direct=json.loads(actual_cli(data,source_hash,ram,op="capture_destination_review").stdout)["data"]
+                assert direct["destinationStatus"]=="DESTINATION_LOCALITY_UNCONFIRMED"
+                assert not list(Path(ram).iterdir())
+        assert files(data)==latest and files(held)==before and not list(good.iterdir())
+        # A source reload retires the point-in-time destination review.
+        assert store.reloadFromDisk()
+        drain_until(lambda:len(replies)==16 and capture_button.property("available"))
+        assert dest_report()["label"]=="PC LOCAL // REVIEW CAPTURE SCOPE FIRST"
     window.close()
     window.deleteLater()
     QTest.qWait(20)
 
-print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, no artifact PASS")
+print("Native Notes recovery and capture scope pointer → actual singleton → exact writer CLI → sanitized labels; real asset, damage, stale source, exact PC chooser receipt, refusal/cancel/replacement, no artifact PASS")

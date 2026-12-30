@@ -157,10 +157,47 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     # Compact catalog is independently vertically scrollable over row buttons.
     window.setProperty("workshopHeight",240);QTest.qWait(100)
     catalog_list=required(pane,"creationStationCatalogList")
+    catalog_bar=required(pane,"creationStationPaletteCatalogScrollbar")
+    def verify_catalog_gutter(require_scrollable=True):
+        view_top=catalog_list.mapToScene(QPointF(0,0));view_end=catalog_list.mapToScene(QPointF(catalog_list.width(),catalog_list.height()))
+        bar_top=catalog_bar.mapToScene(QPointF(0,0));bar_end=catalog_bar.mapToScene(QPointF(catalog_bar.width(),catalog_bar.height()))
+        if require_scrollable:assert catalog_bar.property("scrollable") and catalog_bar.property("visible")
+        assert bar_top.x()-view_end.x()>=2.9,("catalog hit overlay",view_end,bar_top)
+        assert abs(bar_top.y()-view_top.y())<.5 and abs(bar_end.y()-view_end.y())<.5,("track extent",view_top,view_end,bar_top,bar_end)
+        assert bar_end.x()<=catalog.mapToScene(QPointF(catalog.width(),0)).x()+.1
+        swatch_bar=required(pane,"creationStationSwatchScrollbar")
+        if swatch_bar.property("visible"):
+            assert swatch_bar.mapToScene(QPointF(0,swatch_bar.height())).y()<=scroll.mapToScene(QPointF(0,0)).y()+.1
+    verify_catalog_gutter()
     catalog_list.setProperty("contentY",0)
     wheel(catalog_list,angle=QPoint(0,-120),x=35,y=12)
     assert catalog_list.property("contentY")>0
+    # A real track hit at the last pixel must reach the final row without
+    # accidentally activating an overlapping catalog option. The row's
+    # rightmost interior remains clickable directly beside the gutter.
+    selected_before=draft.property("catalogTargetKey");source_before=draft.property("selectedCatalogKey")
+    click(catalog_bar,catalog_bar.width()/2,catalog_bar.height()-1)
+    assert catalog_list.property("contentY")>=catalog_list.property("originY")+catalog_list.property("contentHeight")-catalog_list.height()-1
+    assert draft.property("catalogTargetKey")==selected_before and draft.property("selectedCatalogKey")==source_before
+    last=required(pane,"creationStationCatalogEntry_user:test-user-preset")
+    click(last,last.width()-4,last.height()/2)
+    assert draft.property("catalogTargetKey")=="user:test-user-preset" and draft.property("selectedCatalogKey")==source_before
+    # PySide cannot convert the QQuickLoader* alias directly; the actual
+    # handle is the unique direct visual Loader of this shared rail.
+    handles=[item for item in catalog_bar.childItems() if item.inherits("QQuickLoader")]
+    assert len(handles)==1
+    handle=handles[0]
+    assert handle is not None and handle.mapToScene(QPointF(0,0)).x()>=catalog_bar.mapToScene(QPointF(0,0)).x()-.5
+    assert handle.mapToScene(QPointF(handle.width(),handle.height())).x()<=catalog_bar.mapToScene(QPointF(catalog_bar.width(),0)).x()+.5
+    begin=handle.mapToScene(QPointF(handle.width()/2,handle.height()/2));end=catalog_bar.mapToScene(QPointF(catalog_bar.width()/2,1))
+    QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(begin.x()),round(begin.y())))
+    QTest.mouseMove(window,QPoint(round(end.x()),round(end.y())),60)
+    QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(end.x()),round(end.y())))
+    QTest.qWait(80)
+    assert catalog_list.property("contentY")<=catalog_list.property("originY")+1
+    assert draft.property("catalogTargetKey")=="user:test-user-preset"
     window.setProperty("workshopHeight",450);QTest.qWait(100)
+    verify_catalog_gutter(False)
     catalog_list.setProperty("contentY",0);QTest.qWait(100)
     select_entry("original")
     assert val(draft,"customSwatches")==[] and draft.property("selectedCatalogKey")=="original"

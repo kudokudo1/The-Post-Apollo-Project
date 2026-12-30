@@ -14,7 +14,7 @@ QtObject {
         : eligible && target.hovered ? "hover" : ""
     readonly property bool eligible: target && target.available && target.interactive
         && !target.destructive && !target.redActionFace && !target.redDismissHeld
-        
+
     readonly property bool glowEligible: eligible && target.contentGlowEnabled && !target.plasticFace
     readonly property var activeGlow: glowEligible ? Policy.recipe(applied,activeEvent,"glow") : null
     readonly property string lastSoundAdmission: state.admission

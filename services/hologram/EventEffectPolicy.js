@@ -1,8 +1,9 @@
 // Typed data only. Scope is the real presentation owner, not a widget label.
 // Keep source payloads independent, with no executable code or arbitrary file.
 function keys(value, expected) {
-    return value !== null && typeof value === "object" && !Array.isArray(value)
-        && Object.keys(value).sort().join("|") === expected.slice().sort().join("|");
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+    const actual = Object.keys(value);
+    return actual.length === expected.length && expected.every(k=>Object.prototype.hasOwnProperty.call(value,k));
 }
 function validId(value) {
     return typeof value === "string" && /^[a-z][a-z0-9-]{0,47}$/.test(value);

@@ -25,7 +25,7 @@ ShellRoot{
     function get(name){return find(window.contentItem,name);}
     function click(i){return i&&i.visible&&pointer.mouseClick(i,i.width/2,i.height/2,Qt.LeftButton,Qt.NoModifier,0);}
     function configure(d){
-        return d.setExtent("upper-2",100)&&d.setExtent("left-inner",180)&&d.setRailVisible("right-outer",false)&&
+        return d.setRailVisible("upper-2",true)&&d.setExtent("upper-2",100)&&d.setExtent("left-inner",180)&&d.setRailVisible("right-outer",false)&&
             d.movePane(3,"upper-2",0)&&d.reorderPane(4,-1)&&d.setPaneVisible(5,false)&&d.setPaneExtent(3,225)&&
             d.setPaneExtent(4,198)&&d.setPaneMode(3,2)&&d.setPaneMode(6,3)&&d.moveTool("help","right-inner",0)&&
             d.setScrollbarMode("horizontal","fade")&&d.setTabVisibility("single",true)&&d.setTabVisibility("auto",true)&&d.setPane6ListScrollbarMode("always");
@@ -55,6 +55,7 @@ ShellRoot{
             }
             if(h.phase===1){
                 if(!window.menuOpen||!h.get("soulWorkspace"))return;
+                if(!h.check(!d.location("back")&&!d.tool("back")&&!h.get("soulRailTool_back"),"retired legacy Back never mounts"))return;
                 if(h.mode==="write"){
                     if(!h.check(h.configure(d)&&d.layoutSnapshotText===h.expectedText&&p.dirty,"actual owner edits mark exact workspace layout dirty"))return;
                     h.phase++;return;

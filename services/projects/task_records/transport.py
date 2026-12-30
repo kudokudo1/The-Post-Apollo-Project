@@ -9,7 +9,7 @@ import json
 import secrets
 import sys
 from .TaskHierarchySqliteR3c2 import read,check
-from .TaskProjectDirectHostR3i import DirectHost
+from .TaskProjectDirectHostR3i import scoped_snapshots
 from .projection import project
 from .observation import observe
 
@@ -35,16 +35,20 @@ def emit(reply):
 def packet(result,file,day):
     view=project(result,day)
     p={k:view[k] for k in ("revision","digest","snapshot")}
-    # Every local project has its own scoped receipt, at the same authority
-    # revision. An absent project never falls back to p1 or another project.
-    p["folders"]={}
-    for project_row in result["state"]["model"]["projects"]:
-        ident=project_row["id"]
-        folder=snapshot(DirectHost(file,ident))
-        check(folder["revision"]==p["revision"] and folder["digest"]==p["digest"],"FOLDER_READBACK_CHANGED")
-        p["folders"][ident]={**folder,"projectId":ident}
+    # Independently observe the committed state, its validated global
+    # history and SQLite integrity in ONE read transaction. Reconstruct all
+    # read-only project receipts from that exact snapshot rather than opening
+    # and validating the same entire database three times per project.
     observation=observe(file)
     check(observation["result"]==result,"READBACK_CHANGED")
+    ids=[row["id"] for row in result["state"]["model"]["projects"]]
+    scoped=scoped_snapshots(observation["result"],ids)
+    counts={k:len(observation["history"][k]) for k in ("undo","redo")}
+    p["folders"]={}
+    for ident in ids:
+        folder=scoped[ident]
+        check(folder["revision"]==p["revision"] and folder["digest"]==p["digest"],"FOLDER_READBACK_CHANGED")
+        p["folders"][ident]={**folder,**counts,"projectId":ident}
     p["historyDigest"]=observation["historyDigest"]
     return p
 

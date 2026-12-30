@@ -9,8 +9,10 @@ ShellRoot {
     id: root
     property int phase:0
     property int ticks:0
+    property bool inTick:false
     property double clickAt:0
     property bool originalDone:false
+    property string secondId:""
     TaskSharedNativeBridgeR3p4{id:bridge;fixturePath:Quickshell.env("POST_APOLLO_R3M1_FIXTURE")}
     PanelWindow {
         id:window
@@ -60,6 +62,11 @@ ShellRoot {
     Timer {
         repeat:true;running:true;interval:25
         onTriggered:{
+            // TestEvent may pump the event loop; never reenter a pointer/key
+            // phase while a larger delegate refresh is being dispatched.
+            if(root.inTick)return;
+            root.inTick=true;
+            try {
             if(++root.ticks>900||bridge.failed){root.fail("timeout/writer "+root.phase+" "+bridge.snapshot.error);return;}
             if(root.phase===0&&bridge.ready){
                 frame.forceActiveFocus();
@@ -69,12 +76,13 @@ ShellRoot {
                 root.originalDone=root.row("t1").done;
                 if(!root.click("taskSelect_t1"))return;
                 if(details.selectedTaskId!=="t1"||bridge.revision!==1||root.row("t1").done!==root.originalDone){root.fail("selection mutated completion or did not select");return;}
+                root.secondId=String(mini.entries.find(x=>x.id!=="t1").id);
                 root.phase=1;
             }else if(root.phase===1){
-                if(!root.click("taskSelect_t2"))return;
-                if(details.selectedTaskId!=="t2"||bridge.revision!==1){root.fail("second selection");return;}
+                if(!root.click("taskSelect_"+root.secondId))return;
+                if(details.selectedTaskId!==root.secondId||bridge.revision!==1){root.fail("second selection");return;}
                 details.priorityDraft=details.priorityDraft==="urgent"?"high":"urgent";
-                if(!root.click("taskSelect_t1")||details.selectedTaskId!=="t2"){root.fail("dirty detail discarded");return;}
+                if(!root.click("taskSelect_t1")||details.selectedTaskId!==root.secondId){root.fail("dirty detail discarded");return;}
                 details.resetDraft();
                 root.phase=2;
             }else if(root.phase===2){
@@ -83,11 +91,11 @@ ShellRoot {
                 const button=root.find(mini,"taskCompletion_t1");
                 if(!button||mini.pendingDoneId!=="t1"||button.label!==(root.originalDone?"□":"✓")
                     ||root.row("t1").done!==root.originalDone||bridge.snapshot.state!=="saving"
-                    ||details.selectedTaskId!=="t2"){root.fail("no immediate explicit pending feedback or selection changed");return;}
+                    ||details.selectedTaskId!==root.secondId){root.fail("no immediate explicit pending feedback or selection changed");return;}
                 console.info("TASK_PENDING_UI_MS "+(Date.now()-root.clickAt));
                 root.phase=3;
             }else if(root.phase===3&&bridge.ready&&bridge.revision===2){
-                if(mini.pendingDoneId!==""||root.row("t1").done===root.originalDone||details.selectedTaskId!=="t2"
+                if(mini.pendingDoneId!==""||root.row("t1").done===root.originalDone||details.selectedTaskId!==root.secondId
                     ||mini.pendingWriteKind!==""){root.fail("authority or selection readback");return;}
                 console.info("TASK_AUTHORITY_READBACK_MS "+(Date.now()-root.clickAt));
                 mini.entryInput.forceActiveFocus();
@@ -102,13 +110,15 @@ ShellRoot {
                 root.phase=6;
             }else if(root.phase===6&&bridge.ready&&bridge.revision===3){
                 if(root.row("t1").done!==root.originalDone){root.fail("Undo did not restore completion");return;}
-                if(!pointer.keyClick(Qt.Key_Z,Qt.ControlModifier,0)||!bridge.ready||bridge.revision!==3){root.fail("empty second Undo closed writer");return;}
+                const received=pointer.keyClick(Qt.Key_Z,Qt.ControlModifier,0);
+                if(!received||!bridge.ready||bridge.revision!==3){root.fail("empty second Undo "+JSON.stringify({received,ready:bridge.ready,revision:bridge.revision,focus:frame.activeFocus,feedback:mini.feedback,awaiting:bridge.awaiting,state:bridge.snapshot.state,error:bridge.snapshot.error,failed:bridge.failed,pending:shortcut.pending!==null,undo:Object.values(bridge.folderReceipts).map(r=>r.undo)}));return;}
                 if(!pointer.keyClick(Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier,0)||!shortcut.pending){root.fail("Redo review route");return;}
                 root.phase=7;
             }else if(root.phase===7&&bridge.ready&&bridge.revision===4){
                 if(root.row("t1").done===root.originalDone){root.fail("Redo did not restore completion");return;}
                 console.info("TASK_SELECTION_NATIVE_PASS");Qt.quit();
             }
+            } finally {root.inTick=false;}
         }
     }
 }

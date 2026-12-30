@@ -6,6 +6,40 @@ from .TaskHierarchySqliteR3c2 import read, validate, check
 from .TaskHierarchyTransactionsR3c2b import mutate as bucket
 from .TaskLifecycleSqliteR3c2c import mutate as task
 
+def scoped_snapshots(result, project_ids):
+    """Build exact project receipts from one already-observed authority state.
+
+    No database or history reads occur here. Every receipt shares the same
+    validated revision/digest. Explicit project ids never fall back to p1.
+    """
+    s=result["state"];nodes=validate(s)
+    projects={p["id"]:p for p in s["model"]["projects"]}
+    ids=list(project_ids)
+    check(len(ids)==len(set(ids)) and all(ident in projects and projects[ident]["family"]=="normal"
+              for ident in ids),"LOCAL_PROJECT_REQUIRED")
+    records={t["id"]:t for t in s["model"]["tasks"]}
+    records.update({b["id"]:b for b in s["buckets"]})
+    groups={}
+    for p in s["placements"]:
+        pid=nodes[p["id"]][0]
+        groups.setdefault((pid,p["parentId"]),[]).append(p)
+    receipts={}
+    for project_id in ids:
+        rows=[]
+        def visit(parent):
+            for p in sorted(groups.get((project_id,parent),[]),key=lambda x:x["position"]):
+                ident=p["id"];kind=nodes[ident][1]
+                rows.append({"id":ident,"kind":"folder" if kind=="bucket" else "task",
+                             "title":records[ident]["title"],"parent":parent,
+                             "done":records[ident].get("done",False),
+                             "showProgress":kind=="bucket" and records[ident].get("showProgress",True)})
+                visit(ident)
+        visit(None)
+        receipts[project_id]={"revision":s["revision"],"digest":result["digest"],
+                "state":{"nextId":max(s["nextBucketId"],s["model"]["nextId"]),"nodes":rows},
+                "writeReady":False}
+    return receipts
+
 class DirectHost:
     def __init__(self,file,project_id,*,clock=None):
         self.file=file
@@ -16,28 +50,7 @@ class DirectHost:
         return available(self.file)
 
     def snapshot(self):
-        result=read(self.file);s=result["state"];nodes=validate(s)
-        project=next((p for p in s["model"]["projects"] if p["id"]==self.project_id),None)
-        check(project is not None and project["family"]=="normal","LOCAL_PROJECT_REQUIRED")
-        records={t["id"]:t for t in s["model"]["tasks"]}
-        records.update({b["id"]:b for b in s["buckets"]})
-        groups={}
-        for p in s["placements"]:
-            if nodes[p["id"]][0]==self.project_id:
-                groups.setdefault(p["parentId"],[]).append(p)
-        rows=[]
-        def visit(parent):
-            for p in sorted(groups.get(parent,[]),key=lambda x:x["position"]):
-                ident=p["id"];kind=nodes[ident][1]
-                rows.append({"id":ident,"kind":"folder" if kind=="bucket" else "task",
-                             "title":records[ident]["title"],"parent":parent,
-                             "done":records[ident].get("done",False),
-                             "showProgress":kind=="bucket" and records[ident].get("showProgress",True)})
-                visit(ident)
-        visit(None)
-        return {"revision":s["revision"],"digest":result["digest"],
-                "state":{"nextId":max(s["nextBucketId"],s["model"]["nextId"]),"nodes":rows},
-                "writeReady":False}
+        return scoped_snapshots(read(self.file),[self.project_id])[self.project_id]
 
     def execute(self,revision,digest,command):
         snap=self.snapshot()

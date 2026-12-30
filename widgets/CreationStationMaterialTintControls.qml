@@ -26,7 +26,7 @@ Column {
                 selected:controls.tint?.swatchId===modelData
                 acceptedButtons:Qt.LeftButton
                 Accessible.name:"Material pigment "+controls.palette.labelFor(modelData)
-                onLeftClicked:controls.draft.chooseTint(modelData)
+                onLeftClicked:{forceActiveFocus();controls.draft.chooseTint(modelData)}
                 CreationStationColorSwatch {anchors.fill:parent;anchors.margins:2;ink:parent.swatchInk;maximumGlyphSize:15}
             }
         }
@@ -36,17 +36,17 @@ Column {
         ModeButton {
             objectName:"creationStationMaterialTintFixed";width:(parent.width-6)/3;height:parent.height
             textOnly:true;bordered:false;labelText:"Fixed";labelFontSize:10;enabled:!!controls.tint
-            selected:controls.tint?.mode==="fixed";onTriggered:controls.draft.setTintMode("fixed")
+            selected:controls.tint?.mode==="fixed";onTriggered:{forceActiveFocus();controls.draft.setTintMode("fixed")}
         }
         ModeButton {
             objectName:"creationStationMaterialTintLinked";width:(parent.width-6)/3;height:parent.height
             textOnly:true;bordered:false;labelText:"Linked";labelFontSize:10;enabled:controls.draft.tintCanLink()
-            selected:controls.tint?.mode==="linked";onTriggered:controls.draft.setTintMode("linked")
+            selected:controls.tint?.mode==="linked";onTriggered:{forceActiveFocus();controls.draft.setTintMode("linked")}
         }
         ModeButton {
             objectName:"creationStationMaterialTintClear";width:(parent.width-6)/3;height:parent.height
             textOnly:true;bordered:false;labelText:"Clear";labelFontSize:10;enabled:!!controls.tint
-            onTriggered:controls.draft.clearTint()
+            onTriggered:{forceActiveFocus();controls.draft.clearTint()}
         }
     }
     GohuText {

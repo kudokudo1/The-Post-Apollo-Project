@@ -482,6 +482,7 @@ ProjectorPanelFrame {
     readonly property var activeUndoOwner:!menuOpen||!modeRailEnabled?null:
         selectedModeId==="palette"?paletteDraftLoader.item:
         selectedModeId==="surface"&&(!loadoutActive||factoryLoadout)?canvasDraftLoader.item:
+        selectedModeId==="textures"&&selectedMagickModeId==="textures"&&(!loadoutActive||factoryLoadout)?textureDraftLoader.item:
         selectedModeId==="actions"&&(!loadoutActive||factoryLoadout)?(
             selectedMachineModeId==="input"?inputDraftLoader.item:
             selectedMachineModeId==="universal"?universalUndoOwner:

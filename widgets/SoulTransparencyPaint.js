@@ -4,13 +4,13 @@
 // grow/reveal at their original coordinates, then converge into neutral gray.
 var fullGray=104;
 function coverage(value){return Number.isFinite(value)?Math.max(0,Math.min(100,value)):100;}
-function paint(ctx,width,height,zoom,seed,astroGuide,astroStars,offsetX,offsetY,bw,bh,minTile,amount){
-    const u=coverage(amount)/100;
+function paint(ctx,width,height,zoom,seed,astroGuide,astroStars,offsetX,offsetY,bw,bh,minTile,amount,legend=false){
+    const u=legend?0:coverage(amount)/100;
     if(width<=0||height<=0||zoom<=0)return;
     ctx.clearRect(0,0,width,height);
     if(u===1){ctx.fillStyle="#686868";ctx.fillRect(0,0,width,height);return;}
     const t=Math.max(0,Math.min(1,(u-.58)/.42)),gray=t*t*(3-2*t);
-    const density=.18+.82*Math.min(1,u/.72),growth=.65+1.15*u;
+    const density=legend?1:.18+.82*Math.min(1,u/.72),growth=legend?1:.65+1.15*u;
     function shade(r,g,b,a){
         const mix=v=>Math.round(v+(fullGray-v)*gray);
         return "rgba("+mix(r)+","+mix(g)+","+mix(b)+","+(a+(1-a)*gray)+")";
@@ -57,7 +57,7 @@ if(astroGuide?.mode==="checker"){
     const ix0=Math.floor(offsetX/cell),iy0=Math.floor(offsetY/cell);
     for(let iy=iy0;iy*cell-offsetY<height;iy++)for(let ix=ix0;ix*cell-offsetX<width;ix++){
         if(hash(ix,iy,51)>density)continue;
-        const size=cell*(.24+.76*Math.min(1,u/.76)),gap=(cell-size)/2;
+        const size=legend?cell:cell*(.24+.76*Math.min(1,u/.76)),gap=(cell-size)/2;
         const light=(ix+iy)%2===0?200:104;
         ctx.fillStyle=shade(light,light,light,.55);
         ctx.fillRect(ix*cell-offsetX+gap,iy*cell-offsetY+gap,size,size);
@@ -114,16 +114,21 @@ for(let iy=y0;iy*tile-offsetY<height+margin;iy++){
 }
 }
 
-// Paint the same guide's left-to-right spatial coverage, not a mask over one
-// fixed pattern. A bounded number of clipped bands keeps work local.
-function paintTrack(ctx,width,height,zoom,seed,mode,stars,offsetX,offsetY,bw,bh,minTile){
-    ctx.clearRect(0,0,width,height);
-    const bands=Math.max(2,Math.min(32,Math.ceil(width)));
-    for(let i=0;i<bands;i++){
-        const left=Math.floor(i*width/bands),right=Math.floor((i+1)*width/bands);
-        if(right<=left)continue;
-        ctx.save();ctx.beginPath();ctx.rect(left,0,right-left,height);ctx.clip();
-        paint(ctx,width,height,zoom,seed,mode,stars,offsetX,offsetY,bw,bh,minTile,100*i/(bands-1));
-        ctx.restore();
-    }
+// A fader is a compact legend, not a second artboard. Keep its actual active
+// pattern recognizable at the transparent end and continuously blend to the
+// same opaque neutral gray. Horizontal: left to right; vertical: bottom to top.
+function paintTrack(ctx,width,height,zoom,seed,mode,stars,offsetX,offsetY,bw,bh,minTile,vertical=false){
+    if(width<=0||height<=0)return;
+    ctx.save();
+    paint(ctx,width,height,zoom,seed,mode,stars,offsetX,offsetY,bw,bh,minTile,0,true);
+    const gradient=vertical?ctx.createLinearGradient(0,height,0,0):ctx.createLinearGradient(0,0,width,0);
+    gradient.addColorStop(0,"rgba(104,104,104,0)");
+    gradient.addColorStop(.35,"rgba(104,104,104,.15)");
+    gradient.addColorStop(.72,"rgba(104,104,104,.66)");
+    gradient.addColorStop(1,"#686868");
+    ctx.fillStyle=gradient;ctx.fillRect(0,0,width,height);
+    // Exact solid endpoint even with sampling at pixel centers.
+    ctx.fillStyle="#686868";
+    if(vertical)ctx.fillRect(0,0,width,1);else ctx.fillRect(Math.max(0,width-1),0,1,height);
+    ctx.restore();
 }

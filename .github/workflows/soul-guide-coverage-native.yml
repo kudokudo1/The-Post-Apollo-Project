@@ -23,7 +23,7 @@ jobs:
           dnf copr enable -y errornointernet/quickshell
           dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git astroterm
       - uses: actions/checkout@v4
-      - name: Exercise actual rail tools, native Help and pane controls
+      - name: Exercise actual guide coverage, shared navigator, track and preserved paper/art
         shell: bash
         run: |
           set -euo pipefail
@@ -72,6 +72,9 @@ jobs:
               t=Image.open(root/f"{mode}-track.png").convert("RGBA")
               assert all(t.getpixel((t.width-1,y))==(104,104,104,255) for y in range(t.height)),mode
               assert any(t.getpixel((0,y))!=(104,104,104,255) for y in range(t.height)),mode
+          vert=Image.open(root/"checker-vertical-track.png").convert("RGBA")
+          assert all(vert.getpixel((x,0))==(104,104,104,255) for x in range(vert.width))
+          assert any(vert.getpixel((x,vert.height-1))!=(104,104,104,255) for x in range(vert.width))
           a,b=[Image.open(root/f"unchanged-art-{name}.png").convert("RGBA") for name in ("before","after")]
           assert a.size==b.size==(32,32) and a.tobytes()==b.tobytes()
           paper=Image.open(root/"unchanged-paper.png").convert("RGB")

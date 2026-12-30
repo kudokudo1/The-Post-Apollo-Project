@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "widgets"
+import "widgets/SoulTransparencyPaint.js" as Guide
 
 ShellRoot {
  id:h
@@ -23,6 +24,16 @@ ShellRoot {
   SoulArtboardViewport{id:v;x:0;y:0;width:440;height:400;doc:doc}
   SoulPaneFiveNavigator{id:nav;x:455;y:0;width:180;height:210;viewport:v}
   SoulPaneSixModeOne{id:controls;x:455;y:220;width:245;height:240;draft:layout;viewport:v}
+  Canvas{
+    id:verticalTrack;x:720;y:10;width:24;height:210
+    readonly property var mode:doc.selectedBoard?.skyGuide??null
+    readonly property int seed:doc.selectedBoard?.skySeed??0
+    readonly property var stars:v.guideStars
+    onModeChanged:requestPaint()
+    onSeedChanged:requestPaint()
+    onStarsChanged:requestPaint()
+    onPaint:Guide.paintTrack(getContext("2d"),width,height,.4,seed,mode,stars,0,0,width,height,6,true)
+  }
  }
  function find(item,name){if(!item)return null;if(item.objectName===name)return item;for(const c of item.children||[]){const n=find(c,name);if(n)return n;}return null;}
  function check(ok,why){if(!ok){console.error("SOUL_GUIDE_COVERAGE_FAIL",why);Qt.callLater(()=>Qt.exit(1));}return ok;}
@@ -56,7 +67,8 @@ ShellRoot {
       h.capture(m,mode+"-main-"+level,4);return;
    }
    if(h.phase===4){h.capture(find(nav,"soulNavigatorGuide"),h.modes[h.modeIndex]+"-nav-"+h.levels[h.levelIndex],5);return;}
-   if(h.phase===5){if(h.levelIndex===1){h.capture(find(controls,"soulPane6OpacityGuideTrack"),h.modes[h.modeIndex]+"-track",6);return;}h.phase=6;return;}
+   if(h.phase===5){if(h.levelIndex===1){h.capture(find(controls,"soulPane6OpacityGuideTrack"),h.modes[h.modeIndex]+"-track",51);return;}h.phase=6;return;}
+   if(h.phase===51){if(h.modes[h.modeIndex]==="checker"){h.capture(verticalTrack,"checker-vertical-track",6);return;}h.phase=6;return;}
    if(h.phase===6){
       h.levelIndex++;
       if(h.levelIndex<h.levels.length){if(!h.check(doc.setGuideOpacity(h.levels[h.levelIndex]),"next coverage"))return;h.phase=3;return;}

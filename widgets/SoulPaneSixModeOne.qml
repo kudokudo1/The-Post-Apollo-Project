@@ -82,8 +82,8 @@ Item{
                 onPaint:{
                     const ctx=getContext("2d");
                     if(width<=0||height<=0)return;
-                    // Same mark-coverage progression as main and navigator.
-                    // AstroTerm uses the existing exact star receipt.
+                    // Same active guide geometry and solid endpoint as main and navigator.
+                    // The compact fader uses a continuous readable guide-to-gray legend.
                     const span=Math.max(100,width),oy=mode&&mode.mode!=="checker"?(span-height)/2:0;
                     Guide.paintTrack(ctx,width,height,.40,seed,mode,stars,0,oy,span,span,6);
                 }

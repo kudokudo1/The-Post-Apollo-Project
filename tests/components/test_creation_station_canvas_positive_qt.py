@@ -5,7 +5,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
 from PySide6.QtCore import QObject,QPoint,QPointF,QUrl,Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication,QWheelEvent
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickItem,QQuickWindow
 from PySide6.QtTest import QTest
@@ -173,7 +173,28 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     assert palette.property("selectedRole")=="green"
     assert sample(specimen).name()==layers()[1]["color"]
     local_scroll=find(positive,"creationStationPositivePaletteScroll")
-    local_scroll.setProperty("contentX",local_scroll.property("contentWidth")-local_scroll.width())
+    local_bar=find(positive,"creationStationPositivePaletteScrollbar")
+    local_host=find(positive,"creationStationPositivePaletteHost")
+    caption=find(positive,"creationStationPositiveSwatchCaption_yellow")
+    swatch=find(positive,"creationStationPositiveSwatch_yellow")
+    # The entire label must fit above the actual scrollbar, even under
+    # narrow editor clipping. The full hit region is below the viewport.
+    viewport_bottom=local_scroll.mapToItem(local_host,QPointF(0,local_scroll.height())).y()
+    label_top=caption.mapToItem(local_host,QPointF(0,0)).y()
+    label_bottom=caption.mapToItem(local_host,QPointF(0,caption.height())).y()
+    swatch_bottom=swatch.mapToItem(local_host,QPointF(0,swatch.height())).y()
+    bar_top=local_bar.mapToItem(local_host,QPointF(0,0)).y()
+    assert swatch_bottom<=label_top+0.01 and label_bottom<=viewport_bottom+0.01
+    assert viewport_bottom+1<=bar_top and bar_top+local_bar.height()<=local_host.height(),(viewport_bottom,label_bottom,bar_top)
+    assert local_bar.property("scrollable")
+    local_scroll.setProperty("contentX",0);QTest.qWait(80)
+    click(swatch)
+    p=swatch.mapToScene(QPointF(swatch.width()/2,swatch.height()/2))
+    QGuiApplication.sendEvent(window,QWheelEvent(p,p,QPoint(),QPoint(0,-120),Qt.NoButton,Qt.NoModifier,Qt.ScrollUpdate,False))
+    QTest.qWait(100)
+    assert local_scroll.property("contentX")>0, "native wheel must move horizontal swatch viewport"
+    click(local_bar,local_bar.width()-2,local_bar.height()/2)
+    assert abs(local_scroll.property("contentX")-(local_scroll.property("contentWidth")-local_scroll.width()))<2
     QTest.qWait(70)
     click(find(positive,"creationStationPositiveSwatch_"+custom_id))
     assert layers()[1]["color"]==custom and layers()[0]==first and palette.property("selectedRole")=="green"

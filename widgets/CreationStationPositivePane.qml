@@ -184,12 +184,18 @@ SectionFrame {
             color:Colors.white;font.pixelSize:10
         }
         Item {
-            width:parent.width;height:38
+            id:paletteHost
+            objectName:"creationStationPositivePaletteHost"
+            width:parent.width
+            height:paletteScroll.height+paletteBar.reservedExtent+2
             Flickable {
                 id:paletteScroll
                 objectName:"creationStationPositivePaletteScroll"
                 anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top
-                height:30;contentWidth:Math.max(width,pane.paletteRoles.length*38+3*Math.max(0,pane.paletteRoles.length-1))
+                // The viewport includes the entire swatch and caption;
+                // the box-mode scrollbar owns an independent gutter below.
+                height:Math.max(30,19+Math.ceil(captionMeasure.implicitHeight))
+                contentWidth:Math.max(width,pane.paletteRoles.length*38+3*Math.max(0,pane.paletteRoles.length-1))
                 contentHeight:height;clip:true;interactive:contentWidth>width
                 boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.HorizontalFlick
                 Row {
@@ -198,7 +204,7 @@ SectionFrame {
                         model:pane.paletteRoles
                         Item {
                             required property string modelData
-                            width:38;height:30
+                            width:38;height:paletteScroll.height
                             ActionButton {
                                 id:swatch
                                 objectName:"creationStationPositiveSwatch_"+modelData
@@ -226,6 +232,7 @@ SectionFrame {
                                 }
                             }
                             GohuText {
+                                objectName:"creationStationPositiveSwatchCaption_"+modelData
                                 anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
                                 horizontalAlignment:Text.AlignHCenter
                                 text:pane.paletteDraft.labelFor(modelData);font.pixelSize:8;elide:Text.ElideRight
@@ -235,11 +242,12 @@ SectionFrame {
                     }
                 }
             }
+            GohuText {id:captionMeasure;visible:false;text:"Mg";font.pixelSize:8}
             NeonScrollBar {
                 id:paletteBar
                 objectName:"creationStationPositivePaletteScrollbar"
                 flickable:paletteScroll;orientation:Qt.Horizontal;horizontalWheelMode:"convert"
-                geometryMode:"viewport";placement:"bottom"
+                geometryMode:"box";geometryHost:paletteHost;placement:"bottom"
                 barAreaWidth:6;barHandleWidth:5;railWidth:2
                 handleStyle:"bar";railColor:Colors.cyan;handleColor:Colors.magenta
                 visible:scrollable

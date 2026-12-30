@@ -9,6 +9,7 @@ from PySide6.QtQuick import QQuickWindow,QQuickItem
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtTest import QTest
 app=QGuiApplication([]);engine=QQmlApplicationEngine()
+engine.addImportPath(str(Path(__file__).resolve().parents[1]/"fixtures"/"qt-imports"))
 engine.load(QUrl.fromLocalFile(str(Path(__file__).with_name("soul_new_canvas_paper_swatch_harness.qml").resolve())))
 win=engine.rootObjects()[0];QTest.qWait(200)
 def find(name,root=None):

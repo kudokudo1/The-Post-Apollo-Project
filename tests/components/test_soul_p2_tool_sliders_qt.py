@@ -25,6 +25,7 @@ QtObject{
 }''')
     (io/"StdioCollector.qml").write_text("import QtQuick\nQtObject {property string text: \"\"}\n")
     engine.addImportPath(d)
+    engine.addImportPath(str(Path(__file__).resolve().parents[1]/"fixtures"/"qt-imports"))
     engine.load(QUrl.fromLocalFile(str(Path(__file__).with_name("soul_lasso_shift_harness.qml").resolve())))
     assert engine.rootObjects()
     window=engine.rootObjects()[0];QTest.qWait(400)

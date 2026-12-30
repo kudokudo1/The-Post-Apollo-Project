@@ -127,6 +127,11 @@ Column{
         ModeButton{objectName:"soulSkyIssToggle";width:Math.max(0,parent.width-76);height:24;textOnly:true;labelText:"ISS TRACKER";labelFontSize:10;selected:panel.doc.selectedBoard?.skyIss===true;onTriggered:panel.doc.setSkyIss(!selected)}
         ModeButton{objectName:"soulSkyIssRetry";width:74;height:24;textOnly:true;labelText:"RETRY GP";labelFontSize:9;enabled:panel.doc.selectedBoard?.skyIss===true;onTriggered:panel.doc.requestIssRetry()}
     }
+    Row{
+        width:parent.width;height:25;spacing:3;visible:!panel.draftOnly&&panel.doc.selectedBoard?.skyIss===true&&["fixed","live"].includes(panel.current?.mode)
+        SoulDependencySetupButton{id:dependencySetup;objectName:"soulSkyIssDependencySetup";width:Math.min(105,parent.width*.48);height:parent.height}
+        GuideLabel{width:Math.max(0,parent.width-dependencySetup.width-3);height:parent.height;font.pixelSize:9;color:Colors.cyan;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;text:dependencySetup.status==="review-requested"?"REVIEW TERMINAL REQUESTED":dependencySetup.status==="ready"?"SYSTEM IMPORT VERIFIED":dependencySetup.status||"FEDORA PACKAGE SETUP"}
+    }
     GuideLabel{width:parent.width;height:22;visible:!panel.draftOnly&&panel.doc.selectedBoard?.skyIss===true&&["fixed","live"].includes(panel.current?.mode);text:"LOCAL ISS SGP4 • PUBLIC GP CACHE ≥2H";font.pixelSize:9;color:Colors.cyan;wrapMode:Text.Wrap}
     GuideLabel{width:parent.width;height:18;text:panel.notice||"PREVIEW ONLY • NO LOCATION AUTO-DETECTION";font.pixelSize:9;color:Colors.white;elide:Text.ElideRight}
 }

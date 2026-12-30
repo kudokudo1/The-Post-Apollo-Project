@@ -34,10 +34,10 @@ ShellRoot{
   }
   const r=h.find(v,"soulAstroGuideReader"),wr=w.reader,board=h.find(v,"soulArtboardTransparencyPreview"),workspace=h.find(w,"soulWorkspaceSkyPaint");
   if(h.step===1){if(h.ticks%20===0)console.warn("ISS_FIXTURE_WAIT",!!r,!!wr,!!board,!!workspace,r?.notice,r?.key,r?.receiptKey,r?.stars?.length,wr?.notice,wr?.key,wr?.receiptKey,wr?.stars?.length);if(!r||!wr||!board||!workspace||[r,wr].some(q=>q.pending||q.receiptKey!==q.key||!q.stars.length))return;
-     if(!h.check(!r.issReceipt&&!wr.issReceipt&&!d.selectedBoard.skyIss&&!l.workspaceIssEnabled,"default off; no ISS receipt"))return;h.capture(board,"iss-board-off",2);return;}
+     if(!h.check(!r.issReceipt&&!wr.issReceipt&&!d.selectedBoard.skyIss&&!l.workspaceIssEnabled&&!h.find(boardSettings,"soulSkyIssDependencySetup").visible&&!h.find(workspaceSettings,"soulWorkspaceIssDependencySetup").visible,"default off; no ISS receipt or setup button"))return;h.capture(board,"iss-board-off",2);return;}
   if(h.step===2){h.capture(workspace,"iss-workspace-off",3);return;}
   if(h.step===3){const boardToggle=h.find(boardSettings,"soulSkyIssToggle"),workspaceToggle=h.find(workspaceSettings,"soulWorkspaceIssToggle");
-     if(!h.check(h.click(boardToggle)&&h.click(workspaceToggle)&&d.selectedBoard.skyIss===true&&l.workspaceIssEnabled===true,"actual two independent Settings toggles"))return;h.step++;return;}
+     if(!h.check(h.click(boardToggle)&&h.click(workspaceToggle)&&d.selectedBoard.skyIss===true&&l.workspaceIssEnabled===true&&h.find(boardSettings,"soulSkyIssDependencySetup").visible&&h.find(workspaceSettings,"soulWorkspaceIssDependencySetup").visible,"actual two independent Settings toggles and shared dependency setup"))return;h.step++;return;}
   if(h.step===4){if(h.ticks%20===0)console.warn("ISS_FIXTURE_RECEIPT_WAIT",r?.issNotice,JSON.stringify(r?.issReceipt),wr?.issNotice,JSON.stringify(wr?.issReceipt));if(!h.valid(r)||!h.valid(wr))return;
      if(!h.check(JSON.stringify(board.astroIss)===JSON.stringify(r.issReceipt)&&JSON.stringify(workspace.iss)===JSON.stringify(wr.issReceipt)&&d.exportSnapshot(d.selectedId).skyIss===true,"actual typed receipt shared by real painters and durable board choice"))return;
      h.capture(board,"iss-board-on",5);return;}

@@ -36,3 +36,7 @@ The live Quickshell source remains in its existing runtime-sensitive paths:
 - `assets/`
 
 > **Use Meta Apollo conventions for meaning and presentation. Preserve runtime conventions for behavior.**
+
+### ◆ SETUP // DEPENDENCY INVENTORY
+
+[Initial Fedora dependency setup and update check](./scripts/setup/README.md). The current inventory admits Soul ISS; it is not yet a complete desktop installer.

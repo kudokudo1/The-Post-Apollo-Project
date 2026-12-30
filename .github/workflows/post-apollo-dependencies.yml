@@ -1,0 +1,40 @@
+name: Post Apollo dependency setup
+on:
+  pull_request:
+    paths:
+      - 'scripts/setup/**'
+      - 'widgets/SoulDependencySetupButton.qml'
+      - 'widgets/SoulSkyGuideSettings.qml'
+      - 'widgets/SoulWorkspaceBackgroundSettings.qml'
+      - 'services/phone/PhoneInstallCommandDiscovery.py'
+      - 'services/phone/PhoneOfonoInstallSession.py'
+      - 'tests/components/test_setup_dependencies.py'
+      - '.github/workflows/post-apollo-dependencies.yml'
+permissions:
+  contents: read
+jobs:
+  fedora-runtime:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: dnf install -y --setopt=install_weak_deps=False python3
+      - name: Policy and clean dependency discovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -B tests/components/test_setup_dependencies.py
+          set +e
+          out=$(/usr/bin/python3 -I scripts/setup/dependencies.py --check)
+          rc=$?
+          set -e
+          test "$rc" = 3
+          printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin)["dependencies"];assert d[0]["state"]=="missing" and d[0]["package"]=="python3-sgp4" and d[0]["host"]=="mutable"'
+      - name: Install signed Fedora package only inside disposable CI container
+        run: dnf install -y --setopt=install_weak_deps=False python3-sgp4
+      - name: Exact system runtime imports; launcher never installs when ready
+        run: |
+          /usr/bin/python3 -I scripts/setup/dependencies.py --check
+          /usr/bin/python3 -I scripts/setup/dependencies.py --launch soul-iss
+          /usr/bin/python3 -I -c 'from sgp4.api import Satrec,jday; assert callable(Satrec.twoline2rv) and callable(jday)'

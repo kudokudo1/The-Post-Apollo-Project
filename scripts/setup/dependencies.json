@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "scope": "initial Fedora 44 Python runtime dependency inventory; not a complete desktop installer",
+  "capabilities": {
+    "soul-iss": {
+      "title": "Soul ISS tracking",
+      "package": "python3-sgp4",
+      "distribution": "fedora",
+      "versions": [44],
+      "source": "https://packages.fedoraproject.org/pkgs/python-sgp4/python3-sgp4/",
+      "interpreter": "/usr/bin/python3",
+      "module": "sgp4.api"
+    }
+  }
+}

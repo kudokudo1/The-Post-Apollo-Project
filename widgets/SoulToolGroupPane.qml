@@ -10,7 +10,7 @@ Item{
     readonly property bool region:["2:0","2:1","2:2","2:3"].includes(key)
     readonly property bool wand:key==="2:1"||key==="2:2"
     readonly property bool ink:["1:0","1:1","1:2","1:3","1:4","3:1"].includes(key)
-    readonly property string title:({"1:0":"Pen","1:1":"Pencil","1:2":"Brush","1:3":"Eraser","1:4":"Spray Paint","2:0":"Lasso","2:1":"Wand","2:2":"Bucket","2:3":"Gradient","3:1":"Figure","1:5":"Effects","1:7":"Mesh Transform","3:0":"Select","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector","3:6":"Hand","3:7":"Eyedropper"})[key]??"Tool Group"
+    readonly property string title:({"1:0":"Pen","1:1":"Pencil","1:2":"Brush","1:3":"Eraser","1:4":"Spray Paint","2:0":"Lasso","2:1":"Wand","2:2":"Bucket","2:3":"Gradient","3:1":"Figure","1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform","3:0":"Select","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector","3:6":"Hand","3:7":"Eyedropper"})[key]??"Tool Group"
     readonly property bool scroll:body.implicitHeight>height
     clip:true
     component Readback:GohuText{width:parent.width;height:16;font.pixelSize:9;color:Colors.white;elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter}
@@ -27,7 +27,7 @@ Item{
         Column{
             id:body;width:viewport.width;spacing:2
             Readback{text:root.title;color:Colors.yellow}
-            Readback{visible:["1:5","1:7","3:2","3:3","3:4","3:5"].includes(root.key);text:"Not yet available"}
+            Readback{visible:["1:5","1:6","1:7","3:2","3:3","3:4","3:5"].includes(root.key);text:"Not yet available"}
             Readback{visible:root.key==="3:0";text:"Select vector layer hit"}
             Readback{visible:root.key==="3:6";text:"Drag to pan"}
             Readback{visible:root.key==="3:7";text:"Sample artwork RGB"}

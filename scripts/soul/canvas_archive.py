@@ -89,6 +89,8 @@ def document(obj):
         common+=("layers","selectedLayerId","nextLayerId")
         if "layerTags" in obj or "nextLayerTagId" in obj:
             common+=("layerTags","nextLayerTagId")
+        if any(k in obj for k in ("layerFolders","nextLayerFolderId","selectedFolderId")):
+            common+=("layerFolders","nextLayerFolderId","selectedFolderId")
     exact(obj, common + (("size",) if obj["version"] == 1 else ("width", "height", "metadata")))
     name(obj["name"])
     if obj["version"] == 1:
@@ -129,10 +131,24 @@ def document(obj):
                 need(isinstance(tag["id"],str) and re.fullmatch(r"tag-[1-9][0-9]{0,8}",tag["id"]) and int(tag["id"][4:])<next_tag and tag["id"] not in tag_ids,"INVALID_TAG_ID")
                 need(tag["name"].strip().lower() not in tag_names and isinstance(tag["hex"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",tag["hex"]),"INVALID_TAG")
                 tag_ids.add(tag["id"]);tag_names.add(tag["name"].strip().lower())
+        folder_ids={""};folder_map={}
+        if "layerFolders" in obj:
+            folders=obj["layerFolders"];next_folder=integer(obj["nextLayerFolderId"],1,1000000000);need(isinstance(folders,list) and len(folders)<=64,"FOLDER_LIMIT")
+            for folder in folders:
+                exact(folder,("id","name","parentId","collapsed"));name(folder["name"])
+                need(isinstance(folder["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",folder["id"]) and int(folder["id"][7:])<next_folder and folder["id"] not in folder_ids and type(folder["collapsed"]) is bool,"INVALID_FOLDER")
+                need(isinstance(folder["parentId"],str),"INVALID_FOLDER");folder_ids.add(folder["id"]);folder_map[folder["id"]]=folder["parentId"]
+            for key in folder_map:
+                seen=set();cursor=key
+                while cursor:
+                    need(cursor in folder_map and cursor not in seen and len(seen)<8,"FOLDER_CYCLE_OR_DEPTH")
+                    seen.add(cursor);cursor=folder_map[cursor]
+            need(isinstance(obj["selectedFolderId"],str) and obj["selectedFolderId"] in folder_ids,"INVALID_SELECTED_FOLDER")
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId") if k in layer))
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
+            if "folderId" in layer:need(isinstance(layer["folderId"],str) and layer["folderId"] in folder_ids,"INVALID_LAYER_FOLDER")
             if "blendMode" in layer:need(layer["blendMode"] in ("normal","darken","multiply","color-burn","linear-burn","subtract","lighten","screen","color-dodge","glow-dodge","add","add-glow","overlay","soft-light","hard-light","difference","vivid-light"),"INVALID_BLEND_MODE")
             if "tagId" in layer:need(isinstance(layer["tagId"],str) and layer["tagId"] in tag_ids,"INVALID_LAYER_TAG")
             need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]))

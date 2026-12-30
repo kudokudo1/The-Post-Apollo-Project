@@ -12,7 +12,7 @@ Item{
     property var guideViewport:null
     clip:true
     readonly property int minimumCell:16
-    function toolName(section,index){return section===1?["Pen","Pencil","Brush","Eraser","Spray Paint","Effects","","Mesh Transform"][index]??"":section===2?["Lasso","Wand","Bucket","Gradient"][index]??"":section===3?["Select","Line","Text","Text Bubble","Protractor","Angle Selector","Hand","Eyedropper"][index]??"":"";}
+    function toolName(section,index){return section===1?["Pen","Pencil","Brush","Eraser","Spray Paint","Effects","Blend","Mesh Transform"][index]??"":section===2?["Lasso","Wand","Bucket","Gradient"][index]??"":section===3?["Select","Line","Text","Text Bubble","Protractor","Angle Selector","Hand","Eyedropper"][index]??"":"";}
 
     readonly property int maximumCell:22
     readonly property int spacing:2

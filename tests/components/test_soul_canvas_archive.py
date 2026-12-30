@@ -81,6 +81,20 @@ class CanvasArchiveTest(unittest.TestCase):
             for bad in (dict(doc,layers=[dict(layer,tagId="dark")]),dict(doc,layers=[dict(layer,locked=1)]),dict(doc,layers=[dict(layer,blendMode="fake")]),dict(doc,nextLayerTagId=1),dict(doc,layerTags=[{"id":"tag-1","name":"Red","hex":"#123456"}]),dict(doc,layerTags=[])):
                 self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
+    def test_layer_folders_exact_and_cycle_refusal(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[],"folderId":"folder-2"}
+            folders=[{"id":"folder-1","name":"Folder 1","parentId":"","collapsed":False},{"id":"folder-2","name":"Folder 2","parentId":"folder-1","collapsed":True}]
+            doc={"version":1,"name":"Folders","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2,"layerFolders":folders,"nextLayerFolderId":3,"selectedFolderId":""}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for bad in (dict(doc,layerFolders=[dict(folders[0],parentId="folder-2"),folders[1]]),dict(doc,nextLayerFolderId=2),dict(doc,selectedFolderId="folder-9"),dict(doc,layers=[dict(layer,folderId="folder-9")])):
+                self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
+
     def test_roundtrip_cas_copy_and_refusal(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

@@ -14,6 +14,10 @@ Item{
     readonly property var board:viewport?.doc.selectedBoard??null
     readonly property int guideOpacity:board?.guideOpacity??100
     readonly property var layers:viewport?.doc.layerList(board)??[]
+    readonly property var rows:viewport?.doc.layerRows(board)??[]
+    property var deleteCandidate:null
+    property alias layerDeletePopup:deleteDialog
+    function requestDelete(){const l=selectedLayer;if(!l)return false;if(l.locked){viewport.doc.notice="LAYER LOCKED";return false;}if(!l.content.length){const ok=viewport.doc.deleteLayer(l.id,false);if(ok)viewport.forceActiveFocus();return ok;}deleteCandidate={boardId:board.id,id:l.id,name:l.name};deleteDialog.open();return true;}
     readonly property var selectedLayer:viewport?.doc.selectedLayer(board)??null
     readonly property var tags:viewport?.doc.tagList(board)??[]
     readonly property string selectedTag:selectedLayer?.tagId??"none"
@@ -209,10 +213,10 @@ Item{
                         x:(lowerGrid.width-(lowerGrid.columns*(width+2)-2))/2+(index%lowerGrid.columns)*(width+2)
                         y:5+Math.floor(index/lowerGrid.columns)*(height+2)
                         visible:width>=16&&Packing.complete(y,height,lowerView.contentY,lowerView.height)
-                        label:index===0?"+":index===1?"−":"";showLabel:index<2;accentColor:Colors.white
+                        label:index===3?(root.selectedLayer?.locked?"":"☍"):"";showLabel:index===3;selected:index===3&&!!root.selectedLayer?.locked;accentColor:Colors.white
                         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                        Accessible.name:index===0?"Add layer":index===1?"Remove selected empty layer":"Unassigned Pane 6 button "+(index+1)
-                        onLeftClicked:{if(index===0)root.viewport?.doc.addLayer();else if(index===1&&root.selectedLayer)root.viewport?.doc.deleteEmptyLayer(root.selectedLayer.id);}
+                        Accessible.name:index===3?"Lock or unlock selected layer":"Unassigned Pane 6 button "+(index+1)
+                        onLeftClicked:if(index===3&&root.selectedLayer)root.viewport.doc.setLayerLocked(root.selectedLayer.id,!root.selectedLayer.locked)
                     }
                 }
             }
@@ -258,9 +262,10 @@ Item{
                         x:secondRow.width-(secondRow.columns*(width+2)-2)+(index%secondRow.columns)*(width+2)
                         y:5+Math.floor(index/secondRow.columns)*(height+2)
                         visible:width>=16&&Packing.complete(secondRow.y+y,height,lowerView.contentY,lowerView.height)
-                        label:"";showLabel:false;accentColor:Colors.white
+                        label:index===0?"+":index===1?"−":index===2?"▰":"";showLabel:index<3;accentColor:Colors.white
                         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                        Accessible.name:"Unassigned Pane 6 second-row right button "+(index+1)
+                        Accessible.name:index===0?"Create layer":index===1?"Delete selected layer":index===2?"Create folder":"Unassigned Pane 6 second-row right button "+(index+1)
+                        onLeftClicked:{if(index===0)root.viewport?.doc.addLayer();else if(index===1)root.requestDelete();else if(index===2)root.viewport?.doc.createFolder();}
                     }
                 }
             }
@@ -269,6 +274,18 @@ Item{
             objectName:"soulPane6LowerScrollbar";flickable:lowerHost.gutter?lowerView:null;geometryHost:lowerHost
             handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2
             railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
+        }
+    }
+    Controls.Popup{
+        id:deleteDialog;width:190;height:100;x:Math.max(0,root.width-width);y:34
+        background:Rectangle{color:Colors.dark;border.width:1;border.color:Colors.rose}
+        Column{anchors.fill:parent;spacing:4
+            GohuText{text:"DELETE "+(root.deleteCandidate?.name??"");color:Colors.yellow;font.pixelSize:10;width:parent.width;height:20;elide:Text.ElideRight}
+            GohuText{text:"Undo available this session";color:Colors.white;font.pixelSize:9;width:parent.width;height:18}
+            Row{width:parent.width;spacing:3
+                ModeButton{objectName:"soulConfirmDeleteLayer";width:(parent.width-3)/2;height:22;textOnly:true;labelText:"DELETE";onTriggered:{const q=root.deleteCandidate;if(q&&root.board?.id===q.boardId&&root.selectedLayer?.id===q.id&&root.viewport.doc.deleteLayer(q.id,true)){deleteDialog.close();root.deleteCandidate=null;root.viewport.forceActiveFocus();}}}
+                ModeButton{objectName:"soulCancelDeleteLayer";width:(parent.width-3)/2;height:22;textOnly:true;labelText:"CANCEL";onTriggered:{deleteDialog.close();root.deleteCandidate=null;}}
+            }
         }
     }
     Item{
@@ -285,14 +302,36 @@ Item{
             anchors.fill:parent;anchors.rightMargin:listHost.reserve?listBar.reservedExtent:0
             clip:true;spacing:2;boundsBehavior:Flickable.StopAtBounds
             interactive:listHost.overflow
-            model:root.layers
-            delegate:Item{
-                id:entry
+            model:root.rows
+            delegate:Loader{
+                id:rowLoader
                 required property var modelData
                 required property int index
                 objectName:"soulPane6ListItem_"+(index+1)
-                width:list.width;height:28
-                readonly property real small:Math.min(16,Math.max(8,width*.22))
+                width:list.width;height:item?.implicitHeight??28
+                sourceComponent:modelData.kind==="folder"?folderRow:layerRow
+                Component{
+                    id:folderRow
+                    Item{
+                        id:folderEntry;implicitHeight:28
+                        property alias folderContextMenu:folderMenu
+                        readonly property var folder:rowLoader.modelData
+                        readonly property real indent:Math.min(width*.20,(folder.depth??0)*6)
+                        ModeButton{objectName:"soulFolderExpand_"+folderEntry.folder.id;x:folderEntry.indent;width:18;height:parent.height;textOnly:true;labelText:folderEntry.folder.collapsed?"▸":"▾";onTriggered:root.viewport.doc.toggleFolder(folderEntry.folder.id)}
+                        ModeButton{objectName:"soulFolderEntry_"+folderEntry.folder.id;property alias contextMenu:folderMenu;x:folderEntry.indent+20;width:Math.max(0,parent.width-x);height:parent.height;textOnly:true;labelText:"▰ "+folderEntry.folder.name;labelMaximumWidth:width-2;selected:root.board?.selectedFolderId===folderEntry.folder.id;onTriggered:root.viewport.doc.selectFolder(folderEntry.folder.id)}
+                        MouseArea{anchors.fill:parent;acceptedButtons:Qt.RightButton;onPressed:folderMenu.popup()}
+                        Controls.Menu{id:folderMenu;Controls.MenuItem{objectName:"soulFolderMoveLayer_"+folderEntry.folder.id;text:"Move active layer here";enabled:!!root.selectedLayer&&!root.selectedLayer.locked;onTriggered:root.viewport.doc.moveLayerToFolder(root.selectedLayer.id,folderEntry.folder.id)}}
+                    }
+                }
+                Component{
+                id:layerRow
+                Item{
+                id:entry
+                readonly property var modelData:rowLoader.modelData
+                readonly property int index:rowLoader.index
+                implicitHeight:width<100?48:28
+                readonly property real indent:Math.min(width*.16,(modelData.depth??0)*5)
+                readonly property real small:Math.min(16,Math.max(8,(width-indent)*.22))
                 readonly property bool chosen:root.selectedLayer?.id===modelData.id
                 readonly property var tag:root.viewport?.doc.layerTag(root.board,modelData)
                 readonly property bool tagged:tag?.id!=="none"
@@ -301,12 +340,12 @@ Item{
                 readonly property color tagInk:tagged&&tagLuma>.52?Colors.black:Colors.white
                 readonly property color tagIdleInk:tagLuma<.16?Colors.white:tagLuma<.36?Qt.lighter(tagColor,2.5):tagColor
                 Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:entry.chosen?Colors.magenta:Colors.rose;opacity:.75;z:3}
-                Rectangle{x:0;width:entry.small*2;height:parent.height;color:"transparent";border.width:entry.tagged?1:0;border.color:entry.tagColor;z:4}
-                Rectangle{x:entry.small;width:1;height:parent.height;color:entry.tagColor;opacity:.75;z:3}
-                Rectangle{x:entry.small*2;width:1;height:parent.height;color:Colors.rose;opacity:.75;z:3}
+                Rectangle{x:entry.indent;width:entry.small*2;height:parent.height;color:"transparent";border.width:entry.tagged?1:0;border.color:entry.tagColor;z:4}
+                Rectangle{x:entry.indent+entry.small;width:1;height:parent.height;color:entry.tagColor;opacity:.75;z:3}
+                Rectangle{x:entry.indent+entry.small*2;width:1;height:parent.height;color:Colors.rose;opacity:.75;z:3}
                 ModeButton{
                     objectName:"soulLayerVisibility_"+entry.modelData.id
-                    width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:10;labelText:entry.modelData.visible?"◉":"○"
+                    x:entry.indent;width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:10;labelText:entry.modelData.visible?"◉":"○"
                     selected:entry.modelData.visible
                     idlePrimaryColor:entry.tagged?entry.tagIdleInk:Colors.cyan
                     idleFillColor:entry.tagged?Qt.tint(Colors.black,Qt.alpha(entry.tagColor,.24)):Colors.black
@@ -318,7 +357,7 @@ Item{
                     id:activeLayerButton
                     objectName:"soulLayerActive_"+entry.modelData.id
                     property alias contextMenu:layerLockMenu
-                    x:entry.small;width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:entry.modelData.locked?"":entry.chosen?(width>=22?"⌯✎﹏":"✎﹏"):"○";labelMaximumWidth:width-2
+                    x:entry.indent+entry.small;width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:entry.modelData.locked?"":entry.chosen?(width>=22?"⌯✎﹏":"✎﹏"):"○";labelMaximumWidth:width-2
                     customArtwork:entry.chosen&&!entry.modelData.locked;customPrimaryGlowSource:activeEditIcon
                     // AppControlW controlModeIconRight: same mirrored RUN symbol, one trailing line removed.
                     GohuText{id:activeEditIcon;visible:activeLayerButton.customArtwork;anchors.centerIn:parent;text:activeLayerButton.labelText;color:activeLayerButton.primaryColor;font.pixelSize:11;scale:Math.min(1,Math.max(0,(activeLayerButton.width-1)/Math.max(1,implicitWidth)));transform:Scale{origin.x:activeEditIcon.width/2;origin.y:activeEditIcon.height/2;xScale:-1}}
@@ -330,7 +369,7 @@ Item{
                 ModeButton{
                     id:layerEntry
                     objectName:"soulLayerEntry_"+entry.modelData.id
-                    x:entry.small*2+1;width:Math.max(0,parent.width-x);height:parent.height
+                    x:entry.indent+entry.small*2+1;width:Math.max(0,parent.width-x);height:parent.height
                     textOnly:true;customArtwork:true;labelText:"";bordered:false
                     selected:entry.chosen
                     Accessible.name:entry.modelData.name+" "+entry.modelData.opacity+" percent"
@@ -338,21 +377,26 @@ Item{
                     onTriggered:root.viewport?.doc.selectLayer(entry.modelData.id)
                     onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport?.doc.setLayerOpacity(entry.modelData.id,entry.modelData.opacity+(delta>0?1:-1));e.accepted=true;}
                     onDoubleTriggered:{root.viewport?.doc.selectLayer(entry.modelData.id);renameInput.text=entry.modelData.name;root.editingLayer=entry.modelData.id;Qt.callLater(()=>{renameInput.forceActiveFocus();renameInput.selectAll();});}
+                    readonly property bool compact:entry.width<100
+                    readonly property real thumbnailSize:Math.max(0,Math.min(24,compact?width-8:height-4))
+                    Rectangle{objectName:"soulLayerTagSwatch_"+entry.modelData.id;x:2;y:2;width:5;height:5;color:entry.tagged?entry.tagColor:"transparent";border.width:1;border.color:Colors.white;visible:entry.tagged}
+                    SoulLayerThumbnail{objectName:"soulLayerThumb_"+entry.modelData.id;x:entry.tagged?8:2;y:2;width:layerEntry.thumbnailSize;height:width;board:root.board;layerRecord:entry.modelData;stars:root.viewport?.guideStars??[];prefix:"soulLayerThumb_"+entry.modelData.id}
                     Column{
-                        anchors.fill:parent;anchors.margins:2;spacing:0
+                        x:layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4);y:layerEntry.compact?layerEntry.thumbnailSize+2:2;width:Math.max(0,parent.width-x-2);height:Math.max(0,parent.height-y-2);spacing:0
                         GohuText{
                             objectName:"soulLayerOpacity_"+entry.modelData.id
-                            width:parent.width;height:11;text:entry.modelData.opacity+"%";font.pixelSize:8;color:layerEntry.primaryColor;elide:Text.ElideRight
+                            width:parent.width;height:11;text:entry.modelData.opacity+"% "+root.viewport.doc.layerType(entry.modelData);font.pixelSize:8;color:layerEntry.primaryColor;elide:Text.ElideRight
                         }
                         GohuText{width:parent.width;height:11;text:root.editingLayer===entry.modelData.id?"":entry.modelData.name;font.pixelSize:9;color:layerEntry.primaryColor;elide:Text.ElideRight}
                     }
                 }
                 MouseArea{anchors.fill:parent;z:5;acceptedButtons:Qt.RightButton;onPressed:layerLockMenu.popup()}
-                Controls.Menu{id:layerLockMenu;objectName:"soulLayerLockMenu_"+entry.modelData.id;Controls.MenuItem{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}}
+                Controls.Menu{id:layerLockMenu;objectName:"soulLayerLockMenu_"+entry.modelData.id;Controls.MenuItem{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}
+                Controls.MenuItem{text:"Move to root";enabled:!!entry.modelData.folderId&&!entry.modelData.locked;onTriggered:root.viewport.doc.moveLayerToFolder(entry.modelData.id,"")}}
                 TextInput{
                     id:renameInput
                     objectName:"soulLayerRename_"+entry.modelData.id
-                    x:layerEntry.x+2;y:13;width:Math.max(0,layerEntry.width-4);height:13
+                    x:layerEntry.x+(layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4));y:layerEntry.compact?layerEntry.thumbnailSize+13:13;width:Math.max(0,entry.width-x-2);height:13
                     visible:root.editingLayer===entry.modelData.id
                     color:layerEntry.primaryColor;font.pixelSize:9;clip:true;selectByMouse:true;maximumLength:48
                     function commit(){if(root.viewport?.doc.renameLayer(entry.modelData.id,text)){root.editingLayer="";return true;}return false;}
@@ -361,6 +405,8 @@ Item{
                     Keys.onEnterPressed:e=>{commit();e.accepted=true;}
                     Keys.onEscapePressed:e=>{cancel();e.accepted=true;}
                     onActiveFocusChanged:if(!activeFocus&&visible)cancel()
+                }
+                }
                 }
             }
         }

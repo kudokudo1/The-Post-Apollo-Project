@@ -72,6 +72,8 @@ Canvas{
             path([[5,10],[5,4],[7,4],[7,10],[8,2],[10,2],[10,10],[11,3],[13,3],[13,10],[14,5],[16,5],[16,13],[12,18],[7,18],[3,13],[2,10],[4,9],[5,10]],true);
         }else if(tool==="eyedropper"){
             path([[2,18],[5,11],[13,3],[17,7],[9,15],[2,18]],true);path([[10,6],[14,10]],false);path([[5,11],[9,15]],false);
+        }else if(tool==="blend"){
+            ctx.beginPath();ctx.moveTo(3,15);ctx.bezierCurveTo(5,3,16,4,14,10);ctx.bezierCurveTo(12,15,6,11,8,8);ctx.stroke();ctx.beginPath();ctx.moveTo(17,5);ctx.bezierCurveTo(15,17,4,16,6,10);ctx.bezierCurveTo(8,5,14,9,12,12);ctx.stroke();
         }else if(tool==="mesh transform"){
             path([[3,3],[17,3],[17,17],[3,17]],true);path([[10,3],[10,17]],false);path([[3,10],[17,10]],false);for(const y of [3,10,17])for(const x of [3,10,17]){ctx.fillRect(x-1.2,y-1.2,2.4,2.4);}
         }else if(tool==="eraser"){

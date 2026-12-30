@@ -7,6 +7,7 @@ on:
       - 'components/NeonScrollBar.qml'
       - 'components/SoulButton.qml'
       - 'tests/fixtures/SoulToolsHelpNative.qml'
+      - 'tests/fixtures/SoulPaneOneReflowNative.qml'
       - '.github/workflows/soul-tools-help-native.yml'
 permissions:
   contents: read
@@ -60,6 +61,11 @@ jobs:
           assert ImageChops.difference(wide,overflow).convert("RGB").getbbox()
           print("SOUL_TOOLS_HELP_VISUAL_PASS")
           PY
+          cp tests/fixtures/SoulPaneOneReflowNative.qml "$fixture"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/soul-tools-help-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/reflow.log"
+          ! grep -q SOUL_PANE_ONE_REFLOW_FAIL "$work/reflow.log"
+          grep -q SOUL_PANE_ONE_REFLOW_NATIVE_PASS "$work/reflow.log"
+          for size in compact tall wide overflow; do test -s "soul-tools-help-previews/soul-tools-reflow-$size.png"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

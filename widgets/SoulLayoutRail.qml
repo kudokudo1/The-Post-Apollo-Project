@@ -8,10 +8,10 @@ Item {
     required property var draft
     readonly property bool horizontal:draft.rail(railId).horizontal
     readonly property var toolIds:draft.toolsFor(railId)
-    property string activeToolId:""
+    property var activeToolIds:[]
     signal toolRequested(string id)
     readonly property bool hasPanes:draft.visiblePanes(railId).length>0
-    readonly property real desiredToolLength:horizontal?toolIds.reduce((sum,id)=>sum+(id==="settings"?28:64)+2,0)+4:toolIds.length*26+4
+    readonly property real desiredToolLength:horizontal?toolIds.reduce((sum,id)=>sum+(rail.draft.tool(id).glyph?28:64)+2,0)+4:toolIds.length*26+4
     readonly property real toolLength:toolIds.length===0?0:hasPanes?Math.min(desiredToolLength,(horizontal?width:height)*.45):(horizontal?width:height)
     readonly property int separation:hasPanes&&toolLength>0?3:0
     clip:true
@@ -48,12 +48,12 @@ Item {
                     id:button
                     required property string modelData
                     objectName:"soulRailTool_"+modelData
-                    width:rail.horizontal?(modelData==="settings"?28:64):viewport.width
+                    width:rail.horizontal?(rail.draft.tool(modelData).glyph?28:64):viewport.width
                     height:rail.horizontal?viewport.height:24
                     visible:width>0&&height>0
-                    textOnly:true;labelFontSize:modelData==="settings"?16:9
+                    textOnly:true;labelFontSize:rail.draft.tool(modelData).glyph?16:9
                     labelText:rail.draft.tool(modelData).glyph??(rail.horizontal?rail.draft.tool(modelData).label:rail.draft.tool(modelData).short)
-                    selected:rail.activeToolId===modelData
+                    selected:rail.activeToolIds.includes(modelData)
                     Accessible.name:rail.draft.tool(modelData).label
                     activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
                     onActiveFocusChanged:if(activeFocus)viewport.reveal(button)

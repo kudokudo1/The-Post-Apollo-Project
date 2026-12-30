@@ -13,6 +13,23 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_linked_layer_groups_cold_reopen_and_dormant_singleton(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            first={"id":"layer-1","name":"First","visible":True,"opacity":100,"linkGroupId":"link-1","content":[]}
+            second=dict(first,id="layer-2",name="Second")
+            board={"version":1,"name":"Linked Layers","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[first,second],"selectedLayerId":"layer-1","nextLayerId":3,"nextLinkGroupId":2}
+            entry=call({"operation":"save","source":None,"document":board})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],board)
+            single=dict(board,name="Single",layers=[first])
+            entry=call({"operation":"save","source":None,"document":single})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],single)
+            for invalid in (dict(board,nextLinkGroupId=1),dict(board,layers=[dict(first,linkGroupId="layer-1")]),dict(board,layers=[dict(first,linkGroupId="link-2")]),{k:v for k,v in board.items() if k!="nextLinkGroupId"}):
+                self.assertFalse(call({"operation":"save","source":None,"document":invalid})["ok"])
+
     def test_protect_alpha_durable_raster_only(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

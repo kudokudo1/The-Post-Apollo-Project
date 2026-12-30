@@ -13,7 +13,7 @@ ShellRoot{
  FinanceW{
     id:finance
     screen:Quickshell.screens[0];chassisTopY:100;dockCenterX:960
-    keyboardActive:true;menuOpen:true;sizeTick:38
+    keyboardActive:true;menuOpen:true;customSizeTick:38
     onKeyboardOwnershipRequested:keyboardActive=true
     TextEdit{id:financeClipboard;visible:false;textFormat:TextEdit.PlainText}
  }
@@ -54,7 +54,13 @@ ShellRoot{
         h.capturing=false;h.phase=next;
     })){h.capturing=false;return false;}return true;
  }
- function copyItem(w){return find(w.contentItem,i=>i.visible&&i.objectName==="postApolloTextAction_COPY");}
+ function copyItem(w){
+    const root=frame(w,w===tomo?"TOMOGRAPH":"FINANCE");
+    const scope=root?.documentSelectionOwner;
+    const ctx=scope?.children.find(i=>i.textTarget!==undefined);
+    if(ctx?.popupMenu?.opened)return ctx.popupMenu.itemAt(3);
+    return find(w.contentItem,i=>i.visible&&i.objectName==="postApolloTextAction_COPY");
+ }
  function copied(editor){editor.text="";editor.paste();return editor.text===h.selected;}
  Timer{interval:250;repeat:true;running:true
  onTriggered:{

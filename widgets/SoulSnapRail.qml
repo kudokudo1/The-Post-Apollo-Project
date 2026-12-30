@@ -10,7 +10,7 @@ Item{
     objectName:"soulSnapRail"
     required property var draft
     required property var viewport
-    readonly property real desiredWidth:draft.snapRail.history+draft.snapRail.bank+draft.snapRail.dropdown+draft.snapRail.aa+draft.snapRail.stabilizer+120
+    readonly property real desiredWidth:draft.snapRail.history+draft.snapRail.bank+draft.snapRail.dropdown+draft.snapRail.aa+Math.max(165,draft.snapRail.stabilizer)+120
     readonly property real side:Math.max(14,Math.min(28,height-4))
     readonly property int selectedMode:draft.snapGrid.mode
     readonly property var selectedLayer:viewport?.doc.selectedLayer(viewport.doc.selectedBoard)??null
@@ -138,16 +138,16 @@ Item{
             }
             Divider{division:"aa";low:60;high:220}
             Item{
-                width:root.draft.snapRail.stabilizer;height:groups.height;clip:true
+                width:Math.max(165,root.draft.snapRail.stabilizer);height:groups.height;clip:true
                 readonly property bool supported:typeof root.draft.stabilizerAvailable==="function"&&root.draft.stabilizerAvailable(root.draft.activeStrokeKey)&&root.selectedMode===1
-                GohuText{id:stabilizerLabel;anchors.left:parent.left;anchors.leftMargin:3;anchors.verticalCenter:parent.verticalCenter;text:"STABILIZER";font.pixelSize:9;color:Colors.cyan;opacity:parent.supported?1:.42}
+                GohuText{id:stabilizerLabel;objectName:"soulSnapStabilizerLabel";anchors.left:parent.left;anchors.leftMargin:3;anchors.verticalCenter:parent.verticalCenter;text:"Stabilizer (Universal)";font.pixelSize:9;color:Colors.cyan;opacity:parent.supported?1:.42}
                 SoulSnapStabilizerControl{
                     objectName:"soulSnapStabilizer";anchors.left:stabilizerLabel.right;anchors.leftMargin:3;anchors.right:parent.right;anchors.rightMargin:3;anchors.verticalCenter:parent.verticalCenter;height:root.side
                     enabled:parent.supported;opacity:enabled?1:.42;Controls.ToolTip.visible:!enabled&&root.selectedMode!==1;Controls.ToolTip.text:"Stabilizer paused for snapped paths";value:typeof root.draft.stabilizerFor==="function"?root.draft.stabilizerFor(root.draft.activeStrokeKey):0
                     onValueRequested:next=>root.draft.setStabilizer(root.draft.activeStrokeKey,next)
                 }
             }
-            Divider{division:"stabilizer";low:90;high:260}
+            Divider{division:"stabilizer";low:165;high:260}
             Item{
                 width:95;height:groups.height
                 Row{anchors.left:parent.left;anchors.leftMargin:3;anchors.verticalCenter:parent.verticalCenter;spacing:3
@@ -176,7 +176,7 @@ Item{
         MouseArea{
             id:drag;anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:Qt.SizeHorCursor;hoverEnabled:true
             property real start:0;property int original:0
-            onPressed:mouse=>{start=mapToItem(root,mouse.x,mouse.y).x;original=root.draft.snapRail[divider.division];}
+            onPressed:mouse=>{start=mapToItem(root,mouse.x,mouse.y).x;original=Math.max(divider.low,root.draft.snapRail[divider.division]);}
             onPositionChanged:mouse=>{if(pressed)root.draft.resizeSnapDivision(divider.division,Math.max(divider.low,Math.min(divider.high,original+mapToItem(root,mouse.x,mouse.y).x-start)));}
         }
     }

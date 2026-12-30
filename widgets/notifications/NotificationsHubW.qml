@@ -60,6 +60,9 @@ PanelWindow {
     }
 
     property bool menuOpen: false
+    property var weatherReportOwner:null
+    property var solarReportOwner:null
+    readonly property bool reportOwnersAvailable:!!weatherReportOwner||!!solarReportOwner
     // Read-only update offers and explicit local reviewer. No update
     // credentials, shell snippets, or arbitrary notification actions.
     property var updatesController: null
@@ -1962,7 +1965,7 @@ PanelWindow {
                 anchors.leftMargin: root.controlBaySideMargin
                 anchors.rightMargin: root.controlBaySideMargin
 
-                height: root.controlBayHeight
+                height: root.controlBayHeight+(root.reportOwnersAvailable?76:0)
 
                 color: "transparent"
 
@@ -2345,6 +2348,45 @@ PanelWindow {
                         ? Colors.orange : Colors.cyan
                     glowColor: textColor
                     wrapMode: Text.WordWrap
+                }
+
+                // Existing daily owner, not another weather/solar poller.
+                // The physical bay grows only for actual report owners.
+                Column{
+                    id:reportControls;objectName:"notificationReportControls"
+                    visible:root.reportOwnersAvailable
+                    anchors.top:parent.top;anchors.topMargin:194
+                    anchors.left:parent.left;anchors.leftMargin:22
+                    anchors.right:parent.right;anchors.rightMargin:22
+                    spacing:6
+                    Repeater{
+                        model:[{kind:"weather",label:"WEATHER REPORT"},{kind:"solar",label:"SOLAR REPORT"}]
+                        Row{
+                            id:reportRow;required property var modelData
+                            readonly property var owner:modelData.kind==="weather"?root.weatherReportOwner:root.solarReportOwner
+                            readonly property bool automatic:modelData.kind==="weather"?NotificationsService.weatherReportAuto:NotificationsService.solarReportAuto
+                            width:reportControls.width;height:28;spacing:6
+                            GlowText{width:Math.min(122,reportRow.width*.30);height:parent.height;text:reportRow.modelData.label;pixelSize:10;textColor:Colors.cyan;glowColor:Colors.cyan;elideMode:Text.ElideRight}
+                            MiniButton{
+                                objectName:"reportAutomatic_"+reportRow.modelData.kind;width:76;height:28;label:reportRow.automatic?"AUTO ON":"AUTO OFF";labelPixelSize:9
+                                active:reportRow.automatic;activeColor:Colors.magenta
+                                enabled:!!reportRow.owner&&NotificationsService.policyReady&&!["parse-error","load-error"].includes(NotificationsService.policyStatus)
+                                opacity:enabled?1:.45
+                                onTriggered:NotificationsService.setReportAutomatic(reportRow.modelData.kind,!reportRow.automatic)
+                            }
+                            MiniButton{
+                                objectName:"reportManual_"+reportRow.modelData.kind;width:80;height:28;label:"SEND NOW";labelPixelSize:9
+                                enabled:reportRow.owner?.manualAvailable===true;opacity:enabled?1:.45;active:false
+                                onTriggered:reportRow.owner.manualReport()
+                            }
+                            GlowText{
+                                objectName:"reportStatus_"+reportRow.modelData.kind
+                                width:Math.max(0,reportRow.width-76-80-Math.min(122,reportRow.width*.30)-18);height:parent.height
+                                text:reportRow.owner?.manualStatus|| (reportRow.owner?.manualAvailable?"DATA READY":"DATA UNAVAILABLE")
+                                pixelSize:9;textColor:reportRow.owner?.manualAvailable?Colors.cyan:Colors.orange;glowColor:textColor;elideMode:Text.ElideRight
+                            }
+                        }
+                    }
                 }
             }
 
@@ -3776,13 +3818,13 @@ PanelWindow {
                                     }
                                 }
 
-                                CrossCloseButton {
-                                    // Card-level dismiss, not app-wide CLEAR ALL.
+                                BurnButton {
+                                    // Stored card deletion, not popup/window close or app-wide CLEAR ALL.
                                     objectName: "dismissNotificationButton"
                                     useStandardActionFace: true
                                     width: 29
-                                    Accessible.name: "Dismiss notification"
-                                    onCloseRequested:
+                                    Accessible.name: "Delete stored notification"
+                                    onLeftClicked:
                                         root.dismissNotification(notificationEntry.notificationId)
                                 }
                             }

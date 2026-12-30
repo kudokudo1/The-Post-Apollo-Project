@@ -9,20 +9,46 @@ import "../weather/WeatherCyclePolicy.js" as WeatherCyclePolicy
 Scope {
     id: producer
     required property var weatherService
+    readonly property bool automaticEnabled:NotificationsService.weatherReportAuto
+    property double observationClockMs:Date.now()
+    readonly property bool policyAvailable:NotificationsService.historyReady&&NotificationsService.policyReady&&!["parse-error","load-error"].includes(NotificationsService.policyStatus)
+    readonly property bool manualAvailable:policyAvailable&&!!WeatherReportPolicy.snapshot(weatherService,observationClockMs)
+    property string manualStatus:""
+    property double lastManualRequestMs:0
+    function manualReport(){
+        const now=new Date();observationClockMs=now.getTime();
+        if(!policyAvailable){manualStatus="POLICY UNAVAILABLE";return false;}
+        const observation=WeatherReportPolicy.snapshot(weatherService,observationClockMs);
+        if(!observation){manualStatus="DATA UNAVAILABLE";return false;}
+        if(observationClockMs-lastManualRequestMs<1000){manualStatus="WAIT";return false;}
+        lastManualRequestMs=observationClockMs;
+        const id=NotificationsService.makeNotificationId();
+        const stored=publishRecord(observation,id,WeatherReportPolicy.localDayKey(now),"manual");
+        manualStatus=stored?"STORED":"REFUSED BY POLICY";
+        return stored;
+    }
     property double firstWeatherReadyMs: 0
     property bool publishQueued:false
     function queuePublish(){if(publishQueued)return;publishQueued=true;Qt.callLater(()=>{producer.publishQueued=false;producer.maybePublish();});}
 
+    function historyContains(id) {
+        const history = NotificationsService.notifications;
+        for (let i = 0; i < history.count; ++i) {
+            if (String(history.get(i).id || "") === id)
+                return true;
+        }
+        return false;
+    }
 
     function maybePublish() {
-        if (!NotificationsService.historyReady || !weatherService)
+        observationClockMs=Date.now();
+        if (!NotificationsService.historyReady || !weatherService || !policyAvailable || !automaticEnabled)
             return;
 
         const now = new Date();
         const day = WeatherReportPolicy.localDayKey(now);
         const id = "apollo-weather-report-" + day;
 
-        
 
         const record = WeatherReportPolicy.snapshot(
             weatherService, now.getTime());
@@ -38,7 +64,8 @@ Scope {
                 return;
         }
 
-        // If AQI is temporarily unavailable retain last actual same-topic observation.
+        // Preserve the last actual AQI reading within the same automatic
+        // daily topic if the independent AQI source is temporarily offline.
         const previousIndex=NotificationsService.indexOfNotification(NotificationsService.notifications,id);
         if(previousIndex>=0&&record.aqi===null){
             const previous=NotificationsService.notifications.get(previousIndex),old=previous.metrics||{},ctx=previous.context||{};
@@ -46,9 +73,15 @@ Scope {
                 record.aqi=old.aqi;record.aqiLabel=old.aqiLabel;record.pm25=old.pm25;record.pm10=old.pm10;record.aqiObservedAtUtc=ctx.aqiObservedAtUtc;
             }
         }
-        // Pin the actual observation cycle, not later renderer time.
-        const cycle=WeatherCyclePolicy.atObservation(Date.parse(record.observedAtUtc),weatherService.localObservationDateTime,weatherService.localObservationAnchorMs,weatherService.dailyForecast);
-        NotificationsService.upsertWeatherReport({
+        publishRecord(record,id,day,"automatic");
+    }
+
+    function publishRecord(record,id,day,trigger){
+        // Pin the shared Weather observation cycle, not the later render time.
+        const cycle = WeatherCyclePolicy.atObservation(
+            Date.parse(record.observedAtUtc), weatherService.localObservationDateTime,
+            weatherService.localObservationAnchorMs, weatherService.dailyForecast);
+        const payload={
             "id": id,
             "source": "WEATHER REPORT",
             "sourceId": "weather-brief",
@@ -61,11 +94,11 @@ Scope {
                 "temperatureF": record.temperatureF,
                 "feelsLikeF": record.feelsLikeF,
                 "condition": record.condition,
-                "weatherCode":record.weatherCode,
-                "cloudCover":record.cloudCover,
-                "uvIndex":record.uvIndex,
-                "solar":cycle.solar,
-                "moonPhase":cycle.moonPhase,
+                "weatherCode": record.weatherCode,
+                "cloudCover": record.cloudCover,
+                "uvIndex": record.uvIndex,
+                "solar": cycle.solar,
+                "moonPhase": cycle.moonPhase,
                 "humidityPercent": record.humidityPercent,
                 "windMph": record.windMph,
                 "windDirection": record.windDirection,
@@ -77,6 +110,7 @@ Scope {
             "context": {
                 "eventType": "weather-daily-report",
                 "localDay": day,
+                "trigger": trigger,
                 "observedAtUtc": record.observedAtUtc,
                 "aqiObservedAtUtc":record.aqiObservedAtUtc,
                 "weatherSource": "wttr.in",
@@ -84,7 +118,11 @@ Scope {
                                    ? "" : "Open-Meteo",
                 "airQualityTiming": "last available AQI; separate observation"
             }
-        });
+        };
+        if(trigger==="automatic")return NotificationsService.upsertWeatherReport(payload);
+        // Manual Send Now remains a distinct immutable report, independent of AUTO.
+        NotificationsService.pushRich(payload);
+        return historyContains(id);
     }
 
     Connections {
@@ -99,13 +137,15 @@ Scope {
     Connections {
         target: NotificationsService
         function onHistoryReadyChanged() { producer.queuePublish(); }
+        function onPolicyReadyChanged() { producer.queuePublish(); }
+        function onWeatherReportAutoChanged() { producer.queuePublish(); }
     }
 
     // Used only for the new day and the bounded wait for optional AQI.
     Timer {
         interval: 30000
         repeat: true
-        running: true
+        running: producer.automaticEnabled
         onTriggered: producer.maybePublish()
     }
     Component.onCompleted: maybePublish()

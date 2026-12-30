@@ -23,6 +23,11 @@ Item {
     property string savedAddDraft: ""
     property string confirmDeleteId: ""
     property string pendingWriteKind: ""
+    // Selection is owned by the standalone details pane; the compact tile
+    // does not independently select or overwrite a dirty detail draft.
+    property string selectedTaskId: ""
+    property string pendingDoneId: ""
+    property bool pendingDoneValue: false
     property string feedback: ""
 
     // M12p: disabled integration seam only. A production ticket producer has
@@ -106,10 +111,16 @@ Item {
             }
             if (pendingWriteKind === "remove")
                 confirmDeleteId = "";
+            const doneConfirmed = pendingWriteKind !== "done"
+                || (todoSnapshot.items || []).some(row =>
+                    String(row.id) === pendingDoneId && row.done === pendingDoneValue);
+            pendingDoneId = "";
             pendingWriteKind = "";
-            feedback = "";
+            feedback = doneConfirmed ? "" : "COMPLETION NOT VERIFIED";
         } else if (observedState === "error" || observedState === "unsupported") {
             // Keep unsaved input and any confirmation on disk failure.
+            // The retained authoritative row replaces speculative feedback.
+            pendingDoneId = "";
             pendingWriteKind = "";
         }
     }
@@ -228,8 +239,11 @@ Item {
                 feedback = "TICKET NOT ADMITTED // DRAFT KEPT";
             return;
         }
+        pendingDoneId = String(task.id);
+        pendingDoneValue = task.done !== true;
         pendingWriteKind = "done";
-        if (!todoStore.setTaskDone(task.id, task.done !== true)) {
+        if (!todoStore.setTaskDone(task.id, pendingDoneValue)) {
+            pendingDoneId = "";
             pendingWriteKind = "";
             feedback = "ACTION REJECTED";
         }
@@ -448,6 +462,11 @@ Item {
             height: 22
             readonly property bool awaitingDelete:
                 todoMini.confirmDeleteId === modelData.id
+            readonly property bool completionPending:
+                todoMini.pendingWriteKind === "done" && todoMini.pendingDoneId === modelData.id
+            readonly property bool displayedDone:
+                completionPending ? todoMini.pendingDoneValue : modelData.done === true
+            readonly property bool selected: todoMini.selectedTaskId === modelData.id
 
             Row {
                 id: actions
@@ -461,33 +480,62 @@ Item {
                 spacing: 5
 
                 ActionButton {
+                    objectName: "taskCompletion_" + todoEntry.modelData.id
                     width: 23
                     height: parent.height
                     trackLabelGlowLocally: true
                     softGlowEnabled: false
                     labelPixelSize: 12
-                    label: todoEntry.modelData.done ? "✓" : "□"
-                    accentColor: todoEntry.modelData.done ? Colors.magenta : Colors.cyan
+                    label: todoEntry.displayedDone ? "✓" : "□"
+                    accentColor: todoEntry.completionPending ? Colors.yellow
+                        : (todoEntry.displayedDone ? Colors.magenta : Colors.cyan)
+                    Accessible.name: todoEntry.completionPending ? "Completion pending confirmation"
+                        : (todoEntry.displayedDone ? "Mark task incomplete" : "Complete task")
                     available: todoMini.writable
                     onLeftClicked: todoMini.toggleDone(todoEntry.modelData)
                 }
-                TaskGlowText {
-                    // Leave the freed 26px with the title rather than empty
-                    // space inside the edit and delete action buttons.
+                Item {
+                    id: titleTarget
+                    objectName: "taskSelect_" + todoEntry.modelData.id
                     width: Math.max(24, actions.width - 23 - 32 - 26
                                     - 3 * actions.spacing)
                     height: parent.height
-                    verticalAlignment: Text.AlignVCenter
-                    font.pixelSize: 11
-                    color: Colors.white
-                    opacity: todoEntry.modelData.done ? 0.6 : 1.0
-                    elide: Text.ElideRight
-                    text: todoEntry.awaitingDelete
-                          ? "DELETE THIS TASK?" : todoEntry.modelData.title
-
-                    TapHandler {
+                    activeFocusOnTab: !todoEntry.awaitingDelete
+                    Accessible.role: Accessible.Button
+                    Accessible.name: String(todoEntry.modelData.title || "")
+                    Accessible.description: todoEntry.selected ? "Selected task" : "Select task"
+                    function selectTask() {
+                        if (!todoEntry.awaitingDelete)
+                            todoMini.taskSelected(String(todoEntry.modelData.id));
+                    }
+                    Accessible.onPressAction: selectTask()
+                    Keys.onReturnPressed: event => { selectTask(); event.accepted = true; }
+                    Keys.onSpacePressed: event => { selectTask(); event.accepted = true; }
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: todoEntry.selected || titleTarget.activeFocus
+                        color: Qt.rgba(Colors.magenta.r,Colors.magenta.g,Colors.magenta.b,0.10)
+                        border.width: 1
+                        border.color: Colors.magenta
+                        radius: 3
+                    }
+                    TaskGlowText {
+                        anchors.fill: parent
+                        anchors.leftMargin: 3
+                        anchors.rightMargin: 3
+                        verticalAlignment: Text.AlignVCenter
+                        font.pixelSize: 11
+                        color: todoEntry.selected ? Colors.magenta : Colors.white
+                        opacity: todoEntry.displayedDone && !todoEntry.selected ? 0.6 : 1.0
+                        elide: Text.ElideRight
+                        text: todoEntry.awaitingDelete
+                              ? "DELETE THIS TASK?" : todoEntry.modelData.title
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton
                         enabled: !todoEntry.awaitingDelete
-                        onTapped: todoMini.taskSelected(String(todoEntry.modelData.id))
+                        onClicked: titleTarget.selectTask()
                     }
                 }
                 ActionButton {
@@ -552,15 +600,14 @@ Item {
                             todoMini.startRename(todoEntry.modelData);
                     }
                 }
-                ActionButton {
+                BurnButton {
+                    objectName: "taskBurnButton_" + todoEntry.modelData.id
                     width: 26
                     height: parent.height
                     trackLabelGlowLocally: true
                     softGlowEnabled: false
-                    labelPixelSize: todoEntry.awaitingDelete ? 10 : 14
-                    destructive: true
-                    accentColor: Colors.red
-                    label: todoEntry.awaitingDelete ? "YES" : "×"
+                    confirmationLabel: todoEntry.awaitingDelete ? "YES" : ""
+                    Accessible.name: todoEntry.awaitingDelete ? "Confirm task deletion" : "Delete task"
                     available: todoMini.writable
                     onLeftClicked: {
                         if (todoEntry.awaitingDelete)

@@ -1,0 +1,45 @@
+name: TASKS selection and immediate pending completion
+on:
+  pull_request:
+    paths:
+      - "widgets/hub/ApolloHubTodoMini.qml"
+      - "widgets/TasksW.qml"
+      - "widgets/tasks/TaskDetailsPane.qml"
+      - "widgets/tasks/TaskUndoShortcut.qml"
+      - "services/projects/TaskSharedNativeBridgeR3p4.qml"
+      - "tests/fixtures/TaskSelectionCompletionNative.qml"
+      - "tests/tasks/native_task_selection_completion.py"
+      - ".github/workflows/tasks-selection-completion-native.yml"
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 8
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow nodejs git
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -B tests/components/test_tasks_m3_shared_editor_contracts.py
+      - name: Actual native TASKS row/checkbox pointer and exact persistent completion
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime";chmod 700 "$work/runtime"
+          printf "%s\n" "xwayland disable" "output HEADLESS-1 mode --custom 1920x1080" > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do socket="$(find "$work/runtime" -type s -name "wayland-*" -print -quit)";[ -z "$socket" ] || break;sleep .25;done
+          [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          env XDG_RUNTIME_DIR="$work/runtime" WAYLAND_DISPLAY="$(basename "$socket")" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 POST_APOLLO_R3M1_DISPOSABLE_CI=1 GITHUB_ACTIONS=true dbus-run-session python3 -B tests/tasks/native_task_selection_completion.py

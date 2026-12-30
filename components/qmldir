@@ -84,6 +84,7 @@ CameraGlyph 1.0 CameraGlyph.qml
 CameraImageViewer 1.0 CameraImageViewer.qml
 WeatherCelestialGlyph 1.0 WeatherCelestialGlyph.qml
 WeatherCandidateArtwork 1.0 WeatherCandidateArtwork.qml
+WeatherNotificationDeck 1.0 WeatherNotificationDeck.qml
 SurfaceFrame 1.0 SurfaceFrame.qml
 SectionFrame 1.0 SectionFrame.qml
 WindowPanelFrame 1.0 WindowPanelFrame.qml
@@ -156,4 +157,5 @@ ActionButtonEventFx 1.0 ActionButtonEventFx.qml
 DocumentSelectionScope 1.0 DocumentSelectionScope.qml
 DocumentSelectionFragment 1.0 DocumentSelectionFragment.qml
 NotificationAttachmentStack 1.0 NotificationAttachmentStack.qml
-WeatherNotificationDeck 1.0 WeatherNotificationDeck.qml
+
+BurnButton 1.0 BurnButton.qml

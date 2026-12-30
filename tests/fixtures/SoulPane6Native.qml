@@ -38,7 +38,7 @@ ShellRoot{
    const pane=id=>h.get("soulNumberedPane_"+id),m=(id,n)=>h.get("soulPane"+id+"Mode_"+n);
    if(h.step===1){d.setExtent("right-inner",160);h.step=100;return;}
    if(h.step===100){
-      if(!h.require(m(6,1).labelText==="Layer"&&m(3,1).labelText==="Color Wheel"&&m(4,1).labelText==="Color Set"&&m(4,2).labelText==="Color History"&&m(5,1).labelText==="Navigation","stable named pane modes"))return;
+      if(!h.require(m(6,1).labelText==="Layer"&&m(3,1).labelText==="Wheel"&&m(3,2).labelText==="Slider"&&m(4,1).labelText==="Color Set"&&m(4,2).labelText==="Color History"&&m(5,1).labelText==="Navigation","stable named pane modes"))return;
       const left=h.get("soulPane6Choice_1"),right=h.get("soulPane6Choice_2"),slider=h.get("soulPane6OpacitySlider"),handle=h.find(slider,"selectorHorizontalThumb");
       if(!h.require(left&&right&&left.width<right.width&&left.y===right.y&&left.width===24&&right.width===32&&slider&&Math.abs(left.mapToItem(work,0,left.height/2).y-slider.mapToItem(work,0,slider.height/2).y)<1&&slider.mapToItem(work,0,0).x>right.mapToItem(work,right.width,0).x&&slider.minimumValue===0&&slider.maximumValue===100&&slider.nativeHorizontalStep&&slider.horizontalHandlePaintWidthScale===.45&&handle.width>0&&handle.height>0&&(a.selectedBoard?.guideOpacity??40)===40&&slider.currentValue===40&&d.activeStroke.opacity===100,"real asymmetric dropdown pair and independent shared thin-handle opacity"))return;
       if(!h.require(h.click(left)&&left.popup.visible,"first native dropdown opens"))return;

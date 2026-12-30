@@ -44,7 +44,7 @@ Scope {
     readonly property bool recoveryStatusBusy: recoveryStatusPendingHash!==""
     readonly property var recoveryStatus: recoveryStatusEvidence
     readonly property bool canCheckRecoveryStatus:
-        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy && !enrollmentBusy && !historyBusy && !recoveryPreviewBusy
+        !authority.busy && !recoveryStatusBusy && !captureReviewBusy && !destinationReviewBusy && !enrollmentBusy && !historyBusy && !recoveryPreviewBusy && !historyAuditBusy
         && (storageState==="ready" || storageState==="empty")
         && /^(ABSENT|[0-9a-f]{64})$/.test(sourceHash)
     property string captureReviewPendingHash: ""
@@ -74,6 +74,7 @@ Scope {
     readonly property bool canConfirmEnrollment:canPrepareEnrollment&&enrollmentPlanEvidence!==null
     function requestEnrollmentStatus() {
         if(!canCheckRecoveryStatus)return false;
+        clearHistoryAudit();
         clearRecoveryPreview();
         enrollmentPending="pc_enrollment_status";
         if(!authority.request(enrollmentPending,sourceHash,null)) {enrollmentPending="";return false;}
@@ -124,6 +125,7 @@ Scope {
     }
     function confirmHistoryCapture() {
         if(!canConfirmHistory)return false;
+        clearHistoryAudit();
         clearRecoveryPreview();
         const exact=historyPlanEvidence;
         historyPlanEvidence=null;
@@ -151,6 +153,38 @@ Scope {
             enrollmentReceiptSha256:enrollmentStatusEvidence.receiptSha256};
         if(!authority.request("pc_recovery_preview",recoveryPreviewPendingHash,selection)) {
             recoveryPreviewPendingHash="";recoveryPreviewUnconfirmed=true;return false;
+        }
+        return true;
+    }
+    property bool historyAuditBusy:false
+    property bool historyAuditHold:false
+    property var historyAuditAnchor:null
+    property var historyAuditNext:null
+    property var historyAuditBatch:[]
+    property double historyAuditVerified:0
+    property double historyAuditFailed:0
+    property var historyAuditFirstFailed:null
+    readonly property bool canStartHistoryAudit:canCheckHistory
+    readonly property bool canContinueHistoryAudit:canStartHistoryAudit&&!historyAuditHold&&historyAuditAnchor!==null&&historyAuditNext!==null
+    function clearHistoryAudit() {
+        historyAuditHold=false;
+        historyAuditAnchor=null;
+        historyAuditNext=null;
+        historyAuditBatch=[];
+        historyAuditVerified=0;
+        historyAuditFailed=0;
+        historyAuditFirstFailed=null;
+    }
+    function requestHistoryAudit(restart) {
+        if(restart===true) {
+            if(!canStartHistoryAudit)return false;
+            clearHistoryAudit();
+        } else if(!canContinueHistoryAudit)return false;
+        const request={enrollmentReceiptSha256:enrollmentStatusEvidence.receiptSha256,
+            anchor:historyAuditAnchor,nextSequence:restart===true?1:historyAuditNext};
+        historyAuditBusy=true;
+        if(!authority.request("pc_history_audit",sourceHash,request)) {
+            historyAuditBusy=false;historyAuditHold=true;return false;
         }
         return true;
     }
@@ -406,6 +440,26 @@ Scope {
         attachmentCandidateEnabled: notes.attachmentImportReady
         activationCandidateEnabled: notes.attachmentActivationReady
         onCompleted: function(operation,data,error) {
+            if(operation==="pc_history_audit") {
+                if(!notes.historyAuditBusy)return;
+                notes.historyAuditBusy=false;
+                if(error!==""||!data||data.status==="HOLD") {
+                    notes.historyAuditHold=true;
+                    notes.historyAuditBatch=[];
+                    return;
+                }
+                notes.historyAuditAnchor=data.anchor;
+                notes.historyAuditNext=data.nextSequence;
+                notes.historyAuditBatch=data.results;
+                for(const r of data.results) {
+                    if(r.status==="VERIFIED")notes.historyAuditVerified++;
+                    else {
+                        notes.historyAuditFailed++;
+                        if(notes.historyAuditFirstFailed===null)notes.historyAuditFirstFailed=r.sequence;
+                    }
+                }
+                return;
+            }
             if(operation==="pc_recovery_preview") {
                 const reviewed=notes.recoveryPreviewPendingHash;
                 notes.recoveryPreviewPendingHash="";

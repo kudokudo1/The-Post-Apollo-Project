@@ -82,7 +82,13 @@ class CanvasArchiveTest(unittest.TestCase):
             doc={"version":1,"name":"Region","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
             entry=call({"operation":"save","source":None,"document":doc})["entry"]
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
-            for invalid in (dict(mark,width=513),dict(mark,runs=[]),dict(mark,runs=[{"x":119,"y":0,"w":2}]),dict(mark,runs=[{"x":0,"y":0,"w":2},{"x":2,"y":0,"w":1}]),dict(mark,paint=dict(mark["paint"],end=[10,10]))):
+            page_mark=dict(mark,width=2480,height=3508,runs=[{"x":1200,"y":1750,"w":80},{"x":1200,"y":1751,"w":80}],paint={"kind":"solid","color":"#00ff00","opacity":100})
+            page=dict(doc,size=3508,worldWidth=4000,worldHeight=4000,layers=[dict(layer,content=[page_mark])])
+            saved_page=call({"operation":"save","source":None,"document":page})["entry"]
+            self.assertEqual(call({"operation":"open","ref":saved_page["ref"]})["entry"]["document"],page)
+            huge=dict(page_mark,width=1000000,height=1000000,runs=[{"x":0,"y":y,"w":1000000} for y in range(17)])
+            self.assertFalse(call({"operation":"save","source":None,"document":dict(page,layers=[dict(layer,content=[huge])])})["ok"])
+            for invalid in (dict(mark,width=1000001),dict(mark,runs=[]),dict(mark,runs=[{"x":119,"y":0,"w":2}]),dict(mark,runs=[{"x":0,"y":0,"w":2},{"x":2,"y":0,"w":1}]),dict(mark,paint=dict(mark["paint"],end=[10,10]))):
                 bad=dict(doc,layers=[dict(layer,content=[invalid])]);self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
     def test_layer_lock_and_custom_tag_exact(self):

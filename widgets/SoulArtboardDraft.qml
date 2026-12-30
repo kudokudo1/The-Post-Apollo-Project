@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "SoulRegionPolicy.js" as Region
+import "SoulSparseRegionPolicy.js" as Sparse
 import "SoulBlendPolicy.js" as Blend
 import "SoulFolderPolicy.js" as Folders
 import "SoulTextPolicy.js" as TextPolicy
@@ -44,6 +45,9 @@ QtObject{
     property var pendingLasso:null
     property var pendingGradient:null
     property var wandWitness:null
+    signal tiledWandResampleRequested(var witness)
+    function validRegionDimensions(w,h){return Number.isInteger(w)&&Number.isInteger(h)&&w>=1&&h>=1&&w<=maxWorld&&h<=maxWorld;}
+    function regionSignature(board){return JSON.stringify([layerList(board),board?.layerFolders,board?.assetSources]);}
     property int wandTolerance:24
     property bool regionContiguous:true
     property bool regionSampleVisible:false
@@ -110,29 +114,32 @@ QtObject{
     }
     function maskReceipt(result,operation,existing){
         const b=selectedBoard,l=selectedLayer(b);if(!b||!l||!result.ok){notice=result.reason??"REGION UNAVAILABLE";return false;}
-        const w=boardWidth(b),h=boardHeight(b),combined=Region.combine(w,h,existing??[],result.runs,operation);
+        const w=boardWidth(b),h=boardHeight(b),combined=Sparse.combine(w,h,existing??[],result.runs,operation);
         if(!combined.ok){notice=combined.reason;return false;}
         return recordRegion({boardId:b.id,layerId:l.id,width:w,height:h,runs:combined.runs,pixels:combined.pixels,bounds:combined.bounds});
     }
-    function beginLasso(x,y,addForGesture=false){const b=selectedBoard,l=selectedLayer(b);if(!b||!l||!Region.dimensions(boardWidth(b),boardHeight(b))){notice="REGION BOARD LIMIT // 512×512";return false;}const p=strokePoint(x,y,b);if(!p)return false;wandWitness=null;pendingLasso={boardId:b.id,layerId:l.id,operation:addForGesture===true?"add":regionOperation,points:[p]};return true;}
+    function beginLasso(x,y,addForGesture=false){const b=selectedBoard,l=selectedLayer(b);if(!b||!l||!validRegionDimensions(boardWidth(b),boardHeight(b))){notice="INVALID REGION BOARD";return false;}const p=strokePoint(x,y,b);if(!p)return false;wandWitness=null;pendingLasso={boardId:b.id,layerId:l.id,operation:addForGesture===true?"add":regionOperation,points:[p]};return true;}
     function appendLasso(x,y){const b=selectedBoard,q=pendingLasso;if(!q||q.boardId!==b?.id||q.layerId!==selectedLayer(b)?.id)return false;const p=strokePoint(x,y,b);if(!p||q.points.length>=Region.MAX_VERTICES)return false;const last=q.points[q.points.length-1];if(Math.hypot(p[0]-last[0],p[1]-last[1])<.25)return true;const next=copy(q);next.points.push(p);pendingLasso=next;return true;}
-    function finishLasso(){const q=pendingLasso,b=selectedBoard;pendingLasso=null;if(!q||q.boardId!==b?.id||q.layerId!==selectedLayer(b)?.id)return false;return maskReceipt(Region.lasso(boardWidth(b),boardHeight(b),q.points),q.operation,activeRegion?.runs??[]);}
-    function acceptWand(rgba,w,h,x,y){const b=selectedBoard,l=selectedLayer(b);if(!b||!l||w!==boardWidth(b)||h!==boardHeight(b))return false;wandWitness={boardId:b.id,layerId:l.id,signature:JSON.stringify(layerList(b)),rgba:rgba,w:w,h:h,x:x,y:y,baseRuns:activeRegion?.runs??[]};return recomputeWand();}
-    function recomputeWand(){const q=wandWitness,b=selectedBoard;if(!q||q.boardId!==b?.id||q.layerId!==selectedLayer(b)?.id||q.signature!==JSON.stringify(layerList(b))||q.w!==boardWidth(b)||q.h!==boardHeight(b))return false;
+    function finishLasso(){const q=pendingLasso,b=selectedBoard;pendingLasso=null;if(!q||q.boardId!==b?.id||q.layerId!==selectedLayer(b)?.id)return false;return maskReceipt(Sparse.lasso(boardWidth(b),boardHeight(b),q.points),q.operation,activeRegion?.runs??[]);}
+    function acceptWand(rgba,w,h,x,y){const b=selectedBoard,l=selectedLayer(b);if(!b||!l||w!==boardWidth(b)||h!==boardHeight(b))return false;wandWitness={boardId:b.id,layerId:l.id,signature:regionSignature(b),rgba:rgba,w:w,h:h,x:x,y:y,baseRuns:activeRegion?.runs??[]};return recomputeWand();}
+    function recomputeWand(){const q=wandWitness,b=selectedBoard;if(!q||q.boardId!==b?.id||q.layerId!==selectedLayer(b)?.id||q.signature!==regionSignature(b)||q.w!==boardWidth(b)||q.h!==boardHeight(b))return false;
+        if(q.tiled){tiledWandResampleRequested(q);return true;}
         const result=regionContiguous?Region.flood(q.rgba,q.w,q.h,q.x,q.y,wandTolerance):Region.globalMatch(q.rgba,q.w,q.h,q.x,q.y,wandTolerance);
         return maskReceipt(result,regionOperation,q.baseRuns);
     }
-    function wholeMask(b){const w=boardWidth(b),h=boardHeight(b);if(!Region.dimensions(w,h))return null;return Array.from({length:h},(_,y)=>({x:0,y:y,w:w}));}
+    function acceptTiledWand(result,witness){const b=selectedBoard,l=selectedLayer(b);if(!b||!l||!witness||witness.boardId!==b.id||witness.layerId!==l.id||witness.signature!==regionSignature(b)||witness.w!==boardWidth(b)||witness.h!==boardHeight(b))return false;if(!result.ok){notice=result.reason;return false;}wandWitness=Object.assign({},witness,{tiled:true});return maskReceipt(result,witness.operation,witness.baseRuns??[]);}
+    function wholeMask(b){const w=boardWidth(b),h=boardHeight(b);if(!validRegionDimensions(w,h)||w*h>16777216||h>32768)return null;return Array.from({length:h},(_,y)=>({x:0,y:y,w:w}));}
     function commitRegion(runs,paint){
         const b=selectedBoard,l=selectedLayer(b),stats=inkStats(b),w=boardWidth(b),h=boardHeight(b);
-        if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(!b||!l||!Folders.visible(b,l)||!Region.validRuns(w,h,runs)||runs.length>8192||stats.runs+runs.length>20000||stats.strokes>=maxDocumentStrokes||stats.layers>=maxStrokeLayers&&!l.content.some(v=>v.kind!=="image")){notice="REGION FILL LIMIT OR EMPTY";return false;}
+        if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(!b||!l||!Folders.visible(b,l)||!Sparse.validRuns(w,h,runs)||runs.length>32768||stats.runs+runs.length>32768||stats.strokes>=maxDocumentStrokes||stats.layers>=maxStrokeLayers&&!l.content.some(v=>v.kind!=="image")){notice="REGION FILL LIMIT OR EMPTY";return false;}
         const mark={kind:"region-fill",width:w,height:h,runs:copy(runs),paint:copy(paint)};
-        if(!editLayers(record=>{const layer=record.layers.find(v=>v.id===l.id);if(!layer||!Folders.visible(record,layer)||Folders.locked(record,layer))return false;layer.content=layer.content.concat([mark]);return true;}))return false;
+        if(!editLayers(record=>{const layer=record.layers.find(v=>v.id===l.id);if(!layer||!Folders.visible(record,layer)||Folders.locked(record,layer))return false;layer.content=layer.content.concat([mark]);if(JSON.stringify(record.layers).length>780000){notice="REGION DOCUMENT BYTE LIMIT";return false;}return true;}))return false;
         const histories=copy(strokeHistories),history=histories[b.id]??{undo:[],redo:[]};history.undo=history.undo.concat([{layerId:l.id,mark:copy(mark),sequence:++editSequence}]).slice(-64);history.redo=[];histories[b.id]=history;strokeHistories=histories;clearRegionRedos(b.id);wandWitness=null;return true;
     }
     function bucket(rgba,w,h,x,y,color,opacity){if(!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;const r=activeRegion;let runs;
-        if(r){if(!Region.contains(r.runs,x,y)){notice="CLICK INSIDE SELECTION";return false;}runs=r.runs;}else{const result=Region.flood(rgba,w,h,x,y,wandTolerance);if(!result.ok){notice=result.reason;return false;}runs=result.runs;}return commitRegion(runs,{kind:"solid",color:color.toLowerCase(),opacity:opacity});}
-    function beginGradient(x,y,a,b,opacity){const board=selectedBoard,layer=selectedLayer(board);if(layer&&Folders.locked(board,layer)){notice="LAYER OR FOLDER LOCKED";return false;}if(!board||!layer||!Folders.visible(board,layer)||!Region.dimensions(boardWidth(board),boardHeight(board))||!a||!b||!Number.isInteger(opacity)||opacity<1||opacity>100){notice="GRADIENT BOARD LIMIT OR INK UNAVAILABLE";return false;}const point=strokePoint(x,y,board);if(!point)return false;pendingGradient={boardId:board.id,layerId:layer.id,start:point,end:point,colorA:a,colorB:b,opacity:opacity,runs:activeRegion?.runs??wholeMask(board)};return true;}
+        if(r){if(!Sparse.contains(r.runs,x,y)){notice="CLICK INSIDE SELECTION";return false;}runs=r.runs;}else{const result=Region.flood(rgba,w,h,x,y,wandTolerance);if(!result.ok){notice=result.reason;return false;}runs=result.runs;}return commitRegion(runs,{kind:"solid",color:color.toLowerCase(),opacity:opacity});}
+    function commitTiledBucket(result,color,opacity){if(!result?.ok||!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(opacity)||opacity<1||opacity>100){notice=result?.reason??"INVALID FLOOD FILL";return false;}return commitRegion(result.runs,{kind:"solid",color:color.toLowerCase(),opacity:opacity});}
+    function beginGradient(x,y,a,b,opacity){const board=selectedBoard,layer=selectedLayer(board);if(layer&&Folders.locked(board,layer)){notice="LAYER OR FOLDER LOCKED";return false;}if(!board||!layer||!Folders.visible(board,layer)||!validRegionDimensions(boardWidth(board),boardHeight(board))||!a||!b||!Number.isInteger(opacity)||opacity<1||opacity>100){notice="GRADIENT BOARD LIMIT OR INK UNAVAILABLE";return false;}const point=strokePoint(x,y,board),runs=activeRegion?.runs??wholeMask(board);if(!point||!runs?.length){notice="GRADIENT SELECTION LIMIT OR EMPTY";return false;}pendingGradient={boardId:board.id,layerId:layer.id,start:point,end:point,colorA:a,colorB:b,opacity:opacity,runs:runs};return true;}
     function appendGradient(x,y){const board=selectedBoard,q=pendingGradient;if(!q||q.boardId!==board?.id||q.layerId!==selectedLayer(board)?.id)return false;const p=strokePoint(x,y,board);if(!p)return false;const next=copy(q);next.end=p;pendingGradient=next;return true;}
     function finishGradient(){const q=pendingGradient,board=selectedBoard;pendingGradient=null;if(!q||q.boardId!==board?.id||q.layerId!==selectedLayer(board)?.id||Math.hypot(q.end[0]-q.start[0],q.end[1]-q.start[1])<1)return false;return commitRegion(q.runs,{kind:"gradient",colorA:q.colorA,colorB:q.colorB,opacity:q.opacity,start:q.start,end:q.end});}
     property var strokeHistories:({})

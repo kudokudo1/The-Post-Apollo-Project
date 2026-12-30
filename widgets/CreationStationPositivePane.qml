@@ -7,6 +7,7 @@ SectionFrame {
     objectName:"creationStationPositiveTools"
     required property var draft
     property var paletteDraft:null
+    property var textureDraft:null
     property string localColorRole:""
     readonly property var paletteRoles:paletteDraft?.swatchNames??[]
     readonly property string activeColorRole:paletteRoles.includes(localColorRole)?localColorRole:(paletteDraft?.selectedRole??"")
@@ -249,6 +250,21 @@ SectionFrame {
             text:"Base chassis remains. Choose a swatch, then add an independent fill."
             color:Colors.white;font.pixelSize:10
             visible:!pane.draft.selectedPositiveLayer
+        }
+        ActionButton {
+            objectName:"creationStationPositiveTextureToggle"
+            width:parent.width;height:26;visible:!!pane.draft.selectedPositiveLayer
+            label:"Texture"
+            selected:pane.draft.selectedPositiveLayer?.textureEnabled===true
+            accentColor:Colors.cyan
+            acceptedButtons:Qt.LeftButton
+            enabled:selected||!!pane.textureDraft?.recipe
+            activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
+            keyboardActivationSignal:"leftClicked"
+            Accessible.name:"Selected Positive layer texture: "+(selected?"on; turn off":"off; turn on with current Magick recipe")
+            Keys.onReturnPressed:if(enabled)pane.draft.togglePositiveTexture(pane.textureDraft?.recipe)
+            Keys.onSpacePressed:if(enabled)pane.draft.togglePositiveTexture(pane.textureDraft?.recipe)
+            onLeftClicked:pane.draft.togglePositiveTexture(pane.textureDraft?.recipe)
         }
         Grid {
             width:parent.width;columns:3;spacing:3

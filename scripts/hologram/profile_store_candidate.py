@@ -457,6 +457,9 @@ def refs(state):
 def get_package(root,state,ref):
     require(valid_ref(ref),"INVALID_REFERENCE")
     domain=ref["domain"]
+    if domain==LOADOUT_DOMAIN and ref["id"]==loadout_contract.FACTORY_ID:
+        require(ref==loadout_contract.factory_ref(sys.modules[__name__]),"UNKNOWN_ORIGINAL_REFERENCE")
+        return loadout_contract.factory_document(sys.modules[__name__])
     if ref["id"]==ORIGINAL:
         require(domain in BASE_DOMAINS,"UNKNOWN_ORIGINAL_REFERENCE")
         doc=seed_palette(ref["version"]) if domain=="colors" else original_appearance()
@@ -796,17 +799,25 @@ def publish_loadout(root,state,raw,request):
     require(keys(request,"operation","id","displayName","sourceRef","draft","expectedGeneration","expectedStateSha256"),"INVALID_REQUEST")
     cas(state,raw,request)
     ident,title,source=request["id"],request["displayName"],request["sourceRef"]
-    require(valid_id(ident) and ident!=ORIGINAL and valid_display_name(title),"INVALID_LOADOUT_NAME")
+    require(valid_id(ident) and ident not in (ORIGINAL,loadout_contract.FACTORY_ID) and valid_display_name(title),"INVALID_LOADOUT_NAME")
     draft=loadout_contract.normalize(request["draft"],sys.modules[__name__],False)
     loads=state["profiles"].get(LOADOUT_DOMAIN,{})
     history=loads.get(ident,[])
     if source is not None:
         require(valid_ref(source,LOADOUT_DOMAIN),"INVALID_SOURCE_REFERENCE")
         old=loads.get(source["id"],[])
-        require(old and old[-1]==source,"STALE_SOURCE")
-        get_package(root,state,source)
+        require(source==loadout_contract.factory_ref(sys.modules[__name__]) or (old and old[-1]==source),"STALE_SOURCE")
+        prior=get_package(root,state,source)
+        if draft["version"] in (1,2):
+            require(prior["version"] in (1,2),"INVALID_LOADOUT_ORIGIN")
+        if draft["version"]==2:loadout_contract.validate_derivation(draft,prior,source,sys.modules[__name__])
+        if draft["version"]==3:
+            require(prior["version"]==3 and draft["derivedFrom"]==source,"INVALID_LOADOUT_ORIGIN")
+    else:require(draft["version"]==1,"INVALID_LOADOUT_ORIGIN")
     if history:require(source==history[-1],"PRESET_EXISTS")
-    else:require(len(loads)<MAX_PROFILES,"PROFILE_CAPACITY")
+    else:
+        require(display_key(title)!=display_key(loadout_contract.FACTORY_TITLE),"IMMUTABLE_FACTORY")
+        require(len(loads)<MAX_PROFILES,"PROFILE_CAPACITY")
     require(all(ref["id"]==ident or display_key(display_name(state,ref))!=display_key(title)
         for ref in current_loadout_refs(state)),"PRESET_NAME_EXISTS")
     doc=loadout_contract.normalize({**draft,"id":ident,"revision":len(history)+1},sys.modules[__name__])

@@ -41,10 +41,14 @@ function canonicalShape(raw,first) {
         ||!bool(s.textureEnabled)||(s.textureEnabled&&s.appliedTexture===null))return null;
     if(s.appliedTexture!==null&&!same(Texture.normalize(s.appliedTexture),s.appliedTexture))return null;
     if(!Array.isArray(s.positiveLayers)||s.positiveLayers.length>6||!Array.isArray(s.negativeHoles)||s.negativeHoles.length>8)return null;
-    for(const l of s.positiveLayers)if(!keys(l,positiveKeys)||!ident(l.id,"positive")||!range(l.insetX,0,450)
+    for(const l of s.positiveLayers){
+        const extended=keys(l,positiveKeys.concat(["appliedTexture","textureEnabled"]));
+        if((!keys(l,positiveKeys)&&!extended)||!ident(l.id,"positive")||!range(l.insetX,0,450)
         ||!range(l.insetY,0,450)||!range(l.opacity,0,1000)||!hex(l.color)
         ||!["inherit","radius","chamfer","ellipse","polygon","star"].includes(l.contour)||!range(l.radius,0,500)
         ||!range(l.cut,0,500)||!range(l.sides,3,64)||!range(l.starPoints,3,32)||!range(l.starInner,100,950)||!bool(l.starCurved))return null;
+        if(extended&&(!bool(l.textureEnabled)||l.appliedTexture===null||!same(Texture.normalize(l.appliedTexture),l.appliedTexture)))return null;
+    }
     for(const l of s.negativeHoles)if(!(keys(l,negativeKeys)||keys(l,negativeKeys.concat(["rotation"])))||!ident(l.id,"negative"))return null;
     const holes=Negative.normalize(s.negativeHoles);
     if(!holes||!same(holes,s.negativeHoles))return null;

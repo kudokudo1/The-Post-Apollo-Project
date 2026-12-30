@@ -3,6 +3,8 @@ import "../components"
 
 QtObject {
     objectName: "creationStationFontDraft"
+    property bool headingOnly:false
+    property string capturedHeadingColor:"#FFFFFF"
     property int size: 14
     property int glow: 100
     property bool bold: false
@@ -57,6 +59,7 @@ QtObject {
         return true;
     }
     function previewImportedFont() {
+        if(headingOnly)return false;
         if(importedLoading || !validFontReceipt(importedCandidate))return false;
         if(admittedSha===importedCandidate.sha256 && importedFamily) {
             importedActive=true;importedStatus="SESSION PREVIEW // "+importedFamily;return true;
@@ -96,7 +99,7 @@ QtObject {
         return "custom:"+source+":"+paletteDraft.selectedCatalogKey;
     }
     readonly property var colorChoices: {
-        const choices=[{id:"default",scope:"default",label:"Original",color:Colors.white}];
+        const choices=[{id:"default",scope:"default",label:"Original",color:headingOnly?capturedHeadingColor:Colors.white}];
         if (!paletteDraft) return choices;
         for (const id of paletteDraft.swatchNames) {
             choices.push({id:id,scope:scopeFor(id),
@@ -109,8 +112,8 @@ QtObject {
     readonly property color chosenColor: inkChoice?.color ?? Colors.white
     readonly property color chosenGlowColor: glowChoice?.color ?? Colors.white
     readonly property bool solidGlow: !!glowChoice && glowColorRole!=="default"
-    readonly property color plainColor: colorRole==="default" || !inkChoice?Colors.white:chosenColor
-    readonly property color effectsColor: colorRole==="default" || !inkChoice?Colors.cyan:chosenColor
+    readonly property color plainColor: colorRole==="default" || !inkChoice?(headingOnly?capturedHeadingColor:Colors.white):chosenColor
+    readonly property color effectsColor: colorRole==="default" || !inkChoice?(headingOnly?capturedHeadingColor:Colors.cyan):chosenColor
     onColorChoicesChanged: {
         // A removed or replaced source identity never silently maps to
         // another swatch. A changed value of the same ID stays live.
@@ -127,6 +130,7 @@ QtObject {
         colorRole=role; colorScope=choice.scope; return true;
     }
     function setGlowColor(role) {
+        if(headingOnly)return false;
         const choice=colorChoices.find(candidate=>candidate.id===role);
         if (!choice) return false;
         glowColorRole=role; glowColorScope=choice.scope; return true;
@@ -134,7 +138,7 @@ QtObject {
     function setNumber(key,value) {
         if (!Number.isInteger(value)) return false;
         if (key==="size" && value>=8 && value<=48) size=value;
-        else if (key==="glow" && value>=0 && value<=200) glow=value;
+        else if (key==="glow" && !headingOnly && value>=0 && value<=200) glow=value;
         else return false;
         return true;
     }

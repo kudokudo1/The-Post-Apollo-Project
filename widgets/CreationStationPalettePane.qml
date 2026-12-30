@@ -261,10 +261,10 @@ Item {
                     anchors.bottom:catalogStatus.top;anchors.bottomMargin:2
                     actionPrefix:"creationStationPaletteCatalog"
                     compact:catalogSection.height<125
-                    newAvailable:!draft.draftDirty&&draft.gestureBefore===null
-                    addAvailable:draft.catalogTargetIsSource&&draft.gestureBefore===null
+                    newAvailable:!draft.loadoutBound&&!draft.draftDirty&&draft.gestureBefore===null
+                    addAvailable:!draft.loadoutBound&&draft.catalogTargetIsSource&&draft.gestureBefore===null
                     discardAvailable:draft.draftDirty&&draft.gestureBefore===null
-                    loadAvailable:draft.catalogTargetIsSource&&!draft.draftDirty&&draft.gestureBefore===null
+                    loadAvailable:!draft.loadoutBound&&draft.catalogTargetIsSource&&!draft.draftDirty&&draft.gestureBefore===null
                     onNewRequested:if(draft.newPaletteDraft())swatchReveal.restart()
                     onAddRequested:if(draft.addCatalogTarget())swatchReveal.restart()
                     onDiscardRequested:if(draft.discardCatalogDraft())swatchReveal.restart()
@@ -468,6 +468,7 @@ Item {
             }
             CreationStationPicturePalette {
                 id:pictureSection
+                enabled:!draft.loadoutBound
                 width:155;height:layout.height
                 draft:pane.draft
             }

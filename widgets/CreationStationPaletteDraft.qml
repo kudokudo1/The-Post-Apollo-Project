@@ -29,6 +29,7 @@ QtObject {
     readonly property int maxExtraSwatches: 128
     readonly property int maxAuthoringBytes: 16384
     property string sourceKind: "original"
+    readonly property bool loadoutBound:sourceKind==="loadout"
     property string sourceName: "Original Post Apollo"
     property var sourceReceipt: null
     property var authoringRef: null
@@ -91,7 +92,7 @@ QtObject {
         return validated.ok ? validated.document : null;
     }
     function selectCatalogEntry(key) {
-        if(key===newDraftCatalogKey)return false;
+        if(loadoutBound||key===newDraftCatalogKey)return false;
         if(draftDirty || gestureBefore!==null) {
             catalogNotice="UNSAVED DRAFT // SWITCH REFUSED";
             return false;
@@ -103,6 +104,7 @@ QtObject {
         return true;
     }
     function chooseCatalogEntry(key) {
+        if(loadoutBound)return false;
         if(!catalogEntries.some(entry=>entry.key===key))return false;
         catalogTargetKey=key;catalogNotice="";return true;
     }
@@ -181,6 +183,7 @@ QtObject {
         selectRole(selectedRole);
     }
     function newPaletteDraft() {
+        if(loadoutBound)return false;
         if(draftDirty||gestureBefore!==null) {catalogNotice="UNSAVED DRAFT // NEW REFUSED";return false;}
         const candidate=catalogDraft("original"); if(!candidate)return false;
         candidate.name="New Palette";
@@ -223,6 +226,7 @@ QtObject {
         });
     }
     function addCatalogTarget() {
+        if(loadoutBound)return false;
         if(gestureBefore!==null||!catalogTargetIsSource)return false;
         const candidate=catalogDraft(catalogTargetKey); if(!candidate)return false;
         const incoming=sourceColors(candidate);
@@ -268,6 +272,7 @@ QtObject {
                 && PalettePolicy.validColor(swatch.color));
     }
     function importPictureCandidate(preview) {
+        if(loadoutBound)return false;
         if (draftDirty || gestureBefore!==null || !validPictureCandidate(preview)) return false;
         const extras=preview.swatches.map((swatch,index)=>({
             id:"picture-"+swatch.id,label:"PICTURE "+(index+1),hex:swatch.color.toUpperCase()
@@ -495,6 +500,22 @@ QtObject {
     }
     // Only the existing Archive owner supplies this verified palette package.
     // A look's internal color revision is not a separate user palette row.
+    function loadLoadoutPalette(entry) {
+        if(gestureBefore!==null||!entry?.ref||entry.ref.domain!=="authoring-loadout"
+                ||entry.ref.id!==entry.document?.id||entry.ref.revision!==entry.document?.revision
+                ||entry.ref.version!==entry.document?.version||!/^[0-9a-f]{64}$/.test(entry.ref.sha256))return false;
+        const normalized=PalettePolicy.normalize({version:2,id:"loadout-palette-draft",revision:0,palette:entry.document.version===3?entry.document.sharedLook.sections.color.document.palette:entry.document.palette});
+        if(!normalized.ok)return false;
+        installCatalogDraft({document:normalized.document,extras:[],kind:"loadout",
+            name:entry.name+" // Loadout",receipt:entry.ref,authorRef:null,sequence:1},"",false);
+        catalogNotice="LOADOUT // SHARED PALETTE";
+        return true;
+    }
+    function leaveLoadoutPalette(){
+        if(!loadoutBound||gestureBefore!==null)return false;
+        const original=catalogDraft("original");if(!original)return false;
+        installCatalogDraft(original,"original",false);return true;
+    }
     function loadLookPalette(ref, value, name, acknowledgeExactDraft) {
         if (gestureBefore!==null || (draftDirty && acknowledgeExactDraft!==true)) return false;
         const normalized=PalettePolicy.normalize(value);
@@ -526,6 +547,7 @@ QtObject {
         return extra && extra.label ? extra.label : "COLOR "+name.slice(7);
     }
     function addSwatch() {
+        if(loadoutBound)return "";
         if (gestureBefore!==null||customSwatches.length>=maxExtraSwatches||nextCustomSwatch>=2147483647) return "";
         const before=editSnapshot();
         const id="custom-"+nextCustomSwatch;

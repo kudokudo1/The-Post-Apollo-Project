@@ -65,7 +65,7 @@ Item {
                         starClipPoints:pane.draft.baseShape.starPoints||0
                         starClipInner:pane.draft.baseShape.starInner||453
                         starClipCurved:pane.draft.baseShape.starCurved!==false
-                        appearanceRevision:[pane.draft.baseShape,pane.look?.sections,pane.lookPalette]
+                        appearanceRevision:[pane.draft.baseShape,pane.look?.sections,pane.lookPalette,basePositive.textureRevisions,lookPositive.textureRevisions]
                         readonly property real radius:baseFrame.radius
                         readonly property real chamferCut:baseFrame.chamferCut
                         readonly property real effectiveChamferCut:baseFrame.effectiveChamferCut
@@ -100,6 +100,7 @@ Item {
                                 }
                             }
                             CreationStationPositiveRenderer {
+                                id:basePositive
                                 anchors.fill:parent
                                 shapeId:"base"
                                 layers:pane.draft.baseShape.positiveLayers
@@ -141,6 +142,7 @@ Item {
                             }
                         }
                         CreationStationPositiveRenderer {
+                            id:lookPositive
                             x:1; y:1
                             width:Math.max(0,specimen.width-2);height:Math.max(0,specimen.height-2)
                             visible:!!pane.look && !!pane.lookPalette
@@ -188,7 +190,7 @@ Item {
                                 starClipPoints:shape.starPoints||0
                                 starClipInner:shape.starInner||453
                                 starClipCurved:shape.starCurved!==false
-                                appearanceRevision:shape
+                                appearanceRevision:[shape,extraPositive.textureRevisions]
                                 readonly property real radius:extraFrame.radius
                                 readonly property real chamferCut:extraFrame.chamferCut
                                 readonly property real effectiveChamferCut:extraFrame.effectiveChamferCut
@@ -222,6 +224,7 @@ Item {
                                         }
                                     }
                                     CreationStationPositiveRenderer {
+                                        id:extraPositive
                                         anchors.fill:parent
                                         shapeId:extraShape.shape.id
                                         layers:extraShape.shape.positiveLayers
@@ -281,6 +284,7 @@ Item {
                     anchors.fill:parent
                     active:pane.modeId==="layers"
                     sourceComponent:CreationStationPositivePane {
+                        textureDraft:pane.textureDraft
                         draft:pane.draft
                         paletteDraft:pane.paletteDraft
                     }

@@ -22,7 +22,7 @@ Item {
     property string pendingFormAction:""
     function read() { return submit({operation:"read"}); }
     function save(request) {
-        if (!request || !["save","save-authoring","save-look","save-form","save-loadout"].includes(request.operation)) return false;
+        if (!request || !["save","save-authoring","save-look","save-form","save-loadout","save-loadout-edit","save-loadout-starter"].includes(request.operation)) return false;
         return submit(request);
     }
     function submit(request,formAction="") {
@@ -55,7 +55,7 @@ Item {
             if(code===0 && result?.ok===true && result.snapshot?.ok===true) {
                 reader.snapshot=result.snapshot;
                 reader.state="ready";
-                if(["save","save-authoring","save-look","save-form","save-loadout"].includes(submitted?.operation)) {
+                if(["save","save-authoring","save-look","save-form","save-loadout","save-loadout-edit","save-loadout-starter"].includes(submitted?.operation)) {
                     reader.notice="SAVED // "+(result.displayName ?? result.published.id)+" R"+result.published.revision;
                     reader.published(result,submitted);
                 }

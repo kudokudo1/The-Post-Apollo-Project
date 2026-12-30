@@ -214,6 +214,17 @@ QtObject {
         return updateSelected({positiveLayers:positiveLayers.map(layer=>layer.id===selectedPositiveId?
             Object.assign({},layer,{[key]:value}):layer)});
     }
+    function setPositiveTextureEnabled(enabled,recipe) {
+        if(!selectedPositiveLayer||typeof enabled!=="boolean")return false;
+        const snapshot=enabled?TextureRecipe.normalize(recipe):selectedPositiveLayer.appliedTexture;
+        if(enabled&&!snapshot)return false;
+        if(!enabled&&!snapshot)return false;
+        return updateSelected({positiveLayers:positiveLayers.map(layer=>layer.id===selectedPositiveId?
+            Object.assign({},layer,{appliedTexture:snapshot,textureEnabled:enabled}):layer)});
+    }
+    function togglePositiveTexture(recipe) {
+        return selectedPositiveLayer?setPositiveTextureEnabled(selectedPositiveLayer.textureEnabled!==true,recipe):false;
+    }
     function applyTexture(recipe) {
         const normalized=TextureRecipe.normalize(recipe);
         if(!normalized) return false;

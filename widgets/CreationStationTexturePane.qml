@@ -1,8 +1,8 @@
 import QtQuick
 import "../components"
 
-// Texture creation-path navigation. The right import panel is independent
-// from Build/Draw/Generate/Info; it never replaces the material draft.
+// Texture creation-path navigation. Stable catalog and import panels are
+// peers of the method editor; neither is owned by the Build loader.
 Item {
     id: pane
     objectName: "creationStationMagickTextureSections"
@@ -11,6 +11,17 @@ Item {
     required property var modes
     required property string selectedModeId
     signal modeRequested(string modeId)
+    readonly property bool wideCatalog:width>=720
+    readonly property Item compactSlot:!wideCatalog ? buildLoader.item?.compactCatalogSlot ?? null : null
+    property real compactCatalogWidth:224
+    function rememberCompactCatalogWidth() {
+        if(compactSlot&&compactSlot.width>0)compactCatalogWidth=compactSlot.width;
+    }
+    onCompactSlotChanged:rememberCompactCatalogWidth()
+    Connections {
+        target:pane.compactSlot
+        function onWidthChanged(){pane.rememberCompactCatalogWidth()}
+    }
 
     Flickable {
         id: rail
@@ -59,17 +70,26 @@ Item {
         }
     }
     Item {
+        id:sections
         objectName: "creationStationTextureSection_" + pane.selectedModeId
         anchors.top: rail.bottom
         anchors.topMargin: 8
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        Item {
-            objectName: "creationStationTextureContent_" + pane.selectedModeId
-            anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.left:parent.left
-            anchors.right:importPanel.left;anchors.rightMargin:8
-            readonly property string modeId: pane.selectedModeId
+        CreationStationMaterialCatalog {
+            id:catalog
+            // QObject custody stays with sections. The compact Build slot
+            // is only a visual parent; switching methods reseats this same
+            // list, never creating a second MaterialCatalog or resetting it.
+            parent:pane.compactSlot||sections
+            x:pane.wideCatalog||pane.compactSlot?0:10
+            y:pane.wideCatalog||pane.compactSlot?0:6
+            z:2
+            width:pane.wideCatalog?136:(pane.compactSlot?pane.compactSlot.width:pane.compactCatalogWidth)
+            height:pane.wideCatalog?sections.height:implicitHeight
+            draft:pane.draft
+            verticalCatalog:pane.wideCatalog
         }
         CreationStationTextureImport {
             id:importPanel
@@ -77,11 +97,27 @@ Item {
             width:Math.max(132,Math.min(164,pane.width*.18))
             draft:pane.draft
         }
-        Loader {
-            anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.left:parent.left
-            anchors.right:importPanel.left;anchors.rightMargin:8
-            active: pane.selectedModeId === "build" && pane.draft !== null
-            sourceComponent: CreationStationTextureBuild { draft: pane.draft; canvasDraft:pane.canvasDraft; fullWorkshopWidth:pane.width }
+        Item {
+            id:editorHost
+            objectName:"creationStationTextureEditorHost"
+            x:pane.wideCatalog?catalog.width+8:0
+            y:0
+            width:Math.max(0,importPanel.x-8-x)
+            height:Math.max(0,sections.height-y)
+            Item {
+                objectName:"creationStationTextureContent_"+pane.selectedModeId
+                anchors.fill:parent
+                readonly property string modeId:pane.selectedModeId
+            }
+            Loader {
+                id:buildLoader
+                anchors.fill:parent
+                active:pane.selectedModeId==="build"&&pane.draft!==null
+                sourceComponent:CreationStationTextureBuild {
+                    draft:pane.draft;canvasDraft:pane.canvasDraft
+                    compactCatalogHeight:pane.wideCatalog?0:catalog.implicitHeight
+                }
+            }
         }
     }
 }

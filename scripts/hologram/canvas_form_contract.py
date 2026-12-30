@@ -77,13 +77,17 @@ def shape(s,o,first):
     p=s["positiveLayers"];n=s["negativeHoles"]
     o.require(type(p) is list and len(p)<=6 and type(n) is list and len(n)<=8,"INVALID_FORM_LAYERS")
     for l in p:
-        o.require(o.keys(l,*POS_KEYS) and identity(l["id"],"positive")
+        extended=o.keys(l,*POS_KEYS,"appliedTexture","textureEnabled")
+        o.require((o.keys(l,*POS_KEYS) or extended) and identity(l["id"],"positive")
             and int_range(l["insetX"],0,450) and int_range(l["insetY"],0,450)
             and int_range(l["opacity"],0,1000) and hex_color(l["color"])
             and l["contour"] in ("inherit","radius","chamfer","ellipse","polygon","star")
             and int_range(l["radius"],0,500) and int_range(l["cut"],0,500)
             and int_range(l["sides"],3,64) and int_range(l["starPoints"],3,32)
             and int_range(l["starInner"],100,950) and boolean(l["starCurved"]),"INVALID_FORM_POSITIVE")
+        if extended:
+            o.require(boolean(l["textureEnabled"]) and l["appliedTexture"] is not None,"INVALID_FORM_POSITIVE_TEXTURE")
+            texture.normalize_recipe(l["appliedTexture"],o)
     for l in n:
         o.require((o.keys(l,*NEG_KEYS) or o.keys(l,*NEG_KEYS,"rotation"))
             and ("rotation" not in l or int_range(l["rotation"],-180,180)) and identity(l["id"],"negative")

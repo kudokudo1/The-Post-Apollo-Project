@@ -11,6 +11,7 @@ ShellRoot {
     readonly property bool reopen:Quickshell.env("PA_LOADOUT_MODE")==="reopen"
     property int step:0
     property int ticks:0
+    property string changedBlue:""
     TestEvent{id:pointer}
     Spatial.WidgetGeometryStore{id:store}
     Spatial.SpatialWidgetRegistry{id:registry}
@@ -87,7 +88,31 @@ ShellRoot {
                 const pane=h.find(surface,"creationStationLoadoutPane");
                 if(!h.check(pane.opened&&h.witness(pane.opened.document)&&owner.snapshot.loadouts[0].activeEligible===false,
                     "exact mounted live overrides "+owner.notice))return;
-                console.info(h.reopen?"LOADOUT_NATIVE_REOPEN_PASS":"LOADOUT_NATIVE_SAVE_PASS");Qt.quit();return;
+                if(!h.reopen){console.info("LOADOUT_NATIVE_SAVE_PASS");Qt.quit();return;}
+                console.info("LOADOUT_NATIVE_REOPEN_PASS");
+                if(!h.check(h.click(h.find(pane,"creationStationLoadoutEdit")),"explicit Edit"))return;
+                h.step++;return;
+            }
+            case 6:{
+                if(!surface.loadoutActive||surface.selectedModeId!=="palette")return;
+                const palette=h.find(surface,"creationStationPaletteDraft");
+                if(!h.check(palette?.loadoutBound&&!surface.loadoutDirty,"bound exact clean editor"))return;
+                if(!h.check(h.click(h.find(surface,"creationStationSwatch_blue"))&&palette.editHsv(.11,.9,.8),"actual editor palette edit"))return;
+                h.changedBlue=palette.document.palette.blue;
+                if(!h.check(surface.loadoutDirty&&h.click(h.find(surface,"creationStationMode_saved")),"dirty draft Library"))return;
+                h.step++;return;
+            }
+            case 7:{
+                const pane=h.find(surface,"creationStationLoadoutPane");if(!pane)return;
+                if(!h.check(h.click(h.find(pane,"creationStationLoadoutSave")),"Save edited Loadout"))return;
+                h.step++;return;
+            }
+            case 8:{
+                if(!h.check(owner.snapshot.loadouts[0].ref.revision===2&&surface.loadoutEntry.document.version===2
+                    &&surface.loadoutEntry.document.derivedFrom.revision===1&&surface.loadoutEntry.document.palette.blue===h.changedBlue
+                    &&!surface.loadoutDirty&&surface.loadoutEntry.document.widgets.find(w=>w.id==="loadout-fixture").frames[0].border.color==="#654321",
+                    "exact derived palette edit "+owner.notice))return;
+                console.info("LOADOUT_NATIVE_EDIT_PASS");Qt.quit();return;
             }
             }
         }

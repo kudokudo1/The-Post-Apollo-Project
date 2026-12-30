@@ -9,6 +9,7 @@ Item {
     required property var draft
     property string selectedFamily: ""
     property bool lookActive: false
+    property string targetLabel:""
     signal familySelected(string family)
 
     // One inventory query per admitted Fonts pane, not a poll or per-row query.
@@ -61,7 +62,7 @@ Item {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            text: "Fonts // " + (catalog.familyRows.length - 1) + " local"
+            text: catalog.draft.headingOnly?"HEADING // "+catalog.targetLabel:"Fonts // "+(catalog.familyRows.length-1)+" local"
             textFormat: Text.PlainText
             color: Colors.white
             font.pixelSize: 10
@@ -211,7 +212,7 @@ Item {
             anchors.bottom: parent.bottom
             readonly property int sampleSize: catalog.draft.size
             contentWidth: width
-            contentHeight: Math.max(height, 2*(sampleSize+5)+3)
+            contentHeight: Math.max(height, catalog.draft.headingOnly?sampleSize+5:2*(sampleSize+5)+3)
             interactive: contentHeight>height
             boundsBehavior: Flickable.StopAtBounds
             flickableDirection: Flickable.VerticalFlick
@@ -221,12 +222,12 @@ Item {
                 id: plainRow
                 y: 0
                 width: samples.width
-                height: Math.max(0, (samples.contentHeight - 3) / 2)
+                height: Math.max(0,catalog.draft.headingOnly?samples.contentHeight:(samples.contentHeight-3)/2)
                 GohuText {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     width: 47
-                    text: "Plain"
+                    text: catalog.draft.headingOnly?"Heading":"Plain"
                     color: Colors.white
                     font.pixelSize: 9
                 }
@@ -252,6 +253,7 @@ Item {
             }
             Item {
                 id: effectsRow
+                visible:!catalog.draft.headingOnly
                 y: plainRow.height+3
                 width: samples.width
                 height: plainRow.height
@@ -291,8 +293,9 @@ Item {
     }
     CreationStationFontImport {
         id:importSection
+        visible:!catalog.draft.headingOnly;enabled:visible
         anchors.top:listSection.top;anchors.bottom:parent.bottom;anchors.right:parent.right
-        width:Math.min(155,Math.floor(catalog.width*.30))
+        width:visible?Math.min(155,Math.floor(catalog.width*.30)):0
         draft:catalog.draft
     }
 }

@@ -102,7 +102,7 @@ function unsupported(canvas,font,paletteDraft) {
     if (base.negativeHoles && base.negativeHoles.length) return "NEGATIVE HOLES NOT IN LOOK SCHEMA";
     if (base.format) return "FORMAT OVERRIDES NOT IN LOOK SCHEMA";
     if (paletteDraft.gestureBefore!==null) return "FINISH PALETTE EDIT";
-    if (paletteDraft.customSwatches.length || !["original","user"].includes(paletteDraft.sourceKind))
+    if (paletteDraft.customSwatches.length || !["original","user","loadout"].includes(paletteDraft.sourceKind))
         return "CUSTOM/SOURCE SWATCHES NOT IN LOOK SCHEMA";
     if (!["default"].concat(Object.keys(canonicalPalette)).includes(font.colorRole) ||
         !["default"].concat(Object.keys(canonicalPalette)).includes(font.glowColorRole || "default"))

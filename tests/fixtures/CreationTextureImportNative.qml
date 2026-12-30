@@ -10,6 +10,9 @@ ShellRoot {
     property string original:""
     property string imported:""
     property bool captureDone:false
+    property var persistentCatalog:null
+    property var persistentList:null
+    property real savedScroll:0
     TestEvent {id:pointer}
     CreationStationTextureDraft {id:draft}
     CreationStationCanvasDraft {id:canvas}
@@ -42,7 +45,8 @@ ShellRoot {
                 root.original=JSON.stringify(draft.recipe);
                 const build=root.find(pane,"creationStationTextureBuild");
                 const catalog=root.find(pane,"creationStationMaterialCatalog");
-                if(!root.check(!!build&&!!catalog&&catalog.verticalCatalog&&panel.x>build.x+build.width
+                if(!root.check(!!build&&!!catalog&&catalog.verticalCatalog&&catalog.mapToItem(pane,catalog.width,0).x+7.9<=build.mapToItem(pane,0,0).x
+                    &&panel.mapToItem(pane,0,0).x>build.mapToItem(pane,build.width,0).x
                     && !root.find(pane,"creationStationTextureMode_import"),"right panel distinct; existing left catalog"))return;
                 if(!root.check(root.click("creationStationTextureImportChoose"),"real Import pointer"))return;
                 root.phase++;break;
@@ -79,10 +83,56 @@ ShellRoot {
                 const scroll=root.find(pane,"creationStationTextureImportScroll");
                 const scrollbar=root.find(pane,"creationStationTextureImportScrollbar");
                 const narrowBuild=root.find(pane,"creationStationTextureBuild");
-                if(!root.check(!!scroll&&scroll.contentHeight>scroll.height&&scrollbar.visible&&panel.x>=narrowBuild.x+narrowBuild.width+7.9,
+                if(!root.check(!!scroll&&scroll.contentHeight>scroll.height&&scrollbar.visible&&panel.mapToItem(pane,0,0).x>=narrowBuild.mapToItem(pane,narrowBuild.width,0).x+7.9,
                     "compact independent import scroll gutter"))return;
                 window.width=980;window.height=430;root.phase++;break;
             case 7:
+                root.persistentCatalog=root.find(pane,"creationStationMaterialCatalog");
+                root.persistentList=root.find(pane,"creationStationMaterialCatalogScroll");
+                const rail=root.find(pane,"creationStationMaterialCatalogScrollbar");
+                if(!root.check(rail.scrollable&&pointer.mouseClick(rail,rail.width/2,rail.height-3,Qt.LeftButton,Qt.NoModifier,0),"actual catalog track scroll"))return;
+                root.phase++;break;
+            case 8:
+                if(!root.check(root.persistentList.contentY>0&&root.click("creationStationTextureMode_draw"),"scrolled catalog then Draw pointer"))return;
+                root.savedScroll=root.persistentList.contentY;
+                root.phase++;break;
+            case 9:
+                if(!root.check(root.find(pane,"creationStationMaterialCatalog")===root.persistentCatalog
+                    &&root.find(pane,"creationStationMaterialCatalogScroll")===root.persistentList
+                    &&Math.abs(root.persistentList.contentY-root.savedScroll)<1&&!root.find(pane,"creationStationTextureBuild")
+                    &&root.click("creationStationTexturePreset_post-apollo-black-plastic")&&draft.selectedPresetId==="post-apollo-black-plastic",
+                    "same scrolled catalog in Draw; real source pointer edits same owner"))return;
+                root.original=JSON.stringify(draft.recipe);root.savedScroll=root.persistentList.contentY;
+                if(!root.check(root.click("creationStationTextureMode_generate"),"Generate pointer"))return;
+                root.phase++;break;
+            case 10:
+                if(!root.check(root.find(pane,"creationStationMaterialCatalog")===root.persistentCatalog
+                    &&Math.abs(root.persistentList.contentY-root.savedScroll)<1&&draft.selectedPresetId==="post-apollo-black-plastic"
+                    &&root.click("creationStationTextureMode_info"),"Generate same catalog and selection, Info pointer"))return;
+                root.phase++;break;
+            case 11:
+                if(!root.check(root.find(pane,"creationStationMaterialCatalog")===root.persistentCatalog
+                    &&Math.abs(root.persistentList.contentY-root.savedScroll)<1&&root.click("creationStationTextureMode_build"),"Info same scroll, Build pointer"))return;
+                root.phase++;break;
+            case 12:
+                if(!root.check(root.find(pane,"creationStationMaterialCatalog")===root.persistentCatalog
+                    &&Math.abs(root.persistentList.contentY-root.savedScroll)<1&&JSON.stringify(draft.recipe)===root.original
+                    &&root.find(pane,"creationStationTextureBuild")&&root.find(pane,"creationStationTexturePreview_form"),"Build controls return; same source and catalog"))return;
+                window.width=620;window.height=260;root.phase++;break;
+            case 13:
+                const narrowRail=root.find(pane,"creationStationMaterialCatalogScrollbar");
+                if(!root.check(root.find(pane,"creationStationMaterialCatalog")===root.persistentCatalog&&!root.persistentCatalog.verticalCatalog
+                    &&narrowRail.scrollable&&pointer.mouseClick(narrowRail,narrowRail.width-3,narrowRail.height/2,Qt.LeftButton,Qt.NoModifier,0),"same object at narrow horizontal catalog and actual track"))return;
+                root.phase++;break;
+            case 14:
+                root.savedScroll=root.persistentList.contentX;
+                if(!root.check(root.savedScroll>0&&root.click("creationStationTextureMode_draw"),"narrow scrolled catalog then Draw"))return;
+                root.phase++;break;
+            case 15:
+                if(!root.check(root.find(pane,"creationStationMaterialCatalog")===root.persistentCatalog
+                    &&Math.abs(root.persistentList.contentX-root.savedScroll)<1&&root.click("creationStationTextureMode_build"),"narrow same catalog identity/scroll across modes"))return;
+                window.width=980;window.height=430;root.phase++;break;
+            case 16:
                 if(!root.check(root.click("creationStationTextureImportClear")&&draft.importedTexture===null&&JSON.stringify(draft.recipe)===root.original,"explicit Clear, no procedural recipe mutation"))return;
                 console.info("CREATION_TEXTURE_IMPORT_NATIVE_PASS");Qt.callLater(()=>Qt.exit(0));break;
             }

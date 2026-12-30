@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     build=find(frame,"creationStationTextureBuild")
     draft=find(frame,"creationStationTextureDraft")
     specimen=find(build,"creationStationTextureSpecimen")
-    click(find(build,"creationStationTexturePreset_water"))
+    click(find(frame,"creationStationTexturePreset_water"))
     recipe=draft.property("recipe").toVariant()
     click(find(build,"creationStationTexturePreview_relief"))
     actual=find(specimen,"creationStationMaterialRelief")

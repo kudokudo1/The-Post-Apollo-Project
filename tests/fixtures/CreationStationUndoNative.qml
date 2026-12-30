@@ -10,6 +10,7 @@ ShellRoot {
     property string changed:""
     property string last:""
     property int actions:0
+    property int inputTextStep:0
     property string geometryBefore:""
     property string geometryAfter:""
     function canvasSnapshot(c){return JSON.stringify(c.currentFormDocument.assembly);}
@@ -119,14 +120,38 @@ ShellRoot {
             case 15:
                 if(!h.check(h.click("creationStationMachineMode_input"),"open Input actual route"))return;
                 return;
-            case 16:
-                h.before=JSON.stringify(input.spec);
-                if(!h.check(h.click("creationStationInputSlider_radius",.7)&&input.canUndoEdit&&JSON.stringify(input.spec)!==h.before,"actual Input geometry history"))return;
-                h.changed=JSON.stringify(input.spec);
-                if(!h.check(h.key()&&JSON.stringify(input.spec)===h.before&&h.key(Qt.ControlModifier|Qt.ShiftModifier)&&JSON.stringify(input.spec)===h.changed,"Input exact keyboard history"))return;
-                if(!h.check(h.click("creationStationInputEditor")&&p.keyClick(Qt.Key_C,Qt.NoModifier,0)&&input.text.toLowerCase()==="c"&&h.key()&&input.text===""&&JSON.stringify(input.spec)===h.changed,"Input native text undo is independent"))return;
-                if(!h.check(h.click("creationStationInputFamily_search")&&!input.canUndoEdit&&h.click("creationStationInputFamily_prompt")&&input.canUndoEdit,"Input histories independent per preset"))return;
+            case 16:{
+                // Qt's native text focus, insertion and undo must each settle
+                // through the actual event loop, not a chained zero-delay click.
+                const editor=h.find(surface,"creationStationInputEditor");
+                switch(h.inputTextStep++){
+                case 0:
+                    h.before=JSON.stringify(input.spec);
+                    if(!h.check(h.click("creationStationInputSlider_radius",.7)&&input.canUndoEdit&&JSON.stringify(input.spec)!==h.before,"actual Input geometry history"))return;
+                    h.changed=JSON.stringify(input.spec);
+                    if(!h.check(h.key()&&JSON.stringify(input.spec)===h.before&&h.key(Qt.ControlModifier|Qt.ShiftModifier)&&JSON.stringify(input.spec)===h.changed,"Input exact keyboard history"))return;
+                    break;
+                case 1:
+                    if(!h.check(editor&&h.click("creationStationInputEditor"),"Input native text actual pointer"))return;
+                    break;
+                case 2:
+                    if(!h.check(editor&&editor.activeFocus&&input.text===""&&p.keyClick(Qt.Key_C,Qt.NoModifier,0),"Input native text owns focus and receives key"))return;
+                    break;
+                case 3:
+                    if(!h.check(editor&&editor.activeFocus&&input.text.toLowerCase()==="c"&&JSON.stringify(input.spec)===h.changed&&h.key(),"Input native text undo key with authored history unchanged"))return;
+                    break;
+                case 4:
+                    if(!h.check(editor&&editor.activeFocus&&input.text===""&&JSON.stringify(input.spec)===h.changed,"Input native text undo is independent"))return;
+                    if(!h.check(h.key(),"Input exhausted native undo key"))return;
+                    break;
+                case 5:
+                    if(!h.check(input.text===""&&JSON.stringify(input.spec)===h.changed,"Input exhausted native undo does not spill into authored history"))return;
+                    if(!h.check(h.click("creationStationInputFamily_search")&&!input.canUndoEdit&&h.click("creationStationInputFamily_prompt")&&input.canUndoEdit,"Input histories independent per preset"))return;
+                    return;
+                }
+                h.phase=16;
                 return;
+            }
             case 17:{
                 const pane=h.find(surface,"creationStationInputPane"),w=h.find(pane,"creationStationInputWorkspace"),button=h.find(pane,"creationStationInputHistoryUndo");
                 w.contentY=Math.max(0,Math.min(w.contentHeight-w.height,button.mapToItem(w.contentItem,0,0).y-w.height/2));

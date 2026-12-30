@@ -38,6 +38,20 @@ class CanvasArchiveTest(unittest.TestCase):
                 if old is None:os.environ.pop("XDG_DATA_HOME",None)
                 else:os.environ["XDG_DATA_HOME"]=old
 
+    def test_vector_strokes_exact_and_bounded(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            mark={"kind":"stroke","color":"#ff0000","width":12,"opacity":80,"points":[[10.25,20],[100.5,80.75]]}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[mark]}
+            doc={"version":1,"name":"Vector","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for value in (dict(mark,width=0),dict(mark,opacity=101),dict(mark,color="red"),dict(mark,points=[]),dict(mark,points=[[0,0]]*2049),dict(mark,points=[[True,0]])):
+                bad=dict(doc,layers=[dict(layer,content=[value])]);self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
+
     def test_roundtrip_cas_copy_and_refusal(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

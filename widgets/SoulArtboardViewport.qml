@@ -9,6 +9,11 @@ Flickable{
     id:view
     objectName:"soulWorkspaceViewport"
     required property var doc
+    property var drawingTools:null
+    readonly property bool brushActive:drawingTools?.paneOneActiveButton==="0:0"
+    function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/zoom,(host.y-host.docTop+p.y)/zoom);}
+    function startInk(host,p){const q=strokeAt(host,p);cancelFlick();forceActiveFocus();return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.thickness,drawingTools.activeStroke.opacity);}
+    function addInk(host,p){const q=strokeAt(host,p);doc.appendStroke(q.x,q.y);}
     property bool syncingCamera:false
     property bool viewportReady:false
     property bool componentReady:false
@@ -52,7 +57,7 @@ Flickable{
     function activateCamera(){if(!componentReady||!visible)return;if(!doc.cameraReady){initialCenterPending=true;settleInitial();}else if(!viewportReady&&!initialCenterPending)restoreCamera();}
     Component.onCompleted:{observedWidth=width;observedHeight=height;componentReady=true;Qt.callLater(activateCamera);}
     Component.onDestruction:viewportReady=false
-    onVisibleChanged:if(visible)Qt.callLater(activateCamera)
+    onVisibleChanged:if(visible)Qt.callLater(activateCamera);else doc.cancelStroke()
     function viewportSizeChanged(){
         if(componentReady&&visible&&viewportReady&&doc.cameraReady&&!doc.switchingCamera&&observedWidth>0&&observedHeight>0&&!resizeAnchor){
             const oldX=Math.max(0,(observedWidth-worldWidth)/2),oldY=Math.max(0,(observedHeight-worldHeight)/2);
@@ -74,7 +79,7 @@ Flickable{
         setPan(x-(width/2-originScreenX)/zoom,y-(height/2-originScreenY)/zoom);
     }
     function zoomAt(value,px,py){
-        if(draggingBoard||!Number.isFinite(value)||!Number.isFinite(px)||!Number.isFinite(py))return false;
+        if(draggingBoard||doc.pendingStroke||!Number.isFinite(value)||!Number.isFinite(px)||!Number.isFinite(py))return false;
         value=Math.max(doc.minZoom,Math.min(doc.maxZoom,value));if(value===zoom)return false;
         cancelFlick();const point=logicalAt(px,py);syncingCamera=true;doc.zoom=value;
         contentX=clamp(point.x*zoom+originScreenX-px,contentWidth-width);
@@ -86,7 +91,10 @@ Flickable{
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
     function createCanvas(width,height,metadata,name,skyGuide=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide);}
     Keys.onPressed:event=>{
+        if(event.modifiers===(Qt.ControlModifier|Qt.ShiftModifier)&&event.key===Qt.Key_Z){doc.redoStroke();event.accepted=true;return;}
         if(event.modifiers===Qt.ControlModifier){
+            if(event.key===Qt.Key_Z){doc.undoStroke();event.accepted=true;return;}
+            if(event.key===Qt.Key_Y){doc.redoStroke();event.accepted=true;return;}
             if(event.key===Qt.Key_Plus||event.key===Qt.Key_Equal){view.zoomCenter(view.zoom*1.25);event.accepted=true;}
             else if(event.key===Qt.Key_Minus){view.zoomCenter(view.zoom/1.25);event.accepted=true;}
             else if(event.key===Qt.Key_0){view.zoomCenter(1);event.accepted=true;}
@@ -193,13 +201,13 @@ Flickable{
 
                         }
                         SoulArtboardLayerContent{
-                            anchors.fill:parent;board:boardHost.board;layers:view.doc.layerList(boardHost.board)
+                            anchors.fill:parent;board:boardHost.board;layers:view.doc.layerList(boardHost.board);pendingStroke:view.doc.pendingStroke
                             zoom:view.zoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop
                         }
                         MouseArea{
                             id:grip
                             objectName:"soulArtboardGrip_"+boardHost.modelData
-                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true
+                            anchors.fill:parent;acceptedButtons:Qt.LeftButton;preventStealing:true;enabled:!view.brushActive
                             cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
                             property point start:Qt.point(0,0)
                             property point initial:Qt.point(0,0)
@@ -213,6 +221,30 @@ Flickable{
                             }
                             onReleased:view.draggingBoard=""
                             onCanceled:view.draggingBoard=""
+                        }
+                        DragHandler{
+                            id:inkDrag
+                            objectName:"soulBrushDrag_"+boardHost.modelData
+                            enabled:view.brushActive;target:null
+                            acceptedButtons:Qt.LeftButton
+                            acceptedDevices:PointerDevice.Mouse|PointerDevice.Stylus
+                            dragThreshold:0
+                            grabPermissions:PointerHandler.CanTakeOverFromAnything
+                            cursorShape:Qt.CrossCursor
+                            property bool drawing:false
+                            onActiveChanged:{
+                                if(active){drawing=view.startInk(boardHost,centroid.pressPosition);if(drawing)view.addInk(boardHost,centroid.position);}
+                                else if(drawing)Qt.callLater(()=>{if(drawing&&!active){view.doc.commitStroke();drawing=false;}})
+                            }
+                            onActiveTranslationChanged:if(active&&drawing)view.addInk(boardHost,centroid.position)
+                            onCanceled:{if(drawing)view.doc.cancelStroke();drawing=false;}
+                        }
+                        TapHandler{
+                            enabled:view.brushActive
+                            acceptedButtons:Qt.LeftButton
+                            acceptedDevices:PointerDevice.Mouse|PointerDevice.Stylus
+                            gesturePolicy:TapHandler.WithinBounds
+                            onTapped:(eventPoint,button)=>{if(view.startInk(boardHost,eventPoint.position))view.doc.commitStroke();}
                         }
                     }
                 }

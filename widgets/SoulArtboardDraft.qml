@@ -25,6 +25,12 @@ QtObject{
     property bool switchingCamera:false
     property int cameraRevision:0
     property var cameras:({})
+    property var pendingStroke:null
+    property var strokeHistories:({})
+    readonly property int maxStrokePoints:2048
+    readonly property int maxDocumentPoints:20000
+    readonly property int maxDocumentStrokes:256
+    readonly property int maxStrokeLayers:8
     readonly property var selectedBoard:board(selectedId)
     function newSkySeed(){return Math.floor(Math.random()*2147483647)+1;}
     function validSkyGuide(value){
@@ -58,6 +64,49 @@ QtObject{
     function renameLayer(id,value){if(!validName(value))return false;return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer)return false;layer.name=value.trim();return true;});}
     function addLayer(){return editLayers(b=>{if(b.layers.length>=128||b.nextLayerId>=1000000000)return false;const layer=newLayer(b.nextLayerId++);b.layers=b.layers.concat([layer]);b.selectedLayerId=layer.id;return true;});}
     function deleteEmptyLayer(id){return editLayers(b=>{const i=b.layers.findIndex(l=>l.id===id);if(i<0||b.layers[i].content.length){notice="ONLY EMPTY LAYER CAN BE REMOVED";return false;}b.layers=b.layers.filter(l=>l.id!==id);if(b.selectedLayerId===id)b.selectedLayerId=b.layers[Math.min(i,b.layers.length-1)]?.id??"";return true;});}
+    function inkStats(board){
+        let points=0,strokes=0,layers=0;
+        for(const layer of layerList(board)){let has=false;for(const mark of layer.content)if(mark.kind==="stroke"){points+=mark.points.length;strokes++;has=true;}if(has)layers++;}
+        return {points:points,strokes:strokes,layers:layers};
+    }
+    function strokePoint(x,y,board){
+        if(!Number.isFinite(x)||!Number.isFinite(y))return null;
+        return [Math.round(Math.max(0,Math.min(boardWidth(board),x))*100)/100,Math.round(Math.max(0,Math.min(boardHeight(board),y))*100)/100];
+    }
+    function beginStroke(x,y,color,width,opacity){
+        const b=selectedBoard,l=selectedLayer(b);
+        if(pendingStroke||!b||!l||!l.visible||!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(width)||width<1||width>200||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
+        const stats=inkStats(b),point=strokePoint(x,y,b);
+        if(!point||stats.points>=maxDocumentPoints||stats.strokes>=maxDocumentStrokes||stats.layers>=maxStrokeLayers&&!l.content.some(v=>v.kind==="stroke")){notice="DRAWING LIMIT REACHED";return false;}
+        pendingStroke={boardId:b.id,layerId:l.id,mark:{kind:"stroke",color:color.toLowerCase(),width:width,opacity:opacity,points:[point]},remaining:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};notice="";return true;
+    }
+    function appendStroke(x,y){
+        const p=pendingStroke,b=selectedBoard;if(!p||!b||p.boardId!==b.id||p.layerId!==selectedLayer(b)?.id)return false;
+        const point=strokePoint(x,y,b);if(!point)return false;
+        const old=p.mark.points[p.mark.points.length-1];if(point[0]===old[0]&&point[1]===old[1])return true;
+        if(p.mark.points.length>=p.remaining){notice="STROKE POINT LIMIT";return false;}
+        const next=copy(p);next.mark.points.push(point);pendingStroke=next;return true;
+    }
+    function cancelStroke(){pendingStroke=null;}
+    function commitStroke(){
+        const p=pendingStroke;pendingStroke=null;
+        if(!p||selectedId!==p.boardId||selectedLayer(selectedBoard)?.id!==p.layerId)return false;
+        if(!editLayers(b=>{const l=b.layers.find(v=>v.id===p.layerId);if(!l||!l.visible)return false;l.content=l.content.concat([p.mark]);return true;}))return false;
+        const histories=copy(strokeHistories),history=histories[p.boardId]??{undo:[],redo:[]};
+        history.undo=history.undo.concat([{layerId:p.layerId,mark:copy(p.mark)}]).slice(-64);history.redo=[];histories[p.boardId]=history;strokeHistories=histories;return true;
+    }
+    function undoStroke(){
+        if(pendingStroke)return false;const b=selectedBoard,history=strokeHistories[b?.id];if(!history?.undo.length)return false;
+        const entry=history.undo[history.undo.length-1];
+        if(!editLayers(record=>{const l=record.layers.find(v=>v.id===entry.layerId);if(!l||JSON.stringify(l.content[l.content.length-1])!==JSON.stringify(entry.mark))return false;l.content=l.content.slice(0,-1);return true;}))return false;
+        const next=copy(strokeHistories),h=next[b.id];h.undo.pop();h.redo.push(entry);strokeHistories=next;return true;
+    }
+    function redoStroke(){
+        if(pendingStroke)return false;const b=selectedBoard,history=strokeHistories[b?.id];if(!history?.redo.length)return false;
+        const entry=history.redo[history.redo.length-1];
+        if(!editLayers(record=>{const l=record.layers.find(v=>v.id===entry.layerId);if(!l)return false;l.content=l.content.concat([entry.mark]);return true;}))return false;
+        const next=copy(strokeHistories),h=next[b.id];h.redo.pop();h.undo.push(entry);strokeHistories=next;return true;
+    }
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function board(id){return boards[id]??null;}
     function boardWidth(b){return b?.width??b?.size??0;}
@@ -76,7 +125,7 @@ QtObject{
     function select(id){
         if(id!==""&&(!board(id)||closedIds.includes(id)))return false;
         if(id===selectedId)return true;
-        switchingCamera=true;saveCamera(selectedId);
+        cancelStroke();switchingCamera=true;saveCamera(selectedId);
         selectedId=id;
         const camera=cameras[cameraKey(id)];
         zoom=camera?.zoom??1;cameraX=camera?.x??0;cameraY=camera?.y??0;cameraReady=!!camera;

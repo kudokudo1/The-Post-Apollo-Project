@@ -130,12 +130,19 @@ Flickable{
     function fitDocument(){return zoomCenter(Math.min(width/doc.documentWidth,height/doc.documentHeight));}
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
     function createCanvas(width,height,metadata,name,skyGuide=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide);}
+    function deselectRegion(){
+        // A previously requested asynchronous Wand sample must not resurrect
+        // the selection after an explicit clear. No document content changes.
+        sampleBinding=null;
+        return doc.clearRegion();
+    }
     Keys.onPressed:event=>{
         if(view.toolShortcutHandler&&view.toolShortcutHandler(event))return;
         if(!view.toolShortcutHandler&&event.modifiers===(Qt.ControlModifier|Qt.ShiftModifier)&&event.key===Qt.Key_Z){doc.redoStroke();event.accepted=true;return;}
         if(event.modifiers===Qt.ControlModifier){
             if(!view.toolShortcutHandler&&event.key===Qt.Key_Z){doc.undoStroke();event.accepted=true;return;}
             if(!view.toolShortcutHandler&&event.key===Qt.Key_Y){doc.redoStroke();event.accepted=true;return;}
+            if(!view.toolShortcutHandler&&event.key===Qt.Key_D&&!doc.pendingStroke&&!view.draggingBoard){view.deselectRegion();event.accepted=true;return;}
             if(event.key===Qt.Key_Plus||event.key===Qt.Key_Equal){view.zoomCenter(view.zoom*1.25);event.accepted=true;}
             else if(event.key===Qt.Key_Minus){view.zoomCenter(view.zoom/1.25);event.accepted=true;}
             else if(event.key===Qt.Key_0){view.zoomCenter(1);event.accepted=true;}
@@ -297,7 +304,7 @@ Flickable{
                             grabPermissions:PointerHandler.CanTakeOverFromAnything;cursorShape:Qt.CrossCursor
                             property bool tracing:false
                             property bool gradient:false
-                            onActiveChanged:{if(active){const q=view.strokeAt(boardHost,centroid.pressPosition);gradient=view.gradientActive;const colors=view.drawingTools.colorDraft.gradientColors();tracing=gradient?view.doc.beginGradient(q.x,q.y,colors[0],colors[1],view.drawingTools.activeStroke.opacity):view.doc.beginLasso(q.x,q.y);if(tracing){const end=view.strokeAt(boardHost,centroid.position);if(gradient)view.doc.appendGradient(end.x,end.y);else view.doc.appendLasso(end.x,end.y);}}else if(tracing)Qt.callLater(()=>{if(tracing&&!active){if(gradient)view.doc.finishGradient();else view.doc.finishLasso();tracing=false;}});}
+                            onActiveChanged:{if(active){const q=view.strokeAt(boardHost,centroid.pressPosition);gradient=view.gradientActive;const colors=view.drawingTools.colorDraft.gradientColors();tracing=gradient?view.doc.beginGradient(q.x,q.y,colors[0],colors[1],view.drawingTools.activeStroke.opacity):view.doc.beginLasso(q.x,q.y,(centroid.modifiers&Qt.ShiftModifier)!==0);if(tracing){const end=view.strokeAt(boardHost,centroid.position);if(gradient)view.doc.appendGradient(end.x,end.y);else view.doc.appendLasso(end.x,end.y);}}else if(tracing)Qt.callLater(()=>{if(tracing&&!active){if(gradient)view.doc.finishGradient();else view.doc.finishLasso();tracing=false;}});}
                             onActiveTranslationChanged:if(active&&tracing){const p=view.strokeAt(boardHost,centroid.position);if(gradient)view.doc.appendGradient(p.x,p.y);else view.doc.appendLasso(p.x,p.y);}
                             onCanceled:{view.doc.pendingLasso=null;view.doc.pendingGradient=null;tracing=false;}
                         }

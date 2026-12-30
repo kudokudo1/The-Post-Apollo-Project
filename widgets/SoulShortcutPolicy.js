@@ -31,6 +31,7 @@ function defaults(){
         make("cut","Cut",88,Control,"pending","",false),
         make("scale-rotate","Scale / rotate",84,Control,"pending","",false),
         make("free-transform","Free transform",84,Control|Shift,"pending","",false),
+        make("deselect-region","Deselect region",68,Control,"command","clearRegion",true),
         make("delete-outside","Delete outside selection",Delete,Shift,"pending","",false),
         make("raster-layer","New raster layer",78,Control|Shift,"pending","",false),
         make("folder-layer","New folder and insert layer",71,Control,"command","createFolderForSelectedLayer",true),

@@ -19,6 +19,12 @@ Item{
     property bool paperEnabled:false
     property string paperColor:"#ffffff"
     property int guideOpacity:40
+    property bool recordTimelapse:false
+    readonly property int previewSeed:doc?.newSkySeed()??1
+    property var previewGuide:null
+    readonly property bool sideBySide:width>=360
+    readonly property real formWidth:sideBySide?Math.min(330,Math.max(210,Math.floor((width-18)*.60))):Math.max(0,width-10)
+    Timer{id:previewDebounce;interval:180;onTriggered:root.previewGuide=skyGuide.draftGuide()}
     property string notice:""
     readonly property alias paperPopup:colorPopup
     signal canceled()
@@ -46,81 +52,91 @@ Item{
         skyGuide.restoreDraftGuide(prior.guide);
         dpiInput.text=String(dpi);
     }
-    Component.onCompleted:restoreLast()
+    Component.onCompleted:{restoreLast();previewDebounce.restart();}
     function submit(){
+        if(recordTimelapse&&!recordSwitch.available){notice="TIMELAPSE RECORDER NOT AVAILABLE";return false;}
         const name=fileName.text;
         if(name.trim()&&!doc.validName(name)){notice="INVALID FILE NAME";return false;}
         const metadata={dpi:dpi,colorExpression:colorExpression,unit:unit,project:project,paperColor:paperEnabled?paperColor.toLowerCase():null};
         const guide=skyGuide.draftGuide();if(guide===false){notice="INVALID SKY OBSERVER OR UTC";return false;}
-        if(canvas.createCanvas(pixelWidth,pixelHeight,metadata,name,guide,guideOpacity===40?null:guideOpacity)){if(preferences)preferences.confirm(settingsRecord(skyGuide.draftObserverPreference()));created();return true;}
+        if(canvas.createCanvas(pixelWidth,pixelHeight,metadata,name,guide,guideOpacity===40?null:guideOpacity,recordTimelapse,previewSeed)){if(preferences)preferences.confirm(settingsRecord(skyGuide.draftObserverPreference()));created();return true;}
         notice=doc.notice;return false;
     }
     clip:true
     Rectangle{anchors.fill:parent;color:Colors.black;opacity:.99}
     PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:1}
+    component Label:GohuText{
+        id:inkLabel
+        color:Colors.white
+        PrismTextGlow{labelItem:inkLabel;solidColorEnabled:true;solidColor:Colors.white;strength:.55;z:-1}
+    }
     component Combo:SoulCanvasCombo{}
-    GohuText{
+    Label{
         id:heading;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:5
         height:15;text:"PROJECTS";color:Colors.yellow;font.pixelSize:12
     }
-    Row{
+    Flow{
         id:header
         anchors.top:heading.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:5
-        height:26;spacing:2
-        readonly property real projectWidth:Math.max(12,Math.min(26,(width-114)/7))
+        height:implicitHeight;spacing:2
+        readonly property real projectWidth:Math.max(18,Math.min(26,(width-118)/7))
         Repeater{
             model:6
             ModeButton{
                 required property int index
                 objectName:"soulNewProject_"+(index+1)
-                width:header.projectWidth;height:header.height;textOnly:true;bordered:true;labelFontSize:10;labelText:String(index+1)
+                width:header.projectWidth;height:26;textOnly:true;bordered:true;labelFontSize:10;labelText:String(index+1)
                 selected:root.project===index+1;onTriggered:root.project=index+1
             }
         }
         ModeButton{
-            objectName:"soulNewProjectMore";width:header.projectWidth;height:header.height
+            objectName:"soulNewProjectMore";width:header.projectWidth;height:26
             textOnly:true;bordered:true;labelText:"⮟";interactive:false;opacity:.4
             Accessible.description:"No additional project types connected"
         }
-        Item{width:Math.max(0,header.width-7*header.projectWidth-8*header.spacing-100);height:header.height}
-        ModeButton{objectName:"soulNewOkay";width:45;height:header.height;textOnly:true;bordered:true;labelText:"OK";onTriggered:root.submit()}
-        ModeButton{objectName:"soulNewCancel";width:55;height:header.height;textOnly:true;bordered:true;labelText:"CANCEL";labelFontSize:9;onTriggered:root.canceled()}
+        Item{width:Math.max(0,header.width-7*header.projectWidth-9*header.spacing-100);height:26;visible:width>0}
+        ModeButton{objectName:"soulNewOkay";width:45;height:26;textOnly:true;bordered:true;labelText:"OK";onTriggered:root.submit()}
+        ModeButton{objectName:"soulNewCancel";width:55;height:26;textOnly:true;bordered:true;labelText:"CANCEL";labelFontSize:9;onTriggered:root.canceled()}
     }
+    Item{
+        id:formHost
+        objectName:"soulNewCanvasFormHost"
+        anchors.top:header.bottom;anchors.left:parent.left;anchors.bottom:parent.bottom;anchors.margins:5
+        width:root.formWidth
     Flickable{
         id:view;objectName:"soulNewCanvasViewport"
-        anchors.top:header.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
-        anchors.margins:5;anchors.rightMargin:scroll.reservedExtent+5
+        anchors.fill:parent;anchors.rightMargin:scroll.reservedExtent
         contentWidth:width;contentHeight:body.implicitHeight;clip:true;boundsBehavior:Flickable.StopAtBounds
         flickableDirection:Flickable.VerticalFlick
         Column{
             id:body;width:view.width;spacing:5
             Row{
                 width:parent.width;height:25;spacing:4
-                GohuText{width:75;height:parent.height;text:"FILE NAME";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                Label{width:75;height:parent.height;text:"FILE NAME";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                 Item{
                     width:Math.max(0,parent.width-79);height:parent.height
                     Rectangle{anchors.fill:parent;color:Colors.dark;border.color:fileName.activeFocus?Colors.yellow:Colors.rose;border.width:1}
                     TextInput{id:fileName;objectName:"soulNewFileName";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:11;maximumLength:48;selectByMouse:true;clip:true;text:root.initialName;verticalAlignment:TextInput.AlignVCenter
                         Keys.onEscapePressed:event=>{root.canceled();event.accepted=true;}
                     }
-                    GohuText{anchors.fill:fileName;visible:!fileName.text&&!fileName.activeFocus;text:root.doc.nextCanvasLabel;color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                    Label{anchors.fill:fileName;visible:!fileName.text&&!fileName.activeFocus;text:root.doc.nextCanvasLabel;color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                 }
             }
-            Row{
-                width:parent.width;height:25;spacing:3
-                GohuText{width:50;height:parent.height;text:"PRESET";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
-                Combo{objectName:"soulNewPreset";width:Math.max(40,parent.width-188);height:parent.height;model:["Custom"]}
+            Flow{
+                width:parent.width;height:implicitHeight;spacing:3
+                Label{width:50;height:25;text:"PRESET";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                Combo{objectName:"soulNewPreset";width:68;height:25;model:["Custom"]}
                 SaveButton{objectName:"soulNewPresetSave";width:26;height:25;available:false;opacity:.45;Accessible.description:"Preset storage not connected"}
                 ActionButton{objectName:"soulNewPresetTrash";width:26;height:25;label:"♻︎";labelPixelSize:15;available:false;opacity:.45;Accessible.description:"No saved preset to delete"}
                 Combo{
-                    objectName:"soulNewUnit";width:77;height:parent.height
+                    objectName:"soulNewUnit";width:52;height:25
                     model:["Pixels","Inches","Centimeters"];currentIndex:["px","in","cm"].indexOf(root.unit)
                     displayText:root.unit;Accessible.name:"Canvas dimension unit"
                     onActivated:index=>root.unit=["px","in","cm"][index]
                 }
             }
             Item{width:parent.width;height:6;PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;divider:true;strength:.65}}
-            GohuText{width:parent.width;height:17;text:"CANVAS";color:Colors.yellow;font.pixelSize:12}
+            Label{width:parent.width;height:17;text:"CANVAS";color:Colors.yellow;font.pixelSize:12}
             Row{
                 width:parent.width;spacing:4
                 Column{
@@ -132,13 +148,13 @@ Item{
                     width:parent.width-38;spacing:3
                     Repeater{
                         model:["width","height"]
-                        Row{
+                        Flow{
                             id:dim
                             required property string modelData
-                            width:parent.width;height:25;spacing:3
-                            GohuText{width:53;height:parent.height;text:dim.modelData.toUpperCase();color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                            width:parent.width;height:implicitHeight;spacing:3
+                            Label{width:53;height:25;text:dim.modelData.toUpperCase();color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                             Item{
-                                width:Math.max(45,parent.width*.27);height:parent.height
+                                width:Math.max(45,Math.min(72,parent.width*.27));height:25
                                 Rectangle{anchors.fill:parent;color:Colors.dark;border.color:dimInput.activeFocus?Colors.yellow:Colors.rose;border.width:1}
                                 TextInput{
                                     id:dimInput
@@ -151,35 +167,35 @@ Item{
                                     Connections{target:root;function onPixelWidthChanged(){if(dim.modelData==="width"&&!dimInput.activeFocus)dimInput.text=root.display(root.pixelWidth);}function onPixelHeightChanged(){if(dim.modelData==="height"&&!dimInput.activeFocus)dimInput.text=root.display(root.pixelHeight);}function onDpiChanged(){dimInput.text=root.display(dim.modelData==="width"?root.pixelWidth:root.pixelHeight);}function onUnitChanged(){dimInput.text=root.display(dim.modelData==="width"?root.pixelWidth:root.pixelHeight);}}
                                 }
                             }
-                            Combo{objectName:"soulNewPaper_"+dim.modelData;width:Math.max(0,parent.width-59-Math.max(45,parent.width*.27));height:parent.height;model:root.paperNames;currentIndex:root.paperPreset;onActivated:index=>root.applyPreset(index)}
+                            Combo{objectName:"soulNewPaper_"+dim.modelData;width:Math.min(96,Math.max(58,parent.width-59-Math.max(45,Math.min(72,parent.width*.27))));height:25;model:root.paperNames;displayText:["Custom","A4","US Letter","JIS B4","Tabloid"][root.paperPreset];currentIndex:root.paperPreset;onActivated:index=>root.applyPreset(index)}
                         }
                     }
                 }
             }
-            Row{
-                width:parent.width;height:25;spacing:3
-                GohuText{width:88;height:parent.height;text:"RESOLUTION";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+            Flow{
+                width:parent.width;height:implicitHeight;spacing:3
+                Label{width:76;height:25;text:"RESOLUTION";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                 Item{
-                    width:55;height:parent.height
+                    width:50;height:25
                     Rectangle{anchors.fill:parent;color:Colors.dark;border.color:Colors.rose;border.width:1}
                     TextInput{id:dpiInput;objectName:"soulNewDpi";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:10;text:String(root.dpi);selectByMouse:true;validator:IntValidator{bottom:1;top:2400}
                         onEditingFinished:{root.setDpi(text);text=String(root.dpi);}}
                 }
-                Combo{objectName:"soulNewDpiPreset";width:Math.max(0,parent.width-149);height:parent.height;model:["72","96","150","300","600"];currentIndex:[72,96,150,300,600].indexOf(root.dpi);onActivated:index=>{root.setDpi([72,96,150,300,600][index]);dpiInput.text=String(root.dpi);}}
+                Combo{objectName:"soulNewDpiPreset";width:58;height:25;model:["72","96","150","300","600"];currentIndex:[72,96,150,300,600].indexOf(root.dpi);onActivated:index=>{root.setDpi([72,96,150,300,600][index]);dpiInput.text=String(root.dpi);}}
             }
-            Row{
-                width:parent.width;height:25;spacing:3
-                GohuText{width:142;height:parent.height;text:"BASIC COLOR EXPRESSION";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
-                Combo{objectName:"soulNewColorExpression";width:Math.max(0,parent.width-145);height:parent.height;model:["RGB","CMYK (intent only)","Grayscale (intent only)"];starGroups:[[Colors.red,Colors.green,Colors.blue],[Colors.cyan,Colors.magenta,Colors.yellow],[Colors.white,"#808080",Colors.black]];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>root.colorExpression=["RGB","CMYK","Grayscale"][index]}
+            Flow{
+                width:parent.width;height:implicitHeight;spacing:3
+                Label{width:Math.min(132,parent.width);height:25;text:"BASIC COLOR EXPRESSION";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
+                Combo{objectName:"soulNewColorExpression";width:Math.min(100,parent.width);height:25;model:["RGB","CMYK (intent only)","Grayscale (intent only)"];starGroups:[[Colors.red,Colors.green,Colors.blue],[Colors.cyan,Colors.magenta,Colors.yellow],[Colors.white,"#808080",Colors.black]];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>root.colorExpression=["RGB","CMYK","Grayscale"][index]}
             }
-            GohuText{width:parent.width;text:root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+            Label{width:parent.width;text:root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             Item{width:parent.width;height:7}
             Flow{
                 width:parent.width;height:implicitHeight;spacing:4
                 Controls.CheckBox{
                     id:paperCheck;objectName:"soulNewPaperEnabled";width:Math.min(implicitWidth,parent.width);height:25
                     text:"Paper Color";checked:root.paperEnabled;onToggled:root.paperEnabled=checked
-                    contentItem:GohuText{text:paperCheck.text;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;leftPadding:paperCheck.indicator.width+paperCheck.spacing;elide:Text.ElideRight}
+                    contentItem:Label{text:paperCheck.text;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;leftPadding:paperCheck.indicator.width+paperCheck.spacing;elide:Text.ElideRight}
                 }
                 Row{
                     width:Math.min(94,body.width);height:25;spacing:3
@@ -200,20 +216,46 @@ Item{
                     }
                 }
             }
-            SoulSkyGuideSettings{id:skyGuide;objectName:"soulNewSkyGuide";width:parent.width;doc:root.doc;draftOnly:true;objectPrefix:"soulNewSkyGuide"}
-            GohuText{width:parent.width;text:"GUIDE COVERAGE "+root.guideOpacity+"%";color:Colors.white;font.pixelSize:10}
+            SoulSkyGuideSettings{id:skyGuide;objectName:"soulNewSkyGuide";width:parent.width;doc:root.doc;draftOnly:true;objectPrefix:"soulNewSkyGuide";onPreviewInputChanged:previewDebounce.restart()}
+            Label{width:parent.width;text:"GUIDE COVERAGE "+root.guideOpacity+"%";color:Colors.white;font.pixelSize:10}
             SelectorSlider{
                 objectName:"soulNewGuideOpacity";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1
                 horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan
                 minimumValue:0;maximumValue:100;valueStep:1;currentValue:root.guideOpacity;onValueRequested:value=>root.guideOpacity=Math.round(value)
             }
-            GohuText{width:parent.width;visible:root.paperEnabled;text:"Paper color hides the transparency guide.";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+            Label{width:parent.width;visible:root.paperEnabled;text:"Paper color hides the transparency guide.";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             Controls.CheckBox{objectName:"soulNewTemplate";text:"Template (not connected)";enabled:false}
-            GohuText{width:parent.width;visible:!!root.preferences?.status&&(root.preferences.status.includes("NOT ")||root.preferences.status.includes("INVALID"));text:root.preferences?.status??"";color:Colors.orange;font.pixelSize:9;wrapMode:Text.Wrap}
-            GohuText{width:parent.width;text:root.notice;color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
+            Row{
+                width:parent.width;height:recordSwitch.height;spacing:5
+                Label{width:Math.max(0,parent.width-recordSwitch.width-54);height:parent.height;text:"Record Timelapse";font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
+                VerticalRockerSwitch{
+                    id:recordSwitch;objectName:"soulNewRecordTimelapse";uiScale:.55
+                    width:implicitWidth;height:implicitHeight;topActive:root.recordTimelapse
+                    available:typeof root.doc.timelapseState==="function"
+                    accessibleLabel:"Record this new canvas timelapse";topText:"ON";bottomText:"OFF"
+                    onSelectionRequested:on=>root.recordTimelapse=on
+                }
+                Label{width:44;height:parent.height;text:!recordSwitch.available?"N/A":root.recordTimelapse?"ON":"OFF";font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+            }
+            Label{width:parent.width;visible:!!root.preferences?.status&&(root.preferences.status.includes("NOT ")||root.preferences.status.includes("INVALID"));text:root.preferences?.status??"";color:Colors.orange;font.pixelSize:9;wrapMode:Text.Wrap}
+            Label{width:parent.width;text:root.notice;color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
+            Item{id:compactPreview;objectName:"soulNewCanvasCompactPreviewHost";width:parent.width;height:root.sideBySide?0:preview.implicitHeight;visible:!root.sideBySide}
         }
     }
-    NeonScrollBar{id:scroll;flickable:view;geometryHost:root;handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2;boxTopInset:header.y+header.height+5;railColor:Colors.orange;handleColor:Colors.rose}
+    NeonScrollBar{id:scroll;flickable:view;geometryHost:formHost;handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
+    }
+    SoulCanvasDraftPreview{
+        id:preview
+        parent:root.sideBySide?root:compactPreview
+        x:root.sideBySide?formHost.x+formHost.width+8:0
+        y:root.sideBySide?formHost.y:0
+        width:root.sideBySide?Math.max(0,Math.min(root.width-x-5,root.height-y-42)):Math.min(parent.width,220)
+        height:implicitHeight
+        pixelWidth:root.pixelWidth;pixelHeight:root.pixelHeight;seed:root.previewSeed
+        paperEnabled:root.paperEnabled;paperColor:root.paperColor;coverage:root.guideOpacity
+        guide:root.previewGuide;guidePending:previewDebounce.running
+        samplingAllowed:root.sideBySide||(compactPreview.y+height>view.contentY&&compactPreview.y<view.contentY+view.height)
+    }
     Controls.Popup{
         id:colorPopup;objectName:"soulNewPaperPopup"
         parent:root;x:Math.max(0,(root.width-width)/2);y:Math.max(0,(root.height-height)/2)
@@ -221,7 +263,7 @@ Item{
         background:Rectangle{color:Colors.black;border.color:Colors.rose;border.width:1}
         contentItem:Column{
             spacing:5
-            GohuText{width:parent.width;text:"PAPER COLOR";color:Colors.yellow;font.pixelSize:11}
+            Label{width:parent.width;text:"PAPER COLOR";color:Colors.yellow;font.pixelSize:11}
             Row{
                 width:parent.width;spacing:3
                 Repeater{model:["#ffffff","#000000","#f5e8d0","#4676a7","#a64d79"];Rectangle{required property string modelData;objectName:"soulNewPaperPreset_"+modelData.slice(1);width:24;height:24;color:modelData;border.color:Colors.white;border.width:1;MouseArea{anchors.fill:parent;onClicked:hex.text=parent.modelData}}}

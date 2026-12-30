@@ -8,6 +8,7 @@ Item {
     id:vector
     required property var recipe
     readonly property bool admitted:Recipe.valid(recipe)
+    readonly property bool stroked:admitted&&recipe.version===2&&recipe.strokeWidth>0
     opacity:admitted?recipe.opacity/1000:0
     Shape {
         width:1000;height:1000
@@ -17,8 +18,11 @@ Item {
             xScale:vector.width/1000;yScale:vector.height/1000
         }
         ShapePath {
-            fillColor:vector.admitted?vector.recipe.color:"transparent"
-            strokeWidth:-1
+            fillColor:vector.admitted&&!vector.stroked?vector.recipe.color:"transparent"
+            strokeColor:vector.stroked?vector.recipe.color:"transparent"
+            strokeWidth:vector.stroked?vector.recipe.strokeWidth:-1
+            capStyle:ShapePath.RoundCap
+            joinStyle:ShapePath.RoundJoin
             fillRule:vector.admitted&&vector.recipe.fillRule==="evenodd"?ShapePath.OddEvenFill:ShapePath.WindingFill
             PathSvg {path:Recipe.path(vector.recipe)}
         }

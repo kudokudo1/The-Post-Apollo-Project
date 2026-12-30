@@ -20,8 +20,17 @@ Item {
         else if(event.key===Qt.Key_Minus){previewArea.zoom(-1);event.accepted=true;}
         else if(event.key===Qt.Key_0){previewArea.zoom(0);event.accepted=true;}
     }
+    property bool drawMounted:false
+    onModeIdChanged:if(modeId==="draw")drawMounted=true
+    Loader {
+        anchors.fill:parent
+        visible:pane.modeId==="draw"
+        active:pane.modeId==="draw"||pane.drawMounted
+        sourceComponent:CreationStationDrawPane {draft:pane.draft;enabled:!pane.look&&pane.modeId==="draw"}
+    }
     Flickable {
         id: workspace
+        visible:pane.modeId!=="draw"
         anchors.fill:parent
         contentWidth:Math.max(width,570)
         contentHeight:Math.max(height,pane.modeId==="holes"?330:pane.modeId==="layers"?220:pane.draft.cornerMode==="star"?370:246)

@@ -162,6 +162,28 @@ QtObject {
         formNotice="SVG IMPORTED // "+imported.shapes.length+" EDITABLE VECTOR PARTS // DRAFT NOT SAVED";
         return true;
     }
+    function commitDraw(part) {
+        if(!part||part.vectorContour?.version!==2||part.vectorContour?.sourceKind!=="draw")return false;
+        const current=Form.canonical(rawFormDocument?.assembly);
+        if(!current)return false;
+        const blank=Form.canonical({shapes:[newShape("base",320,180,0,0)],selectedShapeId:"base",
+            nextShape:1,nextPositiveLayer:1,nextNegativeHole:1,ingredients:[]});
+        const replace=!formSourceRef&&!formDirty&&Form.same(current,blank);
+        if(!replace&&(current.shapes.length>=maxShapes||current.nextShape>=1000000000))return false;
+        const id=replace?"base":"shape-"+current.nextShape++;
+        const shape=Object.assign(newShape(id,part.logicalWidth,part.logicalHeight,part.centerX,part.centerY),
+                                  {vectorContour:part.vectorContour});
+        // Coordinates are the sketch's shared stage, not automatically
+        // translated beside each existing part.
+        if(replace)current.shapes=[shape];
+        else current.shapes.push(shape);
+        current.selectedShapeId=id;
+        const admitted=Form.canonical(current);
+        if(!admitted||JSON.stringify(admitted).length>45000)return false;
+        const before=editHistory.snap();
+        if(!restoreAssembly(admitted))return false;
+        editHistory.record(before);formNotice="DRAWING COMMITTED // DRAFT NOT SAVED";return true;
+    }
     function setVectorColor(color) {
         if(!vectorContour||!validLayerColor(color))return false;
         return updateSelected({vectorContour:Object.assign({},vectorContour,{color:color.toUpperCase()})});

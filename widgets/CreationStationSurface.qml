@@ -356,7 +356,6 @@ ProjectorPanelFrame {
     }
     readonly property var textureModes: [
         {id: "build", label: "Build"},
-        {id: "draw", label: "Draw"},
         {id: "generate", label: "Generate"},
         {id: "info", label: "Info"}
     ]
@@ -468,6 +467,7 @@ ProjectorPanelFrame {
         {id: "layers", label: "Positive"},
         {id: "holes", label: "Negative"},
         {id: "format", label: "Format"},
+        {id: "draw", label: "Draw"},
         {id: "forms", label: "Forms"}
     ]
     property string selectedCanvasModeId: "shape"

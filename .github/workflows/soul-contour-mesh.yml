@@ -1,0 +1,29 @@
+name: Soul contour-aware actual mesh transform
+on:
+  pull_request:
+    paths:
+      - 'widgets/Soul*.qml'
+      - 'widgets/SoulSelectionMesh.js'
+      - 'widgets/SoulSelectionTransform.js'
+      - 'widgets/SoulRegionPolicy.js'
+      - 'tests/components/*soul*mesh*'
+      - 'scripts/soul/canvas_archive.py'
+      - '.github/workflows/soul-contour-mesh.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libegl1 libopengl0 libgl1 libxkbcommon0 libdbus-1-3
+          python -m pip install PySide6==6.10.1 Pillow
+      - run: node tests/components/test_soul_selection_mesh.cjs
+      - run: python -B tests/components/test_soul_contour_mesh_qt.py
+      - run: python -B tests/components/test_soul_selection_mesh_qt.py

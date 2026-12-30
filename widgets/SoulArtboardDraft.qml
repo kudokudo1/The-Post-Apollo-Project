@@ -27,6 +27,11 @@ QtObject{
     property var cameras:({})
     readonly property var selectedBoard:board(selectedId)
     function newSkySeed(){return Math.floor(Math.random()*2147483647)+1;}
+    function setSkyGuide(mode,lat=0,lon=0,utc=""){
+        const b=selectedBoard;if(!b||!["random","fixed","live"].includes(mode))return false;
+        if(mode!=="random"&&(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||typeof utc!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(utc)))return false;
+        const next=copy(boards);if(mode==="random")delete next[b.id].skyGuide;else next[b.id].skyGuide={mode:mode,lat:lat,lon:lon,utc:utc};boards=next;return true;
+    }
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function board(id){return boards[id]??null;}
     function boardWidth(b){return b?.width??b?.size??0;}
@@ -66,6 +71,7 @@ QtObject{
         const cam=id===selectedId?{x:cameraX,y:cameraY,zoom:zoom}:cameras[cameraKey(id)]??{x:0,y:0,zoom:1};
         const body={version:b.metadata?2:1,name:label(id),x:b.x,y:b.y,worldWidth:documentWidth,worldHeight:documentHeight,camera:{x:cam.x,y:cam.y,zoom:cam.zoom},content:copy(b.content??[])};
         if(Number.isInteger(b.skySeed))body.skySeed=b.skySeed;
+        if(b.skyGuide)body.skyGuide=copy(b.skyGuide);
         if(b.metadata){body.width=boardWidth(b);body.height=boardHeight(b);body.metadata=copy(b.metadata);}else body.size=b.size;
         return body;
     }
@@ -85,6 +91,7 @@ QtObject{
         const id="square-"+nextId++,next=copy(boards);
         next[id]={id:id,x:b.x,y:b.y,name:b.name,archiveRef:copy(entry.ref)};
         if(Number.isInteger(b.skySeed))next[id].skySeed=b.skySeed;
+        if(b.skyGuide)next[id].skyGuide=copy(b.skyGuide);
         if(b.version===2)Object.assign(next[id],{width:width,height:height,metadata:copy(b.metadata)});else next[id].size=b.size;
         if(b.content?.length)Object.assign(next[id],{content:copy(b.content),assetSources:copy(assetSources)});
         const nextCameras=copy(cameras);nextCameras[cameraKey(id)]=copy(b.camera);cameras=nextCameras;

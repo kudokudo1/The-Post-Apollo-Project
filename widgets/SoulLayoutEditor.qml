@@ -5,6 +5,7 @@ Item {
     id:editor
     objectName:"soulLayoutEditor"
     required property var draft
+    property var canvasDoc:null
     property string selectedRail:"upper-1"
     property string selectedTool:"settings"
     property int selectedPane:2
@@ -25,6 +26,7 @@ Item {
         Column{
             id:controls;width:viewport.width;spacing:3
             GohuText{width:parent.width;text:"SOUL SETTINGS // SESSION";font.pixelSize:12;color:Colors.white;elide:Text.ElideRight}
+            SoulSkyGuideSettings{width:parent.width;doc:editor.canvasDoc;visible:!!editor.canvasDoc?.selectedBoard}
             Grid{
                 width:parent.width;columns:2;spacing:2
                 Repeater{

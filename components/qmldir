@@ -151,3 +151,6 @@ NetworkSatelliteIcon 1.0 NetworkSatelliteIcon.qml
 singleton SelectedTextDraftRouter 1.0 SelectedTextDraftRouter.qml
 
 ActionButtonEventFx 1.0 ActionButtonEventFx.qml
+
+DocumentSelectionScope 1.0 DocumentSelectionScope.qml
+DocumentSelectionFragment 1.0 DocumentSelectionFragment.qml

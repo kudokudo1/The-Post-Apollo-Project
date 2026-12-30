@@ -6,6 +6,8 @@ import "../services/prism/PrismAtlas.js" as PrismAtlas
 // this same component and catalog, without importing a second PanelWindow.
 Item {
     id: help
+    property var documentSelectionOwner: null
+    readonly property bool soulDocumentSelectable: page === "soul" && !soulLibraryOpen && !soulReader.tesseractOpen
     property string page: "syntagma"
     property bool soulLibraryOpen: false
     readonly property bool knowledgeBusy: rulesLibrary.busy || soulLibrary.busy
@@ -85,6 +87,7 @@ Item {
 
     PrismSoulReader {
         id: soulReader
+        documentSelectionOwner: help.documentSelectionOwner
         anchors.fill: parent
         anchors.margins: 14
         visible: help.page === "soul" && !help.soulLibraryOpen

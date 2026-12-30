@@ -35,6 +35,14 @@ ShellRoot {
         actorOwner: actor
         actorCustodyReady: true
     }
+    function find(item,name) {
+        if (!item) return null;
+        if (item.objectName===name) return item;
+        for (const child of item.children??[]) {
+            const result=find(child,name);if(result)return result;
+        }
+        return null;
+    }
     function check(state, label) {
         if (!state) {
             console.error("PROJECTOR_ENTRY_FAIL", label);
@@ -69,6 +77,26 @@ ShellRoot {
                 if (!fixture.check(!actorEntry.menuOpen && !actorEntry.toggle() &&
                                     fixture.actorToggles === 1 && !realProjector.menuOpen,
                                     "custody loss neither dispatches nor reopens local")) return;
+                if (!fixture.check(localEntry.toggle(), "reopen actual Projector for Creator Soul")) return;
+                realProjector.selectHelpPage("soul");
+            } else if (fixture.phase === 3) {
+                const selection=fixture.find(realProjector.contentItem,"postApolloDocumentSelection");
+                const reader=fixture.find(realProjector.contentItem,"prismSoulReader");
+                if (!fixture.check(selection && selection.active && reader && reader.visible &&
+                                    reader.documentSelectionOwner===selection,
+                                    "actual top-level SOUL/CREATOR SOUL mounts the common owner")) return;
+                selection.selectAll();
+                const copied=selection.selectedText;
+                if (!fixture.check(copied.includes("CREATOR SOUL") && copied.includes("FAVORITES") &&
+                                    copied.includes("Orange, Pink and Cyan") &&
+                                    !copied.includes("DOCUMENTS"),
+                                    "actual mode, chapter and active authored text share one document scope")) return;
+                realProjector.selectHelpPage("prism");
+            } else if (fixture.phase === 4) {
+                const selection=fixture.find(realProjector.contentItem,"postApolloDocumentSelection");
+                if (!fixture.check(selection && !selection.active && !selection.selectedText,
+                                    "leaving Creator Soul revokes all document selection")) return;
+                localEntry.toggle();
                 console.info("PROJECTOR_ENTRY_NATIVE_PASS");
                 Qt.quit();
             }

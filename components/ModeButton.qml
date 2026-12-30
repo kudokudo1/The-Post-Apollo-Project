@@ -108,6 +108,7 @@ Rectangle {
     property bool textOnly: false
     property string iconText: "✦"
     property string labelText: "MODE"
+    readonly property Item documentLabelItem: defaultLabel
     // Format only the rendered label, leaving actions and accessible values
     // bound to the original text. Existing label glow owns the same ink.
     property var labelTextFormatter: WidgetTypography.plain

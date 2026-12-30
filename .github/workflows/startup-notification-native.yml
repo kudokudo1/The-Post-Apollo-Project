@@ -61,11 +61,11 @@ jobs:
           mkdir -p "$work/measure/components" "$work/measured-state"
           cp tests/fixtures/StartupOverlayWitnessNative.qml "$work/measure/shell.qml"
           cp components/StartupReadinessWitness.qml "$work/measure/components/"
-          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/measured-state" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 30s dbus-run-session python3 -B scripts/startup_overlay.py --path "$work/measure" |& tee "$work/measured-log"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/measured-state" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$(basename "$socket")" GDK_BACKEND=wayland XDG_SESSION_TYPE=wayland DISPLAY= timeout 30s dbus-run-session python3 -B scripts/startup_overlay.py --path "$work/measure" |& tee "$work/measured-log"
           XDG_STATE_HOME="$work/measured-state" python3 -B scripts/startup_notification_receipts.py scan | python3 -c 'import json,sys; r=json.load(sys.stdin); assert len(r)==1 and r[0]["outcome"]=="ready" and r[0]["elapsedMs"]>0 and all(x["status"]=="ready" and x["percent"]==100 for x in r[0]["rows"]); print("STARTUP_ACTUAL_RAIL_WITNESS_PASS")'
           XDG_STATE_HOME="$work/state" python3 -B tests/startup/create_startup_notification_fixture.py
           for phase in write read; do
-            env PA_STARTUP_FIXTURE_PHASE="$phase" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/state" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log-$phase"
+            env PA_STARTUP_FIXTURE_PHASE="$phase" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/state" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$(basename "$socket")" GDK_BACKEND=wayland XDG_SESSION_TYPE=wayland DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log-$phase"
           done
           grep -q STARTUP_NATIVE_PASS "$work/log-write"
           grep -q STARTUP_NATIVE_COLD_PASS "$work/log-read"

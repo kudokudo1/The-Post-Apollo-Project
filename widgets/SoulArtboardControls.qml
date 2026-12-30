@@ -7,25 +7,64 @@ Item{
     required property var doc
     required property var canvas
     signal closeRequested()
+    function createNamed(){if(panel.canvas.spawnHere(newName.text)){newName.text="";return true;}return false;}
+    readonly property bool compactDocumentMenu:width<330
+    property bool commandsVisible:true
     clip:true
     Rectangle{anchors.fill:parent;color:Colors.black;opacity:.98}
     PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:1.0}
+    Row{
+        id:compactSwitch
+        anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top
+        height:panel.compactDocumentMenu?24:0;visible:panel.compactDocumentMenu
+        ModeButton{width:parent.width/2;height:parent.height;textOnly:true;bordered:false;labelText:"CANVAS";selected:panel.commandsVisible;onTriggered:panel.commandsVisible=true}
+        ModeButton{width:parent.width/2;height:parent.height;textOnly:true;bordered:false;labelText:"SETTINGS";selected:!panel.commandsVisible;onTriggered:panel.commandsVisible=false}
+    }
+    SoulCanvasDocumentMenu{
+        id:documentMenu
+        x:4;y:compactSwitch.height+4
+        width:panel.compactDocumentMenu?panel.width-8:Math.min(170,panel.width*.43)
+        height:Math.max(0,panel.height-y-4)
+        visible:!panel.compactDocumentMenu||panel.commandsVisible
+        canClose:!!panel.doc.selectedBoard
+        onCreateRequested:{if(panel.compactDocumentMenu)panel.commandsVisible=false;panel.createNamed();}
+        onClosePageRequested:if(panel.doc.selectedId)panel.doc.closeTab(panel.doc.selectedId)
+    }
     Flickable{
-        id:scroll;anchors.fill:parent;anchors.margins:4;anchors.rightMargin:bar.reservedExtent+4
+        id:scroll
+        anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
+        anchors.margins:4;anchors.topMargin:compactSwitch.height+4
+        anchors.leftMargin:panel.compactDocumentMenu?4:documentMenu.width+8
+        anchors.rightMargin:bar.reservedExtent+4
+        visible:!panel.compactDocumentMenu||!panel.commandsVisible
         clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
         contentWidth:width;contentHeight:body.implicitHeight
         Column{
             id:body;width:scroll.width;spacing:3
             Row{
                 width:parent.width;height:24;spacing:3
-                GohuText{width:Math.max(1,parent.width-44);height:parent.height;text:"ARTBOARDS // "+panel.doc.boardIds.length;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
+                GohuText{width:Math.max(1,parent.width-44);height:parent.height;text:"CANVAS SETTINGS // "+panel.doc.boardIds.length;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
                 ModeButton{objectName:"soulArtboardControlsClose";width:41;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"BACK";onTriggered:panel.closeRequested()}
             }
             Row{
                 width:parent.width;height:24;spacing:2
-                ModeButton{objectName:"soulArtboardNew";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"NEW";enabled:panel.doc.boardIds.length<panel.doc.maxBoards;onTriggered:panel.canvas.spawnHere()}
+                ModeButton{objectName:"soulArtboardNew";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"NEW";enabled:panel.doc.boardIds.length<panel.doc.maxBoards;onTriggered:panel.createNamed()}
                 ModeButton{objectName:"soulArtboardDelete";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"DELETE";enabled:!!panel.doc.selectedBoard;onTriggered:panel.doc.deleteSelected()}
                 ModeButton{objectName:"soulArtboardRestore";width:(parent.width-4)/3;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"RESTORE";enabled:!!panel.doc.deleted;onTriggered:panel.doc.restoreDeleted()}
+            }
+            Item{
+                width:parent.width;height:24
+                Rectangle{anchors.fill:parent;color:Colors.dark;border.color:newName.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+                TextInput{
+                    id:newName;objectName:"soulArtboardNewName"
+                    anchors.fill:parent;anchors.margins:2
+                    color:Colors.white;font.pixelSize:10;verticalAlignment:TextInput.AlignVCenter
+                    maximumLength:48;selectByMouse:true;clip:true
+                    Accessible.name:"New artboard name (optional)"
+                    Keys.onReturnPressed:event=>{panel.createNamed();event.accepted=true;}
+                    Keys.onEnterPressed:event=>{panel.createNamed();event.accepted=true;}
+                }
+                GohuText{anchors.fill:newName;visible:!newName.text&&!newName.activeFocus;text:"NEW NAME (OPTIONAL)";color:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
             }
             GohuText{width:parent.width;text:"CLOSED // "+panel.doc.closedIds.length;color:Colors.rose;font.pixelSize:10;visible:panel.doc.closedIds.length>0}
             Repeater{
@@ -34,11 +73,11 @@ Item{
                     required property string modelData
                     objectName:"soulArtboardReopen_"+modelData
                     width:body.width;height:24;textOnly:true;bordered:false;labelFontSize:9
-                    labelText:"REOPEN SQUARE "+modelData.slice(7)
+                    labelText:"REOPEN "+panel.doc.label(modelData)
                     onTriggered:panel.doc.reopenTab(modelData)
                 }
             }
-            GohuText{width:parent.width;text:panel.doc.selectedId?panel.doc.selectedId.toUpperCase()+" // "+panel.doc.selectedBoard.x+", "+panel.doc.selectedBoard.y:"NO SELECTION";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
+            GohuText{width:parent.width;text:panel.doc.selectedId?panel.doc.label(panel.doc.selectedId)+" // "+panel.doc.selectedBoard.x+", "+panel.doc.selectedBoard.y:"NO SELECTION";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
             SoulNumberField{
                 fieldId:"square";sourceKey:panel.doc.selectedId;label:"SIZE";width:parent.width;value:panel.doc.selectedBoard?.size??8;minimum:8;maximum:panel.doc.maxWorld
                 enabled:!!panel.doc.selectedBoard;onValueRequested:value=>panel.doc.resizeSelected(value)
@@ -62,8 +101,20 @@ Item{
             SoulNumberField{fieldId:"pan-y";label:"GO Y";width:parent.width;value:Math.round(panel.doc.cameraY);maximum:panel.doc.maxWorld;onValueRequested:value=>panel.canvas.setPan(panel.doc.cameraX,value)}
             ModeButton{objectName:"soulArtboardCenter";width:parent.width;height:24;textOnly:true;bordered:false;labelFontSize:9;labelText:"CENTER SELECTED";enabled:!!panel.doc.selectedBoard;onTriggered:panel.canvas.centerSelected()}
             GohuText{width:parent.width;text:panel.doc.notice;font.pixelSize:9;color:Colors.orange;wrapMode:Text.Wrap}
+            GohuText{width:parent.width;text:"OPEN ARTBOARDS";color:Colors.yellow;font.pixelSize:10}
+            Repeater{
+                model:panel.doc.openBoardIds
+                ModeButton{
+                    required property string modelData
+                    objectName:"soulArtboardOpen_"+modelData
+                    width:body.width;height:24;textOnly:true;bordered:false;labelFontSize:9
+                    labelText:panel.doc.label(modelData)
+                    selected:panel.doc.selectedId===modelData
+                    onTriggered:panel.doc.select(modelData)
+                }
+            }
         }
     }
-    NeonScrollBar{id:bar;flickable:scroll;geometryHost:panel;barAreaWidth:6;barHandleWidth:4;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
+    NeonScrollBar{id:bar;flickable:scroll.visible?scroll:null;geometryHost:panel;barAreaWidth:6;barHandleWidth:4;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
 }
 

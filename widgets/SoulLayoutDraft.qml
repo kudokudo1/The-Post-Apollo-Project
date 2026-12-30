@@ -15,7 +15,7 @@ QtObject {
     readonly property var tools:[
         {id:"settings",label:"SETTINGS",short:"⚙",glyph:"⚙"},
         {id:"help",label:"SOUL HELP",short:"SOUL",glyph:"soul"},
-        {id:"artboard",label:"ARTBOARDS",short:"□",glyph:"□"},
+        {id:"artboard",label:"CANVAS",short:"□",glyph:"□"},
         {id:"back",label:"BACK",short:"BACK"},
         {id:"workspace",label:"WORKSPACE",short:"WK"},
         {id:"show-all",label:"SHOW RAILS",short:"ALL"}

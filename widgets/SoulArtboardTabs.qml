@@ -8,7 +8,8 @@ Item{
     objectName:"soulArtboardTabs"
     required property var doc
     readonly property bool pointerWithin:tabHover.hovered
-    readonly property bool keyboardWithin:list.activeFocus
+    property string editingId:""
+    readonly property bool keyboardWithin:list.activeFocus||editingId!==""
     HoverHandler{id:tabHover;target:null}
     signal tabActivated(string id)
     implicitHeight:34
@@ -27,26 +28,46 @@ Item{
             id:tabRow
             required property string modelData
             required property int index
-            width:104;height:list.height
+            readonly property real labelWidth:Math.min(200,Math.max(tabs.editingId===modelData?114:84,tabs.doc.label(modelData).length*7+18))
+            width:labelWidth+20;height:list.height
             ModeButton{
             id:tab
             readonly property string modelData:tabRow.modelData
             objectName:"soulArtboardTab_"+modelData
-            width:84;height:parent.height
+            width:tabRow.labelWidth;height:parent.height
+            visible:tabs.editingId!==modelData
             textOnly:true;bordered:false;labelFontSize:10
-            labelText:"Square "+modelData.slice(7)
+            labelText:tabs.doc.label(modelData)
             selected:tabs.doc.selectedId===modelData
             Accessible.name:labelText+" artboard tab"
-            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+            activeFocusOnTab:true;keyboardActive:activeFocus;keyboardSelected:activeFocus
             onActiveFocusChanged:if(activeFocus)list.reveal(modelData)
             function choose(){if(tabs.doc.select(modelData))tabs.tabActivated(modelData);}
             onTriggered:choose();Keys.onReturnPressed:choose();Keys.onSpacePressed:choose()
+            doubleClickEnabled:true
+            onDoubleTriggered:{tabs.editingId=tabRow.modelData;Qt.callLater(()=>{renameInput.text=tabs.doc.label(tabRow.modelData);renameInput.forceActiveFocus();renameInput.selectAll();});}
+            }
+            TextInput{
+                id:renameInput
+                objectName:"soulArtboardTabRename_"+tabRow.modelData
+                width:tabRow.labelWidth;height:parent.height
+                visible:tabs.editingId===tabRow.modelData
+                color:Colors.white;font.pixelSize:10;verticalAlignment:TextInput.AlignVCenter
+                selectByMouse:true;clip:true;maximumLength:48
+                Accessible.name:"Rename "+tabs.doc.label(tabRow.modelData)
+                Rectangle{anchors.fill:parent;z:-1;color:Colors.dark;border.color:Colors.yellow;border.width:1}
+                function commit(){if(tabs.doc.rename(tabRow.modelData,text)){tabs.editingId="";tab.forceActiveFocus();return true;}return false;}
+                function cancel(){tabs.editingId="";tab.forceActiveFocus();}
+                Keys.onReturnPressed:event=>{commit();event.accepted=true;}
+                Keys.onEnterPressed:event=>{commit();event.accepted=true;}
+                Keys.onEscapePressed:event=>{cancel();event.accepted=true;}
+                onActiveFocusChanged:if(!activeFocus&&visible)tabs.editingId=""
             }
             ModeButton{
                 objectName:"soulArtboardTabClose_"+tabRow.modelData
                 anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;width:20;height:parent.height
                 textOnly:true;bordered:false;labelFontSize:11;labelText:"×"
-                Accessible.name:"Close Square "+tabRow.modelData.slice(7)+" (reopen in manager)"
+                Accessible.name:"Close "+tabs.doc.label(tabRow.modelData)+" (reopen in manager)"
                 activeFocusOnTab:visible&&enabled
                 onTriggered:tabs.doc.closeTab(tabRow.modelData)
                 Keys.onReturnPressed:tabs.doc.closeTab(tabRow.modelData)

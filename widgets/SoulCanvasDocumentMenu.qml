@@ -1,0 +1,80 @@
+import QtQuick
+import "../components"
+
+Item{
+    id:root
+    objectName:"soulCanvasDocumentMenu"
+    signal createRequested()
+    signal closePageRequested()
+    property bool canClose:false
+    readonly property var rows:[
+        {id:"new",label:"New",ready:true},
+        {id:"new-clipboard",label:"Create New from Clipboard"},
+        {id:"new-library",label:"Create New from Photo Library"},
+        {id:"open",label:"Open"},{id:"recent",label:"Recent",submenu:true},
+        {divider:true},
+        {id:"close",label:"Close",ready:root.canClose},
+        {id:"save",label:"Save"},{id:"save-as",label:"Save As"},
+        {id:"save-duplicate",label:"Save Duplicate",submenu:true},{id:"revert",label:"Revert"},
+        {id:"export",label:"Export"},{id:"export-layer",label:"Export Single Layer",submenu:true},
+        {id:"export-pages",label:"Export Multiple Pages",submenu:true},{id:"export-animation",label:"Export Animation",submenu:true},
+        {divider:true},
+        {id:"import",label:"Import",submenu:true},{id:"batch",label:"Batch Process"},{id:"share",label:"Quick Share"}
+    ]
+    clip:true
+    Rectangle{anchors.fill:parent;color:Colors.black;opacity:.96}
+    PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:.65}
+    Flickable{
+        id:view;objectName:"soulCanvasDocumentMenuViewport"
+        anchors.fill:parent;anchors.margins:3;anchors.rightMargin:content.height>height?bar.reservedExtent+3:3
+        clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
+        contentWidth:width;contentHeight:content.implicitHeight;interactive:contentHeight>height
+        Column{
+            id:content;width:view.width;spacing:2
+            GohuText{width:parent.width;height:18;text:"CANVAS";color:Colors.yellow;font.pixelSize:12}
+            Repeater{
+                model:root.rows
+                Loader{
+                    required property var modelData
+                    width:content.width;height:modelData.divider?5:23
+                    sourceComponent:modelData.divider?separator:command
+                    Component{id:separator;PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;divider:true;strength:.6}}
+                    Component{
+                        id:command
+                        Item{
+                            id:commandRow
+                            property var row:parent.modelData
+                            width:parent.width;height:parent.height
+                            opacity:row.ready===true?1:.45
+                            ModeButton{
+                                objectName:"soulCanvasCommand_"+commandRow.row.id
+                                anchors.left:parent.left;anchors.top:parent.top;anchors.bottom:parent.bottom
+                                width:parent.width-(commandRow.row.submenu?15:0)
+                                textOnly:true;bordered:false;labelFontSize:9;labelText:commandRow.row.label
+                                interactive:commandRow.row.ready===true
+                                Accessible.name:labelText
+                                Accessible.description:interactive?"Canvas document command":"Unavailable: document workflow not connected"
+                                activeFocusOnTab:interactive
+                                onTriggered:if(interactive){if(commandRow.row.id==="new")root.createRequested();else if(commandRow.row.id==="close")root.closePageRequested();}
+                            }
+                            GohuText{
+                                objectName:"soulCanvasSubmenuArrow_"+commandRow.row.id
+                                anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
+                                width:15;height:parent.height;visible:commandRow.row.submenu===true
+                                // Exact canonical right-facing directional glyph from ResizeButton.qml.
+                                text:"⮞";color:Colors.rose;font.pixelSize:12
+                                horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter
+                            }
+                        }
+                    }
+                }
+            }
+            GohuText{width:parent.width;text:"DIMMED // NOT CONNECTED";color:Colors.rose;font.pixelSize:8;wrapMode:Text.Wrap}
+        }
+    }
+    NeonScrollBar{
+        id:bar;flickable:view;geometryHost:root
+        handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2
+        railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
+    }
+}

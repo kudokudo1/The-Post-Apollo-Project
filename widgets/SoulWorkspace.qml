@@ -183,8 +183,8 @@ Item {
                 objectName:"soulArtboardPanel"
                 anchors.left:parent.left;anchors.top:parent.top
                 anchors.margins:4
-                width:Math.max(0,Math.min(245,parent.width-8))
-                height:Math.max(0,Math.min(340,parent.height-8))
+                width:Math.max(0,Math.min(430,parent.width-8))
+                height:Math.max(0,Math.min(474,parent.height-8))
                 active:root.artboardOpen&&!root.editorOpen&&!root.helpOpen
                 z:10
                 sourceComponent:SoulArtboardControls{

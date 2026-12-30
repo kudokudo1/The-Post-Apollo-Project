@@ -5,6 +5,9 @@ on:
       - 'components/ActionButton*.qml'
       - 'components/qmldir'
       - 'services/hologram/EventEffectPolicy.js'
+      - 'services/hologram/InteractionTransitionPolicy.js'
+      - 'widgets/CreationStationInteractionPane.qml'
+      - 'tests/components/*interaction_transition*'
       - 'tests/components/*event_effect*'
       - 'tests/components/EventEffectSoundNative.qml'
       - '.github/workflows/hologram-event-effect-binding.yml'
@@ -20,6 +23,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libgl1 libxkbcommon0
       - run: python3 -m pip install --disable-pip-version-check "PySide6==6.10.1"
       - run: python3 -B tests/components/test_event_effect_qt.py
+      - run: python3 -B tests/components/test_interaction_transition_qt.py
   sound-native:
     runs-on: ubuntu-latest
     timeout-minutes: 10

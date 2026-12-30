@@ -12,6 +12,8 @@ PanelWindow {
     id: root
 
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     property bool diagnosticsOpen: false // Weather-style in-widget service inspector
     property bool fundingReviewOpen: false
     // Budget experiences are presentation choices over the SAME budget source.
@@ -594,7 +596,7 @@ PanelWindow {
         return requestSizeTick(sizeTicks.slice().reverse().find(tick => tick < sizeTick));
     }
     function requestChassisLevel(level) {
-        if (!menuOpen || FinanceChassisPolicy.financeLevels.indexOf(level) < 0
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || FinanceChassisPolicy.financeLevels.indexOf(level) < 0
                 || (level === chassisLevel && customSizeTick < 0)) return false;
         chassisLevel = level;
         customSizeTick = -1;
@@ -602,7 +604,7 @@ PanelWindow {
         return true;
     }
     function requestSizeTick(tick) {
-        if (!menuOpen || !ResizeCurve.validTick(tick) || tick === sizeTick)
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || !ResizeCurve.validTick(tick) || tick === sizeTick)
             return false;
         const index = sizeTicks.indexOf(tick);
         if (index >= 0)
@@ -651,15 +653,21 @@ PanelWindow {
 
     // Intermediate tiers remain dock-centered and viewport-clamped; fullscreen
     // fills the space between the common 9px top and 8px bottom border gaps.
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"finance";geometryStore:root.geometryStore;outputScreen:root.screen;open:root.menuOpen
+        movable:root.chassisLevel!=="fullscreen"
+        footprint:({width:root.implicitWidth,height:root.implicitHeight})
+        usableArea:root.screen?({x:0,y:0,width:root.screen.width,height:root.screen.height}):null
+        defaultOrigin:Qt.point(FinanceChassisPolicy.leftMargin(root.chassisLevel,root.dockCenterX,root.screen?root.screen.width:root.implicitWidth,root.implicitWidth),
+            FinanceChassisPolicy.topMargin(root.chassisLevel, root.chassisTopY,root.screen?root.screen.height:root.implicitHeight,root.implicitHeight, root.frameTopInset))
+        allowedLevels:FinanceChassisPolicy.financeLevels
+        storedLevel:root.customSizeTick<0?root.chassisLevel:""
+        restoreLevel:level=>{root.chassisLevel=level;root.customSizeTick=-1;return true;}
+    }
     margins {
-        top: FinanceChassisPolicy.topMargin(
-            root.chassisLevel, root.chassisTopY,
-            root.screen ? root.screen.height : root.implicitHeight,
-            root.implicitHeight, root.frameTopInset)
-        left: FinanceChassisPolicy.leftMargin(
-            root.chassisLevel, root.dockCenterX,
-            root.screen ? root.screen.width : root.implicitWidth,
-            root.implicitWidth)
+        top: placement.top
+        left: placement.left
     }
 
     exclusiveZone: 0
@@ -899,6 +907,20 @@ PanelWindow {
         tesseractResizeStops: root.sizeStops
         onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)
         onManagedSizeRequested: level => root.requestChassisLevel(level)
+        geometryReady:placement.ready
+        positionSupported:placement.movable
+        geometryOutputName:root.screen?root.screen.name:""
+        geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+        managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"financePositionDrag"
+        managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+        positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+        lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+        onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+        onManagedPositionResetRequested:placement.reset()
+        onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+        persistenceSupported:!!root.geometryStore;persistenceAvailable:placement.saveAvailable
+        persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+        onManagedGeometrySaveRequested:replace=>placement.save(replace)
         reloadSupported: true
         reloadAvailable: root.headerReloadAvailable
         managedReloadColor: Colors.yellow

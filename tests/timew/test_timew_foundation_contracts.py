@@ -163,7 +163,7 @@ assert "onManagedCloseRequested: timew.menuOpen = false" in window
 # from moving the clock's dock button.
 assert "anchors.topMargin: 8" in shell
 assert "implicitHeight: 50" in clock
-assert "    margins {\n        top: 0\n        right: 13\n    }" in window
+assert "defaultOrigin:Qt.point((timew.screen?.width??2560)-timew.implicitWidth-13,0)" in window
 assert "readonly property int frameTopInset: 9" in window
 assert "implicitHeight: frameHeight + frameTopInset + glowGutter" in window
 assert "y: timew.frameTopInset" in window

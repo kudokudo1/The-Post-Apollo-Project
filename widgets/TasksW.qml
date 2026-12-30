@@ -29,6 +29,8 @@ PanelWindow {
 
     property var knowledgeReferenceOpener: null
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     property real dockCenterX: 0
     property real chassisTopY: 0
     signal openGithubProjectsRequested()
@@ -168,7 +170,7 @@ PanelWindow {
     }
 
     function requestChassisTick(tick) {
-        if (!menuOpen || !CustomSize.validTick(tick) || tick === resizeTick)
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || !CustomSize.validTick(tick) || tick === resizeTick)
             return false;
         resizeTick = tick;
         return true;
@@ -211,15 +213,21 @@ PanelWindow {
     }
 
     // Dock-centered, viewport-clamped at every size, including short screens.
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"tasks";geometryStore:root.geometryStore;outputScreen:root.screen;open:root.menuOpen
+        movable:true
+        footprint:({width:root.implicitWidth,height:root.implicitHeight})
+        usableArea:root.screen?({x:0,y:0,width:root.screen.width,height:root.screen.height}):null
+        defaultOrigin:Qt.point(TasksChassisPolicy.leftMargin(root.dockCenterX,root.screen?root.screen.width:root.implicitWidth,root.implicitWidth),
+            TasksChassisPolicy.topMargin(root.chassisTopY,root.screen?root.screen.height:root.implicitHeight,root.implicitHeight, root.glowGutter))
+        allowedLevels:root.managedSizeIds
+        storedLevel:root.managedSizeIds[CustomSize.stops.indexOf(root.resizeTick)]||""
+        restoreLevel:level=>{const i=root.managedSizeIds.indexOf(level);if(i<0)return false;root.resizeTick=CustomSize.stops[i];return true;}
+    }
     margins {
-        top: TasksChassisPolicy.topMargin(
-            root.chassisTopY,
-            root.screen ? root.screen.height : root.implicitHeight,
-            root.implicitHeight, root.glowGutter)
-        left: TasksChassisPolicy.leftMargin(
-            root.dockCenterX,
-            root.screen ? root.screen.width : root.implicitWidth,
-            root.implicitWidth)
+        top: placement.top
+        left: placement.left
     }
 
     exclusiveZone: 0
@@ -348,6 +356,20 @@ PanelWindow {
             id: level, label: level.toUpperCase()
         }))
         onManagedSizeRequested: level => root.requestChassisLevel(level)
+        geometryReady:placement.ready
+        positionSupported:placement.movable
+        geometryOutputName:root.screen?root.screen.name:""
+        geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+        managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"tasksPositionDrag"
+        managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+        positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+        lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+        onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+        onManagedPositionResetRequested:placement.reset()
+        onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+        persistenceSupported:!!root.geometryStore;persistenceAvailable:placement.saveAvailable
+        persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+        onManagedGeometrySaveRequested:replace=>placement.save(replace)
         onManagedCloseRequested: root.menuOpen = false
         managedHeaderExtras: Component {
             Item {

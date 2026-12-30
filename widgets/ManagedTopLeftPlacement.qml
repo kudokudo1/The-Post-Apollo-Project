@@ -14,6 +14,7 @@ QtObject {
     property var footprint:null
     property point defaultOrigin:Qt.point(0,0)
     property string storedLevel:""
+    property var allowedLevels:["compact","expanded","large"]
     property var restoreLevel:null
     property var requestedPosition:null
     property bool positionLocked:false
@@ -32,10 +33,11 @@ QtObject {
     readonly property var saved:geometryStore&&outputScreen?geometryStore.recordForOutput(widgetId,outputScreen.name):null
     readonly property bool deferred:!!saved&&saved.positionDeferred===true
     readonly property bool saveAvailable:ready&&open&&!!geometryStore&&!!outputScreen
-        &&["compact","expanded","large"].indexOf(storedLevel)>=0
+        &&allowedLevels.indexOf(storedLevel)>=0
+        &&(!requestedPosition||requestedPosition.output===outputScreen.name)
         &&["ready","empty","saving"].indexOf(storageState)>=0
     readonly property string readout:!ready?"READING SAVED GEOMETRY":!geometryStore?"SESSION ONLY":
-        deferred?"OTHER OUTPUT // REPLACE EXPLICITLY":storageState==="error"?"STORAGE ERROR // "+geometryStore.errorCode:
+        deferred?"OTHER OUTPUT // REPLACE EXPLICITLY":(storageState==="error"||storageState==="unsupported")?"STORAGE "+storageState.toUpperCase()+" // "+geometryStore.errorCode:
         storageState==="saving"?"SAVING":!saveAvailable?"SESSION ONLY // SELECT A PRESET":
         ("EXPLICIT SAVE // "+(custom?"CUSTOM":"DEFAULT"))
     function recover(){

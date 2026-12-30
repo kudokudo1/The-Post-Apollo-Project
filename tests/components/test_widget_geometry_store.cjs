@@ -253,3 +253,16 @@ test("Git and Company enroll independent geometry in the original single store",
     assert.match(adapter,/return geometryStore.save\(widgetId,/);
     assert.doesNotMatch(adapter,/FileView\s*\{|Process\s*\{|startupReopen\s*=\s*true/);
 });
+
+test("new owner-specific exact preset ladders preserve prior strict legacy schema",()=>{
+    let doc=policy.initialDocument();
+    for(const [id,level] of [["finance","fullscreen"],["tasks","tall"],["time","large"],["forest","full-height"]]){
+        const next=policy.put(doc,id,{...snapshot,level});
+        assert.ok(next.ok);doc=next.document;
+        assert.equal(policy.forOutput(doc,id,"DP-5").level,level);
+    }
+    assert.equal(policy.put(doc,"prism",{...snapshot,level:"fullscreen"}).reason,"INVALID_RECORD");
+    assert.equal(policy.put(doc,"tasks",{...snapshot,level:"fullscreen"}).reason,"INVALID_RECORD");
+    assert.equal(policy.put(doc,"forest",{...snapshot,level:"expanded"}).reason,"INVALID_RECORD");
+    assert.equal(policy.parse(JSON.stringify(doc)).ok,true);
+});

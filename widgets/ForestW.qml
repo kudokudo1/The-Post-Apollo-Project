@@ -26,6 +26,8 @@ PanelWindow {
     readonly property var modelWorkspace: modelPopup
 
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     // Explicit separate fixture host construction only; never a trust grant.
     // The normal shell leaves this false. No operator runtime toggle.
     property bool fixtureOnly: false
@@ -600,7 +602,7 @@ PanelWindow {
         return true;
     }
     function requestHeaderSize(level) {
-        if (!menuOpen || typeof level !== "string"
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || typeof level !== "string"
                 || !/^[0-3]$/.test(level)) return false;
         const index = Number(level);
         if (index >= ForestSizing.stages.length) return false;
@@ -609,7 +611,7 @@ PanelWindow {
         return true;
     }
     function requestSizeTick(tick) {
-        if (!menuOpen || !ResizeCurve.validTick(tick) || tick === sizeTick)
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || !ResizeCurve.validTick(tick) || tick === sizeTick)
             return false;
         const index = sizeTicks.indexOf(tick);
         if (index >= 0)
@@ -635,12 +637,21 @@ PanelWindow {
         left: true
         right: false
     }
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"forest";geometryStore:root.geometryStore;outputScreen:root.screen;open:root.menuOpen
+        movable:root.sizeTick!==100
+        footprint:({width:root.implicitWidth,height:root.implicitHeight})
+        usableArea:root.screen?({x:0,y:0,width:root.screen.width,height:root.screen.height}):null
+        defaultOrigin:Qt.point(ForestSizing.leftMargin(root.screen?root.screen.width:1366,root.implicitWidth,root.dockCenterX),
+            ForestSizing.topMargin(root.screen?root.screen.height:768,root.implicitHeight))
+        allowedLevels:["compact","tall","full-height","full-width"]
+        storedLevel:root.customSizeTick<0?allowedLevels[root.chassisLevel]:""
+        restoreLevel:level=>{const i=placement.allowedLevels.indexOf(level);if(i<0)return false;root.chassisLevel=i;root.customSizeTick=-1;return true;}
+    }
     margins {
-        top: ForestSizing.topMargin(
-            root.screen ? root.screen.height : 768, root.implicitHeight)
-        left: ForestSizing.leftMargin(
-            root.screen ? root.screen.width : 1366,
-            root.implicitWidth, root.dockCenterX)
+        top: placement.top
+        left: placement.left
     }
 
     exclusiveZone: 0
@@ -710,6 +721,20 @@ PanelWindow {
         tesseractResizeStops: root.sizeStops
         onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)
         onManagedSizeRequested: level => root.requestHeaderSize(level)
+        geometryReady:placement.ready
+        positionSupported:placement.movable
+        geometryOutputName:root.screen?root.screen.name:""
+        geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+        managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"forestPositionDrag"
+        managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+        positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+        lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+        onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+        onManagedPositionResetRequested:placement.reset()
+        onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+        persistenceSupported:!!root.geometryStore;persistenceAvailable:placement.saveAvailable
+        persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+        onManagedGeometrySaveRequested:replace=>placement.save(replace)
         Keys.onEscapePressed: function(event) {
             if (forestFrame.dismissMenus()) {
                 event.accepted = true;

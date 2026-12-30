@@ -5,6 +5,8 @@ import Quickshell
 import Quickshell.Services.Notifications
 import "BrowserSiteIdentity.js" as BrowserSiteIdentity
 import "NotificationScopePolicy.js" as NotificationScopePolicy
+import "NotificationAttachmentPreview.js" as AttachmentPreview
+import "NotificationNativeIcon.js" as NativeIcon
 
 Singleton {
     id: root
@@ -38,6 +40,8 @@ Singleton {
         // Namespaced, sender-declared structured hints only. Vesktop and
         // other apps may omit these; never infer a server/person from body.
         const scope = NotificationScopePolicy.scopeFromHints(notification.hints || {});
+        const source=String(notification.appName||notification.desktopEntry||"UNKNOWN APP");
+        const messageDelivery=NativeIcon.isMessageDelivery(root.categoryFor(notification),source,notification.appIcon,notification.actions);
         return {
             // A missing desktop entry is legitimate, especially for browsers.
             // Keep the sender's actual app name; policy keys continue to use
@@ -57,6 +61,12 @@ Singleton {
             "originalMessage": notification.body,
             "appIcon": notification.appIcon,
             "image": notification.image,
+            "messagePresentation":messageDelivery,
+            "messageAvatarProvided":NativeIcon.blueFerryContactAvatar(source,messageDelivery,notification.hints||{},notification.image),
+            // Sender must explicitly provide the typed message thumbnail
+            // envelope; notification.image may be a contact avatar.
+            "attachmentPreviewJson": AttachmentPreview.normalize(
+                (notification.hints||{})["x-post-apollo-attachment-previews-v1"],root.categoryFor(notification)),
             "category": root.categoryFor(notification),
             "severity": root.severityFor(notification)
         };

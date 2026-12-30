@@ -140,8 +140,11 @@ for _ in range(900):
         if row["kind"]=="wheel":
             assert row["delta"] in (-120,120)
             motion(row["x"],row["y"])
-            for _ in range(3):
+            steps=row.get("steps",3);assert steps in (1,2,3)
+            for _ in range(steps):
                 send(5,3,u(millis(),0,(row["delta"]*256)&0xffffffff));send(5,4);time.sleep(.12)
+        elif row["kind"]=="move":
+            motion(row["x"],row["y"])
         elif row["kind"]=="key":
             assert os.environ.get("PA_RED_PHYSICAL_KEYBOARD") == "1"
             assert row["key"] in (30,46);ctrl(row["key"])

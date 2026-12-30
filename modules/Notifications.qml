@@ -178,6 +178,9 @@ PanelWindow {
                 required property string message
                 required property string appIcon
                 required property string image
+                required property string attachmentPreviewJson
+                required property bool messagePresentation
+                required property bool messageAvatarProvided
                 required property string website
                 required property string websiteHost
                 required property string websiteIcon
@@ -237,11 +240,37 @@ PanelWindow {
                     onTriggered: notificationCard.clearOpenIntent()
                 }
 
+                property string heldHoverId:""
+                function syncPopupHover(){
+                    const wants=visible&&notificationsWindow.popupPointerReady&&popupHover.hovered;
+                    if(heldHoverId&&(!wants||heldHoverId!==notificationId)){
+                        NotificationsService.resumePopupExpiration(heldHoverId);
+                        heldHoverId="";
+                    }
+                    if(wants&&!heldHoverId&&NotificationsService.pausePopupExpiration(notificationId))
+                        heldHoverId=notificationId;
+                }
+                HoverHandler {
+                    id:popupHover
+                    objectName:"popupExpirationHover"
+                    enabled:notificationCard.visible&&notificationsWindow.popupPointerReady
+                    acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad
+                    onHoveredChanged:notificationCard.syncPopupHover()
+                }
+                Connections{
+                    target:notificationsWindow
+                    function onPopupPointerReadyChanged(){notificationCard.syncPopupHover();}
+                }
+                Component.onDestruction:if(heldHoverId)NotificationsService.resumePopupExpiration(heldHoverId)
                 onVisibleChanged: {
                     if (!visible)
                         clearOpenIntent();
+                    syncPopupHover();
                 }
-                onNotificationIdChanged: Qt.callLater(notificationCard.clearOpenIntent)
+                onNotificationIdChanged:{
+                    Qt.callLater(notificationCard.clearOpenIntent);
+                    syncPopupHover();
+                }
 
                 // The popup chassis reflects the originating organization,
                 // not a mutually exclusive domain or warning severity.
@@ -355,7 +384,7 @@ PanelWindow {
                 // Show the armed state without changing the 420x150 geometry
                 // or obscuring the notification's original timestamp.
                 GohuText {
-                    anchors.right: parent.right
+                    anchors.right: popupAttachments.visible?popupAttachments.left:parent.right
                     anchors.top: parent.top
                     anchors.rightMargin: 15
                     anchors.topMargin: 8
@@ -394,8 +423,8 @@ PanelWindow {
                     anchors.leftMargin: 15
                     anchors.topMargin: 15
 
-                    readonly property string nativeImageSource: NotificationNativeIcon.popupImage(
-                        notificationCard.website, notificationCard.image)
+                    readonly property string nativeImageSource: notificationCard.messagePresentation&&!notificationCard.messageAvatarProvided
+                        ? "" : NotificationNativeIcon.popupImage(notificationCard.website, notificationCard.image)
 
                     // Website artwork is local and deterministic, never the
                     // notification.image payload (which may be an attachment).
@@ -403,6 +432,7 @@ PanelWindow {
                     source: notificationCard.website !== ""
                         ? notificationsWindow.localSiteArtwork(notificationCard.websiteHost)
                         : nativeImageSource !== "" ? nativeImageSource
+                        : notificationCard.messagePresentation ? ""
                         : notificationCard.appIcon !== "" ? Quickshell.iconPath(notificationCard.appIcon, true) : ""
 
                     property bool archiveAttempted: false
@@ -447,6 +477,16 @@ PanelWindow {
                     fillMode: Image.PreserveAspectFit
                 }
 
+                NetworkSatelliteIcon{
+                    objectName:"popupMessageSignalFallback"
+                    anchors.centerIn:notificationIcon
+                    width:implicitWidth;height:implicitHeight
+                    stateName:"strong"
+                    coreGlyph:"✦"
+                    glyphSize:9
+                    slotSize:20
+                    visible:notificationCard.messagePresentation&&notificationIcon.status!==Image.Ready
+                }
                 GohuText {
                     anchors.centerIn: notificationIcon
                     visible: notificationCard.website !== ""
@@ -457,12 +497,25 @@ PanelWindow {
                     color: Colors.magenta
                 }
 
+                NotificationAttachmentStack {
+                    id:popupAttachments
+                    objectName:"popupAttachmentStack"
+                    anchors.right:parent.right
+                    anchors.top:parent.top
+                    anchors.topMargin:12
+                    anchors.rightMargin:12
+                    eventKey:notificationCard.notificationId
+                    previewJson:notificationCard.attachmentPreviewJson
+                    accentColor:notificationCard.organizationColor
+                    z:4
+                }
+
                 // ===== TEXT ====================================
 
                 Column {
-                    anchors.left: notificationIcon.source.toString() !== "" ? notificationIcon.right : parent.left
+                    anchors.left: notificationIcon.source.toString() !== ""||notificationCard.messagePresentation ? notificationIcon.right : parent.left
 
-                    anchors.right: parent.right
+                    anchors.right: popupAttachments.visible?popupAttachments.left:parent.right
                     anchors.top: parent.top
 
                     anchors.leftMargin: 15
@@ -488,6 +541,8 @@ PanelWindow {
 
                         text: notificationCard.website !== ""
                             ? notificationCard.source + " // " + notificationCard.website
+                            : NotificationNativeIcon.displaySource(notificationCard.source)!==notificationCard.source
+                            ? NotificationNativeIcon.displaySource(notificationCard.source)
                             : notificationCard.sourceId !== ""
                             ? notificationCard.source + "  [" + notificationCard.sourceId + "]"
                             : notificationCard.source

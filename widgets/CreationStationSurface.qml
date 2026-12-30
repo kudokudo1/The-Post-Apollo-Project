@@ -461,9 +461,24 @@ ProjectorPanelFrame {
         selectedModeId = modeId;
         return true;
     }
+    // Editor undo is scoped to the active authored menu. Do not use a
+    // Window/Application Shortcut: native focused text editors own Ctrl+Z.
+    readonly property var activeUndoOwner:menuOpen&&modeRailEnabled&&selectedModeId==="palette"
+        ?paletteDraftLoader.item:null
+    function dispatchEditorUndo(event) {
+        if(event.key!==Qt.Key_Z||(event.modifiers!==Qt.ControlModifier&&event.modifiers!==Qt.AltModifier
+            &&event.modifiers!==(Qt.ControlModifier|Qt.ShiftModifier)))return false;
+        const focused=surface.Window.window?.activeFocusItem;
+        if(focused&&typeof focused.undo==="function"&&typeof focused.redo==="function")return false;
+        const owner=activeUndoOwner;if(!owner)return false;
+        const redo=event.modifiers!==Qt.ControlModifier;
+        return redo?owner.redoEdit()===true:owner.undoEdit()===true;
+    }
     signal closeRequested(bool explicitClose)
     visible: menuOpen
     focus: menuOpen
+    Keys.priority: Keys.AfterItem
+    Keys.onPressed: event => {if(surface.dispatchEditorUndo(event))event.accepted=true;}
     Keys.onEscapePressed: event => {
         if (!surface.dismissMenus()) surface.closeRequested(false);
         event.accepted = true;

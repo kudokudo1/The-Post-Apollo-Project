@@ -83,7 +83,7 @@ ShellRoot{
    if(h.step===31){if(!h.require(h.click(m(2,3))&&d.paneMode(2)===3&&h.get("soulPane2ModeStatus").text==="MODE 3","Pane2 third independent mode"))return;d.setPaneVisible(2,false);h.step++;return;}
    if(h.step===32){if(!h.require(!pane(2)&&d.paneMode(2)===3,"hidden pane keeps mode"))return;d.setPaneVisible(2,true);h.step++;return;}
    if(h.step===33){if(!h.require(m(2,3)?.selected&&d.paneMode(2)===3&&h.click(m(2,1))&&h.get("soulPane2ModeStatus").text==="Tool Group","reopened pane mode retained and actual Tool Group route"))return;h.step++;return;}
-   if(h.step===34){d.placePane(2,"upper-2");h.step++;return;}
+   if(h.step===34){d.setRailVisible("upper-2",true);d.placePane(2,"upper-2");h.step++;return;}
    if(h.step===35){if(!h.require(d.paneLocation(2)==="upper-2"&&m(2,1)?.selected&&h.click(m(2,2))&&d.paneMode(2)===2,"relocation retains actual mode and pointer switch"))return;h.step++;return;}
    if(h.step===36){console.info("SOUL_TOOLS_HELP_NATIVE_PASS help=1 right_buttons=9 star=14 pane_modes=6 pane4_buttons=5 dropdown=1 hide_single=1 auto_reveal=1 no_doc_mutation=1 packed=23 overflow=1 complete_rows=1");Qt.quit();}
   }

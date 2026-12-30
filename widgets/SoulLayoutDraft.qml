@@ -55,7 +55,6 @@ QtObject {
         {id:"pen",label:"PEN / TABLET",short:"PEN",glyph:"□"},
         {id:"help",label:"SOUL HELP",short:"SOUL",glyph:"soul"},
         {id:"artboard",label:"CANVAS",short:"□",glyph:"□"},
-        {id:"back",label:"BACK",short:"BACK"},
         {id:"workspace",label:"WORKSPACE",short:"WK"},
         {id:"show-all",label:"SHOW RAILS",short:"ALL"}
     ]
@@ -159,8 +158,8 @@ QtObject {
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function rail(id){return rails.find(r=>r.id===id)??null;}
     function tool(id){return tools.find(t=>t.id===id)??null;}
-    function defaultPlacements(){return {"upper-1":["artboard","settings","pen","help"],"upper-2":["back"],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
-    function defaultVisibility(){const result={};for(const r of rails)result[r.id]=true;return result;}
+    function defaultPlacements(){return {"upper-1":["artboard","settings","pen","help"],"upper-2":[],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
+    function defaultVisibility(){const result={};for(const r of rails)result[r.id]=r.id!=="upper-2";return result;}
     function defaultExtents(){const result={};for(const r of rails)result[r.id]=r.initial;return result;}
     function visibleRail(id){return !!rail(id)&&visibility[id]===true;}
     function extent(id){return rail(id)?extents[id]:0;}
@@ -180,6 +179,6 @@ QtObject {
     function reorder(id,delta){const target=location(id);if(!target||![-1,1].includes(delta))return false;
         const list=toolsFor(target),next=list.indexOf(id)+delta;
         return next>=0&&next<list.length&&moveTool(id,target,next);}
-    function showAll(){visibility=defaultVisibility();}
+    function showAll(){const next={};for(const r of rails)next[r.id]=true;visibility=next;}
     function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();paneModes={1:1,2:1,3:1,4:1,5:1,6:1};pane6ListScrollbarMode="overflow";boundaryLocks={};layoutResetRequested();}
 }

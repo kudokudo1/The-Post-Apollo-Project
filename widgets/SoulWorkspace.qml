@@ -174,7 +174,6 @@ Item {
         else if(id==="settings")editorRequested(!editorOpen);
         else if(id==="artboard"){const fromSettings=editorOpen||helpOpen;editorRequested(false);helpRequested(false);artboardRequested(fromSettings?true:!artboardOpen);}
         else if(id==="help"){editorRequested(false);helpRequested(!helpOpen);}
-        else if(id==="back")closeRequested();
         else if(id==="workspace"){editorRequested(false);central.forceActiveFocus();}
         else if(id==="show-all")draft.showAll();
     }

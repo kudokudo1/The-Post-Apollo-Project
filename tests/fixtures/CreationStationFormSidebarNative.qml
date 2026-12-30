@@ -46,16 +46,20 @@ ShellRoot {
         const editLeft=editor.mapToItem(arrangement,0,0).x;
         const listRight=list.mapToItem(pane,list.width,0).x,barLeft=bar.mapToItem(pane,0,0).x;
         const listTop=list.mapToItem(pane,0,0).y,barTop=bar.mapToItem(pane,0,0).y;
-        const tools=find(pane,"creationStationFormCatalogTools"),toolsBar=find(pane,"creationStationFormToolsScrollbar");
-        const toolEditor=find(pane,"creationStationFormCatalogToolEditor");
-        const toolsFit=tools&&toolsBar&&toolEditor&&(!toolsBar.visible||
-            (Math.abs(toolsBar.y-tools.y)<.5&&Math.abs(toolsBar.height-tools.height)<.5
-               &&toolsBar.x-toolEditor.mapToItem(pane,toolEditor.width,0).x>=2.5));
         const actions=find(pane,"creationStationFormCatalogActions");
         const buttons=["Blank","Combine","DiscardLoad","Load"].map(id=>find(actions,"creationStationForm"+id));
         const catalog=find(pane,"creationStationFormCatalogSection");
+        const name=find(pane,"creationStationFormName"),save=find(pane,"creationStationFormSave");
+        const nameRow=find(pane,"creationStationFormNameRow"),status=find(pane,"creationStationFormStatus");
+        const inside=item=>item&&item.mapToItem(catalog,0,0).x>=catalog.leftInset-.5
+            &&item.mapToItem(catalog,item.width,item.height).x<=catalog.width-catalog.rightInset+.5
+            &&item.mapToItem(catalog,0,0).y>=catalog.topInset-.5
+            &&item.mapToItem(catalog,item.width,item.height).y<=catalog.height-catalog.bottomInset+.5;
+        const nameFit=catalog&&nameRow&&inside(name)&&inside(save)&&inside(status)
+            &&name.width>=80&&name.height>=20&&nameRow.mapToItem(catalog,0,nameRow.height).y<=list.mapToItem(catalog,0,0).y-2.5
+            &&!find(pane,"creationStationFormCatalogTools")&&!find(pane,"creationStationFormToolsScrollbar");
         const actionFit=catalog&&actions&&actions.columns===2&&actions.spacing===3&&actions.height===43
-            &&Math.abs(actions.mapToItem(catalog,0,actions.height).y-(catalog.height-catalog.bottomInset))<.5
+            &&Math.abs(actions.mapToItem(catalog,0,actions.height).y-status.mapToItem(catalog,0,0).y+2)<.5
             &&actions.mapToItem(catalog,0,0).y>=list.mapToItem(catalog,0,list.height).y+1.5
             &&buttons.every(b=>b&&b.height===20&&b.labelPixelSize>=8&&b.labelPixelSize<=10
                 &&b.labelItem.width>=b.labelItem.contentWidth-.5&&!b.labelItem.truncated
@@ -65,10 +69,10 @@ ShellRoot {
                 &&Math.abs(b.width-(actions.width-3)/2)<.5
                 &&b.mapToItem(actions,0,0).x>=-.5&&b.mapToItem(actions,b.width,b.height).x<=actions.width+.5);
         console.info("FORM_CATALOG_BUTTON_PARITY",tag,actionFit,actions?.width,buttons.map(b=>[b?.label,b?.labelItem.width,b?.labelItem.contentWidth,b?.labelItem.truncated]));
-        console.info("FORM_SIDEBAR_LAYOUT",tag,arrangement.width,side.width,editor.width,editLeft-sideRight,listRight,barLeft,list.contentHeight,list.height,listTop,barTop,toolsFit);
+        console.info("FORM_SIDEBAR_LAYOUT",tag,arrangement.width,side.width,editor.width,editLeft-sideRight,listRight,barLeft,list.contentHeight,list.height,listTop,barTop,nameFit,name?.width,name?.height);
         return actionFit&&pane.sidebar&&side.width>=190&&editor.width>=570&&editLeft-sideRight>=9.5
             &&list.width>0&&list.height>=60&&bar.scrollable&&barLeft-listRight>=2.5
-            &&Math.abs(barTop-listTop)<.5&&Math.abs(bar.height-list.height)<.5&&toolsFit
+            &&Math.abs(barTop-listTop)<.5&&Math.abs(bar.height-list.height)<.5&&nameFit
             &&find(editor,"creationStationCanvasPreviewArea")?.width>0;
     }
     Timer {
@@ -163,6 +167,18 @@ ShellRoot {
             }
             case 16:{
                 if(!h.require(c.shapes.length===1&&!c.formSourceRef,"new blank action remains functional"))return;
+                if(!h.require(h.click(h.find(s,"creationStationMode_surface")),"return to Canvas for compact named Save"))return;
+                creation.requestSizeTick(0);h.step++;return;
+            }
+            case 17:{
+                const input=h.find(pane,"creationStationFormName");
+                if(!h.require(h.layout(s,"compact-save")&&h.click(input),"compact header name actual pointer"))return;
+                input.text="Compact Catalog Form";input.textEdited();
+                if(!h.require(pane.title==="Compact Catalog Form"&&h.click(h.find(pane,"creationStationFormSave")),"compact header actual named Save"))return;
+                h.step++;return;
+            }
+            case 18:{
+                if(!h.require(reader.snapshot.forms.length===27&&c.formSourceName==="Compact Catalog Form"&&!!c.formSourceRef&&!c.formDirty,"compact named Save persisted through existing owner"))return;
                 console.info("FORM_SIDEBAR_NATIVE_PASS compact=1 large=1 mode_switches=4 actual_scroll=1 load=1 combine=1 shared_archive_selection=1");
                 Qt.quit();return;
             }

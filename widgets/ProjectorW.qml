@@ -560,6 +560,7 @@ PanelWindow {
         managedBodyItem: projectorBody
         Item {
             id: projectorBody
+            property string documentSelectionRole:root.helpPage==="soul"&&root.soulSubPage==="creator"?"owned":"auto"
             objectName: "projectorManagedBody"
             parent: prismFrame.managedBodyHost
             visible: !!prismFrame.managedBodyHost

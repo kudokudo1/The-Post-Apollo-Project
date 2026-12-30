@@ -9,6 +9,7 @@ import "FinanceBankingImportPolicy.js" as BankingPolicy
 // No bank connection, bank balance, Actual mutation, storage, network or transfer writer.
 Item {
     id: banking
+    property string documentSelectionRole:selectedTool==="transfers"?"owned":"auto"
     objectName:"financeBankingPane"
     property bool active: false
     property string selectedTool: "accounts" // accounts | transfers | import

@@ -25,6 +25,8 @@ Item {
 
     GohuText {
         id: glyph
+        documentSelectionRole:root.textFormat===Text.RichText||root.textFormat===Text.MarkdownText?"exclude":"auto"
+        documentSelectionValue:root.text
         anchors.fill: parent
         textFormat: root.textFormat === Text.RichText || root.textFormat === Text.MarkdownText
             ? root.textFormat : Text.StyledText

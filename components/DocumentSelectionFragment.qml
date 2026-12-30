@@ -9,6 +9,24 @@ Item {
     property Item source: null
     property string value: source ? source.text : ""
     property int sequence: 0
+    property bool automatic:false
+    property bool focusOnPlainTap:false
+    property bool allowContextMenu:true
+    property bool metricRequested:false
+    property var manualSource:null
+    property int rangeStart:0
+    property int rangeEnd:0
+    function prepareGeometry(){if(automatic)metricRequested=true;}
+    function updateManualSource(){
+        const next=!automatic&&owner?.active&&source&&typeof source.manualDocumentSelectionCount==="number"?source:null;
+        if(next===manualSource)return;
+        if(manualSource)manualSource.manualDocumentSelectionCount=Math.max(0,manualSource.manualDocumentSelectionCount-1);
+        manualSource=next;
+        if(manualSource)manualSource.manualDocumentSelectionCount++;
+    }
+    onSourceChanged:updateManualSource()
+    onAutomaticChanged:updateManualSource()
+    Connections{target:fragment.owner;ignoreUnknownSignals:true;function onActiveChanged(){fragment.updateManualSource()}}
     // An owning instrument must explicitly classify public explanatory text.
     property bool draftEligible: false
     readonly property bool safeElision: !!source && source.truncated
@@ -40,7 +58,7 @@ Item {
         const p=source.mapToItem(owner,0,0);
         let l=p.x,t=p.y,r=l+source.width,b=t+source.height;
         let item=source.parent;
-        while(item && item!==owner.parent) {
+        while(item && item!==owner.documentRoot) {
             if (!item.visible || !item.enabled) return Qt.rect(0,0,0,0);
             if (item.clip) {
                 const q=item.mapToItem(owner,0,0);
@@ -49,7 +67,7 @@ Item {
             }
             item=item.parent;
         }
-        if (item!==owner.parent) return Qt.rect(0,0,0,0);
+        if (item!==owner.documentRoot) return Qt.rect(0,0,0,0);
         return Qt.rect(l,t,Math.max(0,r-l),Math.max(0,b-t));
     }
     function scopeRect() { return visibleRect(); }
@@ -59,9 +77,12 @@ Item {
         registeredOwner=owner;
         if (owner) owner.add(fragment);
     }
-    onOwnerChanged: register()
-    Component.onCompleted: register()
-    Component.onDestruction: if (registeredOwner) registeredOwner.remove(fragment)
+    onOwnerChanged:{register();updateManualSource();}
+    Component.onCompleted:{register();updateManualSource();}
+    Component.onDestruction:{
+        if(manualSource)manualSource.manualDocumentSelectionCount=Math.max(0,manualSource.manualDocumentSelectionCount-1);
+        if(registeredOwner)registeredOwner.remove(fragment);
+    }
     onRenderedValueChanged: if (selected && owner) owner.clear()
     onAdmittedChanged: if (!admitted && selected && owner) owner.clear()
     // Resizing a selected renderer invalidates the caret geometry. Scroll
@@ -84,14 +105,17 @@ Item {
         return local.x<source.width/2 ? 0 : renderedValue.length;
     }
     function reset() {
-        selected=false; selectedText="";
+        selected=false; selectedText="";rangeStart=0;rangeEnd=0;
         if (metric.item) metric.item.editor.deselect();
+        if(automatic)metricRequested=false;
     }
     function setRange(first,last) {
         if (first===last) { reset(); return; }
         if (!precise) { first=0; last=renderedValue.length; }
+        rangeStart=first;rangeEnd=last;
         selectedText=renderedValue.substring(first,last);
         selected=selectedText.length>0;
+        if(automatic&&selected)metricRequested=true;
         if (precise) metric.item.editor.select(first,last);
     }
     // This fragment stays in the original content tree (including its
@@ -105,10 +129,12 @@ Item {
         parent: fragment.source ?? fragment
         anchors.fill: parent
         active: fragment.visible && !!fragment.source
+            && (!fragment.automatic||fragment.metricRequested||fragment.selected)
             && !fragment.source.truncated && fragment.source.fontSizeMode===Text.FixedSize
             && fragment.source.text===fragment.value
             && fragment.source.textFormat!==Text.RichText && fragment.value.indexOf("<")<0
         sourceComponent: fragment.source && fragment.source.lineHeight===1.25 ? spaced : plain
+        onLoaded:if(fragment.selected&&fragment.precise)item.editor.select(fragment.rangeStart,fragment.rangeEnd)
     }
     Component {
         id: spaced
@@ -171,7 +197,7 @@ Item {
             fragment.owner.extend(fragment.mapToItem(fragment.owner,centroid.position.x,centroid.position.y))
     }
     TapHandler {
-        enabled:fragment.hitVisible && fragment.selected
+        enabled:fragment.hitVisible && fragment.selected && fragment.allowContextMenu
         acceptedButtons:Qt.RightButton
         acceptedDevices:PointerDevice.Mouse
         gesturePolicy:TapHandler.DragThreshold
@@ -182,9 +208,10 @@ Item {
         acceptedButtons:Qt.LeftButton
         acceptedDevices:PointerDevice.Mouse
         gesturePolicy:TapHandler.DragThreshold
+        onPressedChanged:if(pressed)fragment.prepareGeometry()
         onTapped: {
             fragment.owner.clear();
-            if (fragment.source===fragment.parent) fragment.owner.forceActiveFocus(Qt.MouseFocusReason);
+            if (fragment.focusOnPlainTap||fragment.source===fragment.parent) fragment.owner.forceActiveFocus(Qt.MouseFocusReason);
         }
     }
 }

@@ -4,6 +4,7 @@ import QtQuick.Shapes as Shapes
 
 Rectangle {
     id: slider
+    property string documentSelectionRole:"exclude"
 
     property int count: 0
     property int currentIndex: -1

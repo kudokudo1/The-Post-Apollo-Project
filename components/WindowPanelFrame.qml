@@ -14,6 +14,29 @@ Item {
     // New managed callers supply a body Component; existing contentData
     // callers keep their original layout and incur no chrome instances.
     property bool managed: false
+    // One default document reader for every managed chassis. Unmanaged
+    // miniature specimens keep their existing rendering-only behavior.
+    // Individual protected/control regions opt out at their shared owner.
+    property bool automaticDocumentSelection:managed
+    readonly property bool documentSelectionBoundary:true
+    readonly property var documentSelectionOwner:automaticReader.item
+    property Loader automaticReader:Loader{
+        parent:surface.contentItem
+        anchors.fill:parent
+        active:panelFrame.automaticDocumentSelection&&panelFrame.visible
+            &&!panelFrame.managedContextualMenuOpen&&!panelFrame.managedManagementOpen
+        source:active?Qt.resolvedUrl("DocumentSelectionScope.qml"):""
+        onLoaded:{
+            item.automaticScope=true;
+            item.documentRoot=surface.contentItem;
+            // Automatic reading is local-only by default. Only an explicit
+            // previously admitted public guide can use the draft router.
+            item.selectedTextDraftHandoff=Qt.binding(()=>automaticReader.item?.selectionDraftEligible===true
+                &&typeof SelectedTextDraftRouter.notesDestination==="function"
+                &&typeof SelectedTextDraftRouter.cherryDestination==="function"
+                ? function(destination,text){return SelectedTextDraftRouter.request(destination,text);} : null);
+        }
+    }
     property bool managedInteriorGlowEnabled: false
     property Component managedBody
     // Existing owner-scoped bodies may be visually reparented into the chrome

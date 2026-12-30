@@ -4,6 +4,7 @@ import QtQuick
 // its own action controls, draft binding and authorization callbacks.
 Rectangle {
     id: frame
+    property string documentSelectionRole:"exclude"
     property alias editor: viewport.editor
     property alias viewport: viewport
     property alias text: viewport.text

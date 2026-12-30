@@ -5,6 +5,7 @@ import QtQuick
 // handles toggleRequested; this component cannot start capture by itself.
 ActionButton {
     id: voiceButton
+    property string documentSelectionRole:"exclude"
 
     property bool backendReady: false
     property bool busy: false

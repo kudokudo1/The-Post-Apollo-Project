@@ -6,6 +6,7 @@ import QtQml.Models
 // Only the selected local text target is touched, by an explicit menu action.
 Item {
     id: root
+    property string documentSelectionRole:"exclude"
     property var textTarget: null
     property bool pointerMenuEnabled: true
     property bool allowCopyWhole: false

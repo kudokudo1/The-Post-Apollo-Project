@@ -4,6 +4,7 @@ import QtQuick
 // exact shared SaveButton face; the backing is presentation, not a device.
 Item {
     id: card
+    property string documentSelectionRole:"exclude"
     implicitWidth: 60
     implicitHeight: 76
     readonly property real faceWidth: width * 56 / 60

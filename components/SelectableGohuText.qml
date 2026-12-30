@@ -10,6 +10,8 @@ GohuText {
     property string surfaceRole: "ordinary"
     property var selectedTextDraftHandoff: null
     readonly property bool selectionAdmitted: surfaceSelectable && surfaceRole === "ordinary"
+    documentSelectionRole:selectionAdmitted?"auto":"exclude"
+    documentSelectionDraftEligible:typeof selectedTextDraftHandoff==="function"
     textFormat: Text.PlainText
     readonly property bool selectionFits: !surface.truncated
         && surface.contentHeight <= surface.height + 1
@@ -31,7 +33,7 @@ GohuText {
     Loader {
         id: selectionLayer
         anchors.fill: parent
-        active: surface.selectionAdmitted && surface.enabled && surface.visible
+        active: surface.selectionAdmitted && !surface.automaticSelectionAdmitted && !surface.manualDocumentSelectionCount && surface.enabled && surface.visible
             && surface.textFormat === Text.PlainText && surface.text.length > 0
             && surface.width > 0 && surface.height > 0
         sourceComponent: Component {

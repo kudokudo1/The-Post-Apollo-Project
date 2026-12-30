@@ -9,6 +9,7 @@ import QtQuick
 // This component is deliberately NOT semantically destructive.
 ActionButton {
     id: closeButton
+    documentSelectionRole:"exclude"
 
     // Finance baseline. Scaling width preserves the exact 17:16 shape.
     implicitWidth: 34

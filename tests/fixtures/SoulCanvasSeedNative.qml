@@ -24,7 +24,7 @@ ShellRoot{
    const c=h.cases[h.step];
    if(!h.prepared){
     d.zoom=c[0];
-    d.boards=({"square-1":{id:"square-1",x:500,y:500,width:c[3],height:c[4],metadata:{paperColor:c[5]},skySeed:123456}});
+    d.boards=({"square-1":{id:"square-1",x:500,y:500,width:c[3],height:c[4],guideOpacity:37,metadata:{paperColor:c[5]},skySeed:123456}});
     v.setPan(500-c[1]/d.zoom,500-c[2]/d.zoom);
     h.prepared=true;return;
    }

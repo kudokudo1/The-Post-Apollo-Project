@@ -25,7 +25,7 @@ ShellRoot{
  Timer{interval:250;repeat:true;running:true;onTriggered:{
    if(h.busy)return;if(++h.tries>90){h.check(false,"timeout "+h.step);return;}
    const reader=h.find(v,"soulAstroGuideReader");
-   if(h.step===0){d.boards=({"square-1":{id:"square-1",x:500,y:500,width:300,height:220,metadata:{paperColor:null},skySeed:123456}});v.setPan(490,490);h.step++;return;}
+   if(h.step===0){d.boards=({"square-1":{id:"square-1",x:500,y:500,width:300,height:220,metadata:{paperColor:null},skySeed:123456,guideOpacity:37}});v.setPan(490,490);h.step++;return;}
    if(h.step===1){h.capture("astro-random");return;}
    if(h.step===2){if(h.click("soulSkyGuideMode_fixed"))h.step=20;return;}
    if(h.step===20){if(h.click("soulSkyGuideApply"))h.step=3;return;}

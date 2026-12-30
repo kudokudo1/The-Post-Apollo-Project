@@ -42,7 +42,8 @@ function snapshot(weather, nowMs) {
                              : String(weather.aqiLabel || "UNKNOWN"),
         pm25: aqi === null ? null : numberInRange(weather.pm25, 0, 2000),
         pm10: aqi === null ? null : numberInRange(weather.pm10, 0, 3000),
-        observedAtUtc: new Date(observedMs).toISOString()
+        observedAtUtc: new Date(observedMs).toISOString(),
+        aqiObservedAtUtc: aqi===null||!weather.aqiLastUpdated||!Number.isFinite(new Date(weather.aqiLastUpdated).getTime())?"":new Date(weather.aqiLastUpdated).toISOString()
     };
 }
 function summary(record) {

@@ -9,7 +9,6 @@ import "../weather/WeatherCyclePolicy.js" as WeatherCyclePolicy
 Scope {
     id: producer
     required property var weatherService
-    property string deliveredDay: ""
     readonly property bool automaticEnabled:NotificationsService.weatherReportAuto
     property double observationClockMs:Date.now()
     readonly property bool policyAvailable:NotificationsService.historyReady&&NotificationsService.policyReady&&!["parse-error","load-error"].includes(NotificationsService.policyStatus)
@@ -29,6 +28,8 @@ Scope {
         return stored;
     }
     property double firstWeatherReadyMs: 0
+    property bool publishQueued:false
+    function queuePublish(){if(publishQueued)return;publishQueued=true;Qt.callLater(()=>{producer.publishQueued=false;producer.maybePublish();});}
 
     function historyContains(id) {
         const history = NotificationsService.notifications;
@@ -48,12 +49,6 @@ Scope {
         const day = WeatherReportPolicy.localDayKey(now);
         const id = "apollo-weather-report-" + day;
 
-        if (deliveredDay === day)
-            return;
-        if (historyContains(id)) {
-            deliveredDay = day;
-            return;
-        }
 
         const record = WeatherReportPolicy.snapshot(
             weatherService, now.getTime());
@@ -69,8 +64,16 @@ Scope {
                 return;
         }
 
+        // Preserve the last actual AQI reading within the same automatic
+        // daily topic if the independent AQI source is temporarily offline.
+        const previousIndex=NotificationsService.indexOfNotification(NotificationsService.notifications,id);
+        if(previousIndex>=0&&record.aqi===null){
+            const previous=NotificationsService.notifications.get(previousIndex),old=previous.metrics||{},ctx=previous.context||{};
+            if(old.aqi!==null&&old.aqi!==undefined&&ctx.aqiObservedAtUtc){
+                record.aqi=old.aqi;record.aqiLabel=old.aqiLabel;record.pm25=old.pm25;record.pm10=old.pm10;record.aqiObservedAtUtc=ctx.aqiObservedAtUtc;
+            }
+        }
         publishRecord(record,id,day,"automatic");
-        deliveredDay = day;
     }
 
     function publishRecord(record,id,day,trigger){
@@ -78,7 +81,7 @@ Scope {
         const cycle = WeatherCyclePolicy.atObservation(
             Date.parse(record.observedAtUtc), weatherService.localObservationDateTime,
             weatherService.localObservationAnchorMs, weatherService.dailyForecast);
-        NotificationsService.pushRich({
+        const payload={
             "id": id,
             "source": "WEATHER REPORT",
             "sourceId": "weather-brief",
@@ -109,28 +112,33 @@ Scope {
                 "localDay": day,
                 "trigger": trigger,
                 "observedAtUtc": record.observedAtUtc,
+                "aqiObservedAtUtc":record.aqiObservedAtUtc,
                 "weatherSource": "wttr.in",
                 "airQualitySource": record.aqi === null
                                    ? "" : "Open-Meteo",
                 "airQualityTiming": "last available AQI; separate observation"
             }
-        });
+        };
+        if(trigger==="automatic")return NotificationsService.upsertWeatherReport(payload);
+        // Manual Send Now remains a distinct immutable report, independent of AUTO.
+        NotificationsService.pushRich(payload);
         return historyContains(id);
     }
 
     Connections {
         target: producer.weatherService
-        function onReadyChanged() { producer.maybePublish(); }
-        function onLastUpdatedChanged() { producer.maybePublish(); }
-        function onAqiReadyChanged() { producer.maybePublish(); }
-        function onAqiChanged() { producer.maybePublish(); }
+        function onReadyChanged() { producer.queuePublish(); }
+        function onLastUpdatedChanged() { producer.queuePublish(); }
+        function onAqiReadyChanged() { producer.queuePublish(); }
+        function onAqiChanged() { producer.queuePublish(); }
+        function onAqiLastUpdatedChanged() { producer.queuePublish(); }
     }
 
     Connections {
         target: NotificationsService
-        function onHistoryReadyChanged() { producer.maybePublish(); }
-        function onPolicyReadyChanged() { producer.maybePublish(); }
-        function onWeatherReportAutoChanged() { producer.maybePublish(); }
+        function onHistoryReadyChanged() { producer.queuePublish(); }
+        function onPolicyReadyChanged() { producer.queuePublish(); }
+        function onWeatherReportAutoChanged() { producer.queuePublish(); }
     }
 
     // Used only for the new day and the bounded wait for optional AQI.

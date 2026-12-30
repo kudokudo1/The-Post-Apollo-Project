@@ -256,6 +256,7 @@ assert.strictEqual(Q.notifications.count,2,'bad policy cannot write new queued e
 // A native sender may close its event before the policy file is ready.
 // That event must not be resurrected when policy loading completes.
 Q.liveExternalNotifications={'closed-startup':{notification:{}}};
+Q.replyFocusHold=null;
 Q.externalActionsRevision=0;
 vm.runInNewContext(extract(source,'releaseExternalNotification'),Q);
 Q.policyReady=false;Q.policyStatus='loading';

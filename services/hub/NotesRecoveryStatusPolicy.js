@@ -202,3 +202,30 @@ function validEnrollmentPlan(data,expected,requested) {
     return !!d&&!!r&&Object.keys(d).sort().join(",")==="device,filesystem,inode,mountId"
         &&["device","filesystem","inode","mountId"].every(k=>d[k]===r[k]);
 }
+
+
+function validHistoryStatus(data) {
+    if(!data||Object.keys(data).sort().join(",")!=="canDelete,canRestore,count,generation,owner,receiptSha256,sequence,snapshotBytes,status,version"
+        ||data.version!==1||data.owner!=="notes"||data.canDelete!==false||data.canRestore!==false
+        ||!["EMPTY","HOLD","VERIFIED"].includes(data.status)) return false;
+    if(data.status==="VERIFIED")return Number.isSafeInteger(data.count)&&Number.isSafeInteger(data.sequence)
+        &&data.sequence>0&&data.sequence<=data.count&&/^g-[0-9]{12}-[0-9a-f]{32}$/.test(data.generation)
+        &&Number(data.generation.slice(2,14))===data.sequence&&/^[0-9a-f]{64}$/.test(data.receiptSha256)
+        &&Number.isInteger(data.snapshotBytes)&&data.snapshotBytes>0&&data.snapshotBytes<=33554432;
+    return data.count===0&&data.sequence===0&&data.generation===null&&data.receiptSha256===null&&data.snapshotBytes===0;
+}
+function validHistoryPlan(data,expected,receipt) {
+    const p=data?.plan;
+    if(!p||Object.keys(data).sort().join(",")!=="expectedReceiptSha256,plan,planSha256"
+        ||!/^[0-9a-f]{64}$/.test(data.planSha256)||!/^[0-9a-f]{64}$/.test(data.expectedReceiptSha256)
+        ||Object.keys(p).sort().join(",")!=="destinationId,directoryIdentity,enrollmentReceiptSha256,generation,notebook,owner,path,previousReceiptSha256,sequence,snapshotBytes,snapshotSha256,sourceHash,version"
+        ||p.version!==1||p.owner!=="notes"||p.sourceHash!==expected||p.enrollmentReceiptSha256!==receipt
+        ||!validDestinationPath(p.path)||!/^nb-[0-9a-f]{32}$/.test(p.notebook)||!/^dest-[0-9a-f]{32}$/.test(p.destinationId)
+        ||!/^g-[0-9]{12}-[0-9a-f]{32}$/.test(p.generation)||!Number.isSafeInteger(p.sequence)
+        ||p.sequence<1||Number(p.generation.slice(2,14))!==p.sequence||!/^(ABSENT|[0-9a-f]{64})$/.test(p.previousReceiptSha256)
+        ||!/^[0-9a-f]{64}$/.test(p.snapshotSha256)||!Number.isInteger(p.snapshotBytes)||p.snapshotBytes<=0||p.snapshotBytes>33554432) return false;
+    const id=p.directoryIdentity;
+    return !!id&&Object.keys(id).sort().join(",")==="device,filesystem,inode,mountId"
+        &&["device","inode","mountId"].every(k=>typeof id[k]==="string"&&/^[0-9]{1,20}$/.test(id[k]))
+        &&["ext2","ext3","ext4","btrfs","xfs","f2fs","zfs","vfat","exfat","ntfs3"].includes(id.filesystem);
+}

@@ -38,16 +38,16 @@ Scope {
         const activationOp=["attachment_preflight","attachment_backup","attachment_activate"].includes(op);
         if (activationOp) {
             if (!activationCandidateEnabled) return false;
-        } else if (op!=="load" && op!=="save" && op!=="ai_scope_check" && op!=="recovery_status" && op!=="capture_scope_review" && op!=="capture_destination_review" && !["pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status"].includes(op) && (!attachmentCandidateEnabled || !["attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover"].includes(op))) return false;
+        } else if (op!=="load" && op!=="save" && op!=="ai_scope_check" && op!=="recovery_status" && op!=="capture_scope_review" && op!=="capture_destination_review" && !["pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status","pc_history_prepare","pc_history_confirm","pc_history_status"].includes(op) && (!attachmentCandidateEnabled || !["attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover"].includes(op))) return false;
         if (["recovery_status","capture_scope_review"].includes(op) && (source!==null || typeof expected!=="string"
                 || !/^(ABSENT|[0-9a-f]{64})$/.test(expected))) return false;
         if(op==="capture_destination_review" && (!RecoveryStatusPolicy.validDestinationPath(source)
                 || typeof expected!=="string"||!/^(ABSENT|[0-9a-f]{64})$/.test(expected))) return false;
-        if (["pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status"].includes(op)
+        if (["pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status","pc_history_prepare","pc_history_confirm","pc_history_status"].includes(op)
                 && (typeof expected!=="string"||!/^(ABSENT|[0-9a-f]{64})$/.test(expected))) return false;
         if(op==="pc_enrollment_status"&&source!==null) return false;
         requestExpected=expected;
-        requestRef=(op==="ai_scope_check"||op==="pc_enrollment_prepare"||op==="pc_enrollment_confirm") ? JSON.parse(JSON.stringify(source)) :
+        requestRef=(op==="ai_scope_check"||op==="pc_enrollment_prepare"||op==="pc_enrollment_confirm"||op.startsWith("pc_history_")) ? JSON.parse(JSON.stringify(source)) :
             (op==="attachment_resolve" || op==="attachment_recover" || op==="attachment_activate" || op==="capture_destination_review")?source:null;
         token=String(++serial);
         operation=op;
@@ -81,6 +81,14 @@ Scope {
                 && (op!=="pc_enrollment_confirm"||data.status==="HOLD"||
                     (data.status==="ENROLLED"&&data.path===requestRef?.plan?.directory?.path
                         &&data.receiptSha256===requestRef?.expectedReceiptSha256));
+        if(op==="pc_history_prepare")
+            return RecoveryStatusPolicy.validHistoryPlan(data,requestExpected,requestRef);
+        if(op==="pc_history_confirm")
+            return RecoveryStatusPolicy.validHistoryStatus(data)&&(data.status==="HOLD"||
+                (data.status==="VERIFIED"&&data.generation===requestRef?.plan?.generation
+                 &&data.receiptSha256===requestRef?.expectedReceiptSha256));
+        if(op==="pc_history_status")
+            return RecoveryStatusPolicy.validHistoryStatus(data)&&(data.status!=="VERIFIED"||requestRef===null||data.sequence===requestRef);
         if (op==="ai_scope_check")
             return !!requestRef && Object.keys(data).sort().join(",")==="fields,note,revision,sourceHash"
                 && digest(data.sourceHash) && data.sourceHash===requestExpected

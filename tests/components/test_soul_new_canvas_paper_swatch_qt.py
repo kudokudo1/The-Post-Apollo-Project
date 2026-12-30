@@ -1,5 +1,5 @@
 """Native New Canvas paper-color chip, editable hex and compact units."""
-import os
+import os,tempfile
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
@@ -10,6 +10,18 @@ from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtTest import QTest
 app=QGuiApplication([]);engine=QQmlApplicationEngine()
 engine.addImportPath(str(Path(__file__).resolve().parents[1]/"fixtures"/"qt-imports"))
+# Shared preview now imports its real Astro reader; bare Qt fixture does
+# not launch Quickshell or invent observer telemetry. Unavailable process
+# boundary only, while all actual paper controls/geometry remain native.
+fixture=tempfile.TemporaryDirectory()
+q=Path(fixture.name)/"Quickshell";q.mkdir()
+(q/"qmldir").write_text("module Quickshell\nsingleton Quickshell 1.0 Quickshell.qml\n")
+(q/"Quickshell.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject {function shellPath(p){return p}}\n")
+io=q/"Io";io.mkdir()
+(io/"qmldir").write_text("module Quickshell.Io\nProcess 1.0 Process.qml\nStdioCollector 1.0 StdioCollector.qml\n")
+(io/"Process.qml").write_text("import QtQuick\nQtObject{property bool running:false;property bool stdinEnabled:false;property var command;property var stdout;signal started();signal exited(int code);onRunningChanged:if(running)Qt.callLater(()=>{running=false;exited(1)});function write(s){throw 'unavailable process'}}\n")
+(io/"StdioCollector.qml").write_text("import QtQuick\nQtObject{property string text:''}\n")
+engine.addImportPath(fixture.name)
 engine.load(QUrl.fromLocalFile(str(Path(__file__).with_name("soul_new_canvas_paper_swatch_harness.qml").resolve())))
 win=engine.rootObjects()[0];QTest.qWait(200)
 def find(name,root=None):
@@ -32,8 +44,7 @@ click(find("soulNewSkyGuideMode_checker"));assert find("soulNewSkyGuideMode_chec
 click(find("soulNewSkyGuideMode_random"));assert find("soulNewSkyGuideMode_random").property("selected")
 chip=find("soulNewPaperColorChip");preview=find("soulNewPaperColorPreview");label=find("soulNewPaperSwatch")
 assert preview.property("color")==QColor("#ffffff") and label.property("labelText")=="#ffffff"
-assert not chip.property("interactive")
-click(find("soulNewPaperEnabled"));assert d.property("paperEnabled") and chip.property("interactive")
+assert chip.property("interactive") and label.property("interactive") and not d.property("paperEnabled")
 click(chip);popup=win.findChild(QObject,"soulNewPaperPopup")
 assert popup.property("visible")
 draftPreview=find("soulNewPaperDraftColorPreview")
@@ -42,7 +53,8 @@ assert draftPreview.property("color")==QColor("#4676a7")
 assert d.property("paperColor")=="#ffffff"
 click(find("soulNewPaperApply"))
 assert d.property("paperColor")=="#4676a7" and preview.property("color")==QColor("#4676a7")
-assert label.property("labelText")=="#4676a7"
+assert label.property("labelText")=="#4676a7" and not d.property("paperEnabled")
+click(find("soulNewPaperEnabled"));assert d.property("paperEnabled") and chip.property("interactive")
 click(label);hexInput=find("soulNewPaperHex")
 click(hexInput);hexInput.remove(0,len(hexInput.property("text")));hexInput.insert(0,"#123456")
 QTest.qWait(60)

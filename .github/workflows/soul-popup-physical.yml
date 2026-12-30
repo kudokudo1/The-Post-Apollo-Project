@@ -1,0 +1,70 @@
+name: Soul native complete popup and Paper Color hit surfaces
+on:
+  pull_request:
+    paths:
+      - 'widgets/SoulCanvasCombo.qml'
+      - 'widgets/SoulCanvasNewDialog.qml'
+      - 'widgets/SoulPaneSixModeOne.qml'
+      - 'tests/fixtures/SoulPane6PopupPhysicalNative.qml'
+      - 'tests/components/soul_popup_physical_pointer.py'
+      - '.github/workflows/soul-popup-physical.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway grim util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git
+      - uses: actions/checkout@v4
+      - name: Physical private Sway popup and canvas interaction
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-soul-p6-popup-physical.qml"
+          sway_pid=""
+          pointer_pid=""
+          trap 'if [ -n "$pointer_pid" ]; then kill "$pointer_pid" 2>/dev/null || true; fi; if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$work/out" "$PWD/soul-popup-physical-previews"
+          chmod 700 "$work/runtime"
+          cp tests/fixtures/SoulPane6PopupPhysicalNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          touch "$work/log"
+          env PA_SOUL_PRIVATE_POINTER=HEADLESS_TEST_ONLY XDG_RUNTIME_DIR="$work/runtime" WAYLAND_DISPLAY="$socket" python3 -B tests/components/soul_popup_physical_pointer.py "$work/log" > "$work/pointer.log" 2>&1 &
+          pointer_pid="$!"
+          set +e
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 120s dbus-run-session quickshell --no-color -p "$fixture" > "$work/log" 2>&1
+          shell_rc=$?
+          wait "$pointer_pid"
+          pointer_rc=$?
+          set -e
+          cat "$work/pointer.log"
+          grep -E 'SOUL_P6_POPUP|SOUL_P6_POINTER|SOUL_P6_SAMPLE' "$work/log" || true
+          cp "$work/out/"*.png "$PWD/soul-popup-physical-previews/" || true
+          [ "$shell_rc" = 0 ] && [ "$pointer_rc" = 0 ]
+          grep -q SOUL_P6_POPUP_PHYSICAL_PASS "$work/log"
+          grep -q SOUL_P6_MULTIPLY_PIXEL_PASS "$work/pointer.log"
+          grep -q SOUL_P6_POPUP_PIXELS_PASS "$work/pointer.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soul-popup-physical-previews
+          path: soul-popup-physical-previews/*.png
+          if-no-files-found: ignore

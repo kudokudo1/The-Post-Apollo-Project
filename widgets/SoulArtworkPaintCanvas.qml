@@ -247,7 +247,7 @@ Canvas{
         if(coverageType==="coverage1"&&paintMarks.some(m=>m.kind==="stroke"||m.kind==="region-fill")){
             const w=Math.floor(width),h=Math.floor(height);if(w>0&&h>0&&w*h<=4194304){const data=ctx.getImageData(0,0,w,h).data;ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.clearRect(0,0,w,h);ctx.fillStyle=coverageTint;for(let y=0;y<h;y++){let start=-1;for(let x=0;x<=w;x++){const on=x<w&&data[(y*w+x)*4+3]>=128;if(on&&start<0)start=x;else if(!on&&start>=0){ctx.fillRect(start,y,x-start,1);start=-1;}}}}
         }
-        if(!maskMode&&Style.outlineActive(layerStyle)){
+        if(!maskMode&&Style.spatialActive(layerStyle)){
             // Expanded render may extend beyond the actual document. Supply
             // true transparent boundary pixels, not off-board stroke marks.
             const left=Math.max(0,-panX),top=Math.max(0,-panY),right=Math.min(width,styleBoardWidth*scale-panX),bottom=Math.min(height,styleBoardHeight*scale-panY);
@@ -256,7 +256,7 @@ Canvas{
             if(right<width)ctx.clearRect(Math.max(0,right),0,width-Math.max(0,right),height);
             if(bottom<height)ctx.clearRect(0,Math.max(0,bottom),width,height-Math.max(0,bottom));ctx.restore();
         }
-        if(!maskMode&&!Style.paint(ctx,layerStyle,width,height,scale,Outline)){styleFailure="OUTLINE RENDER LIMIT";paintReady=false;return;}
+        if(!maskMode&&!Style.paint(ctx,layerStyle,width,height,scale,Outline)){styleFailure="LAYER STYLE RENDER LIMIT";paintReady=false;return;}
         styleFailure="";
         ctx.globalAlpha=1;renderedRevision=paintRevision;
     }

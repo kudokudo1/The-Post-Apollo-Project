@@ -30,7 +30,11 @@ class CanvasArchiveTest(unittest.TestCase):
             styled=dict(doc,layers=[dict(layer,layerStyle=outline)],timelapse=dict(doc["timelapse"],frames=[dict(frame,layers=[dict(frame["layers"][0],layerStyle=outline)])]))
             entry=call({"operation":"save","source":None,"document":styled})["entry"]
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],styled)
-            for invalid in (dict(outline,outline=dict(outline["outline"],size=33)),dict(outline,outline=dict(outline["outline"],size=0)),dict(style,version=2),dict(style,outline={}),dict(style,colorOverlay={"enabled":True,"color":"red","opacity":50}),dict(style,colorOverlay={"enabled":True,"color":"#00ff00","opacity":101})):
+            soft=dict(outline,version=3,dropShadow={"enabled":True,"color":"#0000ff","opacity":65,"size":8,"offsetX":12,"offsetY":-4},outerGlow={"enabled":True,"color":"#ff00ff","opacity":100,"size":10})
+            styled3=dict(doc,layers=[dict(layer,layerStyle=soft)],timelapse=dict(doc["timelapse"],frames=[dict(frame,layers=[dict(frame["layers"][0],layerStyle=soft)])]))
+            entry=call({"operation":"save","source":None,"document":styled3})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],styled3)
+            for invalid in (dict(soft,dropShadow=dict(soft["dropShadow"],offsetX=33)),dict(soft,outerGlow=dict(soft["outerGlow"],size=0)),dict(outline,outline=dict(outline["outline"],size=33)),dict(outline,outline=dict(outline["outline"],size=0)),dict(style,version=2),dict(style,outline={}),dict(style,colorOverlay={"enabled":True,"color":"red","opacity":50}),dict(style,colorOverlay={"enabled":True,"color":"#00ff00","opacity":101})):
                 self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,layerStyle=invalid)])})["ok"])
 
     def test_protect_alpha_durable_raster_only(self):

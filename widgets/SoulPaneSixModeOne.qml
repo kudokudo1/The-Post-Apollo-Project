@@ -4,6 +4,7 @@ import "../components"
 import "SoulToolPacking.js" as Packing
 import "SoulTransparencyPaint.js" as Guide
 import "SoulBlendPolicy.js" as Blend
+import "CreationStationPickerIcons.js" as PickerIcons
 
 // Independent neutral settings for Pane 6 / Mode 1. No artwork or audio writes.
 Item{
@@ -18,6 +19,8 @@ Item{
     readonly property var rows:viewport?.doc.layerRows(board)??[]
     property var deleteCandidate:null
     property alias layerDeletePopup:deleteDialog
+    readonly property bool layerStyleOpen:styleDialog.visible
+    SoulLayerStyleDialog{id:styleDialog;owner:root.owner;x:Math.min(0,root.width-width);y:30}
     property var dragLayer:null
     property var dropLayer:null
     function startLayerDrag(id){const l=layers.find(v=>v.id===id);if(!l||viewport.doc.layerLocked(board,l))return false;dragLayer={boardId:board.id,id:id};dropLayer=null;return true;}
@@ -254,22 +257,32 @@ Item{
                 Repeater{
                     model:5
                     ActionButton{
+                        id:upperAction
                         required property int index
                         objectName:"soulPane6LowerButton_"+(index+1)
                         width:lowerGrid.cell;height:width
                         x:(lowerGrid.width-(lowerGrid.columns*(width+2)-2))/2+(index%lowerGrid.columns)*(width+2)
                         y:5+Math.floor(index/lowerGrid.columns)*(height+2)
                         visible:width>=16&&Packing.complete(y,height,lowerView.contentY,lowerView.height)
-                        label:index===0?"↳":index===1?"α":index===2?"":index===3?(root.targetLocked?"":"☍"):"";showLabel:index===0||index===1||index===2||index===3;selected:index===0?!!root.selectedLayer?.clipBaseId:index===1?!!root.selectedLayer?.protectAlpha:index===2?!!root.linkPlan.unlink&&root.viewport.doc.layerLinked(root.board,root.selectedLayer):index===3&&root.targetLocked;accentColor:Colors.white
-                        available:index===0?root.clipAvailable:index===1?!!root.viewport?.doc.canProtectAlpha(root.selectedLayer):index===2?root.linkPlan.ok:index===3?root.lockAvailable:true
-                        interactive:(index===0||index===1||index===2||index===3)&&available
-                        hoverWhenUnavailable:index===0||index===1||index===2||index===3
-                        Accessible.description:available?"":index===0?(root.targetLocked?"Layer or folder locked":root.selectedLayer?"No eligible lower sibling or active edit":"Select an artwork layer"):index===1?"Select an unlocked color Raster layer":index===2?root.linkPlan.reason??"Select linked layers":index===3?"No selectable target or inherited lock":""
+                        label:index===0?"↳":index===1?"α":index===2?"":index===3?(root.targetLocked?"":"☍"):"";showLabel:index===0||index===1||index===2||index===3;selected:index===0?!!root.selectedLayer?.clipBaseId:index===1?!!root.selectedLayer?.protectAlpha:index===2?!!root.linkPlan.unlink&&root.viewport.doc.layerLinked(root.board,root.selectedLayer):index===3?root.targetLocked:index===4?!!root.selectedLayer?.layerStyle?.colorOverlay?.enabled:false;accentColor:Colors.white
+                        available:index===0?root.clipAvailable:index===1?!!root.viewport?.doc.canProtectAlpha(root.selectedLayer):index===2?root.linkPlan.ok:index===3?root.lockAvailable:index===4?root.layerEditable:true
+                        interactive:(index===0||index===1||index===2||index===3||index===4)&&available
+                        hoverWhenUnavailable:index===0||index===1||index===2||index===3||index===4
+                        Accessible.description:available?"":index===0?(root.targetLocked?"Layer or folder locked":root.selectedLayer?"No eligible lower sibling or active edit":"Select an artwork layer"):index===1?"Select an unlocked color Raster layer":index===2?root.linkPlan.reason??"Select linked layers":index===3?"No selectable target or inherited lock":index===4?"Select an unlocked artwork layer":""
                         Controls.ToolTip.visible:hovered&&!available&&Accessible.description!==""
                         Controls.ToolTip.delay:600;Controls.ToolTip.text:Accessible.description
                         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                        Accessible.name:index===0?root.selectedLayer?.clipBaseId?"Remove clipping to lower layer":"Clip to layer below":index===1?"Protect Alpha":index===2?(root.linkPlan.unlink?"Unlink layers":"Link layers"):index===3?"Lock or unlock selected layer":"Unassigned Pane 6 button "+(index+1)
-                        onLeftClicked:if(index===0)root.viewport.doc.toggleLayerClip();else if(index===1)root.viewport.doc.toggleProtectAlpha();else if(index===2)root.viewport.doc.toggleLayerLink();else if(index===3){if(root.selectedFolder)root.viewport.doc.setFolderLocked(root.selectedFolder.id,!root.selectedFolder.locked);else if(root.selectedLayer)root.viewport.doc.setLayerLocked(root.selectedLayer.id,!root.selectedLayer.locked)}
+                        Accessible.name:index===0?root.selectedLayer?.clipBaseId?"Remove clipping to lower layer":"Clip to layer below":index===1?"Protect Alpha":index===2?(root.linkPlan.unlink?"Unlink layers":"Link layers"):index===3?"Lock or unlock selected layer":index===4?"Layer Style":"Unassigned Pane 6 button "+(index+1)
+                        contentGlowSource:index===4?styleStar:labelItem
+                        trackCustomGlowLocally:index===4
+                        Canvas{
+                            id:styleStar;objectName:"soulLayerStyleStar";anchors.centerIn:parent;width:parent.width*.66;height:width
+                            visible:upperAction.index===4;renderTarget:Canvas.Image
+                            onAvailableChanged:if(available)requestPaint()
+                            onWidthChanged:requestPaint()
+                            onPaint:{const c=getContext("2d");c.clearRect(0,0,width,height);PickerIcons.traceSolarStar(c,width/2,height/2,Math.min(width,height)*.45);c.fillStyle=Colors.white;c.fill();}
+                        }
+                        onLeftClicked:if(index===0)root.viewport.doc.toggleLayerClip();else if(index===1)root.viewport.doc.toggleProtectAlpha();else if(index===2)root.viewport.doc.toggleLayerLink();else if(index===3){if(root.selectedFolder)root.viewport.doc.setFolderLocked(root.selectedFolder.id,!root.selectedFolder.locked);else if(root.selectedLayer)root.viewport.doc.setLayerLocked(root.selectedLayer.id,!root.selectedLayer.locked)}else if(index===4)styleDialog.edit(root.board,root.selectedLayer)
                     }
                 }
             }

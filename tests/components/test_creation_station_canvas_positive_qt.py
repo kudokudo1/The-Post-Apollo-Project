@@ -181,6 +181,23 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     local_scroll.setProperty("contentX",0);QTest.qWait(70)
     click(find(positive,"creationStationPositiveSwatch_green"))
     assert layers()[1]["color"]==green and sample(specimen).name()==green
+    # Apply the actual texture recipe to this layer only, not the base or another layer.
+    texture=find(frame,"creationStationTextureDraft")
+    assert texture.loadPreset("metal")
+    sample_before=sample(specimen)
+    click(find(positive,"creationStationPositiveTextureToggle"))
+    assert layers()[1]["textureEnabled"] is True and layers()[1]["appliedTexture"]
+    assert layers()[0]==first and records()[0]["appliedTexture"] is None
+    textured=find(frame,"creationStationPositiveTexture_base_"+layers()[1]["id"])
+    QTest.qWait(300)
+    assert textured.property("ready")
+    # Compare several real pixels, not one possibly unchanged grain sample.
+    pixels=[sample(specimen,specimen.width()*x,specimen.height()*.5).name() for x in (.44,.46,.48,.5,.52,.54,.56)]
+    assert any(v!=green for v in pixels),pixels
+    saved_recipe=layers()[1]["appliedTexture"]
+    click(find(positive,"creationStationPositiveTextureToggle"))
+    assert not layers()[1]["textureEnabled"] and layers()[1]["appliedTexture"]==saved_recipe
+    assert sample(specimen)==sample_before and layers()[0]==first
     retained=layers()
     # Another independently registered shape has no inherited positive layers.
     click(find(frame,"creationStationCanvasMode_shape"))

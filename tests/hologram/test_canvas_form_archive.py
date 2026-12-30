@@ -52,6 +52,11 @@ with tempfile.TemporaryDirectory(prefix="form-owner-") as path:
     invalid["assembly"]["shapes"][1]["selectedNegativeId"]="negative-1"
     rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_IDENTITIES")
     revised=copy.deepcopy(doc);revised["assembly"]["shapes"][1]["logicalWidth"]=360
+    selected=revised["assembly"]["shapes"][0]["positiveLayers"][0]
+    selected.update(appliedTexture=copy.deepcopy(base["appliedTexture"]),textureEnabled=False)
+    for bad in ({"textureEnabled":"false"},{"appliedTexture":None}):
+        invalid=copy.deepcopy(revised);invalid["assembly"]["shapes"][0]["positiveLayers"][0].update(bad)
+        rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_POSITIVE_TEXTURE")
     # V2 records from the first immutable revision stay byte-exact.
     fmt=revised["assembly"]["shapes"][0]["format"]
     fmt.update(version=3,subheaders=[

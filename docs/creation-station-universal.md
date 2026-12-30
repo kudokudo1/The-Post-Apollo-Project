@@ -127,3 +127,23 @@ Mechanics belong to the same existing session and independent family draft.
 Reset Mechanics leaves paint overrides intact, and Reset States leaves
 mechanics intact. All modified draft fields continue to block composed
 Widget Look Save until formally supported; no persistence or live apply.
+
+## Per-button icon assignment
+
+ICONS opens the same vetted Magick icon catalog and local PNG import,
+with the actual selected Universal button retained in the assignment
+workspace between Catalog and Import. Browse the original artwork,
+glyphs, emoji and animated/composed previews; ASSIGN explicitly replaces
+only the selected family's visual artwork. Currently assignable sources
+are catalog SVG artwork, catalog glyphs/emoji (original source font with
+Qt fallback), and a bounded sanitized PNG receipt from the existing
+local icon import. Composed and animated resources remain visible for
+inspection but are explicitly preview-only until their runtime/ownership
+contract supports assignment. SVG/PNG retain their authored colors;
+glyphs use the real button ink. RESTORE ICON restores the exact original
+component artwork, independently of paint and mechanics. The existing
+real button remains the pointer/keyboard action owner; assigning an icon
+does not change its role or grant system operations. The scrollbar is
+not a button and has no icon assignment. Session-only assignments survive
+mode/close transitions and block durable Look Save until their source
+and imported-byte custody are supported.

@@ -6,6 +6,15 @@ Item {
     objectName:"creationStationIconCatalog"
     required property var draft
     property bool capturedLook:false
+    property bool assignmentMode:false
+    property string assignmentLabel:""
+    property bool hasAssignment:false
+    readonly property bool assignable: !!draft && (draft.importedSelected ? !!draft.importedIcon :
+        !!draft.selectedRow && (["glyph","emoji"].includes(draft.selectedRow.group) ||
+            (draft.selectedRow.group==="artwork" && !!draft.selectedRow.path && !draft.selectedRow.specimen)))
+    property alias assignmentHost:assignedButtonHost
+    signal assignRequested()
+    signal clearAssignmentRequested()
     property string familyOverride:""
     readonly property var installedFamilies:Qt.fontFamilies()
     property bool picking:false
@@ -168,7 +177,7 @@ Item {
             }
             GohuText {
                 id:details;objectName:"creationStationIconIdentity"
-                anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;height:panel.draft.importedSelected||panel.draft.selectedRow?.group==="artwork"&&!panel.draft.selectedRow?.specimen?31:Math.min(66,preview.height*.38)
+                anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:assignmentControls.top;height:panel.draft.importedSelected||panel.draft.selectedRow?.group==="artwork"&&!panel.draft.selectedRow?.specimen?31:Math.min(66,preview.height*.38)
                 text:panel.draft.importedSelected&&panel.draft.importedIcon
                     ?"PNG // "+panel.draft.importedIcon.source.width+" × "+panel.draft.importedIcon.source.height+"\nSHA-256 "+panel.draft.importedIcon.source.sha256
                     :panel.draft.selectedRow?.group==="artwork"?(panel.draft.selectedRow?.specimen?panel.draft.selectedRow.description+"\n"+panel.draft.selectedRow.source:"BUNDLED SVG // "+(panel.draft.selectedRow?.path??""))
@@ -177,6 +186,41 @@ Item {
                         +"\nSOURCE FONT "+(panel.draft.selectedRow.font||"Qt default")+" // PREVIEW "+glyphInfo.family
                         +((glyph.font.family&&!panel.installedFamilies.includes(glyph.font.family))?" // REQUESTED FONT UNAVAILABLE; QT FALLBACK":" // GLYPH FALLBACK MAY APPLY"))
                 textFormat:Text.PlainText;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap;clip:true
+            }
+            Row {
+                id:assignmentControls
+                objectName:"creationStationIconAssignmentControls"
+                anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                visible:panel.assignmentMode;height:visible?76:0;spacing:4
+                Item {
+                    id:assignedButtonHost
+                    objectName:"creationStationIconAssignedButtonHost"
+                    width:Math.min(100,Math.max(36,parent.width*.38));height:parent.height
+                }
+                Column {
+                    width:Math.max(0,parent.width-assignedButtonHost.width-parent.spacing);spacing:2
+                    GohuText {width:parent.width;height:14;text:panel.assignmentLabel;color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
+                    ModeButton {
+                        objectName:"creationStationUniversalAssignIcon"
+                        width:parent.width;height:24;textOnly:true;bordered:false;labelFontSize:9
+                        labelText:panel.assignable?"ASSIGN":"PREVIEW ONLY";enabled:panel.assignable&&!panel.picking
+                        Accessible.name:"Assign selected source to the current local button specimen"
+                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                        onTriggered:panel.assignRequested()
+                        Keys.onReturnPressed:if(enabled)panel.assignRequested()
+                        Keys.onSpacePressed:if(enabled)panel.assignRequested()
+                    }
+                    ModeButton {
+                        objectName:"creationStationUniversalClearIcon"
+                        width:parent.width;height:24;textOnly:true;bordered:false;labelFontSize:9
+                        labelText:"RESTORE ICON";enabled:panel.hasAssignment
+                        Accessible.name:"Restore original button artwork"
+                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                        onTriggered:panel.clearAssignmentRequested()
+                        Keys.onReturnPressed:if(enabled)panel.clearAssignmentRequested()
+                        Keys.onSpacePressed:if(enabled)panel.clearAssignmentRequested()
+                    }
+                }
             }
         }
         SectionFrame {

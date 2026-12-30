@@ -6,6 +6,7 @@ on:
       - 'widgets/CreationStationW.qml'
       - 'widgets/CreationStationSurface.qml'
       - 'widgets/CreationStationIcon*.qml'
+      - 'widgets/CreationStationAssignedIcon.qml'
       - 'widgets/CreationStationIconInventory.js'
       - 'widgets/CreationStationAnimatedIconPreview.qml'
       - 'widgets/CreationStationCavaSpecimen.qml'
@@ -103,6 +104,7 @@ on:
       - 'tests/components/test_creation_station_magick_qt.py'
       - 'tests/components/test_creation_station_icon_catalog_qt.py'
       - 'tests/components/test_creation_station_machine_qt.py'
+      - 'tests/components/test_creation_station_universal_icon_qt.py'
       - 'tests/components/test_creation_station_scrollbar_settings_qt.py'
       - 'tests/components/test_creation_station_button_mechanics_qt.py'
       - 'widgets/CreationStationButtonMechanics.qml'
@@ -162,6 +164,7 @@ jobs:
           python3 tests/components/test_creation_station_icon_catalog_qt.py
           python3 tests/components/test_creation_station_magick_qt.py
           python3 tests/components/test_creation_station_machine_qt.py
+          python3 tests/components/test_creation_station_universal_icon_qt.py
           python3 tests/components/test_creation_station_scrollbar_settings_qt.py
           python3 tests/components/test_creation_station_button_mechanics_qt.py
           python3 tests/components/test_creation_station_library_qt.py

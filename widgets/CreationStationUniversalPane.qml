@@ -22,6 +22,25 @@ Item {
     property var stateDraft:({})
     signal stateDraftRequested(var value)
     property string selectedState:"idle"
+    property bool iconAssignmentOpen:false
+    CreationStationIconDraft {id:iconBrowser}
+    function iconFor(family){return stateDraft[family]?.iconAssignment??null;}
+    function assignIcon(){
+        if(selectedFamily==="scrollbar"||!iconCatalog.assignable)return false;
+        const record=iconBrowser.importedSelected
+            ?{kind:"png",receipt:JSON.parse(JSON.stringify(iconBrowser.importedIcon))}
+            :{kind:"catalog",id:iconBrowser.selectedId};
+        const next=JSON.parse(JSON.stringify(stateDraft));
+        next[selectedFamily]=Object.assign({},next[selectedFamily],{iconAssignment:record});
+        stateDraftRequested(next);return true;
+    }
+    function clearIcon(){
+        if(!iconFor(selectedFamily))return false;
+        const next=JSON.parse(JSON.stringify(stateDraft));
+        delete next[selectedFamily].iconAssignment;
+        if(!Object.keys(next[selectedFamily]).length)delete next[selectedFamily];
+        stateDraftRequested(next);return true;
+    }
     property string selectedPlane:"fill"
     readonly property var planes:selectedFamily==="scrollbar"?[]:
         selectedFamily==="size"?[{id:"fill",label:"FILL"},{id:"border",label:"BORDER"},{id:"rim",label:"RIM GLOW"}]:
@@ -52,9 +71,10 @@ Item {
     }
     function resetStates() {
         const next=JSON.parse(JSON.stringify(stateDraft));
-        const mechanics=next[selectedFamily]?.mechanics;
+        const retained=Object.assign({},next[selectedFamily]);
+        for(const key of ["idle","hover","press"])delete retained[key];
         delete next[selectedFamily];
-        if(mechanics&&Object.keys(mechanics).length)next[selectedFamily]={mechanics:mechanics};
+        if(Object.keys(retained).length)next[selectedFamily]=retained;
         stateDraftRequested(next);
     }
     function actualColor(plane) {
@@ -150,6 +170,7 @@ Item {
     function choose(id) {
         if(!families.some(f=>f.id===id))return;
         selectedFamily=id;
+        if(id==="scrollbar")iconAssignmentOpen=false;
         if(!planes.some(p=>p.id===selectedPlane))selectedPlane="fill";
     }
     function adjust(delta) {
@@ -168,7 +189,7 @@ Item {
     Flickable {
         id: rail
         objectName:"creationStationUniversalFamilyRail"
-        anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+        anchors.top:parent.top;anchors.left:parent.left;anchors.right:iconsToggle.left;anchors.rightMargin:4
         height:28
         contentWidth:Math.max(width,pane.families.length*98+(pane.families.length-1)*5)
         contentHeight:height
@@ -200,8 +221,32 @@ Item {
             }
         }
     }
+    ModeButton {
+        id:iconsToggle
+        objectName:"creationStationUniversalIcons"
+        anchors.top:parent.top;anchors.right:parent.right;width:78;height:28
+        textOnly:true;bordered:false;labelText:"ICONS";labelFontSize:10
+        enabled:pane.selectedFamily!=="scrollbar";selected:pane.iconAssignmentOpen
+        Accessible.name:"Open current button icon catalog and import"
+        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+        onTriggered:pane.iconAssignmentOpen=!pane.iconAssignmentOpen
+        Keys.onReturnPressed:pane.iconAssignmentOpen=!pane.iconAssignmentOpen
+        Keys.onSpacePressed:pane.iconAssignmentOpen=!pane.iconAssignmentOpen
+    }
+    CreationStationIconCatalog {
+        id:iconCatalog
+        anchors.top:rail.bottom;anchors.topMargin:8;anchors.bottom:parent.bottom
+        anchors.left:parent.left;anchors.right:parent.right
+        visible:pane.iconAssignmentOpen
+        draft:iconBrowser;assignmentMode:true
+        assignmentLabel:pane.selectedFamily.toUpperCase()+" // "+(pane.iconFor(pane.selectedFamily)?"CUSTOM":"REFERENCE")
+        hasAssignment:!!pane.iconFor(pane.selectedFamily)
+        onAssignRequested:pane.assignIcon()
+        onClearAssignmentRequested:pane.clearIcon()
+    }
     Flickable {
         id: work
+        visible:!pane.iconAssignmentOpen
         objectName:"creationStationUniversalWorkspace"
         anchors.top:rail.bottom;anchors.topMargin:8
         anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
@@ -215,6 +260,7 @@ Item {
         Row {
             width:work.contentWidth;height:work.contentHeight;spacing:8
             SectionFrame {
+                id:specimenFrame
                 width:(parent.width-parent.spacing)*.60;height:parent.height
                 inset:8;fillColor:Colors.black;fillOpacity:.4
                 borderColor:Colors.white;borderOpacity:.35
@@ -225,15 +271,29 @@ Item {
                     elide:Text.ElideRight
                 }
                 Item {
-                    id: specimen
-                    objectName:"creationStationUniversalSpecimen"
+                    id:normalSpecimenHost
                     anchors.top:reference.bottom;anchors.topMargin:8
                     anchors.left:parent.left;anchors.right:parent.right
                     anchors.bottom:readback.top;anchors.bottomMargin:5
+                }
+                Item {
+                    id: specimen
+                    objectName:"creationStationUniversalSpecimen"
+                    parent:pane.iconAssignmentOpen?iconCatalog.assignmentHost:normalSpecimenHost
+                    anchors.fill:parent
                     CrossCloseButton {
                         id: close
                         authoredStateColors:pane.buttonPaint("close")
                         objectName:"creationStationUniversalCloseSpecimen"
+                        showLabel:!pane.iconFor("close")
+                        contentGlowSource:pane.iconFor("close")?assignedClose:labelItem
+                        CreationStationAssignedIcon {
+                            id:assignedClose
+                            objectName:"creationStationUniversalAssignedIcon_close"
+                            anchors.centerIn:parent
+                            width:Math.max(1,Math.min(parent.width,parent.height)*.72);height:width
+                            record:pane.iconFor("close");ink:close.foregroundColor
+                        }
                         visible:pane.selectedFamily==="close"
                         anchors.centerIn:parent
                         width:pane.dimensions.close ?? implicitWidth
@@ -260,6 +320,16 @@ Item {
                         id: cube
                         authoredStateColors:pane.buttonPaint("size")
                         objectName:"creationStationUniversalSizeSpecimen"
+                        referenceArtworkVisible:!pane.iconFor("size")
+                        contentGlowEnabled:!!pane.iconFor("size")
+                        contentGlowSource:pane.iconFor("size")?assignedSize:null
+                        CreationStationAssignedIcon {
+                            id:assignedSize
+                            objectName:"creationStationUniversalAssignedIcon_size"
+                            anchors.centerIn:parent
+                            width:Math.max(1,Math.min(parent.width,parent.height)*.72);height:width
+                            record:pane.iconFor("size");ink:cube.foregroundColor
+                        }
                         visible:pane.selectedFamily==="size"
                         anchors.centerIn:parent
                         width:pane.dimensions.size ?? implicitWidth
@@ -285,6 +355,16 @@ Item {
                         id: soul
                         authoredStateColors:pane.buttonPaint("help")
                         objectName:"creationStationUniversalHelpSpecimen"
+                        referenceArtworkVisible:!pane.iconFor("help")
+                        contentGlowEnabled:!!pane.iconFor("help")
+                        contentGlowSource:pane.iconFor("help")?assignedHelp:null
+                        CreationStationAssignedIcon {
+                            id:assignedHelp
+                            objectName:"creationStationUniversalAssignedIcon_help"
+                            anchors.centerIn:parent
+                            width:Math.max(1,Math.min(parent.width,parent.height)*.72);height:width
+                            record:pane.iconFor("help");ink:soul.foregroundColor
+                        }
                         visible:pane.selectedFamily==="help"
                         anchors.centerIn:parent
                         width:pane.dimensions.help ?? 32
@@ -310,6 +390,15 @@ Item {
                         authoredStateColors:pane.buttonPaint("mode")
                         objectName:"creationStationUniversalModeSpecimen"
                         anchors.centerIn:parent
+                        customArtwork:!!pane.iconFor("mode")
+                        customPrimaryGlowSource:assignedMode
+                        CreationStationAssignedIcon {
+                            id:assignedMode
+                            objectName:"creationStationUniversalAssignedIcon_mode"
+                            anchors.centerIn:parent
+                            width:Math.max(1,Math.min(parent.width,parent.height)*.72);height:width
+                            record:pane.iconFor("mode");ink:mode.primaryColor
+                        }
                         visible:pane.selectedFamily==="mode"
                         width:pane.dimensions.mode ?? 78
                         height:pane.buttonHeight("mode",width,28)
@@ -334,6 +423,13 @@ Item {
                     DockButton {
                         id:trash
                         objectName:"creationStationUniversalTrashSpecimen"
+                        CreationStationAssignedIcon {
+                            id:assignedTrash
+                            objectName:"creationStationUniversalAssignedIcon_trash"
+                            anchors.centerIn:parent
+                            width:Math.max(1,Math.min(parent.width,parent.height)*.72);height:width
+                            record:pane.iconFor("trash");ink:trash.foregroundColor
+                        }
                         visible:pane.selectedFamily==="trash"
                         anchors.centerIn:parent
                         width:pane.dimensions.trash??50
@@ -368,11 +464,12 @@ Item {
                         pressedDockGlowColor:pane.trashInk("press","rim",Colors.green)
                         openFillColor:Colors.yellow
                         openGlowColor:Colors.magenta
-                        contentGlowSource:trashGlyph
+                        contentGlowSource:pane.iconFor("trash")?assignedTrash:trashGlyph
                         Accessible.name:"Trash visual specimen; local toggle only"
                         Text {
                             id:trashGlyph
                             objectName:"creationStationUniversalTrashGlyph"
+                            visible:!pane.iconFor("trash")
                             anchors.centerIn:parent
                             text:"♻︎";textFormat:Text.PlainText
                             font.pixelSize:Math.max(1,Math.round(trash.width*35/50))
@@ -717,7 +814,7 @@ Item {
         id:workRail
         objectName:"creationStationUniversalWorkspaceScrollbar"
         flickable:work;geometryMode:"box";geometryHost:pane
-        handleStyle:"bar";visible:scrollable
+        handleStyle:"bar";visible:scrollable&&!pane.iconAssignmentOpen
         railColor:Colors.cyan;handleColor:Colors.magenta
     }
 }

@@ -37,6 +37,21 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
         assert item is not None,name
         return item
     def click(item,x=None,y=None):
+        # Local editor now has a true bounded viewport. Reveal an off-screen
+        # control through that scroll owner before the same real pointer click.
+        ancestor=item.parentItem()
+        while ancestor is not None:
+            if ancestor.objectName()=="creationStationPositiveToolsScroll":
+                loc=item.mapToItem(ancestor,QPointF(0,0))
+                cy=ancestor.property("contentY")
+                if loc.y()<0 or loc.y()+item.height()>ancestor.height():
+                    ancestor.setProperty("contentY",max(0,min(ancestor.property("contentHeight")-ancestor.height(),
+                        cy+loc.y()-max(0,(ancestor.height()-item.height())/2))))
+                    QTest.qWait(80)
+                loc=item.mapToItem(ancestor,QPointF(0,0))
+                assert loc.y()>=-1 and loc.y()+item.height()<=ancestor.height()+1,(item.objectName(),loc)
+                break
+            ancestor=ancestor.parentItem()
         p=item.mapToScene(QPointF(item.width()/2 if x is None else x,item.height()/2 if y is None else y))
         QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(p.x()),round(p.y())))
         QTest.qWait(70)
@@ -50,6 +65,11 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     click(find(window,"postApolloCreationStationButton"))
     palette=find(frame,"creationStationPaletteDraft")
     click(find(frame,"creationStationMode_palette"))
+    # An authored custom color is also an actual source of the local rail.
+    assert palette.addSwatch()
+    custom_id=palette.property("selectedRole")
+    assert palette.editHsv(.55,.65,.72)
+    custom=palette.property("selectedHex").lower()
     click(find(frame,"creationStationSwatch_red"))
     red=palette.property("selectedHex").lower()
     click(find(frame,"creationStationMode_surface"))
@@ -79,6 +99,12 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     # Each actual contour button changes only the selected added layer;
     # outer chamfer and the existing layer center remain intact.
     assert layers()[0]["contour"]=="inherit"
+    scroll=find(positive,"creationStationPositiveToolsScroll")
+    rail=find(positive,"creationStationPositiveToolsScrollbar")
+    if rail.property("scrollable"):
+        click(rail,rail.width()/2,rail.height()-4)
+        assert scroll.property("contentY")>0
+        scroll.setProperty("contentY",0);QTest.qWait(70)
     original_cut=records()[0]["chamferCut"]
     for kind,param,fraction in (("radius","radius",.8),("chamfer","cut",.65),
             ("ellipse",None,0),("polygon","sides",.65),("star","starPoints",.65)):
@@ -141,6 +167,20 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     assert layers()[1]["color"]==green and layers()[0]==first
     assert sample(specimen).name()==green
     assert sample(specimen,1,1)==corner
+    # Direct local star changes only this fill; Palette selection stays green.
+    click(find(positive,"creationStationPositiveSwatch_yellow"))
+    assert layers()[1]["color"]==palette.colorFor("yellow").lower() and layers()[0]==first
+    assert palette.property("selectedRole")=="green"
+    assert sample(specimen).name()==layers()[1]["color"]
+    local_scroll=find(positive,"creationStationPositivePaletteScroll")
+    local_scroll.setProperty("contentX",local_scroll.property("contentWidth")-local_scroll.width())
+    QTest.qWait(70)
+    click(find(positive,"creationStationPositiveSwatch_"+custom_id))
+    assert layers()[1]["color"]==custom and layers()[0]==first and palette.property("selectedRole")=="green"
+    assert sample(specimen).name()==custom
+    local_scroll.setProperty("contentX",0);QTest.qWait(70)
+    click(find(positive,"creationStationPositiveSwatch_green"))
+    assert layers()[1]["color"]==green and sample(specimen).name()==green
     retained=layers()
     # Another independently registered shape has no inherited positive layers.
     click(find(frame,"creationStationCanvasMode_shape"))

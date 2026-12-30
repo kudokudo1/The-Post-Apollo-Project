@@ -68,19 +68,21 @@ for width in (106,220):
     assert gear.mapToScene(QPointF(0,0)).x()>find("soulLayerActive_layer-1").mapToScene(QPointF(0,0)).x()
     assert sample(gear).width()>0
     click(gear);assert gear.property("selected")
-    lock=find("soulLayerLockAction_layer-1");assert lock.isVisible() and lock.property("text")=="Lock layer"
-    click(lock);gear=find("soulLayerGear_layer-1");assert window.property("selectedLocked") and not gear.property("selected")
-    click(gear);assert find("soulLayerLockAction_layer-1").property("text")=="Unlock layer"
-    click(find("soulLayerLockAction_layer-1"));gear=find("soulLayerGear_layer-1");assert not window.property("selectedLocked")
-    click(gear);assert gear.property("selected")
+    assert find("soulLayerPropertyName").property("text").startswith("An intentionally long")
     QTest.keyClick(window,Qt.Key_Escape);QTest.qWait(120);assert not gear.property("selected")
+    def context(id):
+        row=find("soulLayerEntry_"+id);point=row.mapToScene(QPointF(row.width()/2,row.height()/2)).toPoint()
+        QTest.mouseClick(window,Qt.RightButton,Qt.NoModifier,point);QTest.qWait(100)
+    context("layer-1");lock=find("soulLayerLockAction_layer-1");assert lock.isVisible() and lock.property("text")=="Lock layer"
+    click(lock);assert window.property("selectedLocked")
+    context("layer-1");assert find("soulLayerLockAction_layer-1").property("text")=="Unlock layer"
+    click(find("soulLayerLockAction_layer-1"));assert not window.property("selectedLocked")
 
     click(find("soulLayerActive_layer-2"));marker("layer-2");text_geometry("layer-2")
     assert find("soulLayerGear_layer-2").isVisible() and not find("soulLayerGear_layer-1").isVisible()
     if width==220:
-        click(find("soulLayerGear_layer-2"));click(find("soulLayerRenameAction_layer-2"))
-        rename=find("soulLayerRename_layer-2");assert rename.isVisible() and rename.hasActiveFocus()
-        QTest.keyClick(window,Qt.Key_K);QTest.keyClick(window,Qt.Key_Return);QTest.qWait(140)
+        click(find("soulLayerGear_layer-2"));rename=find("soulLayerPropertyName");click(rename)
+        QTest.keyClick(window,Qt.Key_A,Qt.ControlModifier);QTest.keyClick(window,Qt.Key_K);click(find("soulLayerPropertiesApply"));QTest.qWait(140)
         assert find("soulLayerName_layer-2").property("text")=="k"
 
     if os.environ.get("POST_APOLLO_SOUL_LAYER_PREVIEWS"):

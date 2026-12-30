@@ -48,7 +48,8 @@ with tempfile.TemporaryDirectory() as d:
     def sample(name,x,y):
         item=find(name);QTest.qWait(500);result=item.grabToImage();QTest.qWait(150);image=result.image();assert not image.isNull();return image.pixelColor(x,y)
     raw=sample("styleRawLayerContent",30,25);assert raw.red()>245 and 120<=raw.alpha()<=135
-    click("soulLayerGear_layer-1")
+    row=find("soulLayerEntry_layer-1");point=row.mapToScene(QPointF(row.width()/2,row.height()/2)).toPoint()
+    QTest.mouseClick(window,Qt.RightButton,Qt.NoModifier,point);QTest.qWait(120)
     click("soulNewAdjustmentLayer")
     assert layer()["storageType"]=="adjustment",layer()
     click("soulAdjustmentHue");QTest.keyClick(window,Qt.Key_A,Qt.ControlModifier)

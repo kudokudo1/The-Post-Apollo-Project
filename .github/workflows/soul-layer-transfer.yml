@@ -12,6 +12,14 @@ on:
       - 'widgets/SoulArtboardViewport.qml'
       - 'tests/components/*soul_layer_transfer*'
       - 'tests/components/*soul_layer_duplicate*'
+      - 'tests/components/*soul_layer_properties*'
+      - 'widgets/SoulLayerPropertiesDialog.qml'
+      - 'widgets/SoulDraftLayerPolicy.js'
+      - 'widgets/SoulCanvasExportCapture.qml'
+      - 'widgets/SoulTimelapsePolicy.js'
+      - 'widgets/SoulTimelapseFrameCapture.qml'
+      - 'widgets/SoulTimelapseVideo.qml'
+      - 'scripts/soul/canvas_archive.py'
       - 'tests/components/test_soul_shortcut_policy.cjs'
       - '.github/workflows/soul-layer-transfer.yml'
 permissions:
@@ -32,3 +40,4 @@ jobs:
       - run: node tests/components/test_soul_shortcut_policy.cjs
       - run: python -B tests/components/test_soul_layer_transfer_qt.py
       - run: python -B tests/components/test_soul_layer_duplicate_qt.py
+      - run: python -B tests/components/test_soul_layer_properties_qt.py

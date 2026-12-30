@@ -47,7 +47,7 @@ Item {
     Item {
         id:left
         width:Math.floor(parent.width*.45);height:parent.height
-        GohuText {id:catalogTitle;text:"LOADOUTS // "+pane.entries.length;font.pixelSize:10;color:Colors.white}
+        GohuText {id:catalogTitle;text:"LOADOUTS // "+pane.entries.length+(owner?.snapshot?.factoryStatus==="unavailable"?" // FACTORY UNAVAILABLE":"");font.pixelSize:10;color:Colors.white}
         ModeButton {
             id:newCapture;objectName:"creationStationLoadoutNewCapture"
             anchors.top:parent.top;anchors.right:refresh.left;anchors.rightMargin:3;width:44;height:21

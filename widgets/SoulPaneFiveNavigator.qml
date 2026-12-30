@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "SoulTransparencyPaint.js" as Guide
 
 // Read-only navigator projection of the same active board and camera owner.
 // No thumbnail capture, second camera, document allocation or navigation writes.
@@ -39,16 +40,35 @@ Item{
             anchors.centerIn:parent
             readonly property real fitScale:root.validBoard?Math.max(0,Math.min(parent.width/root.boardW,parent.height/root.boardH)):0
             width:root.boardW*fitScale;height:root.boardH*fitScale
-            color:Colors.dark;clip:true
+            color:"transparent";clip:true
             border.width:root.fullyVisible?0:1;border.color:Qt.rgba(1,1,1,.32)
-            Rectangle{anchors.fill:parent;color:Colors.black;opacity:.35}
+            Rectangle{objectName:"soulNavigatorPaper";anchors.fill:parent;visible:!!root.board?.metadata?.paperColor;color:root.board?.metadata?.paperColor??"transparent"}
+            Canvas{
+                id:miniGuide;objectName:"soulNavigatorGuide";anchors.fill:parent
+                visible:!root.board?.metadata?.paperColor;opacity:(root.board?.guideOpacity??100)/100
+                readonly property var mode:root.board?.skyGuide??null
+                readonly property int seed:root.board?.skySeed??0
+                readonly property var stars:root.viewport?.guideStars??[]
+                readonly property real scale:mini.fitScale
+                onModeChanged:requestPaint()
+                onSeedChanged:requestPaint()
+                onStarsChanged:requestPaint()
+                onScaleChanged:requestPaint()
+                onWidthChanged:requestPaint()
+                onHeightChanged:requestPaint()
+                renderTarget:Canvas.Image
+                onPaint:if(scale>0)Guide.paint(getContext("2d"),width,height,scale,seed,mode,stars,0,0,width,height,14)
+            }
+            SoulArtboardLayerContent{
+                objectName:"soulNavigatorLayerContent";anchors.fill:parent;board:root.board
+                layers:root.doc?.layerList(root.board)??[];zoom:mini.fitScale;sourceLimit:256;objectPrefix:"soulNavigator"
+            }
             Item{
                 id:visibleArea
                 objectName:"soulPane5NavigatorVisible"
                 x:root.normLeft*mini.width;y:root.normTop*mini.height
                 width:Math.max(0,(root.normRight-root.normLeft)*mini.width);height:Math.max(0,(root.normBottom-root.normTop)*mini.height)
                 visible:root.intersects
-                Rectangle{anchors.fill:parent;color:Colors.white;opacity:.12}
                 PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:1.1}
             }
         }

@@ -37,7 +37,7 @@ ShellRoot{
    const pane=id=>h.get("soulNumberedPane_"+id),m=(id,n)=>h.get("soulPane"+id+"Mode_"+n);
    if(h.step===1){
       const nav=h.get("soulPane5Navigator"),mini=h.get("soulPane5NavigatorBoard"),rect=h.get("soulPane5NavigatorVisible"),view=h.get("soulWorkspaceViewport");
-      if(!h.require(nav&&mini&&rect&&nav.fullyVisible&&rect.width===mini.width&&rect.height===mini.height&&nav.board.id==="square-1","actual initial artboard fits complete navigator"))return;
+      if(!h.require(nav&&mini&&rect&&h.get("soulNavigatorGuide")?.seed===a.selectedBoard.skySeed&&nav.fullyVisible&&rect.width===mini.width&&rect.height===mini.height&&nav.board.id==="square-1","actual initial artboard fits complete navigator"))return;
       a.setDocumentExtent("width",8000);a.setDocumentExtent("height",8000);a.resizeSelected(1600);view.setPan(100,100);
       h.step++;return;
    }
@@ -76,8 +76,18 @@ ShellRoot{
    if(h.step===14){
       const view=h.get("soulWorkspaceViewport");
       if(!h.require(view.zoom>h.oldTop&&JSON.stringify(a.boards)===h.snapshot&&h.get("soulPane5Navigator").intersects,"native wheel zoom reaches same navigator without document write"))return;
-      if(!h.require(d.movePane(5,"left-inner",0),"relocate existing pane through same layout owner"))return;h.step++;return;
+      h.step=140;return;
    }
+   if(h.step===140){h.capture(h.get("soulNavigatorGuide"),"soul-navigator-random-guide");return;}
+   if(h.step===141){a.setSkyGuide("checker");a.setGuideOpacity(37);h.step++;return;}
+   if(h.step===142){const mini=h.get("soulNavigatorGuide"),main=h.get("soulArtboardTransparencyPreview");if(!h.require(mini.mode.mode==="checker"&&mini.opacity===.37&&main.opacity===.37,"exact active guide mode and intensity mirrored"))return;h.capture(mini,"soul-navigator-checker-guide");return;}
+   if(h.step===143){a.setGuideOpacity(100);a.setSkyGuide("fixed",0,0,"2026-12-30T00:00:00");h.step++;return;}
+   if(h.step===144){const mini=h.get("soulNavigatorGuide"),view=h.get("soulWorkspaceViewport"),reader=h.get("soulAstroGuideReader");if(reader.pending||reader.receiptKey!==reader.key||reader.stars.length<100)return;if(!h.require(JSON.stringify(mini.stars)===JSON.stringify(view.guideStars),"miniature uses identical actual fixed star receipt"))return;h.capture(mini,"soul-navigator-fixed-guide");return;}
+   if(h.step===145){a.setSkyGuide("live",0,0,new Date().toISOString().slice(0,19));h.step++;return;}
+   if(h.step===146){const mini=h.get("soulNavigatorGuide"),view=h.get("soulWorkspaceViewport"),reader=h.get("soulAstroGuideReader");if(reader.pending||reader.receiptKey!==reader.key||reader.stars.length<100)return;if(!h.require(JSON.stringify(mini.stars)===JSON.stringify(view.guideStars)&&mini.mode.mode==="live","miniature uses identical actual live receipt"))return;h.capture(mini,"soul-navigator-live-guide");return;}
+   if(h.step===147){const old=a.selectedId;if(!h.require(a.spawnCanvas(500,500,200,100,{dpi:96,unit:"px",colorExpression:"RGB",project:1,paperColor:"#ffffff"},"White Paper")&&a.selectedId!==old,"new real paper board"))return;h.step++;return;}
+   if(h.step===148){const paper=h.get("soulNavigatorPaper"),mini=h.get("soulNavigatorGuide");if(!h.require(paper.visible&&!mini.visible&&String(paper.color)==="#ffffff","actual white paper and no transparency guide"))return;h.capture(paper,"soul-navigator-white-paper");return;}
+   if(h.step===149){if(!h.require(d.movePane(5,"left-inner",0),"relocate existing pane through same layout owner"))return;h.step=15;return;}
    if(h.step===15){
       const nav=h.get("soulPane5Navigator");
       if(!h.require(nav&&nav.intersects&&d.paneLocation(5)==="left-inner"&&h.get("soulPane6Mode_1"),"relocated navigator retains live camera and newer Pane 6"))return;

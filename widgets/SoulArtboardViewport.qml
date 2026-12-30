@@ -296,7 +296,7 @@ Flickable{
     function zoomCenter(value){return zoomAt(value,width/2,height/2);}
     function fitDocument(){const b=ViewGeometry.bounds(doc.documentWidth,doc.documentHeight,viewRotation);return zoomCenter(Math.min(width/b.width,height/b.height));}
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
-    function createCanvas(width,height,metadata,name,skyGuide=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide);}
+    function createCanvas(width,height,metadata,name,skyGuide=null,guideOpacity=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide,guideOpacity);}
     function undoEdit(){sampleBinding=null;return doc.undoEdit();}
     function redoEdit(){sampleBinding=null;return doc.redoEdit();}
     function cancelTransformCapture(){if(sampleBinding?.action==="selection-capture"&&sampleBinding.receipt?.action==="transform"){sampleBinding=null;if(sampler.busy)sampler.retire();}return doc.cancelTransform();}

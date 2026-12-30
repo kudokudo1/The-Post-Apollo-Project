@@ -8,6 +8,7 @@ Item {
     objectName:"soulWorkspace"
     required property var draft
     property var layoutPreferences:null
+    property var newCanvasPreferences:null
     required property bool editorOpen
     required property var artboardDraft
     required property var canvasArchive
@@ -291,7 +292,7 @@ Item {
                 active:root.artboardOpen&&!root.editorOpen&&!root.helpOpen
                 z:10
                 sourceComponent:SoulArtboardControls{
-                    doc:root.artboardDraft;canvas:canvasViewport;archive:root.canvasArchive
+                    doc:root.artboardDraft;canvas:canvasViewport;archive:root.canvasArchive;newCanvasPreferences:root.newCanvasPreferences
                     onCloseRequested:root.artboardRequested(false)
                 }
             }

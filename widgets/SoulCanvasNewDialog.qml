@@ -7,6 +7,7 @@ Item{
     objectName:"soulCanvasNewDialog"
     required property var doc
     required property var canvas
+    property var preferences:null
     property string initialName:""
     property int project:1
     property int pixelWidth:120
@@ -17,6 +18,7 @@ Item{
     property string colorExpression:"RGB"
     property bool paperEnabled:false
     property string paperColor:"#ffffff"
+    property int guideOpacity:40
     property string notice:""
     readonly property alias paperPopup:colorPopup
     signal canceled()
@@ -34,12 +36,23 @@ Item{
         pixelWidth=Math.round(paperInches[index][0]*dpi);pixelHeight=Math.round(paperInches[index][1]*dpi);paperPreset=index;notice="";return true;
     }
     function setDpi(value){const n=Number(value);if(!Number.isInteger(n)||n<1||n>2400){notice="INVALID DPI";return false;}dpi=n;paperPreset=0;notice="";return true;}
+    function settingsRecord(guide){
+        return {version:1,width:pixelWidth,height:pixelHeight,dpi:dpi,unit:unit,colorExpression:colorExpression,project:project,paperPreset:paperPreset,paperEnabled:paperEnabled,paperColor:paperColor,guideOpacity:guideOpacity,guide:guide};
+    }
+    function restoreLast(){
+        const prior=preferences?.lastConfirmed;if(!prior)return;
+        pixelWidth=prior.width;pixelHeight=prior.height;dpi=prior.dpi;unit=prior.unit;colorExpression=prior.colorExpression;
+        project=prior.project;paperPreset=prior.paperPreset;paperEnabled=prior.paperEnabled;paperColor=prior.paperColor;guideOpacity=prior.guideOpacity;
+        skyGuide.restoreDraftGuide(prior.guide);
+        dpiInput.text=String(dpi);
+    }
+    Component.onCompleted:restoreLast()
     function submit(){
         const name=fileName.text;
         if(name.trim()&&!doc.validName(name)){notice="INVALID FILE NAME";return false;}
         const metadata={dpi:dpi,colorExpression:colorExpression,unit:unit,project:project,paperColor:paperEnabled?paperColor.toLowerCase():null};
         const guide=skyGuide.draftGuide();if(guide===false){notice="INVALID SKY OBSERVER OR UTC";return false;}
-        if(canvas.createCanvas(pixelWidth,pixelHeight,metadata,name,guide)){created();return true;}
+        if(canvas.createCanvas(pixelWidth,pixelHeight,metadata,name,guide,guideOpacity===40?null:guideOpacity)){if(preferences)preferences.confirm(settingsRecord(skyGuide.draftObserverPreference()));created();return true;}
         notice=doc.notice;return false;
     }
     clip:true
@@ -177,7 +190,11 @@ Item{
             Item{width:parent.width;height:7}
             Flow{
                 width:parent.width;height:implicitHeight;spacing:4
-                Controls.CheckBox{objectName:"soulNewPaperEnabled";width:Math.min(implicitWidth,parent.width);height:25;text:"Paper Color";checked:root.paperEnabled;onToggled:root.paperEnabled=checked}
+                Controls.CheckBox{
+                    id:paperCheck;objectName:"soulNewPaperEnabled";width:Math.min(implicitWidth,parent.width);height:25
+                    text:"Paper Color";checked:root.paperEnabled;onToggled:root.paperEnabled=checked
+                    contentItem:GohuText{text:paperCheck.text;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;leftPadding:paperCheck.indicator.width+paperCheck.spacing;elide:Text.ElideRight}
+                }
                 Row{
                     width:Math.min(94,body.width);height:25;spacing:3
                     ModeButton{
@@ -198,8 +215,15 @@ Item{
                 }
             }
             SoulSkyGuideSettings{id:skyGuide;objectName:"soulNewSkyGuide";width:parent.width;doc:root.doc;draftOnly:true;objectPrefix:"soulNewSkyGuide"}
+            GohuText{width:parent.width;text:"GUIDE COVERAGE "+root.guideOpacity+"%";color:Colors.white;font.pixelSize:10}
+            SelectorSlider{
+                objectName:"soulNewGuideOpacity";width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1
+                horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan
+                minimumValue:0;maximumValue:100;valueStep:1;currentValue:root.guideOpacity;onValueRequested:value=>root.guideOpacity=Math.round(value)
+            }
             GohuText{width:parent.width;visible:root.paperEnabled;text:"Paper color hides the transparency guide.";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             Controls.CheckBox{objectName:"soulNewTemplate";text:"Template (not connected)";enabled:false}
+            GohuText{width:parent.width;visible:!!root.preferences?.status&&(root.preferences.status.includes("NOT ")||root.preferences.status.includes("INVALID"));text:root.preferences?.status??"";color:Colors.orange;font.pixelSize:9;wrapMode:Text.Wrap}
             GohuText{width:parent.width;text:root.notice;color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
         }
     }

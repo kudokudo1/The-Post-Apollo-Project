@@ -7,6 +7,7 @@ Item{
     required property var doc
     required property var canvas
     required property var archive
+    property var newCanvasPreferences:null
     property bool catalogVisible:false
     property bool saveAsPending:false
     property bool newDialogOpen:false
@@ -161,7 +162,7 @@ Item{
     }
     Loader{
         anchors.fill:parent;z:100;active:panel.newDialogOpen
-        sourceComponent:SoulCanvasNewDialog{doc:panel.doc;canvas:panel.canvas;initialName:newName.text;onCanceled:panel.newDialogOpen=false;onCreated:{panel.newDialogOpen=false;newName.text="";}}
+        sourceComponent:SoulCanvasNewDialog{doc:panel.doc;canvas:panel.canvas;preferences:panel.newCanvasPreferences;initialName:newName.text;onCanceled:panel.newDialogOpen=false;onCreated:{panel.newDialogOpen=false;newName.text="";}}
     }
     Loader{anchors.fill:parent;z:101;active:panel.exportDialogOpen;sourceComponent:SoulCanvasExportDialog{doc:panel.doc;canvas:panel.canvas;exporter:panel.archive.exporter;onCloseRequested:panel.exportDialogOpen=false}}
     NeonScrollBar{id:bar;flickable:scroll.visible?scroll:null;geometryHost:panel;barAreaWidth:6;barHandleWidth:4;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}

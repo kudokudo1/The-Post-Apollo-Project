@@ -617,13 +617,15 @@ QtObject{
         const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,size:size,skySeed:newSkySeed(),layers:[newLayer(1)],selectedLayerId:"layer-1",nextLayerId:2};assignCanvasName(next[id],name);
         boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
-    function spawnCanvas(cx,cy,width,height,metadata,name,skyGuide=null){
+    function spawnCanvas(cx,cy,width,height,metadata,name,skyGuide=null,guideOpacity=null){
+        if(guideOpacity!==null&&(!Number.isInteger(guideOpacity)||guideOpacity<0||guideOpacity>100)){notice="INVALID GUIDE COVERAGE";return false;}
         if(skyGuide&&!validSkyGuide(skyGuide)){notice="INVALID SKY GUIDE";return false;}
         if(boardIds.length>=maxBoards||!validSize(width)||!validSize(height)||!validMetadata(metadata)||!Number.isFinite(cx)||!Number.isFinite(cy)||name&&name.trim()&&!validName(name)){notice="INVALID CANVAS";return false;}
         const x=Math.min(maxWorld-width,Math.max(0,Math.round(cx-width/2))),y=Math.min(maxWorld-height,Math.max(0,Math.round(cy-height/2)));
         if(!growFor(x,y,width,height))return false;
         const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,width:width,height:height,metadata:copy(metadata),skySeed:newSkySeed(),layers:[newLayer(1)],selectedLayerId:"layer-1",nextLayerId:2};
         if(skyGuide)next[id].skyGuide=copy(skyGuide);
+        if(guideOpacity!==null)next[id].guideOpacity=guideOpacity;
         assignCanvasName(next[id],name);boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
     function importImage(record,source,cx,cy,labelPrefix){

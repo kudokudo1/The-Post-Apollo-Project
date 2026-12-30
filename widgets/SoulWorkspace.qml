@@ -303,7 +303,7 @@ Item {
             SoulArtboardViewport{
                 id:canvasViewport
                 anchors.fill:parent;visible:!root.editorOpen
-                doc:root.artboardDraft;drawingTools:root.draft;toolShortcutHandler:root.routeToolShortcut
+                doc:root.artboardDraft;drawingTools:root.draft;printArchive:root.canvasArchive;toolShortcutHandler:root.routeToolShortcut
                 penTestActive:root.penOpen&&root.draft.penProfile.testMode
                 middleGestureAllowed:!root.editorOpen&&!root.artboardOpen&&!root.helpOpen&&!root.penOpen&&!root.viewOpen&&!root.chromeMenuOpen&&!root.placingKind
             }

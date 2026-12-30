@@ -29,19 +29,24 @@ Item{
         if(!values.every(v=>Number.isInteger(v)&&v>=0&&v<=255))return false;
         return submit({operation:"patch-print-cmyk",image:m,rect:rect??[0,0,m.width,m.height],ink:values},b.id);
     }
+    function strokePrint(r,coverage){
+        if(busy||!doc.printStrokeValid(r)||typeof coverage!=="string")return false;
+        const t=r.bounds;
+        return submit({operation:"stroke-print-cmyk",image:r.image,rect:[t.x,t.y,t.width,t.height],ink:r.ink,coverage:coverage},r.boardId,"","",r.serial);
+    }
     function exportPrint(){
         const b=doc.selectedBoard,m=doc.printMark(b);
-        return !!m&&!busy&&submit({operation:"export-print-cmyk",image:m,name:doc.label(b.id)},b.id);
+        return !!m&&!doc.pendingPrint&&!busy&&submit({operation:"export-print-cmyk",image:m,name:doc.label(b.id)},b.id);
     }
-    function submit(request,id="",renameFrom="",renameTo=""){
+    function submit(request,id="",renameFrom="",renameTo="",printSerial=0){
         if(busy||worker.running)return false;
-        pending={request:JSON.parse(JSON.stringify(request)),boardId:id,renameFrom:renameFrom,renameTo:renameTo};
+        pending={request:JSON.parse(JSON.stringify(request)),boardId:id,renameFrom:renameFrom,renameTo:renameTo,printSerial:printSerial};
         notice="";worker.running=true;return true;
     }
     function refresh(){return submit({operation:"list"});}
     function saveSelected(asNew,overrideName=""){
         const id=doc.selectedId,board=doc.selectedBoard,value=doc.exportSnapshot(id),original=doc.label(id);
-        if(!board||!value)return false;
+        if(!board||!value||doc.pendingPrint)return false;
         if(overrideName){if(!doc.validName(overrideName))return false;value.name=overrideName.trim();}
         return submit({operation:"save",source:asNew?null:board.archiveRef??null,document:value},id,asNew&&overrideName?original:"",asNew&&overrideName?value.name:"");
     }
@@ -56,7 +61,7 @@ Item{
         onExited:code=>{
             const submitted=archive.pending;archive.pending=null;
             let result=null;try{result=JSON.parse(reply.text);}catch(error){}
-            if(code!==0||!result?.ok){archive.importPoint=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";if(submitted.request.operation==="create-print-cmyk"){archive.printRequest=null;archive.printCreated(false);}return;}
+            if(code!==0||!result?.ok){archive.importPoint=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";if(submitted.request.operation==="stroke-print-cmyk"&&archive.doc.pendingPrint?.serial===submitted.printSerial)archive.doc.cancelPrintStroke();if(submitted.request.operation==="create-print-cmyk"){archive.printRequest=null;archive.printCreated(false);}return;}
             if(Array.isArray(result.entries))archive.entries=result.entries;
             if(submitted.request.operation==="save"){
                 if(!archive.doc.acceptArchived(submitted.boardId,result.entry.ref)){archive.notice="SAVED TO LIBRARY // BOARD CLOSED";return;}
@@ -70,6 +75,8 @@ Item{
                 archive.notice=ok?"ICC CMYK PRINT CANVAS // PROFILED PROOF":"PRINT CANVAS REFUSED";archive.printCreated(ok);
             }else if(submitted.request.operation==="patch-print-cmyk"){
                 archive.notice=archive.doc.applyPrintEdit(submitted.boardId,submitted.request.image,result.image,result.source)?"CMYK SEPARATIONS UPDATED":"PRINT SOURCE CHANGED // NO DOCUMENT EDIT";
+            }else if(submitted.request.operation==="stroke-print-cmyk"){
+                archive.notice=archive.doc.finishPrintStroke(submitted.printSerial,submitted.boardId,submitted.request.image,result.image,result.source)?"CMYK BRUSH SEPARATIONS UPDATED":"PRINT STROKE CANCELLED OR SOURCE CHANGED";
             }else if(submitted.request.operation==="export-print-cmyk"){
                 archive.notice="EXPORTED CMYK TIFF // "+result.name;
             }else if(["import-clipboard","import-photo"].includes(submitted.request.operation)){

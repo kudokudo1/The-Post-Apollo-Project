@@ -5,6 +5,10 @@ on:
       - 'scripts/soul/cmyk_print.py'
       - 'scripts/soul/canvas_archive.py'
       - 'widgets/SoulPrintDocumentPolicy.js'
+      - 'widgets/SoulArtboardViewport.qml'
+      - 'widgets/SoulArtboardLayerContent.qml'
+      - 'widgets/SoulWorkspace.qml'
+      - 'tests/components/*soul_print_stroke*'
       - 'widgets/SoulArtboardDraft.qml'
       - 'widgets/SoulArtboardControls.qml'
       - 'widgets/SoulCanvasArchiveReader.qml'
@@ -30,6 +34,7 @@ jobs:
           python -m pip install PySide6==6.10.1 pillow
       - run: python -B tests/components/test_soul_cmyk_print.py
       - run: python -B tests/components/test_soul_print_cmyk_qt.py
+      - run: python -B tests/components/test_soul_print_stroke_qt.py
       - name: Real isolated local ICC/TIFF picker and cancellation
         run: |
           sudo apt-get install -y xvfb xauth python3-gi gir1.2-gtk-3.0 python3-pil

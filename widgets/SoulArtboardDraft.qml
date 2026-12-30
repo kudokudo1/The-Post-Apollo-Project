@@ -54,6 +54,8 @@ QtObject{
     property int cameraRevision:0
     property var cameras:({})
     property var pendingStroke:null
+    property var pendingPrint:null
+    signal printStrokeRequested(var receipt)
     property var pendingRaster:null
     signal rasterMarkRequested(var receipt)
     property var pendingBlend:null
@@ -162,11 +164,12 @@ QtObject{
         if(!next)return false;
         return next.scope?replayRegion(reverse,next.scope):reverse?undoStroke():redoStroke();
     }
-    function undoEdit(){if(transformDraft)return cancelTransform();return replayHistoryEntry(true);}
-    function redoEdit(){if(transformDraft)return cancelTransform();return replayHistoryEntry(false);}
+    function undoEdit(){if(pendingPrint)return cancelPrintStroke();if(transformDraft)return cancelTransform();return replayHistoryEntry(true);}
+    function redoEdit(){if(pendingPrint)return cancelPrintStroke();if(transformDraft)return cancelTransform();return replayHistoryEntry(false);}
     function historyLabel(entry,scope){
         if(scope)return entry.after?"Selection · "+entry.after.pixels+" px":"Deselect";
         const labels={"layer-add":"Add layer","layer-duplicate":"Duplicate layer","layer-properties":"Layer properties","folder-properties":"Folder properties","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","layer-reference":entry.on?"Reference layers on":"Reference layers off","halftone-recipe":"Halftone screen","layer-style":"Layer style","layer-adjustment":"Edit adjustment","print-cmyk-edit":"CMYK separation edit","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
+        if(entry.kind==="print-cmyk-edit"&&entry.tool)return "CMYK "+entry.tool+" stroke";
         if(labels[entry.kind])return labels[entry.kind];
         const mark=entry.mark;
         if(mark?.kind==="region-fill")return mark.paint?.kind==="gradient"?"Gradient":"Fill selection";
@@ -203,7 +206,7 @@ QtObject{
         const target=t.rows.findIndex(r=>r.key===key);
         if(t.boardId!==boardId||t.receipt!==receipt||target<0){notice="HISTORY CHANGED // SELECT AGAIN";return false;}
         if(target===t.current)return true;
-        if(pendingStroke||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft){notice="FINISH CURRENT ARTWORK EDIT FIRST";return false;}
+        if(pendingStroke||pendingPrint||pendingRaster||pendingLasso||pendingGradient||pendingBlend||transformDraft){notice="FINISH CURRENT ARTWORK EDIT FIRST";return false;}
         // One synchronous owner transaction. Roll back exact original references
         // on refusal (locked/changed source), never leave a half-jumped canvas.
         // No retained duplicate history and no new redo/branch semantics.
@@ -367,7 +370,7 @@ QtObject{
         r.timelapse=Object.assign({},r.timelapse??Timelapse.start(),{enabled:on});if(on)recordTimelapseCheckpoint(r);boards=next;notice=on?(r.timelapse.paused?"TIMELAPSE LIMIT":"TIMELAPSE RECORDING ARTWORK"):"TIMELAPSE STOPPED // CHECKPOINTS RETAINED";return true;
     }
     function printMark(b=selectedBoard){return PrintDoc.mark(b);}
-    function printEditable(b=selectedBoard){return !!printMark(b)&&PrintDoc.valid(b)&&!Folders.locked(b,selectedLayer(b))&&!pendingStroke&&!pendingRaster&&!pendingGradient&&!pendingBlend&&!transformDraft;}
+    function printEditable(b=selectedBoard){return !!printMark(b)&&PrintDoc.valid(b)&&!Folders.locked(b,selectedLayer(b))&&!pendingPrint&&!pendingStroke&&!pendingRaster&&!pendingGradient&&!pendingBlend&&!transformDraft;}
     function editLayers(edit,printTransition=false){
         const b=selectedBoard;if(!b)return false;const next=copy(boards),record=next[b.id];
         if(!record.layers){record.layers=layerList(record);record.selectedLayerId="layer-1";record.nextLayerId=2;delete record.content;}
@@ -1157,9 +1160,11 @@ QtObject{
         return [Math.round(Math.max(0,Math.min(boardWidth(board),x))*100)/100,Math.round(Math.max(0,Math.min(boardHeight(board),y))*100)/100];
     }
     function validStrokeWidth(tool,width){return Number.isFinite(width)&&width>=1&&(tool==="pixel"?Number.isInteger(width)&&width<=3:["line","figure"].includes(tool)?Number.isInteger(width)&&width<=200:Number.isInteger(width*2)&&width<=1000);}
-    function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null,erase=false,brush=null,straight=false,antialias=true,stabilizer=0,softEdge=true){
-        if(pendingRaster||typeof antialias!=="boolean"||!Stabilizer.valid(stabilizer)||typeof softEdge!=="boolean")return false;
-        const b=selectedBoard,l=selectedLayer(b);if(printMark(b)){notice="PROFILED CMYK // USE PRINT CHANNEL FILL";return false;}
+    function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null,erase=false,brush=null,straight=false,antialias=true,stabilizer=0,softEdge=true,printInk=null){
+        if(pendingRaster||pendingPrint||typeof antialias!=="boolean"||!Stabilizer.valid(stabilizer)||typeof softEdge!=="boolean")return false;
+        const b=selectedBoard,l=selectedLayer(b),printSource=printMark(b);
+        if(printSource&&(!PrintDoc.inkValid(printInk)||erase||!["pen","pencil","brush","line"].includes(tool)||!printEditable(b))){notice="PROFILED CMYK // PEN, PENCIL, BRUSH OR LINE WITH OPAQUE CHANNEL INK";return false;}
+        if(printSource)color="#ffffff";
         if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(Adjustment.isLayer(l)&&!maskEditing){notice="SELECT A PAINTABLE LAYER OR EDIT MASK";return false;}if(pendingStroke||!b||!l||!Folders.visible(b,l)||!/^#[0-9a-fA-F]{6}$/.test(color)||!validStrokeWidth(tool,width)||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
         if(!["pen","pencil","brush","eraser","spray","line","figure","stamp","pixel"].includes(tool)||tool==="pixel"&&width>3)return false;
         if(!maskEditing&&vectorLayer(l)&&(tool==="pixel"||(erase||tool==="eraser")&&activeRegion)){notice="PIXEL BRUSH OR RASTER SELECTION MASK REQUIRES RASTER OR ARTWORK LAYER";return false;}
@@ -1184,8 +1189,8 @@ QtObject{
             mark.antialias=false;
         }
         if(erase&&tool!=="eraser")mark.erase=true;
-        if((mark.erase||tool==="pixel"||tool==="eraser"||targetMask||rasterLayer(l))&&activeRegion){const runs=activeRegion.runs;if(!Sparse.validRuns(boardWidth(b),boardHeight(b),runs)||stats.runs+runs.length>32768){notice="INK SELECTION LIMIT";return false;}mark.clip={width:boardWidth(b),height:boardHeight(b),runs:copy(runs)};}
-        pendingStroke={boardId:b.id,layerId:l.id,mark:mark,maskTarget:targetMask,straight:straight===true&&["pen","pencil","brush","eraser","spray","stamp","pixel"].includes(tool),remaining:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};notice="";return true;
+        if((mark.erase||tool==="pixel"||tool==="eraser"||targetMask||rasterLayer(l)||!!printSource)&&activeRegion){const runs=activeRegion.runs;if(!Sparse.validRuns(boardWidth(b),boardHeight(b),runs)||stats.runs+runs.length>32768){notice="INK SELECTION LIMIT";return false;}mark.clip={width:boardWidth(b),height:boardHeight(b),runs:copy(runs)};}
+        const next={boardId:b.id,layerId:l.id,mark:mark,maskTarget:targetMask,straight:straight===true&&["pen","pencil","brush","eraser","spray","stamp","pixel"].includes(tool),remaining:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};if(printSource){next.printTarget=true;next.printInk=copy(printInk);next.printBasis=copy(printSource);}pendingStroke=next;notice="";return true;
     }
     function validFigure(v){return !!v&&["curve","polyline","continuous-curve","bezier","rectangle","ellipse","polygon","star"].includes(v.mode)&&Number.isInteger(v.sides)&&v.sides>=3&&v.sides<=64&&Number.isInteger(v.starPoints)&&v.starPoints>=3&&v.starPoints<=32&&Number.isInteger(v.inner)&&v.inner>=10&&v.inner<=95&&[v.bendA,v.bendB].every(z=>Number.isInteger(z)&&z>=-100&&z<=100)&&[v.strokeAlpha,v.fillAlpha].every(z=>Number.isInteger(z)&&z>=0&&z<=255)&&typeof v.fill==="boolean"&&/^#[0-9a-fA-F]{6}$/.test(v.fillHex)&&(!v.fill||["rectangle","ellipse","polygon","star"].includes(v.mode));}
     function appendStroke(x,y){
@@ -1197,7 +1202,15 @@ QtObject{
     }
     function cancelStroke(){const had=!!pendingStroke;pendingStroke=null;if(had&&timelapseState()==="recording"){const b=selectedBoard,next=copy(boards);recordTimelapseCheckpoint(next[b.id]);boards=next;}}
     function commitStroke(){
-        const p=pendingStroke;if(pendingRaster)return false;
+        const p=pendingStroke;if(pendingRaster||pendingPrint)return false;
+        if(p?.printTarget){
+            pendingStroke=null;const b=selectedBoard,l=selectedLayer(b);
+            if(!b||p.boardId!==b.id||p.layerId!==l?.id||!printEditable(b)||JSON.stringify(p.printBasis)!==JSON.stringify(printMark(b))){notice="PRINT STROKE SOURCE CHANGED";return false;}
+            const box=rasterMarkBounds(p.mark,b);
+            if(!box||box.width>512||box.height>512){notice="CMYK STROKE LIMIT // 512 × 512 COVERAGE; SHORTER STROKE";return false;}
+            pendingPrint={boardId:b.id,layerId:l.id,image:p.printBasis,bounds:box,mark:p.mark,ink:p.printInk,serial:++printSerial};
+            notice="RASTERIZING CMYK BRUSH COVERAGE";printStrokeRequested(pendingPrint);return true;
+        }
         if(p?.maskTarget){pendingStroke=null;const b=selectedBoard,l=selectedLayer(b);if(!b||!l||p.boardId!==b.id||p.layerId!==l.id||!maskEditing||Folders.locked(b,l)||p.mark.tool==="figure"&&p.mark.points.length<2)return false;const next=copy(l.mask);next.content.push(copy(p.mark));return changeLayerMask(b,l,next);}
         if(p&&rasterLayer(selectedLayer(selectedBoard))&&selectedId===p.boardId&&selectedLayer(selectedBoard)?.id===p.layerId){if(p.mark.tool==="figure"&&p.mark.points.length<2){pendingStroke=null;return false;}return requestRasterMark(p.mark);}
         pendingStroke=null;
@@ -1302,7 +1315,7 @@ QtObject{
         const next=copy(cameras);next[cameraKey(id)]=cameraSnapshot();cameras=next;
     }
     function select(id){
-        if(id!==selectedId)leaveLayerMask();
+        if(id!==selectedId){leaveLayerMask();cancelPrintStroke();}
         if(id!==""&&(!board(id)||closedIds.includes(id)))return false;
         if(id===selectedId)return true;
         cancelStroke();switchingCamera=true;saveCamera(selectedId);
@@ -1409,11 +1422,21 @@ QtObject{
         record.layers[0].content=[copy(value)];
         record.assetSources={};record.assetSources[value.sha256]=source;return true;
     }
-    function applyPrintEdit(boardId,expected,value,source){
+    function applyPrintEdit(boardId,expected,value,source,tool=""){
         const b=selectedBoard;if(b?.id!==boardId||!printEditable(b)||JSON.stringify(printMark(b))!==JSON.stringify(expected)||!PrintDoc.compatible(expected,value)||typeof source!=="string"||!source.startsWith("file:")){notice="PRINT SOURCE CHANGED OR LOCKED";return false;}
         if(JSON.stringify(expected)===JSON.stringify(value))return true;
-        const entry={kind:"print-cmyk-edit",layerId:b.layers[0].id,from:copy(expected),to:copy(value),fromSource:b.assetSources[expected.sha256],toSource:source};
+        const entry={kind:"print-cmyk-edit",layerId:b.layers[0].id,from:copy(expected),to:copy(value),fromSource:b.assetSources[expected.sha256],toSource:source};if(tool)entry.tool=tool;
         if(!editLayers(record=>replayPrintEdit(record,entry,false),true))return false;pushArtworkHistory(b.id,entry);notice="CMYK SEPARATIONS UPDATED";return true;
+    }
+    property int printSerial:0
+    function printStrokeValid(r){
+        const b=selectedBoard,l=selectedLayer(b);return !!r&&!!pendingPrint&&r.serial===pendingPrint.serial&&r.boardId===b?.id&&r.layerId===l?.id&&!Folders.locked(b,l)&&JSON.stringify(printMark(b))===JSON.stringify(r.image);
+    }
+    function cancelPrintStroke(){if(!pendingPrint)return false;pendingPrint=null;notice="CMYK STROKE CANCELLED // NO CHANGE";return true;}
+    function finishPrintStroke(serial,boardId,expected,value,source){
+        if(!pendingPrint||pendingPrint.serial!==serial||pendingPrint.boardId!==boardId||JSON.stringify(pendingPrint.image)!==JSON.stringify(expected))return false;
+        if(!printStrokeValid(pendingPrint)){cancelPrintStroke();notice="PRINT STROKE SOURCE CHANGED";return false;}
+        const tool=pendingPrint.mark.tool;pendingPrint=null;return applyPrintEdit(boardId,expected,value,source,tool);
     }
     function importImage(record,source,cx,cy,labelPrefix){
         if(record?.kind!=="image"||record.cmyk||typeof source!=="string"||!source.startsWith("file:")||!/^[a-f0-9]{64}$/.test(record.sha256)||!Number.isInteger(record.width)||!Number.isInteger(record.height)||record.width<1||record.height<1)return false;

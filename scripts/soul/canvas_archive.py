@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Soul-owned local Canvas archive. Explicit commands, bounded data-only records."""
 import datetime as dt
+import base64
+import binascii
 import fcntl
 import io
 import selectors
@@ -810,6 +812,17 @@ def run(req):
         root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED");read_asset(root,image)
         q=image["cmyk"];raw=read_print_source(root,image)
         out,png=Print.patch(raw,q["profileSha256"],q["dpi"],req["rect"],req["ink"])
+        return admit_print_pair(out,png,q["dpi"])
+    if op=="stroke-print-cmyk":
+        exact(req,("operation","image","rect","ink","coverage"))
+        rect=req["rect"];need(type(rect) is list and len(rect)==4 and all(type(v) is int for v in rect),"PRINT_CMYK_STROKE_LIMIT")
+        w,h=rect[2:];need(0<w<=512 and 0<h<=512,"PRINT_CMYK_STROKE_LIMIT")
+        encoded=req["coverage"];need(type(encoded) is str and len(encoded)==4*((w*h+2)//3),"PRINT_CMYK_COVERAGE_BYTES")
+        try:coverage=base64.b64decode(encoded,validate=True)
+        except (ValueError,binascii.Error):raise Refused("PRINT_CMYK_COVERAGE_BYTES") from None
+        root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED");read_asset(root,image)
+        q=image["cmyk"];raw=read_print_source(root,image)
+        out,png=Print.coverage_patch(raw,q["profileSha256"],q["dpi"],rect,req["ink"],coverage)
         return admit_print_pair(out,png,q["dpi"])
     if op=="export-print-cmyk":
         exact(req,("operation","image","name"));name(req["name"])

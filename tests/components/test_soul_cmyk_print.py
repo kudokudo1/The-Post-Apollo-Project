@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import sys
 import json
+import base64
 import subprocess
 from unittest.mock import patch
 import tempfile
@@ -80,6 +81,23 @@ class PrintCmykTest(unittest.TestCase):
             path=archive.asset_folder(root,False)/(nextmark["cmyk"]["sourceSha256"]+".tiff")
             path.write_bytes(wrong)
             self.assertFalse(call({"operation":"open","ref":nextsaved["entry"]["ref"]})["ok"])
+    def test_exact_native_alpha_coverage_on_opaque_separations(self):
+        raw,_=P.create(12,10,300,self.icc,(40,80,120,160))
+        # 0, 128, 255 coverage; uncovered source stays exactly unchanged.
+        changed,proof=P.coverage_patch(raw,P.sha(self.icc),300,(2,2,3,1),(200,160,120,80),bytes([0,128,255]))
+        pixels,_=P.decode(changed)
+        self.assertEqual(pixels.getpixel((2,2)),(40,80,120,160))
+        self.assertEqual(pixels.getpixel((3,2)),(120,120,120,120))
+        self.assertEqual(pixels.getpixel((4,2)),(200,160,120,80))
+        self.assertEqual(pixels.getpixel((5,2)),(40,80,120,160))
+        with self.assertRaises(P.Refused):P.coverage_patch(raw,P.sha(self.icc),300,(2,2,3,1),(200,160,120,80),bytes([255]))
+        import canvas_archive as archive
+        with tempfile.TemporaryDirectory() as td,patch.dict(os.environ,{"XDG_DATA_HOME":td}):
+            original,png=P.create(12,10,300,self.icc,(40,80,120,160))
+            created=archive.admit_print_pair(original,png,300)
+            processed=archive.run({"operation":"stroke-print-cmyk","image":created["image"],"rect":[2,2,3,1],"ink":[200,160,120,80],"coverage":base64.b64encode(bytes([0,128,255])).decode()})
+            newer,_=P.decode(archive.read_print_source(archive.folder(False),processed["image"]))
+            self.assertEqual(newer.tobytes(),pixels.tobytes())
     def test_refuse_rgb_wrong_profile_bad_channels_rect_and_limits(self):
         wrong=ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
         with self.assertRaises(P.Refused):P.create(12,10,300,wrong,(0,0,0,0))

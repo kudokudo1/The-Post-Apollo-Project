@@ -19,6 +19,7 @@ from collections.abc import Callable
 from desktop_context_projection_v0 import HostContextReply
 from desktop_session_host_v0 import (
     DesktopSessionHost, TrustedHostConfig, VerifiedCodeExchange,
+    PrivateConnectionIdentity,
 )
 from native_loopback_callback_v0 import LoopbackCallbackReceiver
 from private_context_ipc_v0 import PrivateContextSocket, empty_display
@@ -65,11 +66,13 @@ class DesktopHostLifecycle:
         api_get: Callable[[str], HostContextReply],
         clock: Callable[[], int],
         session_is_active: Callable[[], bool] | None = None,
+        resolve_connection_principal: Callable[[str, str], str | None] | None = None,
     ) -> None:
         if (type(config) is not HostLifecycleConfig or not all(
             callable(item) for item in
             (browser_open, exchange_and_verify, api_get, clock)
-        ) or (session_is_active is not None and not callable(session_is_active))):
+        ) or (session_is_active is not None and not callable(session_is_active))
+            or (resolve_connection_principal is not None and not callable(resolve_connection_principal))):
             raise ValueError("Trusted host-owned dependencies required")
         self._config = config
         self._browser_open = browser_open
@@ -79,6 +82,7 @@ class DesktopHostLifecycle:
         # A real seat/logind adapter must be supplied by a separately
         # approved isolated host. Legacy synthetic fixtures omit this gate.
         self._session_is_active = session_is_active
+        self._resolve_connection_principal = resolve_connection_principal
         self._revoked = threading.Event()
         self._lock = threading.RLock()
         self._status = "NEW"
@@ -221,6 +225,7 @@ class DesktopHostLifecycle:
                     runtime_directory=self._config.runtime_directory,
                     snapshot_provider=self._display_snapshot,
                     clock=self._clock,
+                    resolve_connection_principal=self._resolve_connection_principal,
                 )
                 self._socket = socket
                 socket.start()
@@ -288,6 +293,36 @@ class DesktopHostLifecycle:
             if self._attempted:
                 return "PENDING" if self._allow_callback else "FAILED"
             return "IDLE"
+
+    def private_connections_identity(self) -> PrivateConnectionIdentity | None:
+        """Read current *host-internal* binding for the Connections owner.
+
+        Requires an explicitly supplied active-seat owner unlike the legacy
+        optional test display gate. No token/subject/issuer is projected, no
+        IPC method is added. Revocation invalidates this lifetime binding;
+        an independently installed/authenticated host and consent are still
+        required before any protected operation.
+        """
+        with self._lock:
+            if (self._status != "STARTED" or self._session is None
+                    or not self._signed_in or self._session_is_active is None):
+                return None
+            if not self._seat_ok():
+                self._revoke_locked()
+                return None
+            binding = self._session._private_connection_binding()
+            if not self._seat_ok() or not self._session.has_active_session():
+                self._revoke_locked()
+                return None
+            # A missing/replaced canonical mapping disables only Connections,
+            # not the existing verified sign-in or read-only identity display.
+            return binding
+
+    def connections_identity_is_current(self, binding: object) -> bool:
+        # Object identity is a reference to this host lifetime, not a remote
+        # proof or capability. The owner must repeat the protected verification.
+        return (type(binding) is PrivateConnectionIdentity
+                and self.private_connections_identity() is binding)
 
     def cancel_pending_login(self) -> dict[str, object]:
         """Cancel ONLY a pending callback, never an established session.

@@ -272,9 +272,16 @@ QtObject {
     property var snapCalibration:null
     function resizeSnapDivision(key,value){const next=copy(snapRail);if(!Object.prototype.hasOwnProperty.call(next,key)||!Number.isFinite(value))return false;next[key]=Math.round(value);const admitted=LayoutPolicy.snapRail(next);if(!admitted)return false;snapRail=admitted;return true;}
     function snapModeKey(mode){return ({2:"parallel",3:"hash",4:"radial",5:"circle",7:"arc",8:"perspective"})[mode]??"";}
+    // Selection never authors calibration. All mode geometries already live
+    // independently in the versioned layout receipt; Off only changes mode.
+    function selectSnapMode(mode){
+        if(mode!==1&&!snapModeKey(mode))return false;
+        const next=copy(snapGrid);next.mode=mode;
+        const accepted=LayoutPolicy.snapGrid(next);if(!accepted)return false;
+        snapCalibration=null;snapGrid=accepted;return true;
+    }
     function armSnap(mode,boardId){
-        if(mode===1){const next=copy(snapGrid);next.mode=1;snapGrid=next;snapCalibration=null;return true;}
-        const key=snapModeKey(mode);if(!key||typeof boardId!=="string"||!boardId)return false;
+        const key=snapModeKey(mode);if(mode!==snapGrid.mode||!key||typeof boardId!=="string"||!boardId)return false;
         snapCalibration={mode:mode,boardId:boardId,value:[5,7,8].includes(mode)?null:copy(snapGrid[key]),ready:false,points:[],hover:null,count:mode===8?snapGrid.perspective.points.length:mode===7?3:mode===5?2:1};return true;
     }
     function setSnapPerspectiveCount(count){

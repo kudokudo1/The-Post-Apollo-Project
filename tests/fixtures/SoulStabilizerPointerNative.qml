@@ -36,9 +36,9 @@ ShellRoot{
   if(h.step===2){h.dragHeld(v,[[20,45],[30,55],[40,45],[50,55],[60,45],[70,55],[80,45]]);const m=doc.pendingStroke?.mark;
    if(!h.check(m?.stabilizer===100&&m.points.length>3&&Math.abs(m.points[m.points.length-1][0]-80)<1&&Math.abs(m.points[m.points.length-1][1]-45)<1,"actual rotated pointer stabilized path and current endpoint"))return;h.held=JSON.stringify(m);h.step++;return;}
   if(h.step===3){h.release(v);const content=doc.selectedLayer(doc.selectedBoard).content;if(!h.check(content.length===1&&JSON.stringify(content[0])===h.held,"no release jump under rotated camera"))return;
-   const id=doc.selectedBoard.id;if(!h.check(layout.armSnap(2,id)&&layout.updateSnapCalibration(id,50,50,100,100)&&layout.commitSnapCalibration(id),"actual snap enabled"))return;h.step++;return;}
+   const id=doc.selectedBoard.id;if(!h.check(layout.selectSnapMode(2)&&layout.armSnap(2,id)&&layout.updateSnapCalibration(id,50,50,100,100)&&layout.commitSnapCalibration(id),"actual snap enabled"))return;h.step++;return;}
   if(h.step===4){h.dragHeld(v,[[20,25],[45,62],[80,75]]);
-   if(!h.check(v.snapStrokeContext!==null&&doc.pendingStroke?.mark.stabilizer===undefined,"snap bypasses stabilizer, exact constraint retained"))return;h.release(v);if(!h.check(layout.armSnap(1,doc.selectedBoard.id),"snap off"))return;h.step++;return;}
+   if(!h.check(v.snapStrokeContext!==null&&doc.pendingStroke?.mark.stabilizer===undefined,"snap bypasses stabilizer, exact constraint retained"))return;h.release(v);if(!h.check(layout.selectSnapMode(1),"snap off"))return;h.step++;return;}
   if(h.step===5){if(!h.check(h.click(h.get("soulPaneOneSection_2_button_3"))&&layout.setStroke("1:2","thickness",15)&&layout.setBrushHardness(1)&&layout.setBrushDensity(75)&&layout.setSoftEdge("1:2",false,doc.selectedLayer(doc.selectedBoard))&&layout.setAntiAlias("1:2",false,doc.selectedLayer(doc.selectedBoard)),"actual independent Brush options"))return;
     h.dragHeld(v,[[20,25],[50,30],[80,25]]);
     const m=doc.pendingStroke?.mark;if(!h.check(m?.softEdge===false&&m.brush.hardness===1&&m.brush.density===75&&m.antialias===false,"actual pointer preserves authored hardness/density and independent AA"))return;

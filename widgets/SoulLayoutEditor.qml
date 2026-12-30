@@ -5,6 +5,7 @@ Item {
     id:editor
     objectName:"soulLayoutEditor"
     required property var draft
+    property var layoutPreferences:null
     property var canvasDoc:null
     property string selectedRail:"upper-1"
     property string selectedTool:"settings"
@@ -25,7 +26,8 @@ Item {
             contentY=Math.max(0,Math.min(contentHeight-height,contentY+(p.y<0?p.y:p.y+item.height>height?p.y+item.height-height:0)));}
         Column{
             id:controls;width:viewport.width;spacing:3
-            GohuText{width:parent.width;text:"SOUL SETTINGS // SESSION";font.pixelSize:12;color:Colors.white;elide:Text.ElideRight}
+            GohuText{width:parent.width;text:editor.layoutPreferences?"SOUL SETTINGS // WORKSPACE":"SOUL SETTINGS // SESSION";font.pixelSize:12;color:Colors.white;elide:Text.ElideRight}
+            SelectableGohuText{objectName:"soulLayoutPreferencesStatus";visible:!!editor.layoutPreferences;width:parent.width;text:editor.layoutPreferences?.statusText??"";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
             SoulSkyGuideSettings{width:parent.width;doc:editor.canvasDoc;visible:!!editor.canvasDoc?.selectedBoard}
             Grid{
                 width:parent.width;columns:2;spacing:2

@@ -20,6 +20,8 @@ PanelWindow {
     SoulCanvasArchiveReader{id:canvasArchive;doc:artboardDraft}
     readonly property alias layoutDraft:layoutDraft
     SoulLayoutDraft{id:layoutDraft}
+    readonly property alias layoutPreferences:layoutPreferences
+    SoulLayoutPreferences{id:layoutPreferences;draft:layoutDraft}
     property color frameColor:Colors.white
     property real reservedRight:247
     // Exact GitW physical size family, independent Soul owner and anchors.
@@ -62,7 +64,7 @@ PanelWindow {
     }
     function requestWindowSize(level){const i=managedSizeIds.indexOf(level);return i>=0&&requestSizeTick(sizeTicks[i]);}
     function toggle(){if(menuOpen)requestClose();else menuOpen=true;}
-    function requestClose(){menuOpen=false;settingsOpen=false;artboardOpen=false;helpOpen=false;}
+    function requestClose(){layoutPreferences.flush();menuOpen=false;settingsOpen=false;artboardOpen=false;helpOpen=false;}
     implicitWidth:Math.min(outputWidth,panelWidth+2*gutter)
     implicitHeight:Math.min(outputHeight,panelHeight+2*gutter)
     anchors{bottom:true;right:true}
@@ -119,7 +121,7 @@ PanelWindow {
         }
         managedBody:Component{
             SoulWorkspace{
-                draft:layoutDraft;editorOpen:root.settingsOpen
+                draft:layoutDraft;layoutPreferences:root.layoutPreferences;editorOpen:root.settingsOpen
                 artboardDraft:root.artboardDraft;canvasArchive:root.canvasArchive;artboardOpen:root.artboardOpen;helpOpen:root.helpOpen
                 onHelpRequested:on=>root.helpOpen=on
                 onArtboardRequested:on=>root.artboardOpen=on

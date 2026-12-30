@@ -35,7 +35,7 @@ Item{
     function openAdjustment(id,create){if(!owner?.selectLayer(id))return false;if(create&&!owner.addAdjustmentLayer())return false;const b=owner.selectedBoard,l=owner.selectedLayer(b);Qt.callLater(()=>{if(owner.selectedBoard?.id===b.id&&owner.selectedLayer(owner.selectedBoard)?.id===l.id)adjustmentDialog.edit(b,l);});return true;}
     property var dragLayer:null
     property var dropLayer:null
-    function startLayerDrag(id){const l=layers.find(v=>v.id===id);if(!l||viewport.doc.layerLocked(board,l))return false;dragLayer={boardId:board.id,id:id};dropLayer=null;return true;}
+    function startLayerDrag(id){if(printLayer)return false;const l=layers.find(v=>v.id===id);if(!l||viewport.doc.layerLocked(board,l))return false;dragLayer={boardId:board.id,id:id};dropLayer=null;return true;}
     function updateLayerDrag(point){
         dropLayer=null;if(!dragLayer||dragLayer.boardId!==board?.id||point.x<0||point.x>list.width||point.y<0||point.y>list.height)return;
         const item=list.itemAt(point.x,point.y+list.contentY);
@@ -81,10 +81,10 @@ Item{
     readonly property var selectedFolder:viewport?.doc.selectedFolder(board)??null
     readonly property int currentOpacity:selectedFolder?(selectedFolder.opacity??100):selectedLayer?(selectedLayer.opacity??100):100
     readonly property bool printLayer:!!root.owner?.printMark(board)
-    readonly property bool opacityTargetAvailable:!!(selectedFolder||selectedLayer)&&!targetLocked&&!printLayer
+    readonly property bool opacityTargetAvailable:!!(selectedFolder||selectedLayer)&&!targetLocked&&!actionBusy
     readonly property bool targetLocked:selectedFolder?viewport.doc.folderLocked(board,selectedFolder.id):selectedLayer?viewport.doc.layerLocked(board,selectedLayer):false
     readonly property var owner:viewport?.doc??null
-    readonly property bool actionBusy:!!owner&&(!!owner.pendingStroke||!!owner.pendingRaster||!!owner.pendingGradient||!!owner.pendingBlend||!!owner.transformDraft||!!viewport?.mergeJob)
+    readonly property bool actionBusy:!!owner&&(!!owner.pendingPrintStack||!!owner.pendingPrint||!!owner.pendingStroke||!!owner.pendingRaster||!!owner.pendingGradient||!!owner.pendingBlend||!!owner.transformDraft||!!viewport?.mergeJob)
     readonly property var duplicatePlan:owner?.duplicateLayerPlan(board)??{ok:false,reason:"No active canvas"}
     readonly property bool duplicateAvailable:!actionBusy&&!printLayer&&duplicatePlan.ok
     readonly property bool addAvailable:!!owner&&!actionBusy&&owner.canCreateArtworkLayer()
@@ -97,7 +97,7 @@ Item{
     readonly property var transferPlan:owner?.mergePlan("transfer")??{ok:false,reason:"NO ARTWORK"}
     readonly property var combinePlan:owner?.mergePlan("below")??{ok:false,reason:"NO ARTWORK"}
     readonly property var folderDelete:selectedFolder?owner.folderDeletePlan(selectedFolder.id):{ok:false,reason:"Select a folder"}
-    readonly property bool deleteAvailable:!actionBusy&&!printLayer&&(selectedFolder?folderDelete.ok:!!selectedLayer&&!targetLocked)
+    readonly property bool deleteAvailable:!actionBusy&&(!printLayer||layers.length>1)&&(selectedFolder?folderDelete.ok:!!selectedLayer&&!targetLocked)
     readonly property var tags:viewport?.doc.tagList(board)??[]
     readonly property string selectedTag:selectedLayer?.tagId??"none"
     property string editingLayer:""
@@ -427,7 +427,7 @@ Item{
         id:layerAction
         label:slotIndex===0?"+":slotIndex===1?"◇":slotIndex===7?"−":slotIndex===2?"▰":slotIndex===5?"◩":slotIndex===8?"⚑":"";showLabel:slotIndex===0||slotIndex===1||slotIndex===2||slotIndex===5||slotIndex===7||slotIndex===8;accentColor:Colors.white
         selected:slotIndex===8?root.referencePlan.on===true:slotIndex===5&&root.viewport?.doc.maskEditing
-        available:slotIndex===0||slotIndex===1?root.addAvailable:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===6?root.duplicateAvailable:slotIndex===7?root.deleteAvailable:slotIndex===8?!root.actionBusy&&!root.printLayer&&root.referencePlan.ok:true
+        available:slotIndex===0?root.addAvailable:slotIndex===1?root.addAvailable&&!root.printLayer:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&!root.printLayer&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&!root.printLayer&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===6?root.duplicateAvailable:slotIndex===7?root.deleteAvailable:slotIndex===8?!root.actionBusy&&!root.printLayer&&root.referencePlan.ok:true
         interactive:available
         hoverWhenUnavailable:true
         Accessible.description:available?"":slotIndex===8?root.referencePlan.reason??"Select unlocked artwork":slotIndex===3?root.transferPlan.reason??"Finish active artwork edit":slotIndex===4?root.combinePlan.reason??"Finish active artwork edit":slotIndex===6?root.duplicatePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":slotIndex===0||slotIndex===1||slotIndex===2?"Destination folder locked or layer limit":slotIndex===7&&root.selectedFolder?root.folderDelete.reason:root.targetLocked?"Layer or folder locked":"Select an artwork layer"
@@ -678,18 +678,18 @@ Item{
                 LayerMenuAction{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";enabled:root.owner.canToggleArtworkLock(root.board,entry.modelData,null);opacity:enabled?1:.34;onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}
                 LayerMenuAction{objectName:"soulHalftoneLayerSettings";text:"Halftone settings";visible:entry.modelData.storageType==="halftone";enabled:visible&&!entry.effectiveLocked&&!root.actionBusy;onTriggered:if(root.owner.selectLayer(entry.modelData.id))halftoneDialog.edit(root.owner.selectedBoard,root.owner.selectedLayer(root.owner.selectedBoard))}
                 LayerMenuAction{objectName:"soulCoverageLayerTint";text:"Tint layer with current ink";visible:root.owner.coverageLayer(entry.modelData);enabled:visible&&!entry.effectiveLocked&&!root.actionBusy&&(root.draft?.colorDraft?.selectedAlpha??0)>0;onTriggered:root.owner.setCoverageTint(entry.modelData.id,root.draft.colorDraft.selectedHex)}
-                LayerMenuAction{objectName:"soulLayerMaskEdit_"+entry.modelData.id;text:entry.modelData.mask?"Edit layer mask":"Create layer mask";enabled:!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);if(!root.viewport.doc.maskEditing)root.viewport.doc.toggleLayerMask();}}
+                LayerMenuAction{objectName:"soulLayerMaskEdit_"+entry.modelData.id;text:entry.modelData.mask?"Edit layer mask":"Create layer mask";enabled:!entry.effectiveLocked&&!root.actionBusy&&!root.printLayer;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);if(!root.viewport.doc.maskEditing)root.viewport.doc.toggleLayerMask();}}
                 LayerMenuAction{objectName:"soulLayerMaskToggle_"+entry.modelData.id;text:entry.modelData.mask?.enabled?"Disable layer mask":"Enable layer mask";enabled:!!entry.modelData.mask&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:root.viewport.doc.setLayerMaskEnabled(entry.modelData.id,!entry.modelData.mask.enabled)}
                 LayerMenuAction{text:"Move to root";enabled:!!entry.modelData.folderId&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:root.viewport.doc.moveLayerToFolder(entry.modelData.id,"")}
-                LayerMenuAction{objectName:"soulLayerMergeToggle_"+entry.modelData.id;text:layerEntry.mergeIncluded?"Remove from merge selection":"Include in merge selection";onTriggered:root.viewport.doc.toggleLayerMerge(entry.modelData.id)}
+                LayerMenuAction{objectName:"soulLayerMergeToggle_"+entry.modelData.id;enabled:!root.printLayer;text:layerEntry.mergeIncluded?"Remove from merge selection":"Include in merge selection";onTriggered:root.viewport.doc.toggleLayerMerge(entry.modelData.id)}
                 LayerMenuAction{text:"Clear merge selection ("+root.viewport.doc.mergeSelectionIds.length+")";enabled:root.viewport.doc.mergeSelectionIds.length>0;onTriggered:root.viewport.doc.clearLayerMerge()}
-                LayerMenuAction{objectName:"soulNewAdjustmentLayer";text:"New adjustment layer";enabled:root.addAvailable;onTriggered:root.openAdjustment(entry.modelData.id,true)}
+                LayerMenuAction{objectName:"soulNewAdjustmentLayer";text:"New adjustment layer";enabled:root.addAvailable&&!root.printLayer;onTriggered:root.openAdjustment(entry.modelData.id,true)}
                 LayerMenuAction{objectName:"soulEditAdjustmentLayer";text:"Edit adjustment";visible:root.owner.adjustmentLayer(entry.modelData);enabled:visible&&!entry.effectiveLocked&&!root.actionBusy;onTriggered:root.openAdjustment(entry.modelData.id,false)}
-                LayerMenuAction{objectName:"soulNewVectorLayer";text:"New vector layer";enabled:root.addAvailable;opacity:enabled?1:.34;onTriggered:root.viewport.doc.addVectorLayer()}
-                LayerMenuAction{objectName:"soulNewRasterLayer";text:"New raster layer";enabled:root.addAvailable;opacity:enabled?1:.34;onTriggered:root.viewport.doc.addRasterLayer()}
-                LayerMenuAction{text:"Merge below";enabled:!root.actionBusy&&root.owner.mergePlan("below",entry.modelData.id).ok;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);root.viewport.mergeLayers("below")}}
-                LayerMenuAction{text:"Merge selected";enabled:!root.actionBusy&&root.owner.mergePlan("selected").ok;opacity:enabled?1:.34;onTriggered:root.viewport.mergeLayers("selected")}
-                LayerMenuAction{text:"Merge visible";enabled:!root.actionBusy&&root.owner.mergePlan("visible").ok;opacity:enabled?1:.34;onTriggered:root.viewport.mergeLayers("visible")}}
+                LayerMenuAction{objectName:"soulNewVectorLayer";text:"New vector layer";enabled:root.addAvailable&&!root.printLayer;opacity:enabled?1:.34;onTriggered:root.viewport.doc.addVectorLayer()}
+                LayerMenuAction{objectName:"soulNewRasterLayer";text:"New raster layer";enabled:root.addAvailable&&!root.printLayer;opacity:enabled?1:.34;onTriggered:root.viewport.doc.addRasterLayer()}
+                LayerMenuAction{text:"Merge below";enabled:!root.actionBusy&&!root.printLayer&&root.owner.mergePlan("below",entry.modelData.id).ok;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);root.viewport.mergeLayers("below")}}
+                LayerMenuAction{text:"Merge selected";enabled:!root.actionBusy&&!root.printLayer&&root.owner.mergePlan("selected").ok;opacity:enabled?1:.34;onTriggered:root.viewport.mergeLayers("selected")}
+                LayerMenuAction{text:"Merge visible";enabled:!root.actionBusy&&!root.printLayer&&root.owner.mergePlan("visible").ok;opacity:enabled?1:.34;onTriggered:root.viewport.mergeLayers("visible")}}
                 TextInput{
                     id:renameInput
                     objectName:"soulLayerRename_"+entry.modelData.id

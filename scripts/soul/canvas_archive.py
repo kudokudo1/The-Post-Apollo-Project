@@ -101,6 +101,7 @@ def document(obj):
         integer(obj["guideOpacity"],0,100)
         common+=("guideOpacity",)
     if "timelapse" in obj:common+=("timelapse",)
+    if "printComposite" in obj:common+=("printComposite",)
     if "layers" in obj:
         common+=("layers","selectedLayerId","nextLayerId")
         if "nextTextId" in obj:common+=("nextTextId",)
@@ -232,9 +233,18 @@ def document(obj):
     print_marks=[m for l in obj.get("layers",[]) for m in l["content"] if m.get("kind")=="image" and "cmyk" in m]
     need(not any("cmyk" in m for m in content),"PRINT_CMYK_LAYER_REQUIRED")
     if print_marks:
-        l=obj["layers"][0]
-        mark=print_marks[0]
-        need(obj["version"]==2 and obj["metadata"]["colorExpression"]=="CMYK" and obj["metadata"]["dpi"]==mark["cmyk"]["dpi"] and obj["metadata"]["paperColor"] is None and len(obj["layers"])==1 and len(l["content"])==1 and len(print_marks)==1 and l["visible"] and l["opacity"]==100 and l.get("blendMode","normal")=="normal" and not any(k in l for k in ("folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe")) and not l.get("referenceLayer") and not l.get("draftLayer") and not obj.get("layerFolders") and "timelapse" not in obj and (bw,bh)==(mark["width"],mark["height"]),"PRINT_CMYK_FLAT_SEPARATIONS_ONLY")
+        mark=print_marks[0];layers=obj["layers"]
+        need(obj["version"]==2 and obj["metadata"]["colorExpression"]=="CMYK" and obj["metadata"]["dpi"]==mark["cmyk"]["dpi"] and obj["metadata"]["paperColor"] is None and not obj.get("layerFolders") and "timelapse" not in obj and (bw,bh)==(mark["width"],mark["height"]),"PRINT_CMYK_LAYER_REQUIRED")
+        if "printComposite" in obj:
+            composite=image_record(obj["printComposite"])
+            need(len(layers)==len(print_marks) and len(layers)<=Print.MAX_STACK_LAYERS and bw*bh*len(layers)<=Print.MAX_STACK_SAMPLES and composite.get("cmyk",{}).get("version")==2,"PRINT_CMYK_STACK_LIMIT")
+            signature=lambda m:(m["width"],m["height"],m["cmyk"]["profileSha256"],m["cmyk"]["dpi"])
+            need(signature(composite)==signature(mark) and all(signature(m)==signature(mark) for m in print_marks),"PRINT_CMYK_LAYER_PROFILE_OR_GEOMETRY")
+        else:
+            need(len(layers)==1 and len(print_marks)==1 and layers[0]["visible"] and layers[0]["opacity"]==100,"PRINT_CMYK_FLAT_SEPARATIONS_ONLY")
+        for l in layers:
+            need(len(l["content"])==1 and "cmyk" in l["content"][0] and l.get("blendMode","normal")=="normal" and not any(k in l for k in ("folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe")) and not l.get("referenceLayer") and not l.get("draftLayer"),"PRINT_CMYK_UNSUPPORTED_LAYER")
+    else:need("printComposite" not in obj,"PRINT_CMYK_LAYER_REQUIRED")
     if "timelapse" in obj:timelapse_record(obj["timelapse"])
     return obj
 
@@ -670,8 +680,36 @@ def choose_print_file(save=False, name="Canvas"):
     finally:dialog.destroy()
 
 
+def print_stack_data(layers):
+    need(type(layers) is list and 1<=len(layers)<=Print.MAX_STACK_LAYERS,"PRINT_CMYK_STACK_LIMIT")
+    root=folder(False);need(root is not None,"PRINT_CMYK_SOURCE_REQUIRED")
+    data=[];basis=None;ids=set()
+    for layer in layers:
+        exact(layer,("id","image","visible","opacity"));ident=layer["id"]
+        need(type(ident) is str and re.fullmatch(r"layer-[1-9][0-9]{0,8}",ident) and ident not in ids,"PRINT_CMYK_LAYER_ID");ids.add(ident)
+        image=image_record(layer["image"]);q=image.get("cmyk")
+        need(q is not None and type(layer["visible"]) is bool,"PRINT_CMYK_SOURCE_REQUIRED")
+        integer(layer["opacity"],0,100)
+        signature=(image["width"],image["height"],q["profileSha256"],q["dpi"])
+        if basis is None:
+            basis=signature
+            need(image["width"]*image["height"]*len(layers)<=Print.MAX_STACK_SAMPLES,"PRINT_CMYK_STACK_WORK_LIMIT")
+        need(signature==basis,"PRINT_CMYK_LAYER_PROFILE_OR_GEOMETRY")
+        read_asset(root,image)
+        data.append((read_print_source(root,image),read_print_alpha(root,image) if q["version"]==2 else None,layer["visible"],layer["opacity"]))
+    raw,png,alpha=Print.compose_layers(data,basis[2],basis[3])
+    return raw,png,alpha,basis[3]
+
+
 def sources(root,doc):
     images=[image for layer in doc["layers"] for image in layer["content"] if image["kind"]=="image"] if "layers" in doc else list(doc["content"])
+    if "printComposite" in doc:
+        c=doc["printComposite"];raw,png,alpha,dpi=print_stack_data([{"id":l["id"],"image":l["content"][0],"visible":l["visible"],"opacity":l["opacity"]} for l in doc["layers"]])
+        actual,icc=Print.decode(read_print_source(root,c),c["cmyk"]["profileSha256"])
+        expected,expected_icc=Print.decode(raw,c["cmyk"]["profileSha256"])
+        with actual,expected,Print.decode_alpha(read_print_alpha(root,c),actual.size) as aa,Print.decode_alpha(alpha,expected.size) as ea:
+            need(actual.size==expected.size and icc==expected_icc and actual.tobytes()==expected.tobytes() and aa.tobytes()==ea.tobytes(),"PRINT_CMYK_COMPOSITE_MISMATCH")
+        images.append(c)
     if doc.get("timelapse"):images+= [m for m in doc["timelapse"]["marks"] if m["kind"]=="image"]
     return {image["sha256"]:read_asset(root,image).as_uri() for image in images}
 
@@ -834,6 +872,57 @@ def run(req):
             return admit_print_pair(raw,png,req["dpi"],alpha)
         raw,png=Print.create(req["width"],req["height"],req["dpi"],raw_profile,req["ink"])
         return admit_print_pair(raw,png,req["dpi"])
+    if op=="new-print-layer":
+        exact(req,("operation","basis"))
+        basis=image_record(req["basis"]);root=folder(False)
+        need(root is not None and "cmyk" in basis,"PRINT_CMYK_SOURCE_REQUIRED")
+        read_asset(root,basis);pixels,icc=Print.decode(read_print_source(root,basis),basis["cmyk"]["profileSha256"])
+        with pixels:raw,png,alpha=Print.create_transparent(*pixels.size,basis["cmyk"]["dpi"],icc)
+        return admit_print_pair(raw,png,basis["cmyk"]["dpi"],alpha)
+    if op=="compose-print-cmyk":
+        exact(req,("operation","layers"));raw,png,alpha,dpi=print_stack_data(req["layers"])
+        return admit_print_pair(raw,png,dpi,alpha)
+    if op=="edit-print-stack":
+        exact(req,("operation","layers","action","id","value"))
+        rows=req["layers"];print_stack_data(rows) # validates current exact records
+        action=req["action"];ident=req["id"];value=req["value"]
+        need(type(ident) is str and re.fullmatch(r"layer-[1-9][0-9]{0,8}",ident),"PRINT_CMYK_LAYER_ID")
+        selected=next((l for l in rows if l["id"]==ident),None)
+        if action=="add":
+            need(selected is None and value is None and len(rows)<Print.MAX_STACK_LAYERS,"PRINT_CMYK_STACK_LIMIT")
+            need(rows[0]["image"]["width"]*rows[0]["image"]["height"]*(len(rows)+1)<=Print.MAX_STACK_SAMPLES,"PRINT_CMYK_STACK_WORK_LIMIT")
+            result=run({"operation":"new-print-layer","basis":rows[0]["image"]})
+            rows=rows+[{"id":ident,"image":result["image"],"visible":True,"opacity":100}]
+        else:
+            need(selected is not None,"PRINT_CMYK_LAYER_ID")
+            if action=="delete":
+                need(value is None and len(rows)>1,"PRINT_CMYK_LAST_LAYER");rows=[l for l in rows if l["id"]!=ident]
+            elif action=="visible":
+                need(type(value) is bool,"PRINT_CMYK_LAYER_OPACITY");selected["visible"]=value
+            elif action=="opacity":
+                selected["opacity"]=integer(value,0,100)
+            elif action in ("patch","stroke"):
+                need(selected["visible"],"PRINT_CMYK_LAYER_HIDDEN")
+                exact(value,("rect","ink")+(("coverage",) if action=="stroke" else ()))
+                result=run({"operation":action+"-print-cmyk","image":selected["image"],**value})
+                selected["image"]=result["image"]
+            else:raise Refused("PRINT_CMYK_STACK_ACTION")
+        # Explicit stack action migrates legacy opaque layers to a full
+        # independent alpha plane, preserving exact source separations.
+        from PIL import Image
+        root=folder(False)
+        for layer in rows:
+            image=layer["image"]
+            if image["cmyk"]["version"]==1:
+                original=read_print_source(root,image);pixels,icc=Print.decode(original,image["cmyk"]["profileSha256"])
+                with pixels,Image.new("L",pixels.size,255) as full:
+                    layer["image"]=admit_print_pair(original,Print.transparent_proof(pixels,icc,full),image["cmyk"]["dpi"],Print.alpha_png(full))["image"]
+        raw,png,alpha,dpi=print_stack_data(rows)
+        composite=admit_print_pair(raw,png,dpi,alpha)
+        root=folder(False)
+        assets={l["image"]["sha256"]:read_asset(root,l["image"]).as_uri() for l in rows}
+        assets[composite["image"]["sha256"]]=composite["source"]
+        return {"ok":True,"layers":rows,"composite":composite["image"],"assetSources":assets}
     if op=="patch-print-cmyk":
         exact(req,("operation","image","rect","ink"))
         root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED");read_asset(root,image)

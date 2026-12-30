@@ -272,3 +272,55 @@ def alpha_tiff(raw,expected_profile,dpi,alpha_raw,flatten=False):
         out=b"II"+short(42)+long(8)+short(len(fields))+b"".join(short(tag,kind)+long(count)+data.ljust(4,b"\0") for tag,(kind,count,data) in sorted(fields.items()))+long(0)+extra+samples
         need(len(out)<=MAX_BYTES,"PRINT_CMYK_SOURCE_LIMIT")
         return out
+
+
+MAX_STACK_LAYERS=8
+MAX_STACK_SAMPLES=8_388_608
+
+
+def compose_layers(layers,expected_profile,dpi):
+    """Normal source-over across ordered same-ICC CMYK separation rasters.
+
+    Each source is (TIFF bytes, independent alpha PNG or None, visible, opacity).
+    None is the legacy opaque plane. The result is derived immutable CMYK and
+    alpha; source planes remain untouched. One ICC transform occurs afterwards.
+    Bounded total sample work, including hidden layers during verification.
+    """
+    from PIL import Image
+    need(type(layers) is list and 1<=len(layers)<=MAX_STACK_LAYERS,"PRINT_CMYK_STACK_LIMIT")
+    valid_dpi(dpi)
+    accum=None;alpha=None;icc=None
+    try:
+        for raw,alpha_raw,visible,opacity in layers:
+            need(type(visible) is bool and type(opacity) is int and 0<=opacity<=100,"PRINT_CMYK_LAYER_OPACITY")
+            pixels,layer_icc=decode(raw,expected_profile)
+            with pixels:
+                if accum is None:
+                    need(pixels.width*pixels.height*len(layers)<=MAX_STACK_SAMPLES,"PRINT_CMYK_STACK_WORK_LIMIT")
+                    accum=Image.new("CMYK",pixels.size,(0,0,0,0))
+                    alpha=Image.new("L",pixels.size,0);icc=layer_icc
+                need(pixels.size==accum.size and layer_icc==icc,"PRINT_CMYK_LAYER_PROFILE_OR_GEOMETRY")
+                with (decode_alpha(alpha_raw,pixels.size) if alpha_raw is not None else Image.new("L",pixels.size,255)) as source_alpha:
+                    if not visible or not opacity:continue
+                    # Native straight channel operations. Exact integer alpha
+                    # quantization is shared with transparent stroke editing.
+                    if opacity!=100:source_alpha.paste(source_alpha.point([(v*opacity+50)//100 for v in range(256)]))
+                    if source_alpha.getextrema()==(255,255):
+                        accum.paste(pixels);alpha.paste(255,(0,0,alpha.width,alpha.height));continue
+                    if source_alpha.getextrema()==(0,0):continue
+                    if alpha.getextrema()==(0,0):
+                        accum.paste(pixels);alpha.paste(source_alpha);continue
+                    p=pixels.load();a=source_alpha.load();out=accum.load();dest=alpha.load()
+                    for y in range(pixels.height):
+                        for x in range(pixels.width):
+                            s=a[x,y]
+                            if not s:continue
+                            d=dest[x,y]
+                            if s==255 or d==0:out[x,y]=p[x,y];dest[x,y]=s;continue
+                            n=s*255+d*(255-s)
+                            out[x,y]=tuple((c*s*255+b*d*(255-s)+n//2)//n for c,b in zip(p[x,y],out[x,y]))
+                            dest[x,y]=(n+127)//255
+        return encode(accum,icc,dpi),transparent_proof(accum,icc,alpha),alpha_png(alpha)
+    finally:
+        if accum is not None:accum.close()
+        if alpha is not None:alpha.close()

@@ -2,14 +2,27 @@ import QtQuick
 import QtQuick.Window
 import "../../widgets" as Soul
 Window{
-    id:root;width:680;height:450;visible:true;color:"#14101f"
-    Soul.SoulArtboardDraft{id:art}
+    id:root;width:940;height:450;visible:true;color:"#14101f"
+    Soul.SoulArtboardDraft{id:art;onPrintStackRequested:r=>root.stackRequest=JSON.stringify(r)}
     Soul.SoulLayoutDraft{id:layout}
     readonly property var currentPrint:art.printMark(art.selectedBoard)
     readonly property string boardId:art.selectedId
     readonly property bool pending:!!art.pendingPrint
     readonly property var timeline:art.historyTimeline()
     property string captured:""
+    property string stackRequest:""
+    readonly property var stackLayers:art.selectedBoard?.layers??[]
+    readonly property var composite:art.printComposite()
+    function beginStack(action,id,value){stackRequest="";return art.requestPrintStack(action,id,value??null);}
+    function stackStroke(serial,value){stackRequest="";const p=art.pendingPrint;return p?.serial===serial&&art.requestPrintStack("stroke",p.layerId,value,p);}
+    function finishStack(serial,result){return art.finishPrintStack(serial,JSON.parse(result));}
+    readonly property string stackNotice:art.notice
+    function selectLayer(id){return art.selectLayer(id);}
+    function snapshot(){return JSON.stringify(art.exportSnapshot(art.selectedId));}
+    function reopen(entry,paths){return art.openArchived(JSON.parse(entry),JSON.parse(paths));}
+    property bool stackDemo:false
+    Loader{x:680;y:0;width:250;height:430;active:root.stackDemo;sourceComponent:Soul.SoulPaneSixModeOne{draft:layout;viewport:view}}
+
     function createPrint(mark,source){return art.createPrintCanvas(mark,source,60,60,{dpi:mark.cmyk.dpi,colorExpression:"CMYK",unit:"px",project:1,paperColor:null},"Print Stroke");}
     function prepare(tool,opacity){
         const pick=tool==="eraser"?3:tool==="brush"?2:tool==="pen"?0:1;

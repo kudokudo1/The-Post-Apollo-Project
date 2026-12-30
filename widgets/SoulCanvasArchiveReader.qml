@@ -17,6 +17,12 @@ Item{
     property var importPoint:null
     property var printRequest:null
     signal printCreated(bool ok)
+    Connections{
+        target:archive.doc
+        function onPrintStackRequested(r){
+            if(!archive.submit({operation:"edit-print-stack",layers:r.rows,id:r.id,action:r.action,value:r.value},r.boardId,"","",r.serial))archive.doc.cancelPrintStack(r.serial);
+        }
+    }
     function createPrint(width,height,metadata,name,point,transparent=false){
         if(busy||!point||!Number.isInteger(width)||!Number.isInteger(height)||width<8||height<8||width>8192||height>8192||width*height>4194304||metadata?.colorExpression!=="CMYK"||metadata?.paperColor!==null||!doc.validMetadata(metadata)||name.trim()&&!doc.validName(name))return false;
         printRequest={metadata:doc.copy(metadata),name:name,point:Qt.point(point.x,point.y)};
@@ -27,16 +33,18 @@ Item{
         if(busy||!m||!doc.printEditable(b)||!ink||ink.selectedAlpha===0)return false;
         const q=ink.cmykValues(b.id),values=["c","m","y","k"].map(k=>Math.round(q[k]*255/100));
         if(!values.every(v=>Number.isInteger(v)&&v>=0&&v<=255))return false;
+        if(b.printComposite)return doc.requestPrintStack("patch",b.selectedLayerId,{rect:rect??[0,0,m.width,m.height],ink:values});
         return submit({operation:"patch-print-cmyk",image:m,rect:rect??[0,0,m.width,m.height],ink:values},b.id);
     }
     function strokePrint(r,coverage){
         if(busy||!doc.printStrokeValid(r)||typeof coverage!=="string")return false;
         const t=r.bounds;
+        if(doc.selectedBoard?.printComposite)return doc.requestPrintStack("stroke",r.layerId,{rect:[t.x,t.y,t.width,t.height],ink:r.ink,coverage:coverage},r);
         return submit({operation:"stroke-print-cmyk",image:r.image,rect:[t.x,t.y,t.width,t.height],ink:r.ink,coverage:coverage},r.boardId,"","",r.serial);
     }
     function exportPrint(flatten=false){
-        const b=doc.selectedBoard,m=doc.printMark(b);
-        return !!m&&!doc.pendingPrint&&!busy&&submit({operation:"export-print-cmyk",image:m,name:doc.label(b.id),flatten:flatten},b.id);
+        const b=doc.selectedBoard,m=doc.printComposite(b);
+        return !!m&&!doc.pendingPrintStack&&!doc.pendingPrint&&!busy&&submit({operation:"export-print-cmyk",image:m,name:doc.label(b.id),flatten:flatten},b.id);
     }
     function submit(request,id="",renameFrom="",renameTo="",printSerial=0){
         if(busy||worker.running)return false;
@@ -46,7 +54,7 @@ Item{
     function refresh(){return submit({operation:"list"});}
     function saveSelected(asNew,overrideName=""){
         const id=doc.selectedId,board=doc.selectedBoard,value=doc.exportSnapshot(id),original=doc.label(id);
-        if(!board||!value||doc.pendingPrint)return false;
+        if(!board||!value||doc.pendingPrint||doc.pendingPrintStack)return false;
         if(overrideName){if(!doc.validName(overrideName))return false;value.name=overrideName.trim();}
         return submit({operation:"save",source:asNew?null:board.archiveRef??null,document:value},id,asNew&&overrideName?original:"",asNew&&overrideName?value.name:"");
     }
@@ -61,7 +69,7 @@ Item{
         onExited:code=>{
             const submitted=archive.pending;archive.pending=null;
             let result=null;try{result=JSON.parse(reply.text);}catch(error){}
-            if(code!==0||!result?.ok){archive.importPoint=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";if(submitted.request.operation==="stroke-print-cmyk"&&archive.doc.pendingPrint?.serial===submitted.printSerial)archive.doc.cancelPrintStroke();if(submitted.request.operation==="create-print-cmyk"){archive.printRequest=null;archive.printCreated(false);}return;}
+            if(code!==0||!result?.ok){archive.importPoint=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";if(submitted.request.operation==="edit-print-stack")archive.doc.cancelPrintStack(submitted.printSerial);if(submitted.request.operation==="stroke-print-cmyk"&&archive.doc.pendingPrint?.serial===submitted.printSerial)archive.doc.cancelPrintStroke();if(submitted.request.operation==="create-print-cmyk"){archive.printRequest=null;archive.printCreated(false);}return;}
             if(Array.isArray(result.entries))archive.entries=result.entries;
             if(submitted.request.operation==="save"){
                 if(!archive.doc.acceptArchived(submitted.boardId,result.entry.ref)){archive.notice="SAVED TO LIBRARY // BOARD CLOSED";return;}
@@ -73,6 +81,8 @@ Item{
                 const q=archive.printRequest;archive.printRequest=null;
                 const ok=!!q&&archive.doc.createPrintCanvas(result.image,result.source,q.point.x,q.point.y,q.metadata,q.name);
                 archive.notice=ok?"ICC CMYK PRINT CANVAS // PROFILED PROOF":"PRINT CANVAS REFUSED";archive.printCreated(ok);
+            }else if(submitted.request.operation==="edit-print-stack"){
+                archive.notice=archive.doc.finishPrintStack(submitted.printSerial,result)?"CMYK STACK UPDATED":"PRINT STACK CHANGED // NO DOCUMENT EDIT";
             }else if(submitted.request.operation==="patch-print-cmyk"){
                 archive.notice=archive.doc.applyPrintEdit(submitted.boardId,submitted.request.image,result.image,result.source)?"CMYK SEPARATIONS UPDATED":"PRINT SOURCE CHANGED // NO DOCUMENT EDIT";
             }else if(submitted.request.operation==="stroke-print-cmyk"){

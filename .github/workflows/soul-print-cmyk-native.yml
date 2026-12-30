@@ -10,6 +10,8 @@ on:
       - 'widgets/SoulWorkspace.qml'
       - 'tests/components/*soul_print_stroke*'
       - 'tests/components/*soul_print_alpha*'
+      - 'tests/components/*soul_print_stack*'
+      - 'widgets/SoulPaneSixModeOne.qml'
       - 'widgets/SoulArtboardDraft.qml'
       - 'widgets/SoulArtboardControls.qml'
       - 'widgets/SoulCanvasArchiveReader.qml'
@@ -37,6 +39,7 @@ jobs:
       - run: python -B tests/components/test_soul_print_cmyk_qt.py
       - run: python -B tests/components/test_soul_print_stroke_qt.py
       - run: python -B tests/components/test_soul_print_alpha_qt.py
+      - run: python -B tests/components/test_soul_print_stack_qt.py
       - name: Real isolated local ICC/TIFF picker and cancellation
         run: |
           sudo apt-get install -y xvfb xauth python3-gi gir1.2-gtk-3.0 python3-pil

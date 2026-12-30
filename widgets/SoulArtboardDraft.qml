@@ -58,6 +58,22 @@ QtObject{
         if(!record.layers){record.layers=layerList(record);record.selectedLayerId="layer-1";record.nextLayerId=2;delete record.content;}
         if(!edit(record))return false;boards=next;notice="";return true;
     }
+    // Select an actual visible vector mark layer, not the guide.
+    // Raster or masked layers await exact sampling, rather than inferred hits.
+    function selectAt(x,y){
+        if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+        const layers=layerList(selectedBoard);
+        function within(mark){const points=mark.points,r=mark.width/2;for(let i=0;i<points.length;i++){
+            const a=points[i],b=points[Math.max(0,i-1)],dx=a[0]-b[0],dy=a[1]-b[1],den=dx*dx+dy*dy;
+            const t=den?Math.max(0,Math.min(1,((x-b[0])*dx+(y-b[1])*dy)/den)):0;
+            if(Math.hypot(x-(b[0]+t*dx),y-(b[1]+t*dy))<=r)return true;
+        }return false;}
+        for(let i=layers.length-1;i>=0;i--){const l=layers[i];if(!l.visible||l.opacity===0)continue;
+            if(l.content.some(m=>m.kind!=="stroke"||m.tool==="eraser"||m.tool==="spray"))continue;
+            if(l.content.some(within))return selectLayer(l.id);
+        }
+        notice="NO SUPPORTED VECTOR HIT";return false;
+    }
     function selectLayer(id){return editLayers(b=>{if(!b.layers.some(l=>l.id===id))return false;b.selectedLayerId=id;return true;});}
     function setLayerVisible(id,value){return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||typeof value!=="boolean")return false;layer.visible=value;return true;});}
     function setLayerOpacity(id,value){return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||!Number.isFinite(value))return false;layer.opacity=Math.max(0,Math.min(100,Math.round(value)));return true;});}

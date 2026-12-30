@@ -56,6 +56,8 @@ Canvas{
             path([[3,9],[11,3],[18,10],[10,17],[3,9]],true);path([[3,9],[18,10]],false);path([[6,6],[6,2],[13,2],[13,5]],false);
         }else if(tool==="gradient"){
             path([[2,4],[18,4],[18,16],[2,16]],true);for(let i=0;i<4;i++){ctx.globalAlpha=(i+1)/4;ctx.fillRect(3+i*3.5,5,3.5,10);}ctx.globalAlpha=1;
+        }else if(tool==="select"){
+            path([[3,2],[3,17],[7,13],[11,18],[14,16],[10,11],[17,11],[3,2]],true);
         }else if(tool==="line"){
             path([[3,17],[17,3]],false);for(const p of [[3,17],[17,3]]){ctx.beginPath();ctx.arc(p[0],p[1],1.5,0,Math.PI*2);ctx.fill();}
         }else if(tool==="text"){
@@ -70,6 +72,8 @@ Canvas{
             path([[5,10],[5,4],[7,4],[7,10],[8,2],[10,2],[10,10],[11,3],[13,3],[13,10],[14,5],[16,5],[16,13],[12,18],[7,18],[3,13],[2,10],[4,9],[5,10]],true);
         }else if(tool==="eyedropper"){
             path([[2,18],[5,11],[13,3],[17,7],[9,15],[2,18]],true);path([[10,6],[14,10]],false);path([[5,11],[9,15]],false);
+        }else if(tool==="mesh transform"){
+            path([[3,3],[17,3],[17,17],[3,17]],true);path([[10,3],[10,17]],false);path([[3,10],[17,10]],false);for(const y of [3,10,17])for(const x of [3,10,17]){ctx.fillRect(x-1.2,y-1.2,2.4,2.4);}
         }else if(tool==="eraser"){
             path([[2,13],[12,3],[18,9],[8,19],[2,13]],true);
             path([[7,8],[13,14]],false);

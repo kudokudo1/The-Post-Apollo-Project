@@ -18,6 +18,10 @@ Item {
     readonly property bool showRail:actualCell>=8&&height>=railHeight+12
     readonly property bool showReadout:width>=56&&height>=railHeight+48
     readonly property real readoutHeight:showReadout?14:0
+    readonly property int swatchHeight:height>=60?34:0
+    readonly property bool sharedFooter:width>=100&&swatchHeight>0
+    readonly property int footerInset:sharedFooter?38:0
+    readonly property real footerHeight:Math.max(0,sharedFooter?Math.max(swatchHeight,(showRail?railHeight+gap:0)+readoutHeight+(showReadout?1:0)):(showRail?railHeight+gap:0)+readoutHeight+(showReadout?1:0)+swatchHeight)
 
     CreationStationColorWheel {
         id: wheel
@@ -25,7 +29,7 @@ Item {
         draft:root.draft
         anchors.horizontalCenter:parent.horizontalCenter
         anchors.top:parent.top
-        width:Math.max(0,Math.min(parent.width,parent.height-(root.showRail?root.railHeight+root.gap:0)-root.readoutHeight-(root.showReadout?1:0)))
+        width:Math.max(0,Math.min(parent.width,parent.height-root.footerHeight))
         height:width
         visible:width>=10
     }
@@ -33,7 +37,7 @@ Item {
         id: shapes
         objectName:"soulPane3PickerShapeRail"
         anchors.top:wheel.bottom;anchors.topMargin:root.gap
-        anchors.horizontalCenter:parent.horizontalCenter
+        x:root.footerInset+Math.max(0,(parent.width-root.footerInset-width)/2)
         columns:root.columns;spacing:root.gap
         visible:root.showRail
         Repeater {
@@ -78,8 +82,8 @@ Item {
         id: readout
         objectName:"soulPane3InkReadout"
         anchors.top:shapes.bottom;anchors.topMargin:1
-        anchors.horizontalCenter:parent.horizontalCenter
-        width:Math.min(parent.width,92);height:root.readoutHeight;spacing:3
+        x:root.footerInset+Math.max(0,(parent.width-root.footerInset-width)/2)
+        width:Math.min(parent.width-root.footerInset,92);height:root.readoutHeight;spacing:3
         visible:root.showReadout
         Rectangle {
             objectName:"soulPane3SelectedColor"
@@ -89,8 +93,12 @@ Item {
         GohuText {
             objectName:"soulPane3SelectedHex"
             width:Math.max(0,parent.width-15);height:parent.height
-            text:root.draft.selectedHex;color:Colors.white;font.pixelSize:9
+            text:root.draft.selectedAlpha===0?"TRANSPARENT":root.draft.selectedHex;color:Colors.white;font.pixelSize:9
             elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter
         }
+    }
+    SoulInkSwatches{
+        anchors.left:parent.left;anchors.bottom:parent.bottom;width:Math.min(parent.width,36);height:implicitHeight
+        visible:root.swatchHeight>0;draft:root.draft;prefix:"soulPaneThree"
     }
 }

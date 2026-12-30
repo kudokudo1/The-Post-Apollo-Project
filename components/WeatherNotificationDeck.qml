@@ -46,17 +46,40 @@ Item {
                     font.pixelSize:Math.max(28,conditionIcon.width*.8);color:root.conditionInk
                 }
             }
-            Weather.WeatherThermalArtwork{
-                id:thermometer;objectName:"weatherNotificationThermometer";anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
-                width:root.iconSize*1.28;height:width;fahrenheit:root.snapshot?.temperatureF??null;fresh:root.weather
+            Row{
+                id:temperaturePair;objectName:"weatherNotificationTemperaturePair"
+                anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;spacing:0
+                GohuText{
+                    objectName:"weatherNotificationTemperature";anchors.verticalCenter:parent.verticalCenter
+                    text:root.weather?root.readingText(root.snapshot.temperatureF,0,"°F"):""
+                    font.pixelSize:root.compact?24:29;color:Colors.orange
+                }
+                Weather.WeatherThermalArtwork{
+                    id:thermometer;objectName:"weatherNotificationThermometer";anchors.verticalCenter:parent.verticalCenter
+                    width:root.iconSize*1.28;height:width;fahrenheit:root.snapshot?.temperatureF??null;fresh:root.weather
+                }
             }
             Column{
-                anchors.left:conditionIcon.right;anchors.leftMargin:5;anchors.right:thermometer.left;anchors.rightMargin:4
-                anchors.verticalCenter:parent.verticalCenter;spacing:1
-                GohuText{objectName:"weatherNotificationTemperature";width:parent.width;text:root.weather?root.readingText(root.snapshot.temperatureF,0,"°F"):"";font.pixelSize:root.compact?24:29;color:Colors.orange;elide:Text.ElideRight}
+                anchors.left:conditionIcon.right;anchors.leftMargin:5;anchors.right:temperaturePair.left;anchors.rightMargin:5
+                anchors.verticalCenter:parent.verticalCenter;spacing:2
                 GohuText{objectName:"weatherNotificationConditionText";width:parent.width;text:root.weather?root.snapshot.condition.toUpperCase():"";font.pixelSize:11;color:Colors.white;elide:Text.ElideRight}
-                GohuText{width:parent.width;text:root.weather?"FEELS "+root.readingText(root.snapshot.feelsLikeF,0,"°F")+"  •  HUMID "+root.readingText(root.snapshot.humidity,0,"%"):"";font.pixelSize:9;color:Colors.cyan;elide:Text.ElideRight}
+                GohuText{width:parent.width;text:root.weather?"FEELS "+root.readingText(root.snapshot.feelsLikeF,0,"°F"):"";font.pixelSize:9;color:Colors.cyan;elide:Text.ElideRight}
                 GohuText{width:parent.width;text:root.weather?"WIND "+root.snapshot.direction+" "+root.readingText(root.snapshot.wind,0," mph"):"";font.pixelSize:9;color:Colors.cyan;elide:Text.ElideRight}
+                GohuText{
+                    objectName:"weatherNotificationHumidity";width:parent.width
+                    text:root.weather?"HUMID "+root.readingText(root.snapshot.humidity,0,"%"):""
+                    font.pixelSize:9;color:Colors.cyan;elide:Text.ElideRight
+                }
+                Rectangle{
+                    id:humidityTrack;objectName:"weatherNotificationHumidityTrack"
+                    readonly property bool observed:root.weather&&typeof root.snapshot.humidity==="number"&&Number.isFinite(root.snapshot.humidity)&&root.snapshot.humidity>=0&&root.snapshot.humidity<=100
+                    visible:observed;width:parent.width;height:5;color:Colors.dark;border.width:1;border.color:Colors.cyan
+                    Rectangle{
+                        objectName:"weatherNotificationHumidityFill";x:1;y:1;height:Math.max(0,parent.height-2)
+                        width:humidityTrack.observed?Math.max(0,parent.width-2)*root.snapshot.humidity/100:0
+                        color:Colors.cyan
+                    }
+                }
             }
         }
         Rectangle{visible:root.weather;width:parent.width;height:1;color:Colors.cyan;opacity:.38}

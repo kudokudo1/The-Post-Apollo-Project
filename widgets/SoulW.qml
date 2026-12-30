@@ -20,6 +20,8 @@ PanelWindow {
     SoulCanvasArchiveReader{id:canvasArchive;doc:artboardDraft}
     readonly property alias layoutDraft:layoutDraft
     SoulLayoutDraft{id:layoutDraft}
+    readonly property alias layoutPreferences:layoutPreferences
+    SoulLayoutPreferences{id:layoutPreferences;draft:layoutDraft}
     property color frameColor:Colors.white
     property real reservedRight:247
     // Exact GitW physical size family, independent Soul owner and anchors.
@@ -62,7 +64,7 @@ PanelWindow {
     }
     function requestWindowSize(level){const i=managedSizeIds.indexOf(level);return i>=0&&requestSizeTick(sizeTicks[i]);}
     function toggle(){if(menuOpen)requestClose();else menuOpen=true;}
-    function requestClose(){menuOpen=false;settingsOpen=false;artboardOpen=false;helpOpen=false;}
+    function requestClose(){layoutPreferences.flush();menuOpen=false;settingsOpen=false;artboardOpen=false;helpOpen=false;}
     implicitWidth:Math.min(outputWidth,panelWidth+2*gutter)
     implicitHeight:Math.min(outputHeight,panelHeight+2*gutter)
     anchors{bottom:true;right:true}
@@ -102,31 +104,24 @@ PanelWindow {
                     verticalAlignment:Text.AlignVCenter;color:root.frameColor;elide:Text.ElideRight}
             }
         }
-        managedHeaderExtras:Component{
-            Row{
-                spacing:3
-                ActionButton{
-                    id:layoutKey;objectName:"soulSettingsRecoveryButton"
-                    implicitWidth:34;implicitHeight:32;width:implicitWidth;height:implicitHeight
-                    label:"⚙";accentColor:Colors.yellow;selected:root.settingsOpen
-                    visible:!layoutDraft.settingsToolReachable
-                    acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                    Accessible.name:"Open Soul Settings (recovery)"
-                    onLeftClicked:root.settingsOpen=!root.settingsOpen
-                }
-                ActionButton{
-                    id:backKey;objectName:"soulBackButton"
-                    implicitWidth:48;implicitHeight:32;width:implicitWidth;height:implicitHeight
-                    label:"BACK";accentColor:Colors.yellow;acceptedButtons:Qt.LeftButton
-                    keyboardActivationSignal:"leftClicked"
-                    Accessible.name:"Back to desktop"
-                    onLeftClicked:root.requestClose()
-                }
+        // No duplicate desktop-return control: the shared header X owns
+        // closing. Mount recovery only when the real gear is unreachable,
+        // so an empty header extra does not reserve a phantom gap.
+        managedHeaderExtras:layoutDraft.settingsToolReachable?null:recoveryHeader
+        Component{
+            id:recoveryHeader
+            ActionButton{
+                id:layoutKey;objectName:"soulSettingsRecoveryButton"
+                implicitWidth:34;implicitHeight:32;width:implicitWidth;height:implicitHeight
+                label:"⚙";accentColor:Colors.yellow;selected:root.settingsOpen
+                acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+                Accessible.name:"Open Soul Settings (recovery)"
+                onLeftClicked:root.settingsOpen=!root.settingsOpen
             }
         }
         managedBody:Component{
             SoulWorkspace{
-                draft:layoutDraft;editorOpen:root.settingsOpen
+                draft:layoutDraft;layoutPreferences:root.layoutPreferences;editorOpen:root.settingsOpen
                 artboardDraft:root.artboardDraft;canvasArchive:root.canvasArchive;artboardOpen:root.artboardOpen;helpOpen:root.helpOpen
                 onHelpRequested:on=>root.helpOpen=on
                 onArtboardRequested:on=>root.artboardOpen=on

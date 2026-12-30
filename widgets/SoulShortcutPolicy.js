@@ -15,7 +15,7 @@ function defaults(){
         make("bucket","Bucket",86,0,"tool","2:2",true),
         make("gradient","Gradient",71,0,"tool","2:3",true),
         make("figure","Figure / Line",85,0,"tool","3:1",true),
-        make("ruler","Ruler / Protractor",85,0,"tool","3:4",false),
+        make("ruler","Ruler / Protractor",85,0,"tool","3:4",true),
         make("wand","Wand",87,0,"tool","2:1",true),
         make("lasso","Lasso",77,0,"tool","2:0",true),
         make("text","Text",84,0,"tool","3:2",false),

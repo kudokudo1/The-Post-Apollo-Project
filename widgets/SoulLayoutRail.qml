@@ -2,6 +2,7 @@ import QtQuick
 import "../components"
 import "SoulToolPacking.js" as Packing
 import "SoulRailGeometry.js" as Geometry
+import "CreationStationPickerIcons.js" as PickerIcons
 
 Item {
     id:rail
@@ -134,7 +135,27 @@ Item {
                             objectName:"soulRailTool_"+key.modelData
                             width:key.width;height:key.height
                             textOnly:true;labelFontSize:rail.draft.tool(key.modelData).glyph?16:9
-                            labelText:rail.draft.tool(key.modelData).glyph??(rail.horizontal?rail.draft.tool(key.modelData).label:rail.draft.tool(key.modelData).short)
+                            labelText:key.modelData==="artboard"?"":rail.draft.tool(key.modelData).glyph??(rail.horizontal?rail.draft.tool(key.modelData).label:rail.draft.tool(key.modelData).short)
+                            customArtwork:key.modelData==="artboard"
+                            customPrimaryGlowSource:canvasPicture
+                            // A tiny framed sky: the canonical Weather solar core, not an emoji.
+                            Canvas{
+                                id:canvasPicture;objectName:"soulCanvasManagerPictureIcon"
+                                visible:button.customArtwork;anchors.centerIn:parent
+                                width:Math.min(18,button.width-4);height:Math.min(15,button.height-4)
+                                property color ink:button.primaryColor
+                                onInkChanged:requestPaint()
+                                onVisibleChanged:if(visible)requestPaint()
+                                onWidthChanged:requestPaint();onHeightChanged:requestPaint()
+                                onPaint:{
+                                    const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);
+                                    if(!visible||width<=0||height<=0)return;
+                                    c.scale(width/18,height/15);c.strokeStyle=ink;c.fillStyle=ink;
+                                    c.lineWidth=1.25;c.lineJoin="round";c.lineCap="round";
+                                    c.strokeRect(1,1,16,13);
+                                    PickerIcons.fillSolarStar(c,9,7.5,4.5,ink);
+                                }
+                            }
                             selected:rail.activeToolIds.includes(key.modelData)
                             Accessible.name:rail.draft.tool(key.modelData).label
                             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus

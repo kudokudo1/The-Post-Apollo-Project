@@ -5,7 +5,7 @@ for(const [s,id] of Object.entries({P:'1:1',E:'1:3',V:'2:2',G:'2:3',W:'2:1',M:'2
 }
 const u=p.binding(k('U'),0)
 assert.equal(p.nextTool(u,'','3:4').id,'3:1')
-assert.deepEqual(p.nextTool(u,'U','3:1'),{id:'3:4',label:'Ruler / Protractor',available:false})
+assert.deepEqual(p.nextTool(u,'U','3:1'),{id:'3:4',label:'Ruler / Protractor',available:true})
 assert.equal(p.nextTool(u,'U','3:4').id,'3:1')
 assert.equal(p.nextTool(u,'P','1:1').id,'3:1')
 const b=p.binding(k('B'),0);assert.equal(p.nextTool(b,'',null).id,'1:2');assert.equal(p.nextTool(b,'B','1:2').id,'1:5');assert.equal(p.nextTool(b,'B','1:5').id,'1:2');assert.equal(b.tools[1].available,false);assert.equal(p.binding(k('F'),0),null)

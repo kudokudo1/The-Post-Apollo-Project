@@ -65,7 +65,7 @@ ShellRoot{
    if(h.step===14){if(!h.require(a.boardIds.length===2&&tabBar.visible&&tabBar.height===34&&area.y===h.oldTop,"two pages reveal actual strip"))return;if(h.click(h.get("soulRailTool_settings")))h.step++;return;}
    if(h.step===15){if(h.click(h.get("soulTabsAutoHide")))h.step++;return;}
    if(h.step===16){if(!h.require(d.autoHideTabs&&d.hideSingleTab,"independent settings booleans"))return;if(h.click(h.get("soulRailTool_settings")))h.step++;return;}
-   if(h.step===17){h.snapshot=JSON.stringify({id:a.selectedId,x:a.cameraX,y:a.cameraY,z:a.zoom});pointer.mouseMove(h.get("soulBackButton"),10,10,0,Qt.NoButton,Qt.NoModifier);h.step++;return;}
+   if(h.step===17){h.snapshot=JSON.stringify({id:a.selectedId,x:a.cameraX,y:a.cameraY,z:a.zoom});pointer.mouseMove(h.get("managedHeaderClose"),10,10,0,Qt.NoButton,Qt.NoModifier);h.step++;return;}
    if(h.step>=18&&h.step<=21){h.step++;return;}
    if(h.step===22){if(!h.require(!tabBar.visible&&area.y===h.oldTop&&JSON.stringify({id:a.selectedId,x:a.cameraX,y:a.cameraY,z:a.zoom})===h.snapshot,"auto-hide stable reserved lane and camera"))return;const zone=h.get("soulTabsRevealZone");pointer.mouseMove(zone,zone.width/2,zone.height/2,0,Qt.NoButton,Qt.NoModifier);h.step++;return;}
    if(h.step===23){if(!h.require(tabBar.visible&&tabBar.opacity>.5&&h.get("soulArtboardTab_square-1")&&area.y===h.oldTop,"actual hover reveal independent of hidden tab strip"))return;h.capture(h.get("soulWidgetFrame"),"soul-tabs-hover-reveal");return;}

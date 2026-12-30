@@ -7,6 +7,7 @@ Item {
     id:root
     objectName:"soulWorkspace"
     required property var draft
+    property var layoutPreferences:null
     required property bool editorOpen
     required property var artboardDraft
     required property var canvasArchive
@@ -119,6 +120,7 @@ Item {
     readonly property real rightInset:ro+gapFor(ro)+ri+gapFor(ri)
     function railActual(id){return ({"upper-1":upper1,"upper-2":upper2,"left-outer":lo,"left-inner":li,"right-inner":ri,"right-outer":ro})[id]??0;}
     function resizeRail(id,value){
+        if(draft.boundaryLocked(draft.railBoundaryKey(id)))return false;
         const rail=draft.rail(id);if(!rail||!draft.visibleRail(id)||!Number.isFinite(value))return false;
         const others=draft.rails.filter(r=>r.id!==id&&r.horizontal===rail.horizontal&&draft.visibleRail(r.id)).reduce((sum,r)=>sum+draft.extent(r.id),0);
         const cap=Math.max(rail.min,Math.min(rail.max,Math.floor((rail.horizontal?topBudget:sideBudget)-others)));
@@ -255,7 +257,7 @@ Item {
                 objectName:"soulSettingsPanel"
                 anchors.fill:parent;active:root.editorOpen
                 sourceComponent:SoulLayoutEditor{
-                    draft:root.draft;canvasDoc:root.artboardDraft;externalScrollbars:true
+                    draft:root.draft;canvasDoc:root.artboardDraft;layoutPreferences:root.layoutPreferences;externalScrollbars:true
                     onDoneRequested:{root.editorRequested(false);central.forceActiveFocus();}
                 }
             }

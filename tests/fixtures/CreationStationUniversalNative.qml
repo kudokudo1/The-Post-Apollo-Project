@@ -33,7 +33,7 @@ ShellRoot {
         if(!item)return false;
         // Preserve native pointer assertions when a narrow palette is
         // horizontally scrolled: use its existing focus/reveal path.
-        if(item.objectName.startsWith("creationStationUniversalInk_")||item.objectName.startsWith("creationStationUniversalPlane_"))item.forceActiveFocus();
+        if(item.objectName.startsWith("creationStationUniversalInk_")||item.objectName.startsWith("creationStationUniversalPlane_")||item.objectName.startsWith("creationStationUniversalFamily_"))item.forceActiveFocus();
         return pointer.mouseClick(item,item.width/2,item.height/2,button,Qt.NoModifier,0);
     }
     function bounds(item,root){
@@ -134,8 +134,26 @@ ShellRoot {
                 if(!h.require(h.click(get("Dimension_plus"))&&get("ScrollBar").barHandleWidth===8,"real handle edit"))return;
                 h.capture(get("Specimen"),"scrollbar");return;
             case 16:
+                if(h.require(select("trash"),"Universal Trash family"))h.step=31;
+                return;
+            case 31:{
+                const t=get("TrashSpecimen"),g=get("TrashGlyph"),pal=p.paletteDraft;
+                if(!h.require(t&&g&&t.width===50&&t.height===50&&g.text==="♻︎"&&!t.open
+                    &&Qt.colorEqual(t.normalForegroundColor,pal.colorFor("white"))
+                    &&Qt.colorEqual(t.normalContentGlowColor,pal.colorFor("omnitrix"))
+                    &&Qt.colorEqual(t.normalDockGlowColor,pal.colorFor("green"))&&t.contentGlowSource===g,
+                    "real Trash DockButton reference glyph, separate green and Omnitrix planes"))return;
+                h.capture(t,"trash-closed");return;
+            }
+            case 32:
+                if(!h.require(h.click(get("TrashSpecimen"))&&p.trashOpen&&p.trashRequests===1
+                    &&Qt.colorEqual(get("TrashSpecimen").color,p.paletteDraft.colorFor("yellow"))
+                    &&Qt.colorEqual(get("TrashGlyph").color,p.paletteDraft.colorFor("magenta")), "local Open reference; no owner action"))return;
+                h.capture(get("TrashSpecimen"),"trash-open");return;
+            case 33:
+                if(!h.require(h.click(get("TrashSpecimen"))&&!p.trashOpen&&p.trashRequests===2,"local second toggle"))return;
                 if(!h.require(creation.menuOpen&&creation.implicitWidth===h.initialWidth&&creation.implicitHeight===h.initialHeight,"no owner window mutation"))return;
-                if(h.require(h.click(h.find(s,"creationStationMachineMode_action")),"independent Action mode"))h.step++;
+                if(h.require(h.click(h.find(s,"creationStationMachineMode_action")),"independent Action mode"))h.step=17;
                 return;
             case 17:
                 if(!h.require(!p,"Universal retired outside mode"))return;
@@ -225,7 +243,7 @@ ShellRoot {
             case 30:
                 if(!h.require(!s.universalStateDirty&&Object.keys(s.universalStateDraft).length===0,
                     "Original clears all Universal overrides"))return;
-                console.info("MACHINE_UNIVERSAL_NATIVE_PASS actual_components=5 pointer_families=5 editable_width=1 reset=1 scroll=1 isolated=1 states=3 planes=4 family_isolation=1 archive_block=1 original_reset=1");
+                console.info("MACHINE_UNIVERSAL_NATIVE_PASS actual_components=6 pointer_families=6 trash_local_only=1 editable_width=1 reset=1 scroll=1 isolated=1 states=3 planes=4 family_isolation=1 archive_block=1 original_reset=1");
                 Qt.quit();return;
             }
         }

@@ -1,0 +1,4 @@
+const test=require("node:test"),assert=require("node:assert/strict");
+const P=require("../../widgets/CreationStationTelemetryPolicy.js");
+test("style bounded and independent",()=>{const a=P.initial(),b=P.edit(a,"trace","#abcdef");assert.equal(b.trace,"#ABCDEF");assert.equal(a.trace,"#FF00FF");assert.equal(b.grid,a.grid);assert.equal(P.edit(a,"slots",97),null);assert.equal(P.edit(a,"gridOpacity",-1),null);assert.equal(P.edit(a,"fillShape","unknown"),null);assert.equal(P.valid({...a,extra:1}),false);});
+test("synthetic trace determinism and distinct metrics",()=>{const a=P.trace("cpu",48,0);assert.equal(a.length,48);assert.deepEqual(a,P.trace("cpu",48,0));assert.notDeepEqual(a,P.trace("mem",48,0));assert.notDeepEqual(a,P.trace("cpu",48,13));assert.ok(a.every(n=>n>=0&&n<=100));assert.deepEqual(P.trace("kill",48,0),[]);});

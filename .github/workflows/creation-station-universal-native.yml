@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'widgets/CreationStationUniversalPane.qml'
+      - 'widgets/CreationStationScrollbarControls.qml'
+      - 'widgets/CreationStationScrollbarPolicy.js'
+      - 'widgets/CreationStationButtonMechanics.qml'
+      - 'widgets/CreationStationButtonPolicy.js'
       - 'widgets/CreationStationSurface.qml'
       - 'components/CloseButton.qml'
       - 'components/CrossCloseButton.qml'
@@ -58,7 +62,7 @@ jobs:
           from PIL import Image, ImageChops
           from pathlib import Path
           root=Path("universal-previews")
-          names=("header-close-reference","close-reference","close-edited","size","help","mode","scrollbar","state-idle","state-hover","state-press")
+          names=("header-close-reference","close-reference","close-edited","size","help","mode","scrollbar","state-idle","state-hover","state-press","trash-closed","trash-open")
           images={name:Image.open(root/(name+".png")).convert("RGBA") for name in names}
           for name,img in images.items():
               assert img.width>30 and img.height>30, name
@@ -73,6 +77,8 @@ jobs:
           for name in ("state-idle","state-hover","state-press"):
               assert images[name].size==ref.size, name
               assert ImageChops.difference(ref,images[name]).convert("RGB").getbbox(), name
+          assert images["trash-closed"].size==images["trash-open"].size==(50,50)
+          assert ImageChops.difference(images["trash-closed"],images["trash-open"]).convert("RGB").getbbox()
           print("MACHINE_UNIVERSAL_VISUAL_PASS")
           PY
       - uses: actions/upload-artifact@v4

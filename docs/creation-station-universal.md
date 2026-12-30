@@ -1,6 +1,6 @@
 # Machine / Universal — live shared-component specimens
 
-Creation Station's Machine / Universal lists five distinct control families.
+Creation Station's Machine / Universal lists six distinct control families.
 This is the first local visual workshop; it does not replace any existing
 control or perform a real widget action.
 
@@ -10,6 +10,7 @@ control or perform a real widget action.
 | Size | ResizeCubeButton, stock 34 × 32 | Width, component ratio | Left/right/wheel step, bounded specimen level; menu request local |
 | Help / Soul | WidgetChrome's SoulButton at normal 32 × 32 | Width, square | Actual hover/pin behavior; no external help or tool |
 | Mode Button | Compact text-only ModeButton rail, 78 × 28 minimum reference | Width | Toggle local selection |
+| Trash | Trash dock shared DockButton, monochrome recycle glyph at 50 × 50 | Width, five paint planes for idle/hover/press | Toggle local Open visual only; never delete, restore or burn |
 | Scrollbar | NeonScrollBar normal bar, handle width 7 | Handle width, physical rail accommodates it | Pointer/track scroll of local sample rows |
 
 The selector is one compact shared ModeButton rail. Each preview uses the
@@ -36,7 +37,7 @@ live user desktop data or installation.
 
 ## Independent visual states
 
-Close, Size, Help/Soul and Mode Button now have independent Idle, Hover and
+Close, Size, Help/Soul, Mode Button and Trash now have independent Idle, Hover and
 Press color editing. Each family/state/plane holds an explicit draft override;
 a current visible Palette swatch is selected with the same shared concave
 star artwork. Choosing an ink does not change the Palette itself. The actual
@@ -67,4 +68,62 @@ nonempty state overrides explicitly block Widget Looks Save and are not
 silently omitted. Explicit loading of an admitted saved look resets these
 preview-only fields; it must eventually hydrate actual admitted control
 appearance from that selected look rather than imposing this specimen.
-Scrollbar remains separate. No live widget applies.
+Trash uses the exact current DockButton visual configuration from modules/Trash.qml: white glyph, Omnitrix glow, green rear chassis, and yellow/magenta Open reference. Its open state remains a reference outside the three authored pointer states. No destructive owner is instantiated. Scrollbar remains separate from the three button pointer-state editors. No live widget applies.
+
+## Actual scrollbar mechanics
+
+Scrollbar now exposes the shared NeonScrollBar's real public settings in
+four local pages. Rail and handle are independently authored: rail width,
+radius, opacity, border, color and glow; handle bar/star shape, width,
+radius, min/max length, opacity, border, color and glow. The built-in star
+uses its existing five-point scene-graph renderer; radius is a property of
+the bar, not a simulated star corner. Width and handle length are separate:
+length is based on the actual local content extent with bounded minimum
+and optional maximum (zero = proportional/unbounded). The reserved gutter
+expands with the larger chosen rail or handle.
+
+Rules use the actual boxTopInset/boxBottomInset, trackClickMode, clickToJump,
+interactive, keyboardEnabled, wheelEnabled and preserveDragOffset properties.
+The scrollbar itself still maps the complete supported content range, with
+its existing exact endpoints, and keeps the local nested pane contained.
+Jump/Page are distinct; clickToJump only gates Jump, not Page. Direct
+Flickable content gestures remain separate from authoring the scrollbar.
+Feel exposes useSystemScrollSensitivity, wheelStep, reverseWheelDirection,
+interactionStyle, pressedHandleScale and pressedHandleColor. Press-specific
+color/scale only affect Distinct interaction; the wheel step only takes
+effect with system sensitivity disabled. Displayed opacity/scale percent
+values map to the real QML fractional properties.
+
+All settings are bounded typed property values, with labels naming the
+actual QML keys; no code injection, global component alteration, live
+Apply or persistent appearance claim. Session drafts survive mode switches,
+and nonempty overrides block composed Widget Look save; Reset Scrollbar
+Settings restores only this family. Real pointer, wheel, keyboard, drag,
+endpoint and rendered geometry tests exercise the actual shared component.
+
+## Actual button mechanics
+
+Each Universal button (Close, Size, Soul, Mode and Trash) has a collapsible
+Mechanics section with Shape / Motion / Input pages. The real Rectangle
+width/height/radius are changed locally. Square and circle use equal
+axes; Rounded exposes an independent radius and height, clamped to the
+actual shortest side. Reference retains each original chassis. These are
+paint contours, not a new polygon/chamfer renderer; the pointer allocation
+remains rectangular. Existing width controls and original artwork stay intact.
+
+Motion is an actual QML Item.scale / Translate.x,y transition driven by the
+component's real hovered and pressed properties, with bounded NumberAnimation
+duration. Press displacement and scale return on release. No global plastic
+cap behavior is modified. Input exposes the actual interactive flag on all
+families; availability, leftHoldEnabled and leftDoubleClickEnabled only on
+real ActionButton-derived components that implement them. The live witness
+counts actual press/release, click, hold and double-click signals. The
+role-specific local intent is preserved in Reference (Toggle for Mode and
+Trash); Observe-only receives real input without toggling or issuing the
+specimen's local request. There is never a real window, filesystem, process,
+or system operation.
+
+Mechanics belong to the same existing session and independent family draft.
+Reset Mechanics leaves paint overrides intact, and Reset States leaves
+mechanics intact. All modified draft fields continue to block composed
+Widget Look Save until formally supported; no persistence or live apply.

@@ -98,6 +98,22 @@ class CanvasArchiveTest(unittest.TestCase):
             for invalid in (dict(mark,width=1000001),dict(mark,runs=[]),dict(mark,runs=[{"x":119,"y":0,"w":2}]),dict(mark,runs=[{"x":0,"y":0,"w":2},{"x":2,"y":0,"w":1}]),dict(mark,paint=dict(mark["paint"],end=[10,10]))):
                 bad=dict(doc,layers=[dict(layer,content=[invalid])]);self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
+    def test_transparent_ink_exact_and_clip_refusal(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            runs=[{"x":10,"y":10,"w":20},{"x":10,"y":11,"w":20}]
+            stroke={"kind":"stroke","tool":"brush","color":"#ff0000","width":12,"opacity":60,"points":[[10,10],[30,10]],"erase":True,"clip":{"width":120,"height":120,"runs":runs}}
+            bucket={"kind":"region-fill","width":120,"height":120,"runs":runs,"paint":{"kind":"erase","opacity":40}}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[stroke,bucket]}
+            doc={"version":1,"name":"Transparent Ink","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for invalid in (dict(stroke,erase=False),dict(stroke,tool="eraser"),dict(stroke,clip={"width":120,"height":120,"runs":[]}),dict(bucket,paint={"kind":"erase","opacity":100,"color":"#ff0000"})):
+                bad=dict(doc,layers=[dict(layer,content=[invalid])]);self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
+
     def test_layer_lock_and_custom_tag_exact(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

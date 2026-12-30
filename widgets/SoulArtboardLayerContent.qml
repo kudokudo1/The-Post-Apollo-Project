@@ -1,4 +1,5 @@
 import QtQuick
+import "SoulFolderPolicy.js" as Folders
 // Paint actual ordered document layers. This is reused by the artboard and
 // miniature; the owner supplies exact content and admitted local asset sources.
 Item{
@@ -14,11 +15,13 @@ Item{
     property var pendingStroke:null
     property var pendingGradient:null
     clip:true
-    readonly property bool blending:layers.some(l=>l.visible&&l.opacity>0&&(l.blendMode??"normal")!=="normal")
+    property bool isolatedLayer:false
+    readonly property var compositionBoard:isolatedLayer?null:board
+    readonly property bool blending:layers.some(l=>(isolatedLayer?l.visible:Folders.visible(compositionBoard,l))&&l.opacity>0&&((l.blendMode??"normal")!=="normal"||!isolatedLayer&&!!l.folderId))
     readonly property bool rawReady:{for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i);if(!item||!item.renderReady)return false;}return true;}
     readonly property bool sampleReady:blending?blendLoader.item?.ready===true:rawReady
-    readonly property var blendSources:{const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i),l=layers[i];if(item&&l?.visible&&l.opacity>0&&(l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,mode:l.blendMode??"normal",opacity:l.opacity/100});}return list;}
-    readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,layers.map(l=>[l.id,l.visible,l.opacity,l.blendMode??"normal",l.content]),pendingStroke,pendingGradient]):""
+    readonly property var blendSources:{const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i),l=layers[i];if(item&&l?.visible&&l.opacity>0&&(l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}return Folders.build(compositionBoard,list)??[];}
+    readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,layers.map(l=>[l.id,l.visible,l.opacity,l.blendMode??"normal",l.folderId,l.content]),pendingStroke,pendingGradient]):""
     Loader{id:blendLoader;anchors.fill:parent;active:root.blending;z:2;sourceComponent:SoulLayerBlendCompositor{sources:root.blendSources;sourcesReady:root.rawReady;signature:root.blendSignature;objectPrefix:root.objectPrefix}}
     Repeater{
         id:layerRepeater
@@ -28,7 +31,7 @@ Item{
             required property var modelData
             objectName:root.objectPrefix+"Layer_"+modelData.id
             x:root.blending?-width-2:0;y:0;width:parent.width;height:parent.height
-            visible:modelData.visible&&(!root.blending||modelData.opacity>0)
+            visible:(root.isolatedLayer?modelData.visible:Folders.visible(root.compositionBoard,modelData))&&(!root.blending||modelData.opacity>0)
             opacity:root.blending?1:modelData.opacity/100
             readonly property bool renderReady:{if(!visible||opacity===0)return true;for(let i=0;i<images.count;i++){const item=images.itemAt(i);if(!item||item.status!==Image.Ready)return false;}return !strokePaint.active||strokePaint.item?.paintReady===true;}
             Repeater{

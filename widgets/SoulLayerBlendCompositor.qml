@@ -1,5 +1,6 @@
 import QtQuick
 import "SoulBlendPolicy.js" as Blend
+import "SoulFolderPolicy.js" as Folders
 // Actual shared artwork composition only when a non-normal mode is present.
 // Layer sources are the same native image/vector renderer, isolated at raw
 // opacity. Capture only visible viewport dimensions, never document extent.
@@ -21,6 +22,7 @@ Item{
     property var capture:null
     property bool consumed:false
     property var accumulator:null
+    property var groupStack:[]
     property var output:null
     property int pixelWidth:0
     property int pixelHeight:0
@@ -31,22 +33,29 @@ Item{
     Component.onCompleted:schedule()
     function schedule(){revision++;ready=false;error="";waitCount=0;if(!busy)startTimer.restart();}
     function releaseCapture(){if(capture){scratch.unloadImage(capture.url);capture=null;}}
-    function fail(message){deadline.stop();releaseCapture();busy=false;ready=false;error=message;accumulator=null;queue=[];}
-    function abandon(){deadline.stop();releaseCapture();busy=false;accumulator=null;queue=[];startTimer.restart();}
+    function fail(message){deadline.stop();releaseCapture();busy=false;ready=false;error=message;accumulator=null;groupStack=[];queue=[];}
+    function abandon(){deadline.stop();releaseCapture();busy=false;accumulator=null;groupStack=[];queue=[];startTimer.restart();}
     function start(){
         if(busy||width<=0||height<=0)return;
         if(!sourcesReady){if(++waitCount<80)startTimer.restart();else fail("BLEND SOURCE NOT READY");return;}
         const w=Math.ceil(width),h=Math.ceil(height);
-        if(w*h>Blend.maxPixels||sources.length>16){fail("BLEND VIEWPORT / 16 LAYER LIMIT");return;}
+        if(w*h>Blend.maxPixels||sources.filter(o=>o.kind==="layer"||!o.kind).length>16||(Folders.maxDepth(sources)+1)*w*h>Blend.maxPixels*2){fail("BLEND VIEWPORT / GROUP BUFFER LIMIT");return;}
         pixelWidth=w;pixelHeight=h;queue=sources.slice();index=0;
-        accumulator=new Uint8Array(w*h*4);runningRevision=revision;busy=true;nextSource();
+        accumulator=new Uint8Array(w*h*4);groupStack=[];runningRevision=revision;busy=true;nextSource();
     }
     function nextSource(){
         if(runningRevision!==revision){abandon();return;}
         if(index>=queue.length){
-            output=accumulator;outputRevision=runningRevision;accumulator=null;queue=[];busy=false;display.requestPaint();return;
+            output=accumulator;outputRevision=runningRevision;accumulator=null;groupStack=[];queue=[];busy=false;display.requestPaint();return;
         }
         const q=queue[index],token=runningRevision;
+        if(q.kind==="begin"){
+            groupStack.push({id:q.id,rgba:accumulator});accumulator=new Uint8Array(pixelWidth*pixelHeight*4);index++;nextSource();return;
+        }
+        if(q.kind==="end"){
+            const parent=groupStack.pop();if(!parent||parent.id!==q.id||!Blend.compose(parent.rgba,accumulator,q.mode,q.opacity)){fail("GROUP COMPOSITE INVALID");return;}
+            accumulator=parent.rgba;index++;nextSource();return;
+        }
         if(!q.item){fail("BLEND SOURCE UNAVAILABLE");return;}
         deadline.restart();
         if(!q.item.grabToImage(result=>{

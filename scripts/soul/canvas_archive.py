@@ -135,7 +135,11 @@ def document(obj):
         if "layerFolders" in obj:
             folders=obj["layerFolders"];next_folder=integer(obj["nextLayerFolderId"],1,1000000000);need(isinstance(folders,list) and len(folders)<=64,"FOLDER_LIMIT")
             for folder in folders:
-                exact(folder,("id","name","parentId","collapsed"));name(folder["name"])
+                exact(folder,("id","name","parentId","collapsed")+tuple(k for k in ("visible","locked","opacity","blendMode") if k in folder));name(folder["name"])
+                if "visible" in folder:need(type(folder["visible"]) is bool,"INVALID_FOLDER_VISIBILITY")
+                if "locked" in folder:need(type(folder["locked"]) is bool,"INVALID_FOLDER_LOCK")
+                if "opacity" in folder:integer(folder["opacity"],0,100)
+                if "blendMode" in folder:need(folder["blendMode"] in ("normal","darken","multiply","color-burn","linear-burn","subtract","lighten","screen","color-dodge","glow-dodge","add","add-glow","overlay","soft-light","hard-light","difference","vivid-light"),"INVALID_FOLDER_BLEND")
                 need(isinstance(folder["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",folder["id"]) and int(folder["id"][7:])<next_folder and folder["id"] not in folder_ids and type(folder["collapsed"]) is bool,"INVALID_FOLDER")
                 need(isinstance(folder["parentId"],str),"INVALID_FOLDER");folder_ids.add(folder["id"]);folder_map[folder["id"]]=folder["parentId"]
             for key in folder_map:

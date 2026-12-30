@@ -1483,6 +1483,7 @@ PanelWindow {
                 component: Component {
                     GitW {
                         id: gitWindow
+                        geometryStore: widgetGeometryStore
                         TesseractBackend.SpatialWidgetRegistration {
                             registry: sharedWidgetRegistry
                             owner: gitWindow
@@ -1530,6 +1531,7 @@ PanelWindow {
 
             CompanyNetworkW {
                 id: companyNetworkWindow
+                geometryStore: widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: companyNetworkWindow

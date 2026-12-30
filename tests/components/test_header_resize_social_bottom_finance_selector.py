@@ -51,7 +51,9 @@ assert "resizeLevel === resizeSteps.length - 1 ? glowGutter : panelLeftMargin" i
 assert "readonly property int effectiveBottomGlowGutter:" in git
 assert "panelHeight + topGlowGutter + effectiveBottomGlowGutter" in git
 assert "visualBottomY - panelTopMargin - topGlowGutter" in git
-assert "top: panelTopMargin" in git
+assert "defaultOrigin: Qt.point(root.effectivePanelLeftMargin-root.glowGutter,root.panelTopMargin)" in git
+assert "top: placement.top" in git
+assert "left: placement.left" in git
 assert "anchors.topMargin: root.topGlowGutter" in git
 assert "readonly property int chassisRightMargin:" in cpu
 # #5213 reserves space for the external RCA bank in fullscreen; the

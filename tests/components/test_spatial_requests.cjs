@@ -13,7 +13,7 @@ test("only selected backend receives valid intent exactly once; no fallback",()=
     assert.equal(result.nativeConfirmed,false);
     assert.equal(calls,1);
     for(const [id,op,args] of [
-        ["other","size",{level:"large"}],["company","move",{output:"DP-1",x:1,y:2}],
+        ["other","size",{level:"large"}],["company","move",{output:"DP-1",x:"1",y:2}],
         ["projector","move",{output:"DP-1",x:NaN,y:2}],["projector","preset",{output:"DP-1",horizontal:0.2,vertical:1}],
         ["projector","size",{level:"large",command:"ignored"}],["projector","focus",{}],
         ["projector","reset",{extra:true}],["projector","size",null]
@@ -32,16 +32,19 @@ test("local adapter targets only enrolled owner and current output",()=>{
         requestPosition(x,y){calls.push(["projector","move",x,y]);return true},
         requestPositionPreset(x,y){calls.push(["projector","preset",x,y]);return true},
         resetPosition(){calls.push(["projector","reset"]);return true}};
-    const company={menuOpen:true,requestChassisLevel(l){calls.push(["company","size",l]);return true}};
+    const company={menuOpen:true,screen:{name:"DP-1"},requestChassisLevel(l){calls.push(["company","size",l]);return true},requestPosition(x,y){calls.push(["company","move",x,y]);return true},resetPosition(){calls.push(["company","reset"]);return true}};
     const backend=spatial.localBackend(projector,company);
     assert.equal(spatial.dispatch(backend,"company","size",{level:"standard"}).accepted,true);
+    assert.equal(spatial.dispatch(backend,"company","move",{output:"DP-1",x:40,y:60}).accepted,true);
+    assert.equal(spatial.dispatch(backend,"company","move",{output:"DP-2",x:40,y:60}).accepted,false);
+    assert.equal(spatial.dispatch(backend,"company","reset",{}).accepted,true);
     assert.equal(spatial.dispatch(backend,"projector","move",{output:"DP-2",x:2,y:3}).accepted,false);
     assert.equal(spatial.dispatch(backend,"projector","move",{output:"DP-1",x:2,y:3}).accepted,true);
     assert.equal(spatial.dispatch(backend,"projector","preset",{output:"DP-1",horizontal:0.5,vertical:1}).accepted,true);
     assert.equal(spatial.dispatch(backend,"projector","reset",{}).accepted,true);
     projector.menuOpen=false;
     assert.equal(spatial.dispatch(backend,"projector","size",{level:"large"}).accepted,false);
-    assert.deepEqual(calls,[["company","size","standard"],["projector","move",2,3],["projector","preset",0.5,1],["projector","reset"]]);
+    assert.deepEqual(calls,[["company","size","standard"],["company","move",40,60],["company","reset"],["projector","move",2,3],["projector","preset",0.5,1],["projector","reset"]]);
 });
 test("actual QML submit wrapper does not bypass an injected refusing router",()=>{
     for(const [widget,file] of [["projector","ProjectorW"],["company","CompanyNetworkW"],["creation-station","CreationStationW"]]){

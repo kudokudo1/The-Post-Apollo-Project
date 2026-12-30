@@ -4,7 +4,7 @@
 // Requested coordinates are output-local logical pixels, not observed margins.
 var version = 2;
 var maxBytes = 16384;
-var widgetIds = ["prism", "tomograph", "cherry", "creation-station", "soul"]; // Explicit owner registration; expand with migrations.
+var widgetIds = ["prism", "tomograph", "cherry", "creation-station", "soul", "git", "company"]; // Explicit owner registration; expand with migrations.
 var sizeLevels = ["compact", "expanded", "large"];
 
 function record(value) {

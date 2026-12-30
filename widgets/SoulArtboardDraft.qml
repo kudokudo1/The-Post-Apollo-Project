@@ -195,6 +195,10 @@ QtObject{
         if(!record.layers){record.layers=layerList(record);record.selectedLayerId="layer-1";record.nextLayerId=2;delete record.content;}
         if(!edit(record))return false;if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}boards=next;notice="";return true;
     }
+    function hitCandidates(b){
+        const layers=layerList(b),ops=Folders.build(b,layers.filter(l=>l.content.length).map(l=>({layer:l,item:l.id})))??[];
+        return ops.filter(op=>op.kind==="layer").reverse().map(op=>{const l=layers.find(v=>v.id===op.item),path=Folders.ancestors(b,l)??[];return {layer:l,opacity:op.opacity*path.reduce((n,f)=>n*(f.opacity??100)/100,1)};});
+    }
     // Select an actual visible vector mark layer, not the guide.
     // Raster or masked layers await exact sampling, rather than inferred hits.
     function selectAt(x,y){

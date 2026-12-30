@@ -56,7 +56,7 @@ Item{
             Readback{visible:["1:5","1:6"].includes(root.key);text:"Not yet available"}
             ModeButton{objectName:"soulMeshBegin";visible:root.key==="1:7"&&!root.doc.transformActive;enabled:!!root.doc.activeRegion;labelText:"Edit mesh";textOnly:true;width:parent.width;height:22;onTriggered:root.artworkViewport.meshTransformSelection()}
             Readback{visible:root.key==="1:7"&&!root.doc.activeRegion;text:"Select artwork first"}
-            Readback{visible:root.key==="3:0";text:"Select vector layer hit"}
+            Readback{visible:root.key==="3:0";text:"Select visible artwork · topmost pixel"}
             Readback{visible:root.key==="3:6";text:"Drag to pan"}
             Readback{visible:root.key==="3:7";text:"Visible artwork RGBA"}
             Readback{visible:root.key==="3:7";text:"Point sample · any page size"}

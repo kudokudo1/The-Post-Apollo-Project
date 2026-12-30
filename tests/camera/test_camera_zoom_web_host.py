@@ -439,7 +439,7 @@ class ZoomWebHostTests(unittest.TestCase):
             'readonly property int zoomActorTop: zoomBayTop',
             'readonly property int zoomActorWidth: zoomBayWidth',
             'readonly property int zoomActorHeight: zoomBayHeight',
-            'camera.frameTopInset + zoomActorTop',
+            'camera.margins.top + camera.frameTopInset + zoomActorTop',
             'camera.margins.left + camera.glowGutter + zoomActorLeft',
             '"--width", String(zoomActorWidth), "--height", String(zoomActorHeight)',
             'width: zoomActorWidth, height: zoomActorHeight',

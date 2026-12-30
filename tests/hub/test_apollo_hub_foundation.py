@@ -91,7 +91,8 @@ assert "readonly property int frameWidth: sizeFrame.width" in window
 assert "readonly property int frameHeight: sizeFrame.height" in window
 assert "readonly property int frameInset: 8" in window
 assert "implicitHeight: frameHeight + glowGutter" in window
-assert "        top: 0" in window
+assert "        top: placement.top" in window
+assert "defaultOrigin:Qt.point(Math.max(0, Math.round(((hub.screen ? hub.screen.width : 2560) - hub.implicitWidth) / 2)),0)" in window
 assert "anchors.topMargin: 0" in window
 assert "((hub.screen ? hub.screen.width : 2560) - hub.implicitWidth) / 2" in window
 assert "id: hubInnerFrame" in window
@@ -839,7 +840,8 @@ for phrase in (
     'storeState === "error" || storeState === "unsupported"',
     "todoStore.addTask(value)",
     "todoStore.renameTask(target, value)",
-    "todoStore.setTaskDone(task.id, task.done !== true)",
+    "pendingDoneValue = task.done !== true;",
+    "todoStore.setTaskDone(task.id, pendingDoneValue)",
     "todoStore.removeTask(task.id, true)",
     "confirmDeleteId !== task.id",
     "confirmDeleteId = String(task.id)",

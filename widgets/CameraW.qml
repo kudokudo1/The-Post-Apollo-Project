@@ -16,6 +16,8 @@ PanelWindow {
     id: camera
 
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     // The Trash++ host, not Camera's top dock, now owns Cleanup visibility.
     property bool hostedCleanupActive: false
     property var hostedCleanupSurface: null
@@ -204,7 +206,7 @@ PanelWindow {
             op: "target", revision: zoomFollowRevision,
             output: zoomWebOutput,
             x: Math.round(camera.margins.left + camera.glowGutter + zoomActorLeft),
-            y: Math.round(camera.frameTopInset + zoomActorTop),
+            y: Math.round(camera.margins.top + camera.frameTopInset + zoomActorTop),
             width: zoomActorWidth, height: zoomActorHeight
         }) + "\n");
         return true;
@@ -259,7 +261,7 @@ PanelWindow {
                 action, "--identity", zoomWebIdentity,
                 "--output", zoomWebOutput,
                 "--x", String(camera.margins.left + camera.glowGutter + zoomActorLeft),
-                "--y", String(camera.frameTopInset + zoomActorTop),
+                "--y", String(camera.margins.top + camera.frameTopInset + zoomActorTop),
                 "--width", String(zoomActorWidth), "--height", String(zoomActorHeight)];
     }
     function enterZoomWeb() {
@@ -326,6 +328,8 @@ PanelWindow {
     onZoomActorHeightChanged: scheduleZoomWebRealign()
     onZoomWebOutputChanged: scheduleZoomWebRealign()
     onDockCenterXChanged: scheduleZoomWebRealign()
+    readonly property point zoomWindowOrigin:Qt.point(camera.margins.left,camera.margins.top)
+    onZoomWindowOriginChanged:scheduleZoomWebRealign()
     property var zoomLaunchObservation: null
     property string zoomLaunchState: "NOT_CHECKED"
     property string zoomLaunchMessage: "LAUNCH // NOT CHECKED"
@@ -391,13 +395,13 @@ PanelWindow {
            - (camera.activeView === "zoom" ? zoomFrameBottomFit : 0))
     readonly property int gutter: glowGutter
     function expandChassis() {
-        chassisLevel = FinanceChassisPolicy.step(chassisLevel, 1);
+        return requestChassisLevel(FinanceChassisPolicy.step(chassisLevel, 1));
     }
     function collapseChassis() {
-        chassisLevel = FinanceChassisPolicy.step(chassisLevel, -1);
+        return requestChassisLevel(FinanceChassisPolicy.step(chassisLevel, -1));
     }
     function requestChassisLevel(level) {
-        if (!menuOpen || FinanceChassisPolicy.levels.indexOf(level) < 0 || level === chassisLevel)
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || FinanceChassisPolicy.levels.indexOf(level) < 0 || level === chassisLevel)
             return false;
         chassisLevel = level;
         return true;
@@ -1871,12 +1875,24 @@ PanelWindow {
     // All three modes' visible frames begin at y=9, matching Finance and
     // other standard menus rather than the former y=103 Camera position.
     // Preserve Camera's original compact horizontal position.
-    margins {
-        top: 0
-        left: chassisLevel === "compact"
+    function defaultCameraOrigin(){
+        return Qt.point(chassisLevel === "compact"
               ? Math.max(0, Math.min(54, viewportWidth - implicitWidth))
-              : FinanceChassisPolicy.leftMargin(
-                    chassisLevel, dockCenterX, viewportWidth, implicitWidth)
+              : FinanceChassisPolicy.leftMargin(chassisLevel, dockCenterX, viewportWidth, implicitWidth),0);
+    }
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"camera";geometryStore:camera.geometryStore;outputScreen:camera.screen;open:camera.menuOpen
+        movable:camera.chassisLevel!=="fullscreen"&&!camera.nativeRegionSelecting
+        footprint:({width:camera.implicitWidth,height:camera.implicitHeight})
+        usableArea:camera.screen?({x:0,y:0,width:camera.screen.width,height:camera.screen.height}):null
+        defaultOrigin:camera.defaultCameraOrigin()
+        allowedLevels:FinanceChassisPolicy.levels;storedLevel:camera.chassisLevel
+        restoreLevel:level=>{camera.chassisLevel=level;return true;}
+    }
+    margins {
+        top: placement.top
+        left: placement.left
     }
     exclusiveZone: 0
     WlrLayershell.layer: WlrLayer.Overlay
@@ -2086,6 +2102,20 @@ PanelWindow {
             id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()
         }))
         onManagedSizeRequested: level => camera.requestChassisLevel(level)
+        geometryReady:placement.ready
+        positionSupported:placement.movable
+        geometryOutputName:camera.screen?camera.screen.name:""
+        geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+        managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"cameraPositionDrag"
+        managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+        positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+        lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+        onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+        onManagedPositionResetRequested:placement.reset()
+        onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+        persistenceSupported:!!camera.geometryStore;persistenceAvailable:placement.saveAvailable
+        persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+        onManagedGeometrySaveRequested:replace=>placement.save(replace)
         reloadSupported: true
         reloadAvailable: camera.menuOpen && !camera.busy
                          && (camera.activeView === "capture" || camera.activeView === "gallery")

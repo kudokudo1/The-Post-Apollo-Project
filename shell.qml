@@ -1216,6 +1216,7 @@ PanelWindow {
 
             CameraW {
                 id: cameraWindow
+                geometryStore: widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: cameraWindow
@@ -1260,6 +1261,7 @@ PanelWindow {
 
             HospitalW {
                 id: hospitalWindow
+                geometryStore: widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: hospitalWindow
@@ -1677,6 +1679,7 @@ PanelWindow {
 
         ApolloHubW {
             id: apolloHubWindow
+            geometryStore: widgetGeometryStore
             // Catalog view only: the same shell-owned factory used by Mixer.
             gearAvailable: apolloSongGear.loadedDesktopGear && !apolloSongGear.layoutRosterBusy
             gearSpawnRequest: type => {

@@ -2,6 +2,8 @@ name: Prism Projector native exhibit
 on:
   pull_request:
     paths:
+      - 'components/qmldir'
+      - 'components/DocumentSelection*.qml'
       - 'widgets/PrismSoulReader.qml'
       - 'widgets/PrismProjectorExhibit.qml'
       - 'widgets/PrismSoulExhibit.qml'

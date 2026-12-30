@@ -348,4 +348,3 @@ QtObject {
         return false;
     }
 }
-

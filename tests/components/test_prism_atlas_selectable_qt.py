@@ -28,7 +28,8 @@ for part in ("widgets/PrismHelpContent.qml","widgets/PrismWidgetAtlas.qml","serv
     "import QtQuick\nItem { property bool rules: false; property bool busy: false; "
     "signal backRequested(); function acceptReference(value) { return false; } }\n")
 (scene/"widgets/PrismSoulReader.qml").write_text(
-    "import QtQuick\nItem { signal knowledgeRequested(); function closeDescendant() { return false; } }\n")
+    "import QtQuick\nItem { property var documentSelectionOwner: null; property bool tesseractOpen: false; "
+    "signal knowledgeRequested(); function closeDescendant() { return false; } }\n")
 engine=QQmlApplicationEngine()
 engine.load(QUrl.fromLocalFile(str(scene/"tests/fixtures/PrismAtlasSelectableFixture.qml")))
 assert engine.rootObjects()

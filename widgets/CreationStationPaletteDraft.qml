@@ -621,6 +621,12 @@ QtObject {
         swatchHsv=Object.assign({},swatchHsv,{[selectedRole]:hsv});
         return true;
     }
+    function applyScreenSample(hex) {
+        if(!document||gestureBefore!==null||typeof hex!=="string"||!/^#[0-9A-F]{6}$/.test(hex))return false;
+        if(hex===selectedHex)return true;
+        const next=ColorMath.fromHex(hex,hue);
+        return !!next && editHsv(next.h,next.s,next.v);
+    }
     function editHsv(h,s,v) {
         if (!document || !ColorMath.validHsv(h,s,v)) return false;
         const before=gestureBefore===null?editSnapshot():null;

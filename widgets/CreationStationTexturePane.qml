@@ -59,11 +59,13 @@ Item {
                     keyboardActive: activeFocus
                     keyboardSelected: activeFocus
                     Accessible.name: modelData.label
-                    onActiveFocusChanged: if (activeFocus) {
+                    function revealSelectedMode() {
                         if (x < rail.contentX) rail.contentX = x;
                         else if (x + width > rail.contentX + rail.width)
                             rail.contentX = x + width - rail.width;
                     }
+                    onActiveFocusChanged:if(activeFocus)revealSelectedMode()
+                    onSelectedChanged:if(selected)revealSelectedMode()
                     Keys.onReturnPressed: pane.modeRequested(modelData.id)
                     Keys.onSpacePressed: pane.modeRequested(modelData.id)
                     onTriggered: pane.modeRequested(modelData.id)

@@ -7,6 +7,50 @@ Item {
     id: pane
     objectName: "creationStationPalettePane"
     required property var draft
+    property bool screenPicking:false
+    property string screenNotice:"SAMPLE DESKTOP COLOR"
+    property string screenTarget:""
+    property var pendingScreenResult:null
+    onScreenPickingChanged:if(screenPicking)screenNoticeReset.stop();else screenNoticeReset.restart()
+    Timer {id:screenNoticeReset;interval:5000;repeat:false;onTriggered:pane.screenNotice="SAMPLE DESKTOP COLOR"}
+    Timer {
+        id:screenSettle;interval:0;repeat:false
+        onTriggered:{
+            const result=pane.pendingScreenResult;pane.pendingScreenResult=null;
+            if(result)pane.settleScreenPick(result.code,result.payload);
+        }
+    }
+    function queueScreenResult(code,payload){
+        if(!screenPicking)return;
+        pendingScreenResult={code:code,payload:payload};screenSettle.restart();
+    }
+    function startScreenPick(){
+        if(screenPicking||draft.gestureBefore!==null||!draft.selectedRole)return false;
+        screenSettle.stop();pendingScreenResult=null;
+        screenTarget=JSON.stringify([draft.selectedCatalogKey,draft.document.revision,draft.editSnapshot()]);
+        screenNotice="CLICK ONE PIXEL // ESC CANCEL";
+        screenPicking=true;return true;
+    }
+    function settleScreenPick(code,payload){
+        if(!screenPicking)return false;
+        screenSettle.stop();pendingScreenResult=null;
+        screenPicking=false;
+        const original=screenTarget;screenTarget="";
+        if(code!==0){screenNotice=code===1?"SAMPLE CANCELLED":code===70?"PICK TIMEOUT":code===65?"INVALID SAMPLE":"SCREEN PICKER UNAVAILABLE";return false;}
+        if(draft.gestureBefore!==null||original!==JSON.stringify([draft.selectedCatalogKey,draft.document.revision,draft.editSnapshot()])){
+            screenNotice="DRAFT CHANGED // SAMPLE REFUSED";return false;
+        }
+        if(!draft.applyScreenSample(payload)){screenNotice="INVALID SAMPLE";return false;}
+        screenNotice="SAMPLED "+payload;return true;
+    }
+    Loader {
+        id:screenReader;active:pane.screenPicking;source:"CreationStationScreenColorReader.qml"
+        onStatusChanged:if(status===Loader.Error&&pane.screenPicking)pane.queueScreenResult(69,"")
+    }
+    Connections {
+        target:screenReader.item;ignoreUnknownSignals:true
+        function onCompleted(code,payload){pane.queueScreenResult(code,payload)}
+    }
     readonly property var shapes: [
         {id:"square",label:"Square"},{id:"circle",label:"Circle"},{id:"triangle",label:"Triangle"},{id:"star",label:"Star"}
     ]
@@ -237,7 +281,7 @@ Item {
                     boundsBehavior:Flickable.StopAtBounds
                     clip:true
                     spacing:2
-                    delegate: ModeButton {
+                    delegate: CreationStationKeyboardModeButton {
                         required property int index
                         required property var modelData
                         objectName:"creationStationCatalogEntry_"+modelData.key
@@ -246,7 +290,6 @@ Item {
                         labelText:modelData.name
                         selected:draft.catalogTargetKey===modelData.key
                         activeFocusOnTab:visible&&enabled
-                        keyboardActive:activeFocus;keyboardSelected:activeFocus
                         Accessible.name:modelData.name+" // "+modelData.kind
                         onActiveFocusChanged:if(activeFocus) catalogList.positionViewAtIndex(index,ListView.Contain)
                         function choose() {
@@ -369,10 +412,25 @@ Item {
                     }
                     GohuText {
                         objectName:"creationStationPaletteHex"
-                        width:Math.max(0,parent.width-31-108);height:parent.height
-                        text:draft.labelFor(draft.selectedRole)+" // "+draft.selectedHex+" // "+(draft.selectedIsExtra?"DRAFT SWATCH":(draft.sourceKind==="bundled" || draft.sourceKind==="picture")?"CORE ROLE":"CORE")
+                        width:Math.max(0,parent.width-31-108-38);height:parent.height
+                        text:pane.screenNotice!=="SAMPLE DESKTOP COLOR"?pane.screenNotice:draft.labelFor(draft.selectedRole)+" // "+draft.selectedHex+" // "+(draft.selectedIsExtra?"DRAFT SWATCH":(draft.sourceKind==="bundled" || draft.sourceKind==="picture")?"CORE ROLE":"CORE")
                         color:Colors.white;font.pixelSize:10;elide:Text.ElideRight
                         verticalAlignment:Text.AlignVCenter
+                    }
+                    ActionButton {
+                        id:screenPick
+                        objectName:"creationStationScreenPick"
+                        width:32;height:parent.height
+                        label:pane.screenPicking?"STOP":"PICK";labelPixelSize:8
+                        selected:pane.screenPicking
+                        enabled:pane.screenPicking||draft.gestureBefore===null
+                        Accessible.name:"Eyedropper: "+pane.screenNotice
+                        QQC.ToolTip.visible:hovered
+                        QQC.ToolTip.text:pane.screenNotice
+                        activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
+                        function activate(){if(pane.screenPicking)pane.settleScreenPick(1,"");else pane.startScreenPick()}
+                        Keys.onReturnPressed:activate();Keys.onSpacePressed:activate()
+                        onTriggered:activate()
                     }
                     ActionButton {
                         objectName:"creationStationResetSwatch"

@@ -160,11 +160,13 @@ Item {
                     keyboardActive: activeFocus
                     keyboardSelected: activeFocus
                     Accessible.name: modelData.label
-                    onActiveFocusChanged: if (activeFocus) {
+                    function revealSelectedMode() {
                         if (x < rail.contentX) rail.contentX = x;
                         else if (x + width > rail.contentX + rail.width)
                             rail.contentX = x + width - rail.width;
                     }
+                    onActiveFocusChanged:if(activeFocus)revealSelectedMode()
+                    onSelectedChanged:if(selected)revealSelectedMode()
                     Keys.onReturnPressed: pane.modeRequested(modelData.id)
                     Keys.onSpacePressed: pane.modeRequested(modelData.id)
                     onTriggered: pane.modeRequested(modelData.id)
@@ -304,7 +306,7 @@ Item {
                             anchors.bottomMargin:animationActions.visible?2:0
                             model:pane.sources;clip:true;spacing:2
                             boundsBehavior:Flickable.StopAtBounds
-                            delegate:ModeButton {
+                            delegate:CreationStationKeyboardModeButton {
                                 required property var modelData
                                 required property int index
                                 objectName:"creationStationFxSource_"+modelData.id
@@ -314,7 +316,6 @@ Item {
                                 selected:pane.selectedSourceId===modelData.id
                                 Accessible.name:modelData.name
                                 activeFocusOnTab:visible&&enabled
-                                keyboardActive:activeFocus;keyboardSelected:activeFocus
                                 onActiveFocusChanged:if(activeFocus)sourceList.positionViewAtIndex(index,ListView.Contain)
                                 onTriggered:pane.chooseSource(modelData.id)
                                 Keys.onReturnPressed:pane.chooseSource(modelData.id)

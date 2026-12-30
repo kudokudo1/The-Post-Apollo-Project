@@ -51,14 +51,16 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     art=find(icon_catalog,"creationStationIconSpecimen")
     from PySide6.QtSvg import QSvgRenderer
     rows=icon_draft.property("catalog").toVariant()
-    assert len(rows)==206 and len(set(row["id"] for row in rows))==len(rows)
+    assert len(rows)==249 and len(set(row["id"] for row in rows))==len(rows)
     artwork=[r for r in rows if r["group"]=="artwork"]
     assert {r["path"] for r in artwork}=={p.relative_to(ROOT/"assets").as_posix() for p in (ROOT/"assets").rglob("*.svg") if p.name!="soul-sc10j-atlas.svg"}
     for row in artwork:
         assert QSvgRenderer(str(ROOT/"assets"/row["path"])).isValid(),row
     for row in (r for r in rows if r["group"] in ("glyph","emoji")):
         assert '"'+row["glyph"]+'"' in (ROOT/row["source"]).read_text(),row
-    assert len([r for r in rows if r["group"]=="animated"])==4
+    assert len([r for r in rows if r["group"]=="animated"])==13
+    for row in (r for r in rows if r.get("states")):
+        assert all('"'+g+'"' in (ROOT/row["source"]).read_text() for g in row["states"]),row
     def sample(view):
         p=view.mapToScene(QPointF(0,0))
         return window.grabWindow().copy(round(p.x()),round(p.y()),int(view.width()),int(view.height()))
@@ -138,9 +140,50 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     click(find(icon_catalog,"creationStationIconGroup_animated"))
     animation=find(icon_catalog,"creationStationAnimatedIconPreview")
     assert icon_draft.property("selectedId")=="animated-soul" and not animation.property("running")
+    # Native catalog navigation into actual source-only Network and EnergyProgress renderers.
+    listing=find(icon_catalog,"creationStationIconList")
+    def select_animation(id):
+        group=[r for r in rows if r["group"]=="animated"]
+        idx=next(i for i,r in enumerate(group) if r["id"]==id)
+        listing.setProperty("contentY",max(0,min(idx*26,int(listing.property("contentHeight")-listing.height()))))
+        QTest.qWait(50)
+        click(find(icon_catalog,"creationStationIconRow_"+id))
+        assert icon_draft.property("selectedId")==id
+    select_animation("animated-close-tab")
+    state_glyph=find(animation,"creationStationAnimatedStateGlyph")
+    assert state_glyph.property("text")=="(-_•)デ╾━"
+    click(find(animation,"creationStationIconAnimationPlay"))
+    assert state_glyph.property("text")=="ദ്ദി(-_•)デ╾━"
+    QTest.qWait(380);assert state_glyph.property("text")=="(=ᗜ=)デ╾━ ๋࣭⭑"
+    select_animation("animated-kitty");click(find(animation,"creationStationIconAnimationPlay"))
+    assert state_glyph.property("text")=="≽(^-⩊-^)≼"
+    select_animation("animated-hidden");click(find(animation,"creationStationIconAnimationPlay"))
+    assert state_glyph.property("text")=="|ω･`ς)"
+    select_animation("animated-network")
+    network=find(animation,"creationStationNetworkSpecimen")
+    assert network.property("stateName")=="disconnected"
+    click(find(animation,"creationStationIconAnimationPlay"))
+    QTest.qWait(1100)
+    assert network.property("stateName")=="low" and network.property("marks").toVariant()==["˓","🛰","˒"]
+    low=sample(find(animation,"creationStationAnimatedIconViewport"))
+    QTest.qWait(1000)
+    assert network.property("stateName")=="strong" and len(network.property("marks").toVariant())==7
+    assert low!=sample(find(animation,"creationStationAnimatedIconViewport"))
+    click(find(animation,"creationStationIconAnimationPlay"))
+    frozen=animation.property("elapsed");QTest.qWait(550);assert animation.property("elapsed")==frozen
+    for variant in ("default","omnitrix","tron","ki-blast","flamethrower"):
+        select_animation("animated-loading-"+variant)
+        progress=find(animation,"creationStationProgressSpecimen")
+        assert progress.property("variant")==variant and progress.property("phase")=="idle"
+        click(find(animation,"creationStationIconAnimationPlay"))
+        QTest.qWait(250)
+        assert progress.property("phase")=="running" and progress.property("progress")>0
+        click(find(animation,"creationStationIconAnimationPlay"))
+        assert not progress.property("animationActive")
+    select_animation("animated-soul")
     click(find(animation,"creationStationIconAnimationPlay"))
     click(find(frame,"creationStationMagickMode_fonts"))
     assert visual_find(frame,"creationStationAnimatedIconPreview") is None
     click(find(frame,"creationStationMagickMode_icons"))
     assert not find(frame,"creationStationAnimatedIconPreview").property("running")
-    print("PASS: 142 actual bundled SVG resources, 60 exact source glyph/emoji strings, grouped shared catalog and gutters, real Favorites/Process thumbs-up then feedback rendered sequence, shared read-only Clock and SC10J animated pixels, pause and hidden suspension")
+    print("PASS: 142 actual bundled SVG resources, expanded exact source glyph/emoji strings, grouped shared catalog and gutters, real Favorites/Process thumbs-up then feedback rendered sequence, shared read-only Clock and SC10J animated pixels, pause and hidden suspension")

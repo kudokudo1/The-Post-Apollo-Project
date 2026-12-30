@@ -23,7 +23,7 @@ Item {
         if(id==="slot")return draft.toggleSampleSlot();
         return false;
     }
-    Component.onDestruction:if(draft)draft.stopVoicePreview()
+    Component.onDestruction:if(draft){draft.endHistoryGesture();draft.stopVoicePreview()}
     property string selectedColorPlane:"fill"
     onCherryChanged:if(!cherry){
         if(selectedColorPlane.startsWith("bay"))selectedColorPlane="fill";
@@ -130,6 +130,7 @@ Item {
                             +"\nNo search, chat, AI, microphone or external send."
                             +(pane.cherry?"\nVOICE PREVIEW // "+pane.draft.voicePreview.last+" · "+pane.draft.voicePreview.count+" events":"")
                             +(pane.draft.slotSeated?"\nLocal sample slot seated":"")
+                            +(pane.draft.historyNotice?"\n"+pane.draft.historyNotice:"")
                         color:Colors.cyan;font.pixelSize:10
                     }
                     GohuText {width:parent.width;wrapMode:Text.Wrap;color:Colors.white;font.pixelSize:9
@@ -176,7 +177,8 @@ Item {
                             anchors.fill:parent;anchors.margins:4
                             text:pane.cfg.placeholder;color:Colors.white;font.pixelSize:11;useNativeCaret:true
                             verticalAlignment:TextInput.AlignVCenter;maximumLength:96;accessibleName:"Input placeholder"
-                            onTextEdited:pane.draft.edit("placeholder",text)
+                            onActiveFocusChanged:{if(activeFocus)pane.draft.beginHistoryGesture();else pane.draft.endHistoryGesture()}
+                            onTextEdited:pane.draft.edit("placeholder",text,true)
                         }
                     }
                     GohuText {width:parent.width;text:"FONT // "+(pane.cfg.fontFamily||"System");color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight}
@@ -186,13 +188,13 @@ Item {
                             objectName:"creationStationInputDefaultFont"
                             width:(parent.width-3)/2;height:24;textOnly:true;labelText:"Source Font";labelFontSize:9
                             selected:pane.cfg.fontFamily==="GohuFont 11 Nerd Font Mono"
-                            onTriggered:pane.draft.edit("fontFamily","GohuFont 11 Nerd Font Mono")
+                            onTriggered:{forceActiveFocus();pane.draft.edit("fontFamily","GohuFont 11 Nerd Font Mono")}
                         }
                         ModeButton {
                             objectName:"creationStationInputMagickFont"
                             width:(parent.width-3)/2;height:24;textOnly:true;labelText:pane.magickFontFamily?"Magick Font":"System Font";labelFontSize:9
                             selected:pane.cfg.fontFamily===pane.magickFontFamily
-                            onTriggered:pane.draft.edit("fontFamily",pane.magickFontFamily)
+                            onTriggered:{forceActiveFocus();pane.draft.edit("fontFamily",pane.magickFontFamily)}
                         }
                     }
                     GohuText {text:"COLORS // "+pane.selectedColorPlane.toUpperCase();color:Colors.white;font.pixelSize:10}
@@ -227,7 +229,7 @@ Item {
                                 selected:String(swatch).toUpperCase()===String(pane.selectedColorPlane==="buttonAccent"?pane.selectedButtonStyle.accent:pane.selectedColorPlane==="buttonFill"?pane.selectedButtonStyle.fill:pane.cfg[pane.selectedColorPlane]).toUpperCase()
                                 acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
                                 Accessible.name:modelData+" "+pane.selectedColorPlane
-                                onLeftClicked:pane.chooseColor(modelData)
+                                onLeftClicked:{forceActiveFocus();pane.chooseColor(modelData)}
                             }
                         }
                     }
@@ -246,7 +248,7 @@ Item {
                                     &&(!["mechanical","mediaBay"].includes(modelData.key)||pane.cherry)&&(modelData.key!=="enterSubmits"||pane.cfg.singleLine)
                                 selected:pane.cfg[modelData.key]
                                 activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
-                                onTriggered:pane.draft.edit(modelData.key,!selected)
+                                onTriggered:{forceActiveFocus();pane.draft.edit(modelData.key,!selected)}
                                 Keys.onReturnPressed:pane.draft.edit(modelData.key,!selected)
                                 Keys.onSpacePressed:pane.draft.edit(modelData.key,!selected)
                             }
@@ -262,7 +264,7 @@ Item {
                                 objectName:"creationStationInputRole_"+modelData.id
                                 width:(controlColumn.width-3)/2;height:23;textOnly:true;labelText:modelData.label;labelFontSize:9
                                 selected:pane.selectedButtonRole===modelData.id
-                                onTriggered:pane.selectedButtonRole=modelData.id
+                                onTriggered:{forceActiveFocus();pane.selectedButtonRole=modelData.id}
                             }
                         }
                     }
@@ -273,28 +275,28 @@ Item {
                             width:(parent.width-9)/4;height:24;label:"Add";accentColor:Colors.cyan
                             available:!pane.draft.buttonEnabled(pane.selectedButtonRole)
                             acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                            onLeftClicked:pane.draft.addButton(pane.selectedButtonRole)
+                            onLeftClicked:{forceActiveFocus();pane.draft.addButton(pane.selectedButtonRole)}
                         }
                         ActionButton {
                             objectName:"creationStationInputRoleRemove"
                             width:(parent.width-9)/4;height:24;label:"Remove";accentColor:Colors.orange
                             available:pane.draft.buttonEnabled(pane.selectedButtonRole)
                             acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                            onLeftClicked:pane.draft.removeButton(pane.selectedButtonRole)
+                            onLeftClicked:{forceActiveFocus();pane.draft.removeButton(pane.selectedButtonRole)}
                         }
                         ActionButton {
                             objectName:"creationStationInputRoleBack"
                             width:(parent.width-9)/4;height:24;label:"Back";accentColor:Colors.cyan
                             available:pane.draft.buttonEnabled(pane.selectedButtonRole)
                             acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                            onLeftClicked:pane.draft.moveButton(pane.selectedButtonRole,-1)
+                            onLeftClicked:{forceActiveFocus();pane.draft.moveButton(pane.selectedButtonRole,-1)}
                         }
                         ActionButton {
                             objectName:"creationStationInputRoleForward"
                             width:(parent.width-9)/4;height:24;label:"Forward";accentColor:Colors.cyan
                             available:pane.draft.buttonEnabled(pane.selectedButtonRole)
                             acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                            onLeftClicked:pane.draft.moveButton(pane.selectedButtonRole,1)
+                            onLeftClicked:{forceActiveFocus();pane.draft.moveButton(pane.selectedButtonRole,1)}
                         }
                     }
                     GohuText {text:pane.draft.isVoiceRole(pane.selectedButtonRole)?"DECK KEY LABEL // mechanical only":"BUTTON LABEL";font.pixelSize:10;color:Colors.white}
@@ -305,7 +307,8 @@ Item {
                             anchors.fill:parent;anchors.margins:4
                             text:pane.selectedButtonStyle.label;color:Colors.white;font.pixelSize:11;useNativeCaret:true
                             verticalAlignment:TextInput.AlignVCenter;maximumLength:24;accessibleName:"Authored button label"
-                            onTextEdited:pane.draft.editButton(pane.selectedButtonRole,"label",text)
+                            onActiveFocusChanged:{if(activeFocus)pane.draft.beginHistoryGesture();else pane.draft.endHistoryGesture()}
+                            onTextEdited:pane.draft.editButton(pane.selectedButtonRole,"label",text,true)
                         }
                     }
                     Row {
@@ -325,18 +328,22 @@ Item {
                         ModeButton {
                             objectName:"creationStationInputPrimaryInline"
                             width:(parent.width-3)/2;height:24;textOnly:true;labelText:"In field";labelFontSize:9
-                            selected:pane.cfg.primaryPlacement==="inline";onTriggered:pane.draft.edit("primaryPlacement","inline")
+                            selected:pane.cfg.primaryPlacement==="inline";onTriggered:{forceActiveFocus();pane.draft.edit("primaryPlacement","inline")}
                         }
                         ModeButton {
                             objectName:"creationStationInputPrimaryRail"
                             width:(parent.width-3)/2;height:24;textOnly:true;labelText:"On rail";labelFontSize:9
-                            selected:pane.cfg.primaryPlacement==="rail";onTriggered:pane.draft.edit("primaryPlacement","rail")
+                            selected:pane.cfg.primaryPlacement==="rail";onTriggered:{forceActiveFocus();pane.draft.edit("primaryPlacement","rail")}
                         }
+                    }
+                    CreationStationEditorHistoryButtons {
+                        owner:pane.draft;namePrefix:"creationStationInputHistory"
+                        height:24
                     }
                     ModeButton {
                         objectName:"creationStationInputResetStyle"
                         width:parent.width;height:24;textOnly:true;labelText:"Reset Style";labelFontSize:10
-                        onTriggered:pane.draft.resetStyle()
+                        onTriggered:{forceActiveFocus();pane.draft.resetStyle()}
                     }
                 }
             }

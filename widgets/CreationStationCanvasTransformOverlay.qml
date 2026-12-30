@@ -45,6 +45,7 @@ Item {
     }
     function finish(){if(!gesture)return;gesture=null;draft.endHistoryGesture?.();endCamera();}
     onModeIdChanged:finish()
+    Component.onDestruction:if(gesture&&draft){gesture=null;draft.endHistoryGesture?.()}
     HoverHandler {id:hover}
     Repeater {
         model:editor.targets.length

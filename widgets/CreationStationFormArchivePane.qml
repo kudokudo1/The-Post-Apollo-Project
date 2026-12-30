@@ -51,9 +51,13 @@ Item {
         inset:5
         fillColor:Colors.black;fillOpacity:.4;borderColor:Colors.white;borderOpacity:.35
         GohuText {
-            anchors.top:parent.top;anchors.left:parent.left;anchors.right:refresh.left;anchors.rightMargin:4
+            anchors.top:parent.top;anchors.left:parent.left;anchors.right:formHistory.visible?formHistory.left:refresh.left;anchors.rightMargin:4
             elide:Text.ElideRight
             text:"FORMS // "+pane.saved.length;font.pixelSize:10;color:Colors.white
+        }
+        CreationStationEditorHistoryButtons {
+            id:formHistory;namePrefix:"creationStationFormHistory";owner:pane.draft
+            visible:!pane.sidebar;anchors.right:refresh.left;anchors.rightMargin:3;anchors.top:parent.top;height:24
         }
         ModeButton {
             id:refresh;anchors.right:parent.right;anchors.top:parent.top

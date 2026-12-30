@@ -169,7 +169,7 @@ ProjectorPanelFrame {
             f.headingOnly=false;f.endImportedPreview();f.setNumber("size",sections.fonts.pixelSize);
             f.setColor(sections.fonts.colorRole);f.bold=sections.fonts.bold;f.italic=sections.fonts.italic;
             f.setNumber("glow",sections.fonts.previewGlow.strengthPercent);f.setGlowColor(sections.fonts.previewGlow.colorRole);
-            selectedFontFamily=sections.fonts.family;lookBaseline=LookPolicy.original();
+            selectedFontFamily=sections.fonts.family;lookBaseline=LookPolicy.original();c.clearHistory();
         }else if(loadoutTargets.length)selectLoadoutTarget(loadoutTargets[0]);
         selectedModeId="palette";selectedLibraryModeId="archive";archiveKind="loadouts";
         loadoutNotice="LOADED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
@@ -263,7 +263,7 @@ ProjectorPanelFrame {
         font.setNumber("glow",100);
         font.endImportedPreview();font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
         universalStateDraft=({});
-        lookBaseline=seed;lookSourceRef=null;lookSourceName="";
+        lookBaseline=seed;lookSourceRef=null;lookSourceName="";canvas.clearHistory();
         cleanLookFingerprint=lookEditFingerprint();
         lookNotice="ORIGINAL LOADED // COMPOSED DRAFT NOT ARCHIVED";
         return true;
@@ -293,7 +293,7 @@ ProjectorPanelFrame {
             !font.setGlowColor(typography.previewGlow.colorRole)) return false;
         font.endImportedPreview();font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
         universalStateDraft=({});
-        lookBaseline=LookPolicy.original();
+        lookBaseline=LookPolicy.original();canvas.clearHistory();
         lookSourceRef=entry.ref;lookSourceName=entry.name;
         cleanLookFingerprint=lookEditFingerprint();
         lookNotice="LOADED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
@@ -463,8 +463,10 @@ ProjectorPanelFrame {
     }
     // Editor undo is scoped to the active authored menu. Do not use a
     // Window/Application Shortcut: native focused text editors own Ctrl+Z.
-    readonly property var activeUndoOwner:menuOpen&&modeRailEnabled&&selectedModeId==="palette"
-        ?paletteDraftLoader.item:null
+    readonly property var activeUndoOwner:!menuOpen||!modeRailEnabled?null:
+        selectedModeId==="palette"?paletteDraftLoader.item:
+        selectedModeId==="surface"&&(!loadoutActive||factoryLoadout)?canvasDraftLoader.item:
+        selectedModeId==="actions"&&selectedMachineModeId==="input"&&(!loadoutActive||factoryLoadout)?inputDraftLoader.item:null
     function dispatchEditorUndo(event) {
         if(event.key!==Qt.Key_Z||(event.modifiers!==Qt.ControlModifier&&event.modifiers!==Qt.AltModifier
             &&event.modifiers!==(Qt.ControlModifier|Qt.ShiftModifier)))return false;

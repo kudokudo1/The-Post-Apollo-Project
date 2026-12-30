@@ -6,6 +6,14 @@ Item {
     id: transport
     property Item selector: null
     property var plasticMaterial: Colors.forestPlastic("post-apollo-black")
+    // Null retains the exact live three-key hardware. Only a mounting editor
+    // can supply a bounded visual composition. No activation authority moves.
+    property var keyRecipe: null
+    readonly property var keys: keyRecipe ?? [
+        {mode:0,label:"TALK",weight:1,ink:Colors.cyan,fill:plasticMaterial.base},
+        {mode:1,label:"STOP",weight:1,ink:Colors.white,fill:plasticMaterial.base},
+        {mode:2,label:"DICTATE",weight:1,ink:Colors.omnitrix,fill:plasticMaterial.base}]
+    readonly property real totalWeight: keys.reduce((sum,entry)=>sum+entry.weight,0)
     signal choose(int index)
     signal activationPressed()
     signal activationCanceled()
@@ -39,26 +47,28 @@ Item {
         height: 20
         spacing: 3
         Repeater {
-            model: ["TALK", "STOP", "DICTATE"]
+            model: transport.keys
             delegate: Controls.Button {
                 id: key
                 required property int index
-                required property string modelData
-                readonly property int targetIndex: index === 1 && transport.selector
-                    && transport.selector.speechCaptureActive ? transport.selector.currentIndex : index
-                readonly property bool selected: !!transport.selector && transport.selector.currentIndex === index
-                readonly property color ink: [Colors.cyan, Colors.white, Colors.omnitrix][index]
+                required property var modelData
+                readonly property int modeIndex:modelData.mode
+                objectName: "forestCassetteKey"+modeIndex
+                readonly property int targetIndex: modeIndex === 1 && transport.selector
+                    && transport.selector.speechCaptureActive ? transport.selector.currentIndex : modeIndex
+                readonly property bool selected: !!transport.selector && transport.selector.currentIndex === modeIndex
+                readonly property color ink: modelData.ink
                 property bool armed: false
                 property int pressedIndex: -1
-                width: (parent.width - 6) / 3
+                width: Math.max(0,(parent.width - Math.max(0,transport.keys.length-1)*3)*modelData.weight/Math.max(1,transport.totalWeight))
                 height: parent.height
                 enabled: transport.visible && !!transport.selector && (transport.selector.interactive
-                    || (transport.selector.activationEnabled && (selected || (index === 1 && transport.selector.speechCaptureActive))))
-                text: modelData
+                    || (transport.selector.activationEnabled && (selected || (modeIndex === 1 && transport.selector.speechCaptureActive))))
+                text: modelData.label
                 Accessible.name: modelData + (selected ? " selected" : "")
                 Accessible.description: "Select mode, then activate selected mode. STOP ends active capture."
                 background: Rectangle {
-                    color: key.down ? transport.plasticMaterial.recess : transport.plasticMaterial.base
+                    color: key.down ? transport.plasticMaterial.recess : key.modelData.fill
                     border.color: key.activeFocus ? Colors.magenta : key.selected ? key.ink : transport.plasticMaterial.edge
                     Rectangle {
                         x: 2; y: 2; width: parent.width - 4; height: 1
@@ -90,7 +100,7 @@ Item {
                             && pressedIndex === targetIndex) transport.activationRequested();
                         else transport.activationCanceled();
                     } else if (transport.visible && s && s.interactive && !s.speechCaptureActive
-                               && pressedIndex === targetIndex) transport.choose(index);
+                               && pressedIndex === targetIndex) transport.choose(modeIndex);
                     armed = false; pressedIndex = -1;
                 }
                 onEnabledChanged: if (!enabled && armed) {

@@ -17,6 +17,7 @@ PromptComposerField {
     property alias speechDial: dial
     property alias modelPicker: modelButton
     property alias attachmentIngress: pickerIngress
+    property alias speechKeyRecipe: cassetteTransport.keyRecipe
     property alias speechInteractive: dial.interactive
     property alias speechActivationEnabled: dial.activationEnabled
     property alias speechCaptureActive: dial.speechCaptureActive
@@ -103,6 +104,7 @@ PromptComposerField {
         onActivationRequested: field.speechActivated()
     }
     ForestCassetteTransport {
+        id: cassetteTransport
         visible: field.mechanicalDeck
         anchors.fill: dial
         z: 3

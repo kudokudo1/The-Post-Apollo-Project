@@ -53,7 +53,7 @@ jobs:
           done
           grep -q SOUL_DRAW_WRITE_PASS "$work/log-write"
           grep -q SOUL_DRAW_READ_PASS "$work/log-read"
-          python3 -c 'from PIL import Image; p="soul-apollo-drawing-previews/soul-drawing-"; a,b,c=[Image.open(p+n+".png").convert("RGBA") for n in ("red","green","red-reopened")];  assert a.getpixel((90,75))[:3]==(255,0,0) and 203<=a.getpixel((90,75))[3]<=204; assert b.getpixel((120,160))==(0,255,0,255); e=Image.open(p+"erased.png").convert("RGBA"); assert e.tobytes()==c.tobytes(); assert e.getpixel((90,75))[3]==0 and e.getpixel((52,64))[3]>0; brush=Image.open(p+"brush.png").convert("RGBA"); assert brush.getpixel((210,200))[3]>=250 and 0<brush.getpixel((218,200))[3]<200; print("SOUL_DRAW_NATIVE_PIXELS_PASS")'
+          python3 -c 'from PIL import Image; p="soul-apollo-drawing-previews/soul-drawing-"; a,b,c=[Image.open(p+n+".png").convert("RGBA") for n in ("red","green","red-reopened")];  assert a.getpixel((90,75))[:3]==(255,0,0) and 203<=a.getpixel((90,75))[3]<=204; assert b.getpixel((120,160))==(0,255,0,255); e=Image.open(p+"erased.png").convert("RGBA"); assert e.tobytes()==c.tobytes(); assert e.getpixel((90,75))[3]==0 and e.getpixel((52,64))[3]>0; brush=Image.open(p+"brush.png").convert("RGBA"); assert brush.getpixel((210,200))[3]>=250 and 0<brush.getpixel((218,200))[3]<200; spray=Image.open(p+"spray.png").convert("RGBA"); restored=Image.open(p+"spray-reopened.png").convert("RGBA"); assert spray.tobytes()==restored.tobytes(); area=[spray.getpixel((x,y))[3] for y in range(228,275) for x in range(36,170)]; assert sum(v>0 for v in area)>80 and sum(v==0 for v in area)>500; print("SOUL_DRAW_NATIVE_PIXELS_PASS")'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

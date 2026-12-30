@@ -11,7 +11,7 @@ Item{
     required property var draft
     clip:true
     readonly property int minimumCell:16
-    function toolName(section,index){return section===1?["Pen","Pencil","Brush","Eraser"][index]??"":"";}
+    function toolName(section,index){return section===1?["Pen","Pencil","Brush","Eraser","Spray Paint","Effects"][index]??"":section===2?["Lasso","Wand","Bucket","Gradient"][index]??"":section===3?["","Line","Text","Text Bubble","Protractor","Angle Selector","Hand","Eyedropper"][index]??"":"";}
 
     readonly property int maximumCell:22
     readonly property int spacing:2
@@ -82,10 +82,10 @@ Item{
                                             id:specimen
                                             objectName:section.first?"soulPaneOneButton":"soulPaneOneSection_"+(section.index+1)+"_button_"+(cellLoader.index+1)
                                             width:cellLoader.width;height:cellLoader.height
-                                            label:root.toolName(section.index,cellLoader.index)==="Pencil"?"✎":"";showLabel:label!=="";labelPixelSize:Math.max(12,Math.min(18,Math.round(width*.95)));contentPadding:2;accentColor:Colors.white
+                                            label:root.toolName(section.index,cellLoader.index)==="Pencil"?"✎":root.toolName(section.index,cellLoader.index)==="Pen"?"✒":"";showLabel:label!=="";labelPixelSize:Math.max(12,Math.min(18,Math.round(width*.95)));contentPadding:2;accentColor:Colors.white
                                             labelItem.transform:Scale{origin.x:specimen.labelItem.width/2;xScale:-1}
                                             Loader{
-                                                anchors.fill:parent;active:root.toolName(section.index,cellLoader.index)!==""&&root.toolName(section.index,cellLoader.index)!=="Pencil"
+                                                anchors.fill:parent;active:root.toolName(section.index,cellLoader.index)!==""&&!["Pencil","Pen"].includes(root.toolName(section.index,cellLoader.index))
                                                 sourceComponent:SoulDrawingToolIcon{tool:root.toolName(section.index,cellLoader.index).toLowerCase();ink:specimen.foregroundColor}
                                             }
                                             selected:root.draft.paneButtonOpen(section.index,cellLoader.index)

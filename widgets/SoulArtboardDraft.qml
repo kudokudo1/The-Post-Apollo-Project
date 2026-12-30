@@ -76,7 +76,7 @@ QtObject{
     function beginStroke(x,y,color,width,opacity,tool="pencil"){
         const b=selectedBoard,l=selectedLayer(b);
         if(pendingStroke||!b||!l||!l.visible||!/^#[0-9a-fA-F]{6}$/.test(color)||!Number.isInteger(width)||width<1||width>200||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
-        if(!["pen","pencil","brush","eraser"].includes(tool))return false;
+        if(!["pen","pencil","brush","eraser","spray","line"].includes(tool))return false;
         if(tool==="eraser"&&l.content.some(v=>v.kind==="image")){notice="IMAGE ERASER NOT YET SUPPORTED";return false;}
         const stats=inkStats(b),point=strokePoint(x,y,b);
         if(!point||stats.points>=maxDocumentPoints||stats.strokes>=maxDocumentStrokes||stats.layers>=maxStrokeLayers&&!l.content.some(v=>v.kind==="stroke")){notice="DRAWING LIMIT REACHED";return false;}
@@ -87,7 +87,7 @@ QtObject{
         const point=strokePoint(x,y,b);if(!point)return false;
         const old=p.mark.points[p.mark.points.length-1];if(point[0]===old[0]&&point[1]===old[1])return true;
         if(p.mark.points.length>=p.remaining){notice="STROKE POINT LIMIT";return false;}
-        const next=copy(p);next.mark.points.push(point);pendingStroke=next;return true;
+        const next=copy(p);if(next.mark.tool==="line"){if(next.mark.points.length===1)next.mark.points.push(point);else next.mark.points[1]=point;}else next.mark.points.push(point);pendingStroke=next;return true;
     }
     function cancelStroke(){pendingStroke=null;}
     function commitStroke(){

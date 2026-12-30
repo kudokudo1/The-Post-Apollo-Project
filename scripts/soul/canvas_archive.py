@@ -146,10 +146,11 @@ def document(obj):
 
 def stroke_record(value,w,h):
     exact(value,("kind","color","width","opacity","points","tool") if "tool" in value else ("kind","color","width","opacity","points"))
-    need(value.get("tool","pencil") in ("pen","pencil","brush","eraser"),"CONTENT_NOT_SUPPORTED")
+    need(value.get("tool","pencil") in ("pen","pencil","brush","eraser","spray","line"),"CONTENT_NOT_SUPPORTED")
     need(value["kind"]=="stroke" and isinstance(value["color"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value["color"]))
     integer(value["width"],1,200);integer(value["opacity"],1,100)
     points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
+    if value.get("tool")=="line":need(len(points)<=2,"CONTENT_NOT_SUPPORTED")
     # Existing marks may extend past a subsequently shrunken canvas; the real
     # renderer clips at board edges rather than deleting the original artwork.
     for point in points:

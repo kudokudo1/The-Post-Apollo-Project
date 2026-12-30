@@ -76,8 +76,7 @@ def format_record(v,o):
 def shape(s,o,first):
     o.require(o.keys(s,*SHAPE_KEYS) and (s["id"]=="base" if first else identity(s["id"],"shape"))
         and int_range(s["logicalWidth"],80,640) and int_range(s["logicalHeight"],60,420)
-        and int_range(s["centerX"],-960,960) and int_range(s["centerY"],-630,630)
-        and (not first or s["centerX"]==s["centerY"]==0),"INVALID_FORM_SHAPE")
+        and int_range(s["centerX"],-960,960) and int_range(s["centerY"],-630,630),"INVALID_FORM_SHAPE")
     limit=min(s["logicalWidth"],s["logicalHeight"])//2
     o.require(all(int_range(s[k],0,limit) for k in ("cornerRadius","chamferCut","lastRadius","lastChamfer"))
         and boolean(s["ellipse"]) and (s["polygonSides"]==0 and type(s["polygonSides"]) is int or int_range(s["polygonSides"],3,64))
@@ -93,8 +92,11 @@ def shape(s,o,first):
     p=s["positiveLayers"];n=s["negativeHoles"]
     o.require(type(p) is list and len(p)<=6 and type(n) is list and len(n)<=8,"INVALID_FORM_LAYERS")
     for l in p:
-        extended=o.keys(l,*POS_KEYS,"appliedTexture","textureEnabled")
-        o.require((o.keys(l,*POS_KEYS) or extended) and identity(l["id"],"positive")
+        positioned="centerX" in l or "centerY" in l
+        keys=POS_KEYS+("centerX","centerY") if positioned else POS_KEYS
+        extended=o.keys(l,*keys,"appliedTexture","textureEnabled")
+        o.require((o.keys(l,*keys) or extended)
+            and (not positioned or int_range(l["centerX"],0,1000) and int_range(l["centerY"],0,1000)) and identity(l["id"],"positive")
             and int_range(l["insetX"],0,450) and int_range(l["insetY"],0,450)
             and int_range(l["opacity"],0,1000) and hex_color(l["color"])
             and l["contour"] in ("inherit","radius","chamfer","ellipse","polygon","star")

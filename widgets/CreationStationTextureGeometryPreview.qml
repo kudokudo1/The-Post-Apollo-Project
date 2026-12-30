@@ -37,7 +37,7 @@ Item {
             negativeHoles:preview.completeForm?modelData.negativeHoles:[]
             ellipseClip:modelData.ellipse===true
             polygonClipSides:modelData.polygonSides||0
-            readonly property bool independentPositive:preview.completeForm&&modelData.positiveLayers.some(layer=>layer.contour&&layer.contour!=="inherit")
+            readonly property bool independentPositive:preview.completeForm&&modelData.positiveLayers.some(layer=>(layer.contour&&layer.contour!=="inherit")||(layer.centerX??500)!==500||(layer.centerY??500)!==500)
             roundedClipRadius:(independentPositive||preview.completeForm&&modelData.format?.verticalDividers?.length)?modelData.cornerRadius*preview.fitScale:0
             chamferClipCut:(independentPositive||preview.completeForm&&modelData.format?.verticalDividers?.length)?modelData.chamferCut*preview.fitScale:0
             starClipPoints:modelData.starPoints||0

@@ -711,7 +711,7 @@ function makeDomains(shapes,bounds,completeForm,polygonFn,holeBoundsFn,starFn) {
                     starCurved:positive.starCurved!==false,
                     cornerRadius:mode==="radius"?shortest*(positive.radius??150)/1000:0,
                     chamferCut:mode==="chamfer"?shortest*(positive.cut??150)/1000:0};
-                const poly=prepareDomain(contour(x+ix,y+iy,pw,ph,g,polygonFn,false,starFn),g);
+                const poly=prepareDomain(contour(x+w*(positive.centerX??500)/1000-pw/2,y+h*(positive.centerY??500)/1000-ph/2,pw,ph,g,polygonFn,false,starFn),g);
                 if(!poly)return null;
                 domain.positive.push(Object.assign(poly,{color:color,opacity:positive.opacity/1000}));
             }

@@ -308,14 +308,14 @@ SectionFrame {
             onTriggered:pane.draft.setPositiveParameter("starCurved",!selected)
         }
         Repeater {
-            model:[{id:"insetX",label:"Inset X",max:450},{id:"insetY",label:"Inset Y",max:450},{id:"opacity",label:"Opacity",max:1000},
+            model:[{id:"centerX",label:"X",max:1000},{id:"centerY",label:"Y",max:1000},{id:"insetX",label:"Inset X",max:450},{id:"insetY",label:"Inset Y",max:450},{id:"opacity",label:"Opacity",max:1000},
                 {id:"radius",label:"Radius",max:500,contour:"radius"},{id:"cut",label:"Cut",max:500,contour:"chamfer"},
                 {id:"sides",label:"Sides",min:3,max:Contour.maxSides,contour:"polygon"},
                 {id:"starPoints",label:"Points",min:3,max:Contour.maxStarPoints,contour:"star"},{id:"starInner",label:"Indent",min:100,max:950,contour:"star"}]
             Item {
                 id:control
                 required property var modelData
-                readonly property int value:pane.draft.selectedPositiveLayer?.[modelData.id]??({radius:150,cut:150,sides:6,starPoints:4,starInner:453}[modelData.id]??0)
+                readonly property int value:pane.draft.selectedPositiveLayer?.[modelData.id]??({centerX:500,centerY:500,radius:150,cut:150,sides:6,starPoints:4,starInner:453}[modelData.id]??0)
                 visible:!!pane.draft.selectedPositiveLayer&&(!modelData.contour||pane.draft.selectedPositiveLayer.contour===modelData.contour)
                 width:parent.width;height:visible?24:0
                 GohuText {

@@ -53,7 +53,9 @@ with tempfile.TemporaryDirectory(prefix="form-owner-") as path:
     rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_IDENTITIES")
     revised=copy.deepcopy(doc);revised["assembly"]["shapes"][1]["logicalWidth"]=360
     selected=revised["assembly"]["shapes"][0]["positiveLayers"][0]
-    selected.update(appliedTexture=copy.deepcopy(base["appliedTexture"]),textureEnabled=False)
+    selected.update(appliedTexture=copy.deepcopy(base["appliedTexture"]),textureEnabled=False,centerX=620,centerY=440)
+    revised["assembly"]["shapes"][0]["centerX"]=14
+    revised["assembly"]["shapes"][0]["centerY"]=-9
     for bad in ({"textureEnabled":"false"},{"appliedTexture":None}):
         invalid=copy.deepcopy(revised);invalid["assembly"]["shapes"][0]["positiveLayers"][0].update(bad)
         rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_POSITIVE_TEXTURE")

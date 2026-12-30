@@ -128,8 +128,8 @@ QtObject {
         if(shapes.length>=maxShapes || nextShape>=1000000000)return false;
         const number=nextShape++, id="shape-"+number;
         const sign=number%2?1:-1, slot=Math.floor((number-1)/2);
-        const x=sign*Math.min(maxOffsetX,baseShape.logicalWidth/2+88+slot*168);
-        shapes=shapes.concat([newShape(id,160,120,Math.round(x),0)]);
+        const x=Math.max(-maxOffsetX,Math.min(maxOffsetX,baseShape.centerX+sign*(baseShape.logicalWidth/2+88+slot*168)));
+        shapes=shapes.concat([newShape(id,160,120,Math.round(x),baseShape.centerY)]);
         selectedShapeId=id;
         return true;
     }
@@ -139,6 +139,24 @@ QtObject {
         selectedShapeId="base";
         shapes=shapes.filter(shape=>shape.id!==id);
         return true;
+    }
+    function selectTransformTarget(kind,shapeId,id) {
+        if(!selectShape(shapeId))return false;
+        if(kind==="shape")return id===shapeId;
+        return kind==="positive"?selectPositiveLayer(id):kind==="negative"?selectNegativeHole(id):false;
+    }
+    function transformTarget(kind,shapeId,id,patch) {
+        if(selectedShapeId!==shapeId||!patch)return false;
+        const s=selectedShape;
+        let next=null;
+        if(kind==="shape"&&id===shapeId)next=Object.assign({},s,patch);
+        else if(kind==="positive"&&selectedPositiveId===id&&selectedPositiveLayer)
+            next=Object.assign({},s,{positiveLayers:s.positiveLayers.map(l=>l.id===id?Object.assign({},l,patch):l)});
+        else if(kind==="negative"&&selectedNegativeId===id&&selectedNegativeHole)
+            next=Object.assign({},s,{negativeHoles:s.negativeHoles.map(l=>l.id===id?Object.assign({},l,patch):l)});
+        if(!next)return false;
+        const admitted=Form.canonicalShape(next,shapeId==="base");
+        return admitted?updateSelected(admitted):false;
     }
     function updateSelected(changes) {
         shapes=shapes.map(shape=>shape.id===selectedShapeId?Object.assign({},shape,changes):shape);
@@ -209,10 +227,10 @@ QtObject {
             if(!Contour.validStar(selectedPositiveLayer.starPoints??4,value))return false;
         } else if(key==="starCurved") {
             if(typeof value!=="boolean")return false;
-        } else if(!["insetX","insetY","opacity","radius","cut"].includes(key)||!Number.isInteger(value)
-                ||value<0||value>(key==="opacity"?1000:key==="radius"||key==="cut"?500:450))return false;
+        } else if(!["centerX","centerY","insetX","insetY","opacity","radius","cut"].includes(key)||!Number.isInteger(value)
+                ||value<0||value>(["opacity","centerX","centerY"].includes(key)?1000:key==="radius"||key==="cut"?500:450))return false;
         return updateSelected({positiveLayers:positiveLayers.map(layer=>layer.id===selectedPositiveId?
-            Object.assign({},layer,{[key]:value}):layer)});
+            Object.assign({},layer,["centerX","centerY"].includes(key)?{centerX:layer.centerX??500,centerY:layer.centerY??500}:{},{[key]:value}):layer)});
     }
     function setPositiveTextureEnabled(enabled,recipe) {
         if(!selectedPositiveLayer||typeof enabled!=="boolean")return false;
@@ -260,7 +278,7 @@ QtObject {
         return updateSelected(next);
     }
     function setOffset(axis,value) {
-        if(selectedShapeId==="base"||!Number.isInteger(value))return false;
+        if(!Number.isInteger(value))return false;
         if(axis==="x"&&Math.abs(value)<=maxOffsetX)return updateSelected({centerX:value});
         if(axis==="y"&&Math.abs(value)<=maxOffsetY)return updateSelected({centerY:value});
         return false;

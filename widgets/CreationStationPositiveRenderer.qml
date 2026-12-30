@@ -6,6 +6,7 @@ import "../components"
 // optical simulation, or global theme mutation.
 Item {
     id: renderer
+    clip: true
     required property var layers
     required property string shapeId
     property real cornerRadius: 0
@@ -31,7 +32,8 @@ Item {
             readonly property real insetX:record?renderer.width*record.insetX/1000:0
             readonly property real insetY:record?renderer.height*record.insetY/1000:0
             readonly property real inheritedInset:Math.min(insetX,insetY)
-            anchors.centerIn:parent
+            x:renderer.width*(record?.centerX??500)/1000-width/2
+            y:renderer.height*(record?.centerY??500)/1000-height/2
             width:Math.max(0,renderer.width-insetX*2)
             height:Math.max(0,renderer.height-insetY*2)
             readonly property string contour: record?.contour??"inherit"

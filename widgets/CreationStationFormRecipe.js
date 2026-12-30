@@ -32,7 +32,7 @@ function canonicalShape(raw,first) {
     if(!Object.prototype.hasOwnProperty.call(s,"format"))s.format=null;
     if(!keys(s,shapeKeys)||(first?s.id!=="base":!ident(s.id,"shape"))
         ||!range(s.logicalWidth,80,640)||!range(s.logicalHeight,60,420)||!range(s.centerX,-960,960)
-        ||!range(s.centerY,-630,630)||(first&&(s.centerX!==0||s.centerY!==0)))return null;
+        ||!range(s.centerY,-630,630))return null;
     const cap=Math.floor(Math.min(s.logicalWidth,s.logicalHeight)/2);
     if(!["cornerRadius","chamferCut","lastRadius","lastChamfer"].every(k=>range(s[k],0,cap))
         ||!bool(s.ellipse)||!(s.polygonSides===0||range(s.polygonSides,3,64))||!range(s.lastPolygonSides,3,64)
@@ -42,8 +42,10 @@ function canonicalShape(raw,first) {
     if(s.appliedTexture!==null&&!same(Texture.normalize(s.appliedTexture),s.appliedTexture))return null;
     if(!Array.isArray(s.positiveLayers)||s.positiveLayers.length>6||!Array.isArray(s.negativeHoles)||s.negativeHoles.length>8)return null;
     for(const l of s.positiveLayers){
-        const extended=keys(l,positiveKeys.concat(["appliedTexture","textureEnabled"]));
-        if((!keys(l,positiveKeys)&&!extended)||!ident(l.id,"positive")||!range(l.insetX,0,450)
+        const positioned=Object.prototype.hasOwnProperty.call(l,"centerX")||Object.prototype.hasOwnProperty.call(l,"centerY");
+        const posKeys=positioned?positiveKeys.concat(["centerX","centerY"]):positiveKeys;
+        const extended=keys(l,posKeys.concat(["appliedTexture","textureEnabled"]));
+        if((!keys(l,posKeys)&&!extended)||(positioned&&(!range(l.centerX,0,1000)||!range(l.centerY,0,1000)))||!ident(l.id,"positive")||!range(l.insetX,0,450)
         ||!range(l.insetY,0,450)||!range(l.opacity,0,1000)||!hex(l.color)
         ||!["inherit","radius","chamfer","ellipse","polygon","star"].includes(l.contour)||!range(l.radius,0,500)
         ||!range(l.cut,0,500)||!range(l.sides,3,64)||!range(l.starPoints,3,32)||!range(l.starInner,100,950)||!bool(l.starCurved))return null;

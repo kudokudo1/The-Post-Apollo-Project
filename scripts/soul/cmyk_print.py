@@ -129,6 +129,21 @@ def patch(raw, expected_profile, dpi, rect, ink):
         return encode(pixels,raw_profile,dpi),proof_png(pixels,raw_profile)
 
 
+def coverage_patch(raw,expected_profile,dpi,rect,ink,coverage):
+    from PIL import Image
+    pixels,raw_profile=decode(raw,expected_profile)
+    with pixels:
+        need(isinstance(rect,(list,tuple)) and len(rect)==4 and all(type(v) is int for v in rect),"PRINT_CMYK_PATCH_RECT")
+        x,y,w,h=rect
+        need(x>=0 and y>=0 and 0<w<=512 and 0<h<=512 and x+w<=pixels.width and y+h<=pixels.height,"PRINT_CMYK_STROKE_LIMIT")
+        need(type(coverage) is bytes and len(coverage)==w*h,"PRINT_CMYK_COVERAGE_BYTES")
+        with Image.frombytes("L",(w,h),coverage) as alpha:
+            # Each physical separation is interpolated by the same native
+            # brush coverage. No RGB color conversion is part of this edit.
+            pixels.paste(channels(ink),(x,y,x+w,y+h),alpha)
+        return encode(pixels,raw_profile,dpi),proof_png(pixels,raw_profile)
+
+
 def write_new(path,raw,expected_profile):
     # Refuse prior to touching a chosen destination if source/profile invalid.
     pixels,_=decode(raw,expected_profile)

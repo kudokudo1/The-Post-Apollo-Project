@@ -13,6 +13,17 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_optional_iss_guide_choice_round_trip(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            board={"version":1,"name":"ISS Guide","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"skyGuide":{"mode":"fixed","lat":-18,"lon":8,"utc":"2026-12-30T19:00:00"},"skyIss":True}
+            entry=call({"operation":"save","source":None,"document":board})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],board)
+            self.assertFalse(call({"operation":"save","source":None,"document":dict(board,skyIss="true")})["ok"])
+
     def test_linked_layer_groups_cold_reopen_and_dormant_singleton(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)
@@ -29,6 +40,23 @@ class CanvasArchiveTest(unittest.TestCase):
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],single)
             for invalid in (dict(board,nextLinkGroupId=1),dict(board,layers=[dict(first,linkGroupId="layer-1")]),dict(board,layers=[dict(first,linkGroupId="link-2")]),{k:v for k,v in board.items() if k!="nextLinkGroupId"}):
                 self.assertFalse(call({"operation":"save","source":None,"document":invalid})["ok"])
+
+    def test_adjustment_layer_durable_and_strict(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            art={"kind":"stroke","tool":"pen","color":"#ff0000","width":12,"opacity":50,"points":[[15,15]]}
+            source={"id":"layer-1","name":"Art","visible":True,"opacity":100,"content":[art]}
+            recipe={"version":1,"brightness":20,"contrast":-10,"hue":120,"saturation":-35}
+            adjustment={"id":"layer-2","name":"Adjustment","visible":True,"opacity":65,"content":[],"storageType":"adjustment","adjustment":recipe}
+            frame={"width":120,"height":120,"paperColor":None,"layers":[{"id":"layer-1","opacity":100,"blendMode":"normal","folderId":"","refs":[0]},{"id":"layer-2","opacity":65,"blendMode":"normal","folderId":"","refs":[],"storageType":"adjustment","adjustment":recipe}],"folders":[]}
+            doc={"version":1,"name":"Adjustment","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[source,adjustment],"selectedLayerId":"layer-2","nextLayerId":3,"timelapse":{"version":1,"enabled":False,"paused":False,"marks":[art],"frames":[frame]}}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for bad in (dict(adjustment,adjustment=dict(recipe,hue=181)),dict(adjustment,content=[art]),dict(adjustment,clipBaseId="layer-1"),dict(adjustment,blendMode="multiply"),dict(adjustment,storageType="raster"),dict(adjustment,mask={"version":1,"enabled":True,"content":[]})):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[source,bad])})["ok"])
 
     def test_layer_style_durable_and_strict(self):
         with tempfile.TemporaryDirectory() as td:
@@ -50,7 +78,11 @@ class CanvasArchiveTest(unittest.TestCase):
             styled=dict(doc,layers=[dict(layer,layerStyle=outline)],timelapse=dict(doc["timelapse"],frames=[dict(frame,layers=[dict(frame["layers"][0],layerStyle=outline)])]))
             entry=call({"operation":"save","source":None,"document":styled})["entry"]
             self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],styled)
-            for invalid in (dict(outline,outline=dict(outline["outline"],size=33)),dict(outline,outline=dict(outline["outline"],size=0)),dict(style,version=2),dict(style,outline={}),dict(style,colorOverlay={"enabled":True,"color":"red","opacity":50}),dict(style,colorOverlay={"enabled":True,"color":"#00ff00","opacity":101})):
+            soft=dict(outline,version=3,dropShadow={"enabled":True,"color":"#0000ff","opacity":65,"size":8,"offsetX":12,"offsetY":-4},outerGlow={"enabled":True,"color":"#ff00ff","opacity":100,"size":10})
+            styled3=dict(doc,layers=[dict(layer,layerStyle=soft)],timelapse=dict(doc["timelapse"],frames=[dict(frame,layers=[dict(frame["layers"][0],layerStyle=soft)])]))
+            entry=call({"operation":"save","source":None,"document":styled3})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],styled3)
+            for invalid in (dict(soft,dropShadow=dict(soft["dropShadow"],offsetX=33)),dict(soft,outerGlow=dict(soft["outerGlow"],size=0)),dict(outline,outline=dict(outline["outline"],size=33)),dict(outline,outline=dict(outline["outline"],size=0)),dict(style,version=2),dict(style,outline={}),dict(style,colorOverlay={"enabled":True,"color":"red","opacity":50}),dict(style,colorOverlay={"enabled":True,"color":"#00ff00","opacity":101})):
                 self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,layerStyle=invalid)])})["ok"])
 
     def test_protect_alpha_durable_raster_only(self):

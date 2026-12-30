@@ -15,7 +15,7 @@ Rectangle {
         anchors.fill: chatFeed
         documentRoot: chatFeed
         visibleFragmentsOnly: true
-        sessionEnabled: messageList.visible && chatFeed.messageTextFormat === Text.PlainText
+        sessionEnabled: messageList.visible && (chatFeed.messageTextFormat === Text.PlainText || chatFeed.richReaderReady)
     }
 
     // Host semantic family: ordinary messaging bar; Hospital star.
@@ -50,6 +50,15 @@ Rectangle {
     // Sessions keeps the plain-text defaults; Hospital can opt into
     // Markdown/richer rendering without forking the conversation shell.
     property int messageTextFormat: Text.PlainText
+    readonly property bool richInlineMode:messageTextFormat===Text.MarkdownText||messageTextFormat===Text.RichText
+    // Never skip a visible unsupported row while copying a cross-message
+    // range. Complex Markdown keeps its original local COPY action instead.
+    readonly property bool richReaderReady:{
+        if(!richInlineMode)return false;
+        const visible=privateReader.fragments.filter(f=>f&&f.source&&f.source.visible
+            &&f.visibleRect().width>0&&f.visibleRect().height>0&&f.value.length>0);
+        return visible.length>0&&visible.every(f=>f.richInlineSupported);
+    }
     property string emptyConversationLabel: "SELECT A CONTACT"
     property string composerPlaceholder: "MESSAGE..."
     property string sendLabel: "SEND"
@@ -387,8 +396,8 @@ Rectangle {
 
         model: chatFeed.messages
         // Browser-like left drag owns plain message text. Wheel, rail and
-        // touchscreen scroll remain available; rich/linked text retains the
-        // previous mouse pan instead of inventing a rendered markup mapping.
+        // touchscreen scroll remain available; unproved rich/linked text
+        // retains the previous mouse pan instead of guessing markup.
         acceptedButtons: privateReader.active ? Qt.NoButton : Qt.LeftButton
         onContentYChanged: privateReader.geometryChanged()
 
@@ -504,15 +513,24 @@ Rectangle {
                     font.pixelSize: 14
 
                     color: messageDelegate.outgoing ? Colors.orange : Colors.cyan
+                    opacity:messageFragment.richPaintActive?0:1
 
                     DocumentSelectionFragment {
                         automatic: true
-                        owner: chatFeed.messageTextFormat === Text.PlainText ? privateReader : null
+                        id:messageFragment
+                        owner: chatFeed.messageTextFormat === Text.PlainText || chatFeed.richInlineMode ? privateReader : null
+                        richInlineEnabled:chatFeed.richInlineMode
+                        richProbe:richNativeProbe.item
                         source: messageText
                         sequence: messageDelegate.index
                         focusOnPlainTap: true
+                        onRichLinkActivated:link=>chatFeed.messageActionRequested("LINK",messageDelegate.modelData,String(link||""))
                     }
                     onLinkActivated: function(link) {
+                        // Admitted inline links are owned by the existing
+                        // source hit-map plus the shared drag-threshold tap.
+                        // Complex rich content keeps native link activation.
+                        if(messageFragment.richInlineSupported&&privateReader.active)return;
                         chatFeed.messageActionRequested(
                             "LINK",
                             messageDelegate.modelData,
@@ -521,6 +539,60 @@ Rectangle {
                     }
                 }
 
+                Loader {
+                    id:richNativeProbe
+                    // Sibling so original Text can remain the real hit source while its
+                    // paint is swapped only during a proved selection. Never intercepts.
+                    parent:messageBubble
+                    x:messageText?.x ?? 0
+                    y:messageText?.y ?? 0
+                    width:messageText?.width ?? 0
+                    height:messageText?.height ?? 0
+                    z:(messageText?.z ?? 0)+1
+                    enabled:false
+                    visible:messageText?.visible===true
+                    active:chatFeed.richInlineMode && !!messageText && messageText.visible
+                        && messageFragment.inlineCandidate(messageText.text,messageText.textFormat)
+                    sourceComponent: Component {
+                        Item {
+                            readonly property alias editor: richEdit
+                            readonly property string plain:{
+                                const revision=richEdit.text;
+                                const count=richEdit.length;
+                                return richEdit.getText(0,count);
+                            }
+                            // Native rich Text reports the assigned width and lineCount
+                            // 1 even for wrapping. Compare actual height + baseline and
+                            // bound the document extent; never guess paragraph spacing.
+                            readonly property bool proven: !!messageText && plain.length>0
+                                && plain.length===richEdit.length && !/[\u2028\u2029\ufffc]/.test(plain)
+                                && !messageText.truncated
+                                && Math.abs(richEdit.contentHeight-messageText.contentHeight)<0.5
+                                && Math.abs(richEdit.baselineOffset-messageText.baselineOffset)<0.5
+                                && richEdit.contentWidth<=messageText.width+1
+                            TextEdit {
+                                id:richEdit
+                                anchors.fill:parent
+                                readOnly:true
+                                persistentSelection:true
+                                selectByMouse:false
+                                activeFocusOnPress:false
+                                activeFocusOnTab:false
+                                cursorVisible:false
+                                text:messageText.text
+                                textFormat:messageText?.textFormat===Text.MarkdownText?TextEdit.MarkdownText:TextEdit.RichText
+                                font:messageText.font
+                                color:messageText.color
+                                opacity:messageFragment.richPaintActive?1:0
+                                selectionColor:Colors.magenta
+                                selectedTextColor:Colors.black
+                                horizontalAlignment:messageText.horizontalAlignment
+                                verticalAlignment:messageText.verticalAlignment
+                                wrapMode:messageText.wrapMode
+                            }
+                        }
+                    }
+                }
                 Row {
                     id: richActionRow
 

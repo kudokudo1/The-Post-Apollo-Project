@@ -24,8 +24,8 @@ Item{
         const width=Math.max(2,Math.round(w*scale/2)*2),height=Math.max(2,Math.round(h*scale/2)*2);
         let guide=null;if(background==="guide"&&t.frames.some(f=>!f.paperColor)){
             const mode=b.skyGuide??null,astro=mode&&["fixed","live"].includes(mode.mode);
-            if(astro&&(!view||view.guideReceiptKey!==JSON.stringify(mode)||!view.guideSampledUtc)){notice="ASTRO GUIDE NOT READY // CHOOSE NEUTRAL OR WAIT";return false;}
-            guide={seed:b.skySeed??0,mode:mode,stars:astro?view.guideStars:[],bodies:astro?view.guideBodies:[],coverage:b.guideOpacity??40};
+            if(astro&&(!view||view.guideReceiptKey!==(view.guideExpectedKey??JSON.stringify(mode))||!view.guideSampledUtc)){notice="ASTRO GUIDE NOT READY // CHOOSE NEUTRAL OR WAIT";return false;}
+            guide={seed:b.skySeed??0,mode:mode,stars:astro?view.guideStars:[],bodies:astro?view.guideBodies:[],iss:astro?view.guideIss:null,coverage:b.guideOpacity??40};
         }
         request={record:JSON.parse(JSON.stringify(t)),assets:JSON.parse(JSON.stringify(b.assetSources??{})),crop:crop,guide:guide,header:{width:width,height:height,fps:fps,count:t.frames.length,name:doc.label(b.id)}};
         renderHost=view;result=null;stopReason="";choosing=false;notice="RENDERING CANVAS VIDEO // "+width+" × "+height;worker.running=true;return true;

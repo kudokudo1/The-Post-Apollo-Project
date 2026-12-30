@@ -50,6 +50,8 @@ with tempfile.TemporaryDirectory() as d:
     def layer(id):return next(l for l in state()["layers"] if l["id"]==id)
     def raw(id):
         assert window.rawSample(id)
+        return wait_sample()
+    def wait_sample():
         for _ in range(100):
             QTest.qWait(40)
             if window.property("sampleBytes") is not None:break
@@ -100,8 +102,25 @@ with tempfile.TemporaryDirectory() as d:
     with tempfile.TemporaryDirectory() as data:
         env=dict(os.environ,XDG_DATA_HOME=data);script=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
         def call(req):return json.loads(subprocess.run([sys.executable,"-B",str(script)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True).stdout)
-        snap=json.loads(window.snapshot());saved=call({"operation":"save","source":None,"document":snap})["entry"]
-        cold=call({"operation":"open","ref":saved["ref"]})["entry"]
-        assert cold["document"]==snap and window.reopen(json.dumps(cold))
+        def cold_reopen():
+            snap=json.loads(window.snapshot());saved=call({"operation":"save","source":None,"document":snap})["entry"]
+            cold=call({"operation":"open","ref":saved["ref"]})["entry"]
+            assert cold["document"]==snap and window.reopen(json.dumps(cold))
+        cold_reopen()
         assert layer(copy_["id"])==copy_ and layer(second["id"])==second and layer(clone["id"])==clone
-    print("SOUL_LAYER_DUPLICATE_NATIVE_PASS real button, exact pixels, raw metadata, distinct text/ink/link identity, safe clip chain, lock fade, Undo/Redo and cold archive")
+        # Separate deterministic solid-region canvas: unrelated native
+        # font antialiasing must not obscure exact adjustment pixel replay.
+        assert window.newAdjustmentBoard() and window.adjustment();QTest.qWait(100)
+        adjust=layer(state()["selected"]);assert adjust["storageType"]=="adjustment" and adjust["adjustment"]["hue"]==120 and adjust["content"]==[]
+        assert window.fullSample();one=wait_sample();idx=(15*120+15)*4
+        assert one[idx+1]>245 and one[idx]<5 and one[idx+3]==255,one[idx:idx+4]
+        before_adjust=state()
+        duplicate();adjustcopy=layer(state()["selected"])
+        assert adjustcopy==dict(adjust,id=adjustcopy["id"],name=adjustcopy["name"])
+        after_adjust=state()
+        assert window.fullSample();two=wait_sample()
+        assert two[idx+2]>245 and two[idx+1]<5 and two[idx+3]==255,two[idx:idx+4]
+        key(Qt.Key_Z);assert state()["layers"]==before_adjust["layers"] and window.fullSample();assert wait_sample()==one
+        key(Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier);assert state()["layers"]==after_adjust["layers"] and window.fullSample();assert wait_sample()==two
+        cold_reopen();assert layer(adjustcopy["id"])==adjustcopy
+    print("SOUL_LAYER_DUPLICATE_NATIVE_PASS real button, exact pixels, raw metadata, distinct text/ink/link identity, safe clip chain, lock fade, Undo/Redo, actual duplicated adjustment twice-rendered and exact replay/cold archive")

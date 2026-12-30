@@ -45,7 +45,7 @@ Item{
                         renderTarget:Canvas.Image
                         onPaint:{
                             const g=root.request?.guide;if(!g||!videoFrame.b||!videoFrame.crop)return;
-                            Guide.paint(getContext("2d"),width,height,videoFrame.fit,g.seed,g.mode,g.stars,videoFrame.crop.x*videoFrame.fit,videoFrame.crop.y*videoFrame.fit,videoFrame.b.width*videoFrame.fit,videoFrame.b.height*videoFrame.fit,14,g.coverage,false,g.bodies??[]);
+                            Guide.paint(getContext("2d"),width,height,videoFrame.fit,g.seed,g.mode,g.stars,videoFrame.crop.x*videoFrame.fit,videoFrame.crop.y*videoFrame.fit,videoFrame.b.width*videoFrame.fit,videoFrame.b.height*videoFrame.fit,14,g.coverage,false,g.bodies??[],g.iss??null);
                         }
                         onPainted:paintReady=true
                         onWidthChanged:{paintReady=false;requestPaint();}

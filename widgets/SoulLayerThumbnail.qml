@@ -31,5 +31,8 @@ Item{
             zoom:root.fit;sourceLimit:128
         }
     }
+    // An adjustment has no source pixels; identify its recipe rather than
+    // bake underlying artwork into a misleading isolated thumbnail.
+    GohuText{anchors.fill:parent;visible:root.layerRecord?.storageType==="adjustment";text:"FX";font.pixelSize:Math.max(7,Math.min(16,width*.32));color:Colors.yellow;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}
     Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:Colors.rose}
 }

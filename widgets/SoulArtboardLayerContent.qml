@@ -1,4 +1,5 @@
 import "SoulCoverageLayerPolicy.js" as Coverage
+import "SoulAdjustmentPolicy.js" as Adjustment
 import "SoulLayerStylePolicy.js" as Style
 import "SoulLayerOutlinePolicy.js" as Outline
 import QtQuick
@@ -54,7 +55,7 @@ Item{
     onLayersChanged:syncLayerIds()
     onBoardChanged:syncLayerIds()
     readonly property var compositionBoard:isolatedLayer?null:board
-    readonly property bool blending:layers.some(l=>(isolatedLayer?l.visible:Folders.visible(compositionBoard,l))&&l.opacity>0&&((l.blendMode??"normal")!=="normal"||!isolatedLayer&&!!l.folderId||!isolatedLayer&&!!l.clipBaseId||!isolatedLayer&&!!l.mask?.enabled&&(l.mask.content.length>0||pendingStroke?.maskTarget&&pendingStroke.layerId===l.id)))
+    readonly property bool blending:layers.some(l=>(isolatedLayer?l.visible:Folders.visible(compositionBoard,l))&&l.opacity>0&&(!isolatedLayer&&Adjustment.isLayer(l)||(l.blendMode??"normal")!=="normal"||!isolatedLayer&&!!l.folderId||!isolatedLayer&&!!l.clipBaseId||!isolatedLayer&&!!l.mask?.enabled&&(l.mask.content.length>0||pendingStroke?.maskTarget&&pendingStroke.layerId===l.id)))
     readonly property bool rawReady:{
         const revision=layerStructureRevision;
         if(!layerModelReady||layerRepeater.count!==layers.length)return false;
@@ -67,8 +68,8 @@ Item{
     }
     Text{anchors.centerIn:parent;z:3;visible:root.styleFailure!=="";text:root.styleFailure;color:"#f2be4e";font.pixelSize:10}
     readonly property bool sampleReady:styleFailure===""&&(blending?blendLoader.item?.ready===true:rawReady)
-    readonly property var blendSources:{const revision=layerStructureRevision;const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i),l=layers[i];if(item&&item.layerId===l?.id&&l.visible&&l.opacity>0&&(l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,maskItem:!isolatedLayer?item.maskSource:null,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}return Folders.build(compositionBoard,list)??[];}
-    readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,layers.map(l=>[l.id,l.visible,l.opacity,l.blendMode??"normal",l.folderId,l.clipBaseId,l.mask,l.layerStyle,l.content]),pendingStroke,pendingGradient]):""
+    readonly property var blendSources:{const revision=layerStructureRevision;const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i),l=layers[i];if(item&&item.layerId===l?.id&&l.visible&&l.opacity>0&&(!isolatedLayer&&Adjustment.isLayer(l)||l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,maskItem:!isolatedLayer?item.maskSource:null,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}return Folders.build(compositionBoard,list)??[];}
+    readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,layers.map(l=>[l.id,l.visible,l.opacity,l.blendMode??"normal",l.folderId,l.clipBaseId,l.mask,l.layerStyle,l.adjustment,l.content]),pendingStroke,pendingGradient]):""
     Loader{id:blendLoader;anchors.fill:parent;active:root.blending;z:2;sourceComponent:SoulLayerBlendCompositor{sources:root.blendSources;sourcesReady:root.rawReady;signature:root.blendSignature;objectPrefix:root.objectPrefix;sourceZoom:root.zoom;sourceOffsetX:root.offsetX;sourceOffsetY:root.offsetY;sourceScope:root.boardScopeRevision}}
     Repeater{
         id:layerRepeater
@@ -108,7 +109,7 @@ Item{
             }
             readonly property bool imagesReady:{if(images.count!==imageMarks.length)return false;for(let i=0;i<images.count;i++){const item=images.itemAt(i);if(!item||item.status!==Image.Ready)return false;}return true;}
             readonly property alias maskSource:maskPaint.item
-            readonly property string styleFailure:strokePaint.active&&strokePaint.geometryRefused?"OUTLINE RENDER LIMIT":strokePaint.item?.styleFailure??""
+            readonly property string styleFailure:strokePaint.active&&strokePaint.geometryRefused?"LAYER STYLE RENDER LIMIT":strokePaint.item?.styleFailure??""
             readonly property bool renderReady:!visible||opacity===0||imagesReady&&!imageSettled.running&&(!strokePaint.active||strokePaint.item?.paintReady===true)&&(!maskPaint.active||maskPaint.item?.paintReady===true)
             // Qt can announce asynchronous Image.Ready before the Canvas
             // drawImage image source is usable in the next scene-graph turn.
@@ -152,7 +153,7 @@ Item{
                 // and after the atomic raster tile commit.
                 readonly property real paintScale:layerHost.rasterView?1:root.zoom
                 readonly property var resolvedStyle:root.renderLayerStyles?layerHost.modelData.layerStyle??null:null
-                readonly property int requestedMargin:Style.outlinePadding(resolvedStyle,paintScale)
+                readonly property int requestedMargin:Style.spatialPadding(resolvedStyle,paintScale)
                 readonly property real baseWidth:layerHost.rasterView?.w??layerHost.width
                 readonly property real baseHeight:layerHost.rasterView?.h??layerHost.height
                 readonly property bool geometryRefused:requestedMargin>0&&(Math.ceil(baseWidth+2*requestedMargin)*Math.ceil(baseHeight+2*requestedMargin)>Outline.MAX_PIXELS||paintScale>16)

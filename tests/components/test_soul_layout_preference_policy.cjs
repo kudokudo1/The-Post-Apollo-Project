@@ -10,7 +10,7 @@ const defaults={
  paneWeights:{1:1000,2:500,3:250,4:250,5:250,6:750},
  paneExtents:{1:480,2:null,3:null,4:null,5:null,6:null},
  paneModes:{1:1,2:1,3:1,4:1,5:1,6:1},
- scrollbarModes:{vertical:'always',horizontal:'always'},hideSingleTab:false,autoHideTabs:false,pane6ListScrollbarMode:'overflow',boundaryLocks:{},workspaceBackground:{mode:'grid'}
+ scrollbarModes:{vertical:'always',horizontal:'always'},hideSingleTab:false,autoHideTabs:false,pane6ListScrollbarMode:'overflow',boundaryLocks:{},workspaceBackground:{mode:'grid'},workspaceIssEnabled:false
 }
 const a=clone(defaults);a.extents['upper-2']=100;a.extents['left-inner']=180;a.visibility['right-outer']=false
 a.placements['upper-1']=['settings','artboard'];a.placements['right-inner']=['help','show-all'];a.placements['upper-2']=[]
@@ -94,3 +94,8 @@ for(const value of [null,{mode:'live',observer:'cpu',lat:1},{mode:'random',uri:'
  const d=clone(defaults);d.workspaceBackground=value;assert.equal(p.normalize(d),null)
 }
 console.log('SOUL_WORKSPACE_BACKGROUND_POLICY_PASS backward-compatible typed local modes, no live coordinate copy, strict fixed UTC/observer')
+
+const legacyIss=clone(defaults);delete legacyIss.workspaceIssEnabled;assert.deepEqual(p.normalize(legacyIss),defaults)
+const tracking=clone(defaults);tracking.workspaceBackground={mode:'live',observer:'cpu'};tracking.workspaceIssEnabled=true;assert.deepEqual(p.decode(p.encode(tracking)),tracking)
+assert.equal(p.normalize({...tracking,workspaceIssEnabled:"true"}),null)
+console.log("SOUL_WORKSPACE_ISS_POLICY_PASS")

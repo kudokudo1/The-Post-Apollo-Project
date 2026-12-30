@@ -17,7 +17,7 @@ function bodySize(p,zoom,span){
     const physical=9+14*Math.log(diam[p[2]]/3475)/Math.log(1392000/3475);
     return Math.max(7,Math.min(span*.22,27,physical*distanceFactor*Math.max(.70,Math.min(1.4,zoom))));
 }
-function paint(ctx,width,height,zoom,seed,astroGuide,astroStars,offsetX,offsetY,bw,bh,minTile,amount,legend=false,astroBodies=[]){
+function paint(ctx,width,height,zoom,seed,astroGuide,astroStars,offsetX,offsetY,bw,bh,minTile,amount,legend=false,astroBodies=[],issReceipt=null){
     const u=legend?0:coverage(amount)/100;
     if(width<=0||height<=0||zoom<=0)return;
     ctx.clearRect(0,0,width,height);
@@ -103,6 +103,19 @@ if(astroGuide){
             ctx.fillText(p[3],x,y);
         }
         ctx.restore();
+        // Separate satellite instrument marker, not a star, planet or art mark.
+        if(issReceipt?.kind==="iss"&&issReceipt.norad===25544&&Array.isArray(issReceipt.point)){
+            const x=ox+issReceipt.point[0]*span,y=oy+issReceipt.point[1]*span,size=Math.max(7,Math.min(22,span*.09,14*Math.max(.8,Math.min(1.5,zoom))));
+            if(x>=-size&&y>=-size&&x<=width+size&&y<=height+size){
+                ctx.save();ctx.lineWidth=Math.max(1,size*.06);ctx.strokeStyle=shade(228,250,255,.95);ctx.fillStyle=shade(81,176,238,.94);
+                ctx.fillRect(x-size*.48,y-size*.20,size*.32,size*.40);ctx.strokeRect(x-size*.48,y-size*.20,size*.32,size*.40);
+                ctx.fillRect(x+size*.16,y-size*.20,size*.32,size*.40);ctx.strokeRect(x+size*.16,y-size*.20,size*.32,size*.40);
+                ctx.beginPath();ctx.moveTo(x-size*.32,y-size*.20);ctx.lineTo(x-size*.32,y+size*.20);ctx.moveTo(x+size*.32,y-size*.20);ctx.lineTo(x+size*.32,y+size*.20);ctx.moveTo(x-size*.48,y);ctx.lineTo(x+size*.48,y);ctx.stroke();
+                ctx.fillStyle=shade(245,250,255,.98);ctx.fillRect(x-size*.10,y-size*.25,size*.20,size*.50);
+                if(span>=160){ctx.textAlign="center";ctx.textBaseline="top";ctx.font=Math.max(8,Math.round(size*.48))+"px sans-serif";ctx.fillText("ISS",x,y+size*.36);}
+                ctx.restore();
+            }
+        }
     }
     return;
 }

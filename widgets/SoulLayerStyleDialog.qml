@@ -16,8 +16,10 @@ Controls.Popup {
     property string overlayColor:"#c74ec7"
     property int overlayOpacity:100
     property bool outlineEnabled:false
+    property bool softMode:false
     property string notice:""
-    width:220;height:320
+    width:220;height:Math.min(344,Math.max(140,root.parent?root.parent.Window.height-10:344))
+    onSoftModeChanged:styleView.contentY=0
     margins:5;padding:5
     closePolicy:Controls.Popup.CloseOnEscape|Controls.Popup.CloseOnPressOutside
     function edit(board,layer){
@@ -26,24 +28,90 @@ Controls.Popup {
         const v=Style.normalize(expected)??Style.defaults();overlayEnabled=v.colorOverlay.enabled;overlayColor=v.colorOverlay.color;overlayOpacity=v.colorOverlay.opacity;
         colorInput.text=overlayColor;opacityInput.text=String(overlayOpacity);
         const line=v.outline??Style.outlineDefaults();outlineEnabled=line.enabled;outlineColor.text=line.color;outlineOpacity.text=String(line.opacity);outlineSize.text=String(line.size);
+        shadowFields.load(v.dropShadow??Style.shadowDefaults());glowFields.load(v.outerGlow??Style.glowDefaults());softMode=false;
         notice="";open();
     }
     function apply(){
         const o={enabled:outlineEnabled,color:outlineColor.text,opacity:Number(outlineOpacity.text),size:Number(outlineSize.text)};
-        const useV2=expected?.version===2||JSON.stringify(o)!==JSON.stringify(Style.outlineDefaults());
-        const input={version:useV2?2:1,colorOverlay:{enabled:overlayEnabled,color:colorInput.text,opacity:Number(opacityInput.text)}};
+        const d=shadowFields.value(),g=glowFields.value();
+        const useV3=expected?.version===3||JSON.stringify(d)!==JSON.stringify(Style.shadowDefaults())||JSON.stringify(g)!==JSON.stringify(Style.glowDefaults());
+        const useV2=useV3||expected?.version===2||JSON.stringify(o)!==JSON.stringify(Style.outlineDefaults());
+        const input={version:useV3?3:useV2?2:1,colorOverlay:{enabled:overlayEnabled,color:colorInput.text,opacity:Number(opacityInput.text)}};
         if(useV2)input.outline=o;
+        if(useV3){input.dropShadow=d;input.outerGlow=g;}
         const value=Style.normalize(input);
-        if(!value||!colorInput.acceptableInput||!opacityInput.acceptableInput||!outlineColor.acceptableInput||!outlineOpacity.acceptableInput||!outlineSize.acceptableInput){notice="INVALID STYLE SETTINGS";return false;}
+        if(!value||!colorInput.acceptableInput||!opacityInput.acceptableInput||!outlineColor.acceptableInput||!outlineOpacity.acceptableInput||!outlineSize.acceptableInput||!shadowFields.valid()||!glowFields.valid()){notice="INVALID STYLE SETTINGS";return false;}
         if(!owner.setLayerStyle(targetBoard,targetLayer,expected,value)){notice=owner.notice;return false;}
         close();return true;
+    }
+    component FormButton:ModeButton{onWheel:wheel=>styleScroll.handleWheel(wheel)}
+    component SoftFields:Column{
+        id:fields
+        required property string prefix
+        required property string title
+        property bool offsets:false
+        property bool fxEnabled:false
+        spacing:3
+        function load(v){fxEnabled=v.enabled;ink.text=v.color;size.text=String(v.size);strength.text=String(v.opacity);dx.text=String(v.offsetX??0);dy.text=String(v.offsetY??0);}
+        function value(){const v={enabled:fxEnabled,color:ink.text,opacity:Number(strength.text),size:Number(size.text)};if(offsets){v.offsetX=Number(dx.text);v.offsetY=Number(dy.text);}return v;}
+        function valid(){return ink.acceptableInput&&size.acceptableInput&&strength.acceptableInput&&(!offsets||dx.acceptableInput&&dy.acceptableInput);}
+        FormButton{objectName:fields.prefix+"Enabled";width:parent.width;height:24;textOnly:true;bordered:true;labelText:fields.title+(fields.fxEnabled?" · ON":" · OFF");selected:fields.fxEnabled;onTriggered:fields.fxEnabled=!fields.fxEnabled}
+        Row{
+            width:parent.width;height:24;spacing:3
+            Rectangle{width:23;height:parent.height;color:ink.acceptableInput?ink.text:Colors.dark;border.color:Colors.white;border.width:1}
+            Item{width:parent.width-26;height:parent.height
+                Rectangle{anchors.fill:parent;color:Colors.dark;border.color:ink.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+                TextInput{id:ink;objectName:fields.prefix+"Color";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:7;validator:RegularExpressionValidator{regularExpression:/^#[0-9a-fA-F]{6}$/}}
+            }
+        }
+        Row{
+            width:parent.width;height:24;spacing:3
+            GohuText{width:43;height:parent.height;text:"BLUR px";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
+            Item{width:36;height:parent.height
+                Rectangle{anchors.fill:parent;color:Colors.dark;border.color:size.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+                TextInput{id:size;objectName:fields.prefix+"Size";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:2;validator:IntValidator{bottom:1;top:32}}
+            }
+            GohuText{width:55;height:parent.height;text:"OPACITY";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
+            Item{width:39;height:parent.height
+                Rectangle{anchors.fill:parent;color:Colors.dark;border.color:strength.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+                TextInput{id:strength;objectName:fields.prefix+"Opacity";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:3;validator:IntValidator{bottom:0;top:100}}
+            }
+            GohuText{width:10;height:parent.height;text:"%";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+        }
+        Row{
+            width:parent.width;height:24;spacing:3;visible:fields.offsets
+            GohuText{width:43;height:parent.height;text:"X px";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
+            Item{width:42;height:parent.height
+                Rectangle{anchors.fill:parent;color:Colors.dark;border.color:dx.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+                TextInput{id:dx;objectName:fields.prefix+"X";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:3;validator:IntValidator{bottom:-32;top:32}}
+            }
+            GohuText{width:43;height:parent.height;text:"Y px";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
+            Item{width:42;height:parent.height
+                Rectangle{anchors.fill:parent;color:Colors.dark;border.color:dy.activeFocus?Colors.yellow:Colors.rose;border.width:1}
+                TextInput{id:dy;objectName:fields.prefix+"Y";anchors.fill:parent;anchors.margins:3;selectByMouse:true;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;maximumLength:3;validator:IntValidator{bottom:-32;top:32}}
+            }
+        }
     }
     background:Rectangle{color:Colors.black;border.color:Colors.rose;border.width:1;PrismBorderGlow{anchors.fill:parent;compact:true;flameMode:true;strength:.65}}
     Column{
         anchors.fill:parent;spacing:4
         GohuText{width:parent.width;height:16;text:"LAYER STYLE";color:Colors.yellow;font.pixelSize:11}
-        GohuText{width:parent.width;height:14;text:"Color Overlay / Outline · nondestructive";color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
-        ModeButton{objectName:"soulLayerStyleOverlayEnabled";width:parent.width;height:24;textOnly:true;bordered:true;labelText:root.overlayEnabled?"COLOR OVERLAY · ON":"COLOR OVERLAY · OFF";selected:root.overlayEnabled;onTriggered:root.overlayEnabled=!root.overlayEnabled}
+        GohuText{width:parent.width;height:14;text:"Nondestructive appearance";color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
+        Row{
+            width:parent.width;height:24;spacing:3
+            ModeButton{objectName:"soulLayerStyleEdgeTab";width:(parent.width-3)/2;height:parent.height;textOnly:true;bordered:true;labelText:"COLOR / EDGE";selected:!root.softMode;onTriggered:root.softMode=false}
+            ModeButton{objectName:"soulLayerStyleSoftTab";width:(parent.width-3)/2;height:parent.height;textOnly:true;bordered:true;labelText:"SHADOW / GLOW";selected:root.softMode;onTriggered:root.softMode=true}
+        }
+        Item{
+            id:formHost;objectName:"soulLayerStyleFormHost";width:parent.width;height:Math.max(20,parent.height-125)
+            readonly property bool overflow:styleView.contentHeight>styleView.height+.1
+            Flickable{
+                id:styleView;objectName:"soulLayerStyleFormScroll";anchors.fill:parent;anchors.rightMargin:formHost.overflow?styleScroll.reservedExtent:0
+                contentWidth:width;contentHeight:forms.implicitHeight;clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
+                Column{id:forms;width:styleView.width;spacing:4
+        Column{
+        width:parent.width;spacing:4;visible:!root.softMode
+        FormButton{objectName:"soulLayerStyleOverlayEnabled";width:parent.width;height:24;textOnly:true;bordered:true;labelText:root.overlayEnabled?"COLOR OVERLAY · ON":"COLOR OVERLAY · OFF";selected:root.overlayEnabled;onTriggered:root.overlayEnabled=!root.overlayEnabled}
         Row{
             width:parent.width;height:24;spacing:3
             Rectangle{width:23;height:parent.height;color:colorInput.acceptableInput?colorInput.text:Colors.dark;border.color:Colors.white;border.width:1}
@@ -55,7 +123,7 @@ Controls.Popup {
         Row{
             width:parent.width;height:20;spacing:2
             Repeater{model:[Colors.white,Colors.red,Colors.yellow,Colors.green,Colors.cyan,Colors.blue,Colors.magenta,Colors.black]
-                ModeButton{
+                FormButton{
                     required property color modelData;required property int index
                     objectName:"soulLayerStyleSwatch_"+index;width:Math.floor((parent.width-14)/8);height:parent.height
                     customArtwork:true;labelText:"";labelGlowEnabled:false;bordered:true;onTriggered:colorInput.text=String(modelData)
@@ -71,11 +139,11 @@ Controls.Popup {
                 TextInput{id:opacityInput;objectName:"soulLayerStyleOpacity";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:11;verticalAlignment:TextInput.AlignVCenter;selectByMouse:true;maximumLength:3;validator:IntValidator{bottom:0;top:100}}
             }
             GohuText{width:10;height:parent.height;text:"%";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
-            ModeButton{objectName:"soulLayerStyleOpacityDown";width:23;height:parent.height;textOnly:true;bordered:true;labelText:"−";onTriggered:opacityInput.text=String(Math.max(0,Number(opacityInput.text)-10))}
-            ModeButton{objectName:"soulLayerStyleOpacityUp";width:23;height:parent.height;textOnly:true;bordered:true;labelText:"+";onTriggered:opacityInput.text=String(Math.min(100,Number(opacityInput.text)+10))}
+            FormButton{objectName:"soulLayerStyleOpacityDown";width:23;height:parent.height;textOnly:true;bordered:true;labelText:"−";onTriggered:opacityInput.text=String(Math.max(0,Number(opacityInput.text)-10))}
+            FormButton{objectName:"soulLayerStyleOpacityUp";width:23;height:parent.height;textOnly:true;bordered:true;labelText:"+";onTriggered:opacityInput.text=String(Math.min(100,Number(opacityInput.text)+10))}
         }
         Item{width:parent.width;height:4;PrismBorderGlow{anchors.fill:parent;divider:true;compact:true;flameMode:true;strength:.55}}
-        ModeButton{objectName:"soulLayerStyleOutlineEnabled";width:parent.width;height:24;textOnly:true;bordered:true;labelText:root.outlineEnabled?"OUTLINE · ON":"OUTLINE · OFF";selected:root.outlineEnabled;onTriggered:root.outlineEnabled=!root.outlineEnabled}
+        FormButton{objectName:"soulLayerStyleOutlineEnabled";width:parent.width;height:24;textOnly:true;bordered:true;labelText:root.outlineEnabled?"OUTLINE · ON":"OUTLINE · OFF";selected:root.outlineEnabled;onTriggered:root.outlineEnabled=!root.outlineEnabled}
         Row{
             width:parent.width;height:24;spacing:3
             Rectangle{width:23;height:parent.height;color:outlineColor.acceptableInput?outlineColor.text:Colors.dark;border.color:Colors.white;border.width:1}
@@ -98,7 +166,18 @@ Controls.Popup {
             }
             GohuText{width:10;height:parent.height;text:"%";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
         }
-        GohuText{width:parent.width;height:26;text:root.notice||"Outline radius · 1–32 document pixels";color:root.notice?Colors.yellow:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap;elide:Text.ElideRight}
+        }
+        Column{
+            width:parent.width;spacing:4;visible:root.softMode
+            SoftFields{id:shadowFields;width:parent.width;prefix:"soulLayerStyleShadow";title:"DROP SHADOW";offsets:true}
+            Item{width:parent.width;height:4;PrismBorderGlow{anchors.fill:parent;divider:true;compact:true;flameMode:true;strength:.55}}
+            SoftFields{id:glowFields;width:parent.width;prefix:"soulLayerStyleGlow";title:"OUTER GLOW"}
+        }
+                }
+            }
+            NeonScrollBar{id:styleScroll;objectName:"soulLayerStyleScrollbar";geometryHost:formHost;flickable:styleView;visible:formHost.overflow;handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
+        }
+        GohuText{width:parent.width;height:26;text:root.notice||(root.softMode?"Blur support · 1–32 document pixels":"Outline radius · 1–32 document pixels");color:root.notice?Colors.yellow:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap;elide:Text.ElideRight}
         Row{
             width:parent.width;height:25;spacing:3
             ModeButton{objectName:"soulLayerStyleApply";width:(parent.width-3)/2;height:parent.height;textOnly:true;bordered:true;labelText:"APPLY";onTriggered:root.apply()}

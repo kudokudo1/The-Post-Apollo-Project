@@ -40,6 +40,14 @@ Column{
             }
         }
     }
+    Row{
+        width:parent.width;height:25;spacing:2;visible:["fixed","live"].includes(root.draft.workspaceBackground.mode)
+        SoulSettingsModeButton{
+            objectName:"soulWorkspaceIssToggle";width:Math.max(0,parent.width-76);height:25;textOnly:true;labelFontSize:10;labelText:"ISS TRACKER";selected:root.draft.workspaceIssEnabled
+            activeFocusOnTab:visible;onTriggered:root.draft.setWorkspaceIss(!selected)
+        }
+        SoulSettingsModeButton{objectName:"soulWorkspaceIssRetry";width:74;height:25;textOnly:true;labelFontSize:9;labelText:"RETRY GP";enabled:root.draft.workspaceIssEnabled;onTriggered:root.draft.requestWorkspaceIssRetry()}
+    }
     SelectableGohuText{
         objectName:"soulWorkspaceBackgroundStatus";width:parent.width;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.cyan
         text:root.notice|| (root.draft.workspaceBackground.mode==="fixed"?"FIXED LOCAL OBSERVER • "+root.draft.workspaceBackground.utc+" UTC":root.draft.workspaceBackground.mode==="live"?"LIVE CPU++ OBSERVER REFERENCE // NO COORDINATES COPIED":"GRID OR PROCEDURAL STARS; ASTRO FIXED PINS ACCEPTED CPU++ LOCATION AND UTC; LIVE FOLLOWS CPU++.")

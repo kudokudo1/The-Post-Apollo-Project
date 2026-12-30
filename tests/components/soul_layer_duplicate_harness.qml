@@ -18,6 +18,9 @@ Window{
         return doc.toggleProtectAlpha()&&doc.setLayerOpacity(id,57)&&doc.setLayerBlend(id,"multiply")&&doc.setLayerTag(id,"blue")&&doc.setLayerStyle(b.id,id,null,style)&&doc.toggleLayerMask()&&doc.beginStroke(25,25,"#ffffff",12,100,"pencil")&&doc.appendStroke(40,40)&&doc.commitStroke()&&doc.toggleLayerMask()&&doc.toggleLayerClip()&&doc.toggleLayerMerge("layer-1")&&doc.toggleLayerMerge(id)&&doc.toggleLayerLink();
     }
     function rawSample(id){sampleBytes=null;sampleError="";const b=doc.selectedBoard,l=doc.layerList(b).find(v=>v.id===id);if(!l)return false;const raw=Object.assign({},l,{visible:true,opacity:100,blendMode:"normal",folderId:""});delete raw.clipBaseId;return sampler.start(1,b,[raw],120,120,false);}
+    function newAdjustmentBoard(){const meta={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};return doc.spawnCanvas(480,360,120,120,meta,"Adjustment duplicate")&&doc.commitRegion(rect(10,10,80,80),{kind:"solid",color:"#ff0000",opacity:100});}
+    function adjustment(){if(!doc.addAdjustmentLayer())return false;const b=doc.selectedBoard,l=doc.selectedLayer(b);return doc.setAdjustment(b.id,l.id,l.adjustment,Object.assign({},l.adjustment,{hue:120}));}
+    function fullSample(){sampleBytes=null;sampleError="";const b=doc.selectedBoard;return sampler.start(2,b,doc.layerList(b),120,120,true);}
     function folder(){return doc.createFolder();}
     function select(id){return doc.selectLayer(id);}
     function lock(id,on){return doc.setLayerLocked(id,on);}

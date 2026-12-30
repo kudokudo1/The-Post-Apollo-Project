@@ -4,6 +4,7 @@ const fs=require("node:fs");
 const vm=require("node:vm");
 const path=require("node:path");
 const policy=vm.createContext({});
+const title=vm.createContext({});vm.runInContext(fs.readFileSync(path.join(__dirname,"../../widgets/WidgetTitleDragPolicy.js"),"utf8").replace(/^\s*\.pragma library\s*/,""),title);
 vm.runInContext(fs.readFileSync(path.join(__dirname,"../../widgets/WidgetPositionPolicy.js"),"utf8").replace(/^\s*\.pragma library\s*/,""),policy);
 const resolve=(a,f,p)=>JSON.parse(JSON.stringify(policy.resolve(a,f,p)));
 const margins=(o,a,f,p)=>JSON.parse(JSON.stringify(policy.leftBottomMargins(o,a,f,p)));
@@ -59,21 +60,43 @@ test("Prism binds both actual margins to owner-resolved placement",()=>{
     assert.match(qml,/positionOutput\.height - positionTopReserve - defaultBottomMargin/);
     assert.match(qml,/if \(!result\.ok\) return false;\s*requestedPosition = requested/);
 });
-test("Prism movement is title-only, explicit and release-only",()=>{
+test("Prism and managed windows share one title-only release gesture",()=>{
     const qml=fs.readFileSync(path.join(__dirname,"../../widgets/PrismW.qml"),"utf8");
-    const drag=qml.slice(qml.indexOf("id: prismPositionDrag"),qml.indexOf("// Exact operator order"));
+    const drag=qml.slice(qml.indexOf("WidgetTitleDrag {"),qml.indexOf("// Exact operator order"));
     assert.match(drag,/anchors\.fill: prismTitleText/);
     assert.match(drag,/enabled: root\.menuOpen && !root\.tesseractOpen/);
-    assert.match(drag,/onCanceled: start = null/);
-    assert.match(drag,/onEnabledChanged: if \(!enabled\) start = null/);
-    assert.match(drag,/onReleased: function\(mouse\)/);
-    assert.match(drag,/if \(!root\.positionDragStillCurrent\(captured\)\) return/);
-    assert.match(drag,/mouse\.button === Qt\.LeftButton && moved/);
-    assert.match(drag,/captured\.screenHeight - captured\.bottom - captured\.height \+ dy/);
-    assert.match(drag,/mouse\.button === Qt\.RightButton && !moved\) root\.submitSpatial\("reset", \{\}\)/);
-    assert.doesNotMatch(drag,/onPositionChanged|drag\.target/);
+    assert.match(drag,/snapshotReader:\(\)=>root\.positionDragSnapshot\(\)/);
+    assert.match(drag,/submitter:\(operation,args\)=>root\.submitSpatial\(operation,args\)/);
+    const shared=fs.readFileSync(path.join(__dirname,"../../components/WidgetTitleDrag.qml"),"utf8");
+    assert.match(shared,/onCanceled:start=null/);assert.match(shared,/onEnabledChanged:if\(!enabled\)start=null/);
+    assert.match(shared,/onReleased: mouse=>/);assert.match(shared,/TitleDrag\.resolve\(captured,snapshotReader\(\)/);
+    assert.doesNotMatch(shared,/onPositionChanged|drag\.target/);
+    const chrome=fs.readFileSync(path.join(__dirname,"../../components/WidgetChrome.qml"),"utf8");
+    assert.match(chrome,/parent: titleSlot\.visible \? titleSlot : defaultHeading/);
+    const frame=fs.readFileSync(path.join(__dirname,"../../components/WindowPanelFrame.qml"),"utf8");
+    assert.match(frame,/TitleDrag\.freeze\(geometryOutputName,geometryOutput,geometryArea,geometryFootprint,managedTitlePosition\)/);
+    for(const name of ["ProjectorW","CreationStationW","SoulW","TomographW"]){
+        const owner=fs.readFileSync(path.join(__dirname,"../../widgets/"+name+".qml"),"utf8");
+        assert.match(owner,/managedTitlePosition:/);assert.match(owner,/managedTitleDragSubmit:/);
+    }
 });
 
+test("title release freezes exact output, area, footprint and margins; no small move or stale reset",()=>{
+    const start=title.freeze("HEADLESS-1",output,usable,panel,{left:300,bottom:169});
+    assert.ok(start);const stable=JSON.parse(JSON.stringify(start));
+    assert.equal(title.resolve(start,stable,5,5,"left"),null);
+    assert.deepEqual(JSON.parse(JSON.stringify(title.resolve(start,stable,-80,-25,"left"))),
+        {operation:"move",args:{output:"HEADLESS-1",x:220,y:75}});
+    assert.deepEqual(JSON.parse(JSON.stringify(title.resolve(start,stable,0,0,"right"))),{operation:"reset",args:{}});
+    assert.equal(title.resolve(start,stable,10,0,"right"),null);
+    for(const patch of [{output:"HEADLESS-2"},{screenWidth:1000},{areaY:100},{areaWidth:1800},{width:457},{left:301},{bottom:168}]){
+        assert.equal(title.resolve(start,{...stable,...patch},50,50,"left"),null);
+        assert.equal(title.resolve(start,{...stable,...patch},0,0,"right"),null);
+    }
+    assert.equal(title.resolve(start,null,30,30,"left"),null);
+    assert.equal(title.freeze("HEADLESS-1",output,usable,{width:2000,height:1},{left:0,bottom:0}),null);
+    assert.equal(title.resolve(start,stable,Infinity,0,"left"),null);
+});
 test("nine position presets use available travel and reject invalid input",()=>{
     for(const x of [0,0.5,1]) for(const y of [0,0.5,1]){
         const p=JSON.parse(JSON.stringify(policy.preset(usable,panel,x,y)));
@@ -99,7 +122,7 @@ test("Prism owner enforces independent locks for every geometry mutation",()=>{
         usableScreenHeight:1080,implicitHeight:811,implicitWidth:456,
         positionOutput:output,positionArea:usable,positionFootprint:panel,
         positionPresetAvailable:true,root:{screen:{name:"DP-test",width:1920,height:1080}},
-        WidgetPositionPolicy:policy,chassisLevel:"compact",
+        WidgetPositionPolicy:policy,TitleDrag:title,chassisLevel:"compact",
         TasksChassisPolicy:{levels:["compact","expanded","large"],step(l,d){
             return this.levels[Math.max(0,Math.min(2,this.levels.indexOf(l)+d))];
         }}

@@ -189,19 +189,7 @@ PanelWindow {
 
     // Freeze geometry for a release-only drag. Moving the actual Wayland
     // surface while sampling local mouse coordinates would feed motion back.
-    function positionDragSnapshot() {
-        if (!menuOpen || tesseractOpen || !geometryReady || positionLocked || !root.screen) return null;
-        return { output: root.screen.name, screenWidth: root.screen.width,
-            screenHeight: root.screen.height, width: implicitWidth, height: implicitHeight,
-            left: positionLeft, bottom: positionBottom };
-    }
-    function positionDragStillCurrent(start) {
-        var now = positionDragSnapshot();
-        return !!start && !!now && start.output === now.output
-            && start.screenWidth === now.screenWidth && start.screenHeight === now.screenHeight
-            && start.width === now.width && start.height === now.height
-            && start.left === now.left && start.bottom === now.bottom;
-    }
+    function positionDragSnapshot(){return panel.titleDragSnapshot();}
 
     function setLifecyclePreferences(keep, reopen) {
         if (!menuOpen || !tesseractOpen || !geometryReady
@@ -286,6 +274,9 @@ PanelWindow {
         geometryOutput: root.positionOutput
         geometryArea: root.positionArea
         geometryFootprint: root.positionFootprint
+        managedTitlePosition: ({left:root.positionLeft,bottom:root.positionBottom})
+        managedTitleDragObjectName: "creationStationPositionDrag"
+        managedTitleDragSubmit: (operation,args)=>root.submitSpatial(operation,args)
         positionCustom: root.requestedPosition !== null
         positionReadout: !root.positionPresetAvailable ? "POSITION UNAVAILABLE"
             : (root.manualPositionActive ? "CUSTOM" : "DOCK DEFAULT")
@@ -334,32 +325,6 @@ PanelWindow {
                 color: root.frameColor
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
-            }
-            MouseArea {
-                objectName: "creationStationPositionDrag"
-                anchors.fill: title
-                enabled: root.menuOpen && panel.managedTitleInteractionAvailable
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                cursorShape: pressed && pressedButtons === Qt.LeftButton ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                property var start: null
-                property real pressX: 0
-                property real pressY: 0
-                onPressed: function(mouse) {
-                    start=root.positionDragSnapshot();
-                    pressX=mouse.x; pressY=mouse.y;
-                }
-                onCanceled: start=null
-                onEnabledChanged: if (!enabled) start=null
-                onReleased: function(mouse) {
-                    const captured=start; start=null;
-                    if (!root.positionDragStillCurrent(captured)) return;
-                    const dx=mouse.x-pressX, dy=mouse.y-pressY;
-                    const moved=Math.abs(dx)>=6 || Math.abs(dy)>=6;
-                    if (mouse.button===Qt.RightButton && !moved) root.submitSpatial("reset", {});
-                    else if (mouse.button===Qt.LeftButton && moved)
-                        root.submitSpatial("move", {output:captured.output,x:captured.left+dx,
-                            y:captured.screenHeight-captured.bottom-captured.height+dy});
-                }
             }
         }
     }

@@ -104,12 +104,13 @@ Item {
     property string reloadAccessibleName: "Reload " + widgetName
     property Component identityComponent
     // Optional replacement for the allocated heading, never another row.
-    // The owner supplies artwork and its own gesture handler, if any.
+    // The owner supplies artwork; a separately admitted shared grip may own it.
     property Component titleComponent
+    property Component titleDragComponent
     readonly property bool titleInteractionAvailable: contextActive && geometryReady
         && positionSupported && positionAvailable && !positionLocked
         && !tesseractOpen && !prismOpen && !root.contextualSoulOpen
-        && titleSlot.visible && titleSlot.width > 0
+        && (titleSlot.visible ? titleSlot.width > 0 : defaultHeading.visible && defaultHeading.width > 0)
         && (!responsiveHeader || (!!responsiveAllocation && responsiveAllocation.minimumFits))
     property Component extrasComponent
     property Item externalExtras
@@ -598,6 +599,14 @@ Item {
                 onPressed: root.closePointerPressDispatched()
                 onClicked: close.closeRequested()
             }
+        },
+        Loader {
+            id: titleDragLoader
+            parent: titleSlot.visible ? titleSlot : defaultHeading
+            anchors.fill: parent
+            z: 8
+            active: !!root.titleDragComponent
+            sourceComponent: root.titleDragComponent
         },
         Rectangle {
             id: divider

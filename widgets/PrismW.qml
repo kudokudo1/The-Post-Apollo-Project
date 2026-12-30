@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "TasksChassisPolicy.js" as TasksChassisPolicy
 import "WidgetPositionPolicy.js" as WidgetPositionPolicy
+import "WidgetTitleDragPolicy.js" as TitleDrag
 import "../services/prism/PrismIndex.js" as PrismIndex
 import "../components"
 import "../services/tesseract/SpatialRequestPolicy.js" as SpatialPolicy
@@ -219,18 +220,9 @@ PanelWindow {
 
     // Freeze geometry for a release-only drag. Moving the actual Wayland
     // surface while sampling local mouse coordinates would feed motion back.
-    function positionDragSnapshot() {
-        if (!menuOpen || tesseractOpen || !geometryReady || positionLocked || !root.screen) return null;
-        return { output: root.screen.name, screenWidth: root.screen.width,
-            screenHeight: root.screen.height, width: implicitWidth, height: implicitHeight,
-            left: positionLeft, bottom: positionBottom };
-    }
-    function positionDragStillCurrent(start) {
-        var now = positionDragSnapshot();
-        return !!start && !!now && start.output === now.output
-            && start.screenWidth === now.screenWidth && start.screenHeight === now.screenHeight
-            && start.width === now.width && start.height === now.height
-            && start.left === now.left && start.bottom === now.bottom;
+    function positionDragSnapshot(){
+        if(!menuOpen||tesseractOpen||!geometryReady||positionLocked||!root.screen)return null;
+        return TitleDrag.freeze(root.screen.name,positionOutput,positionArea,positionFootprint,{left:positionLeft,bottom:positionBottom});
     }
 
     function setLifecyclePreferences(keep, reopen) {
@@ -362,36 +354,12 @@ PanelWindow {
 
             // Only the title's unused control-free area owns movement.
             // The panel stays still until release; toolbar and popup retain input.
-            MouseArea {
-                id: prismPositionDrag
+            WidgetTitleDrag {
                 objectName: "prismPositionDrag"
                 anchors.fill: prismTitleText
-                enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked && root.geometryReady
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                cursorShape: pressed && pressedButtons === Qt.LeftButton
-                    ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                property var start: null
-                property real pressX: 0
-                property real pressY: 0
-                onPressed: function(mouse) {
-                    start = root.positionDragSnapshot();
-                    pressX = mouse.x;
-                    pressY = mouse.y;
-                }
-                onCanceled: start = null
-                onEnabledChanged: if (!enabled) start = null
-                onReleased: function(mouse) {
-                    var captured = start;
-                    start = null;
-                    if (!root.positionDragStillCurrent(captured)) return;
-                    var dx = mouse.x - pressX;
-                    var dy = mouse.y - pressY;
-                    var moved = Math.abs(dx) >= 6 || Math.abs(dy) >= 6;
-                    if (mouse.button === Qt.RightButton && !moved) root.submitSpatial("reset", {});
-                    else if (mouse.button === Qt.LeftButton && moved)
-                        root.submitSpatial("move", {output: captured.output, x: captured.left + dx,
-                            y: captured.screenHeight - captured.bottom - captured.height + dy});
-                }
+                enabled: root.menuOpen && !root.tesseractOpen && !root.positionLocked && root.geometryReady && root.positionPresetAvailable
+                snapshotReader:()=>root.positionDragSnapshot()
+                submitter:(operation,args)=>root.submitSpatial(operation,args)
             }
 
             // Exact operator order, starting at the right edge.

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import "../widgets/WidgetPositionPolicy.js" as PositionPolicy
+import "../widgets/WidgetTitleDragPolicy.js" as TitleDrag
 import "../services/hologram/LoadoutCapture.js" as Loadout
 
 Item {
@@ -132,6 +133,25 @@ Item {
     // DW2: the owning window supplies output-local bounds and its complete
     // footprint. This chassis calculates intent, never moves a window.
     property bool positionSupported: false
+    // The mounted owner explicitly supplies actual current layer-shell margins
+    // and a single checked move/reset adapter. No implicit placement authority.
+    property var managedTitlePosition: null
+    property var managedTitleDragSubmit: null
+    property string managedTitleDragObjectName: "managedPositionDrag"
+    readonly property bool managedTitleDragSupported: !!managedTitlePosition&&typeof managedTitleDragSubmit==="function"
+    function titleDragSnapshot(){
+        if(!managedTitleDragSupported||!managedTitleInteractionAvailable)return null;
+        return TitleDrag.freeze(geometryOutputName,geometryOutput,geometryArea,geometryFootprint,managedTitlePosition);
+    }
+    function titleDragStillCurrent(captured){return TitleDrag.same(captured,titleDragSnapshot());}
+    property Component managedTitleDragFactory: Component {
+        WidgetTitleDrag {
+            objectName:panelFrame.managedTitleDragObjectName
+            enabled:panelFrame.managedTitleInteractionAvailable&&panelFrame.managedTitleDragSupported
+            snapshotReader:()=>panelFrame.titleDragSnapshot()
+            submitter:(operation,args)=>panelFrame.managedTitleDragSubmit(operation,args)
+        }
+    }
     property string geometryOutputName: ""
     property var geometryOutput: null
     property var geometryArea: null
@@ -217,6 +237,7 @@ Item {
                 dividerDecoration: panelFrame.managedDividerDecoration
                 identityComponent: panelFrame.managedHeaderIdentity
                 titleComponent: panelFrame.managedHeaderTitle
+                titleDragComponent: panelFrame.managedTitleDragSupported?panelFrame.managedTitleDragFactory:null
                 headerTitleReserve: panelFrame.managedHeaderTitleReserve
                 headerAccessoryComponent: panelFrame.managedHeaderAccessory
                 headerAccessoryMinimum: panelFrame.managedHeaderAccessoryMinimum

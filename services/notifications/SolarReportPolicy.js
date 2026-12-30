@@ -34,11 +34,13 @@ function snapshot(space, nowMs) {
     if (!space || !space.ready)
         return null;
 
-    const kp = Number(space.kp);
-    const wind = Number(space.solarWindSpeed);
-    const bt = Number(space.magneticFieldBt);
-    const bz = Number(space.magneticFieldBz);
-    const flux = Number(space.solarFlux);
+    // Missing/null values must never masquerade as a measured zero.
+    const numeric=value=>(typeof value==="number"||typeof value==="string")&&String(value).trim()!==""?Number(value):NaN;
+    const kp = numeric(space.kp);
+    const wind = numeric(space.solarWindSpeed);
+    const bt = numeric(space.magneticFieldBt);
+    const bz = numeric(space.magneticFieldBz);
+    const flux = numeric(space.solarFlux);
 
     if (!isFinite(kp) || kp < 0 || kp > 9
             || !isFinite(wind) || wind < 0 || wind > 3000

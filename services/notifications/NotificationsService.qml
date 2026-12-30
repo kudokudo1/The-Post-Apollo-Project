@@ -51,6 +51,17 @@ Singleton {
     property int normalTimeoutMs: 5000
     property int extendedTimeoutMs: 10000
     property int startupPopupSeconds: 60
+    // Existing daily producers remain enabled for old/absent settings.
+    // Explicit user edits persist with the notification policy owner.
+    property bool weatherReportAuto:true
+    property bool solarReportAuto:true
+    function setReportAutomatic(kind,value){
+        if(!policyReady||["parse-error","load-error"].includes(policyStatus)||typeof value!=="boolean")return false;
+        if(kind==="weather"){if(weatherReportAuto===value)return true;weatherReportAuto=value;}
+        else if(kind==="solar"){if(solarReportAuto===value)return true;solarReportAuto=value;}
+        else return false;
+        policyRevision++;schedulePolicySave();return true;
+    }
     function setStartupPopupSeconds(value) {
         if(!policyReady||["parse-error","load-error"].includes(policyStatus)||StartupPolicy.timeout(value)!==value)return false;
         if(startupPopupSeconds===value)return true;startupPopupSeconds=value;policyRevision++;schedulePolicySave();return true;
@@ -1804,6 +1815,7 @@ Singleton {
             "savedAt": Date.now(),
             "defaultSnoozeDurationMs": Number(defaultSnoozeDurationMs),
             "startupPopupSeconds": StartupPolicy.timeout(startupPopupSeconds),
+            "reportAutomatic": {"weather":weatherReportAuto,"solar":solarReportAuto},
             "policies": policies
         };
     }
@@ -1843,6 +1855,9 @@ Singleton {
         }
 
         startupPopupSeconds=StartupPolicy.timeout(document.startupPopupSeconds);
+        const reportAuto=document.reportAutomatic;
+        weatherReportAuto=reportAuto===undefined?true:reportAuto?.weather===true;
+        solarReportAuto=reportAuto===undefined?true:reportAuto?.solar===true;
         const loadedDuration = Number(document.defaultSnoozeDurationMs || 24 * 60 * 60 * 1000);
         defaultSnoozeDurationMs = Math.max(60 * 1000, Math.min(30 * 24 * 60 * 60 * 1000, loadedDuration));
 

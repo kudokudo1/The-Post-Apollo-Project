@@ -45,7 +45,7 @@ const Site = {String};
 vm.runInNewContext(['token','hostnameFor'].map(n=>extract(identity,n)).join('\n'),Site);
 const StartupPolicy={};
 vm.runInNewContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'StartupNotificationPolicy.js'),'utf8').replace('.pragma library',''),StartupPolicy);
-const S = { StartupPolicy,startupPopupSeconds:60,
+const S = { StartupPolicy,startupPopupSeconds:60,weatherReportAuto:true,solarReportAuto:true,
   String, Number, Math, encodeURIComponent, Date: Clock,
   BrowserSiteIdentity: {hostnameFor: Site.hostnameFor},
   NotificationScopePolicy: {scopeOptionsFor: () => []},

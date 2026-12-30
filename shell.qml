@@ -848,6 +848,7 @@ PanelWindow {
 
     // Daily current-conditions brief from existing weather readings only.
     WeatherReportNotificationProducer {
+        id: weatherDailyReportSource
         weatherService: weatherService
     }
 
@@ -859,6 +860,7 @@ PanelWindow {
 
     // Daily observational brief from the same Space data as Weather Station.
     SolarReportNotificationProducer {
+        id: solarDailyReportSource
         spaceService: spaceService
     }
 
@@ -2063,6 +2065,8 @@ PanelWindow {
                     displayName: "NOTIFICATIONS"
                 }
                 updatesController: softwareUpdateOffers
+                weatherReportOwner: weatherDailyReportSource
+                solarReportOwner: solarDailyReportSource
 
                 screen: Quickshell.screens.find(s => s.name === "DP-5")
                 keyboardActive: relationshipFocus.active

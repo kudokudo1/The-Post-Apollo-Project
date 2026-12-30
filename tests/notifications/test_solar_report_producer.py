@@ -92,6 +92,8 @@ denied({solarWindTime:'2026-10-16 05:00:00'});
 denied({magneticFieldTime:'2026-10-16 15:00:00'});
 denied({solarFluxTime:'2026-10-12 20:00:00'});
 assert.strictEqual(ctx.snapshot(good, now).kp, 4.7);
+assert.strictEqual(ctx.snapshot({...good,kp:null},now),null);
+assert.strictEqual(ctx.snapshot({...good,magneticFieldBz:''},now),null);
 console.log('Daily Solar Report policy: PASS');
 """
 subprocess.run(["node","-e",NODE,str(POLICY)], check=True)

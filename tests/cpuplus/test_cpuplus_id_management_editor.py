@@ -29,12 +29,23 @@ class CpuPlusIdEditorContracts(unittest.TestCase):
         for snippet in ("property int sizeTick: 33",
                         "{ width: 1000, height: 834 }",
                         "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width", "implicitHeight: sizeTick === 100",
-                        "width: 390", "width: 260", "height: 110",
+                        "width: 390", "width: 260",
                         "name: \"ID MANAGEMENT\"",
                         "id: idManagementOverviewPane",
                         "id: idManagementSelectorPane",
                         "id: idManagementDetailsPane"):
             self.assertIn(snippet, CPU)
+        # Assert the three actual ID surfaces remain attached to their
+        # respective bay/header, rather than matching the unrelated
+        # Fluoroscope height which is independently authored.
+        for pane, area, anchor in (
+                ("idManagementOverviewPane", "overview", "sharedStateHeader.bottom"),
+                ("idManagementSelectorPane", "selector", "idManagementLocalNavigation.bottom"),
+                ("idManagementDetailsPane", "details", "actuatorHeader.bottom")):
+            block = CPU.split("id: " + pane, 1)[1].split("\n        }", 1)[0]
+            self.assertIn('area: "' + area + '"', block)
+            self.assertIn("anchors.top: " + anchor, block)
+            self.assertIn("anchors.bottom: parent.bottom", block)
         self.assertIn("idManagementSelectorPane.editingText", CPU)
         self.assertIn("idManagementDetailsPane.editingText", CPU)
         self.assertIn('selectedModeIndex === 5', CPU)

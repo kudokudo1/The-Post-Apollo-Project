@@ -217,6 +217,8 @@ app_coords="$(grep -F 'U7C_ITEM_READY // x=' "$log" | tail -n 1 |
 read -r ax ay <<<"$app_coords"
 [ -n "$ax" ] && [ -n "$ay" ] ||
   { cat "$log"; echo "U7C_FAIL // invalid app button geometry"; exit 1; }
+# Distinct selected-item actions, not a same-coordinate Qt double click.
+sleep 0.8
 xdotool mousemove --window "$window" "$ax" "$ay" click 1
 # U7b-D: a new saved SYSTEM CPU item is added only after prior native
 # checks complete. Click the actual OPEN ITEM button again.
@@ -239,6 +241,8 @@ system_coords="$(grep -F 'U7D_ITEM_READY // x=' "$log" | tail -n 1 |
 read -r sx sy <<<"$system_coords"
 [ -n "$sx" ] && [ -n "$sy" ] ||
   { cat "$log"; echo "U7D_FAIL // invalid SYSTEM button geometry"; exit 1; }
+# Distinct selected-item actions, not a same-coordinate Qt double click.
+sleep 0.8
 xdotool mousemove --window "$window" "$sx" "$sy" click 1
 # U7b-E // Two intentional, distinct native OPEN ITEM clicks. No fan
 # control API, telemetry write or original favorite store mutation.
@@ -263,6 +267,8 @@ for phase in TEMP FAN; do
   read -r tx ty <<<"$thermal_coords"
   [ -n "$tx" ] && [ -n "$ty" ] ||
     { cat "$log"; echo "U7E_FAIL // invalid $phase coordinates"; exit 1; }
+  # Distinct selected-item actions, not a same-coordinate Qt double click.
+  sleep 0.8
   xdotool mousemove --window "$window" "$tx" "$ty" click 1
 done
 set +e

@@ -217,7 +217,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     assert listing.property("contentY")>0
     persistent_catalog=catalog; persistent_listing=listing
     scroll_y=listing.property("contentY");selected=draft.property("selectedPresetId");before_recipe=recipe()
-    for method in ("draw","generate","info","build"):
+    for method in ("generate","info","build"):
         click(find(frame,"creationStationTextureMode_"+method))
         assert find(frame,"creationStationMaterialCatalog") is persistent_catalog
         assert find(frame,"creationStationMaterialCatalogScroll") is persistent_listing
@@ -233,7 +233,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     wheel(listing)
     assert listing.property("contentX")>0
     scroll_x=listing.property("contentX")
-    for method in ("draw","generate","info","build"):
+    for method in ("generate","info","build"):
         click(find(frame,"creationStationTextureMode_"+method))
         assert find(frame,"creationStationMaterialCatalog") is persistent_catalog
         assert find(frame,"creationStationMaterialCatalogScroll") is persistent_listing

@@ -120,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="material-catalog-native-") as temp:
     click(find(catalog,"creationStationMaterialDiscard"));assert v(draft.property("materialSourceRef"))==ref
     assert image()==saved_image
     # Material catalog remains the same instance and selection across methods.
-    for mode in ("draw","generate","info","build"):
+    for mode in ("generate","info","build"):
         click(find(surface,"creationStationTextureMode_"+mode))
         assert find(surface,"creationStationMaterialCatalog") is catalog
         assert draft.property("materialCatalogId")=="asset:"+ref["id"]

@@ -63,13 +63,13 @@ Item{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:paneContent.hasModes?modeHeader.bottom:parent.top
                     active:pane.modelData===1&&stack.draft.paneMode(1)===1
-                    sourceComponent:SoulPaneOneContents{draft:stack.draft}
+                    sourceComponent:SoulPaneOneContents{draft:stack.draft;guideViewport:stack.navigatorViewport}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
                     active:pane.modelData===3&&stack.draft.paneMode(3)===1
-                    sourceComponent:SoulPaneThreeColorWheel{draft:stack.draft.colorDraft}
+                    sourceComponent:SoulPaneThreeColorWheel{draft:stack.draft.colorDraft;guideViewport:stack.navigatorViewport}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom

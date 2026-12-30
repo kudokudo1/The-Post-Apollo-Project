@@ -1,8 +1,11 @@
 import QtQuick
 import "../components"
+import "SoulTransparencyPaint.js" as Guide
 Item{
     id:root
     required property var draft
+    // The same live board/receipt owner used by Navigation, never a sampler.
+    property var guideViewport:null
     property string prefix:"soulPaneOne"
     property int sideLimit:22
     readonly property bool verticalPair:width<26
@@ -47,9 +50,20 @@ Item{
         Accessible.name:"Transparent ink"
         onLeftClicked:root.draft.selectSlot("transparent")
         Canvas{
+            objectName:root.prefix+"TransparentGuide"
             anchors.fill:parent
+            renderTarget:Canvas.Image
+            readonly property var board:root.guideViewport?.doc?.selectedBoard??null
+            readonly property var guideMode:board?.skyGuide??null
+            readonly property int seed:board?.skySeed??0
+            readonly property var stars:root.guideViewport?.guideStars??[]
             onWidthChanged:requestPaint();onHeightChanged:requestPaint()
-            onPaint:{const ctx=getContext("2d");ctx.clearRect(0,0,width,height);for(let y=0;y<height;y+=3)for(let x=0;x<width;x+=3){ctx.fillStyle=((x/3+y/3)%2===0)?"#a0a0a0":"#37313f";ctx.fillRect(x,y,3,3);}}
+            onGuideModeChanged:requestPaint()
+            onSeedChanged:requestPaint()
+            onStarsChanged:requestPaint()
+            // A zero-alpha ink swatch is a legend of the active guide, not a
+            // second coverage knob. Match the readable reference on its fader.
+            onPaint:if(width>0&&height>0)Guide.paint(getContext("2d"),width,height,.4,seed,guideMode,stars,0,0,width,height,4,0,true)
         }
     }
 }

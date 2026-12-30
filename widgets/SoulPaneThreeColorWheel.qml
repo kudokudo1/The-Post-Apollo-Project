@@ -9,6 +9,7 @@ Item {
     id: root
     objectName: "soulPane3ColorWheel"
     required property var draft
+    property var guideViewport:null
     clip:true
     readonly property int gap:2
     readonly property real buttonSize:Math.max(0,Math.min(24,(width-gap)/2))
@@ -99,6 +100,6 @@ Item {
     }
     SoulInkSwatches{
         anchors.left:parent.left;anchors.bottom:parent.bottom;width:Math.min(parent.width,36);height:implicitHeight
-        visible:root.swatchHeight>0;draft:root.draft;prefix:"soulPaneThree"
+        visible:root.swatchHeight>0;draft:root.draft;prefix:"soulPaneThree";guideViewport:root.guideViewport
     }
 }

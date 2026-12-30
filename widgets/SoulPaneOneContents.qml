@@ -9,6 +9,7 @@ Item{
     id:root
     objectName:"soulPaneOneContents"
     required property var draft
+    property var guideViewport:null
     clip:true
     readonly property int minimumCell:16
     function toolName(section,index){return section===1?["Pen","Pencil","Brush","Eraser","Spray Paint","Effects","","Mesh Transform"][index]??"":section===2?["Lasso","Wand","Bucket","Gradient"][index]??"":section===3?["Select","Line","Text","Text Bubble","Protractor","Angle Selector","Hand","Eyedropper"][index]??"":"";}
@@ -132,7 +133,7 @@ Item{
                             active:section.passive;anchors.centerIn:parent
                             width:Math.min(sectionView.width,36);height:item?.implicitHeight??0
                             visible:active&&item?.side>=12&&Packing.complete(section.y+sectionView.y+y,height,bodyView.contentY,bodyView.height)
-                            sourceComponent:SoulInkSwatches{draft:root.draft.colorDraft;sideLimit:section.cell}
+                            sourceComponent:SoulInkSwatches{draft:root.draft.colorDraft;sideLimit:section.cell;guideViewport:root.guideViewport}
                         }
                     }
                 }

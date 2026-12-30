@@ -238,20 +238,25 @@ QtObject{
         const b=selectedBoard;return !!r&&!!b&&r.boardId===b.id&&r.signature===regionSignature(b)&&r.width===boardWidth(b)&&r.height===boardHeight(b)&&r.selectedLayerId===b.selectedLayerId&&r.selectedFolderId===b.selectedFolderId&&r.mergeSelectionSignature===JSON.stringify(mergeSelectionIds)&&!pendingStroke&&!pendingGradient&&!pendingBlend&&!transformDraft;
     }
     function mergeReceipt(mode){
-        const b=selectedBoard,l=selectedLayer(b);if(!b||!["below","selected","visible"].includes(mode)||pendingStroke||pendingGradient||pendingBlend||transformDraft)return null;
+        const b=selectedBoard,l=selectedLayer(b);if(!b||!["below","selected","visible","transfer"].includes(mode)||pendingStroke||pendingGradient||pendingBlend||transformDraft)return null;
         const w=boardWidth(b),h=boardHeight(b),layers=layerList(b);if(w*h>16777216||Math.ceil(w/512)*Math.ceil(h/512)>128){notice="MERGE PAGE SAMPLE LIMIT // NO PARTIAL MERGE";return null;}
         const ops=Folders.build(b,layers.map(v=>({layer:v,item:v.id})))??[],order=ops.filter(v=>v.kind==="layer").map(v=>v.item);
         let ids=[],folderId="";
         if(mode==="visible")ids=order.slice();
         else{
             if(!l){notice="SELECT AN ARTWORK LAYER";return null;}
-            if(mode==="below"){const i=order.indexOf(l.id);if(i<=0){notice="NO VISIBLE LAYER BELOW";return null;}ids=[order[i-1],l.id];}
+            if(mode==="below"||mode==="transfer"){const i=order.indexOf(l.id);if(i<=0){notice="NO VISIBLE LAYER BELOW";return null;}ids=[order[i-1],l.id];}
             else {ids=order.filter(id=>mergeSelectionIds.includes(id));if(ids.length!==mergeSelectionIds.length){notice="SELECT VISIBLE NONZERO LAYERS TO MERGE";return null;}}
             if(ids.length<2){notice="SELECT AT LEAST TWO LAYERS TO MERGE";return null;}
             const start=order.indexOf(ids[0]);if(ids.some((id,i)=>order[start+i]!==id)){notice="MERGE SELECTED REQUIRES ADJACENT VISUAL LAYERS";return null;}
             const first=layers.find(v=>v.id===ids[0]);folderId=first.folderId??"";
             if(ids.some(id=>{const v=layers.find(q=>q.id===id);return (v.folderId??"")!==folderId||(v.blendMode??"normal")!=="normal";})){notice="MERGE BELOW/SELECTED REQUIRES NORMAL LAYERS IN SAME FOLDER";return null;}
         }
+        // Partial flattening cannot safely alter an alpha base or clipped
+        // member while its other dependents remain. Full visible merge is
+        // separately composed by the actual renderer.
+        if(mode!=="visible"&&layers.some(v=>ids.includes(v.id)&&v.clipBaseId||v.clipBaseId&&ids.includes(v.clipBaseId))){notice="CLIPPED LAYERS REQUIRE FULL VISIBLE MERGE // NO CHANGE";return null;}
+        if(mode==="transfer"&&(!l.content.length||layers.find(v=>v.id===ids[0])?.storageType==="vector")){notice="TRANSFER REQUIRES SOURCE INK AND RASTER-CAPABLE LOWER LAYER";return null;}
         if(ids.length<2||ids.some(id=>Folders.locked(b,layers.find(v=>v.id===id)))){notice="TWO UNLOCKED VISIBLE LAYERS REQUIRED";return null;}
         return {mode:mode,boardId:b.id,signature:regionSignature(b),width:w,height:h,selectedLayerId:b.selectedLayerId,selectedFolderId:b.selectedFolderId,mergeSelectionSignature:JSON.stringify(mergeSelectionIds),ids:ids,folderId:folderId};
     }
@@ -261,15 +266,26 @@ QtObject{
         let output=null;
         if(!editLayers(record=>{
             const before=record.layers,first=before.find(v=>v.id===r.ids[0]),at=Math.min.apply(null,r.ids.map(id=>before.findIndex(v=>v.id===id)));
-            if(!first||at<0||record.nextLayerId>=1000000000||r.ids.some(id=>Folders.locked(record,before.find(v=>v.id===id))))return false;
-            const layer=newLayer(record.nextLayerId++,copy(marks));layer.storageType="raster";layer.name=r.mode==="visible"?"Merged Visible":first.name;
-            if(r.folderId)layer.folderId=r.folderId;if(r.mode!=="visible"&&first.tagId)layer.tagId=first.tagId;
-            const retained=before.filter(v=>!r.ids.includes(v.id));retained.splice(r.mode==="visible"?retained.length:Math.min(at,retained.length),0,layer);
-            record.layers=retained;record.selectedLayerId=layer.id;record.selectedFolderId="";const stats=inkStats(record);
+            if(!first||at<0||r.mode!=="transfer"&&record.nextLayerId>=1000000000||r.ids.some(id=>Folders.locked(record,before.find(v=>v.id===id))))return false;
+            let layer;
+            if(r.mode==="transfer"){
+                const upper=before.find(v=>v.id===r.ids[1]);
+                if(!upper||!upper.content.length||first.storageType==="vector")return false;
+                // Exact sampled alpha already includes the two layer opacities.
+                // Preserve lower identity/name/tag and avoid applying opacity twice.
+                first.content=copy(marks);first.storageType="raster";first.opacity=100;
+                upper.content=[];layer=upper;
+            }else{
+                layer=newLayer(record.nextLayerId++,copy(marks));layer.storageType="raster";layer.name=r.mode==="visible"?"Merged Visible":first.name;
+                if(r.folderId)layer.folderId=r.folderId;if(r.mode!=="visible"&&first.tagId)layer.tagId=first.tagId;
+                const retained=before.filter(v=>!r.ids.includes(v.id));retained.splice(r.mode==="visible"?retained.length:Math.min(at,retained.length),0,layer);
+                record.layers=retained;
+            }
+            record.selectedLayerId=layer.id;record.selectedFolderId="";const stats=inkStats(record);
             if(stats.strokes>maxDocumentStrokes||stats.layers>maxStrokeLayers||stats.runs>32768||JSON.stringify(record.layers).length>780000){notice="MERGED ARTWORK DOCUMENT LIMIT // NO CHANGE";return false;}
             output=copy(layer);entry.after=copy(record.layers);entry.selectedAfter=layer.id;return true;
         }))return false;
-        clearLayerMerge();pushArtworkHistory(b.id,entry);notice="MERGED "+r.ids.length+" LAYERS // UNDO AVAILABLE";return !!output;
+        clearLayerMerge();pushArtworkHistory(b.id,entry);notice=r.mode==="transfer"?"TRANSFERRED TO LOWER LAYER // UNDO AVAILABLE":"MERGED "+r.ids.length+" LAYERS // UNDO AVAILABLE";return !!output;
     }
     function replayMerge(record,entry,reverse){
         if(JSON.stringify(folders(record))!==entry.foldersSignature||JSON.stringify(record.layers)!==JSON.stringify(reverse?entry.after:entry.before))return false;

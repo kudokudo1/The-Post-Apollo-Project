@@ -280,10 +280,18 @@ Item{
                         x:secondRow.width-(secondRow.columns*(width+2)-2)+(index%secondRow.columns)*(width+2)
                         y:5+Math.floor(index/secondRow.columns)*(height+2)
                         visible:width>=16&&Packing.complete(secondRow.y+y,height,lowerView.contentY,lowerView.height)
+                        id:layerAction
                         label:index===0?"+":index===7?"−":index===2?"▰":"";showLabel:index===0||index===2||index===7;accentColor:Colors.white
+                        contentGlowEnabled:index!==3&&index!==4
                         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                        Accessible.name:index===0?"Create layer":index===7?"Delete selected layer":index===2?"Create folder":"Unassigned Pane 6 second-row right button "+(index+1)
-                        onLeftClicked:{if(index===0)root.viewport?.doc.addLayer();else if(index===7)root.requestDelete();else if(index===2)root.viewport?.doc.createFolder();}
+                        Accessible.name:index===0?"Create layer":index===7?"Delete selected layer":index===2?"Create folder":index===3?"Transfer to lower layer":index===4?"Combine to layer below":index===5?"Layer Mask (reserved)":"Unassigned Pane 6 second-row right button "+(index+1)
+                        SoulLayerActionIcon{
+                            objectName:index===3?"soulLayerTransferIcon":index===4?"soulLayerCombineIcon":""
+                            visible:index===3||index===4;anchors.centerIn:parent
+                            width:Math.max(0,Math.min(layerAction.artworkFaceWidth-2,18));height:width
+                            kind:index===3?"transfer":"combine";ink:layerAction.foregroundColor
+                        }
+                        onLeftClicked:{if(index===0)root.viewport?.doc.addLayer();else if(index===7)root.requestDelete();else if(index===2)root.viewport?.doc.createFolder();else if(index===3)root.viewport?.mergeLayers("transfer");else if(index===4)root.viewport?.mergeLayers("below");}
                     }
                 }
             }

@@ -40,7 +40,26 @@ Item{
     function cancelLayerDrag(){dragLayer=null;dropLayer=null;}
     function commitLayerDrag(){const drag=dragLayer,drop=dropLayer;cancelLayerDrag();return !!drag&&!!drop&&drag.boardId===board?.id&&viewport.doc.moveLayerAt(drag.id,drop.folderId,drop.anchorId,drop.after);}
 
-    function requestDelete(){const l=selectedLayer;if(!l)return false;if(viewport.doc.layerLocked(board,l)){viewport.doc.notice="LAYER LOCKED";return false;}if(!l.content.length){const ok=viewport.doc.deleteLayer(l.id,false);if(ok)viewport.forceActiveFocus();return ok;}deleteCandidate={boardId:board.id,id:l.id,name:l.name};deleteDialog.open();return true;}
+    function requestDelete(){
+        const l=selectedLayer,f=selectedFolder;
+        if(f){
+            const p=folderDelete;
+            if(!p.ok){owner.notice=p.reason;return false;}
+            if(!p.nonempty){const ok=owner.deleteFolder(f.id,false);if(ok)viewport.forceActiveFocus();return ok;}
+            deleteCandidate={kind:"folder",boardId:board.id,id:f.id,name:f.name,signature:owner.folderDeleteSignature(p),layerCount:p.layerRows.length,folderCount:p.folderRows.length-1};
+            deleteDialog.open();return true;
+        }
+        if(!l)return false;if(owner.layerLocked(board,l)){owner.notice="LAYER LOCKED";return false;}
+        if(!l.content.length){const ok=owner.deleteLayer(l.id,false);if(ok)viewport.forceActiveFocus();return ok;}
+        deleteCandidate={kind:"layer",boardId:board.id,id:l.id,name:l.name};deleteDialog.open();return true;
+    }
+    function confirmDelete(){
+        const q=deleteCandidate;if(!q||board?.id!==q.boardId)return false;
+        const ok=q.kind==="folder"?selectedFolder?.id===q.id&&owner.deleteFolder(q.id,true,q.signature):selectedLayer?.id===q.id&&owner.deleteLayer(q.id,true);
+        if(ok){deleteDialog.close();deleteCandidate=null;viewport.forceActiveFocus();}
+        return ok;
+    }
+
     readonly property var selectedLayer:viewport?.doc.selectedLayer(board)??null
     readonly property var selectedFolder:viewport?.doc.selectedFolder(board)??null
     readonly property int currentOpacity:selectedFolder?(selectedFolder.opacity??100):selectedLayer?(selectedLayer.opacity??100):100
@@ -56,7 +75,8 @@ Item{
     readonly property bool lockAvailable:!!owner&&owner.canToggleArtworkLock(board,selectedLayer,selectedFolder)
     readonly property var transferPlan:owner?.mergePlan("transfer")??{ok:false,reason:"NO ARTWORK"}
     readonly property var combinePlan:owner?.mergePlan("below")??{ok:false,reason:"NO ARTWORK"}
-    readonly property bool deleteAvailable:!!selectedLayer&&!targetLocked&&!actionBusy
+    readonly property var folderDelete:selectedFolder?owner.folderDeletePlan(selectedFolder.id):{ok:false,reason:"Select a folder"}
+    readonly property bool deleteAvailable:!actionBusy&&(selectedFolder?folderDelete.ok:!!selectedLayer&&!targetLocked)
     readonly property var tags:viewport?.doc.tagList(board)??[]
     readonly property string selectedTag:selectedLayer?.tagId??"none"
     property string editingLayer:""
@@ -368,12 +388,12 @@ Item{
         available:slotIndex===0||slotIndex===1?root.addAvailable:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===7?root.deleteAvailable:true
         interactive:slotIndex!==6&&available
         hoverWhenUnavailable:slotIndex!==6
-        Accessible.description:available?"":slotIndex===3?root.transferPlan.reason??"Finish active artwork edit":slotIndex===4?root.combinePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":slotIndex===0||slotIndex===1||slotIndex===2?"Destination folder locked or layer limit":root.targetLocked?"Layer or folder locked":"Select an artwork layer"
+        Accessible.description:available?"":slotIndex===3?root.transferPlan.reason??"Finish active artwork edit":slotIndex===4?root.combinePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":slotIndex===0||slotIndex===1||slotIndex===2?"Destination folder locked or layer limit":slotIndex===7&&root.selectedFolder?root.folderDelete.reason:root.targetLocked?"Layer or folder locked":"Select an artwork layer"
         Controls.ToolTip.visible:hovered&&!available&&Accessible.description!==""
         Controls.ToolTip.delay:600;Controls.ToolTip.text:Accessible.description
         contentGlowEnabled:slotIndex!==3&&slotIndex!==4
         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-        Accessible.name:slotIndex===0?"Create layer":slotIndex===1?"Create vector layer":slotIndex===7?"Delete selected layer":slotIndex===2?"Create folder":slotIndex===3?"Transfer to lower layer":slotIndex===4?"Combine to layer below":slotIndex===5?(root.viewport?.doc.maskEditing?"Return to artwork":root.selectedLayer?.mask?"Edit layer mask":"Create layer mask"):"Unassigned Pane 6 second-row right button "+(slotIndex+1)
+        Accessible.name:slotIndex===0?"Create layer":slotIndex===1?"Create vector layer":slotIndex===7?(root.selectedFolder?"Delete selected folder and contents":"Delete selected layer"):slotIndex===2?"Create folder":slotIndex===3?"Transfer to lower layer":slotIndex===4?"Combine to layer below":slotIndex===5?(root.viewport?.doc.maskEditing?"Return to artwork":root.selectedLayer?.mask?"Edit layer mask":"Create layer mask"):"Unassigned Pane 6 second-row right button "+(slotIndex+1)
         SoulLayerActionIcon{
             objectName:slotIndex===3?"soulLayerTransferIcon":slotIndex===4?"soulLayerCombineIcon":""
             visible:slotIndex===3||slotIndex===4;anchors.centerIn:parent
@@ -383,13 +403,13 @@ Item{
         onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===7)root.requestDelete();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();}
     }
     Controls.Popup{
-        id:deleteDialog;width:190;height:100;x:Math.max(0,root.width-width);y:34
+        id:deleteDialog;width:220;height:root.deleteCandidate?.kind==="folder"?126:100;x:Math.max(0,root.width-width);y:34
         background:Rectangle{color:Colors.dark;border.width:1;border.color:Colors.rose}
         Column{anchors.fill:parent;spacing:4
             GohuText{text:"DELETE "+(root.deleteCandidate?.name??"");color:Colors.yellow;font.pixelSize:10;width:parent.width;height:20;elide:Text.ElideRight}
-            GohuText{text:"Undo available this session";color:Colors.white;font.pixelSize:9;width:parent.width;height:18}
+            GohuText{text:root.deleteCandidate?.kind==="folder"?"Delete folder and "+root.deleteCandidate.layerCount+" layers, "+root.deleteCandidate.folderCount+" nested folders?\nUndo available this session":"Undo available this session";color:Colors.white;font.pixelSize:9;width:parent.width;height:root.deleteCandidate?.kind==="folder"?44:18;wrapMode:Text.Wrap}
             Row{width:parent.width;spacing:3
-                ModeButton{objectName:"soulConfirmDeleteLayer";width:(parent.width-3)/2;height:22;textOnly:true;labelText:"DELETE";onTriggered:{const q=root.deleteCandidate;if(q&&root.board?.id===q.boardId&&root.selectedLayer?.id===q.id&&root.viewport.doc.deleteLayer(q.id,true)){deleteDialog.close();root.deleteCandidate=null;root.viewport.forceActiveFocus();}}}
+                ModeButton{objectName:"soulConfirmDeleteLayer";width:(parent.width-3)/2;height:22;textOnly:true;labelText:"DELETE";onTriggered:root.confirmDelete()}
                 ModeButton{objectName:"soulCancelDeleteLayer";width:(parent.width-3)/2;height:22;textOnly:true;labelText:"CANCEL";onTriggered:{deleteDialog.close();root.deleteCandidate=null;}}
             }
         }

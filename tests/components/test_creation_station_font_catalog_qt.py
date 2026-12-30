@@ -91,13 +91,29 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert listing.property("contentHeight")>=listing.height()
     scrollbar=find(catalog,"creationStationFontScrollRail")
     assert scrollbar.property("flickable")==listing
-    assert scrollbar.property("handleStyle")=="bar"
+    assert scrollbar.property("handleStyle")=="star"
+    section=find(catalog,"creationStationFontCatalogSection")
+    def check_catalog_layout(tag):
+        right=listing.mapToScene(QPointF(listing.width(),0)).x()
+        left=scrollbar.mapToScene(QPointF(0,0)).x()
+        top=listing.mapToScene(QPointF(0,0)).y()
+        rail_top=scrollbar.mapToScene(QPointF(0,0)).y()
+        edge=section.mapToScene(QPointF(section.width(),0)).x()
+        preview_left=find(catalog,"creationStationFontPreview").mapToScene(QPointF(0,0)).x()
+        assert listing.width()>20 and left-right>=2.5 and abs(top-rail_top)<.5
+        assert abs(scrollbar.height()-listing.height())<.5
+        assert left+scrollbar.width()<=edge+.5 and preview_left-edge>=11.5
+        row=visual_find(listing,"creationStationFontRow_0") or visual_find(listing,"creationStationFontRow_1")
+        assert row is not None and row.property("textOnly") and not row.property("bordered")
+        assert row.height()==24 and row.property("labelFontSize")==10 and listing.property("spacing")==2
+        print("FONT_CATALOG_LAYOUT",tag,section.width(),listing.width(),left-right,scrollbar.height(),preview_left-edge)
+    check_catalog_layout("wide")
     assert scrollbar.property("accountForContentOrigin")
     divider=find(catalog,"creationStationFontDivider")
     divider_glow=find(divider,"creationStationFontDividerGlow")
     assert divider.width()==1 and divider.height()==catalog.height()-find(catalog,"creationStationFontControls").height()-5
     assert divider_glow.property("divider") and divider_glow.property("rotation")==90
-    # User-reported regression: the actual ActionButton row consumes its
+    # User-reported regression: the actual ModeButton row consumes its
     # MouseArea wheel event. Native QWheelEvent over a mounted row must move
     # the same list, not just work while hovering the scrollbar.
     assert listing.property("contentHeight")>listing.height()+25, "fixture needs scrolling font rows"
@@ -116,7 +132,7 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
                 QCoreApplication.sendEvent(window,event)
                 QTest.qWait(120)
                 return
-        raise AssertionError("no visible font ActionButton row")
+        raise AssertionError("no visible font ModeButton row")
     wheel_on_visible_row(-120)
     assert listing.property("contentY")>top_y+1, "wheel over font entry must scroll"
     assert frame.property("selectedFontFamily")=="" and catalog.property("previewFamily")==""
@@ -253,6 +269,12 @@ with tempfile.TemporaryDirectory(prefix="creation-font-catalog-") as temp:
     assert not settings.setNumber("size",49) and not settings.setNumber("glow",-1)
     assert not settings.setColor("invalid") and not settings.toggleStyle("unknown")
     window.setProperty("workshopWidth",300);QTest.qWait(100)
+    check_catalog_layout("compact")
+    # The selected font stays chosen and the visible list still scrolls at narrow width.
+    prior_y=listing.property("contentY")
+    wheel_on_visible_row(-120)
+    assert listing.property("contentY")>prior_y and catalog.property("previewFamily")==families[1]
+    wheel_on_visible_row(120)
     assert tools.property("contentWidth")>tools.width()
     first_color=find(tools,"creationStationFontColor_default")
     first_color.forceActiveFocus();QTest.qWait(70)

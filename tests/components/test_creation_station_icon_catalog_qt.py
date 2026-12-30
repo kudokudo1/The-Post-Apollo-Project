@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     art=find(icon_catalog,"creationStationIconSpecimen")
     from PySide6.QtSvg import QSvgRenderer
     rows=icon_draft.property("catalog").toVariant()
-    assert len(rows)==270 and len(set(row["id"] for row in rows))==len(rows)
+    assert len(rows)==273 and len(set(row["id"] for row in rows))==len(rows)
     artwork=[r for r in rows if r["group"]=="artwork" and "path" in r]
     assert {r["path"] for r in artwork}=={p.relative_to(ROOT/"assets").as_posix() for p in (ROOT/"assets").rglob("*.svg") if p.name!="soul-sc10j-atlas.svg"}
     for row in artwork:
@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         select_catalog("artwork",id)
         view=find(icon_catalog,"creationStationIconVisualSpecimen")
         assert view.property("ready") and find(view,"creationStation"+specimen+"Specimen").property("visible")
-    for family in ("cloud","rain","snow","haze"):
+    for family in ("cloud","partly-sunny","rain","snow","haze"):
         images=[]
         for tier in (1,2,3):
             ident=f"art-weather-{family}-{tier}"

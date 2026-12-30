@@ -80,23 +80,24 @@ Item{
     readonly property var selectedLayer:viewport?.doc.selectedLayer(board)??null
     readonly property var selectedFolder:viewport?.doc.selectedFolder(board)??null
     readonly property int currentOpacity:selectedFolder?(selectedFolder.opacity??100):selectedLayer?(selectedLayer.opacity??100):100
-    readonly property bool opacityTargetAvailable:!!(selectedFolder||selectedLayer)&&!targetLocked
+    readonly property bool printLayer:!!root.owner?.printMark(board)
+    readonly property bool opacityTargetAvailable:!!(selectedFolder||selectedLayer)&&!targetLocked&&!printLayer
     readonly property bool targetLocked:selectedFolder?viewport.doc.folderLocked(board,selectedFolder.id):selectedLayer?viewport.doc.layerLocked(board,selectedLayer):false
     readonly property var owner:viewport?.doc??null
     readonly property bool actionBusy:!!owner&&(!!owner.pendingStroke||!!owner.pendingRaster||!!owner.pendingGradient||!!owner.pendingBlend||!!owner.transformDraft||!!viewport?.mergeJob)
     readonly property var duplicatePlan:owner?.duplicateLayerPlan(board)??{ok:false,reason:"No active canvas"}
-    readonly property bool duplicateAvailable:!actionBusy&&duplicatePlan.ok
+    readonly property bool duplicateAvailable:!actionBusy&&!printLayer&&duplicatePlan.ok
     readonly property bool addAvailable:!!owner&&!actionBusy&&owner.canCreateArtworkLayer()
     readonly property bool folderAvailable:!!owner&&!actionBusy&&owner.canCreateArtworkFolder()
     readonly property bool layerEditable:!!selectedLayer&&!targetLocked&&!actionBusy
-    readonly property bool paintLayerEditable:layerEditable&&!root.owner.adjustmentLayer(selectedLayer)
+    readonly property bool paintLayerEditable:layerEditable&&!printLayer&&!root.owner.adjustmentLayer(selectedLayer)
     readonly property bool clipAvailable:paintLayerEditable&&(!!selectedLayer.clipBaseId||!!owner.layerClipTarget(board,selectedLayer))
-    readonly property bool maskAvailable:layerEditable
+    readonly property bool maskAvailable:layerEditable&&!printLayer
     readonly property bool lockAvailable:!!owner&&owner.canToggleArtworkLock(board,selectedLayer,selectedFolder)
     readonly property var transferPlan:owner?.mergePlan("transfer")??{ok:false,reason:"NO ARTWORK"}
     readonly property var combinePlan:owner?.mergePlan("below")??{ok:false,reason:"NO ARTWORK"}
     readonly property var folderDelete:selectedFolder?owner.folderDeletePlan(selectedFolder.id):{ok:false,reason:"Select a folder"}
-    readonly property bool deleteAvailable:!actionBusy&&(selectedFolder?folderDelete.ok:!!selectedLayer&&!targetLocked)
+    readonly property bool deleteAvailable:!actionBusy&&!printLayer&&(selectedFolder?folderDelete.ok:!!selectedLayer&&!targetLocked)
     readonly property var tags:viewport?.doc.tagList(board)??[]
     readonly property string selectedTag:selectedLayer?.tagId??"none"
     property string editingLayer:""
@@ -152,7 +153,7 @@ Item{
             id:blendChoice;objectName:"soulPane6Choice_2"
             width:root.inlineOpacity?32:choiceRow.width-choiceRow.spacing-Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height
             model:Blend.modes;textRole:"label";currentIndex:Math.max(0,Blend.modes.findIndex(m=>m.id===(root.selectedFolder?.blendMode??root.selectedLayer?.blendMode??"normal")))
-            enabled:!!(root.selectedFolder||root.selectedLayer)&&!root.targetLocked&&!root.actionBusy&&(!!root.selectedFolder||!root.owner.adjustmentLayer(root.selectedLayer));opacity:enabled?1:.34;Accessible.name:root.selectedFolder?"Folder blend mode":"Layer blend mode"
+            enabled:!!(root.selectedFolder||root.selectedLayer)&&!root.targetLocked&&!root.actionBusy&&!root.printLayer&&(!!root.selectedFolder||!root.owner.adjustmentLayer(root.selectedLayer));opacity:enabled?1:.34;Accessible.name:root.selectedFolder?"Folder blend mode":"Layer blend mode"
             font.pixelSize:10;leftPadding:2;rightPadding:8;topPadding:0;bottomPadding:0
             indicatorWidth:8;minimumPopupWidth:145;optionPrefix:"soulBlendOption_";optionIdRole:"id"
             onActivated:index=>{if(!(root.selectedFolder?root.viewport.doc.setFolderBlend(root.selectedFolder.id,Blend.modes[index].id):root.viewport.doc.setLayerBlend(root.selectedLayer.id,Blend.modes[index].id)))Qt.callLater(()=>blendChoice.currentIndex=Math.max(0,Blend.modes.findIndex(m=>m.id===(root.selectedFolder?.blendMode??root.selectedLayer?.blendMode??"normal"))));}
@@ -426,7 +427,7 @@ Item{
         id:layerAction
         label:slotIndex===0?"+":slotIndex===1?"◇":slotIndex===7?"−":slotIndex===2?"▰":slotIndex===5?"◩":slotIndex===8?"⚑":"";showLabel:slotIndex===0||slotIndex===1||slotIndex===2||slotIndex===5||slotIndex===7||slotIndex===8;accentColor:Colors.white
         selected:slotIndex===8?root.referencePlan.on===true:slotIndex===5&&root.viewport?.doc.maskEditing
-        available:slotIndex===0||slotIndex===1?root.addAvailable:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===6?root.duplicateAvailable:slotIndex===7?root.deleteAvailable:slotIndex===8?!root.actionBusy&&root.referencePlan.ok:true
+        available:slotIndex===0||slotIndex===1?root.addAvailable:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===6?root.duplicateAvailable:slotIndex===7?root.deleteAvailable:slotIndex===8?!root.actionBusy&&!root.printLayer&&root.referencePlan.ok:true
         interactive:available
         hoverWhenUnavailable:true
         Accessible.description:available?"":slotIndex===8?root.referencePlan.reason??"Select unlocked artwork":slotIndex===3?root.transferPlan.reason??"Finish active artwork edit":slotIndex===4?root.combinePlan.reason??"Finish active artwork edit":slotIndex===6?root.duplicatePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":slotIndex===0||slotIndex===1||slotIndex===2?"Destination folder locked or layer limit":slotIndex===7&&root.selectedFolder?root.folderDelete.reason:root.targetLocked?"Layer or folder locked":"Select an artwork layer"

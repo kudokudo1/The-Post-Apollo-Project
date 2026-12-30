@@ -111,4 +111,14 @@ with tempfile.TemporaryDirectory() as d:
     key(Qt.Key_I,Qt.NoModifier);assert pick(34,25)==expected
     key(Qt.Key_I,Qt.NoModifier);assert pick(76,75).lower()=="#00ff00"
     key(Qt.Key_Z);assert len(state()["layers"])==3
+    # Named Mode 3 is still an independent empty view, not a new owner.
+    before_modes=state()["layers"]
+    for n,name in [(3,"Magick"),(2,"History"),(1,"Layer")]:
+        mode=find("soulPane6Mode_"+str(n));assert mode.property("labelText")==name
+        point=mode.mapToScene(QPointF(mode.width()/2,mode.height()/2)).toPoint()
+        QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,point);QTest.qWait(120)
+        assert mode.property("selected") and state()["layers"]==before_modes
+        if n==3:assert find("soulPane6ModeStatus").property("text")=="Magick" and find("soulPane6ModeStatus").isVisible()
+        if n==2:assert find("soulPane6History").isVisible()
+        if n==1:assert find("soulPane6ModeOne").isVisible()
     print("SOUL_MERGE_HOTKEY_NATIVE_PASS exact overlap, visible lock refusal and completion, actual row click Ctrl-E, Shift-click additive idempotent, Ctrl-click toggle, plain click reset, Shift-Alt-E selected and Ctrl-Shift-E group+hidden, undo")

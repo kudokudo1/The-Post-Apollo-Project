@@ -7,6 +7,8 @@ Item {
     required property var draft
     property string selectedRail:"upper-1"
     property string selectedTool:"settings"
+    property int selectedPane:2
+    readonly property string paneRail:draft.paneLocation(selectedPane)
     property bool externalScrollbars:false
     readonly property alias scrollTarget:viewport
     signal doneRequested()
@@ -105,6 +107,53 @@ Item {
                 width:parent.width;height:23;spacing:2
                 ModeButton{objectName:"soulLayoutShowAll";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"ALL RAILS";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.showAll();Keys.onReturnPressed:editor.draft.showAll();Keys.onSpacePressed:editor.draft.showAll()}
                 ModeButton{objectName:"soulLayoutReset";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"RESET LAYOUT";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.reset();Keys.onReturnPressed:editor.draft.reset();Keys.onSpacePressed:editor.draft.reset()}
+            }
+            GohuText{width:parent.width;text:"PANES // "+(editor.paneRail?editor.draft.rail(editor.paneRail).label:"");font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
+            Grid{
+                width:parent.width;columns:3;spacing:2
+                Repeater{
+                    model:editor.draft.panes
+                    ModeButton{
+                        id:paneSelect
+                        required property int modelData
+                        objectName:"soulLayoutPane_"+modelData
+                        width:(controls.width-4)/3;height:23
+                        textOnly:true;bordered:false;labelFontSize:9
+                        labelText:"P"+modelData+(editor.draft.paneVisible(modelData)?" • ON":" • OFF")
+                        selected:editor.selectedPane===modelData
+                        Accessible.name:"Pane "+modelData
+                        activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                        onActiveFocusChanged:if(activeFocus)viewport.reveal(paneSelect)
+                        onTriggered:editor.selectedPane=modelData
+                        Keys.onReturnPressed:editor.selectedPane=modelData
+                        Keys.onSpacePressed:editor.selectedPane=modelData
+                    }
+                }
+            }
+            Row{
+                width:parent.width;height:23;spacing:2
+                ModeButton{
+                    objectName:"soulLayoutPaneVisibility";width:(parent.width-2)/2;height:parent.height
+                    textOnly:true;bordered:false;labelFontSize:9
+                    labelText:editor.draft.paneVisible(editor.selectedPane)?"HIDE PANE":"SHOW PANE"
+                    activeFocusOnTab:visible&&enabled
+                    onTriggered:editor.draft.setPaneVisible(editor.selectedPane,!editor.draft.paneVisible(editor.selectedPane))
+                    Keys.onReturnPressed:editor.draft.setPaneVisible(editor.selectedPane,!editor.draft.paneVisible(editor.selectedPane))
+                    Keys.onSpacePressed:editor.draft.setPaneVisible(editor.selectedPane,!editor.draft.paneVisible(editor.selectedPane))
+                }
+                ModeButton{
+                    objectName:"soulLayoutPlacePane";width:(parent.width-2)/2;height:parent.height
+                    textOnly:true;bordered:false;labelFontSize:9;labelText:"MOVE PANE"
+                    activeFocusOnTab:visible&&enabled
+                    onTriggered:editor.draft.placePane(editor.selectedPane,editor.selectedRail)
+                    Keys.onReturnPressed:editor.draft.placePane(editor.selectedPane,editor.selectedRail)
+                    Keys.onSpacePressed:editor.draft.placePane(editor.selectedPane,editor.selectedRail)
+                }
+            }
+            Row{
+                width:parent.width;height:23;spacing:2
+                ModeButton{objectName:"soulLayoutPaneEarlier";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"PANE EARLIER";activeFocusOnTab:visible&&enabled;enabled:!!editor.paneRail&&editor.draft.panePlacements[editor.paneRail].indexOf(editor.selectedPane)>0;onTriggered:editor.draft.reorderPane(editor.selectedPane,-1);Keys.onReturnPressed:editor.draft.reorderPane(editor.selectedPane,-1);Keys.onSpacePressed:editor.draft.reorderPane(editor.selectedPane,-1)}
+                ModeButton{objectName:"soulLayoutPaneLater";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"PANE LATER";activeFocusOnTab:visible&&enabled;enabled:!!editor.paneRail&&editor.draft.panePlacements[editor.paneRail].indexOf(editor.selectedPane)<editor.draft.panePlacements[editor.paneRail].length-1;onTriggered:editor.draft.reorderPane(editor.selectedPane,1);Keys.onReturnPressed:editor.draft.reorderPane(editor.selectedPane,1);Keys.onSpacePressed:editor.draft.reorderPane(editor.selectedPane,1)}
             }
             GohuText{width:parent.width;text:"WORKSPACE SCROLLBARS";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
             Repeater{

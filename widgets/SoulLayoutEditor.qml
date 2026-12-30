@@ -20,13 +20,13 @@ Item {
     Row{
         id:settingsModes;anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:4
         height:26;spacing:3
-        ModeButton{objectName:"soulSettingsWorkspaceMode";width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:"WORKSPACE";selected:!editor.hotkeysMode;onTriggered:editor.hotkeysMode=false}
-        ModeButton{objectName:"soulSettingsHotkeysMode";width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:"HOTKEYS";selected:editor.hotkeysMode;onTriggered:editor.hotkeysMode=true}
+        SoulSettingsModeButton{objectName:"soulSettingsWorkspaceMode";width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:"WORKSPACE";selected:!editor.hotkeysMode;onTriggered:editor.hotkeysMode=false}
+        SoulSettingsModeButton{objectName:"soulSettingsHotkeysMode";width:(parent.width-3)/2;height:parent.height;textOnly:true;labelText:"HOTKEYS";selected:editor.hotkeysMode;onTriggered:editor.hotkeysMode=true}
     }
     Loader{
         objectName:"soulSettingsHotkeysLoader";anchors.top:settingsModes.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.margins:4
         active:editor.hotkeysMode
-        sourceComponent:SoulShortcutEditor{draft:editor.draft.shortcutDraft}
+        sourceComponent:SoulShortcutEditor{draft:editor.draft.shortcutDraft;settingsBorders:true}
     }
     Flickable{
         id:viewport
@@ -41,17 +41,18 @@ Item {
             id:controls;width:viewport.width;spacing:3
             GohuText{width:parent.width;text:editor.layoutPreferences?"SOUL SETTINGS // WORKSPACE":"SOUL SETTINGS // SESSION";font.pixelSize:12;color:Colors.white;elide:Text.ElideRight}
             SelectableGohuText{objectName:"soulLayoutPreferencesStatus";visible:!!editor.layoutPreferences;width:parent.width;text:editor.layoutPreferences?.statusText??"";font.pixelSize:9;color:Colors.yellow;wrapMode:Text.Wrap}
-            SoulSkyGuideSettings{width:parent.width;doc:editor.canvasDoc;visible:!!editor.canvasDoc?.selectedBoard}
+            SoulWorkspaceBackgroundSettings{width:parent.width;draft:editor.draft;onRevealRequested:item=>viewport.reveal(item)}
+            SoulSkyGuideSettings{width:parent.width;doc:editor.canvasDoc;settingsBorders:true;visible:!!editor.canvasDoc?.selectedBoard}
             Grid{
                 width:parent.width;columns:2;spacing:2
                 Repeater{
                     model:editor.draft.rails
-                    ModeButton{
+                    SoulSettingsModeButton{
                         id:railSelect
                         required property var modelData
                         objectName:"soulLayoutSelectRail_"+modelData.id
                         width:(controls.width-2)/2;height:23
-                        textOnly:true;labelFontSize:9;bordered:false
+                        textOnly:true;labelFontSize:9
                         labelText:modelData.label+(editor.draft.visibleRail(modelData.id)?" • ON":" • OFF")
                         selected:editor.selectedRail===modelData.id
                         Accessible.name:modelData.label+" rail"
@@ -65,24 +66,24 @@ Item {
             }
             Row{
                 width:parent.width;height:24;spacing:2
-                ModeButton{
+                SoulSettingsModeButton{
                     id:visibilityButton;objectName:"soulLayoutVisibility"
                     width:Math.max(1,parent.width*.45-2);height:parent.height
-                    textOnly:true;bordered:false;labelFontSize:9
+                    textOnly:true;labelFontSize:9
                     labelText:editor.draft.visibleRail(editor.selectedRail)?"HIDE":"SHOW"
                     Accessible.name:"Toggle selected rail visibility"
                     activeFocusOnTab:visible&&enabled
                     onActiveFocusChanged:if(activeFocus)viewport.reveal(visibilityButton)
                     onTriggered:editor.draft.setRailVisible(editor.selectedRail,!editor.draft.visibleRail(editor.selectedRail));Keys.onReturnPressed:editor.draft.setRailVisible(editor.selectedRail,!editor.draft.visibleRail(editor.selectedRail));Keys.onSpacePressed:editor.draft.setRailVisible(editor.selectedRail,!editor.draft.visibleRail(editor.selectedRail))
                 }
-                ModeButton{
+                SoulSettingsModeButton{
                     objectName:"soulLayoutExtentMinus";width:24;height:parent.height;textOnly:true;labelText:"−"
                     activeFocusOnTab:visible&&enabled
                     enabled:editor.draft.extent(editor.selectedRail)>editor.rail.min
                     onTriggered:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)-1);Keys.onReturnPressed:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)-1);Keys.onSpacePressed:editor.draft.setExtent(editor.selectedRail,editor.draft.extent(editor.selectedRail)-1)
                 }
                 GohuText{width:Math.max(1,parent.width*.55-53);height:parent.height;text:editor.draft.extent(editor.selectedRail)+"px";color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight}
-                ModeButton{
+                SoulSettingsModeButton{
                     objectName:"soulLayoutExtentPlus";width:24;height:parent.height;textOnly:true;labelText:"+"
                     activeFocusOnTab:visible&&enabled
                     enabled:editor.draft.extent(editor.selectedRail)<editor.rail.max
@@ -94,12 +95,12 @@ Item {
                 width:parent.width;columns:2;spacing:2
                 Repeater{
                     model:editor.draft.tools
-                    ModeButton{
+                    SoulSettingsModeButton{
                         id:toolSelect
                         required property var modelData
                         objectName:"soulLayoutSelectTool_"+modelData.id
                         width:(controls.width-2)/2;height:23
-                        textOnly:true;bordered:false;labelFontSize:9
+                        textOnly:true;labelFontSize:9
                         labelText:modelData.label;selected:editor.selectedTool===modelData.id
                         Accessible.name:modelData.label+" tool"
                         activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
@@ -112,30 +113,30 @@ Item {
             }
             Row{
                 width:parent.width;height:23;spacing:2
-                ModeButton{objectName:"soulLayoutPlaceTool";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"PLACE";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.placeAtEnd(editor.selectedTool,editor.selectedRail);Keys.onReturnPressed:editor.draft.placeAtEnd(editor.selectedTool,editor.selectedRail);Keys.onSpacePressed:editor.draft.placeAtEnd(editor.selectedTool,editor.selectedRail)}
-                ModeButton{objectName:"soulLayoutRemoveTool";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"REMOVE";activeFocusOnTab:visible&&enabled;enabled:!!editor.currentLocation;onTriggered:editor.draft.moveTool(editor.selectedTool,"",0);Keys.onReturnPressed:editor.draft.moveTool(editor.selectedTool,"",0);Keys.onSpacePressed:editor.draft.moveTool(editor.selectedTool,"",0)}
+                SoulSettingsModeButton{objectName:"soulLayoutPlaceTool";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"PLACE";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.placeAtEnd(editor.selectedTool,editor.selectedRail);Keys.onReturnPressed:editor.draft.placeAtEnd(editor.selectedTool,editor.selectedRail);Keys.onSpacePressed:editor.draft.placeAtEnd(editor.selectedTool,editor.selectedRail)}
+                SoulSettingsModeButton{objectName:"soulLayoutRemoveTool";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"REMOVE";activeFocusOnTab:visible&&enabled;enabled:!!editor.currentLocation;onTriggered:editor.draft.moveTool(editor.selectedTool,"",0);Keys.onReturnPressed:editor.draft.moveTool(editor.selectedTool,"",0);Keys.onSpacePressed:editor.draft.moveTool(editor.selectedTool,"",0)}
             }
             Row{
                 width:parent.width;height:23;spacing:2
-                ModeButton{objectName:"soulLayoutToolEarlier";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"EARLIER";activeFocusOnTab:visible&&enabled;enabled:!!editor.currentLocation&&editor.draft.toolsFor(editor.currentLocation).indexOf(editor.selectedTool)>0;onTriggered:editor.draft.reorder(editor.selectedTool,-1);Keys.onReturnPressed:editor.draft.reorder(editor.selectedTool,-1);Keys.onSpacePressed:editor.draft.reorder(editor.selectedTool,-1)}
-                ModeButton{objectName:"soulLayoutToolLater";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"LATER";activeFocusOnTab:visible&&enabled;enabled:!!editor.currentLocation&&editor.draft.toolsFor(editor.currentLocation).indexOf(editor.selectedTool)<editor.draft.toolsFor(editor.currentLocation).length-1;onTriggered:editor.draft.reorder(editor.selectedTool,1);Keys.onReturnPressed:editor.draft.reorder(editor.selectedTool,1);Keys.onSpacePressed:editor.draft.reorder(editor.selectedTool,1)}
+                SoulSettingsModeButton{objectName:"soulLayoutToolEarlier";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"EARLIER";activeFocusOnTab:visible&&enabled;enabled:!!editor.currentLocation&&editor.draft.toolsFor(editor.currentLocation).indexOf(editor.selectedTool)>0;onTriggered:editor.draft.reorder(editor.selectedTool,-1);Keys.onReturnPressed:editor.draft.reorder(editor.selectedTool,-1);Keys.onSpacePressed:editor.draft.reorder(editor.selectedTool,-1)}
+                SoulSettingsModeButton{objectName:"soulLayoutToolLater";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"LATER";activeFocusOnTab:visible&&enabled;enabled:!!editor.currentLocation&&editor.draft.toolsFor(editor.currentLocation).indexOf(editor.selectedTool)<editor.draft.toolsFor(editor.currentLocation).length-1;onTriggered:editor.draft.reorder(editor.selectedTool,1);Keys.onReturnPressed:editor.draft.reorder(editor.selectedTool,1);Keys.onSpacePressed:editor.draft.reorder(editor.selectedTool,1)}
             }
             Row{
                 width:parent.width;height:23;spacing:2
-                ModeButton{objectName:"soulLayoutShowAll";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"ALL RAILS";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.showAll();Keys.onReturnPressed:editor.draft.showAll();Keys.onSpacePressed:editor.draft.showAll()}
-                ModeButton{objectName:"soulLayoutReset";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"RESET LAYOUT";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.reset();Keys.onReturnPressed:editor.draft.reset();Keys.onSpacePressed:editor.draft.reset()}
+                SoulSettingsModeButton{objectName:"soulLayoutShowAll";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"ALL RAILS";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.showAll();Keys.onReturnPressed:editor.draft.showAll();Keys.onSpacePressed:editor.draft.showAll()}
+                SoulSettingsModeButton{objectName:"soulLayoutReset";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"RESET LAYOUT";activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.reset();Keys.onReturnPressed:editor.draft.reset();Keys.onSpacePressed:editor.draft.reset()}
             }
             GohuText{width:parent.width;text:"PANES // "+(editor.paneRail?editor.draft.rail(editor.paneRail).label:"");font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
             Grid{
                 width:parent.width;columns:3;spacing:2
                 Repeater{
                     model:editor.draft.panes
-                    ModeButton{
+                    SoulSettingsModeButton{
                         id:paneSelect
                         required property int modelData
                         objectName:"soulLayoutPane_"+modelData
                         width:(controls.width-4)/3;height:23
-                        textOnly:true;bordered:false;labelFontSize:9
+                        textOnly:true;labelFontSize:9
                         labelText:"P"+modelData+(editor.draft.paneVisible(modelData)?" • ON":" • OFF")
                         selected:editor.selectedPane===modelData
                         Accessible.name:"Pane "+modelData
@@ -149,18 +150,18 @@ Item {
             }
             Row{
                 width:parent.width;height:23;spacing:2
-                ModeButton{
+                SoulSettingsModeButton{
                     objectName:"soulLayoutPaneVisibility";width:(parent.width-2)/2;height:parent.height
-                    textOnly:true;bordered:false;labelFontSize:9
+                    textOnly:true;labelFontSize:9
                     labelText:editor.draft.paneVisible(editor.selectedPane)?"HIDE PANE":"SHOW PANE"
                     activeFocusOnTab:visible&&enabled
                     onTriggered:editor.draft.setPaneVisible(editor.selectedPane,!editor.draft.paneVisible(editor.selectedPane))
                     Keys.onReturnPressed:editor.draft.setPaneVisible(editor.selectedPane,!editor.draft.paneVisible(editor.selectedPane))
                     Keys.onSpacePressed:editor.draft.setPaneVisible(editor.selectedPane,!editor.draft.paneVisible(editor.selectedPane))
                 }
-                ModeButton{
+                SoulSettingsModeButton{
                     objectName:"soulLayoutPlacePane";width:(parent.width-2)/2;height:parent.height
-                    textOnly:true;bordered:false;labelFontSize:9;labelText:"MOVE PANE"
+                    textOnly:true;labelFontSize:9;labelText:"MOVE PANE"
                     activeFocusOnTab:visible&&enabled
                     onTriggered:editor.draft.placePane(editor.selectedPane,editor.selectedRail)
                     Keys.onReturnPressed:editor.draft.placePane(editor.selectedPane,editor.selectedRail)
@@ -169,12 +170,12 @@ Item {
             }
             Row{
                 width:parent.width;height:23;spacing:2
-                ModeButton{objectName:"soulLayoutPaneEarlier";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"PANE EARLIER";activeFocusOnTab:visible&&enabled;enabled:!!editor.paneRail&&editor.draft.panePlacements[editor.paneRail].indexOf(editor.selectedPane)>0;onTriggered:editor.draft.reorderPane(editor.selectedPane,-1);Keys.onReturnPressed:editor.draft.reorderPane(editor.selectedPane,-1);Keys.onSpacePressed:editor.draft.reorderPane(editor.selectedPane,-1)}
-                ModeButton{objectName:"soulLayoutPaneLater";width:(parent.width-2)/2;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"PANE LATER";activeFocusOnTab:visible&&enabled;enabled:!!editor.paneRail&&editor.draft.panePlacements[editor.paneRail].indexOf(editor.selectedPane)<editor.draft.panePlacements[editor.paneRail].length-1;onTriggered:editor.draft.reorderPane(editor.selectedPane,1);Keys.onReturnPressed:editor.draft.reorderPane(editor.selectedPane,1);Keys.onSpacePressed:editor.draft.reorderPane(editor.selectedPane,1)}
+                SoulSettingsModeButton{objectName:"soulLayoutPaneEarlier";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"PANE EARLIER";activeFocusOnTab:visible&&enabled;enabled:!!editor.paneRail&&editor.draft.panePlacements[editor.paneRail].indexOf(editor.selectedPane)>0;onTriggered:editor.draft.reorderPane(editor.selectedPane,-1);Keys.onReturnPressed:editor.draft.reorderPane(editor.selectedPane,-1);Keys.onSpacePressed:editor.draft.reorderPane(editor.selectedPane,-1)}
+                SoulSettingsModeButton{objectName:"soulLayoutPaneLater";width:(parent.width-2)/2;height:parent.height;textOnly:true;labelFontSize:9;labelText:"PANE LATER";activeFocusOnTab:visible&&enabled;enabled:!!editor.paneRail&&editor.draft.panePlacements[editor.paneRail].indexOf(editor.selectedPane)<editor.draft.panePlacements[editor.paneRail].length-1;onTriggered:editor.draft.reorderPane(editor.selectedPane,1);Keys.onReturnPressed:editor.draft.reorderPane(editor.selectedPane,1);Keys.onSpacePressed:editor.draft.reorderPane(editor.selectedPane,1)}
             }
             GohuText{width:parent.width;text:"ARTBOARD TAB STRIP";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
-            ModeButton{objectName:"soulTabsHideSingle";width:parent.width;height:23;textOnly:true;bordered:false;labelFontSize:9;labelText:"HIDE WITH ONE PAGE";selected:editor.draft.hideSingleTab;activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.setTabVisibility("single",!editor.draft.hideSingleTab);Keys.onReturnPressed:editor.draft.setTabVisibility("single",!editor.draft.hideSingleTab);Keys.onSpacePressed:editor.draft.setTabVisibility("single",!editor.draft.hideSingleTab)}
-            ModeButton{objectName:"soulTabsAutoHide";width:parent.width;height:23;textOnly:true;bordered:false;labelFontSize:9;labelText:"AUTO-HIDE TABS";selected:editor.draft.autoHideTabs;activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.setTabVisibility("auto",!editor.draft.autoHideTabs);Keys.onReturnPressed:editor.draft.setTabVisibility("auto",!editor.draft.autoHideTabs);Keys.onSpacePressed:editor.draft.setTabVisibility("auto",!editor.draft.autoHideTabs)}
+            SoulSettingsModeButton{objectName:"soulTabsHideSingle";width:parent.width;height:23;textOnly:true;labelFontSize:9;labelText:"HIDE WITH ONE PAGE";selected:editor.draft.hideSingleTab;activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.setTabVisibility("single",!editor.draft.hideSingleTab);Keys.onReturnPressed:editor.draft.setTabVisibility("single",!editor.draft.hideSingleTab);Keys.onSpacePressed:editor.draft.setTabVisibility("single",!editor.draft.hideSingleTab)}
+            SoulSettingsModeButton{objectName:"soulTabsAutoHide";width:parent.width;height:23;textOnly:true;labelFontSize:9;labelText:"AUTO-HIDE TABS";selected:editor.draft.autoHideTabs;activeFocusOnTab:visible&&enabled;onTriggered:editor.draft.setTabVisibility("auto",!editor.draft.autoHideTabs);Keys.onReturnPressed:editor.draft.setTabVisibility("auto",!editor.draft.autoHideTabs);Keys.onSpacePressed:editor.draft.setTabVisibility("auto",!editor.draft.autoHideTabs)}
             GohuText{width:parent.width;text:"WORKSPACE SCROLLBARS";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
             Repeater{
                 model:["vertical","horizontal"]
@@ -184,12 +185,12 @@ Item {
                     width:controls.width;height:24;spacing:2
                     Repeater{
                         model:["always","fade","off"]
-                        ModeButton{
+                        SoulSettingsModeButton{
                             id:scrollMode
                             required property string modelData
                             objectName:"soulScrollbarMode_"+axisRow.modelData+"_"+modelData
                             width:(controls.width-4)/3;height:parent.height
-                            textOnly:true;bordered:false;labelFontSize:9
+                            textOnly:true;labelFontSize:9
                             labelText:(axisRow.modelData==="vertical"?"V ":"H ")+modelData.toUpperCase()
                             selected:editor.draft.scrollbarMode(axisRow.modelData)===modelData
                             Accessible.name:axisRow.modelData+" scrollbar "+modelData
@@ -207,12 +208,12 @@ Item {
                 width:controls.width;height:24;spacing:2
                 Repeater{
                     model:["always","fade","overflow"]
-                    ModeButton{
+                    SoulSettingsModeButton{
                         id:listMode
                         required property string modelData
                         objectName:"soulPane6ListScrollbarMode_"+modelData
                         width:(controls.width-4)/3;height:parent.height
-                        textOnly:true;bordered:false;labelFontSize:9;labelText:modelData.toUpperCase()
+                        textOnly:true;labelFontSize:9;labelText:modelData.toUpperCase()
                         selected:editor.draft.pane6ListScrollbarMode===modelData
                         Accessible.name:"Pane 6 list scrollbar "+modelData
                         activeFocusOnTab:visible&&enabled
@@ -222,7 +223,7 @@ Item {
                 }
             }
             GohuText{width:parent.width;text:"ALWAYS / fixed gutter • FADE / fixed gutter, reveal on interaction • OVERFLOW / gutter only when needed";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
-            ModeButton{objectName:"soulLayoutDone";width:parent.width;height:23;textOnly:true;bordered:false;labelFontSize:9;labelText:"DONE";activeFocusOnTab:visible&&enabled;onTriggered:editor.doneRequested();Keys.onReturnPressed:editor.doneRequested();Keys.onSpacePressed:editor.doneRequested()}
+            SoulSettingsModeButton{objectName:"soulLayoutDone";width:parent.width;height:23;textOnly:true;labelFontSize:9;labelText:"DONE";activeFocusOnTab:visible&&enabled;onTriggered:editor.doneRequested();Keys.onReturnPressed:editor.doneRequested();Keys.onSpacePressed:editor.doneRequested()}
         }
     }
     NeonScrollBar{id:bar;flickable:editor.externalScrollbars||editor.hotkeysMode?null:viewport;geometryHost:editor;barAreaWidth:7;barHandleWidth:5;railWidth:2}

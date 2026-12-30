@@ -10,6 +10,8 @@ FocusScope {
     // ordered children, not asynchronous registration order. Explicit
     // published readers keep their owner-supplied sequence unchanged.
     property bool automaticScope:false
+    // Virtualized private readers admit only the currently visible entries.
+    property bool visibleFragmentsOnly:false
     property Item documentRoot:parent
     function visualOrder(fragment){
         const path=[];let node=fragment.source;
@@ -62,7 +64,7 @@ FocusScope {
     onWidthChanged: geometryChanged()
     onHeightChanged: geometryChanged()
     function admitted() {
-        const activeFragments=fragments.filter(f=>f&&f.admitted);
+        const activeFragments=fragments.filter(f=>f&&f.admitted&&(!visibleFragmentsOnly||f.hitVisible));
         if(!automaticScope)return activeFragments.sort((a,b)=>a.sequence-b.sequence);
         return activeFragments.map(f=>({fragment:f,path:visualOrder(f)}))
             .filter(row=>row.path.length>0)

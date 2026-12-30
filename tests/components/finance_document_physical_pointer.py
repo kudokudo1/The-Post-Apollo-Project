@@ -137,7 +137,12 @@ for _ in range(900):
         assert seq==len(seen)+1,row
         assert 0<=row["x"]<1920 and 0<=row["y"]<1080,row
         print("physical pointer",row,flush=True)
-        if row["kind"]=="key":
+        if row["kind"]=="wheel":
+            assert row["delta"] in (-120,120)
+            motion(row["x"],row["y"])
+            for _ in range(3):
+                send(5,3,u(millis(),0,(row["delta"]*256)&0xffffffff));send(5,4);time.sleep(.12)
+        elif row["kind"]=="key":
             assert os.environ.get("PA_RED_PHYSICAL_KEYBOARD") == "1"
             assert row["key"] in (30,46);ctrl(row["key"])
         elif row["kind"]=="click":

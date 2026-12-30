@@ -21,7 +21,7 @@ ShellRoot {
         visible:true;width:980;height:430
         CreationStationTexturePane {
             id:pane;anchors.fill:parent;draft:draft;canvasDraft:canvas
-            modes:[{id:"build",label:"Build"},{id:"draw",label:"Draw"},{id:"generate",label:"Generate"},{id:"info",label:"Info"}]
+            modes:[{id:"build",label:"Build"},{id:"generate",label:"Generate"},{id:"info",label:"Info"}]
             selectedModeId:root.method;onModeRequested:id=>root.method=id
         }
     }
@@ -47,7 +47,7 @@ ShellRoot {
                 const catalog=root.find(pane,"creationStationMaterialCatalog");
                 if(!root.check(!!build&&!!catalog&&catalog.verticalCatalog&&catalog.mapToItem(pane,catalog.width,0).x+7.9<=build.mapToItem(pane,0,0).x
                     &&panel.mapToItem(pane,0,0).x>build.mapToItem(pane,build.width,0).x
-                    && !root.find(pane,"creationStationTextureMode_import"),"right panel distinct; existing left catalog"))return;
+                    && !root.find(pane,"creationStationTextureMode_import")&&!root.find(pane,"creationStationTextureMode_draw"),"right panel distinct; Draw belongs to Canvas; existing left catalog"))return;
                 if(!root.check(root.click("creationStationTextureImportChoose"),"real Import pointer"))return;
                 root.phase++;break;
             case 1:
@@ -63,8 +63,8 @@ ShellRoot {
                 if(!root.check(root.click("creationStationTextureImportType_3d")&&draft.importType==="3d"
                     &&!root.find(pane,"creationStationTextureImportChoose").enabled&&!panel.chooseTexture()
                     &&JSON.stringify(draft.importedTexture)===root.imported,"3D distinctly unavailable; 2D retained"))return;
-                if(!root.check(root.click("creationStationTextureImportType_2d")&&root.click("creationStationTextureMode_draw")
-                    &&root.method==="draw"&&panel.visible&&JSON.stringify(draft.recipe)===root.original,"right panel retained across method"))return;
+                if(!root.check(root.click("creationStationTextureImportType_2d")&&root.click("creationStationTextureMode_generate")
+                    &&root.method==="generate"&&panel.visible&&JSON.stringify(draft.recipe)===root.original,"right panel retained across method"))return;
                 root.phase++;break;
             case 3:
                 if(!root.check(root.click("creationStationTextureMode_build")&&root.click("creationStationTextureImportChoose"),"second actual choose invalid"))return;
@@ -93,7 +93,7 @@ ShellRoot {
                 if(!root.check(rail.scrollable&&pointer.mouseClick(rail,rail.width/2,rail.height-3,Qt.LeftButton,Qt.NoModifier,0),"actual catalog track scroll"))return;
                 root.phase++;break;
             case 8:
-                if(!root.check(root.persistentList.contentY>0&&root.click("creationStationTextureMode_draw"),"scrolled catalog then Draw pointer"))return;
+                if(!root.check(root.persistentList.contentY>0&&root.click("creationStationTextureMode_generate"),"scrolled catalog then Generate pointer"))return;
                 root.savedScroll=root.persistentList.contentY;
                 root.phase++;break;
             case 9:
@@ -101,14 +101,14 @@ ShellRoot {
                     &&root.find(pane,"creationStationMaterialCatalogScroll")===root.persistentList
                     &&Math.abs(root.persistentList.contentY-root.savedScroll)<1&&!root.find(pane,"creationStationTextureBuild")
                     &&root.click("creationStationTexturePreset_post-apollo-black-plastic")&&draft.selectedPresetId==="post-apollo-black-plastic",
-                    "same scrolled catalog in Draw; real source pointer edits same owner"))return;
+                    "same scrolled catalog in Generate; real source pointer edits same owner"))return;
                 root.original=JSON.stringify(draft.recipe);root.savedScroll=root.persistentList.contentY;
-                if(!root.check(root.click("creationStationTextureMode_generate"),"Generate pointer"))return;
+                if(!root.check(root.click("creationStationTextureMode_info"),"Info pointer"))return;
                 root.phase++;break;
             case 10:
                 if(!root.check(root.find(pane,"creationStationMaterialCatalog")===root.persistentCatalog
                     &&Math.abs(root.persistentList.contentY-root.savedScroll)<1&&draft.selectedPresetId==="post-apollo-black-plastic"
-                    &&root.click("creationStationTextureMode_info"),"Generate same catalog and selection, Info pointer"))return;
+                    &&root.method==="info","Info same catalog and selection after Generate"))return;
                 root.phase++;break;
             case 11:
                 if(!root.check(root.find(pane,"creationStationMaterialCatalog")===root.persistentCatalog
@@ -126,7 +126,7 @@ ShellRoot {
                 root.phase++;break;
             case 14:
                 root.savedScroll=root.persistentList.contentX;
-                if(!root.check(root.savedScroll>0&&root.click("creationStationTextureMode_draw"),"narrow scrolled catalog then Draw"))return;
+                if(!root.check(root.savedScroll>0&&root.click("creationStationTextureMode_generate"),"narrow scrolled catalog then Generate"))return;
                 root.phase++;break;
             case 15:
                 if(!root.check(root.find(pane,"creationStationMaterialCatalog")===root.persistentCatalog

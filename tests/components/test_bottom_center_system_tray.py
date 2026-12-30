@@ -59,7 +59,27 @@ for token in ("anchors.right: parent.right", "anchors.rightMargin: hyperVoiceRea
               "onToggleRequested: musicCreationStationWindow.toggle()"):
     assert token in music, token
 assert 58 - 50 == 8, "music to Cherry gap"
-assert bottom.count("Region { item:") == 7
+# Soul adds one real independent hit region, not a raw transparent host.
+# Verify exact mask membership (including existing buttons), not just a count.
+mask=bottom.split("mask: Region {",1)[1]
+expected_items=(
+    "trashWindow.dockButtonItem", "tomographDock.buttonItem",
+    "projectorDock.buttonItem", "hyperVoiceReader.dockButtonItem",
+    "creationStationDock.buttonInteractive ? creationStationDock.buttonItem : null",
+    "musicCreationStationDock.buttonInteractive ? musicCreationStationDock.buttonItem : null",
+    "soulDock.buttonInteractive ? soulDock.buttonItem : null", "shelfDock",
+)
+import re
+assert tuple(re.findall(r"Region \{ item: ([^}]+?) \}",mask)) == expected_items
+soul=bottom.split("SoulDock {",1)[1].split("\n        }",1)[0]
+for token in ("anchors.right: musicCreationStationDock.left",
+              "anchors.rightMargin: -12", "anchors.bottom: parent.bottom",
+              "menuOpen: soulWindow.menuOpen", "onToggleRequested: soulWindow.toggle()"):
+    assert token in soul,token
+soul_face=(ROOT/"modules/SoulDock.qml").read_text(encoding="utf-8")
+assert "width:70;height:70" in soul_face and "x:10;y:10;width:50;height:50" in soul_face
+assert 70-12-50 == 8, "Soul to Music face gap"
+assert "PanelWindow {" not in soul_face
 assert "Region { item: musicCreationStationDock.buttonInteractive ? musicCreationStationDock.buttonItem : null }" in bottom
 assert "Region { item: creationStationDock.buttonInteractive ? creationStationDock.buttonItem : null }" in bottom
 assert "x: powerDockOwner.dockButtonItem.parent.x + powerDockOwner.dockButtonItem.x" in bottom

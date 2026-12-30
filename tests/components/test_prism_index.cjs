@@ -79,10 +79,11 @@ test("structural glows reuse the Prism button spectrum",()=>{
     assert.match(music,/CreationStationSurface\s*\{/);
     assert.match(chassis,/borderWidth: 1/);
     assert.match(chassis,/borderVisible: false/);
+    assert.match(chassis,/property bool flameSpectrum:false/);
     assert.match(chassis,/border\.width: frame\.borderWidth/);
     assert.match(chassis,/border\.color: frame\.borderColor/);
-    assert.match(chassis,/objectName: "projectorFamilyOuterGlow"\s*parent: frame\s*anchors.fill: parent\s*z: -1/);
-    assert.match(chassis,/objectName: "projectorFamilyInnerGlow"\s*parent: frame\.contentItem/);
+    assert.match(chassis,/objectName: "projectorFamilyOuterGlow"\s*flameMode:frame.flameSpectrum\s*parent: frame\s*anchors.fill: parent\s*z: -1/);
+    assert.match(chassis,/objectName: "projectorFamilyInnerGlow"\s*flameMode:frame.flameSpectrum\s*parent: frame\.contentItem/);
     assert.equal((chassis.match(/PrismBorderGlow\s*\{/g)||[]).length,3);
     assert.equal((widget.match(/PrismBorderGlow\s*\{/g)||[]).length,4);
     assert.equal((chassis.match(/divider: true/g)||[]).length,1);

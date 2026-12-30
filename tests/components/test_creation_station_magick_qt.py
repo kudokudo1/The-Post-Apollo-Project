@@ -79,8 +79,8 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert texture.property("selected") and not effects.property("selected")
     texture_sections=find(content,"creationStationMagickTextureSections")
     texture_rail=find(texture_sections,"creationStationTextureModeRail")
-    texture_ids=("build","draw","generate","info")
-    texture_labels=("Build","Draw","Generate","Info")
+    texture_ids=("build","generate","info")
+    texture_labels=("Build","Generate","Info")
     texture_controls=[find(texture_sections,"creationStationTextureMode_"+mode) for mode in texture_ids]
     assert texture_rail.mapToScene(QPointF(0,0)).y()==content.mapToScene(QPointF(0,0)).y()
     for control,label in zip(texture_controls,texture_labels):
@@ -88,6 +88,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
         assert control.height()==28 and control.property("labelFontSize")==10
         assert control.property("textOnly") and not control.property("bordered")
     assert texture_sections.findChild(QObject,"creationStationTextureMode_import") is None
+    assert texture_sections.findChild(QObject,"creationStationTextureMode_draw") is None
     import_panel=find(texture_sections,"creationStationTextureImportPanel")
     assert import_panel.property("visible")
     def verify_texture(mode):
@@ -125,7 +126,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert specimen_pixels()!=before,"actual grain preview did not change"
     assert not material.setParameter("strength",1001) and not material.setParameter("unknown",1)
     assert material_values()==changed
-    click(texture_controls[1]);verify_texture("draw")
+    click(texture_controls[1]);verify_texture("generate")
     assert texture_sections.findChild(QObject,"creationStationTextureBuild") is None
     click(texture_controls[0])
     assert material_values()==changed
@@ -137,7 +138,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     for mode,control in zip(texture_ids[1:],texture_controls[1:]):
         click(control);verify_texture(mode)
     assert not frame.selectTextureMode("invalid")
-    window.setProperty("workshopWidth",300);QTest.qWait(100)
+    window.setProperty("workshopWidth",220);QTest.qWait(100)
     assert texture_rail.property("contentWidth")>texture_rail.width()
     texture_controls[0].forceActiveFocus();QTest.qWait(50)
     texture_controls[-1].forceActiveFocus();QTest.qWait(50)
@@ -338,4 +339,4 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert frame.property("selectedEffectModeId")=="glitter"
     assert doc(draft)==state
     window.close()
-print("PASS: native compact Magick Textures/FX/Fonts/Icons switching, selectable Texture Build/Draw/Import/Generate/Info; actual local grain draft, changes/reset native pixels; FX verified-source catalogs, independent selection, Palette draft and other views preserved, Music blank, close/Escape")
+print("PASS: native compact Magick Textures/FX/Fonts/Icons switching, selectable Texture Build/Generate/Info with independent Import panel; actual local grain draft, changes/reset native pixels; FX verified-source catalogs, independent selection, Palette draft and other views preserved, Music blank, close/Escape")

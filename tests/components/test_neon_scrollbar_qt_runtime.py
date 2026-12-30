@@ -97,6 +97,21 @@ try:
     # Ctrl+End is an existing shortcut possibility: don't hijack.
     assert not bool(bar.handleKey(0x01000011, 0x04000000)), "Ctrl+End shortcut hijacked"
     # Confirm the width style variant doesn't inflate the real hit area.
+    # The new fixed-contour family must not change normal CPU++ bar
+    # sizing. Verify actual QML geometry for every new handle shape.
+    expected_fixed=bar.property("starHandleSize")
+    for style in ("circle","polygon","star"):
+        assert bar.setProperty("handleStyle",style)
+        app.processEvents()
+        assert bar.property("fixedContourSize")
+        near(bar.activeHandleExtent(),expected_fixed,style+" fixed extent")
+        near(bar.activeHandleWidth(),expected_fixed,style+" fixed width")
+    for style in ("ellipse","chamfer","bar","unknown-style"):
+        assert bar.setProperty("handleStyle",style)
+        app.processEvents()
+        assert not bar.property("fixedContourSize")
+        near(bar.activeHandleExtent(),35,style+" proportional extent")
+        near(bar.activeHandleWidth(),bar.property("barHandleWidth"),style+" bar width")
     assert bar.setProperty("handleStyle", "star")
     app.processEvents()
     near(bar.property("width"), 16, "star physical width")

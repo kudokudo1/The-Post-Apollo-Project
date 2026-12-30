@@ -33,11 +33,11 @@ SectionFrame {
         Row {
             width:parent.width;height:24;spacing:3
             Repeater {
-                model:["Basic","Detail","Subheaders"]
+                model:["Basic","Detail","Subheaders","Vertical"]
                 ModeButton {
                     required property string modelData
                     objectName:"creationStationFormatPage_"+modelData
-                    width:(parent.width-2*parent.spacing)/3;height:24
+                    width:(parent.width-3*parent.spacing)/4;height:24
                     textOnly:true;bordered:false;labelFontSize:10;labelText:modelData
                     selected:pane.pageId===modelData
                     onTriggered:pane.pageId=modelData
@@ -310,6 +310,11 @@ SectionFrame {
                 }
             }
             NeonScrollBar {id:detailScrollRail;flickable:details;orientation:Qt.Vertical;geometryMode:"viewport"}
+        }
+        CreationStationCanvasVerticalDividerPane {
+            visible:pane.pageId==="Vertical"
+            width:parent.width;height:Math.max(0,pane.contentItem.height-y)
+            formatPane:pane
         }
         CreationStationCanvasSubheaderPane {
             visible:pane.pageId==="Subheaders"

@@ -13,7 +13,7 @@ the current Canvas constructor's one base shape, not an invented theme.
   offsets/dimensions and every radius/chamfer/ellipse/polygon/star field,
   including remembered contour parameters; ordered Positive layers with their
   own contours, insets, opacity and resolved colors; up to eight Negative
-  holes per shape; exact Format v2 decoration; actual texture v2 recipe
+  holes per shape; exact Format v2/v3/v4 decoration; actual texture v2 recipe
   including disabled/retained texture; selection and next identity counters.
   Unknown fields/invalid types or unsupported texture/format refuse the entire
   Save/Load, never silently strip. Base fill and un-overridden border follow
@@ -44,3 +44,18 @@ a refined revision. No user desktop or audio/compositor changes.
 ## Workspace placement
 
 Shape, Positive, Negative and Format share one always-mounted **left Forms catalog** in the Canvas body. It uses the existing SectionFrame and NeonScrollBar, reserves a real scrollbar gutter, and keeps exact selected identity and scroll position while switching the four mode buttons. The preview and editor are the same shared right-side CanvasPane with its existing internal layout. A ten-pixel gap and bounded responsive width separate them; a narrow output can horizontally reach the minimum workspace instead of overlapping controls. The compact catalog provides name/Save, Load (or explicit Discard & Load), Combine and New Blank. Its controls scroll independently at very short allocations. The optional full Forms and Archive views use the same selected catalog identity, owner and exact request path. No persistence/schema changes.
+
+
+## Format / Vertical dividers
+
+Format → Vertical adds up to six shape-local vertical dividers independently
+of the existing horizontal heading/divider and subheaders. Select a line to
+edit its X placement, length, Y placement within the remaining available
+height, width, motif, repeats, mark/gap, endpoint, glow or resolved color
+snapshot (Frame follows the existing frame ink). Removing the last line
+restores the existing v2 or v3 record; resetting all Format remains explicit.
+Format v4 strictly admits the bounded vertical list and optional existing
+subheaders, without changing immutable v2/v3 Form receipts. The Canvas and
+2D Apply Form share the line renderer and actual outer/negative alpha mask;
+Shape-only does not include decorations. 3D relief remains a material and
+geometry preview, not a Format engraving or line projection.

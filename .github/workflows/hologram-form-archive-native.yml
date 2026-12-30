@@ -10,6 +10,7 @@ on:
       - 'widgets/CreationStationCanvasFormatPolicy.js'
       - 'widgets/CreationStationCanvasFormatDecoration.qml'
       - 'widgets/CreationStationCanvasSubheaderPane.qml'
+      - 'widgets/CreationStationCanvasVerticalDividerPane.qml'
       - 'widgets/CreationStationFormArchivePane.qml'
       - 'widgets/CreationStationCanvasDraft.qml'
       - 'widgets/CreationStationSurface.qml'

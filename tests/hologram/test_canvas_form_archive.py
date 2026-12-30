@@ -76,6 +76,16 @@ with tempfile.TemporaryDirectory(prefix="form-owner-") as path:
                    lambda rows:rows[0].update(placement="middle"),lambda rows:rows.clear()):
         invalid=copy.deepcopy(revised);mutate(invalid["assembly"]["shapes"][0]["format"]["subheaders"])
         rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_SUBHEADERS")
+    fmt.update(version=4,verticalDividers=[
+        dict(id="vertical-1",position=70,offset=40,dividerThickness=2,dividerLength=80,
+            dividerPattern="star",repeatCount=7,markSize=50,endpoint="cap",dividerGlow=True,color="#FF9900"),
+        dict(id="vertical-2",position=30,offset=0,dividerThickness=1,dividerLength=90,
+            dividerPattern="solid",repeatCount=8,markSize=55,endpoint="none",dividerGlow=False,color=None)])
+    for change in ({"position":101},{"offset":True},{"color":"bad"},{"endpoint":"bad"},{"id":"vertical-7"}):
+        invalid=copy.deepcopy(revised);invalid["assembly"]["shapes"][0]["format"]["verticalDividers"][0].update(change)
+        rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_VERTICAL_DIVIDERS")
+    invalid=copy.deepcopy(revised);invalid["assembly"]["shapes"][0]["format"]["verticalDividers"].append(copy.deepcopy(fmt["verticalDividers"][0]))
+    rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_VERTICAL_DIVIDERS")
     second_saved=owner.run(path,request(first,source=ref,draft=revised))
     r2=second_saved["published"]
     assert r2["revision"]==2 and owner.run(path,{"operation":"open","ref":ref})["document"]["assembly"]==doc["assembly"]

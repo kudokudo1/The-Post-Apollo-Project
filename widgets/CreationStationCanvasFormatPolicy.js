@@ -32,15 +32,36 @@ function normalizeSubheaders(list) {
     }
     return result;
 }
+function verticalDefaults(id) {
+    return {id:id,position:50,offset:50,dividerThickness:1,dividerLength:100,
+        dividerPattern:"solid",repeatCount:8,markSize:55,endpoint:"none",dividerGlow:false,color:null};
+}
+function normalizeVertical(list) {
+    if(!Array.isArray(list)||list.length<1||list.length>6)return null;
+    const seen=new Set(),out=[];
+    for(const row of list){
+        if(!row||Object.keys(row).sort().join(",")!==Object.keys(verticalDefaults("vertical-1")).sort().join(",")
+            ||typeof row.id!=="string"||!/^vertical-[1-6]$/.test(row.id)||seen.has(row.id)
+            ||!["solid","dash","dot","wave","star","double","zigzag"].includes(row.dividerPattern)
+            ||!["none","diamond","star","cap"].includes(row.endpoint)||typeof row.dividerGlow!=="boolean"
+            ||!(row.color===null||typeof row.color==="string"&&/^#[0-9A-Fa-f]{6}$/.test(row.color)))return null;
+        const bounds={position:[0,100],offset:[0,100],dividerThickness:[1,8],dividerLength:[10,100],repeatCount:[2,24],markSize:[15,90]};
+        for(const key of Object.keys(bounds))if(!Number.isInteger(row[key])||row[key]<bounds[key][0]||row[key]>bounds[key][1])return null;
+        seen.add(row.id);out.push(Object.assign({},row,{color:row.color===null?null:row.color.toUpperCase()}));
+    }
+    return out;
+}
 function normalize(value) {
     if(!value || typeof value!=="object")return null;
     const legacy="borderColor,borderSwatchId,borderWidth,dividerVisible,headerPlacement,version";
     if(value.version===1 && Object.keys(value).sort().join(",")===legacy)
         value=Object.assign(defaults(),value,{version:2});
-    const v3=value.version===3;
-    const fields=Object.keys(defaults()).concat(v3?["subheaders"]:[]).sort().join(",");
+    const v4=value.version===4;
+    const v3=value.version===3 || (v4 && Object.prototype.hasOwnProperty.call(value,"subheaders"));
+    const fields=Object.keys(defaults()).concat(v3?["subheaders"]:[],v4?["verticalDividers"]:[]).sort().join(",");
     const subheaders=v3?normalizeSubheaders(value.subheaders):null;
-    if((value.version!==2&&!v3)||(v3&&!subheaders)||Object.keys(value).sort().join(",")!==fields
+    const vertical=v4?normalizeVertical(value.verticalDividers):null;
+    if((value.version!==2&&!v3&&!v4)||(v3&&!subheaders)||(v4&&!vertical)||Object.keys(value).sort().join(",")!==fields
             || !["off","top","bottom"].includes(value.headerPlacement)
             || typeof value.dividerVisible!=="boolean" || typeof value.dividerGlow!=="boolean"
             || !["solid","dash","dot","wave","star","double","zigzag"].includes(value.dividerPattern)
@@ -55,6 +76,7 @@ function normalize(value) {
                  && typeof hex==="string" && /^#[0-9A-Fa-f]{6}$/.test(hex)))return null;
     const out=Object.assign(defaults(),value,{borderColor:hex===null?null:hex.toUpperCase()});
     if(v3)out.subheaders=subheaders;
+    if(v4)out.verticalDividers=vertical;
     return out;
 }
 function isDefault(value) {
@@ -63,11 +85,9 @@ function isDefault(value) {
 }
 function edited(current,changes) {
     const next=Object.assign({},normalize(current)||defaults(),changes);
-    if(Object.prototype.hasOwnProperty.call(changes,"subheaders")){
-        if(Array.isArray(changes.subheaders)&&changes.subheaders.length===0){
-            delete next.subheaders;next.version=2;
-        }else next.version=3;
-    }
+    for(const key of ["subheaders","verticalDividers"])
+        if(Array.isArray(next[key])&&next[key].length===0)delete next[key];
+    next.version=next.verticalDividers?4:next.subheaders?3:2;
     return normalize(next);
 }
 function borderWidth(shape,scale,fallback) {
@@ -81,7 +101,7 @@ function borderColor(shape,fallback) {
 
 function hasDecoration(shape) {
     const value=normalize(shape?.format);
-    return !!value && (value.headerPlacement!=="off" || value.dividerVisible || !!value.subheaders?.length);
+    return !!value && (value.headerPlacement!=="off" || value.dividerVisible || !!value.subheaders?.length || !!value.verticalDividers?.length);
 }
 
 

@@ -35,9 +35,12 @@ def format_record(v,o):
     if v is None:return
     fields=("version","borderSwatchId","borderColor","headerPlacement","dividerVisible",
             "dividerPattern","endpoint","dividerGlow",*FORMAT_BOUNDS)
-    v3=type(v) is dict and v.get("version")==3 and type(v.get("version")) is int
-    o.require(o.keys(v,*(fields+("subheaders",) if v3 else fields))
-        and v["version"] in (2,3) and type(v["version"]) is int
+    v4=type(v) is dict and type(v.get("version")) is int and v.get("version")==4
+    v3=type(v) is dict and type(v.get("version")) is int and (v.get("version")==3 or v4 and "subheaders" in v)
+    if v3:fields+=("subheaders",)
+    if v4:fields+=("verticalDividers",)
+    o.require(o.keys(v,*fields)
+        and v["version"] in (2,3,4) and type(v["version"]) is int
         and v["headerPlacement"] in ("off","top","bottom")
         and boolean(v["dividerVisible"]) and boolean(v["dividerGlow"])
         and v["dividerPattern"] in ("solid","dash","dot","wave","star","double","zigzag")
@@ -45,6 +48,19 @@ def format_record(v,o):
         and all(int_range(v[k],*bounds) for k,bounds in FORMAT_BOUNDS.items())
         and ((v["borderSwatchId"] is None and v["borderColor"] is None)
              or (o.valid_id(v["borderSwatchId"]) and hex_color(v["borderColor"]))),"INVALID_FORM_FORMAT")
+    if v4:
+        rows=v["verticalDividers"]
+        o.require(type(rows) is list and 1<=len(rows)<=6,"INVALID_FORM_VERTICAL_DIVIDERS")
+        ids=set()
+        bounds={"position":(0,100),"offset":(0,100),"dividerThickness":(1,8),"dividerLength":(10,100),"repeatCount":(2,24),"markSize":(15,90)}
+        for row in rows:
+            o.require(o.keys(row,"id","dividerPattern","endpoint","dividerGlow","color",*bounds)
+                and type(row["id"]) is str and re.fullmatch(r"vertical-[1-6]",row["id"]) and row["id"] not in ids
+                and all(int_range(row[k],*b) for k,b in bounds.items())
+                and row["dividerPattern"] in ("solid","dash","dot","wave","star","double","zigzag")
+                and row["endpoint"] in ("none","diamond","star","cap") and boolean(row["dividerGlow"])
+                and (row["color"] is None or hex_color(row["color"])),"INVALID_FORM_VERTICAL_DIVIDERS")
+            ids.add(row["id"])
     if not v3:return
     rows=v["subheaders"]
     o.require(type(rows) is list and 1<=len(rows)<=6,"INVALID_FORM_SUBHEADERS")

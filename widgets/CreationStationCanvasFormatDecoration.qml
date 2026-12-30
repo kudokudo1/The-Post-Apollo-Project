@@ -39,7 +39,7 @@ Item {
     readonly property real rowTop: placement==="bottom"?height-safeY-rowHeight:safeY
     readonly property real separatorY: Math.max(safeY,Math.min(height-safeY-1,
         !headerVisible?height/2:placement==="bottom"?rowTop-(format?.headerGap ?? 6)*previewScale:rowTop+rowHeight+(format?.headerGap ?? 6)*previewScale))
-    visible: !!format && (headerVisible || format.dividerVisible || !!format.subheaders?.length)
+    visible: !!format && (headerVisible || format.dividerVisible || !!format.subheaders?.length || !!format.verticalDividers?.length)
     z: 5
     clip: true
     WidgetHashText {
@@ -103,31 +103,63 @@ Item {
             }
         }
     }
-    Item {
-        id: rule
+    DividerRule {
+        id:rule
         objectName:"creationStationFormatDivider_"+decoration.shape.id
-        readonly property color color: decoration.ink
-        readonly property real thickness: Math.max(1,(decoration.format?.dividerThickness ?? 1)*decoration.previewScale)
-        width: Math.max(0,decoration.width-2*decoration.safeX)*(decoration.format?.dividerLength ?? 100)/100
-        x: (decoration.width-width)/2
-        height: decoration.format?.dividerPattern==="solid" && decoration.format?.endpoint==="none" ? thickness
-            : Math.max(thickness*3,12*decoration.previewScale)
-        y: Math.max(decoration.safeY,Math.min(decoration.height-decoration.safeY-height,decoration.separatorY))
-        visible: !!decoration.format && decoration.format.dividerVisible && width>0
+        recipe:decoration.format
+        color:decoration.ink
+        scaleFactor:decoration.previewScale
+        width:Math.max(0,decoration.width-2*decoration.safeX)*(recipe?.dividerLength??100)/100
+        x:(decoration.width-width)/2
+        y:Math.max(decoration.safeY,Math.min(decoration.height-decoration.safeY-height,decoration.separatorY))
+        visible:!!recipe&&recipe.dividerVisible&&width>0
+    }
+    Repeater {
+        model:decoration.format?.verticalDividers?.length??0
+        delegate:Item {
+            id:vertical
+            required property int index
+            readonly property var modelData:decoration.format?.verticalDividers?.[index]??Format.verticalDefaults("vertical-1")
+            objectName:"creationStationFormatVertical_"+decoration.shape.id+"_"+modelData.id
+            readonly property real inset:Math.max(decoration.safeY,Format.borderWidth(decoration.shape,decoration.previewScale,1))
+            readonly property real available:Math.max(0,decoration.height-2*inset)
+            readonly property real extent:available*modelData.dividerLength/100
+            width:verticalRule.height;height:extent
+            x:Math.max(0,Math.min(decoration.width-width,decoration.width*modelData.position/100-width/2))
+            y:inset+(available-extent)*modelData.offset/100
+            visible:height>0
+            DividerRule {
+                id:verticalRule
+                recipe:vertical.modelData
+                color:recipe.color??decoration.ink
+                scaleFactor:decoration.previewScale
+                width:vertical.height
+                anchors.centerIn:parent
+                rotation:90
+            }
+        }
+    }
+    component DividerRule: Item {
+        id:rule
+        required property var recipe
+        required property color color
+        required property real scaleFactor
+        readonly property real thickness:Math.max(1,(recipe?.dividerThickness??1)*scaleFactor)
+        height:recipe?.dividerPattern==="solid"&&recipe?.endpoint==="none"?thickness:Math.max(thickness*3,12*scaleFactor)
         Rectangle {
             anchors.centerIn:parent;width:parent.width;height:rule.thickness;color:rule.color
-            visible:decoration.format?.dividerPattern==="solid" && decoration.format?.endpoint==="none"
+            visible:rule.recipe?.dividerPattern==="solid" && rule.recipe?.endpoint==="none"
         }
         PrismBorderGlow {
             anchors.fill:parent;divider:true;compact:true;strength:.7
-            visible:decoration.format?.dividerGlow===true
+            visible:rule.recipe?.dividerGlow===true
         }
         Canvas {
             id: pattern
             anchors.fill:parent
             visible:recipe?.dividerPattern!=="solid" || recipe?.endpoint!=="none"
             contextType:"2d"; renderTarget:Canvas.Image
-            readonly property var recipe: decoration.format
+            readonly property var recipe: rule.recipe
             onRecipeChanged:requestPaint()
             onWidthChanged:requestPaint()
             onHeightChanged:requestPaint()

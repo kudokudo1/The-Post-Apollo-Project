@@ -60,8 +60,8 @@ Item {
                         ellipseClip:pane.draft.baseShape.ellipse===true
                         polygonClipSides:pane.draft.baseShape.polygonSides||0
                         readonly property bool independentPositive:pane.draft.baseShape.positiveLayers.some(layer=>layer.contour&&layer.contour!=="inherit")
-                        roundedClipRadius:independentPositive?pane.draft.baseShape.cornerRadius*previewArea.previewScale:0
-                        chamferClipCut:independentPositive?pane.draft.baseShape.chamferCut*previewArea.previewScale:0
+                        roundedClipRadius:(independentPositive||pane.draft.baseShape.format?.verticalDividers?.length)?pane.draft.baseShape.cornerRadius*previewArea.previewScale:0
+                        chamferClipCut:(independentPositive||pane.draft.baseShape.format?.verticalDividers?.length)?pane.draft.baseShape.chamferCut*previewArea.previewScale:0
                         starClipPoints:pane.draft.baseShape.starPoints||0
                         starClipInner:pane.draft.baseShape.starInner||453
                         starClipCurved:pane.draft.baseShape.starCurved!==false
@@ -185,8 +185,8 @@ Item {
                                 ellipseClip:shape.ellipse===true
                                 polygonClipSides:shape.polygonSides||0
                                 readonly property bool independentPositive:shape.positiveLayers.some(layer=>layer.contour&&layer.contour!=="inherit")
-                                roundedClipRadius:independentPositive?shape.cornerRadius*previewArea.previewScale:0
-                                chamferClipCut:independentPositive?shape.chamferCut*previewArea.previewScale:0
+                                roundedClipRadius:(independentPositive||shape.format?.verticalDividers?.length)?shape.cornerRadius*previewArea.previewScale:0
+                                chamferClipCut:(independentPositive||shape.format?.verticalDividers?.length)?shape.chamferCut*previewArea.previewScale:0
                                 starClipPoints:shape.starPoints||0
                                 starClipInner:shape.starInner||453
                                 starClipCurved:shape.starCurved!==false

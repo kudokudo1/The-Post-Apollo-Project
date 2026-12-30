@@ -38,8 +38,8 @@ Item {
             ellipseClip:modelData.ellipse===true
             polygonClipSides:modelData.polygonSides||0
             readonly property bool independentPositive:preview.completeForm&&modelData.positiveLayers.some(layer=>layer.contour&&layer.contour!=="inherit")
-            roundedClipRadius:independentPositive?modelData.cornerRadius*preview.fitScale:0
-            chamferClipCut:independentPositive?modelData.chamferCut*preview.fitScale:0
+            roundedClipRadius:(independentPositive||preview.completeForm&&modelData.format?.verticalDividers?.length)?modelData.cornerRadius*preview.fitScale:0
+            chamferClipCut:(independentPositive||preview.completeForm&&modelData.format?.verticalDividers?.length)?modelData.chamferCut*preview.fitScale:0
             starClipPoints:modelData.starPoints||0
             starClipInner:modelData.starInner||453
             starClipCurved:modelData.starCurved!==false

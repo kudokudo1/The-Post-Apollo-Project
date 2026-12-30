@@ -17,6 +17,10 @@ with tempfile.TemporaryDirectory() as d:
     io=q/"Io";io.mkdir();(io/"qmldir").write_text("module Quickshell.Io\nProcess 1.0 Process.qml\nStdioCollector 1.0 StdioCollector.qml\n")
     (io/"Process.qml").write_text("import QtQuick\nQtObject{property bool running:false;property bool stdinEnabled:false;property var command;property var stdout;signal started();signal exited(int code);onRunningChanged:if(running)throw 'unexpected process';function write(v){throw 'unexpected write'}}\n")
     (io/"StdioCollector.qml").write_text("import QtQuick\nQtObject{property string text:''}\n")
+    # CPU location service is not exercised; keep it explicitly unavailable.
+    location=Path(d)/"qs"/"services"/"location";location.mkdir(parents=True)
+    (location/"qmldir").write_text("module qs.services.location\nsingleton PlaceRegistry 1.0 PlaceRegistry.qml\n")
+    (location/"PlaceRegistry.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject{readonly property string storageState:'unavailable';readonly property var effectivePlace:null}\n")
     engine.addImportPath(d)
     engine.load(QUrl.fromLocalFile(str(Path(__file__).with_name("soul_undo_repeat_harness.qml").resolve())))
     assert engine.rootObjects();window=engine.rootObjects()[0];QTest.qWait(250)

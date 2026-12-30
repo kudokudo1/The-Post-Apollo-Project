@@ -1,0 +1,8 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const read=n=>fs.readFileSync(path.join(__dirname,"../../widgets",n),"utf8").replace(/^\.(pragma|import).*$/gm,"");
+const Folders={};vm.createContext(Folders);vm.runInContext(read("SoulFolderPolicy.js"),Folders);const T={Folders};vm.createContext(T);vm.runInContext(read("SoulTimelapsePolicy.js"),T);
+const a={kind:"stroke",tool:"pen",color:"#ff0000",width:10,opacity:100,points:[[1,1]]},hidden={kind:"stroke",color:"#0000ff",width:10,opacity:100,points:[[2,2]]};
+const board={size:120,layers:[{id:"layer-1",visible:true,opacity:100,content:[]},{id:"layer-2",visible:false,opacity:100,content:[hidden]}]};
+let t=T.capture(board,T.start());assert.equal(t.frames.length,1);assert.equal(t.marks.length,0);board.layers[0].content=[a];t=T.capture(board,t);assert.equal(t.frames.length,2);assert.equal(t.marks.length,1);assert.equal(T.capture(board,t),t);board.layers[0].opacity=50;t=T.capture(board,t);assert.equal(t.frames.length,3);assert.equal(t.marks.length,1);assert.equal(T.materialize(t,2).layers[0].opacity,50);
+assert.equal(T.state({...t,enabled:false}),"off");assert.equal(T.capture(board,{...t,enabled:false}).frames.length,3);const tooMany={...t,frames:Array(T.MAX_FRAMES).fill(t.frames[0])};const paused=T.capture(board,tooMany);assert(paused.paused);assert.equal(paused.frames.length,T.MAX_FRAMES);
+assert.equal(T.utf8("aé😀"),7);console.log("SOUL_TIMELAPSE_POLICY_PASS visible only, immutable mark pool, exact replay, duplicate suppression, off/limit");

@@ -102,6 +102,10 @@ Item {
         else if(entry.action==="freeTransformSelection")canvasViewport.freeTransformSelection();
         else if(entry.action==="copySelection")canvasViewport.copySelection();
         else if(entry.action==="cutSelection")canvasViewport.cutSelection();
+        else if(entry.action==="addRasterLayer")artboardDraft.addRasterLayer();
+        else if(entry.action==="mergeBelow")canvasViewport.mergeLayers("below");
+        else if(entry.action==="mergeSelected")canvasViewport.mergeLayers("selected");
+        else if(entry.action==="mergeVisible")canvasViewport.mergeLayers("visible");
         else if(entry.action==="deleteOutsideSelection")canvasViewport.deleteOutsideSelection();
         else if(entry.action==="pasteSelection")canvasViewport.pasteSelection();
         else if(entry.action==="createFolderForSelectedLayer"&&typeof artboardDraft.createFolderForSelectedLayer==="function")artboardDraft.createFolderForSelectedLayer();
@@ -287,8 +291,8 @@ Item {
                 objectName:"soulArtboardPanel"
                 anchors.left:parent.left;anchors.top:parent.top
                 anchors.margins:4
-                width:Math.max(0,Math.min(430,parent.width-8))
-                height:Math.max(0,Math.min(474,parent.height-8))
+                width:Math.max(0,Math.min(item?.newDialogOpen?650:430,parent.width-8))
+                height:Math.max(0,Math.min(item?.newDialogOpen?640:474,parent.height-8))
                 active:root.artboardOpen&&!root.editorOpen&&!root.helpOpen
                 z:10
                 sourceComponent:SoulArtboardControls{

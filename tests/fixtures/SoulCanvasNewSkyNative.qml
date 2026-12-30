@@ -10,6 +10,7 @@ ShellRoot{
  property int before:0
  property string initialId:""
  property string fixedId:""
+ property int expectedSeed:0
  property bool opened:true
  property bool busy:false
  SoulArtboardDraft{id:d}
@@ -28,16 +29,16 @@ ShellRoot{
  Timer{interval:260;repeat:true;running:true;onTriggered:{
   if(h.busy)return;if(++h.tries>120){h.check(false,"timeout "+h.step);return;}
   if(h.step===0){if(!dialog.item)return;h.before=d.boardIds.length;h.initialId=d.selectedId;if(h.click("soulNewSkyGuideMode_fixed"))h.step++;return;}
-  if(h.step===1){const input=h.find(dialog.item,"soulNewSkyGuideUtc");if(!h.check(input&&input.visible&&!d.selectedBoard.skyGuide&&d.boardIds.length===h.before,"draft selection does not alter current canvas"))return;input.text="2026-12-30T00:00:00";h.grab("new-sky-fixed");return;}
+  if(h.step===1){const input=h.find(dialog.item,"soulNewSkyGuideUtc");if(!h.check(input&&input.visible&&!d.selectedBoard.skyGuide&&d.boardIds.length===h.before,"draft selection does not alter current canvas"))return;input.text="2026-12-30T00:00:00";const r=h.find(dialog.item,"soulNewCanvasPreviewAstro");if(!r||r.pending||r.receiptKey!==r.key||r.stars.length<100)return;h.expectedSeed=dialog.item.previewSeed;h.grab("new-sky-fixed");return;}
   if(h.step===2){if(h.click("soulNewOkay"))h.step++;return;}
-  if(h.step===3){if(!h.check(!h.opened&&d.boardIds.length===h.before+1&&d.selectedId!==h.initialId&&d.selectedBoard.skyGuide.mode==="fixed"&&d.selectedBoard.skyGuide.utc==="2026-12-30T00:00:00"&&d.selectedBoard.skySeed!==d.board(h.initialId).skySeed,"OK creates new separately seeded fixed canvas"))return;h.fixedId=d.selectedId;h.opened=true;h.step++;return;}
+  if(h.step===3){if(!h.check(!h.opened&&d.boardIds.length===h.before+1&&d.selectedId!==h.initialId&&d.selectedBoard.skyGuide.mode==="fixed"&&d.selectedBoard.skyGuide.utc==="2026-12-30T00:00:00"&&d.selectedBoard.skySeed===h.expectedSeed,"OK creates new separately seeded fixed canvas"))return;h.fixedId=d.selectedId;h.opened=true;h.step++;return;}
   if(h.step===4){if(dialog.item&&h.click("soulNewSkyGuideMode_live"))h.step++;return;}
   if(h.step===5){if(h.click("soulNewCancel"))h.step++;return;}
   if(h.step===6){if(!h.check(d.boardIds.length===h.before+1&&d.selectedId===h.fixedId&&d.selectedBoard.skyGuide.mode==="fixed","Cancel leaves active fixed board exact"))return;h.opened=true;h.step++;return;}
   if(h.step===7){if(dialog.item&&h.click("soulNewSkyGuideMode_live"))h.step++;return;}
-  if(h.step===8){h.grab("new-sky-live");return;}
+  if(h.step===8){const r=h.find(dialog.item,"soulNewCanvasPreviewAstro");if(!r||r.pending||r.receiptKey!==r.key||r.stars.length<100)return;h.expectedSeed=dialog.item.previewSeed;h.grab("new-sky-live");return;}
   if(h.step===9){if(h.click("soulNewOkay"))h.step++;return;}
-  if(h.step===10){if(!h.check(d.selectedBoard.skyGuide.mode==="live"&&d.boardIds.length===h.before+2&&d.exportSnapshot(d.selectedId).skyGuide.mode==="live","live guide persists to document snapshot"))return;h.opened=true;h.step++;return;}
+  if(h.step===10){if(!h.check(d.selectedBoard.skyGuide.mode==="live"&&d.boardIds.length===h.before+2&&d.exportSnapshot(d.selectedId).skyGuide.mode==="live"&&d.selectedBoard.skySeed===h.expectedSeed,"live guide persists to document snapshot"))return;h.opened=true;h.step++;return;}
   if(h.step===11){if(dialog.item){if(!h.check(h.find(dialog.item,"soulNewSkyGuide").mode==="random","fresh dialog default random"))return;if(h.click("soulNewOkay"))h.step++;}return;}
   if(h.step===12){if(!h.check(!d.selectedBoard.skyGuide&&d.boardIds.length===h.before+3&&d.board(h.fixedId).skyGuide.utc==="2026-12-30T00:00:00","random default independent of prior settings"))return;h.opened=true;h.step++;return;}
   if(h.step===13){if(dialog.item&&h.click("soulNewSkyGuideMode_checker"))h.step++;return;}

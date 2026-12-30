@@ -1,0 +1,11 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const read=n=>fs.readFileSync(path.join(__dirname,"../../widgets",n),"utf8").replace(/^\.(pragma|import).*$/gm,"");
+const Region={};vm.createContext(Region);vm.runInContext(read("SoulRegionPolicy.js"),Region);
+const Selection={Region};vm.createContext(Selection);vm.runInContext(read("SoulSelectionTransform.js"),Selection);
+const M={Region,Selection};vm.createContext(M);vm.runInContext(read("SoulMergeTilePolicy.js"),M);
+const flat=x=>JSON.parse(JSON.stringify(x));
+assert.deepEqual(flat(M.encode([255,0,0,0,12,34,56,128,12,34,56,128,0,0,255,255],4,1,999990,999999)),{ok:true,mark:{kind:"raster-patch",x:999991,y:999999,width:3,height:1,runs:[[0,0,2,12,34,56,128],[2,0,1,0,0,255,255]]}});
+assert.deepEqual(flat(M.encode([255,0,0,0],1,1,0,0)),{ok:true,mark:null});
+assert.equal(M.encode([255,0,0,255],1,1,1000000,0).ok,false);
+const dense=Array.from({length:512*512},(_,i)=>[i%256,0,0,255]).flat();assert.equal(M.encode(dense,512,512,0,0).ok,false);
+console.log("SOUL_MERGE_TILE_POLICY_PASS exact alpha, canonical sparse rows, absolute offset and dense patch refusal");

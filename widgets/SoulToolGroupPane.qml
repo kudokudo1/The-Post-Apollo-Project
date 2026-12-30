@@ -12,7 +12,7 @@ Item{
     readonly property bool wand:key==="2:1"||key==="2:2"
     readonly property var measurements:draft.measurementDraft
     readonly property var measurement:measurements.record(doc?.selectedId??"",key==="3:4"?"protractor":"angle")
-    readonly property bool ink:["1:0","1:1","1:2","1:3","1:4","3:1"].includes(key)
+    readonly property bool ink:["1:0","1:1","1:2","1:3","1:4","1:5","1:6","3:1"].includes(key)
     readonly property string title:({"1:0":"Pen","1:1":"Pencil","1:2":"Brush","1:3":"Eraser","1:4":"Spray Paint","2:0":"Lasso","2:1":"Wand","2:2":"Bucket","2:3":"Gradient","3:1":"Figure","1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform","3:0":"Select","3:2":"Text","3:3":"Text Bubble","3:4":"Protractor","3:5":"Angle Selector","3:6":"Hand","3:7":"Eyedropper"})[key]??"Tool Group"
     readonly property bool scroll:body.implicitHeight>height
     onKeyChanged:Qt.callLater(()=>{viewport.contentY=0;})
@@ -53,7 +53,8 @@ Item{
                     }
                 }
             }
-            Readback{visible:["1:5","1:6"].includes(root.key);text:"Not yet available"}
+            Readback{visible:root.key==="1:6";text:"Drag to carry actual pigment"}
+            Readback{visible:root.key==="1:6";text:"Width = brush size · Opacity = strength"}
             ModeButton{objectName:"soulMeshBegin";visible:root.key==="1:7"&&!root.doc.transformActive;enabled:!!root.doc.activeRegion;labelText:"Edit mesh";textOnly:true;width:parent.width;height:22;onTriggered:root.artworkViewport.meshTransformSelection()}
             Readback{visible:root.key==="1:7"&&!root.doc.activeRegion;text:"Select artwork first"}
             Readback{visible:root.key==="3:0";text:"Select visible artwork · topmost pixel"}
@@ -65,6 +66,15 @@ Item{
                 width:parent.width;active:root.ink||root.key==="2:3"||root.key==="2:2"
                 sourceComponent:Column{
                     width:body.width;spacing:1
+                    Readback{visible:root.key==="1:5";text:"Stamp shape"}
+                    Choice{objectName:"soulStampShape";visible:root.key==="1:5";model:["circle","diamond","star","cross","ring"];currentIndex:model.indexOf(root.draft.stampShape);onActivated:index=>root.draft.stampShape=model[index]}
+                    Repeater{model:root.key==="1:5"?[{name:"Spacing %",key:"stampSpacing",lo:10,hi:200},{name:"Density",key:"stampDensity",lo:1,hi:4},{name:"Scatter %",key:"stampScatter",lo:0,hi:100},{name:"Rotation °",key:"stampRotation",lo:-180,hi:180},{name:"Jitter °",key:"stampJitter",lo:0,hi:180}]:[]
+                        delegate:Column{required property var modelData;width:parent.width
+                            Readback{text:parent.modelData.name+" "+root.draft[parent.modelData.key]}
+                            SelectorSlider{objectName:"soulStamp_"+parent.modelData.key;width:parent.width;height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;minimumValue:parent.modelData.lo;maximumValue:parent.modelData.hi;valueStep:1;currentValue:root.draft[parent.modelData.key];onValueRequested:value=>root.draft[parent.modelData.key]=Math.round(value)}
+                        }
+                    }
+                    ModeButton{objectName:"soulStampFollowPath";visible:root.key==="1:5";width:parent.width;height:22;textOnly:true;labelText:"Follow path";selected:root.draft.stampFollowPath;onTriggered:root.draft.stampFollowPath=!root.draft.stampFollowPath}
                     Readback{visible:root.key==="3:1";text:"Figure form"}
                     Choice{objectName:"soulFigureMode";visible:root.key==="3:1";model:root.draft.figureModes.map(v=>v.label);currentIndex:root.draft.figureModes.findIndex(v=>v.id===root.draft.figureMode);onActivated:index=>root.draft.setFigureMode(root.draft.figureModes[index].id)}
                     ModeButton{objectName:"soulFigureAngleLock";visible:root.key==="3:1"&&root.draft.figureMode==="line";width:parent.width;height:22;textOnly:true;labelText:"Angle "+root.measurements.selectedAngle+"°";selected:root.measurements.angleLock;onTriggered:root.measurements.angleLock=!root.measurements.angleLock}

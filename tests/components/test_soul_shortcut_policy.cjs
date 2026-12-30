@@ -118,3 +118,7 @@ assert.equal(p.preview('pencil',50,p.Control|p.Shift,{}).ok,false)
 assert.equal(p.binding(61,p.Control,{'zoom-in':{key:k('Q'),modifiers:p.Control}}),null)
 assert.equal(p.binding(k('Q'),p.Control,{'zoom-in':{key:k('Q'),modifiers:p.Control}}).action,'zoomIn')
 console.log('SOUL_VIEW_HOTKEY_POLICY_PASS canonical physical aliases, meaningful camera actions, rebind removes previous aliases')
+
+assert.equal(p.binding(k('G'),p.Control|p.Alt).action,'toggleLayerClip')
+assert.equal(p.binding(k('Q'),0,{'clip-layer':{key:k('Q'),modifiers:0}}).action,'toggleLayerClip')
+assert.equal(p.binding(k('G'),p.Control|p.Alt,{'clip-layer':{key:k('Q'),modifiers:0}}),null)

@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as d:
     before=state();key(Qt.Key_P,Qt.NoModifier)
     assert window.lock(True)
     click_slot(4);wait_merge()
-    assert state()["layers"][1]["locked"] and "UNLOCKED" in state()["notice"]
+    assert state()["layers"][1]["locked"] and not find("soulPane6SecondRight_4").property("available")
     assert window.lock(False)
     click_slot(4);wait_merge()
     after=state()

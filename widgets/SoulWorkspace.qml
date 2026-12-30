@@ -118,6 +118,7 @@ Item {
         else if(entry.action==="copySelection")canvasViewport.copySelection();
         else if(entry.action==="cutSelection")canvasViewport.cutSelection();
         else if(entry.action==="addRasterLayer")artboardDraft.addRasterLayer();
+        else if(entry.action==="toggleLayerClip"){artboardDraft.toggleLayerClip();canvasViewport.showMergeFeedback();}
         else if(entry.action==="mergeBelow")canvasViewport.mergeLayers("below");
         else if(entry.action==="mergeSelected")canvasViewport.mergeLayers("selected");
         else if(entry.action==="mergeVisible")canvasViewport.mergeLayers("visible");

@@ -173,7 +173,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
         editor=find(sections,"creationStationEffectContent_"+mode)
         assert editor.property("modeId")==mode
         assert find(editor,"creationStationFxCatalog") and find(editor,"creationStationFxPreview") and find(editor,"creationStationFxImport")
-        assert find(editor,"creationStationFxCatalogList").property("count")=={"animation":5,"sound":2,"glow":4,"glitter":1}[mode]
+        assert find(editor,"creationStationFxCatalogList").property("count")=={"animation":5,"sound":2,"glow":5,"glitter":2}[mode]
         assert not sections.property("importAvailable")
         assert editor.property("eventId")==frame.property("selectedEffectEventId")
         assert editor.mapToScene(QPointF(0,0)).y()>=fx_rail.mapToScene(QPointF(0,fx_rail.height())).y()+8
@@ -301,7 +301,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     click(effects)
     assert frame.property("selectedEffectModeId")=="glitter"
     assert find(frame,"creationStationEffectMode_glitter").property("selected")
-    assert find(find(frame,"creationStationEffectContent_glitter"),"creationStationFxCatalogList").property("count")==1
+    assert find(find(frame,"creationStationEffectContent_glitter"),"creationStationFxCatalogList").property("count")==2
     click(find(frame,"creationStationMode_palette"))
     assert doc(draft)==state and draft.property("selectedRole")=="blue"
     assert frame.findChild(QObject,"creationStationMagickSubModeRail") is None

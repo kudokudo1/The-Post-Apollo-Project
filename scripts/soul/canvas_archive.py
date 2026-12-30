@@ -83,6 +83,8 @@ def document(obj):
             except ValueError:raise Refused("INVALID_UTC")
         common+=("skyGuide",)
     if "guideOpacity" in obj:
+        # Every explicit value, including 100 (solid gray), is retained.
+        # An absent legacy field remains absent; the shared viewer default is 40.
         integer(obj["guideOpacity"],0,100)
         common+=("guideOpacity",)
     if "layers" in obj:

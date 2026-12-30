@@ -218,7 +218,7 @@ Flickable{
                         Canvas{
                             id:checker
                             visible:!boardHost.board?.metadata?.paperColor
-                            readonly property int guideCoverage:boardHost.board?.guideOpacity??100
+                            readonly property int guideCoverage:Guide.coverage(boardHost.board?.guideOpacity)
                             onGuideCoverageChanged:requestPaint()
                             objectName:"soulArtboardTransparencyPreview"
                             anchors.fill:parent

@@ -3,7 +3,9 @@
 // Intensity is spatial coverage, not Canvas opacity. Stable original marks
 // grow/reveal at their original coordinates, then converge into neutral gray.
 var fullGray=104;
-function coverage(value){return Number.isFinite(value)?Math.max(0,Math.min(100,value)):100;}
+// An absent guide density is a perceptible patterned guide, not solid gray.
+var defaultCoverage=40;
+function coverage(value){return Number.isFinite(value)?Math.max(0,Math.min(100,value)):defaultCoverage;}
 function paint(ctx,width,height,zoom,seed,astroGuide,astroStars,offsetX,offsetY,bw,bh,minTile,amount,legend=false){
     const u=legend?0:coverage(amount)/100;
     if(width<=0||height<=0||zoom<=0)return;

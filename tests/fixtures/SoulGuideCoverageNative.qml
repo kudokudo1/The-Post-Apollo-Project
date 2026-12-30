@@ -83,7 +83,26 @@ ShellRoot {
       if(!p||!m||!n)return;
       if(!h.check(p.visible&&!m.visible&&!n.visible&&String(p.color)==="#ffffff","paper not affected by sparse guide"))return;h.capture(p,"unchanged-paper",10);return;
    }
-   if(h.phase===10){console.info("SOUL_GUIDE_COVERAGE_NATIVE_PASS modes=4 levels=4 main=1 navigator=1 track=1 actual_receipts=2 seed=1 art=1 paper=1");Qt.quit();}
+   if(h.phase===10){h.modeIndex=0;h.phase=11;return;}
+   if(h.phase===11){
+      const mode=h.modes[h.modeIndex],utc=mode==="live"?new Date().toISOString().slice(0,19):"2026-12-30T00:00:00";
+      const spec=mode==="random"?null:mode==="checker"?{mode:"checker"}:{mode:mode,lat:0,lon:0,utc:utc};
+      if(!h.check(doc.spawnCanvas(500,350,300,220,{dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null},"Default "+mode,spec)&&!("guideOpacity" in doc.selectedBoard),"new transparent board with absent guide coverage"))return;
+      v.centerSelected();h.phase++;return;
+   }
+   if(h.phase===12){
+      const mode=h.modes[h.modeIndex],m=h.mainGuide(),n=find(nav,"soulNavigatorGuide"),slider=find(controls,"soulPane6OpacitySlider");
+      if(!m||!n||!slider)return;
+      if(mode==="live"||mode==="fixed"){const reader=find(v,"soulAstroGuideReader");if(!reader||reader.pending||reader.receiptKey!==reader.key||reader.stars.length<100)return;}
+      if(!h.check(m.guideCoverage===40&&n.guideCoverage===40&&controls.guideOpacity===40&&slider.value===40&&m.visible&&n.visible,"canonical patterned New default and actual slider"))return;
+      h.capture(m,"default-"+mode+"-main",13);return;
+   }
+   if(h.phase===13){h.capture(find(nav,"soulNavigatorGuide"),"default-"+h.modes[h.modeIndex]+"-nav",14);return;}
+   if(h.phase===14){
+      if(!h.check(doc.setGuideOpacity(100)&&doc.selectedBoard.guideOpacity===100&&doc.exportSnapshot(doc.selectedId).guideOpacity===100,"explicit full gray survives document snapshot"))return;
+      h.modeIndex++;h.phase=h.modeIndex<h.modes.length?11:15;return;
+   }
+   if(h.phase===15){console.info("SOUL_GUIDE_COVERAGE_NATIVE_PASS modes=4 levels=4 main=1 navigator=1 track=1 actual_receipts=2 seed=1 art=1 paper=1 new_default=4 explicit100=1");Qt.quit();}
   }
  }
 }

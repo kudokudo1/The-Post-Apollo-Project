@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'widgets/SoulTransparencyPaint.js'
+      - 'widgets/SoulArtboardDraft.qml'
+      - 'widgets/SoulLayerThumbnail.qml'
+      - 'tests/fixtures/SoulGuideDefaultQt.qml'
+      - 'tests/components/test_soul_guide_default_qt.py'
       - 'widgets/SoulArtboardViewport.qml'
       - 'widgets/SoulPaneFiveNavigator.qml'
       - 'widgets/SoulPaneSixModeOne.qml'
@@ -13,6 +17,21 @@ on:
 permissions:
   contents: read
 jobs:
+  default-qt:
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon0
+          python -m pip install PySide6==6.10.1
+      - run: python -B tests/components/test_soul_guide_default_qt.py
   native:
     runs-on: ubuntu-latest
     container: fedora:44
@@ -69,6 +88,8 @@ jobs:
                       else:
                           counts.append(im.width*im.height-freq.most_common(1)[0][1])
                   assert 0<counts[0]<counts[1]<counts[2],(mode,target,counts)
+                  default=Image.open(root/f"default-{mode}-{target}.png").convert("RGBA")
+                  assert len(set(default.getdata()))>1,(mode,target,"new Canvas must show a pattern")
               t=Image.open(root/f"{mode}-track.png").convert("RGBA")
               assert all(t.getpixel((t.width-1,y))==(104,104,104,255) for y in range(t.height)),mode
               assert any(t.getpixel((0,y))!=(104,104,104,255) for y in range(t.height)),mode

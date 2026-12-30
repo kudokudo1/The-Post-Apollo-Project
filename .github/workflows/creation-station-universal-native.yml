@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'widgets/CreationStationUniversalPane.qml'
+      - 'widgets/CreationStationScrollbarControls.qml'
+      - 'widgets/CreationStationScrollbarPolicy.js'
       - 'widgets/CreationStationSurface.qml'
       - 'components/CloseButton.qml'
       - 'components/CrossCloseButton.qml'

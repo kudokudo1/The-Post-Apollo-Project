@@ -88,8 +88,8 @@ Item{
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
-                    active:pane.modelData===4&&stack.draft.paneMode(4)===1
-                    sourceComponent:SoulPaneFourModeOne{draft:stack.draft}
+                    active:pane.modelData===4&&[1,2].includes(stack.draft.paneMode(4))
+                    sourceComponent:SoulPaneFourModeOne{draft:stack.draft;historyMode:stack.draft.paneMode(4)===2}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom

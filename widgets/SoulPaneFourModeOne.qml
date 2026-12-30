@@ -4,8 +4,9 @@ import "../components"
 
 Item{
     id:root
-    objectName:"soulPane4ModeOne"
+    objectName:historyMode?"soulPane4ColorHistoryMode":"soulPane4ModeOne"
     required property var draft
+    property bool historyMode:false
     readonly property var sets:draft.colorSetDraft
     property bool gearOpen:false
     property string gearMode:"colors"
@@ -108,7 +109,12 @@ Item{
         y:topRow.visible?topRow.height+3:0
         height:Math.max(0,root.height-y-(bottom.visible?bottom.height+3:0))
         clip:true
+        Loader{
+            anchors.fill:parent;active:root.historyMode&&!root.gearOpen
+            sourceComponent:SoulPaneFourColorHistory{draft:root.draft.colorDraft}
+        }
         Flickable{
+            visible:!root.historyMode||root.gearOpen
             id:scroll
             objectName:"soulPane4ModeOneViewport"
             anchors.fill:parent;anchors.rightMargin:bar.reservedExtent
@@ -232,7 +238,7 @@ Item{
             }
         }
         NeonScrollBar{
-            id:bar;objectName:"soulPane4ModeScrollbar";flickable:scroll;geometryHost:scrollHost
+            id:bar;objectName:"soulPane4ModeScrollbar";flickable:scroll.visible?scroll:null;geometryHost:scrollHost
             handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2
             railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
             visibilityMode:"persistent"

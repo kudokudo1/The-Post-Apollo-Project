@@ -294,6 +294,7 @@ Item{
                 ModeButton{
                     objectName:"soulLayerVisibility_"+entry.modelData.id
                     width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:10;labelText:entry.modelData.visible?"◉":"○"
+                    selected:entry.modelData.visible
                     idlePrimaryColor:entry.tagged?entry.tagIdleInk:Colors.cyan
                     idleFillColor:entry.tagged?Qt.tint(Colors.black,Qt.alpha(entry.tagColor,.24)):Colors.black
                     labelMaximumWidth:width-2

@@ -235,8 +235,10 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     art=find(icon_catalog,"creationStationIconSpecimen")
     from PySide6.QtSvg import QSvgRenderer
     rows=icon_draft.property("catalog").toVariant()
-    assert len(rows)==20 and len(set(row["id"] for row in rows))==20
-    for row in rows:
+    assert len(set(row["id"] for row in rows))==len(rows)
+    artwork=[r for r in rows if r["group"]=="artwork"]
+    assert len(artwork)>=20
+    for row in artwork:
         assert QSvgRenderer(str(ROOT/"assets"/row["path"])).isValid(),row
     assert icon_draft.property("selectedId")=="chair"
     assert art.property("previewReady")

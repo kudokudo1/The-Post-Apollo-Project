@@ -59,6 +59,8 @@ Item{
                 readonly property int seed:root.board?.skySeed??0
                 readonly property var stars:root.viewport?.guideStars??[]
                 readonly property var bodies:root.viewport?.guideBodies??[]
+                readonly property var iss:root.viewport?.guideIss??null
+                onIssChanged:requestPaint()
                 readonly property real scale:mini.fitScale
                 onModeChanged:requestPaint()
                 onSeedChanged:requestPaint()
@@ -67,7 +69,7 @@ Item{
                 onWidthChanged:requestPaint()
                 onHeightChanged:requestPaint()
                 renderTarget:Canvas.Image
-                onPaint:if(scale>0)Guide.paint(getContext("2d"),width,height,scale,seed,mode,stars,0,0,width,height,14,guideCoverage,false,bodies)
+                onPaint:if(scale>0)Guide.paint(getContext("2d"),width,height,scale,seed,mode,stars,0,0,width,height,14,guideCoverage,false,bodies,iss)
             }
             SoulArtboardLayerContent{
                 objectName:"soulNavigatorLayerContent";anchors.fill:parent;board:root.board

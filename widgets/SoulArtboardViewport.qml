@@ -416,6 +416,8 @@ Flickable{
     }
     readonly property var guideStars:astro.stars
     readonly property var guideBodies:astro.receiptKey===astro.key?astro.bodies:[]
+    readonly property var guideIss:astro.issReceipt
+    readonly property string guideExpectedKey:astro.key
     readonly property string guideReceiptKey:astro.receiptKey
     readonly property string guideCurrentKey:astro.key
     readonly property var guideResolvedObserver:astro.resolvedGuide
@@ -539,15 +541,17 @@ Flickable{
             if(!view.toolShortcutHandler&&event.key===Qt.Key_D&&!doc.pendingStroke&&!view.draggingBoard){view.deselectRegion();event.accepted=true;return;}
         }
     }
-    SoulSkyGuideReader{id:astro;objectName:"soulAstroGuideReader";guide:["fixed","live"].includes(view.doc.selectedBoard?.skyGuide?.mode)?view.doc.selectedBoard.skyGuide:null;sampling:view.visible&&!!guide&&!view.doc.selectedBoard?.metadata?.paperColor}
+    SoulSkyGuideReader{id:astro;objectName:"soulAstroGuideReader";guide:["fixed","live"].includes(view.doc.selectedBoard?.skyGuide?.mode)?view.doc.selectedBoard.skyGuide:null;sampling:view.visible&&!!guide&&!view.doc.selectedBoard?.metadata?.paperColor;issEnabled:view.doc.selectedBoard?.skyIss===true;issRetrySerial:view.doc.issRetrySerial}
     GohuText{objectName:"soulMaskEditIndicator";parent:view;z:7;visible:view.doc.maskEditing;anchors.left:parent.left;anchors.top:parent.top;anchors.leftMargin:4;anchors.topMargin:view.doc.notice?18:4;width:Math.min(Math.max(0,(parent.width-12)/2),implicitWidth);elide:Text.ElideRight;text:"MASK EDIT // WHITE REVEALS · BLACK HIDES";color:Colors.yellow;font.pixelSize:9}
     GohuText{objectName:"soulTimelapseLiveIndicator";parent:view;z:7;visible:view.doc.timelapseState()!=="off";anchors.right:parent.right;anchors.top:parent.top;anchors.rightMargin:4;anchors.topMargin:astro.sampling?18:4;width:Math.min(Math.max(0,(parent.width-12)/2),implicitWidth);elide:Text.ElideRight;text:view.doc.timelapseState()==="paused-limit"?"TIMELAPSE PAUSED // LIMIT":"● TIMELAPSE "+view.doc.timelapseFrameCount()+" / "+view.doc.timelapseFrameLimit;color:view.doc.timelapseState()==="paused-limit"?Colors.yellow:Colors.rose;font.pixelSize:9}
-    GohuText{parent:view;z:6;visible:astro.sampling;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:3;text:astro.notice+(astro.resolvedGuide&&Number.isFinite(astro.resolvedGuide.lat)?" • "+Number(astro.resolvedGuide.lat).toFixed(2)+", "+Number(astro.resolvedGuide.lon).toFixed(2):"");width:Math.min(parent.width-6,implicitWidth);elide:Text.ElideRight;font.pixelSize:9;color:Colors.white;opacity:.8}
+    GohuText{id:astroGuideNotice;parent:view;z:6;visible:astro.sampling;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:3;text:astro.notice+(astro.resolvedGuide&&Number.isFinite(astro.resolvedGuide.lat)?" • "+Number(astro.resolvedGuide.lat).toFixed(2)+", "+Number(astro.resolvedGuide.lon).toFixed(2):"");width:Math.min(parent.width-6,implicitWidth);elide:Text.ElideRight;font.pixelSize:9;color:Colors.white;opacity:.8}
+    GohuText{objectName:"soulBoardIssNotice";parent:view;z:6;visible:astro.sampling&&astro.issEnabled&&astro.issNotice!=="";anchors.right:parent.right;anchors.top:parent.top;anchors.topMargin:15;anchors.rightMargin:3;width:Math.min(parent.width-6,implicitWidth);elide:Text.ElideRight;text:astro.issNotice;font.pixelSize:9;color:Colors.cyan}
     GohuText{
-        objectName:"soulWorkspaceSkyNotice";parent:view;z:6;anchors.left:parent.left;anchors.bottom:parent.bottom;anchors.margins:4
+        id:workspaceSkyNotice;objectName:"soulWorkspaceSkyNotice";parent:view;z:6;anchors.left:parent.left;anchors.bottom:parent.bottom;anchors.margins:4
         visible:!!workspaceSky.item?.notice;width:Math.min(parent.width-8,implicitWidth);elide:Text.ElideRight
         text:workspaceSky.item?.notice??"";font.pixelSize:9;color:Colors.cyan
     }
+    GohuText{objectName:"soulWorkspaceIssNotice";parent:view;z:6;visible:!!workspaceSky.item?.issNotice;anchors.left:parent.left;anchors.bottom:parent.bottom;anchors.bottomMargin:16;anchors.leftMargin:4;width:Math.min(parent.width-8,implicitWidth);elide:Text.ElideRight;text:workspaceSky.item?.issNotice??"";font.pixelSize:9;color:Colors.cyan}
     WheelHandler{
         id:zoomWheel;parent:view
         target:null;acceptedModifiers:Qt.KeyboardModifierMask
@@ -583,7 +587,7 @@ Flickable{
             id:workspaceSky;objectName:"soulWorkspaceSkyLoader";anchors.fill:parent
             active:view.visible&&view.workspaceBackground.mode!=="grid"
             sourceComponent:SoulWorkspaceSky{
-                backgroundSpec:view.workspaceBackground;camera:view.paintCamera
+                backgroundSpec:view.workspaceBackground;camera:view.paintCamera;issEnabled:view.drawingTools?.workspaceIssEnabled??false;issRetrySerial:view.drawingTools?.workspaceIssRetrySerial??0
                 renderLeft:view.renderLeft;renderTop:view.renderTop
                 documentWidth:view.doc.documentWidth;documentHeight:view.doc.documentHeight
                 board:view.doc.selectedBoard
@@ -662,6 +666,8 @@ Flickable{
                             readonly property var astroGuide:boardHost.board?.skyGuide??null
                             readonly property var astroStars:astro.stars
                             readonly property var astroBodies:boardHost.selected?view.guideBodies:[]
+                            readonly property var astroIss:boardHost.selected?view.guideIss:null
+                            onAstroIssChanged:requestPaint()
                             onAstroGuideChanged:requestPaint()
                             onAstroStarsChanged:requestPaint();onAstroBodiesChanged:requestPaint()
                             readonly property real offsetX:boardHost.x-boardHost.docLeft
@@ -672,7 +678,7 @@ Flickable{
                             onOffsetYChanged:requestPaint()
                             onWidthChanged:requestPaint()
                             onHeightChanged:requestPaint()
-                            onPaint:Guide.paint(getContext("2d"),width,height,view.paintZoom,seed,astroGuide,astroStars,offsetX,offsetY,boardHost.docRight-boardHost.docLeft,boardHost.docBottom-boardHost.docTop,14,guideCoverage,false,astroBodies)
+                            onPaint:Guide.paint(getContext("2d"),width,height,view.paintZoom,seed,astroGuide,astroStars,offsetX,offsetY,boardHost.docRight-boardHost.docLeft,boardHost.docBottom-boardHost.docTop,14,guideCoverage,false,astroBodies,astroIss)
 
                         }
                         SoulArtboardLayerContent{

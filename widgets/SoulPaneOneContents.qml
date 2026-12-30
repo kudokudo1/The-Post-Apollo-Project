@@ -11,6 +11,8 @@ Item{
     required property var draft
     clip:true
     readonly property int minimumCell:16
+    function toolName(section,index){return section===1?["Pen","Pencil","Brush","Eraser"][index]??"":"";}
+    function toolGlyph(section,index){return section===1?["P","✎","B","E"][index]??"":"";}
     readonly property int maximumCell:22
     readonly property int spacing:2
     readonly property int padding:3
@@ -80,11 +82,11 @@ Item{
                                             id:specimen
                                             objectName:section.first?"soulPaneOneButton":"soulPaneOneSection_"+(section.index+1)+"_button_"+(cellLoader.index+1)
                                             width:cellLoader.width;height:cellLoader.height
-                                            label:section.first?"✎":"";showLabel:section.first;labelPixelSize:12;accentColor:Colors.white
+                                            label:root.toolGlyph(section.index,cellLoader.index);showLabel:label!=="";labelPixelSize:12;accentColor:Colors.white
                                             selected:root.draft.paneButtonOpen(section.index,cellLoader.index)
                                             onLeftClicked:root.draft.togglePaneButton(section.index,cellLoader.index)
                                             acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                                            Accessible.name:section.first?"Brush — select to draw on active layer":"Unassigned pane 1 section "+(section.index+1)+" button "+(cellLoader.index+1)
+                                            Accessible.name:root.toolName(section.index,cellLoader.index)||("Unassigned pane 1 section "+(section.index+1)+" button "+(cellLoader.index+1))
                                             activeFocusOnTab:visible&&enabled
                                             onActiveFocusChanged:if(activeFocus)sectionView.reveal(specimen)
                                         }

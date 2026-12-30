@@ -12,7 +12,7 @@ Item{
     required property real zoom
     property real offsetX:0
     property real offsetY:0
-    property int sourceLimit:4096
+    property int sourceLimit:8192
     property string objectPrefix:"soulArtboard"
     property var pendingStroke:null
     property var pendingGradient:null
@@ -35,19 +35,25 @@ Item{
             x:root.blending?-width-2:0;y:0;width:parent.width;height:parent.height
             visible:(root.isolatedLayer?modelData.visible:Folders.visible(root.compositionBoard,modelData))&&(!root.blending||modelData.opacity>0)
             opacity:root.blending?1:modelData.opacity/100
-            readonly property bool renderReady:{if(!visible||opacity===0)return true;for(let i=0;i<images.count;i++){const item=images.itemAt(i);if(!item||item.status!==Image.Ready)return false;}return !strokePaint.active||strokePaint.item?.paintReady===true;}
+            readonly property bool imagesReady:{for(let i=0;i<images.count;i++){const item=images.itemAt(i);if(!item||item.status!==Image.Ready)return false;}return true;}
+            readonly property bool renderReady:!visible||opacity===0||imagesReady&&(!strokePaint.active||strokePaint.item?.paintReady===true)
+            onImagesReadyChanged:strokePaint.item?.invalidatePaint()
             Repeater{
                 id:images
                 model:layerHost.modelData.content.filter(mark=>mark.kind==="image")
                 Image{
                     required property var modelData
                     objectName:root.objectPrefix+"Image_"+modelData.sha256
-                    source:root.board?.assetSources?.[modelData.sha256]??""
+                    source:layerHost.visible&&layerHost.opacity>0?(root.board?.assetSources?.[modelData.sha256]??""):""
                     asynchronous:true;cache:false;smooth:true
                     x:-root.offsetX;y:-root.offsetY
                     width:modelData.width*root.zoom;height:modelData.height*root.zoom
-                    sourceSize.width:Math.min(root.sourceLimit,modelData.width);sourceSize.height:Math.min(root.sourceLimit,modelData.height)
-                    fillMode:Image.Stretch;visible:status===Image.Ready
+                    // Full source at 1:1; bounded mip-like source size below that.
+                    readonly property real decodeScale:Math.min(1,root.sourceLimit/Math.max(modelData.width,modelData.height),Math.pow(2,Math.ceil(Math.log2(Math.max(root.zoom,1/128)))))
+                    sourceSize.width:Math.max(1,Math.ceil(modelData.width*decodeScale));sourceSize.height:Math.max(1,Math.ceil(modelData.height*decodeScale))
+                    fillMode:Image.Stretch;visible:false
+                    onStatusChanged:strokePaint.item?.invalidatePaint()
+                    onSourceChanged:strokePaint.item?.invalidatePaint()
                 }
             }
             Loader{
@@ -56,7 +62,7 @@ Item{
                 readonly property var marks:layerHost.modelData.content.filter(mark=>mark.kind==="stroke"||mark.kind==="region-fill"||mark.kind==="text"||mark.kind==="raster-patch"||mark.kind==="raster-cut"||mark.kind==="raster-keep")
                 readonly property var pending:root.pendingStroke?.boardId===root.board?.id&&root.pendingStroke?.layerId===layerHost.modelData.id?root.pendingStroke.mark:null
                 readonly property var gradient:root.pendingGradient?.boardId===root.board?.id&&root.pendingGradient?.layerId===layerHost.modelData.id&&Math.hypot(root.pendingGradient.end[0]-root.pendingGradient.start[0],root.pendingGradient.end[1]-root.pendingGradient.start[1])>=1?{kind:"region-fill",runs:root.pendingGradient.runs,paint:{kind:"gradient",colorA:root.pendingGradient.colorA,colorB:root.pendingGradient.colorB,opacity:root.pendingGradient.opacity,start:root.pendingGradient.start,end:root.pendingGradient.end}}:null
-                active:layerHost.visible&&layerHost.opacity>0&&(marks.length>0||pending!==null||gradient!==null)
+                active:layerHost.visible&&layerHost.opacity>0&&(images.count>0||marks.length>0||pending!==null||gradient!==null)
                 sourceComponent:Canvas{
                     id:ink
                     objectName:root.objectPrefix+"StrokePaint_"+layerHost.modelData.id
@@ -245,6 +251,9 @@ Item{
                     }
                     onPaint:{
                         const ctx=getContext("2d");ctx.clearRect(0,0,width,height);
+                        if(!layerHost.imagesReady)return;
+                        ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
+                        for(let i=0;i<images.count;i++){const item=images.itemAt(i),m=item.modelData;ctx.drawImage(item,-panX,-panY,m.width*scale,m.height*scale);}
                         for(const m of marks)mark(ctx,m);
                         if(preview)mark(ctx,preview);if(gradientPreview)mark(ctx,gradientPreview);
                         ctx.globalAlpha=1;renderedRevision=paintRevision;

@@ -1,0 +1,35 @@
+name: Hologram Lunar Landing palette receipt
+on:
+  pull_request:
+    paths:
+      - 'scripts/hologram/lunar_landing_preview.py'
+      - 'scripts/hologram/consumer_preview_contract.py'
+      - 'scripts/hologram/loadout_contract.py'
+      - 'scripts/hologram/bundled_loadout_contract.py'
+      - 'services/hologram/loadouts/**'
+      - 'tests/hologram/test_lunar_landing_preview.py'
+      - '.github/workflows/hologram-lunar-landing-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-portable:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kudokudo1/Post-Apollo-Lunar-Landing
+          ref: 8694ef5198cab519a1c59ee73efb29f61fada625
+          path: browser-contract
+          persist-credentials: false
+          sparse-checkout: |
+            appearance/engine/palette.py
+            appearance/tests/fixtures/hologram-portable-preview.json
+          sparse-checkout-cone-mode: false
+      - run: python3 -B tests/hologram/test_lunar_landing_preview.py
+        env:
+          LUNAR_LANDING_PORTABLE_POLICY: browser-contract/appearance/engine/palette.py
+          LUNAR_LANDING_PORTABLE_FIXTURE: browser-contract/appearance/tests/fixtures/hologram-portable-preview.json

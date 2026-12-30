@@ -10,6 +10,8 @@ Flickable{
     objectName:"soulWorkspaceViewport"
     required property var doc
     property var drawingTools:null
+    // Optional workspace-owned shortcut routing; standalone callers retain native keys.
+    property var toolShortcutHandler:null
     readonly property string drawingTool:({"1:0":"pen","1:1":"pencil","1:2":"brush","1:3":"eraser","1:4":"spray","3:1":"line"})[drawingTools?.paneOneActiveButton]??""
     readonly property bool brushActive:drawingTool!==""
     readonly property bool selectActive:drawingTools?.paneOneActiveButton==="3:0"
@@ -129,6 +131,7 @@ Flickable{
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
     function createCanvas(width,height,metadata,name,skyGuide=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide);}
     Keys.onPressed:event=>{
+        if(view.toolShortcutHandler&&view.toolShortcutHandler(event))return;
         if(event.modifiers===(Qt.ControlModifier|Qt.ShiftModifier)&&event.key===Qt.Key_Z){doc.redoStroke();event.accepted=true;return;}
         if(event.modifiers===Qt.ControlModifier){
             if(event.key===Qt.Key_Z){doc.undoStroke();event.accepted=true;return;}

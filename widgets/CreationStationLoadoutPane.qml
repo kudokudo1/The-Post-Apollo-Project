@@ -8,18 +8,20 @@ Item {
     required property var captureCurrent
     required property var session
     property bool editRequested:false
-    readonly property var entries:owner?.snapshot?.loadouts??[]
+    readonly property var entries:(owner?.snapshot?.factoryLoadouts??[]).concat(owner?.snapshot?.loadouts??[])
     readonly property bool ready:!!owner&&!owner?.busy&&!!owner.snapshot&&["ready","empty"].includes(owner.snapshot.userStatus)
     property string selectedId:""
-    property string title:session.loadoutEntry?.name??""
+    property string title:session.loadoutEntry?.bundled?session.loadoutEntry.name+" Copy":session.loadoutEntry?.name??""
     property var opened:null
     property string notice:"PARTIAL LIVE APPEARANCE // NO APPLY"
     readonly property var selectedEntry:entries.find(entry=>entry.id===selectedId)??null
     readonly property bool validName:title.trim().length>0&&title.length<=96&&!/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(title)
-    readonly property bool maySave:ready&&validName&&(session.loadoutActive?!!session.currentLoadoutEdit:typeof captureCurrent==="function")
+    readonly property bool maySave:ready&&validName&&(session.factoryLoadout?!!session.currentLookDocument&&!session.lookSaveBlock&&(!session.loadoutEntry?.bundled||title.trim().toLowerCase()!=="original post apollo"):session.loadoutActive?!!session.currentLoadoutEdit:!selectedEntry?.bundled&&typeof captureCurrent==="function")
     function select(entry){if(session.loadoutActive)return;selectedId=entry.id;title=entry.name;opened=null;notice="SELECTED // INSPECT, EDIT OR CAPTURE NEW REVISION"}
     function save(){
         if(!maySave)return false;
+        if(session.factoryLoadout)return owner.save({operation:"save-loadout-starter",displayName:title,
+            sharedLook:session.currentLookDocument,sourceRef:session.loadoutEntry.ref,expected:owner.snapshot.archiveReceipt});
         if(session.loadoutActive)return owner.save({operation:"save-loadout-edit",displayName:title,
             edit:session.currentLoadoutEdit,sourceRef:session.loadoutEntry.ref,expected:owner.snapshot.archiveReceipt});
         // This exact user click is the sole live capture trigger.
@@ -36,7 +38,7 @@ Item {
             pane.opened=entry;pane.notice="INSPECTING EXACT SAVED RECEIPT // NOT ACTIVE";
         }
         function onPublished(result,submitted){
-            if(!["save-loadout","save-loadout-edit"].includes(submitted.operation))return;
+            if(!["save-loadout","save-loadout-edit","save-loadout-starter"].includes(submitted.operation))return;
             pane.selectedId=result.published.id;
             pane.opened={kind:"loadout",ref:result.published,document:result.document,name:result.displayName};
             pane.notice="CAPTURE SAVED // NOT ACTIVE";
@@ -46,6 +48,13 @@ Item {
         id:left
         width:Math.floor(parent.width*.45);height:parent.height
         GohuText {id:catalogTitle;text:"LOADOUTS // "+pane.entries.length;font.pixelSize:10;color:Colors.white}
+        ModeButton {
+            id:newCapture;objectName:"creationStationLoadoutNewCapture"
+            anchors.top:parent.top;anchors.right:refresh.left;anchors.rightMargin:3;width:44;height:21
+            textOnly:true;labelText:"New";labelFontSize:10
+            enabled:pane.ready&&!session.loadoutActive
+            onTriggered:{pane.selectedId="";pane.title="";pane.opened=null;pane.notice="NAME A NEW LIVE CAPTURE";}
+        }
         ModeButton {
             id:refresh;objectName:"creationStationLoadoutRefresh"
             anchors.top:parent.top;anchors.right:parent.right;width:64;height:21
@@ -63,7 +72,7 @@ Item {
                 delegate:ActionButton {
                     required property var modelData
                     objectName:"creationStationLoadoutEntry_"+modelData.id
-                    width:list.width;height:24;contentPadding:6;label:modelData.name+" // R"+modelData.ref.revision
+                    width:list.width;height:24;contentPadding:6;label:modelData.name+(modelData.bundled?" // FACTORY":" // R"+modelData.ref.revision)
                     labelTextFormatter:value=>String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
                     labelPixelSize:10;labelHorizontalAlignment:Text.AlignLeft
                     selected:pane.selectedId===modelData.id;accentColor:Colors.blue
@@ -90,7 +99,7 @@ Item {
         GohuText {
             id:heading
             anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
-            text:session.loadoutActive?"EDIT LOADOUT // SHARED PALETTE + SELECTED HEADING":"CAPTURE CURRENT LOADOUT // PARTIAL";color:Colors.white;font.pixelSize:10;elide:Text.ElideRight
+            text:session.factoryLoadout?"FACTORY-DERIVED SHARED DEFAULT // NOT ALL WIDGETS":session.loadoutActive?"EDIT LOADOUT // SHARED PALETTE + SELECTED TARGET":"CAPTURE CURRENT LOADOUT // PARTIAL";color:Colors.white;font.pixelSize:10;elide:Text.ElideRight
         }
         Row {
             id:actions;anchors.top:heading.bottom;anchors.topMargin:5;anchors.left:parent.left;anchors.right:parent.right
@@ -140,7 +149,7 @@ Item {
                 objectName:"creationStationLoadoutTarget"
                 width:Math.max(1,parent.width-118);height:parent.height
                 textOnly:true;labelFontSize:9
-                labelText:session.loadoutTarget?.label??"NO EDITABLE HEADING"
+                labelText:session.factoryLoadout?"SHARED DEFAULT":session.loadoutTarget?.label??"NO EDITABLE HEADING"
                 enabled:session.loadoutTargets.length>1&&!owner?.busy
                 onTriggered:{
                     const targets=session.loadoutTargets, current=targets.findIndex(t=>t.widgetId===session.loadoutTarget?.widgetId&&t.frameIndex===session.loadoutTarget?.frameIndex);
@@ -149,7 +158,7 @@ Item {
             }
             ModeButton {
                 objectName:"creationStationLoadoutFonts";width:54;height:parent.height
-                textOnly:true;labelText:"Fonts";labelFontSize:10;enabled:!!session.loadoutTarget?.fontEditable
+                textOnly:true;labelText:"Fonts";labelFontSize:10;enabled:session.factoryLoadout||!!session.loadoutTarget?.fontEditable
                 onTriggered:{session.selectedMagickModeId="fonts";session.selectWorkshopMode("textures")}
             }
             ModeButton {
@@ -168,7 +177,17 @@ Item {
                 id:receipt;objectName:"creationStationLoadoutReceipt"
                 width:manifest.width;wrapMode:Text.Wrap;font.pixelSize:10;color:Colors.white;textFormat:Text.PlainText
                 text:{
-                    const d=session.loadoutActive?session.currentLoadoutDocument:pane.opened?.document;
+                    const d=session.factoryLoadout?session.loadoutEntry.document:session.loadoutActive?session.currentLoadoutDocument:pane.opened?.document;
+                    if(d?.version===3){
+                        const l=session.factoryLoadout?session.currentLookDocument:d.sharedLook;
+                        if(!l)return "SHARED DEFAULT // FINISH EDIT";
+                        return "BUNDLED SHARED DEFAULT SOURCE // "+l.scope.reference+"\nPALETTE "+Object.keys(l.sections.color.document.palette).map(k=>k+" "+l.sections.color.document.palette[k]).join(" · ")
+                            +"\nTYPE "+l.sections.fonts.family+" "+l.sections.fonts.pixelSize+"px / "+l.sections.fonts.colorRole
+                            +"\nCANVAS radius "+l.sections.canvas.radius+" / chamfer "+l.sections.canvas.chamferCut
+                            +"\nTEXTURE "+(l.sections.textures.recipe?"editor recipe":"none")
+                            +"\nCOVERAGE // SHARED DEFAULT ONLY, NO INDIVIDUAL WIDGET OR MODULE INVENTORY. Exclusions: "+l.scope.exclusions.join(" · ")
+                            +(session.lookSaveBlock?"\nSAVE BLOCK // "+session.lookSaveBlock:"");
+                    }
                     if(!d)return "SAVE reads the current mounted shared palette, material/effect tokens, registered widget chassis and Projector-family module recipes.\n\nNot a complete desktop backup. No widget content, geometry, icons, external apps or activation. Nothing is captured until Save.";
                     const entry=session.loadoutActive?session.loadoutEntry:pane.opened;
                     let lines=[(session.loadoutActive?"DRAFT FROM // ":"SAVED // ")+entry.name+" R"+entry.ref.revision,

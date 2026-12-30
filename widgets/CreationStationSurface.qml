@@ -45,6 +45,24 @@ ProjectorPanelFrame {
     property var loadoutTargetBaseline:null
     property string loadoutNotice:""
     readonly property bool loadoutActive:!!loadoutEntry
+    readonly property bool factoryLoadout:loadoutEntry?.document?.version===3
+    function stable(value){
+        if(value===null||value===undefined)return String(value);
+        if(Array.isArray(value))return "["+value.map(v=>stable(v)).join(",")+"]";
+        if(typeof value==="object")return "{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+stable(value[k])).join(",")+"}";
+        return JSON.stringify(value);
+    }
+    function starterFingerprint(value){
+        if(!value)return "";
+        const copy=JSON.parse(JSON.stringify(value));
+        copy.sections.color.document.revision=0;
+        // QVariant transport can omit explicit nulls in the read-only
+        // fixture; null is the sole permitted missing texture value.
+        if(copy.sections.textures.recipe===undefined)copy.sections.textures.recipe=null;
+        return stable(copy.sections);
+    }
+    readonly property bool factoryLoadoutDirty:factoryLoadout&&!!currentLookDocument&&
+        starterFingerprint(currentLookDocument)!==starterFingerprint(loadoutEntry.document.sharedLook)
     readonly property var loadoutTargets:{
         const rows=[];
         for(const w of loadoutWorking?.widgets??[])for(let i=0;i<w.frames.length;i++){
@@ -62,7 +80,7 @@ ProjectorPanelFrame {
     }
     readonly property var currentLoadoutDocument: {
         const palette=paletteDraftLoader.item, f=fontDraftLoader.item;
-        if(!loadoutWorking||!palette?.loadoutBound||palette.gestureBefore!==null||palette.customSwatches.length)return null;
+        if(factoryLoadout||!loadoutWorking||!palette?.loadoutBound||palette.gestureBefore!==null||palette.customSwatches.length)return null;
         const doc=JSON.parse(JSON.stringify(loadoutWorking));
         doc.version=2;doc.derivedFrom=loadoutEntry.ref;
         doc.palette=palette.document.palette;
@@ -98,7 +116,7 @@ ProjectorPanelFrame {
         }
         return {palette:d.palette,headings:headings,frames:frames};
     }
-    readonly property bool loadoutDirty:!!currentLoadoutEdit&&
+    readonly property bool loadoutDirty:factoryLoadout?factoryLoadoutDirty:!!currentLoadoutEdit&&
         (Object.keys(currentLoadoutEdit.palette).some(k=>currentLoadoutEdit.palette[k]!==loadoutEntry?.document.palette[k])
         ||currentLoadoutEdit.headings.length>0||currentLoadoutEdit.frames.length>0)
     function selectLoadoutTarget(target){
@@ -136,10 +154,22 @@ ProjectorPanelFrame {
         }
         if(!p||!f||!entry?.ref||!entry?.document)return false;
         loadoutPrior={paletteKey:p.selectedCatalogKey,family:selectedFontFamily,size:f.size,bold:f.bold,italic:f.italic,
-            color:f.colorRole,glow:f.glow,glowColor:f.glowColorRole};
+            color:f.colorRole,glow:f.glow,glowColor:f.glowColorRole,canvas:c.currentFormDocument?.assembly};
         if(!p.loadLoadoutPalette(entry)){loadoutPrior=null;loadoutNotice="CAPTURE PALETTE NOT EDITABLE";return false;}
         loadoutEntry=entry;loadoutWorking=JSON.parse(JSON.stringify(entry.document));
-        if(loadoutTargets.length)selectLoadoutTarget(loadoutTargets[0]);
+        if(factoryLoadout){
+            const sections=entry.document.sharedLook.sections;
+            c.selectShape("base");c.setDimension("width",sections.canvas.previewWidth);c.setDimension("height",sections.canvas.previewHeight);
+            if(sections.canvas.chamferCut>0)c.setChamfer(sections.canvas.chamferCut);else c.setRadius(sections.canvas.radius);
+            if(sections.textures.recipe!==null&&sections.textures.recipe!==undefined){
+                textureDraftLoader.item.loadRecipe(sections.textures.recipe);c.applyTexture(sections.textures.recipe);
+                if(!sections.textures.applied)c.setTextureEnabled(false);
+            }else clearLookTexture(c);
+            f.headingOnly=false;f.endImportedPreview();f.setNumber("size",sections.fonts.pixelSize);
+            f.setColor(sections.fonts.colorRole);f.bold=sections.fonts.bold;f.italic=sections.fonts.italic;
+            f.setNumber("glow",sections.fonts.previewGlow.strengthPercent);f.setGlowColor(sections.fonts.previewGlow.colorRole);
+            selectedFontFamily=sections.fonts.family;lookBaseline=LookPolicy.original();
+        }else if(loadoutTargets.length)selectLoadoutTarget(loadoutTargets[0]);
         selectedModeId="palette";selectedLibraryModeId="archive";archiveKind="loadouts";
         loadoutNotice="LOADED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
         return true;
@@ -149,6 +179,7 @@ ProjectorPanelFrame {
         const p=paletteDraftLoader.item,f=fontDraftLoader.item,prev=loadoutPrior;
         if(!p.leaveLoadoutPalette())return false;
         if(prev?.paletteKey&&prev.paletteKey!=="original")p.selectCatalogEntry(prev.paletteKey);
+        if(factoryLoadout){if(prev?.canvas)canvasDraftLoader.item.replaceForm(prev.canvas);lookBaseline=null;}
         loadoutEntry=null;loadoutWorking=null;loadoutTarget=null;loadoutTargetBaseline=null;loadoutPrior=null;
         f.headingOnly=false;f.endImportedPreview();
         if(prev){selectedFontFamily=prev.family;f.size=prev.size;f.bold=prev.bold;f.italic=prev.italic;
@@ -156,7 +187,16 @@ ProjectorPanelFrame {
         loadoutNotice="EDIT SESSION CLOSED // CAPTURE UNCHANGED";return true;
     }
     function acceptLoadout(result,submitted){
-        if(!loadoutActive||submitted?.operation!=="save-loadout-edit")return false;
+        if(!loadoutActive)return false;
+        if(submitted?.operation==="save-loadout-starter"&&factoryLoadout){
+            if(!currentLookDocument||starterFingerprint(currentLookDocument)!==starterFingerprint(submitted.sharedLook)){
+                loadoutNotice="SAVED SNAPSHOT // CURRENT DRAFT CHANGED";return false;
+            }
+            const entry={kind:"loadout",ref:result.published,id:result.published.id,document:result.document,name:result.displayName};
+            loadoutEntry=entry;loadoutWorking=entry.document;paletteDraftLoader.item.loadLoadoutPalette(entry);
+            loadoutNotice="SAVED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";return true;
+        }
+        if(submitted?.operation!=="save-loadout-edit")return false;
         const now=currentLoadoutEdit, then=submitted.edit;
         if(!now||!then||Object.keys(now.palette).some(k=>now.palette[k]!==then.palette[k])
                 ||now.headings.length!==then.headings.length||now.headings.some((h,i)=>{
@@ -397,7 +437,7 @@ ProjectorPanelFrame {
                 if(surface.canvasDraftLoader.item?.acceptArchivedForm(result,submitted))surface.formCatalogSelectedId=result.published.id;
             }
             else if (submitted?.operation==="save-look") surface.acceptSavedLook(result,submitted);
-            else if (submitted?.operation==="save-loadout-edit") surface.acceptLoadout(result,submitted);
+            else if (["save-loadout-edit","save-loadout-starter"].includes(submitted?.operation)) surface.acceptLoadout(result,submitted);
             else surface.paletteDraftLoader.item?.acceptArchived(result,submitted);
         }
         function onFormOpened(entry,submitted){surface.acceptOpenedForm(entry,submitted);}
@@ -513,17 +553,17 @@ ProjectorPanelFrame {
                 Loader {
                     anchors.fill: parent
                     active: surface.selectedModeId === "surface"
-                    sourceComponent:surface.loadoutActive?loadoutCanvasBody:canvasBody
+                    sourceComponent:surface.loadoutActive&&!surface.factoryLoadout?loadoutCanvasBody:canvasBody
                 }
                 Loader {
                     anchors.fill: parent
                     active: surface.selectedModeId === "actions"
-                    sourceComponent:surface.loadoutActive?loadoutMachineBody:machineBody
+                    sourceComponent:surface.loadoutActive&&!surface.factoryLoadout?loadoutMachineBody:machineBody
                 }
                 Loader {
                     anchors.fill: parent
                     active: surface.selectedModeId === "textures"
-                    sourceComponent:surface.loadoutActive&&(surface.selectedMagickModeId!=="fonts"||!surface.loadoutTarget?.fontEditable)?loadoutMagickBody:magickBody
+                    sourceComponent:surface.loadoutActive&&!surface.factoryLoadout&&(surface.selectedMagickModeId!=="fonts"||!surface.loadoutTarget?.fontEditable)?loadoutMagickBody:magickBody
                 }
                 Loader {
                     anchors.fill: parent

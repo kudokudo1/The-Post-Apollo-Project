@@ -86,7 +86,7 @@ def snapshot(fixture_root=None):
             status = "unavailable"
             reason = archive_reason(exc)
     return {"ok": True, "catalogSha256": browse["catalogSha256"],
-            "bundled": bundled, "user": user, "looks":looks, "forms":forms, "loadouts":loadouts, "userStatus": status,
+            "bundled": bundled, "user": user, "looks":looks, "forms":forms, "loadouts":loadouts, "factoryLoadouts":[profiles.loadout_contract.factory_entry(profiles)], "userStatus": status,
             "archiveReceipt":receipt,"archiveReason":reason}
 
 

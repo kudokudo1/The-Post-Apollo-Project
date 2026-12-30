@@ -33,6 +33,8 @@ PanelWindow {
     readonly property bool tomographHospitalAssignmentWriting: assignmentService.writing
     readonly property bool tomographHospitalAssignmentOrchestrating: assignmentService.orchestrating
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     // Cherry receives only the exclusive broker, never the raw recorder.
     property bool cherryMicrophoneEnabled: false
     readonly property var cherryMicrophoneBroker: workforceSpeechInputService.cherryMicrophoneBroker
@@ -1112,7 +1114,7 @@ PanelWindow {
     }
 
     function requestHospitalWidthTick(tick) {
-        if (!menuOpen || !CustomSize.validTick(tick) || tick === panelWidthTick)
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || !CustomSize.validTick(tick) || tick === panelWidthTick)
             return false;
         panelWidthTick = tick;
         return true;
@@ -1153,9 +1155,22 @@ PanelWindow {
         right: false
     }
 
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"hospital";geometryStore:root.geometryStore;outputScreen:root.screen;open:root.menuOpen
+        movable:root.panelWidthTick!==100
+        // The stretched top/bottom frame remains exactly aligned. Only
+        // horizontal travel is admissible for the fixed-height Hospital.
+        footprint:({width:root.implicitWidth,height:root.height})
+        usableArea:root.screen?({x:0,y:root.panelTopMargin,width:root.screen.width,height:root.height}):null
+        defaultOrigin:Qt.point(root.panelLeftMargin-root.glowGutter,root.panelTopMargin)
+        allowedLevels:["width-0","width-1","width-2","width-3"]
+        storedLevel:root.panelWidthStops.includes(root.panelWidthTick)?"width-"+root.panelWidthStops.indexOf(root.panelWidthTick):""
+        restoreLevel:level=>{const i=placement.allowedLevels.indexOf(level);if(i<0)return false;root.panelWidthTick=root.panelWidthStops[i];return true;}
+    }
     margins {
         top: panelTopMargin
-        left: panelLeftMargin - glowGutter
+        left: placement.custom?placement.left:panelLeftMargin-glowGutter
         right: 0
         bottom: notificationBottomGap
     }
@@ -3862,6 +3877,20 @@ PanelWindow {
             onManagedResizeProgressRequested: tick => root.requestHospitalWidthTick(tick)
             sizeOptions: root.managedWidthOptions
             onManagedSizeRequested: level => root.requestHospitalWidth(level)
+            geometryReady:placement.ready
+            positionSupported:placement.movable
+            geometryOutputName:root.screen?root.screen.name:""
+            geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+            managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"hospitalPositionDrag"
+            managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+            positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+            lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+            onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+            onManagedPositionResetRequested:placement.reset()
+            onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+            persistenceSupported:!!root.geometryStore;persistenceAvailable:placement.saveAvailable
+            persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+            onManagedGeometrySaveRequested:replace=>placement.save(replace)
             reloadSupported: true
             reloadAvailable: root.menuOpen && root.operationsSurface !== "archive"
             managedReloadAccessibleName: root.operationsSurface === "attention"

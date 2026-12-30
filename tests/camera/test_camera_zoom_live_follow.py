@@ -60,7 +60,8 @@ class FollowTests(unittest.TestCase):
         self.assertIn('Number(reply.revision) !== zoomFollowRevision', QML)
         self.assertIn('camera.zoomFollowRevision++', QML) if False else None
         self.assertIn('zoomFollowRevision++;', QML)
-        self.assertIn('camera.frameTopInset + zoomActorTop', QML)
+        self.assertIn('camera.margins.top + camera.frameTopInset + zoomActorTop', QML)
+        self.assertIn('onZoomWindowOriginChanged:scheduleZoomWebRealign()', QML)
         self.assertIn('camera.margins.left + camera.glowGutter + zoomActorLeft', QML)
         self.assertIn('width: zoomActorWidth, height: zoomActorHeight', QML)
         self.assertNotIn('id: zoomStatusRefreshTimer', QML)

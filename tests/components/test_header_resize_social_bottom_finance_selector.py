@@ -42,7 +42,8 @@ for path,token in (
     ("cpu","notificationsReference: notificationsHubWindow"),
 ):
     assert shell.count(token)>=3, (path,"one live source bound to all three widgets")
-assert "top: 0" in apollo and "anchors.topMargin: 0" in apollo
+assert "top: placement.top" in apollo and "anchors.topMargin: 0" in apollo
+assert "defaultOrigin:Qt.point(Math.max(0, Math.round(((hub.screen ? hub.screen.width : 2560) - hub.implicitWidth) / 2)),0)" in apollo
 assert "readonly property int frameHeight: sizeFrame.height" in apollo
 assert "height: Math.min(size.height, visualBottomY)" in apollo
 assert "- visualBottomGap" in apollo

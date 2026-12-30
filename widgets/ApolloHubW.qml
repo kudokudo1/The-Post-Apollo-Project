@@ -16,6 +16,8 @@ PanelWindow {
 
     property var knowledgeReferenceOpener: null
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     property bool editMode: false
     property bool gearDrawerOpen: false
     property bool gearAvailable: false
@@ -220,7 +222,7 @@ PanelWindow {
     readonly property bool canResize: sizeStops[0].width < sizeStops[3].width
         || sizeStops[0].height < sizeStops[3].height
     function requestSizeTick(tick) {
-        if (!menuOpen || !canResize || !ResizeCurve.validTick(tick) || tick === sizeTick
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || !canResize || !ResizeCurve.validTick(tick) || tick === sizeTick
                 || (hubChrome.managedManagementOpen && !hubChrome.managedManagementOwnerActive))
             return false;
         sizeTick = tick;
@@ -674,10 +676,20 @@ PanelWindow {
         left: true
         right: false
     }
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"hub";geometryStore:hub.geometryStore;outputScreen:hub.screen;open:hub.menuOpen
+        movable:hub.sizeTick!==100
+        footprint:({width:hub.implicitWidth,height:hub.implicitHeight})
+        usableArea:hub.screen?({x:0,y:0,width:hub.screen.width,height:hub.screen.height}):null
+        defaultOrigin:Qt.point(Math.max(0, Math.round(((hub.screen ? hub.screen.width : 2560) - hub.implicitWidth) / 2)),0)
+        allowedLevels:hub.managedSizeIds
+        storedLevel:hub.managedSizeIds[hub.sizeTicks.indexOf(hub.sizeTick)]||""
+        restoreLevel:level=>{const i=hub.managedSizeIds.indexOf(level);if(i<0)return false;hub.sizeTick=hub.sizeTicks[i];return true;}
+    }
     margins {
-        top: 0
-        left: Math.max(0, Math.round(
-            ((hub.screen ? hub.screen.width : 2560) - hub.implicitWidth) / 2))
+        top: placement.top
+        left: placement.left
     }
 
     exclusiveZone: 0
@@ -842,6 +854,20 @@ PanelWindow {
         tesseractResizeStops: hub.sizeStops
         onManagedResizeProgressRequested: tick => hub.requestSizeTick(tick)
         onManagedSizeRequested: level => hub.requestWindowSize(level)
+        geometryReady:placement.ready
+        positionSupported:placement.movable
+        geometryOutputName:hub.screen?hub.screen.name:""
+        geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+        managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"hubPositionDrag"
+        managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+        positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+        lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+        onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+        onManagedPositionResetRequested:placement.reset()
+        onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+        persistenceSupported:!!hub.geometryStore;persistenceAvailable:placement.saveAvailable
+        persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+        onManagedGeometrySaveRequested:replace=>placement.save(replace)
         onManagedCloseRequested: hub.menuOpen = false
         managedBodyItem: hubColumn
         managedHeaderExtras: Component {

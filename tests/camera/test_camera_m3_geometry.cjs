@@ -134,7 +134,8 @@ test("Camera uses Finance geometry while reserving its RCA bank; Zoom extra deck
     assert.ok(fittedZoomBottom <= 1440);
     assert.match(camera, /: financeSize\.height/);
     assert.match(camera, /FinanceChassisPolicy\.leftMargin\(/);
-    assert.match(camera, /top: 0/);
+    assert.match(camera, /top: placement.top/);
+    assert.match(camera, /defaultCameraOrigin\(\)[\s\S]*?viewportWidth, implicitWidth\),0\)/);
     assert.doesNotMatch(camera, /top: 94/);
     assert.match(camera, /y: camera\.frameTopInset/);
     assert.match(camera, /anchors\.topMargin: camera\.frameTopInset/);

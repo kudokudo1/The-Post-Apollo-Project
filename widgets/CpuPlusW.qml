@@ -1,6 +1,7 @@
 import Quickshell
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 import QtQuick
+import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import "MediaDeckCordGeometry.js" as CordGeometry
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
@@ -480,6 +481,7 @@ PanelWindow {
     // window-local and cannot take over another visible widget's controls.
     readonly property bool standardKeysAvailable:
         menuOpen && (!relationshipFocusModeActive || relationshipFocused)
+        && !MenuFocus.protectedFocus(cpuPlusWindow.activeFocusItem)
         && !systemMonitorBody.psuEditingText
         && !(psuActuatorLoader.item && psuActuatorLoader.item.editingText)
         && !(selectedModeIndex === 6 && settingsSubMode === "LOCATION"

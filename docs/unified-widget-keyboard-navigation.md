@@ -113,3 +113,41 @@ cycles the same seven visible options. On-device acceptance must verify
 the first and repeated Tab presses, reverse wrap, search input safety,
 and immediate native typing/paste recovery after clicking Kitty.
 Source CI alone cannot establish these focus transitions.
+
+
+## Text focus isolation // follow-up
+
+The common actual-focus guard, `components/MenuKeyboardFocusPolicy.js`,
+recognizes native TextInput/TextEdit (including IME, selectable read-only
+text), authoring controls and explicit local owner boundaries through their
+active focus item. It does not read text or intercept keys. The shared
+content selector declines movement/activation and clears its preview while
+that actual input owner is focused.
+
+Static census: Git and Hospital have 43 ApplicationShortcut declarations:
+ordinary navigation and Shift-letter work now require actual active native
+window plus editor/dial guards; contextual Escape remains their active-owner
+exit. The shell's internal Git/Hospital Ctrl+Tab swap checks the selected
+owner's same admission. This is **not** a compositor or Sway config change.
+The documented Git Qt-inactive Tab handoff is kept as an actual local
+anchor-delivered key route rather than global dispatch. Other inactive-window
+shortcuts now fail closed; on-device Koinoikos handoff must be checked.
+
+Apollo Hub, CPU++, TimeW, Notifications and Social augment their old focused
+field guards; Hi-Fi output shortcut and recorder Shift state respect actual
+input ownership. AppControl's always-focused empty search still acts as
+its existing selector; once a query or IME exists, Tab and arrows return to
+native editing instead of changing mode. Plain Enter retains the deliberate
+search-result action. Finance, Weather, TASKS/Notes and Company already
+require their exact navigation anchor for menu-level mode keys; shared
+content selector now also independently protects actual input focus.
+
+Native Qt evidence covers TextInput, real single/multiline PromptTextEditor,
+TextEdit, selector dial, real Shift/Ctrl selection and native undo, Tab and
+Backtab, Alt+Z, and separate active native window isolation of an application
+shortcut. Real Notes local query and compact prompt fixtures also pass. This
+is not a claim that all nested widgets, Chromium/embedded native editors,
+or live Wayland focus acquisition have been exhaustively verified. Camera,
+Projector document selection, Media Deck transport/physical controls, Forest
+and specialist nested input remain separately owned; no remapping of their
+local action handlers has been performed except the specific Hi-Fi guard.

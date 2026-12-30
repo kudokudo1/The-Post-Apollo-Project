@@ -1,4 +1,5 @@
 import QtQuick
+import "../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import Quickshell
 import "../services/tesseract/ResizeCurve.js" as ResizeCurve
 import Quickshell.Wayland
@@ -299,13 +300,17 @@ PanelWindow {
 
     // Nurse 3c // Standard menu keys. Do not steal input from nested editors,
     // modal controls, dial motion or an active history/inspection overlay.
-    readonly property bool standardModeKeysAvailable:
+    readonly property bool menuShortcutFocusAvailable:gitKeyboardFocusAnchor.Window.active
+        && !MenuFocus.protectedFocus(root.activeFocusItem) && !root.activeTextEditor && !root.dialControlMode
+    readonly property bool localMainModeKeysAvailable:
         root.menuOpen && root.keyboardActive
+        && !MenuFocus.protectedFocus(root.activeFocusItem)
         && !root.activeTextEditor && !root.dialControlMode
         && !root.workflowMenuOpen && !root.runInspectorOpen
         && !root.localTargetMenuOpen && !root.remoteTargetMenuOpen
         && !root.issueCreateMode && !root.pullRequestControlOpen
         && !root.issueControlOpen && !root.blameOpen
+    readonly property bool standardModeKeysAvailable:root.localMainModeKeysAvailable&&gitKeyboardFocusAnchor.Window.active
     readonly property bool topSubModeKeysAvailable:
         root.standardModeKeysAvailable && root.activePage === "git"
         && ["changes", "history", "repository"].indexOf(root.gitView) >= 0
@@ -457,6 +462,15 @@ PanelWindow {
         }
         Keys.onPressed: function(event) {
             root.traceFocusNavigation("pressed", event);
+            // Preserve the observed Qt-inactive layer handoff only when an
+            // actual Tab key event arrives at this exact local anchor.
+            if (!gitKeyboardFocusAnchor.Window.active && root.localMainModeKeysAvailable
+                    && (event.key===Qt.Key_Tab||event.key===Qt.Key_Backtab)
+                    && (event.modifiers===Qt.NoModifier||event.modifiers===Qt.ShiftModifier)) {
+                root.cycleMainMode(event.key===Qt.Key_Backtab||event.modifiers===Qt.ShiftModifier?-1:1);
+                event.accepted=true;
+                return;
+            }
             event.accepted = false;
         }
         onActiveFocusChanged: {
@@ -479,7 +493,7 @@ PanelWindow {
     Shortcut {
         sequence: "Esc"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive
+        enabled: root.menuOpen && root.keyboardActive && gitKeyboardFocusAnchor.Window.active
         onActivated: { if (root.gitDiagnosticsOpen) root.gitDiagnosticsOpen=false; else if (!gitChromeFrame.dismissMenus()) root.close(); }
     }
 
@@ -489,6 +503,7 @@ PanelWindow {
         enabled:
             root.menuOpen
             && root.keyboardActive
+            && root.menuShortcutFocusAvailable
             && !root.dialControlMode
             && !root.activeTextEditor
         onActivated: root.moveGitKeyboardControl(-1, 0)
@@ -500,6 +515,7 @@ PanelWindow {
         enabled:
             root.menuOpen
             && root.keyboardActive
+            && root.menuShortcutFocusAvailable
             && !root.dialControlMode
             && !root.activeTextEditor
         onActivated: root.moveGitKeyboardControl(1, 0)
@@ -511,6 +527,7 @@ PanelWindow {
         enabled:
             root.menuOpen
             && root.keyboardActive
+            && root.menuShortcutFocusAvailable
             && !root.dialControlMode
             && !root.activeTextEditor
         onActivated: root.moveGitKeyboardControl(0, -1)
@@ -522,6 +539,7 @@ PanelWindow {
         enabled:
             root.menuOpen
             && root.keyboardActive
+            && root.menuShortcutFocusAvailable
             && !root.dialControlMode
             && !root.activeTextEditor
         onActivated: root.moveGitKeyboardControl(0, 1)
@@ -530,23 +548,23 @@ PanelWindow {
     Shortcut {
         sequence: "Return"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.activeTextEditor
         onActivated: root.activateGitKeyboardControl()
     }
 
     Shortcut {
         sequence: "Enter"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.activeTextEditor
         onActivated: root.activateGitKeyboardControl()
     }
 
     // Shared navigation: Tab cycles the two primary Git/ GitHub pages.
     // Ctrl+Left/Right cycles the visible lower mode rail. Local Back and
     // nested context arrows remain owned by their original handlers.
-    // Pilot: when the Git layer surface is Qt-inactive after a shared-owner
-    // handoff, WindowShortcut can miss Tab even if its anchor receives it.
-    // The owner/editor guard limits ApplicationShortcut to the selected menu.
+    // ApplicationShortcut remains for the existing dispatch path, but real Qt
+    // active-window and editor eligibility are now required. An inactive
+    // layer handoff must recover focus; it must not steal another editor.
     Shortcut {
         sequence: "Tab"
         context: Qt.ApplicationShortcut
@@ -613,6 +631,7 @@ PanelWindow {
         enabled:
             root.menuOpen
             && root.keyboardActive
+            && root.menuShortcutFocusAvailable
             && root.activePage === "git"
             && root.gitCanGoBack
             && !root.activeTextEditor
@@ -622,84 +641,84 @@ PanelWindow {
     Shortcut {
         sequence: "Alt+Left"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && root.activePage === "github"
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && root.activePage === "github"
         onActivated: root.selectBottomMode(-1)
     }
 
     Shortcut {
         sequence: "Alt+Up"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && root.activePage === "github"
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && root.activePage === "github"
         onActivated: root.selectBottomMode(-1)
     }
 
     Shortcut {
         sequence: "Alt+Right"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && root.activePage === "github"
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && root.activePage === "github"
         onActivated: root.selectBottomMode(1)
     }
 
     Shortcut {
         sequence: "Alt+Down"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && root.activePage === "github"
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && root.activePage === "github"
         onActivated: root.selectBottomMode(1)
     }
 
     Shortcut {
         sequence: "Shift+S"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("STATUS")
     }
 
     Shortcut {
         sequence: "Shift+D"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("DIFF")
     }
 
     Shortcut {
         sequence: "Shift+F"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("LOG")
     }
 
     Shortcut {
         sequence: "Shift+R"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("REFRESH")
     }
 
     Shortcut {
         sequence: "Shift+G"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("LAZYGIT")
     }
 
     Shortcut {
         sequence: "Shift+X"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("PULL")
     }
 
     Shortcut {
         sequence: "Shift+U"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("UP")
     }
 
     Shortcut {
         sequence: "Shift+P"
         context: Qt.ApplicationShortcut
-        enabled: root.menuOpen && root.keyboardActive && !root.activeTextEditor
+        enabled: root.menuOpen && root.keyboardActive && root.menuShortcutFocusAvailable && !root.activeTextEditor
         onActivated: root.invokeGitHotkey("PUSH")
     }
 
@@ -710,6 +729,7 @@ PanelWindow {
         Qt.callLater(function() {
             if (!root.menuOpen
                     || !root.keyboardActive
+                    || MenuFocus.protectedFocus(root.activeFocusItem)
                     || root.activeTextEditor
                     || root.dialControlMode)
                 return;

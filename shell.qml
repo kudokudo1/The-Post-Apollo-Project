@@ -675,6 +675,8 @@ PanelWindow {
         context: Qt.ApplicationShortcut
         enabled: !relationshipFocus.active
                  && hospitalWindow.menuOpen && gitHost.menuOpen
+                 && (shellRoot.controlKeyboardOwner === "hospital" && hospitalWindow.menuShortcutFocusAvailable
+                     || shellRoot.controlKeyboardOwner === "git" && !!gitHost.window?.menuShortcutFocusAvailable)
         onActivated: shellRoot.swapControlKeyboardOwner()
     }
 

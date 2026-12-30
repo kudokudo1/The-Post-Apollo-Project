@@ -1,4 +1,5 @@
 import QtQuick
+import "../../components/MenuKeyboardFocusPolicy.js" as MenuFocus
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -2013,6 +2014,10 @@ PanelWindow {
             Keys.onPressed: function (event) {
                 if (!messagingWindow.menuOpen)
                     return;
+                if (event.key !== Qt.Key_Escape && MenuFocus.protectedFocus(messagingWindow.activeFocusItem)) {
+                    event.accepted=false;
+                    return;
+                }
 
                 if (event.key === Qt.Key_Escape && messagingContent.nativeChromeActive
                         && messagingContent.dismissMenus()) {

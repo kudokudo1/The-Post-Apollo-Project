@@ -218,7 +218,7 @@ assert "grabToImage" in popup and "Qt.size(40, 40)" in popup
 assert '"nativeImage": String(entry.image || "")' in hub
 assert "NotificationNativeIcon.historyImage(" in hub
 assert "visible: nativeAppIconImage.status !== Image.Ready && appIconImage.status !== Image.Ready" in hub
-assert '"image": "",' in server and '"imagePreview": NativeIcon.thumbnail(notification.imagePreview)' in server
+assert '"image": "",' in server and '"imagePreview": internalIcon?"":NativeIcon.thumbnail(notification.imagePreview)' in server
 subprocess.run(["node", "-e", r"""
 const {readFileSync} = require('fs');
 const assert = require('assert/strict');

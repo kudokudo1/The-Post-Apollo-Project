@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import "NotificationSemanticIconPolicy.js" as SemanticIcon
 import "NotificationRollingPolicy.js" as RollingPolicy
 import "YouTubeNotificationMedia.js" as YouTubeMedia
 import Quickshell
@@ -1060,6 +1061,7 @@ Singleton {
 
         const createdAt = notification.createdAt !== undefined ? Number(notification.createdAt) : now;
         const eventId = notification.id || makeNotificationId();
+        const iconRole=SemanticIcon.roleFor(notification),internalIcon=SemanticIcon.internalRole(iconRole);
 
         return {
             // Identity
@@ -1085,9 +1087,10 @@ Singleton {
             "originalMessage": notification.originalMessage !== undefined ? notification.originalMessage : notification.message || "",
 
             // Media
-            "appIcon": notification.appIcon || "",
-            "image": notification.image || "",
-            "imagePreview": NativeIcon.thumbnail(notification.imagePreview),
+            "iconRole":iconRole,
+            "appIcon": internalIcon?"":notification.appIcon || "",
+            "image": internalIcon?"":notification.image || "",
+            "imagePreview": internalIcon?"":NativeIcon.thumbnail(notification.imagePreview),
             "attachmentPreviewJson": AttachmentPreview.normalize(notification.attachmentPreviewJson,notification.category),
             "youtubeMediaJson":YouTubeMedia.normalize(notification.youtubeMediaJson,notification.websiteHost),
             "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[]),
@@ -1475,6 +1478,7 @@ Singleton {
     }
 
     function historySnapshot(notification) {
+        const iconRole=SemanticIcon.roleFor(notification),internalIcon=SemanticIcon.internalRole(iconRole);
         return {
             // Identity
             "id": String(notification.id || ""),
@@ -1497,9 +1501,10 @@ Singleton {
             "originalMessage": String(notification.originalMessage || ""),
 
             // Media
-            "appIcon": String(notification.appIcon || ""),
+            "iconRole":iconRole,
+            "appIcon": internalIcon?"":String(notification.appIcon || ""),
             "image": "",
-            "imagePreview": NativeIcon.thumbnail(notification.imagePreview),
+            "imagePreview": internalIcon?"":NativeIcon.thumbnail(notification.imagePreview),
             "attachmentPreviewJson": AttachmentPreview.normalize(notification.attachmentPreviewJson,notification.category),
             "youtubeMediaJson":YouTubeMedia.normalize(notification.youtubeMediaJson,notification.websiteHost),
             "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[]),

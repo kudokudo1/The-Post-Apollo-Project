@@ -78,13 +78,21 @@ ShellRoot {
                 h.capture(p,"soul-color-sliders-wide",106);return;
             }
             if(h.step===106){
-                if(!h.require(h.click(h.get("soulPaneThreeSlidersSquareButton_2")),"actual secondary selection"))return;
+                // The new canonical diagonal chips overlap. The back chip
+                // is selected by the exposed lower-right corner, not the
+                // centre covered by the current front chip.
+                const secondary=h.get("soulPaneThreeSlidersSquareButton_2");
+                if(!h.require(secondary&&h.click(secondary,secondary.width-2,secondary.height-2),"actual exposed secondary selection"))return;
                 h.step=7;return;
             }
             if(h.step===7){
-                const slider=h.get("soulPane3Slider_v");w.contentY=0;
+                if(!h.require(c.activeSlot==="secondary","actual secondary chip owns front slot"))return;
+                w.contentY=0;h.step=107;return;
+            }
+            if(h.step===107){
+                const slider=h.get("soulPane3Slider_v");
                 if(!h.require(c.activeSlot==="secondary"&&h.click(slider,slider.width*.75,slider.height/2),"secondary brightness pointer"))return;
-                h.step++;return;
+                h.step=8;return;
             }
             if(h.step===8){
                 if(!h.require(c.slotHex("primary")===h.primaryBefore&&c.slotHex("secondary")!==h.secondaryBefore,"independent second ink"))return;

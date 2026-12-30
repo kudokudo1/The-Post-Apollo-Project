@@ -40,7 +40,7 @@ ShellRoot{
    if(h.step===1){
     const manager=h.get("soulRailTool_artboard"),gear=h.get("soulRailTool_settings"),help=h.get("soulRailTool_help");
     if(!h.require(manager.mapToItem(work,0,0).x<gear.mapToItem(work,0,0).x&&gear.mapToItem(work,0,0).x<help.mapToItem(work,0,0).x&&help.soulName==="Kudo//Kudo2"&&!help.informationEnabled
-      &&[1,3,4,5,6].every(id=>m(id,1)&&m(id,1).selected)&&!m(2,1)&&m(1,3)&&m(6,3)&&!m(3,3)&&!m(4,3)&&!m(5,3),"actual manager/gear/Soul order and final mode counts"))return;
+      &&[1,2,3,4,5,6].every(id=>m(id,1)&&m(id,1).selected)&&m(2,1).labelText==="Tool Group"&&m(2,3)&&m(1,3)&&m(6,3)&&!m(3,3)&&!m(4,3)&&!m(5,3),"actual manager/gear/Soul order and final mode counts"))return;
     for(let i=1;i<=5;i++)if(!h.require(h.get("soulRightOuterGroupButton_"+i),"right group "+i))return;
     for(let i=1;i<=4;i++)if(!h.require(h.get("soulRightOuterIndividualButton_"+i),"right individual "+i))return;
     const divider=h.get("soulRightOuterDivider"),last=h.get("soulRightOuterGroupButton_5"),first=h.get("soulRightOuterIndividualButton_1"),rail=h.get("soulRail_right-outer");

@@ -182,7 +182,8 @@ Flickable{
                         Canvas{
                             id:checker
                             visible:!boardHost.board?.metadata?.paperColor
-                            opacity:(boardHost.board?.guideOpacity??100)/100
+                            readonly property int guideCoverage:boardHost.board?.guideOpacity??100
+                            onGuideCoverageChanged:requestPaint()
                             objectName:"soulArtboardTransparencyPreview"
                             anchors.fill:parent
                             // A viewport-only display aid, not part of the document.
@@ -202,7 +203,7 @@ Flickable{
                             onOffsetYChanged:requestPaint()
                             onWidthChanged:requestPaint()
                             onHeightChanged:requestPaint()
-                            onPaint:Guide.paint(getContext("2d"),width,height,view.zoom,seed,astroGuide,astroStars,offsetX,offsetY,boardHost.docRight-boardHost.docLeft,boardHost.docBottom-boardHost.docTop,14)
+                            onPaint:Guide.paint(getContext("2d"),width,height,view.zoom,seed,astroGuide,astroStars,offsetX,offsetY,boardHost.docRight-boardHost.docLeft,boardHost.docBottom-boardHost.docTop,14,guideCoverage)
 
                         }
                         SoulArtboardLayerContent{

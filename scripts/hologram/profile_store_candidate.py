@@ -22,6 +22,7 @@ import loadout_contract
 import material_asset_contract
 import typography_preset_contract
 import animation_asset_contract
+import effect_asset_contract
 import bundled_loadout_contract as factory_catalog
 import unicodedata
 
@@ -43,7 +44,8 @@ LOADOUT_DOMAIN=loadout_contract.DOMAIN
 LOADOUT_DOMAINS=FORM_DOMAINS+(LOADOUT_DOMAIN,)
 ASSET_CONTRACTS={material_asset_contract.DOMAIN:material_asset_contract,
                  typography_preset_contract.DOMAIN:typography_preset_contract,
-                 animation_asset_contract.DOMAIN:animation_asset_contract}
+                 animation_asset_contract.DOMAIN:animation_asset_contract,
+                 effect_asset_contract.DOMAIN:effect_asset_contract}
 DOMAINS=LOADOUT_DOMAINS+tuple(ASSET_CONTRACTS)
 SEEDS=Path(__file__).resolve().parents[2]/"services/hologram"
 

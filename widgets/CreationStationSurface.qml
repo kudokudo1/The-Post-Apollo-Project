@@ -228,6 +228,14 @@ ProjectorPanelFrame {
     readonly property var lookPalette: lookBaseline && paletteDraftLoader.item?.document ? paletteDraftLoader.item.document.palette : null
     readonly property var currentLookDocument: universalStateDirty ? null : LookPolicy.derive(lookBaseline, paletteDraftLoader.item?.document,
         canvasDraftLoader.item, fontDraftLoader.item, selectedFontFamily)
+    property string cleanLookFingerprint:""
+    function lookEditFingerprint(){
+        return JSON.stringify({look:currentLookDocument,form:canvasDraftLoader.item?.currentFormDocument,
+            material:textureDraftLoader.item?.currentMaterialDocument,typography:typographySessionLoader.item?.editStamp()});
+    }
+    readonly property bool directLookDirty:!!lookBaseline?lookEditFingerprint()!==cleanLookFingerprint:
+        !!(paletteDraftLoader.item?.draftDirty||paletteDraftLoader.item?.gestureBefore!==null
+            ||canvasDraftLoader.item?.formDirty||textureDraftLoader.item?.materialDirty||typographySessionLoader.item?.dirty||universalStateDirty)
     function clearLookTexture(canvas) {
         if (typeof canvas.clearTextureSnapshot==="function") return canvas.clearTextureSnapshot();
         if (typeof canvas.updateSelected==="function") return canvas.updateSelected({appliedTexture:null,textureEnabled:false})!==false;
@@ -256,6 +264,7 @@ ProjectorPanelFrame {
         font.endImportedPreview();font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
         universalStateDraft=({});
         lookBaseline=seed;lookSourceRef=null;lookSourceName="";
+        cleanLookFingerprint=lookEditFingerprint();
         lookNotice="ORIGINAL LOADED // COMPOSED DRAFT NOT ARCHIVED";
         return true;
     }
@@ -286,6 +295,7 @@ ProjectorPanelFrame {
         universalStateDraft=({});
         lookBaseline=LookPolicy.original();
         lookSourceRef=entry.ref;lookSourceName=entry.name;
+        cleanLookFingerprint=lookEditFingerprint();
         lookNotice="LOADED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
         return true;
     }
@@ -300,6 +310,7 @@ ProjectorPanelFrame {
         if (!LookPolicy.validSaved(entry) || !paletteDraftLoader.item.loadLookPalette(
                 entry.colorRef,entry.palette,entry.name,true)) return false;
         lookSourceRef=entry.ref;lookSourceName=entry.name;
+        cleanLookFingerprint=lookEditFingerprint();
         lookNotice="SAVED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
         return true;
     }
@@ -471,6 +482,8 @@ ProjectorPanelFrame {
                 surface.textureDraftLoader.item?.acceptSavedMaterial(result,submitted);
             } else if(submitted?.operation==="save-asset"&&submitted.domain==="authoring-typography"){
                 surface.typographySessionLoader.item?.acceptSaved(result,submitted);
+            } else if(submitted?.operation==="save-asset"&&submitted.domain==="authoring-effects"){
+                surface.effectsDraftLoader.item?.acceptArchived(result,submitted);
             } else if(submitted?.operation==="save-asset"&&submitted.domain==="authoring-animation"){
                 surface.animationDraftLoader.item?.acceptArchived(result,submitted);
             } else if(submitted?.operation==="save-asset") { /* other typed family owns acknowledgement */ }
@@ -485,6 +498,7 @@ ProjectorPanelFrame {
         function onAssetOpened(entry,submitted){
             if(entry.ref?.domain==="authoring-material")surface.acceptOpenedMaterial(entry,submitted);
             else if(entry.ref?.domain==="authoring-animation")surface.acceptOpenedAnimation(entry,submitted);
+            else if(entry.ref?.domain==="authoring-effects")surface.acceptOpenedEffects(entry,submitted);
             else if(entry.ref?.domain==="authoring-typography"&&surface.typographySessionLoader.item?.acceptOpened(entry,submitted)){
                 if(surface.selectedModeId==="saved"){surface.selectedModeId="textures";surface.selectedMagickModeId="fonts";}
             }
@@ -493,6 +507,7 @@ ProjectorPanelFrame {
             if(!surface.archiveOwner?.busy)Qt.callLater(()=>{
                 const t=surface.typographySessionLoader.item;
                 if(t?.pending&&!surface.archiveOwner?.busy){t.pending=null;t.notice="ARCHIVE OPEN REFUSED // REFRESH";}
+                if(surface.pendingEffectsSnapshot&&!surface.archiveOwner?.busy){surface.pendingEffectsSnapshot=null;if(surface.effectsDraftLoader.item)surface.effectsDraftLoader.item.notice="ARCHIVE OPEN REFUSED // REFRESH";}
                 if(surface.pendingAnimationSnapshot&&!surface.archiveOwner?.busy){
                     surface.pendingAnimationSnapshot=null;
                     if(surface.animationDraftLoader.item)surface.animationDraftLoader.item.notice="ARCHIVE OPEN REFUSED // REFRESH";
@@ -530,6 +545,22 @@ ProjectorPanelFrame {
         sourceComponent: CreationStationCanvasDraft {}
     }
 
+    property var pendingEffectsSnapshot:null
+    function requestEffects(ref,action){
+        const d=effectsDraftLoader.item;
+        if(!d||!archiveOwner||archiveOwner.busy||d.playing||!d.currentDocument||ref?.domain!=="authoring-effects"
+            ||!["load","discard-load"].includes(action)||(action==="load"&&d.dirty))return false;
+        d.catalogTarget="effects-asset:"+ref.id;
+        pendingEffectsSnapshot={token:d.snapshotToken(),ref:JSON.stringify(ref),action:action};
+        if(!archiveOwner.openAsset(ref,action)){pendingEffectsSnapshot=null;return false;}return true;
+    }
+    function acceptOpenedEffects(entry,submitted){
+        const d=effectsDraftLoader.item,snapshot=pendingEffectsSnapshot;pendingEffectsSnapshot=null;
+        if(!d||!snapshot||d.playing||snapshot.token!==d.snapshotToken()||snapshot.ref!==JSON.stringify(submitted.ref)||snapshot.action!==submitted.action){
+            if(d)d.notice="EFFECTS CHANGED WHILE OPENING // REFRESH";return false;
+        }
+        return d.loadAsset(entry,submitted.action);
+    }
     property var pendingAnimationSnapshot:null
     function requestAnimation(ref,action){
         const d=animationDraftLoader.item;
@@ -1028,6 +1059,7 @@ ProjectorPanelFrame {
                                 owner:surface.archiveOwner;draft:surface.currentLookDocument
                                 sourceRef:surface.lookSourceRef;sourceName:surface.lookSourceName
                                 blockedReason:surface.lookSaveBlock
+                                dirty:surface.directLookDirty
                                 notice:surface.lookNotice
                                 onLoadRequested:entry=>surface.loadSavedLook(entry)
                             }
@@ -1175,6 +1207,7 @@ ProjectorPanelFrame {
                             animationDraft:surface.animationDraftLoader.item
                             effectsDraft:surface.effectsDraftLoader.item
                             onEffectsStudioRequested:{surface.animationDraftRequested=true;surface.effectsDraftRequested=true}
+                            onEffectsOpenRequested:(ref,action)=>surface.requestEffects(ref,action)
                             archiveOwner:surface.archiveOwner
                             onAnimationStudioRequested:surface.animationDraftRequested=true
                             onAnimationOpenRequested:(ref,action)=>surface.requestAnimation(ref,action)

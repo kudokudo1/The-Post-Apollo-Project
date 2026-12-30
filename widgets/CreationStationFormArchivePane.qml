@@ -23,6 +23,21 @@ Item {
     function key(v){return String(v).normalize("NFKC").trim().toLowerCase();}
     readonly property bool collision:saved.some(e=>key(e.name)===key(title)&&!(revise&&e.id===draft.formSourceRef.id))
     readonly property bool maySave:ready&&!!draft.currentFormDocument&&validName&&!collision
+    property bool combineArmed:false
+    function choose(entry){
+        if(!entry||!ready)return false;
+        selectionRequested(entry.id);
+        if(combineArmed){
+            combineArmed=false;
+            if(draft.shapes.length<6)openRequested(entry.ref,"combine");
+            return true;
+        }
+        if(draft.formDirty||title!==draft.formSourceName){
+            draft.formNotice="UNSAVED FORM // LOAD REFUSED";return false;
+        }
+        if(draft.formSourceRef?.sha256===entry.ref.sha256)return true;
+        openRequested(entry.ref,"load");return true;
+    }
     function saveForm() {
         if(!maySave)return false;
         return owner.save({operation:"save-form",displayName:title,draft:draft.currentFormDocument,
@@ -95,9 +110,9 @@ Item {
                 keyboardActive:activeFocus;keyboardSelected:activeFocus
                 Accessible.name:modelData.name+" // Revision "+modelData.ref.revision
                 onActiveFocusChanged:if(activeFocus)list.positionViewAtIndex(index,ListView.Contain)
-                onTriggered:pane.selectionRequested(modelData.id)
-                Keys.onReturnPressed:pane.selectionRequested(modelData.id)
-                Keys.onSpacePressed:pane.selectionRequested(modelData.id)
+                onTriggered:pane.choose(modelData)
+                Keys.onReturnPressed:pane.choose(modelData)
+                Keys.onSpacePressed:pane.choose(modelData)
                 onWheel:wheel=>listBar.handleWheel(wheel)
             }
         }
@@ -114,25 +129,25 @@ Item {
             discardObjectName:"creationStationFormDiscardLoad"
             loadObjectName:"creationStationFormLoad"
             newCaption:pane.draft.formDirty?"Discard & New":"New Blank"
-            addCaption:"Combine"
+            addCaption:pane.combineArmed?"Cancel":"Combine"
             discardCaption:"Discard & Load"
             // Preserve explicit dirty-refusal, and do not change which
             // operation owns loading, combining, or creating a blank.
             newAvailable:!!pane.owner&&!pane.owner.busy
             addAvailable:pane.ready&&!!pane.selectedEntry&&pane.draft.shapes.length<6
-            discardAvailable:pane.ready&&!!pane.selectedEntry&&pane.draft.formDirty
-            loadAvailable:pane.ready&&!!pane.selectedEntry&&!pane.draft.formDirty
-            onNewRequested:pane.draft.newBlankForm()
-            onAddRequested:pane.openRequested(pane.selectedEntry.ref,"combine")
-            onDiscardRequested:pane.openRequested(pane.selectedEntry.ref,"discard-load")
-            onLoadRequested:pane.openRequested(pane.selectedEntry.ref,"load")
+            discardAvailable:pane.ready&&!!pane.selectedEntry&&(pane.draft.formDirty||pane.title!==pane.draft.formSourceName)
+            loadAvailable:pane.ready&&!!pane.selectedEntry&&!pane.draft.formDirty&&pane.title===pane.draft.formSourceName
+            onNewRequested:{pane.combineArmed=false;pane.draft.newBlankForm()}
+            onAddRequested:{if(pane.combineArmed)pane.combineArmed=false;else if(pane.draft.formDirty&&pane.selectedEntry.id!==pane.draft.formSourceRef?.id)pane.openRequested(pane.selectedEntry.ref,"combine");else pane.combineArmed=true}
+            onDiscardRequested:{pane.combineArmed=false;pane.openRequested(pane.selectedEntry.ref,"discard-load")}
+            onLoadRequested:{pane.combineArmed=false;pane.choose(pane.selectedEntry)}
         }
         GohuText {
             id:catalogStatus
             objectName:"creationStationFormStatus"
             anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
             height:24;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight
-            text:pane.owner?.busy?"WORKING...":!pane.ready?"ARCHIVE UNAVAILABLE":
+            text:pane.combineArmed?"CHOOSE FORM TO COMBINE":pane.owner?.busy?"WORKING...":!pane.ready?"ARCHIVE UNAVAILABLE":
                 !pane.draft.currentFormDocument?"UNSUPPORTED FORM // SAVE REFUSED":
                 pane.collision?"NAME EXISTS // SELECT ANOTHER NAME":
                 (pane.draft.formDirty?"UNSAVED FORM":pane.revise?"SAVE FORM REVISION":"SAVE FORM AS")

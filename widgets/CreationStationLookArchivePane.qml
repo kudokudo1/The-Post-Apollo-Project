@@ -10,6 +10,8 @@ Item {
     required property string sourceName
     required property string blockedReason
     property string notice:""
+    property bool dirty:false
+    property string loadNotice:""
     signal loadRequested(var entry)
     property string presetName:sourceName
     property string selectedId:""
@@ -26,6 +28,13 @@ Item {
     readonly property bool collision:saved.some(entry=>
         nameKey(entry.name)===nameKey(presetName) && !(sameSource&&entry.kind==="look"&&entry.id===sourceRef.id))
     readonly property bool maySave:ready&&compatible&&validName&&!collision
+    function choose(entry){
+        if(!entry||!ready)return false;
+        selectedId=entry.id;
+        if(dirty||presetName!==sourceName){loadNotice="UNSAVED DRAFT // LOAD REFUSED";return false;}
+        if(sourceRef?.sha256===entry.ref.sha256)return true;
+        loadNotice="";loadRequested(entry);return true;
+    }
     function requestSave() {
         if(!maySave)return false;
         return owner.save({operation:"save-look",displayName:presetName,draft:draft,
@@ -60,8 +69,9 @@ Item {
                 acceptedButtons:Qt.LeftButton
                 keyboardActivationSignal:"leftClicked"
                 activeFocusOnTab:visible&&enabled
-                onLeftClicked:pane.selectedId=modelData.id
-                Keys.onReturnPressed:pane.selectedId=modelData.id
+                onLeftClicked:pane.choose(modelData)
+                Keys.onReturnPressed:pane.choose(modelData)
+                Keys.onSpacePressed:pane.choose(modelData)
             }
         }
     }
@@ -95,20 +105,20 @@ Item {
         ActionButton {
             id:load;objectName:"creationStationLookArchiveLoad"
             anchors.top:save.bottom;anchors.topMargin:5;anchors.left:parent.left;anchors.right:parent.right
-            height:27;label:"Load Selected Look";accentColor:Colors.cyan
+            height:27;label:pane.dirty||pane.presetName!==pane.sourceName?"Discard & Load Look":"Load Selected Look";accentColor:Colors.cyan
             enabled:pane.ready&&!!pane.selectedEntry
             acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
             activeFocusOnTab:visible&&enabled
-            onLeftClicked:pane.loadRequested(pane.selectedEntry)
-            Keys.onReturnPressed:if(enabled)pane.loadRequested(pane.selectedEntry)
+            onLeftClicked:{pane.loadNotice="";pane.loadRequested(pane.selectedEntry)}
+            Keys.onReturnPressed:if(enabled){pane.loadNotice="";pane.loadRequested(pane.selectedEntry)}
         }
         GohuText {
             objectName:"creationStationLookArchiveStatus"
             anchors.top:load.bottom;anchors.topMargin:4;anchors.left:parent.left;anchors.right:parent.right
             color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap
-            text:pane.owner?.busy?"WORKING...":!pane.ready?"ARCHIVE UNAVAILABLE // "+(pane.owner?.snapshot?.archiveReason??"READ NOT READY"):
+            text:pane.loadNotice|| (pane.owner?.busy?"WORKING...":!pane.ready?"ARCHIVE UNAVAILABLE // "+(pane.owner?.snapshot?.archiveReason??"READ NOT READY"):
                 pane.blockedReason?pane.blockedReason:pane.collision?"NAME EXISTS":
-                (pane.sameSource?"SAVE LOOK REVISION":pane.owner?.snapshot?.archiveReason==="BOOTSTRAP_PENDING"?"RESUME FIRST LOOK SAVE":"SAVE LOOK AS")+" // "+(pane.owner?.notice||pane.notice)
+                (pane.sameSource?"SAVE LOOK REVISION":pane.owner?.snapshot?.archiveReason==="BOOTSTRAP_PENDING"?"RESUME FIRST LOOK SAVE":"SAVE LOOK AS")+" // "+(pane.owner?.notice||pane.notice))
         }
     }
 }

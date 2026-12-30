@@ -25,13 +25,23 @@ Item {
     readonly property bool sameSource: !!sourceEntry && sourceEntry.name===presetName
     readonly property bool existing: saved.some(entry=>nameKey(entry.name)===nameKey(presetName))
     readonly property bool maySave: ready && compatible && validName && (!existing || sameSource)
-    readonly property string status: owner?.busy?"WORKING..."
+    readonly property string status:draft?.catalogNotice?.includes("REFUSED")?draft.catalogNotice:owner?.busy?"WORKING..."
         : !compatible?"FINISH EDIT // AUTHORING SWATCH LIMIT 128"
         : owner?.notice&&!nameEdited?owner.notice
         : !ready?"ARCHIVE UNAVAILABLE // "+(owner?.snapshot?.archiveReason ?? "READ NOT READY")
         : existing&&!sameSource?"NAME EXISTS // CHOOSE ANOTHER NAME"
         : sameSource?"SAVE REVISION // "+(authoring?"AUTHORING PRESET":"COLOR PRESET")
         : (owner?.snapshot?.archiveReason==="BOOTSTRAP_PENDING"?"RESUME FIRST SAVE // ":"SAVE AS // ")+(authoring?"AUTHORING PRESET":"COLOR PRESET")
+    function choose(entry){
+        if(!entry||!ready||!entry.selectable)return false;
+        selectedId=entry.id;
+        if(!draft.chooseCatalogEntry("user:"+entry.id))return false;
+        if(nameEdited&&presetName!==(sourceEntry?.name??"")){
+            draft.catalogNotice="UNSAVED NAME // LOAD REFUSED";return false;
+        }
+        if(!draft.loadCatalogTarget())return false;
+        presetName=entry.name;nameEdited=false;return true;
+    }
     function requestSave() {
         if (!maySave) return false;
         nameEdited=false;
@@ -80,8 +90,9 @@ Item {
                 accentColor: Colors.blue; selected: pane.selectedId===modelData.id
                 acceptedButtons: Qt.LeftButton; keyboardActivationSignal: "leftClicked"
                 activeFocusOnTab: visible&&enabled; keyboardSelected: activeFocus
-                onLeftClicked: pane.selectedId=modelData.id
-                Keys.onReturnPressed: pane.selectedId=modelData.id
+                onLeftClicked:pane.choose(modelData)
+                Keys.onReturnPressed:pane.choose(modelData)
+                Keys.onSpacePressed:pane.choose(modelData)
                 onWheel: wheel=>bar.handleWheel(wheel)
             }
         }

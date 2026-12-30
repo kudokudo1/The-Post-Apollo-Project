@@ -12,7 +12,16 @@ Item {
     property var animationDraft:null
     property var effectsDraft:null
     signal effectsStudioRequested()
-    readonly property bool effectsStudioActive:(selectedModeId==="glow"||selectedModeId==="glitter")&&selectedSourceId==="effects-studio"
+    signal effectsOpenRequested(var ref,string action)
+    readonly property var savedEffects:archiveOwner?.snapshot?.assets?.["authoring-effects"]??[]
+    readonly property var selectedEffects:savedEffects.find(e=>"effects-asset:"+e.id===selectedSourceId)??null
+    readonly property bool effectsNameValid:!!effectsDraft&&effectsDraft.displayName.trim().length>0&&effectsDraft.displayName.length<=96&&!/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(effectsDraft.displayName)
+    readonly property bool effectsRevise:!!effectsDraft?.sourceRef&&effectsDraft.displayName===effectsDraft.sourceName
+    readonly property bool effectsCollision:!!effectsDraft&&(["Effects Studio","Chassis halo","Text hash","Prism border","Prism text","Apollo Hub glint"].some(n=>nameKey(n)===nameKey(effectsDraft.displayName))||savedEffects.some(e=>nameKey(e.name)===nameKey(effectsDraft.displayName)&&!(effectsRevise&&e.id===effectsDraft.sourceRef.id)))
+    readonly property bool maySaveEffects:archiveReady&&effectsStudioActive&&effectsNameValid&&!effectsCollision&&!effectsDraft?.playing&&!!effectsDraft?.currentDocument
+    function saveEffects(){if(!maySaveEffects)return false;return archiveOwner.save({operation:"save-asset",domain:"authoring-effects",displayName:effectsDraft.displayName,draft:effectsDraft.currentDocument,sourceRef:effectsDraft.sourceRef,expected:archiveOwner.snapshot.archiveReceipt});}
+    Connections {target:pane.effectsDraft;function onSourceRefChanged(){if(pane.effectsStudioActive){const id=pane.effectsDraft.sourceRef?"effects-asset:"+pane.effectsDraft.sourceRef.id:"effects-studio";pane.previewSelections=Object.assign({},pane.previewSelections,{[pane.previewKey]:id});}}}
+    readonly property bool effectsStudioActive:(selectedModeId==="glow"||selectedModeId==="glitter")&&(selectedSourceId==="effects-studio"||selectedSourceId.startsWith("effects-asset:"))
     readonly property bool largeStudio:studioActive||effectsStudioActive
     property var archiveOwner:null
     signal animationStudioRequested()
@@ -59,21 +68,52 @@ Item {
         {id:"prism-border",name:"Prism border",source:"PrismBorderGlow",detail:"Shared spectral perimeter"},
         {id:"prism-text",name:"Prism text",source:"PrismTextGlow",detail:"Shared spectral glyph halo"},
         {id:"effects-studio",name:"Effects Studio",source:"Local composed effects",detail:"Author glow, flash and glints with local or linked animation preview"}
-    ] : selectedModeId==="glitter" ? [
+    ].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : selectedModeId==="glitter" ? [
         {id:"hub-glint",name:"Apollo Hub glint",source:"ApolloHub H6",detail:"Actual Open ornament pulse // 110 + 300 ms"},
         {id:"effects-studio",name:"Effects Studio",source:"Local composed effects",detail:"Same composed effects draft; independent local preview"}
-    ] : []
+    ].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : []
     property var previewSelections:({})
     readonly property string previewKey:selectedModeId+"/"+selectedEffectEventId
     onPreviewKeyChanged:if(sampleLoader.item?.resetPreview)sampleLoader.item.resetPreview()
     readonly property string selectedSourceId:previewSelections[previewKey]??""
     readonly property var selectedSource:sources.find(row=>row.id===selectedSourceId)||null
+    property string pendingDirectAnimationId:""
+    onAnimationDraftChanged:if(animationDraft&&pendingDirectAnimationId===selectedSourceId)tryDirectAnimation()
+    function tryDirectAnimation(){
+        const id=pendingDirectAnimationId,d=animationDraft;
+        if(!id||!d||selectedSourceId!==id)return false;
+        pendingDirectAnimationId="";
+        const entry=savedAnimations.find(e=>"animation-asset:"+e.id===id);
+        if(!entry||!archiveReady)return false;
+        d.catalogTarget=id;
+        if(d.dirty||d.playing||d.displayName!==d.sourceName){
+            d.notice="UNSAVED DRAFT // LOAD REFUSED";return false;
+        }
+        if(d.sourceRef?.sha256!==entry.ref.sha256)animationOpenRequested(entry.ref,"load");
+        return true;
+    }
+    property string pendingDirectEffectsId:""
+    onEffectsDraftChanged:if(effectsDraft&&pendingDirectEffectsId===selectedSourceId)tryDirectEffects()
+    function tryDirectEffects(){
+        const id=pendingDirectEffectsId,d=effectsDraft;
+        if(!id||!d||selectedSourceId!==id)return false;
+        pendingDirectEffectsId="";const entry=savedEffects.find(e=>"effects-asset:"+e.id===id);
+        if(!entry||!archiveReady)return false;
+        d.catalogTarget=id;
+        if(d.dirty||d.playing){d.notice="UNSAVED EFFECTS // LOAD REFUSED";return false;}
+        if(d.sourceRef?.sha256!==entry.ref.sha256)effectsOpenRequested(entry.ref,"load");return true;
+    }
     function chooseSource(id) {
         if(!sources.some(row=>row.id===id))return false;
-        if(id==="studio"||id.startsWith("animation-asset:"))animationStudioRequested();
-        if(id==="effects-studio")effectsStudioRequested();
-        if(selectedModeId==="animation"&&animationDraft)animationDraft.catalogTarget=id;
+        pendingDirectAnimationId=id.startsWith("animation-asset:")?id:"";
+        pendingDirectEffectsId=id.startsWith("effects-asset:")?id:"";
         previewSelections=Object.assign({},previewSelections,{[previewKey]:id});
+        if(id==="studio"||id.startsWith("animation-asset:"))animationStudioRequested();
+        if(id==="effects-studio"||id.startsWith("effects-asset:"))effectsStudioRequested();
+        if(effectsDraft&&effectsStudioActive)effectsDraft.catalogTarget=id;
+        if(pendingDirectEffectsId&&effectsDraft)return tryDirectEffects();
+        if(selectedModeId==="animation"&&animationDraft)animationDraft.catalogTarget=id;
+        if(pendingDirectAnimationId&&animationDraft)return tryDirectAnimation();
         return true;
     }
     readonly property string importNotice:selectedModeId==="sound"
@@ -186,8 +226,8 @@ Item {
                         }
                         Row {
                             id:animationNameRow
-                            objectName:"creationStationAnimationNameRow"
-                            visible:pane.studioActive&&!!pane.animationDraft
+                            objectName:pane.effectsStudioActive?"creationStationEffectsNameRow":"creationStationAnimationNameRow"
+                            visible:pane.studioActive&&!!pane.animationDraft||pane.effectsStudioActive&&!!pane.effectsDraft
                             anchors.top:sourceTitle.bottom;anchors.topMargin:2
                             anchors.left:parent.left;anchors.right:parent.right
                             height:visible?28:0;spacing:4
@@ -195,18 +235,18 @@ Item {
                                 width:Math.max(0,parent.width-50);height:parent.height
                                 fillColor:Colors.black;borderColor:Colors.cyan
                                 PromptCompactInput {
-                                    objectName:"creationStationAnimationName"
+                                    objectName:pane.effectsStudioActive?"creationStationEffectsName":"creationStationAnimationName"
                                     anchors.fill:parent;anchors.margins:4
-                                    text:pane.animationDraft?.displayName??""
-                                    onTextEdited:if(pane.animationDraft)pane.animationDraft.displayName=text
+                                    text:(pane.effectsStudioActive?pane.effectsDraft?.displayName:pane.animationDraft?.displayName)??""
+                                    onTextEdited:{const d=pane.effectsStudioActive?pane.effectsDraft:pane.animationDraft;if(d)d.displayName=text}
                                     color:Colors.white;font.pixelSize:11;useNativeCaret:true;maximumLength:96
-                                    accessibleName:"Animation name"
+                                    accessibleName:pane.effectsStudioActive?"Effects name":"Animation name"
                                 }
                             }
                             SaveButton {
-                                objectName:"creationStationAnimationSave"
-                                width:46;height:parent.height;available:pane.maySave;enabled:available
-                                onSaveRequested:pane.saveAnimation()
+                                objectName:pane.effectsStudioActive?"creationStationEffectsSave":"creationStationAnimationSave"
+                                width:46;height:parent.height;available:pane.effectsStudioActive?pane.maySaveEffects:pane.maySave;enabled:available
+                                onSaveRequested:if(pane.effectsStudioActive)pane.saveEffects();else pane.saveAnimation()
                             }
                         }
                         GohuText {
@@ -246,28 +286,28 @@ Item {
                         }
                         CreationStationCatalogActions {
                             id:animationActions
-                            objectName:"creationStationAnimationCatalogActions"
-                            visible:pane.studioActive;anchors.left:parent.left;anchors.right:parent.right
+                            objectName:pane.effectsStudioActive?"creationStationEffectsCatalogActions":"creationStationAnimationCatalogActions"
+                            visible:pane.largeStudio;anchors.left:parent.left;anchors.right:parent.right
                             anchors.bottom:animationStatus.top;anchors.bottomMargin:2
-                            actionPrefix:"creationStationAnimationCatalog"
+                            actionPrefix:pane.effectsStudioActive?"creationStationEffectsCatalog":"creationStationAnimationCatalog"
                             fitLongCaptions:true
-                            newCaption:pane.animationDraft?.dirty?"Discard & New":"New"
+                            newCaption:(pane.effectsStudioActive?pane.effectsDraft?.dirty:pane.animationDraft?.dirty)?"Discard & New":"New"
                             addCaption:"Combine"
                             discardCaption:"Discard & Load"
-                            newAvailable:!!pane.animationDraft&&!pane.archiveOwner?.busy
+                            newAvailable:!!(pane.effectsStudioActive?pane.effectsDraft:pane.animationDraft)&&!pane.archiveOwner?.busy
                             addAvailable:false
-                            discardAvailable:pane.archiveReady&&!!pane.selectedAnimation&&!!pane.animationDraft?.dirty&&!pane.animationDraft?.playing
-                            loadAvailable:pane.archiveReady&&!!pane.selectedAnimation&&!pane.animationDraft?.dirty&&!pane.animationDraft?.playing
-                            onNewRequested:{pane.animationDraft.newDraft();pane.chooseSource("studio")}
-                            onDiscardRequested:pane.animationOpenRequested(pane.selectedAnimation.ref,"discard-load")
-                            onLoadRequested:pane.animationOpenRequested(pane.selectedAnimation.ref,"load")
+                            discardAvailable:pane.effectsStudioActive?(pane.archiveReady&&!!pane.selectedEffects&&!!pane.effectsDraft?.dirty&&!pane.effectsDraft?.playing):pane.archiveReady&&!!pane.selectedAnimation&&(pane.animationDraft?.dirty||pane.animationDraft?.displayName!==pane.animationDraft?.sourceName)&&!pane.animationDraft?.playing
+                            loadAvailable:pane.effectsStudioActive?(pane.archiveReady&&!!pane.selectedEffects&&!pane.effectsDraft?.dirty&&!pane.effectsDraft?.playing):pane.archiveReady&&!!pane.selectedAnimation&&!pane.animationDraft?.dirty&&!pane.animationDraft?.playing&&pane.animationDraft?.displayName===pane.animationDraft?.sourceName
+                            onNewRequested:{if(pane.effectsStudioActive){pane.effectsDraft.newDraft();pane.chooseSource("effects-studio")}else {pane.animationDraft.newDraft();pane.chooseSource("studio")}}
+                            onDiscardRequested:if(pane.effectsStudioActive)pane.effectsOpenRequested(pane.selectedEffects.ref,"discard-load");else pane.animationOpenRequested(pane.selectedAnimation.ref,"discard-load")
+                            onLoadRequested:if(pane.effectsStudioActive)pane.chooseSource("effects-asset:"+pane.selectedEffects.id);else pane.chooseSource("animation-asset:"+pane.selectedAnimation.id)
                         }
                         GohuText {
                             id:animationStatus
-                            visible:pane.studioActive
+                            visible:pane.largeStudio
                             anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                             height:visible?23:0;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight
-                            text:pane.archiveOwner?.busy?"WORKING…":!pane.archiveReady?"ARCHIVE UNAVAILABLE":pane.nameCollision?"NAME EXISTS":pane.animationDraft?.notice??"LOCAL DRAFT"
+                            text:pane.archiveOwner?.busy?"WORKING…":!pane.archiveReady?"ARCHIVE UNAVAILABLE":(pane.effectsStudioActive?pane.effectsCollision:pane.nameCollision)?"NAME EXISTS":(pane.effectsStudioActive?pane.effectsDraft?.notice:pane.animationDraft?.notice)??"LOCAL DRAFT"
                             color:Colors.cyan;font.pixelSize:9
                         }
                         NeonScrollBar {
@@ -495,7 +535,7 @@ Item {
                             objectName:"creationStationFxImportStatus"
                             anchors.top:importTitle.bottom;anchors.topMargin:3
                             anchors.left:parent.left;anchors.right:parent.right
-                            text:pane.effectsStudioActive?"LOCAL COMPOSITION // Animation clock optional. Sound and Wear assignment not admitted. "+pane.importNotice:pane.studioActive?"CUSTOM ANIMATION // named Save/Load only; Combine requires explicit timeline semantics. "+pane.importNotice:pane.importNotice
+                            text:pane.effectsStudioActive?"NAMED EFFECTS // Save layer recipe only. Linked clock and sound arm are session-only. "+pane.importNotice:pane.studioActive?"CUSTOM ANIMATION // named Save/Load only; Combine requires explicit timeline semantics. "+pane.importNotice:pane.importNotice
                             color:Colors.cyan;font.pixelSize:10;wrapMode:Text.WordWrap
                         }
                     }

@@ -24,13 +24,23 @@ SectionFrame {
     readonly property bool collision:draft.presets.some(p=>key(p.label)===key(draft.materialName))
         ||saved.some(e=>key(e.name)===key(draft.materialName)&&!(revise&&e.id===draft.materialSourceRef.id))
     readonly property bool canSave:ready&&validName&&!collision&&!draft.playing&&!draft.importedTexture&&!!draft.currentMaterialDocument
+    property bool combineArmed:false
     function choose(row){
         if(!durable)return draft.loadPreset(row.id);
-        draft.materialCatalogId=row.id;return true;
+        if(!ready)return false;
+        draft.materialCatalogId=row.id;
+        if(combineArmed){combineArmed=false;return combineSelected();}
+        if(row.kind==="draft")return true;
+        if(draft.materialDirty||draft.playing){draft.materialNotice="UNSAVED DRAFT // LOAD REFUSED";return false;}
+        return loadSelected();
     }
     function loadSelected(){
         if(!ready||!selected||selected.kind==="draft"||draft.materialDirty||draft.playing)return false;
-        if(selected.kind==="factory")return draft.loadFactoryMaterial(selected.presetId);
+        if(selected.kind==="factory"){
+            if(!draft.materialSourceRef&&!draft.materialNew&&draft.originPresetId===selected.presetId&&draft.selectedPresetId===selected.presetId)return true;
+            return draft.loadFactoryMaterial(selected.presetId);
+        }
+        if(draft.materialSourceRef?.sha256===selected.ref.sha256)return true;
         openRequested(selected.ref,"load");return true;
     }
     function combineSelected(){
@@ -70,7 +80,7 @@ SectionFrame {
         objectName:"creationStationMaterialCatalogSource"
         anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
         height:catalog.durable?(catalog.verticalCatalog?42:20):(catalog.verticalCatalog?35:10)
-        text:catalog.durable?(catalog.owner.busy?"WORKING...":!catalog.ready?"ARCHIVE UNAVAILABLE":
+        text:catalog.durable?(catalog.combineArmed?"CHOOSE MATERIAL TO ADD":catalog.owner.busy?"WORKING...":!catalog.ready?"ARCHIVE UNAVAILABLE":
             catalog.draft.importedTexture?"IMPORT PREVIEW // SAVE REFUSED":catalog.draft.playing?"PAUSE MOTION TO SAVE":
             catalog.collision?"NAME EXISTS // CHOOSE ANOTHER":(catalog.draft.materialDirty?"UNSAVED // ":catalog.revise?"REVISION // ":"SAVE AS // ")+
             (catalog.draft.materialNotice||catalog.owner.notice||catalog.draft.originPreset?.source||"EDITABLE RECIPE"))
@@ -120,14 +130,15 @@ SectionFrame {
         anchors.bottom:sourceLabel.top;anchors.bottomMargin:visible?2:0
         height:visible?43:0
         actionPrefix:"creationStationMaterial";fitLongCaptions:true
+        addCaption:catalog.combineArmed?"Cancel":"Add"
         newAvailable:catalog.ready&&!catalog.draft.materialDirty&&!catalog.draft.playing
         addAvailable:catalog.ready&&!!catalog.selected&&catalog.selected.kind!=="draft"&&!catalog.draft.playing&&!catalog.draft.importedTexture&&catalog.draft.layers.length<catalog.draft.maxLayers
         discardAvailable:catalog.ready&&catalog.draft.materialDirty&&!catalog.draft.playing
         loadAvailable:catalog.ready&&!!catalog.selected&&catalog.selected.kind!=="draft"&&!catalog.draft.materialDirty&&!catalog.draft.playing
-        onNewRequested:catalog.draft.newMaterial()
-        onAddRequested:catalog.combineSelected()
-        onDiscardRequested:catalog.draft.discardMaterial()
-        onLoadRequested:catalog.loadSelected()
+        onNewRequested:{catalog.combineArmed=false;catalog.draft.newMaterial()}
+        onAddRequested:{if(catalog.combineArmed)catalog.combineArmed=false;else if(catalog.draft.materialDirty)catalog.combineSelected();else catalog.combineArmed=true}
+        onDiscardRequested:{catalog.combineArmed=false;catalog.draft.discardMaterial()}
+        onLoadRequested:{catalog.combineArmed=false;catalog.loadSelected()}
     }
     Item {
         id:listHost

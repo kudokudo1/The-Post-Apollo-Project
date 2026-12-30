@@ -3,6 +3,7 @@ import "../components"
 import "SoulTransparencyPaint.js" as Guide
 import "SoulViewGeometry.js" as ViewGeometry
 import "SoulArtworkSamplePolicy.js" as Sample
+import "SoulSparseRegionPolicy.js" as Sparse
 
 // Virtual document math only. Flickable owns the actual scroll ranges. The
 // paint layer contains only viewport-sized intersections and a bounded grid,
@@ -31,8 +32,78 @@ Flickable{
     function placeOrEditText(host,p){const q=strokeAt(host,p),tool=textTool,b=doc.selectedBoard,l=doc.selectedLayer(b);if(!tool||!b||!l)return false;cancelFlick();forceActiveFocus();const draft=drawingTools.textDraft,hit=doc.textHit(q.x,q.y,tool);if(hit){drawingTools.setStroke(drawingTools.paneOneActiveButton,"opacity",hit.opacity);return draft.beginEdit(b.id,l.id,hit);}if(draft.context(tool)){doc.notice="UPDATE CURRENT TEXT OR CHOOSE NEW";return false;}return doc.placeText(q.x,q.y,draft.recipe(tool,drawingTools.colorDraft.gradientColors(),drawingTools.activeStroke.opacity));}
     property int sampleSequence:0
     property var sampleBinding:null
+    property var regionJob:null
+    function cancelTiledRegion(clearNotice=false){
+        if(!regionJob)return false;
+        Sparse.cancel(regionJob.job);regionJob=null;
+        if(sampleBinding?.action==="region-tile"){sampleBinding=null;if(sampler.busy)sampler.retire();}
+        if(clearNotice)doc.notice="";
+        return true;
+    }
+    function tiledSourceValid(receipt,checkControls=true){
+        const b=doc.selectedBoard,l=doc.selectedLayer(b);
+        if(!b||!l||b.id!==receipt.boardId||l.id!==receipt.layerId||doc.regionSignature(b)!==receipt.signature||doc.boardWidth(b)!==receipt.w||doc.boardHeight(b)!==receipt.h||drawingTools.paneOneActiveButton!==receipt.tool||doc.regionSampleVisible!==receipt.useVisible)return false;
+        if(checkControls&&(doc.wandTolerance!==receipt.tolerance||(receipt.action==="wand"&&(doc.regionContiguous!==receipt.contiguous||doc.regionOperation!==receipt.operation))))return false;
+        if(receipt.action==="bucket"&&(drawingTools.activeStroke.opacity!==receipt.opacity||JSON.stringify([drawingTools.colorDraft.slots,drawingTools.colorDraft.activeSlot])!==receipt.inkSignature))return false;
+        return true;
+    }
+    function startTiledRegion(action,x,y,baseRuns=null){
+        const b=doc.selectedBoard,l=doc.selectedLayer(b);if(!b||!l||!["wand","bucket"].includes(action)||sampler.busy)return false;
+        const w=doc.boardWidth(b),h=doc.boardHeight(b),useVisible=doc.regionSampleVisible,contiguous=action==="bucket"?true:doc.regionContiguous;
+        const job=Sparse.beginWand(w,h,x,y,doc.wandTolerance,contiguous,{tileSize:512});
+        if(!job||job.state==="refused"){doc.notice=job?.reason??"REGION SAMPLE REFUSED";return false;}
+        const receipt={action:action,x:x,y:y,w:w,h:h,boardId:b.id,layerId:l.id,tool:drawingTools.paneOneActiveButton,
+            signature:doc.regionSignature(b),useVisible:useVisible,contiguous:contiguous,tolerance:doc.wandTolerance,operation:doc.regionOperation,
+            baseRuns:doc.copy(baseRuns??doc.activeRegion?.runs??[]),opacity:drawingTools.activeStroke.opacity,color:drawingTools.colorDraft.selectedHex,
+            inkSignature:JSON.stringify([drawingTools.colorDraft.slots,drawingTools.colorDraft.activeSlot])};
+        if(action==="wand")doc.wandWitness=null;
+        regionJob={job:job,receipt:receipt,board:b,layers:useVisible?doc.layerList(b):[l],tiles:0};
+        return requestRegionTile();
+    }
+    function requestRegionTile(){
+        const active=regionJob;if(!active)return false;
+        if(!tiledSourceValid(active.receipt)){cancelTiledRegion();doc.notice="REGION SOURCE CHANGED // NO PARTIAL MASK";return false;}
+        if(active.job.state==="complete"){
+            const result=Sparse.result(active.job),receipt=active.receipt;regionJob=null;sampleBinding=null;
+            if(!result.ok){doc.notice=result.reason;return false;}
+            return receipt.action==="bucket"?doc.commitTiledBucket(result,receipt.color,receipt.opacity):doc.acceptTiledWand(result,receipt);
+        }
+        const tile=Sparse.nextTile(active.job);
+        if(!tile){const reason=active.job.reason??"REGION TILE REFUSED";cancelTiledRegion();doc.notice=reason;return false;}
+        const token=++sampleSequence;sampleBinding={action:"region-tile",token:token,tile:tile};
+        doc.notice="SAMPLING ARTWORK // "+(active.tiles+1)+" TILES";
+        if(!sampler.start(token,active.board,active.layers,tile.width,tile.height,active.receipt.useVisible,tile.x,tile.y)){cancelTiledRegion();doc.notice="REGION TILE SAMPLE REFUSED";return false;}
+        return true;
+    }
+    function acceptRegionTile(receipt,rgba,w,h){
+        const active=regionJob;if(!active||!tiledSourceValid(active.receipt)){cancelTiledRegion();return false;}
+        const tile=receipt.tile;if(w!==tile.width||h!==tile.height||rgba.length!==w*h*4){cancelTiledRegion();doc.notice="REGION TILE RECEIPT MISMATCH";return false;}
+        const status=Sparse.acceptTile(active.job,tile,rgba);
+        if(!status.ok){const reason=status.reason??"REGION TILE REFUSED";cancelTiledRegion();doc.notice=reason;return false;}
+        active.tiles++;Qt.callLater(()=>{if(regionJob===active)requestRegionTile();});return true;
+    }
+    function restartTiledControls(){
+        const active=regionJob;
+        if(!active)return;
+        const r=active.receipt;if(tiledSourceValid(r,true))return;
+        if(r.action!=="wand"||!tiledSourceValid(r,false)){cancelTiledRegion();doc.notice="REGION SETTINGS CHANGED // TRY AGAIN";return;}
+        cancelTiledRegion();startTiledRegion("wand",r.x,r.y,r.baseRuns);
+    }
+    Connections{
+        target:view.doc
+        function onTiledWandResampleRequested(witness){
+            if(!view.wandActive)return;
+            view.cancelTiledRegion();view.startTiledRegion("wand",witness.x,witness.y,witness.baseRuns);
+        }
+        function onWandToleranceChanged(){view.restartTiledControls();}
+        function onRegionContiguousChanged(){view.restartTiledControls();}
+        function onRegionOperationChanged(){view.restartTiledControls();}
+        function onRegionSampleVisibleChanged(){view.cancelTiledRegion(true);}
+        function onSelectedIdChanged(){view.cancelTiledRegion(true);}
+    }
+    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelTiledRegion(true);}}
     function sampleArtwork(host,p){
-        const b=doc.selectedBoard;if(!b||host.modelData!==b.id||sampler.busy)return false;
+        const b=doc.selectedBoard;if(!b||host.modelData!==b.id)return false;if(regionJob)cancelTiledRegion();if(sampler.busy)return false;
         const q=strokeAt(host,p),w=doc.boardWidth(b),h=doc.boardHeight(b),x=Math.floor(q.x),y=Math.floor(q.y);
         if(x<0||y<0||x>=w||y>=h)return false;
         const token=++sampleSequence;const activeLayer=doc.selectedLayer(b);
@@ -42,7 +113,7 @@ Flickable{
         const action=eyedropperActive?"eyedropper":wandActive?"wand":"bucket";
         if(action==="bucket"&&doc.activeRegion){if(drawingTools.colorDraft.selectedAlpha===0)return false;return doc.bucket(null,w,h,x,y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.opacity);}
         const tile=action==="eyedropper"?Sample.pointTile(w,h,x,y):Sample.fullRegion(w,h);
-        if(!tile){doc.notice=action==="eyedropper"?"POINT SAMPLE INVALID":"REGION FLOOD SAMPLE LIMITED TO 512×512";return false;}
+        if(!tile){if(action==="eyedropper"){doc.notice="POINT SAMPLE INVALID";return false;}return startTiledRegion(action,x,y);}
         sampleBinding={action:action,opacity:drawingTools.activeStroke.opacity,layerId:activeLayer?.id,useVisible:useVisible,token:token,boardId:b.id,signature:JSON.stringify([doc.layerList(b),b.layerFolders,b.assetSources]),width:w,height:h,tile:tile,inkSignature:JSON.stringify([drawingTools.colorDraft.slots,drawingTools.colorDraft.activeSlot]),x:x,y:y,tool:drawingTools.paneOneActiveButton};
         doc.notice="";if(!sampler.start(token,b,sampleLayers,tile.width,tile.height,useVisible,tile.x,tile.y)){sampleBinding=null;doc.notice="ARTWORK SAMPLE REFUSED";return false;}return true;
     }
@@ -50,13 +121,14 @@ Flickable{
         id:sampler;parent:view
         onCompleted:(token,rgba,w,h)=>{
             const receipt=view.sampleBinding;view.sampleBinding=null;
+            if(receipt?.action==="region-tile"&&receipt.token===token){view.acceptRegionTile(receipt,rgba,w,h);return;}
             if(!receipt||receipt.token!==token||view.doc.selectedId!==receipt.boardId||view.drawingTools.paneOneActiveButton!==receipt.tool||view.doc.selectedLayer(view.doc.selectedBoard)?.id!==receipt.layerId||(receipt.action!=="eyedropper"&&view.doc.regionSampleVisible!==receipt.useVisible)||(receipt.action==="bucket"&&view.drawingTools.activeStroke.opacity!==receipt.opacity)||JSON.stringify([view.doc.layerList(view.doc.selectedBoard),view.doc.selectedBoard.layerFolders,view.doc.selectedBoard.assetSources])!==receipt.signature||view.doc.boardWidth(view.doc.selectedBoard)!==receipt.width||view.doc.boardHeight(view.doc.selectedBoard)!==receipt.height||JSON.stringify([view.drawingTools.colorDraft.slots,view.drawingTools.colorDraft.activeSlot])!==receipt.inkSignature)return;
             if(w!==receipt.tile.width||h!==receipt.tile.height||rgba.length!==w*h*4){view.doc.notice="ARTWORK SAMPLE RECEIPT MISMATCH";return;}
             if(receipt.action==="wand")view.doc.acceptWand(rgba,w,h,receipt.x,receipt.y);
             else if(receipt.action==="bucket"){if(view.drawingTools.colorDraft.selectedAlpha!==0)view.doc.bucket(rgba,w,h,receipt.x,receipt.y,view.drawingTools.colorDraft.selectedHex,receipt.opacity);}
             else {const i=Sample.pixelIndex(receipt.tile,rgba,w,h);if(i<0){view.doc.notice="POINT SAMPLE RECEIPT MISMATCH";return;}view.drawingTools.colorDraft.sampleRgba(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]);}
         }
-        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){view.sampleBinding=null;view.doc.notice=reason;}}
+        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){const tiled=view.sampleBinding.action==="region-tile";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();view.doc.notice=reason;}}
     }
     GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive)&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
@@ -122,7 +194,7 @@ Flickable{
     function activateCamera(){if(!componentReady||!visible)return;if(!doc.cameraReady){initialCenterPending=true;settleInitial();}else if(!viewportReady&&!initialCenterPending)restoreCamera();}
     Component.onCompleted:{observedWidth=width;observedHeight=height;componentReady=true;Qt.callLater(activateCamera);}
     Component.onDestruction:viewportReady=false
-    onVisibleChanged:if(visible)Qt.callLater(activateCamera);else {doc.cancelStroke();doc.pendingLasso=null;doc.pendingGradient=null;}
+    onVisibleChanged:if(visible)Qt.callLater(activateCamera);else {cancelTiledRegion(true);doc.cancelStroke();doc.pendingLasso=null;doc.pendingGradient=null;}
     function viewportSizeChanged(){
         if(componentReady&&visible&&viewportReady&&doc.cameraReady&&!doc.switchingCamera&&observedWidth>0&&observedHeight>0&&!resizeAnchor){
             const oldX=Math.max(0,(observedWidth-worldWidth)/2),oldY=Math.max(0,(observedHeight-worldHeight)/2);
@@ -160,7 +232,7 @@ Flickable{
     function deselectRegion(){
         // A previously requested asynchronous Wand sample must not resurrect
         // the selection after an explicit clear. No document content changes.
-        sampleBinding=null;
+        cancelTiledRegion();sampleBinding=null;
         return doc.clearRegion();
     }
     Keys.onPressed:event=>{

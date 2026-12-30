@@ -5,6 +5,14 @@ import "FinanceTransferGuidePolicy.js" as TransferGuidePolicy
 // Offline guidance and fictional examples, never a linked account or payment writer.
 Item {
     id: guide
+    // Only fictional explanatory content, never account data or input, is
+    // admitted to explicit destination drafts.
+    component GuideText: SelectableGohuText {
+        selectedTextDraftHandoff: typeof SelectedTextDraftRouter.notesDestination === "function"
+            && typeof SelectedTextDraftRouter.cherryDestination === "function"
+            ? function(destination, text) { return SelectedTextDraftRouter.request(destination, text); }
+            : null
+    }
     property bool expanded: false
     property int sourceIndex: 0
     property int destinationIndex: 1
@@ -42,7 +50,7 @@ Item {
             trackLabelGlowLocally: true
             onLeftClicked: guide.expanded = !guide.expanded
         }
-        GohuText {
+        GuideText {
             width: parent.width
             visible: guide.expanded
             text: "GUIDANCE ONLY // NO ACCOUNTS CONNECTED // NO PAYMENT EXECUTED"
@@ -51,7 +59,7 @@ Item {
             color: Colors.orange
             wrapMode: Text.WordWrap
         }
-        GohuText {
+        GuideText {
             width: parent.width
             visible: guide.expanded
             text: "Choose fictional accounts to preview how a real transfer works. Complete real actions in the official provider app."
@@ -121,9 +129,12 @@ Item {
             onLeftClicked: guide.preview = TransferGuidePolicy.transferPlan(
                 guide.sourceId, guide.destinationId, amountInput.text)
         }
-        GohuText {
+        GuideText {
             width: parent.width
             visible: guide.expanded && !!guide.preview
+            // User-supplied demo amount may still be private. Local copy
+            // only, never route this summary into another draft.
+            selectedTextDraftHandoff: null
             text: !guide.preview ? ""
                 : guide.preview.ok
                   ? guide.preview.amountText + " // " + guide.preview.sourceName
@@ -134,7 +145,7 @@ Item {
             color: guide.preview && guide.preview.ok ? Colors.cyan : Colors.orange
             wrapMode: Text.WordWrap
         }
-        GohuText {
+        GuideText {
             width: parent.width
             visible: guide.expanded && guide.preview && guide.preview.ok
             text: "FEES // CHECK IN PROVIDER    ARRIVAL // CHECK IN PROVIDER"
@@ -146,7 +157,7 @@ Item {
         Repeater {
             model: guide.expanded && guide.preview && guide.preview.ok
                    ? guide.preview.steps : []
-            delegate: GohuText {
+            delegate: GuideText {
                 required property string modelData
                 required property int index
                 width: content.width
@@ -157,7 +168,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
         }
-        GohuText {
+        GuideText {
             width: parent.width
             visible: guide.expanded
             text: "FICTIONAL SPENDING EXAMPLE // "
@@ -169,7 +180,7 @@ Item {
             color: Colors.omnitrix
             wrapMode: Text.WordWrap
         }
-        GohuText {
+        GuideText {
             width: parent.width
             visible: guide.expanded
             text: "Sample: $75 moved from Chime to Cash App is not another $75 expense. No real transaction or balance data is read or stored."

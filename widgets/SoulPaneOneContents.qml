@@ -12,7 +12,7 @@ Item{
     clip:true
     readonly property int minimumCell:16
     function toolName(section,index){return section===1?["Pen","Pencil","Brush","Eraser"][index]??"":"";}
-    function toolGlyph(section,index){return section===1?["P","✎","B","E"][index]??"":"";}
+
     readonly property int maximumCell:22
     readonly property int spacing:2
     readonly property int padding:3
@@ -82,7 +82,11 @@ Item{
                                             id:specimen
                                             objectName:section.first?"soulPaneOneButton":"soulPaneOneSection_"+(section.index+1)+"_button_"+(cellLoader.index+1)
                                             width:cellLoader.width;height:cellLoader.height
-                                            label:root.toolGlyph(section.index,cellLoader.index);showLabel:label!=="";labelPixelSize:12;accentColor:Colors.white
+                                            label:"";showLabel:false;contentPadding:2;accentColor:Colors.white
+                                            Loader{
+                                                anchors.fill:parent;active:root.toolName(section.index,cellLoader.index)!==""
+                                                sourceComponent:SoulDrawingToolIcon{tool:root.toolName(section.index,cellLoader.index).toLowerCase();ink:specimen.foregroundColor}
+                                            }
                                             selected:root.draft.paneButtonOpen(section.index,cellLoader.index)
                                             onLeftClicked:root.draft.togglePaneButton(section.index,cellLoader.index)
                                             acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"

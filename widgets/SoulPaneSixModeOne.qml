@@ -321,6 +321,8 @@ Item{
             clip:true;spacing:2;boundsBehavior:Flickable.StopAtBounds
             interactive:listHost.overflow
             model:root.rows
+            currentIndex:root.rows.findIndex(r=>r.id===(root.selectedFolder?.id??root.selectedLayer?.id))
+            onCurrentIndexChanged:if(currentIndex>=0)positionViewAtIndex(currentIndex,ListView.Contain)
             delegate:Loader{
                 id:rowLoader
                 required property var modelData

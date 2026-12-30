@@ -14,6 +14,7 @@ QtObject {
     function slotHex(slot){const v=slots[slot];return v?ColorMath.hex(v.h,v.s,v.v):null;}
     function selectSlot(slot){if(!["primary","secondary","transparent"].includes(slot))return false;gestureBefore=null;activeSlot=slot;if(slot!=="transparent")frontSlot=slot;return true;}
     function swapSlots(){return selectSlot(frontSlot==="primary"?"secondary":"primary");}
+    function toggleTransparency(){return selectSlot(activeSlot==="transparent"?frontSlot:"transparent");}
     property string pickerShape: "star"
     readonly property real hue: hsv.h
     readonly property real saturation: hsv.s

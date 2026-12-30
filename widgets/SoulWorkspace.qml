@@ -31,6 +31,27 @@ Item {
         }
     }
     Connections{target:root.draft.shortcutDraft;function onOverridesChanged(){root.shortcutCycleKey="";}}
+    // Same row order as Pane 6. Folder collapse hides presentation rows;
+    // eye-hidden or locked artwork remains selectable when its row is shown.
+    function selectLayerRow(delta){
+        const b=artboardDraft.selectedBoard;if(!b)return false;
+        const rows=artboardDraft.layerRows(b);if(!rows.length)return false;
+        let id=b.selectedFolderId||b.selectedLayerId,index=rows.findIndex(r=>r.id===id);
+        // A selected descendant may have been hidden by folder collapse.
+        // Resolve its nearest actually displayed ancestor, without expanding it.
+        if(index<0){
+            const layer=artboardDraft.layerList(b).find(l=>l.id===id),folders=artboardDraft.folders(b);
+            let parent=layer?.folderId??folders.find(f=>f.id===id)?.parentId??"";
+            for(let n=0;parent&&n<8;n++){
+                index=rows.findIndex(r=>r.id===parent);if(index>=0)break;
+                parent=folders.find(f=>f.id===parent)?.parentId??"";
+            }
+        }
+        if(index<0)index=delta<0?rows.length: -1;
+        const row=rows[Math.max(0,Math.min(rows.length-1,index+delta))];
+        if(row.id===id)return true;
+        return row.kind==="folder"?artboardDraft.selectFolder(row.id):artboardDraft.selectLayer(row.id);
+    }
     function routeToolShortcut(event){
         const focusItem=root.Window.window?.activeFocusItem;
         if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.placingKind||
@@ -60,7 +81,11 @@ Item {
             shortcutCycleKey=entry.key;event.accepted=true;return true;
         }
         shortcutCycleKey="";
-        if(entry.action==="rotateView")canvasViewport.rotateView();
+        if(entry.action==="swapSlots"&&entry.kind==="ink")draft.colorDraft.swapSlots();
+        else if(entry.action==="toggleTransparency"&&entry.kind==="ink")draft.colorDraft.toggleTransparency();
+        else if(entry.kind==="layer"&&entry.action==="selectLayerAbove")selectLayerRow(-1);
+        else if(entry.kind==="layer"&&entry.action==="selectLayerBelow")selectLayerRow(1);
+        else if(entry.action==="rotateView")canvasViewport.rotateView();
         else if(entry.action==="undoStroke")canvasViewport.undoEdit();
         else if(entry.action==="redoStroke")canvasViewport.redoEdit();
         else if(entry.action==="clearRegion")canvasViewport.deselectRegion();

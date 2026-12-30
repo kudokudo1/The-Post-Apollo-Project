@@ -22,6 +22,10 @@ function defaults(){
         make("distort","Distort",74,0,"pending","",false),
         make("move","Move",75,0,"pending","",false),
         make("rotate-view","Rotate view",82,0,"view","rotateView",true),
+        make("swap-ink","Switch foreground / sub color",88,0,"ink","swapSlots",true),
+        make("transparent-ink","Toggle transparent ink",67,0,"ink","toggleTransparency",true),
+        make("select-layer-above","Select Layer Above",93,Alt,"layer","selectLayerAbove",true),
+        make("select-layer-below","Select Layer Below",91,Alt,"layer","selectLayerBelow",true),
         make("undo","Undo",90,Control,"command","undoStroke",true),
         make("redo-primary","Redo",90,Control|Shift,"command","redoStroke",true),
         make("redo-alt","Redo · alternate",90,Alt,"command","redoStroke",true),
@@ -49,7 +53,7 @@ function defaults(){
     ]
 }
 function chordLabel(key,modifiers){
-    var k=key===Delete?"Delete":(key>=48&&key<=57||key>=65&&key<=90)?String.fromCharCode(key):""
+    var k=key===Delete?"Delete":(key>=48&&key<=57||key>=65&&key<=90||key===91||key===93)?String.fromCharCode(key):""
     if(!k)return ""
     var prefix=[]
     if(modifiers&Control)prefix.push("Ctrl")
@@ -99,7 +103,7 @@ function binding(key,modifiers,overrides){
     var first=matches[0]
     if(matches.every(r=>r.kind==="tool"))return {key:first.chord,kind:"tools",tools:matches.map(r=>tool(r.action,r.label,r.available))}
     if(matches.length!==1)return null // never invoke ambiguous command collisions
-    if(first.kind==="command"||first.kind==="view")return {key:first.chord,kind:first.kind,action:first.action,label:first.label}
+    if(first.kind==="command"||first.kind==="view"||first.kind==="ink"||first.kind==="layer")return {key:first.chord,kind:first.kind,action:first.action,label:first.label}
     return {key:first.chord,kind:"pending",label:first.label}
 }
 function nextTool(entry,lastGroup,activeTool) {

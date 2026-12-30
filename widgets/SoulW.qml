@@ -13,6 +13,7 @@ PanelWindow {
     id:root
     objectName:"soulWindow"
     property bool menuOpen:false
+    onMenuOpenChanged:if(menuOpen&&layoutDraft)layoutDraft.selectOpeningPencil()
     property var spatialRouter:null
     property var geometryStore:null
     property var requestedPosition:null
@@ -40,7 +41,7 @@ PanelWindow {
     }
     onGeometryStoreChanged:Qt.callLater(recoverGeometry)
     onScreenChanged:Qt.callLater(recoverGeometry)
-    Component.onCompleted:Qt.callLater(recoverGeometry)
+    Component.onCompleted:{Qt.callLater(recoverGeometry);if(menuOpen)layoutDraft.selectOpeningPencil();}
     Connections{target:root.geometryStore;function onStorageStateChanged(){Qt.callLater(root.recoverGeometry);}}
     function submitSpatial(operation,args){const result=spatialRouter?spatialRouter.request("soul",operation,args):Spatial.dispatch(Spatial.localBackend(null,null,null,root),"soul",operation,args);return result.accepted===true;}
 

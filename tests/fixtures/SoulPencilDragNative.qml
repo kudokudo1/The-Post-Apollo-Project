@@ -27,7 +27,7 @@ ShellRoot {
    const v=h.get("soulWorkspaceViewport"),d=window.artboardDraft,l=window.layoutDraft;
    if(!v)return;
    if(h.step===1){d.setDocumentExtent("width",8000);d.setDocumentExtent("height",8000);d.resizeSelected(1600);d.move(d.selectedId,3000,3000);v.zoomCenter(1);v.centerSelected();l.colorDraft.editHsv(0,1,1);h.step++;return;}
-   if(h.step===2){if(!h.check(h.click(h.get("soulPaneOneSection_2_button_2"))&&v.drawingTool==="pencil","Pencil pointer selected"))return;h.prior=Qt.point(d.cameraX,d.cameraY);h.drag(v,65);h.step++;return;}
+   if(h.step===2){if(!h.check(v.drawingTool==="pencil"&&h.click(h.get("soulPaneOneSection_2_button_1"))&&v.drawingTool==="pen"&&h.click(h.get("soulPaneOneSection_2_button_2"))&&v.drawingTool==="pencil","Pencil default and actual pointer selection"))return;h.prior=Qt.point(d.cameraX,d.cameraY);h.drag(v,65);h.step++;return;}
    if(h.step===3){if(Quickshell.env("PA_POINTER_EXTERNAL")==="1"&&h.ticks<h.waitUntil)return;const m=d.selectedLayer(d.selectedBoard).content;console.info("SOUL_DRAW_NORMAL",JSON.stringify(m),d.cameraX,d.cameraY,h.prior);
    if(!h.check(m.length===1&&m[0].points.length>=2&&Math.hypot(d.cameraX-h.prior.x,d.cameraY-h.prior.y)<1,"normal drawing not pan"))return;v.rotateView();h.step++;return;}
    if(h.step===4){h.prior=Qt.point(d.cameraX,d.cameraY);h.drag(v,-65);h.step++;return;}

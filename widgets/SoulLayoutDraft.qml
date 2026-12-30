@@ -70,6 +70,9 @@ QtObject {
     readonly property var panes:[1,2,3,4,5,6,7,8]
     readonly property var paneOneCounts:[1,8,4,8,2]
     property string paneOneActiveButton:""
+    // A widget opening deliberately chooses Pencil; it is not a tool click,
+    // so an already-selected Pencil stays selected and no saved settings reset.
+    function selectOpeningPencil(){temporaryEyedropper=false;eyedropperReturnTool="";paneOneActiveButton="1:1";return true;}
     // The I shortcut owns one temporary sample; ordinary button selection
     // is persistent and explicitly retires that return intent.
     property bool temporaryEyedropper:false

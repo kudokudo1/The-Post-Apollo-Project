@@ -5,6 +5,28 @@ QtObject {
     id:draft
     objectName:"creationStationAnimationDraft"
     property var recipe:Recipe.initial()
+    property QtObject editHistory:CreationStationEditHistory {
+        capture:()=>({recipe:draft.recipe,name:draft.displayName})
+        restore:value=>draft.restoreAuthoring(value)
+        fingerprint:value=>Recipe.fingerprint(value)
+    }
+    readonly property bool canUndoEdit:editHistory.canUndo
+    readonly property bool canRedoEdit:editHistory.canRedo
+    function beginHistoryGesture(){return editHistory.begin();}
+    function endHistoryGesture(){return editHistory.end();}
+    function undoEdit(){return editHistory.traverse(false);}
+    function redoEdit(){return editHistory.traverse(true);}
+    function rename(value){
+        if(typeof value!=="string"||value.length>96)return false;
+        if(editHistory.gesture===null)beginHistoryGesture();
+        displayName=value;return true;
+    }
+    function restoreAuthoring(value){
+        if(!value||!Recipe.valid(value.recipe)||typeof value.name!=="string")return false;
+        pause();recipe=Recipe.clone(value.recipe);displayName=value.name;
+        if(!keys.some(k=>k.time===selectedTime))selectedTime=keys[0].time;
+        playhead=selectedTime;notice="LOCAL DRAFT // NO EVENT ASSIGNMENT";return true;
+    }
     property var sourceRef:null
     property string sourceName:"New Animation"
     property string displayName:sourceName
@@ -56,7 +78,7 @@ QtObject {
     }
     function commit(next){
         if(!next){notice="EDIT REFUSED // BOUNDS OR KEY COLLISION";return false;}
-        pause();recipe=next;notice="LOCAL DRAFT // NO EVENT ASSIGNMENT";return true;
+        endHistoryGesture();const before=editHistory.snap();pause();recipe=next;notice="LOCAL DRAFT // NO EVENT ASSIGNMENT";editHistory.record(before);return true;
     }
     function setDuration(ms){return commit(Recipe.duration(recipe,ms));}
     function addKey(){
@@ -75,13 +97,13 @@ QtObject {
     function setKeyValue(v){return commit(Recipe.change(recipe,selectedTrack,"value",selectedTime,v));}
     function setEasing(e){return commit(Recipe.change(recipe,selectedTrack,"easing",selectedTime,e));}
     function copyFactory(id,event){if(dirty||playing){notice="UNSAVED DRAFT // COPY REFUSED";return false;}const f=Recipe.factory(id,event);if(!f)return false;
-        pause();sourceRef=null;sourceName="New Animation";displayName=Recipe.sourceInfo(id,event).title+" "+event+" copy";factoryOrigin=f.origin;recipe=f.recipe;selectedTrack="opacity";selectedTime=0;playhead=0;catalogTarget="studio";notice="DERIVED // "+id+" "+event;return true;}
-    function newDraft(){pause();factoryOrigin=null;recipe=Recipe.initial();selectedTrack="opacity";selectedTime=0;playhead=0;sourceRef=null;sourceName="New Animation";displayName=sourceName;catalogTarget="studio";baseline=Recipe.fingerprint(recipe);notice="LOCAL DRAFT // NO EVENT ASSIGNMENT";return true;}
+        pause();sourceRef=null;sourceName="New Animation";displayName=Recipe.sourceInfo(id,event).title+" "+event+" copy";factoryOrigin=f.origin;recipe=f.recipe;selectedTrack="opacity";selectedTime=0;playhead=0;catalogTarget="studio";notice="DERIVED // "+id+" "+event;editHistory.clearAll();return true;}
+    function newDraft(){pause();factoryOrigin=null;recipe=Recipe.initial();selectedTrack="opacity";selectedTime=0;playhead=0;sourceRef=null;sourceName="New Animation";displayName=sourceName;catalogTarget="studio";baseline=Recipe.fingerprint(recipe);notice="LOCAL DRAFT // NO EVENT ASSIGNMENT";editHistory.clearAll();return true;}
     function loadAsset(entry,action){
         if(dirty&&action!=="discard-load"){notice="UNSAVED ANIMATION // LOAD REFUSED";return false;}
         if(!Recipe.admitted(entry)){notice="INVALID ANIMATION RECEIPT";return false;}
         pause();factoryOrigin=entry.document.origin?Recipe.clone(entry.document.origin):null;recipe=Recipe.clone(entry.document.recipe);sourceRef=Recipe.clone(entry.ref);sourceName=entry.name;displayName=sourceName;
-        baseline=Recipe.fingerprint(recipe);catalogTarget="animation-asset:"+entry.ref.id;selectedTrack="opacity";selectedTime=0;playhead=0;notice="LOADED // R"+entry.ref.revision;return true;
+        baseline=Recipe.fingerprint(recipe);catalogTarget="animation-asset:"+entry.ref.id;selectedTrack="opacity";selectedTime=0;playhead=0;notice="LOADED // R"+entry.ref.revision;editHistory.clearAll();return true;
     }
     function snapshotToken(){return Recipe.fingerprint({document:currentDocument,source:sourceRef,name:displayName,target:catalogTarget});}
     function acceptArchived(result,submitted){
@@ -94,7 +116,7 @@ QtObject {
         if(!Recipe.admitted(entry)||Recipe.fingerprint(Object.assign({},result.document,{id:"animation-draft",revision:0}))!==Recipe.fingerprint(currentDocument))return false;
         sourceRef=Recipe.clone(result.published);sourceName=result.displayName;displayName=sourceName;
         baseline=Recipe.fingerprint(recipe);catalogTarget="animation-asset:"+sourceRef.id;
-        notice="SAVED // R"+sourceRef.revision;return true;
+        notice="SAVED // R"+sourceRef.revision;editHistory.clearAll();return true;
     }
 
 }

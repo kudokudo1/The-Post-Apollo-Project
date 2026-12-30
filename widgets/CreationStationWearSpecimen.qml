@@ -7,6 +7,7 @@ Item {
     id:specimen
     objectName:"creationStationWearSpecimen"
     required property var draft
+    Component.onDestruction:if(draft)draft.endHistoryGesture?.()
     readonly property var plastic:Colors.forestPlastic("original-crt")
     readonly property var baseRecipe:Recipe.preset(draft.selectedMaterial,Recipe.layer("layer-1","grain",
         Math.round(plastic.grain.density*1000),Math.round(plastic.grain.strength*1000),Math.round(plastic.grain.mottle*1000),0,1000))
@@ -74,9 +75,11 @@ Item {
             function nx(x){return Math.max(0,Math.min(1,x/Math.max(1,width)));}
             function ny(y){return Math.max(0,Math.min(1,y/Math.max(1,height)));}
             onPressed:mouse=>{
-                lastX=nx(mouse.x);lastY=ny(mouse.y);
+                forceActiveFocus();specimen.draft.beginHistoryGesture?.();lastX=nx(mouse.x);lastY=ny(mouse.y);
                 specimen.draft.press(lastX,lastY);
             }
+            onReleased:specimen.draft.endHistoryGesture?.()
+            onCanceled:specimen.draft.endHistoryGesture?.()
             onPositionChanged:mouse=>{
                 if(!pressed)return;
                 const x=nx(mouse.x),y=ny(mouse.y);

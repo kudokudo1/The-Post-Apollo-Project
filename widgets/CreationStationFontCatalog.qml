@@ -42,6 +42,7 @@ Item {
     function selectFamily(family) {
         if (typeof family !== "string" || familyRows.indexOf(family) < 0)
             return false;
+        if(typographySession?.historyEligible)return typographySession.chooseFamily(family,value=>catalog.familySelected(value));
         draft.endImportedPreview();
         if (family !== selectedFamily)
             familySelected(family);
@@ -52,11 +53,16 @@ Item {
         id: fontControls
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.right: fontHistory.visible?fontHistory.left:parent.right;anchors.rightMargin:fontHistory.visible?3:0
         height: Math.min(25, catalog.height)
         draft: catalog.draft
+        authoringSession:catalog.typographySession
     }
 
+    CreationStationEditorHistoryButtons {
+        id:fontHistory;owner:catalog.typographySession;visible:catalog.typographySession?.historyEligible===true
+        namePrefix:"creationStationFontHistory";anchors.top:parent.top;anchors.right:parent.right;height:fontControls.height
+    }
     SectionFrame {
         id: listSection
         objectName:"creationStationFontCatalogSection"
@@ -130,7 +136,7 @@ Item {
                     familyList.positionViewAtIndex(index, ListView.Contain)
                 Keys.onReturnPressed: catalog.selectFamily(modelData)
                 Keys.onSpacePressed: catalog.selectFamily(modelData)
-                onTriggered: catalog.selectFamily(modelData)
+                onTriggered:{forceActiveFocus();catalog.selectFamily(modelData)}
                 // Rows forward wheel gestures to the
                 // same NeonScrollBar policy used by the actual thumb/track.
                 onWheel: wheel => scrollRail.handleWheel(wheel)

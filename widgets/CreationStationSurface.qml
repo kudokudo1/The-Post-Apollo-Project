@@ -32,6 +32,22 @@ ProjectorPanelFrame {
     // Session-local preview choice; never edits the system or theme font.
     property string selectedFontFamily: ""
     property var universalStateDraft: ({})
+    property var universalDimensionsDraft:({})
+    property QtObject universalUndoOwner:QtObject {
+        readonly property bool canUndoEdit:history.canUndo
+        readonly property bool canRedoEdit:history.canRedo
+        property QtObject history:CreationStationEditHistory {
+            capture:()=>({state:surface.universalStateDraft,dimensions:surface.universalDimensionsDraft})
+            restore:value=>{surface.universalStateDraft=value.state;surface.universalDimensionsDraft=value.dimensions;return true;}
+        }
+        function undoEdit(){return history.traverse(false);}
+        function redoEdit(){return history.traverse(true);}
+        function edit(state,dimensions){
+            const before=history.snap();surface.universalStateDraft=state;surface.universalDimensionsDraft=dimensions;history.record(before);
+        }
+        function clearHistory(){history.clearAll();}
+    }
+    property var visibleFxUndoOwner:null
     readonly property bool universalStateDirty: Object.keys(universalStateDraft).length>0
     property var lookBaseline: null
     property var lookSourceRef: null
@@ -262,7 +278,7 @@ ProjectorPanelFrame {
         if (typeof font.setGlowColor === "function") font.setGlowColor("default");
         font.setNumber("glow",100);
         font.endImportedPreview();font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
-        universalStateDraft=({});
+        universalStateDraft=({});universalDimensionsDraft=({});universalUndoOwner.clearHistory();
         lookBaseline=seed;lookSourceRef=null;lookSourceName="";canvas.clearHistory();
         cleanLookFingerprint=lookEditFingerprint();
         lookNotice="ORIGINAL LOADED // COMPOSED DRAFT NOT ARCHIVED";
@@ -292,7 +308,7 @@ ProjectorPanelFrame {
             !font.setNumber("glow",typography.previewGlow.strengthPercent) ||
             !font.setGlowColor(typography.previewGlow.colorRole)) return false;
         font.endImportedPreview();font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
-        universalStateDraft=({});
+        universalStateDraft=({});universalDimensionsDraft=({});universalUndoOwner.clearHistory();
         lookBaseline=LookPolicy.original();canvas.clearHistory();
         lookSourceRef=entry.ref;lookSourceName=entry.name;
         cleanLookFingerprint=lookEditFingerprint();
@@ -466,7 +482,12 @@ ProjectorPanelFrame {
     readonly property var activeUndoOwner:!menuOpen||!modeRailEnabled?null:
         selectedModeId==="palette"?paletteDraftLoader.item:
         selectedModeId==="surface"&&(!loadoutActive||factoryLoadout)?canvasDraftLoader.item:
-        selectedModeId==="actions"&&selectedMachineModeId==="input"&&(!loadoutActive||factoryLoadout)?inputDraftLoader.item:null
+        selectedModeId==="actions"&&(!loadoutActive||factoryLoadout)?(
+            selectedMachineModeId==="input"?inputDraftLoader.item:
+            selectedMachineModeId==="universal"?universalUndoOwner:
+            selectedMachineModeId==="telemetry"?telemetryDraftLoader.item:null):
+        selectedModeId==="textures"&&selectedMagickModeId==="effects"&&(!loadoutActive||factoryLoadout)?visibleFxUndoOwner:
+        selectedModeId==="textures"&&selectedMagickModeId==="fonts"&&typographySessionLoader.item?.historyEligible?typographySessionLoader.item:null
     function dispatchEditorUndo(event) {
         if(event.key!==Qt.Key_Z||(event.modifiers!==Qt.ControlModifier&&event.modifiers!==Qt.AltModifier
             &&event.modifiers!==(Qt.ControlModifier|Qt.ShiftModifier)))return false;
@@ -1026,7 +1047,10 @@ ProjectorPanelFrame {
                     sourceComponent: CreationStationUniversalPane {
                         paletteDraft:surface.paletteDraftLoader.item
                         stateDraft:surface.universalStateDraft
-                        onStateDraftRequested:value=>surface.universalStateDraft=value
+                        dimensions:surface.universalDimensionsDraft
+                        historyOwner:surface.universalUndoOwner
+                        onStateDraftRequested:value=>surface.universalUndoOwner.edit(value,surface.universalDimensionsDraft)
+                        onDimensionsRequested:value=>surface.universalUndoOwner.edit(surface.universalStateDraft,value)
                     }
                 }
                 Loader {
@@ -1339,6 +1363,8 @@ ProjectorPanelFrame {
                             color:Colors.cyan;font.pixelSize:10;wrapMode:Text.Wrap
                         }
                         CreationStationEffectsPane {
+                            id:fxEditor
+                            Binding {target:surface;property:"visibleFxUndoOwner";value:fxEditor.undoOwner;restoreMode:Binding.RestoreBindingOrValue}
                             anchors.top:fxLookReceipt.bottom;anchors.bottom:parent.bottom
                             anchors.left:parent.left;anchors.right:parent.right
                             wearDraft:surface.wearDraftLoader.item

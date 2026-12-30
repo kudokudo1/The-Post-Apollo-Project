@@ -23,6 +23,10 @@ Item {
     Connections {target:pane.effectsDraft;function onSourceRefChanged(){if(pane.effectsStudioActive){const id=pane.effectsDraft.sourceRef?"effects-asset:"+pane.effectsDraft.sourceRef.id:"effects-studio";pane.previewSelections=Object.assign({},pane.previewSelections,{[pane.previewKey]:id});}}}
     readonly property bool effectsStudioActive:["sound","glow","glitter","wear"].includes(selectedModeId)&&(selectedSourceId==="effects-studio"||selectedSourceId.startsWith("effects-asset:"))
     readonly property bool largeStudio:studioActive||effectsStudioActive
+    readonly property var undoOwner:animationAuthoringActive?animationDraft:effectsStudioActive?effectsDraft:selectedModeId==="wear"?wearDraft:selectedModeId==="interaction"?interactionLoader.item:null
+    onUndoOwnerChanged:if(nameHistoryOwner&&nameHistoryOwner!==undoOwner){nameHistoryOwner.endHistoryGesture();nameHistoryOwner=null;}
+    property var nameHistoryOwner:null
+    Component.onDestruction:if(nameHistoryOwner)nameHistoryOwner.endHistoryGesture()
     property var archiveOwner:null
     signal animationStudioRequested()
     signal animationOpenRequested(var ref,string action)
@@ -260,9 +264,13 @@ Item {
                         borderColor:Colors.white;borderOpacity:.35;borderWidth:1
                         GohuText {
                             id:sourceTitle
-                            width:parent.width;height:13
-                            text:"CATALOG // "+pane.sources.length
+                            width:Math.max(0,parent.width-(fxHistory.visible?fxHistory.width+3:0));height:20
+                            text:"CATALOG // "+pane.sources.length;elide:Text.ElideRight
                             font.pixelSize:9;color:Colors.white
+                        }
+                        CreationStationEditorHistoryButtons {
+                            id:fxHistory;owner:pane.undoOwner;visible:!!pane.undoOwner;namePrefix:"creationStationFxHistory"
+                            anchors.top:parent.top;anchors.right:parent.right;height:20
                         }
                         Row {
                             id:animationNameRow
@@ -278,7 +286,11 @@ Item {
                                     objectName:pane.effectsStudioActive?"creationStationEffectsName":"creationStationAnimationName"
                                     anchors.fill:parent;anchors.margins:4
                                     text:(pane.effectsStudioActive?pane.effectsDraft?.displayName:pane.animationDraft?.displayName)??""
-                                    onTextEdited:{const d=pane.effectsStudioActive?pane.effectsDraft:pane.animationDraft;if(d)d.displayName=text}
+                                    onActiveFocusChanged:{
+                                        if(activeFocus&&pane.undoOwner){pane.nameHistoryOwner=pane.undoOwner;pane.nameHistoryOwner.beginHistoryGesture();}
+                                        else if(pane.nameHistoryOwner){pane.nameHistoryOwner.endHistoryGesture();pane.nameHistoryOwner=null;}
+                                    }
+                                    onTextEdited:if(pane.undoOwner)pane.undoOwner.rename(text)
                                     color:Colors.white;font.pixelSize:11;useNativeCaret:true;maximumLength:96
                                     accessibleName:pane.effectsStudioActive?"Effects name":"Animation name"
                                 }

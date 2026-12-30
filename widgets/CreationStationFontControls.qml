@@ -7,6 +7,15 @@ Flickable {
     id: controls
     objectName: "creationStationFontControls"
     required property var draft
+    property var authoringSession:null
+    function edit(operation,key,value){
+        if(authoringSession)return authoringSession.editControl(operation,key,value);
+        if(operation==="number")return draft.setNumber(key,value);
+        if(operation==="style")return draft.toggleStyle(key);
+        if(operation==="color")return draft.setColor(key);
+        if(operation==="glow")return draft.setGlowColor(key);
+        return false;
+    }
     contentWidth: Math.max(width, tools.implicitWidth)
     contentHeight: height
     boundsBehavior: Flickable.StopAtBounds
@@ -42,7 +51,7 @@ Flickable {
                     responsiveHardware: true; responsiveThumbMinLength: 9
                     accentColor: Colors.cyan
                     Accessible.name: sliderGroup.modelData.label+" font preview"
-                    onValueRequested: value => controls.draft.setNumber(sliderGroup.modelData.id,value)
+                    onValueRequested: value => controls.edit("number",sliderGroup.modelData.id,value)
                     onActiveFocusChanged: if (activeFocus)
                         controls.reveal(sliderGroup)
                 }
@@ -87,10 +96,10 @@ Flickable {
                 keyboardSelected: activeFocus
                 Accessible.name: modelData.label+" font color"
                 onActiveFocusChanged: if (activeFocus) controls.reveal(this)
-                onLeftClicked: controls.draft.setColor(modelData.id)
+                onLeftClicked:{forceActiveFocus();controls.edit("color",modelData.id)}
                 onWheel: wheel => rail.handleWheel(wheel)
-                Keys.onReturnPressed: controls.draft.setColor(modelData.id)
-                Keys.onSpacePressed: controls.draft.setColor(modelData.id)
+                Keys.onReturnPressed: controls.edit("color",modelData.id)
+                Keys.onSpacePressed: controls.edit("color",modelData.id)
             }
         }
         GohuText {
@@ -126,10 +135,10 @@ Flickable {
                 keyboardSelected: activeFocus
                 Accessible.name: (modelData.id==="default"?"Prism spectrum":modelData.label)+" glow color"
                 onActiveFocusChanged: if (activeFocus) controls.reveal(this)
-                onLeftClicked: controls.draft.setGlowColor(modelData.id)
+                onLeftClicked:{forceActiveFocus();controls.edit("glow",modelData.id)}
                 onWheel: wheel => rail.handleWheel(wheel)
-                Keys.onReturnPressed: controls.draft.setGlowColor(modelData.id)
-                Keys.onSpacePressed: controls.draft.setGlowColor(modelData.id)
+                Keys.onReturnPressed: controls.edit("glow",modelData.id)
+                Keys.onSpacePressed: controls.edit("glow",modelData.id)
             }
         }
         Repeater {
@@ -145,9 +154,9 @@ Flickable {
                 keyboardActive: activeFocus; keyboardSelected: activeFocus
                 Accessible.name: modelData.label+" font preview"
                 onActiveFocusChanged: if (activeFocus) controls.reveal(this)
-                onTriggered: controls.draft.toggleStyle(modelData.id)
-                Keys.onReturnPressed: controls.draft.toggleStyle(modelData.id)
-                Keys.onSpacePressed: controls.draft.toggleStyle(modelData.id)
+                onTriggered:{forceActiveFocus();controls.edit("style",modelData.id)}
+                Keys.onReturnPressed: controls.edit("style",modelData.id)
+                Keys.onSpacePressed: controls.edit("style",modelData.id)
             }
         }
     }

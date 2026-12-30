@@ -4,6 +4,7 @@ import "SoulTransparencyPaint.js" as Guide
 import "SoulViewGeometry.js" as ViewGeometry
 import "SoulArtworkSamplePolicy.js" as Sample
 import "SoulSparseRegionPolicy.js" as Sparse
+import "SoulMergeTilePolicy.js" as MergeTile
 
 // Virtual document math only. Flickable owns the actual scroll ranges. The
 // paint layer contains only viewport-sized intersections and a bounded grid,
@@ -40,6 +41,26 @@ Flickable{
     property var sampleBinding:null
     property var regionJob:null
     property var hitJob:null
+    property var mergeJob:null
+    function cancelMerge(clearNotice=true){if(!mergeJob)return false;mergeJob=null;if(sampleBinding?.action==="merge-tile"){sampleBinding=null;if(sampler.busy)sampler.retire();}if(clearNotice)doc.notice="MERGE CANCELLED // NO CHANGE";return true;}
+    function mergeLayers(mode){
+        cancelMerge(false);cancelHit();cancelTiledRegion();cancelBlend();cancelTransformCapture();if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}
+        const r=doc.mergeReceipt(mode);if(!r)return false;const b=doc.selectedBoard;
+        mergeJob={receipt:r,board:b,layers:doc.layerList(b).filter(l=>r.ids.includes(l.id)),x:0,y:0,marks:[],runs:0,tiles:0};return requestMergeTile();
+    }
+    function requestMergeTile(){
+        const j=mergeJob;if(!j||!doc.mergeSourceValid(j.receipt)){cancelMerge(false);doc.notice="MERGE SOURCE CHANGED // NO CHANGE";return false;}
+        const r=j.receipt;if(j.y>=r.height){mergeJob=null;return doc.commitMergedLayers(r,j.marks);}
+        const t={x:j.x,y:j.y,width:Math.min(512,r.width-j.x),height:Math.min(512,r.height-j.y)},token=++sampleSequence;
+        sampleBinding={action:"merge-tile",token:token,tile:t};doc.notice="MERGING ACTUAL PIXELS // TILE "+(j.tiles+1);
+        if(!sampler.start(token,j.board,j.layers,t.width,t.height,r.mode==="visible",t.x,t.y)){cancelMerge(false);doc.notice="MERGE SAMPLE REFUSED // NO CHANGE";return false;}return true;
+    }
+    function acceptMergeTile(t,rgba,w,h){
+        const j=mergeJob;if(!j||!doc.mergeSourceValid(j.receipt)||w!==t.width||h!==t.height){cancelMerge(false);doc.notice="MERGE SOURCE CHANGED // NO CHANGE";return false;}
+        const result=MergeTile.encode(rgba,w,h,t.x,t.y);if(!result.ok){cancelMerge(false);doc.notice=result.reason+" // NO CHANGE";return false;}
+        if(result.mark){j.marks.push(result.mark);j.runs+=result.mark.runs.length;if(j.runs>32768||j.marks.length>doc.maxDocumentStrokes||JSON.stringify(j.marks).length>780000){cancelMerge(false);doc.notice="MERGE RASTER COMPLEXITY LIMIT // NO CHANGE";return false;}}
+        j.tiles++;j.x+=w;if(j.x>=j.receipt.width){j.x=0;j.y+=h;}Qt.callLater(()=>{if(mergeJob===j)requestMergeTile();});return true;
+    }
     function cancelBlend(){doc.pendingBlend=null;if(sampleBinding?.action==="blend-brush"){sampleBinding=null;if(sampler.busy)sampler.retire();}}
     function requestBlend(){const r=doc.finishBlend();if(!r)return false;if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}const b=doc.selectedBoard,l=doc.selectedLayer(b),t=r.tile,token=++sampleSequence;const raw=Object.assign({},l,{visible:true,opacity:100,blendMode:"normal",folderId:""});sampleBinding={action:"blend-brush",token:token,receipt:r};doc.notice="BLENDING ACTUAL PIGMENT";if(!sampler.start(token,b,[raw],t.width,t.height,false,t.x,t.y)){sampleBinding=null;doc.notice="BLEND SAMPLE REFUSED";return false;}return true;}
     function cancelHit(){if(hitJob){hitJob=null;if(sampleBinding?.action==="select-hit"){sampleBinding=null;if(sampler.busy)sampler.retire();}}}
@@ -148,7 +169,7 @@ Flickable{
         function onRegionContiguousChanged(){view.restartTiledControls();}
         function onRegionOperationChanged(){view.restartTiledControls();}
         function onRegionSampleVisibleChanged(){view.cancelTiledRegion(true);}
-        function onSelectedIdChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();}
+        function onSelectedIdChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);}
     }
     Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
     function sampleArtwork(host,p){
@@ -171,6 +192,7 @@ Flickable{
         onCompleted:(token,rgba,w,h)=>{
             const receipt=view.sampleBinding;view.sampleBinding=null;
             if(receipt?.action==="region-tile"&&receipt.token===token){view.acceptRegionTile(receipt,rgba,w,h);return;}
+            if(receipt?.action==="merge-tile"&&receipt.token===token){view.acceptMergeTile(receipt.tile,rgba,w,h);return;}
             if(receipt?.action==="blend-brush"&&receipt.token===token){view.doc.acceptBlendSample(receipt.receipt,rgba,w,h);return;}
             if(receipt?.action==="select-hit"&&receipt.token===token){view.acceptHit(rgba,w,h);return;}
             if(receipt?.action==="selection-capture"&&receipt.token===token){view.doc.acceptClipboardCapture(receipt.receipt,rgba,w,h);return;}
@@ -180,9 +202,9 @@ Flickable{
             else if(receipt.action==="bucket"){if(view.drawingTools.colorDraft.selectedAlpha!==0)view.doc.bucket(rgba,w,h,receipt.x,receipt.y,view.drawingTools.colorDraft.selectedHex,receipt.opacity);}
             else {const i=Sample.pixelIndex(receipt.tile,rgba,w,h);if(i<0){view.doc.notice="POINT SAMPLE RECEIPT MISMATCH";return;}view.drawingTools.colorDraft.sampleRgba(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]);}
         }
-        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){const tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();view.doc.notice=reason;}}
+        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){const tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit",merge=view.sampleBinding.action==="merge-tile";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();if(merge)view.cancelMerge(false);view.doc.notice=reason;}}
     }
-    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.blendActive||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
+    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.blendActive||view.mergeJob||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
     readonly property bool blendActive:drawingTools?.paneOneActiveButton==="1:6"
     readonly property bool meshToolActive:drawingTools?.paneOneActiveButton==="1:7"
@@ -310,6 +332,7 @@ Flickable{
         return doc.clearRegion();
     }
     Keys.onPressed:event=>{
+        if(mergeJob&&event.key===Qt.Key_Escape){view.cancelMerge();event.accepted=true;return;}
         if((doc.pendingBlend||sampleBinding?.action==="blend-brush")&&event.key===Qt.Key_Escape){view.cancelBlend();doc.notice="";event.accepted=true;return;}
         if(doc.transformDraft&&event.key===Qt.Key_Escape){view.cancelTransformCapture();event.accepted=true;return;}
         if(doc.transformDraft&&event.key===Qt.Key_Return){doc.applyTransform();event.accepted=true;return;}

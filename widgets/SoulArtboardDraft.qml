@@ -42,6 +42,8 @@ QtObject{
     property var cameras:({})
     property var pendingStroke:null
     property var pendingBlend:null
+    property var mergeSelections:({})
+    readonly property var mergeSelectionIds:(mergeSelections[selectedId]??[]).filter(id=>layerList(selectedBoard).some(l=>l.id===id))
     property var transformDraft:null
     readonly property bool transformActive:!!transformDraft&&transformSourceValid(transformDraft.receipt)
     readonly property var transformSelection:transformActive?transformDraft.selection:null
@@ -197,6 +199,52 @@ QtObject{
         const b=selectedBoard;if(!b)return false;const next=copy(boards),record=next[b.id];
         if(!record.layers){record.layers=layerList(record);record.selectedLayerId="layer-1";record.nextLayerId=2;delete record.content;}
         if(!edit(record))return false;if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}boards=next;notice="";return true;
+    }
+    function toggleLayerMerge(id){
+        if(!layerList(selectedBoard).some(l=>l.id===id))return false;
+        const next=Object.assign({},mergeSelections),ids=mergeSelectionIds.slice(),i=ids.indexOf(id);if(i>=0)ids.splice(i,1);else ids.push(id);next[selectedId]=ids;mergeSelections=next;return true;
+    }
+    function clearLayerMerge(){const next=Object.assign({},mergeSelections);next[selectedId]=[];mergeSelections=next;return true;}
+    function mergeSourceValid(r){
+        const b=selectedBoard;return !!r&&!!b&&r.boardId===b.id&&r.signature===regionSignature(b)&&r.width===boardWidth(b)&&r.height===boardHeight(b)&&r.selectedLayerId===b.selectedLayerId&&r.selectedFolderId===b.selectedFolderId&&r.mergeSelectionSignature===JSON.stringify(mergeSelectionIds)&&!pendingStroke&&!pendingGradient&&!pendingBlend&&!transformDraft;
+    }
+    function mergeReceipt(mode){
+        const b=selectedBoard,l=selectedLayer(b);if(!b||!["below","selected","visible"].includes(mode)||pendingStroke||pendingGradient||pendingBlend||transformDraft)return null;
+        const w=boardWidth(b),h=boardHeight(b),layers=layerList(b);if(w*h>16777216||Math.ceil(w/512)*Math.ceil(h/512)>128){notice="MERGE PAGE SAMPLE LIMIT // NO PARTIAL MERGE";return null;}
+        const ops=Folders.build(b,layers.map(v=>({layer:v,item:v.id})))??[],order=ops.filter(v=>v.kind==="layer").map(v=>v.item);
+        let ids=[],folderId="";
+        if(mode==="visible")ids=order.slice();
+        else{
+            if(!l){notice="SELECT AN ARTWORK LAYER";return null;}
+            if(mode==="below"){const i=order.indexOf(l.id);if(i<=0){notice="NO VISIBLE LAYER BELOW";return null;}ids=[order[i-1],l.id];}
+            else {ids=order.filter(id=>mergeSelectionIds.includes(id));if(ids.length!==mergeSelectionIds.length){notice="SELECT VISIBLE NONZERO LAYERS TO MERGE";return null;}}
+            if(ids.length<2){notice="SELECT AT LEAST TWO LAYERS TO MERGE";return null;}
+            const start=order.indexOf(ids[0]);if(ids.some((id,i)=>order[start+i]!==id)){notice="MERGE SELECTED REQUIRES ADJACENT VISUAL LAYERS";return null;}
+            const first=layers.find(v=>v.id===ids[0]);folderId=first.folderId??"";
+            if(ids.some(id=>{const v=layers.find(q=>q.id===id);return (v.folderId??"")!==folderId||(v.blendMode??"normal")!=="normal";})){notice="MERGE BELOW/SELECTED REQUIRES NORMAL LAYERS IN SAME FOLDER";return null;}
+        }
+        if(ids.length<2||ids.some(id=>Folders.locked(b,layers.find(v=>v.id===id)))){notice="TWO UNLOCKED VISIBLE LAYERS REQUIRED";return null;}
+        return {mode:mode,boardId:b.id,signature:regionSignature(b),width:w,height:h,selectedLayerId:b.selectedLayerId,selectedFolderId:b.selectedFolderId,mergeSelectionSignature:JSON.stringify(mergeSelectionIds),ids:ids,folderId:folderId};
+    }
+    function commitMergedLayers(r,marks){
+        const b=selectedBoard;if(!mergeSourceValid(r)||!Array.isArray(marks)){notice="MERGE SOURCE CHANGED";return false;}
+        const entry={kind:"layer-merge",before:copy(layerList(b)),selectedBefore:b.selectedLayerId,folderBefore:b.selectedFolderId??"",setBefore:copy(mergeSelectionIds),foldersSignature:JSON.stringify(folders(b))};
+        let output=null;
+        if(!editLayers(record=>{
+            const before=record.layers,first=before.find(v=>v.id===r.ids[0]),at=Math.min.apply(null,r.ids.map(id=>before.findIndex(v=>v.id===id)));
+            if(!first||at<0||record.nextLayerId>=1000000000||r.ids.some(id=>Folders.locked(record,before.find(v=>v.id===id))))return false;
+            const layer=newLayer(record.nextLayerId++,copy(marks));layer.name=r.mode==="visible"?"Merged Visible":first.name;
+            if(r.folderId)layer.folderId=r.folderId;if(r.mode!=="visible"&&first.tagId)layer.tagId=first.tagId;
+            const retained=before.filter(v=>!r.ids.includes(v.id));retained.splice(r.mode==="visible"?retained.length:Math.min(at,retained.length),0,layer);
+            record.layers=retained;record.selectedLayerId=layer.id;record.selectedFolderId="";const stats=inkStats(record);
+            if(stats.strokes>maxDocumentStrokes||stats.layers>maxStrokeLayers||stats.runs>32768||JSON.stringify(record.layers).length>780000){notice="MERGED ARTWORK DOCUMENT LIMIT // NO CHANGE";return false;}
+            output=copy(layer);entry.after=copy(record.layers);entry.selectedAfter=layer.id;return true;
+        }))return false;
+        clearLayerMerge();pushArtworkHistory(b.id,entry);notice="MERGED "+r.ids.length+" LAYERS // UNDO AVAILABLE";return !!output;
+    }
+    function replayMerge(record,entry,reverse){
+        if(JSON.stringify(folders(record))!==entry.foldersSignature||JSON.stringify(record.layers)!==JSON.stringify(reverse?entry.after:entry.before))return false;
+        record.layers=copy(reverse?entry.before:entry.after);record.selectedLayerId=reverse?entry.selectedBefore:entry.selectedAfter;record.selectedFolderId=reverse?entry.folderBefore:"";return true;
     }
     function hitCandidates(b){
         const layers=layerList(b),ops=Folders.build(b,layers.filter(l=>l.content.length).map(l=>({layer:l,item:l.id})))??[];
@@ -533,6 +581,7 @@ QtObject{
         else if(entry.kind==="text-edit"){if(!editLayers(record=>replayTextEdit(record,entry,true)))return false;}
         else if(entry.kind==="selection-transform"){if(!replayTransform(entry,true))return false;}
         else if(entry.kind==="raster-edit"){if(!editLayers(record=>replayRasterEdit(record,entry,true)))return false;}
+        else if(entry.kind==="layer-merge"){if(!editLayers(record=>replayMerge(record,entry,true)))return false;const sets=Object.assign({},mergeSelections);sets[b.id]=copy(entry.setBefore);mergeSelections=sets;}
         else if(!editLayers(record=>{const l=record.layers.find(v=>v.id===entry.layerId);if(!l||Folders.locked(record,l)||JSON.stringify(l.content[l.content.length-1])!==JSON.stringify(entry.mark))return false;l.content=l.content.slice(0,-1);return true;}))return false;
         const next=copy(strokeHistories),h=next[b.id];h.undo.pop();h.redo.push(Object.assign({},entry,{undoOrder:++editSequence}));strokeHistories=next;return true;
     }
@@ -545,6 +594,7 @@ QtObject{
         else if(entry.kind==="text-edit"){if(!editLayers(record=>replayTextEdit(record,entry,false)))return false;}
         else if(entry.kind==="selection-transform"){if(!replayTransform(entry,false))return false;}
         else if(entry.kind==="raster-edit"){if(!editLayers(record=>replayRasterEdit(record,entry,false)))return false;}
+        else if(entry.kind==="layer-merge"){if(!editLayers(record=>replayMerge(record,entry,false)))return false;clearLayerMerge();}
         else if(!editLayers(record=>{const l=record.layers.find(v=>v.id===entry.layerId);if(!l||Folders.locked(record,l))return false;l.content=l.content.concat([entry.mark]);return true;}))return false;
         const next=copy(strokeHistories),h=next[b.id];h.redo.pop();h.undo.push(entry);strokeHistories=next;return true;
     }

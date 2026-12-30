@@ -93,3 +93,53 @@ function boardRuns(p){
     if(!validPayload(p))return refuse("SELECTION_INVALID_PAYLOAD")
     return {ok:true,runs:p.maskRuns.map(function(r){return {x:r.x+p.x,y:r.y+p.y,w:r.w}})}
 }
+
+// Durable patches contain only visible color runs, not a second selection
+// mask. Coordinates are local to the exact declared patch rectangle.
+// Empty arrays intentionally represent all-transparent artwork.
+function validRasterRuns(width,height,runs){
+    if(!Region.dimensions(width,height)||!Array.isArray(runs)||runs.length>Region.MAX_RUNS)return false
+    var prev=null,pixels=0
+    for(var i=0;i<runs.length;i++){
+        var r=runs[i]
+        if(!r||Object.keys(r).length!==7||!Number.isInteger(r.x)||!Number.isInteger(r.y)||
+            !Number.isInteger(r.w)||r.x<0||r.y<0||r.y>=height||r.w<1||r.x+r.w>width||
+            ![r.r,r.g,r.b,r.a].every(function(v){return Number.isInteger(v)&&v>=0&&v<=255})||r.a===0)return false
+        if(prev&&(r.y<prev.y||(r.y===prev.y&&(r.x<prev.x+prev.w||
+            (r.x===prev.x+prev.w&&r.r===prev.r&&r.g===prev.g&&r.b===prev.b&&r.a===prev.a)))))return false
+        pixels+=r.w;if(pixels>Region.MAX_PIXELS)return false
+        prev=r
+    }
+    return true
+}
+function encodeRasterRuns(p){
+    if(!validPayload(p))return refuse("SELECTION_INVALID_PAYLOAD")
+    var runs=[]
+    for(var y=0;y<p.height;y++){
+        var x=0
+        while(x<p.width){
+            var i=(y*p.width+x)*4
+            if(!p.rgba[i+3]){x++;continue}
+            var color=[p.rgba[i],p.rgba[i+1],p.rgba[i+2],p.rgba[i+3]],start=x++
+            while(x<p.width){
+                var j=(y*p.width+x)*4
+                if(p.rgba[j]!==color[0]||p.rgba[j+1]!==color[1]||p.rgba[j+2]!==color[2]||p.rgba[j+3]!==color[3])break
+                x++
+            }
+            if(runs.length>=Region.MAX_RUNS)return refuse("SELECTION_RASTER_RUN_LIMIT")
+            runs.push({x:start,y:y,w:x-start,r:color[0],g:color[1],b:color[2],a:color[3]})
+        }
+    }
+    return {ok:true,width:p.width,height:p.height,x:p.x,y:p.y,runs:runs}
+}
+function decodeRasterRuns(width,height,runs){
+    if(!validRasterRuns(width,height,runs))return refuse("SELECTION_INVALID_RASTER_RUNS")
+    var rgba=new Uint8Array(width*height*4)
+    for(var i=0;i<runs.length;i++){
+        var r=runs[i]
+        for(var x=r.x;x<r.x+r.w;x++){
+            var j=(r.y*width+x)*4;rgba[j]=r.r;rgba[j+1]=r.g;rgba[j+2]=r.b;rgba[j+3]=r.a
+        }
+    }
+    return {ok:true,rgba:Array.from(rgba)}
+}

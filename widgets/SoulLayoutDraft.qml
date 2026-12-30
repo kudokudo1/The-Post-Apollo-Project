@@ -121,8 +121,8 @@ QtObject {
     function stabilizerAvailable(key){return ["1:0","1:1","1:2","1:3","1:4","1:5"].includes(key);}
     function stabilizerFor(key){return stabilizerAvailable(key)?stabilizerByTool[key]??0:0;}
     function setStabilizer(key,value){if(!stabilizerAvailable(key)||!Number.isInteger(value)||value<0||value>100)return false;const next=Object.assign({},stabilizerByTool);next[key]=value;stabilizerByTool=next;return true;}
-    function softEdgeAvailable(key,layer=null){return key==="1:2"&&layer?.storageType!=="coverage1"&&layer?.storageType!=="adjustment";}
-    function softEdgeFor(key){return key==="1:2"&&softEdgeByTool[key]!==false;}
+    function softEdgeAvailable(key,layer=null){return ["1:0","1:1","1:2","1:3","pixel"].includes(key)&&layer?.storageType!=="coverage1"&&layer?.storageType!=="adjustment";}
+    function softEdgeFor(key){return softEdgeAvailable(key)?(softEdgeByTool[key]??(key==="1:2")):false;}
     function setSoftEdge(key,on,layer=null){if(typeof on!=="boolean"||!softEdgeAvailable(key,layer))return false;const next=Object.assign({},softEdgeByTool);next[key]=on;softEdgeByTool=next;return true;}
     function antiAliasAvailable(key,layer=null){
         if(layer?.storageType==="coverage1"||key==="pixel")return false;

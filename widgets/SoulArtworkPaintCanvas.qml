@@ -218,11 +218,19 @@ Canvas{
         paintMark(ctx,Coverage.active(coverageType)?Coverage.transient(m,coverageTint):m);ctx.restore();
     }
     function pixelBrush(ctx,m){
-        const runs=Pixel.runs(Array.from(m.points,p=>[Number(p[0]),Number(p[1])]),Number(m.width));if(!runs)return;ctx.globalCompositeOperation=Alpha.paintOp(m,m.erase?"destination-out":"source-over");ctx.globalAlpha=m.opacity/100;ctx.fillStyle=m.color;
-        for(const q of runs){const x=Math.round(q.x*scale-panX),y=Math.round(q.y*scale-panY),xx=Math.round((q.x+q.w)*scale-panX),yy=Math.round((q.y+1)*scale-panY);if(xx<=x||yy<=y||xx<=0||x>=width||yy<=0||y>=height)continue;ctx.fillRect(x,y,xx-x,yy-y);}
+        const points=Array.from(m.points,p=>[Number(p[0]),Number(p[1])]),runs=m.softEdge===true?Pixel.softRuns(points,Number(m.width)):Pixel.runs(points,Number(m.width));if(!runs)return;ctx.globalCompositeOperation=Alpha.paintOp(m,m.erase?"destination-out":"source-over");ctx.globalAlpha=m.opacity/100;ctx.fillStyle=m.color;
+        for(const q of runs){if(m.softEdge===true)ctx.globalAlpha=m.opacity/100*q.alpha/255;const x=Math.round(q.x*scale-panX),y=Math.round(q.y*scale-panY),xx=Math.round((q.x+q.w)*scale-panX),yy=Math.round((q.y+1)*scale-panY);if(xx<=x||yy<=y||xx<=0||x>=width||yy<=0||y>=height)continue;ctx.fillRect(x,y,xx-x,yy-y);}
+    }
+    // Fixed outer feather for tools without their own radial hardness.
+    // Each nested union contributes only the extra desired coverage, so
+    // the inner core reaches exactly the requested stroke opacity.
+    function softBands(opacity,paint){
+        const bands=[[1,.08],[.92,.20],[.84,.42],[.76,.68],[.68,.90],[.60,1]];
+        let prior=0;for(const q of bands){const target=opacity*q[1],alpha=prior>=1?0:(target-prior)/(1-prior);if(alpha>0)paint(q[0],alpha);prior=target;}
     }
     function gridEraser(ctx,m){
         const pts=Array.from(m.points,p=>[Number(p[0]),Number(p[1])]),x0=Math.floor(panX/scale),y0=Math.floor(panY/scale),x1=Math.ceil((panX+width)/scale),y1=Math.ceil((panY+height)/scale);
+        if(m.softEdge===true){ctx.globalCompositeOperation="destination-out";ctx.fillStyle="#000000";softBands(m.opacity/100,(fraction,alpha)=>hardBand(ctx,m,fraction,alpha,"eraser"));return;}
         const runs=RasterEraser.runs(pts,Number(m.width),x0,y0,x1,y1);if(!runs)return;
         ctx.globalCompositeOperation="destination-out";ctx.globalAlpha=m.opacity/100;ctx.fillStyle="#000000";
         for(const q of runs){const x=Math.round(q.x*scale-panX),y=Math.round(q.y*scale-panY),xx=Math.round((q.x+q.w)*scale-panX),yy=Math.round((q.y+1)*scale-panY);if(xx<=x||yy<=y||xx<=0||x>=width||yy<=0||y>=height)continue;ctx.fillRect(x,y,xx-x,yy-y);}
@@ -269,7 +277,8 @@ Canvas{
             band(1,alpha*.16);band(.80,alpha*.22);band(.60,alpha*.30);
             const prior=1-(1-alpha*.16)*(1-alpha*.22)*(1-alpha*.30);
             band(.42,(alpha-prior)/(1-prior));
-        } else band(1,alpha);
+        } else if(m.softEdge===true&&["pen","pencil","eraser"].includes(tool))softBands(alpha,band);
+        else band(1,alpha);
         ctx.globalCompositeOperation="source-over";
     }
     onPaint:{

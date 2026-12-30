@@ -394,7 +394,7 @@ def stroke_record(value,w,h,mask=False):
     if value.get("tool")=="stamp":fields+=("stamp",)
     if "brush" in value:fields+=("brush",);need(value.get("tool")=="brush","INVALID_BRUSH_RECIPE");exact(value["brush"],("hardness","density"));integer(value["brush"]["hardness"],0,4);integer(value["brush"]["density"],1,100);need(value["brush"]!={"hardness":2,"density":100},"LEGACY_BRUSH_RECIPE")
     if "stabilizer" in value:fields+=("stabilizer",);integer(value["stabilizer"],1,100);need(value.get("tool") in ("pen","pencil","brush","eraser","spray","stamp"),"INVALID_STABILIZER_STROKE")
-    if "softEdge" in value:fields+=("softEdge",);need(value["softEdge"] is False and value.get("tool")=="brush","INVALID_SOFT_EDGE_STROKE")
+    if "softEdge" in value:fields+=("softEdge",);need((value["softEdge"] is False and value.get("tool")=="brush") or (value["softEdge"] is True and value.get("tool") in ("pen","pencil","eraser","pixel")),"INVALID_SOFT_EDGE_STROKE")
     if "antialias" in value:fields+=("antialias",);need(value["antialias"] is False and value.get("tool") in ("pen","pencil","brush","eraser","spray","stamp","line") and "gridEraser" not in value,"INVALID_ANTIALIAS_STROKE")
     if "gridEraser" in value:fields+=("gridEraser",);need(not mask and value["gridEraser"] is True and value.get("tool")=="eraser","INVALID_GRID_ERASER")
     if "erase" in value:fields+=("erase",);need(not mask and value["erase"] is True and value.get("tool")!="eraser","INVALID_TRANSPARENT_INK")
@@ -410,7 +410,7 @@ def stroke_record(value,w,h,mask=False):
         finite(value["width"],1,1000);need(value["width"]*2==int(value["width"]*2),"INVALID_STROKE_WIDTH")
     integer(value["opacity"],1,100)
     points=value["points"];need(isinstance(points,list) and 1<=len(points)<=MAX_STROKE_POINTS,"DRAWING_LIMIT")
-    if value.get("antialias") is False and value.get("tool") not in ("spray","stamp"):
+    if (value.get("antialias") is False and value.get("tool") not in ("spray","stamp")) or (value.get("gridEraser") is True and value.get("softEdge") is True):
         for point in points:need(isinstance(point,list) and len(point)==2);finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
         margin=math.ceil(value["width"]*(math.sqrt(2) if value.get("tool")=="pen" else 1)+4)
         work=margin+sum(math.ceil(abs(b[1]-a[1]))+margin for a,b in zip(points,points[1:]));need(work*(3 if value.get("tool")=="pen" else 1)<=131072,"HARD_STROKE_WORK_LIMIT")
@@ -420,7 +420,7 @@ def stroke_record(value,w,h,mask=False):
     if value.get("tool")=="pixel":
         integer(value["width"],1,3)
         need(all(isinstance(p,list) and len(p)==2 and all(type(v) is int for v in p) for p in points),"INVALID_PIXEL_COORDINATES")
-        need(1+sum(max(abs(b[0]-a[0]),abs(b[1]-a[1])) for a,b in zip(points,points[1:]))<=32768,"PIXEL_STROKE_LIMIT")
+        need(1+sum(max(abs(b[0]-a[0]),abs(b[1]-a[1])) for a,b in zip(points,points[1:]))<=(8192 if value.get("softEdge") is True else 32768),"PIXEL_STROKE_LIMIT")
     if value.get("tool")=="line":need(len(points)<=2,"CONTENT_NOT_SUPPORTED")
     if value.get("tool")=="figure":
         f=value["figure"];exact(f,("mode","sides","starPoints","inner","bendA","bendB","strokeAlpha","fill","fillHex","fillAlpha"))

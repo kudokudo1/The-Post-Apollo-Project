@@ -5,6 +5,7 @@ import "SoulBrushDabPolicy.js" as Brush
 import "SoulLogicalStrokePolicy.js" as Logical
 import "SoulStrokeStabilizer.js" as Stabilizer
 import "SoulStampBrushPolicy.js" as Stamp
+import "SoulPixelBrushPolicy.js" as Pixel
 
 // Bounded, read-only brush proof. The two canvases use the SAME mark renderer
 // as artwork, not a decorative brush icon; no edit owner or extra sky reader.
@@ -25,10 +26,10 @@ Item{
     readonly property var stamp:draft.stampSettings()
     readonly property bool aa:draft.antiAliasAvailable(key,activeLayer)?draft.antiAliasFor(key):true
     readonly property bool gridEraser:tool==="eraser"&&(doc?.rasterLayer(activeLayer)??false)&&!doc?.maskEditing
-    readonly property bool softEdge:draft.softEdgeAvailable(key,activeLayer)?draft.softEdgeFor(key):true
+    readonly property bool softEdge:draft.softEdgeAvailable(key,activeLayer)?draft.softEdgeFor(key):tool==="brush"
     readonly property int stabilizer:draft.stabilizerAvailable(key)?draft.stabilizerFor(key):0
     readonly property real diameter:Math.max(0,Math.min(1000,stroke?.thickness??0))
-    readonly property real paddingFactor:tool==="stamp"?1+stamp.scatter/100:tool==="pen"&&!aa?Math.SQRT2:tool==="spray"?1.12:1
+    readonly property real paddingFactor:tool==="pixel"&&softEdge?(diameter+2)/Math.max(1,diameter):tool==="stamp"?1+stamp.scatter/100:tool==="pen"&&!aa?Math.SQRT2:tool==="spray"?1.12:1
     readonly property real fit:Math.max(.001,Math.min(1,(leftInk.width-4)/Math.max(1,diameter*paddingFactor),(rightInk.height-4)/Math.max(1,diameter*paddingFactor),(rightInk.width-4)/Math.max(1,diameter*paddingFactor*1.7)))
     readonly property bool supported:!!tool&&diameter>0&&(stroke?.opacity??0)>0&&(tool!=="brush"||brush.density>0)
     function mark(points){
@@ -36,12 +37,14 @@ Item{
         const m={kind:"stroke",tool:tool,color:color.toLowerCase(),width:diameter,opacity:stroke.opacity,points:points};
         if(tool==="brush"&&!Brush.legacy(brush))m.brush=Object.assign({},brush)
         if(tool==="brush"&&!softEdge)m.softEdge=false
+        if(["pen","pencil","eraser","pixel"].includes(tool)&&softEdge)m.softEdge=true
         if(stabilizer>0&&Stabilizer.supported(tool)){
             m.stabilizer=stabilizer;let filtered=[points[0]];for(let i=1;i<points.length;i++)filtered=Stabilizer.advance(filtered,points[i],stabilizer,diameter);m.points=filtered;
         }
         if((m.brush||m.softEdge===false)&&!Brush.admit(m.points,diameter))return null;
         if(tool==="stamp"){m.stamp=Object.assign({},stamp,{seed:21404,inkAlpha:erase?255:stamp.inkAlpha});if(!Stamp.admit(m.points,diameter,m.stamp))return null;}
-        if(gridEraser)m.gridEraser=true;
+        if(gridEraser){m.gridEraser=true;if(m.softEdge===true&&!Logical.admit(m.points,diameter,"round"))return null;}
+        if(tool==="pixel"&&Pixel.count(m.points)>(m.softEdge===true?Pixel.MAX_SOFT_CELLS:Pixel.MAX_CELLS))return null;
         if(!aa&&tool!=="pixel"&&!gridEraser){
             if(!["spray","stamp"].includes(tool)&&!Logical.admit(m.points,diameter,tool==="pen"?"square":"round"))return null;
             m.antialias=false;
@@ -67,7 +70,7 @@ Item{
         // example short enough to meet the real engine's work limit.
         for(let i=0;!m&&sample&&i<7;i++){
             const cx=w/2/fit,cy=h/2/fit;
-            pts=pts.map(p=>[cx+(p[0]-cx)*.67,cy+(p[1]-cy)*.67]);m=mark(pts);
+            pts=pts.map(p=>tool==="pixel"?[Math.round(cx+(p[0]-cx)*.67),Math.round(cy+(p[1]-cy)*.67)]:[cx+(p[0]-cx)*.67,cy+(p[1]-cy)*.67]);m=mark(pts);
         }
         if(!m)return [];
         // Real erase operation against a small isolated pigment field. The

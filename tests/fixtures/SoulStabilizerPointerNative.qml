@@ -43,7 +43,7 @@ ShellRoot{
     h.dragHeld(v,[[20,25],[50,30],[80,25]]);
     const m=doc.pendingStroke?.mark;if(!h.check(m?.softEdge===false&&m.brush.hardness===1&&m.brush.density===75&&m.antialias===false,"actual pointer preserves authored hardness/density and independent AA"))return;
     h.release(v);if(!h.check(layout.setSoftEdge("1:2",true,doc.selectedLayer(doc.selectedBoard))&&layout.brushHardness===1&&layout.brushDensity===75,"re-enable restores original softness, no mutation"))return;
-    if(!h.check(layout.stabilizerFor("1:0")===100&&!layout.stabilizerAvailable("pixel")&&!layout.softEdgeAvailable("pixel",doc.selectedLayer(doc.selectedBoard)),"per-tool independence and Pixel exclusion"))return;
+    if(!h.check(layout.stabilizerFor("1:0")===100&&!layout.stabilizerAvailable("pixel")&&layout.softEdgeAvailable("pixel",doc.selectedLayer(doc.selectedBoard))&&!layout.softEdgeFor("pixel"),"per-tool independence and default hard Pixel"))return;
     console.info("SOUL_STABILIZER_POINTER_PASS");h.busy=true;Qt.quit();}
  }}
 }

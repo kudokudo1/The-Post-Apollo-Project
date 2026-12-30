@@ -314,8 +314,12 @@ jobs:
                       const closeLegend = named(deck.contentItem, "managedHeaderCloseLegend");
                       const powerInk = named(closeLegend, "managedHeaderClosePowerInk");
                       if (![soul, prism, cube, close].every(key => key && key.plasticFace && key.moldedStateRimOnly) ||
-                          soul.width !== 32 || soul.height !== 32 || prism.width !== 34 ||
-                          prism.height !== 32 || cube.width !== cube.implicitWidth ||
+                          !frame.managedChrome.item.roundTrayActions ||
+                          !soul.mediaRoundHardware || soul.width !== 29 || soul.height !== 29 ||
+                          !prism.circularMoldedFace || !prism.matchMoldedHitShape ||
+                          prism.width !== 33 || prism.height !== 33 ||
+                          !cube.circularMoldedFace || !cube.matchMoldedHitShape ||
+                          cube.width !== 33 || cube.height !== 33 ||
                           close.width !== 42 || close.height !== deck.closeTopTabDepth ||
                           close.opacity !== 0 || close.redActionFace ||
                           !Qt.colorEqual(close.plasticMaterial.edge, deck.housingMaterial.edge) ||

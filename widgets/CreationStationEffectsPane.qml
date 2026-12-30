@@ -119,7 +119,6 @@ Item {
         if(pendingDirectAnimationId&&animationDraft)return tryDirectAnimation();
         return true;
     }
-    onSelectedModeIdChanged:Qt.callLater(()=>{if(effectsStudioActive&&effectsDraft)effectsDraft.select(selectedModeId)})
     function studioEntry(){if(selectedModeId==="animation")return chooseSource("studio");if(selectedModeId==="wear"&&effectsStudioActive)return chooseSource("wear-study");return chooseSource("effects-studio");}
     function copySourceAnimation(){if(!sourceAnimationActive||!animationDraft?.copyFactory(selectedSourceId,selectedEffectEventId))return false;return chooseSource("studio");}
     readonly property string importNotice:selectedModeId==="sound"
@@ -132,7 +131,7 @@ Item {
         objectName: "creationStationEffectModeRail"
         anchors.top: parent.top
         anchors.left: parent.left
-        anchors.right: studioButton.left;anchors.rightMargin:3
+        anchors.right:studioButton.visible?studioButton.left:parent.right;anchors.rightMargin:studioButton.visible?3:0
         height: Math.min(28, pane.height)
         contentWidth: Math.max(width, pane.modes.length*78 + row.spacing*(pane.modes.length-1))
         contentHeight: height
@@ -174,7 +173,7 @@ Item {
         }
     }
     ModeButton {
-        id:studioButton;objectName:"creationStationFxStudioEntry"
+        id:studioButton;objectName:"creationStationFxStudioEntry";visible:pane.selectedModeId!=="interaction"
         anchors.top:parent.top;anchors.right:parent.right;width:62;height:rail.height
         textOnly:true;labelFontSize:10;labelText:pane.selectedModeId==="wear"&&pane.effectsStudioActive?"STUDY":"STUDIO"
         selected:pane.largeStudio;onTriggered:pane.studioEntry()
@@ -182,11 +181,14 @@ Item {
     CreationStationEffectEventsRail {
         id:eventRail
         anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
-        height:Math.min(22,Math.max(0,pane.height-rail.height-12))
+        visible:pane.selectedModeId!=="interaction"
+        height:visible?Math.min(22,Math.max(0,pane.height-rail.height-12)):0
         events:pane.effectEvents
         selectedEventId:pane.selectedEffectEventId
         onEventRequested:eventId=>pane.effectEventRequested(eventId)
     }
+    property bool interactionRequested:false
+    onSelectedModeIdChanged:{if(selectedModeId==="interaction")interactionRequested=true;Qt.callLater(()=>{if(effectsStudioActive&&effectsDraft)effectsDraft.select(selectedModeId)})}
     Item {
         objectName: "creationStationEffectSection_" + pane.selectedModeId
         anchors.top: rail.bottom
@@ -208,8 +210,32 @@ Item {
                     draft:pane.wearDraft;eventId:pane.selectedEffectEventId
                 }
             }
+            Item {
+                anchors.fill:parent;visible:pane.selectedModeId==="interaction"
+                Flickable {
+                    id:interactionWork;objectName:"creationStationInteractionWorkspace"
+                    anchors.fill:parent;anchors.rightMargin:interactionV.reservedExtent+3;anchors.bottomMargin:interactionH.reservedExtent+3
+                    contentWidth:Math.max(width,510);contentHeight:Math.max(height,interactionLoader.item?.implicitHeight??345)
+                    clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.AutoFlickDirection
+                    Loader {
+                        id:interactionLoader;width:interactionWork.contentWidth;height:interactionWork.contentHeight
+                        active:pane.interactionRequested||pane.selectedModeId==="interaction"
+                        sourceComponent:CreationStationInteractionPane {}
+                    }
+                }
+                NeonScrollBar {
+                    id:interactionV;objectName:"creationStationInteractionVerticalScrollbar";flickable:interactionWork;geometryMode:"viewport"
+                    x:interactionWork.x+interactionWork.width+3;y:interactionWork.y;height:interactionWork.height
+                    visible:scrollable;preserveDragOffset:true;accountForContentOrigin:true;protectHandleDragFromAncestor:true;handleStyle:"star"
+                }
+                NeonScrollBar {
+                    id:interactionH;objectName:"creationStationInteractionHorizontalScrollbar";flickable:interactionWork;orientation:Qt.Horizontal;geometryMode:"viewport"
+                    x:interactionWork.x;y:interactionWork.y+interactionWork.height+3;width:interactionWork.width
+                    visible:scrollable;preserveDragOffset:true;accountForContentOrigin:true;protectHandleDragFromAncestor:true
+                }
+            }
             Flickable {
-                visible:pane.selectedModeId!=="wear"||pane.effectsStudioActive
+                visible:pane.selectedModeId!=="interaction"&&(pane.selectedModeId!=="wear"||pane.effectsStudioActive)
                 id:work
                 objectName:"creationStationFxWorkspace"
                 anchors.fill:parent

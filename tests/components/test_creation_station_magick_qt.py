@@ -220,6 +220,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     verify_fx("glitter")
     window.setProperty("workshopWidth",860);window.setProperty("workshopHeight",450);QTest.qWait(100)
     wear_button=find(sections,"creationStationEffectMode_wear")
+    wear_button.forceActiveFocus();QTest.qWait(80)
     click(wear_button)
     wear=find(sections,"creationStationWearPane")
     wear_draft=find(frame,"creationStationWearDraft")
@@ -228,6 +229,7 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     local_total=wear_draft.property("totalWear")
     assert local_total>0 and wear_draft.exposureAt(.9,.9)==0 and variant_doc_unchanged()
     click(controls[3]);verify_fx("glitter")
+    wear_button.forceActiveFocus();QTest.qWait(80)
     click(wear_button)
     assert wear_draft.property("totalWear")==local_total
     click(controls[3]);verify_fx("glitter")

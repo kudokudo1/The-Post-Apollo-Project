@@ -32,11 +32,13 @@ Canvas{
             path([[4,11],[8,16]],false);path([[12,4],[16,8]],false);
             path([[2,18],[4,15],[5,17]],true,true);
         }else if(tool==="brush"){
-            // Brush head only: ferrule and straight broad chisel bristle face.
-            path([[2,11],[9,18],[18,9],[11,2]],true);
-            path([[8,5],[15,12]],false);
-            path([[5,14],[11,8]],false);
-            path([[7,16],[13,10]],false);
+            // Short geometric ferrule, then a curved fire-like tuft tapering down-left.
+            ctx.beginPath();ctx.moveTo(12,2);ctx.lineTo(18,8);ctx.lineTo(14,12);
+            ctx.bezierCurveTo(11.5,16.5,7.5,17.3,2,18);
+            ctx.bezierCurveTo(4.7,14.7,3.3,12.4,5,9.6);
+            ctx.bezierCurveTo(6.4,7.6,8.2,7,9,5);ctx.closePath();ctx.stroke();
+            path([[9,5],[15,11]],false);
+            ctx.beginPath();ctx.moveTo(11.7,8);ctx.bezierCurveTo(10.6,12,8.5,14.4,5.1,16.6);ctx.stroke();
         }else if(tool==="eraser"){
             path([[2,13],[12,3],[18,9],[8,19],[2,13]],true);
             path([[7,8],[13,14]],false);

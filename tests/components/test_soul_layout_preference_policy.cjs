@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),p=require('../../widgets/SoulLayoutPr
 const clone=x=>JSON.parse(JSON.stringify(x))
 const defaults={
  version:6,
- placements:{'upper-1':['artboard','settings','pen','help'],'upper-2':[],'left-outer':[],'left-inner':['workspace'],'right-inner':['show-all'],'right-outer':[]},
+ placements:{'upper-1':['artboard','settings','pen','help'],'upper-2':[],'left-outer':[],'left-inner':['workspace'],'right-inner':[],'right-outer':[]},
  visibility:{'upper-1':true,'upper-2':true,'left-outer':true,'left-inner':true,'right-inner':true,'right-outer':true},
  extents:{'upper-1':26,'upper-2':22,'left-outer':40,'left-inner':48,'right-inner':48,'right-outer':28},
  panePlacements:{'upper-1':[],'upper-2':[],'left-outer':[1],'left-inner':[2,3,7,8,4],'right-inner':[5,6],'right-outer':[]},
@@ -13,7 +13,7 @@ const defaults={
  scrollbarModes:{vertical:'always',horizontal:'always'},hideSingleTab:false,autoHideTabs:false,pane6ListScrollbarMode:'overflow',boundaryLocks:{},workspaceBackground:{mode:'grid'},workspaceIssEnabled:false
 }
 const a=clone(defaults);a.extents['upper-2']=100;a.extents['left-inner']=180;a.visibility['right-outer']=false
-a.placements['upper-1']=['settings','artboard'];a.placements['right-inner']=['help','show-all'];a.placements['upper-2']=[]
+a.placements['upper-1']=['settings','artboard'];a.placements['right-inner']=['help'];a.placements['upper-2']=[]
 a.panePlacements['left-inner']=[7,8,4,2];a.paneVisibility[7]=false;a.paneVisibility[8]=false;a.panePlacements['upper-2']=[3];a.paneVisibility[5]=false
 a.paneExtents[3]=225;a.paneExtents[4]=198;a.paneModes[3]=2;a.paneModes[6]=3
 a.paneWeights[2]=450;a.paneWeights[4]=300;a.scrollbarModes.horizontal='fade';a.hideSingleTab=true;a.autoHideTabs=true;a.pane6ListScrollbarMode='always'
@@ -130,3 +130,8 @@ const migration5=p.normalize(custom5);assert.deepEqual(migration5.panePlacements
 assert.equal(p.normalize({...prior5,boundaryLocks:{"end:8":true}}),null);
 const pane8=clone(defaults);pane8.paneGroups=[{members:[7,8],active:8}];pane8.boundaryLocks={"end:8":true,"split:7:8":true};pane8.paneExtents[8]=76;assert.deepEqual(p.decode(p.encode(pane8)),pane8);
 console.log("SOUL_PANE8_MIGRATION_PASS exact untouched v5 default, existing customized group preserved, new independent pane extent, lock and cold roundtrip");
+for(const rail of Object.keys(a.placements)){
+ const old=clone(a);old.placements[rail].splice(1,0,'show-all');assert.deepEqual(p.decode(JSON.stringify(old)),a);
+ const duplicate=clone(old);duplicate.placements[rail].push('show-all');assert.equal(p.normalize(duplicate),null);
+}
+console.log("SOUL_LAYOUT_RETIRED_SHOW_RAILS_PASS");

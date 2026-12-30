@@ -8,7 +8,7 @@ var priorPanes=legacyPanes.concat(["7"])
 var panes=priorPanes.concat(["8"])
 var pane7Weight=200
 var pane8Weight=160
-var tools=["settings","pen","view","help","artboard","workspace","show-all"]
+var tools=["settings","pen","view","help","artboard","workspace"]
 var keys=["version","placements","visibility","extents","panePlacements","paneVisibility","paneWeights","paneExtents","paneModes","scrollbarModes","hideSingleTab","autoHideTabs","pane6ListScrollbarMode"]
 function exact(o,names){
     return !!o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===names.length&&names.every(k=>Object.prototype.hasOwnProperty.call(o,k))
@@ -114,9 +114,9 @@ function normalize(value){
     if(!boundaryLocks)return null
     // Old v1 layouts may contain the now-retired redundant close tool in any
     // rail. Validate the exact old inventory first (including uniqueness), then
-    // remove ONLY that known obsolete ID. All other placements/order stay intact.
-    var placements=ordered(value.placements,tools.concat(["back"]),false,false)
-    if(placements)for(var rail of rails)placements[rail]=placements[rail].filter(id=>id!=="back")
+    // remove ONLY the known retired Back and Show Rails IDs. All other placements/order stay intact.
+    var placements=ordered(value.placements,tools.concat(["back","show-all"]),false,false)
+    if(placements)for(var rail of rails)placements[rail]=placements[rail].filter(id=>id!=="back"&&id!=="show-all")
     var visibility=map(value.visibility,rails,v=>typeof v==="boolean")
     var extents=map(value.extents,rails,(v,k)=>int(v,18,k.startsWith("upper-")?180:240))
     var panePlacements=ordered(value.panePlacements,inventory,true,true)

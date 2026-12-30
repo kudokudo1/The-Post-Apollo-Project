@@ -40,7 +40,7 @@ ShellRoot{
    const sel=id=>h.click(get("soulLayoutSelectRail_"+id));
    if(h.step===0){if(h.click(dock.buttonItem))h.step++;return;}
    if(!work){if(h.step===150){if(h.require(!window.menuOpen,"standard X closes independent owner")&&h.click(dock.buttonItem))h.step=17;}return;}
-   if(h.step===1){if(!h.require(h.geometry(work)&&d.rails.length===6&&d.placements["upper-1"].includes("settings")&&!d.location("back")&&!get("soulRailTool_back")&&d.visibleRail("upper-2")&&rail("upper-2").visible&&rail("upper-2").height===22&&get("soulSnapRail")&&work.verticalStart===rail("upper-1").height+rail("upper-2").height+2*work.gap,"six actual rails ordered; top full / side outer thin"))return;h.snapshot(work,"soul-layout");return;}
+   if(h.step===1){if(!h.require(h.geometry(work)&&d.rails.length===6&&d.placements["upper-1"].includes("settings")&&!d.location("back")&&!get("soulRailTool_back")&&!get("soulRailTool_show-all")&&!d.location("show-all")&&d.visibleRail("upper-2")&&rail("upper-2").visible&&rail("upper-2").height===22&&get("soulSnapRail")&&work.verticalStart===rail("upper-1").height+rail("upper-2").height+2*work.gap,"six actual rails ordered; top full / side outer thin"))return;h.snapshot(work,"soul-layout");return;}
    if(h.step===2){d.setRailVisible("upper-2",true);if(h.click(get("soulRailTool_settings")))h.step++;return;}
    if(h.step===3){if(!h.require(window.settingsOpen&&get("soulLayoutEditor"),"header opens real layout editor"))return;if(sel(h.ids[h.index]))h.step++;return;}
    if(h.step===4){if(h.require(h.click(get("soulLayoutVisibility")),"hide "+h.ids[h.index]))h.step++;return;}
@@ -54,10 +54,12 @@ ShellRoot{
    if(h.step===8){if(!h.require(d.extent("left-inner")===49&&d.extent("right-inner")===48&&rail("left-inner").width===49,"width independent native control"))return;
       if(sel("upper-2")&&h.click(get("soulLayoutExtentMinus")))h.step++;return;}
    if(h.step===9){if(!h.require(d.extent("upper-2")===21&&d.extent("upper-1")===26&&rail("upper-2").height===21&&h.geometry(work),"height independent full width"))return;
-      if(sel("right-inner")&&h.click(get("soulLayoutSelectTool_help")))h.step++;return;}
+      if(sel("right-inner")&&h.click(get("soulLayoutSelectTool_pen")))h.step=90;return;}
+   if(h.step===90){if(h.click(get("soulLayoutPlaceTool")))h.step=91;return;}
+   if(h.step===91){if(h.click(get("soulLayoutSelectTool_help")))h.step=10;return;}
    if(h.step===10){if(h.click(get("soulLayoutPlaceTool")))h.step++;return;}
-   if(h.step===11){if(!h.require(d.location("help")==="right-inner"&&d.toolsFor("upper-2").length===0&&d.toolsFor("right-inner").join(",")==="show-all,help","move actual Help unique"))return;if(h.click(get("soulLayoutToolEarlier")))h.step++;return;}
-   if(h.step===12){if(!h.require(d.toolsFor("right-inner").join(",")==="help,show-all","actual reorder"))return;if(h.click(get("soulLayoutDone")))h.step++;return;}
+   if(h.step===11){if(!h.require(d.location("help")==="right-inner"&&d.toolsFor("upper-2").length===0&&d.toolsFor("right-inner").join(",")==="pen,help","move actual Help unique"))return;if(h.click(get("soulLayoutToolEarlier")))h.step++;return;}
+   if(h.step===12){if(!h.require(d.toolsFor("right-inner").join(",")==="help,pen","actual reorder"))return;if(h.click(get("soulLayoutDone")))h.step++;return;}
    if(h.step===13){if(!h.require(!window.settingsOpen&&h.find(rail("right-inner"),"soulRailTool_help"),"placed real Help appears on rail"))return;h.snapshot(work,"soul-layout-moved");return;}
    if(h.step===14){if(h.click(h.find(rail("right-inner"),"soulRailTool_help")))h.step++;return;}
    if(h.step===15){if(h.require(window.menuOpen&&window.helpOpen&&h.click(get("soulHelpBack")),"moved Help opens and contextual Back closes Help only"))h.step=16;return;}
@@ -67,8 +69,13 @@ ShellRoot{
    if(h.step===18){if(sel("left-outer")&&h.click(get("soulLayoutSelectTool_settings"))&&h.click(get("soulLayoutPlaceTool")))h.step++;return;}
    if(h.step===19){if(!h.require(d.location("settings")==="left-outer"&&h.find(rail("left-outer"),"soulRailTool_settings"),"outer rail accepts actual tool"))return;if(h.click(get("soulLayoutRemoveTool")))h.step++;return;}
    if(h.step===20){if(!h.require(d.location("settings")===""&&!h.find(rail("left-outer"),"soulRailTool_settings"),"remove actual placement"))return;if(sel("upper-1")&&h.click(get("soulLayoutVisibility")))h.step++;return;}
-   if(h.step===21){if(!h.require(!d.visibleRail("upper-1")&&h.click(h.find(rail("right-inner"),"soulRailTool_show-all")),"actual Show Rails tool"))return;h.step++;return;}
-   if(h.step===22){if(!h.require(d.visibleRail("upper-1")&&h.click(get("soulLayoutReset")),"actual Reset"))return;h.step++;return;}
+   if(h.step===21){
+      for(const r of d.rails)d.setRailVisible(r.id,false);
+      if(!h.require(d.rails.every(r=>!d.visibleRail(r.id))&&!get("soulRailTool_show-all")&&get("soulSettingsRecoveryButton")?.visible,"all hidden still has actual recovery gear"))return;
+      if(h.click(get("soulSettingsRecoveryButton")))h.step=210;return;}
+   if(h.step===210){if(!h.require(!window.settingsOpen&&get("soulSettingsRecoveryButton")?.visible,"actual recovery closes editor without stranding"))return;if(h.click(get("soulSettingsRecoveryButton")))h.step=211;return;}
+   if(h.step===211){if(!h.require(window.settingsOpen&&h.click(get("soulLayoutShowAll")),"Settings actual ALL RAILS button restores from hidden"))return;h.step=22;return;}
+   if(h.step===22){if(!h.require(d.rails.every(r=>d.visibleRail(r.id))&&h.click(get("soulLayoutReset")),"actual Reset"))return;h.step++;return;}
    if(h.step===23){if(!h.require(JSON.stringify(d.placements)===JSON.stringify(d.defaultPlacements())&&JSON.stringify(d.extents)===JSON.stringify(d.defaultExtents())&&JSON.stringify(d.visibility)===JSON.stringify(d.defaultVisibility())&&h.geometry(work),"reset exact default"))return;h.snapshot(work,"soul-layout-editor");return;}
    if(h.step===24){window.implicitWidth=340;window.implicitHeight=280;h.step++;return;}
    if(h.step===25){if(!h.require(h.geometry(work)&&h.find(work,"soulCentralWorkspace").width>0,"compact no overlap, full width"))return;console.info("SOUL_LAYOUT_NATIVE_PASS rail_count=6 hide_show=6 size=2 move=2 reorder=1 remove=1 retired_back_absent=1 help_back=1 standard_close=1 show_all=1 reset=1 reflow=1 lifetime=1");Qt.quit();}

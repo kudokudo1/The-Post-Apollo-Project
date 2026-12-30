@@ -9,6 +9,21 @@ Item{
     required property var doc
     required property var canvas
     property var preferences:null
+    property var archive:null
+    readonly property bool profilePrint:!!archive&&colorExpression==="CMYK"
+    property bool printPending:false
+    property var printPreference:null
+    Connections{
+        target:root.archive
+        ignoreUnknownSignals:true
+        function onPrintCreated(ok){
+            if(!root.printPending)return;
+            root.printPending=false;
+            if(ok){if(root.preferences&&root.printPreference)root.preferences.confirm(root.printPreference);root.created();}
+            else root.notice=root.archive.notice;
+            root.printPreference=null;
+        }
+    }
     property string initialName:""
     property int project:1
     property int pixelWidth:120
@@ -58,16 +73,24 @@ Item{
     function restoreLast(){
         const prior=preferences?.lastConfirmed;if(!prior)return;
         pixelWidth=prior.width;pixelHeight=prior.height;dpi=prior.dpi;unit=prior.unit;colorExpression=prior.colorExpression;
-        project=prior.project;paperPreset=prior.paperPreset;paperEnabled=prior.paperEnabled;paperColor=prior.paperColor;guideOpacity=prior.guideOpacity;
+        project=prior.project;paperPreset=prior.paperPreset;paperEnabled=profilePrint?false:prior.paperEnabled;paperColor=prior.paperColor;guideOpacity=prior.guideOpacity;
         skyGuide.restoreDraftGuide(prior.guide);
         dpiInput.text=String(dpi);
     }
     Component.onCompleted:{restoreLast();previewDebounce.restart();}
     function submit(){
+        if(printPending)return false;
         if(recordTimelapse&&!recordSwitch.available){notice="TIMELAPSE RECORDER NOT AVAILABLE";return false;}
         const name=fileName.text;
         if(name.trim()&&!doc.validName(name)){notice="INVALID FILE NAME";return false;}
         const metadata={dpi:dpi,colorExpression:colorExpression,unit:unit,project:project,paperColor:paperEnabled?paperColor.toLowerCase():null};
+        if(profilePrint){
+            if(recordTimelapse||paperEnabled){notice="PRINT CMYK // UNINKED PAPER, TIMELAPSE NOT YET SUPPORTED";return false;}
+            const point=canvas.logicalAt(canvas.width/2,canvas.height/2);
+            printPreference=settingsRecord(null);
+            if(!archive.createPrint(pixelWidth,pixelHeight,metadata,name,point)){notice="PRINT LIMIT // 4M PIXELS, SELECT CMYK ICC";printPreference=null;return false;}
+            printPending=true;notice="CHOOSE LOCAL CMYK ICC PROFILE";return true;
+        }
         const guide=skyGuide.draftGuide();if(guide===false){notice="INVALID SKY OBSERVER OR UTC";return false;}
         if(canvas.createCanvas(pixelWidth,pixelHeight,metadata,name,guide,guideOpacity===40?null:guideOpacity,recordTimelapse,previewSeed)){if(preferences)preferences.confirm(settingsRecord(skyGuide.draftObserverPreference()));created();return true;}
         notice=doc.notice;return false;
@@ -105,8 +128,8 @@ Item{
             Accessible.description:"No additional project types connected"
         }
         Item{width:Math.max(0,header.width-7*header.projectWidth-9*header.spacing-100);height:26;visible:width>0}
-        ModeButton{objectName:"soulNewOkay";width:45;height:26;textOnly:true;bordered:true;labelText:"OK";onTriggered:root.submit()}
-        ModeButton{objectName:"soulNewCancel";width:55;height:26;textOnly:true;bordered:true;labelText:"CANCEL";labelFontSize:9;onTriggered:root.canceled()}
+        ModeButton{objectName:"soulNewOkay";width:45;height:26;textOnly:true;bordered:true;labelText:"OK";enabled:!root.printPending;onTriggered:root.submit()}
+        ModeButton{objectName:"soulNewCancel";width:55;height:26;textOnly:true;bordered:true;labelText:"CANCEL";labelFontSize:9;enabled:!root.printPending;onTriggered:root.canceled()}
     }
     Item{
         id:formHost
@@ -127,7 +150,7 @@ Item{
                     width:Math.max(0,parent.width-79);height:parent.height
                     Rectangle{anchors.fill:parent;color:Colors.dark;border.color:fileName.activeFocus?Colors.yellow:Colors.rose;border.width:1}
                     TextInput{id:fileName;objectName:"soulNewFileName";anchors.fill:parent;anchors.margins:3;color:Colors.white;font.pixelSize:11;maximumLength:48;selectByMouse:true;clip:true;text:root.initialName;verticalAlignment:TextInput.AlignVCenter
-                        Keys.onEscapePressed:event=>{root.canceled();event.accepted=true;}
+                        Keys.onEscapePressed:event=>{if(!root.printPending)root.canceled();event.accepted=true;}
                     }
                     Label{anchors.fill:fileName;visible:!fileName.text&&!fileName.activeFocus;text:root.doc.nextCanvasLabel;color:Colors.cyan;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
                 }
@@ -196,15 +219,15 @@ Item{
             Flow{
                 width:parent.width;height:implicitHeight;spacing:3
                 Label{width:Math.min(132,parent.width);height:25;text:"BASIC COLOR EXPRESSION";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
-                Combo{objectName:"soulNewColorExpression";width:Math.min(100,parent.width);height:25;model:["RGB","CMYK (intent only)","Grayscale (intent only)"];starGroups:[[Colors.red,Colors.green,Colors.blue],[Colors.cyan,Colors.magenta,Colors.yellow],[Colors.white,"#808080",Colors.black]];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>root.colorExpression=["RGB","CMYK","Grayscale"][index]}
+                Combo{objectName:"soulNewColorExpression";width:Math.min(100,parent.width);height:25;model:["RGB",root.archive?"CMYK (ICC print)":"CMYK (intent only)","Grayscale (intent only)"];starGroups:[[Colors.red,Colors.green,Colors.blue],[Colors.cyan,Colors.magenta,Colors.yellow],[Colors.white,"#808080",Colors.black]];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>{root.colorExpression=["RGB","CMYK","Grayscale"][index];if(root.profilePrint){root.paperEnabled=false;root.recordTimelapse=false;}}}
             }
-            Label{width:parent.width;text:root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+            Label{width:parent.width;text:root.profilePrint?"Actual CMYK separations • choose local ICC • opaque print / 4M px":root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             Item{width:parent.width;height:7}
             Flow{
                 width:parent.width;height:implicitHeight;spacing:4
                 Controls.CheckBox{
                     id:paperCheck;objectName:"soulNewPaperEnabled";width:Math.min(Math.max(105,implicitWidth),parent.width);height:25
-                    text:"Paper Color";checked:root.paperEnabled;onToggled:root.paperEnabled=checked
+                    text:"Paper Color";enabled:!root.profilePrint;checked:root.paperEnabled;onToggled:root.paperEnabled=checked
                     contentItem:Label{text:paperCheck.text;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;leftPadding:paperCheck.indicator.width+paperCheck.spacing;elide:Text.ElideRight}
                     MouseArea{anchors.fill:parent;z:100;acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:Qt.PointingHandCursor;onClicked:{paperCheck.forceActiveFocus();root.paperEnabled=!root.paperEnabled;}}
                 }
@@ -242,7 +265,7 @@ Item{
                 VerticalRockerSwitch{
                     id:recordSwitch;objectName:"soulNewRecordTimelapse";uiScale:.55
                     width:implicitWidth;height:implicitHeight;topActive:root.recordTimelapse
-                    available:typeof root.doc.timelapseState==="function"
+                    available:!root.profilePrint&&typeof root.doc.timelapseState==="function"
                     accessibleLabel:"Record this new canvas timelapse";topText:"ON";bottomText:"OFF"
                     onSelectionRequested:on=>root.recordTimelapse=on
                 }
@@ -263,7 +286,7 @@ Item{
         width:root.sideBySide?Math.max(0,Math.min(root.width-x-5,root.height-y-42)):Math.min(parent.width,220)
         height:implicitHeight
         pixelWidth:root.pixelWidth;pixelHeight:root.pixelHeight;seed:root.previewSeed
-        paperEnabled:root.paperEnabled;paperColor:root.paperColor;coverage:root.guideOpacity
+        paperEnabled:root.profilePrint||root.paperEnabled;paperColor:root.profilePrint?"#ffffff":root.paperColor;coverage:root.guideOpacity
         guide:root.previewGuide;guidePending:previewDebounce.running
         samplingAllowed:root.sideBySide||(compactPreview.y+height>view.contentY&&compactPreview.y<view.contentY+view.height)
     }

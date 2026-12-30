@@ -15,6 +15,24 @@ Item{
     readonly property bool busy:pending!==null
     property string notice:""
     property var importPoint:null
+    property var printRequest:null
+    signal printCreated(bool ok)
+    function createPrint(width,height,metadata,name,point){
+        if(busy||!point||!Number.isInteger(width)||!Number.isInteger(height)||width<8||height<8||width>8192||height>8192||width*height>4194304||metadata?.colorExpression!=="CMYK"||metadata?.paperColor!==null||!doc.validMetadata(metadata)||name.trim()&&!doc.validName(name))return false;
+        printRequest={metadata:doc.copy(metadata),name:name,point:Qt.point(point.x,point.y)};
+        if(submit({operation:"create-print-cmyk",width:width,height:height,dpi:metadata.dpi,ink:[0,0,0,0]}))return true;printRequest=null;return false;
+    }
+    function patchPrint(ink,rect=null){
+        const b=doc.selectedBoard,m=doc.printMark(b);
+        if(busy||!m||!doc.printEditable(b)||!ink||ink.selectedAlpha===0)return false;
+        const q=ink.cmykValues(b.id),values=["c","m","y","k"].map(k=>Math.round(q[k]*255/100));
+        if(!values.every(v=>Number.isInteger(v)&&v>=0&&v<=255))return false;
+        return submit({operation:"patch-print-cmyk",image:m,rect:rect??[0,0,m.width,m.height],ink:values},b.id);
+    }
+    function exportPrint(){
+        const b=doc.selectedBoard,m=doc.printMark(b);
+        return !!m&&!busy&&submit({operation:"export-print-cmyk",image:m,name:doc.label(b.id)},b.id);
+    }
     function submit(request,id="",renameFrom="",renameTo=""){
         if(busy||worker.running)return false;
         pending={request:JSON.parse(JSON.stringify(request)),boardId:id,renameFrom:renameFrom,renameTo:renameTo};
@@ -38,7 +56,7 @@ Item{
         onExited:code=>{
             const submitted=archive.pending;archive.pending=null;
             let result=null;try{result=JSON.parse(reply.text);}catch(error){}
-            if(code!==0||!result?.ok){archive.importPoint=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";return;}
+            if(code!==0||!result?.ok){archive.importPoint=null;archive.notice=result?.reason??"ARCHIVE OUTCOME UNKNOWN";if(submitted.request.operation==="create-print-cmyk"){archive.printRequest=null;archive.printCreated(false);}return;}
             if(Array.isArray(result.entries))archive.entries=result.entries;
             if(submitted.request.operation==="save"){
                 if(!archive.doc.acceptArchived(submitted.boardId,result.entry.ref)){archive.notice="SAVED TO LIBRARY // BOARD CLOSED";return;}
@@ -46,6 +64,14 @@ Item{
                 archive.notice="SAVED // "+result.entry.document.name+" R"+result.entry.ref.revision;
             }else if(submitted.request.operation==="open"){
                 archive.notice=archive.doc.openArchived(result.entry,result.assetSources??{})?"OPENED // "+result.entry.document.name:"OPEN REFUSED";
+            }else if(submitted.request.operation==="create-print-cmyk"){
+                const q=archive.printRequest;archive.printRequest=null;
+                const ok=!!q&&archive.doc.createPrintCanvas(result.image,result.source,q.point.x,q.point.y,q.metadata,q.name);
+                archive.notice=ok?"ICC CMYK PRINT CANVAS // PROFILED PROOF":"PRINT CANVAS REFUSED";archive.printCreated(ok);
+            }else if(submitted.request.operation==="patch-print-cmyk"){
+                archive.notice=archive.doc.applyPrintEdit(submitted.boardId,submitted.request.image,result.image,result.source)?"CMYK SEPARATIONS UPDATED":"PRINT SOURCE CHANGED // NO DOCUMENT EDIT";
+            }else if(submitted.request.operation==="export-print-cmyk"){
+                archive.notice="EXPORTED CMYK TIFF // "+result.name;
             }else if(["import-clipboard","import-photo"].includes(submitted.request.operation)){
                 const point=archive.importPoint;archive.importPoint=null;
                 archive.notice=point&&archive.doc.importImage(result.image,result.source,point.x,point.y,submitted.request.operation==="import-clipboard"?"Clipboard":"Photo")?"IMAGE IMPORTED":"IMPORT REFUSED";

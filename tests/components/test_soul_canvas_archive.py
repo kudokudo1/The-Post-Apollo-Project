@@ -171,6 +171,20 @@ class CanvasArchiveTest(unittest.TestCase):
             for bad in (dict(doc,layerFolders=[dict(folders[0],parentId="folder-2"),folders[1]]),dict(doc,nextLayerFolderId=2),dict(doc,selectedFolderId="folder-9"),dict(doc,layers=[dict(layer,folderId="folder-9")])):
                 self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
+    def test_sparse_inverse_mask_exact_and_refusals(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            mark={"kind":"raster-keep","width":2480,"height":3508,"runs":[{"x":900,"y":1450+y,"w":600} for y in range(600)]}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[mark]}
+            doc={"version":2,"name":"Keep","x":0,"y":0,"width":2480,"height":3508,"worldWidth":8000,"worldHeight":8000,"camera":{"x":0,"y":0,"zoom":1},"metadata":{"dpi":300,"unit":"px","colorExpression":"RGB","project":1,"paperColor":None},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for invalid in (dict(mark,runs=[]),dict(mark,runs=[{"x":2400,"y":0,"w":100}]),dict(mark,runs=[{"x":0,"y":1,"w":100},{"x":100,"y":1,"w":100}]),dict(mark,width=1000000,height=1000000,runs=[{"x":0,"y":i,"w":1000000} for i in range(17)]),dict(mark,paint={})):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,content=[invalid])])})["ok"])
+
     def test_roundtrip_cas_copy_and_refusal(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

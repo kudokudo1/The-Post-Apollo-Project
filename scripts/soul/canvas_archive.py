@@ -178,8 +178,8 @@ def document(obj):
                     stroke_record(mark,bw,bh);need(not image_count or mark.get("tool")!="eraser","IMAGE_ERASER_NOT_SUPPORTED");strokes+=1;points+=len(mark["points"]);has_stroke=True
                 elif mark.get("kind")=="region-fill":
                     region_record(mark);runs+=len(mark["runs"]);strokes+=1;has_stroke=True
-                elif mark.get("kind") in ("raster-patch","raster-cut"):
-                    raster_record(mark);need(mark["kind"]!="raster-cut" or not image_count,"IMAGE_CUT_NOT_SUPPORTED");runs+=len(mark["runs"]);strokes+=1;has_stroke=True
+                elif mark.get("kind") in ("raster-patch","raster-cut","raster-keep"):
+                    raster_record(mark);need(mark["kind"]=="raster-patch" or not image_count,"IMAGE_CUT_NOT_SUPPORTED");runs+=len(mark["runs"]);strokes+=1;has_stroke=True
                 elif mark.get("kind")=="text":
                     text_record(mark);need(mark["id"] not in text_ids and int(mark["id"][5:])<next_text,"INVALID_TEXT_ID");text_ids.add(mark["id"]);text_chars+=len(mark["text"].encode("utf-16-le"))//2;strokes+=1;has_stroke=True
                 else:raise Refused("CONTENT_NOT_SUPPORTED")
@@ -195,6 +195,10 @@ def document(obj):
 
 def raster_record(value):
     kind=value.get("kind")
+    if kind=="raster-keep":
+        exact(value,("kind","width","height","runs"))
+        region_mask(value)
+        return value
     if kind=="raster-cut":
         exact(value,("kind","width","height","runs"))
         w=integer(value["width"],8,MAX_WORLD);h=integer(value["height"],8,MAX_WORLD)
@@ -262,9 +266,7 @@ def stroke_record(value,w,h):
     return value
 
 
-def region_record(value):
-    exact(value,("kind","width","height","runs","paint"))
-    need(value["kind"]=="region-fill","CONTENT_NOT_SUPPORTED")
+def region_mask(value):
     w=integer(value["width"],1,MAX_WORLD);h=integer(value["height"],1,MAX_WORLD)
     runs=value["runs"];need(isinstance(runs,list) and 1<=len(runs)<=32768,"REGION_LIMIT")
     prior_y=-1;prior_end=-1;pixels=0
@@ -272,6 +274,13 @@ def region_record(value):
         exact(run,("x","y","w"));x=integer(run["x"],0,w-1);y=integer(run["y"],0,h-1);n=integer(run["w"],1,w)
         need(x+n<=w and (y>prior_y or y==prior_y and x>prior_end),"REGION_RUN_ORDER")
         prior_y=y;prior_end=x+n;pixels+=n;need(pixels<=16777216,"REGION_PIXEL_LIMIT")
+    return w,h
+
+
+def region_record(value):
+    exact(value,("kind","width","height","runs","paint"))
+    need(value["kind"]=="region-fill","CONTENT_NOT_SUPPORTED")
+    w,h=region_mask(value)
     paint=value["paint"];need(isinstance(paint,dict),"CONTENT_NOT_SUPPORTED")
     def rgb(color):need(isinstance(color,str) and re.fullmatch(r"#[0-9a-fA-F]{6}",color),"CONTENT_NOT_SUPPORTED")
     if paint.get("kind")=="solid":

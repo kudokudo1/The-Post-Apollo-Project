@@ -92,11 +92,12 @@ class HostLifecycleIntegrationTests(unittest.TestCase):
         return HostContextReply(200, "application/json",
                                 json.dumps(body).encode("utf-8"))
 
-    def _host(self):
+    def _host(self, seat=None, resolver=None):
         return DesktopHostLifecycle(
             config=self._config(), browser_open=lambda url: self.urls.append(url),
             exchange_and_verify=self._exchange, api_get=self._get,
-            clock=self._clock,
+            clock=self._clock, session_is_active=seat,
+            resolve_connection_principal=resolver,
         )
 
     def _callback_request(self, *, code="ci-one-use-code", state=None,
@@ -125,6 +126,27 @@ class HostLifecycleIntegrationTests(unittest.TestCase):
         status, body = self._callback_request()
         self.assertEqual(status, 200)
         self.assertNotIn(self.secret.encode(), body)
+
+    def test_connections_binding_requires_live_explicit_seat(self):
+        self._signed_in()
+        self.assertIsNone(self.host.private_connections_identity())
+        self.host.close()
+        self.seat_active=True
+        self.host=self._host(seat=lambda:self.seat_active,
+            resolver=lambda issuer,subject:"canonical-fixture"
+            if (issuer,subject)==(ISSUER,"hidden-ci-test-person") else None)
+        self._signed_in()
+        binding=self.host.private_connections_identity()
+        self.assertIsNotNone(binding)
+        self.assertTrue(self.host.connections_identity_is_current(binding))
+        view=self._read()
+        self.assertNotIn(binding.principal_ref,json.dumps(view))
+        self.assertNotIn(binding.session_ref,json.dumps(view))
+        self.seat_active=False
+        self.assertIsNone(self.host.private_connections_identity())
+        self.assertFalse(self.host.connections_identity_is_current(binding))
+        self.seat_active=True
+        self.assertIsNone(self.host.private_connections_identity())
 
     def test_construct_has_no_ports_browser_files_or_credentials(self):
         self.assertFalse(self.host.started)

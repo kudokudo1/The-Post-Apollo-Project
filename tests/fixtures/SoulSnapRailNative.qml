@@ -27,10 +27,10 @@ ShellRoot{
  Timer{interval:260;running:true;repeat:true;onTriggered:{
   if(h.waiting)return;if(++h.ticks>200){h.check(false,"timeout "+h.step);return;}
   const d=w.layoutDraft,a=w.artboardDraft,v=h.get("soulWorkspaceViewport"),p=w.layoutPreferences,bar=h.get("soulSnapRail");
-  if(h.phase==="write"&&h.step===18){if(p.saving)return;if(!h.check(!p.dirty&&p.confirmedText===d.layoutSnapshotText,"actual local snap preference saved"))return;console.info("SOUL_SNAP_PASS write");Qt.quit();return;}
+  if(h.phase==="write"&&h.step===29){if(p.saving)return;if(!h.check(!p.dirty&&p.confirmedText===d.layoutSnapshotText,"actual local snap preference saved"))return;console.info("SOUL_SNAP_PASS write");Qt.quit();return;}
   if(!p.loaded||!v||!bar)return;
   if(h.phase==="read"){
-      if(!h.check(p.ready&&d.visibleRail("upper-2")&&d.snapRail.history===76&&d.snapGrid.mode===4&&Math.abs(d.snapGrid.radial.x-.5)<.01&&Math.abs(d.snapGrid.radial.y-.5)<.01&&!d.snapCalibration,"actual cold persisted divider and committed radial, no armed gesture"))return;
+      if(!h.check(p.ready&&d.visibleRail("upper-2")&&d.snapRail.history===76&&d.snapGrid.mode===8&&d.snapGrid.perspective.points.length===3&&Math.abs(d.snapGrid.circle.points[0][0]-.5)<.01&&!d.snapCalibration,"actual cold persisted divider and committed radial, no armed gesture"))return;
       console.info("SOUL_SNAP_PASS read");Qt.quit();return;
   }
   if(h.step===0){
@@ -60,7 +60,23 @@ ShellRoot{
   if(h.step===15){const m=h.last(a);if(!h.check(m.tool==="pixel"&&!h.get("soulSnapAntialias").supported&&m.points[0][0]!==150&&m.points[0][1]!==150&&m.points.every(p=>p.every(Number.isInteger)),"Pixel Brush own integer cells not constrained by radial ruler"))return;
       const handle=h.get("soulSnapDivider_history");h.prior=d.snapRail.history;pointer.mousePress(handle,handle.width/2,handle.height/2,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(handle,handle.width/2+20,handle.height/2,20,Qt.LeftButton,Qt.NoModifier);pointer.mouseRelease(handle,handle.width/2+20,handle.height/2,Qt.LeftButton,Qt.NoModifier,0);h.step++;return;}
   if(h.step===16){if(!h.check(d.snapRail.history===h.prior+20,"real adjustable divider changes persisted group width"))return;h.capture(h.get("soulWidgetFrame"),"soul-snap-ruler-active");return;}
-  if(h.step===17){w.requestClose();h.step++;return;}
+  if(h.step===17){d.togglePaneButton(1,1);for(let i=0;i<11;i++)v.rotateView();v.zoomCenter(1);v.centerSelected();if(!h.check(h.click(h.get("soulSnapMode_5")),"circle mode pointer"))return;h.move(v,650,650);h.lock(v,650,650);h.step++;return;}
+  if(h.step===18){if(!h.check(d.snapCalibration?.points.length===1&&d.snapGrid.mode===4,"first circle center click remains armed, no committed replacement"))return;h.move(v,680,650);h.lock(v,680,650);h.step++;return;}
+  if(h.step===19){if(!h.check(!d.snapCalibration&&d.snapGrid.mode===5,"circle radius lock commits only after second click"))return;h.draw(v,710,650,650,710);h.step++;return;}
+  if(h.step===20){const mark=h.last(a);if(!h.check(mark.points.length>5&&mark.points.every(p=>Math.abs(Math.hypot(p[0]-150,p[1]-150)-60)<2),"actual circle stroke follows radius, not chord "+JSON.stringify(mark.points)))return;
+      if(!h.check(h.click(h.get("soulSnapReservedStar"))&&d.snapCalibration?.mode===5&&d.snapCalibration.points.length===0,"bare star starts fresh calibration dots"))return;
+      h.lock(v,660,660);keys.keyClick(Qt.Key_Escape,Qt.NoModifier,0);h.step++;return;}
+  if(h.step===21){if(!h.check(!d.snapCalibration&&d.snapGrid.mode===5&&Math.abs(d.snapGrid.circle.points[0][0]-.5)<.01,"cancel star recalibration retains committed circle"))return;
+      h.click(h.get("soulSnapMode_7"));h.lock(v,590,650);h.lock(v,650,590);h.step++;return;}
+  if(h.step===22){if(!h.check(d.snapCalibration?.points.length===2&&d.snapGrid.mode===5,"arc first two dots not committed"))return;h.lock(v,710,650);h.step++;return;}
+  if(h.step===23){if(!h.check(!d.snapCalibration&&d.snapGrid.mode===7,"arc commits through third point"))return;h.draw(v,590,650,710,650);h.step++;return;}
+  if(h.step===24){const mark=h.last(a);if(!h.check(mark.points.length>5&&mark.points.some(p=>p[1]<92)&&mark.points.every(p=>Math.abs(Math.hypot(p[0]-150,p[1]-150)-60)<2),"actual three-point arch follows curve not chord "+JSON.stringify(mark.points)))return;
+      h.click(h.get("soulSnapMode_8"));h.step++;return;}
+  if(h.step===25){if(!h.check(h.click(h.get("soulSnapPerspectiveCount_3"))&&d.snapCalibration.count===3,"native three-point perspective selector"))return;
+      h.lock(v,560,560);h.lock(v,740,560);h.step++;return;}
+  if(h.step===26){if(!h.check(d.snapCalibration?.points.length===2&&d.snapGrid.mode===7,"perspective dots stay staged"))return;h.lock(v,650,680);h.step++;return;}
+  if(h.step===27){if(!h.check(!d.snapCalibration&&d.snapGrid.mode===8&&d.snapGrid.perspective.points.length===3,"actual perspective commit "+JSON.stringify(d.snapCalibration)+" "+JSON.stringify(d.snapGrid.perspective)))return;h.draw(v,650,650,710,590);h.step++;return;}
+  if(h.step===28){const mark=h.last(a);if(!h.check(mark.points.length>=2&&mark.points.every(p=>Math.abs((p[0]-150)+(p[1]-150))<2),"real nearest vanishing-axis line "+JSON.stringify(mark.points)))return;w.requestClose();h.step++;return;}
 
  }}
 }

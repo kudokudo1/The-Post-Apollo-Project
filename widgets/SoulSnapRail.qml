@@ -56,11 +56,11 @@ Item{
                             ModeButton{
                                 id:button;required property int index
                                 readonly property int mode:index+1
-                                readonly property string title:(["Off","Parallel lines","Hash grid","Diverging / radial lines","Reserved 5","Reserved 6","Reserved 7","Reserved 8"])[index]
+                                readonly property string title:(["Off","Parallel lines","Hash grid","Diverging / radial lines","Concentric circles","Reserved 6","Arc through three points","Perspective vanishing grid"])[index]
                                 objectName:"soulSnapMode_"+mode;width:root.side;height:width;bordered:true
-                                selected:root.selectedMode===mode;interactive:mode<=4;opacity:interactive?1:.32
-                                textOnly:true;labelFontSize:10;labelText:mode===1?"Ø":mode>4?String(mode):""
-                                customArtwork:mode>=2&&mode<=4;customPrimaryGlowSource:symbol
+                                selected:root.selectedMode===mode;interactive:mode!==6;opacity:interactive?1:.32
+                                textOnly:true;labelFontSize:10;labelText:mode===1?"Ø":mode===6?String(mode):""
+                                customArtwork:mode>=2&&mode!==6;customPrimaryGlowSource:symbol
                                 Accessible.name:title;activeFocusOnTab:interactive&&visible;keyboardActive:activeFocus;keyboardSelected:activeFocus
                                 Controls.ToolTip.visible:hovered&&!pressed;Controls.ToolTip.text:title
                                 Canvas{
@@ -72,6 +72,9 @@ Item{
                                         c.strokeStyle=ink;c.lineWidth=1.3;c.beginPath();
                                         if(button.mode===2){for(let y of [.2,.5,.8]){c.moveTo(1,height*y);c.lineTo(width-1,height*y);}}
                                         else if(button.mode===3){for(let p of [.25,.5,.75]){c.moveTo(width*p,1);c.lineTo(width*p,height-1);c.moveTo(1,height*p);c.lineTo(width-1,height*p);}}
+                                        else if(button.mode===5){for(const r of [.12,.27,.43]){c.moveTo(width/2+width*r,height/2);c.arc(width/2,height/2,width*r,0,Math.PI*2);}}
+                                        else if(button.mode===7){c.moveTo(1,height*.8);c.quadraticCurveTo(width/2,-height*.6,width-1,height*.8);}
+                                        else if(button.mode===8){for(const x of [.1,.9])for(const q of [.2,.5,.8]){c.moveTo(x*width,height*.15);c.lineTo(width*q,height-1);}c.moveTo(1,height*.15);c.lineTo(width-1,height*.15);}
                                         else {for(let a=0;a<Math.PI*2;a+=Math.PI/4){c.moveTo(width/2,height/2);c.lineTo(width/2+Math.cos(a)*(width*.45),height/2+Math.sin(a)*(height*.45));}}
                                         c.stroke();
                                     }
@@ -84,10 +87,16 @@ Item{
                         }
                     }
                 }
-                Canvas{
-                    id:star;objectName:"soulSnapReservedStar";anchors.right:parent.right;anchors.rightMargin:3;anchors.verticalCenter:parent.verticalCenter;width:root.side;height:width;opacity:.68;enabled:false
-                    onWidthChanged:requestPaint();onHeightChanged:requestPaint()
-                    onPaint:{const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);Icons.fillSolarStar(c,width/2,height/2,Math.max(2,width*.42),Colors.cyan);}
+                ModeButton{
+                    id:star;objectName:"soulSnapReservedStar";anchors.right:parent.right;anchors.rightMargin:3;anchors.verticalCenter:parent.verticalCenter;width:root.side;height:width
+                    bordered:false;textOnly:true;labelText:"";customArtwork:true;customPrimaryGlowSource:starArt
+                    interactive:root.selectedMode!==1;opacity:interactive?1:.5;Accessible.name:"Reset / Recalibrate active snap guide"
+                    activeFocusOnTab:interactive;Controls.ToolTip.visible:hovered;Controls.ToolTip.text:"Recalibrate guide (Escape restores prior)"
+                    Canvas{id:starArt;anchors.fill:parent;enabled:false;property color ink:star.primaryColor;onInkChanged:requestPaint();onWidthChanged:requestPaint();onHeightChanged:requestPaint()
+                        onPaint:{const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);Icons.fillSolarStar(c,width/2,height/2,Math.max(2,width*.42),ink);}}
+                    onTriggered:root.choose(root.selectedMode)
+                    Keys.onReturnPressed:if(interactive)root.choose(root.selectedMode)
+                    Keys.onSpacePressed:if(interactive)root.choose(root.selectedMode)
                 }
             }
             Divider{division:"bank";low:88;high:420}

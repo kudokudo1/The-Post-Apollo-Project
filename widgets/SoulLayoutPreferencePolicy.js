@@ -1,6 +1,6 @@
 // Versioned Soul WORKSPACE preferences only. No artwork, text, document,
 // tool actions, hotkeys, or operating-system geometry in this schema.
-var VERSION=4
+var VERSION=5
 var MAX_TEXT=16384
 var rails=["upper-1","upper-2","left-outer","left-inner","right-inner","right-outer"]
 var legacyPanes=["1","2","3","4","5","6"]
@@ -78,23 +78,29 @@ function groups(value,placements){
     return out;
 }
 function defaultSnapRail(){return {history:56,bank:210,dropdown:96};}
-function defaultSnapGrid(){return {mode:1,parallel:{angle:0,spacing:32},hash:{x:.5,y:.5,spacing:32},radial:{x:.5,y:.5,step:30}};}
+function defaultSnapGrid(){return {mode:1,parallel:{angle:0,spacing:32},hash:{x:.5,y:.5,spacing:32},radial:{x:.5,y:.5,step:30},circle:{points:[[.5,.5],[.6,.5]]},arc:{points:[[.25,.5],[.5,.25],[.75,.5]]},perspective:{points:[[.1,.25],[.9,.25]]}};}
 function snapRail(value){return map(value,["history","bank","dropdown"],(v,k)=>k==="history"?int(v,40,180):k==="bank"?int(v,88,420):int(v,48,220));}
-function snapGrid(value){
+function snapGrid(value,legacy=false){
+    if(legacy&&exact(value,["mode","parallel","hash","radial"])){
+        const d=defaultSnapGrid();value=Object.assign(d,value);
+    }
+    function points(v,allowed){return exact(v,["points"])&&Array.isArray(v.points)&&allowed.includes(v.points.length)&&v.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&x>=0&&x<=1))&&new Set(v.points.map(p=>p.join(","))).size===v.points.length;}
+    function noncollinear(v){if(v.points.length!==3)return true;const [a,b,c]=v.points;return Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))>1e-7;}
+
     const unit=v=>Number.isFinite(v)&&v>=0&&v<=1,space=v=>int(v,4,512);
-    if(!exact(value,["mode","parallel","hash","radial"])||!int(value.mode,1,4)||
+    if(!exact(value,["mode","parallel","hash","radial","circle","arc","perspective"])||![1,2,3,4,5,7,8].includes(value.mode)||
        !exact(value.parallel,["angle","spacing"])||!int(value.parallel.angle,0,179)||!space(value.parallel.spacing)||
        !exact(value.hash,["x","y","spacing"])||!unit(value.hash.x)||!unit(value.hash.y)||!space(value.hash.spacing)||
-       !exact(value.radial,["x","y","step"])||!unit(value.radial.x)||!unit(value.radial.y)||![5,10,15,20,30,45,60,90].includes(value.radial.step))return null;
-    return {mode:value.mode,parallel:{angle:value.parallel.angle,spacing:value.parallel.spacing},hash:{x:value.hash.x,y:value.hash.y,spacing:value.hash.spacing},radial:{x:value.radial.x,y:value.radial.y,step:value.radial.step}};
+       !exact(value.radial,["x","y","step"])||!unit(value.radial.x)||!unit(value.radial.y)||![5,10,15,20,30,45,60,90].includes(value.radial.step)||!points(value.circle,[2])||!points(value.arc,[3])||!noncollinear(value.arc)||!points(value.perspective,[2,3])||!noncollinear(value.perspective))return null;
+    return {mode:value.mode,parallel:{angle:value.parallel.angle,spacing:value.parallel.spacing},hash:{x:value.hash.x,y:value.hash.y,spacing:value.hash.spacing},radial:{x:value.radial.x,y:value.radial.y,step:value.radial.step},circle:{points:value.circle.points.map(p=>p.slice())},arc:{points:value.arc.points.map(p=>p.slice())},perspective:{points:value.perspective.points.map(p=>p.slice())}};
 }
 function normalize(value){
     // Earlier v1 records predate lock flags. Absence means all unlocked.
     // Earlier v1 records also predate workspace backgrounds. Admit only
     // the two documented optional fields, with their own strict schemas.
     var variants=[keys];for(var optional of ["boundaryLocks","workspaceBackground","workspaceIssEnabled"])variants=variants.concat(variants.map(k=>k.concat([optional])))
-    if(!value||![1,2,3,VERSION].includes(value.version))return null;
-    const expected=value.version===VERSION?variants.map(k=>k.concat(["paneGroups","snapRail","snapGrid"])):value.version===3?variants.map(k=>k.concat(["paneGroups"])):variants;
+    if(!value||![1,2,3,4,VERSION].includes(value.version))return null;
+    const expected=value.version>=4?variants.map(k=>k.concat(["paneGroups","snapRail","snapGrid"])):value.version===3?variants.map(k=>k.concat(["paneGroups"])):variants;
     if(!expected.some(k=>exact(value,k)))return null;
     var legacy=value.version===1, inventory=legacy?legacyPanes:panes
     var workspaceIssEnabled=Object.prototype.hasOwnProperty.call(value,"workspaceIssEnabled")?value.workspaceIssEnabled:false
@@ -135,7 +141,7 @@ function normalize(value){
         paneVisibility[7]=unchanged;paneWeights[7]=pane7Weight;paneExtents[7]=null;paneModes[7]=1;
     }
     var paneGroups=groups(value.version>=3?value.paneGroups:[],panePlacements);if(!paneGroups)return null;
-    const railConfig=snapRail(value.version===VERSION?value.snapRail:defaultSnapRail()),grid=snapGrid(value.version===VERSION?value.snapGrid:defaultSnapGrid());if(!railConfig||!grid)return null;
+    const railConfig=snapRail(value.version>=4?value.snapRail:defaultSnapRail()),grid=snapGrid(value.version>=4?value.snapGrid:defaultSnapGrid(),value.version===4);if(!railConfig||!grid)return null;
     // Old untouched hidden secondary rail now has a real purpose. Preserve
     // deliberately placed tools/panes, changed extents/locks and v4 visibility.
     if(value.version<4&&!visibility["upper-2"]&&!placements["upper-2"].length&&!panePlacements["upper-2"].length&&extents["upper-2"]===22&&!boundaryLocks["rail:upper-2"])visibility["upper-2"]=true;

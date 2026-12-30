@@ -149,17 +149,22 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     # A layer's own material stays above the current Magick base recipe but
     # beneath the same physical cutout. The Preview owner remains read-only.
     before=records()[0]["appliedTexture"]
-    assert draft.setPositiveTextureEnabled(True,before)
+    assert draft.selectPositiveLayer(records()[0]["positiveLayers"][0]["id"])
+    expression=QQmlExpression(engine.rootContext(),draft,"setPositiveTextureEnabled(true,selectedShape.appliedTexture)")
+    expression.evaluate();assert not expression.hasError(),expression.error().toString()
     QTest.qWait(500)
     layer=records()[0]["positiveLayers"][0]
+    assert layer.get("textureEnabled") is True,layer
     textured=find(form,"creationStationPositiveTexture_base_"+layer["id"])
     assert textured.property("ready") and form.property("ready")
     assert sample(form,form.width()*.25,form.height()/2)==formBackground
     material_pixels=[sample(form,form.width()*x,form.height()*.5).name() for x in (.44,.46,.48,.5,.52,.54,.56)]
     assert any(v!=red for v in material_pixels),material_pixels
     assert records()[0]["negativeHoles"]==retained and records()[0]["appliedTexture"]==before
-    assert draft.setPositiveTextureEnabled(False,None)
+    expression=QQmlExpression(engine.rootContext(),draft,"setPositiveTextureEnabled(false,null)")
+    value=expression.evaluate();assert not expression.hasError() and value[0] is True,(value,expression.error().toString())
     QTest.qWait(300)
+    assert records()[0]["positiveLayers"][0]["textureEnabled"] is False
     assert sample(form).name()==red and sample(form,form.width()*.25,form.height()/2)==formBackground
     click(find(build,"creationStationTexturePreview_shape"))
     QTest.qWait(150)

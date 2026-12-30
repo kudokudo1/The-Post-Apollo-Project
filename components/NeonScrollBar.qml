@@ -208,6 +208,9 @@ Item {
     property int pointerCursorShape: Qt.PointingHandCursor
     property bool autoHide: true // Compatibility: false means persistent.
     property string visibilityMode: "" // "" uses autoHide; auto/persistent/reveal/contextual.
+    property bool rearmPaneHoverOnTargetChange: false
+    property bool paneHoverRearming: false
+    onFlickableChanged: if(rearmPaneHoverOnTargetChange){paneHoverRearming=true;Qt.callLater(()=>{paneHoverRearming=false;synchronizeReveal();});}
     property string revealMode: "combined" // Or hover, scroll, focus, hover+focus, etc.
     property bool contextVisible: false
     property int fadeDuration: 500 // Shared 500 ms hold + 500 ms fade.
@@ -500,7 +503,7 @@ Item {
         id: paneHover
         parent: root.flickable
         target: null
-        enabled: root.effectiveVisibilityMode === "reveal"
+        enabled: root.effectiveVisibilityMode === "reveal" && !root.paneHoverRearming
     }
     Connections {
         target: root.flickable

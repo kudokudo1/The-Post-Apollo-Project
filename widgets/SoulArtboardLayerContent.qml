@@ -48,7 +48,7 @@ Item{
     onLayersChanged:syncLayerIds()
     onBoardChanged:syncLayerIds()
     readonly property var compositionBoard:isolatedLayer?null:board
-    readonly property bool blending:layers.some(l=>(isolatedLayer?l.visible:Folders.visible(compositionBoard,l))&&l.opacity>0&&((l.blendMode??"normal")!=="normal"||!isolatedLayer&&!!l.folderId))
+    readonly property bool blending:layers.some(l=>(isolatedLayer?l.visible:Folders.visible(compositionBoard,l))&&l.opacity>0&&((l.blendMode??"normal")!=="normal"||!isolatedLayer&&!!l.folderId||!isolatedLayer&&!!l.clipBaseId))
     readonly property bool rawReady:{
         const revision=layerStructureRevision;
         if(!layerModelReady||layerRepeater.count!==layers.length)return false;
@@ -56,7 +56,7 @@ Item{
     }
     readonly property bool sampleReady:blending?blendLoader.item?.ready===true:rawReady
     readonly property var blendSources:{const revision=layerStructureRevision;const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i),l=layers[i];if(item&&item.layerId===l?.id&&l.visible&&l.opacity>0&&(l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}return Folders.build(compositionBoard,list)??[];}
-    readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,layers.map(l=>[l.id,l.visible,l.opacity,l.blendMode??"normal",l.folderId,l.content]),pendingStroke,pendingGradient]):""
+    readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,layers.map(l=>[l.id,l.visible,l.opacity,l.blendMode??"normal",l.folderId,l.clipBaseId,l.content]),pendingStroke,pendingGradient]):""
     Loader{id:blendLoader;anchors.fill:parent;active:root.blending;z:2;sourceComponent:SoulLayerBlendCompositor{sources:root.blendSources;sourcesReady:root.rawReady;signature:root.blendSignature;objectPrefix:root.objectPrefix;sourceZoom:root.zoom;sourceOffsetX:root.offsetX;sourceOffsetY:root.offsetY;sourceScope:root.boardScopeRevision}}
     Repeater{
         id:layerRepeater

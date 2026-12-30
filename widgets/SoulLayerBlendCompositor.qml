@@ -106,7 +106,7 @@ Item{
             const src=Array.from(ctx.getImageData(0,0,width,height).data);
             const current=root.queue[root.index];
             const token=root.runningRevision;
-            if(!current||!Blend.compose(root.accumulator,src,current.mode,current.opacity)){
+            if(!current||!(current.clipped?Blend.clipCompose(root.accumulator,src,current.mode,current.opacity):Blend.compose(root.accumulator,src,current.mode,current.opacity))){
                 Qt.callLater(()=>{if(root.busy&&token===root.runningRevision){if(token===root.revision)root.fail("BLEND SAMPLE INVALID");else root.abandon();}});return;
             }
             Qt.callLater(()=>{

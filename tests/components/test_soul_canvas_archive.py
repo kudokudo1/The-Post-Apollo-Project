@@ -13,6 +13,22 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_layer_clip_exact_stable_reference_and_refusal(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            base={"id":"layer-1","name":"Base","visible":True,"opacity":50,"content":[]}
+            clip={"id":"layer-2","name":"Clip","visible":True,"opacity":100,"content":[],"clipBaseId":"layer-1"}
+            doc={"version":1,"name":"Clip layers","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[base,clip],"selectedLayerId":"layer-2","nextLayerId":3}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            orphan=dict(doc,layers=[clip]);entry=call({"operation":"save","source":None,"document":orphan})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],orphan)
+            for bad in ("layer-2","layer-3","folder-1",True):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[base,dict(clip,clipBaseId=bad)])})["ok"])
+
     def test_optional_camera_rotation_exact_and_strict(self):
         spec=importlib.util.spec_from_file_location("canvas_archive",SCRIPT);owner=importlib.util.module_from_spec(spec);spec.loader.exec_module(owner)
         with tempfile.TemporaryDirectory() as td:

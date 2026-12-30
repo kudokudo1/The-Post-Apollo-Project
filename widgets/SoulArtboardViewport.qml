@@ -106,7 +106,7 @@ Flickable{
         const job=hitJob;if(!hitValid(job)){cancelHit();doc.notice="SELECT SOURCE CHANGED";return false;}
         if(job.index>=job.candidates.length){hitJob=null;doc.notice="NO ARTWORK AT POINT";return false;}
         const candidate=job.candidates[job.index],tile=job.tile,token=++sampleSequence;
-        const raw=Object.assign({},candidate.layer,{visible:true,opacity:100,blendMode:"normal",folderId:""});
+        const raw=Object.assign({},job.checkingClipBase?candidate.clipBase:candidate.layer,{visible:true,opacity:100,blendMode:"normal",folderId:""});
         sampleBinding={action:"select-hit",token:token};doc.notice="CHECKING VISIBLE LAYER "+(job.index+1)+"/"+job.candidates.length;
         if(!sampler.start(token,job.board,[raw],tile.width,tile.height,false,tile.x,tile.y)){cancelHit();doc.notice="SELECT SAMPLE REFUSED";return false;}return true;
     }
@@ -114,7 +114,8 @@ Flickable{
         const job=hitJob;if(!hitValid(job)){cancelHit();return false;}const tile=job.tile;
         if(w!==tile.width||h!==tile.height){cancelHit();doc.notice="SELECT SAMPLE MISMATCH";return false;}
         const i=Sample.pixelIndex(tile,rgba,w,h),candidate=job.candidates[job.index];if(i<0){cancelHit();return false;}
-        if(Math.round(rgba[i+3]*candidate.opacity)>0){hitJob=null;return doc.selectLayer(candidate.layer.id);}
+        if(job.checkingClipBase){const a=job.clipAlpha*rgba[i+3]/255;job.checkingClipBase=false;job.clipAlpha=0;if(Math.round(a*candidate.opacity)>0){hitJob=null;return doc.selectLayer(candidate.layer.id);}}
+        else if(Math.round(rgba[i+3]*candidate.opacity)>0){if(!candidate.clipBase){hitJob=null;return doc.selectLayer(candidate.layer.id);}job.checkingClipBase=true;job.clipAlpha=rgba[i+3];Qt.callLater(()=>{if(hitJob===job)requestHit();});return true;}
         job.index++;Qt.callLater(()=>{if(hitJob===job)requestHit();});return true;
     }
     function requestClipboard(action,mode=""){

@@ -38,6 +38,12 @@ QtObject{
         if(mode!=="random"&&!validSkyGuide(value))return false;
         const next=copy(boards);if(mode==="random")delete next[b.id].skyGuide;else next[b.id].skyGuide=value;boards=next;return true;
     }
+    function setGuideOpacity(value){
+        const b=selectedBoard;if(!b||!Number.isFinite(value))return false;
+        const next=copy(boards),amount=Math.max(0,Math.min(100,Math.round(value)));
+        if(amount===100)delete next[b.id].guideOpacity;else next[b.id].guideOpacity=amount;
+        boards=next;return true;
+    }
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function board(id){return boards[id]??null;}
     function boardWidth(b){return b?.width??b?.size??0;}
@@ -78,6 +84,7 @@ QtObject{
         const body={version:b.metadata?2:1,name:label(id),x:b.x,y:b.y,worldWidth:documentWidth,worldHeight:documentHeight,camera:{x:cam.x,y:cam.y,zoom:cam.zoom},content:copy(b.content??[])};
         if(Number.isInteger(b.skySeed))body.skySeed=b.skySeed;
         if(b.skyGuide)body.skyGuide=copy(b.skyGuide);
+        if(Number.isInteger(b.guideOpacity))body.guideOpacity=b.guideOpacity;
         if(b.metadata){body.width=boardWidth(b);body.height=boardHeight(b);body.metadata=copy(b.metadata);}else body.size=b.size;
         return body;
     }
@@ -98,6 +105,7 @@ QtObject{
         next[id]={id:id,x:b.x,y:b.y,name:b.name,archiveRef:copy(entry.ref)};
         if(Number.isInteger(b.skySeed))next[id].skySeed=b.skySeed;
         if(b.skyGuide)next[id].skyGuide=copy(b.skyGuide);
+        if(Number.isInteger(b.guideOpacity))next[id].guideOpacity=b.guideOpacity;
         if(b.version===2)Object.assign(next[id],{width:width,height:height,metadata:copy(b.metadata)});else next[id].size=b.size;
         if(b.content?.length)Object.assign(next[id],{content:copy(b.content),assetSources:copy(assetSources)});
         const nextCameras=copy(cameras);nextCameras[cameraKey(id)]=copy(b.camera);cameras=nextCameras;

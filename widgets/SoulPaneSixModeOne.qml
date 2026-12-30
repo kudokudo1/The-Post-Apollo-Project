@@ -2,12 +2,17 @@ import QtQuick
 import QtQuick.Controls as Controls
 import "../components"
 import "SoulToolPacking.js" as Packing
+import "SoulTransparencyPaint.js" as Guide
 
 // Independent neutral settings for Pane 6 / Mode 1. No artwork or audio writes.
 Item{
     id:root
     objectName:"soulPane6ModeOne"
     required property var draft
+    property var viewport:null
+    readonly property var board:viewport?.doc.selectedBoard??null
+    readonly property int guideOpacity:board?.guideOpacity??100
+    function setOpacity(value){return viewport?.doc.setGuideOpacity(value)??false;}
     clip:true
     component Choice:Controls.ComboBox{
         id:choice
@@ -30,31 +35,63 @@ Item{
         }
         popup.width:Math.max(64,width)
     }
+    readonly property bool inlineOpacity:width>=112
     Row{
         id:choiceRow
-        anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
-        height:20;spacing:2
-        visible:root.width>=30&&root.height>=20
-        Choice{choiceIndex:0;width:Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height}
-        Choice{choiceIndex:1;width:choiceRow.width-choiceRow.spacing-Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height}
+        anchors.top:parent.top;anchors.left:parent.left
+        width:root.inlineOpacity?58:root.width
+        height:24;spacing:2
+        visible:root.width>=30&&root.height>=24
+        Choice{choiceIndex:0;width:root.inlineOpacity?24:Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height}
+        Choice{choiceIndex:1;width:root.inlineOpacity?32:choiceRow.width-choiceRow.spacing-Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height}
     }
     Item{
         id:opacityRow
-        anchors.top:choiceRow.bottom;anchors.topMargin:4;anchors.left:parent.left;anchors.right:parent.right
-        height:24;visible:choiceRow.visible&&root.height>=48
+        x:root.inlineOpacity?choiceRow.width+2:0;y:root.inlineOpacity?0:choiceRow.height+4
+        width:Math.max(0,root.width-x)
+        height:24;visible:choiceRow.visible&&root.height>=y+height
         Controls.Slider{
         id:opacitySlider
         objectName:"soulPane6OpacitySlider"
         anchors.left:parent.left;anchors.right:readback.left;anchors.rightMargin:1;anchors.verticalCenter:parent.verticalCenter
         height:16;visible:width>=12
-        from:0;to:100;stepSize:1;value:root.draft.pane6Opacity
+        from:0;to:100;stepSize:1;value:root.guideOpacity;enabled:!!root.board
         leftPadding:3;rightPadding:3;topPadding:0;bottomPadding:0
         Accessible.name:"Pane 6 opacity"
-        onMoved:root.draft.setPane6Opacity(value)
+        onMoved:root.setOpacity(value)
         background:Rectangle{
             x:opacitySlider.leftPadding;y:opacitySlider.topPadding+opacitySlider.availableHeight/2-height/2
-            width:opacitySlider.availableWidth;height:2;color:Colors.dark
-            Rectangle{width:opacitySlider.visualPosition*parent.width;height:parent.height;color:Colors.orange}
+            width:opacitySlider.availableWidth;height:10;color:Colors.black
+            border.color:Colors.dark;border.width:1
+            Canvas{
+                id:guideTrack
+                objectName:"soulPane6OpacityGuideTrack"
+                anchors.fill:parent;anchors.margins:1
+                readonly property var mode:root.board?.skyGuide??null
+                readonly property int seed:root.board?.skySeed??0
+                readonly property var stars:root.viewport?.guideStars??[]
+                onModeChanged:requestPaint()
+                onSeedChanged:requestPaint()
+                onStarsChanged:requestPaint()
+                onWidthChanged:requestPaint()
+                onHeightChanged:requestPaint()
+                renderTarget:Canvas.Image
+                onPaint:{
+                    const ctx=getContext("2d");
+                    if(width<=0||height<=0)return;
+                    ctx.save();
+                    // Paint the real guide at compact scale. AstroTerm uses
+                    // the viewport's existing star receipt, not a second request.
+                    const span=Math.max(100,width),oy=mode&&mode.mode!=="checker"?(span-height)/2:0;
+                    Guide.paint(ctx,width,height,.40,seed,mode,stars,0,oy,span,span,6);
+                    const gradient=ctx.createLinearGradient(0,0,width,0);
+                    gradient.addColorStop(0,"rgba(0,0,0,0)");
+                    gradient.addColorStop(1,"rgba(0,0,0,1)");
+                    ctx.globalCompositeOperation="destination-in";
+                    ctx.fillStyle=gradient;ctx.fillRect(0,0,width,height);
+                    ctx.restore();
+                }
+            }
         }
         handle:Rectangle{
             objectName:"soulPane6OpacityHandle"
@@ -68,17 +105,17 @@ Item{
             id:readback
             objectName:"soulPane6OpacityReadback"
             anchors.right:arrows.left;anchors.rightMargin:1;anchors.verticalCenter:parent.verticalCenter
-            width:Math.min(24,Math.max(16,opacityRow.width*.32));height:parent.height
-            text:root.draft.pane6Opacity+"%";font.pixelSize:8;color:Colors.white;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter
+            width:root.inlineOpacity?24:Math.min(24,Math.max(16,opacityRow.width*.32));height:parent.height
+            text:root.board?root.guideOpacity+"%":"—";font.pixelSize:8;color:Colors.white;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter
             WheelHandler{
                 target:null;blocking:true;acceptedModifiers:Qt.KeyboardModifierMask
-                onWheel:event=>{const delta=event.angleDelta.y||event.pixelDelta.y;if(delta)root.draft.setPane6Opacity(root.draft.pane6Opacity+(delta>0?1:-1));event.accepted=true;}
+                onWheel:event=>{const delta=event.angleDelta.y||event.pixelDelta.y;if(delta)root.setOpacity(root.guideOpacity+(delta>0?1:-1));event.accepted=true;}
             }
         }
         Column{
             id:arrows
             anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
-            width:Math.min(12,Math.max(8,opacityRow.width*.18));spacing:1
+            width:root.inlineOpacity?12:Math.min(12,Math.max(8,opacityRow.width*.18));spacing:1
             Repeater{
                 model:["▲","▼"]
                 ModeButton{
@@ -87,7 +124,7 @@ Item{
                     objectName:"soulPane6OpacityArrow_"+(index===0?"up":"down")
                     width:arrows.width;height:11;textOnly:true;bordered:false;labelFontSize:8;labelText:modelData
                     Accessible.name:index===0?"Increase Pane 6 opacity":"Decrease Pane 6 opacity"
-                    onTriggered:root.draft.setPane6Opacity(root.draft.pane6Opacity+(index===0?1:-1))
+                    enabled:!!root.board;onTriggered:root.setOpacity(root.guideOpacity+(index===0?1:-1))
                 }
             }
         }
@@ -95,7 +132,7 @@ Item{
     Item{
         id:lowerHost
         anchors.top:opacityRow.bottom;anchors.topMargin:4;anchors.left:parent.left;anchors.right:parent.right
-        height:Math.max(0,Math.min(bodyMinimum+8,root.height-choiceRow.height-opacityRow.height-8-36))
+        height:Math.max(0,Math.min(bodyMinimum+8,root.height-opacityRow.y-opacityRow.height-8-36))
         visible:opacityRow.visible&&height>=16;clip:true
         function plan(w,h){
             const side=w>=190,firstW=side?116:w,choiceW=side?w-firstW-2:w;

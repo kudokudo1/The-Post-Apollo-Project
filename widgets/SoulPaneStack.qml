@@ -69,7 +69,7 @@ Item{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
                     active:pane.modelData===6&&stack.draft.paneMode(6)===1
-                    sourceComponent:SoulPaneSixModeOne{draft:stack.draft}
+                    sourceComponent:SoulPaneSixModeOne{draft:stack.draft;viewport:stack.navigatorViewport}
                 }
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
@@ -85,7 +85,7 @@ Item{
                 }
                 GohuText{
                     anchors.left:parent.left;anchors.top:parent.top;anchors.margins:3
-                    text:String(pane.modelData);font.pixelSize:10;color:Colors.white;visible:!paneContent.hasModes&&parent.width>=10&&parent.height>=12
+                    text:pane.modelData===2?"Tool Group":String(pane.modelData);font.pixelSize:pane.modelData===2?9:10;color:Colors.white;elide:Text.ElideRight;width:parent.width;horizontalAlignment:Text.AlignHCenter;visible:!paneContent.hasModes&&parent.width>=10&&parent.height>=12
                 }
             }
             MouseArea{

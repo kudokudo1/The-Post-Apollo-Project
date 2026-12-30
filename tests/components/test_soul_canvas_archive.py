@@ -61,13 +61,14 @@ class CanvasArchiveTest(unittest.TestCase):
             rect=dict(doc,version=2,width=2480,height=3508,worldWidth=8000,worldHeight=8000,metadata={"dpi":300,"unit":"in","colorExpression":"CMYK","project":3,"paperColor":"#f5e8d0"})
             del rect["size"]
             rect["skySeed"]=123456
+            rect["guideOpacity"]=37
             rect["skyGuide"]={"mode":"fixed","lat":0,"lon":0,"utc":"2026-12-30T00:00:00"}
             typed=call({"operation":"save","source":None,"document":rect})["entry"]
             self.assertEqual(call({"operation":"open","ref":typed["ref"]})["entry"]["document"],rect)
             checker=dict(rect,skyGuide={"mode":"checker"})
             checker_entry=call({"operation":"save","source":None,"document":checker})["entry"]
             self.assertEqual(call({"operation":"open","ref":checker_entry["ref"]})["entry"]["document"],checker)
-            for bad in (dict(rect,skyGuide={"mode":"checker","lat":0}),dict(rect,skyGuide=dict(rect["skyGuide"],lat=91)),dict(rect,skyGuide=dict(rect["skyGuide"],utc="2026-02-31T00:00:00")),dict(rect,skySeed=0),dict(rect,skySeed=2**31),dict(rect,skySeed=True),dict(rect,metadata=dict(rect["metadata"],dpi=0)),dict(rect,metadata=dict(rect["metadata"],paperColor="blue"))):
+            for bad in (dict(rect,guideOpacity=-1),dict(rect,guideOpacity=101),dict(rect,guideOpacity=True),dict(rect,skyGuide={"mode":"checker","lat":0}),dict(rect,skyGuide=dict(rect["skyGuide"],lat=91)),dict(rect,skyGuide=dict(rect["skyGuide"],utc="2026-02-31T00:00:00")),dict(rect,skySeed=0),dict(rect,skySeed=2**31),dict(rect,skySeed=True),dict(rect,metadata=dict(rect["metadata"],dpi=0)),dict(rect,metadata=dict(rect["metadata"],paperColor="blue"))):
                 self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
             root=Path(td)/"post-apollo/soul/canvases"
             (root/("a"*32+".json")).symlink_to(root/(copy["ref"]["id"]+".json"))

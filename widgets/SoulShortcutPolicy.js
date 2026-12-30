@@ -18,7 +18,7 @@ function defaults(){
         make("ruler","Ruler / Protractor",85,0,"tool","3:4",true),
         make("wand","Wand",87,0,"tool","2:1",true),
         make("lasso","Lasso",77,0,"tool","2:0",true),
-        make("text","Text",84,0,"tool","3:2",false),
+        make("text","Text",84,0,"tool","3:2",true),
         make("distort","Mesh Transform",74,0,"view","meshTransformSelection",true),
         make("move","Move",75,0,"view","moveSelection",true),
         make("rotate-view","Rotate view",82,0,"view","rotateView",true),

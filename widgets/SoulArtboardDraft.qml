@@ -1163,7 +1163,8 @@ QtObject{
     function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null,erase=false,brush=null,straight=false,antialias=true,stabilizer=0,softEdge=true,printInk=null){
         if(pendingRaster||pendingPrint||typeof antialias!=="boolean"||!Stabilizer.valid(stabilizer)||typeof softEdge!=="boolean")return false;
         const b=selectedBoard,l=selectedLayer(b),printSource=printMark(b);
-        if(printSource&&(!PrintDoc.inkValid(printInk)||erase||!["pen","pencil","brush","line"].includes(tool)||!printEditable(b))){notice="PROFILED CMYK // PEN, PENCIL, BRUSH OR LINE WITH OPAQUE CHANNEL INK";return false;}
+        const printErase=!!printSource&&(erase||tool==="eraser");
+        if(printSource&&(!printEditable(b)||!(printErase?printSource.cmyk.version===2&&["pen","pencil","brush","line","eraser"].includes(tool):PrintDoc.inkValid(printInk)&&["pen","pencil","brush","line"].includes(tool)))){notice="PROFILED CMYK // PEN, PENCIL, BRUSH, LINE; ERASE REQUIRES ALPHA";return false;}
         if(printSource)color="#ffffff";
         if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(Adjustment.isLayer(l)&&!maskEditing){notice="SELECT A PAINTABLE LAYER OR EDIT MASK";return false;}if(pendingStroke||!b||!l||!Folders.visible(b,l)||!/^#[0-9a-fA-F]{6}$/.test(color)||!validStrokeWidth(tool,width)||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
         if(!["pen","pencil","brush","eraser","spray","line","figure","stamp","pixel"].includes(tool)||tool==="pixel"&&width>3)return false;
@@ -1190,7 +1191,7 @@ QtObject{
         }
         if(erase&&tool!=="eraser")mark.erase=true;
         if((mark.erase||tool==="pixel"||tool==="eraser"||targetMask||rasterLayer(l)||!!printSource)&&activeRegion){const runs=activeRegion.runs;if(!Sparse.validRuns(boardWidth(b),boardHeight(b),runs)||stats.runs+runs.length>32768){notice="INK SELECTION LIMIT";return false;}mark.clip={width:boardWidth(b),height:boardHeight(b),runs:copy(runs)};}
-        const next={boardId:b.id,layerId:l.id,mark:mark,maskTarget:targetMask,straight:straight===true&&["pen","pencil","brush","eraser","spray","stamp","pixel"].includes(tool),remaining:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};if(printSource){next.printTarget=true;next.printInk=copy(printInk);next.printBasis=copy(printSource);}pendingStroke=next;notice="";return true;
+        const next={boardId:b.id,layerId:l.id,mark:mark,maskTarget:targetMask,straight:straight===true&&["pen","pencil","brush","eraser","spray","stamp","pixel"].includes(tool),remaining:Math.min(maxStrokePoints,maxDocumentPoints-stats.points)};if(printSource){next.printTarget=true;next.printInk=printErase?null:copy(printInk);next.printBasis=copy(printSource);}pendingStroke=next;notice="";return true;
     }
     function validFigure(v){return !!v&&["curve","polyline","continuous-curve","bezier","rectangle","ellipse","polygon","star"].includes(v.mode)&&Number.isInteger(v.sides)&&v.sides>=3&&v.sides<=64&&Number.isInteger(v.starPoints)&&v.starPoints>=3&&v.starPoints<=32&&Number.isInteger(v.inner)&&v.inner>=10&&v.inner<=95&&[v.bendA,v.bendB].every(z=>Number.isInteger(z)&&z>=-100&&z<=100)&&[v.strokeAlpha,v.fillAlpha].every(z=>Number.isInteger(z)&&z>=0&&z<=255)&&typeof v.fill==="boolean"&&/^#[0-9a-fA-F]{6}$/.test(v.fillHex)&&(!v.fill||["rectangle","ellipse","polygon","star"].includes(v.mode));}
     function appendStroke(x,y){
@@ -1414,7 +1415,7 @@ QtObject{
     function createPrintCanvas(record,source,cx,cy,metadata,name){
         if(!PrintDoc.receipt(record)||typeof source!=="string"||!source.startsWith("file:")||metadata?.colorExpression!=="CMYK"||metadata?.dpi!==record.cmyk.dpi||metadata?.paperColor!==null)return false;
         if(!spawnCanvas(cx,cy,record.width,record.height,metadata,name))return false;
-        const id=selectedId,next=copy(boards);next[id].layers=[newLayer(1,[record])];next[id].layers[0].name="CMYK separations";next[id].assetSources={};next[id].assetSources[record.sha256]=source;boards=next;notice="ICC PRINT CANVAS // OPAQUE SEPARATIONS";return true;
+        const id=selectedId,next=copy(boards);next[id].layers=[newLayer(1,[record])];next[id].layers[0].name="CMYK separations";next[id].assetSources={};next[id].assetSources[record.sha256]=source;boards=next;notice=record.cmyk.version===2?"ICC PRINT CANVAS // STRAIGHT CMYK + ALPHA":"ICC PRINT CANVAS // OPAQUE SEPARATIONS";return true;
     }
     function replayPrintEdit(record,entry,reverse){
         const expected=reverse?entry.to:entry.from,value=reverse?entry.from:entry.to,source=reverse?entry.fromSource:entry.toSource;

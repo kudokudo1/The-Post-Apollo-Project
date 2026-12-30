@@ -478,8 +478,10 @@ def image_record(value):
     h=integer(value["height"],1,8192)
     need(w*h<=MAX_IMAGE_PIXELS,"IMAGE_PIXEL_LIMIT")
     if "cmyk" in value:
-        q=value["cmyk"];exact(q,("version","sourceSha256","profileSha256","profileName","dpi"))
-        integer(q["version"],1,1);integer(q["dpi"],1,2400)
+        q=value["cmyk"];need(type(q) is dict,"PRINT_CMYK_RECEIPT")
+        version=integer(q.get("version"),1,2);exact(q,("version","sourceSha256","profileSha256","profileName","dpi")+(("alphaSha256",) if version==2 else ()))
+        if version==2:need(type(q["alphaSha256"]) is str and DIGEST.fullmatch(q["alphaSha256"]),"PRINT_CMYK_RECEIPT")
+        integer(q["dpi"],1,2400)
         need(all(isinstance(q[k],str) and DIGEST.fullmatch(q[k]) for k in ("sourceSha256","profileSha256")) and isinstance(q["profileName"],str) and 1<=len(q["profileName"])<=96 and q["profileName"].isprintable(),"PRINT_CMYK_RECEIPT")
         Print.geometry(w,h)
     return value
@@ -570,7 +572,9 @@ def read_asset(root,record):
             source=read_print_source(root,value)
             pixels,icc=Print.decode(source,value["cmyk"]["profileSha256"])
             with pixels,Print.proof(pixels,icc) as expected,Image.open(io.BytesIO(raw),formats=("PNG",)) as actual:
-                need(actual.mode=="RGB" and expected.tobytes()==actual.tobytes(),"PRINT_CMYK_PROOF_MISMATCH")
+                if value["cmyk"]["version"]==2:
+                    with Print.decode_alpha(read_print_alpha(root,value),pixels.size) as alpha:expected.putalpha(alpha)
+                need(actual.mode==expected.mode and expected.tobytes()==actual.tobytes(),"PRINT_CMYK_PROOF_MISMATCH")
         return path
     finally:os.close(fd)
 
@@ -591,14 +595,32 @@ def read_print_source(root,record):
     finally:os.close(fd)
 
 
-def admit_print_pair(raw,png,dpi):
+def read_print_alpha(root,record):
+    value=image_record(record);q=value["cmyk"]
+    need(q["version"]==2,"PRINT_CMYK_ALPHA_REQUIRED")
+    path=asset_folder(root,False)/(q["alphaSha256"]+".png")
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
+    try:
+        st=os.fstat(fd)
+        need(stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid() and 0<st.st_size<=Print.MAX_BYTES,"PRINT_CMYK_ALPHA_INVALID")
+        with os.fdopen(fd,"rb",closefd=False) as source:raw=source.read(Print.MAX_BYTES+1)
+        need(len(raw)==st.st_size and Print.sha(raw)==q["alphaSha256"],"PRINT_CMYK_ALPHA_DIGEST")
+        with Print.decode_alpha(raw,(value["width"],value["height"])):pass
+        return raw
+    finally:os.close(fd)
+
+
+def admit_print_pair(raw,png,dpi,alpha_raw=None):
     pixels,icc=Print.decode(raw)
     with pixels:
         w,h=pixels.size
         from PIL import Image
         with Print.proof(pixels,icc) as expected,Image.open(io.BytesIO(png),formats=("PNG",)) as actual:
-            need(actual.mode=="RGB" and actual.size==expected.size and actual.tobytes()==expected.tobytes(),"PRINT_CMYK_PROOF_MISMATCH")
+            if alpha_raw is not None:
+                with Print.decode_alpha(alpha_raw,pixels.size) as alpha:expected.putalpha(alpha)
+            need(actual.mode==expected.mode and actual.size==expected.size and actual.tobytes()==expected.tobytes(),"PRINT_CMYK_PROOF_MISMATCH")
     record={"kind":"image","sha256":Print.sha(png),"width":w,"height":h,"cmyk":{"version":1,"sourceSha256":Print.sha(raw),"profileSha256":Print.sha(icc),"profileName":Print.profile_label(icc),"dpi":dpi}}
+    if alpha_raw is not None:record["cmyk"].update(version=2,alphaSha256=Print.sha(alpha_raw))
     image_record(record)
     root=folder(True);assets=asset_folder(root,True)
     lock=os.open(root/".lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
@@ -606,6 +628,7 @@ def admit_print_pair(raw,png,dpi):
         st=os.fstat(lock);need(stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid(),"UNSAFE_STORAGE")
         fcntl.flock(lock,fcntl.LOCK_EX)
         pending=[(assets/(record["sha256"]+".png"),png),(assets/(record["cmyk"]["sourceSha256"]+".tiff"),raw)]
+        if alpha_raw is not None:pending.append((assets/(record["cmyk"]["alphaSha256"]+".png"),alpha_raw))
         existing=[p for p in assets.iterdir() if p.suffix in (".png",".tiff")]
         new=[(path,data) for path,data in pending if not path.exists()]
         need(len(existing)+len(new)<=MAX_ASSETS and sum(p.lstat().st_size for p in existing)+sum(len(data) for _,data in new)<=MAX_ASSET_TOTAL,"ASSET_LIBRARY_LIMIT")
@@ -799,18 +822,25 @@ def run(req):
         exact(req,("operation",))
         return admit_picture(clipboard_bytes() if op=="import-clipboard" else chosen_photo_bytes())
     if op=="create-print-cmyk":
-        exact(req,("operation","width","height","dpi","ink"))
+        exact(req,("operation","width","height","dpi","ink")+(("transparent",) if "transparent" in req else ()))
+        need(type(req.get("transparent",False)) is bool,"PRINT_CMYK_ALPHA_REQUIRED")
         Print.geometry(req["width"],req["height"]);Print.valid_dpi(req["dpi"]);Print.channels(req["ink"])
         # The picker is invoked first, explicitly; no ambient profile guess.
         path=choose_print_file()
         from picture_palette_candidate import read_picture
         raw_profile=read_picture(path)
+        if req.get("transparent"):
+            raw,png,alpha=Print.create_transparent(req["width"],req["height"],req["dpi"],raw_profile)
+            return admit_print_pair(raw,png,req["dpi"],alpha)
         raw,png=Print.create(req["width"],req["height"],req["dpi"],raw_profile,req["ink"])
         return admit_print_pair(raw,png,req["dpi"])
     if op=="patch-print-cmyk":
         exact(req,("operation","image","rect","ink"))
         root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED");read_asset(root,image)
         q=image["cmyk"];raw=read_print_source(root,image)
+        if q["version"]==2:
+            out,png,alpha=Print.transparent_edit(raw,q["profileSha256"],q["dpi"],read_print_alpha(root,image),req["rect"],req["ink"])
+            return admit_print_pair(out,png,q["dpi"],alpha)
         out,png=Print.patch(raw,q["profileSha256"],q["dpi"],req["rect"],req["ink"])
         return admit_print_pair(out,png,q["dpi"])
     if op=="stroke-print-cmyk":
@@ -822,12 +852,19 @@ def run(req):
         except (ValueError,binascii.Error):raise Refused("PRINT_CMYK_COVERAGE_BYTES") from None
         root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED");read_asset(root,image)
         q=image["cmyk"];raw=read_print_source(root,image)
+        if q["version"]==2:
+            out,png,alpha=Print.transparent_edit(raw,q["profileSha256"],q["dpi"],read_print_alpha(root,image),rect,req["ink"],coverage,req["ink"] is None)
+            return admit_print_pair(out,png,q["dpi"],alpha)
         out,png=Print.coverage_patch(raw,q["profileSha256"],q["dpi"],rect,req["ink"],coverage)
         return admit_print_pair(out,png,q["dpi"])
     if op=="export-print-cmyk":
-        exact(req,("operation","image","name"));name(req["name"])
+        exact(req,("operation","image","name")+(("flatten",) if "flatten" in req else ()));name(req["name"]);need(type(req.get("flatten",False)) is bool,"PRINT_CMYK_EXPORT_MODE")
         root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED");read_asset(root,image)
-        raw=read_print_source(root,image);out=Print.write_new(choose_print_file(True,req["name"]),raw,image["cmyk"]["profileSha256"])
+        raw=read_print_source(root,image);q=image["cmyk"]
+        if q["version"]==2:
+            raw=Print.alpha_tiff(raw,q["profileSha256"],q["dpi"],read_print_alpha(root,image),req.get("flatten",False))
+            out=Print.write_new_bytes(choose_print_file(True,req["name"]),raw)
+        else:out=Print.write_new(choose_print_file(True,req["name"]),raw,q["profileSha256"])
         return {"ok":True,"name":out}
     need(op == "save", "UNSUPPORTED_OPERATION")
     exact(req, ("operation", "source", "document"))

@@ -1,0 +1,165 @@
+#!/usr/bin/python3
+"""Encode a bounded explicit Soul artwork export from exact 1:1 RGBA tiles."""
+import base64
+import io
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+
+MAX_SIDE = 8192
+MAX_PIXELS = 16_777_216
+TILE = 512
+MAX_LINE = 1_500_000
+FORMATS = {"png": ".png", "jpeg": ".jpg", "webp": ".webp", "svg": ".svg"}
+
+
+class Refused(ValueError):
+    pass
+
+
+def need(ok, reason):
+    if not ok:
+        raise Refused(reason)
+
+
+def exact_int(v):
+    return type(v) is int
+
+
+def header(raw):
+    need(type(raw) is dict and set(raw) == {"format", "width", "height", "dpi", "paper", "name"}, "EXPORT_INVALID_HEADER")
+    fmt, w, h, dpi, paper, name = (raw[k] for k in ("format", "width", "height", "dpi", "paper", "name"))
+    need(type(fmt) is str and fmt in FORMATS, "EXPORT_FORMAT_UNSUPPORTED")
+    need(exact_int(w) and exact_int(h) and 1 <= w <= MAX_SIDE and 1 <= h <= MAX_SIDE and w*h <= MAX_PIXELS, "EXPORT_PIXEL_LIMIT")
+    need(exact_int(dpi) and 1 <= dpi <= 2400, "EXPORT_INVALID_DPI")
+    need(paper is None or type(paper) is str and re.fullmatch(r"#[0-9a-fA-F]{6}", paper), "EXPORT_INVALID_PAPER")
+    need(type(name) is str and 1 <= len(name) <= 48 and not any(ord(c)<32 for c in name), "EXPORT_INVALID_NAME")
+    return raw
+
+
+def rows(w, h):
+    for y in range(0, h, TILE):
+        for x in range(0, w, TILE):
+            yield x, y, min(TILE, w-x), min(TILE, h-y)
+
+
+def line(stream):
+    raw = stream.readline(MAX_LINE + 1)
+    need(0 < len(raw) <= MAX_LINE and raw.endswith(b"\n"), "EXPORT_INCOMPLETE_STREAM")
+    try:
+        return json.loads(raw)
+    except (ValueError, UnicodeError):
+        raise Refused("EXPORT_INVALID_STREAM") from None
+
+
+def receive(stream):
+    from PIL import Image
+    meta = header(line(stream))
+    image = Image.new("RGBA", (meta["width"], meta["height"]))
+    for x, y, w, h in rows(*image.size):
+        raw = line(stream)
+        need(type(raw) is dict and set(raw) == {"x", "y", "width", "height", "rgba"}, "EXPORT_INVALID_TILE")
+        need(all(exact_int(raw[k]) for k in ("x","y","width","height")) and
+             (raw["x"],raw["y"],raw["width"],raw["height"]) == (x,y,w,h), "EXPORT_TILE_ORDER_MISMATCH")
+        encoded = raw["rgba"]
+        need(type(encoded) is str and len(encoded) == 4*((w*h*4+2)//3), "EXPORT_TILE_LENGTH")
+        try:
+            data = base64.b64decode(encoded, validate=True)
+        except ValueError:
+            raise Refused("EXPORT_TILE_BYTES") from None
+        need(len(data)==w*h*4, "EXPORT_TILE_BYTES")
+        with Image.frombytes("RGBA",(w,h),data) as tile:
+            image.paste(tile,(x,y))
+    need(line(stream)=={"end":True}, "EXPORT_MISSING_END")
+    return meta,image
+
+
+def encoded_image(meta, image, output):
+    from PIL import Image
+    fmt=meta["format"]
+    flatten=meta["paper"] or ("#ffffff" if fmt=="jpeg" else None)
+    if flatten:
+        background=Image.new("RGBA",image.size,flatten)
+        background.alpha_composite(image)
+        image=background
+    if fmt=="jpeg":
+        image.convert("RGB").save(output,format="JPEG",quality=95,subsampling=0,dpi=(meta["dpi"],)*2)
+    elif fmt=="webp":
+        image.save(output,format="WEBP",lossless=True,exact=True)
+    elif fmt=="png":
+        image.save(output,format="PNG",dpi=(meta["dpi"],)*2)
+    else:
+        # Explicitly flattened SVG, not an editable vector document.
+        png=io.BytesIO()
+        image.save(png,format="PNG")
+        w,h=image.size
+        output.write((f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><title>Flattened artwork export</title><image width="{w}" height="{h}" xlink:href="data:image/png;base64,').encode("ascii"))
+        output.write(base64.b64encode(png.getvalue()))
+        output.write(b'"/></svg>\n')
+
+
+def write_new(path, meta, image):
+    path=Path(path)
+    suffix=FORMATS[meta["format"]]
+    acceptable={suffix,".jpeg"} if suffix==".jpg" else {suffix}
+    if path.suffix.lower() not in acceptable:
+        need(not path.suffix, "EXPORT_EXTENSION_MISMATCH")
+        path=path.with_suffix(suffix)
+    need(not path.exists() and not path.is_symlink(), "EXPORT_DESTINATION_EXISTS")
+    # Encode to an exclusive private sibling, then hard-link atomically to an
+    # unused chosen filename. Never overwrite, even if a race creates it.
+    fd,tmp=tempfile.mkstemp(prefix=".soul-export-",dir=path.parent)
+    try:
+        with os.fdopen(fd,"wb") as out:
+            encoded_image(meta,image,out)
+            out.flush();os.fsync(out.fileno())
+        os.link(tmp,path,follow_symlinks=False)
+    finally:
+        os.unlink(tmp)
+    return path.name
+
+
+def choose(meta):
+    os.environ.setdefault("GIO_USE_VFS","local")
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"hologram"))
+    from creation_picture_picker import prefer_native_wayland,show_over_deck
+    prefer_native_wayland()
+    import gi
+    gi.require_version("Gtk","3.0")
+    from gi.repository import Gtk
+    need(Gtk.init_check([])[0],"EXPORT_PICKER_UNAVAILABLE")
+    dialog=Gtk.FileChooserDialog(title="Export Canvas artwork",action=Gtk.FileChooserAction.SAVE)
+    dialog.add_buttons("_Cancel",Gtk.ResponseType.CANCEL,"_Export new file",Gtk.ResponseType.OK)
+    dialog.set_default_response(Gtk.ResponseType.OK)
+    dialog.set_local_only(True);dialog.set_do_overwrite_confirmation(True)
+    safe=re.sub(r"[\\/:*?\"<>|]","_",meta["name"]).strip(". ") or "Canvas"
+    dialog.set_current_name(safe+FORMATS[meta["format"]])
+    show_over_deck(dialog,namespace="post-apollo-soul-export")
+    try:
+        return dialog.get_filename() if dialog.run()==Gtk.ResponseType.OK else None
+    finally:
+        dialog.destroy()
+
+
+def main():
+    try:
+        need(len(sys.argv)==1,"EXPORT_ARGUMENTS")
+        meta,image=receive(sys.stdin.buffer)
+        try:
+            path=choose(meta)
+            need(path is not None,"EXPORT_CANCELLED")
+            name=write_new(path,meta,image)
+        finally:
+            image.close()
+        result={"ok":True,"name":name,"format":meta["format"],"width":meta["width"],"height":meta["height"]}
+    except (Refused, OSError, ImportError, RuntimeError, ValueError, MemoryError) as exc:
+        result={"ok":False,"reason":str(exc) if isinstance(exc,Refused) else "EXPORT_ENCODER_OR_PICKER_REFUSED"}
+    print(json.dumps(result,ensure_ascii=True,separators=(",",":")))
+    return 0 if result["ok"] else 1
+
+
+if __name__=="__main__":
+    raise SystemExit(main())

@@ -165,6 +165,8 @@ Flickable{
         if(Object.keys(next).some(k=>next[k]!==prev[k]))paintCamera=next;
     }
     readonly property var guideStars:astro.stars
+    readonly property string guideReceiptKey:astro.receiptKey
+    readonly property string guideSampledUtc:astro.sampledUtc
     readonly property real worldWidth:doc.documentWidth*zoom
     readonly property real worldHeight:doc.documentHeight*zoom
     readonly property real originScreenX:Math.max(0,(width-worldWidth)/2)

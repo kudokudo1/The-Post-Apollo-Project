@@ -9,10 +9,14 @@ QtObject {
     property var exposures:({plastic:Wear.blank(),fur:Wear.blank()})
     readonly property var recipe:recipes[selectedMaterial]
     readonly property var exposure:exposures[selectedMaterial]
-    readonly property real totalWear:Wear.total(exposure)
-    readonly property int affectedCells:Wear.affected(exposure)
-    readonly property real peakWear:Wear.peak(exposure)
-    readonly property var wearMask:({grid:exposure,strength:recipe.strength/100})
+    property bool simulationActive:false
+    property int simulationStep:0
+    property int exposureSteps:12
+    readonly property var displayExposure:simulationActive?Wear.simulated(recipe,simulationStep,exposureSteps):exposure
+    readonly property real totalWear:Wear.total(displayExposure)
+    readonly property int affectedCells:Wear.affected(displayExposure)
+    readonly property real peakWear:Wear.peak(displayExposure)
+    readonly property var wearMask:({grid:displayExposure,strength:recipe.strength/100})
     function selectMaterial(id){
         if(!Wear.validMaterial(id))return false;
         selectedMaterial=id;return true;
@@ -25,6 +29,7 @@ QtObject {
         return true;
     }
     function writeExposure(value){
+        if(simulationActive)return false;
         if(!Wear.validGrid(value))return false;
         exposures=Object.assign({},exposures,{[selectedMaterial]:value});return true;
     }
@@ -38,9 +43,12 @@ QtObject {
     }
     function recoverOnce(){return writeExposure(Wear.recover(exposure,recipe));}
     function resetWear(){return writeExposure(Wear.blank());}
+    function setSimulation(active){simulationActive=active;return true;}
+    function scrubSimulation(step){if(!Number.isInteger(step)||step<0||step>60)return false;simulationStep=step;return true;}
+    function setExposureSteps(steps){if(!Number.isInteger(steps)||steps<0||steps>30)return false;exposureSteps=steps;return true;}
     function resetRecipe(){
         recipes=Object.assign({},recipes,{[selectedMaterial]:Wear.recipe(selectedMaterial)});
         return true;
     }
-    function exposureAt(x,y){return Wear.sample(exposure,x,y);}
+    function exposureAt(x,y){return Wear.sample(displayExposure,x,y);}
 }

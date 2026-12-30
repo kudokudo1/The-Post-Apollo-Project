@@ -56,3 +56,18 @@ function recover(grid,config){
 function total(grid){return grid.reduce((n,v)=>n+v,0);}
 function affected(grid){return grid.filter(v=>v>0).length;}
 function peak(grid){return Math.max(...grid);}
+
+// Counted simulated exposures followed by counted recovery intervals. No
+// wall-clock reading, input history or changes to a manual exposure grid.
+function simulated(config,steps,exposureSteps){
+    if(!validRecipe(config)||!Number.isInteger(steps)||steps<0||steps>60
+        ||!Number.isInteger(exposureSteps)||exposureSteps<0||exposureSteps>30)return null;
+    let grid=blank();
+    for(let i=0;i<steps;i++){
+        if(i<exposureSteps){
+            grid=stroke(grid,config,.5,.5,1);
+            grid=rub(grid,config,.38,.45,.62,.55);
+        }else grid=recover(grid,config);
+    }
+    return grid;
+}

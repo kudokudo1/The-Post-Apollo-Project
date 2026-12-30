@@ -376,6 +376,8 @@ def stroke_record(value,w,h,mask=False):
     if value.get("tool")=="figure":fields+=("figure",)
     if value.get("tool")=="stamp":fields+=("stamp",)
     if "brush" in value:fields+=("brush",);need(value.get("tool")=="brush","INVALID_BRUSH_RECIPE");exact(value["brush"],("hardness","density"));integer(value["brush"]["hardness"],0,4);integer(value["brush"]["density"],1,100);need(value["brush"]!={"hardness":2,"density":100},"LEGACY_BRUSH_RECIPE")
+    if "stabilizer" in value:fields+=("stabilizer",);integer(value["stabilizer"],1,100);need(value.get("tool") in ("pen","pencil","brush","eraser","spray","stamp"),"INVALID_STABILIZER_STROKE")
+    if "softEdge" in value:fields+=("softEdge",);need(value["softEdge"] is False and value.get("tool")=="brush","INVALID_SOFT_EDGE_STROKE")
     if "antialias" in value:fields+=("antialias",);need(value["antialias"] is False and value.get("tool") in ("pen","pencil","brush","eraser","spray","stamp","line") and "gridEraser" not in value,"INVALID_ANTIALIAS_STROKE")
     if "gridEraser" in value:fields+=("gridEraser",);need(not mask and value["gridEraser"] is True and value.get("tool")=="eraser","INVALID_GRID_ERASER")
     if "erase" in value:fields+=("erase",);need(not mask and value["erase"] is True and value.get("tool")!="eraser","INVALID_TRANSPARENT_INK")
@@ -411,7 +413,7 @@ def stroke_record(value,w,h,mask=False):
         integer(f["strokeAlpha"],0,255);integer(f["fillAlpha"],0,255);need(type(f["fill"]) is bool and (not f["fill"] or f["mode"] in ("rectangle","ellipse","polygon","star")) and isinstance(f["fillHex"],str) and re.fullmatch(r"#[0-9a-fA-F]{6}",f["fillHex"]),"INVALID_FIGURE_STYLE")
     if mask and value.get("tool")=="figure":
         fill=value["figure"]["fillHex"].lower();need(fill[1:3]==fill[3:5]==fill[5:7],"MASK_GRAYSCALE_REQUIRED")
-    if "brush" in value:
+    if "brush" in value or value.get("softEdge") is False:
         for point in points:
             need(isinstance(point,list) and len(point)==2);finite(point[0],0,MAX_WORLD);finite(point[1],0,MAX_WORLD)
         travel=sum(math.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(points,points[1:]))

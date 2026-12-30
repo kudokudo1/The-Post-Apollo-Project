@@ -82,7 +82,7 @@ Flickable{
     function zoomCenter(value){return zoomAt(value,width/2,height/2);}
     function fitDocument(){return zoomCenter(Math.min(width/doc.documentWidth,height/doc.documentHeight));}
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
-    function createCanvas(width,height,metadata,name){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name);}
+    function createCanvas(width,height,metadata,name,skyGuide=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide);}
     Keys.onPressed:event=>{
         if(event.modifiers===Qt.ControlModifier){
             if(event.key===Qt.Key_Plus||event.key===Qt.Key_Equal){view.zoomCenter(view.zoom*1.25);event.accepted=true;}
@@ -90,7 +90,7 @@ Flickable{
             else if(event.key===Qt.Key_0){view.zoomCenter(1);event.accepted=true;}
         }
     }
-    SoulSkyGuideReader{id:astro;objectName:"soulAstroGuideReader";guide:view.doc.selectedBoard?.skyGuide??null;sampling:view.visible&&!!guide&&!view.doc.selectedBoard?.metadata?.paperColor}
+    SoulSkyGuideReader{id:astro;objectName:"soulAstroGuideReader";guide:["fixed","live"].includes(view.doc.selectedBoard?.skyGuide?.mode)?view.doc.selectedBoard.skyGuide:null;sampling:view.visible&&!!guide&&!view.doc.selectedBoard?.metadata?.paperColor}
     GohuText{parent:view;z:6;visible:astro.sampling;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:3;text:astro.notice+" • "+Number(astro.guide?.lat??0).toFixed(2)+", "+Number(astro.guide?.lon??0).toFixed(2);width:Math.min(parent.width-6,implicitWidth);elide:Text.ElideRight;font.pixelSize:9;color:Colors.white;opacity:.8}
     WheelHandler{
         id:zoomWheel;parent:view
@@ -222,6 +222,16 @@ Flickable{
                                 const ctx=getContext("2d");
                                 ctx.clearRect(0,0,width,height);
                                 ctx.fillStyle="rgba(20,16,31,0.36)";ctx.fillRect(0,0,width,height);
+                                if(astroGuide?.mode==="checker"){
+                                    const cell=Math.max(8,Math.min(64,16*stride*view.zoom));
+                                    // Pattern anchored in logical artboard coordinates, never content pixels.
+                                    const ix0=Math.floor(offsetX/cell),iy0=Math.floor(offsetY/cell);
+                                    for(let iy=iy0;iy*cell-offsetY<height;iy++)for(let ix=ix0;ix*cell-offsetX<width;ix++){
+                                        ctx.fillStyle=(ix+iy)%2===0?"rgba(200,200,200,0.32)":"rgba(104,104,104,0.32)";
+                                        ctx.fillRect(ix*cell-offsetX,iy*cell-offsetY,cell,cell);
+                                    }
+                                    return;
+                                }
                                 if(astroGuide){
                                     // Terminal cells are a sampled stereographic/azimuthal display receipt, not raw RA/Dec. Map its square field without stretching.
                                     const bw=boardHost.docRight-boardHost.docLeft,bh=boardHost.docBottom-boardHost.docTop,span=Math.min(bw,bh),ox=(bw-span)/2-offsetX,oy=(bh-span)/2-offsetY;

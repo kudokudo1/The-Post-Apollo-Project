@@ -38,7 +38,8 @@ Item{
         const name=fileName.text;
         if(name.trim()&&!doc.validName(name)){notice="INVALID FILE NAME";return false;}
         const metadata={dpi:dpi,colorExpression:colorExpression,unit:unit,project:project,paperColor:paperEnabled?paperColor.toLowerCase():null};
-        if(canvas.createCanvas(pixelWidth,pixelHeight,metadata,name)){created();return true;}
+        const guide=skyGuide.draftGuide();if(guide===false){notice="INVALID SKY OBSERVER OR UTC";return false;}
+        if(canvas.createCanvas(pixelWidth,pixelHeight,metadata,name,guide)){created();return true;}
         notice=doc.notice;return false;
     }
     clip:true
@@ -182,6 +183,8 @@ Item{
                     Rectangle{width:12;height:12;anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;color:root.paperColor;border.color:Colors.white;border.width:1}
                 }
             }
+            SoulSkyGuideSettings{id:skyGuide;objectName:"soulNewSkyGuide";width:parent.width;doc:root.doc;draftOnly:true;objectPrefix:"soulNewSkyGuide"}
+            GohuText{width:parent.width;visible:root.paperEnabled;text:"Paper color hides the transparency guide.";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
             Controls.CheckBox{objectName:"soulNewTemplate";text:"Template (not connected)";enabled:false}
             GohuText{width:parent.width;text:root.notice;color:Colors.orange;font.pixelSize:10;wrapMode:Text.Wrap}
         }

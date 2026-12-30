@@ -46,7 +46,7 @@ ShellRoot{
       if(!h.require(d.boardIds.join(",")==="square-1"&&d.selectedBoard.size===120&&square.width===120&&square.height===120
         &&Math.abs(square.mapToItem(view,60,60).x-view.width/2)<2&&Math.abs(square.mapToItem(view,60,60).y-view.height/2)<2
         &&gear&&tool&&tool.mapToItem(work,0,0).x<gear.mapToItem(work,0,0).x,"actual default centered square and adjacent artboard tool"))return;
-      const checker=h.get("soulArtboardTransparencyPreview");if(!h.require(checker&&checker.width===120&&checker.height===120&&checker.tile===24&&!("fill" in d.selectedBoard),"viewport-only star transparency aid, no document fill"))return;h.step=100;h.capture(checker,"soul-artboard-starfield");return;}
+      const checker=h.get("soulArtboardTransparencyPreview");if(!h.require(checker&&checker.width===120&&checker.height===120&&checker.tile===22&&checker.seed===d.selectedBoard.skySeed&&!("fill" in d.selectedBoard),"viewport-only star transparency aid, no document fill"))return;h.step=100;h.capture(checker,"soul-artboard-starfield");return;}
    if(h.step===101){h.step=1;h.capture(h.get("soulWidgetFrame"),"soul-artboard-default");return;}
    if(h.step===2){if(h.click(h.get("soulRailTool_artboard")))h.step++;return;}
    if(h.step===3){if(!h.require(window.artboardOpen&&h.get("soulArtboardControls")&&view.visible&&h.click(h.get("soulArtboardNew")),"contextual controls with live workspace, native New"))return;h.step++;return;}

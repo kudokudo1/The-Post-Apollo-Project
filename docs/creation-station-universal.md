@@ -100,3 +100,30 @@ Apply or persistent appearance claim. Session drafts survive mode switches,
 and nonempty overrides block composed Widget Look save; Reset Scrollbar
 Settings restores only this family. Real pointer, wheel, keyboard, drag,
 endpoint and rendered geometry tests exercise the actual shared component.
+
+## Actual button mechanics
+
+Each Universal button (Close, Size, Soul, Mode and Trash) has a collapsible
+Mechanics section with Shape / Motion / Input pages. The real Rectangle
+width/height/radius are changed locally. Square and circle use equal
+axes; Rounded exposes an independent radius and height, clamped to the
+actual shortest side. Reference retains each original chassis. These are
+paint contours, not a new polygon/chamfer renderer; the pointer allocation
+remains rectangular. Existing width controls and original artwork stay intact.
+
+Motion is an actual QML Item.scale / Translate.x,y transition driven by the
+component's real hovered and pressed properties, with bounded NumberAnimation
+duration. Press displacement and scale return on release. No global plastic
+cap behavior is modified. Input exposes the actual interactive flag on all
+families; availability, leftHoldEnabled and leftDoubleClickEnabled only on
+real ActionButton-derived components that implement them. The live witness
+counts actual press/release, click, hold and double-click signals. The
+role-specific local intent is preserved in Reference (Toggle for Mode and
+Trash); Observe-only receives real input without toggling or issuing the
+specimen's local request. There is never a real window, filesystem, process,
+or system operation.
+
+Mechanics belong to the same existing session and independent family draft.
+Reset Mechanics leaves paint overrides intact, and Reset States leaves
+mechanics intact. All modified draft fields continue to block composed
+Widget Look Save until formally supported; no persistence or live apply.

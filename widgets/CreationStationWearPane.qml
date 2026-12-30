@@ -115,7 +115,7 @@ Item {
                     }
                     GohuText {
                         width:rows.width;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.cyan
-                        text:"PREVIEW ONLY • recipe ≠ accumulated wear • Recover is a deliberate step. Not assigned to event "+pane.eventId.toUpperCase()+"; no desktop tracking or saved state."
+                        text:"PREVIEW ONLY • recipe ≠ accumulated wear • Recover is a deliberate step. Not assigned to event "+pane.eventId.toUpperCase()+"; no desktop tracking; not captured in Look or Loadout."
                     }
                 }
             }

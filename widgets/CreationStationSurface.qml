@@ -333,14 +333,21 @@ ProjectorPanelFrame {
         {id: "animation", label: "Animation"},
         {id: "sound", label: "Sound"},
         {id: "glow", label: "Glow"},
-        {id: "glitter", label: "Glitter"}
+        {id: "glitter", label: "Glitter"},
+        {id: "wear", label: "Wear"}
     ]
     property string selectedEffectModeId: "animation"
+    property bool wearDraftRequested:false
+    property Loader wearDraftLoader:Loader {
+        active:surface.modeRailEnabled&&surface.wearDraftRequested
+        sourceComponent:CreationStationWearDraft {}
+    }
     function selectEffectMode(modeId) {
         if (!modeRailEnabled || selectedModeId !== "textures"
                 || selectedMagickModeId !== "effects"
                 || !effectModes.some(mode => mode.id === modeId))
             return false;
+        if(modeId==="wear")wearDraftRequested=true;
         selectedEffectModeId = modeId;
         return true;
     }
@@ -1054,6 +1061,7 @@ ProjectorPanelFrame {
                         CreationStationEffectsPane {
                             anchors.top:fxLookReceipt.bottom;anchors.bottom:parent.bottom
                             anchors.left:parent.left;anchors.right:parent.right
+                            wearDraft:surface.wearDraftLoader.item
                             modes: surface.effectModes
                             selectedModeId: surface.selectedEffectModeId
                             onModeRequested: modeId => surface.selectEffectMode(modeId)

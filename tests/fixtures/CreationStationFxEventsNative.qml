@@ -26,6 +26,7 @@ ShellRoot {
     }
     property int phase:0
     property string geometry:""
+    property real wearTotal:0
     property string palette:""
     function geometryState(){return JSON.stringify([surface.x,surface.y,surface.width,surface.height]);}
     function paletteState(){return JSON.stringify(surface.paletteDraftLoader.item.document);}
@@ -181,7 +182,35 @@ ShellRoot {
                 resize.forceActiveFocus();
                 if(!h.check(!!narrow&&resize.activeFocus&&work.contentWidth>work.width
                     &&pre.x>=cat.x+cat.width+9&&imp.x>=pre.x+pre.width+9,"narrow horizontal reflow groups and event keyboard"))return;
-                console.info("FX_EVENTS_NATIVE_PASS motion=1 sound_preview=1 glow=1 glitter=1 context=1 reflow=1");
+                surface.width=860;h.geometry=h.geometryState();
+                break;
+            }
+            case 30:
+                if(!h.check(!surface.wearDraftLoader.item&&h.click("creationStationEffectMode_wear"),"Wear lazy owner first real FX rail click"))return;
+                break;
+            case 31:{
+                const wear=h.find(surface,"creationStationWearPane"),draft=surface.wearDraftLoader.item;
+                if(!h.check(wear&&wear.eventId==="open"&&draft&&draft.affectedCells===0&&h.click("creationStationWearTouch"),"actual Wear specimen local pointer"))return;
+                break;
+            }
+            case 32:{
+                const draft=surface.wearDraftLoader.item;
+                if(!h.check(draft.affectedCells>0&&draft.exposureAt(.5,.5)>0&&draft.exposureAt(.9,.9)===0,"localized actual wear, no far cells"))return;
+                h.wearTotal=draft.totalWear;
+                if(!h.check(h.click("creationStationEffectMode_glow"),"leave Wear for existing Glow catalog"))return;
+                break;
+            }
+            case 33:
+                if(!h.check(!h.find(surface,"creationStationWearPane")&&surface.wearDraftLoader.item.totalWear===h.wearTotal&&h.click("creationStationEffectMode_wear"),"Wear specimen unloaded; lifetime draft retained"))return;
+                break;
+            case 34:
+                if(!h.check(h.find(surface,"creationStationWearPane")&&h.click("creationStationEffectEvent_resize"),"Wear returns and event remains contextual"))return;
+                break;
+            case 35:{
+                const wear=h.find(surface,"creationStationWearPane");
+                if(!h.check(wear?.eventId==="resize"&&surface.wearDraftLoader.item.totalWear===h.wearTotal
+                    &&h.geometryState()===h.geometry&&h.paletteState()===h.palette,"Wear not event-driven, no geometry/palette mutation"))return;
+                console.info("FX_EVENTS_NATIVE_PASS motion=1 sound_preview=1 glow=1 glitter=1 context=1 reflow=1 wear=1");
                 Qt.callLater(()=>Qt.exit(0));return;
             }
             }

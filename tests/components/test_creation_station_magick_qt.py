@@ -218,7 +218,20 @@ with tempfile.TemporaryDirectory(prefix="creation-magick-") as temp:
     assert fx_rail.property("contentX")>0
     QTest.keyClick(window,Qt.Key_Space);QTest.qWait(70)
     verify_fx("glitter")
-    window.setProperty("workshopWidth",860);QTest.qWait(100)
+    window.setProperty("workshopWidth",860);window.setProperty("workshopHeight",450);QTest.qWait(100)
+    wear_button=find(sections,"creationStationEffectMode_wear")
+    click(wear_button)
+    wear=find(sections,"creationStationWearPane")
+    wear_draft=find(frame,"creationStationWearDraft")
+    assert wear.property("eventId")=="resize" and wear_draft.property("affectedCells")==0
+    click(find(wear,"creationStationWearTouch"))
+    local_total=wear_draft.property("totalWear")
+    assert local_total>0 and wear_draft.exposureAt(.9,.9)==0 and variant_doc_unchanged()
+    click(controls[3]);verify_fx("glitter")
+    click(wear_button)
+    assert wear_draft.property("totalWear")==local_total
+    click(controls[3]);verify_fx("glitter")
+    window.setProperty("workshopHeight",240);QTest.qWait(100)
     click(fonts)
     assert fonts.property("selected") and not texture.property("selected") and not effects.property("selected")
     assert content.property("modeId")=="fonts"

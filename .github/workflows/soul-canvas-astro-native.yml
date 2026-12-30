@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'widgets/Soul*.qml'
+      - 'widgets/SoulAstroObserver.js'
+      - 'tests/fixtures/SoulCpuAstroObserverNative.qml'
       - 'scripts/soul/canvas_archive.py'
       - 'tests/components/test_soul_canvas_archive.py'
       - 'tests/components/soul_photo_chooser_native.py'
@@ -50,6 +52,9 @@ jobs:
           [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
           env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/soul-canvas-astro-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
           grep -q SOUL_ASTRO_PASS "$work/log"
+          cp tests/fixtures/SoulCpuAstroObserverNative.qml "$fixture"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/cpu-log"
+          grep -q SOUL_CPU_ASTRO_PASS "$work/cpu-log"
           python3 -c 'from PIL import Image; p="soul-canvas-astro-previews/astro-"; a,b=[Image.open(p+n+".png") for n in ("random","fixed")]; assert a.tobytes()!=b.tobytes()'
       - uses: actions/upload-artifact@v4
         if: always()

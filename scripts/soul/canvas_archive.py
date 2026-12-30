@@ -74,8 +74,13 @@ def document(obj):
         guide=obj["skyGuide"]
         if isinstance(guide,dict) and guide.get("mode")=="checker":
             exact(guide,("mode",))
+        elif isinstance(guide,dict) and guide.get("mode")=="live" and guide.get("observer")=="cpu":
+            exact(guide,("mode","observer"))
         else:
-            exact(guide,("mode","lat","lon","utc"))
+            if isinstance(guide,dict) and guide.get("mode")=="fixed" and guide.get("observer")=="cpu":
+                exact(guide,("mode","observer","lat","lon","utc"))
+            else:
+                exact(guide,("mode","lat","lon","utc"))
             need(guide["mode"] in ("fixed","live"))
             finite(guide["lat"],-90,90);finite(guide["lon"],-180,180)
             need(isinstance(guide["utc"],str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}",guide["utc"]))

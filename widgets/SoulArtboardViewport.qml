@@ -216,6 +216,8 @@ Flickable{
     }
     readonly property var guideStars:astro.stars
     readonly property string guideReceiptKey:astro.receiptKey
+    readonly property string guideCurrentKey:astro.key
+    readonly property var guideResolvedObserver:astro.resolvedGuide
     readonly property string guideSampledUtc:astro.sampledUtc
     readonly property real worldWidth:doc.documentWidth*zoom
     readonly property real worldHeight:doc.documentHeight*zoom
@@ -321,7 +323,7 @@ Flickable{
         }
     }
     SoulSkyGuideReader{id:astro;objectName:"soulAstroGuideReader";guide:["fixed","live"].includes(view.doc.selectedBoard?.skyGuide?.mode)?view.doc.selectedBoard.skyGuide:null;sampling:view.visible&&!!guide&&!view.doc.selectedBoard?.metadata?.paperColor}
-    GohuText{parent:view;z:6;visible:astro.sampling;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:3;text:astro.notice+" • "+Number(astro.guide?.lat??0).toFixed(2)+", "+Number(astro.guide?.lon??0).toFixed(2);width:Math.min(parent.width-6,implicitWidth);elide:Text.ElideRight;font.pixelSize:9;color:Colors.white;opacity:.8}
+    GohuText{parent:view;z:6;visible:astro.sampling;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:3;text:astro.notice+(astro.resolvedGuide&&Number.isFinite(astro.resolvedGuide.lat)?" • "+Number(astro.resolvedGuide.lat).toFixed(2)+", "+Number(astro.resolvedGuide.lon).toFixed(2):"");width:Math.min(parent.width-6,implicitWidth);elide:Text.ElideRight;font.pixelSize:9;color:Colors.white;opacity:.8}
     WheelHandler{
         id:zoomWheel;parent:view
         target:null;acceptedModifiers:Qt.KeyboardModifierMask

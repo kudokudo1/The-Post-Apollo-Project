@@ -221,6 +221,12 @@ class CanvasArchiveTest(unittest.TestCase):
             opaque_entry=call({"operation":"save","source":None,"document":opaque})["entry"]
             self.assertEqual(call({"operation":"open","ref":opaque_entry["ref"]})["entry"]["document"],opaque)
             self.assertNotIn("guideOpacity",first["document"])
+            for guide in ({"mode":"fixed","observer":"cpu","lat":12.345678,"lon":-54.321,"utc":"2026-12-30T00:00:00"},{"mode":"live","observer":"cpu"}):
+                linked=dict(rect,skyGuide=guide)
+                linked_entry=call({"operation":"save","source":None,"document":linked})["entry"]
+                self.assertEqual(call({"operation":"open","ref":linked_entry["ref"]})["entry"]["document"],linked)
+            for guide in ({"mode":"fixed","observer":"cpu"},{"mode":"live","observer":"cpu","lat":0},{"mode":"live","observer":"other"},{"mode":"fixed","observer":"cpu","lat":91,"lon":0,"utc":"2026-12-30T00:00:00"}):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(rect,skyGuide=guide)})["ok"])
             checker=dict(rect,skyGuide={"mode":"checker"})
             checker_entry=call({"operation":"save","source":None,"document":checker})["entry"]
             self.assertEqual(call({"operation":"open","ref":checker_entry["ref"]})["entry"]["document"],checker)

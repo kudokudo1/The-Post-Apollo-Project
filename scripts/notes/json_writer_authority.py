@@ -605,7 +605,7 @@ def main():
         token=req["id"]
         op=req["op"]
         if type(token) is not str or not re.fullmatch(r"[1-9][0-9]{0,14}",token): return 2
-        if op not in ("load","save","ai_scope_check","recovery_status","capture_scope_review","capture_destination_review","pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status","pc_history_prepare","pc_history_confirm","pc_history_status","pc_recovery_preview","pc_history_audit","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover","attachment_preflight","attachment_backup","attachment_activate"): return 2
+        if op not in ("load","save","ai_scope_check","recovery_status","capture_scope_review","capture_destination_review","pc_enrollment_prepare","pc_enrollment_confirm","pc_enrollment_status","pc_history_prepare","pc_history_confirm","pc_history_status","pc_recovery_preview","pc_history_audit","pc_recovery_plan","attachment_import","attachment_resolve","attachment_save","attachment_select","attachment_inspect","attachment_recover","attachment_preflight","attachment_backup","attachment_activate"): return 2
         try:
             if op=="load":
                 if req["expected"] is not None or req["source"] is not None: return 2
@@ -667,12 +667,12 @@ def main():
                     else:data=history.capture(root,expected,strict["source"],sys.modules[__name__])
                 except (OSError,ValueError,TypeError,KeyError,RecursionError):
                     raise Rejected("BACKUP_OUTCOME_UNCONFIRMED_REVIEW_HISTORY") from None
-            elif op=="pc_recovery_preview":
+            elif op in ("pc_recovery_preview","pc_recovery_plan"):
                 strict=migration.decode(frame)
                 expected=strict["expected"]
                 if type(expected) is not str or not re.fullmatch(r"(?:ABSENT|[0-9a-f]{64})",expected):
                     raise Rejected("INVALID_SOURCE_HASH")
-                data=sibling("pc_recovery_preview").preview(root,expected,strict["source"],sys.modules[__name__])
+                data=sibling("pc_recovery_preview").preview(root,expected,strict["source"],sys.modules[__name__],plan_only=op=="pc_recovery_plan")
             elif op=="pc_history_audit":
                 strict=migration.decode(frame)
                 expected=strict["expected"]

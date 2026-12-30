@@ -340,6 +340,54 @@ Column {
             text:"READ ONLY // TWO ARCHIVED GENERATIONS PER EXPLICIT CHECK. EACH RESULT IS POINT-IN-TIME; NO REPAIR OR RESTORE."
         }
     }
+    ActionButton {
+        objectName:"prepareNotesRecoveryPlan"
+        width:Math.min(parent.width,210);height:visible?32:0
+        visible:notesRecovery.notesStore?.recoveryPlanEligible===true
+        accentColor:Colors.cyan;labelPixelSize:10
+        label:notesRecovery.notesStore?.recoveryPlanBusy?"VERIFYING PLAN...":"PREVIEW RECOVERY PLAN"
+        available:visible&&notesRecovery.notesStore?.canBuildRecoveryPlan===true
+        onLeftClicked:if(available)notesRecovery.notesStore.requestRecoveryPlan()
+    }
+    TaskGlowText {
+        width:parent.width;height:visible?implicitHeight:0;color:Colors.orange;font.pixelSize:10;wrapMode:Text.WordWrap
+        visible:notesRecovery.notesStore?.recoveryPreviewEvidence?.status==="VERIFIED_PREVIEW"
+            &&notesRecovery.notesStore?.recoveryPlanEligible!==true
+        text:"RECOVERY PLAN // AUDIT THIS EXACT GENERATION FIRST."
+    }
+    TaskGlowText {
+        objectName:"notesRecoveryPlanHold"
+        width:parent.width;height:visible?implicitHeight:0;color:Colors.orange;font.pixelSize:10;wrapMode:Text.WordWrap
+        visible:notesRecovery.notesStore?.recoveryPlanUnconfirmed===true
+        text:"RECOVERY PLAN // HOLD; RECHECK AUDIT, CUSTODY AND SELECTED GENERATION."
+    }
+    Column {
+        id:recoveryPlan
+        objectName:"notesRecoveryPlanResult"
+        width:parent.width;spacing:3
+        readonly property var evidence:notesRecovery.notesStore?.recoveryPlanEvidence
+        readonly property var p:evidence?.plan
+        visible:evidence?.status==="VERIFIED_PLAN"&&!!p
+        height:visible?implicitHeight:0
+        Repeater {
+            model:recoveryPlan.evidence?.status==="VERIFIED_PLAN"&&!!recoveryPlan.p?[
+                "VERIFIED RECOVERY PLAN // GENERATION "+recoveryPlan.p.sequence+" OF "+recoveryPlan.p.auditAnchor.count,
+                "PLAN RECEIPT SHA-256 // "+recoveryPlan.evidence.planSha256,
+                "PRESERVE CURRENT NOTES AND ALL BACKUP GENERATIONS // NO REPLACEMENT",
+                "DETACHED CANDIDATE ONLY // "+recoveryPlan.p.comparison.notes.backup+" NOTES / "+recoveryPlan.p.comparison.folders.backup+
+                    " FOLDERS / "+recoveryPlan.p.comparison.assets.backup+" ASSETS / "+recoveryPlan.p.retained.snapshotBytes+" SNAPSHOT BYTES",
+                "CURRENT-ONLY RECORDS REMAIN IN CURRENT NOTEBOOK // "+recoveryPlan.p.comparison.notes.currentOnly+
+                    " NOTES / "+recoveryPlan.p.comparison.folders.currentOnly+" FOLDERS / "+recoveryPlan.p.comparison.assets.currentOnly+" ASSETS",
+                "NEXT: SELECT AND APPROVE AN INDEPENDENT TARGET, REVERIFY EXACT BYTES BEFORE ANY FUTURE RECOVERY.",
+                "READ-ONLY RECIPE // NO TARGET SELECTED, NO COPY, RESTORE, WRITE OR DELETE."
+            ]:[]
+            TaskGlowText {
+                required property string modelData
+                width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10
+                text:modelData;wrapMode:Text.WordWrap
+            }
+        }
+    }
     TaskGlowText {
         width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10
         text:notesRecovery.destinationReport.nasLabel;wrapMode:Text.WordWrap

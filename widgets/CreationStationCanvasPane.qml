@@ -102,7 +102,7 @@ Item {
                         starClipPoints:pane.draft.baseShape.starPoints||0
                         starClipInner:pane.draft.baseShape.starInner||453
                         starClipCurved:pane.draft.baseShape.starCurved!==false
-                        appearanceRevision:[pane.draft.baseShape,pane.look?.sections,pane.lookPalette,basePositive.textureRevisions,lookPositive.textureRevisions]
+                        appearanceRevision:[pane.draft.baseShape,pane.paletteDraft?.document,pane.look?.sections,pane.lookPalette,basePositive.textureRevisions,lookPositive.textureRevisions]
                         readonly property real radius:baseFrame.radius
                         readonly property real chamferCut:baseFrame.chamferCut
                         readonly property real effectiveChamferCut:baseFrame.effectiveChamferCut
@@ -132,6 +132,7 @@ Item {
                                     objectName:"creationStationCanvasAppliedTexture"
                                     grainObjectName:"creationStationCanvasAppliedGrain"
                                     recipe:pane.draft.baseShape.appliedTexture
+                                    paletteDraft:pane.paletteDraft
                                     chamferCut:specimen.effectiveChamferCut
                                     roundedRadius:specimen.chamfered?0:specimen.radius
                                 }
@@ -140,6 +141,7 @@ Item {
                                 id:basePositive
                                 anchors.fill:parent
                                 shapeId:"base"
+                                paletteDraft:pane.paletteDraft
                                 layers:pane.draft.baseShape.positiveLayers
                                 ellipse:specimen.elliptical
                                 polygonSides:specimen.effectivePolygonSides
@@ -184,6 +186,7 @@ Item {
                             width:Math.max(0,specimen.width-2);height:Math.max(0,specimen.height-2)
                             visible:!!pane.look && !!pane.lookPalette
                             shapeId:"base"
+                                paletteDraft:pane.paletteDraft
                             layers:visible?pane.draft.baseShape.positiveLayers:[]
                             ellipse:specimen.elliptical
                             polygonSides:specimen.effectivePolygonSides
@@ -227,7 +230,7 @@ Item {
                                 starClipPoints:shape.starPoints||0
                                 starClipInner:shape.starInner||453
                                 starClipCurved:shape.starCurved!==false
-                                appearanceRevision:[shape,extraPositive.textureRevisions]
+                                appearanceRevision:[shape,pane.paletteDraft?.document,extraPositive.textureRevisions]
                                 readonly property real radius:extraFrame.radius
                                 readonly property real chamferCut:extraFrame.chamferCut
                                 readonly property real effectiveChamferCut:extraFrame.effectiveChamferCut
@@ -256,6 +259,7 @@ Item {
                                             objectName:"creationStationCanvasAppliedTexture_"+extraShape.shape.id
                                             grainObjectName:"creationStationCanvasAppliedGrain_"+extraShape.shape.id
                                             recipe:extraShape.shape.appliedTexture
+                                            paletteDraft:pane.paletteDraft
                                             chamferCut:extraShape.effectiveChamferCut
                                             roundedRadius:extraShape.chamfered?0:extraShape.radius
                                         }
@@ -264,6 +268,7 @@ Item {
                                         id:extraPositive
                                         anchors.fill:parent
                                         shapeId:extraShape.shape.id
+                                        paletteDraft:pane.paletteDraft
                                         layers:extraShape.shape.positiveLayers
                                         ellipse:extraShape.elliptical
                                         polygonSides:extraShape.effectivePolygonSides

@@ -677,7 +677,7 @@ ProjectorPanelFrame {
     }
     property Loader canvasDraftLoader: Loader {
         active: surface.modeRailEnabled
-        sourceComponent: CreationStationCanvasDraft {}
+        sourceComponent: CreationStationCanvasDraft { paletteDraft:surface.paletteDraftLoader.item }
     }
 
     property var pendingEffectsSnapshot:null
@@ -742,7 +742,7 @@ ProjectorPanelFrame {
     }
     property Loader textureDraftLoader: Loader {
         active: surface.modeRailEnabled
-        sourceComponent: CreationStationTextureDraft {}
+        sourceComponent: CreationStationTextureDraft { paletteDraft:surface.paletteDraftLoader.item }
     }
 
     Component {

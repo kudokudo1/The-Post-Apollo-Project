@@ -43,7 +43,7 @@ Item {
             starClipPoints:modelData.starPoints||0
             starClipInner:modelData.starInner||453
             starClipCurved:modelData.starCurved!==false
-            appearanceRevision:[modelData,preview.recipe,preview.completeForm,preview.fitScale,positivePreview.textureRevisions]
+            appearanceRevision:[modelData,preview.canvas?.paletteDraft?.document,preview.recipe,preview.completeForm,preview.fitScale,positivePreview.textureRevisions]
             motionRevision:preview.causticMotion
             readonly property real radius:shapeFrame.radius
             readonly property real chamferCut:shapeFrame.chamferCut
@@ -67,6 +67,7 @@ Item {
                     objectName:"creationStationTextureGeometryRecipe_"+shapeSurface.modelData.id
                     anchors.fill:parent
                     recipe:preview.recipe
+                    paletteDraft:preview.canvas?.paletteDraft
                     causticMotion:preview.causticMotion
                     chamferCut:shapeFrame.effectiveChamferCut
                     roundedRadius:shapeFrame.chamfered?0:shapeFrame.radius
@@ -75,6 +76,7 @@ Item {
                     id:positivePreview
                     anchors.fill:parent
                     shapeId:shapeSurface.modelData.id
+                    paletteDraft:preview.canvas?.paletteDraft
                     layers:preview.completeForm?shapeSurface.modelData.positiveLayers:[]
                     ellipse:shapeFrame.elliptical
                     polygonSides:shapeFrame.effectivePolygonSides

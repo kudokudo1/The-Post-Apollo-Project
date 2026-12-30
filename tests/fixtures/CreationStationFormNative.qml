@@ -13,6 +13,7 @@ ShellRoot {
     property int step:0
     property int ticks:0
     property bool capturing:false
+    property int readyTicks:0
     property var firstSnapshot:null
     property var firstRef:null
     TestEvent {id:pointer}
@@ -33,7 +34,14 @@ ShellRoot {
     }
     function require(ok,label){if(!ok){console.error("FORM_NATIVE_FAIL",label);Qt.callLater(()=>Qt.exit(1));}return ok;}
     function click(item){return !!item&&pointer.mouseClick(item,item.width/2,item.height/2,Qt.LeftButton,Qt.NoModifier,0);}
+    function readyTree(item){
+        if(!item)return false;
+        if((item.objectName.startsWith("creationStationCanvasSpecimen")||item.objectName.startsWith("creationStationPositiveTexture_"))&&item.ready===false)return false;
+        return (item.children||[]).every(c=>readyTree(c));
+    }
     function capture(item,name){
+        if(!readyTree(item)){readyTicks=0;return;}
+        if(++readyTicks<3)return;readyTicks=0;
         capturing=true;
         if(!item.grabToImage(img=>{
             if(!h.require(img.saveToFile(Quickshell.env("PA_FORM_OUT")+"/"+name+".png"),"render "+name))return;
@@ -45,7 +53,7 @@ ShellRoot {
            ||!c.setStarCurved(false)||!c.addPositiveLayer("#55CFCA")||!c.setPositiveParameter("contour","polygon")
            ||!c.setPositiveParameter("sides",7)||!c.setPositiveParameter("centerX",540)||!c.setPositiveParameter("centerY",470)||!c.setPositiveParameter("insetX",160)||!c.setPositiveParameter("opacity",800)
            ||!c.addNegativeHole()||!c.setNegativeParameter("kind","star")||!c.setNegativeParameter("starPoints",5)
-           ||!c.setNegativeParameter("starInner",360)||!c.setNegativeParameter("rotation",37)||!t.loadPreset("metal")||!c.applyTexture(t.recipe)||!c.setTextureEnabled(false)||!c.setPositiveTextureEnabled(true,t.recipe))return false;
+           ||!c.setNegativeParameter("starInner",360)||!c.setNegativeParameter("rotation",37)||!t.loadPreset("aluminum")||!t.chooseTint("dark")||!t.setTintMode("linked")||!t.setTintParameter("variation",10)||!c.applyTexture(t.recipe)||!c.setTextureEnabled(false)||!c.setPositiveTextureEnabled(true,t.recipe))return false;
         const format=Format.edited(null,{borderWidth:3,borderSwatchId:"cyan",borderColor:"#55CFCA",
             dividerVisible:true,headerPlacement:"top",dividerPattern:"wave",headerSize:18,repeatCount:7,dividerGlow:true,verticalDividers:[
                 Object.assign(Format.verticalDefaults("vertical-1"),{position:63,dividerThickness:3,dividerLength:85,color:"#F3AA55",dividerPattern:"double"}),
@@ -111,7 +119,7 @@ ShellRoot {
                     &&c.baseShape.negativeHoles[0].kind==="star"&&c.baseShape.negativeHoles[0].rotation===37&&c.baseShape.format.dividerPattern==="wave"
                     &&c.baseShape.format.version===4&&c.baseShape.format.verticalDividers.length===2&&c.baseShape.format.verticalDividers[0].color==="#F3AA55"
                     &&c.baseShape.format.verticalDividers[0].position===63&&c.baseShape.format.verticalDividers[1].endpoint==="star"
-                    &&c.baseShape.positiveLayers[0].textureEnabled===true&&!!c.baseShape.positiveLayers[0].appliedTexture
+                    &&c.baseShape.positiveLayers[0].textureEnabled===true&&c.baseShape.positiveLayers[0].appliedTexture.layers[0].paletteTint.mode==="linked"&&c.baseShape.positiveLayers[0].appliedTexture.layers[0].paletteTint.variation===10
                     &&c.baseShape.appliedTexture!==null&&!c.baseShape.textureEnabled&&c.shapes[1].ellipse
                     &&c.shapes[1].textureEnabled&&c.shapes[1].centerY===40
                     &&c.shapes[1].format.version===3&&c.shapes[1].format.subheaders[0].title==="SECOND PANEL"

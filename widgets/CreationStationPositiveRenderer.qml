@@ -9,6 +9,7 @@ Item {
     clip: true
     required property var layers
     required property string shapeId
+    property var paletteDraft:null
     property real cornerRadius: 0
     property real chamferCut: 0
     property bool ellipse: false
@@ -69,11 +70,11 @@ Item {
                     starClipCurved:layerFace.starCurved
                     roundedClipRadius:layerFace.radius
                     chamferClipCut:layerFace.effectiveChamferCut
-                    appearanceRevision:layerFace.record
+                    appearanceRevision:[layerFace.record,renderer.paletteDraft?.document]
                     Rectangle {anchors.fill:parent;color:layerFace.record.color}
                     CreationStationTextureRenderer {
                         objectName:"creationStationPositiveTextureRenderer_"+renderer.shapeId+"_"+layerFace.record.id
-                        anchors.fill:parent;recipe:layerFace.record.appliedTexture
+                        anchors.fill:parent;recipe:layerFace.record.appliedTexture;paletteDraft:renderer.paletteDraft
                         // Exact contour applied by owning mask after composition.
                     }
                 }

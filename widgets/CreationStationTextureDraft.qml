@@ -7,6 +7,7 @@ import "CreationStationMaterialRelief.js" as Relief
 QtObject {
     id:draft
     objectName:"creationStationTextureDraft"
+    property var paletteDraft:null
     readonly property var original:Colors.forestPlastic("original-crt").grain
     readonly property var patterns:Recipe.patterns
     readonly property int maxLayers:Recipe.maxLayers
@@ -127,7 +128,37 @@ QtObject {
     readonly property bool directional:Recipe.directional(pattern)
     readonly property bool bendable:Recipe.bendable(pattern)
     readonly property bool grainLike:Recipe.isGrainLike(pattern)
-    readonly property var recipe:Recipe.normalize({version:Recipe.version,layers:layers})
+    readonly property var recipe:Recipe.resolve(Recipe.fromLayers(layers),paletteDraft)
+    readonly property var selectedResolvedLayer:recipe?.layers.find(l=>l.id===selectedLayerId)||selectedLayer
+    readonly property var selectedTint:selectedResolvedLayer?.paletteTint||null
+    readonly property bool tintSupported:Recipe.supportsPaletteTint(pattern)
+    readonly property bool tintSourceAvailable:!!selectedTint&&!!Recipe.paletteColor(paletteDraft,selectedTint.swatchId)
+    function changeTint(value){
+        if(!tintSupported||!Recipe.validPaletteTint(value))return false;
+        selectedPresetId="";
+        layers=layers.map(l=>l.id===selectedLayerId?Object.assign({},l,{paletteTint:value}):l);
+        return true;
+    }
+    function chooseTint(id){
+        if(!tintSupported)return false;
+        const color=Recipe.paletteColor(paletteDraft,id);if(!color)return false;
+        return changeTint({mode:selectedTint?.mode==="linked"&&Recipe.isRole(id)?"linked":"fixed",swatchId:id,
+            color:color,brightness:selectedTint?.brightness??0,variation:selectedTint?.variation??0});
+    }
+    function setTintMode(mode){
+        if(!selectedTint||!["fixed","linked"].includes(mode)||mode==="linked"&&!Recipe.isRole(selectedTint.swatchId))return false;
+        return changeTint(Object.assign({},selectedTint,{mode:mode}));
+    }
+    function tintCanLink(){return !!selectedTint&&Recipe.isRole(selectedTint.swatchId);}
+    function setTintParameter(key,value){
+        if(!selectedTint||!["brightness","variation"].includes(key))return false;
+        return changeTint(Object.assign({},selectedTint,{[key]:value}));
+    }
+    function clearTint(){
+        if(!selectedTint)return false;
+        layers=layers.map(l=>{if(l.id!==selectedLayerId)return l;const next=Object.assign({},l);delete next.paletteTint;return next;});
+        selectedPresetId="";return true;
+    }
     // Durable authoring metadata is held by the same draft owner across
     // method switches. Imported image receipts remain preview-only.
     readonly property string materialDomain:"authoring-material"
@@ -146,7 +177,8 @@ QtObject {
         inspection:{reliefEnabled:reliefEnabled,relief:reliefSettings,
             water:{enabled:waterMotionEnabled,settings:waterSettings,phase:waterPhase,geometry:waterGeometry},
             caustic:{enabled:causticMotionEnabled,settings:causticSettings,phase:causticPhase}}}):null
-    readonly property bool materialDirty:materialNew||materialName!==materialSourceName||!materialBaseline||!sameDocument(materialBaseline,currentMaterialDocument)||!!importedTexture
+    readonly property var rawMaterialDocument:currentMaterialDocument?Object.assign({},currentMaterialDocument,{recipe:Recipe.fromLayers(layers)}):null
+    readonly property bool materialDirty:materialNew||materialName!==materialSourceName||!materialBaseline||!sameDocument(materialBaseline,rawMaterialDocument)||!!importedTexture
     function copy(v){return v===undefined?null:JSON.parse(JSON.stringify(v))}
     function canonical(v){
         if(Array.isArray(v))return "["+v.map(canonical).join(",")+"]";
@@ -154,7 +186,7 @@ QtObject {
         return JSON.stringify(v);
     }
     function sameDocument(a,b){return canonical(copy(a))===canonical(copy(b))}
-    function markMaterialBaseline(){materialBaseline=copy(currentMaterialDocument)}
+    function markMaterialBaseline(){materialBaseline=copy(rawMaterialDocument)}
     function resetInspection(){
         reliefEnabled=false;reliefSettings=Object.assign({},Relief.defaults);
         waterMotionEnabled=false;waterPlaying=false;waterPhase=0;waterGeometry="surface";
@@ -193,7 +225,7 @@ QtObject {
     }
     function newMaterial(){
         if(playing||materialDirty)return false;
-        materialBeforeNew={document:copy(currentMaterialDocument),ref:copy(materialSourceRef),name:materialSourceName,catalogId:materialCatalogId};
+        materialBeforeNew={document:copy(rawMaterialDocument),ref:copy(materialSourceRef),name:materialSourceName,catalogId:materialCatalogId};
         if(!loadPreset("plastic"))return false;
         originPresetId="";selectedPresetId="";resetInspection();materialIngredients=[];
         materialSourceRef=null;materialSourceName="";materialName="";materialCatalogId="draft:material";materialNew=true;
@@ -220,8 +252,9 @@ QtObject {
         if(!entry)return false;entry=copy(entry);
         if(!entry?.ref||entry.ref.domain!==materialDomain||!admitMaterialDocument(entry.document))return false;
         materialSourceRef=copy(entry.ref);materialSourceName=entry.name;materialName=entry.name;
-        materialCatalogId="asset:"+entry.id;materialNew=false;materialBeforeNew=null;markMaterialBaseline();
-        materialNotice="LOADED // R"+entry.ref.revision;return true;
+        materialCatalogId="asset:"+entry.id;materialNew=false;materialBeforeNew=null;
+        materialBaseline=Object.assign({},copy(entry.document),{id:"material-draft",revision:0});
+        materialNotice="LOADED // R"+entry.ref.revision+(!sameDocument(rawMaterialDocument,currentMaterialDocument)?" // LINKED PALETTE UPDATED":"");return true;
     }
     function combineMaterial(incoming,ingredient){
         if(!incoming||!ingredient)return false;
@@ -248,7 +281,7 @@ QtObject {
         const restored=Object.assign({},result.document,{id:"material-draft",revision:0});
         if(!sameDocument(restored,submitted.draft))return false;
         materialSourceRef=copy(result.published);materialSourceName=result.displayName;materialName=result.displayName;
-        materialCatalogId="asset:"+result.published.id;materialNew=false;materialBeforeNew=null;markMaterialBaseline();
+        materialCatalogId="asset:"+result.published.id;materialNew=false;materialBeforeNew=null;layers=copy(restored.recipe.layers);markMaterialBaseline();
         materialNotice="SAVED // R"+result.published.revision;return true;
     }
     Component.onCompleted:markMaterialBaseline()
@@ -265,7 +298,7 @@ QtObject {
         if(layers.length>=maxLayers||nextLayer>=1000000000)return false;
         const id="layer-"+nextLayer++;
         selectedPresetId="";
-        layers=layers.concat([Object.assign({},selectedLayer,{id:id,opacity:500})]);
+        layers=layers.concat([Object.assign({},selectedResolvedLayer,{id:id,opacity:500})]);
         selectedLayerId=id;
         return true;
     }
@@ -279,6 +312,7 @@ QtObject {
     }
     function setPattern(value) {
         if(patterns.indexOf(value)<0)return false;
+        if(selectedTint&&!Recipe.supportsPaletteTint(value)){materialNotice="CLEAR PALETTE TINT BEFORE UNSUPPORTED PATTERN";return false;}
         if(value!==pattern)selectedPresetId="";
         layers=layers.map(item=>{
             if(item.id!==selectedLayerId)return item;

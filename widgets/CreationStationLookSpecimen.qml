@@ -43,6 +43,7 @@ WindowPanelFrame {
         active:specimen.textureRecipe!==null
         sourceComponent:CreationStationTextureRenderer {
             recipe:specimen.textureRecipe
+            paletteDraft:specimen.palette
             chamferCut:specimen.surfaceItem.effectiveChamferCut
             roundedRadius:specimen.surfaceItem.chamfered?0:specimen.radius
         }

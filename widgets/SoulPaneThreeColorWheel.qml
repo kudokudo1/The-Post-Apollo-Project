@@ -1,0 +1,96 @@
+import QtQuick
+import QtQuick.Controls as QQC
+import "../components"
+import "CreationStationPickerIcons.js" as PickerIcons
+
+// Same actual Canvas hue/SV renderer, pointer geometry, curved solar star
+// and ModeButton vector treatment as Creation Station. Ink belongs to Soul.
+Item {
+    id: root
+    objectName: "soulPane3ColorWheel"
+    required property var draft
+    clip:true
+    readonly property int gap:2
+    readonly property real buttonSize:Math.max(0,Math.min(24,(width-gap)/2))
+    readonly property int columns:width>=4*18+3*gap?4:2
+    readonly property real actualCell:Math.max(0,Math.min(buttonSize,(width-(columns-1)*gap)/columns))
+    readonly property real railHeight:Math.ceil(4/columns)*actualCell+(Math.ceil(4/columns)-1)*gap
+    readonly property bool showRail:actualCell>=8&&height>=railHeight+12
+    readonly property bool showReadout:width>=56&&height>=railHeight+48
+    readonly property real readoutHeight:showReadout?14:0
+
+    CreationStationColorWheel {
+        id: wheel
+        objectName:"soulPane3HsvWheel"
+        draft:root.draft
+        anchors.horizontalCenter:parent.horizontalCenter
+        anchors.top:parent.top
+        width:Math.max(0,Math.min(parent.width,parent.height-(root.showRail?root.railHeight+root.gap:0)-root.readoutHeight-(root.showReadout?1:0)))
+        height:width
+        visible:width>=10
+    }
+    Grid {
+        id: shapes
+        objectName:"soulPane3PickerShapeRail"
+        anchors.top:wheel.bottom;anchors.topMargin:root.gap
+        anchors.horizontalCenter:parent.horizontalCenter
+        columns:root.columns;spacing:root.gap
+        visible:root.showRail
+        Repeater {
+            model:[{id:"star",label:"Star"},{id:"square",label:"Square"},{id:"triangle",label:"Triangle"},{id:"circle",label:"Circle"}]
+            ModeButton {
+                id: button
+                required property var modelData
+                objectName:"soulPane3PickerShape_"+modelData.id
+                width:root.actualCell;height:width
+                customArtwork:true
+                customPrimaryGlowSource:icon
+                primaryGlowHost:slot
+                labelGlowEnabled:false
+                bordered:false
+                labelText:modelData.label
+                Item {
+                    id:slot;anchors.fill:parent
+                    Image {
+                        id:icon
+                        objectName:"soulPane3PickerIcon_"+button.modelData.id
+                        width:Math.max(6,Math.min(16,button.width-4));height:width
+                        anchors.centerIn:parent
+                        sourceSize:Qt.size(16,16)
+                        smooth:false
+                        source:"data:image/svg+xml;base64,"+Qt.btoa(PickerIcons.svg(button.modelData.id,String(button.primaryColor)))
+                    }
+                }
+                QQC.ToolTip.visible:pointerInside&&!pressed
+                QQC.ToolTip.delay:650
+                QQC.ToolTip.text:modelData.label
+                selected:root.draft.pickerShape===modelData.id
+                activeFocusOnTab:visible&&enabled
+                keyboardActive:activeFocus;keyboardSelected:activeFocus
+                Accessible.name:modelData.label+" HSV field"
+                onTriggered:root.draft.selectShape(modelData.id)
+                Keys.onReturnPressed:root.draft.selectShape(modelData.id)
+                Keys.onSpacePressed:root.draft.selectShape(modelData.id)
+            }
+        }
+    }
+    Row {
+        id: readout
+        objectName:"soulPane3InkReadout"
+        anchors.top:shapes.bottom;anchors.topMargin:1
+        anchors.horizontalCenter:parent.horizontalCenter
+        width:Math.min(parent.width,92);height:root.readoutHeight;spacing:3
+        visible:root.showReadout
+        Rectangle {
+            objectName:"soulPane3SelectedColor"
+            width:12;height:12;anchors.verticalCenter:parent.verticalCenter
+            color:root.draft.selectedColor;border.width:1;border.color:Colors.white
+        }
+        GohuText {
+            objectName:"soulPane3SelectedHex"
+            width:Math.max(0,parent.width-15);height:parent.height
+            text:root.draft.selectedHex;color:Colors.white;font.pixelSize:9
+            elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter
+        }
+    }
+}

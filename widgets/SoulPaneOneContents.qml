@@ -82,9 +82,10 @@ Item{
                                             id:specimen
                                             objectName:section.first?"soulPaneOneButton":"soulPaneOneSection_"+(section.index+1)+"_button_"+(cellLoader.index+1)
                                             width:cellLoader.width;height:cellLoader.height
-                                            label:"";showLabel:false;contentPadding:2;accentColor:Colors.white
+                                            label:root.toolName(section.index,cellLoader.index)==="Pencil"?"✎":"";showLabel:label!=="";labelPixelSize:Math.max(12,Math.min(18,Math.round(width*.95)));contentPadding:2;accentColor:Colors.white
+                                            labelItem.transform:Scale{origin.x:specimen.labelItem.width/2;xScale:-1}
                                             Loader{
-                                                anchors.fill:parent;active:root.toolName(section.index,cellLoader.index)!==""
+                                                anchors.fill:parent;active:root.toolName(section.index,cellLoader.index)!==""&&root.toolName(section.index,cellLoader.index)!=="Pencil"
                                                 sourceComponent:SoulDrawingToolIcon{tool:root.toolName(section.index,cellLoader.index).toLowerCase();ink:specimen.foregroundColor}
                                             }
                                             selected:root.draft.paneButtonOpen(section.index,cellLoader.index)

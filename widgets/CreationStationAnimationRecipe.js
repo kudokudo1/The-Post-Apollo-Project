@@ -72,3 +72,17 @@ function change(doc,track,op,t,value){
     return valid(out)?out:null;
 }
 function duration(doc,ms){if(!valid(doc)||!integer(ms,100,5000))return null;const out=clone(doc);out.durationMs=ms;return out;}
+function ordered(v){
+    if(Array.isArray(v))return v.map(ordered);
+    if(v!==null&&typeof v==="object"){const out={};for(const k of Object.keys(v).sort())out[k]=ordered(v[k]);return out;}
+    return v;
+}
+function fingerprint(v){return JSON.stringify(ordered(v));}
+function admitted(entry){
+    const d=entry?.document,r=entry?.ref;
+    return !!entry&&typeof entry.name==="string"&&entry.name.length>0&&exact(d,["kind","version","id","revision","recipe"])
+        &&d.kind==="hologram-animation"&&d.version===1&&valid(d.recipe)&&
+        exact(r,["domain","id","version","revision","sha256"])&&r.domain==="authoring-animation"&&r.version===1
+        &&typeof r.id==="string"&&/^[a-z][a-z0-9-]{0,63}$/.test(r.id)&&r.id===d.id&&r.revision===d.revision&&integer(r.revision,1,Number.MAX_SAFE_INTEGER)
+        &&typeof r.sha256==="string"&&/^[0-9a-f]{64}$/.test(r.sha256);
+}

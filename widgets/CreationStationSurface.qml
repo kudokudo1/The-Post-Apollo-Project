@@ -466,6 +466,8 @@ ProjectorPanelFrame {
                 surface.textureDraftLoader.item?.acceptSavedMaterial(result,submitted);
             } else if(submitted?.operation==="save-asset"&&submitted.domain==="authoring-typography"){
                 surface.typographySessionLoader.item?.acceptSaved(result,submitted);
+            } else if(submitted?.operation==="save-asset"&&submitted.domain==="authoring-animation"){
+                surface.animationDraftLoader.item?.acceptArchived(result,submitted);
             } else if(submitted?.operation==="save-asset") { /* other typed family owns acknowledgement */ }
             else if (submitted?.operation==="save-form") {
                 if(surface.canvasDraftLoader.item?.acceptArchivedForm(result,submitted))surface.formCatalogSelectedId=result.published.id;
@@ -477,6 +479,7 @@ ProjectorPanelFrame {
         function onFormOpened(entry,submitted){surface.acceptOpenedForm(entry,submitted);}
         function onAssetOpened(entry,submitted){
             if(entry.ref?.domain==="authoring-material")surface.acceptOpenedMaterial(entry,submitted);
+            else if(entry.ref?.domain==="authoring-animation")surface.acceptOpenedAnimation(entry,submitted);
             else if(entry.ref?.domain==="authoring-typography"&&surface.typographySessionLoader.item?.acceptOpened(entry,submitted)){
                 if(surface.selectedModeId==="saved"){surface.selectedModeId="textures";surface.selectedMagickModeId="fonts";}
             }
@@ -485,6 +488,10 @@ ProjectorPanelFrame {
             if(!surface.archiveOwner?.busy)Qt.callLater(()=>{
                 const t=surface.typographySessionLoader.item;
                 if(t?.pending&&!surface.archiveOwner?.busy){t.pending=null;t.notice="ARCHIVE OPEN REFUSED // REFRESH";}
+                if(surface.pendingAnimationSnapshot&&!surface.archiveOwner?.busy){
+                    surface.pendingAnimationSnapshot=null;
+                    if(surface.animationDraftLoader.item)surface.animationDraftLoader.item.notice="ARCHIVE OPEN REFUSED // REFRESH";
+                }
             });
         }
     }
@@ -516,6 +523,27 @@ ProjectorPanelFrame {
     property Loader canvasDraftLoader: Loader {
         active: surface.modeRailEnabled
         sourceComponent: CreationStationCanvasDraft {}
+    }
+
+    property var pendingAnimationSnapshot:null
+    function requestAnimation(ref,action){
+        const d=animationDraftLoader.item;
+        if(!d||!archiveOwner||archiveOwner.busy||d.playing||!d.currentDocument||ref?.domain!=="authoring-animation"
+            ||!["load","discard-load"].includes(action)||(action==="load"&&d.dirty))return false;
+        d.catalogTarget="animation-asset:"+ref.id;
+        pendingAnimationSnapshot={token:d.snapshotToken(),ref:JSON.stringify(ref),action:action};
+        if(!archiveOwner.openAsset(ref,action)){pendingAnimationSnapshot=null;return false;}
+        return true;
+    }
+    function acceptOpenedAnimation(entry,submitted){
+        const d=animationDraftLoader.item,snapshot=pendingAnimationSnapshot;
+        pendingAnimationSnapshot=null;
+        if(!d||!snapshot||d.playing||snapshot.token!==d.snapshotToken()
+            ||snapshot.ref!==JSON.stringify(submitted.ref)||snapshot.action!==submitted.action){
+            if(d)d.notice="ANIMATION CHANGED WHILE OPENING // REFRESH";
+            return false;
+        }
+        return d.loadAsset(entry,submitted.action);
     }
 
     property var pendingMaterialSnapshot:null
@@ -1140,7 +1168,9 @@ ProjectorPanelFrame {
                             anchors.left:parent.left;anchors.right:parent.right
                             wearDraft:surface.wearDraftLoader.item
                             animationDraft:surface.animationDraftLoader.item
+                            archiveOwner:surface.archiveOwner
                             onAnimationStudioRequested:surface.animationDraftRequested=true
+                            onAnimationOpenRequested:(ref,action)=>surface.requestAnimation(ref,action)
                             modes: surface.effectModes
                             selectedModeId: surface.selectedEffectModeId
                             onModeRequested: modeId => surface.selectEffectMode(modeId)

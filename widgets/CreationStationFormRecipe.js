@@ -2,6 +2,7 @@
 .import "CreationStationNegativeRecipe.js" as Negative
 .import "CreationStationTextureRecipe.js" as Texture
 .import "CreationStationCanvasFormatPolicy.js" as Format
+.import "CreationStationVectorContourRecipe.js" as Vector
 
 var shapeKeys=["id","logicalWidth","logicalHeight","centerX","centerY","cornerRadius","chamferCut","lastRadius","lastChamfer",
     "ellipse","polygonSides","lastPolygonSides","starPoints","lastStarPoints","starInner","starCurved",
@@ -30,7 +31,8 @@ function canonicalShape(raw,first) {
     if(!raw || typeof raw!=="object")return null;
     const s=copy(raw);
     if(!Object.prototype.hasOwnProperty.call(s,"format"))s.format=null;
-    if(!keys(s,shapeKeys)||(first?s.id!=="base":!ident(s.id,"shape"))
+    const imported=Object.prototype.hasOwnProperty.call(s,"vectorContour");
+    if(!keys(s,imported?shapeKeys.concat(["vectorContour"]):shapeKeys)||(first?s.id!=="base":!ident(s.id,"shape"))
         ||!range(s.logicalWidth,80,640)||!range(s.logicalHeight,60,420)||!range(s.centerX,-960,960)
         ||!range(s.centerY,-630,630))return null;
     const cap=Math.floor(Math.min(s.logicalWidth,s.logicalHeight)/2);
@@ -41,6 +43,8 @@ function canonicalShape(raw,first) {
         ||!bool(s.textureEnabled)||(s.textureEnabled&&s.appliedTexture===null))return null;
     if(s.appliedTexture!==null&&!same(Texture.normalize(s.appliedTexture),s.appliedTexture))return null;
     if(!Array.isArray(s.positiveLayers)||s.positiveLayers.length>6||!Array.isArray(s.negativeHoles)||s.negativeHoles.length>8)return null;
+    if(imported&&(!Vector.valid(s.vectorContour)||[s.ellipse,s.polygonSides,s.starPoints,s.cornerRadius,s.chamferCut].some(Boolean)
+        ||s.appliedTexture!==null||s.textureEnabled||s.positiveLayers.length||s.negativeHoles.length||s.format!==null))return null;
     for(const l of s.positiveLayers){
         const positioned=Object.prototype.hasOwnProperty.call(l,"centerX")||Object.prototype.hasOwnProperty.call(l,"centerY");
         const posKeys=positioned?positiveKeys.concat(["centerX","centerY"]):positiveKeys;
@@ -66,7 +70,7 @@ function canonical(a) {
         ||!Array.isArray(a.ingredients)||a.ingredients.length>16||!a.ingredients.every(ref)
         ||new Set(a.ingredients.map(r=>r.sha256)).size!==a.ingredients.length)return null;
     const shapes=a.shapes.map((s,i)=>canonicalShape(s,i===0));
-    if(shapes.some(s=>!s))return null;
+    if(shapes.some(s=>!s)||shapes.reduce((n,s)=>n+(s.vectorContour?.commands?.length??0),0)>Vector.maxTotalCommands)return null;
     const ids=shapes.map(s=>s.id),pids=shapes.reduce((out,s)=>out.concat(s.positiveLayers.map(l=>l.id)),[]),nids=shapes.reduce((out,s)=>out.concat(s.negativeHoles.map(l=>l.id)),[]);
     if(!ids.includes(a.selectedShapeId)||new Set(ids).size!==ids.length||new Set(pids).size!==pids.length
         ||new Set(nids).size!==nids.length||a.nextShape<=Math.max(0,...ids.slice(1).map(num))

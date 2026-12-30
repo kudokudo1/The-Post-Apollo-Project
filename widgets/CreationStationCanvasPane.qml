@@ -11,6 +11,7 @@ Item {
     required property string modeId
     property var look: null
     property var lookPalette: null
+    CreationStationSvgImport {id:svgImport;draft:pane.draft}
     Keys.onPressed:event=>{
         if(!(event.modifiers&Qt.ControlModifier)||(event.modifiers&(Qt.AltModifier|Qt.MetaModifier)))return;
         const focused=pane.Window.window?.activeFocusItem;
@@ -113,7 +114,7 @@ Item {
                             id:baseFrame
                             objectName:"creationStationCanvasFormatFrame_base"
                             anchors.fill:parent
-                            visible:!pane.look
+                            visible:!pane.look&&!pane.draft.baseShape.vectorContour
                             radius:pane.draft.baseShape.cornerRadius*previewArea.previewScale
                             chamferCut:pane.draft.baseShape.chamferCut*previewArea.previewScale
                             ellipse:specimen.ellipseClip
@@ -162,9 +163,14 @@ Item {
                             }
                         }
                         Loader {
+                            anchors.fill:parent
+                            active:!!pane.draft.baseShape.vectorContour
+                            sourceComponent:CreationStationVectorContour {recipe:pane.draft.baseShape.vectorContour}
+                        }
+                        Loader {
                             x:0; y:0
                             width:specimen.width; height:specimen.height
-                            active:!!pane.look && !!pane.lookPalette
+                            active:!!pane.look && !!pane.lookPalette && !pane.draft.baseShape.vectorContour
                             sourceComponent:CreationStationLookSpecimen {
                                 look:pane.look.sections
                                 palette:pane.lookPalette
@@ -184,7 +190,7 @@ Item {
                             id:lookPositive
                             x:1; y:1
                             width:Math.max(0,specimen.width-2);height:Math.max(0,specimen.height-2)
-                            visible:!!pane.look && !!pane.lookPalette
+                            visible:!!pane.look && !!pane.lookPalette && !pane.draft.baseShape.vectorContour
                             shapeId:"base"
                                 paletteDraft:pane.paletteDraft
                             layers:visible?pane.draft.baseShape.positiveLayers:[]
@@ -237,10 +243,16 @@ Item {
                                 readonly property bool chamfered:extraFrame.chamfered
                                 readonly property bool elliptical:extraFrame.elliptical
                                 readonly property int effectivePolygonSides:extraFrame.effectivePolygonSides
+                                Loader {
+                                    anchors.fill:parent
+                                    active:!!extraShape.shape.vectorContour
+                                    sourceComponent:CreationStationVectorContour {recipe:extraShape.shape.vectorContour}
+                                }
                                 SurfaceFrame {
                                     id:extraFrame
                                     objectName:"creationStationCanvasFormatFrame_"+extraShape.shape.id
                                     anchors.fill:parent
+                                    visible:!shape.vectorContour
                                     radius:shape.cornerRadius*previewArea.previewScale
                                     chamferCut:shape.chamferCut*previewArea.previewScale
                                     ellipse:extraShape.ellipseClip
@@ -291,6 +303,15 @@ Item {
                             }
                         }
                     }
+                    DropArea {
+                        anchors.fill:parent
+                        enabled:!pane.look&&!svgImport.picking
+                        onEntered:drag=>{if(!svgImport.localPath(drag.urls))drag.accepted=false;}
+                        onDropped:drop=>{
+                            const path=svgImport.localPath(drop.urls);
+                            if(path&&svgImport.choose(path))drop.acceptProposedAction();
+                        }
+                    }
                     CreationStationCanvasFormatTransform {
                         id:formatTransform
                         anchors.fill:parent;z:30
@@ -314,7 +335,7 @@ Item {
                     anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
                     horizontalAlignment:Text.AlignHCenter
                     font.pixelSize:10;color:Colors.cyan
-                    text:(pane.draft.selectedShapeId==="base"?"BASE":pane.draft.selectedShapeId.toUpperCase())+" // "+pane.draft.logicalWidth+" × "+pane.draft.logicalHeight+(pane.draft.cornerMode==="star"?" // STAR "+pane.draft.starPoints:pane.draft.cornerMode==="ellipse"?" // ELLIPSE":pane.draft.cornerMode==="polygon"?" // "+pane.draft.polygonSides+" SIDES":pane.draft.cornerMode==="chamfered"?" // CUT "+pane.draft.chamferCut:" // R "+pane.draft.cornerRadius)
+                    text:(pane.draft.selectedShapeId==="base"?"BASE":pane.draft.selectedShapeId.toUpperCase())+" // "+pane.draft.logicalWidth+" × "+pane.draft.logicalHeight+(pane.draft.cornerMode==="vector"?" // VECTOR":pane.draft.cornerMode==="star"?" // STAR "+pane.draft.starPoints:pane.draft.cornerMode==="ellipse"?" // ELLIPSE":pane.draft.cornerMode==="polygon"?" // "+pane.draft.polygonSides+" SIDES":pane.draft.cornerMode==="chamfered"?" // CUT "+pane.draft.chamferCut:" // R "+pane.draft.cornerRadius)
                         +" // "+pane.draft.centerX+", "+pane.draft.centerY+" // "+Math.round(previewArea.previewScale*100)+"%"
                 }
             }
@@ -328,7 +349,7 @@ Item {
                 Loader {
                     id:formatLoader
                     anchors.fill:parent
-                    active:pane.modeId==="format"
+                    active:pane.modeId==="format"&&!pane.draft.vectorContour
                     sourceComponent:CreationStationCanvasFormatPane {
                         draft:pane.draft
                         paletteDraft:pane.paletteDraft
@@ -336,17 +357,23 @@ Item {
                 }
                 Loader {
                     anchors.fill:parent
-                    active:pane.modeId==="holes"
+                    active:pane.modeId==="holes"&&!pane.draft.vectorContour
                     sourceComponent:CreationStationNegativePane { draft:pane.draft }
                 }
                 Loader {
                     anchors.fill:parent
-                    active:pane.modeId==="layers"
+                    active:pane.modeId==="layers"&&!pane.draft.vectorContour
                     sourceComponent:CreationStationPositivePane {
                         textureDraft:pane.textureDraft
                         draft:pane.draft
                         paletteDraft:pane.paletteDraft
                     }
+                }
+                GohuText {
+                    anchors.fill:parent;anchors.margins:12
+                    visible:!!pane.draft.vectorContour&&pane.modeId!=="shape"
+                    text:"IMPORTED VECTOR CONTOUR // SOURCE FILL RULE RETAINED\nShape dimensions, position and solid fill are editable. Built-in layer, hole, texture and format tools are not yet admitted for imported path geometry."
+                    color:Colors.orange;font.pixelSize:11;wrapMode:Text.WordWrap;textFormat:Text.PlainText
                 }
                 Loader {
                     anchors.fill:parent
@@ -355,16 +382,26 @@ Item {
                         objectName:"creationStationCanvasShapeTools"
                         inset:6;fillColor:Colors.black;fillOpacity:.4
                         borderColor:Colors.white;borderOpacity:.35;borderWidth:1
-                        ActionButton {
+                        Row {
+                            id:shapeActions
+                            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                            height:26;spacing:3
+                            ModeButton {
+                                objectName:"creationStationCanvasImportSvg"
+                                width:(parent.width-parent.spacing)/2;height:parent.height
+                                textOnly:true;labelText:"IMPORT SVG";labelFontSize:10
+                                enabled:!svgImport.picking&&!pane.look
+                                onTriggered:svgImport.choose("")
+                            }
+                            ActionButton {
                             id: applyTextureButton
                             objectName:"creationStationCanvasApplyTexture"
-                            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
-                            height:26
+                            width:(parent.width-parent.spacing)/2;height:parent.height
                             label:"Texture"
                             selected:pane.draft.textureEnabled
                             accentColor:Colors.cyan
                             acceptedButtons:Qt.LeftButton
-                            enabled:pane.draft.textureEnabled || !!pane.textureDraft
+                            enabled:!pane.draft.vectorContour&&(pane.draft.textureEnabled || !!pane.textureDraft)
                             activeFocusOnTab:visible&&enabled
                             keyboardSelected:activeFocus
                             keyboardActivationSignal:"leftClicked"
@@ -372,10 +409,11 @@ Item {
                             Keys.onReturnPressed:if(enabled) pane.draft.toggleTexture(pane.textureDraft ? pane.textureDraft.recipe : null)
                             Keys.onSpacePressed:if(enabled) pane.draft.toggleTexture(pane.textureDraft ? pane.textureDraft.recipe : null)
                             onLeftClicked:pane.draft.toggleTexture(pane.textureDraft ? pane.textureDraft.recipe : null)
+                            }
                         }
                         Column {
                             anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
-                            anchors.bottom:applyTextureButton.top;anchors.bottomMargin:4
+                            anchors.bottom:shapeActions.top;anchors.bottomMargin:4
                             spacing:3
                             GohuText {
                                 text:"SHAPE // REGISTERED SURFACES"
@@ -428,7 +466,7 @@ Item {
                                 }
                             }
                             Row {
-                                width:parent.width;height:24;spacing:5
+                                width:parent.width;height:visible?24:0;spacing:5;visible:!pane.draft.vectorContour
                                 Repeater {
                                     model:[{id:"rounded",label:"Radius"},{id:"chamfered",label:"Chamfered"},{id:"ellipse",label:"Ellipse"},{id:"polygon",label:"Polygon"},{id:"star",label:"Star"}]
                                     ModeButton {
@@ -446,6 +484,30 @@ Item {
                                         onTriggered:if(!selected) pane.draft.chooseCorners(modelData.id)
                                     }
                                 }
+                            }
+                            Row {
+                                width:parent.width;height:visible?24:0;spacing:4;visible:!!pane.draft.vectorContour
+                                GohuText {text:"FILL";color:Colors.cyan;font.pixelSize:10;anchors.verticalCenter:parent.verticalCenter}
+                                SurfaceFrame {
+                                    width:Math.max(50,parent.width-106);height:parent.height;fillColor:Colors.black;borderColor:Colors.cyan
+                                    PromptCompactInput {
+                                        id:vectorColor;objectName:"creationStationVectorFill"
+                                        anchors.fill:parent;anchors.margins:3
+                                        text:pane.draft.vectorContour?.color??""
+                                        color:Colors.white;font.pixelSize:10;maximumLength:7;useNativeCaret:true
+                                        accessibleName:"Imported vector fill color"
+                                    }
+                                }
+                                ModeButton {
+                                    objectName:"creationStationVectorSetFill"
+                                    width:60;height:parent.height;textOnly:true;labelText:"SET";labelFontSize:10
+                                    onTriggered:pane.draft.setVectorColor(vectorColor.text)
+                                }
+                            }
+                            GohuText {
+                                width:parent.width;visible:!!pane.draft.vectorContour
+                                text:"VECTOR // "+(pane.draft.vectorContour?.fillRule??"")+" // "+(pane.draft.vectorContour?.commands?.length??0)+" COMMANDS"
+                                color:Colors.orange;font.pixelSize:10;textFormat:Text.PlainText
                             }
                             ModeButton {
                                 objectName:"creationStationCanvasStarCurved"
@@ -470,7 +532,7 @@ Item {
                                     readonly property int value:controlId==="width"?pane.draft.logicalWidth:controlId==="height"?pane.draft.logicalHeight:controlId==="x"?pane.draft.centerX:controlId==="y"?pane.draft.centerY:controlId==="points"?pane.draft.starPoints:controlId==="inner"?pane.draft.starInner:controlId==="sides"?pane.draft.polygonSides:controlId==="cut"?pane.draft.chamferCut:pane.draft.cornerRadius
                                     readonly property int minimum:controlId==="width"?pane.draft.minWidth:controlId==="height"?pane.draft.minHeight:controlId==="x"?-pane.draft.maxOffsetX:controlId==="y"?-pane.draft.maxOffsetY:controlId==="points"||controlId==="sides"?3:controlId==="inner"?100:controlId==="cut"?1:0
                                     readonly property int maximum:modelData.id==="width"?pane.draft.maxWidth:modelData.id==="height"?pane.draft.maxHeight:controlId==="x"?pane.draft.maxOffsetX:controlId==="y"?pane.draft.maxOffsetY:controlId==="points"?pane.draft.maxStarPoints:controlId==="inner"?950:controlId==="sides"?pane.draft.maxPolygonSides:pane.draft.maxRadius
-                                    visible:(modelData.id!=="corner"||pane.draft.cornerMode!=="ellipse")&&(modelData.id!=="inner"||pane.draft.cornerMode==="star")
+                                    visible:(!pane.draft.vectorContour||!["corner","inner"].includes(modelData.id))&&(modelData.id!=="corner"||pane.draft.cornerMode!=="ellipse")&&(modelData.id!=="inner"||pane.draft.cornerMode==="star")
                                     width:parent.width;height:visible?25:0
                                     GohuText {
                                         width:45;height:parent.height

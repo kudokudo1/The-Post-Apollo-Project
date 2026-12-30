@@ -10,6 +10,7 @@ ShellRoot{
  property int tries:0
  property bool busy:false
  property string boardIdentity:""
+ property string guideStrokeIdentity:""
  property point origin:Qt.point(0,0)
  TestEvent{id:pointer}
  TestCase{id:mouse;when:false}
@@ -36,15 +37,26 @@ ShellRoot{
    if(h.step===3){const board=h.get("soulWorkspaceSquare");h.draw(view,board,40,60,140,90);h.step++;return;}
    if(h.step===4){const marks=a.selectedLayer(a.selectedBoard).content;if(!h.check(marks.length===1&&marks[0].kind==="stroke"&&marks[0].color.toLowerCase()==="#ff0000"&&marks[0].width===12&&marks[0].opacity===80&&marks[0].points.length>=2&&a.selectedBoard.x===h.origin.x&&a.selectedBoard.y===h.origin.y,"actual pointer produces one colored logical vector stroke without moving canvas"))return;
       const ink=h.get("soulArtboardStrokePaint_layer-1");if(!ink)return;h.grab(ink,"soul-drawing-red");return;}
-   if(h.step===5){if(!h.check(a.undoStroke()&&a.selectedLayer(a.selectedBoard).content.length===0&&a.redoStroke()&&a.selectedLayer(a.selectedBoard).content.length===1,"single gesture undo and redo"))return;a.addLayer();d.colorDraft.editHsv(1/3,1,1);d.setStroke("0:0","thickness",20);d.setStroke("0:0","opacity",100);h.step++;return;}
-   if(h.step===6){const board=h.get("soulWorkspaceSquare");h.draw(view,board,60,150,180,170);h.step++;return;}
-   if(h.step===7){const layers=a.layerList(a.selectedBoard);if(!h.check(layers.length===2&&layers[0].content.length===1&&layers[1].content.length===1&&layers[1].content[0].color.toLowerCase()==="#00ff00"&&layers[1].content[0].width===20,"second gesture belongs to independently selected layer"))return;const ink=h.get("soulArtboardStrokePaint_layer-2");if(!ink)return;h.grab(ink,"soul-drawing-green");return;}
-   if(h.step===8){const board=h.get("soulWorkspaceSquare"),p=board.mapToItem(view,210,200);mouse.mouseClick(view,p.x,p.y,Qt.LeftButton,Qt.NoModifier,0);h.step++;return;}
-   if(h.step===9){const marks=a.selectedLayer(a.selectedBoard).content;if(!h.check(marks.length===2&&marks[1].points.length===1,"single click produces one dot"))return;h.grab(h.get("soulWidgetFrame"),"soul-apollo-engine-first-drawing");return;}
-   if(h.step===10){d.togglePaneButton(0,0);if(!h.check(!view.brushActive&&archive.saveSelected(false),"explicit save selected drawing board"))return;h.step++;return;}
-   if(h.step===11){if(archive.busy)return;if(!h.check(a.selectedBoard.archiveRef&&archive.entries.length===1,"saved actual vector marks"))return;console.warn("SOUL_DRAW_WRITE_PASS");Qt.quit();}
+   if(h.step===5){
+      const ink=h.get("soulNavigatorStrokePaint_layer-1");if(!ink)return;
+      h.guideStrokeIdentity=JSON.stringify(a.layerList(a.selectedBoard));
+      h.grab(ink,"soul-drawing-nav-before");return;}
+   if(h.step===6){if(!h.check(a.setGuideOpacity(65),"change guide coverage independently of marks"))return;h.step++;return;}
+   if(h.step===7){
+      const main=h.get("soulArtboardTransparencyPreview"),mini=h.get("soulNavigatorGuide"),ink=h.get("soulArtboardStrokePaint_layer-1");
+      if(!ink||!main||!mini)return;
+      if(!h.check(main.guideCoverage===65&&mini.guideCoverage===65&&JSON.stringify(a.layerList(a.selectedBoard))===h.guideStrokeIdentity,"actual shared guide and selected stroke preserved"))return;
+      h.grab(ink,"soul-drawing-red-guide65");return;}
+   if(h.step===8){const ink=h.get("soulNavigatorStrokePaint_layer-1");if(!ink)return;h.grab(ink,"soul-drawing-nav-after");return;}
+   if(h.step===9){if(!h.check(a.undoStroke()&&a.selectedLayer(a.selectedBoard).content.length===0&&a.redoStroke()&&a.selectedLayer(a.selectedBoard).content.length===1,"single gesture undo and redo"))return;a.addLayer();d.colorDraft.editHsv(1/3,1,1);d.setStroke("0:0","thickness",20);d.setStroke("0:0","opacity",100);h.step++;return;}
+   if(h.step===10){const board=h.get("soulWorkspaceSquare");h.draw(view,board,60,150,180,170);h.step++;return;}
+   if(h.step===11){const layers=a.layerList(a.selectedBoard);if(!h.check(layers.length===2&&layers[0].content.length===1&&layers[1].content.length===1&&layers[1].content[0].color.toLowerCase()==="#00ff00"&&layers[1].content[0].width===20,"second gesture belongs to independently selected layer"))return;const ink=h.get("soulArtboardStrokePaint_layer-2");if(!ink)return;h.grab(ink,"soul-drawing-green");return;}
+   if(h.step===12){const board=h.get("soulWorkspaceSquare"),p=board.mapToItem(view,210,200);mouse.mouseClick(view,p.x,p.y,Qt.LeftButton,Qt.NoModifier,0);h.step++;return;}
+   if(h.step===13){const marks=a.selectedLayer(a.selectedBoard).content;if(!h.check(marks.length===2&&marks[1].points.length===1,"single click produces one dot"))return;h.grab(h.get("soulWidgetFrame"),"soul-apollo-engine-first-drawing");return;}
+   if(h.step===14){d.togglePaneButton(0,0);if(!h.check(!view.brushActive&&archive.saveSelected(false),"explicit save selected drawing board"))return;h.step++;return;}
+   if(h.step===15){if(archive.busy)return;if(!h.check(a.selectedBoard.archiveRef&&archive.entries.length===1,"saved actual vector marks"))return;console.warn("SOUL_DRAW_WRITE_PASS");Qt.quit();}
    if(h.step===20){if(archive.busy)return;if(!h.check(archive.entries.length===1&&archive.open(archive.entries[0].ref),"open actual saved document"))return;h.step++;return;}
-   if(h.step===21){if(archive.busy)return;const layers=a.layerList(a.selectedBoard);if(!h.check(layers.length===2&&layers[0].content[0].color.toLowerCase()==="#ff0000"&&layers[1].content.length===2&&layers[1].content[1].points.length===1,"cold process exact layer marks and dot"))return;view.centerSelected();h.step++;return;}
+   if(h.step===21){if(archive.busy)return;const layers=a.layerList(a.selectedBoard);if(!h.check(layers.length===2&&layers[0].content[0].color.toLowerCase()==="#ff0000"&&layers[1].content.length===2&&layers[1].content[1].points.length===1&&a.selectedBoard.guideOpacity===65,"cold process exact layer marks and guide coverage"))return;view.centerSelected();h.step++;return;}
    if(h.step===22){const ink=h.get("soulArtboardStrokePaint_layer-1");if(!ink)return;h.grab(ink,"soul-drawing-red-reopened");return;}
    if(h.step===23){console.warn("SOUL_DRAW_READ_PASS");Qt.quit();}
  }}

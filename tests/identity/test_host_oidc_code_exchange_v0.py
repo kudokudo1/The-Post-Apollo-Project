@@ -316,14 +316,16 @@ class HostOidcCodeExchangeTests(unittest.TestCase):
         sys.path.insert(0,str(ROOT/"services/connections/phone"))
         from BlueFerryHostReplyPort import OriginalReply
         from PhoneSendConnectionPreparation import PhoneSendConnectionPreparation
+        from PhoneDefaultRouteObservation import DEFAULT_ROUTE, PrivateDefaultRouteCandidate
         self.host.close()
         self.seat_active=True
         self.host=self._host(seat=lambda:self.seat_active,
             resolver=lambda issuer,subject:"canonical-fixture"
             if (issuer,subject)==(self.server.issuer,"ci-person") else None)
-        connector=PhoneSendConnectionPreparation(self.host)
         profile="123e4567-e89b-42d3-a456-426614174000"
-        original=OriginalReply("fixture-original-001",profile,"fictional-line-001",
+        route=PrivateDefaultRouteCandidate(profile,":1.20",":1.2","/org/bluez/hci0/dev_fixture","00:11:22:33:44:55")
+        connector=PhoneSendConnectionPreparation(self.host,observe_route=lambda _:route)
+        original=OriginalReply("fixture-original-001",profile,DEFAULT_ROUTE,
             profile+":fictional-thread","fixture@example.invalid","invented reply")
         self.assertIsNone(connector.prepare(original))
         self.assertEqual(self._start_and_callback()[0],200)
@@ -332,7 +334,7 @@ class HostOidcCodeExchangeTests(unittest.TestCase):
         self.assertTrue(connector.still_matches(prepared,original))
         self.assertFalse(connector.still_matches(prepared,replace(original,body="different reply")))
         self.assertFalse(connector.still_matches(prepared,replace(original,line="different-line-001")))
-        self.assertEqual(connector.status()["state"],"VERIFIED_LINE_AND_SEND_CONSENT_REQUIRED")
+        self.assertEqual(connector.status()["state"],"ENROLLED_DEFAULT_ROUTE_AND_SEND_CONSENT_REQUIRED")
         self.assertFalse(connector.status()["routeEligible"])
         display=self._display()
         self.assertNotIn(prepared.identity.principal_ref,json.dumps(display))

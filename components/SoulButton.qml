@@ -49,6 +49,7 @@ ActionButton {
     contentPadding: Math.max(2, Math.round(Math.min(width, height) / 7))
     // Opt-in for mechanically traveling keys whose hover should stay bright.
     property bool yellowHoverBlackPress: false
+    property bool referenceArtworkVisible: true
     readonly property real artworkExtent: Math.max(0, Math.min(artworkFaceWidth, artworkFaceHeight) - contentPadding)
     readonly property bool artworkGlowActive: soulArtwork.layer.enabled
     accentColor: Colors.yellow
@@ -78,6 +79,7 @@ ActionButton {
     Image {
         id: soulArtwork
         objectName: "soulArtwork"
+        visible:root.referenceArtworkVisible
         anchors.centerIn: parent
         width: root.artworkExtent
         height: root.artworkExtent
@@ -100,7 +102,7 @@ ActionButton {
         sourceSize: Qt.size(192, 192)
 
         // Qt injects the layer texture. Never sample the source item directly.
-        layer.enabled: root.visible && width > 0 && height > 0
+        layer.enabled: root.visible && root.referenceArtworkVisible && width > 0 && height > 0
                        && status === Image.Ready
                        && root.effectiveContentGlowOpacity > 0
         layer.samplerName: "source"

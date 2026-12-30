@@ -76,7 +76,7 @@ def _order(c,b,kind):
     return [k for k in a if k in common]!=[k for k in z if k in common]
 
 
-def preview(root,expected,selection,owner,*,plan_only=False):
+def preview(root,expected,selection,owner,*,plan_only=False,verified_consumer=None):
     h=owner.sibling("pc_backup_history")
     out={"version":1,"owner":"notes","status":"HOLD","scope":"JSON_SOURCE_AND_ASSETS_ONLY",
          "generation":None,"sequence":0,"receiptSha256":None,"currentSourceHash":None,
@@ -142,7 +142,18 @@ def preview(root,expected,selection,owner,*,plan_only=False):
                                     "snapshotBytes":len(backup_bytes),"assetManifestSha256":owner.digest(e.encode(b["assets"]))},
                         "comparison":relation,"preserveCurrent":True,"preserveHistory":True,
                         "targetSelected":False,"requiresNewApproval":True}
-                    out.update(status="VERIFIED_PLAN",plan=recipe,planSha256=owner.digest(e.encode(recipe)))
+                    digest=owner.digest(e.encode(recipe))
+                    if verified_consumer is not None:
+                        # Internal, fixed owner adapters only. The CLI never
+                        # accepts a callback or a materialization operation.
+                        def revalidate():
+                            if (owner.read_general_capture_snapshot_locked(root,expected,lock)!=current_bytes
+                                or h._artifact(fd,plan["generation"],owner,plan)!=backup_bytes
+                                or h._history(h._registry(root,owner),owner,e,(original,enrollment))!=rows):
+                                raise owner.Rejected("RECOVERY_EVIDENCE_CHANGED")
+                            exact()
+                        return verified_consumer(recipe,digest,backup_bytes,current["path"],revalidate,e)
+                    out.update(status="VERIFIED_PLAN",plan=recipe,planSha256=digest)
                     return out
                 out.update(status="VERIFIED_PREVIEW",generation=plan["generation"],sequence=plan["sequence"],
                     receiptSha256=receipt,currentSourceHash=expected,comparison=relation)

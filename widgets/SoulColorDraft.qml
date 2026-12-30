@@ -29,6 +29,12 @@ QtObject {
         if(gestureBefore===null)gestureBefore={h:hue,s:saturation,v:brightness};
     }
     function endEditGesture() { gestureBefore=null; }
+    function sampleRgba(r,g,b,a){
+        if(![r,g,b,a].every(v=>Number.isInteger(v)&&v>=0&&v<=255))return false;
+        if(a===0)return selectSlot("transparent");
+        const value="#"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("");
+        const hsv=ColorMath.fromHex(value,hue);return hsv?editHsv(hsv.h,hsv.s,hsv.v):false;
+    }
     function editHsv(h,s,v) {
         if(!ColorMath.validHsv(h,s,v))return false;
         if(activeSlot==="transparent")selectSlot(frontSlot);

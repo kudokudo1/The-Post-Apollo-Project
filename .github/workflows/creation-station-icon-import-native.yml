@@ -38,7 +38,7 @@ jobs:
           for entry in widgets components assets services modules; do ln -s "$PWD/$entry" "$work/candidate/$entry"; done
           ln -s "$PWD/scripts/media" "$work/candidate/scripts/media"
           for entry in creation_icon_picker.py creation_texture_picker.py picture_palette_candidate.py; do
-            ln -s "$PWD/scripts/hologram/$entry" "$work/candidate/scripts/hologram/$entry"
+            cp "$PWD/scripts/hologram/$entry" "$work/candidate/scripts/hologram/$entry"
           done
           python3 tests/hologram/prepare_icon_import_native.py "$PWD" "$work"
           cp tests/fixtures/CreationIconImportNative.qml "$work/candidate/shell.qml"

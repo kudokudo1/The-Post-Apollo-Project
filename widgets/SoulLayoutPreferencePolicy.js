@@ -77,9 +77,12 @@ function groups(value,placements){
     }
     return out;
 }
-function defaultSnapRail(){return {history:56,bank:210,dropdown:96};}
+function defaultSnapRail(){return {history:56,bank:210,dropdown:96,aa:123,stabilizer:126};}
 function defaultSnapGrid(){return {mode:1,parallel:{angle:0,spacing:32},hash:{x:.5,y:.5,spacing:32},radial:{x:.5,y:.5,step:30},circle:{points:[[.5,.5],[.6,.5]]},arc:{points:[[.25,.5],[.5,.25],[.75,.5]]},perspective:{points:[[.1,.25],[.9,.25]]}};}
-function snapRail(value){return map(value,["history","bank","dropdown"],(v,k)=>k==="history"?int(v,40,180):k==="bank"?int(v,88,420):int(v,48,220));}
+function snapRail(value){
+    if(exact(value,["history","bank","dropdown"]))value=Object.assign(defaultSnapRail(),value);
+    return map(value,["history","bank","dropdown","aa","stabilizer"],(v,k)=>k==="history"?int(v,40,180):k==="bank"?int(v,88,420):k==="aa"?int(v,60,220):k==="stabilizer"?int(v,90,260):int(v,48,220));
+}
 function snapGrid(value,legacy=false){
     if(legacy&&exact(value,["mode","parallel","hash","radial"])){
         const d=defaultSnapGrid();value=Object.assign(d,value);

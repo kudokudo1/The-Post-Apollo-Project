@@ -14,7 +14,7 @@ Window{
     property var videoFrame:null
     property string error:""
     function rect(x,y,w,h){return Array.from({length:h},(_,i)=>({x:x,y:y+i,w:w}));}
-    function state(){const b=doc.selectedBoard;return JSON.stringify({layers:doc.layerList(b),selected:b.selectedLayerId,notice:doc.notice,frameCount:doc.timelapseFrameCount(),history:doc.historyTimeline().rows});}
+    function state(){const b=doc.selectedBoard;return JSON.stringify({layers:doc.layerList(b),selected:b.selectedLayerId,selectedFolder:b.selectedFolderId??"",folders:doc.folders(b),mergeSelection:doc.mergeSelectionIds,notice:doc.notice,frameCount:doc.timelapseFrameCount(),history:doc.historyTimeline().rows});}
     function prep(){
         layout.setExtent("right-inner",250);layout.setPaneExtent(6,620);
         return doc.commitRegion(rect(10,10,20,20),{kind:"solid",color:"#ff0000",opacity:100})&&doc.addLayer()&&doc.commitRegion(rect(50,50,30,30),{kind:"solid",color:"#00ff00",opacity:100})&&doc.setTimelapseEnabled(true);
@@ -26,6 +26,8 @@ Window{
     function locked(on){return doc.setLayerLocked(doc.selectedBoard.selectedLayerId,on);}
     function clipDraftFixture(){const meta={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};return doc.spawnCanvas(480,360,120,120,meta,"Clip draft")&&doc.commitRegion(rect(10,10,20,20),{kind:"solid",color:"#ff0000",opacity:100})&&doc.addLayer()&&doc.commitRegion(rect(50,50,30,30),{kind:"solid",color:"#00ff00",opacity:100});}
     function clippedTop(){return doc.addLayer()&&doc.commitRegion(rect(50,50,30,30),{kind:"solid",color:"#0000ff",opacity:100})&&doc.toggleLayerClip();}
+    function addFolder(){return doc.createFolder();}
+    function include(id){return doc.addLayerToSelection(id);}
     function addBinary(){return doc.addCoverageLayer(1);}
     function addCoverage(){return doc.addCoverageLayer(8);}
     function addHalftone(){return doc.addHalftoneLayer();}

@@ -64,9 +64,14 @@ for width in (106,220):
     assert a.property("hovered");marker("layer-1")
     name=text_geometry("layer-1");assert name.property("text").startswith("An intentionally long") and name.property("truncated")
     gear=find("soulLayerGear_layer-1")
-    assert gear.isVisible() and not find("soulLayerGear_layer-2").isVisible()
+    assert gear.isVisible() and find("soulLayerGear_layer-2").isVisible()
     assert gear.mapToScene(QPointF(0,0)).x()>find("soulLayerActive_layer-1").mapToScene(QPointF(0,0)).x()
-    assert sample(gear).width()>0
+    assert gear.property("bordered") and gear.property("borderThickness")==1
+    gi=sample(gear);assert gi.width()>0
+    # Actual edge ink at each of four sides in the captured native button.
+    for edge in [[(x,0) for x in range(gi.width())],[(x,gi.height()-1) for x in range(gi.width())],[(0,y) for y in range(gi.height())],[(gi.width()-1,y) for y in range(gi.height())]]:
+        assert any(gi.pixelColor(x,y).alpha()>100 and gi.pixelColor(x,y).lightness()>35 for x,y in edge)
+
     click(gear);assert gear.property("selected")
     assert find("soulLayerPropertyName").property("text").startswith("An intentionally long")
     QTest.keyClick(window,Qt.Key_Escape);QTest.qWait(120);assert not gear.property("selected")
@@ -79,7 +84,7 @@ for width in (106,220):
     click(find("soulLayerLockAction_layer-1"));assert not window.property("selectedLocked")
 
     click(find("soulLayerActive_layer-2"));marker("layer-2");text_geometry("layer-2")
-    assert find("soulLayerGear_layer-2").isVisible() and not find("soulLayerGear_layer-1").isVisible()
+    assert find("soulLayerGear_layer-2").isVisible() and find("soulLayerGear_layer-1").isVisible()
     if width==220:
         click(find("soulLayerGear_layer-2"));rename=find("soulLayerPropertyName");click(rename)
         QTest.keyClick(window,Qt.Key_A,Qt.ControlModifier);QTest.keyClick(window,Qt.Key_K);click(find("soulLayerPropertiesApply"));QTest.qWait(140)
@@ -107,5 +112,5 @@ click(delete);assert window.property("layerCount")==2
 confirm=find("soulConfirmDeleteLayer");click(confirm)
 assert window.property("layerCount")==1
 assert window.undoDelete() and window.property("layerCount")==2 and window.property("selectedMarkCount")==1
-print("PASS: P6 actual compact/wide editing glyph aligned, layer selection, hover, fitted text, relocated Delete typed Vector slot2, lock, confirm and undo, primary-only gear real lock/unlock and Escape in compact/wide")
+print("PASS: P6 actual compact/wide editing glyph aligned, layer selection, hover, fitted text, relocated Delete typed Vector slot2, lock, confirm and undo, all-row bordered gear real lock/unlock and Escape in compact/wide")
 

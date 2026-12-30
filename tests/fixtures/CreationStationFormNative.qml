@@ -45,7 +45,7 @@ ShellRoot {
            ||!c.setStarCurved(false)||!c.addPositiveLayer("#55CFCA")||!c.setPositiveParameter("contour","polygon")
            ||!c.setPositiveParameter("sides",7)||!c.setPositiveParameter("insetX",160)||!c.setPositiveParameter("opacity",800)
            ||!c.addNegativeHole()||!c.setNegativeParameter("kind","star")||!c.setNegativeParameter("starPoints",5)
-           ||!c.setNegativeParameter("starInner",360)||!t.loadPreset("metal")||!c.applyTexture(t.recipe)||!c.setTextureEnabled(false))return false;
+           ||!c.setNegativeParameter("starInner",360)||!c.setNegativeParameter("rotation",37)||!t.loadPreset("metal")||!c.applyTexture(t.recipe)||!c.setTextureEnabled(false))return false;
         const format=Format.edited(null,{borderWidth:3,borderSwatchId:"cyan",borderColor:"#55CFCA",
             dividerVisible:true,headerPlacement:"top",dividerPattern:"wave",headerSize:18,repeatCount:7,dividerGlow:true});
         if(!format||!c.updateSelected({format:format})||!c.addShape()||!c.chooseCorners("ellipse")||
@@ -106,7 +106,7 @@ ShellRoot {
             case 11:
                 if(!h.require(c.formSourceRef?.sha256===h.firstRef.sha256&&!c.formDirty&&c.shapes.length===2
                     &&c.baseShape.starPoints===5&&c.baseShape.positiveLayers[0].sides===7
-                    &&c.baseShape.negativeHoles[0].kind==="star"&&c.baseShape.format.dividerPattern==="wave"
+                    &&c.baseShape.negativeHoles[0].kind==="star"&&c.baseShape.negativeHoles[0].rotation===37&&c.baseShape.format.dividerPattern==="wave"
                     &&c.baseShape.appliedTexture!==null&&!c.baseShape.textureEnabled&&c.shapes[1].ellipse
                     &&c.shapes[1].textureEnabled&&c.shapes[1].centerY===40
                     &&c.shapes[1].format.version===3&&c.shapes[1].format.subheaders[0].title==="SECOND PANEL"

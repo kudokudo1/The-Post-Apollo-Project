@@ -52,6 +52,12 @@ with tempfile.TemporaryDirectory(prefix="form-owner-") as path:
     invalid["assembly"]["shapes"][1]["selectedNegativeId"]="negative-1"
     rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_IDENTITIES")
     revised=copy.deepcopy(doc);revised["assembly"]["shapes"][1]["logicalWidth"]=360
+    # Legacy immutable revision remains unrotated; new revision retains
+    # signed rotation exactly through owner/storage and rejects bad angles.
+    revised["assembly"]["shapes"][0]["negativeHoles"][0]["rotation"]=-37
+    for value in (-181,181,2.5,True,"90"):
+        invalid=copy.deepcopy(revised);invalid["assembly"]["shapes"][0]["negativeHoles"][0]["rotation"]=value
+        rejected(lambda:owner.run(path,request(first,source=ref,draft=invalid)),"INVALID_FORM_NEGATIVE")
     # V2 records from the first immutable revision stay byte-exact.
     fmt=revised["assembly"]["shapes"][0]["format"]
     fmt.update(version=3,subheaders=[

@@ -85,7 +85,8 @@ def shape(s,o,first):
             and int_range(l["sides"],3,64) and int_range(l["starPoints"],3,32)
             and int_range(l["starInner"],100,950) and boolean(l["starCurved"]),"INVALID_FORM_POSITIVE")
     for l in n:
-        o.require(o.keys(l,*NEG_KEYS) and identity(l["id"],"negative")
+        o.require((o.keys(l,*NEG_KEYS) or o.keys(l,*NEG_KEYS,"rotation"))
+            and ("rotation" not in l or int_range(l["rotation"],-180,180)) and identity(l["id"],"negative")
             and l["kind"] in ("radius","chamfer","ellipse","polygon","star")
             and int_range(l["centerX"],0,1000) and int_range(l["centerY"],0,1000)
             and int_range(l["width"],25,1000) and int_range(l["height"],25,1000)

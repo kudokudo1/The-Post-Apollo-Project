@@ -159,7 +159,7 @@ QtObject {
         return updateSelected({negativeHoles:remaining,selectedNegativeId:remaining.length?remaining[remaining.length-1].id:""})
     }
     function setNegativeParameter(key,value) {
-        if(!selectedNegativeHole||!["kind","centerX","centerY","width","height","radius","cut","polygonSides","starPoints","starInner","starCurved"].includes(key)) return false
+        if(!selectedNegativeHole||!["kind","centerX","centerY","width","height","radius","cut","polygonSides","starPoints","starInner","starCurved","rotation"].includes(key)) return false
         const next=negativeHoles.map(h=>h.id===selectedNegativeId?Object.assign({},h,{[key]:value}):h)
         const valid=Negative.normalize(next)
         if(!valid) return false

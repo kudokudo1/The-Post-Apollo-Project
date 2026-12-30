@@ -45,7 +45,7 @@ function canonicalShape(raw,first) {
         ||!range(l.insetY,0,450)||!range(l.opacity,0,1000)||!hex(l.color)
         ||!["inherit","radius","chamfer","ellipse","polygon","star"].includes(l.contour)||!range(l.radius,0,500)
         ||!range(l.cut,0,500)||!range(l.sides,3,64)||!range(l.starPoints,3,32)||!range(l.starInner,100,950)||!bool(l.starCurved))return null;
-    for(const l of s.negativeHoles)if(!keys(l,negativeKeys)||!ident(l.id,"negative"))return null;
+    for(const l of s.negativeHoles)if(!(keys(l,negativeKeys)||keys(l,negativeKeys.concat(["rotation"])))||!ident(l.id,"negative"))return null;
     const holes=Negative.normalize(s.negativeHoles);
     if(!holes||!same(holes,s.negativeHoles))return null;
     if(!["base"].concat(s.positiveLayers.map(l=>l.id)).includes(s.selectedPositiveId)

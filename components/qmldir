@@ -86,6 +86,7 @@ WeatherCelestialGlyph 1.0 WeatherCelestialGlyph.qml
 WeatherCandidateArtwork 1.0 WeatherCandidateArtwork.qml
 WeatherNotificationDeck 1.0 WeatherNotificationDeck.qml
 SurfaceFrame 1.0 SurfaceFrame.qml
+CutoutBackdrop 1.0 CutoutBackdrop.qml
 SectionFrame 1.0 SectionFrame.qml
 WindowPanelFrame 1.0 WindowPanelFrame.qml
 ProjectorPanelFrame 1.0 ProjectorPanelFrame.qml

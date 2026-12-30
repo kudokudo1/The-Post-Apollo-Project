@@ -209,6 +209,15 @@ Item {
         else if(id==="help"){editorRequested(false);helpRequested(!helpOpen);}
         else if(id==="workspace"){editorRequested(false);central.forceActiveFocus();}
     }
+    readonly property var backdropCutouts:{
+        const result=[];
+        for(const rail of [dropTop1,dropTop2,dropLeftOuter,dropLeftInner,dropRightOuter,dropRightInner]){
+            if(!rail?.visible)continue;
+            for(const hole of rail.backdropCutouts??[])
+                result.push({x:hole.x+rail.x,y:hole.y+rail.y,width:hole.width,height:hole.height,ellipse:hole.ellipse});
+        }
+        return result;
+    }
     SoulLayoutRail{
         id:dropTop1
         activeToolIds:root.viewOpen?["view"]:root.penOpen?["pen"]:root.editorOpen?["settings"]:root.helpOpen?["help"]:root.artboardOpen?["artboard"]:[];railId:"upper-1";draft:root.draft;placementHost:root;navigatorViewport:canvasViewport;x:0;y:0;width:root.width;height:root.upper1;visible:height>0

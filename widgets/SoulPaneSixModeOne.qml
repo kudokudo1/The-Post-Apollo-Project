@@ -456,6 +456,7 @@ Item{
             }
         }
     }
+    readonly property var backdropHole:listHost.visible?({x:listHost.x,y:listHost.y,width:listHost.width,height:listHost.height,ellipse:false}):null
     Item{
         id:listHost
         objectName:"soulPane6ListHost"

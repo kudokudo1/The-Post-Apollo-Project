@@ -44,15 +44,15 @@ ShellRoot{
        &&Math.abs(pane(2).height-l.usableLength*.5)<1&&Math.abs(pane(3).height-l.usableLength*.25)<1&&Math.abs(pane(4).height-l.usableLength*.25)<1
        &&Math.abs(pane(5).height-r.usableLength*.25)<1&&Math.abs(pane(6).height-r.usableLength*.75)<1,
        "exact six stable numbered panes and 50/25/25,25/75"))return;
-     for(let i=1;i<=4;i++){const line=h.find(pane(1),"soulPaneOneDivider_"+i);if(!h.require(line&&line.x>0&&line.x+line.width<pane(1).width&&Math.abs(line.y+line.height/2-h.find(pane(1),"soulPaneOneBodyViewport").contentHeight*i/5)<1,"Pane 1 inset divider "+i))return;}
-     const button=h.find(pane(1),"soulPaneOneButton");if(!h.require(button&&button.visible&&button.width===button.height&&Math.abs(button.mapToItem(h.find(pane(1),"soulPaneOneBodyViewport"),button.width/2,button.height/2).y-h.find(pane(1),"soulPaneOneBodyViewport").height/10)<1,"one actual centered top-section button"))return;
+     for(let i=1;i<=4;i++){const line=h.find(pane(1),"soulPaneOneDivider_"+i);if(!h.require(line&&line.x>0&&line.x+line.width<pane(1).width&&Math.abs(line.y+line.height/2-h.find(pane(1),"soulPaneOneContents").sectionStart(i))<1,"Pane 1 inset divider "+i))return;}
+     const button=h.find(pane(1),"soulPaneOneButton");if(!h.require(button&&button.visible&&button.width===button.height&&Math.abs(button.mapToItem(h.find(pane(1),"soulPaneOneBodyViewport"),button.width/2,button.height/2).y-h.find(pane(1),"soulPaneOneSection_1").height/2)<1,"one actual centered top-section button"))return;
      pointer.mousePress(button,button.width/2,button.height/2,Qt.LeftButton,Qt.NoModifier,0);if(!h.require(button.pressed,"native specimen press feedback"))return;pointer.mouseRelease(button,button.width/2,button.height/2,Qt.LeftButton,Qt.NoModifier,0);if(!h.require(button.selected&&d.paneButtonOpen(0,0),"native tool stays open on release"))return;
      for(const sec of [2,3,4]){const count=sec===3?4:8;for(let i=1;i<=count;i++)if(!h.require(h.find(pane(1),"soulPaneOneSection_"+sec+"_button_"+i),"actual section button "+sec+"/"+i))return;}
      const square=h.find(pane(1),"soulPaneOneSquareButton_2"),section=h.find(pane(1),"soulPaneOneSectionViewport_5");if(!h.require(square&&h.find(pane(1),"soulPaneOneSquareButton_1")&&square.width===square.height,"two distinct actual square buttons"))return;
      section.reveal(square);pointer.mousePress(square,square.width/2,square.height/2,Qt.LeftButton,Qt.NoModifier,0);if(!h.require(square.pressed,"square button actual pointer press"))return;pointer.mouseRelease(square,square.width/2,square.height/2,Qt.LeftButton,Qt.NoModifier,0);if(!h.require(square.selected&&d.paneButtonOpen(4,1)&&!d.paneButtonOpen(0,0)&&!button.selected,"exclusive square switches off initial tool"))return;if(!h.require(h.click(square)&&!square.selected&&d.paneOneActiveButton==="","second click deactivates exclusive selection"))return;
      const group=h.find(pane(1),"soulPaneOneSectionViewport_2"),last=h.find(pane(1),"soulPaneOneSection_2_button_8");
-     if(!h.require(group.contentHeight>group.height&&last,"narrow group actual bounded overflow"))return;
-     group.reveal(last);if(!h.require(group.contentY>0&&h.click(last)&&d.paneButtonOpen(1,7),"native overflow reveals last live button"))return;
+     if(!h.require(last&&last.visible&&!h.find(pane(1),"soulPaneOneContents").needsScroll,"fit-first full group without overflow"))return;
+     group.reveal(last);if(!h.require(h.click(last)&&d.paneButtonOpen(1,7),"native last live button without unnecessary scrolling"))return;
      if(!h.require(h.click(button)&&button.selected&&d.paneButtonOpen(0,0)&&!last.selected,"reactivate initial tool before relocation"))return;
      h.capture(get("soulWidgetFrame"),"soul-six-panes");return;
    }

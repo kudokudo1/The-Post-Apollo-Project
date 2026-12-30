@@ -11,6 +11,9 @@ ShellRoot{
  property bool waiting:false
  property var snapshot:null
  property real oldTop:0
+ function names(){const n=["soulPaneOneButton"];for(const s of [2,3,4])for(let i=1;i<=(s===3?4:8);i++)n.push("soulPaneOneSection_"+s+"_button_"+i);n.push("soulPaneOneSquareButton_1","soulPaneOneSquareButton_2");return n;}
+ function visibleBoxes(){return names().map(n=>get(n)).filter(b=>b&&b.visible);}
+ function fullyVisible(){const v=get("soulPaneOneBodyViewport");return visibleBoxes().every(b=>{const p=b.mapToItem(v,0,0);return b.width>=16&&b.height>=16&&p.x>=-.1&&p.y>=-.1&&p.x+b.width<=v.width+.1&&p.y+b.height<=v.height+.1;});}
  TestEvent{id:pointer}
  PanelWindow{
   screen:Quickshell.screens[0];anchors{bottom:true;right:true}
@@ -40,9 +43,9 @@ ShellRoot{
     for(let i=1;i<=4;i++)if(!h.require(h.get("soulRightOuterIndividualButton_"+i),"right individual "+i))return;
     const divider=h.get("soulRightOuterDivider"),last=h.get("soulRightOuterGroupButton_5"),first=h.get("soulRightOuterIndividualButton_1"),rail=h.get("soulRail_right-outer");
     if(!h.require(divider.mapToItem(rail,0,0).y>last.mapToItem(rail,0,last.height).y&&first.mapToItem(rail,0,0).y>divider.mapToItem(rail,0,divider.height).y,"right outer inset divider between real groups"))return;
-    const star=h.get("soulPaneOneSectionScrollbar_2");
-    if(!h.require(star&&star.visible&&star.handleStyle==="star"&&star.starHandleSize===14&&star.activeHandleExtent()===14,"actual canonical natural Star scrollbar"))return;
-    if(!h.require(h.click(star,star.width/2,star.height-1)&&star.flickable.contentY>0,"actual Star tool scrollbar reaches content"))return;
+    const star=h.get("soulPaneOneBodyScrollbar"),body=h.get("soulPaneOneContents");
+    if(!h.require((!star||!star.scrollable)&&!body.needsScroll,"no unnecessary Star scrollbar"))return;
+    if(!h.require(body.layoutPlan.groups.every(g=>g&&g.cell>=16)&&h.visibleBoxes().length===23&&h.fullyVisible()&&body.layoutPlan.heights[0]<=32,"default full packing and compact first group"))return;
     h.capture(h.get("soulWidgetFrame"),"soul-help-modes-default");return;}
    if(h.step===2){h.snapshot=JSON.stringify({boards:a.boards,selected:a.selectedId,x:a.cameraX,y:a.cameraY,z:a.zoom});if(h.click(h.get("soulRailTool_help")))h.step++;return;}
    if(h.step===3){if(!h.require(window.helpOpen&&h.get("soulHelpPanel")&&JSON.stringify({boards:a.boards,selected:a.selectedId,x:a.cameraX,y:a.cameraY,z:a.zoom})===h.snapshot,"actual compact Soul Help no doc or camera mutation"))return;h.capture(h.get("soulWidgetFrame"),"soul-help-panel");return;}
@@ -68,7 +71,15 @@ ShellRoot{
    if(h.step===23){if(!h.require(tabBar.visible&&tabBar.opacity>.5&&h.get("soulArtboardTab_square-1")&&area.y===h.oldTop,"actual hover reveal independent of hidden tab strip"))return;h.capture(h.get("soulWidgetFrame"),"soul-tabs-hover-reveal");return;}
    if(h.step===24){if(!h.require(h.click(h.get("soulArtboardTab_square-1")),"actual revealed tab pointer"))return;h.step++;return;}
    if(h.step===25){if(!h.require(a.selectedId==="square-1"&&d.paneMode(3)===2&&d.paneMode(4)===1&&d.paneMode(5)===2&&d.paneMode(6)===3,"mode and tab states independent"))return;
-      console.info("SOUL_TOOLS_HELP_NATIVE_PASS help=1 right_buttons=9 star=14 pane_modes=5 pane4_buttons=5 dropdown=1 hide_single=1 auto_reveal=1 no_doc_mutation=1");Qt.quit();}
+      d.setExtent("left-outer",76);d.setPaneExtent(1,220);h.step++;return;}
+   if(h.step===26){const body=h.get("soulPaneOneContents");if(!h.require(!body.needsScroll&&h.visibleBoxes().length===23&&h.fullyVisible()&&body.layoutPlan.heights[0]<=32,"wide compact fits all boxes, without Star"))return;
+      for(let i=1;i<=4;i++){const div=h.get("soulPaneOneDivider_"+i),group=h.get("soulPaneOneSection_"+i);if(!h.require(Math.abs(div.y+div.height/2-group.y-group.height)<.1,"divider follows actual group "+i))return;}
+      h.capture(h.get("soulWidgetFrame"),"soul-tools-wide");return;}
+   if(h.step===27){d.setExtent("left-outer",40);d.setPaneExtent(1,160);h.step++;return;}
+   if(h.step===28){const body=h.get("soulPaneOneContents"),star=h.get("soulPaneOneBodyScrollbar");if(!h.require(body.needsScroll&&body.showGutter&&star&&star.scrollable&&star.starHandleSize===14&&h.visibleBoxes().length>0&&h.visibleBoxes().length<23&&h.fullyVisible(),"true overflow admits canonical Star, never clipped buttons"))return;
+      if(!h.require(h.click(star,star.width/2,star.height-1)&&star.flickable.contentY>0,"actual Star pointer end"))return;h.step++;return;}
+   if(h.step===29){const b=h.get("soulPaneOneSquareButton_2");if(!h.require(b&&b.visible&&h.fullyVisible()&&h.click(b)&&d.paneOneActiveButton==="4:1","bottom tool reachable by scroll, genuine exclusive action"))return;h.capture(h.get("soulWidgetFrame"),"soul-tools-overflow");return;}
+   if(h.step===30){console.info("SOUL_TOOLS_HELP_NATIVE_PASS help=1 right_buttons=9 star=14 pane_modes=5 pane4_buttons=5 dropdown=1 hide_single=1 auto_reveal=1 no_doc_mutation=1 packed=23 overflow=1 complete_rows=1");Qt.quit();}
   }
  }
 }

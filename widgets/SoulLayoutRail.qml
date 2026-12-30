@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "SoulToolPacking.js" as Packing
 
 Item {
     id:rail
@@ -27,33 +28,40 @@ Item {
         width:rail.horizontal?rail.toolLength:rail.width
         height:rail.horizontal?rail.height:rail.toolLength
         visible:rail.toolLength>0
+        readonly property int inset:(rail.horizontal?height:width)<20?1:2
+        readonly property bool overflow:(rail.horizontal?rail.desiredToolLength-6:rail.toolIds.length*26-2)>(rail.horizontal?width:height)-2*inset
+        readonly property bool showGutter:overflow&&(rail.horizontal?height:width)>=16+17+2*inset
     Flickable{
         id:viewport
-        anchors.fill:parent;anchors.margins:2
-        anchors.bottomMargin:rail.horizontal&&scroll.scrollable?scroll.reservedExtent+2:2
-        anchors.rightMargin:!rail.horizontal&&scroll.scrollable?scroll.reservedExtent+2:2
+        anchors.fill:parent;anchors.margins:toolbar.inset
+        anchors.bottomMargin:rail.horizontal&&toolbar.showGutter?17+toolbar.inset:toolbar.inset
+        anchors.rightMargin:!rail.horizontal&&toolbar.showGutter?17+toolbar.inset:toolbar.inset
         clip:true;boundsBehavior:Flickable.StopAtBounds
         flickableDirection:rail.horizontal?Flickable.HorizontalFlick:Flickable.VerticalFlick
-        contentWidth:rail.horizontal?Math.max(width,buttons.implicitWidth):width
-        contentHeight:rail.horizontal?height:Math.max(height,buttons.implicitHeight)
-        interactive:scroll.scrollable
+        contentWidth:rail.horizontal?Math.max(width,buttons.width):width
+        contentHeight:rail.horizontal?height:Math.max(height,buttons.height)
+        interactive:toolbar.overflow
         function reveal(item){
             const q=item.mapToItem(viewport,0,0);
             if(rail.horizontal)contentX=Math.max(0,Math.min(contentWidth-width,contentX+(q.x<0?q.x:q.x+item.width>width?q.x+item.width-width:0)));
             else contentY=Math.max(0,Math.min(contentHeight-height,contentY+(q.y<0?q.y:q.y+item.height>height?q.y+item.height-height:0)));
         }
-        Grid{
+        Item{
             id:buttons
-            columns:rail.horizontal?Math.max(1,rail.toolIds.length):1
-            spacing:2
+            width:rail.horizontal?Math.max(0,rail.desiredToolLength-6):viewport.width
+            height:rail.horizontal?viewport.height:Math.max(0,rail.toolIds.length*26-2)
             Repeater{
                 model:rail.toolIds
                 Loader{
                     id:key
                     required property string modelData
+                    required property int index
+                    x:rail.horizontal?rail.toolIds.slice(0,index).reduce((sum,id)=>sum+(rail.draft.tool(id).glyph?28:64)+2,0):0
+                    y:rail.horizontal?0:index*26
                     width:rail.horizontal?(rail.draft.tool(modelData).glyph?28:64):viewport.width
                     height:rail.horizontal?viewport.height:24
-                    active:width>0&&height>0
+                    active:width>=16&&height>=16
+                    visible:rail.horizontal?Packing.complete(x,width,viewport.contentX,viewport.width):Packing.complete(y,height,viewport.contentY,viewport.height)
                     sourceComponent:modelData==="help"?helpButton:modeButton
                     Component{
                         id:modeButton
@@ -91,7 +99,7 @@ Item {
         }
     }
     NeonScrollBar{
-        id:scroll;objectName:"soulRailToolScrollbar_"+rail.railId;flickable:viewport;geometryHost:toolbar;orientation:rail.horizontal?Qt.Horizontal:Qt.Vertical
+        id:scroll;objectName:"soulRailToolScrollbar_"+rail.railId;flickable:toolbar.showGutter?viewport:null;geometryHost:toolbar;orientation:rail.horizontal?Qt.Horizontal:Qt.Vertical
         handleStyle:"star";starSceneGraphRenderer:true;railWidth:2;edgeInset:1;railColor:Colors.orange;handleColor:Colors.rose
         railGlowEnabled:false;handleGlowEnabled:false
     }

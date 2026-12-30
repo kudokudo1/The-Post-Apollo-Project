@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "SoulToolPacking.js" as Packing
 
 // All five sections belong to numbered pane 1. The native buttons are
 // unassigned specimens (exclusive open/closed state, hover and press, no external action).
@@ -9,18 +10,29 @@ Item{
     objectName:"soulPaneOneContents"
     required property var draft
     clip:true
+    readonly property int minimumCell:16
+    readonly property int maximumCell:22
+    readonly property int spacing:2
+    readonly property int padding:3
+    readonly property int verticalPadding:5
+    readonly property int gutter:17
+    function plan(width,height){return Packing.plan(draft.paneOneCounts,width,height);}
+    readonly property var ungutteredPlan:plan(width,height)
+    readonly property bool needsScroll:ungutteredPlan.height>height+.01
+    readonly property bool showGutter:needsScroll&&width>=minimumCell+2*padding+gutter
+    readonly property var layoutPlan:showGutter?plan(width-gutter,height):ungutteredPlan
+    function sectionStart(index){return layoutPlan.heights.slice(0,index).reduce((a,b)=>a+b,0);}
     Flickable{
         id:bodyView
         objectName:"soulPaneOneBodyViewport"
         anchors.fill:parent
-        anchors.rightMargin:bodyBar.scrollable?bodyBar.reservedExtent:0
+        anchors.rightMargin:root.showGutter?root.gutter:0
         clip:true;boundsBehavior:Flickable.StopAtBounds
         flickableDirection:Flickable.VerticalFlick
-        contentWidth:width;contentHeight:Math.max(height,140)
+        contentWidth:width;contentHeight:root.layoutPlan.height
         interactive:contentHeight>height
         Item{
             id:body;width:bodyView.contentWidth;height:bodyView.contentHeight
-            readonly property real sectionHeight:height/5
             Repeater{
                 model:root.draft.paneOneCounts
                 Item{
@@ -28,39 +40,39 @@ Item{
                     required property int index
                     required property int modelData
                     objectName:"soulPaneOneSection_"+(index+1)
-                    width:body.width;height:body.sectionHeight;y:index*height
+                    width:body.width;height:root.layoutPlan.heights[index];y:root.sectionStart(index)
                     clip:true
                     readonly property bool first:index===0
                     readonly property bool passive:index===4
                     readonly property int count:modelData
-                    readonly property real baseWidth:Math.max(0,width-6)
-                    readonly property real baseHeight:Math.max(0,height-6)
-                    readonly property int baseColumns:first?1:Math.max(1,Math.min(2,Math.floor((baseWidth+2)/24)))
-                    readonly property real baseCell:Math.max(0,Math.min(22,(baseWidth-(baseColumns-1)*2)/baseColumns))
-                    readonly property bool overflow:Math.ceil(count/baseColumns)*(baseCell+2)-2>baseHeight
-                    readonly property real usableWidth:Math.max(0,baseWidth-(overflow?17:0))
-                    readonly property int columns:first?1:Math.max(1,Math.min(2,Math.floor((usableWidth+2)/24)))
-                    readonly property real cell:Math.max(0,Math.min(22,(usableWidth-(columns-1)*2)/columns))
-                    Flickable{
+                    readonly property var packed:root.layoutPlan.groups[index]
+                    readonly property int columns:packed?packed.columns:1
+                    readonly property real cell:packed?packed.cell:0
+                    Item{
                         id:sectionView
                         objectName:"soulPaneOneSectionViewport_"+(section.index+1)
-                        x:3;y:3;width:section.usableWidth;height:section.baseHeight
-                        contentWidth:width;contentHeight:Math.max(height,cells.implicitHeight)
-                        clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick
-                        interactive:contentHeight>height
-                        function reveal(item){const p=item.mapToItem(sectionView,0,0);contentY=Math.max(0,Math.min(contentHeight-height,contentY+(p.y<0?p.y:p.y+item.height>height?p.y+item.height-height:0)));}
-                        Grid{
+                        x:root.padding;y:root.verticalPadding;width:Math.max(0,section.width-2*x);height:Math.max(0,section.height-2*y)
+                        function reveal(item){const p=item.mapToItem(body,0,0);bodyView.contentY=Math.max(0,Math.min(bodyView.contentHeight-bodyView.height,p.y<bodyView.contentY?p.y:p.y+item.height>bodyView.contentY+bodyView.height?p.y+item.height-bodyView.height:bodyView.contentY));}
+                        Item{
                             id:cells
-                            columns:section.columns;spacing:2
-                            x:Math.max(0,(sectionView.width-implicitWidth)/2)
-                            y:Math.max(0,(sectionView.height-implicitHeight)/2)
+                            readonly property int columns:section.columns
+                            readonly property int rows:Math.ceil(section.count/columns)
+                            width:Math.min(section.count,columns)*(section.cell+root.spacing)-root.spacing
+                            height:rows*(section.cell+root.spacing)-root.spacing
+                            x:Math.max(0,(sectionView.width-width)/2)
+                            y:Math.max(0,(sectionView.height-height)/2)
                             Repeater{
                                 model:section.count
                                 Loader{
                                     id:cellLoader
                                     required property int index
                                     width:section.cell;height:section.cell
-                                    active:width>=6&&height>=6
+                                    x:(index%section.columns)*(width+root.spacing)
+                                    y:Math.floor(index/section.columns)*(height+root.spacing)
+                                    active:width>=root.minimumCell&&height>=root.minimumCell
+                                    readonly property real worldY:section.y+sectionView.y+cells.y+y
+                                    // Never display a cut-off box at either scroll edge.
+                                    visible:Packing.complete(worldY,height,bodyView.contentY,bodyView.height)
                                     sourceComponent:section.passive?squareButton:physicalButton
                                     Component{
                                         id:physicalButton
@@ -99,12 +111,6 @@ Item{
                             }
                         }
                     }
-                    NeonScrollBar{
-                        objectName:"soulPaneOneSectionScrollbar_"+(section.index+1)
-                        flickable:section.overflow?sectionView:null
-                        geometryHost:section;handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2
-                        railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
-                    }
                 }
             }
             Repeater{
@@ -113,7 +119,7 @@ Item{
                     required property int index
                     objectName:"soulPaneOneDivider_"+(index+1)
                     x:Math.min(4,parent.width/4)
-                    y:parent.height*(index+1)/5-height/2
+                    y:root.sectionStart(index+1)-height/2
                     width:Math.max(0,parent.width-2*x);height:Math.min(5,parent.height/5)
                     clip:true;z:3
                     PrismBorderGlow{anchors.fill:parent;flameMode:true;divider:true;compact:true;strength:.55}
@@ -122,7 +128,7 @@ Item{
         }
     }
     NeonScrollBar{
-        id:bodyBar;objectName:"soulPaneOneBodyScrollbar";flickable:bodyView;geometryHost:root;handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2
+        id:bodyBar;objectName:"soulPaneOneBodyScrollbar";flickable:root.showGutter?bodyView:null;geometryHost:root;handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2
         railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
     }
 }

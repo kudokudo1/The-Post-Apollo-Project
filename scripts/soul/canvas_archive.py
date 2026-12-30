@@ -68,12 +68,15 @@ def document(obj):
         common+=("skySeed",)
     if "skyGuide" in obj:
         guide=obj["skyGuide"]
-        exact(guide,("mode","lat","lon","utc"))
-        need(guide["mode"] in ("fixed","live"))
-        finite(guide["lat"],-90,90);finite(guide["lon"],-180,180)
-        need(isinstance(guide["utc"],str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}",guide["utc"]))
-        try:dt.datetime.fromisoformat(guide["utc"])
-        except ValueError:raise Refused("INVALID_UTC")
+        if isinstance(guide,dict) and guide.get("mode")=="checker":
+            exact(guide,("mode",))
+        else:
+            exact(guide,("mode","lat","lon","utc"))
+            need(guide["mode"] in ("fixed","live"))
+            finite(guide["lat"],-90,90);finite(guide["lon"],-180,180)
+            need(isinstance(guide["utc"],str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}",guide["utc"]))
+            try:dt.datetime.fromisoformat(guide["utc"])
+            except ValueError:raise Refused("INVALID_UTC")
         common+=("skyGuide",)
     exact(obj, common + (("size",) if obj["version"] == 1 else ("width", "height", "metadata")))
     name(obj["name"])

@@ -1,0 +1,59 @@
+name: Soul New Canvas transparency guide selection
+on:
+  pull_request:
+    paths:
+      - 'widgets/Soul*.qml'
+      - 'scripts/soul/canvas_archive.py'
+      - 'tests/components/test_soul_canvas_archive.py'
+      - 'tests/components/soul_photo_chooser_native.py'
+      - 'components/NeonScrollBar.qml'
+      - 'components/SoulButton.qml'
+      - 'tests/fixtures/SoulCanvasNewSkyNative.qml'
+      - '.github/workflows/soul-canvas-new-sky-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 12
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow python3-gobject gtk3 wl-clipboard git
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/components/test_soul_canvas_archive.py
+      - name: Exercise new canvas local guide choice
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-soul-canvas-new-sky-native.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$PWD/soul-canvas-new-sky-previews"
+          chmod 700 "$work/runtime"
+          cp tests/fixtures/SoulCanvasNewSkyNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/soul-canvas-new-sky-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log"
+          grep -q SOUL_NEW_SKY_PASS "$work/log"
+          python3 -c 'from PIL import Image; im=Image.open("soul-canvas-new-sky-previews/new-sky-checker-render.png").convert("RGB"); assert len({im.getpixel((x,20)) for x in range(40,130)})>=2; print("SOUL_CHECKER_RENDER_PASS")'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soul-canvas-new-sky-native
+          path: soul-canvas-new-sky-previews/*.png
+          if-no-files-found: ignore

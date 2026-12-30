@@ -27,10 +27,16 @@ QtObject{
     property var cameras:({})
     readonly property var selectedBoard:board(selectedId)
     function newSkySeed(){return Math.floor(Math.random()*2147483647)+1;}
+    function validSkyGuide(value){
+        if(value?.mode==="checker")return Object.keys(value).length===1;
+        if(!value||!["fixed","live"].includes(value.mode)||!Number.isFinite(value.lat)||!Number.isFinite(value.lon)||Math.abs(value.lat)>90||Math.abs(value.lon)>180||typeof value.utc!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(value.utc))return false;
+        const date=new Date(value.utc+"Z");return Number.isFinite(date.getTime())&&date.toISOString().slice(0,19)===value.utc;
+    }
     function setSkyGuide(mode,lat=0,lon=0,utc=""){
-        const b=selectedBoard;if(!b||!["random","fixed","live"].includes(mode))return false;
-        if(mode!=="random"&&(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||typeof utc!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(utc)))return false;
-        const next=copy(boards);if(mode==="random")delete next[b.id].skyGuide;else next[b.id].skyGuide={mode:mode,lat:lat,lon:lon,utc:utc};boards=next;return true;
+        const b=selectedBoard;if(!b||!["random","fixed","live","checker"].includes(mode))return false;
+        const value=mode==="checker"?{mode:mode}:{mode:mode,lat:lat,lon:lon,utc:utc};
+        if(mode!=="random"&&!validSkyGuide(value))return false;
+        const next=copy(boards);if(mode==="random")delete next[b.id].skyGuide;else next[b.id].skyGuide=value;boards=next;return true;
     }
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function board(id){return boards[id]??null;}
@@ -116,11 +122,13 @@ QtObject{
         const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,size:size,skySeed:newSkySeed()};if(typeof name==="string"&&name.trim())next[id].name=name.trim();
         boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
-    function spawnCanvas(cx,cy,width,height,metadata,name){
+    function spawnCanvas(cx,cy,width,height,metadata,name,skyGuide=null){
+        if(skyGuide&&!validSkyGuide(skyGuide)){notice="INVALID SKY GUIDE";return false;}
         if(boardIds.length>=maxBoards||!validSize(width)||!validSize(height)||!validMetadata(metadata)||!Number.isFinite(cx)||!Number.isFinite(cy)||name&&name.trim()&&!validName(name)){notice="INVALID CANVAS";return false;}
         const x=Math.min(maxWorld-width,Math.max(0,Math.round(cx-width/2))),y=Math.min(maxWorld-height,Math.max(0,Math.round(cy-height/2)));
         if(!growFor(x,y,width,height))return false;
         const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,width:width,height:height,metadata:copy(metadata),skySeed:newSkySeed()};
+        if(skyGuide)next[id].skyGuide=copy(skyGuide);
         if(typeof name==="string"&&name.trim())next[id].name=name.trim();boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
     function importImage(record,source,cx,cy,labelPrefix){

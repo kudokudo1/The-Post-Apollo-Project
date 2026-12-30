@@ -9,6 +9,29 @@ Item {
     id: pane
     objectName: "creationStationMagickEffectsSections"
     property var wearDraft:null
+    property var animationDraft:null
+    property var archiveOwner:null
+    signal animationStudioRequested()
+    signal animationOpenRequested(var ref,string action)
+    readonly property bool studioActive:selectedModeId==="animation"&&(selectedSourceId==="studio"||selectedSourceId.startsWith("animation-asset:"))
+    readonly property var savedAnimations:archiveOwner?.snapshot?.assets?.["authoring-animation"]??[]
+    readonly property var selectedAnimation:savedAnimations.find(e=>"animation-asset:"+e.id===selectedSourceId)??null
+    readonly property bool archiveReady:!!archiveOwner&&!archiveOwner.busy&&!!archiveOwner.snapshot&&["ready","empty"].includes(archiveOwner.snapshot.userStatus)
+    function nameKey(v){return String(v).normalize("NFKC").trim().toLowerCase()}
+    readonly property bool nameValid:!!animationDraft&&animationDraft.displayName.trim().length>0&&animationDraft.displayName.length<=96&&!/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(animationDraft.displayName)
+    readonly property bool revise:!!animationDraft?.sourceRef&&animationDraft.displayName===animationDraft.sourceName
+    readonly property bool nameCollision:!!animationDraft&&(["Animation Studio","SwayPX Default","SwayPX CRT","SwayPX Inherit","Weather module motion"].some(n=>nameKey(n)===nameKey(animationDraft.displayName))||savedAnimations.some(e=>nameKey(e.name)===nameKey(animationDraft.displayName)&&!(revise&&e.id===animationDraft.sourceRef.id)))
+    readonly property bool maySave:archiveReady&&studioActive&&nameValid&&!nameCollision&&!animationDraft?.playing&&!!animationDraft?.currentDocument
+    function saveAnimation(){if(!maySave)return false;return archiveOwner.save({operation:"save-asset",domain:"authoring-animation",displayName:animationDraft.displayName,draft:animationDraft.currentDocument,sourceRef:animationDraft.sourceRef,expected:archiveOwner.snapshot.archiveReceipt});}
+    Connections {
+        target:pane.animationDraft
+        function onSourceRefChanged(){
+            if(pane.studioActive){
+                const id=pane.animationDraft.sourceRef?"animation-asset:"+pane.animationDraft.sourceRef.id:"studio";
+                pane.previewSelections=Object.assign({},pane.previewSelections,{[pane.previewKey]:id});
+            }
+        }
+    }
     required property var modes
     required property string selectedModeId
     signal modeRequested(string modeId)
@@ -17,11 +40,13 @@ Item {
     signal effectEventRequested(string eventId)
 
     readonly property var sources: selectedModeId==="animation" ? [
+        {id:"studio",name:"Animation Studio",source:"Local keyframe draft",detail:"Author bounded motion tracks; not assigned to events"}
+    ].concat(savedAnimations.map(e=>({id:"animation-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Animation",detail:"Explicit Load to open this exact revision"}))).concat([
         {id:"sway-default",name:"SwayPX Default",source:"SwayPX animation manager / transaction",detail:"Native cubic pop-in/out or geometry motion"},
         {id:"sway-crt",name:"SwayPX CRT",source:"SwayPX transaction / Post Apollo config",detail:"Native CRT Open/Close; Move/Resize use normal geometry"},
         {id:"sway-inherit",name:"SwayPX Inherit",source:"SwayPX global default / event style",detail:"Inherit global Default; not a separate native curve"},
         {id:"weather-motion",name:"Weather module motion",source:"Weather.qml",detail:"Actual 300ms thermometer transition; data event, not window event"}
-    ] : selectedModeId==="sound" ? [
+    ]) : selectedModeId==="sound" ? [
         {id:"sound-hover",name:"Interface Hover",source:"H7 interface-hover.wav",detail:"Original local PCM 40ms // Hover only; no event assignment"},
         {id:"sound-press",name:"Interface Press",source:"H7 interface-press.wav",detail:"Original local PCM 72ms // Press only; no event assignment"}
     ] : selectedModeId==="glow" ? [
@@ -39,6 +64,8 @@ Item {
     readonly property var selectedSource:sources.find(row=>row.id===selectedSourceId)||null
     function chooseSource(id) {
         if(!sources.some(row=>row.id===id))return false;
+        if(id==="studio"||id.startsWith("animation-asset:"))animationStudioRequested();
+        if(selectedModeId==="animation"&&animationDraft)animationDraft.catalogTarget=id;
         previewSelections=Object.assign({},previewSelections,{[previewKey]:id});
         return true;
     }
@@ -127,8 +154,11 @@ Item {
                 id:work
                 objectName:"creationStationFxWorkspace"
                 anchors.fill:parent
-                contentWidth:Math.max(width,520)
-                contentHeight:Math.max(height,108)
+                anchors.rightMargin:pane.studioActive?studioVertical.reservedExtent+3:0
+                anchors.bottomMargin:pane.studioActive?studioHorizontal.reservedExtent+3:0
+                Connections {target:pane;function onStudioActiveChanged(){work.contentX=0;work.contentY=0}}
+                contentWidth:Math.max(width,pane.studioActive?840:520)
+                contentHeight:Math.max(height,pane.studioActive?414:108)
                 clip:true;interactive:contentWidth>width||contentHeight>height
                 boundsBehavior:Flickable.StopAtBounds
                 flickableDirection:Flickable.AutoFlickDirection
@@ -147,6 +177,31 @@ Item {
                             text:"CATALOG // "+pane.sources.length
                             font.pixelSize:9;color:Colors.white
                         }
+                        Row {
+                            id:animationNameRow
+                            objectName:"creationStationAnimationNameRow"
+                            visible:pane.studioActive&&!!pane.animationDraft
+                            anchors.top:sourceTitle.bottom;anchors.topMargin:2
+                            anchors.left:parent.left;anchors.right:parent.right
+                            height:visible?28:0;spacing:4
+                            SurfaceFrame {
+                                width:Math.max(0,parent.width-50);height:parent.height
+                                fillColor:Colors.black;borderColor:Colors.cyan
+                                PromptCompactInput {
+                                    objectName:"creationStationAnimationName"
+                                    anchors.fill:parent;anchors.margins:4
+                                    text:pane.animationDraft?.displayName??""
+                                    onTextEdited:if(pane.animationDraft)pane.animationDraft.displayName=text
+                                    color:Colors.white;font.pixelSize:11;useNativeCaret:true;maximumLength:96
+                                    accessibleName:"Animation name"
+                                }
+                            }
+                            SaveButton {
+                                objectName:"creationStationAnimationSave"
+                                width:46;height:parent.height;available:pane.maySave;enabled:available
+                                onSaveRequested:pane.saveAnimation()
+                            }
+                        }
                         GohuText {
                             anchors.top:sourceTitle.bottom;anchors.topMargin:2
                             anchors.left:parent.left;anchors.right:parent.right
@@ -157,10 +212,11 @@ Item {
                         ListView {
                             id:sourceList
                             objectName:"creationStationFxCatalogList"
-                            anchors.top:sourceTitle.bottom;anchors.topMargin:2
+                            anchors.top:animationNameRow.visible?animationNameRow.bottom:sourceTitle.bottom;anchors.topMargin:2
                             anchors.left:parent.left;anchors.right:parent.right
                             anchors.rightMargin:sourceRail.reservedExtent+3
-                            anchors.bottom:parent.bottom
+                            anchors.bottom:animationActions.visible?animationActions.top:parent.bottom
+                            anchors.bottomMargin:animationActions.visible?2:0
                             model:pane.sources;clip:true;spacing:2
                             boundsBehavior:Flickable.StopAtBounds
                             delegate:ModeButton {
@@ -181,6 +237,32 @@ Item {
                                 onWheel:wheel=>sourceRail.handleWheel(wheel)
                             }
                         }
+                        CreationStationCatalogActions {
+                            id:animationActions
+                            objectName:"creationStationAnimationCatalogActions"
+                            visible:pane.studioActive;anchors.left:parent.left;anchors.right:parent.right
+                            anchors.bottom:animationStatus.top;anchors.bottomMargin:2
+                            actionPrefix:"creationStationAnimationCatalog"
+                            fitLongCaptions:true
+                            newCaption:pane.animationDraft?.dirty?"Discard & New":"New"
+                            addCaption:"Combine"
+                            discardCaption:"Discard & Load"
+                            newAvailable:!!pane.animationDraft&&!pane.archiveOwner?.busy
+                            addAvailable:false
+                            discardAvailable:pane.archiveReady&&!!pane.selectedAnimation&&!!pane.animationDraft?.dirty&&!pane.animationDraft?.playing
+                            loadAvailable:pane.archiveReady&&!!pane.selectedAnimation&&!pane.animationDraft?.dirty&&!pane.animationDraft?.playing
+                            onNewRequested:{pane.animationDraft.newDraft();pane.chooseSource("studio")}
+                            onDiscardRequested:pane.animationOpenRequested(pane.selectedAnimation.ref,"discard-load")
+                            onLoadRequested:pane.animationOpenRequested(pane.selectedAnimation.ref,"load")
+                        }
+                        GohuText {
+                            id:animationStatus
+                            visible:pane.studioActive
+                            anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                            height:visible?23:0;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight
+                            text:pane.archiveOwner?.busy?"WORKING…":!pane.archiveReady?"ARCHIVE UNAVAILABLE":pane.nameCollision?"NAME EXISTS":pane.animationDraft?.notice??"LOCAL DRAFT"
+                            color:Colors.cyan;font.pixelSize:9
+                        }
                         NeonScrollBar {
                             id:sourceRail
                             objectName:"creationStationFxCatalogScrollbar"
@@ -199,14 +281,21 @@ Item {
                         width:parent.width-sourceCatalog.width-importSection.width-2*parent.spacing
                         height:parent.height;inset:5
                         fillColor:Colors.black;fillOpacity:.4;borderColor:Colors.white;borderOpacity:.35
+                        Loader {
+                            anchors.fill:parent
+                            active:pane.studioActive&&!!pane.animationDraft
+                            sourceComponent:CreationStationAnimationStudio {draft:pane.animationDraft}
+                        }
                         GohuText {
                             id:previewTitle
+                            visible:!pane.studioActive
                             width:parent.width;height:13
                             text:"SOURCE PREVIEW // "+pane.selectedEffectEventId.toUpperCase()
                             font.pixelSize:9;color:Colors.white;elide:Text.ElideRight
                         }
                         GohuText {
                             id:sourceName
+                            visible:!pane.studioActive
                             anchors.top:previewTitle.bottom;anchors.topMargin:1
                             width:parent.width;height:12
                             text:pane.selectedSource?.source??"CHOOSE A VERIFIED SOURCE"
@@ -214,6 +303,7 @@ Item {
                         }
                         Item {
                             id:specimen
+                            visible:!pane.studioActive
                             anchors.top:sourceName.bottom;anchors.bottom:caption.top
                             anchors.left:parent.left;anchors.right:parent.right
                             Loader {
@@ -370,6 +460,7 @@ Item {
                         }
                         GohuText {
                             id:caption
+                            visible:!pane.studioActive
                             anchors.bottom:parent.bottom
                             width:parent.width;height:23
                             wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight
@@ -392,11 +483,30 @@ Item {
                             objectName:"creationStationFxImportStatus"
                             anchors.top:importTitle.bottom;anchors.topMargin:3
                             anchors.left:parent.left;anchors.right:parent.right
-                            text:pane.importNotice
+                            text:pane.studioActive?"CUSTOM ANIMATION // named Save/Load only; Combine requires explicit timeline semantics. "+pane.importNotice:pane.importNotice
                             color:Colors.cyan;font.pixelSize:10;wrapMode:Text.WordWrap
                         }
                     }
                 }
+            }
+
+            NeonScrollBar {
+                id:studioVertical
+                objectName:"creationStationAnimationVerticalScrollbar"
+                flickable:work;geometryMode:"viewport"
+                x:work.x+work.width+3;y:work.y;height:work.height
+                visible:pane.studioActive&&scrollable
+                preserveDragOffset:true;protectHandleDragFromAncestor:true
+                accountForContentOrigin:true;handleStyle:"star"
+            }
+            NeonScrollBar {
+                id:studioHorizontal
+                objectName:"creationStationAnimationHorizontalScrollbar"
+                flickable:work;orientation:Qt.Horizontal;geometryMode:"viewport"
+                x:work.x;y:work.y+work.height+3;width:work.width
+                visible:pane.studioActive&&scrollable
+                preserveDragOffset:true;protectHandleDragFromAncestor:true
+                accountForContentOrigin:true;handleStyle:"bar"
             }
         }
     }

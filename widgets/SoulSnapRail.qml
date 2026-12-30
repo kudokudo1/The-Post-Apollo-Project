@@ -12,13 +12,18 @@ Item{
     required property var viewport
     readonly property real desiredWidth:draft.snapRail.history+draft.snapRail.bank+draft.snapRail.dropdown+draft.snapRail.aa+draft.snapRail.stabilizer+120
     readonly property real side:Math.max(14,Math.min(28,height-4))
-    readonly property int selectedMode:draft.snapCalibration?.mode??draft.snapGrid.mode
+    readonly property int selectedMode:draft.snapGrid.mode
     readonly property var selectedLayer:viewport?.doc.selectedLayer(viewport.doc.selectedBoard)??null
     clip:true
+    readonly property bool calibrationAvailable:selectedMode!==1&&!!viewport?.doc.selectedBoard&&!viewport.doc.pendingStroke&&!viewport.doc.pendingGradient&&!viewport.doc.transformActive
     function choose(mode){
-        if(mode===1){draft.armSnap(1,"");return;}
-        const doc=viewport?.doc,b=doc?.selectedBoard;if(!b||doc.pendingStroke||doc.pendingGradient||doc.transformActive)return;
-        if(draft.armSnap(mode,b.id)){viewport.cancelFlick();viewport.forceActiveFocus();}
+        const doc=viewport?.doc;if(doc&&(doc.pendingStroke||doc.pendingGradient||doc.transformActive))return false;
+        return draft.selectSnapMode(mode);
+    }
+    function recalibrate(){
+        if(!calibrationAvailable)return false;
+        if(!draft.armSnap(selectedMode,viewport.doc.selectedBoard.id))return false;
+        viewport.cancelFlick();viewport.forceActiveFocus();return true;
     }
     Flickable{
         id:strip;objectName:"soulSnapRailScroll";anchors.fill:parent;clip:true;boundsBehavior:Flickable.StopAtBounds
@@ -92,15 +97,15 @@ Item{
                 ModeButton{
                     id:star;objectName:"soulSnapReservedStar";anchors.right:parent.right;anchors.rightMargin:3;anchors.verticalCenter:parent.verticalCenter;width:root.side;height:width
                     bordered:false;textOnly:true;labelText:"";customArtwork:true;customPrimaryGlowSource:starArt;primaryGlowHost:starSlot
-                    interactive:root.selectedMode!==1;opacity:interactive?1:.5;Accessible.name:"Reset / Recalibrate active snap guide"
+                    interactive:root.calibrationAvailable;selected:!!root.draft.snapCalibration;opacity:interactive?1:.5;Accessible.name:"Reset / Recalibrate active snap guide"
                     activeFocusOnTab:interactive;Controls.ToolTip.visible:hovered;Controls.ToolTip.text:"Recalibrate guide (Escape restores prior)"
                     Item{id:starSlot;anchors.fill:parent
                     Canvas{id:starArt;anchors.fill:parent;enabled:false;property color ink:star.primaryColor;onInkChanged:requestPaint();onWidthChanged:requestPaint();onHeightChanged:requestPaint()
                         onPaint:{const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);Icons.fillSolarStar(c,width/2,height/2,Math.max(2,width*.42),ink);}}
                     }
-                    onTriggered:root.choose(root.selectedMode)
-                    Keys.onReturnPressed:if(interactive)root.choose(root.selectedMode)
-                    Keys.onSpacePressed:if(interactive)root.choose(root.selectedMode)
+                    onTriggered:root.recalibrate()
+                    Keys.onReturnPressed:if(interactive)root.recalibrate()
+                    Keys.onSpacePressed:if(interactive)root.recalibrate()
                 }
             }
             Divider{division:"bank";low:88;high:420}

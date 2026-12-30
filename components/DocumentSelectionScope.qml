@@ -11,6 +11,8 @@ FocusScope {
     property string selectedText: ""
     property bool sessionEnabled: true
     property var selectedTextDraftHandoff: null
+    readonly property bool selectionDraftEligible: fragments.some(f=>f&&f.selected)
+        && fragments.every(f=>!f||!f.selected||f.draftEligible)
     // Source visibility can change without destruction. Read it afresh on
     // each gesture; scroll clipping affects endpoints, not document scope.
     property int geometryEpoch: 0

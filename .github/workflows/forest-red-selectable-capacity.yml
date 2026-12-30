@@ -4,6 +4,11 @@ on:
     paths:
       - 'widgets/ForestHardwareCapacityView.qml'
       - 'widgets/ForestDiagnosticsMenu.qml'
+      - 'widgets/ForestGroupObservationView.qml'
+      - 'widgets/ForestResourceFitExample.qml'
+      - 'components/DocumentSelectionScope.qml'
+      - 'components/DocumentSelectionFragment.qml'
+      - 'components/SpacedReadonlyText.qml'
       - 'services/forest/ForestCapacityPolicy.js'
       - 'components/SelectableGohuText.qml'
       - 'components/TextInteractionMenu.qml'

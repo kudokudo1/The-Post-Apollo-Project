@@ -9,6 +9,13 @@ import "../services/forest/ForestResourceFitExamplePolicy.js" as Example
 Column {
     id: pane
     spacing: 4
+    property var documentSelection:null
+    property int documentBase:0
+    component ReportLabel: GohuText {
+        id:label
+        property int documentOrder:0
+        DocumentSelectionFragment {owner:pane.documentSelection;source:label;sequence:pane.documentBase+label.documentOrder}
+    }
     property bool expanded: false
     property var values: ["","","","","","","","",""]
     property bool mayDefer: true
@@ -90,7 +97,8 @@ Column {
         color: Colors.dark
         border.width: 1
         border.color: Colors.cyan
-        GohuText {
+        ReportLabel {
+            documentOrder:0
             anchors.centerIn: parent
             text: pane.expanded ? "− RESOURCE FIT // P1 EXAMPLE" : "+ RESOURCE FIT // P1 EXAMPLE"
             color: Colors.cyan
@@ -107,14 +115,16 @@ Column {
         visible: pane.expanded
         width: pane.width
         spacing: 4
-        GohuText {
+        ReportLabel {
+            documentOrder:10
             width: parent.width
             text: "HYPOTHETICAL VALUES ONLY // NO LIVE CAPACITY OR REQUIREMENT"
             color: Colors.orange
             font.pixelSize: 9
             wrapMode: Text.WordWrap
         }
-        GohuText {
+        ReportLabel {
+            documentOrder:20
             width: parent.width
             text: "Blank: unknown requirement/availability, no explicit budget. Zero is a real value."
             color: Colors.cyan
@@ -129,7 +139,8 @@ Column {
                 required property int index
                 width: inputsPanel.width
                 spacing: 2
-                GohuText {
+                ReportLabel {
+                    documentOrder:30+dimension.index*10
                     text: dimension.modelData
                     color: Colors.magenta
                     font.pixelSize: 9
@@ -146,7 +157,8 @@ Column {
                             readonly property int slot: dimension.index * 3 + index
                             width: (dimension.width - 6) / 3
                             spacing: 2
-                            GohuText {
+                            ReportLabel {
+                                documentOrder:31+dimension.index*10+field.index
                                 text: field.modelData
                                 color: Colors.cyan
                                 font.pixelSize: 9
@@ -186,7 +198,8 @@ Column {
                 color: Colors.dark
                 border.width: 1
                 border.color: Colors.magenta
-                GohuText {
+                ReportLabel {
+                    documentOrder:65
                     anchors.centerIn: parent
                     text: pane.mayDefer ? "DEFER ALLOWED" : "NO DEFERRAL"
                     color: Colors.magenta
@@ -208,7 +221,8 @@ Column {
                 color: Colors.dark
                 border.width: 1
                 border.color: Colors.cyan
-                GohuText {
+                ReportLabel {
+                    documentOrder:66
                     anchors.centerIn: parent
                     text: pane.busy ? "..." : "EVALUATE"
                     color: Colors.cyan
@@ -221,7 +235,8 @@ Column {
                 }
             }
         }
-        GohuText {
+        ReportLabel {
+            documentOrder:70
             width: parent.width
             text: pane.result ? "P1 EXAMPLE // " + (pane.result.outcome === "approve"
                 ? "MODELED FIT" : pane.result.outcome.toUpperCase()) : pane.status
@@ -229,7 +244,8 @@ Column {
             font.pixelSize: 10
             wrapMode: Text.WordWrap
         }
-        GohuText {
+        ReportLabel {
+            documentOrder:80
             width: parent.width
             visible: !!pane.result
             text: pane.result ? pane.result.reasons.join(" / ") : ""
@@ -238,7 +254,8 @@ Column {
             font.pixelSize: 9
             wrapMode: Text.WordWrap
         }
-        GohuText {
+        ReportLabel {
+            documentOrder:90
             width: parent.width
             text: "NO LEASE / NO PERMISSION / NO MODEL EXECUTION"
             color: Colors.orange

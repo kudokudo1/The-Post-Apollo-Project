@@ -2,6 +2,7 @@ import QtQuick
 import "../components"
 import "CreationStationMaterialRelief.js" as Fields
 import "CreationStationCausticField.js" as Caustics
+import "CreationStationWearPolicy.js" as Wear
 
 // Deterministic bounded 2D pattern specimen, not optical simulation. Grain
 // remains the existing PlasticGrain component in the shared recipe renderer.
@@ -10,6 +11,8 @@ Canvas {
     required property var parameters
     property real chamferCut: 0
     property var causticMotion:null
+    property var wearMask:null
+    onWearMaskChanged:if(parameters?.pattern==="fibers")requestPaint()
     onCausticMotionChanged:if(parameters&&parameters.pattern==="caustics")requestPaint()
     property real roundedRadius: 0
     onParametersChanged:requestPaint()
@@ -67,7 +70,15 @@ Canvas {
             for(let i=0;i<count;i++) {
                 const n=i*13+1,x=hash(n)*w,y=hash(n+3)*h;
                 const a=angle+(hash(n+4)-.5)*variation*(scratch?.45:.7);
-                const length=((scratch?25:5)+hash(n+6)*(scratch?100:28)*(0.35+variation*.65))*scale;
+                let length=((scratch?25:5)+hash(n+6)*(scratch?100:28)*(0.35+variation*.65))*scale;
+                // The existing deterministic fiber generator omits actual
+                // individual strands locally and shortens those remaining.
+                // All un-worn materials and other pattern types stay exact.
+                if(!scratch&&wearMask){
+                    const local=Wear.sample(wearMask.grid,x/w,y/h)*wearMask.strength;
+                    if(local>0&&hash(n+127)<local*.95)continue;
+                    length*=1-local*.58;
+                }
                 c.strokeStyle=ink(n);c.lineWidth=scratch?.65:.75+hash(n+7)*variation;
                 c.beginPath();c.moveTo(x,y);
                 const dx=Math.cos(a)*length,dy=Math.sin(a)*length;

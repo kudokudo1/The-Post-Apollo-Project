@@ -241,6 +241,11 @@ Flickable{
     property real observedHeight:0
     property var resizeAnchor:null
     property string draggingBoard:""
+    property bool displayGrid:false
+    property int gridSpacing:16
+    property bool pixelGrid:true
+    property bool selectionBorderVisible:true
+    property bool canvasBorderVisible:true
     readonly property real zoom:doc.zoom
     readonly property int viewRotation:doc.cameraRotation
     // A zoom/restore changes scale and two scroll coordinates together. Never
@@ -341,6 +346,16 @@ Flickable{
     }
     function zoomCenter(value){return zoomAt(value,width/2,height/2);}
     function fitDocument(){const b=ViewGeometry.bounds(doc.documentWidth,doc.documentHeight,viewRotation);return zoomCenter(Math.min(width/b.width,height/b.height));}
+    function cameraCommand(id){
+        if(draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||doc.transformActive||width<=0||height<=0)return false;
+        if(id==="rotate")return rotateView();
+        if(id==="zoomIn")return zoomCenter(zoom*1.25);
+        if(id==="zoomOut")return zoomCenter(zoom/1.25);
+        if(id==="fitScreen"){fitDocument();setPan(doc.documentWidth/2-(width/2-originScreenX)/zoom,doc.documentHeight/2-(height/2-originScreenY)/zoom);return true;}
+        if(id==="reset"){doc.cameraRotation=0;zoomCenter(1);centerSelected();publishPaintCamera(true);return true;}
+        if(id==="fitNavigator"){const board=doc.selectedBoard;if(!board)return false;const b=ViewGeometry.bounds(doc.boardWidth(board),doc.boardHeight(board),viewRotation);zoomCenter(Math.min(width/b.width,height/b.height));centerSelected();return true;}
+        return false;
+    }
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
     function createCanvas(width,height,metadata,name,skyGuide=null,guideOpacity=null,recordTimelapse=false,skySeed=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide,guideOpacity,recordTimelapse,skySeed);}
     function undoEdit(){if(rasterJob)return cancelRaster();sampleBinding=null;return doc.undoEdit();}
@@ -598,10 +613,29 @@ Flickable{
                         }
                         SoulRegionOverlay{
                             objectName:"soulRegionSelectionOverlay";anchors.fill:parent;z:2
-                            selection:boardHost.selected?(view.doc.transformSelection??view.doc.activeRegion):null
+                            selection:boardHost.selected&&view.selectionBorderVisible?(view.doc.transformSelection??view.doc.activeRegion):null
                             lasso:boardHost.selected?view.doc.pendingLasso:null
                             gradient:boardHost.selected?view.doc.pendingGradient:null
                             zoom:view.paintZoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop
+                        }
+                        Canvas{
+                            objectName:"soulCanvasViewGrid";anchors.fill:parent;z:5
+                            visible:view.displayGrid;enabled:false;renderTarget:Canvas.Image
+                            readonly property real step:(view.pixelGrid?1:view.gridSpacing)*view.paintZoom
+                            readonly property real panX:boardHost.x-boardHost.docLeft
+                            readonly property real panY:boardHost.y-boardHost.docTop
+                            onStepChanged:requestPaint();onPanXChanged:requestPaint();onPanYChanged:requestPaint()
+                            onWidthChanged:requestPaint();onHeightChanged:requestPaint();onVisibleChanged:if(visible)requestPaint()
+                            onPaint:{
+                                const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);
+                                // Exact logical-grid spacing. Never substitute misleading
+                                // lines; below legible zoom leave the grid hidden.
+                                if(!visible||step<(view.pixelGrid?6:4)||!Number.isFinite(step))return;
+                                c.strokeStyle="rgba(255,255,255,.38)";c.lineWidth=1;c.beginPath();
+                                for(let x=Math.ceil(panX/step)*step-panX;x<=width;x+=step){c.moveTo(x,0);c.lineTo(x,height);}
+                                for(let y=Math.ceil(panY/step)*step-panY;y<=height;y+=step){c.moveTo(0,y);c.lineTo(width,y);}
+                                c.stroke();
+                            }
                         }
                         DragHandler{
                             id:regionDrag;target:null;enabled:!view.doc.transformActive&&(view.lassoActive||view.gradientActive);acceptedButtons:Qt.LeftButton;dragThreshold:0
@@ -625,10 +659,10 @@ Flickable{
                         }
                     }
                 }
-                Rectangle{objectName:"soulArtboardTopEdge";x:boardHost.edgeLeft-boardHost.x;y:boardHost.edgeTop-boardHost.y;width:Math.max(0,boardHost.edgeRight-boardHost.edgeLeft);height:1;visible:boardHost.intersects&&boardHost.docTop>=0;color:boardHost.edgeInk;z:2}
-                Rectangle{objectName:"soulArtboardBottomEdge";x:boardHost.edgeLeft-boardHost.x;y:boardHost.edgeBottom-1-boardHost.y;width:Math.max(0,boardHost.edgeRight-boardHost.edgeLeft);height:1;visible:boardHost.intersects&&boardHost.docBottom<=paintLayer.height;color:boardHost.edgeInk;z:2}
-                Rectangle{objectName:"soulArtboardLeftEdge";x:boardHost.edgeLeft-boardHost.x;y:boardHost.edgeTop-boardHost.y;width:1;height:Math.max(0,boardHost.edgeBottom-boardHost.edgeTop);visible:boardHost.intersects&&boardHost.docLeft>=0;color:boardHost.edgeInk;z:2}
-                Rectangle{objectName:"soulArtboardRightEdge";x:boardHost.edgeRight-1-boardHost.x;y:boardHost.edgeTop-boardHost.y;width:1;height:Math.max(0,boardHost.edgeBottom-boardHost.edgeTop);visible:boardHost.intersects&&boardHost.docRight<=paintLayer.width;color:boardHost.edgeInk;z:2}
+                Rectangle{objectName:"soulArtboardTopEdge";x:boardHost.edgeLeft-boardHost.x;y:boardHost.edgeTop-boardHost.y;width:Math.max(0,boardHost.edgeRight-boardHost.edgeLeft);height:1;visible:view.canvasBorderVisible&&boardHost.intersects&&boardHost.docTop>=0;color:boardHost.edgeInk;z:2}
+                Rectangle{objectName:"soulArtboardBottomEdge";x:boardHost.edgeLeft-boardHost.x;y:boardHost.edgeBottom-1-boardHost.y;width:Math.max(0,boardHost.edgeRight-boardHost.edgeLeft);height:1;visible:view.canvasBorderVisible&&boardHost.intersects&&boardHost.docBottom<=paintLayer.height;color:boardHost.edgeInk;z:2}
+                Rectangle{objectName:"soulArtboardLeftEdge";x:boardHost.edgeLeft-boardHost.x;y:boardHost.edgeTop-boardHost.y;width:1;height:Math.max(0,boardHost.edgeBottom-boardHost.edgeTop);visible:view.canvasBorderVisible&&boardHost.intersects&&boardHost.docLeft>=0;color:boardHost.edgeInk;z:2}
+                Rectangle{objectName:"soulArtboardRightEdge";x:boardHost.edgeRight-1-boardHost.x;y:boardHost.edgeTop-boardHost.y;width:1;height:Math.max(0,boardHost.edgeBottom-boardHost.edgeTop);visible:view.canvasBorderVisible&&boardHost.intersects&&boardHost.docRight<=paintLayer.width;color:boardHost.edgeInk;z:2}
             }
         }
     }

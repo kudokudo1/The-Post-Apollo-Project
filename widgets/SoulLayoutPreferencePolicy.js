@@ -4,7 +4,7 @@ var VERSION=1
 var MAX_TEXT=16384
 var rails=["upper-1","upper-2","left-outer","left-inner","right-inner","right-outer"]
 var panes=["1","2","3","4","5","6"]
-var tools=["settings","pen","help","artboard","workspace","show-all"]
+var tools=["settings","pen","view","help","artboard","workspace","show-all"]
 var keys=["version","placements","visibility","extents","panePlacements","paneVisibility","paneWeights","paneExtents","paneModes","scrollbarModes","hideSingleTab","autoHideTabs","pane6ListScrollbarMode"]
 function exact(o,names){
     return !!o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===names.length&&names.every(k=>Object.prototype.hasOwnProperty.call(o,k))
@@ -74,7 +74,7 @@ function normalize(value){
     var paneWeights=map(value.paneWeights,panes,v=>int(v,1,3000))
     var paneExtents=map(value.paneExtents,panes,v=>v===null||int(v,12,4096))
     var paneModes=map(value.paneModes,panes,(v,k)=>int(v,1,["1","2","6"].includes(k)?3:2))
-    var scrollbarModes=map(value.scrollbarModes,["vertical","horizontal"],v=>["always","fade"].includes(v))
+    var scrollbarModes=map(value.scrollbarModes,["vertical","horizontal"],v=>["always","fade","off"].includes(v))
     if(!placements||!visibility||!extents||!panePlacements||!paneVisibility||!paneWeights||!paneExtents||!paneModes||!scrollbarModes)return null
     if(panes.reduce((sum,k)=>sum+paneWeights[k],0)!==3000)return null
     if(typeof value.hideSingleTab!=="boolean"||typeof value.autoHideTabs!=="boolean"||!["always","fade","overflow"].includes(value.pane6ListScrollbarMode))return null

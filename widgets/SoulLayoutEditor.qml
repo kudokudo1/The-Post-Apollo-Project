@@ -170,12 +170,12 @@ Item {
                     required property string modelData
                     width:controls.width;height:24;spacing:2
                     Repeater{
-                        model:["always","fade"]
+                        model:["always","fade","off"]
                         ModeButton{
                             id:scrollMode
                             required property string modelData
                             objectName:"soulScrollbarMode_"+axisRow.modelData+"_"+modelData
-                            width:(controls.width-2)/2;height:parent.height
+                            width:(controls.width-4)/3;height:parent.height
                             textOnly:true;bordered:false;labelFontSize:9
                             labelText:(axisRow.modelData==="vertical"?"V ":"H ")+modelData.toUpperCase()
                             selected:editor.draft.scrollbarMode(axisRow.modelData)===modelData

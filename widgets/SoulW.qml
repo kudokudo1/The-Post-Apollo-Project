@@ -20,6 +20,7 @@ PanelWindow {
     SoulCanvasArchiveReader{id:canvasArchive;doc:artboardDraft}
     readonly property alias layoutDraft:layoutDraft
     SoulLayoutDraft{id:layoutDraft}
+    SoulColorSetStore{id:colorSets;draft:layoutDraft.colorSetDraft}
     readonly property alias layoutPreferences:layoutPreferences
     SoulLayoutPreferences{id:layoutPreferences;draft:layoutDraft}
     property color frameColor:Colors.white

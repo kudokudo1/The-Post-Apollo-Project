@@ -5,6 +5,7 @@ import "SoulViewGeometry.js" as ViewGeometry
 import "SoulArtworkSamplePolicy.js" as Sample
 import "SoulSparseRegionPolicy.js" as Sparse
 import "SoulMergeTilePolicy.js" as MergeTile
+import "SoulRasterMarkPolicy.js" as RasterMark
 
 // Virtual document math only. Flickable owns the actual scroll ranges. The
 // paint layer contains only viewport-sized intersections and a bounded grid,
@@ -42,6 +43,22 @@ Flickable{
     property var regionJob:null
     property var hitJob:null
     property var mergeJob:null
+    property var rasterJob:null
+    function cancelRaster(clearNotice=true){if(!rasterJob&&!doc.pendingRaster)return false;rasterJob=null;if(sampleBinding?.action==="raster-tile"){sampleBinding=null;if(sampler.busy)sampler.retire();}doc.cancelRasterMark();if(clearNotice)doc.notice="RASTER EDIT CANCELLED // NO CHANGE";return true;}
+    function startRaster(r){if(sampler.busy||!doc.rasterSourceValid(r)){doc.cancelRasterMark();doc.notice="RASTER SOURCE OR SAMPLER UNAVAILABLE";return false;}const b=doc.selectedBoard,l=doc.selectedLayer(b),raw=Object.assign({},l,{visible:true,opacity:100,blendMode:"normal",folderId:""});rasterJob={receipt:r,board:b,raw:raw,modified:Object.assign({},raw,{content:raw.content.concat([r.mark])}),x:r.bounds.x,y:r.bounds.y,marks:[],runs:0};return requestRasterTile(false);}
+    function requestRasterTile(after){const j=rasterJob;if(!j||!doc.rasterSourceValid(j.receipt)){cancelRaster(false);doc.notice="RASTER SOURCE CHANGED";return false;}
+        const r=j.receipt,b=r.bounds;if(j.y>=b.y+b.height){rasterJob=null;return doc.finishRasterMark(r,j.marks);}
+        const t={x:j.x,y:j.y,width:Math.min(512,b.x+b.width-j.x),height:Math.min(512,b.y+b.height-j.y)},token=++sampleSequence;
+        sampleBinding={action:"raster-tile",token:token,tile:t,after:after};doc.notice="RASTERIZING ACTUAL PIXELS";if(!sampler.start(token,j.board,[after?j.modified:j.raw],t.width,t.height,false,t.x,t.y)){cancelRaster(false);doc.notice="RASTER SAMPLE REFUSED";return false;}return true;
+    }
+    function acceptRasterTile(receipt,rgba,w,h){const j=rasterJob,t=receipt.tile;if(!j||!doc.rasterSourceValid(j.receipt)||w!==t.width||h!==t.height){cancelRaster(false);doc.notice="RASTER SOURCE CHANGED";return false;}
+        if(!receipt.after){j.before=rgba;return requestRasterTile(true);}
+        const r=j.receipt,result=RasterMark.diff(j.before,rgba,w,h,t.x,t.y,r.width,r.height,r.selectionRuns);j.before=null;
+        if(!result.ok){cancelRaster(false);doc.notice=result.reason+" // NO CHANGE";return false;}
+        for(const m of result.marks){j.marks.push(m);j.runs+=m.runs.length;}
+        if(j.runs>32768||j.marks.length>doc.maxDocumentStrokes||JSON.stringify(j.marks).length>780000){cancelRaster(false);doc.notice="RASTER COMPLEXITY LIMIT // NO CHANGE";return false;}
+        j.x+=w;if(j.x>=r.bounds.x+r.bounds.width){j.x=r.bounds.x;j.y+=h;}Qt.callLater(()=>{if(rasterJob===j)requestRasterTile(false);});return true;
+    }
     function cancelMerge(clearNotice=true){if(!mergeJob)return false;mergeJob=null;if(sampleBinding?.action==="merge-tile"){sampleBinding=null;if(sampler.busy)sampler.retire();}if(clearNotice)doc.notice="MERGE CANCELLED // NO CHANGE";return true;}
     function mergeLayers(mode){
         cancelMerge(false);cancelHit();cancelTiledRegion();cancelBlend();cancelTransformCapture();if(sampler.busy){doc.notice="ARTWORK SAMPLE BUSY";return false;}
@@ -161,6 +178,7 @@ Flickable{
     }
     Connections{
         target:view.doc
+        function onRasterMarkRequested(receipt){view.startRaster(receipt);}
         function onTiledWandResampleRequested(witness){
             if(!view.wandActive)return;
             view.cancelTiledRegion();view.startTiledRegion("wand",witness.x,witness.y,witness.baseRuns);
@@ -169,9 +187,9 @@ Flickable{
         function onRegionContiguousChanged(){view.restartTiledControls();}
         function onRegionOperationChanged(){view.restartTiledControls();}
         function onRegionSampleVisibleChanged(){view.cancelTiledRegion(true);}
-        function onSelectedIdChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);}
+        function onSelectedIdChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);}
     }
-    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
+    Connections{target:view.drawingTools;function onPaneOneActiveButtonChanged(){view.cancelTiledRegion(true);view.cancelTransformCapture();view.cancelHit();view.cancelBlend();view.cancelMerge(false);view.cancelRaster(false);if(view.drawingTools.paneOneActiveButton==="1:7")view.meshTransformSelection();}}
     function sampleArtwork(host,p){
         const b=doc.selectedBoard;if(!b||host.modelData!==b.id)return false;if(regionJob)cancelTiledRegion();if(sampler.busy)return false;
         const q=strokeAt(host,p),w=doc.boardWidth(b),h=doc.boardHeight(b),x=Math.floor(q.x),y=Math.floor(q.y);
@@ -192,6 +210,7 @@ Flickable{
         onCompleted:(token,rgba,w,h)=>{
             const receipt=view.sampleBinding;view.sampleBinding=null;
             if(receipt?.action==="region-tile"&&receipt.token===token){view.acceptRegionTile(receipt,rgba,w,h);return;}
+            if(receipt?.action==="raster-tile"&&receipt.token===token){view.acceptRasterTile(receipt,rgba,w,h);return;}
             if(receipt?.action==="merge-tile"&&receipt.token===token){view.acceptMergeTile(receipt.tile,rgba,w,h);return;}
             if(receipt?.action==="blend-brush"&&receipt.token===token){view.doc.acceptBlendSample(receipt.receipt,rgba,w,h);return;}
             if(receipt?.action==="select-hit"&&receipt.token===token){view.acceptHit(rgba,w,h);return;}
@@ -202,9 +221,9 @@ Flickable{
             else if(receipt.action==="bucket"){if(view.drawingTools.colorDraft.selectedAlpha!==0)view.doc.bucket(rgba,w,h,receipt.x,receipt.y,view.drawingTools.colorDraft.selectedHex,receipt.opacity);}
             else {const i=Sample.pixelIndex(receipt.tile,rgba,w,h);if(i<0){view.doc.notice="POINT SAMPLE RECEIPT MISMATCH";return;}view.drawingTools.colorDraft.sampleRgba(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]);}
         }
-        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){const tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit",merge=view.sampleBinding.action==="merge-tile";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();if(merge)view.cancelMerge(false);view.doc.notice=reason;}}
+        onRefused:(token,reason)=>{if(view.sampleBinding?.token===token){const tiled=view.sampleBinding.action==="region-tile",hit=view.sampleBinding.action==="select-hit",merge=view.sampleBinding.action==="merge-tile",raster=view.sampleBinding.action==="raster-tile";view.sampleBinding=null;if(tiled)view.cancelTiledRegion();if(hit)view.cancelHit();if(merge)view.cancelMerge(false);if(raster)view.cancelRaster(false);view.doc.notice=reason;}}
     }
-    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.blendActive||view.mergeJob||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
+    GohuText{parent:view;z:7;visible:(view.eyedropperActive||view.regionActive||view.textActive||view.selectActive||view.doc.transformDraft||view.blendActive||view.mergeJob||view.rasterJob||view.sampleBinding?.action==="selection-capture")&&view.doc.notice!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.doc.notice;color:Colors.yellow;font.pixelSize:10}
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
     readonly property bool blendActive:drawingTools?.paneOneActiveButton==="1:6"
     readonly property bool meshToolActive:drawingTools?.paneOneActiveButton==="1:7"
@@ -321,8 +340,8 @@ Flickable{
     function fitDocument(){const b=ViewGeometry.bounds(doc.documentWidth,doc.documentHeight,viewRotation);return zoomCenter(Math.min(width/b.width,height/b.height));}
     function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
     function createCanvas(width,height,metadata,name,skyGuide=null){const p=logicalAt(view.width/2,view.height/2);return doc.spawnCanvas(p.x,p.y,width,height,metadata,name,skyGuide);}
-    function undoEdit(){sampleBinding=null;return doc.undoEdit();}
-    function redoEdit(){sampleBinding=null;return doc.redoEdit();}
+    function undoEdit(){if(rasterJob)return cancelRaster();sampleBinding=null;return doc.undoEdit();}
+    function redoEdit(){if(rasterJob)return cancelRaster();sampleBinding=null;return doc.redoEdit();}
     function cancelTransformCapture(){if(sampleBinding?.action==="selection-capture"&&sampleBinding.receipt?.action==="transform"){sampleBinding=null;if(sampler.busy)sampler.retire();}return doc.cancelTransform();}
     function deselectRegion(){
         cancelTransformCapture();
@@ -332,6 +351,7 @@ Flickable{
         return doc.clearRegion();
     }
     Keys.onPressed:event=>{
+        if(rasterJob&&event.key===Qt.Key_Escape){view.cancelRaster();event.accepted=true;return;}
         if(mergeJob&&event.key===Qt.Key_Escape){view.cancelMerge();event.accepted=true;return;}
         if((doc.pendingBlend||sampleBinding?.action==="blend-brush")&&event.key===Qt.Key_Escape){view.cancelBlend();doc.notice="";event.accepted=true;return;}
         if(doc.transformDraft&&event.key===Qt.Key_Escape){view.cancelTransformCapture();event.accepted=true;return;}

@@ -37,7 +37,7 @@ function defaults(){
         make("free-transform","Free transform",84,Control|Shift,"view","freeTransformSelection",true),
         make("deselect-region","Deselect region",68,Control,"command","clearRegion",true),
         make("delete-outside","Delete outside selection",Delete,Shift,"view","deleteOutsideSelection",true),
-        make("raster-layer","New raster layer",78,Control|Shift,"pending","",false),
+        make("raster-layer","New raster layer",78,Control|Shift,"command","addRasterLayer",true),
         make("folder-layer","New folder and insert layer",71,Control,"command","createFolderForSelectedLayer",true),
         make("merge-below","Merge below",69,Control,"view","mergeBelow",true),
         make("merge-selected","Merge selected",69,Shift|Alt,"view","mergeSelected",true),

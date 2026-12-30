@@ -102,26 +102,19 @@ PanelWindow {
                     verticalAlignment:Text.AlignVCenter;color:root.frameColor;elide:Text.ElideRight}
             }
         }
-        managedHeaderExtras:Component{
-            Row{
-                spacing:3
-                ActionButton{
-                    id:layoutKey;objectName:"soulSettingsRecoveryButton"
-                    implicitWidth:34;implicitHeight:32;width:implicitWidth;height:implicitHeight
-                    label:"⚙";accentColor:Colors.yellow;selected:root.settingsOpen
-                    visible:!layoutDraft.settingsToolReachable
-                    acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                    Accessible.name:"Open Soul Settings (recovery)"
-                    onLeftClicked:root.settingsOpen=!root.settingsOpen
-                }
-                ActionButton{
-                    id:backKey;objectName:"soulBackButton"
-                    implicitWidth:48;implicitHeight:32;width:implicitWidth;height:implicitHeight
-                    label:"BACK";accentColor:Colors.yellow;acceptedButtons:Qt.LeftButton
-                    keyboardActivationSignal:"leftClicked"
-                    Accessible.name:"Back to desktop"
-                    onLeftClicked:root.requestClose()
-                }
+        // No duplicate desktop-return control: the shared header X owns
+        // closing. Mount recovery only when the real gear is unreachable,
+        // so an empty header extra does not reserve a phantom gap.
+        managedHeaderExtras:layoutDraft.settingsToolReachable?null:recoveryHeader
+        Component{
+            id:recoveryHeader
+            ActionButton{
+                id:layoutKey;objectName:"soulSettingsRecoveryButton"
+                implicitWidth:34;implicitHeight:32;width:implicitWidth;height:implicitHeight
+                label:"⚙";accentColor:Colors.yellow;selected:root.settingsOpen
+                acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+                Accessible.name:"Open Soul Settings (recovery)"
+                onLeftClicked:root.settingsOpen=!root.settingsOpen
             }
         }
         managedBody:Component{

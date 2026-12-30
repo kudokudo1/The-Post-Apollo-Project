@@ -7,6 +7,7 @@ import "SoulPixelBrushPolicy.js" as Pixel
 import "SoulBrushDabPolicy.js" as Brush
 import "SoulRasterEraserPolicy.js" as RasterEraser
 import "SoulLayerStylePolicy.js" as Style
+import "SoulLayerOutlinePolicy.js" as Outline
 
 // The same native artwork renderer owns both artwork and grayscale mask strokes.
 Canvas{
@@ -28,6 +29,11 @@ Canvas{
     property var imageRepeater:null
     property bool maskMode:false
     property var layerStyle:null
+    property real styleBoardWidth:0
+    property real styleBoardHeight:0
+    property string styleFailure:""
+    onStyleBoardWidthChanged:invalidatePaint()
+    onStyleBoardHeightChanged:invalidatePaint()
     readonly property string styleSignature:JSON.stringify(layerStyle)
     onStyleSignatureChanged:invalidatePaint()
     property string coverageType:""
@@ -241,7 +247,17 @@ Canvas{
         if(coverageType==="coverage1"&&paintMarks.some(m=>m.kind==="stroke"||m.kind==="region-fill")){
             const w=Math.floor(width),h=Math.floor(height);if(w>0&&h>0&&w*h<=4194304){const data=ctx.getImageData(0,0,w,h).data;ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.clearRect(0,0,w,h);ctx.fillStyle=coverageTint;for(let y=0;y<h;y++){let start=-1;for(let x=0;x<=w;x++){const on=x<w&&data[(y*w+x)*4+3]>=128;if(on&&start<0)start=x;else if(!on&&start>=0){ctx.fillRect(start,y,x-start,1);start=-1;}}}}
         }
-        if(!maskMode)Style.paint(ctx,layerStyle,width,height);
+        if(!maskMode&&Style.outlineActive(layerStyle)){
+            // Expanded render may extend beyond the actual document. Supply
+            // true transparent boundary pixels, not off-board stroke marks.
+            const left=Math.max(0,-panX),top=Math.max(0,-panY),right=Math.min(width,styleBoardWidth*scale-panX),bottom=Math.min(height,styleBoardHeight*scale-panY);
+            ctx.save();ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
+            if(left>0)ctx.clearRect(0,0,left,height);if(top>0)ctx.clearRect(0,0,width,top);
+            if(right<width)ctx.clearRect(Math.max(0,right),0,width-Math.max(0,right),height);
+            if(bottom<height)ctx.clearRect(0,Math.max(0,bottom),width,height-Math.max(0,bottom));ctx.restore();
+        }
+        if(!maskMode&&!Style.paint(ctx,layerStyle,width,height,scale,Outline)){styleFailure="OUTLINE RENDER LIMIT";paintReady=false;return;}
+        styleFailure="";
         ctx.globalAlpha=1;renderedRevision=paintRevision;
     }
 }

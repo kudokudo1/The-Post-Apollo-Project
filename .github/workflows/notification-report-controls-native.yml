@@ -7,6 +7,10 @@ on:
       - 'services/notifications/SolarReport*'
       - 'widgets/notifications/NotificationsHubW.qml'
       - 'tests/fixtures/NotificationReportControlsNative.qml'
+      - 'tests/fixtures/NotificationPx6FadersNative.qml'
+      - 'components/SelectorSlider.qml'
+      - 'tests/notifications/test_notification_scroll_speed.py'
+      - 'tests/notifications/test_notification_history_capacity.py'
       - '.github/workflows/notification-report-controls-native.yml'
 permissions:
   contents: read
@@ -27,6 +31,8 @@ jobs:
           python3 tests/notifications/test_notification_hard_block.py
           python3 tests/notifications/test_notification_resource_scopes.py
           python3 tests/notifications/test_notification_website_scope.py
+          python3 tests/notifications/test_notification_scroll_speed.py
+          python3 tests/notifications/test_notification_history_capacity.py
       - name: Explicit manual current observations, automatic daily dedup, cold durable policy
         shell: bash
         run: |
@@ -54,4 +60,10 @@ jobs:
           for phase in write read; do
             env PA_REPORT_PHASE="$phase" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 65s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/native-$phase.log"
             grep -q "REPORT_CONTROLS_PASS $phase" "$work/native-$phase.log"
+          done
+          cp tests/fixtures/NotificationPx6FadersNative.qml "$fixture"
+          mkdir -p "$work/data-faders" "$work/config-faders" "$work/cache-faders"
+          for phase in write read; do
+            env PA_REPORT_PHASE="$phase" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data-faders" XDG_CONFIG_HOME="$work/config-faders" XDG_CACHE_HOME="$work/cache-faders" PA_MANIFEST_OUT="$work/out" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 65s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/faders-$phase.log"
+            grep -q "NOTIFICATION_PX6_PASS $phase" "$work/faders-$phase.log"
           done

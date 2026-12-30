@@ -28,7 +28,10 @@ assert "JSON.stringify(historyDocument())" in s
 # The capacity control previews before Apply, including a pruning warning.
 assert "id: historyCapacityControls" in h
 assert "id: historyCapacitySlider" in h
-assert "function previewHistoryCapacity(pointerX, railWidth)" in h
+assert "function previewHistoryCapacity(value)" in h
+assert "pendingHistoryCapacity = NotificationsService.normalizeHistoryCapacity(value)" in h
+assert "minimumValue:300;maximumValue:5000;valueStep:100" in h
+assert 'objectName:"notificationHistoryLimitFader"' in h
 assert 'label: root.historyCapacityDirty ? "APPLY" : "SAVED"' in h
 assert "id: historyCapacityActions" in h
 assert "id: historyCapacityApplyButton" in h

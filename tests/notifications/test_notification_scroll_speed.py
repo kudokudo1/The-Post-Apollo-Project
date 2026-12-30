@@ -20,8 +20,12 @@ assert 'atomicWrites: true' in s
 assert 'id: scrollSettingsSaveTimer' in s
 assert 'id: scrollSpeedControls' in h
 assert 'id: historySpeedSlider' in h
-assert 'id: scrollSpeedRail' in h
-assert 'id: scrollSpeedHandle' in h
+assert 'component ControlBayFader: SelectorSlider' in h
+assert 'slimVerticalTrack:true' in h and 'insetMetalVerticalTrack:true' in h
+assert 'emissiveVerticalRail:true' in h and 'quietVerticalGripLight:true' in h
+assert 'rotation:90' in h and 'horizontalStepPresentation:true' in h
+assert 'objectName:"notificationScrollSpeedFader"' in h
+assert 'minimumValue:0.5;maximumValue:7;valueStep:0.1;valueDecimals:1' in h
 assert 'id: historySpeedWheel' in h
 assert 'acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad' in h
 assert 'blocking: true' in h.split('id: historySpeedWheel',1)[1].split('header: Item',1)[0]
@@ -31,15 +35,14 @@ assert 'scrollBarArea.moveBy(' in h
 assert 'scrollBarArea.wheelDelta(event)' in h
 assert 'accountForContentOrigin: true' in h
 assert 'wheelEnabled: false' in h
-assert 'root.requestHistoryScrollSpeed(' in h
-assert '(NotificationsService.scrollSpeedMultiplier - 0.5) / 6.5' in h
-assert 'NotificationsService.setScrollSpeed(0.5 + ratio * 6.5)' in h
+assert 'root.requestHistoryScrollSpeed(value)' in h
+assert 'NotificationsService.setScrollSpeed(value)' in h
 assert 'Math.max(0.5, Math.min(7.0, number))' in s
 assert '(NotificationsService.scrollSpeedMultiplier - 0.5) / 2.5' not in h
 
-assert 'enabled: !NotificationsService.scrollSpeedLocked' in h
+assert 'enabledSlider:!NotificationsService.scrollSpeedLocked' in h
 assert 'onTriggered: NotificationsService.toggleScrollSpeedLock()' in h
-assert 'text: NotificationsService.scrollSpeedMultiplier.toFixed(1) + "×"' in h
+assert 'scrollSpeedFader.pendingStepValue:NotificationsService.scrollSpeedMultiplier).toFixed(1) + "×"' in h
 assert 'property int controlBayHeight: 220' in h
 assert 'property int wheelStep: 42' in b  # do not alter global defaults
 

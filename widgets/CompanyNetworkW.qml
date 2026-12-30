@@ -13,6 +13,8 @@ PanelWindow {
     id: root
 
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     property var spatialRouter: null
     // Standalone previews use the same local adapter. A mounted router's
     // refusal never falls through to a second executor.
@@ -160,11 +162,15 @@ PanelWindow {
     }
 
     function requestChassisLevel(level) {
-        if (!menuOpen || CompanyChassisPolicy.levels.indexOf(level) < 0)
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || CompanyChassisPolicy.levels.indexOf(level) < 0)
             return false;
         chassisLevel = level;
         return true;
     }
+
+    function requestPosition(x,y){return !!screen&&placement.request(screen.name,x,y);}
+    function requestPositionPreset(horizontal,vertical){return placement.preset(horizontal,vertical);}
+    function resetPosition(){return placement.reset();}
 
     function expandChassis() {
         return submitSpatial("size", {level: CompanyChassisPolicy.step(chassisLevel, 1)});
@@ -201,13 +207,20 @@ PanelWindow {
         left: true
         right: false
     }
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"company";geometryStore:root.geometryStore;outputScreen:root.screen;open:root.menuOpen
+        movable:root.chassisLevel!=="fullscreen"
+        footprint:({width:root.implicitWidth,height:root.implicitHeight})
+        usableArea:root.screen?({x:0,y:0,width:root.screen.width,height:root.screen.height}):null
+        defaultOrigin:Qt.point(CompanyChassisPolicy.leftMargin(root.chassisLevel,root.dockCenterX,root.screen?root.screen.width:root.implicitWidth,root.implicitWidth),
+             CompanyChassisPolicy.topMargin(root.chassisLevel,root.chassisTopY,root.screen?root.screen.height:root.implicitHeight,root.implicitHeight,root.glowGutter))
+        storedLevel:root.chassisLevel==="compact"?"compact":root.chassisLevel==="standard"?"expanded":"large"
+        restoreLevel:level=>{root.chassisLevel=level==="compact"?"compact":level==="expanded"?"standard":"fullscreen";return true;}
+    }
     margins {
-        top: CompanyChassisPolicy.topMargin(chassisLevel, chassisTopY,
-            root.screen ? root.screen.height : root.implicitHeight,
-            root.implicitHeight, glowGutter)
-        left: CompanyChassisPolicy.leftMargin(chassisLevel, dockCenterX,
-            root.screen ? root.screen.width : root.implicitWidth,
-            root.implicitWidth)
+        top: placement.top
+        left: placement.left
     }
 
     exclusiveZone: 0
@@ -315,6 +328,28 @@ PanelWindow {
             id: level, label: level === "fullscreen" ? "FULL" : level.toUpperCase()
         }))
         onManagedSizeRequested: level => root.submitSpatial("size", {level: level})
+        geometryReady: placement.ready
+        positionSupported: placement.movable
+        geometryOutputName: root.screen?root.screen.name:""
+        geometryOutput: placement.output
+        geometryArea: placement.usableArea
+        geometryFootprint: placement.footprint
+        managedTitlePosition: placement.titleMargins
+        managedTitleDragObjectName: "companyPositionDrag"
+        managedTitleDragSubmit: (operation,args)=>root.submitSpatial(operation,args)
+        positionCustom: placement.custom
+        positionReadout: placement.custom?"CUSTOM":"DEFAULT"
+        lockSupported: true
+        positionLocked: placement.positionLocked
+        dimensionLocked: placement.dimensionLocked
+        onManagedPositionRequested: (output,x,y)=>root.submitSpatial("move",{output:output,x:x,y:y})
+        onManagedPositionResetRequested: root.submitSpatial("reset",{})
+        onManagedLocksRequested: (position,dimensions)=>placement.locks(position,dimensions)
+        persistenceSupported: !!root.geometryStore
+        persistenceAvailable: placement.saveAvailable
+        persistenceDeferred: placement.deferred
+        persistenceReadout: placement.readout
+        onManagedGeometrySaveRequested: replace=>placement.save(replace)
         reloadSupported: true
         reloadAvailable: root.menuOpen && root.selectedMainModeIndex === 0
                          && root.coverageLoaded && !!coverageLoader.item

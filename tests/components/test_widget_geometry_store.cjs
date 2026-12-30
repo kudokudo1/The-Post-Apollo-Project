@@ -233,3 +233,23 @@ test("Soul record is independent, saved own requested position, defers other out
     assert.deepEqual(plain(policy.forOutput(doc,"soul","DP-5")),{...soul,positionDeferred:false});
     assert.equal(policy.forOutput(doc,"soul","DP-6").positionDeferred,true);
 });
+
+test("Git and Company enroll independent geometry in the original single store",()=>{
+    const first=policy.put(policy.initialDocument(),"git",snapshot);
+    const second=policy.put(first.document,"company",{...snapshot,position:{output:"DP-5",x:50,y:90}});
+    assert.ok(first.ok&&second.ok);
+    assert.deepEqual(plain(second.document.records.git),snapshot);
+    assert.equal(second.document.records.company.position.x,50);
+    assert.equal(policy.forOutput(second.document,"git","DP-1").positionDeferred,true);
+    assert.equal(policy.forOutput(second.document,"company","DP-5").position.x,50);
+    for(const [file,id] of [["GitW","git"],["CompanyNetworkW","company"]]){
+        const q=read("widgets/"+file+".qml");
+        assert.match(q,/ManagedTopLeftPlacement/);assert.ok(q.includes('widgetId:"'+id+'"'));
+        assert.match(q,/top: placement.top/);assert.match(q,/left: placement.left/);
+        assert.match(q,/managedTitlePosition: placement.titleMargins/);
+        assert.match(q,/geometryStore:root.geometryStore/);
+    }
+    const adapter=read("widgets/ManagedTopLeftPlacement.qml");
+    assert.match(adapter,/return geometryStore.save\(widgetId,/);
+    assert.doesNotMatch(adapter,/FileView\s*\{|Process\s*\{|startupReopen\s*=\s*true/);
+});

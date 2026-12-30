@@ -13,8 +13,8 @@ function validate(widget, operation, args) {
             return "INVALID_ARGUMENTS";
         return "";
     }
-    if (widget !== "projector" && widget !== "creation-station" && widget !== "soul") return "UNSUPPORTED_OPERATION";
     if (operation === "size_tick") {
+        if (widget === "company") return "UNSUPPORTED_OPERATION";
         if (keys !== "tick" || !Number.isInteger(args.tick) || args.tick < 0 || args.tick > 100)
             return "INVALID_ARGUMENTS";
         return "";
@@ -58,8 +58,7 @@ function localBackend(projector, company, creationStation, soul) {
             var owner = widget === "projector" ? projector : widget === "company" ? company : widget === "creation-station" ? creationStation : widget === "soul" ? soul : null;
             if (!owner || owner.menuOpen !== true) return false;
             if (operation === "size") return owner.requestChassisLevel(args.level);
-            if (widget !== "projector" && widget !== "creation-station" && widget !== "soul") return false;
-            if (operation === "size_tick") return owner.requestSizeTick(args.tick);
+            if (operation === "size_tick") return widget!=="company" && owner.requestSizeTick(args.tick);
             if (operation === "reset") return owner.resetPosition();
             if (!owner.screen || owner.screen.name !== args.output) return false;
             if (operation === "move") return owner.requestPosition(args.x, args.y);

@@ -16,6 +16,8 @@ PanelWindow {
     id: root
 
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     // The shell may retire its cold chassis only after an open GitW
     // window actually queued a rendered controls frame, not on Loader.active.
     property bool firstOpenControlsFrame: false
@@ -393,7 +395,7 @@ PanelWindow {
     }))
     readonly property var normalSize: ResizeCurve.sample(sizeTick, sizeStops) || sizeStops[1]
     function requestSizeTick(tick) {
-        if (!menuOpen || !ResizeCurve.validTick(tick) || tick === sizeTick
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || !ResizeCurve.validTick(tick) || tick === sizeTick
                 || (gitChromeFrame.managedManagementOpen && !gitChromeFrame.managedManagementOwnerActive))
             return false;
         sizeTick = tick;
@@ -414,6 +416,16 @@ PanelWindow {
     implicitWidth: panelWidth + glowGutter * 2
     implicitHeight: panelHeight + topGlowGutter + effectiveBottomGlowGutter
 
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"git";geometryStore:root.geometryStore;outputScreen:root.screen;open:root.menuOpen
+        movable:root.sizeTick!==100
+        footprint:({width:root.implicitWidth,height:root.implicitHeight})
+        usableArea:root.screen?({x:0,y:0,width:root.screen.width,height:root.screen.height}):null
+        defaultOrigin: Qt.point(root.effectivePanelLeftMargin-root.glowGutter,root.panelTopMargin)
+        storedLevel:root.sizeTick===0?"compact":root.sizeTick===33?"expanded":root.sizeTick===67?"large":""
+        restoreLevel:level=>{root.sizeTick=level==="compact"?0:level==="expanded"?33:67;return true;}
+    }
     anchors {
         top: true
         bottom: false
@@ -422,8 +434,8 @@ PanelWindow {
     }
 
     margins {
-        top: panelTopMargin
-        left: effectivePanelLeftMargin - glowGutter
+        top: placement.top
+        left: placement.left
         right: 0
         bottom: 0
     }
@@ -4598,6 +4610,28 @@ PanelWindow {
             tesseractResizeStops: root.sizeStops
             onManagedResizeProgressRequested: tick => root.requestSizeTick(tick)
             onManagedSizeRequested: level => root.requestWindowSize(level)
+            geometryReady: placement.ready
+            positionSupported: placement.movable
+            geometryOutputName: root.screen?root.screen.name:""
+            geometryOutput: placement.output
+            geometryArea: placement.usableArea
+            geometryFootprint: placement.footprint
+            managedTitlePosition: placement.titleMargins
+            managedTitleDragObjectName: "gitPositionDrag"
+            managedTitleDragSubmit: (operation,args)=>placement.submit(operation,args)
+            positionCustom: placement.custom
+            positionReadout: placement.custom?"CUSTOM":"DEFAULT"
+            lockSupported: true
+            positionLocked: placement.positionLocked
+            dimensionLocked: placement.dimensionLocked
+            onManagedPositionRequested: (output,x,y)=>placement.request(output,x,y)
+            onManagedPositionResetRequested: placement.reset()
+            onManagedLocksRequested: (position,dimensions)=>placement.locks(position,dimensions)
+            persistenceSupported: !!root.geometryStore
+            persistenceAvailable: placement.saveAvailable
+            persistenceDeferred: placement.deferred
+            persistenceReadout: placement.readout
+            onManagedGeometrySaveRequested: replace=>placement.save(replace)
             reloadSupported: true
             reloadAvailable: root.menuOpen && !gitService.actionBusy
                              && !(root.activePage === "git" && gitService.refreshing)

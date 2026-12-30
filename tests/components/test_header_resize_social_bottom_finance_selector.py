@@ -51,7 +51,9 @@ assert "resizeLevel === resizeSteps.length - 1 ? glowGutter : panelLeftMargin" i
 assert "readonly property int effectiveBottomGlowGutter:" in git
 assert "panelHeight + topGlowGutter + effectiveBottomGlowGutter" in git
 assert "visualBottomY - panelTopMargin - topGlowGutter" in git
-assert "top: panelTopMargin" in git
+assert "defaultOrigin: Qt.point(root.effectivePanelLeftMargin-root.glowGutter,root.panelTopMargin)" in git
+assert "top: placement.top" in git
+assert "left: placement.left" in git
 assert "anchors.topMargin: root.topGlowGutter" in git
 assert "readonly property int chassisRightMargin:" in cpu
 # #5213 reserves space for the external RCA bank in fullscreen; the
@@ -60,14 +62,15 @@ assert "readonly property int rcaFullscreenGutter: 38" in cpu
 assert "resizeLevel === resizeSteps.length - 1 ? 1 + rcaFullscreenGutter : 220" in cpu
 assert "(screen ? screen.width : 2560) - 2 - rcaFullscreenGutter" in cpu
 assert "implicitWidth: sizeTick === 100 ? fullWidthBudget : normalSize.width" in cpu
-assert "right: chassisRightMargin" in cpu
+assert "right: placement.custom?Math.max(0,(screen?.width??0)-implicitWidth-placement.left):chassisRightMargin" in cpu
+assert "defaultOrigin:Qt.point((cpuPlusWindow.screen?.width??2560)-cpuPlusWindow.chassisRightMargin-cpuPlusWindow.implicitWidth,-3)" in cpu
 for screen_width in (800, 1280, 1920, 2560, 3840):
     gutter = 38
     width = screen_width - 2 - gutter
     right = 1 + gutter
     assert screen_width - width - right == 1
     assert right - 1 == gutter
-assert "top: -3" in cpu
+assert "top: placement.custom?placement.top:-3" in cpu
 assert "readonly property int chassisBottomInset:" in cpu
 assert "? Math.max(0, visualBottomGap - 3) : 12" in cpu
 for pane in ("background", "sharedInstrumentPane", "targetPane", "actuatorPane"):

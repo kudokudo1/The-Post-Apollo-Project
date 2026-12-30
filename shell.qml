@@ -1483,6 +1483,7 @@ PanelWindow {
                 component: Component {
                     GitW {
                         id: gitWindow
+                        geometryStore: widgetGeometryStore
                         TesseractBackend.SpatialWidgetRegistration {
                             registry: sharedWidgetRegistry
                             owner: gitWindow
@@ -1530,6 +1531,7 @@ PanelWindow {
 
             CompanyNetworkW {
                 id: companyNetworkWindow
+                geometryStore: widgetGeometryStore
                 TesseractBackend.SpatialWidgetRegistration {
                     registry: sharedWidgetRegistry
                     owner: companyNetworkWindow
@@ -1812,6 +1814,7 @@ PanelWindow {
 
             CpuPlusW {
                 id: cpuPlusWindow
+                geometryStore: widgetGeometryStore
                 dockClockAngles: clockDock.analogAngles
                 shellDisplaySettings: shellDisplayPreferences
                 swayDisplayControl: swayDisplaySettings

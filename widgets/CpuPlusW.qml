@@ -79,6 +79,8 @@ PanelWindow {
     property string screenSettingsSubject: ""
 
     property bool menuOpen: false
+    property var geometryStore:null
+    readonly property alias placementOwner:placement
     property bool relationshipFocusModeActive: false
     property bool relationshipFocused: false
     property int selectedModeIndex: 0
@@ -1036,7 +1038,7 @@ PanelWindow {
     }))
     readonly property var normalSize: ResizeCurve.sample(sizeTick, sizeStops) || sizeStops[1]
     function requestSizeTick(tick) {
-        if (!menuOpen || !ResizeCurve.validTick(tick) || tick === sizeTick
+        if (!menuOpen || !placement.ready || placement.dimensionLocked || !ResizeCurve.validTick(tick) || tick === sizeTick
                 || (cpuChrome.managedManagementOpen && !cpuChrome.managedManagementOwnerActive))
             return false;
         sizeTick = tick;
@@ -1096,10 +1098,20 @@ PanelWindow {
     }
 
     readonly property rect audioPatchFace: menuOpen && screen
-        ? Qt.rect(screen.width - chassisRightMargin - width + background.x,
-                  -3 + background.y, background.width, background.height)
+        ? Qt.rect(screen.width - margins.right - width + background.x,
+                  margins.top + background.y, background.width, background.height)
         : Qt.rect(0, 0, 0, 0)
 
+    ManagedTopLeftPlacement {
+        id:placement
+        widgetId:"cpu";geometryStore:cpuPlusWindow.geometryStore;outputScreen:cpuPlusWindow.screen;open:cpuPlusWindow.menuOpen
+        movable:cpuPlusWindow.sizeTick!==100
+        footprint:({width:cpuPlusWindow.implicitWidth,height:cpuPlusWindow.implicitHeight})
+        usableArea:cpuPlusWindow.screen?({x:0,y:0,width:cpuPlusWindow.screen.width-cpuPlusWindow.rcaFullscreenGutter,height:cpuPlusWindow.screen.height}):null
+        defaultOrigin:Qt.point((cpuPlusWindow.screen?.width??2560)-cpuPlusWindow.chassisRightMargin-cpuPlusWindow.implicitWidth,-3)
+        storedLevel:cpuPlusWindow.sizeTick===0?"compact":cpuPlusWindow.sizeTick===33?"expanded":cpuPlusWindow.sizeTick===67?"large":""
+        restoreLevel:level=>{cpuPlusWindow.sizeTick=level==="compact"?0:level==="expanded"?33:67;return true;}
+    }
     anchors {
         top: true
         right: true
@@ -1108,8 +1120,8 @@ PanelWindow {
     // Keep the established CPU++ right-edge position. Growing the chassis
     // now expands it leftward into the available DP-5 workspace.
     margins {
-        top: -3
-        right: chassisRightMargin
+        top: placement.custom?placement.top:-3
+        right: placement.custom?Math.max(0,(screen?.width??0)-implicitWidth-placement.left):chassisRightMargin
     }
 
     color: "transparent"
@@ -1272,6 +1284,20 @@ PanelWindow {
             tesseractResizeStops: cpuPlusWindow.sizeStops
             onManagedResizeProgressRequested: tick => cpuPlusWindow.requestSizeTick(tick)
             onManagedSizeRequested: level => cpuPlusWindow.requestWindowSize(level)
+            geometryReady:placement.ready
+            positionSupported:placement.movable
+            geometryOutputName:cpuPlusWindow.screen?cpuPlusWindow.screen.name:""
+            geometryOutput:placement.output;geometryArea:placement.usableArea;geometryFootprint:placement.footprint
+            managedTitlePosition:placement.titleMargins;managedTitleDragObjectName:"cpuPositionDrag"
+            managedTitleDragSubmit:(operation,args)=>placement.submit(operation,args)
+            positionCustom:placement.custom;positionReadout:placement.custom?"CUSTOM":"DOCK DEFAULT"
+            lockSupported:true;positionLocked:placement.positionLocked;dimensionLocked:placement.dimensionLocked
+            onManagedPositionRequested:(output,x,y)=>placement.request(output,x,y)
+            onManagedPositionResetRequested:placement.reset()
+            onManagedLocksRequested:(position,dimensions)=>placement.locks(position,dimensions)
+            persistenceSupported:!!cpuPlusWindow.geometryStore;persistenceAvailable:placement.saveAvailable
+            persistenceDeferred:placement.deferred;persistenceReadout:placement.readout
+            onManagedGeometrySaveRequested:replace=>placement.save(replace)
             onManagedCloseRequested: cpuPlusWindow.close()
             reloadSupported: true
             reloadAvailable: cpuPlusWindow.menuOpen && (!cpuPlusWindow.activeMemoryPane || !cpuPlusWindow.activeMemoryPane.refreshBusy)

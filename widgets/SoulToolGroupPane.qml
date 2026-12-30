@@ -33,18 +33,18 @@ Item{
         contentWidth:width;contentHeight:body.implicitHeight;clip:true;boundsBehavior:Flickable.StopAtBounds
         Column{
             id:body;width:viewport.width;spacing:2
-            Readback{text:root.doc.transformActive?(root.doc.transformDraft.mode==="mesh"?"Mesh Transform":"Selection Transform"):root.title;color:Colors.yellow}
+            Readback{text:root.doc.transformActive?(root.doc.transformDraft.linked?"Linked Layer Move":root.doc.transformDraft.mode==="mesh"?"Mesh Transform":"Selection Transform"):root.title;color:Colors.yellow}
             Readback{visible:!root.slidersOnly&&root.key==="pixel";text:"Grid-snapped square pixels · no antialiasing"}
             Readback{visible:root.slidersOnly&&!root.numericTools;text:"No sliders for this tool"}
-            Row{visible:!root.slidersOnly&&!!root.artworkViewport&&!!root.doc.activeRegion&&!root.doc.transformActive;width:parent.width;spacing:2
+            Row{visible:!root.slidersOnly&&!!root.artworkViewport&&(!!root.doc.activeRegion||root.doc.linkedLayerCount>1)&&!root.doc.transformActive;width:parent.width;spacing:2
                 ModeButton{visible:!root.slidersOnly;width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Move";onTriggered:root.artworkViewport.moveSelection()}
-                ModeButton{visible:!root.slidersOnly;width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Scale";onTriggered:root.artworkViewport.scaleRotateSelection()}
-                ModeButton{visible:!root.slidersOnly;width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Free";onTriggered:root.artworkViewport.freeTransformSelection()}
+                ModeButton{visible:!root.slidersOnly;width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Scale";enabled:root.doc.linkedLayerCount<2;Accessible.description:enabled?"":"Linked groups currently support whole-layer Move only";onTriggered:root.artworkViewport.scaleRotateSelection()}
+                ModeButton{visible:!root.slidersOnly;width:(parent.width-4)/3;height:22;textOnly:true;labelText:"Free";enabled:root.doc.linkedLayerCount<2;Accessible.description:enabled?"":"Linked groups currently support whole-layer Move only";onTriggered:root.artworkViewport.freeTransformSelection()}
             }
             Loader{width:parent.width;active:root.doc.transformActive
                 sourceComponent:Column{
                     width:body.width;spacing:2
-                    Readback{visible:!root.slidersOnly;text:root.doc.transformDraft.mode==="mesh"?"Drag "+root.doc.transformDraft.nodes.length+" "+(root.doc.transformDraft.mesh?.kind==="contour"?"contour":"grid")+" points":"Drag to move · "+root.doc.transformDraft.dx+", "+root.doc.transformDraft.dy+" px"}
+                    Readback{visible:!root.slidersOnly;text:root.doc.transformDraft.linked?"Drag "+root.doc.transformDraft.receipt.ids.length+" linked layers · "+root.doc.transformDraft.dx+", "+root.doc.transformDraft.dy+" px":root.doc.transformDraft.mode==="mesh"?"Drag "+root.doc.transformDraft.nodes.length+" "+(root.doc.transformDraft.mesh?.kind==="contour"?"contour":"grid")+" points":"Drag to move · "+root.doc.transformDraft.dx+", "+root.doc.transformDraft.dy+" px"}
                     ModeButton{objectName:"soulMeshReset";visible:!root.slidersOnly&&root.doc.transformDraft.mode==="mesh";width:parent.width;height:22;textOnly:true;labelText:"Reset mesh";onTriggered:root.doc.resetMesh()}
                     Repeater{model:!root.slidersOnly?[]:root.doc.transformDraft.mode==="free"?[{key:"sx",name:"Width %",lo:10,hi:400},{key:"sy",name:"Height %",lo:10,hi:400},{key:"angle",name:"Angle °",lo:-180,hi:180},{key:"shear",name:"Shear %",lo:-150,hi:150}]:root.doc.transformDraft.mode==="scale"?[{key:"sx",name:"Scale %",lo:10,hi:400},{key:"angle",name:"Angle °",lo:-180,hi:180}]:[]
                         delegate:Column{required property var modelData;width:parent.width

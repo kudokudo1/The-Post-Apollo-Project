@@ -24,6 +24,16 @@ Item {
     readonly property int footerInset:sharedFooter?38:0
     readonly property real footerHeight:Math.max(0,sharedFooter?Math.max(swatchHeight,(showRail?railHeight+gap:0)+readoutHeight+(showReadout?1:0)):(showRail?railHeight+gap:0)+readoutHeight+(showReadout?1:0)+swatchHeight)
 
+    // A light translucent well belongs only to Soul's wheel. It leaves
+    // the desktop/chassis visible through all unpainted picker space.
+    Rectangle {
+        objectName:"soulPane3WheelWell"
+        anchors.fill:wheel
+        radius:width/2
+        color:Qt.alpha(Colors.white,.08)
+        visible:wheel.visible
+        enabled:false
+    }
     CreationStationColorWheel {
         id: wheel
         objectName:"soulPane3HsvWheel"

@@ -13,6 +13,7 @@ Item{
     required property var draft
     property var viewport:null
     readonly property var board:viewport?.doc.selectedBoard??null
+    readonly property var linkPlan:viewport?.doc.linkPlan()??({ok:false,reason:"Select artwork layers"})
     readonly property int guideOpacity:Guide.coverage(board?.guideOpacity)
     readonly property var layers:viewport?.doc.layerList(board)??[]
     readonly property var rows:viewport?.doc.layerRows(board)??[]
@@ -42,7 +43,26 @@ Item{
     function cancelLayerDrag(){dragLayer=null;dropLayer=null;}
     function commitLayerDrag(){const drag=dragLayer,drop=dropLayer;cancelLayerDrag();return !!drag&&!!drop&&drag.boardId===board?.id&&viewport.doc.moveLayerAt(drag.id,drop.folderId,drop.anchorId,drop.after);}
 
-    function requestDelete(){const l=selectedLayer;if(!l)return false;if(viewport.doc.layerLocked(board,l)){viewport.doc.notice="LAYER LOCKED";return false;}if(!l.content.length){const ok=viewport.doc.deleteLayer(l.id,false);if(ok)viewport.forceActiveFocus();return ok;}deleteCandidate={boardId:board.id,id:l.id,name:l.name};deleteDialog.open();return true;}
+    function requestDelete(){
+        const l=selectedLayer,f=selectedFolder;
+        if(f){
+            const p=folderDelete;
+            if(!p.ok){owner.notice=p.reason;return false;}
+            if(!p.nonempty){const ok=owner.deleteFolder(f.id,false);if(ok)viewport.forceActiveFocus();return ok;}
+            deleteCandidate={kind:"folder",boardId:board.id,id:f.id,name:f.name,signature:owner.folderDeleteSignature(p),layerCount:p.layerRows.length,folderCount:p.folderRows.length-1};
+            deleteDialog.open();return true;
+        }
+        if(!l)return false;if(owner.layerLocked(board,l)){owner.notice="LAYER LOCKED";return false;}
+        if(!l.content.length){const ok=owner.deleteLayer(l.id,false);if(ok)viewport.forceActiveFocus();return ok;}
+        deleteCandidate={kind:"layer",boardId:board.id,id:l.id,name:l.name};deleteDialog.open();return true;
+    }
+    function confirmDelete(){
+        const q=deleteCandidate;if(!q||board?.id!==q.boardId)return false;
+        const ok=q.kind==="folder"?selectedFolder?.id===q.id&&owner.deleteFolder(q.id,true,q.signature):selectedLayer?.id===q.id&&owner.deleteLayer(q.id,true);
+        if(ok){deleteDialog.close();deleteCandidate=null;viewport.forceActiveFocus();}
+        return ok;
+    }
+
     readonly property var selectedLayer:viewport?.doc.selectedLayer(board)??null
     readonly property var selectedFolder:viewport?.doc.selectedFolder(board)??null
     readonly property int currentOpacity:selectedFolder?(selectedFolder.opacity??100):selectedLayer?(selectedLayer.opacity??100):100
@@ -58,13 +78,14 @@ Item{
     readonly property bool lockAvailable:!!owner&&owner.canToggleArtworkLock(board,selectedLayer,selectedFolder)
     readonly property var transferPlan:owner?.mergePlan("transfer")??{ok:false,reason:"NO ARTWORK"}
     readonly property var combinePlan:owner?.mergePlan("below")??{ok:false,reason:"NO ARTWORK"}
-    readonly property bool deleteAvailable:!!selectedLayer&&!targetLocked&&!actionBusy
+    readonly property var folderDelete:selectedFolder?owner.folderDeletePlan(selectedFolder.id):{ok:false,reason:"Select a folder"}
+    readonly property bool deleteAvailable:!actionBusy&&(selectedFolder?folderDelete.ok:!!selectedLayer&&!targetLocked)
     readonly property var tags:viewport?.doc.tagList(board)??[]
     readonly property string selectedTag:selectedLayer?.tagId??"none"
     property string editingLayer:""
     function setOpacity(value){if(!opacityTargetAvailable)return false;return selectedFolder?viewport.doc.setFolderOpacity(selectedFolder.id,value):viewport.doc.setLayerOpacity(selectedLayer.id,value); }
     clip:true
-    component Choice:Controls.ComboBox{
+    component Choice:SoulCanvasCombo{
         id:choice
         required property int choiceIndex
         objectName:"soulPane6Choice_"+(choiceIndex+1)
@@ -73,17 +94,23 @@ Item{
         font.pixelSize:10;leftPadding:2;rightPadding:8;topPadding:0;bottomPadding:0
         Accessible.name:"Pane 6 choice "+(choiceIndex+1)
         onActivated:index=>root.draft.setPane6Choice(choiceIndex,index+1)
-        background:Rectangle{color:Colors.dark;border.color:choice.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-        contentItem:GohuText{text:choice.displayText;color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;leftPadding:choice.leftPadding}
-        indicator:GohuText{x:choice.width-width-1;y:0;width:8;height:choice.height;text:"▾";color:Colors.yellow;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
-        delegate:Controls.ItemDelegate{
-            required property int index
-            required property string modelData
-            objectName:"soulPane6Choice_"+(choice.choiceIndex+1)+"Option_"+(index+1)
-            width:choice.popup.width;height:24;text:modelData
-            highlighted:choice.highlightedIndex===index
+        indicatorWidth:8;minimumPopupWidth:64;optionPrefix:objectName+"Option_";optionIndexOffset:1
+    }
+    // Match the native Post Apollo dropdown chassis; retain Menu keyboard,
+    // press/cancel/dismiss semantics and the real existing layer actions.
+    component LayerMenuAction:Controls.MenuItem{
+        id:menuAction
+        implicitHeight:24
+        leftPadding:5;rightPadding:5;topPadding:0;bottomPadding:0
+        hoverEnabled:true
+        contentItem:Item{
+            PrismTextGlow{labelItem:ink;strength:.3;solidColorEnabled:true;solidColor:ink.color}
+            GohuText{id:ink;anchors.fill:parent;text:menuAction.text;color:menuAction.down?Colors.black:menuAction.highlighted?Colors.yellow:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
         }
-        popup.width:Math.max(64,width)
+        background:Rectangle{
+            color:menuAction.down?Colors.magenta:menuAction.highlighted?Qt.tint(Colors.dark,Qt.rgba(Colors.yellow.r,Colors.yellow.g,Colors.yellow.b,.17)):Colors.dark
+            border.width:menuAction.highlighted?1:0;border.color:Colors.yellow
+        }
     }
     readonly property bool inlineOpacity:width>=112
     Row{
@@ -92,31 +119,25 @@ Item{
         width:root.inlineOpacity?58:root.width
         height:24;spacing:2
         visible:root.width>=30&&root.height>=24
-        Controls.ComboBox{
+        SoulCanvasCombo{
             id:tagChoice;objectName:"soulPane6Choice_1"
             property alias customTagPopup:customTag
             width:root.inlineOpacity?24:Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height
             model:root.tags.concat([{id:"new",name:"+ Custom tag",hex:"transparent"}]);textRole:"name"
             currentIndex:Math.max(0,root.tags.findIndex(t=>t.id===root.selectedTag));enabled:root.layerEditable;opacity:enabled?1:.34
             Accessible.name:"Layer color tag";font.pixelSize:9;leftPadding:2;rightPadding:8
-            background:Rectangle{color:Colors.dark;border.width:1;border.color:Colors.rose}
+            indicatorWidth:8;minimumPopupWidth:145;optionPrefix:"soulLayerTagOption_";optionIdRole:"id"
+            squareSwatches:true;starGroups:model.map(t=>[t.hex])
             contentItem:Rectangle{color:"transparent";Rectangle{anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;width:8;height:8;color:root.tags[tagChoice.currentIndex]?.hex??"transparent";border.width:1;border.color:Colors.white}GohuText{anchors.left:parent.left;anchors.leftMargin:10;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;text:tagChoice.displayText;color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}}
-            indicator:GohuText{x:tagChoice.width-width-1;y:0;width:8;height:tagChoice.height;text:"▾";color:Colors.yellow;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
-            delegate:Controls.ItemDelegate{required property int index;required property var modelData;objectName:"soulLayerTagOption_"+modelData.id;width:tagChoice.popup.width;height:24;text:modelData.name;highlighted:tagChoice.highlightedIndex===index;contentItem:Row{spacing:5;Rectangle{width:12;height:12;anchors.verticalCenter:parent.verticalCenter;color:modelData.hex;border.color:Colors.white;border.width:1}GohuText{text:modelData.name;color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;height:parent.height}}}
-            popup.width:Math.max(135,width)
             onActivated:index=>{const item=model[index];if(item?.id==="new"){tagName.text="";tagHex.text=root.draft.colorDraft.selectedHex;Qt.callLater(()=>{tagChoice.currentIndex=Math.max(0,root.tags.findIndex(t=>t.id===root.selectedTag));customTag.open();});}else if(item)root.viewport.doc.setLayerTag(root.selectedLayer.id,item.id);}
         }
-        Controls.ComboBox{
+        SoulCanvasCombo{
             id:blendChoice;objectName:"soulPane6Choice_2"
             width:root.inlineOpacity?32:choiceRow.width-choiceRow.spacing-Math.floor((choiceRow.width-choiceRow.spacing)*.40);height:choiceRow.height
             model:Blend.modes;textRole:"label";currentIndex:Math.max(0,Blend.modes.findIndex(m=>m.id===(root.selectedFolder?.blendMode??root.selectedLayer?.blendMode??"normal")))
             enabled:!!(root.selectedFolder||root.selectedLayer)&&!root.targetLocked&&!root.actionBusy;opacity:enabled?1:.34;Accessible.name:root.selectedFolder?"Folder blend mode":"Layer blend mode"
             font.pixelSize:10;leftPadding:2;rightPadding:8;topPadding:0;bottomPadding:0
-            background:Rectangle{color:Colors.dark;border.color:blendChoice.activeFocus?Colors.yellow:Colors.rose;border.width:1}
-            contentItem:GohuText{text:blendChoice.displayText;color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;leftPadding:blendChoice.leftPadding}
-            indicator:GohuText{x:blendChoice.width-width-1;y:0;width:8;height:blendChoice.height;text:"▾";color:Colors.yellow;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
-            delegate:Controls.ItemDelegate{required property int index;required property var modelData;objectName:"soulBlendOption_"+modelData.id;width:blendChoice.popup.width;height:24;text:modelData.label;highlighted:blendChoice.highlightedIndex===index}
-            popup.width:Math.max(145,width)
+            indicatorWidth:8;minimumPopupWidth:145;optionPrefix:"soulBlendOption_";optionIdRole:"id"
             onActivated:index=>{if(!(root.selectedFolder?root.viewport.doc.setFolderBlend(root.selectedFolder.id,Blend.modes[index].id):root.viewport.doc.setLayerBlend(root.selectedLayer.id,Blend.modes[index].id)))Qt.callLater(()=>blendChoice.currentIndex=Math.max(0,Blend.modes.findIndex(m=>m.id===(root.selectedFolder?.blendMode??root.selectedLayer?.blendMode??"normal"))));}
         }
     }
@@ -243,15 +264,15 @@ Item{
                         x:(lowerGrid.width-(lowerGrid.columns*(width+2)-2))/2+(index%lowerGrid.columns)*(width+2)
                         y:5+Math.floor(index/lowerGrid.columns)*(height+2)
                         visible:width>=16&&Packing.complete(y,height,lowerView.contentY,lowerView.height)
-                        label:index===0?"↳":index===1?"α":index===3?(root.targetLocked?"":"☍"):"";showLabel:index===0||index===1||index===3;selected:index===0?!!root.selectedLayer?.clipBaseId:index===1?!!root.selectedLayer?.protectAlpha:index===3?root.targetLocked:index===4?!!(root.selectedLayer?.layerStyle?.colorOverlay?.enabled||root.selectedLayer?.layerStyle?.outline?.enabled||root.selectedLayer?.layerStyle?.dropShadow?.enabled||root.selectedLayer?.layerStyle?.outerGlow?.enabled):false;accentColor:Colors.white
-                        available:index===0?root.clipAvailable:index===1?!!root.viewport?.doc.canProtectAlpha(root.selectedLayer):index===3?root.lockAvailable:index===4?root.layerEditable:true
-                        interactive:(index===0||index===1||index===3||index===4)&&available
-                        hoverWhenUnavailable:index===0||index===1||index===3||index===4
-                        Accessible.description:available?"":index===0?(root.targetLocked?"Layer or folder locked":root.selectedLayer?"No eligible lower sibling or active edit":"Select an artwork layer"):index===1?"Select an unlocked color Raster layer":index===3?"No selectable target or inherited lock":index===4?"Select an unlocked artwork layer":""
+                        label:index===0?"↳":index===1?"α":index===2?"":index===3?(root.targetLocked?"":"☍"):"";showLabel:index===0||index===1||index===2||index===3;selected:index===0?!!root.selectedLayer?.clipBaseId:index===1?!!root.selectedLayer?.protectAlpha:index===2?!!root.linkPlan.unlink&&root.viewport.doc.layerLinked(root.board,root.selectedLayer):index===3?root.targetLocked:index===4?!!(root.selectedLayer?.layerStyle?.colorOverlay?.enabled||root.selectedLayer?.layerStyle?.outline?.enabled||root.selectedLayer?.layerStyle?.dropShadow?.enabled||root.selectedLayer?.layerStyle?.outerGlow?.enabled):false;accentColor:Colors.white
+                        available:index===0?root.clipAvailable:index===1?!!root.viewport?.doc.canProtectAlpha(root.selectedLayer):index===2?root.linkPlan.ok:index===3?root.lockAvailable:index===4?root.layerEditable:true
+                        interactive:(index===0||index===1||index===2||index===3||index===4)&&available
+                        hoverWhenUnavailable:index===0||index===1||index===2||index===3||index===4
+                        Accessible.description:available?"":index===0?(root.targetLocked?"Layer or folder locked":root.selectedLayer?"No eligible lower sibling or active edit":"Select an artwork layer"):index===1?"Select an unlocked color Raster layer":index===2?root.linkPlan.reason??"Select linked layers":index===3?"No selectable target or inherited lock":index===4?"Select an unlocked artwork layer":""
                         Controls.ToolTip.visible:hovered&&!available&&Accessible.description!==""
                         Controls.ToolTip.delay:600;Controls.ToolTip.text:Accessible.description
                         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                        Accessible.name:index===0?root.selectedLayer?.clipBaseId?"Remove clipping to lower layer":"Clip to layer below":index===1?"Protect Alpha":index===3?"Lock or unlock selected layer":index===4?"Layer Style":"Unassigned Pane 6 button "+(index+1)
+                        Accessible.name:index===0?root.selectedLayer?.clipBaseId?"Remove clipping to lower layer":"Clip to layer below":index===1?"Protect Alpha":index===2?(root.linkPlan.unlink?"Unlink layers":"Link layers"):index===3?"Lock or unlock selected layer":index===4?"Layer Style":"Unassigned Pane 6 button "+(index+1)
                         contentGlowSource:index===4?styleStar:labelItem
                         trackCustomGlowLocally:index===4
                         Canvas{
@@ -261,7 +282,7 @@ Item{
                             onWidthChanged:requestPaint()
                             onPaint:{const c=getContext("2d");c.clearRect(0,0,width,height);PickerIcons.traceSolarStar(c,width/2,height/2,Math.min(width,height)*.45);c.fillStyle=Colors.white;c.fill();}
                         }
-                        onLeftClicked:if(index===0)root.viewport.doc.toggleLayerClip();else if(index===1)root.viewport.doc.toggleProtectAlpha();else if(index===3){if(root.selectedFolder)root.viewport.doc.setFolderLocked(root.selectedFolder.id,!root.selectedFolder.locked);else if(root.selectedLayer)root.viewport.doc.setLayerLocked(root.selectedLayer.id,!root.selectedLayer.locked)}else if(index===4)styleDialog.edit(root.board,root.selectedLayer)
+                        onLeftClicked:if(index===0)root.viewport.doc.toggleLayerClip();else if(index===1)root.viewport.doc.toggleProtectAlpha();else if(index===2)root.viewport.doc.toggleLayerLink();else if(index===3){if(root.selectedFolder)root.viewport.doc.setFolderLocked(root.selectedFolder.id,!root.selectedFolder.locked);else if(root.selectedLayer)root.viewport.doc.setLayerLocked(root.selectedLayer.id,!root.selectedLayer.locked)}else if(index===4)styleDialog.edit(root.board,root.selectedLayer)
                     }
                 }
             }
@@ -380,12 +401,12 @@ Item{
         available:slotIndex===0||slotIndex===1?root.addAvailable:slotIndex===2?root.folderAvailable:slotIndex===3?!root.actionBusy&&root.transferPlan.ok:slotIndex===4?!root.actionBusy&&root.combinePlan.ok:slotIndex===5?root.maskAvailable:slotIndex===7?root.deleteAvailable:true
         interactive:slotIndex!==6&&available
         hoverWhenUnavailable:slotIndex!==6
-        Accessible.description:available?"":slotIndex===3?root.transferPlan.reason??"Finish active artwork edit":slotIndex===4?root.combinePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":slotIndex===0||slotIndex===1||slotIndex===2?"Destination folder locked or layer limit":root.targetLocked?"Layer or folder locked":"Select an artwork layer"
+        Accessible.description:available?"":slotIndex===3?root.transferPlan.reason??"Finish active artwork edit":slotIndex===4?root.combinePlan.reason??"Finish active artwork edit":!root.board?"No active canvas":root.actionBusy?"Finish active artwork edit":slotIndex===0||slotIndex===1||slotIndex===2?"Destination folder locked or layer limit":slotIndex===7&&root.selectedFolder?root.folderDelete.reason:root.targetLocked?"Layer or folder locked":"Select an artwork layer"
         Controls.ToolTip.visible:hovered&&!available&&Accessible.description!==""
         Controls.ToolTip.delay:600;Controls.ToolTip.text:Accessible.description
         contentGlowEnabled:slotIndex!==3&&slotIndex!==4
         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-        Accessible.name:slotIndex===0?"Create layer":slotIndex===1?"Create vector layer":slotIndex===7?"Delete selected layer":slotIndex===2?"Create folder":slotIndex===3?"Transfer to lower layer":slotIndex===4?"Combine to layer below":slotIndex===5?(root.viewport?.doc.maskEditing?"Return to artwork":root.selectedLayer?.mask?"Edit layer mask":"Create layer mask"):"Unassigned Pane 6 second-row right button "+(slotIndex+1)
+        Accessible.name:slotIndex===0?"Create layer":slotIndex===1?"Create vector layer":slotIndex===7?(root.selectedFolder?"Delete selected folder and contents":"Delete selected layer"):slotIndex===2?"Create folder":slotIndex===3?"Transfer to lower layer":slotIndex===4?"Combine to layer below":slotIndex===5?(root.viewport?.doc.maskEditing?"Return to artwork":root.selectedLayer?.mask?"Edit layer mask":"Create layer mask"):"Unassigned Pane 6 second-row right button "+(slotIndex+1)
         SoulLayerActionIcon{
             objectName:slotIndex===3?"soulLayerTransferIcon":slotIndex===4?"soulLayerCombineIcon":""
             visible:slotIndex===3||slotIndex===4;anchors.centerIn:parent
@@ -395,13 +416,13 @@ Item{
         onLeftClicked:{if(slotIndex===0)root.viewport?.doc.addLayer();else if(slotIndex===1)root.viewport?.doc.addVectorLayer();else if(slotIndex===7)root.requestDelete();else if(slotIndex===2)root.viewport?.doc.createFolder();else if(slotIndex===3)root.viewport?.mergeLayers("transfer");else if(slotIndex===4)root.viewport?.mergeLayers("below");else if(slotIndex===5)root.viewport?.doc.toggleLayerMask();}
     }
     Controls.Popup{
-        id:deleteDialog;width:190;height:100;x:Math.max(0,root.width-width);y:34
+        id:deleteDialog;width:220;height:root.deleteCandidate?.kind==="folder"?126:100;x:Math.max(0,root.width-width);y:34
         background:Rectangle{color:Colors.dark;border.width:1;border.color:Colors.rose}
         Column{anchors.fill:parent;spacing:4
             GohuText{text:"DELETE "+(root.deleteCandidate?.name??"");color:Colors.yellow;font.pixelSize:10;width:parent.width;height:20;elide:Text.ElideRight}
-            GohuText{text:"Undo available this session";color:Colors.white;font.pixelSize:9;width:parent.width;height:18}
+            GohuText{text:root.deleteCandidate?.kind==="folder"?"Delete folder and "+root.deleteCandidate.layerCount+" layers, "+root.deleteCandidate.folderCount+" nested folders?\nUndo available this session":"Undo available this session";color:Colors.white;font.pixelSize:9;width:parent.width;height:root.deleteCandidate?.kind==="folder"?44:18;wrapMode:Text.Wrap}
             Row{width:parent.width;spacing:3
-                ModeButton{objectName:"soulConfirmDeleteLayer";width:(parent.width-3)/2;height:22;textOnly:true;labelText:"DELETE";onTriggered:{const q=root.deleteCandidate;if(q&&root.board?.id===q.boardId&&root.selectedLayer?.id===q.id&&root.viewport.doc.deleteLayer(q.id,true)){deleteDialog.close();root.deleteCandidate=null;root.viewport.forceActiveFocus();}}}
+                ModeButton{objectName:"soulConfirmDeleteLayer";width:(parent.width-3)/2;height:22;textOnly:true;labelText:"DELETE";onTriggered:root.confirmDelete()}
                 ModeButton{objectName:"soulCancelDeleteLayer";width:(parent.width-3)/2;height:22;textOnly:true;labelText:"CANCEL";onTriggered:{deleteDialog.close();root.deleteCandidate=null;}}
             }
         }
@@ -495,6 +516,14 @@ Item{
                 readonly property real indent:Math.min(width*.16,(modelData.depth??0)*5)
                 readonly property real small:Math.min(16,Math.max(8,(width-indent)*.22))
                 readonly property bool chosen:root.selectedLayer?.id===modelData.id
+                readonly property bool compact:width<100
+                readonly property real gearWidth:chosen?Math.max(10,Math.min(20,Math.floor((width-indent-small*2-1)*.34))):0
+                function beginLayerRename(){
+                    if(effectiveLocked||root.actionBusy)return;
+                    const id=modelData.id;
+                    if(!chosen&&!root.viewport?.doc.selectLayer(id))return;
+                    root.editingLayer=id;
+                }
                 readonly property bool effectiveLocked:root.viewport.doc.layerLocked(root.board,modelData)
                 readonly property var tag:root.viewport?.doc.layerTag(root.board,modelData)
                 readonly property bool tagged:tag?.id!=="none"
@@ -539,7 +568,7 @@ Item{
                 ModeButton{
                     id:layerEntry
                     objectName:"soulLayerEntry_"+entry.modelData.id
-                    x:entry.indent+entry.small*2+1;width:Math.max(0,parent.width-x);height:parent.height
+                    x:entry.indent+entry.small*2+1;width:Math.max(0,parent.width-x-(entry.compact?0:entry.gearWidth));height:parent.height
                     textOnly:true;customArtwork:true;labelText:"";bordered:false
                     selected:entry.chosen||mergeIncluded
                     Accessible.name:entry.modelData.name+" "+entry.modelData.opacity+" percent"
@@ -547,13 +576,13 @@ Item{
                     onTriggered:root.viewport?.doc.chooseLayerRow(entry.modelData.id)
                     onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport?.doc.setLayerOpacity(entry.modelData.id,entry.modelData.opacity+(delta>0?1:-1));e.accepted=true;}
                     DragHandler{id:layerDrag;target:null;enabled:!entry.effectiveLocked&&root.editingLayer!==entry.modelData.id;acceptedButtons:Qt.LeftButton;acceptedModifiers:Qt.NoModifier;onActiveChanged:if(active){root.startLayerDrag(entry.modelData.id);root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));}onActiveTranslationChanged:if(active)root.updateLayerDrag(layerEntry.mapToItem(list,centroid.position.x,centroid.position.y));onGrabChanged:(transition,point)=>{if(transition===PointerDevice.CancelGrabExclusive)root.cancelLayerDrag();else if(transition===PointerDevice.UngrabExclusive)root.commitLayerDrag();}}
-                    onDoubleTriggered:{if(entry.effectiveLocked)return;root.viewport?.doc.selectLayer(entry.modelData.id);renameInput.text=entry.modelData.name;root.editingLayer=entry.modelData.id;Qt.callLater(()=>{renameInput.forceActiveFocus();renameInput.selectAll();});}
+                    onDoubleTriggered:entry.beginLayerRename()
                     readonly property bool mergeIncluded:root.viewport?.doc.mergeSelectionIds.includes(entry.modelData.id)??false
-                    GohuText{objectName:"soulLayerMaskMark_"+entry.modelData.id;anchors.right:parent.right;anchors.rightMargin:(layerEntry.mergeIncluded?12:2)+(entry.modelData.clipBaseId?14:0);anchors.top:parent.top;anchors.topMargin:2;visible:!!entry.modelData.mask;text:"◩";color:entry.modelData.mask?.enabled?Colors.rose:Colors.dark;font.pixelSize:9;z:3}
-                    GohuText{objectName:"soulLayerClipMark_"+entry.modelData.id;anchors.right:parent.right;anchors.rightMargin:layerEntry.mergeIncluded?12:2;anchors.top:parent.top;anchors.topMargin:2;visible:!!entry.modelData.clipBaseId;text:root.viewport.doc.layerClipResolved(root.board,entry.modelData)?"↳":"!↳";color:root.viewport.doc.layerClipResolved(root.board,entry.modelData)?Colors.rose:Colors.yellow;font.pixelSize:9;z:3}
-                    GohuText{objectName:"soulLayerMergeMark_"+entry.modelData.id;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:2;visible:layerEntry.mergeIncluded;text:"+";color:Colors.cyan;font.pixelSize:10;z:3}
-                    readonly property bool compact:entry.width<100
-                    readonly property real thumbnailSize:Math.max(0,Math.min(compact?21:24,compact?width-8:height-4))
+                    GohuText{objectName:"soulLayerMaskMark_"+entry.modelData.id;anchors.right:parent.right;anchors.rightMargin:(entry.compact?entry.gearWidth:0)+(layerEntry.mergeIncluded?12:2)+(entry.modelData.clipBaseId?14:0);anchors.top:parent.top;anchors.topMargin:2;visible:!!entry.modelData.mask;text:"◩";color:entry.modelData.mask?.enabled?Colors.rose:Colors.dark;font.pixelSize:9;z:3}
+                    GohuText{objectName:"soulLayerClipMark_"+entry.modelData.id;anchors.right:parent.right;anchors.rightMargin:(entry.compact?entry.gearWidth:0)+(layerEntry.mergeIncluded?12:2);anchors.top:parent.top;anchors.topMargin:2;visible:!!entry.modelData.clipBaseId;text:root.viewport.doc.layerClipResolved(root.board,entry.modelData)?"↳":"!↳";color:root.viewport.doc.layerClipResolved(root.board,entry.modelData)?Colors.rose:Colors.yellow;font.pixelSize:9;z:3}
+                    GohuText{objectName:"soulLayerMergeMark_"+entry.modelData.id;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:2;anchors.rightMargin:2+(entry.compact?entry.gearWidth:0);visible:layerEntry.mergeIncluded;text:"+";color:Colors.cyan;font.pixelSize:10;z:3}
+                    readonly property bool compact:entry.compact
+                    readonly property real thumbnailSize:Math.max(0,Math.min(compact?21:24,compact?width-8-entry.gearWidth:height-4))
                     readonly property int opacityLineHeight:11
                     readonly property int nameLineHeight:compact?12:13
                     readonly property int namePixelSize:compact?11:12
@@ -563,13 +592,25 @@ Item{
                         x:layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4);y:layerEntry.compact?layerEntry.thumbnailSize+2:2;width:Math.max(0,parent.width-x-2);height:Math.max(0,parent.height-y-2);spacing:0
                         GohuText{
                             objectName:"soulLayerOpacity_"+entry.modelData.id
-                            width:parent.width;height:layerEntry.opacityLineHeight;text:entry.modelData.opacity+"% "+root.viewport.doc.layerType(entry.modelData);font.pixelSize:10;color:layerEntry.primaryColor;elide:Text.ElideRight
+                            width:parent.width;height:layerEntry.opacityLineHeight;text:(root.viewport.doc.layerLinked(root.board,entry.modelData)?" ":"")+entry.modelData.opacity+"% "+root.viewport.doc.layerType(entry.modelData);font.pixelSize:10;color:layerEntry.primaryColor;elide:Text.ElideRight
                         }
                         GohuText{objectName:"soulLayerName_"+entry.modelData.id;width:parent.width;height:layerEntry.nameLineHeight;text:root.editingLayer===entry.modelData.id?"":entry.modelData.name;font.pixelSize:layerEntry.namePixelSize;color:layerEntry.primaryColor;elide:Text.ElideRight}
                     }
                 }
+                ModeButton{
+                    id:layerGear
+                    objectName:"soulLayerGear_"+entry.modelData.id
+                    property alias settingsMenu:layerLockMenu
+                    x:parent.width-width;y:0;width:entry.gearWidth;height:entry.compact?Math.min(22,parent.height):parent.height
+                    z:7;visible:entry.chosen&&width>0&&root.editingLayer!==entry.modelData.id
+                    textOnly:true;bordered:false;labelText:"⚙";labelFontSize:Math.min(12,width-2)
+                    selected:layerLockMenu.visible
+                    idlePrimaryColor:Colors.yellow
+                    Accessible.name:"Layer settings for "+entry.modelData.name
+                    onTriggered:layerLockMenu.popup(layerGear,layerGear.width-layerLockMenu.width,layerGear.height)
+                }
                 MouseArea{
-                    x:activeLayerButton.x;width:parent.width-x;height:parent.height;z:6;acceptedButtons:Qt.LeftButton
+                    x:activeLayerButton.x;width:parent.width-x-(entry.compact?0:entry.gearWidth);height:parent.height;z:6;acceptedButtons:Qt.LeftButton
                     property bool additive:false
                     onPressed:mouse=>{
                         additive=(mouse.modifiers&Qt.ShiftModifier)!==0;
@@ -581,26 +622,37 @@ Item{
                     }
                 }
                 MouseArea{anchors.fill:parent;z:5;acceptedButtons:Qt.RightButton;onPressed:layerLockMenu.popup()}
-                Controls.Menu{id:layerLockMenu;objectName:"soulLayerLockMenu_"+entry.modelData.id;Controls.MenuItem{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";enabled:root.owner.canToggleArtworkLock(root.board,entry.modelData,null);opacity:enabled?1:.34;onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}
-                Controls.MenuItem{objectName:"soulCoverageLayerTint";text:"Tint layer with current ink";visible:root.owner.coverageLayer(entry.modelData);enabled:visible&&!entry.effectiveLocked&&!root.actionBusy&&(root.draft?.colorDraft?.selectedAlpha??0)>0;onTriggered:root.owner.setCoverageTint(entry.modelData.id,root.draft.colorDraft.selectedHex)}
-                Controls.MenuItem{objectName:"soulLayerMaskEdit_"+entry.modelData.id;text:entry.modelData.mask?"Edit layer mask":"Create layer mask";enabled:!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);if(!root.viewport.doc.maskEditing)root.viewport.doc.toggleLayerMask();}}
-                Controls.MenuItem{objectName:"soulLayerMaskToggle_"+entry.modelData.id;text:entry.modelData.mask?.enabled?"Disable layer mask":"Enable layer mask";enabled:!!entry.modelData.mask&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:root.viewport.doc.setLayerMaskEnabled(entry.modelData.id,!entry.modelData.mask.enabled)}
-                Controls.MenuItem{text:"Move to root";enabled:!!entry.modelData.folderId&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:root.viewport.doc.moveLayerToFolder(entry.modelData.id,"")}
-                Controls.MenuItem{objectName:"soulLayerMergeToggle_"+entry.modelData.id;text:layerEntry.mergeIncluded?"Remove from merge selection":"Include in merge selection";onTriggered:root.viewport.doc.toggleLayerMerge(entry.modelData.id)}
-                Controls.MenuItem{text:"Clear merge selection ("+root.viewport.doc.mergeSelectionIds.length+")";enabled:root.viewport.doc.mergeSelectionIds.length>0;onTriggered:root.viewport.doc.clearLayerMerge()}
-                Controls.MenuItem{objectName:"soulNewVectorLayer";text:"New vector layer";enabled:root.addAvailable;opacity:enabled?1:.34;onTriggered:root.viewport.doc.addVectorLayer()}
-                Controls.MenuItem{objectName:"soulNewRasterLayer";text:"New raster layer";enabled:root.addAvailable;opacity:enabled?1:.34;onTriggered:root.viewport.doc.addRasterLayer()}
-                Controls.MenuItem{text:"Merge below";enabled:!root.actionBusy&&root.owner.mergePlan("below",entry.modelData.id).ok;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);root.viewport.mergeLayers("below")}}
-                Controls.MenuItem{text:"Merge selected";enabled:!root.actionBusy&&root.owner.mergePlan("selected").ok;opacity:enabled?1:.34;onTriggered:root.viewport.mergeLayers("selected")}
-                Controls.MenuItem{text:"Merge visible";enabled:!root.actionBusy&&root.owner.mergePlan("visible").ok;opacity:enabled?1:.34;onTriggered:root.viewport.mergeLayers("visible")}}
+                Controls.Menu{
+                id:layerLockMenu;objectName:"soulLayerLockMenu_"+entry.modelData.id
+                popupType:Controls.Popup.Item
+                width:Math.min(230,Math.max(160,root.Window.width-10));padding:2
+                background:Rectangle{color:Colors.dark;border.color:Colors.magenta;border.width:1}
+                LayerMenuAction{text:entry.modelData.name+" · "+root.owner.layerType(entry.modelData);enabled:false}
+                LayerMenuAction{objectName:"soulLayerRenameAction_"+entry.modelData.id;text:"Rename layer";enabled:!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:entry.beginLayerRename()}
+                LayerMenuAction{objectName:"soulLayerLockAction_"+entry.modelData.id;text:entry.modelData.locked?"Unlock layer":"Lock layer";enabled:root.owner.canToggleArtworkLock(root.board,entry.modelData,null);opacity:enabled?1:.34;onTriggered:root.viewport?.doc.setLayerLocked(entry.modelData.id,!entry.modelData.locked)}
+                LayerMenuAction{objectName:"soulCoverageLayerTint";text:"Tint layer with current ink";visible:root.owner.coverageLayer(entry.modelData);enabled:visible&&!entry.effectiveLocked&&!root.actionBusy&&(root.draft?.colorDraft?.selectedAlpha??0)>0;onTriggered:root.owner.setCoverageTint(entry.modelData.id,root.draft.colorDraft.selectedHex)}
+                LayerMenuAction{objectName:"soulLayerMaskEdit_"+entry.modelData.id;text:entry.modelData.mask?"Edit layer mask":"Create layer mask";enabled:!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);if(!root.viewport.doc.maskEditing)root.viewport.doc.toggleLayerMask();}}
+                LayerMenuAction{objectName:"soulLayerMaskToggle_"+entry.modelData.id;text:entry.modelData.mask?.enabled?"Disable layer mask":"Enable layer mask";enabled:!!entry.modelData.mask&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:root.viewport.doc.setLayerMaskEnabled(entry.modelData.id,!entry.modelData.mask.enabled)}
+                LayerMenuAction{text:"Move to root";enabled:!!entry.modelData.folderId&&!entry.effectiveLocked&&!root.actionBusy;opacity:enabled?1:.34;onTriggered:root.viewport.doc.moveLayerToFolder(entry.modelData.id,"")}
+                LayerMenuAction{objectName:"soulLayerMergeToggle_"+entry.modelData.id;text:layerEntry.mergeIncluded?"Remove from merge selection":"Include in merge selection";onTriggered:root.viewport.doc.toggleLayerMerge(entry.modelData.id)}
+                LayerMenuAction{text:"Clear merge selection ("+root.viewport.doc.mergeSelectionIds.length+")";enabled:root.viewport.doc.mergeSelectionIds.length>0;onTriggered:root.viewport.doc.clearLayerMerge()}
+                LayerMenuAction{objectName:"soulNewVectorLayer";text:"New vector layer";enabled:root.addAvailable;opacity:enabled?1:.34;onTriggered:root.viewport.doc.addVectorLayer()}
+                LayerMenuAction{objectName:"soulNewRasterLayer";text:"New raster layer";enabled:root.addAvailable;opacity:enabled?1:.34;onTriggered:root.viewport.doc.addRasterLayer()}
+                LayerMenuAction{text:"Merge below";enabled:!root.actionBusy&&root.owner.mergePlan("below",entry.modelData.id).ok;opacity:enabled?1:.34;onTriggered:{root.viewport.doc.selectLayer(entry.modelData.id);root.viewport.mergeLayers("below")}}
+                LayerMenuAction{text:"Merge selected";enabled:!root.actionBusy&&root.owner.mergePlan("selected").ok;opacity:enabled?1:.34;onTriggered:root.viewport.mergeLayers("selected")}
+                LayerMenuAction{text:"Merge visible";enabled:!root.actionBusy&&root.owner.mergePlan("visible").ok;opacity:enabled?1:.34;onTriggered:root.viewport.mergeLayers("visible")}}
                 TextInput{
                     id:renameInput
                     objectName:"soulLayerRename_"+entry.modelData.id
-                    x:layerEntry.x+(layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4));y:(layerEntry.compact?layerEntry.thumbnailSize+2:2)+layerEntry.opacityLineHeight;width:Math.max(0,entry.width-x-2);height:layerEntry.nameLineHeight
+                    x:layerEntry.x+(layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4));y:(layerEntry.compact?layerEntry.thumbnailSize+2:2)+layerEntry.opacityLineHeight;width:Math.max(0,layerEntry.x+layerEntry.width-x-2);height:layerEntry.nameLineHeight
                     visible:root.editingLayer===entry.modelData.id
                     color:layerEntry.primaryColor;font.pixelSize:layerEntry.namePixelSize;clip:true;selectByMouse:true;maximumLength:48
-                    function commit(){if(root.viewport?.doc.renameLayer(entry.modelData.id,text)){root.editingLayer="";return true;}return false;}
+                    function commit(){const pane=root,id=entry.modelData.id,value=text;if(pane.viewport?.doc.renameLayer(id,value)){pane.editingLayer="";return true;}return false;}
                     function cancel(){root.editingLayer="";}
+                    function prepareRename(){if(visible){text=entry.modelData.name;renameFocus.restart();}else renameFocus.stop();}
+                    onVisibleChanged:prepareRename()
+                    Component.onCompleted:prepareRename()
+                    Timer{id:renameFocus;interval:1;onTriggered:if(renameInput.visible){renameInput.forceActiveFocus();renameInput.selectAll();}}
                     Keys.onReturnPressed:e=>{commit();e.accepted=true;}
                     Keys.onEnterPressed:e=>{commit();e.accepted=true;}
                     Keys.onEscapePressed:e=>{cancel();e.accepted=true;}

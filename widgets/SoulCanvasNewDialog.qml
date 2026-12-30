@@ -203,15 +203,16 @@ Item{
             Flow{
                 width:parent.width;height:implicitHeight;spacing:4
                 Controls.CheckBox{
-                    id:paperCheck;objectName:"soulNewPaperEnabled";width:Math.min(implicitWidth,parent.width);height:25
+                    id:paperCheck;objectName:"soulNewPaperEnabled";width:Math.min(Math.max(105,implicitWidth),parent.width);height:25
                     text:"Paper Color";checked:root.paperEnabled;onToggled:root.paperEnabled=checked
                     contentItem:Label{text:paperCheck.text;color:Colors.white;font.pixelSize:11;verticalAlignment:Text.AlignVCenter;leftPadding:paperCheck.indicator.width+paperCheck.spacing;elide:Text.ElideRight}
+                    MouseArea{anchors.fill:parent;z:100;acceptedButtons:Qt.LeftButton;preventStealing:true;cursorShape:Qt.PointingHandCursor;onClicked:{paperCheck.forceActiveFocus();root.paperEnabled=!root.paperEnabled;}}
                 }
                 Row{
                     width:Math.min(94,body.width);height:25;spacing:3
                     ModeButton{
                         objectName:"soulNewPaperColorChip";width:20;height:parent.height;customArtwork:true
-                        labelText:"";labelGlowEnabled:false;bordered:true;interactive:root.paperEnabled
+                        labelText:"";labelGlowEnabled:false;bordered:true;interactive:true
                         Accessible.name:"Choose paper color "+root.paperColor
                         onTriggered:colorPopup.open()
                         Rectangle{
@@ -221,7 +222,7 @@ Item{
                     }
                     ModeButton{
                         objectName:"soulNewPaperSwatch";width:Math.max(0,parent.width-23);height:parent.height
-                        textOnly:true;bordered:true;labelFontSize:10;labelText:root.paperColor;interactive:root.paperEnabled
+                        textOnly:true;bordered:true;labelFontSize:10;labelText:root.paperColor;interactive:true
                         onTriggered:colorPopup.open()
                     }
                 }

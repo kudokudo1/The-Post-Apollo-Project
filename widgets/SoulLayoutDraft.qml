@@ -12,6 +12,8 @@ QtObject {
     readonly property string layoutSnapshotText:LayoutPolicy.encode(snapshotLayout())??""
     signal layoutResetRequested()
     property var boundaryLocks:({})
+    property var workspaceBackground:({mode:"grid"})
+    function setWorkspaceBackground(value){const next=LayoutPolicy.background(value);if(!next)return false;workspaceBackground=next;return true;}
     function railBoundaryKey(id){return LayoutPolicy.railBoundaryKey(id);}
     function paneEndBoundaryKey(id){return LayoutPolicy.paneEndBoundaryKey(id);}
     function splitterBoundaryKey(first,second){return LayoutPolicy.splitterBoundaryKey(first,second);}
@@ -26,7 +28,7 @@ QtObject {
         return {version:1,placements:copy(placements),visibility:copy(visibility),extents:copy(extents),
             panePlacements:copy(panePlacements),paneVisibility:copy(paneVisibility),paneWeights:copy(paneWeights),
             paneExtents:copy(paneExtents),paneModes:copy(paneModes),scrollbarModes:copy(scrollbarModes),
-            hideSingleTab:hideSingleTab,autoHideTabs:autoHideTabs,pane6ListScrollbarMode:pane6ListScrollbarMode,boundaryLocks:copy(boundaryLocks)};
+            hideSingleTab:hideSingleTab,autoHideTabs:autoHideTabs,pane6ListScrollbarMode:pane6ListScrollbarMode,boundaryLocks:copy(boundaryLocks),workspaceBackground:copy(workspaceBackground)};
     }
     function applyLayout(record){
         const v=LayoutPolicy.normalize(record);
@@ -37,7 +39,7 @@ QtObject {
         visibility=v.visibility;extents=v.extents;
         panePlacements=v.panePlacements;paneVisibility=v.paneVisibility;paneWeights=v.paneWeights;
         paneExtents=v.paneExtents;paneModes=v.paneModes;scrollbarModes=v.scrollbarModes;
-        hideSingleTab=v.hideSingleTab;autoHideTabs=v.autoHideTabs;pane6ListScrollbarMode=v.pane6ListScrollbarMode;boundaryLocks=v.boundaryLocks;
+        hideSingleTab=v.hideSingleTab;autoHideTabs=v.autoHideTabs;pane6ListScrollbarMode=v.pane6ListScrollbarMode;boundaryLocks=v.boundaryLocks;workspaceBackground=v.workspaceBackground;
         return true;
     }
     readonly property SoulShortcutDraft shortcutDraft: SoulShortcutDraft {}
@@ -231,5 +233,5 @@ QtObject {
         const list=toolsFor(target),next=list.indexOf(id)+delta;
         return next>=0&&next<list.length&&moveTool(id,target,next);}
     function showAll(){const next={};for(const r of rails)next[r.id]=true;visibility=next;}
-    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();paneModes={1:1,2:1,3:1,4:1,5:1,6:1};pane6ListScrollbarMode="overflow";boundaryLocks={};layoutResetRequested();}
+    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();paneModes={1:1,2:1,3:1,4:1,5:1,6:1};pane6ListScrollbarMode="overflow";boundaryLocks={};workspaceBackground={mode:"grid"};layoutResetRequested();}
 }

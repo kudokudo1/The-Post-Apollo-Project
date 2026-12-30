@@ -130,7 +130,7 @@ Flickable{
         sampleBinding={action:"selection-capture",token:token,receipt:receipt};doc.notice=action==="transform"?"SAMPLING TRANSFORM SOURCE":"COPYING SELECTED ARTWORK";
         if(!sampler.start(token,b,[raw],tile.w,tile.h,false,tile.x,tile.y)){sampleBinding=null;doc.notice="CLIPBOARD SAMPLE REFUSED";return false;}return true;
     }
-    function beginSelectionTransform(mode){if(doc.transformDraft)doc.cancelTransform();if(drawingTools)drawingTools.setPaneMode(2,1);return requestClipboard("transform",mode);}
+    function beginSelectionTransform(mode){if(doc.transformDraft)doc.cancelTransform();if(drawingTools)drawingTools.setPaneMode(2,1);if(doc.linkedLayerCount>1){if(mode==="move")return doc.beginLinkedMove();doc.notice="LINKED LAYERS // WHOLE-LAYER MOVE ONLY; UNLINK TO TRANSFORM REGION";return false;}return requestClipboard("transform",mode);}
     function moveSelection(){return beginSelectionTransform("move");}
     function scaleRotateSelection(){return beginSelectionTransform("scale");}
     function freeTransformSelection(){return beginSelectionTransform("free");}
@@ -380,6 +380,7 @@ Flickable{
     property real observedHeight:0
     property var resizeAnchor:null
     property string draggingBoard:""
+    readonly property var workspaceBackground:drawingTools?.workspaceBackground??({mode:"grid"})
     property bool displayGrid:false
     property int gridSpacing:16
     property bool pixelGrid:true
@@ -414,6 +415,7 @@ Flickable{
         if(Object.keys(next).some(k=>next[k]!==prev[k]))paintCamera=next;
     }
     readonly property var guideStars:astro.stars
+    readonly property var guideBodies:astro.receiptKey===astro.key?astro.bodies:[]
     readonly property string guideReceiptKey:astro.receiptKey
     readonly property string guideCurrentKey:astro.key
     readonly property var guideResolvedObserver:astro.resolvedGuide
@@ -541,6 +543,11 @@ Flickable{
     GohuText{objectName:"soulMaskEditIndicator";parent:view;z:7;visible:view.doc.maskEditing;anchors.left:parent.left;anchors.top:parent.top;anchors.leftMargin:4;anchors.topMargin:view.doc.notice?18:4;width:Math.min(Math.max(0,(parent.width-12)/2),implicitWidth);elide:Text.ElideRight;text:"MASK EDIT // WHITE REVEALS · BLACK HIDES";color:Colors.yellow;font.pixelSize:9}
     GohuText{objectName:"soulTimelapseLiveIndicator";parent:view;z:7;visible:view.doc.timelapseState()!=="off";anchors.right:parent.right;anchors.top:parent.top;anchors.rightMargin:4;anchors.topMargin:astro.sampling?18:4;width:Math.min(Math.max(0,(parent.width-12)/2),implicitWidth);elide:Text.ElideRight;text:view.doc.timelapseState()==="paused-limit"?"TIMELAPSE PAUSED // LIMIT":"● TIMELAPSE "+view.doc.timelapseFrameCount()+" / "+view.doc.timelapseFrameLimit;color:view.doc.timelapseState()==="paused-limit"?Colors.yellow:Colors.rose;font.pixelSize:9}
     GohuText{parent:view;z:6;visible:astro.sampling;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:3;text:astro.notice+(astro.resolvedGuide&&Number.isFinite(astro.resolvedGuide.lat)?" • "+Number(astro.resolvedGuide.lat).toFixed(2)+", "+Number(astro.resolvedGuide.lon).toFixed(2):"");width:Math.min(parent.width-6,implicitWidth);elide:Text.ElideRight;font.pixelSize:9;color:Colors.white;opacity:.8}
+    GohuText{
+        objectName:"soulWorkspaceSkyNotice";parent:view;z:6;anchors.left:parent.left;anchors.bottom:parent.bottom;anchors.margins:4
+        visible:!!workspaceSky.item?.notice;width:Math.min(parent.width-8,implicitWidth);elide:Text.ElideRight
+        text:workspaceSky.item?.notice??"";font.pixelSize:9;color:Colors.cyan
+    }
     WheelHandler{
         id:zoomWheel;parent:view
         target:null;acceptedModifiers:Qt.KeyboardModifierMask
@@ -572,8 +579,19 @@ Flickable{
         parent:view;x:view.renderLeft;y:view.renderTop;width:view.renderWidth;height:view.renderHeight
         rotation:view.paintCamera.rotation;transformOrigin:Item.Center;clip:true
         objectName:"soulVirtualArtboardPaint"
+        Loader{
+            id:workspaceSky;objectName:"soulWorkspaceSkyLoader";anchors.fill:parent
+            active:view.visible&&view.workspaceBackground.mode!=="grid"
+            sourceComponent:SoulWorkspaceSky{
+                backgroundSpec:view.workspaceBackground;camera:view.paintCamera
+                renderLeft:view.renderLeft;renderTop:view.renderTop
+                documentWidth:view.doc.documentWidth;documentHeight:view.doc.documentHeight
+                board:view.doc.selectedBoard
+                boardWidth:board?view.doc.boardWidth(board):0;boardHeight:board?view.doc.boardHeight(board):0
+            }
+        }
         Repeater{
-            model:Math.min(80,Math.ceil(paintLayer.width/view.gridPixels)+3)
+            model:view.workspaceBackground.mode==="grid"?Math.min(80,Math.ceil(paintLayer.width/view.gridPixels)+3):0
             Rectangle{
                 required property int index
                 readonly property real gx:view.firstGridX+index*view.gridPixels
@@ -585,7 +603,7 @@ Flickable{
             }
         }
         Repeater{
-            model:Math.min(80,Math.ceil(paintLayer.height/view.gridPixels)+3)
+            model:view.workspaceBackground.mode==="grid"?Math.min(80,Math.ceil(paintLayer.height/view.gridPixels)+3):0
             Rectangle{
                 required property int index
                 readonly property real gy:view.firstGridY+index*view.gridPixels
@@ -643,8 +661,9 @@ Flickable{
                             onSeedChanged:requestPaint()
                             readonly property var astroGuide:boardHost.board?.skyGuide??null
                             readonly property var astroStars:astro.stars
+                            readonly property var astroBodies:boardHost.selected?view.guideBodies:[]
                             onAstroGuideChanged:requestPaint()
-                            onAstroStarsChanged:requestPaint()
+                            onAstroStarsChanged:requestPaint();onAstroBodiesChanged:requestPaint()
                             readonly property real offsetX:boardHost.x-boardHost.docLeft
                             readonly property real offsetY:boardHost.y-boardHost.docTop
                             renderTarget:Canvas.Image
@@ -653,7 +672,7 @@ Flickable{
                             onOffsetYChanged:requestPaint()
                             onWidthChanged:requestPaint()
                             onHeightChanged:requestPaint()
-                            onPaint:Guide.paint(getContext("2d"),width,height,view.paintZoom,seed,astroGuide,astroStars,offsetX,offsetY,boardHost.docRight-boardHost.docLeft,boardHost.docBottom-boardHost.docTop,14,guideCoverage)
+                            onPaint:Guide.paint(getContext("2d"),width,height,view.paintZoom,seed,astroGuide,astroStars,offsetX,offsetY,boardHost.docRight-boardHost.docLeft,boardHost.docBottom-boardHost.docTop,14,guideCoverage,false,astroBodies)
 
                         }
                         SoulArtboardLayerContent{

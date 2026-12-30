@@ -63,7 +63,26 @@ for width in (106,220):
     QTest.mouseMove(window,a.mapToScene(QPointF(a.width()/2,a.height()/2)).toPoint());QTest.qWait(100)
     assert a.property("hovered");marker("layer-1")
     name=text_geometry("layer-1");assert name.property("text").startswith("An intentionally long") and name.property("truncated")
+    gear=find("soulLayerGear_layer-1")
+    assert gear.isVisible() and not find("soulLayerGear_layer-2").isVisible()
+    assert gear.mapToScene(QPointF(0,0)).x()>find("soulLayerActive_layer-1").mapToScene(QPointF(0,0)).x()
+    assert sample(gear).width()>0
+    click(gear);assert gear.property("selected")
+    lock=find("soulLayerLockAction_layer-1");assert lock.isVisible() and lock.property("text")=="Lock layer"
+    click(lock);gear=find("soulLayerGear_layer-1");assert window.property("selectedLocked") and not gear.property("selected")
+    click(gear);assert find("soulLayerLockAction_layer-1").property("text")=="Unlock layer"
+    click(find("soulLayerLockAction_layer-1"));gear=find("soulLayerGear_layer-1");assert not window.property("selectedLocked")
+    click(gear);assert gear.property("selected")
+    QTest.keyClick(window,Qt.Key_Escape);QTest.qWait(120);assert not gear.property("selected")
+
     click(find("soulLayerActive_layer-2"));marker("layer-2");text_geometry("layer-2")
+    assert find("soulLayerGear_layer-2").isVisible() and not find("soulLayerGear_layer-1").isVisible()
+    if width==220:
+        click(find("soulLayerGear_layer-2"));click(find("soulLayerRenameAction_layer-2"))
+        rename=find("soulLayerRename_layer-2");assert rename.isVisible() and rename.hasActiveFocus()
+        QTest.keyClick(window,Qt.Key_K);QTest.keyClick(window,Qt.Key_Return);QTest.qWait(140)
+        assert find("soulLayerName_layer-2").property("text")=="k"
+
     if os.environ.get("POST_APOLLO_SOUL_LAYER_PREVIEWS"):
         out=Path(os.environ["POST_APOLLO_SOUL_LAYER_PREVIEWS"]);out.mkdir(parents=True,exist_ok=True)
         assert window.grabWindow().save(str(out/("p6-"+str(width)+("-shader" if shader_pixels else "-software")+".png")))
@@ -86,5 +105,5 @@ click(delete);assert window.property("layerCount")==2
 confirm=find("soulConfirmDeleteLayer");click(confirm)
 assert window.property("layerCount")==1
 assert window.undoDelete() and window.property("layerCount")==2 and window.property("selectedMarkCount")==1
-print("PASS: P6 actual compact/wide editing glyph aligned, layer selection, hover, fitted text, relocated Delete typed Vector slot2, lock, confirm and undo")
+print("PASS: P6 actual compact/wide editing glyph aligned, layer selection, hover, fitted text, relocated Delete typed Vector slot2, lock, confirm and undo, primary-only gear real lock/unlock and Escape in compact/wide")
 

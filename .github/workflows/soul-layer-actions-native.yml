@@ -37,7 +37,7 @@ jobs:
           chmod 755 "$work"
           mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$PWD/soul-layer-actions-previews"
           chmod 700 "$work/runtime"
-          cp tests/fixtures/SoulDrawingNative.qml "$fixture"
+          cp tests/fixtures/SoulLayerActionsNative.qml "$fixture"
           printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
           chown -R nobody "$work/home" "$work/runtime"
           install -m 755 "$(command -v sway)" "$work/sway-headless"

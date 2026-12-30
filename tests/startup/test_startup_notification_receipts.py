@@ -79,5 +79,5 @@ class ReceiptTests(unittest.TestCase):
         wrapper=(ROOT/"scripts/startup_overlay.py").read_text()
         self.assertIn("env=launch_env",wrapper)
         self.assertIn("measurement continues",wrapper)
-        self.assertIn("write(from_report(report,generation,user_closed))",wrapper)
+        self.assertIn("write(from_report(report,generation,user_closed or orphan_failure))",wrapper)
 if __name__=="__main__":unittest.main()

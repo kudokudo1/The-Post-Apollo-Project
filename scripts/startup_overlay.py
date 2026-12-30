@@ -330,6 +330,12 @@ def main():
             close_pressed = False
             dismissed = False
             painted = False
+            # GTK drawing and frame presentation are separate from readiness
+            # receipts. Never destroy the bootstrap on the same tick that
+            # receives the final rail state; the last visible bar may be 55%.
+            drawn_state = None
+            presented_state = None
+            terminal_painted = False
             finished = False
             target = None
             exit_seen = False
@@ -348,12 +354,14 @@ def main():
                     print(f"POST APOLLO STARTUP // {line}", flush=True)
 
             def draw(widget, cr):
+                nonlocal drawn_state
                 try:
                     now = time.monotonic_ns()
                     render(cr, cairo, colors, report.elapsed(now), report.label(),
                            report.main_percent(), report.panel_count(),
                            tuple(report.rows(now)) if expanded else None,
                            failed=report.is_failed, close_pressed=close_pressed, glyph=glyph)
+                    drawn_state = (report.main_percent(), report.ended is not None)
                 except Exception:
                     traceback.print_exc()
                 return False
@@ -382,6 +390,8 @@ def main():
                 except Exception:
                     traceback.print_exc()
                 print(f"POST APOLLO STARTUP // {reason}; measurement continues", flush=True)
+                if manual and report.ended is not None and report_written:
+                    return quit_overlay("measured failure receipt retained; user closed")
                 return False
 
             def apply_input_shape():
@@ -469,10 +479,17 @@ def main():
                 apply_input_shape()
                 clock=widget.get_frame_clock()
                 def after_paint(frame_clock):
-                    nonlocal painted
-                    frame_clock.disconnect(paint_handler)
+                    nonlocal painted, presented_state, terminal_painted
+                    if drawn_state is None or not win.get_mapped():
+                        return
                     painted = True
-                paint_handler = clock.connect("after-paint",after_paint)
+                    if drawn_state != presented_state:
+                        presented_state = drawn_state
+                        percent, terminal = presented_state
+                        print(f"POST APOLLO STARTUP FRAME // {percent}% // terminal={terminal}", flush=True)
+                        if terminal:
+                            terminal_painted = True
+                clock.connect("after-paint",after_paint)
                 clock.request_phase(Gdk.FrameClockPhase.PAINT)
 
             def mapped(widget):
@@ -511,10 +528,26 @@ def main():
                     report.stop("Readiness not verified within 10 minutes", time.monotonic_ns())
                 announce()
                 if report.ended is not None:
+                    # Completion belongs to the real notification manager.
+                    # Finish presenting the terminal bootstrap frame BEFORE
+                    # handing off the receipt, avoiding a stale partial bar.
+                    # The existing paint watchdog only escapes a compositor
+                    # that cannot present a frame; this is not a popup timer.
+                    if not dismissed and not terminal_painted:
+                        area.queue_draw()
+                        if (now - report.ended) / 1e9 < FIRST_PAINT_LIMIT_S:
+                            return True
+                        print("POST APOLLO STARTUP // terminal frame not presented; handing off measured receipt", flush=True)
+                    # A failed/dead child cannot display the notification.
+                    # Keep its actual terminal red report until explicitly
+                    # closed; the next healthy shell imports the stored
+                    # receipt without a duplicate popup if already presented.
+                    orphan_failure = (report.is_failed and terminal_painted
+                                      and (target is None or target.poll() is not None))
                     if not report_written and not receipt_failed:
                         try:
                             from startup_notification_receipts import from_report, write
-                            write(from_report(report,generation,user_closed))
+                            write(from_report(report,generation,user_closed or orphan_failure))
                             report_written=True
                         except (OSError, ValueError, ImportError):
                             # The existing report remains truthful; never imply
@@ -530,6 +563,11 @@ def main():
                     if receipt_failed:
                         if dismissed:return quit_overlay("notification receipt refused; hidden")
                         return True
+                    if orphan_failure and not dismissed:
+                        print("POST APOLLO STARTUP // failed terminal frame retained; close to dismiss", flush=True)
+                        # Stop the collection timer; the GTK Close control
+                        # still runs, and a dead shell cannot take custody.
+                        return False
                     return quit_overlay("measured terminal receipt handed to Apollo")
                 if not dismissed:
                     area.queue_draw()

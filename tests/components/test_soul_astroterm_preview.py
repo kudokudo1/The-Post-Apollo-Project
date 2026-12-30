@@ -1,3 +1,4 @@
+import datetime
 import importlib.util
 import pathlib
 import unittest
@@ -18,4 +19,6 @@ class AstroGuideTest(unittest.TestCase):
         self.assertGreater(len(a),100)
         for _ in range(4):self.assertEqual(a,owner.sample(0,0,"2026-12-30T00:00:00"))
         self.assertNotEqual(a,owner.sample(40,-75,"2026-12-30T03:00:00"))
+        live=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+        self.assertGreater(len(owner.sample(0,0,live)),100)
 if __name__=="__main__":unittest.main()

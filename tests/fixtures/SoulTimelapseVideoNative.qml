@@ -34,7 +34,7 @@ ShellRoot{
         if(Quickshell.env("SOUL_TIMELAPSE_VIDEO_PHASE")==="read"){if(!archive.busy&&archive.refresh())h.step=20;return;}
         const meta={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:"#ffffff"};
         if(!h.check(a.spawnCanvas(480,360,320,240,meta,"Artwork timelapse",null,42,true,123456),"actual opt-in create"))return;h.recordingId=a.selectedId;
-        if(!h.check(a.timelapseState()==="recording"&&a.timelapseFrameCount()===1&&a.selectedBoard.skySeed===123456&&a.selectedBoard.guideOpacity===42,"actual baseline frame, guide and preview seed"))return;
+        if(!h.check(a.timelapseState()==="recording"&&a.timelapseFrameCount()===1&&a.selectedBoard.skySeed===123456&&a.selectedBoard.guideOpacity===42&&h.get("soulTimelapseLiveIndicator")?.visible,"actual baseline frame, guide, preview seed and live indicator"))return;
         d.setExtent("left-outer",100);d.setExtent("left-inner",180);view.centerSelected();if(!h.check(h.click(h.get("soulPaneOneSection_2_button_1"))&&view.drawingTool==="pen","actual Pen"))return;
         d.colorDraft.editHsv(0,1,1);d.setStroke("1:0","thickness",12);d.setStroke("1:0","opacity",100);h.step++;return;}
     if(h.step===2){const b=a.selectedBoard,p=view.screenAt(b.x+50,b.y+60),q=view.screenAt(b.x+120,b.y+60);pointer.mousePress(view,p.x,p.y,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(view,q.x,q.y,75,Qt.LeftButton,Qt.NoModifier);h.heldUntil=h.ticks+4;h.step++;return;}
@@ -42,7 +42,7 @@ ShellRoot{
     if(h.step===4){if(!h.check(a.selectedLayer(a.selectedBoard).content.length===1&&a.timelapseFrameCount()>=3,"actual committed artwork checkpoint"))return;const n=a.timelapseFrameCount();a.rename(a.selectedId,"Artist drawing");view.rotateView();if(!h.check(a.timelapseFrameCount()===n,"name and camera not recorded"))return;view.rotateView();view.rotateView();view.rotateView();view.rotateView();view.rotateView();view.rotateView();view.rotateView();view.rotateView();view.rotateView();view.rotateView();view.rotateView();h.point(view,a.selectedBoard,200,100);h.step++;return;}
     if(h.step===5){if(!h.check(a.selectedLayer(a.selectedBoard).content.length===2&&a.timelapseFrameCount()>=4,"actual second edit captured"))return;h.stoppedCount=a.timelapseFrameCount();
         const first=a.timelapseFrame(0),last=a.timelapseFrame(h.stoppedCount-1);if(!h.check(first.layers.length===0&&last.layers[0].content.length===2&&a.selectedBoard.timelapse.marks.length>=2,"actual chronological replayable layer records"))return;
-        if(!h.check(a.setTimelapseEnabled(false)&&a.timelapseState()==="off","actual stop retaining frames"))return;h.point(view,a.selectedBoard,230,140);h.step++;return;}
+        if(!h.check(a.setTimelapseEnabled(false)&&a.timelapseState()==="off"&&!h.get("soulTimelapseLiveIndicator")?.visible,"actual stop retaining frames and retiring live indicator"))return;h.point(view,a.selectedBoard,230,140);h.step++;return;}
     if(h.step===6){if(!h.check(a.selectedLayer(a.selectedBoard).content.length===3&&a.timelapseFrameCount()===h.stoppedCount,"Off never records new artwork"))return;
         archiveOwner.timelapseVideo.fixtureOutput=Quickshell.env("XDG_DATA_HOME")+"/timelapse-full.mp4";
         if(!h.check(archiveOwner.timelapseVideo.start(view,"canvas",320,6,"guide"),"actual native full canvas video rendering"))return;h.step=60;return;}

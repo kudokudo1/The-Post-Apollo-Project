@@ -372,6 +372,7 @@ Flickable{
         }
     }
     SoulSkyGuideReader{id:astro;objectName:"soulAstroGuideReader";guide:["fixed","live"].includes(view.doc.selectedBoard?.skyGuide?.mode)?view.doc.selectedBoard.skyGuide:null;sampling:view.visible&&!!guide&&!view.doc.selectedBoard?.metadata?.paperColor}
+    GohuText{objectName:"soulTimelapseLiveIndicator";parent:view;z:7;visible:view.doc.timelapseState()!=="off";anchors.right:parent.right;anchors.top:parent.top;anchors.rightMargin:4;anchors.topMargin:astro.sampling?18:4;width:Math.min(Math.max(0,(parent.width-12)/2),implicitWidth);elide:Text.ElideRight;text:view.doc.timelapseState()==="paused-limit"?"TIMELAPSE PAUSED // LIMIT":"● TIMELAPSE "+view.doc.timelapseFrameCount()+" / "+view.doc.timelapseFrameLimit;color:view.doc.timelapseState()==="paused-limit"?Colors.yellow:Colors.rose;font.pixelSize:9}
     GohuText{parent:view;z:6;visible:astro.sampling;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:3;text:astro.notice+(astro.resolvedGuide&&Number.isFinite(astro.resolvedGuide.lat)?" • "+Number(astro.resolvedGuide.lat).toFixed(2)+", "+Number(astro.resolvedGuide.lon).toFixed(2):"");width:Math.min(parent.width-6,implicitWidth);elide:Text.ElideRight;font.pixelSize:9;color:Colors.white;opacity:.8}
     WheelHandler{
         id:zoomWheel;parent:view

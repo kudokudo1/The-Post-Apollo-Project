@@ -62,12 +62,13 @@ test("actual QML submit wrapper does not bypass an injected refusing router",()=
 test("single shell route, preserved owner guards, no focus or native writer claims",()=>{
     const shell=read("shell.qml"),projector=read("widgets/ProjectorW.qml"),company=read("widgets/CompanyNetworkW.qml"),router=read("services/tesseract/SpatialRequestRouter.qml");
     assert.equal((shell.match(/TesseractBackend\.SpatialRequestRouter\s*\{/g)||[]).length,1);
-    assert.equal((shell.match(/spatialRouter: sharedSpatialRouter/g)||[]).length,3);
+    assert.equal((shell.match(/spatialRouter: sharedSpatialRouter/g)||[]).length,4);
     assert.match(shell,/registry: sharedWidgetRegistry/);
     assert.match(shell,/owner: projectorWindow/);
     assert.match(shell,/owner: companyNetworkWindow/);
     assert.match(router,/registry.ownerFor\("projector"\)/);
     assert.match(router,/registry.ownerFor\("company"\)/);
+    assert.match(router,/registry.ownerFor\("soul"\)/);
     assert.match(router,/readonly property string backendName: "quickshell"/);
     assert.doesNotMatch(router,/Process\s*\{|Timer\s*\{|IpcHandler|stageDirector|onBackendNameChanged/);
     assert.match(projector,/root.submitSpatial\("move", \{output: captured.output/);
@@ -152,4 +153,12 @@ test("Creation Station promoted footprint and bounded monotonic preset curve",()
     assert.match(q,/chassisLevel = savedGeometry.level/);
     assert.match(q,/customSizeTick >= 0 \? ResizeCurve.sample\(customSizeTick,sizeStops\)/);
     assert.match(read("widgets/MusicCreationStationW.qml"),/implicitHeight: Math.max\(1, Math.min\(260,/);
+});
+
+test("Soul spatial request is exact independent owner, not Projector",()=>{
+    const calls=[];const wrong={menuOpen:true,requestPosition:()=>{throw Error("wrong owner")}},soul={menuOpen:true,screen:{name:"DP-5"},requestPosition:(x,y)=>{calls.push([x,y]);return true}};
+    const backend=spatial.localBackend(wrong,wrong,wrong,soul);
+    assert.equal(spatial.dispatch(backend,"soul","move",{output:"DP-5",x:100,y:200}).accepted,true);
+    assert.equal(spatial.dispatch(backend,"soul","move",{output:"DP-6",x:100,y:200}).accepted,false);
+    assert.deepEqual(calls,[[100,200]]);
 });

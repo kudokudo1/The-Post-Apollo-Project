@@ -1,26 +1,26 @@
 const assert=require('node:assert/strict'),p=require('../../widgets/SoulLayoutPreferencePolicy.js')
 const clone=x=>JSON.parse(JSON.stringify(x))
 const defaults={
- version:1,
+ version:2,
  placements:{'upper-1':['artboard','settings','pen','help'],'upper-2':[],'left-outer':[],'left-inner':['workspace'],'right-inner':['show-all'],'right-outer':[]},
  visibility:{'upper-1':true,'upper-2':false,'left-outer':true,'left-inner':true,'right-inner':true,'right-outer':true},
  extents:{'upper-1':26,'upper-2':22,'left-outer':40,'left-inner':48,'right-inner':48,'right-outer':28},
- panePlacements:{'upper-1':[],'upper-2':[],'left-outer':[1],'left-inner':[2,3,4],'right-inner':[5,6],'right-outer':[]},
- paneVisibility:{1:true,2:true,3:true,4:true,5:true,6:true},
- paneWeights:{1:1000,2:500,3:250,4:250,5:250,6:750},
- paneExtents:{1:480,2:null,3:null,4:null,5:null,6:null},
- paneModes:{1:1,2:1,3:1,4:1,5:1,6:1},
+ panePlacements:{'upper-1':[],'upper-2':[],'left-outer':[1],'left-inner':[2,3,7,4],'right-inner':[5,6],'right-outer':[]},
+ paneVisibility:{1:true,2:true,3:true,4:true,5:true,6:true,7:true},
+ paneWeights:{1:1000,2:500,3:250,4:250,5:250,6:750,7:200},
+ paneExtents:{1:480,2:null,3:null,4:null,5:null,6:null,7:null},
+ paneModes:{1:1,2:1,3:1,4:1,5:1,6:1,7:1},
  scrollbarModes:{vertical:'always',horizontal:'always'},hideSingleTab:false,autoHideTabs:false,pane6ListScrollbarMode:'overflow',boundaryLocks:{},workspaceBackground:{mode:'grid'},workspaceIssEnabled:false
 }
 const a=clone(defaults);a.extents['upper-2']=100;a.extents['left-inner']=180;a.visibility['right-outer']=false
 a.placements['upper-1']=['settings','artboard'];a.placements['right-inner']=['help','show-all'];a.placements['upper-2']=[]
-a.panePlacements['left-inner']=[4,2];a.panePlacements['upper-2']=[3];a.paneVisibility[5]=false
+a.panePlacements['left-inner']=[7,4,2];a.paneVisibility[7]=false;a.panePlacements['upper-2']=[3];a.paneVisibility[5]=false
 a.paneExtents[3]=225;a.paneExtents[4]=198;a.paneModes[3]=2;a.paneModes[6]=3
 a.paneWeights[2]=450;a.paneWeights[4]=300;a.scrollbarModes.horizontal='fade';a.hideSingleTab=true;a.autoHideTabs=true;a.pane6ListScrollbarMode='always'
 assert.deepEqual(p.decode(p.encode(a)),a)
 const normalized=p.normalize(a);normalized.panePlacements['upper-2'].push(4);assert.deepEqual(a.panePlacements['upper-2'],[3])
 for(const mutate of [
- v=>v.version=2,
+ v=>v.version=3,
  v=>v.extents['upper-2']=181,
  v=>v.extents['left-inner']=17,
  v=>v.panePlacements['upper-1']=[3],
@@ -60,7 +60,7 @@ assert.deepEqual(p.decode(p.encode(locked)).boundaryLocks,locked.boundaryLocks)
 assert.equal(p.splitterBoundaryKey(3,2),'split:2:3')
 assert.equal(p.paneEndBoundaryKey(3),'end:3')
 assert.equal(p.railBoundaryKey('right-inner'),'rail:right-inner')
-for(const value of [{'rail:unknown':true},{'end:7':true},{'split:3:2':true},{'split:2:2':true},{'end:1':false},{'end:1':1},[],null]){
+for(const value of [{'rail:unknown':true},{'end:8':true},{'split:3:2':true},{'split:2:2':true},{'end:1':false},{'end:1':1},[],null]){
  const invalid=clone(defaults);invalid.boundaryLocks=value;assert.equal(p.normalize(invalid),null)
 }
 console.log('SOUL_LAYOUT_BOUNDARY_LOCK_POLICY_PASS legacy defaults, stable sparse locks, invalid IDs/order/type refusal')
@@ -80,7 +80,7 @@ const oldDefault=clone(defaults);oldDefault.visibility["upper-2"]=true;oldDefaul
 assert.deepEqual(p.normalize(oldDefault),defaults)
 const custom=clone(oldDefault);custom.placements["upper-2"].push("help");custom.placements["upper-1"]=custom.placements["upper-1"].filter(id=>id!=="help")
 const retained=p.normalize(custom);assert.equal(retained.visibility["upper-2"],true);assert.deepEqual(retained.placements["upper-2"],["help"])
-const customPane=clone(oldDefault);customPane.panePlacements["left-inner"]=[2,4];customPane.panePlacements["upper-2"]=[3]
+const customPane=clone(oldDefault);customPane.panePlacements["left-inner"]=[2,7,4];customPane.panePlacements["upper-2"]=[3]
 assert.equal(p.normalize(customPane).visibility["upper-2"],true)
 const manuallyEnabled=clone(defaults);manuallyEnabled.visibility["upper-2"]=true
 assert.deepEqual(p.normalize(manuallyEnabled),manuallyEnabled)
@@ -99,3 +99,11 @@ const legacyIss=clone(defaults);delete legacyIss.workspaceIssEnabled;assert.deep
 const tracking=clone(defaults);tracking.workspaceBackground={mode:'live',observer:'cpu'};tracking.workspaceIssEnabled=true;assert.deepEqual(p.decode(p.encode(tracking)),tracking)
 assert.equal(p.normalize({...tracking,workspaceIssEnabled:"true"}),null)
 console.log("SOUL_WORKSPACE_ISS_POLICY_PASS")
+
+// V1 migration: preserve exact existing pane placements/weights/extents; auto-show only untouched default inner-left.
+function asV1(v){const a=clone(v);a.version=1;for(const rail of Object.keys(a.panePlacements))a.panePlacements[rail]=a.panePlacements[rail].filter(x=>x!==7);for(const field of ["paneVisibility","paneWeights","paneExtents","paneModes"])delete a[field][7];return a;}
+assert.deepEqual(p.normalize(asV1(defaults)),defaults);assert.deepEqual(p.normalize(asV1(a)),a);
+const prior=asV1(defaults);prior.paneExtents[3]=150;prior.paneWeights[2]=450;prior.paneWeights[3]=300;const migrated=p.normalize(prior);assert.equal(migrated.paneVisibility[7],false);assert.equal(migrated.paneExtents[3],150);assert.equal(migrated.paneWeights[2],450);assert.deepEqual(migrated.panePlacements["left-inner"],[2,3,7,4]);
+assert.equal(p.normalize({...prior,boundaryLocks:{"end:7":true}}),null);assert.equal(p.paneEndBoundaryKey(7),"end:7");assert.equal(p.splitterBoundaryKey(7,4),"split:4:7");
+assert.deepEqual(p.decode(p.encode(migrated)),migrated);
+console.log("SOUL_PANE7_MIGRATION_PASS legacy defaults, custom preserved hidden and exact v2 roundtrip");

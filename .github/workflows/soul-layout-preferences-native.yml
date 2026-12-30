@@ -61,7 +61,7 @@ jobs:
           from pathlib import Path
           import json,sys
           a=json.loads(Path(sys.argv[1]).read_text())
-          assert a["version"]==1 and a["panePlacements"]["upper-2"]==[] and a["paneModes"]["3"]==1
+          assert a["version"]==2 and a["panePlacements"]["upper-2"]==[] and a["paneModes"]["3"]==1
           assert "back" not in [tool for rail in a["placements"].values() for tool in rail]
           assert "artwork" not in a and "hotkeys" not in a and "document" not in a
           PY
@@ -77,6 +77,6 @@ jobs:
           from pathlib import Path
           import json,sys
           a=json.loads(Path(sys.argv[1]).read_text())
-          assert a["version"]==1 and a["panePlacements"]["upper-2"]==[] and a["paneModes"]["3"]==1
+          assert a["version"]==2 and a["panePlacements"]["upper-2"]==[] and a["paneModes"]["3"]==1
           print("SOUL_LAYOUT_PREF_DISK_PASS")
           PY

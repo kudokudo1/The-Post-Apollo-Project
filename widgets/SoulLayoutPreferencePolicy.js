@@ -1,9 +1,11 @@
 // Versioned Soul WORKSPACE preferences only. No artwork, text, document,
 // tool actions, hotkeys, or operating-system geometry in this schema.
-var VERSION=1
+var VERSION=2
 var MAX_TEXT=16384
 var rails=["upper-1","upper-2","left-outer","left-inner","right-inner","right-outer"]
-var panes=["1","2","3","4","5","6"]
+var legacyPanes=["1","2","3","4","5","6"]
+var panes=legacyPanes.concat(["7"])
+var pane7Weight=200
 var tools=["settings","pen","view","help","artboard","workspace","show-all"]
 var keys=["version","placements","visibility","extents","panePlacements","paneVisibility","paneWeights","paneExtents","paneModes","scrollbarModes","hideSingleTab","autoHideTabs","pane6ListScrollbarMode"]
 function exact(o,names){
@@ -39,14 +41,14 @@ function splitterBoundaryKey(a,b){
 function validBoundaryKey(key){
     if(typeof key!=="string")return false
     if(rails.some(r=>railBoundaryKey(r)===key)||panes.some(p=>paneEndBoundaryKey(Number(p))===key))return true
-    var match=/^split:([1-6]):([1-6])$/.exec(key)
+    var match=/^split:([1-7]):([1-7])$/.exec(key)
     return !!match&&splitterBoundaryKey(Number(match[1]),Number(match[2]))===key
 }
-function locks(value){
-    if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).length>27)return null
+function locks(value,legacy=false){
+    if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).length>(legacy?27:34))return null
     var result={}
     for(var key of Object.keys(value).sort()){
-        if(!validBoundaryKey(key)||value[key]!==true)return null
+        if(!validBoundaryKey(key)||legacy&&/(?:^end:7$|^split:.*:7$)/.test(key)||value[key]!==true)return null
         result[key]=true
     }
     return result
@@ -68,12 +70,13 @@ function normalize(value){
     // Earlier v1 records also predate workspace backgrounds. Admit only
     // the two documented optional fields, with their own strict schemas.
     var variants=[keys];for(var optional of ["boundaryLocks","workspaceBackground","workspaceIssEnabled"])variants=variants.concat(variants.map(k=>k.concat([optional])))
-    if(!value||value.version!==VERSION||!variants.some(k=>exact(value,k)))return null
+    if(!value||![1,VERSION].includes(value.version)||!variants.some(k=>exact(value,k)))return null
+    var legacy=value.version===1, inventory=legacy?legacyPanes:panes
     var workspaceIssEnabled=Object.prototype.hasOwnProperty.call(value,"workspaceIssEnabled")?value.workspaceIssEnabled:false
     if(typeof workspaceIssEnabled!=="boolean")return null
     var workspaceBackground=background(Object.prototype.hasOwnProperty.call(value,"workspaceBackground")?value.workspaceBackground:{mode:"grid"})
     if(!workspaceBackground)return null
-    var boundaryLocks=locks(Object.prototype.hasOwnProperty.call(value,"boundaryLocks")?value.boundaryLocks:{})
+    var boundaryLocks=locks(Object.prototype.hasOwnProperty.call(value,"boundaryLocks")?value.boundaryLocks:{},legacy)
     if(!boundaryLocks)return null
     // Old v1 layouts may contain the now-retired redundant close tool in any
     // rail. Validate the exact old inventory first (including uniqueness), then
@@ -82,19 +85,30 @@ function normalize(value){
     if(placements)for(var rail of rails)placements[rail]=placements[rail].filter(id=>id!=="back")
     var visibility=map(value.visibility,rails,v=>typeof v==="boolean")
     var extents=map(value.extents,rails,(v,k)=>int(v,18,k.startsWith("upper-")?180:240))
-    var panePlacements=ordered(value.panePlacements,panes,true,true)
+    var panePlacements=ordered(value.panePlacements,inventory,true,true)
     // An old default second row carrying only Back has no remaining purpose.
     // Preserve a deliberately populated or separately enabled user rail.
     if(placements&&visibility&&panePlacements&&value.placements["upper-2"].length===1
         &&value.placements["upper-2"][0]==="back"&&panePlacements["upper-2"].length===0)
         visibility["upper-2"]=false
-    var paneVisibility=map(value.paneVisibility,panes,v=>typeof v==="boolean")
-    var paneWeights=map(value.paneWeights,panes,v=>int(v,1,3000))
-    var paneExtents=map(value.paneExtents,panes,v=>v===null||int(v,12,4096))
-    var paneModes=map(value.paneModes,panes,(v,k)=>int(v,1,["1","2","6"].includes(k)?3:2))
+    var paneVisibility=map(value.paneVisibility,inventory,v=>typeof v==="boolean")
+    var paneWeights=map(value.paneWeights,inventory,v=>int(v,1,legacy?3000:3000+pane7Weight))
+    var paneExtents=map(value.paneExtents,inventory,v=>v===null||int(v,12,4096))
+    var paneModes=map(value.paneModes,inventory,(v,k)=>int(v,1,k==="7"?1:["1","2","6"].includes(k)?3:2))
     var scrollbarModes=map(value.scrollbarModes,["vertical","horizontal"],v=>["always","fade","off"].includes(v))
     if(!placements||!visibility||!extents||!panePlacements||!paneVisibility||!paneWeights||!paneExtents||!paneModes||!scrollbarModes)return null
-    if(panes.reduce((sum,k)=>sum+paneWeights[k],0)!==3000)return null
+    if(inventory.reduce((sum,k)=>sum+paneWeights[k],0)!==(legacy?3000:3000+pane7Weight))return null
+    if(legacy){
+        // Preserve the exact legacy layout. Only an otherwise untouched
+        // inner-left pane arrangement receives the new default visible pane.
+        var left=panePlacements["left-inner"], unchanged=JSON.stringify(left)==="[2,3,4]" &&
+            [2,3,4].every(k=>paneVisibility[k]&&paneExtents[k]===null) &&
+            paneWeights[2]===500&&paneWeights[3]===250&&paneWeights[4]===250;
+        var insertion=left.indexOf(3);
+        if(insertion>=0)insertion++;else{insertion=left.indexOf(4);if(insertion<0)insertion=left.length;}
+        left.splice(insertion,0,7);
+        paneVisibility[7]=unchanged;paneWeights[7]=pane7Weight;paneExtents[7]=null;paneModes[7]=1;
+    }
     if(typeof value.hideSingleTab!=="boolean"||typeof value.autoHideTabs!=="boolean"||!["always","fade","overflow"].includes(value.pane6ListScrollbarMode))return null
     return {version:VERSION,placements:placements,visibility:visibility,extents:extents,panePlacements:panePlacements,paneVisibility:paneVisibility,paneWeights:paneWeights,paneExtents:paneExtents,paneModes:paneModes,scrollbarModes:scrollbarModes,hideSingleTab:value.hideSingleTab,autoHideTabs:value.autoHideTabs,pane6ListScrollbarMode:value.pane6ListScrollbarMode,boundaryLocks:boundaryLocks,workspaceBackground:workspaceBackground,workspaceIssEnabled:workspaceIssEnabled}
 }

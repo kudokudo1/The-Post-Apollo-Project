@@ -96,6 +96,15 @@ QtObject {
     }
     function setKeyValue(v){return commit(Recipe.change(recipe,selectedTrack,"value",selectedTime,v));}
     function setEasing(e){return commit(Recipe.change(recipe,selectedTrack,"easing",selectedTime,e));}
+    function loadCompositionMotion(motion,discard=false){
+        if((dirty&&!discard)||playing||!Recipe.valid(motion?.recipe)||(motion.origin!==null&&!Recipe.originValid(motion.origin))){
+            notice="UNSAVED OR INVALID COMPOSITION MOTION";return false;
+        }
+        pause();recipe=Recipe.clone(motion.recipe);factoryOrigin=motion.origin?Recipe.clone(motion.origin):null;
+        sourceRef=null;sourceName="Composition Motion";displayName=sourceName;catalogTarget="studio";
+        selectedTrack="opacity";selectedTime=0;playhead=0;baseline=Recipe.fingerprint(recipe);
+        notice="EDITABLE COMPOSITION MOTION";editHistory.clearAll();return true;
+    }
     function loadStarter(id){
         if(dirty||playing){notice="UNSAVED ANIMATION // STARTER LOAD REFUSED";return false;}
         const next=Recipe.starter(id),info=Recipe.beginnerPresets.find(p=>p.id===id);

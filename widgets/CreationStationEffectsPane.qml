@@ -25,7 +25,7 @@ Item {
     readonly property bool maySaveEffects:archiveReady&&effectsStudioActive&&effectsNameValid&&!effectsCollision&&!effectsDraft?.playing&&!!effectsDraft?.currentDocument
     function saveEffects(){if(!maySaveEffects)return false;return archiveOwner.save({operation:"save-asset",domain:"authoring-effects",displayName:effectsDraft.displayName,draft:effectsDraft.currentDocument,sourceRef:effectsDraft.sourceRef,expected:archiveOwner.snapshot.archiveReceipt});}
     Connections {target:pane.effectsDraft;function onSourceRefChanged(){if(pane.effectsStudioActive){const id=pane.effectsDraft.sourceRef?"effects-asset:"+pane.effectsDraft.sourceRef.id:"effects-studio";pane.previewSelections=Object.assign({},pane.previewSelections,{[pane.previewKey]:id});}}}
-    readonly property bool effectsStudioActive:["sound","glow","glitter","wear"].includes(selectedModeId)&&(selectedSourceId==="effects-studio"||selectedSourceId.startsWith("effects-asset:"))
+    readonly property bool effectsStudioActive:["animation","sound","glow","glitter","wear"].includes(selectedModeId)&&(selectedSourceId==="manifest-fx"||selectedSourceId==="effects-studio"||selectedSourceId.startsWith("effects-asset:"))
     readonly property bool largeStudio:studioActive||effectsStudioActive
     readonly property var undoOwner:animationAuthoringActive?animationDraft:effectsStudioActive?effectsDraft:selectedModeId==="wear"?wearDraft:selectedModeId==="interaction"?interactionLoader.item:null
     onUndoOwnerChanged:if(nameHistoryOwner&&nameHistoryOwner!==undoOwner){nameHistoryOwner.endHistoryGesture();nameHistoryOwner=null;}
@@ -62,9 +62,9 @@ Item {
     required property string selectedEffectEventId
     signal effectEventRequested(string eventId)
 
-    readonly property var sources: selectedModeId==="animation" ? [
+    readonly property var baseSources: selectedModeId==="animation" ? [
         {id:"studio",name:"Animation Studio",source:"Local keyframe draft",detail:"Author bounded motion tracks; not assigned to events"}
-    ].concat(MotionRecipe.beginnerPresets.map(p=>({id:"starter:"+p.id,name:p.title,source:"Editable beginner motion",detail:p.detail}))).concat(savedAnimations.map(e=>({id:"animation-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Animation",detail:"Direct clean load of exact revision"}))).concat([
+    ].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects composition",detail:"Named local layer recipe"}))).concat(MotionRecipe.beginnerPresets.map(p=>({id:"starter:"+p.id,name:p.title,source:"Editable beginner motion",detail:p.detail}))).concat(savedAnimations.map(e=>({id:"animation-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Animation",detail:"Direct clean load of exact revision"}))).concat([
         {id:"sway-default",name:"SwayPX Default",source:"SwayPX animation manager / transaction",detail:"Native cubic pop-in/out or geometry motion"},
         {id:"sway-crt",name:"SwayPX CRT",source:"SwayPX transaction / Post Apollo config",detail:"Native CRT Open/Close; Move/Resize use normal geometry"},
         {id:"sway-inherit",name:"SwayPX Inherit",source:"SwayPX global default / event style",detail:"Inherit global Default; not a separate native curve"},
@@ -83,6 +83,8 @@ Item {
         {id:"hub-glint",name:"Apollo Hub glint",source:"ApolloHub H6",detail:"Actual Open ornament pulse // 110 + 300 ms"},
         {id:"effects-studio",name:"Effects Studio",source:"Local composed effects",detail:"Same composed effects draft; independent local preview"}
     ].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : selectedModeId==="wear" ? [{id:"wear-study",name:"Wear Study",source:"Local deterministic material study",detail:"Manual exposure and recovery"},{id:"effects-studio",name:"Effects Studio",source:"Local composed effects",detail:"Timeline wear exposure and recovery"}].concat(savedEffects.map(e=>({id:"effects-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Effects",detail:"Exact named effect layers; clock remains local"}))) : []
+    readonly property var sources:["animation","sound","glow","glitter","wear"].includes(selectedModeId)?
+        baseSources.concat([{id:"manifest-fx",name:"Manifest FX",source:"Editable motion + actual timed layers",detail:"Glow, warp, flash, glitter, light, cue and wear on shared clock"}]):baseSources
     property var previewSelections:({})
     readonly property string previewKey:selectedModeId+"/"+selectedEffectEventId
     onPreviewKeyChanged:if(sampleLoader.item?.resetPreview)sampleLoader.item.resetPreview()
@@ -90,9 +92,11 @@ Item {
     readonly property var selectedSource:sources.find(row=>row.id===selectedSourceId)||null
     property string pendingDirectAnimationId:""
     property string pendingStarterId:""
+    property bool pendingManifest:false
     onAnimationDraftChanged:{
         if(animationDraft&&pendingDirectAnimationId===selectedSourceId)tryDirectAnimation();
         if(animationDraft&&pendingStarterId===selectedSourceId)tryStarter();
+        if(pendingManifest)tryManifest();
     }
     function tryStarter(){
         const id=pendingStarterId;if(!animationDraft||!id||id!==selectedSourceId)return false;
@@ -112,8 +116,13 @@ Item {
         if(d.sourceRef?.sha256!==entry.ref.sha256)animationOpenRequested(entry.ref,"load");
         return true;
     }
+    function tryManifest(){
+        if(!pendingManifest||!animationDraft||!effectsDraft||selectedSourceId!=="manifest-fx")return false;
+        pendingManifest=false;
+        return effectsDraft.loadManifest();
+    }
     property string pendingDirectEffectsId:""
-    onEffectsDraftChanged:{if(effectsDraft&&effectsStudioActive)effectsDraft.select(selectedModeId);if(effectsDraft&&pendingDirectEffectsId===selectedSourceId)tryDirectEffects()}
+    onEffectsDraftChanged:{if(effectsDraft&&effectsStudioActive)effectsDraft.select(selectedModeId);if(effectsDraft&&pendingDirectEffectsId===selectedSourceId)tryDirectEffects();if(pendingManifest)tryManifest()}
     function tryDirectEffects(){
         const id=pendingDirectEffectsId,d=effectsDraft;
         if(!id||!d||selectedSourceId!==id)return false;
@@ -125,6 +134,12 @@ Item {
     }
     function chooseSource(id) {
         if(!sources.some(row=>row.id===id))return false;
+        if(id==="manifest-fx"&&((animationDraft&&(animationDraft.dirty||animationDraft.playing))||(effectsDraft&&(effectsDraft.dirty||effectsDraft.playing)))){
+            if(effectsDraft)effectsDraft.notice="FINISH CURRENT MOTION / EFFECTS BEFORE STARTER";
+            if(animationDraft)animationDraft.notice="FINISH CURRENT MOTION / EFFECTS BEFORE STARTER";
+            return false;
+        }
+        pendingManifest=id==="manifest-fx";
         if(id.startsWith("starter:")&&animationDraft&&(animationDraft.dirty||animationDraft.playing)){
             animationDraft.notice="UNSAVED ANIMATION // STARTER LOAD REFUSED";return false;
         }
@@ -133,8 +148,9 @@ Item {
         pendingDirectEffectsId=id.startsWith("effects-asset:")?id:"";
         previewSelections=Object.assign({},previewSelections,{[previewKey]:id});
         if(selectedModeId==="animation")animationStudioRequested();
-        if(id==="effects-studio"||id.startsWith("effects-asset:"))effectsStudioRequested();
+        if(id==="manifest-fx"||id==="effects-studio"||id.startsWith("effects-asset:"))effectsStudioRequested();
         if(effectsDraft&&effectsStudioActive){effectsDraft.catalogTarget=id;effectsDraft.select(selectedModeId);}
+        if(pendingManifest&&animationDraft&&effectsDraft)return tryManifest();
         if(pendingDirectEffectsId&&effectsDraft)return tryDirectEffects();
         if(selectedModeId==="animation"&&animationDraft)animationDraft.catalogTarget=id;
         if(pendingDirectAnimationId&&animationDraft)return tryDirectAnimation();
@@ -274,7 +290,7 @@ Item {
                 anchors.bottomMargin:pane.largeStudio?studioHorizontal.reservedExtent+3:0
                 Connections {target:pane;function onLargeStudioChanged(){work.contentX=0;work.contentY=0}}
                 contentWidth:Math.max(width,pane.largeStudio?840:520)
-                contentHeight:Math.max(height,pane.largeStudio?444:108)
+                contentHeight:Math.max(height,pane.effectsStudioActive?560:pane.largeStudio?444:108)
                 clip:true;interactive:contentWidth>width||contentHeight>height
                 boundsBehavior:Flickable.StopAtBounds
                 flickableDirection:Flickable.AutoFlickDirection

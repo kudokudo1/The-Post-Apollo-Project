@@ -23,6 +23,7 @@ Canvas {
         return color?Object.assign({},parameters,{materialBase:[color.r,color.g,color.b]}):parameters;
     }
     property var lightSource:null
+    property bool compactLightPreview:false
     property var canvasDraft:null
     property var motionController:null
     readonly property var waterMotion:motionController&&motionController.waterMotionEnabled&&parameters&&parameters.pattern==="waves"
@@ -60,7 +61,13 @@ Canvas {
     }
     onMaterialParametersChanged:scheduleRebuild(false)
     onSettingsChanged:scheduleRebuild(false)
-    onLightSourceChanged:scheduleRebuild(false)
+    onLightSourceChanged:{
+        // Animated source intensity is sampled by the existing bounded
+        // renderer. Coalesce rather than restarting the timer every frame,
+        // which would starve recomposition until the motion ends.
+        rebuilding=true;
+        if(!rebuildTimer.running)rebuildTimer.start();
+    }
     onTargetChanged:scheduleRebuild(true)
     onDomainsChanged:scheduleRebuild(true)
     Component.onCompleted:scheduleRebuild(true)
@@ -68,7 +75,7 @@ Canvas {
         id: rebuildTimer
         interval:32
         onTriggered: {
-            specimen.scene=specimen.bodyActive?LiquidBody.build(specimen.materialParameters,specimen.settings,specimen.waterMotion):specimen.target==="" ? Relief.buildScene(specimen.materialParameters,specimen.settings,specimen.waterMotion,specimen.lightSource)
+            specimen.scene=specimen.bodyActive?LiquidBody.build(specimen.materialParameters,specimen.settings,specimen.waterMotion):specimen.target==="" ? Relief.buildScene(specimen.materialParameters,specimen.settings,specimen.waterMotion,specimen.lightSource,specimen.compactLightPreview)
                 : Relief.buildAssembly(specimen.materialParameters,specimen.settings,specimen.domains,specimen.waterMotion,specimen.lightSource)
             specimen.rebuilding=false;
             specimen.frameCount++;

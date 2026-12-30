@@ -434,14 +434,16 @@ function validLayer(layer) {
         &&(layer.pattern!=="copper"||Number.isInteger(layer.oxidation)&&layer.oxidation>=0&&layer.oxidation<=1000&&typeof layer.pixelArt==="boolean")
         &&Object.keys(ranges).every(key=>Number.isInteger(layer[key])&&layer[key]>=ranges[key][0]&&layer[key]<=ranges[key][1]);
 }
-function buildScene(layer,settings,motion,lightSource=null) {
+function buildScene(layer,settings,motion,lightSource=null,compactLightPreview=false) {
     const s=normalize(settings),source=lightSource===null?null:normalizeLight(lightSource);
     if(!s||!validLayer(layer)||(lightSource!==null&&(!source||!lightSupports(layer.pattern))))return null;
     const depth=layer.pattern==="paint"||layer.pattern==="copper"||animalPrint(layer.pattern)?0:s.height/100*.85,gloss=s.gloss/100*glossFactor(layer.pattern)*(layer.pattern==="copper"?mix(1,.31,layer.oxidation/1000):1),light=direction(s.lightAngle,s.lightElevation),
         view=direction(90,90-s.tilt),base=baseColor(layer),strength=layer.strength/1000;
     const fluid=["waves","drips"].includes(layer.pattern),water=layer.pattern==="waves"?normalizeWater(motion):null;
     if(motion&&layer.pattern==="waves"&&!water)return null;
-    const width=2.8,length=1.8,nx=water?42:fluid||colorField(layer.pattern)?80:48,ny=water?28:fluid||colorField(layer.pattern)?52:32,points=[],elements=[];
+    const width=2.8,length=1.8,
+        nx=source&&compactLightPreview?16:water?42:fluid||colorField(layer.pattern)?80:48,
+        ny=source&&compactLightPreview?12:water?28:fluid||colorField(layer.pattern)?52:32,points=[],elements=[];
     function heightAt(x,y){return depth*strength*(layer.density>0?(water?waterProfile(layer,x,y,water):reliefProfile(layer,x,y,depth)):0);}
     const normalAt=makeNormalSampler(heightAt,Math.min(width/nx,length/ny)*.22);
     for(let j=0;j<=ny;j++) {

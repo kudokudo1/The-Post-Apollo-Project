@@ -23,7 +23,7 @@ local UID preference, or Bluetooth pairing as send authority.
 - Connections' host-private PhoneSendConnectionPreparation accepts the actual
   Identity lifecycle object (not a UI identity or caller-supplied principal)
   and matches the current signed identity lifetime to the exact existing
-  BlueFerry original, including operation ID, candidate profile/line and
+  BlueFerry original, including operation ID, candidate profile/default route and
   recipient/body commitment. Changed original or revoked identity fails the
   recheck. This prepares the existing owner's protected consent request
   boundary, without creating a competing authorizer. The connector has no
@@ -31,24 +31,31 @@ local UID preference, or Bluetooth pairing as send authority.
 
 ## Remaining exact provider enrollment and C5 consent
 
-BlueFerry v0.9.1 only proves a running daemon's profile and active MAP. Its
-[Messages1.Send](https://github.com/erikwb/blueferry/blob/v0.9.1/src/blueferry/dbus_service.py)
-accepts recipient + body, not an explicit SIM/line selection, and returns an
-OBEX transfer reference, not carrier delivery or the selected originating
-line. BlueZ pairing and a phone number entered by the operator are not proof.
-For the secure design, require an owner-enrolled line receipt bound to the
-exact authenticated principal, handset/profile and provider transport route,
-with live provider evidence that this particular outgoing route is still
-the verified one. If BlueFerry/MAP cannot attest the route, obtain a real
-provider-side or handset-side binding (or deliberately revise the scope in a
-separate reviewed architecture decision); do not pretend a SIM is verified.
+Operator explicitly chose the securely enrolled exact Personal iPhone's
+default messaging route. The handset chooses the SIM, Apple Messages account
+and transport; neither PA nor BlueFerry verifies the selected originating
+line or account. This is not a corporate or organization grant. BlueFerry
+v0.9.1 [Messages1.Send](https://github.com/erikwb/blueferry/blob/v0.9.1/src/blueferry/dbus_service.py)
+accepts recipient + body and returns an OBEX transfer reference, not delivery.
+
+The private candidate observes the actual unique running BlueFerry owner,
+exact configured profile and address, active MAP, and one matching currently
+bonded, paired, connected BlueZ Device1 under a pinned BlueZ owner. It rechecks
+both sources, refuses multiple matches and changed routes, and never exposes
+addresses/paths/owners publicly. The fixed typed scope is
+iphone-default-messaging-v1 (the legacy original line field carries this
+scope, not a phone line). This is a consistency observation only: local
+configuration and D-Bus ownership are not protected provider attestation.
+An independently authenticated owner must securely enroll this handset and
+actual provider and bind the exact route to the canonical principal and
+revocation generation. No enrollment/consent is created by observation.
 
 C3e independent enrolled host provenance/one-use challenge and C5 genuine
 separate per-operation consent remain owner prerequisites, as recorded in
 [PHONE dependency issue #1885](https://github.com/kudokudo1/The-Post-Apollo-Project/issues/1885).
 The user-facing permission request belongs in the existing DEVICE section,
 but the actual issuer must bind the exact original commitment, identity
-session, provider/profile/line, grant and revocation generation to durable
+session, provider/profile/default route, grant and revocation generation to durable
 reservation and authenticated outcome query before calling the existing
 BlueFerryHostReplyPort. The earlier #5906 original-operation fixture proves
 behavior, not a production grant store. Do not activate it as authority.
@@ -56,7 +63,7 @@ The current Personal read flow remains independent and unchanged.
 
 Exact notification activation uses the same forthcoming verified connection
 identity, with a distinct read grant and provider-issued activation receipt
-binding profile/line/native message handle and generation. Existing BlueFerry
+binding profile/handset/default route/native message handle and generation. Existing BlueFerry
 only targets its own GTK/Qt/Quickshell clients; no PA activation is claimed.
 
 ## Verification

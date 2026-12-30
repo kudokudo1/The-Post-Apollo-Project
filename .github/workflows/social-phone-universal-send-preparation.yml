@@ -9,6 +9,9 @@ on:
       - 'services/phone/BlueFerryHostReplyPort.py'
       - 'widgets/messanger/PhoneReadPermissions.qml'
       - 'tests/phone/test_phone_connections_signed_preparation.py'
+      - 'tests/phone/test_phone_default_route_observation.py'
+      - 'services/phone/PhoneDeviceObservation.py'
+      - 'services/phone/BlueFerryHostReadPort.py'
       - 'tests/phone/tst_phone_universal_send_policy.qml'
       - '.github/workflows/social-phone-universal-send-preparation.yml'
 permissions:
@@ -25,6 +28,7 @@ jobs:
           python-version: '3.12'
       - run: python3 -m pip install -r services/identity/requirements-jwks-verifier-v0.txt
       - run: python3 -B tests/phone/test_phone_connections_signed_preparation.py
+      - run: python3 -B tests/phone/test_phone_default_route_observation.py
       - run: python3 -B tests/identity/test_desktop_session_host_v0.py
       - run: python3 -B tests/phone/test_blueferry_host_reply_port.py
   native-closed-policy:

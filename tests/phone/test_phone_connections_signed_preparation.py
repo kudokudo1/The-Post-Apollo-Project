@@ -23,12 +23,13 @@ from desktop_session_host_v0 import DesktopSessionHost, TrustedHostConfig
 from host_oidc_code_exchange_v0 import HostOidcCodeExchange, HostOidcExchangeConfig
 from BlueFerryHostReplyPort import OriginalReply
 from PhoneSendConnectionPreparation import PhoneSendConnectionPreparation
+from PhoneDefaultRouteObservation import (DEFAULT_ROUTE, PrivateDefaultRouteCandidate, observe_default_route, _candidate_device)
 
 ISSUER="https://idp.fixture.invalid/realms/test"
 AUTH=ISSUER+"/auth"
 REDIRECT="http://127.0.0.1:8765/callback"
 PROFILE="123e4567-e89b-42d3-a456-426614174000"
-ORIGINAL=OriginalReply("fixture-original-001",PROFILE,"fixture-line-001",
+ORIGINAL=OriginalReply("fixture-original-001",PROFILE,DEFAULT_ROUTE,
     PROFILE+":fixture-thread","fixture@example.invalid","invented reply")
 
 def b64int(x):
@@ -80,7 +81,8 @@ class Tests(unittest.TestCase):
             clock=lambda:self.now,resolve_connection_principal=self.owner.resolve_principal)
         self.host._status="STARTED"
         self.addCleanup(self.host.close)
-        self.connector=PhoneSendConnectionPreparation(self.host)
+        self.route=PrivateDefaultRouteCandidate(PROFILE,":1.20",":1.2","/org/bluez/hci0/dev_fixture","00:11:22:33:44:55")
+        self.connector=PhoneSendConnectionPreparation(self.host,observe_route=lambda profile:self.route)
     def callback(self):
         self.assertEqual(self.host.begin_login(),{"status":"LOGIN_PENDING"})
         q=parse_qs(urlsplit(self.urls[-1]).query)
@@ -96,13 +98,24 @@ class Tests(unittest.TestCase):
         for edit in (dict(body="different"),dict(recipient="other@example.invalid"),
                      dict(line="other-fixture-line"),dict(operation_id="other-original-id")):
             self.assertFalse(self.connector.still_matches(p,replace(ORIGINAL,**edit)))
-        self.assertEqual(self.connector.status()["state"],"VERIFIED_LINE_AND_SEND_CONSENT_REQUIRED")
+        self.assertEqual(self.connector.status()["state"],"ENROLLED_DEFAULT_ROUTE_AND_SEND_CONSENT_REQUIRED")
         self.assertFalse(self.connector.status()["canSend"])
         self.assertFalse(self.connector.status()["routeEligible"])
         self.seat=False
         self.assertFalse(self.connector.still_matches(p,ORIGINAL))
         self.seat=True
         self.assertIsNone(self.connector.prepare(ORIGINAL))
+    def test_default_route_requires_exact_current_candidate(self):
+        self.assertEqual(self.callback(),{"status":"SIGNED_IN"})
+        prepared=self.connector.prepare(ORIGINAL)
+        self.assertIsNotNone(prepared)
+        self.assertEqual(prepared.route_scope,DEFAULT_ROUTE)
+        self.assertIsNone(self.connector.prepare(replace(ORIGINAL,line="fixture-legacy-line")))
+        self.route=replace(self.route,provider_owner=":1.99")
+        self.assertFalse(self.connector.still_matches(prepared,ORIGINAL))
+        self.route=None
+        self.assertIsNone(self.connector.prepare(ORIGINAL))
+
     def test_mapping_loss_or_replacement_never_rebinds_active_session(self):
         self.assertEqual(self.callback(),{"status":"SIGNED_IN"})
         prepared=self.connector.prepare(ORIGINAL)

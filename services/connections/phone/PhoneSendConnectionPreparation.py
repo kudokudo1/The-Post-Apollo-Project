@@ -1,10 +1,11 @@
 """Actual Connections consumer preparation from the existing Identity owner.
 
-Host-only, no CLI, socket, provider IO, signer, OAuth or grant store. Carries
+Host-only, no CLI, send IO, signer, OAuth or grant store. Carries
 the actual active signed-identity lifetime binding and exact PHONE original
 commitment to the future protected Connections issuer. No caller-supplied
-principal, session, root, grant, line attestation or transport becomes trusted.
-Current BlueFerry MAP observes a paired profile, not verified line ownership;
+principal, session, root, grant, route attestation or transport becomes trusted.
+Personal iPhone scope is the enrolled handset default messaging route;
+it never verifies or selects a carrier line or account.
 C2a remains closed and no C3e/C5 production PHONE issuer is connected.
 """
 from dataclasses import dataclass, field
@@ -12,6 +13,8 @@ from dataclasses import dataclass, field
 from desktop_host_lifecycle_v0 import DesktopHostLifecycle
 from desktop_session_host_v0 import PrivateConnectionIdentity
 from BlueFerryHostReplyPort import OriginalReply, original_commitment, valid_original
+from PhoneDefaultRouteObservation import (DEFAULT_ROUTE, PrivateDefaultRouteCandidate,
+                                          observe_default_route)
 
 PROVIDER = "blueferry-phone"
 CONSUMER = "social-phone"
@@ -24,7 +27,8 @@ class PrivatePhoneSendPreparation:
     identity: PrivateConnectionIdentity = field(repr=False)
     operation_id: str
     profile_id: str
-    candidate_line_id: str
+    route_scope: str
+    candidate_route: PrivateDefaultRouteCandidate = field(repr=False)
     original_sha256: str
 
 
@@ -33,19 +37,20 @@ class PhoneSendConnectionPreparation:
 
     Construction with actual host object, not a UI display snapshot, matters.
     This is no process boundary: the separately authenticated installed owner
-    must hold this object and obtain the exact provider/line binding, C3e/C5
+    must hold this object and obtain the exact provider/handset binding, C3e/C5
     one-use consent, revocation serialisation and durable reservation.
     """
 
-    def __init__(self, identity_host: DesktopHostLifecycle):
+    def __init__(self, identity_host: DesktopHostLifecycle, *, observe_route=observe_default_route):
         if type(identity_host) is not DesktopHostLifecycle:
             raise ValueError("existing Identity host required")
         self._host = identity_host
+        self._observe_route = observe_route
 
     def status(self):
         return {
             "provider": PROVIDER, "consumer": CONSUMER, "operation": OPERATION,
-            "state": ("VERIFIED_LINE_AND_SEND_CONSENT_REQUIRED"
+            "state": ("ENROLLED_DEFAULT_ROUTE_AND_SEND_CONSENT_REQUIRED"
                       if self._host.private_connections_identity() is not None
                       else "CANONICAL_PRINCIPAL_OR_ACTIVE_SEAT_REQUIRED"
                       if self._host.command_phase() == "AUTHENTICATED"
@@ -56,17 +61,21 @@ class PhoneSendConnectionPreparation:
     def prepare(self, original: OriginalReply) -> PrivatePhoneSendPreparation | None:
         """Genuine current identity + exact original; output remains HOLD.
 
-        The line is explicitly *candidate* data, never verified authority.
+        The old original.line slot holds the fixed default-route scope only,
+        not a line identifier. A route observation is not verified authority.
         Keep the original text and recipient only inside the Phone owner.
         """
-        if not valid_original(original):
+        if not valid_original(original) or original.line != DEFAULT_ROUTE:
             return None
         identity = self._host.private_connections_identity()
         if identity is None:
             return None
+        route = self._observe_route(original.profile)
+        if type(route) is not PrivateDefaultRouteCandidate or route.profile != original.profile:
+            return None
         candidate = PrivatePhoneSendPreparation(
             identity=identity, operation_id=original.operation_id,
-            profile_id=original.profile, candidate_line_id=original.line,
+            profile_id=original.profile, route_scope=DEFAULT_ROUTE, candidate_route=route,
             original_sha256=original_commitment(original),
         )
         if not self._host.connections_identity_is_current(identity):
@@ -76,11 +85,13 @@ class PhoneSendConnectionPreparation:
     def still_matches(self, prepared: PrivatePhoneSendPreparation,
                       original: OriginalReply) -> bool:
         """Only current private binding consistency, never send permission."""
-        if type(prepared) is not PrivatePhoneSendPreparation or not valid_original(original):
+        if (type(prepared) is not PrivatePhoneSendPreparation or not valid_original(original)
+                or original.line != DEFAULT_ROUTE):
             return False
         return (self._host.connections_identity_is_current(prepared.identity)
                 and prepared.operation_id == original.operation_id
                 and prepared.profile_id == original.profile
-                and prepared.candidate_line_id == original.line
+                and prepared.route_scope == DEFAULT_ROUTE
+                and self._observe_route(original.profile) == prepared.candidate_route
                 and prepared.original_sha256 == original_commitment(original)
                 and self._host.connections_identity_is_current(prepared.identity))

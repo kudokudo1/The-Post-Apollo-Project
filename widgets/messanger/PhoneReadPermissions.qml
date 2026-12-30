@@ -65,7 +65,7 @@ Column {
     }
     Text {
         width: parent.width
-        text: "Send requires Universal Sign-In, a verified phone line, and separate consent. Read access does not grant sending or organization access."
+        text: "Send requires Universal Sign-In, the securely enrolled iPhone, and separate consent. iPhone chooses its SIM or messaging account. Read access does not grant sending or organization access."
         color: Colors.white
         font.pixelSize: 10
         wrapMode: Text.WordWrap

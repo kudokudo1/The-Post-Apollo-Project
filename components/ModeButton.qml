@@ -120,6 +120,8 @@ Rectangle {
     property color labelGlowColor: Colors.white
 
     signal triggered()
+    property bool doubleClickEnabled:false
+    signal doubleTriggered()
     // Host resets keyboard-primary and synchronizes its navigation anchor to
     // this item on ACTUAL pointer motion. Stationary pointer does not steal it.
     signal pointerMoved()
@@ -306,5 +308,6 @@ Rectangle {
         onExited: modeButton.pointerExited()
         onWheel: function(wheelEvent) { modeButton.wheel(wheelEvent); }
         onClicked: modeButton.triggered()
+        onDoubleClicked:mouse=>{if(modeButton.doubleClickEnabled){modeButton.doubleTriggered();mouse.accepted=true;}else mouse.accepted=false;}
     }
 }

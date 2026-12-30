@@ -28,6 +28,9 @@ QtObject{
     readonly property var selectedBoard:board(selectedId)
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function board(id){return boards[id]??null;}
+    function label(id){const b=board(id);return b?.name??("Square "+id.slice(7));}
+    function validName(value){return typeof value==="string"&&value.trim().length>0&&value.trim().length<=48&&!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(value);}
+    function rename(id,value){if(!board(id)||!validName(value)){notice="INVALID ARTBOARD NAME";return false;}const next=copy(boards);next[id].name=value.trim();boards=next;notice="";return true;}
     function validSize(value){return Number.isInteger(value)&&value>=8&&value<=maxWorld;}
     function validExtent(value){return Number.isInteger(value)&&value>=64&&value<=maxWorld;}
     function cameraKey(id){return id||"__empty";}
@@ -65,24 +68,25 @@ QtObject{
         if(x<0||y<0||x+size>maxWorld||y+size>maxWorld)return false;
         documentWidth=Math.max(documentWidth,x+size);documentHeight=Math.max(documentHeight,y+size);return true;
     }
-    function spawn(cx,cy,size){
+    function spawn(cx,cy,size,name){
+        if(name!==undefined&&name!==null&&String(name).trim()!==""&&!validName(name)){notice="INVALID ARTBOARD NAME";return false;}
         if(boardIds.length>=maxBoards||!validSize(size)||!Number.isFinite(cx)||!Number.isFinite(cy)){notice="ARTBOARD CREATE REFUSED";return false;}
         const x=Math.min(maxWorld-size,Math.max(0,Math.round(cx-size/2))),y=Math.min(maxWorld-size,Math.max(0,Math.round(cy-size/2)));
         if(!growFor(x,y,size))return false;
-        const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,size:size};
+        const id="square-"+nextId++,next=copy(boards);next[id]={id:id,x:x,y:y,size:size};if(typeof name==="string"&&name.trim())next[id].name=name.trim();
         boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
     function resizeSelected(size){
         const b=selectedBoard;if(!b||!validSize(size)){notice="INVALID SQUARE SIZE";return false;}
         const x=Math.min(maxWorld-size,Math.max(0,Math.round(b.x+(b.size-size)/2))),y=Math.min(maxWorld-size,Math.max(0,Math.round(b.y+(b.size-size)/2)));
         if(!growFor(x,y,size))return false;
-        const next=copy(boards);next[b.id]={id:b.id,x:x,y:y,size:size};boards=next;notice="";return true;
+        const next=copy(boards);next[b.id]=Object.assign({},b,{x:x,y:y,size:size});boards=next;notice="";return true;
     }
     function move(id,x,y){
         const b=board(id);if(!b||!Number.isFinite(x)||!Number.isFinite(y))return false;
         x=Math.round(Math.max(0,Math.min(documentWidth-b.size,x)));y=Math.round(Math.max(0,Math.min(documentHeight-b.size,y)));
         if(x===b.x&&y===b.y)return true;
-        const next=copy(boards);next[id]={id:id,x:x,y:y,size:b.size};boards=next;return true;
+        const next=copy(boards);next[id]=Object.assign({},b,{x:x,y:y});boards=next;return true;
     }
     function deleteSelected(){
         const b=selectedBoard;if(!b)return false;

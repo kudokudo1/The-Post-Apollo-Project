@@ -64,7 +64,7 @@ Flickable{
     }
     function zoomCenter(value){return zoomAt(value,width/2,height/2);}
     function fitDocument(){return zoomCenter(Math.min(width/doc.documentWidth,height/doc.documentHeight));}
-    function spawnHere(){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120);}
+    function spawnHere(name){const p=logicalAt(width/2,height/2);return doc.spawn(p.x,p.y,120,name);}
     Keys.onPressed:event=>{
         if(event.modifiers===Qt.ControlModifier){
             if(event.key===Qt.Key_Plus||event.key===Qt.Key_Equal){view.zoomCenter(view.zoom*1.25);event.accepted=true;}

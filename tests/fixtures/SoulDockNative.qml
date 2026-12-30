@@ -43,19 +43,21 @@ ShellRoot {
    if(h.step===1){if(h.require(h.click(soul.buttonItem),"actual Soul dock pointer"))h.step++;return;}
    if(h.step===2){
     if(!h.require(window.menuOpen&&frame.visible&&!h.musicOpen&&soul.buttonItem.selected&&frame.widgetName==="SOUL","independent opened Soul with standard header"))return;
+    const d=window.layoutDraft,pencil=h.find(frame,"soulPaneOneSection_2_button_2");
+    if(!h.require(d.paneOneActiveButton==="1:1"&&pencil?.selected&&d.setStroke("1:1","thickness",12)&&d.setStroke("1:1","opacity",77)&&d.setStroke("1:0","thickness",25)&&d.setStroke("1:0","opacity",91),"cold actual Pencil default and independent tool settings"))return;
     const front=h.find(frame,"projectorFamilyInnerGlow"),rear=h.find(frame,"projectorFamilyOuterGlow"),divider=h.find(frame,"projectorFamilyDividerGlow"),title=h.find(frame,"soulHeadingFlame");
     if(!h.require(h.flame(front)&&h.flame(rear)&&h.flame(divider)&&h.flame(title)&&h.find(frame,"managedHeaderClose")&&!h.find(frame,"soulBackButton")&&!h.find(frame,"soulRailTool_back")&&h.find(frame,"soulRail_upper-2").visible&&h.find(frame,"soulSnapRail")&&!frame.managedHeaderExtras,"actual flame header and standalone Close without redundant Back; secondary instrument visible"))return;
     h.capture(frame,"soul-window");return;
    }
-   if(h.step===3){const manager=h.find(frame,"soulRailTool_artboard"),picture=h.find(manager,"soulCanvasManagerPictureIcon");
+   if(h.step===3){if(!h.require(window.layoutDraft.togglePaneButton(1,0)&&window.layoutDraft.paneOneActiveButton==="1:0","switch real tool while open"))return;const manager=h.find(frame,"soulRailTool_artboard"),picture=h.find(manager,"soulCanvasManagerPictureIcon");
     if(!h.require(manager?.customArtwork&&manager.labelText===""&&picture?.visible&&manager.customPrimaryGlowSource===picture&&h.click(manager),"actual framed Canvas manager icon and pointer"))return;h.step=31;return;}
    if(h.step===31){if(!h.require(window.artboardOpen&&h.click(h.find(frame,"soulArtboardControlsClose")),"actual Canvas manager still opens and context closes"))return;h.step=32;return;}
-   if(h.step===32){if(h.require(window.menuOpen&&!window.artboardOpen&&h.click(h.find(frame,"soulRailTool_help")),"actual contextual Help pointer"))h.step=4;return;}
+   if(h.step===32){if(h.require(window.menuOpen&&!window.artboardOpen&&window.layoutDraft.paneOneActiveButton==="1:0"&&h.click(h.find(frame,"soulRailTool_help")),"actual contextual Help pointer"))h.step=4;return;}
    if(h.step===4){if(!h.require(window.menuOpen&&window.helpOpen&&h.click(h.find(frame,"soulHelpBack")),"actual contextual Help Back remains"))return;h.step++;return;}
-   if(h.step===5){if(!h.require(window.menuOpen&&!window.helpOpen&&h.click(h.find(frame,"managedHeaderClose")),"Help Back retains Soul; actual standard close"))return;h.step++;return;}
+   if(h.step===5){if(!h.require(window.menuOpen&&!window.helpOpen&&window.layoutDraft.paneOneActiveButton==="1:0"&&h.click(h.find(frame,"managedHeaderClose")),"Help Back retains Soul; actual standard close"))return;h.step++;return;}
    if(h.step===6){if(!h.require(!window.menuOpen&&!h.musicOpen&&h.click(music.buttonItem),"Music separate"))return;h.step++;return;}
    if(h.step===7){if(!h.require(h.musicOpen&&!window.menuOpen&&h.click(soul.buttonItem),"Soul independent of Music"))return;h.step++;return;}
-   if(h.step===8){if(!h.require(window.menuOpen&&h.musicOpen&&h.click(soul.buttonItem),"dock toggle while Music remains open"))return;h.step++;return;}
+   if(h.step===8){const d=window.layoutDraft,pencil=h.find(frame,"soulPaneOneSection_2_button_2");if(!h.require(window.menuOpen&&h.musicOpen&&d.paneOneActiveButton==="1:1"&&pencil?.selected&&d.activeStroke.thickness===12&&d.activeStroke.opacity===77&&d.strokeFor("1:0").thickness===25&&d.strokeFor("1:0").opacity===91,"reopen selects Pencil, retains both tool settings"))return;if(!h.require(h.click(soul.buttonItem),"dock toggle while Music remains open"))return;h.step++;return;}
    if(h.step===9){if(!h.require(!window.menuOpen&&h.musicOpen,"both owners independent"))return;console.info("SOUL_DOCK_NATIVE_PASS static_art=1 adjacency=58 flame_dock=1 flame_frame=1 flame_header=1 header_back_absent=1 rail_back_absent=1 help_back=1 close=1 independence=1");Qt.quit();}
   }
  }

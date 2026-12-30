@@ -43,7 +43,7 @@ ShellRoot{
         const meta={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};if(!h.check(a.spawnCanvas(480,360,80,80,meta,"Pixel brush"),"actual 80px artboard"))return;
         d.setExtent("left-outer",100);d.setExtent("left-inner",180);d.setPaneExtent(2,320);view.centerSelected();view.zoomCenter(4);view.centerSelected();h.step++;return;}
     if(h.step===2){const p=h.get("soulPixelBrushButton"),normal=h.get("soulPaneOneSection_2_button_2"),eraser=h.get("soulPaneOneSection_2_button_4");
-        if(!h.check(p&&p.visible&&normal&&eraser&&p.mapToItem(p.parent.parent,0,0).y<=eraser.mapToItem(p.parent.parent,0,0).y&&h.click(normal)&&view.drawingTool==="pencil","normal Pencil present; Pixel precedes Eraser"))return;
+        if(!h.check(p&&p.visible&&normal&&eraser&&p.mapToItem(p.parent.parent,0,0).y<=eraser.mapToItem(p.parent.parent,0,0).y&&normal.selected&&view.drawingTool==="pencil","normal Pencil is default; Pixel precedes Eraser"))return;
         d.setStroke("1:1","thickness",12);if(!h.check(h.click(p)&&view.drawingTool==="pixel"&&d.activeStroke.thickness===1&&p.selected&&d.paneMode(2)===1,"actual separate native Pixel tool and P2 options"))return;
         const f=h.get("soulStrokeFader_thickness");if(!h.check(f.minimumValue===1&&f.maximumValue===3&&!d.setStroke("pixel","thickness",4),"actual fader range 1–3"))return;
         d.colorDraft.editHsv(0,1,1);h.drag(view,a.selectedBoard,10.5,10.5,18.5,14.5);h.step++;return;}
@@ -57,7 +57,7 @@ ShellRoot{
         if(!h.check(a.clearRegion()&&d.setStroke("pixel","thickness",1)&&d.colorDraft.selectSlot("transparent"),"transparent pixel remains same active tool"))return;h.point(view,a.selectedBoard,10.5,10.5);h.step++;return;}
     if(h.step===8){if(!h.sample(a))return;h.step++;return;}
     if(h.step===9){if(!h.pixels)return;if(!h.check(h.alpha(10,10)===0&&h.alpha(11,11)===255&&a.selectedLayer(a.selectedBoard).content.slice(-1)[0].erase&&a.undoStroke()&&a.redoStroke(),"exact 1px alpha removal and Undo/Redo"))return;
-        if(!h.check(h.click(h.get("soulPaneOneSection_2_button_2"))&&d.activeStroke.thickness===12&&h.get("soulStrokeFader_thickness").maximumValue===200&&h.click(h.get("soulPixelBrushButton"))&&d.activeStroke.thickness===1,"ordinary Pencil settings unchanged after pixel mode"))return;
+        if(!h.check(h.click(h.get("soulPaneOneSection_2_button_2"))&&d.activeStroke.thickness===12&&h.get("soulStrokeFader_thickness").maximumValue===1000&&h.click(h.get("soulPixelBrushButton"))&&d.activeStroke.thickness===1,"ordinary Pencil settings unchanged after pixel mode"))return;
         if(!h.check(a.addRasterLayer()&&d.colorDraft.selectSlot("primary"),"actual independent Raster layer"))return;d.colorDraft.editHsv(2/3,1,1);d.setStroke("pixel","thickness",3);h.point(view,a.selectedBoard,50.5,50.5);h.step++;return;}
     if(h.step===10){if(view.rasterJob||view.sampleBinding)return;if(!h.sample(a))return;h.step++;return;}
     if(h.step===11){if(!h.pixels)return;if(!h.check(h.solidPixels()===9&&h.rgba(50,50)[2]===255&&a.selectedLayer(a.selectedBoard).content.every(m=>m.kind==="raster-patch"),"true raster 3×3 actual square pixels, not vector record"))return;

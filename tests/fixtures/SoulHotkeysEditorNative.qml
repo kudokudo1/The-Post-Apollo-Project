@@ -40,7 +40,8 @@ ShellRoot {
             const work=h.get("soulWorkspace"),view=h.get("soulWorkspaceViewport"),d=window.layoutDraft,a=window.artboardDraft,short=d.shortcutDraft;
             if(!work||!view)return;
             if(h.step===1){
-                // Actual opened Soul window owns body focus without forcing it.
+                // Explicitly deselect the opening Pencil before the empty-body focus click.
+                if(!h.check(d.paneOneActiveButton==="1:1"&&d.togglePaneButton(1,1)&&d.paneOneActiveButton==="","cold Pencil default, empty tool for focus test"))return;
                 if(!h.click(view))return;
                 pointer.keyClick(Qt.Key_P,Qt.NoModifier,0);
                 if(!h.check(d.paneOneActiveButton==="1:1","actual dock/opened workspace and ordinary pointer focus deliver Pencil"))return;

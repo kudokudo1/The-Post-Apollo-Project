@@ -42,7 +42,7 @@ ShellRoot{
       const combo=h.get("soulSnapGestureDropdown");if(!h.check(combo.currentText==="Freehand"&&combo.count===1&&h.click(combo)&&combo.popup.visible,"actual Freehand gesture menu opens"))return;h.step=900;return;
   }
   if(h.step===900){const combo=h.get("soulSnapGestureDropdown"),option=h.find(combo.popup.contentItem,"soulSnapGestureDropdownOption_0");if(!h.check(h.click(option)&&combo.currentText==="Freehand","actual Freehand selected without changing current drawing owner"))return;
-      d.togglePaneButton(1,1);a.boards={"square-1":{id:"square-1",x:500,y:500,width:300,height:300,metadata:{paperColor:null},skySeed:1,guideOpacity:40}};v.centerSelected();h.step=1;return;
+      if(!h.check(d.paneOneActiveButton==="1:1","opening Pencil already selected"))return;a.boards={"square-1":{id:"square-1",x:500,y:500,width:300,height:300,metadata:{paperColor:null},skySeed:1,guideOpacity:40}};v.centerSelected();h.step=1;return;
   }
   if(h.step===1){const aa=h.get("soulSnapAntialias");if(!h.check(aa.supported&&aa.checked&&h.click(aa)&&!aa.checked&&!d.antiAliasFor(d.activeStrokeKey),"native AA checkbox toggles supported Pencil"))return;if(!h.check(h.selectMode(d,2)&&d.snapGrid.parallel.spacing===32&&h.marks(a).length===0&&h.click(h.get("soulSnapReservedStar"))&&d.snapCalibration?.mode===2,"mode selects default guide without calibration; only star arms"))return;h.move(v,740,650);h.step++;return;}
   if(h.step===2){if(!h.check(d.snapCalibration.ready&&d.snapCalibration.value.angle===0&&d.snapCalibration.value.spacing===30&&h.marks(a).length===0&&h.get("soulSnapCalibrationCapture").visible,"live orientation/spacing from native pointer, zero ink"))return;h.capture(h.get("soulWidgetFrame"),"soul-snap-calibrating");return;}

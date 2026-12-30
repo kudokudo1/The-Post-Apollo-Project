@@ -1,6 +1,6 @@
 # Machine / Universal — live shared-component specimens
 
-Creation Station's Machine / Universal lists five distinct control families.
+Creation Station's Machine / Universal lists six distinct control families.
 This is the first local visual workshop; it does not replace any existing
 control or perform a real widget action.
 
@@ -10,6 +10,7 @@ control or perform a real widget action.
 | Size | ResizeCubeButton, stock 34 × 32 | Width, component ratio | Left/right/wheel step, bounded specimen level; menu request local |
 | Help / Soul | WidgetChrome's SoulButton at normal 32 × 32 | Width, square | Actual hover/pin behavior; no external help or tool |
 | Mode Button | Compact text-only ModeButton rail, 78 × 28 minimum reference | Width | Toggle local selection |
+| Trash | Trash dock shared DockButton, monochrome recycle glyph at 50 × 50 | Width, five paint planes for idle/hover/press | Toggle local Open visual only; never delete, restore or burn |
 | Scrollbar | NeonScrollBar normal bar, handle width 7 | Handle width, physical rail accommodates it | Pointer/track scroll of local sample rows |
 
 The selector is one compact shared ModeButton rail. Each preview uses the
@@ -36,7 +37,7 @@ live user desktop data or installation.
 
 ## Independent visual states
 
-Close, Size, Help/Soul and Mode Button now have independent Idle, Hover and
+Close, Size, Help/Soul, Mode Button and Trash now have independent Idle, Hover and
 Press color editing. Each family/state/plane holds an explicit draft override;
 a current visible Palette swatch is selected with the same shared concave
 star artwork. Choosing an ink does not change the Palette itself. The actual
@@ -67,4 +68,4 @@ nonempty state overrides explicitly block Widget Looks Save and are not
 silently omitted. Explicit loading of an admitted saved look resets these
 preview-only fields; it must eventually hydrate actual admitted control
 appearance from that selected look rather than imposing this specimen.
-Scrollbar remains separate. No live widget applies.
+Trash uses the exact current DockButton visual configuration from modules/Trash.qml: white glyph, Omnitrix glow, green rear chassis, and yellow/magenta Open reference. Its open state remains a reference outside the three authored pointer states. No destructive owner is instantiated. Scrollbar remains separate. No live widget applies.

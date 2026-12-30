@@ -8,6 +8,8 @@ Item{
     required property var canvas
     required property var archive
     property var newCanvasPreferences:null
+    readonly property var printSource:doc.printMark(doc.selectedBoard)
+    readonly property var printInk:canvas.drawingTools?.colorDraft??null
     property bool catalogVisible:false
     property bool saveAsPending:false
     property bool newDialogOpen:false
@@ -113,8 +115,15 @@ Item{
                 }
             }
             GohuText{width:parent.width;text:panel.doc.selectedId?panel.doc.label(panel.doc.selectedId)+" // "+panel.doc.selectedBoard.x+", "+panel.doc.selectedBoard.y:"NO SELECTION";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
+            Column{
+                width:parent.width;spacing:3;visible:!!panel.printSource;height:visible?implicitHeight:0
+                GohuText{width:parent.width;text:"ICC CMYK // "+(panel.printSource?.cmyk?.profileName??"");color:Colors.yellow;font.pixelSize:10;wrapMode:Text.Wrap}
+                GohuText{width:parent.width;text:"Opaque native print separations. Current ink fields set exact C/M/Y/K intent; canvas shows profile-managed sRGB proof. Normal RGB brush/layers not available.";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
+                ModeButton{objectName:"soulPrintFill";width:parent.width;height:26;textOnly:true;labelFontSize:9;labelText:"FILL PRINT WITH CURRENT CMYK";enabled:panel.doc.printEditable()&&!panel.archive.busy&&(panel.printInk?.selectedAlpha??0)>0;onTriggered:panel.archive.patchPrint(panel.printInk)}
+                ModeButton{objectName:"soulPrintTiff";width:parent.width;height:26;textOnly:true;labelText:"EXPORT CMYK TIFF";enabled:!panel.archive.busy;onTriggered:panel.archive.exportPrint()}
+            }
             Row{
-                width:parent.width;height:24;spacing:3;visible:!!panel.doc.selectedBoard
+                width:parent.width;height:24;spacing:3;visible:!!panel.doc.selectedBoard&&!panel.printSource
                 ModeButton{objectName:"soulTimelapseToggle";width:Math.max(72,parent.width*.53);height:parent.height;textOnly:true;labelFontSize:9;selected:panel.doc.timelapseState()!=="off";labelText:panel.doc.timelapseState()==="recording"?"STOP TIMELAPSE":panel.doc.timelapseState()==="paused-limit"?"STOP (LIMIT)":"START TIMELAPSE";onTriggered:panel.doc.setTimelapseEnabled(panel.doc.timelapseState()==="off")}
                 GohuText{objectName:"soulTimelapseStatus";width:Math.max(0,parent.width-parent.children[0].width-parent.spacing);height:parent.height;color:panel.doc.timelapseState()==="paused-limit"?Colors.orange:Colors.cyan;font.pixelSize:9;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight;text:panel.doc.timelapseFrameCount()+"/"+panel.doc.timelapseFrameLimit+" · "+panel.doc.timelapseState().toUpperCase()}
             }
@@ -122,11 +131,11 @@ Item{
             GohuText{objectName:"soulTimelapseStorage";width:parent.width;visible:!!panel.doc.selectedBoard?.timelapse;color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight;text:Math.ceil(panel.doc.timelapseBytes()/1024)+" / "+Math.floor(panel.doc.timelapseByteLimit/1024)+" KiB · LOCAL ARTWORK ONLY"}
             SoulNumberField{
                 fieldId:"square";sourceKey:panel.doc.selectedId;label:panel.doc.selectedBoard?.metadata?"WIDTH":"SIZE";width:parent.width;value:panel.doc.boardWidth(panel.doc.selectedBoard)||8;minimum:8;maximum:panel.doc.maxWorld
-                enabled:!!panel.doc.selectedBoard;onValueRequested:value=>panel.doc.selectedBoard?.metadata?panel.doc.resizeSelectedDimensions(value,panel.doc.boardHeight(panel.doc.selectedBoard)):panel.doc.resizeSelected(value)
+                enabled:!!panel.doc.selectedBoard&&!panel.printSource;onValueRequested:value=>panel.doc.selectedBoard?.metadata?panel.doc.resizeSelectedDimensions(value,panel.doc.boardHeight(panel.doc.selectedBoard)):panel.doc.resizeSelected(value)
             }
             SoulNumberField{
                 fieldId:"canvas-height";sourceKey:panel.doc.selectedId;label:"HEIGHT";width:parent.width;value:panel.doc.boardHeight(panel.doc.selectedBoard)||8;minimum:8;maximum:panel.doc.maxWorld
-                visible:!!panel.doc.selectedBoard?.metadata;enabled:visible;onValueRequested:value=>panel.doc.resizeSelectedDimensions(panel.doc.boardWidth(panel.doc.selectedBoard),value)
+                visible:!!panel.doc.selectedBoard?.metadata;enabled:visible&&!panel.printSource;onValueRequested:value=>panel.doc.resizeSelectedDimensions(panel.doc.boardWidth(panel.doc.selectedBoard),value)
             }
             SoulNumberField{
                 fieldId:"world-width";label:"WORLD W";width:parent.width;value:panel.doc.documentWidth;minimum:64;maximum:panel.doc.maxWorld
@@ -172,10 +181,10 @@ Item{
     }
     Loader{
         anchors.fill:parent;z:100;active:panel.newDialogOpen
-        sourceComponent:SoulCanvasNewDialog{doc:panel.doc;canvas:panel.canvas;preferences:panel.newCanvasPreferences;initialName:newName.text;onCanceled:panel.newDialogOpen=false;onCreated:{panel.newDialogOpen=false;newName.text="";}}
+        sourceComponent:SoulCanvasNewDialog{doc:panel.doc;canvas:panel.canvas;archive:panel.archive;preferences:panel.newCanvasPreferences;initialName:newName.text;onCanceled:panel.newDialogOpen=false;onCreated:{panel.newDialogOpen=false;newName.text="";}}
     }
     Loader{anchors.fill:parent;z:102;active:panel.timelapseVideoDialogOpen;sourceComponent:SoulTimelapseVideoDialog{doc:panel.doc;canvas:panel.canvas;video:panel.archive.timelapseVideo;onCloseRequested:panel.timelapseVideoDialogOpen=false}}
-    Loader{anchors.fill:parent;z:101;active:panel.exportDialogOpen;sourceComponent:SoulCanvasExportDialog{doc:panel.doc;canvas:panel.canvas;exporter:panel.archive.exporter;onCloseRequested:panel.exportDialogOpen=false}}
+    Loader{anchors.fill:parent;z:101;active:panel.exportDialogOpen;sourceComponent:SoulCanvasExportDialog{doc:panel.doc;canvas:panel.canvas;archive:panel.archive;exporter:panel.archive.exporter;onCloseRequested:panel.exportDialogOpen=false}}
     NeonScrollBar{id:bar;flickable:scroll.visible?scroll:null;geometryHost:panel;barAreaWidth:6;barHandleWidth:4;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose}
 }
 

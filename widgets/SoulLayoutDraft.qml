@@ -65,8 +65,7 @@ QtObject {
         {id:"view",label:"VIEW",short:"V",glyph:"V"},
         {id:"help",label:"SOUL HELP",short:"SOUL",glyph:"soul"},
         {id:"artboard",label:"CANVAS",short:"□",glyph:"□"},
-        {id:"workspace",label:"WORKSPACE",short:"WK"},
-        {id:"show-all",label:"SHOW RAILS",short:"ALL"}
+        {id:"workspace",label:"WORKSPACE",short:"WK"}
     ]
     readonly property var panes:[1,2,3,4,5,6,7]
     readonly property var paneOneCounts:[1,8,4,8,2]
@@ -272,24 +271,38 @@ QtObject {
     property var snapGrid:LayoutPolicy.defaultSnapGrid()
     property var snapCalibration:null
     function resizeSnapDivision(key,value){const next=copy(snapRail);if(!Object.prototype.hasOwnProperty.call(next,key)||!Number.isFinite(value))return false;next[key]=Math.round(value);const admitted=LayoutPolicy.snapRail(next);if(!admitted)return false;snapRail=admitted;return true;}
-    function snapModeKey(mode){return ({2:"parallel",3:"hash",4:"radial"})[mode]??"";}
+    function snapModeKey(mode){return ({2:"parallel",3:"hash",4:"radial",5:"circle",7:"arc",8:"perspective"})[mode]??"";}
     function armSnap(mode,boardId){
         if(mode===1){const next=copy(snapGrid);next.mode=1;snapGrid=next;snapCalibration=null;return true;}
         const key=snapModeKey(mode);if(!key||typeof boardId!=="string"||!boardId)return false;
-        snapCalibration={mode:mode,boardId:boardId,value:copy(snapGrid[key]),ready:false};return true;
+        snapCalibration={mode:mode,boardId:boardId,value:[5,7,8].includes(mode)?null:copy(snapGrid[key]),ready:false,points:[],hover:null,count:mode===8?snapGrid.perspective.points.length:mode===7?3:mode===5?2:1};return true;
+    }
+    function setSnapPerspectiveCount(count){
+        const q=snapCalibration;if(!q||q.mode!==8||![2,3].includes(count)||q.points.length)return false;
+        snapCalibration=Object.assign({},q,{count:count,hover:null,value:null,ready:false});return true;
     }
     function updateSnapCalibration(boardId,x,y,w,h){
         const prior=snapCalibration;if(!prior||prior.boardId!==boardId)return false;
+        if([5,7,8].includes(prior.mode)){
+            const p=Snap.calibrationPoint(x,y,w,h);if(!p)return false;
+            const points=prior.points.concat([p]),value=Snap.calibrationValue(prior.mode,points,w,h);
+            const ready=points.length<prior.count||!!value;
+            snapCalibration=Object.assign({},prior,{hover:p,value:value,ready:ready});return ready;
+        }
         const v=Snap.calibrate(prior.mode,x,y,w,h,prior.value);if(!v)return false;
-        snapCalibration={mode:prior.mode,boardId:boardId,value:v,ready:true};return true;
+        snapCalibration=Object.assign({},prior,{value:v,ready:true});return true;
     }
     function commitSnapCalibration(boardId){
         const q=snapCalibration;if(!q||!q.ready||q.boardId!==boardId)return false;
+        if([5,7,8].includes(q.mode)&&q.points.length+1<q.count){
+            snapCalibration=Object.assign({},q,{points:q.points.concat([q.hover]),hover:null,ready:false,value:null});return true;
+        }
+        if(!q.value)return false;
         const next=copy(snapGrid);next.mode=q.mode;next[snapModeKey(q.mode)]=q.value;
         const v=LayoutPolicy.snapGrid(next);if(!v)return false;snapGrid=v;snapCalibration=null;return true;
     }
     function cancelSnapCalibration(){if(!snapCalibration)return false;snapCalibration=null;return true;}
-    function snapSpec(boardId,preview=false){const q=snapCalibration;if(preview&&q&&q.boardId===boardId)return Object.assign({mode:q.mode},q.value);const key=snapModeKey(snapGrid.mode);return key?Object.assign({mode:snapGrid.mode},snapGrid[key]):null;}
+    function snapSpec(boardId,preview=false){const q=snapCalibration;if(preview&&q&&q.boardId===boardId)return Object.assign({mode:q.mode,calibrationPoints:q.points.concat(q.hover?[q.hover]:[])},q.value??{});const key=snapModeKey(snapGrid.mode);return key?Object.assign({mode:snapGrid.mode},snapGrid[key]):null;}
     property var placements:defaultPlacements()
     property var visibility:defaultVisibility()
     property var extents:defaultExtents()
@@ -310,7 +323,7 @@ QtObject {
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function rail(id){return rails.find(r=>r.id===id)??null;}
     function tool(id){return tools.find(t=>t.id===id)??null;}
-    function defaultPlacements(){return {"upper-1":["artboard","settings","pen","view","help"],"upper-2":[],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
+    function defaultPlacements(){return {"upper-1":["artboard","settings","pen","view","help"],"upper-2":[],"left-outer":[],"left-inner":["workspace"],"right-inner":[],"right-outer":[]};}
     function defaultVisibility(){const result={};for(const r of rails)result[r.id]=true;return result;}
     function defaultExtents(){const result={};for(const r of rails)result[r.id]=r.initial;return result;}
     function visibleRail(id){return !!rail(id)&&visibility[id]===true;}

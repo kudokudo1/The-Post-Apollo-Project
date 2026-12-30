@@ -10,3 +10,10 @@ assert.deepEqual(S.calibrate(2,80,50,100,100,{spacing:32}),{angle:0,spacing:10})
 assert.equal(S.guideSegments({mode:4,x:.5,y:.5,step:30},100,100,[0,0,100,100],1).length,12);
 assert.ok(S.guideSegments({mode:2,angle:90,spacing:4},1000000,1000000,[0,0,1000000,1000000],.01).length<=256);
 console.log("SOUL_SNAP_GEOMETRY_PASS actual calibrated line/ray projection, locked gesture, bounded visual geometry, Off identity");
+const circle={mode:5,points:[[.5,.5],[.6,.5]]};
+const cc=S.begin(circle,[72,51],100,100);close(cc.curve.r,20);const path=S.projectPath(cc,[50,75]);assert.ok(path.length>3);for(const p of path)close(Math.hypot(p[0]-50,p[1]-50),20);
+const arc={mode:7,points:[[.2,.5],[.5,.2],[.8,.5]]},fit=S.circleFit(arc.points,100,100);close(fit.r,30);close(fit.o[0],50);close(fit.o[1],50);const ac=S.begin(arc,[20,50],100,100),ap=S.projectPath(ac,[80,50]);assert.ok(ap.length>5);assert.ok(ap.some(p=>p[1]<21));for(const p of ap)close(Math.hypot(p[0]-50,p[1]-50),30);
+assert.equal(S.calibrationValue(7,[[0,0],[.5,.5],[1,1]],100,100),null);assert.equal(S.calibrationValue(8,[[0,0],[0,0]],100,100),null);
+const perspective={mode:8,points:[[.1,.2],[.9,.2],[.5,.9]]},pc=S.begin(perspective,[50,50],100,100);const pp=S.project(pc,[72,34]);close((pp[0]-50)*(-30)-(pp[1]-50)*40,0);const pp2=S.project(pc,[10,90]);close((pp2[0]-50)*(-30)-(pp2[1]-50)*40,0);
+for(const s of [circle,arc,perspective])assert.ok(S.guideSegments(s,100,100,[0,0,100,100],2).length>0);
+console.log("SOUL_SNAP_CURVES_PERSPECTIVE_PASS");

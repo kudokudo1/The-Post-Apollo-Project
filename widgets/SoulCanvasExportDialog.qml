@@ -6,6 +6,8 @@ Item{
     required property var doc
     required property var canvas
     property string format:"png"
+    property var archive:null
+    readonly property bool printCanvas:!!doc.printMark(doc.selectedBoard)
     signal closeRequested()
     Rectangle{anchors.fill:parent;color:Colors.black;opacity:.98}
     PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true}
@@ -20,6 +22,8 @@ Item{
                 ModeButton{objectName:"soulExportBack";width:54;height:parent.height;textOnly:true;labelText:"BACK";onTriggered:root.closeRequested()}
             }
             GohuText{width:parent.width;text:doc.label(doc.selectedId)+" // "+doc.boardWidth(doc.selectedBoard)+" × "+doc.boardHeight(doc.selectedBoard)+" px";color:Colors.white;font.pixelSize:10;wrapMode:Text.Wrap}
+            ModeButton{objectName:"soulExportPrintTiff";width:parent.width;height:30;visible:root.printCanvas&&!!root.archive;textOnly:true;labelText:"EXPORT SEPARATED CMYK TIFF";enabled:visible&&!root.archive.busy;onTriggered:root.archive.exportPrint()}
+            GohuText{width:parent.width;visible:root.printCanvas;text:"Below formats export RGB display proof only. CMYK TIFF retains exact print channels and embedded ICC.";color:Colors.yellow;font.pixelSize:9;wrapMode:Text.Wrap}
             Grid{
                 width:parent.width;columns:2;spacing:3
                 Repeater{
@@ -40,7 +44,7 @@ Item{
             GohuText{width:parent.width;color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap;text:"Bake current guide density and actual checker/star/AstroTerm positions over the Post Apollo black backing. Excludes paper and editing controls."}
             ModeButton{objectName:"soulExportTrueAlpha";width:parent.width;height:30;textOnly:true;labelText:"Artwork only (alpha)";labelFontSize:11;interactive:!root.exporter.busy&&root.format!=="jpeg";opacity:root.format==="jpeg"?.45:1;onTriggered:root.exporter.start(root.format,"alpha",root.canvas)}
             GohuText{width:parent.width;color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap;text:"Artwork only. No paper or visible guide; actual transparent pixels."}
-            GohuText{objectName:"soulExportNotice";width:parent.width;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap;text:root.exporter.notice}
+            GohuText{objectName:"soulExportNotice";width:parent.width;color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap;text:root.printCanvas?root.archive?.notice??root.exporter.notice:root.exporter.notice}
             ModeButton{objectName:"soulExportCancel";width:parent.width;height:24;textOnly:true;labelText:"CANCEL EXPORT";visible:root.exporter.canCancel;onTriggered:root.exporter.cancel()}
             GohuText{width:parent.width;color:Colors.rose;font.pixelSize:9;wrapMode:Text.Wrap;text:"New local file only. Up to 16,777,216 pixels, 8192 px per side; preserves native Canvas document."}
         }

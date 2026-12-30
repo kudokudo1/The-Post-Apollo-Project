@@ -215,6 +215,30 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     assert draft.property("reliefEnabled") and build.property("previewTarget")==""
     assert draft.property("recipe").toVariant()==current
     assert canvas.property("shapes").toVariant()==assembly
+    # Same actual Form with copper pigment, at zero invented relief.
+    assert draft.loadPreset("copper") and draft.setParameter("oxidation",730)
+    click(find(build,"creationStationTexturePreview_shape"))
+    actual=find(specimen,"creationStationMaterialRelief")
+    assert len(scene()["domains"])==1 and not scene()["domains"][0]["holes"]
+    assert all(v["z"]==0 for e in scene()["elements"] if e["kind"]=="facet" for v in e["vertices"])
+    click(find(build,"creationStationTexturePreview_form"))
+    composed=scene();assert len(composed["domains"])==2 and len(composed["domains"][0]["holes"])==1
+    d=composed["domains"][0]
+    back=world_pixel(d["x"]+.04*d["width"],d["y"]+.05*d["height"])
+    assert world_pixel(d["centerX"],d["centerY"])==back
+    assert world_pixel(composed["domains"][1]["centerX"],composed["domains"][1]["centerY"])!=back
+    click(flat)
+    form=find(specimen,"creationStationTextureGeometryPreview")
+    shape=find(form,"creationStationTextureGeometryShape_base")
+    QTest.qWait(220)
+    def shape_pixel(x,y):
+        p=shape.mapToScene(QPointF(x*shape.width(),y*shape.height()))
+        return window.grabWindow().pixelColor(round(p.x()),round(p.y()))
+    bg=shape_pixel(.04,.05)
+    assert shape_pixel(.5,.5)==bg and shape_pixel(.5,.2)!=bg
+    click(find(build,"creationStationTexturePreview_form"))
+    assert draft.loadPreset("fur") and draft.property("recipe").toVariant()==current
+    assert canvas.property("shapes").toVariant()==assembly
     click(flat)
     click(find(frame,"creationStationMode_surface"))
     click(find(frame,"creationStationCanvasMode_shape"))

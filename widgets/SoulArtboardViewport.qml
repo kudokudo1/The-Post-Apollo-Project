@@ -192,18 +192,9 @@ Flickable{
                             onPaint:Guide.paint(getContext("2d"),width,height,view.zoom,seed,astroGuide,astroStars,offsetX,offsetY,boardHost.docRight-boardHost.docLeft,boardHost.docBottom-boardHost.docTop,14)
 
                         }
-                        Repeater{
-                            model:boardHost.board?.content??[]
-                            Image{
-                                required property var modelData
-                                objectName:"soulArtboardImage_"+modelData.sha256
-                                source:boardHost.board?.assetSources?.[modelData.sha256]??""
-                                asynchronous:true;cache:false;smooth:true
-                                x:boardHost.docLeft-boardHost.x;y:boardHost.docTop-boardHost.y
-                                width:modelData.width*view.zoom;height:modelData.height*view.zoom
-                                sourceSize.width:Math.min(4096,modelData.width);sourceSize.height:Math.min(4096,modelData.height)
-                                fillMode:Image.Stretch;visible:status===Image.Ready
-                            }
+                        SoulArtboardLayerContent{
+                            anchors.fill:parent;board:boardHost.board;layers:view.doc.layerList(boardHost.board)
+                            zoom:view.zoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop
                         }
                         MouseArea{
                             id:grip

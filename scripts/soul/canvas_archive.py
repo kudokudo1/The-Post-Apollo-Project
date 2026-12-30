@@ -81,6 +81,8 @@ def document(obj):
     if "guideOpacity" in obj:
         integer(obj["guideOpacity"],0,100)
         common+=("guideOpacity",)
+    if "layers" in obj:
+        common+=("layers","selectedLayerId","nextLayerId")
     exact(obj, common + (("size",) if obj["version"] == 1 else ("width", "height", "metadata")))
     name(obj["name"])
     if obj["version"] == 1:
@@ -108,6 +110,23 @@ def document(obj):
     if content:
         need(obj["version"]==2,"CONTENT_NOT_SUPPORTED")
         image_record(content[0])
+    if "layers" in obj:
+        need(not content,"AMBIGUOUS_LAYER_CONTENT")
+        layers=obj["layers"];need(isinstance(layers,list) and len(layers)<=128,"LAYER_LIMIT")
+        next_id=integer(obj["nextLayerId"],1,1000000000)
+        ids=set();images=0
+        for layer in layers:
+            exact(layer,("id","name","visible","opacity","content"))
+            need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]))
+            need(layer["id"] not in ids and int(layer["id"][6:])<next_id)
+            ids.add(layer["id"]);name(layer["name"]);need(type(layer["visible"]) is bool)
+            integer(layer["opacity"],0,100)
+            need(isinstance(layer["content"],list) and len(layer["content"])<=1,"CONTENT_NOT_SUPPORTED")
+            for image in layer["content"]:
+                need(obj["version"]==2,"CONTENT_NOT_SUPPORTED");image_record(image);images+=1
+        need(images<=32,"IMAGE_LAYER_LIMIT")
+        need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
+
     return obj
 
 
@@ -206,7 +225,8 @@ def read_asset(root,record):
 
 
 def sources(root,doc):
-    return {image["sha256"]:read_asset(root,image).as_uri() for image in doc["content"]}
+    images=[image for layer in doc["layers"] for image in layer["content"]] if "layers" in doc else doc["content"]
+    return {image["sha256"]:read_asset(root,image).as_uri() for image in images}
 
 
 def bounded_process(command,limit,timeout=5):

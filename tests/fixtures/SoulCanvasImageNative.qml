@@ -49,19 +49,25 @@ ShellRoot{
    }
    if(h.step===3){
       if(archive.busy)return;
-      const b=a.selectedBoard,asset=b?.content?.[0];
+      const b=a.selectedBoard,asset=a.layerList(b)[0]?.content?.[0];
       if(!h.require(a.boardIds.length===2&&asset&&asset.kind==="image"&&asset.width===64&&asset.height===48&&a.boardWidth(b)===64&&a.boardHeight(b)===48,"actual private Wayland image clipboard imports bounded content"))return;
       const image=h.get("soulArtboardImage_"+asset.sha256);
       if(!image||!image.visible)return;
       if(h.click(h.get("soulArtboardControlsClose")))h.step++;return;
    }
-   if(h.step===4){const asset=a.selectedBoard.content[0],image=h.get("soulArtboardImage_"+asset.sha256);if(!h.require(image.visible&&image.width===64&&image.height===48,"actual imported image shown in Canvas at native logical size"))return;h.capture(image,"soul-image-imported");return;}
-   if(h.step===5){if(h.click(h.get("soulRailTool_artboard")))h.step++;return;}
+   if(h.step===4){const asset=a.layerList(a.selectedBoard)[0].content[0],image=h.get("soulArtboardImage_"+asset.sha256);if(!h.require(image.visible&&image.width===64&&image.height===48,"actual imported image shown in Canvas at native logical size"))return;h.capture(image,"soul-image-imported");return;}
+   if(h.step===5){d.setExtent("right-inner",180);h.step=50;return;}
+   if(h.step===50){const layer=a.selectedLayer(a.selectedBoard);const toggle=h.get("soulLayerVisibility_"+layer.id);if(!h.require(toggle&&h.click(toggle)&&!a.selectedLayer(a.selectedBoard).visible,"actual layer visibility toggle hides imported image"))return;h.step++;return;}
+   if(h.step===51){const layer=a.selectedLayer(a.selectedBoard),image=h.get("soulArtboardImage_"+layer.content[0].sha256);if(!h.require(image&&!image.visible,"actual hidden layer pixel renderer"))return;const toggle=h.get("soulLayerVisibility_"+layer.id);if(h.click(toggle))h.step++;return;}
+   if(h.step===52){const layer=a.selectedLayer(a.selectedBoard),image=h.get("soulArtboardImage_"+layer.content[0].sha256);if(!image||!image.visible)return;if(!h.require(layer.visible&&layer.opacity===100&&!a.deleteEmptyLayer(layer.id)&&a.layerList(a.selectedBoard).length===1,"image content safe from empty deletion"))return;const add=h.get("soulPane6LowerButton_1");if(!h.require(add&&h.click(add)&&a.selectedLayer(a.selectedBoard).name==="Layer 2","real Add Layer creates blank Layer 2"))return;h.step++;return;}
+   if(h.step===53){const del=h.get("soulPane6LowerButton_2");if(!h.require(del&&h.click(del)&&a.layerList(a.selectedBoard).length===1&&a.selectedBoard.nextLayerId===3,"empty layer removal does not recycle sequence"))return;const add=h.get("soulPane6LowerButton_1");if(!h.require(add&&h.click(add)&&a.selectedLayer(a.selectedBoard).name==="Layer 3","new layer monotonic name after removal"))return;h.step++;return;}
+   if(h.step===54){const row=h.get("soulLayerEntry_layer-3");if(!h.require(row&&row.visible,"native blank layer entry"))return;pointer.mouseWheel(row,row.width/2,row.height/2,Qt.NoButton,Qt.NoModifier,0,-120,0);if(!h.require(a.selectedLayer(a.selectedBoard).opacity===99,"native per-layer opacity wheel"))return;h.capture(h.get("soulPane6ModeOne"),"soul-image-real-layers");return;}
+   if(h.step===55){if(h.click(h.get("soulRailTool_artboard")))h.step=6;return;}
    if(h.step===6){if(archive.busy)return;if(h.click(h.get("soulCanvasCommand_save")))h.step++;return;}
    if(h.step===7){if(archive.busy)return;if(!h.require(a.selectedBoard.archiveRef&&archive.entries.length===1,"actual image document Save"))return;console.info("SOUL_IMAGE_WRITE_PASS clipboard=1 rendered=1 save=1");Qt.quit();}
    if(h.step===20){if(archive.busy)return;if(h.click(h.get("soulCanvasOpenSaved_"+archive.entries[0].ref.id)))h.step++;return;}
-   if(h.step===21){if(archive.busy)return;const b=a.selectedBoard,asset=b?.content?.[0];if(!h.require(asset&&asset.width===64&&asset.height===48&&b.archiveRef.id===archive.entries[0].ref.id,"actual cold reopen exact asset receipt"))return;const image=h.get("soulArtboardImage_"+asset.sha256);if(!image||!image.visible)return;if(h.click(h.get("soulArtboardControlsClose")))h.step++;return;}
-   if(h.step===22){const asset=a.selectedBoard.content[0],image=h.get("soulArtboardImage_"+asset.sha256);h.capture(image,"soul-image-reopened");return;}
+   if(h.step===21){if(archive.busy)return;const b=a.selectedBoard,asset=a.layerList(b)[0]?.content?.[0];if(!h.require(asset&&asset.width===64&&asset.height===48&&a.layerList(b).length===2&&a.selectedLayer(b).name==="Layer 3"&&a.selectedLayer(b).opacity===99&&b.nextLayerId===4&&b.archiveRef.id===archive.entries[0].ref.id,"actual cold reopen exact asset receipt"))return;const image=h.get("soulArtboardImage_"+asset.sha256);if(!image||!image.visible)return;if(h.click(h.get("soulArtboardControlsClose")))h.step++;return;}
+   if(h.step===22){const asset=a.layerList(a.selectedBoard)[0].content[0],image=h.get("soulArtboardImage_"+asset.sha256);h.capture(image,"soul-image-reopened");return;}
    if(h.step===23){console.info("SOUL_IMAGE_READ_PASS cold_restart=1 exact_asset=1 rendered=1");Qt.quit();}
   }
  }

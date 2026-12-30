@@ -12,6 +12,9 @@ Item{
     property var viewport:null
     readonly property var board:viewport?.doc.selectedBoard??null
     readonly property int guideOpacity:board?.guideOpacity??100
+    readonly property var layers:viewport?.doc.layerList(board)??[]
+    readonly property var selectedLayer:viewport?.doc.selectedLayer(board)??null
+    property string editingLayer:""
     function setOpacity(value){return viewport?.doc.setGuideOpacity(value)??false;}
     clip:true
     component Choice:Controls.ComboBox{
@@ -174,9 +177,10 @@ Item{
                         x:(lowerGrid.width-(lowerGrid.columns*(width+2)-2))/2+(index%lowerGrid.columns)*(width+2)
                         y:5+Math.floor(index/lowerGrid.columns)*(height+2)
                         visible:width>=16&&Packing.complete(y,height,lowerView.contentY,lowerView.height)
-                        label:"";showLabel:false;accentColor:Colors.white
+                        label:index===0?"+":index===1?"−":"";showLabel:index<2;accentColor:Colors.white
                         acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
-                        Accessible.name:"Unassigned Pane 6 button "+(index+1)
+                        Accessible.name:index===0?"Add layer":index===1?"Remove selected empty layer":"Unassigned Pane 6 button "+(index+1)
+                        onLeftClicked:{if(index===0)root.viewport?.doc.addLayer();else if(index===1&&root.selectedLayer)root.viewport?.doc.deleteEmptyLayer(root.selectedLayer.id);}
                     }
                 }
             }
@@ -249,19 +253,63 @@ Item{
             anchors.fill:parent;anchors.rightMargin:listHost.reserve?listBar.reservedExtent:0
             clip:true;spacing:2;boundsBehavior:Flickable.StopAtBounds
             interactive:listHost.overflow
-            model:10
-            delegate:AngelActionButton{
+            model:root.layers
+            delegate:Item{
+                id:entry
+                required property var modelData
                 required property int index
                 objectName:"soulPane6ListItem_"+(index+1)
-                width:list.width;height:24
-                label:"ITEM "+(index+1);labelPixelSize:9
-                labelHorizontalAlignment:Text.AlignLeft;contentPadding:2
-                accentColor:Colors.white;idleBorderColor:Colors.rose
-                idleContentGlowColor:Colors.rose;idleSoftGlowColor:Colors.rose
-                selected:root.draft.pane6SelectedItem===index+1
-                highlightWhenSelected:true;selectedForegroundColor:Colors.magenta;selectedBorderColor:Colors.magenta
-                onLeftClicked:root.draft.setPane6ListItem(index+1)
-                Accessible.name:"Neutral Pane 6 item "+(index+1)
+                width:list.width;height:28
+                readonly property real small:Math.min(16,Math.max(8,width*.22))
+                readonly property bool chosen:root.selectedLayer?.id===modelData.id
+                Rectangle{anchors.fill:parent;color:"transparent";border.width:1;border.color:entry.chosen?Colors.magenta:Colors.rose;opacity:.75;z:3}
+                Rectangle{x:entry.small;width:1;height:parent.height;color:Colors.rose;opacity:.75;z:3}
+                Rectangle{x:entry.small*2;width:1;height:parent.height;color:Colors.rose;opacity:.75;z:3}
+                ModeButton{
+                    objectName:"soulLayerVisibility_"+entry.modelData.id
+                    width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:10;labelText:entry.modelData.visible?"◉":"○"
+                    labelMaximumWidth:width-2
+                    Accessible.name:(entry.modelData.visible?"Hide ":"Show ")+entry.modelData.name
+                    onTriggered:root.viewport?.doc.setLayerVisible(entry.modelData.id,!entry.modelData.visible)
+                }
+                ModeButton{
+                    objectName:"soulLayerUnassigned_"+entry.modelData.id
+                    x:entry.small;width:entry.small;height:parent.height;textOnly:true;bordered:false;labelFontSize:9;labelText:"•";labelMaximumWidth:width-2
+                    Accessible.name:"Unassigned layer control"
+                }
+                ModeButton{
+                    id:layerEntry
+                    objectName:"soulLayerEntry_"+entry.modelData.id
+                    x:entry.small*2+1;width:Math.max(0,parent.width-x);height:parent.height
+                    textOnly:true;customArtwork:true;labelText:"";bordered:false
+                    selected:entry.chosen
+                    Accessible.name:entry.modelData.name+" "+entry.modelData.opacity+" percent"
+                    doubleClickEnabled:true
+                    onTriggered:root.viewport?.doc.selectLayer(entry.modelData.id)
+                    onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport?.doc.setLayerOpacity(entry.modelData.id,entry.modelData.opacity+(delta>0?1:-1));e.accepted=true;}
+                    onDoubleTriggered:{root.viewport?.doc.selectLayer(entry.modelData.id);renameInput.text=entry.modelData.name;root.editingLayer=entry.modelData.id;Qt.callLater(()=>{renameInput.forceActiveFocus();renameInput.selectAll();});}
+                    Column{
+                        anchors.fill:parent;anchors.margins:2;spacing:0
+                        GohuText{
+                            objectName:"soulLayerOpacity_"+entry.modelData.id
+                            width:parent.width;height:11;text:entry.modelData.opacity+"%";font.pixelSize:8;color:layerEntry.primaryColor;elide:Text.ElideRight
+                        }
+                        GohuText{width:parent.width;height:11;text:root.editingLayer===entry.modelData.id?"":entry.modelData.name;font.pixelSize:9;color:layerEntry.primaryColor;elide:Text.ElideRight}
+                    }
+                }
+                TextInput{
+                    id:renameInput
+                    objectName:"soulLayerRename_"+entry.modelData.id
+                    x:layerEntry.x+2;y:13;width:Math.max(0,layerEntry.width-4);height:13
+                    visible:root.editingLayer===entry.modelData.id
+                    color:layerEntry.primaryColor;font.pixelSize:9;clip:true;selectByMouse:true;maximumLength:48
+                    function commit(){if(root.viewport?.doc.renameLayer(entry.modelData.id,text)){root.editingLayer="";return true;}return false;}
+                    function cancel(){root.editingLayer="";}
+                    Keys.onReturnPressed:e=>{commit();e.accepted=true;}
+                    Keys.onEnterPressed:e=>{commit();e.accepted=true;}
+                    Keys.onEscapePressed:e=>{cancel();e.accepted=true;}
+                    onActiveFocusChanged:if(!activeFocus&&visible)cancel()
+                }
             }
         }
         NeonScrollBar{

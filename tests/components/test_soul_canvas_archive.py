@@ -24,6 +24,11 @@ class CanvasArchiveTest(unittest.TestCase):
                 doc={"version":2,"name":"Photo","x":0,"y":0,"width":64,"height":48,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"metadata":{"dpi":96,"unit":"px","colorExpression":"RGB","project":1,"paperColor":None},"content":[rec]}
                 entry=owner.run({"operation":"save","source":None,"document":doc})["entry"]
                 opened=owner.run({"operation":"open","ref":entry["ref"]});self.assertEqual(opened["entry"]["document"],doc);self.assertEqual(opened["assetSources"][rec["sha256"]],imported["source"])
+                layered=dict(doc,content=[],layers=[{"id":"layer-1","name":"Layer 1","visible":False,"opacity":37,"content":[rec]},{"id":"layer-3","name":"Layer 3","visible":True,"opacity":100,"content":[]}],selectedLayerId="layer-3",nextLayerId=4)
+                typed=owner.run({"operation":"save","source":None,"document":layered})["entry"]
+                reopened=owner.run({"operation":"open","ref":typed["ref"]});self.assertEqual(reopened["entry"]["document"],layered);self.assertEqual(reopened["assetSources"][rec["sha256"]],imported["source"])
+                for bad in (dict(layered,nextLayerId=3),dict(layered,selectedLayerId="layer-2"),dict(layered,content=[rec]),dict(layered,layers=[layered["layers"][0]]*2)):
+                    with self.assertRaises(owner.Refused):owner.run({"operation":"save","source":None,"document":bad})
                 path=owner.read_asset(owner.folder(False),rec)
                 with Image.open(path) as img:self.assertEqual(img.getpixel((4,4)),(12,34,56,128))
                 with self.assertRaises(owner.Refused):owner.read_asset(owner.folder(False),dict(rec,width=65))

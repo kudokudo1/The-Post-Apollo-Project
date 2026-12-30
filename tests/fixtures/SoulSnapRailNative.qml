@@ -27,10 +27,10 @@ ShellRoot{
  Timer{interval:260;running:true;repeat:true;onTriggered:{
   if(h.waiting)return;if(++h.ticks>200){h.check(false,"timeout "+h.step);return;}
   const d=w.layoutDraft,a=w.artboardDraft,v=h.get("soulWorkspaceViewport"),p=w.layoutPreferences,bar=h.get("soulSnapRail");
-  if(h.phase==="write"&&h.step===29){if(p.saving)return;if(!h.check(!p.dirty&&p.confirmedText===d.layoutSnapshotText,"actual local snap preference saved"))return;console.info("SOUL_SNAP_PASS write");Qt.quit();return;}
+  if(h.phase==="write"&&h.step===35){if(p.saving)return;if(!h.check(!p.dirty&&p.confirmedText===d.layoutSnapshotText,"actual local snap preference saved"))return;console.info("SOUL_SNAP_PASS write");Qt.quit();return;}
   if(!p.loaded||!v||!bar)return;
   if(h.phase==="read"){
-      if(!h.check(p.ready&&d.visibleRail("upper-2")&&d.snapRail.history===76&&d.snapGrid.mode===8&&d.snapGrid.perspective.points.length===3&&Math.abs(d.snapGrid.circle.points[0][0]-.5)<.01&&!d.snapCalibration,"actual cold persisted divider and committed radial, no armed gesture"))return;
+      if(!h.check(p.ready&&d.visibleRail("upper-2")&&d.snapRail.history===76&&d.snapRail.aa===135&&d.snapGrid.mode===8&&d.snapGrid.perspective.points.length===3&&Math.abs(d.snapGrid.circle.points[0][0]-.5)<.01&&!d.snapCalibration,"actual cold persisted divider and committed radial, no armed gesture"))return;
       console.info("SOUL_SNAP_PASS read");Qt.quit();return;
   }
   if(h.step===0){
@@ -76,7 +76,17 @@ ShellRoot{
       h.lock(v,560,560);h.lock(v,740,560);h.step++;return;}
   if(h.step===26){if(!h.check(d.snapCalibration?.points.length===2&&d.snapGrid.mode===7,"perspective dots stay staged"))return;h.lock(v,650,680);h.step++;return;}
   if(h.step===27){if(!h.check(!d.snapCalibration&&d.snapGrid.mode===8&&d.snapGrid.perspective.points.length===3,"actual perspective commit "+JSON.stringify(d.snapCalibration)+" "+JSON.stringify(d.snapGrid.perspective)))return;h.draw(v,650,650,710,590);h.step++;return;}
-  if(h.step===28){const mark=h.last(a);if(!h.check(mark.points.length>=2&&mark.points.every(p=>Math.abs((p[0]-150)+(p[1]-150))<2),"real nearest vanishing-axis line "+JSON.stringify(mark.points)))return;w.requestClose();h.step++;return;}
+  if(h.step===28){const mark=h.last(a);if(!h.check(mark.points.length>=2&&mark.points.every(p=>Math.abs((p[0]-150)+(p[1]-150))<2),"real nearest vanishing-axis line "+JSON.stringify(mark.points)))return;h.click(h.get("soulSnapMode_1"));h.step++;return;}
+  if(h.step===29){const c=h.get("soulSnapStabilizer"),entry=h.get("soulSnapStabilizerValue"),strip=h.get("soulSnapRailScroll");if(!h.check(c&&c.enabled&&entry,"actual active Pencil stabilizer entry"))return;strip.contentX=Math.max(0,strip.contentWidth-strip.width);h.click(entry);entry.selectAll();keys.keyClick(Qt.Key_4,Qt.NoModifier,0);keys.keyClick(Qt.Key_2,Qt.NoModifier,0);keys.keyClick(Qt.Key_Return,Qt.NoModifier,0);h.step++;return;}
+  if(h.step===30){if(!h.check(d.stabilizerFor("1:1")===42&&d.stabilizerFor("1:0")===0,"typed actual Enter committed independent Pencil value "+d.stabilizerFor("1:1")))return;
+      const combo=h.get("soulSnapStabilizerPresets");pointer.mouseClick(combo,combo.width-5,combo.height/2,Qt.LeftButton,Qt.NoModifier,0);h.step++;return;}
+  if(h.step===31){const combo=h.get("soulSnapStabilizerPresets");if(!h.check(combo.popup.visible,"actual native preset dropdown opens"))return;const option=h.find(combo.popup.contentItem,"soulSnapStabilizerPresetsOption_3");if(!h.check(h.click(option),"actual preset item pointer"))return;h.step++;return;}
+  if(h.step===32){if(!h.check(d.stabilizerFor("1:1")===20,"actual preset owner update"))return;d.togglePaneButton(1,2);const soft=h.get("soulSnapSoftEdge");if(!h.check(soft.supported&&soft.checked&&h.click(soft)&&!soft.checked,"actual Brush Soft Edge checkbox"))return;h.step++;return;}
+  if(h.step===33){h.draw(v,620,630,680,660);if(!h.check(h.last(a).softEdge===false,"actual checkbox authored brush stroke"))return;
+      const id=a.selectedBoard.id;d.armSnap(8,id);d.updateSnapCalibration(id,60,60,300,300);d.commitSnapCalibration(id);d.updateSnapCalibration(id,240,60,300,300);d.commitSnapCalibration(id);d.updateSnapCalibration(id,150,180,300,300);d.commitSnapCalibration(id);h.step++;return;}
+  if(h.step===34){if(!h.check(!h.get("soulSnapStabilizer").enabled&&d.snapGrid.mode===8&&d.stabilizerFor("1:1")===20,"active snap pauses but retains per-tool stabilization"))return;
+      const divider=h.get("soulSnapDivider_aa"),strip=h.get("soulSnapRailScroll");h.prior=d.snapRail.aa;pointer.mousePress(divider,divider.width/2,divider.height/2,Qt.LeftButton,Qt.NoModifier,0);pointer.mouseMove(divider,divider.width/2+12,divider.height/2,20,Qt.LeftButton,Qt.NoModifier);pointer.mouseRelease(divider,divider.width/2+12,divider.height/2,Qt.LeftButton,Qt.NoModifier,0);if(!h.check(d.snapRail.aa===h.prior+12,"actual new AA divider"))return;
+      w.requestClose();h.step++;return;}
 
  }}
 }

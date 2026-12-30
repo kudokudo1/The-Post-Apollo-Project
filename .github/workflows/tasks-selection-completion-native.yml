@@ -7,6 +7,9 @@ on:
       - "widgets/tasks/TaskDetailsPane.qml"
       - "widgets/tasks/TaskUndoShortcut.qml"
       - "services/projects/TaskSharedNativeBridgeR3p4.qml"
+      - "services/projects/task_records/transport.py"
+      - "services/projects/task_records/TaskProjectDirectHostR3i.py"
+      - "tests/tasks/test_task_service_transport_r3p3a.py"
       - "tests/fixtures/TaskSelectionCompletionNative.qml"
       - "tests/tasks/native_task_selection_completion.py"
       - ".github/workflows/tasks-selection-completion-native.yml"
@@ -42,4 +45,6 @@ jobs:
           socket=""
           for i in {1..60}; do socket="$(find "$work/runtime" -type s -name "wayland-*" -print -quit)";[ -z "$socket" ] || break;sleep .25;done
           [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
-          env XDG_RUNTIME_DIR="$work/runtime" WAYLAND_DISPLAY="$(basename "$socket")" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 POST_APOLLO_R3M1_DISPOSABLE_CI=1 GITHUB_ACTIONS=true dbus-run-session python3 -B tests/tasks/native_task_selection_completion.py
+          for scale in small 12x15; do
+            env PA_TASK_SCALE="$scale" XDG_RUNTIME_DIR="$work/runtime" WAYLAND_DISPLAY="$(basename "$socket")" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 POST_APOLLO_R3M1_DISPOSABLE_CI=1 GITHUB_ACTIONS=true dbus-run-session python3 -B tests/tasks/native_task_selection_completion.py
+          done

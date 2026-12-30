@@ -41,10 +41,16 @@ Item{
             height:stack.horizontal?stack.height:stack.lengthAt(index)
             clip:true
             Rectangle{anchors.fill:parent;color:Colors.black;opacity:.72}
-            PrismBorderGlow{anchors.fill:parent;flameMode:true;compact:true;strength:.55}
+            PrismBorderGlow{objectName:"soulPaneEdgeGlow_"+pane.modelData;anchors.fill:parent;flameMode:true;compact:true;strength:.55;z:4}
             Item{
                 id:paneContent
-                anchors.fill:parent;anchors.bottomMargin:stack.horizontal?0:5;anchors.rightMargin:stack.horizontal?5:0
+                // Preserve the rail/pane optical edge while retaining the existing 48px compact content band. Its fit-first
+                // controls already supply their own internal padding; a new inset
+                // must not turn two complete 16px buttons into a single column.
+                readonly property real edgeInset:pane.modelData===1?0:Math.max(0,Math.min(4,Math.floor((Math.min(pane.width,pane.height)-48)/2)))
+                anchors.fill:parent;anchors.margins:edgeInset
+                anchors.bottomMargin:stack.horizontal?edgeInset:Math.max(5,edgeInset)
+                anchors.rightMargin:stack.horizontal?Math.max(5,edgeInset):edgeInset
                 readonly property bool hasModes:stack.draft.paneModeCount(pane.modelData)>0
                 Column{
                     id:modeHeader

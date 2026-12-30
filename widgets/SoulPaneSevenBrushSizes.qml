@@ -9,6 +9,7 @@ Item{
     objectName:"soulPane7BrushSizes"
     required property var draft
     clip:true
+    readonly property Item placementTitle:heading.visible?heading:null
     readonly property int gutter:17
     readonly property int gap:2
     readonly property int rowHeight:20
@@ -17,7 +18,7 @@ Item{
         return {columns:columns,cell:Math.max(0,(w-(columns-1)*gap)/columns),height:Math.max(0,Math.ceil(draft.brushSizePresets.length/columns)*(rowHeight+gap)-gap)};
     }
     GohuText{
-        id:heading;objectName:"soulPane7Heading";anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+        id:heading;objectName:"soulPane7Heading";documentSelectionRole:"exclude";anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
         height:root.height>=36?13:0;visible:height>0;text:root.width>=78?"P7 · BRUSH SIZE":"P7 SIZE";color:Colors.white;font.pixelSize:9;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight
     }
     readonly property var fullPlan:geometry(width)

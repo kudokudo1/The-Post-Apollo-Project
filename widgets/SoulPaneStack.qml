@@ -65,7 +65,7 @@ Item{
                     id:modeHeader
                     anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:2
                     visible:paneContent.hasModes;spacing:1
-                    GohuText{visible:activeBody.height>=38;width:parent.width;height:visible?11:0;text:"P"+pane.activePaneId;color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
+                    GohuText{id:paneTitle;objectName:"soulPaneHeading_"+pane.activePaneId;documentSelectionRole:"exclude";visible:activeBody.height>=38;width:parent.width;height:visible?11:0;text:"P"+pane.activePaneId;color:Colors.white;font.pixelSize:9;elide:Text.ElideRight}
                     SoulPaneModeStrip{width:parent.width;paneId:pane.activePaneId;draft:stack.draft;availableHeight:activeBody.height-(activeBody.height>=38?15:4)}
                 }
                 Loader{
@@ -93,6 +93,7 @@ Item{
                     sourceComponent:SoulPaneThreeColorSliders{draft:stack.draft.colorDraft}
                 }
                 Loader{
+                    id:brushSizesLoader
                     anchors.fill:parent;anchors.margins:2
                     active:pane.activePaneId===7
                     sourceComponent:SoulPaneSevenBrushSizes{draft:stack.draft}
@@ -141,8 +142,21 @@ Item{
             MouseArea{
                 id:placementGrip
                 objectName:"soulPanePlacementGrip_"+pane.modelData
-                anchors.top:parent.top;anchors.left:parent.left
-                width:Math.min(parent.width,24);height:Math.min(parent.height,10)
+                // Drag the actual visible title, not an invisible 24px
+                // corner while the centered title captures text selection.
+                // Group tab selectors and the pane's mode/tool buttons retain
+                // their own independent hit areas.
+                readonly property Item title:brushSizesLoader.active?brushSizesLoader.item?.placementTitle??null:paneContent.hasModes&&paneTitle.visible?paneTitle:null
+                readonly property point titleOrigin:{
+                    if(!title)return Qt.point(0,0);
+                    if(brushSizesLoader.active)return Qt.point(paneContent.x+activeBody.x+brushSizesLoader.x+title.x,paneContent.y+activeBody.y+brushSizesLoader.y+title.y);
+                    return Qt.point(paneContent.x+activeBody.x+modeHeader.x+title.x,paneContent.y+activeBody.y+modeHeader.y+title.y);
+                }
+                x:title?titleOrigin.x:0
+                y:title?titleOrigin.y:0
+                width:title?Math.max(0,Math.min(parent.width-x,title.width)):Math.min(parent.width,24)
+                height:title?Math.max(0,Math.min(parent.height-y,title.height)):Math.min(parent.height,10)
+                z:5
                 enabled:!!stack.placementHost;acceptedButtons:Qt.LeftButton;preventStealing:true
                 cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
                 property point start:Qt.point(0,0)

@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "SoulTransparencyPaint.js" as Guide
+import "SoulDraftLayerPolicy.js" as Draft
 
 // Private native artwork renderer. No grab of the widget/window/desktop.
 // Fixed video frame geometry; one admitted canvas crop at a time.
@@ -13,9 +14,9 @@ Item{
     signal frameReady(var frame)
     signal refused(string reason)
     x:-width-32;y:-height-32;width:request?.width??1;height:request?.height??1
-    function start(board,crop,w,h,guide,index){
+    function start(board,crop,w,h,guide,index,excludedIds=[]){
         if(busy||!board||!crop||w<2||h<2||w>1280||h>1280)return false;
-        request={board:board,crop:crop,width:w,height:h,guide:guide,index:index};attempts=0;source.active=true;waiter.restart();return true;
+        request={board:board,layers:Draft.exportLayers(board.layers,excludedIds),crop:crop,width:w,height:h,guide:guide,index:index};attempts=0;source.active=true;waiter.restart();return true;
     }
     function retire(){waiter.stop();deadline.stop();if(capture){pixels.unloadImage(capture.url);capture=null;}source.active=false;request=null;}
     function failure(reason){if(!busy)return;retire();refused(reason);}
@@ -52,7 +53,7 @@ Item{
                         onHeightChanged:{paintReady=false;requestPaint();}
                     }
                     SoulArtboardLayerContent{
-                        id:art;anchors.fill:parent;board:videoFrame.b;layers:videoFrame.b?.layers??[];zoom:videoFrame.fit;sourceLimit:1280
+                        id:art;anchors.fill:parent;board:videoFrame.b;layers:root.request?.layers??[];zoom:videoFrame.fit;sourceLimit:1280
                         offsetX:(videoFrame.crop?.x??0)*videoFrame.fit;offsetY:(videoFrame.crop?.y??0)*videoFrame.fit;objectPrefix:"soulTimelapseArtwork"
                     }
                 }

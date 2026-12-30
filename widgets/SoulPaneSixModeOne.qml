@@ -22,6 +22,12 @@ Item{
     property alias layerDeletePopup:deleteDialog
     readonly property bool layerStyleOpen:styleDialog.visible
     SoulLayerStyleDialog{id:styleDialog;owner:root.owner;x:Math.min(0,root.width-width);y:30}
+    property alias layerPropertiesPopup:propertiesDialog
+    SoulLayerPropertiesDialog{
+        id:propertiesDialog;owner:root.owner;x:Math.min(0,root.width-width);y:30
+        onStyleRequested:(boardId,layerId)=>{const b=root.board,l=root.selectedLayer;if(b?.id===boardId&&l?.id===layerId)styleDialog.edit(b,l);}
+        onMaskRequested:(boardId,layerId)=>{if(root.board?.id===boardId&&root.selectedLayer?.id===layerId&&!root.owner.maskEditing)root.owner.toggleLayerMask();}
+    }
     property alias halftonePopup:halftoneDialog
     SoulHalftoneDialog{id:halftoneDialog;owner:root.owner;x:Math.min(0,root.width-width);y:30}
     SoulAdjustmentDialog{id:adjustmentDialog;owner:root.owner;x:Math.min(0,root.width-width);y:30}
@@ -590,7 +596,7 @@ Item{
                     x:entry.indent+entry.small*2+1;width:Math.max(0,parent.width-x-(entry.compact?0:entry.gearWidth));height:parent.height
                     textOnly:true;customArtwork:true;labelText:"";bordered:false
                     selected:entry.chosen||mergeIncluded
-                    Accessible.name:entry.modelData.name+" "+entry.modelData.opacity+" percent"
+                    Accessible.name:entry.modelData.name+" "+entry.modelData.opacity+" percent"+(entry.modelData.draftLayer===true?", draft excluded from export":"")
                     doubleClickEnabled:true
                     onTriggered:root.viewport?.doc.chooseLayerRow(entry.modelData.id)
                     onWheel:e=>{const delta=e.angleDelta.y||e.pixelDelta.y;if(delta)root.viewport?.doc.setLayerOpacity(entry.modelData.id,entry.modelData.opacity+(delta>0?1:-1));e.accepted=true;}
@@ -611,7 +617,7 @@ Item{
                         x:layerEntry.compact?2:layerEntry.thumbnailSize+(entry.tagged?10:4);y:layerEntry.compact?layerEntry.thumbnailSize+2:2;width:Math.max(0,parent.width-x-2);height:Math.max(0,parent.height-y-2);spacing:0
                         GohuText{
                             objectName:"soulLayerOpacity_"+entry.modelData.id
-                            width:parent.width;height:layerEntry.opacityLineHeight;text:(entry.modelData.referenceLayer?"⚑ ":"")+(root.viewport.doc.layerLinked(root.board,entry.modelData)?" ":"")+entry.modelData.opacity+"% "+root.viewport.doc.layerType(entry.modelData);font.pixelSize:10;color:layerEntry.primaryColor;elide:Text.ElideRight
+                            width:parent.width;height:layerEntry.opacityLineHeight;text:(entry.modelData.draftLayer===true?"D· ":"")+(entry.modelData.referenceLayer?"⚑ ":"")+(root.viewport.doc.layerLinked(root.board,entry.modelData)?" ":"")+entry.modelData.opacity+"% "+root.viewport.doc.layerType(entry.modelData);font.pixelSize:10;color:layerEntry.primaryColor;elide:Text.ElideRight
                         }
                         GohuText{objectName:"soulLayerName_"+entry.modelData.id;width:parent.width;height:layerEntry.nameLineHeight;text:root.editingLayer===entry.modelData.id?"":entry.modelData.name;font.pixelSize:layerEntry.namePixelSize;color:layerEntry.primaryColor;elide:Text.ElideRight}
                     }
@@ -619,14 +625,14 @@ Item{
                 ModeButton{
                     id:layerGear
                     objectName:"soulLayerGear_"+entry.modelData.id
-                    property alias settingsMenu:layerLockMenu
+                    property var settingsMenu:propertiesDialog
                     x:parent.width-width;y:0;width:entry.gearWidth;height:entry.compact?Math.min(22,parent.height):parent.height
                     z:7;visible:entry.chosen&&width>0&&root.editingLayer!==entry.modelData.id
                     textOnly:true;bordered:false;labelText:"⚙";labelFontSize:Math.min(12,width-2)
-                    selected:layerLockMenu.visible
+                    selected:propertiesDialog.visible&&propertiesDialog.targetLayer===entry.modelData.id
                     idlePrimaryColor:Colors.yellow
                     Accessible.name:"Layer settings for "+entry.modelData.name
-                    onTriggered:layerLockMenu.popup(layerGear,layerGear.width-layerLockMenu.width,layerGear.height)
+                    onTriggered:propertiesDialog.edit(root.board,entry.modelData)
                 }
                 MouseArea{
                     x:activeLayerButton.x;width:parent.width-x-(entry.compact?0:entry.gearWidth);height:parent.height;z:6;acceptedButtons:Qt.LeftButton

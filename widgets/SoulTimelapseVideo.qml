@@ -27,7 +27,7 @@ Item{
             if(astro&&(!view||view.guideReceiptKey!==(view.guideExpectedKey??JSON.stringify(mode))||!view.guideSampledUtc)){notice="ASTRO GUIDE NOT READY // CHOOSE NEUTRAL OR WAIT";return false;}
             guide={seed:b.skySeed??0,mode:mode,stars:astro?view.guideStars:[],bodies:astro?view.guideBodies:[],iss:astro?view.guideIss:null,coverage:b.guideOpacity??40};
         }
-        request={record:JSON.parse(JSON.stringify(t)),assets:JSON.parse(JSON.stringify(b.assetSources??{})),crop:crop,guide:guide,header:{width:width,height:height,fps:fps,count:t.frames.length,name:doc.label(b.id)}};
+        request={record:JSON.parse(JSON.stringify(t)),draftIds:doc.layerList(b).filter(l=>l.draftLayer===true).map(l=>l.id),assets:JSON.parse(JSON.stringify(b.assetSources??{})),crop:crop,guide:guide,header:{width:width,height:height,fps:fps,count:t.frames.length,name:doc.label(b.id)}};
         renderHost=view;result=null;stopReason="";choosing=false;notice="RENDERING CANVAS VIDEO // "+width+" × "+height;worker.running=true;return true;
     }
     function abort(reason){if(!busy)return false;stopReason=reason;capture.retire();worker.running=false;notice=reason;return true;}
@@ -41,7 +41,7 @@ Item{
             if(!Number.isInteger(i)||i<0||i>=q.header.count){abort("INVALID VIDEO FRAME ACK");return;}
             const b=Timelapse.materialize(q.record,i,q.assets),crop=q.crop??{x:0,y:0,width:b?.width??1,height:b?.height??1};
             notice="RENDERING TIMELAPSE // "+(i+1)+" / "+q.header.count;
-            if(!capture.start(b,crop,q.header.width,q.header.height,q.guide,i))abort("TIMELAPSE FRAME REFUSED");
+            if(!capture.start(b,crop,q.header.width,q.header.height,q.guide,i,q.draftIds))abort("TIMELAPSE FRAME REFUSED");
         }else if(m.event==="result")result=m;
     }
     SoulTimelapseFrameCapture{id:capture;parent:root.renderHost??root;onFrameReady:frame=>{if(root.busy&&worker.running)worker.write(JSON.stringify(frame)+"\n");}onRefused:reason=>root.abort(reason)}

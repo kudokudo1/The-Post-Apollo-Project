@@ -82,7 +82,7 @@ ShellRoot{
   if(h.step===6){if(!h.sampleData)return;h.rawBefore=Array.from(h.sampleData);if(!h.check(Math.abs(h.alpha(20,20)-127)<=1&&Math.abs(h.alpha(65,20)-207)<=1&&h.alpha(50,50)===0,"continuous raw alpha, independent of displayed dots"))return;if(h.request(a))h.step++;return;}
   if(h.step===7){if(!h.sampleData)return;h.toneBefore=Array.from(h.sampleData);const gray=h.countAlpha(h.toneBefore,10,10,35,35),dark=h.countAlpha(h.toneBefore,55,10,35,35);
     if(!h.check(gray>0&&gray<1225&&dark>gray&&dark<1225&&h.toneBefore.every((val,i)=>i%4!==3||val===0||val===255),"actual logical darker coverage makes larger red dots "+gray+" "+dark))return;
-    const gear=h.get("soulLayerGear_"+h.toneId);if(!h.check(gear&&h.click(gear),"actual selected row gear"))return;h.step++;return;}
+    const row=h.get("soulLayerEntry_"+h.toneId);if(!h.check(row&&pointer.mouseClick(row,row.width/2,row.height/2,Qt.RightButton,Qt.NoModifier,0),"actual selected row context actions"))return;h.step++;return;}
   if(h.step===8){const menu=h.get("soulLayerActive_"+h.toneId).contextMenu,item=h.find(menu.contentItem,"soulHalftoneLayerSettings");if(!h.check(menu.visible&&item&&h.click(item),"actual Halftone Settings menu"))return;h.step++;return;}
   if(h.step===9){const popup=pane.halftonePopup;if(!popup.visible)return;
     const slider=h.find(popup.contentItem,"soulHalftone_spacing"),shape=h.find(popup.contentItem,"soulHalftoneShape_square");if(!h.check(slider&&pointer.mouseClick(slider,slider.width*.55,slider.height/2,Qt.LeftButton,Qt.NoModifier,0)&&h.click(shape)&&popup.value.shape==="square"&&popup.value.spacing>8,"actual spacing and shape controls"))return;

@@ -1,5 +1,6 @@
 import QtQuick
 import "SoulTransparencyPaint.js" as Guide
+import "SoulDraftLayerPolicy.js" as Draft
 
 // Tile the actual shared artwork renderer at 1:1. Never sample the screen,
 // guide, selected mask, pending stroke or viewport. Only one tile is live.
@@ -16,7 +17,7 @@ Item{
     x:-width-16;y:-height-16;width:tile?.width??1;height:tile?.height??1
     function start(board,layers,w,h,guide=null){
         if(busy||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>8192||h>8192||w*h>16777216)return false;
-        request={board:JSON.parse(JSON.stringify(board)),layers:JSON.parse(JSON.stringify(layers)),width:w,height:h,guide:guide?JSON.parse(JSON.stringify(guide)):null};
+        request={board:JSON.parse(JSON.stringify(board)),layers:JSON.parse(JSON.stringify(Draft.exportLayers(layers))),width:w,height:h,guide:guide?JSON.parse(JSON.stringify(guide)):null};
         next(0,0);return true;
     }
     function next(x,y){

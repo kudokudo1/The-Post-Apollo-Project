@@ -30,13 +30,16 @@ QtObject {
     function applyLayout(record){
         const v=LayoutPolicy.normalize(record);
         if(!v)return false; // validate whole record before any owner mutation
-        placements=v.placements;visibility=v.visibility;extents=v.extents;
+        placements=v.placements;
+        if(!location("pen")&&location("settings")){const next=copy(placements),rail=location("settings");next[rail].splice(next[rail].indexOf("settings")+1,0,"pen");placements=next;}
+        visibility=v.visibility;extents=v.extents;
         panePlacements=v.panePlacements;paneVisibility=v.paneVisibility;paneWeights=v.paneWeights;
         paneExtents=v.paneExtents;paneModes=v.paneModes;scrollbarModes=v.scrollbarModes;
         hideSingleTab=v.hideSingleTab;autoHideTabs=v.autoHideTabs;pane6ListScrollbarMode=v.pane6ListScrollbarMode;boundaryLocks=v.boundaryLocks;
         return true;
     }
     readonly property SoulShortcutDraft shortcutDraft: SoulShortcutDraft {}
+    readonly property SoulPenProfile penProfile:SoulPenProfile{}
     readonly property SoulMeasurementDraft measurementDraft:SoulMeasurementDraft{}
     readonly property SoulTextDraft textDraft:SoulTextDraft{}
     readonly property var rails:[
@@ -49,6 +52,7 @@ QtObject {
     ]
     readonly property var tools:[
         {id:"settings",label:"SETTINGS",short:"⚙",glyph:"⚙"},
+        {id:"pen",label:"PEN / TABLET",short:"PEN",glyph:"□"},
         {id:"help",label:"SOUL HELP",short:"SOUL",glyph:"soul"},
         {id:"artboard",label:"CANVAS",short:"□",glyph:"□"},
         {id:"back",label:"BACK",short:"BACK"},
@@ -147,7 +151,7 @@ QtObject {
     function copy(value){return JSON.parse(JSON.stringify(value));}
     function rail(id){return rails.find(r=>r.id===id)??null;}
     function tool(id){return tools.find(t=>t.id===id)??null;}
-    function defaultPlacements(){return {"upper-1":["artboard","settings","help"],"upper-2":["back"],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
+    function defaultPlacements(){return {"upper-1":["artboard","settings","pen","help"],"upper-2":["back"],"left-outer":[],"left-inner":["workspace"],"right-inner":["show-all"],"right-outer":[]};}
     function defaultVisibility(){const result={};for(const r of rails)result[r.id]=true;return result;}
     function defaultExtents(){const result={};for(const r of rails)result[r.id]=r.initial;return result;}
     function visibleRail(id){return !!rail(id)&&visibility[id]===true;}

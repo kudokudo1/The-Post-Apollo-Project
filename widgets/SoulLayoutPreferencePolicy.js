@@ -4,7 +4,7 @@ var VERSION=1
 var MAX_TEXT=16384
 var rails=["upper-1","upper-2","left-outer","left-inner","right-inner","right-outer"]
 var panes=["1","2","3","4","5","6"]
-var tools=["settings","help","artboard","back","workspace","show-all"]
+var tools=["settings","pen","help","artboard","back","workspace","show-all"]
 var keys=["version","placements","visibility","extents","panePlacements","paneVisibility","paneWeights","paneExtents","paneModes","scrollbarModes","hideSingleTab","autoHideTabs","pane6ListScrollbarMode"]
 function exact(o,names){
     return !!o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===names.length&&names.every(k=>Object.prototype.hasOwnProperty.call(o,k))

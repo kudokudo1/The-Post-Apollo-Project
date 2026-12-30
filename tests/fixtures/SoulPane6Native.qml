@@ -38,8 +38,9 @@ ShellRoot{
    const pane=id=>h.get("soulNumberedPane_"+id),m=(id,n)=>h.get("soulPane"+id+"Mode_"+n);
    if(h.step===1){d.setExtent("right-inner",160);h.step=100;return;}
    if(h.step===100){
+      if(!h.require(m(6,1).labelText==="Layer"&&m(3,1).labelText==="Color Wheel"&&m(4,1).labelText==="Color Set"&&m(4,2).labelText==="Color History"&&m(5,1).labelText==="Navigation","stable named pane modes"))return;
       const left=h.get("soulPane6Choice_1"),right=h.get("soulPane6Choice_2"),slider=h.get("soulPane6OpacitySlider"),handle=h.get("soulPane6OpacityHandle");
-      if(!h.require(left&&right&&left.width<right.width&&left.y===right.y&&left.width===24&&right.width===32&&slider&&Math.abs(left.mapToItem(work,0,left.height/2).y-slider.mapToItem(work,0,slider.height/2).y)<1&&slider.mapToItem(work,0,0).x>right.mapToItem(work,right.width,0).x&&slider.from===0&&slider.to===100&&handle.width===6&&handle.height===10&&d.pane6Opacity===100&&d.activeStroke.opacity===100,"real asymmetric dropdown pair and independent rectangular handle opacity"))return;
+      if(!h.require(left&&right&&left.width<right.width&&left.y===right.y&&left.width===24&&right.width===32&&slider&&Math.abs(left.mapToItem(work,0,left.height/2).y-slider.mapToItem(work,0,slider.height/2).y)<1&&slider.mapToItem(work,0,0).x>right.mapToItem(work,right.width,0).x&&slider.from===0&&slider.to===100&&handle.width===6&&handle.height===10&&(a.selectedBoard?.guideOpacity??100)===100&&d.activeStroke.opacity===100,"real asymmetric dropdown pair and independent rectangular handle opacity"))return;
       if(!h.require(h.click(left)&&left.popup.visible,"first native dropdown opens"))return;
       const opt=h.find(left.popup.contentItem,"soulPane6Choice_1Option_2");if(!h.require(opt&&h.click(opt)&&d.pane6Choices[0]===2&&d.pane6Choices[1]===1,"first choice isolated"))return;
       if(h.click(right))h.step=2;return;
@@ -51,23 +52,23 @@ ShellRoot{
       if(h.click(slider,slider.width*.50,slider.height/2))h.step++;return;
    }
    if(h.step===3){
-      const v=d.pane6Opacity;if(!h.require(v>10&&v<90&&h.get("soulPane6OpacityReadback").text===v+"%"&&d.activeStroke.opacity===100,"actual slider and numeric readback independent of stroke opacity"))return;
+      const v=(a.selectedBoard?.guideOpacity??100);if(!h.require(v>10&&v<90&&h.get("soulPane6OpacityReadback").text===v+"%"&&d.activeStroke.opacity===100,"actual slider and numeric readback independent of stroke opacity"))return;
       const read=h.get("soulPane6OpacityReadback"),up=h.get("soulPane6OpacityArrow_up"),down=h.get("soulPane6OpacityArrow_down"),z=a.zoom;
-      if(!h.require(read.mapToItem(work,0,0).x>h.get("soulPane6OpacitySlider").mapToItem(work,0,0).x&&h.click(up)&&d.pane6Opacity===v+1&&h.click(down)&&d.pane6Opacity===v,"actual numeric right and both arrows"))return;
+      if(!h.require(read.mapToItem(work,0,0).x>h.get("soulPane6OpacitySlider").mapToItem(work,0,0).x&&h.click(up)&&(a.selectedBoard?.guideOpacity??100)===v+1&&h.click(down)&&(a.selectedBoard?.guideOpacity??100)===v,"actual numeric right and both arrows"))return;
       pointer.mouseWheel(read,read.width/2,read.height/2,Qt.NoButton,Qt.NoModifier,0,120,0);
-      if(!h.require(d.pane6Opacity===v+1&&a.zoom===z,"numeric wheel exact increment, no canvas zoom"))return;
+      if(!h.require((a.selectedBoard?.guideOpacity??100)===v+1&&a.zoom===z,"numeric wheel exact increment, no canvas zoom"))return;
       for(let i=1;i<=5;i++)if(!h.require(h.get("soulPane6LowerButton_"+i)?.visible,"actual lower button "+i))return;
       for(let i=3;i<=5;i++)if(!h.require(h.get("soulPane6Choice_"+i)?.visible,"actual lower dropdown "+i))return;
       const choice=h.get("soulPane6Choice_5");if(!h.require(h.click(choice)&&choice.popup.visible&&h.click(h.find(choice.popup.contentItem,"soulPane6Choice_5Option_3"))&&d.pane6Choices[4]===3,"actual last dropdown independent"))return;
       const solitary=h.get("soulPane6SecondLeft");if(!h.require(solitary&&solitary.visible,"separate second row left button"))return;
       for(let i=1;i<=8;i++)if(!h.require(h.get("soulPane6SecondRight_"+i)?.visible,"second row right button "+i))return;
       if(!h.require(h.get("soulPane6SecondRight_1").mapToItem(work,0,0).x>solitary.mapToItem(work,solitary.width,0).x,"right cluster separated from flush left"))return;
-      h.oldTop=d.pane6Opacity;if(h.click(m(6,3)))h.step++;return;
+      h.oldTop=(a.selectedBoard?.guideOpacity??100);if(h.click(m(6,3)))h.step++;return;
    }
    if(h.step===4){if(!h.require(!h.get("soulPane6ModeOne")&&d.paneMode(6)===3,"controls are scoped to actual Mode1"))return;if(h.click(m(6,1)))h.step++;return;}
    if(h.step===5){h.originalPaneHeight=pane(6).height;d.setPaneExtent(6,Math.floor(h.originalPaneHeight)-60);h.step=50;return;}
    if(h.step===50){h.capture(h.get("soulWidgetFrame"),"soul-pane6-compact");return;}
-   if(h.step===51){if(!h.require(d.pane6Opacity===h.oldTop&&d.pane6Choices.slice(0,2).join(",")==="2,3"&&h.get("soulPane6Choice_1").currentIndex===1&&h.get("soulPane6Choice_2").currentIndex===2,"mode return retains state"))return;
+   if(h.step===51){if(!h.require((a.selectedBoard?.guideOpacity??100)===h.oldTop&&d.pane6Choices.slice(0,2).join(",")==="2,3"&&h.get("soulPane6Choice_1").currentIndex===1&&h.get("soulPane6Choice_2").currentIndex===2,"mode return retains state"))return;
       const list=h.get("soulPane6List"),bar=h.get("soulPane6ListScrollbar"),host=h.get("soulPane6ListHost");
       if(!h.require(list&&host.overflow&&host.reserve&&bar&&bar.handleStyle==="star","actual overflow list and reserved Star gutter"))return;
       h.snapshot=h.get("soulPane6Choice_1").mapToItem(work,0,0).y;
@@ -90,7 +91,16 @@ ShellRoot{
       if(!h.require(d.pane6ListScrollbarMode==="fade"&&host.reserve&&bar.visibilityMode==="reveal","actual Settings fade reserves but reveals on interaction"))return;
       if(h.click(h.get("soulRailTool_settings")))h.step++;return;}
    if(h.step===11){h.capture(h.get("soulWidgetFrame"),"soul-pane6-controls");return;}
-   if(h.step===12){console.info("SOUL_PANE6_NATIVE_PASS dropdowns=5 opacity=1 arrows=2 wheel=1 lower_buttons=14 rectangular=1 mode_scope=1 retained=1 pinned_header=1 actual_list=1 scrollbar_modes=3 no_art_mutation=1");Qt.quit();}
+   if(h.step===12){if(!h.require(a.setSkyGuide("checker"),"active canvas checker guide"))return;h.step=120;return;}
+   if(h.step===120){const tr=h.get("soulPane6OpacityGuideTrack"),s=h.get("soulPane6OpacitySlider"),guide=h.get("soulArtboardTransparencyPreview");if(!h.require(tr&&tr.mode.mode==="checker"&&guide&&h.click(s,1,s.height/2)&&guide.opacity===0&&(a.selectedBoard.guideOpacity??100)===0,"actual pane6 slider zero hides guide only"))return;h.step=121;return;}
+   if(h.step===121){h.capture(h.get("soulPane6OpacityGuideTrack"),"soul-opacity-checker-track");return;}
+   if(h.step===122){const s=h.get("soulPane6OpacitySlider");if(!h.require(h.click(s,s.width-1,s.height/2)&&h.get("soulArtboardTransparencyPreview").opacity===1&&(a.selectedBoard.guideOpacity??100)===100,"full guide strength restored"))return;if(!h.require(a.setSkyGuide("random"),"restore guide mode"))return;h.step=123;return;}
+   if(h.step===123){h.capture(h.get("soulPane6OpacityGuideTrack"),"soul-opacity-random-track");return;}
+   if(h.step===124){a.setSkyGuide("fixed",0,0,"2026-12-30T00:00:00");h.step++;return;}
+   if(h.step===125){const tr=h.get("soulPane6OpacityGuideTrack"),reader=h.get("soulAstroGuideReader");if(!reader||reader.pending||reader.stars.length<100||reader.receiptKey!==reader.key)return;if(!h.require(tr.mode.mode==="fixed"&&JSON.stringify(tr.stars)===JSON.stringify(reader.stars),"track same actual fixed AstroTerm receipt"))return;h.capture(tr,"soul-opacity-fixed-track");return;}
+   if(h.step===126){a.setSkyGuide("live",0,0,new Date().toISOString().slice(0,19));h.step++;return;}
+   if(h.step===127){const tr=h.get("soulPane6OpacityGuideTrack"),reader=h.get("soulAstroGuideReader");if(!reader||reader.pending||reader.stars.length<100||reader.receiptKey!==reader.key)return;if(!h.require(tr.mode.mode==="live"&&JSON.stringify(tr.stars)===JSON.stringify(reader.stars),"track same actual live AstroTerm receipt"))return;h.capture(tr,"soul-opacity-live-track");return;}
+   if(h.step===128){a.setSkyGuide("random");a.setGuideOpacity(37);const id=a.selectedId; if(!h.require(a.exportSnapshot(id).guideOpacity===37&&a.spawn(500,400,120,"Independent")&&(a.selectedBoard.guideOpacity??100)===100&&a.select(id)&&a.selectedBoard.guideOpacity===37&&d.activeStroke.opacity===100,"per-board guide opacity independent and exact archive snapshot"))return;console.info("SOUL_PANE6_NATIVE_PASS dropdowns=5 opacity=1 arrows=2 wheel=1 lower_buttons=14 rectangular=1 mode_scope=1 retained=1 pinned_header=1 actual_list=1 scrollbar_modes=3 no_art_mutation=1");Qt.quit();}
   }
  }
 }

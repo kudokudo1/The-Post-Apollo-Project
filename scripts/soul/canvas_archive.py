@@ -78,6 +78,9 @@ def document(obj):
             try:dt.datetime.fromisoformat(guide["utc"])
             except ValueError:raise Refused("INVALID_UTC")
         common+=("skyGuide",)
+    if "guideOpacity" in obj:
+        integer(obj["guideOpacity"],0,100)
+        common+=("guideOpacity",)
     exact(obj, common + (("size",) if obj["version"] == 1 else ("width", "height", "metadata")))
     name(obj["name"])
     if obj["version"] == 1:

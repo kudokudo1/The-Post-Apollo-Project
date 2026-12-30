@@ -1,0 +1,95 @@
+.pragma library
+// Shared viewport-only transparency guide paint. No document pixels or source requests.
+function paint(ctx,width,height,zoom,seed,astroGuide,astroStars,offsetX,offsetY,bw,bh,minTile){
+    const stride=Math.max(1,Math.pow(2,Math.ceil(Math.log2(minTile/(22*zoom))))),tile=22*stride*zoom;
+function hash(x,y,salt){
+    let v=Math.imul(x+137,374761393)^Math.imul(y+331,668265263)^Math.imul(salt+17,1274126177)^Math.imul(seed,1597334677);
+    v=Math.imul(v^(v>>>13),1274126177);
+    return ((v^(v>>>16))>>>0)/4294967296;
+}
+function star(ctx,x,y,r,points,inner){
+    ctx.beginPath();
+    for(let i=0;i<points*2;i++){
+        const a=-Math.PI/2+i*Math.PI/points,rr=i%2===0?r:r*inner;
+        const px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;
+        if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+    }
+    ctx.closePath();ctx.fill();
+}
+function curvedStar(ctx,x,y,r,variant){
+    ctx.beginPath();
+    for(let i=0;i<4;i++){
+        const a=-Math.PI/2+i*Math.PI/2,b=a+Math.PI/2;
+        const ox=x+Math.cos(a)*r,oy=y+Math.sin(a)*r;
+        const nx=x+Math.cos(b)*r,ny=y+Math.sin(b)*r;
+        const mid=a+Math.PI/4+(variant ? .15 : 0),depth=r*(variant ? .11 : .24);
+        if(i===0)ctx.moveTo(ox,oy);
+        ctx.quadraticCurveTo(x+Math.cos(mid)*depth,y+Math.sin(mid)*depth,nx,ny);
+    }
+    ctx.closePath();ctx.fill();
+}
+function pixelRing(ctx,x,y,r,compass){
+    const u=Math.max(1,Math.round(r/2.5)),px=Math.round(x/u)*u,py=Math.round(y/u)*u;
+    const rows=compass?["00100","00100","11011","00100","00100"]:["01110","10001","10001","10001","01110"];
+    for(let row=0;row<5;row++)for(let col=0;col<5;col++)
+        if(rows[row][col]==="1")ctx.fillRect(px+(col-2)*u,py+(row-2)*u,u,u);
+}
+
+
+ctx.clearRect(0,0,width,height);
+ctx.fillStyle="rgba(20,16,31,0.36)";ctx.fillRect(0,0,width,height);
+if(astroGuide?.mode==="checker"){
+    const cell=Math.max(minTile===14?8:4,Math.min(64,16*stride*zoom));
+    // Pattern anchored in logical artboard coordinates, never content pixels.
+    const ix0=Math.floor(offsetX/cell),iy0=Math.floor(offsetY/cell);
+    for(let iy=iy0;iy*cell-offsetY<height;iy++)for(let ix=ix0;ix*cell-offsetX<width;ix++){
+        ctx.fillStyle=(ix+iy)%2===0?"rgba(200,200,200,0.32)":"rgba(104,104,104,0.32)";
+        ctx.fillRect(ix*cell-offsetX,iy*cell-offsetY,cell,cell);
+    }
+    return;
+}
+if(astroGuide){
+    // Terminal cells are a sampled stereographic/azimuthal display receipt, not raw RA/Dec. Map its square field without stretching.
+    const span=Math.min(bw,bh),ox=(bw-span)/2-offsetX,oy=(bh-span)/2-offsetY;
+    for(const p of astroStars){
+        const x=ox+p[0]*span,y=oy+p[1]*span;
+        if(x<-14||y<-14||x>width+14||y>height+14||span<200&&p[2]<2)continue;
+        const r=Math.max(.8,Math.min(14,(1.1+p[2]*.75)*Math.max(.65,Math.min(2.2,zoom))));
+        ctx.fillStyle="rgba(222,211,245,"+(.27+p[2]*.09)+")";
+        if(p[2]>=3)curvedStar(ctx,x,y,r,p[2]===5);else if(p[2]===2)star(ctx,x,y,r,4,.26);else{ctx.beginPath();ctx.arc(x,y,r*.55,0,Math.PI*2);ctx.fill();}
+    }
+    return;
+}
+if(tile<=0)return;
+const x0=Math.floor(offsetX/tile)-1,y0=Math.floor(offsetY/tile)-1;
+for(let iy=y0;iy*tile-offsetY<height+tile;iy++){
+    for(let ix=x0;ix*tile-offsetX<width+tile;ix++){
+        const gx=ix*stride,gy=iy*stride;
+        if(gx<0||gy<0)continue;
+        // At each LOD, distribute empty cells rather than permitting clusters.
+        const blockX=Math.floor(ix/3),blockY=Math.floor(iy/3);
+        if(ix%3===Math.floor(hash(blockX,blockY,31)*3)&&iy%3===Math.floor(hash(blockX,blockY,32)*3))continue;
+        const x=(gx+.18+.64*hash(gx,gy,2))*22*zoom-offsetX;
+        const y=(gy+.18+.64*hash(gx,gy,3))*22*zoom-offsetY;
+        const choice=hash(gx,gy,5),size=hash(gx,gy,4);
+        const regionX=Math.floor(ix/7),regionY=Math.floor(iy/7);
+        const rare=ix%7===2+Math.floor(hash(regionX,regionY,21)*3)&&iy%7===2+Math.floor(hash(regionX,regionY,22)*3);
+        const kind=rare?8:choice<.34?0:choice<.47?1:choice<.56?2:choice<.65?3:choice<.74?4:choice<.82?5:choice<.90?6:7;
+        const tiers=kind===0?[1.4,2.4,3.7,5.2,7.2,10.5]:kind===1?[2.7,4.4]:kind===8?[9.5,13.5,17.5]:[1.3,2.1,3.0];
+        const r=Math.max(1.0,Math.min(18,tiers[Math.min(tiers.length-1,Math.floor(Math.pow(size,kind===0?1.55:1)*tiers.length))]*Math.max(.65,Math.min(2.2,zoom))));
+        ctx.fillStyle="rgba(222,211,245,"+(.28+.35*hash(gx,gy,6))+")";
+        ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=Math.max(.7,r*.18);
+        if(kind===0){if(hash(gx,gy,7)<.28)curvedStar(ctx,x,y,r,hash(gx,gy,8)<.5);else star(ctx,x,y,r,4,.26);}
+        else if(kind===8)curvedStar(ctx,x,y,r,hash(gx,gy,8)<.5);
+        else if(kind===6||kind===7)pixelRing(ctx,x,y,r,kind===7);
+        else if(kind===1)star(ctx,x,y,r,5,.44);
+        else if(kind===2||kind===3){
+            ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);ctx.moveTo(x,y-r);ctx.lineTo(x,y+r);ctx.stroke();
+            if(kind===2){ctx.beginPath();ctx.rect(x-r*.43,y-r*.43,r*.86,r*.86);ctx.stroke();}
+        }else{
+            ctx.beginPath();ctx.arc(x,y,r*.62,0,Math.PI*2);
+            if(kind===4)ctx.fill();else {ctx.stroke();star(ctx,x+r*.62,y-r*.62,r*.48,4,.25);}
+        }
+    }
+}
+}

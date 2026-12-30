@@ -4,6 +4,9 @@ on:
     paths:
       - 'widgets/Soul*.qml'
       - 'widgets/SoulToolPacking.js'
+      - 'widgets/SoulTransparencyPaint.js'
+      - 'scripts/soul/astroterm_preview.py'
+      - 'scripts/soul/canvas_archive.py'
       - 'widgets/AngelActionButton.qml'
       - 'components/NeonScrollBar.qml'
       - 'components/SoulButton.qml'
@@ -20,7 +23,7 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git astroterm
       - uses: actions/checkout@v4
       - name: Exercise actual rail tools, native Help and pane controls
         shell: bash
@@ -56,6 +59,9 @@ jobs:
           initial,resized=[Image.open(root/(name+".png")).convert("RGBA") for name in ("soul-pane6-compact","soul-pane6-controls")]
           assert initial.size==resized.size==(1120,790)
           assert ImageChops.difference(initial,resized).convert("RGB").getbbox()
+          tracks=[Image.open(root/("soul-opacity-"+name+"-track.png")).convert("RGBA") for name in ("checker","random","fixed","live")]
+          assert all(sum(im.getpixel((0,y))[3] for y in range(im.height))<sum(im.getpixel((im.width-1,y))[3] for y in range(im.height)) for im in tracks)
+          assert tracks[0].tobytes()!=tracks[1].tobytes()!=tracks[2].tobytes()
           print("SOUL_PANE6_VISUAL_PASS")
           PY
       - uses: actions/upload-artifact@v4

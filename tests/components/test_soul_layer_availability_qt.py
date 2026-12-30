@@ -70,9 +70,9 @@ with tempfile.TemporaryDirectory() as d:
     assert not slot(4).property("available") and not slot(5).property("available")
     assert not upper(1).property("available")
     assert slot(1).property("available") and slot(2).property("available") and slot(6).property("available") and slot(8).property("available")
-    assert not slot(7).property("interactive") and slot(7).opacity()==1
+    assert slot(7).property("interactive") and slot(7).opacity()==1
     assert window.prep();QTest.qWait(250)
-    for item in [slot(4),slot(5),upper(1),slot(6),slot(8)]:available(item,True)
+    for item in [slot(4),slot(5),upper(1),slot(6),slot(7),slot(8)]:available(item,True)
     rail=find("soulPane6LowerViewport");rail.setProperty("contentY",max(0,rail.property("contentHeight")-rail.height()));QTest.qWait(100)
     QTest.mouseMove(window,QPointF(3,3).toPoint());QTest.qWait(150)
     button=slot(4);origin=button.mapToScene(QPointF(0,0))
@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory() as d:
         return sum(max(image.pixelColor(xx,yy).red(),image.pixelColor(xx,yy).green(),image.pixelColor(xx,yy).blue())>120 for xx in range(x,x+int(button.width())) for yy in range(y,y+int(button.height())))
     active_bright=bright()
     assert window.lock(True);QTest.qWait(250)
-    for item in [slot(4),slot(5),upper(1),slot(6),slot(8)]:available(item,False)
+    for item in [slot(4),slot(5),upper(1),slot(6),slot(7),slot(8)]:available(item,False)
     assert bright()<active_bright,(bright(),active_bright)
     assert upper(4).property("available")
     for name in ["soulPane6Choice_1","soulPane6Choice_2"]:
@@ -101,8 +101,8 @@ with tempfile.TemporaryDirectory() as d:
     key(Qt.Key_G,Qt.ControlModifier|Qt.AltModifier)
     assert not state()["layers"][1].get("clipBaseId");available(slot(5),True)
     click_slot(6);QTest.qWait(100)
-    available(slot(4),False);available(slot(5),False);available(slot(6),True)
-    click_slot(6);QTest.qWait(100);available(slot(5),True)
+    available(slot(4),False);available(slot(5),False);available(slot(6),True);available(slot(7),False)
+    click_slot(6);QTest.qWait(100);available(slot(5),True);available(slot(7),True)
     assert window.folder();assert window.lockParent();QTest.qWait(150)
     for item in [slot(1),slot(2),slot(3),slot(4),slot(5),slot(6),slot(8),upper(1),upper(4)]:available(item,False)
     assert find("soulLayerVisibility_layer-2").isEnabled() and find("soulLayerActive_layer-2").isEnabled()

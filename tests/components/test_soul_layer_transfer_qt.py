@@ -112,7 +112,7 @@ with tempfile.TemporaryDirectory() as d:
         assert listing.property("contentY")>y1,(w,h,y1,listing.property("contentY"))
         assert footer.mapToScene(QPointF(0,0))==before_footer and header.mapToScene(QPointF(0,0))==before_header
         # Exact control grouping: creation + folder + delete below the
-        # list, transfer/combine/reserved above it.
+        # list, transfer/combine/duplicate above it.
         for n in (1,2,3,6,8):
             btn=find("soulPane6SecondRight_"+str(n))
             assert btn.isVisible() and btn.width()>=16,(w,h,n,btn.width(),footer.height())

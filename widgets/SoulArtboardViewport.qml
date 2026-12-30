@@ -12,6 +12,9 @@ Flickable{
     property bool viewportReady:false
     property bool componentReady:false
     property bool initialCenterPending:false
+    property real observedWidth:0
+    property real observedHeight:0
+    property var resizeAnchor:null
     property string draggingBoard:""
     readonly property real zoom:doc.zoom
     readonly property real worldWidth:doc.documentWidth*zoom
@@ -38,18 +41,32 @@ Flickable{
         else centerSelected();
         viewportReady=true;
     }
-    function noteCamera(){if(viewportReady&&!syncingCamera&&!doc.switchingCamera&&doc.cameraReady){doc.cameraX=contentX/zoom;doc.cameraY=contentY/zoom;}}
+    function noteCamera(){if(viewportReady&&!resizeAnchor&&!syncingCamera&&!doc.switchingCamera&&doc.cameraReady){doc.cameraX=contentX/zoom;doc.cameraY=contentY/zoom;}}
     Connections{target:view.doc;function onCameraRevisionChanged(){view.viewportReady=false;view.initialCenterPending=false;settleTimer.stop();Qt.callLater(view.activateCamera);}}
     onContentXChanged:noteCamera()
     onContentYChanged:noteCamera()
     function settleInitial(){if(!initialCenterPending||width<=0||height<=0)return;centerSelected();settleTimer.restart();}
     Timer{id:settleTimer;interval:120;onTriggered:{view.initialCenterPending=false;view.viewportReady=true;}}
     function activateCamera(){if(!componentReady||!visible)return;if(!doc.cameraReady){initialCenterPending=true;settleInitial();}else if(!viewportReady&&!initialCenterPending)restoreCamera();}
-    Component.onCompleted:{componentReady=true;Qt.callLater(activateCamera);}
+    Component.onCompleted:{observedWidth=width;observedHeight=height;componentReady=true;Qt.callLater(activateCamera);}
     Component.onDestruction:viewportReady=false
     onVisibleChanged:if(visible)Qt.callLater(activateCamera)
-    onWidthChanged:if(componentReady&&visible&&initialCenterPending)settleInitial();else if(componentReady&&visible&&!viewportReady)Qt.callLater(activateCamera)
-    onHeightChanged:if(componentReady&&visible&&initialCenterPending)settleInitial();else if(componentReady&&visible&&!viewportReady)Qt.callLater(activateCamera)
+    function viewportSizeChanged(){
+        if(componentReady&&visible&&viewportReady&&doc.cameraReady&&!doc.switchingCamera&&observedWidth>0&&observedHeight>0&&!resizeAnchor){
+            const oldX=Math.max(0,(observedWidth-worldWidth)/2),oldY=Math.max(0,(observedHeight-worldHeight)/2);
+            resizeAnchor=Qt.point(doc.cameraX+(observedWidth/2-oldX)/zoom,doc.cameraY+(observedHeight/2-oldY)/zoom);
+            Qt.callLater(()=>{
+                const anchor=resizeAnchor;
+                if(anchor&&visible)setPan(anchor.x-(width/2-originScreenX)/zoom,anchor.y-(height/2-originScreenY)/zoom);
+                resizeAnchor=null;
+            });
+        }
+        observedWidth=width;observedHeight=height;
+        if(componentReady&&visible&&initialCenterPending)settleInitial();
+        else if(componentReady&&visible&&!viewportReady)Qt.callLater(activateCamera);
+    }
+    onWidthChanged:viewportSizeChanged()
+    onHeightChanged:viewportSizeChanged()
     function centerSelected(){
         const b=doc.selectedBoard, x=b?b.x+b.size/2:doc.documentWidth/2,y=b?b.y+b.size/2:doc.documentHeight/2;
         setPan(x-(width/2-originScreenX)/zoom,y-(height/2-originScreenY)/zoom);
@@ -74,10 +91,13 @@ Flickable{
     }
     WheelHandler{
         id:zoomWheel;parent:view
-        target:null;acceptedModifiers:Qt.ControlModifier
+        target:null;acceptedModifiers:Qt.KeyboardModifierMask
+        blocking:true
+        acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad
         onWheel:event=>{
-            const delta=event.angleDelta.y||event.angleDelta.x;
-            if(delta!==0){const p=zoomWheel.parent.mapToItem(view,point.position.x,point.position.y);view.zoomAt(view.zoom*Math.pow(1.25,delta/120),p.x,p.y);event.accepted=true;}
+            const delta=event.angleDelta.y||event.angleDelta.x||(event.pixelDelta.y||event.pixelDelta.x)*3;
+            if(delta!==0){const p=zoomWheel.parent.mapToItem(view,point.position.x,point.position.y);view.zoomAt(view.zoom*Math.pow(1.25,delta/120),p.x,p.y);}
+            event.accepted=true;
         }
     }
     Item{
@@ -90,9 +110,9 @@ Flickable{
                 required property int index
                 readonly property real gx:view.firstGridX+index*view.gridPixels
                 x:view.originScreenX+gx-view.contentX
-                y:Math.max(0,view.originScreenY-view.contentY)
-                width:1;height:Math.max(0,Math.min(view.height,view.originScreenY+view.worldHeight-view.contentY)-y)
-                visible:gx>=0&&gx<=view.worldWidth&&x>=0&&x<=view.width
+                y:0
+                width:1;height:view.height
+                visible:x>=0&&x<=view.width
                 color:Colors.rose;opacity:.10
             }
         }
@@ -101,10 +121,10 @@ Flickable{
             Rectangle{
                 required property int index
                 readonly property real gy:view.firstGridY+index*view.gridPixels
-                x:Math.max(0,view.originScreenX-view.contentX)
+                x:0
                 y:view.originScreenY+gy-view.contentY
-                height:1;width:Math.max(0,Math.min(view.width,view.originScreenX+view.worldWidth-view.contentX)-x)
-                visible:gy>=0&&gy<=view.worldHeight&&y>=0&&y<=view.height
+                height:1;width:view.width
+                visible:y>=0&&y<=view.height
                 color:Colors.magenta;opacity:.10
             }
         }
@@ -171,8 +191,10 @@ Flickable{
                                         if(gx<0||gy<0||hash(gx,gy,1)<.23)continue;
                                         const x=(gx+.18+.64*hash(gx,gy,2))*24*view.zoom-offsetX;
                                         const y=(gy+.18+.64*hash(gx,gy,3))*24*view.zoom-offsetY;
-                                        const r=Math.max(1.2,Math.min(9,(1.2+3.7*hash(gx,gy,4))*Math.max(.65,view.zoom)));
-                                        const kind=Math.floor(hash(gx,gy,5)*6);
+                                        const choice=hash(gx,gy,5),size=hash(gx,gy,4);
+                                        const kind=choice<.39?0:choice<.54?1:choice<.66?2:choice<.77?3:choice<.88?4:5;
+                                        const tiers=kind===0?[1.4,2.4,3.7,5.2,7.2,10.5]:kind===1?[2.7,4.4]:[1.3,2.1,3.0];
+                                        const r=Math.max(1.0,Math.min(18,tiers[Math.min(tiers.length-1,Math.floor(size*tiers.length))]*Math.max(.65,Math.min(2.2,view.zoom))));
                                         ctx.fillStyle="rgba(222,211,245,"+(.28+.35*hash(gx,gy,6))+")";
                                         ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=Math.max(.7,r*.18);
                                         if(kind===0)star(ctx,x,y,r,4,.26);

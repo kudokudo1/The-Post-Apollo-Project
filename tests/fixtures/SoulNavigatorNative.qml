@@ -69,7 +69,20 @@ ShellRoot{
       if(h.click(h.get("soulArtboardControlsClose")))h.step++;return;}
    if(h.step===11){d.setExtent("right-inner",170);h.step++;return;}
    if(h.step===12){const nav=h.get("soulPane5Navigator"),mini=h.get("soulPane5NavigatorBoard"),rect=h.get("soulPane5NavigatorVisible");if(!h.require(mini.width===mini.height&&rect.width===mini.width&&rect.height===mini.height,"actual wider pane maintains aspect and fit"))return;h.capture(h.get("soulWidgetFrame"),"soul-navigator-fit");return;}
-   if(h.step===13){console.info("SOUL_NAVIGATOR_NATIVE_PASS actual_bounds=1 partial=1 fit=2 outside=1 zoom=1 pan=1 mode=1 tab=1 resize=1 no_doc_write=1");Qt.quit();}
+   if(h.step===13){
+      const view=h.get("soulWorkspaceViewport");h.oldTop=view.zoom;h.snapshot=JSON.stringify(a.boards);
+      pointer.mouseWheel(view,view.width/2,view.height/2,Qt.NoButton,Qt.NoModifier,0,120,0);h.step++;return;
+   }
+   if(h.step===14){
+      const view=h.get("soulWorkspaceViewport");
+      if(!h.require(view.zoom>h.oldTop&&JSON.stringify(a.boards)===h.snapshot&&h.get("soulPane5Navigator").intersects,"native wheel zoom reaches same navigator without document write"))return;
+      if(!h.require(d.movePane(5,"left-inner",0),"relocate existing pane through same layout owner"))return;h.step++;return;
+   }
+   if(h.step===15){
+      const nav=h.get("soulPane5Navigator");
+      if(!h.require(nav&&nav.intersects&&d.paneLocation(5)==="left-inner"&&h.get("soulPane6Mode_1"),"relocated navigator retains live camera and newer Pane 6"))return;
+      console.info("SOUL_NAVIGATOR_NATIVE_PASS actual_bounds=1 partial=1 fit=2 outside=1 zoom=1 wheel=1 pan=1 mode=1 tab=1 resize=1 relocated=1 no_doc_write=1");Qt.quit();
+   }
   }
  }
 }

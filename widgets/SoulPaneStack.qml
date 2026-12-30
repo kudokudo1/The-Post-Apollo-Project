@@ -1,5 +1,6 @@
 import QtQuick
 import "../components"
+import "SoulRailGeometry.js" as Geometry
 
 // Real split geometry within the assigned rail. Pane IDs and relative weights
 // belong to SoulLayoutDraft; no content, execution or deletion is implied.
@@ -9,22 +10,15 @@ Item{
     required property string railId
     required property var draft
     required property bool horizontal
+    property var placementHost:null
     property var navigatorViewport:null
     readonly property var ids:draft.visiblePanes(railId)
     readonly property int splitterExtent:5
-    readonly property real usableLength:Math.max(0,(horizontal?width:height)-Math.max(0,ids.length-1)*splitterExtent)
+    readonly property var solved:Geometry.paneGeometry(ids,horizontal?width:height,id=>draft.fixedPaneExtent(id),id=>draft.weight(id))
+    readonly property real usableLength:solved.usableLength
     readonly property int total:draft.totalWeight(railId)
     readonly property var fixedIds:ids.filter(id=>draft.fixedPaneExtent(id)!==null)
-    readonly property var autoIds:ids.filter(id=>draft.fixedPaneExtent(id)===null)
-    readonly property real fixedTotal:fixedIds.reduce((sum,id)=>sum+draft.fixedPaneExtent(id),0)
-    readonly property real autoWeight:autoIds.reduce((sum,id)=>sum+draft.weight(id),0)
-    readonly property real fixedFactor:Math.min(1,Math.max(0,usableLength-Math.min(usableLength,autoIds.length*12))/Math.max(1,fixedTotal))
-    readonly property real autoLength:Math.max(0,usableLength-fixedTotal*fixedFactor)
-    function lengthAt(index){
-        if(index<0||index>=ids.length)return 0;
-        const id=ids[index],fixed=draft.fixedPaneExtent(id);
-        return fixed===null?(autoWeight?autoLength*draft.weight(id)/autoWeight:0):fixed*fixedFactor;
-    }
+    function lengthAt(index){return solved.sizes[index]??0;}
     function measured(){const result={};for(let i=0;i<ids.length;i++)result[ids[i]]=lengthAt(i);return result;}
     function freeze(){return draft.freezeRailExtents(railId,measured());}
     function resizeIndependent(id,initial,delta){
@@ -32,9 +26,7 @@ Item{
         const allowed=Math.max(12,Math.min(4096,Math.floor(usableLength-other)));
         return draft.setPaneExtent(id,Math.round(Math.max(12,Math.min(allowed,initial+delta))));
     }
-    function startAt(index){
-        let start=0;for(let i=0;i<index;i++)start+=lengthAt(i)+splitterExtent;return start;
-    }
+    function startAt(index){return solved.starts[index]??0;}
     clip:true
     Repeater{
         model:stack.ids
@@ -76,19 +68,44 @@ Item{
                 Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
+                    active:pane.modelData===6&&stack.draft.paneMode(6)===1
+                    sourceComponent:SoulPaneSixModeOne{draft:stack.draft}
+                }
+                Loader{
+                    anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
+                    anchors.top:modeHeader.bottom;anchors.margins:2
                     active:pane.modelData===5&&stack.draft.paneMode(5)===1&&!!stack.navigatorViewport
                     sourceComponent:SoulPaneFiveNavigator{viewport:stack.navigatorViewport}
                 }
                 GohuText{
                     objectName:"soulPane"+pane.modelData+"ModeStatus"
                     anchors.top:modeHeader.bottom;anchors.left:parent.left;anchors.right:parent.right
-                    anchors.margins:3;height:15;visible:paneContent.hasModes&&(pane.modelData!==1||stack.draft.paneMode(1)!==1)&&(pane.modelData!==4||stack.draft.paneMode(4)!==1)&&(pane.modelData!==5||stack.draft.paneMode(5)!==1)
+                    anchors.margins:3;height:15;visible:paneContent.hasModes&&(pane.modelData!==1||stack.draft.paneMode(1)!==1)&&(pane.modelData!==4||stack.draft.paneMode(4)!==1)&&(pane.modelData!==5||stack.draft.paneMode(5)!==1)&&(pane.modelData!==6||stack.draft.paneMode(6)!==1)
                     text:"MODE "+stack.draft.paneMode(pane.modelData);color:Colors.yellow;font.pixelSize:9;elide:Text.ElideRight
                 }
                 GohuText{
                     anchors.left:parent.left;anchors.top:parent.top;anchors.margins:3
                     text:String(pane.modelData);font.pixelSize:10;color:Colors.white;visible:!paneContent.hasModes&&parent.width>=10&&parent.height>=12
                 }
+            }
+            MouseArea{
+                id:placementGrip
+                objectName:"soulPanePlacementGrip_"+pane.modelData
+                anchors.top:parent.top;anchors.left:parent.left
+                width:Math.min(parent.width,24);height:Math.min(parent.height,10)
+                enabled:!!stack.placementHost;acceptedButtons:Qt.LeftButton;preventStealing:true
+                cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
+                property point start:Qt.point(0,0)
+                property bool moving:false
+                onPressed:mouse=>{start=mapToItem(stack.placementHost,mouse.x,mouse.y);moving=false;}
+                onPositionChanged:mouse=>{
+                    if(!pressed)return;
+                    const p=mapToItem(stack.placementHost,mouse.x,mouse.y);
+                    if(!moving&&Math.hypot(p.x-start.x,p.y-start.y)>=5){moving=stack.placementHost.beginPlacement("pane",pane.modelData);}
+                    if(moving)stack.placementHost.updatePlacement(p);
+                }
+                onReleased:mouse=>{if(moving)stack.placementHost.finishPlacement(mapToItem(stack.placementHost,mouse.x,mouse.y));moving=false;}
+                onCanceled:{if(moving)stack.placementHost.cancelPlacement();moving=false;}
             }
             Item{
                 id:endGrip

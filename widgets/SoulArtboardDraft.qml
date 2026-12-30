@@ -11,6 +11,8 @@ QtObject{
     property int documentWidth:960
     property int documentHeight:720
     property var boardIds:["square-1"]
+    property var closedIds:[]
+    readonly property var openBoardIds:boardIds.filter(id=>!closedIds.includes(id))
     property var boards:({"square-1":{id:"square-1",x:420,y:300,size:120}})
     property string selectedId:"square-1"
     property int nextId:2
@@ -34,13 +36,23 @@ QtObject{
         const next=copy(cameras);next[cameraKey(id)]={zoom:zoom,x:cameraX,y:cameraY};cameras=next;
     }
     function select(id){
-        if(id!==""&&!board(id))return false;
+        if(id!==""&&(!board(id)||closedIds.includes(id)))return false;
         if(id===selectedId)return true;
         switchingCamera=true;saveCamera(selectedId);
         selectedId=id;
         const camera=cameras[cameraKey(id)];
         zoom=camera?.zoom??1;cameraX=camera?.x??0;cameraY=camera?.y??0;cameraReady=!!camera;
         cameraRevision++;switchingCamera=false;return true;
+    }
+    function closeTab(id){
+        if(!openBoardIds.includes(id))return false;
+        const open=openBoardIds,index=open.indexOf(id);
+        if(selectedId===id)select(open[index+1]??open[index-1]??"");
+        closedIds=closedIds.concat([id]);notice="ARTBOARD CLOSED // REOPEN AVAILABLE";return true;
+    }
+    function reopenTab(id){
+        if(!board(id)||!closedIds.includes(id))return false;
+        closedIds=closedIds.filter(v=>v!==id);select(id);notice="";return true;
     }
     function setDocumentExtent(axis,value){
         if(!["width","height"].includes(axis)||!validExtent(value)){notice="INVALID DOCUMENT EXTENT";return false;}
@@ -86,3 +98,4 @@ QtObject{
         boards=next;boardIds=ids;if(receipt.camera){const nextCameras=copy(cameras);nextCameras[cameraKey(b.id)]=receipt.camera;cameras=nextCameras;}select(b.id);deleted=null;notice="";return true;
     }
 }
+

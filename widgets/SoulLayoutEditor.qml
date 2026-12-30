@@ -185,6 +185,26 @@ Item {
                     }
                 }
             }
+            GohuText{width:parent.width;text:"PANE 6 LIST SCROLLBAR";color:Colors.yellow;font.pixelSize:10;elide:Text.ElideRight}
+            Row{
+                width:controls.width;height:24;spacing:2
+                Repeater{
+                    model:["always","fade","overflow"]
+                    ModeButton{
+                        id:listMode
+                        required property string modelData
+                        objectName:"soulPane6ListScrollbarMode_"+modelData
+                        width:(controls.width-4)/3;height:parent.height
+                        textOnly:true;bordered:false;labelFontSize:9;labelText:modelData.toUpperCase()
+                        selected:editor.draft.pane6ListScrollbarMode===modelData
+                        Accessible.name:"Pane 6 list scrollbar "+modelData
+                        activeFocusOnTab:visible&&enabled
+                        onActiveFocusChanged:if(activeFocus)viewport.reveal(listMode)
+                        onTriggered:editor.draft.setPane6ListScrollbarMode(modelData)
+                    }
+                }
+            }
+            GohuText{width:parent.width;text:"ALWAYS / fixed gutter • FADE / fixed gutter, reveal on interaction • OVERFLOW / gutter only when needed";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
             ModeButton{objectName:"soulLayoutDone";width:parent.width;height:23;textOnly:true;bordered:false;labelFontSize:9;labelText:"DONE";activeFocusOnTab:visible&&enabled;onTriggered:editor.doneRequested();Keys.onReturnPressed:editor.doneRequested();Keys.onSpacePressed:editor.doneRequested()}
         }
     }

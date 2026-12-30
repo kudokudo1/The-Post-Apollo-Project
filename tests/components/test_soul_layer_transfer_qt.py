@@ -126,11 +126,11 @@ with tempfile.TemporaryDirectory() as d:
             btn=find("soulPane6SecondRight_"+str(n))
             assert btn.isVisible() and btn.width()>=16,(w,h,n,btn.width())
             assert btn.mapToScene(QPointF(0,btn.height())).y()<=host.mapToScene(QPointF(0,0)).y()
-        coverage=find("soulPane6SecondLeft")
+        coverage=find("soulNew8BitLayer");binary=find("soulNew1BitLayer")
         assert coverage.isVisible() and coverage.mapToScene(QPointF(0,0)).y()>=before_footer.y()
         def order(btn):
             pt=btn.mapToScene(QPointF(0,0));return (pt.y(),pt.x())
-        assert order(find("soulPane6SecondRight_2"))<order(coverage)<order(find("soulPane6SecondRight_3"))
+        assert order(find("soulPane6SecondRight_2"))<order(coverage)<order(binary)<order(find("soulPane6SecondRight_3"))
         delete=find("soulPane6SecondRight_8")
         assert abs(delete.mapToScene(QPointF(delete.width(),0)).x()-(footer.mapToScene(QPointF(footer.width(),0)).x()))<=3.1
         count=len(state()["layers"])
@@ -141,4 +141,8 @@ with tempfile.TemporaryDirectory() as d:
         click_at(mask,mask.width()/2,mask.height()/2);assert not mask.property("selected")
         delete=find("soulPane6SecondRight_8")
         click_at(delete,delete.width()/2,delete.height()/2);assert len(state()["layers"])==count
+        for button,kind in [(coverage,"coverage8"),(binary,"coverage1")]:
+            click_at(button,button.width()/2,button.height()/2)
+            assert len(state()["layers"])==count+1 and state()["layers"][-1]["storageType"]==kind
+            click_at(delete,delete.width()/2,delete.height()/2);assert len(state()["layers"])==count
     print("SOUL_LAYER_TRANSFER_NATIVE_PASS pinned footer/list scroll compact and tall, translucent list, dividers, actual Add and actual slots4/5, source preserved+emptied, lower exact identity/pigment, lock refusal, Undo/Redo and icons")

@@ -1,0 +1,20 @@
+name: Connections NAS setup review
+on:
+  pull_request:
+    paths:
+      - 'services/connections/ConnectionsNasSetupReview.js'
+      - 'services/connections/ConnectionsBrokerPolicy.js'
+      - 'scripts/notes/**'
+      - 'tests/connections/test_connections_nas_setup_review.cjs'
+      - '.github/workflows/connections-nas-setup-review.yml'
+permissions:
+  contents: read
+jobs:
+  review-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/connections/test_connections_nas_setup_review.cjs

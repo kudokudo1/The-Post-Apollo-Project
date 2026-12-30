@@ -12,6 +12,7 @@ Item{
     property var archive:null
     readonly property bool profilePrint:!!archive&&colorExpression==="CMYK"
     property bool printPending:false
+    property bool printTransparent:false
     property var printPreference:null
     Connections{
         target:root.archive
@@ -88,7 +89,7 @@ Item{
             if(recordTimelapse||paperEnabled){notice="PRINT CMYK // UNINKED PAPER, TIMELAPSE NOT YET SUPPORTED";return false;}
             const point=canvas.logicalAt(canvas.width/2,canvas.height/2);
             printPreference=settingsRecord(null);
-            if(!archive.createPrint(pixelWidth,pixelHeight,metadata,name,point)){notice="PRINT LIMIT // 4M PIXELS, SELECT CMYK ICC";printPreference=null;return false;}
+            if(!archive.createPrint(pixelWidth,pixelHeight,metadata,name,point,printTransparent)){notice="PRINT LIMIT // 4M PIXELS, SELECT CMYK ICC";printPreference=null;return false;}
             printPending=true;notice="CHOOSE LOCAL CMYK ICC PROFILE";return true;
         }
         const guide=skyGuide.draftGuide();if(guide===false){notice="INVALID SKY OBSERVER OR UTC";return false;}
@@ -221,7 +222,8 @@ Item{
                 Label{width:Math.min(132,parent.width);height:25;text:"BASIC COLOR EXPRESSION";color:Colors.white;font.pixelSize:9;verticalAlignment:Text.AlignVCenter}
                 Combo{objectName:"soulNewColorExpression";width:Math.min(100,parent.width);height:25;model:["RGB",root.archive?"CMYK (ICC print)":"CMYK (intent only)","Grayscale (intent only)"];starGroups:[[Colors.red,Colors.green,Colors.blue],[Colors.cyan,Colors.magenta,Colors.yellow],[Colors.white,"#808080",Colors.black]];currentIndex:["RGB","CMYK","Grayscale"].indexOf(root.colorExpression);onActivated:index=>{root.colorExpression=["RGB","CMYK","Grayscale"][index];if(root.profilePrint){root.paperEnabled=false;root.recordTimelapse=false;}}}
             }
-            Label{width:parent.width;text:root.profilePrint?"Actual CMYK separations • choose local ICC • opaque print / 4M px":root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+            Label{width:parent.width;text:root.profilePrint?"Actual CMYK separations • choose local ICC • 4M px":root.colorExpression==="RGB"?"RGB display rendering":root.colorExpression+" metadata only • RGB preview";color:Colors.cyan;font.pixelSize:9;wrapMode:Text.Wrap}
+            ModeButton{objectName:"soulNewPrintAlpha";width:parent.width;height:26;visible:root.profilePrint;textOnly:true;bordered:true;selected:root.printTransparent;labelText:root.printTransparent?"CMYK + ALPHA":"OPAQUE CMYK";onTriggered:root.printTransparent=!root.printTransparent}
             Item{width:parent.width;height:7}
             Flow{
                 width:parent.width;height:implicitHeight;spacing:4
@@ -286,7 +288,7 @@ Item{
         width:root.sideBySide?Math.max(0,Math.min(root.width-x-5,root.height-y-42)):Math.min(parent.width,220)
         height:implicitHeight
         pixelWidth:root.pixelWidth;pixelHeight:root.pixelHeight;seed:root.previewSeed
-        paperEnabled:root.profilePrint||root.paperEnabled;paperColor:root.profilePrint?"#ffffff":root.paperColor;coverage:root.guideOpacity
+        paperEnabled:(root.profilePrint&&!root.printTransparent)||root.paperEnabled;paperColor:root.profilePrint?"#ffffff":root.paperColor;coverage:root.guideOpacity
         guide:root.previewGuide;guidePending:previewDebounce.running
         samplingAllowed:root.sideBySide||(compactPreview.y+height>view.contentY&&compactPreview.y<view.contentY+view.height)
     }

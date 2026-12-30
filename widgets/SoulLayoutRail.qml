@@ -18,7 +18,7 @@ Item {
     readonly property bool hasPanes:draft.visiblePanes(railId).length>0
     readonly property bool hasSpecial:railId==="right-outer"&&!horizontal
     readonly property bool hasSnap:railId==="upper-2"&&horizontal
-    readonly property real reservedStart:hasSnap?Math.min(draft.snapRail.history+draft.snapRail.bank+draft.snapRail.dropdown+138,(hasPanes||toolIds.length)?width*.55:width):0
+    readonly property real reservedStart:hasSnap?Math.min(draft.snapRail.history+draft.snapRail.bank+draft.snapRail.dropdown+draft.snapRail.aa+draft.snapRail.stabilizer+120,(hasPanes||toolIds.length)?width*.55:width):0
     readonly property real availableRailWidth:Math.max(0,width-reservedStart)
     readonly property var geometry:Geometry.railGeometry(horizontal,availableRailWidth,height,toolIds,draft.visiblePanes(railId),hasSpecial,id=>draft.tool(id))
     readonly property real desiredToolLength:geometry.desired

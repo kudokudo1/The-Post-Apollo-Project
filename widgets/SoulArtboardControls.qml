@@ -118,9 +118,10 @@ Item{
             Column{
                 width:parent.width;spacing:3;visible:!!panel.printSource;height:visible?implicitHeight:0
                 GohuText{width:parent.width;text:"ICC CMYK // "+(panel.printSource?.cmyk?.profileName??"");color:Colors.yellow;font.pixelSize:10;wrapMode:Text.Wrap}
-                GohuText{width:parent.width;text:"Opaque native print separations. Current ink fields set exact C/M/Y/K intent; canvas shows profile-managed sRGB proof. Normal RGB brush/layers not available.";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
+                GohuText{width:parent.width;text:panel.printSource?.cmyk?.version===2?"Native straight CMYK + alpha. Pen, pencil, brush, line and erase; profile-managed RGBA proof. Single layer only.":"Opaque native CMYK. Pen, pencil, brush and line; profile-managed sRGB proof. Single layer only.";color:Colors.white;font.pixelSize:9;wrapMode:Text.Wrap}
                 ModeButton{objectName:"soulPrintFill";width:parent.width;height:26;textOnly:true;labelFontSize:9;labelText:"FILL PRINT WITH CURRENT CMYK";enabled:panel.doc.printEditable()&&!panel.archive.busy&&(panel.printInk?.selectedAlpha??0)>0;onTriggered:panel.archive.patchPrint(panel.printInk)}
-                ModeButton{objectName:"soulPrintTiff";width:parent.width;height:26;textOnly:true;labelText:"EXPORT CMYK TIFF";enabled:!panel.archive.busy;onTriggered:panel.archive.exportPrint()}
+                ModeButton{objectName:"soulPrintTiff";width:parent.width;height:26;textOnly:true;labelText:panel.printSource?.cmyk?.version===2?"EXPORT CMYK + ALPHA TIFF":"EXPORT CMYK TIFF";enabled:!panel.archive.busy;onTriggered:panel.archive.exportPrint()}
+                ModeButton{width:parent.width;height:visible?26:0;visible:panel.printSource?.cmyk?.version===2;labelText:"EXPORT ON WHITE TIFF";textOnly:true;enabled:!panel.archive.busy;onTriggered:panel.archive.exportPrint(true)}
             }
             Row{
                 width:parent.width;height:24;spacing:3;visible:!!panel.doc.selectedBoard&&!panel.printSource

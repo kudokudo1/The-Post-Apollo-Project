@@ -1,9 +1,10 @@
 #!/usr/bin/python3
-"""Bounded, opaque CMYK8 print separations and ICC-managed sRGB soft proof.
+"""Bounded CMYK8 print separations and ICC-managed sRGB/RGBA soft proof.
 
 A separation is never reconstructed from a display RGB image. All operations
 consume exact, profile-bearing CMYK channel bytes; an RGB proof is derived,
-never authoritative. Alpha/complex layered compositing is not admitted here.
+never authoritative. An optional separate straight alpha plane is admitted;
+complex layered compositing is not.
 """
 import hashlib
 import io
@@ -129,10 +130,30 @@ def patch(raw, expected_profile, dpi, rect, ink):
         return encode(pixels,raw_profile,dpi),proof_png(pixels,raw_profile)
 
 
+def coverage_patch(raw,expected_profile,dpi,rect,ink,coverage):
+    from PIL import Image
+    pixels,raw_profile=decode(raw,expected_profile)
+    with pixels:
+        need(isinstance(rect,(list,tuple)) and len(rect)==4 and all(type(v) is int for v in rect),"PRINT_CMYK_PATCH_RECT")
+        x,y,w,h=rect
+        need(x>=0 and y>=0 and 0<w<=512 and 0<h<=512 and x+w<=pixels.width and y+h<=pixels.height,"PRINT_CMYK_STROKE_LIMIT")
+        need(type(coverage) is bytes and len(coverage)==w*h,"PRINT_CMYK_COVERAGE_BYTES")
+        with Image.frombytes("L",(w,h),coverage) as alpha:
+            # Each physical separation is interpolated by the same native
+            # brush coverage. No RGB color conversion is part of this edit.
+            pixels.paste(channels(ink),(x,y,x+w,y+h),alpha)
+        return encode(pixels,raw_profile,dpi),proof_png(pixels,raw_profile)
+
+
 def write_new(path,raw,expected_profile):
     # Refuse prior to touching a chosen destination if source/profile invalid.
     pixels,_=decode(raw,expected_profile)
     pixels.close()
+    return write_new_bytes(path,raw)
+
+
+def write_new_bytes(path,raw):
+    need(type(raw) is bytes and 0<len(raw)<=MAX_BYTES,"PRINT_CMYK_SOURCE_LIMIT")
     path=Path(path)
     if not path.suffix:
         path=path.with_suffix(".tiff")
@@ -146,3 +167,108 @@ def write_new(path,raw,expected_profile):
     finally:
         os.unlink(tmp)
     return path.name
+
+
+def alpha_png(alpha):
+    geometry(*alpha.size)
+    need(alpha.mode=="L","PRINT_CMYK_ALPHA_REQUIRED")
+    out=io.BytesIO()
+    alpha.save(out,format="PNG")
+    return out.getvalue()
+
+
+def decode_alpha(raw,size):
+    from PIL import Image
+    need(type(raw) is bytes and 0<len(raw)<=MAX_BYTES,"PRINT_CMYK_ALPHA_LIMIT")
+    with Image.open(io.BytesIO(raw),formats=("PNG",)) as image:
+        need(image.mode=="L" and image.size==size and getattr(image,"n_frames",1)==1,"PRINT_CMYK_ALPHA_REQUIRED")
+        image.load()
+        return image.copy()
+
+
+def transparent_proof(pixels,icc,alpha):
+    from PIL.PngImagePlugin import PngInfo
+    need(alpha.mode=="L" and alpha.size==pixels.size,"PRINT_CMYK_ALPHA_REQUIRED")
+    with proof(pixels,icc) as display:
+        display.putalpha(alpha)
+        out=io.BytesIO()
+        meta=PngInfo();meta.add(b"sRGB",bytes([INTENT]))
+        display.save(out,format="PNG",icc_profile=None,pnginfo=meta)
+        return out.getvalue()
+
+
+def create_transparent(width,height,dpi,icc):
+    from PIL import Image
+    geometry(width,height)
+    with Image.new("CMYK",(width,height),(0,0,0,0)) as pixels,Image.new("L",(width,height),0) as alpha:
+        return encode(pixels,icc,dpi),transparent_proof(pixels,icc,alpha),alpha_png(alpha)
+
+
+def transparent_edit(raw,expected_profile,dpi,alpha_raw,rect,ink,coverage=None,erase=False):
+    pixels,icc=decode(raw,expected_profile)
+    with pixels,decode_alpha(alpha_raw,pixels.size) as alpha:
+        need(type(erase) is bool and (ink is None if erase else channels(ink) is not None),"PRINT_CMYK_CHANNELS")
+        need(type(rect) in (list,tuple) and len(rect)==4 and all(type(v) is int for v in rect),"PRINT_CMYK_PATCH_RECT")
+        x,y,w,h=rect
+        need(x>=0 and y>=0 and w>0 and h>0 and x+w<=pixels.width and y+h<=pixels.height,"PRINT_CMYK_PATCH_RECT")
+        if coverage is None:
+            need(not erase,"PRINT_CMYK_COVERAGE_BYTES")
+            pixels.paste(channels(ink),(x,y,x+w,y+h))
+            alpha.paste(255,(x,y,x+w,y+h))
+        else:
+            need(w<=512 and h<=512 and type(coverage) is bytes and len(coverage)==w*h,"PRINT_CMYK_COVERAGE_BYTES")
+            # Source-over in the actual straight CMYK channels. Use integer
+            # premultiplied numerators with one final round, never RGB.
+            # Destination-out changes alpha only, leaving hidden ink exact.
+            p=pixels.load();a=alpha.load()
+            for j in range(h):
+                for i in range(w):
+                    s=coverage[j*w+i]
+                    if not s:continue
+                    pos=(x+i,y+j);d=a[pos]
+                    if erase:a[pos]=(d*(255-s)+127)//255;continue
+                    denom=s*255+d*(255-s)
+                    old=p[pos]
+                    p[pos]=tuple((v*s*255+b*d*(255-s)+denom//2)//denom for v,b in zip(ink,old))
+                    a[pos]=(denom+127)//255
+        return encode(pixels,icc,dpi),transparent_proof(pixels,icc,alpha),alpha_png(alpha)
+
+
+def alpha_tiff(raw,expected_profile,dpi,alpha_raw,flatten=False):
+    """TIFF 6.0 separated CMYK, fifth unassociated-alpha sample (338=2).
+    Uses standard little-endian IFD and a single bounded uncompressed strip;
+    explicitly flatten to uninked white for opaque-only print workflows.
+    """
+    import struct
+    from PIL import Image
+    valid_dpi(dpi)
+    need(type(flatten) is bool,"PRINT_CMYK_EXPORT_MODE")
+    pixels,icc=decode(raw,expected_profile)
+    with pixels,decode_alpha(alpha_raw,pixels.size) as alpha:
+        if flatten:
+            with Image.new("CMYK",pixels.size,(0,0,0,0)) as opaque:
+                opaque.paste(pixels,(0,0),alpha)
+                return encode(opaque,icc,dpi)
+        # No unsupported Pillow CMYKA mode: write straight sample bytes and
+        # standard TIFF fields explicitly, not an RGBA conversion.
+        w,h=pixels.size
+        planes=pixels.split()
+        try:
+            samples=bytearray(w*h*5)
+            for n,plane in enumerate(planes):samples[n::5]=plane.tobytes()
+            samples[4::5]=alpha.tobytes()
+        finally:
+            for plane in planes:plane.close()
+        short=lambda *v:struct.pack("<"+"H"*len(v),*v)
+        long=lambda *v:struct.pack("<"+"I"*len(v),*v)
+        fields={256:(4,1,long(w)),257:(4,1,long(h)),258:(3,5,short(8,8,8,8,8)),259:(3,1,short(1)),262:(3,1,short(5)),273:(4,1,long(0)),277:(3,1,short(5)),278:(4,1,long(h)),279:(4,1,long(len(samples))),282:(5,1,long(dpi,1)),283:(5,1,long(dpi,1)),284:(3,1,short(1)),296:(3,1,short(2)),332:(3,1,short(1)),338:(3,1,short(2)),34675:(7,len(icc),icc)}
+        extra=bytearray();start=8+2+12*len(fields)+4
+        for tag,(kind,count,data) in sorted(fields.items()):
+            if len(data)>4:
+                offset=start+len(extra);extra.extend(data)
+                if len(extra)%2:extra.append(0)
+                fields[tag]=(kind,count,long(offset))
+        fields[273]=(4,1,long(start+len(extra)))
+        out=b"II"+short(42)+long(8)+short(len(fields))+b"".join(short(tag,kind)+long(count)+data.ljust(4,b"\0") for tag,(kind,count,data) in sorted(fields.items()))+long(0)+extra+samples
+        need(len(out)<=MAX_BYTES,"PRINT_CMYK_SOURCE_LIMIT")
+        return out

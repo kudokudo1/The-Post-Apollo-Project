@@ -135,3 +135,10 @@ for(const rail of Object.keys(a.placements)){
  const duplicate=clone(old);duplicate.placements[rail].push('show-all');assert.equal(p.normalize(duplicate),null);
 }
 console.log("SOUL_LAYOUT_RETIRED_SHOW_RAILS_PASS");
+
+const railBeforeSoft=clone(snapping);delete railBeforeSoft.snapRail.aa;delete railBeforeSoft.snapRail.stabilizer;
+const railMigrated=p.normalize(railBeforeSoft);assert.deepEqual(railMigrated.snapRail,snapping.snapRail);
+for(const v of [{...snapping.snapRail,aa:59},{...snapping.snapRail,stabilizer:261},{history:56,bank:210,dropdown:96,aa:123}]){
+ const bad=clone(snapping);bad.snapRail=v;assert.equal(p.normalize(bad),null);
+}
+console.log("SOUL_SNAP_RAIL_NEW_DIVIDERS_PASS");

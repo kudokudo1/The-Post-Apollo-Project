@@ -10,7 +10,7 @@ Item{
     objectName:"soulSnapRail"
     required property var draft
     required property var viewport
-    readonly property real desiredWidth:draft.snapRail.history+draft.snapRail.bank+draft.snapRail.dropdown+123+15
+    readonly property real desiredWidth:draft.snapRail.history+draft.snapRail.bank+draft.snapRail.dropdown+draft.snapRail.aa+draft.snapRail.stabilizer+120
     readonly property real side:Math.max(14,Math.min(28,height-4))
     readonly property int selectedMode:draft.snapCalibration?.mode??draft.snapGrid.mode
     readonly property var selectedLayer:viewport?.doc.selectedLayer(viewport.doc.selectedBoard)??null
@@ -113,7 +113,7 @@ Item{
             }
             Divider{division:"dropdown";low:48;high:220}
             Item{
-                width:123;height:groups.height
+                width:root.draft.snapRail.aa;height:groups.height;clip:true
                 Row{
                     anchors.left:parent.left;anchors.leftMargin:3;anchors.verticalCenter:parent.verticalCenter;spacing:3
                     ModeButton{
@@ -127,6 +127,34 @@ Item{
                         Keys.onSpacePressed:if(supported)root.draft.setAntiAlias(root.draft.activeStrokeKey,!checked,root.selectedLayer)
                     }
                     GohuText{height:aa.height;text:"ANTI-ALIASING";font.pixelSize:9;color:Colors.cyan;opacity:aa.supported?1:.42;verticalAlignment:Text.AlignVCenter}
+                }
+            }
+            Divider{division:"aa";low:60;high:220}
+            Item{
+                width:root.draft.snapRail.stabilizer;height:groups.height;clip:true
+                readonly property bool supported:typeof root.draft.stabilizerAvailable==="function"&&root.draft.stabilizerAvailable(root.draft.activeStrokeKey)&&root.selectedMode===1
+                GohuText{id:stabilizerLabel;anchors.left:parent.left;anchors.leftMargin:3;anchors.verticalCenter:parent.verticalCenter;text:"STABILIZER";font.pixelSize:9;color:Colors.cyan;opacity:parent.supported?1:.42}
+                SoulSnapStabilizerControl{
+                    objectName:"soulSnapStabilizer";anchors.left:stabilizerLabel.right;anchors.leftMargin:3;anchors.right:parent.right;anchors.rightMargin:3;anchors.verticalCenter:parent.verticalCenter;height:root.side
+                    enabled:parent.supported;opacity:enabled?1:.42;Controls.ToolTip.visible:!enabled&&root.selectedMode!==1;Controls.ToolTip.text:"Stabilizer paused for snapped paths";value:typeof root.draft.stabilizerFor==="function"?root.draft.stabilizerFor(root.draft.activeStrokeKey):0
+                    onValueRequested:next=>root.draft.setStabilizer(root.draft.activeStrokeKey,next)
+                }
+            }
+            Divider{division:"stabilizer";low:90;high:260}
+            Item{
+                width:95;height:groups.height
+                Row{anchors.left:parent.left;anchors.leftMargin:3;anchors.verticalCenter:parent.verticalCenter;spacing:3
+                    ModeButton{
+                        id:soft;objectName:"soulSnapSoftEdge";width:root.side;height:width;textOnly:true;bordered:true;labelFontSize:10
+                        readonly property bool supported:typeof root.draft.softEdgeAvailable==="function"&&root.draft.softEdgeAvailable(root.draft.activeStrokeKey,root.selectedLayer)
+                        readonly property bool checked:supported&&root.draft.softEdgeFor(root.draft.activeStrokeKey)
+                        labelText:checked?"✓":"";selected:checked;interactive:supported;opacity:supported?1:.4
+                        Accessible.name:"Soft Edge"+(supported?(checked?" enabled":" disabled"):" unavailable")
+                        activeFocusOnTab:supported;onTriggered:root.draft.setSoftEdge(root.draft.activeStrokeKey,!checked,root.selectedLayer)
+                        Keys.onReturnPressed:if(supported)root.draft.setSoftEdge(root.draft.activeStrokeKey,!checked,root.selectedLayer)
+                        Keys.onSpacePressed:if(supported)root.draft.setSoftEdge(root.draft.activeStrokeKey,!checked,root.selectedLayer)
+                    }
+                    GohuText{height:soft.height;text:"SOFT EDGE";font.pixelSize:9;color:Colors.cyan;opacity:soft.supported?1:.42;verticalAlignment:Text.AlignVCenter}
                 }
             }
         }

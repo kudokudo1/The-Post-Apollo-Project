@@ -2903,6 +2903,12 @@ PanelWindow {
 
     SoulW {
         id: soulWindow
+        TesseractBackend.SpatialWidgetRegistration {
+            registry: sharedWidgetRegistry
+            owner: soulWindow
+            widgetId: "soul"
+            displayName: "SOUL"
+        }
         screen: shellRoot.bottomDockOutput
         frameColor: soulDock.frameColor
         reservedRight: hyperVoiceReader.dockRightMargin + 116

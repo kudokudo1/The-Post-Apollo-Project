@@ -39,7 +39,7 @@ ShellRoot{
    const get=n=>h.find(window.contentItem,n);
    const work=get("soulWorkspace"),d=window.layoutDraft;
    if(h.step===0){h.capture(dock,"soul-diagonal-dock");return;}
-   if(h.step===1){if(h.click(dock.buttonItem))h.step++;return;}
+   if(h.step===1){window.implicitWidth=580;window.implicitHeight=420;if(h.click(dock.buttonItem))h.step++;return;}
    if(!work)return;
    const central=get("soulCentralWorkspace"),area=get("soulWorkspaceViewportArea"),view=get("soulWorkspaceViewport"),v=get("soulWorkspaceVerticalBar"),b=get("soulWorkspaceHorizontalBar");
    if(h.step===2){

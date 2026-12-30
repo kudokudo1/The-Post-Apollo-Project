@@ -39,11 +39,12 @@ ShellRoot{
    const pane=id=>get("soulNumberedPane_"+id),rail=id=>get("soulRail_"+id),stack=id=>get("soulPaneStack_"+id),selectPane=id=>h.click(get("soulLayoutPane_"+id)),selectRail=id=>h.click(get("soulLayoutSelectRail_"+id));
    if(h.step===1){
      const l=stack("left-inner"),r=stack("right-inner");
-     if(!h.require(d.paneLocation(1)==="left-outer"&&[2,3,4].every(i=>d.paneLocation(i)==="left-inner")&&[5,6].every(i=>d.paneLocation(i)==="right-inner")
-       &&pane(1)&&pane(2)&&pane(3)&&pane(4)&&pane(5)&&pane(6)
-       &&Math.abs(pane(2).height-l.usableLength*.5)<1&&Math.abs(pane(3).height-l.usableLength*.25)<1&&Math.abs(pane(4).height-l.usableLength*.25)<1
+     if(!h.require(d.paneLocation(1)==="left-outer"&&[2,3,7,4].every(i=>d.paneLocation(i)==="left-inner")&&[5,6].every(i=>d.paneLocation(i)==="right-inner")
+       &&pane(1)&&pane(2)&&pane(3)&&pane(4)&&pane(5)&&pane(6)&&pane(7)
+       &&Math.abs(pane(2).height-l.usableLength*500/1200)<1&&Math.abs(pane(3).height-l.usableLength*250/1200)<1&&Math.abs(pane(4).height-l.usableLength*250/1200)<1
+       &&Math.abs(pane(7).height-l.usableLength*200/1200)<1&&pane(3).y<pane(7).y&&pane(7).y<pane(4).y
        &&Math.abs(pane(5).height-r.usableLength*.25)<1&&Math.abs(pane(6).height-r.usableLength*.75)<1,
-       "exact six stable numbered panes and 50/25/25,25/75"))return;
+       "exact seven stable numbered panes and 500/250/200/250,25/75"))return;
      for(let i=1;i<=4;i++){const line=h.find(pane(1),"soulPaneOneDivider_"+i);if(!h.require(line&&line.x>0&&line.x+line.width<pane(1).width&&Math.abs(line.y+line.height/2-h.find(pane(1),"soulPaneOneContents").sectionStart(i))<1,"Pane 1 inset divider "+i))return;}
      const button=h.find(pane(1),"soulPaneOneButton");if(!h.require(button&&button.visible&&button.width===button.height&&Math.abs(button.mapToItem(h.find(pane(1),"soulPaneOneBodyViewport"),button.width/2,button.height/2).y-h.find(pane(1),"soulPaneOneSection_1").height/2)<1,"one actual centered top-section button"))return;
      pointer.mousePress(button,button.width/2,button.height/2,Qt.LeftButton,Qt.NoModifier,0);if(!h.require(button.pressed,"native specimen press feedback"))return;pointer.mouseRelease(button,button.width/2,button.height/2,Qt.LeftButton,Qt.NoModifier,0);if(!h.require(button.selected&&d.paneButtonOpen(0,0),"native tool stays open on release"))return;
@@ -54,7 +55,7 @@ ShellRoot{
      if(!h.require(last&&last.visible&&!h.find(pane(1),"soulPaneOneContents").needsScroll,"fit-first full group without overflow"))return;
      group.reveal(last);if(!h.require(h.click(last)&&d.paneButtonOpen(1,7),"native last live button without unnecessary scrolling"))return;
      if(!h.require(h.click(button)&&button.selected&&d.paneButtonOpen(0,0)&&!last.selected,"reactivate initial tool before relocation"))return;
-     h.capture(get("soulWidgetFrame"),"soul-six-panes");return;
+     h.capture(get("soulWidgetFrame"),"soul-seven-panes");return;
    }
    if(h.step===2){h.prior=pane(2).height;h.drag(get("soulPaneSplitter_2_3"),0,30);h.step++;return;}
    if(h.step===3){if(!h.require(pane(2).height>h.prior+25&&d.weight(2)+d.weight(3)===750&&d.weight(4)===250,"adjacent split changes only pair"))return;h.prior=pane(5).height;h.drag(get("soulPaneSplitter_5_6"),0,-20);h.step++;return;}
@@ -76,7 +77,7 @@ ShellRoot{
    if(h.step===15){if(!h.require(d.paneLocation(1)==="right-outer"&&h.find(stack("right-outer"),"soulNumberedPane_1")&&[1,2,3,4].every(i=>h.find(pane(1),"soulPaneOneDivider_"+i))&&h.find(pane(1),"soulPaneOneButton")?.selected&&d.paneButtonOpen(0,0),"Pane 1 four inset dividers move with it"))return;h.capture(get("soulWidgetFrame"),"soul-panes-moved");return;}
    if(h.step===16){if(h.click(get("soulLayoutReset")))h.step++;return;}
    if(h.step===17){if(!h.require(JSON.stringify(d.panePlacements)===JSON.stringify(d.defaultPanePlacements())&&JSON.stringify(d.paneWeights)===JSON.stringify(d.defaultPaneWeights())&&JSON.stringify(d.paneVisibility)===JSON.stringify(d.defaultPaneVisibility())&&JSON.stringify(d.extents)===JSON.stringify(d.defaultExtents()),"exact reset"))return;
-     console.info("SOUL_PANES_NATIVE_PASS identities=6 defaults=1 dividers=4 button_groups=1+8+4+8+2 exclusive=1 button_reflow=1 rail_drags=6 vertical_splits=2 horizontal_split=1 hide_show=1 move=3 reset=1 cross_over=1");Qt.quit();}
+     console.info("SOUL_PANES_NATIVE_PASS identities=7 defaults=1 dividers=4 button_groups=1+8+4+8+2 exclusive=1 button_reflow=1 rail_drags=6 vertical_splits=2 horizontal_split=1 hide_show=1 move=3 reset=1 cross_over=1");Qt.quit();}
   }
  }
 }

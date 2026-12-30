@@ -27,7 +27,7 @@ ShellRoot{
     function configure(d){
         return d.setRailVisible("upper-2",true)&&d.setExtent("upper-2",100)&&d.setExtent("left-inner",180)&&d.setRailVisible("right-outer",false)&&
             d.movePane(3,"upper-2",0)&&d.reorderPane(4,-1)&&d.setPaneVisible(5,false)&&d.setPaneExtent(3,225)&&
-            d.setPaneExtent(4,198)&&d.setPaneMode(3,2)&&d.setPaneMode(6,3)&&d.moveTool("help","right-inner",0)&&
+            d.setPaneExtent(4,198)&&d.movePane(7,"right-inner",1)&&d.setPaneExtent(7,120)&&d.setPaneMode(3,2)&&d.setPaneMode(6,3)&&d.moveTool("help","right-inner",0)&&
             d.setScrollbarMode("horizontal","fade")&&d.setTabVisibility("single",true)&&d.setTabVisibility("auto",true)&&d.setPane6ListScrollbarMode("always");
     }
     function actualGeometry(){
@@ -35,7 +35,7 @@ ShellRoot{
         if(!pane||!rail)return false;
         const p=pane.mapToItem(rail,0,0);
         return pane.width>pane.height&&Math.abs(pane.width-225)<1&&p.x>=0&&p.y>=0&&p.x+pane.width<=rail.width+.1&&
-            p.y+pane.height<=rail.height+.1&&!h.get("soulNumberedPane_5")&&!!h.get("soulPane3ColorSliders");
+            p.y+pane.height<=rail.height+.1&&!h.get("soulNumberedPane_5")&&!!h.get("soulPane3ColorSliders")&&!!h.get("soulNumberedPane_7")&&window.layoutDraft.paneLocation(7)==="right-inner"&&window.layoutDraft.fixedPaneExtent(7)===120;
     }
     function done(label){console.info("SOUL_LAYOUT_PREF_PASS",label);Qt.quit();}
     Timer{

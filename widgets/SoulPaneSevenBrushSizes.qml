@@ -1,0 +1,59 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import "../components"
+
+// Independent pane, same active-tool width owner as the faders and drawing.
+// Values not admitted by the current tool/engine remain visible but inert.
+Item{
+    id:root
+    objectName:"soulPane7BrushSizes"
+    required property var draft
+    clip:true
+    readonly property int gutter:17
+    readonly property int gap:2
+    readonly property int rowHeight:20
+    function geometry(w){
+        const columns=Math.max(1,Math.floor((w+gap)/42));
+        return {columns:columns,cell:Math.max(0,(w-(columns-1)*gap)/columns),height:Math.max(0,Math.ceil(draft.brushSizePresets.length/columns)*(rowHeight+gap)-gap)};
+    }
+    GohuText{
+        id:heading;objectName:"soulPane7Heading";anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
+        height:root.height>=36?13:0;visible:height>0;text:root.width>=78?"P7 · BRUSH SIZE":"P7 SIZE";color:Colors.white;font.pixelSize:9;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight
+    }
+    readonly property var fullPlan:geometry(width)
+    readonly property bool reserve:fullPlan.height>view.height&&width>=gutter+23
+    readonly property var plan:reserve?geometry(width-gutter):fullPlan
+    Flickable{
+        id:view;objectName:"soulPane7BrushViewport"
+        anchors.top:heading.bottom;anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.rightMargin:root.reserve?root.gutter:0
+        clip:true;boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.VerticalFlick;contentWidth:width;contentHeight:root.plan.height;interactive:contentHeight>height
+        function reveal(item){const p=item.mapToItem(contentItem,0,0);contentY=Math.max(0,Math.min(contentHeight-height,p.y<contentY?p.y:p.y+item.height>contentY+height?p.y+item.height-height:contentY));}
+        Grid{
+            width:view.width;columns:root.plan.columns;spacing:root.gap
+            Repeater{
+                model:root.draft.brushSizePresets
+                ModeButton{
+                    id:button;required property int index;required property real modelData
+                    objectName:"soulBrushSizePreset_"+String(modelData).replace(".","_")
+                    width:root.plan.cell;height:root.rowHeight;visible:width>=22
+                    readonly property bool admitted:root.draft.canBrushSize(root.draft.activeStrokeKey,modelData)
+                    textOnly:true;bordered:true;labelFontSize:width<33?8:10;labelText:String(modelData)
+                    selected:admitted&&root.draft.activeStroke.thickness===modelData
+                    interactive:admitted;opacity:admitted?1:.32
+                    activeFocusOnTab:visible&&admitted;keyboardActive:activeFocus;keyboardSelected:activeFocus
+                    Accessible.name:String(modelData)+" pixel brush size"+(admitted?"":" unavailable for current tool")
+                    Controls.ToolTip.visible:hovered&&!pressed;Controls.ToolTip.text:admitted?String(modelData)+" PX":"NOT SUPPORTED BY CURRENT TOOL"
+                    onTriggered:root.draft.chooseBrushSize(modelData)
+                    onWheel:wheel=>bar.handleWheel(wheel)
+                    onActiveFocusChanged:if(activeFocus)view.reveal(button)
+                    Keys.onReturnPressed:if(admitted)root.draft.chooseBrushSize(modelData)
+                    Keys.onSpacePressed:if(admitted)root.draft.chooseBrushSize(modelData)
+                }
+            }
+        }
+    }
+    NeonScrollBar{
+        id:bar;objectName:"soulPane7BrushScrollbar";flickable:view;geometryHost:root;visible:root.reserve
+        handleStyle:"star";starSceneGraphRenderer:true;edgeInset:1;railWidth:2;railColor:Colors.orange;handleColor:Colors.rose;railGlowEnabled:false;handleGlowEnabled:false
+    }
+}

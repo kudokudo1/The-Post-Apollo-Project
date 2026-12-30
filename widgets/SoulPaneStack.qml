@@ -86,6 +86,11 @@ Item{
                     sourceComponent:SoulPaneThreeColorSliders{draft:stack.draft.colorDraft}
                 }
                 Loader{
+                    anchors.fill:parent;anchors.margins:2
+                    active:pane.modelData===7
+                    sourceComponent:SoulPaneSevenBrushSizes{draft:stack.draft}
+                }
+                Loader{
                     anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
                     anchors.top:modeHeader.bottom;anchors.margins:2
                     active:pane.modelData===4&&[1,2].includes(stack.draft.paneMode(4))
@@ -117,7 +122,7 @@ Item{
                 }
                 GohuText{
                     anchors.left:parent.left;anchors.top:parent.top;anchors.margins:3
-                    text:pane.modelData===2?"Tool Group":String(pane.modelData);font.pixelSize:pane.modelData===2?9:10;color:Colors.white;elide:Text.ElideRight;width:parent.width;horizontalAlignment:Text.AlignHCenter;visible:!paneContent.hasModes&&parent.width>=10&&parent.height>=12
+                    text:pane.modelData===2?"Tool Group":String(pane.modelData);font.pixelSize:pane.modelData===2?9:10;color:Colors.white;elide:Text.ElideRight;width:parent.width;horizontalAlignment:Text.AlignHCenter;visible:pane.modelData!==7&&!paneContent.hasModes&&parent.width>=10&&parent.height>=12
                 }
             }
             MouseArea{

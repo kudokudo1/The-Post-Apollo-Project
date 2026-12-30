@@ -361,11 +361,13 @@ def open_form(path,request):
         "name":owner.display_name(state["state"],ref),"document":result["document"]}}
 
 def save_loadout(path,request):
-    owner.require(owner.keys(request,"operation","displayName","draft","sourceRef","expected"),"INVALID_REQUEST")
+    editing=request["operation"]=="save-loadout-edit"
+    owner.require(owner.keys(request,"operation","displayName","edit" if editing else "draft","sourceRef","expected"),"INVALID_REQUEST")
     title=request["displayName"]
     owner.require(owner.valid_display_name(title),"INVALID_DISPLAY_NAME")
-    draft=owner.loadout_contract.normalize(request["draft"],owner,False)
+    draft=None if editing else owner.loadout_contract.normalize(request["draft"],owner,False)
     source=request["sourceRef"];expected=request["expected"]
+    if editing:owner.require(source is not None,"INVALID_LOADOUT_ORIGIN")
     owner.require(source is None or owner.valid_ref(source,owner.LOADOUT_DOMAIN),"INVALID_SOURCE_REFERENCE")
     owner.require(expected is None or (owner.keys(expected,"generation","stateSha256")
         and owner.integer(expected["generation"]) and owner.sha(expected["stateSha256"])),"INVALID_STATE_RECEIPT")
@@ -379,6 +381,9 @@ def save_loadout(path,request):
     if source is not None:
         history=state["state"]["profiles"].get(owner.LOADOUT_DOMAIN,{}).get(source["id"],[])
         owner.require(history and history[-1]==source,"STALE_SOURCE")
+    if editing:
+        original=owner.run(path,{"operation":"open","ref":source})["document"]
+        draft=owner.loadout_contract.apply_edit(original,source,request["edit"],owner)
     ident=resolve_target(state["state"],owner.LOADOUT_DOMAIN,source,None,title)
     out=owner.run(path,{"operation":"publish-loadout","id":ident,"displayName":title,"sourceRef":source,
         "draft":draft,"expectedGeneration":expected["generation"],"expectedStateSha256":expected["stateSha256"]})
@@ -408,7 +413,7 @@ def run(request):
     if request.get("operation")=="save-look":return save_look(path,request)
     if request.get("operation")=="save-form":return save_form(path,request)
     if request.get("operation")=="open-form":return open_form(path,request)
-    if request.get("operation")=="save-loadout":return save_loadout(path,request)
+    if request.get("operation") in ("save-loadout","save-loadout-edit"):return save_loadout(path,request)
     if request.get("operation")=="open-loadout":return open_loadout(path,request)
     raise owner.Rejected("INVALID_REQUEST")
 

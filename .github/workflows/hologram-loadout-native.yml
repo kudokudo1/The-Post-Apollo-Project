@@ -9,6 +9,9 @@ on:
       - 'scripts/hologram/creation_catalog_read.py'
       - 'widgets/CreationStationLoadoutPane.qml'
       - 'widgets/CreationStationSurface.qml'
+      - 'widgets/CreationStationPaletteDraft.qml'
+      - 'widgets/CreationStationFontDraft.qml'
+      - 'widgets/CreationStationCatalogReader.qml'
       - 'widgets/CreationStationW.qml'
       - 'components/WindowPanelFrame.qml'
       - 'components/ProjectorPanelFrame.qml'
@@ -69,16 +72,22 @@ jobs:
           done
           grep -q LOADOUT_NATIVE_SAVE_PASS "$work/save.log"
           grep -q LOADOUT_NATIVE_REOPEN_PASS "$work/reopen.log"
+          grep -q LOADOUT_NATIVE_EDIT_PASS "$work/reopen.log"
           python3 -B - "$work/data/post-apollo/hologram" <<'PYVERIFY'
           import sys
           sys.path.insert(0,"scripts/hologram")
           import profile_store_candidate as p
           state=p.run(sys.argv[1],{"operation":"state"})["state"]
-          assert state["format"]==6 and state["generation"]==1
+          assert state["format"]==6 and state["generation"]==2
           assert state["activeAppearance"]["id"]=="original-post-apollo" and state["activeAppearance"]["revision"]==0
           ref=state["profiles"]["authoring-loadout"]["live-look"][0]
           doc=p.run(sys.argv[1],{"operation":"open","ref":ref})["document"]
           assert next(w for w in doc["widgets"] if w["id"]=="loadout-fixture")["frames"][0]["border"]["color"]=="#654321"
+          latest=state["profiles"]["authoring-loadout"]["live-look"][-1]
+          derived=p.run(sys.argv[1],{"operation":"open","ref":latest})["document"]
+          assert latest["revision"]==2 and derived["version"]==2 and derived["derivedFrom"]==ref
+          assert derived["palette"]["blue"]!=doc["palette"]["blue"] and derived["widgets"]==doc["widgets"]
+          assert derived["modules"]==doc["modules"] and derived["shared"]==doc["shared"]
           assert not state["profiles"]["colors"] and not state["profiles"]["appearance"]
           print("LOADOUT_NATIVE_FILESYSTEM_PASS")
           PYVERIFY

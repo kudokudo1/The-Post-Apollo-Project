@@ -36,6 +36,127 @@ ProjectorPanelFrame {
     property var lookBaseline: null
     property var lookSourceRef: null
     property string lookSourceName: ""
+    // A Loadout is a composition of exact captured target receipts. One
+    // lifetime session reuses the existing Palette and managed-heading editor.
+    property var loadoutEntry:null
+    property var loadoutWorking:null
+    property var loadoutPrior:null
+    property var loadoutTarget:null
+    property var loadoutTargetBaseline:null
+    property string loadoutNotice:""
+    readonly property bool loadoutActive:!!loadoutEntry
+    readonly property var loadoutTargets:{
+        const rows=[];
+        for(const w of loadoutWorking?.widgets??[])for(let i=0;i<w.frames.length;i++){
+            const h=w.frames[i].heading;
+            if(h?.kind==="managed-default"&&Number.isInteger(h.font.pixelSize)&&h.font.pixelSize>=8&&h.font.pixelSize<=48)
+                rows.push({widgetId:w.id,frameIndex:i,label:w.id+" / "+(i+1)});
+        }
+        return rows;
+    }
+    readonly property var loadoutTargetFrame:loadoutTarget ? loadoutWorking?.widgets.find(w=>w.id===loadoutTarget.widgetId)?.frames[loadoutTarget.frameIndex]:null
+    FontInfo {
+        id:loadoutFontInfo
+        font:Qt.font({family:surface.selectedFontFamily,pixelSize:surface.fontDraftLoader.item?.size??14,
+            bold:surface.fontDraftLoader.item?.bold??false,italic:surface.fontDraftLoader.item?.italic??false})
+    }
+    readonly property var currentLoadoutDocument: {
+        const palette=paletteDraftLoader.item, f=fontDraftLoader.item;
+        if(!loadoutWorking||!palette?.loadoutBound||palette.gestureBefore!==null||palette.customSwatches.length)return null;
+        const doc=JSON.parse(JSON.stringify(loadoutWorking));
+        doc.version=2;doc.derivedFrom=loadoutEntry.ref;
+        doc.palette=palette.document.palette;
+        if(loadoutTarget&&loadoutTargetBaseline&&f){
+            const h=doc.widgets.find(w=>w.id===loadoutTarget.widgetId).frames[loadoutTarget.frameIndex].heading;
+            const b=loadoutTargetBaseline;
+            if(f.size!==b.size||f.bold!==b.bold||f.italic!==b.italic||selectedFontFamily!==b.family){
+                h.font.pixelSize=f.size;h.font.bold=f.bold;h.font.italic=f.italic;
+                if(selectedFontFamily!==b.family){h.font.family=selectedFontFamily;h.font.resolvedFamily=loadoutFontInfo.family;}
+            }
+            if(f.colorRole!=="default")h.color=String(f.plainColor).toUpperCase();
+        }
+        return doc;
+    }
+    readonly property var currentLoadoutEdit:{
+        const d=currentLoadoutDocument,original=loadoutEntry?.document;
+        if(!d||!original)return null;
+        const headings=[];
+        for(const w of d.widgets){
+            const old=original.widgets.find(item=>item.id===w.id);
+            for(let i=0;i<w.frames.length;i++){
+                const h=w.frames[i].heading,b=old?.frames[i]?.heading;
+                if(h?.kind==="managed-default"&&b?.kind==="managed-default"&&
+                        (h.color!==b.color||Object.keys(h.font).some(k=>h.font[k]!==b.font[k])))
+                    headings.push({widgetId:w.id,frameIndex:i,font:h.font,color:h.color});
+            }
+        }
+        return {palette:d.palette,headings:headings};
+    }
+    readonly property bool loadoutDirty:!!currentLoadoutEdit&&
+        (Object.keys(currentLoadoutEdit.palette).some(k=>currentLoadoutEdit.palette[k]!==loadoutEntry?.document.palette[k])
+        ||currentLoadoutEdit.headings.length>0)
+    function selectLoadoutTarget(target){
+        if(!loadoutActive||!currentLoadoutDocument||!target)return false;
+        const record=currentLoadoutDocument.widgets.find(w=>w.id===target.widgetId)?.frames[target.frameIndex];
+        const font=fontDraftLoader.item,h=record?.heading;
+        if(!h?.font||!font||!loadoutTargets.some(t=>t.widgetId===target.widgetId&&t.frameIndex===target.frameIndex))return false;
+        const next=currentLoadoutDocument;
+        loadoutTarget=null;loadoutTargetBaseline=null;loadoutWorking=next;
+        const requested=h.font.family, resolved=h.font.resolvedFamily;
+        const family=font.originalFamilies.includes(requested)?requested:font.originalFamilies.includes(resolved)?resolved:"";
+        font.headingOnly=true;font.capturedHeadingColor=h.color;font.setColor("default");
+        font.endImportedPreview();font.size=h.font.pixelSize;font.bold=h.font.bold;font.italic=h.font.italic;
+        selectedFontFamily=family;
+        loadoutTargetBaseline={size:font.size,bold:font.bold,italic:font.italic,family:family};
+        loadoutTarget=target;
+        return true;
+    }
+    function beginLoadout(entry){
+        const p=paletteDraftLoader.item,f=fontDraftLoader.item,c=canvasDraftLoader.item;
+        if(loadoutActive||p?.draftDirty||p?.gestureBefore!==null||c?.formDirty||lookBaseline||universalStateDirty){
+            loadoutNotice="FINISH OR DISCARD CURRENT DRAFT FIRST";return false;
+        }
+        if(!p||!f||!entry?.ref||!entry?.document)return false;
+        loadoutPrior={paletteKey:p.selectedCatalogKey,family:selectedFontFamily,size:f.size,bold:f.bold,italic:f.italic,
+            color:f.colorRole,glow:f.glow,glowColor:f.glowColorRole};
+        if(!p.loadLoadoutPalette(entry)){loadoutPrior=null;loadoutNotice="CAPTURE PALETTE NOT EDITABLE";return false;}
+        loadoutEntry=entry;loadoutWorking=JSON.parse(JSON.stringify(entry.document));
+        if(loadoutTargets.length)selectLoadoutTarget(loadoutTargets[0]);
+        selectedModeId="palette";selectedLibraryModeId="archive";archiveKind="loadouts";
+        loadoutNotice="LOADED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
+        return true;
+    }
+    function endLoadout(){
+        if(!loadoutActive||archiveOwner?.busy)return false;
+        const p=paletteDraftLoader.item,f=fontDraftLoader.item,prev=loadoutPrior;
+        if(!p.leaveLoadoutPalette())return false;
+        if(prev?.paletteKey&&prev.paletteKey!=="original")p.selectCatalogEntry(prev.paletteKey);
+        loadoutEntry=null;loadoutWorking=null;loadoutTarget=null;loadoutTargetBaseline=null;loadoutPrior=null;
+        f.headingOnly=false;f.endImportedPreview();
+        if(prev){selectedFontFamily=prev.family;f.size=prev.size;f.bold=prev.bold;f.italic=prev.italic;
+            f.setColor(prev.color);f.setNumber("glow",prev.glow);f.setGlowColor(prev.glowColor);}
+        loadoutNotice="EDIT SESSION CLOSED // CAPTURE UNCHANGED";return true;
+    }
+    function acceptLoadout(result,submitted){
+        if(!loadoutActive||submitted?.operation!=="save-loadout-edit")return false;
+        const now=currentLoadoutEdit, then=submitted.edit;
+        if(!now||!then||Object.keys(now.palette).some(k=>now.palette[k]!==then.palette[k])
+                ||now.headings.length!==then.headings.length||now.headings.some((h,i)=>{
+                    const other=then.headings[i];
+                    return h.widgetId!==other.widgetId||h.frameIndex!==other.frameIndex||h.color!==other.color
+                        ||Object.keys(h.font).some(k=>h.font[k]!==other.font[k]);
+                })){
+            loadoutNotice="SAVED SNAPSHOT // CURRENT DRAFT CHANGED";return false;
+        }
+        const target=loadoutTarget;
+        loadoutTarget=null;loadoutTargetBaseline=null;
+        const entry={kind:"loadout",ref:result.published,id:result.published.id,document:result.document,name:result.displayName};
+        loadoutEntry=entry;loadoutWorking=JSON.parse(JSON.stringify(result.document));
+        paletteDraftLoader.item.loadLoadoutPalette(entry);
+        if(target)selectLoadoutTarget(target);
+        loadoutNotice="SAVED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
+        return true;
+    }
     property string archiveKind: "colors"
     readonly property string lookSaveBlock: universalStateDirty ? "UNIVERSAL CONTROL STATES // PREVIEW ONLY" : lookBaseline && fontDraftLoader.item?.importedActive ? "IMPORTED FONT // PREVIEW ONLY" : lookBaseline ? LookPolicy.unsupported(canvasDraftLoader.item,fontDraftLoader.item,paletteDraftLoader.item) : "LOAD A LOOK FIRST"
     property string lookNotice: "BUILT-IN CAPTURE // LOAD INTO SEPARATE DRAFT"
@@ -49,6 +170,7 @@ ProjectorPanelFrame {
         return typeof canvas.setTextureEnabled==="function"?canvas.setTextureEnabled(false):true;
     }
     function loadOriginalLook() {
+        if(loadoutActive)return false;
         const palette=paletteDraftLoader.item, canvas=canvasDraftLoader.item, font=fontDraftLoader.item;
         if (!modeRailEnabled || !palette || !canvas || !font) return false;
         if (palette.draftDirty || palette.gestureBefore!==null || !palette.selectCatalogEntry("original")) {
@@ -72,6 +194,7 @@ ProjectorPanelFrame {
         return true;
     }
     function loadSavedLook(entry) {
+        if(loadoutActive)return false;
         const palette=paletteDraftLoader.item, canvas=canvasDraftLoader.item, font=fontDraftLoader.item, texture=textureDraftLoader.item;
         if (!modeRailEnabled || !palette || !canvas || !font || !texture || !LookPolicy.validSaved(entry)) return false;
         if (palette.draftDirty || palette.gestureBefore!==null) {
@@ -121,6 +244,7 @@ ProjectorPanelFrame {
         if (!modeRailEnabled || selectedModeId !== "textures"
                 || !magickModes.some(mode => mode.id === modeId))
             return false;
+        if(loadoutActive&&(modeId!=="fonts"||!loadoutTarget))return false;
         selectedMagickModeId=modeId;
         return true;
     }
@@ -192,6 +316,7 @@ ProjectorPanelFrame {
         if (!modeRailEnabled || selectedModeId !== "saved"
                 || !libraryModes.some(mode => mode.id === modeId))
             return false;
+        if(loadoutActive&&modeId!=="archive")return false;
         selectedLibraryModeId=modeId;
         return true;
     }
@@ -213,6 +338,10 @@ ProjectorPanelFrame {
     function selectWorkshopMode(modeId) {
         if (!modeRailEnabled || !workshopModes.some(mode => mode.id === modeId))
             return false;
+        if(loadoutActive){
+            if(!["palette","textures","saved"].includes(modeId)||modeId==="textures"&&!loadoutTarget)return false;
+            if(modeId==="textures")selectedMagickModeId="fonts";
+        }
         selectedModeId = modeId;
         return true;
     }
@@ -250,6 +379,7 @@ ProjectorPanelFrame {
                 if(surface.canvasDraftLoader.item?.acceptArchivedForm(result,submitted))surface.formCatalogSelectedId=result.published.id;
             }
             else if (submitted?.operation==="save-look") surface.acceptSavedLook(result,submitted);
+            else if (submitted?.operation==="save-loadout-edit") surface.acceptLoadout(result,submitted);
             else surface.paletteDraftLoader.item?.acceptArchived(result,submitted);
         }
         function onFormOpened(entry,submitted){surface.acceptOpenedForm(entry,submitted);}
@@ -330,6 +460,7 @@ ProjectorPanelFrame {
                             labelFontSize: 12
                             bordered: false
                             selected: surface.selectedModeId === modelData.id
+                            enabled:!surface.loadoutActive||["palette","saved"].includes(modelData.id)||(modelData.id==="textures"&&!!surface.loadoutTarget)
                             activeFocusOnTab: visible && enabled
                             keyboardActive: activeFocus
                             keyboardSelected: activeFocus
@@ -669,6 +800,7 @@ ProjectorPanelFrame {
                                     width:(archiveKinds.width-archiveKinds.spacing*3)/4;height:archiveKinds.height
                                     labelText:modelData.label;textOnly:true;labelFontSize:10
                                     selected:surface.archiveKind===modelData.id
+                                    enabled:!surface.loadoutActive||modelData.id==="loadouts"
                                     onTriggered:surface.archiveKind=modelData.id
                                 }
                             }
@@ -699,6 +831,7 @@ ProjectorPanelFrame {
                             sourceComponent:CreationStationLoadoutPane {
                                 owner:surface.archiveOwner
                                 captureCurrent:surface.loadoutCapture
+                                session:surface
                             }
                         }
                         Loader {
@@ -755,6 +888,7 @@ ProjectorPanelFrame {
                             labelText: modelData.label
                             labelFontSize: 10
                             bordered: false
+                            enabled:!surface.loadoutActive||modelData.id==="fonts"
                             selected: surface.selectedMagickModeId===modelData.id
                             activeFocusOnTab: visible&&enabled
                             keyboardActive: activeFocus
@@ -788,6 +922,7 @@ ProjectorPanelFrame {
                         draft: surface.fontDraftLoader.item
                         selectedFamily: surface.selectedFontFamily
                         lookActive: !!surface.lookBaseline
+                        targetLabel:surface.loadoutTarget?.label??""
                         onFamilySelected: family => surface.selectedFontFamily = family
                     }
                 }

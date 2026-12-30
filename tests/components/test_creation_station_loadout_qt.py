@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Actual Qt appearance provider, explicit pointer capture, same subprocess owner, isolated XDG."""
-import json,os,sys,tempfile
+import json,os,sys,tempfile,subprocess
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND","software")
@@ -40,7 +40,7 @@ class Bridge(QObject):
             if result["ok"] and "snapshot" in result:self._snapshot=result["snapshot"]
             if not result["ok"]:self._notice=result["reason"]
             self.changed.emit()
-            if result["ok"] and request["operation"]=="save-loadout":self.published.emit(result,request)
+            if result["ok"] and request["operation"] in ("save-loadout","save-loadout-edit"):self.published.emit(result,request)
             if result["ok"] and request["operation"]=="open-loadout":self.loadoutOpened.emit(result["entry"])
             p.deleteLater()
         p.started.connect(started);p.finished.connect(finished);p.start();return True
@@ -121,5 +121,86 @@ with tempfile.TemporaryDirectory(prefix="loadout-native-") as temp:
     state=json.loads((store/"state.json").read_text())
     assert state["format"]==6 and state["activeAppearance"]["id"]=="original-post-apollo" and state["activeAppearance"]["revision"]==0
     assert len(state["profiles"]["authoring-loadout"]["load"])==2
+    # The saved current capture becomes the actual shared editor draft,
+    # not a recapture of the runtime. Original immutable receipts remain.
+    source=fresh.last["published"];source_doc=fresh.last["document"]
+    click(find(pane,"creationStationLoadoutEntry_load"));click(find(pane,"creationStationLoadoutEdit"));wait(fresh);QTest.qWait(150)
+    assert surface.property("loadoutActive"),surface.property("loadoutNotice")
+    assert surface.property("selectedModeId")=="palette"
+    palette=find(surface,"creationStationPaletteDraft")
+    assert variant(palette.property("document"))["palette"]==source_doc["palette"]
+    assert not surface.property("loadoutDirty")
+    click(find(surface,"creationStationSwatch_blue"))
+    before=palette.property("selectedHex");assert palette.editHsv(.11,.9,.8)
+    assert palette.property("selectedHex")!=before and surface.property("loadoutDirty")
+    color=palette.property("selectedHex")
+    assert not surface.selectWorkshopMode("surface")
+    assert surface.selectWorkshopMode("saved")
+    pane=find(surface,"creationStationLoadoutPane")
+    assert surface.property("loadoutTarget") is not None
+    for _ in range(10):
+        target=variant(surface.property("loadoutTarget"))
+        if target["widgetId"]=="test-actual":break
+        click(find(pane,"creationStationLoadoutTarget"))
+    assert target["widgetId"]=="test-actual"
+    click(find(pane,"creationStationLoadoutFonts"))
+    font=find(surface,"creationStationFontDraft")
+    sample=find(surface,"creationStationFontSample")
+    assert font.property("size")==16 and font.property("headingOnly")
+    assert sample.property("font").pixelSize()==16
+    assert font.setNumber("size",21)
+    assert sample.property("font").pixelSize()==21
+    assert surface.selectWorkshopMode("saved")
+    pane=find(surface,"creationStationLoadoutPane")
+    click(find(pane,"creationStationLoadoutSave"));wait(fresh);QTest.qWait(150)
+    assert fresh.last["ok"],fresh.last
+    derived=fresh.last["document"];assert derived["version"]==2 and derived["derivedFrom"]==source
+    assert fresh.last["published"]["revision"]==3
+    assert derived["palette"]["blue"]==color and derived["shared"]==source_doc["shared"]
+    assert derived["modules"]==source_doc["modules"] and derived["omissions"]==source_doc["omissions"]
+    assert next(w for w in derived["widgets"] if w["id"]=="test-actual")["frames"][0]["heading"]["font"]["pixelSize"]==21
+    assert next(w for w in derived["widgets"] if w["id"]=="test-optical")==next(w for w in source_doc["widgets"] if w["id"]=="test-optical")
+    assert window.property("captures")==2 and not surface.property("loadoutDirty"),surface.property("loadoutNotice")
+    assert find(window,"loadoutLiveFrame").property("borderWidth")==5
+    # Explicit close and reopen from a fresh subprocess verifies version 2.
+    click(find(pane,"creationStationLoadoutEdit"));assert not surface.property("loadoutActive")
+    restart=Bridge(base);window.setProperty("archiveOwner",restart);restart.read();wait(restart);QTest.qWait(100)
+    click(find(pane,"creationStationLoadoutEntry_load"));click(find(pane,"creationStationLoadoutEdit"));wait(restart);QTest.qWait(100)
+    assert surface.property("loadoutActive") and variant(palette.property("document"))["palette"]["blue"]==color
+    assert surface.selectWorkshopMode("saved")
+    pane=find(surface,"creationStationLoadoutPane")
+    for _ in range(10):
+        target=variant(surface.property("loadoutTarget"))
+        if target["widgetId"]=="test-actual":break
+        click(find(pane,"creationStationLoadoutTarget"))
+    assert target["widgetId"]=="test-actual"
+    assert find(surface,"creationStationFontDraft").property("size")==21
+    assert not surface.property("loadoutDirty")
+    # Save As retains durable source lineage without overwriting or recapturing.
+    old=restart.last["entry"]["ref"]
+    field=find(pane,"creationStationLoadoutName");click(field)
+    QTest.keyClick(window,Qt.Key_A,Qt.ControlModifier)
+    for key in (Qt.Key_C,Qt.Key_O,Qt.Key_P,Qt.Key_Y):QTest.keyClick(window,key)
+    assert field.property("text").lower()=="copy"
+    click(find(pane,"creationStationLoadoutSave"));wait(restart);QTest.qWait(100)
+    assert restart.last["ok"],restart.last
+    copy=restart.last["document"]
+    assert copy["id"]=="copy" and copy["revision"]==1 and copy["derivedFrom"]==old
+    env=dict(os.environ,XDG_DATA_HOME=str(base))
+    def archive(request):
+        return json.loads(subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(request)+"\n",text=True,env=env,capture_output=True).stdout)
+    snapshot=archive({"operation":"read"})["snapshot"]
+    stale=archive({"operation":"save-loadout-edit","displayName":"Stale","sourceRef":source,
+        "edit":{"palette":source_doc["palette"],"headings":[]},"expected":snapshot["archiveReceipt"]})
+    assert stale=={"ok":False,"reason":"STALE_SOURCE"},stale
+    invalid=archive({"operation":"save-loadout-edit","displayName":"Invalid","sourceRef":copy and restart.last["published"],
+        "edit":{"palette":source_doc["palette"],"headings":[{"widgetId":"not-mounted","frameIndex":0,"font":{},"color":"#FFFFFF"}]},
+        "expected":snapshot["archiveReceipt"]})
+    assert invalid=={"ok":False,"reason":"INVALID_LOADOUT_TARGET"},invalid
+    sys.path.insert(0,str(SCRIPT.parent))
+    import profile_store_candidate as owner_api
+    assert owner_api.run(str(store),{"operation":"open","ref":source})["document"]==source_doc
+    assert owner_api.run(str(store),{"operation":"open","ref":old})["document"]==derived
+    assert window.property("captures")==2
     window.close()
-print("PASS: actual Qt running frame/dock override colors, shared tokens, partial inventory, no automatic capture, exact owner Save/restart/Inspect/revision, private title excluded and unchanged activation")
+print("PASS: actual Qt running frame/dock override colors, shared tokens, partial inventory, no automatic capture, exact owner Save/restart/Inspect/revision, private title excluded, bound editor palette/font edits, derived revision/reopen, unchanged activation")

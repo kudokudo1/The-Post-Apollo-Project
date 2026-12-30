@@ -166,15 +166,17 @@ def document(obj):
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe") if k in layer))
             if "layerStyle" in layer:layer_style_record(layer["layerStyle"])
             if layer.get("storageType")=="adjustment":
                 adjustment_record(layer.get("adjustment"))
-                need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not any(k in layer for k in ("clipBaseId","protectAlpha","layerStyle","linkGroupId","coverageTint")),"INVALID_ADJUSTMENT_LAYER")
+                need(layer["content"]==[] and layer.get("blendMode","normal")=="normal" and not any(k in layer for k in ("clipBaseId","protectAlpha","layerStyle","linkGroupId","coverageTint","halftoneRecipe")),"INVALID_ADJUSTMENT_LAYER")
             else:need("adjustment" not in layer,"INVALID_ADJUSTMENT_LAYER")
-            if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1","adjustment"),"INVALID_LAYER_STORAGE")
-            coverage=layer.get("storageType") in ("coverage8","coverage1")
+            if "storageType" in layer:need(layer["storageType"] in ("raster","vector","coverage8","coverage1","halftone","adjustment"),"INVALID_LAYER_STORAGE")
+            coverage=layer.get("storageType") in ("coverage8","coverage1","halftone")
             need((coverage and isinstance(layer.get("coverageTint"),str) and re.fullmatch(r"#[0-9a-fA-F]{6}",layer["coverageTint"])) or (not coverage and "coverageTint" not in layer),"INVALID_COVERAGE_TINT")
+            if layer.get("storageType")=="halftone":halftone_record(layer.get("halftoneRecipe"))
+            else:need("halftoneRecipe" not in layer,"INVALID_HALFTONE_RECIPE")
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
             if "linkGroupId" in layer:need(isinstance(layer["linkGroupId"],str) and re.fullmatch(r"link-[1-9][0-9]{0,8}",layer["linkGroupId"]) and "nextLinkGroupId" in obj and int(layer["linkGroupId"][5:])<obj["nextLinkGroupId"],"INVALID_LAYER_LINK")
             if "clipBaseId" in layer:need(isinstance(layer["clipBaseId"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["clipBaseId"]) and layer["clipBaseId"]!=layer["id"] and int(layer["clipBaseId"][6:])<next_id,"INVALID_CLIP_BASE")
@@ -192,7 +194,7 @@ def document(obj):
             image_count=0;has_stroke=False
             for mark in records:
                 need(isinstance(mark,dict),"CONTENT_NOT_SUPPORTED")
-                if layer.get("storageType") in ("raster","coverage8","coverage1"):need(mark.get("kind") in ("raster-cut","raster-patch","raster-keep"),"RASTER_LAYER_REQUIRES_PIXELS")
+                if layer.get("storageType") in ("raster","coverage8","coverage1","halftone"):need(mark.get("kind") in ("raster-cut","raster-patch","raster-keep"),"RASTER_LAYER_REQUIRES_PIXELS")
                 if layer.get("storageType")=="vector":need(mark.get("kind")=="text" or mark.get("kind")=="stroke" and mark.get("tool")!="pixel" and "clip" not in mark and "gridEraser" not in mark,"VECTOR_LAYER_REQUIRES_PATHS_OR_TEXT")
                 if mark.get("kind")=="image":
                     need(obj["version"]==2 and image_count==0 and not has_stroke,"CONTENT_NOT_SUPPORTED")
@@ -267,7 +269,7 @@ def timelapse_record(record):
             exact(f,("id","parentId","opacity","blendMode"));need(isinstance(f["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",f["id"]),"INVALID_TIMELAPSE_FOLDER");max_folder=max(max_folder,int(f["id"][7:]));integer(f["opacity"],1,100)
             folders.append(dict(f,name="Folder",collapsed=False,visible=True))
         for layer in frame["layers"]:
-            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs","storageType","coverageTint","layerStyle","adjustment") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
+            exact(layer,("id","opacity","blendMode","folderId","refs")+tuple(k for k in ("clipBaseId","maskRefs","storageType","coverageTint","layerStyle","adjustment","halftoneRecipe") if k in layer));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
             need(isinstance(layer["folderId"],str) and isinstance(layer["refs"],list) and (0 if layer.get("storageType")=="adjustment" else 1)<=len(layer["refs"])<=MAX_STROKES+1,"TIMELAPSE_LIMIT")
             content=[]
             for index in layer["refs"]:
@@ -278,10 +280,12 @@ def timelapse_record(record):
             if "clipBaseId" in layer:value["clipBaseId"]=layer["clipBaseId"]
             if "layerStyle" in layer:value["layerStyle"]=layer_style_record(layer["layerStyle"])
             if layer.get("storageType")=="adjustment":
-                value.update(storageType="adjustment",adjustment=adjustment_record(layer.get("adjustment")));need("coverageTint" not in layer,"INVALID_ADJUSTMENT_LAYER")
-            elif "storageType" in layer or "coverageTint" in layer:
-                need(layer.get("storageType") in ("coverage8","coverage1") and "coverageTint" in layer,"INVALID_TIMELAPSE_COVERAGE")
+                value.update(storageType="adjustment",adjustment=adjustment_record(layer.get("adjustment")));need("coverageTint" not in layer and "halftoneRecipe" not in layer,"INVALID_ADJUSTMENT_LAYER")
+            elif "storageType" in layer or "coverageTint" in layer or "halftoneRecipe" in layer:
+                need(layer.get("storageType") in ("coverage8","coverage1","halftone") and "coverageTint" in layer,"INVALID_TIMELAPSE_COVERAGE")
                 value.update(storageType=layer["storageType"],coverageTint=layer["coverageTint"])
+                if layer["storageType"]=="halftone":value["halftoneRecipe"]=halftone_record(layer.get("halftoneRecipe"))
+                else:need("halftoneRecipe" not in layer,"INVALID_HALFTONE_RECIPE")
             if "adjustment" in layer:need(layer.get("storageType")=="adjustment","INVALID_ADJUSTMENT_LAYER")
             if "maskRefs" in layer:
                 refs=layer["maskRefs"];need(isinstance(refs,list) and 1<=len(refs)<=128,"INVALID_TIMELAPSE_MASK")
@@ -295,6 +299,14 @@ def timelapse_record(record):
     need(used==set(range(len(marks))),"UNREFERENCED_TIMELAPSE_MARK")
     return record
 
+
+def halftone_record(value):
+    exact(value,("version","spacing","size","angle","shape","originX","originY"))
+    need(type(value["version"]) is int and value["version"]==1,"INVALID_HALFTONE_RECIPE")
+    integer(value["spacing"],3,64);integer(value["size"],25,200);integer(value["angle"],0,179)
+    need(value["shape"] in ("circle","square","diamond"),"INVALID_HALFTONE_RECIPE")
+    integer(value["originX"],-MAX_WORLD,MAX_WORLD);integer(value["originY"],-MAX_WORLD,MAX_WORLD)
+    return value
 
 def raster_record(value):
     kind=value.get("kind")

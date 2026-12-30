@@ -1,7 +1,7 @@
 .pragma library
 // Protect Alpha is a recolor, never a new coverage operation. Source-atop
 // supplies RGB; the exact previous raster alpha byte is authoritative.
-function permitted(layer){return !!layer&&!["vector","coverage8","coverage1"].includes(layer.storageType)&&(layer.storageType==="raster"||(layer.content?.length>0&&layer.content.every(m=>["raster-patch","raster-cut","raster-keep"].includes(m.kind))));}
+function permitted(layer){return !!layer&&!["vector","coverage8","coverage1","halftone"].includes(layer.storageType)&&(layer.storageType==="raster"||(layer.content?.length>0&&layer.content.every(m=>["raster-patch","raster-cut","raster-keep"].includes(m.kind))));}
 function validLayer(layer){return !("protectAlpha" in layer)||(typeof layer.protectAlpha==="boolean"&&(!layer.protectAlpha||permitted(layer)));}
 function paintOp(mark,op){return mark?.protectAlpha===true&&op==="source-over"?"source-atop":op;}
 function exactAlpha(before,after){

@@ -54,7 +54,7 @@ Flickable{
     function requestRasterTile(after){const j=rasterJob;if(!j||!doc.rasterSourceValid(j.receipt)){cancelRaster(false);doc.notice="RASTER SOURCE CHANGED";return false;}
         const r=j.receipt,b=r.bounds;if(j.y>=b.y+b.height){rasterJob=null;return doc.finishRasterMark(r,j.marks);}
         const t={x:j.x,y:j.y,width:Math.min(512,b.x+b.width-j.x),height:Math.min(512,b.y+b.height-j.y)},token=++sampleSequence;
-        sampleBinding={action:"raster-tile",token:token,tile:t,after:after};doc.notice="RASTERIZING ACTUAL PIXELS";if(!sampler.start(token,j.board,[after?j.modified:j.raw],t.width,t.height,false,t.x,t.y)){cancelRaster(false);doc.notice="RASTER SAMPLE REFUSED";return false;}return true;
+        sampleBinding={action:"raster-tile",token:token,tile:t,after:after};doc.notice="RASTERIZING ACTUAL PIXELS";if(!sampler.start(token,j.board,[after?j.modified:j.raw],t.width,t.height,false,t.x,t.y,j.raw.storageType==="halftone")){cancelRaster(false);doc.notice="RASTER SAMPLE REFUSED";return false;}return true;
     }
     function acceptRasterTile(receipt,rgba,w,h){const j=rasterJob,t=receipt.tile;if(!j||!doc.rasterSourceValid(j.receipt)||w!==t.width||h!==t.height){cancelRaster(false);doc.notice="RASTER SOURCE CHANGED";return false;}
         if(!receipt.after){j.before=rgba;return requestRasterTile(true);}

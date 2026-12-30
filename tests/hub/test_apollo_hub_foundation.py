@@ -850,7 +850,7 @@ for phrase in (
     "target: todoMini.entryInput",
     "todoMini.textFocusChanged(todoMini.entryInput.activeFocus)",
     "onTextFocusChanged: function(focused)",
-    'label: todoEntry.awaitingDelete ? "YES" : "×"',
+    'confirmationLabel: todoEntry.awaitingDelete ? "YES" : ""',
     'label: todoEntry.awaitingDelete ? "NO" : "⊹\\u200A࣪✎˖"',
 ):
     if phrase == "MAXIMUM_LENGTH_PLACEHOLDER":

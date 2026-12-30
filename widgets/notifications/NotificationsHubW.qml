@@ -10,7 +10,6 @@ import qs.services.notifications
 import "../../services/notifications/NotificationFacets.js" as NotificationFacets
 import "../../services/notifications/BrowserSiteIdentity.js" as BrowserSiteIdentity
 import "../../services/notifications/NotificationNativeIcon.js" as NotificationNativeIcon
-import "../../services/notifications/WeatherNotificationPresentation.js" as WeatherPresentation
 import "../../services/notifications/EmailNotificationActions.js" as EmailNotificationActions
 import "../ApolloMixerSizePolicy.js" as CustomSize
 import QtQuick.Effects
@@ -1205,7 +1204,6 @@ PanelWindow {
                     "createdAt": Number(entry.createdAt || 0),
                     "updatedAt": Number(entry.updatedAt || 0),
                     "reportKind": reportKind,
-                    "weatherDataJson": JSON.stringify(WeatherPresentation.describe(entry.sourceId,entry.category,entry.context,entry.metrics)),
                     "reportDetails": root.reportDetailsFor(entry, reportKind),
                     "updateKind": entry.sourceId === "apollo-update-monitor"
                                   ? String((entry.context || {}).updateKind || "") : "",
@@ -3191,8 +3189,6 @@ PanelWindow {
                         required property double createdAt
                         required property double updatedAt
                         required property string reportKind
-                        required property string weatherDataJson
-                        readonly property var weatherSnapshot:JSON.parse(weatherDataJson||"null")
                         required property string reportDetails
                         required property string updateKind
                         required property string updateToken
@@ -3326,7 +3322,6 @@ PanelWindow {
                         readonly property real compactCardHeight: Math.max(
                             root.cardHeight,
                             hubAttachments.visible?hubAttachments.y+hubAttachments.height+root.cardContentMargin+32:0,
-                            hubWeather.visible?hubWeather.y+hubWeather.height+root.cardContentMargin+32:0,
                             notificationMessage.y + notificationMessage.height
                             + root.cardContentMargin + 4
                             + (notificationEntry.isUpdateOffer ? 32 : 0)
@@ -3334,9 +3329,8 @@ PanelWindow {
                           + (notificationEntry.replyCapability||notificationEntry.inlineReplyReceipt?36:0)
                         readonly property real extendedReportCardHeight: Math.max(
                             root.reportCardHeight,
-                            reportText.visible?reportText.y + reportText.contentHeight
-                            + root.cardContentMargin + 2:0,
-                            hubWeather.visible?hubWeather.y+hubWeather.height+root.cardContentMargin+12:0
+                            reportText.y + reportText.contentHeight
+                            + root.cardContentMargin + 2
                         )
 
                         width: historyList.width
@@ -3770,13 +3764,13 @@ PanelWindow {
                                     }
                                 }
 
-                                CrossCloseButton {
-                                    // Card-level dismiss, not app-wide CLEAR ALL.
+                                BurnButton {
+                                    // Stored card deletion, not popup/window close or app-wide CLEAR ALL.
                                     objectName: "dismissNotificationButton"
                                     useStandardActionFace: true
                                     width: 29
-                                    Accessible.name: "Dismiss notification"
-                                    onCloseRequested:
+                                    Accessible.name: "Delete stored notification"
+                                    onLeftClicked:
                                         root.dismissNotification(notificationEntry.notificationId)
                                 }
                             }
@@ -3847,7 +3841,7 @@ PanelWindow {
 
                                 objectName:"hubNotificationMessage"
                                 text: notificationEntry.message+(notificationEntry.youtubeUnavailable?"\nVIDEO LINK UNAVAILABLE":"")
-                                visible: !notificationEntry.isReport&&!notificationEntry.photoOnly&&!hubWeather.active
+                                visible: !notificationEntry.isReport&&!notificationEntry.photoOnly
 
                                 pixelSize: root.notificationMessageFontSize
 
@@ -3907,13 +3901,6 @@ PanelWindow {
                                 }
                             }
 
-                            Loader {
-                                id:hubWeather;objectName:"hubWeatherDeck";active:!!notificationEntry.weatherSnapshot
-                                visible:active;anchors.top:notificationEntry.isReport?reportDivider.bottom:notificationTitle.bottom
-                                anchors.topMargin:7;anchors.left:parent.left;anchors.right:parent.right
-                                anchors.leftMargin:root.cardContentMargin+8;anchors.rightMargin:root.cardContentMargin+8
-                                sourceComponent:WeatherNotificationDeck{snapshot:notificationEntry.weatherSnapshot;compact:false}
-                            }
                             // ===== MULTILINE REPORT DECK ===========
                             // Short app messages stay compact; longer history
                             // messages and report decks expand to fit their text.
@@ -3935,7 +3922,7 @@ PanelWindow {
 
                             GohuText {
                                 id: reportText
-                                visible: notificationEntry.isReport&&!hubWeather.active
+                                visible: notificationEntry.isReport
                                 anchors {
                                     top: reportDivider.bottom
                                     bottom: parent.bottom

@@ -8,8 +8,6 @@ CLOSE = (ROOT / "components/CloseButton.qml").read_text(encoding="utf-8")
 cases = {
     "widgets/CompanyHubEditor.qml": ("CrossCloseButton {", "onCloseRequested: editor.cancelRequested()"),
     "widgets/TimeResyncPopup.qml": ("CrossCloseButton {", "onCloseRequested: popup.closeRequested()"),
-    "widgets/notifications/NotificationsHubW.qml": (
-        "CrossCloseButton {", "root.dismissNotification(notificationEntry.notificationId)"),
     "widgets/GitHubProjectsFieldEditor.qml": ("Components.CrossCloseButton {", "onCloseRequested: root.closeEditor()"),
 }
 for path, (component, handler) in cases.items():
@@ -39,12 +37,12 @@ assert 'label: "X"' not in camera
 cpu = (ROOT / "widgets/CpuPlusW.qml").read_text(encoding="utf-8")
 assert "id: cpuPlusCloseMouse" not in cpu
 
-# Notification card × is one-item dismiss, while the new header × only
+# Notification stored card Burn is one-item deletion, while header × only
 # closes the history window. CLEAR ALL remains a separate destructive action.
 notifications = (ROOT / "widgets/notifications/NotificationsHubW.qml").read_text(encoding="utf-8")
 assert 'label: "CLEAR ALL"' in notifications
 assert "root.requestClearAllForApp(notificationEntry.appKey, notificationEntry.source)" in notifications
-assert "onCloseRequested:" in notifications
+assert "BurnButton {" in notifications and "onLeftClicked:" in notifications
 assert "root.dismissNotification(notificationEntry.notificationId)" in notifications
 assert "id: notificationChrome" in notifications
 assert "onManagedCloseRequested: root.close()" in notifications

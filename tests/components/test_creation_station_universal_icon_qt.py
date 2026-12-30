@@ -71,21 +71,24 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     assert catalog.isVisible() and len(browser.property("catalog").toVariant())==273
     assert close.isVisible() and u("Workspace").isVisible() and u("ControlSquare").isVisible()
     assert not find(catalog,"creationStationIconPreviewPanel").isVisible()
-    assert not find(catalog,"creationStationIconImportPanel").isVisible()
+    assert catalog.findChild(QObject,"creationStationIconImportPanel") is None
+    import_panel=find(pane,"creationStationIconImportPanel");assert import_panel.isVisible()
     left=find(catalog,"creationStationIconListPanel");center=u("Specimen");right=u("ControlSquare")
     for width in (1120,620,440):
         window.setProperty("workshopWidth",width);QTest.qWait(140)
         assert bounds(left)[2]<bounds(center)[0]+(center.width()*(pane.property("specimenZoom")-1)/2)+1
         assert bounds(u("Reference"))[2]<bounds(right)[0]
-        assert u("ImportIcon").isVisible() and u("MechanicsToggle").isVisible()
+        assert find(import_panel,"creationStationIconImport").isVisible() and u("MechanicsToggle").isVisible()
+        assert bounds(right)[2]<bounds(import_panel)[0] and import_panel.width()>=118
+        assert [find(import_panel,"creationStationIconImport"+suffix).property("labelText") for suffix in ("","Preview","Clear")]==["IMPORT","PREVIEW","CLEAR"]
         assert u("StateRail").isVisible() and u("Parts").isVisible()
         if width==440:
             horizontal=u("WorkspaceHorizontal")
             assert horizontal.property("scrollable")
             click(horizontal,horizontal.width()-3,horizontal.height()/2)
             assert u("Workspace").property("contentX")>0
-            u("ImportIcon").forceActiveFocus();QTest.qWait(100)
-            assert bounds(u("ImportIcon"))[2]<=bounds(u("Workspace"))[2]+1
+            import_button=find(import_panel,"creationStationIconImport");import_button.forceActiveFocus();QTest.qWait(100)
+            assert bounds(import_button)[2]<=bounds(u("Workspace"))[2]+1
             # Return to the catalog using its real keyboard focus reveal.
             find(catalog,"creationStationIconGroup_artwork").forceActiveFocus();QTest.qWait(100)
             assert u("Workspace").property("contentX")<5
@@ -133,6 +136,15 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     # A late completion after changing the button never assigns to the wrong owner.
     family("close");pane.setProperty("importFamily","trash");assert catalog.acceptReceipt(receipt)
     assert rec("close")["id"]=="wand"
+    # The shared full Import panel can explicitly preview the staged PNG
+    # on the currently selected button, then clear only the staged source.
+    click(find(import_panel,"creationStationIconImportPreview"))
+    assert rec("close")["kind"]=="png"
+    QTest.qWait(160)
+    im=sample(close);assert im.pixelColor(im.width()//2,im.height()//2).green()>180
+    click(find(import_panel,"creationStationIconImportClear"))
+    assert not browser.property("importedIcon") and rec("close")["kind"]=="png"
+    group("artwork");row_choice("wand");assert rec("close")["id"]=="wand"
     family("trash")
     # Unsupported animated source does not replace existing actual art.
     animated=group("animated");row_choice(animated)
@@ -150,7 +162,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     family("size");click(u("ClearIcon"));assert u("SizeSpecimen").property("referenceArtworkVisible")
     family("help");click(u("ClearIcon"));assert u("HelpSpecimen").property("referenceArtworkVisible")
     family("mode");click(u("ClearIcon"));assert not u("ModeSpecimen").property("customArtwork")
-    family("scrollbar");assert not catalog.isVisible() and not u("ImportIcon").isVisible()
+    family("scrollbar");assert not catalog.isVisible() and not find(pane,"creationStationIconImportPanel").isVisible()
     assert not frame.property("universalStateDirty")
     window.close()
 print("PASS: contextual catalog directly edits actual large button + native-size reference; paint/mechanics remain; independent assignment, import, restore, unsupported sources and compact scrolling")

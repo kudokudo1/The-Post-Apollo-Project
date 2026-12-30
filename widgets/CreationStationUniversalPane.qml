@@ -248,7 +248,7 @@ Item {
         anchors.left:parent.left;anchors.right:parent.right;anchors.bottom:parent.bottom
         anchors.rightMargin:workRail.reservedExtent+2
         anchors.bottomMargin:workHorizontal.reservedExtent+2
-        contentWidth:Math.max(width,pane.hasIconEditor?550:470)
+        contentWidth:Math.max(width,pane.hasIconEditor?700:470)
         contentHeight:Math.max(height,pane.selectedFamily==="scrollbar"?222:350,
             controlColumn.implicitHeight+16+(stateRail.visible?stateRail.height+9:0))
         clip:true;boundsBehavior:Flickable.StopAtBounds
@@ -267,16 +267,22 @@ Item {
             if(p.y<0)contentY=Math.max(0,contentY+p.y);
             else if(q.y>height)contentY=Math.max(0,Math.min(contentHeight-height,contentY+q.y-height));
         }
+        Timer {
+            id:focusReveal
+            interval:0
+            property Item pendingItem:null
+            onTriggered:work.revealFocused(pendingItem)
+        }
         Connections {
             target:pane.Window.window
             function onActiveFocusItemChanged(){
-                const item=pane.Window.window?.activeFocusItem;
-                Qt.callLater(()=>work.revealFocused(item));
+                focusReveal.pendingItem=pane.Window.window?.activeFocusItem??null;
+                focusReveal.restart();
             }
         }
         Row {
             width:work.contentWidth;height:work.contentHeight;spacing:8
-            readonly property real availableWidth:width-spacing*(pane.hasIconEditor?2:1)-(pane.hasIconEditor?iconCatalog.width:0)
+            readonly property real availableWidth:width-spacing*(pane.hasIconEditor?3:1)-(pane.hasIconEditor?iconCatalog.width+contextualImport.width:0)
             CreationStationIconCatalog {
                 id:iconCatalog
                 visible:pane.hasIconEditor
@@ -293,7 +299,7 @@ Item {
             }
             SectionFrame {
                 id:specimenFrame
-                width:pane.hasIconEditor?parent.availableWidth*.40:parent.availableWidth*.60;height:pane.hasIconEditor?Math.min(parent.height,Math.max(240,work.height)):parent.height
+                width:pane.hasIconEditor?parent.availableWidth*.40:parent.availableWidth*.60;height:Math.min(parent.height,Math.max(220,work.height))
                 inset:8;fillColor:Colors.black;fillOpacity:.4
                 borderColor:Colors.white;borderOpacity:.35
                 GohuText {
@@ -640,19 +646,9 @@ Item {
                             elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter
                         }
                         ModeButton {
-                            objectName:"creationStationUniversalImportIcon"
-                            visible:controlFrame.stateEditing
-                            width:Math.max(1,(parent.width-Math.min(70,parent.width*.33)-8)/2);height:24;textOnly:true;bordered:false;labelFontSize:9;labelText:"IMPORT"
-                            enabled:!iconCatalog.picking
-                            Accessible.name:"Choose local PNG for this button"
-                            activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
-                            onTriggered:pane.chooseImport()
-                            Keys.onReturnPressed:pane.chooseImport();Keys.onSpacePressed:pane.chooseImport()
-                        }
-                        ModeButton {
                             objectName:"creationStationUniversalClearIcon"
                             visible:controlFrame.stateEditing
-                            width:Math.max(1,(parent.width-Math.min(70,parent.width*.33)-8)/2);height:24;textOnly:true;bordered:false;labelFontSize:9;labelText:"RESTORE"
+                            width:Math.max(1,parent.width-Math.min(70,parent.width*.33)-4);height:24;textOnly:true;bordered:false;labelFontSize:9;labelText:"RESTORE ICON"
                             enabled:!!pane.iconFor(pane.selectedFamily)
                             Accessible.name:"Restore original button artwork"
                             activeFocusOnTab:visible&&enabled;keyboardActive:activeFocus;keyboardSelected:activeFocus
@@ -860,11 +856,6 @@ Item {
                         }
                     }
                     GohuText {
-                        visible:controlFrame.stateEditing;width:parent.width;height:visible?14:0
-                        text:iconBrowser.importNotice+" // PNG"
-                        color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight
-                    }
-                    GohuText {
                         width:parent.width;wrapMode:Text.WordWrap
                         text:pane.selectedFamily==="size"?"Fixed multicolor cube ink / SVG glow. Other channels are local preview only.":pane.selectedFamily==="help"?"Fixed Soul SVG artwork; editable actual glow. Local preview only.":pane.selectedFamily==="trash"?"Actual Trash dock visual. Idle/Hover/Press colors are local drafts; click toggles the Open reference only. No trash, restore or burn actions.":"Actual shared controls. Local preview only. No global Apply or saved look coverage yet."
                         font.pixelSize:10;color:Colors.cyan
@@ -899,6 +890,16 @@ Item {
                         }
                     }
                 }
+            }
+            CreationStationIconImportPanel {
+                id:contextualImport
+                visible:pane.hasIconEditor
+                width:Math.min(145,Math.max(118,parent.width*.15))
+                height:Math.min(parent.height,Math.max(220,work.height))
+                draft:iconBrowser;picking:iconCatalog.picking
+                onChooseRequested:pane.chooseImport()
+                onPreviewRequested:iconCatalog.previewImport()
+                onClearRequested:iconBrowser.clearImport()
             }
         }
     }

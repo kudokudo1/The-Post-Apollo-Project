@@ -288,6 +288,58 @@ Column {
             }
         }
     }
+    Column {
+        id:historyAudit
+        objectName:"notesHistoryAudit"
+        width:parent.width;spacing:3
+        visible:notesRecovery.notesStore?.enrollmentStatusEvidence?.status==="ENROLLED"
+        height:visible?implicitHeight:0
+        readonly property var store:notesRecovery.notesStore
+        TaskGlowText {
+            objectName:"notesHistoryAuditStatus"
+            width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10;wrapMode:Text.WordWrap
+            text:historyAudit.store?.historyAuditHold?"PC HISTORY AUDIT // HOLD; CHAIN OR CUSTODY NOT CONFIRMED. RESTART EXPLICITLY."
+                :historyAudit.store?.historyAuditAnchor===null||!historyAudit.store?.historyAuditAnchor
+                    ?"PC HISTORY AUDIT // NOT CHECKED"
+                    :"PC HISTORY AUDIT // "+(historyAudit.store.historyAuditVerified+historyAudit.store.historyAuditFailed)
+                        +" OF "+historyAudit.store.historyAuditAnchor.count+" CHECKED"
+                        +" // VERIFIED "+historyAudit.store.historyAuditVerified+" / FAILED "+historyAudit.store.historyAuditFailed
+                        +" / NOT YET CHECKED "+(historyAudit.store.historyAuditAnchor.count-historyAudit.store.historyAuditVerified-historyAudit.store.historyAuditFailed)
+        }
+        TaskGlowText {
+            width:parent.width;height:visible?implicitHeight:0;color:Colors.orange;font.pixelSize:10;wrapMode:Text.WordWrap
+            visible:!historyAudit.store?.historyAuditHold&&historyAudit.store?.historyAuditFirstFailed!==null
+                &&historyAudit.store?.historyAuditFirstFailed!==undefined
+            text:visible?"FIRST FAILED VERIFICATION // GENERATION "+historyAudit.store.historyAuditFirstFailed:""
+        }
+        Repeater {
+            model:historyAudit.store?.historyAuditHold?[]:(historyAudit.store?.historyAuditBatch??[])
+            TaskGlowText {
+                required property var modelData
+                width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10;wrapMode:Text.WordWrap
+                text:"GENERATION "+modelData.sequence+" // "+(modelData.status==="VERIFIED"?"EXACT ARTIFACT VERIFIED":"FAILED VERIFICATION")+" // "+modelData.snapshotBytes+" BYTES"
+            }
+        }
+        ActionButton {
+            objectName:"startNotesHistoryAudit"
+            width:Math.min(parent.width,210);height:32;accentColor:Colors.cyan;labelPixelSize:10
+            label:historyAudit.store?.historyAuditAnchor?"RESTART HISTORY AUDIT":"START HISTORY AUDIT"
+            available:historyAudit.store?.canStartHistoryAudit===true
+            onLeftClicked:if(available)historyAudit.store.requestHistoryAudit(true)
+        }
+        ActionButton {
+            objectName:"nextNotesHistoryAudit"
+            width:Math.min(parent.width,210);height:visible?32:0;accentColor:Colors.cyan;labelPixelSize:10
+            visible:historyAudit.store?.historyAuditNext!==null&&historyAudit.store?.historyAuditNext!==undefined&&!historyAudit.store?.historyAuditHold
+            label:"CHECK NEXT AUDIT BATCH"
+            available:visible&&historyAudit.store?.canContinueHistoryAudit===true
+            onLeftClicked:if(available)historyAudit.store.requestHistoryAudit(false)
+        }
+        TaskGlowText {
+            width:parent.width;height:implicitHeight;color:Colors.white;font.pixelSize:9;wrapMode:Text.WordWrap
+            text:"READ ONLY // TWO ARCHIVED GENERATIONS PER EXPLICIT CHECK. EACH RESULT IS POINT-IN-TIME; NO REPAIR OR RESTORE."
+        }
+    }
     TaskGlowText {
         width:parent.width;height:implicitHeight;color:Colors.orange;font.pixelSize:10
         text:notesRecovery.destinationReport.nasLabel;wrapMode:Text.WordWrap

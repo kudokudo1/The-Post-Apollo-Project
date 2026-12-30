@@ -254,3 +254,28 @@ function validRecoveryPreview(data,expected,selection) {
         &&(!c.snapshotExact||(c.sourceExact&&c.assetInventoryExact&&c.ownerPolicyExact))
         &&(!c.assetInventoryExact||c.assets.currentOnly+c.assets.backupOnly+c.assets.changed===0);
 }
+
+
+function validHistoryAudit(data,request) {
+    if(!data||!request||Object.keys(data).sort().join(",")!=="anchor,canDelete,canRestore,canWrite,firstSequence,nextSequence,owner,results,status,version"
+        ||data.version!==1||data.owner!=="notes"||data.canDelete!==false||data.canRestore!==false||data.canWrite!==false
+        ||!Array.isArray(data.results))return false;
+    if(data.status==="HOLD")return data.anchor===null&&data.firstSequence===0&&data.nextSequence===null&&data.results.length===0;
+    const a=data.anchor;
+    if(!a||Object.keys(a).sort().join(",")!=="count,headReceiptSha256"||!Number.isSafeInteger(a.count)
+        ||a.count<0||a.count>999999999999)return false;
+    if(data.status==="EMPTY")return request.anchor===null&&request.nextSequence===1&&a.count===0
+        &&a.headReceiptSha256==="ABSENT"&&data.firstSequence===0&&data.nextSequence===null&&data.results.length===0;
+    if(data.status!=="BATCH"||a.count<1||!/^[0-9a-f]{64}$/.test(a.headReceiptSha256)
+        ||data.firstSequence!==request.nextSequence||data.firstSequence<1||data.firstSequence>a.count
+        ||(request.anchor!==null&&(request.anchor.count!==a.count||request.anchor.headReceiptSha256!==a.headReceiptSha256)))return false;
+    const expected=Math.min(2,a.count-data.firstSequence+1);
+    if(data.results.length!==expected)return false;
+    const next=data.firstSequence+expected;
+    return data.nextSequence===(next<=a.count?next:null)&&data.results.every((r,i)=>
+        !!r&&Object.keys(r).sort().join(",")==="receiptSha256,sequence,snapshotBytes,status"
+        &&r.sequence===data.firstSequence+i&&/^[0-9a-f]{64}$/.test(r.receiptSha256)
+        &&Number.isInteger(r.snapshotBytes)&&r.snapshotBytes>0&&r.snapshotBytes<=33554432
+        &&["VERIFIED","FAILED"].includes(r.status)
+        &&(r.sequence!==a.count||r.receiptSha256===a.headReceiptSha256));
+}

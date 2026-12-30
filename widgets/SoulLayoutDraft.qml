@@ -6,6 +6,7 @@ QtObject {
     id:draft
     readonly property SoulColorDraft colorDraft: SoulColorDraft {}
     readonly property SoulShortcutDraft shortcutDraft: SoulShortcutDraft {}
+    readonly property SoulMeasurementDraft measurementDraft:SoulMeasurementDraft{}
     readonly property var rails:[
         {id:"upper-1",label:"TOP 1",horizontal:true,min:18,max:180,initial:26},
         {id:"upper-2",label:"TOP 2",horizontal:true,min:18,max:180,initial:22},

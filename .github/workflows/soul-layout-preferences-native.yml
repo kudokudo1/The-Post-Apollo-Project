@@ -65,7 +65,7 @@ jobs:
             env SOUL_LAYOUT_PHASE="$phase" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/soul-layout-preferences-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log-$phase"
             ! grep -q SOUL_LAYOUT_PREF_FAIL "$work/log-$phase"
             grep -q "SOUL_LAYOUT_PREF_PASS $phase" "$work/log-$phase"
-            if [ "$phase" = corrupt ]; then cmp "$preference" "$work/corrupt-before"; fi
+            if [ "$phase" = corrupt ]; then python3 -c 'from pathlib import Path; import sys; assert Path(sys.argv[1]).read_bytes() == Path(sys.argv[2]).read_bytes()' "$preference" "$work/corrupt-before"; fi
           done
           python3 - "$preference" <<'PY'
           from pathlib import Path

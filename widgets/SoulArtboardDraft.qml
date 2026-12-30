@@ -81,12 +81,16 @@ QtObject{
     property int wandTolerance:24
     property bool regionContiguous:true
     property bool regionSampleVisible:false
+    property bool regionSampleReference:false
+    readonly property string regionSourceMode:regionSampleReference?"reference":regionSampleVisible?"visible":"active"
+    function setRegionSampleMode(mode){if(!["active","visible","reference"].includes(mode))return false;regionSampleReference=mode==="reference";regionSampleVisible=mode==="visible";return true;}
     property string regionOperation:"replace"
     readonly property var activeRegion:regionSelection?.boardId===selectedId&&regionSelection?.layerId===selectedLayer(selectedBoard)?.id&&regionSelection.width===boardWidth(selectedBoard)&&regionSelection.height===boardHeight(selectedBoard)?regionSelection:null
     onWandToleranceChanged:recomputeWand()
     onRegionContiguousChanged:recomputeWand()
     onRegionOperationChanged:recomputeWand()
-    onRegionSampleVisibleChanged:wandWitness=null
+    onRegionSampleVisibleChanged:{if(regionSampleVisible)regionSampleReference=false;wandWitness=null;}
+    onRegionSampleReferenceChanged:{if(regionSampleReference)regionSampleVisible=false;wandWitness=null;}
     function regionKey(board=selectedBoard,layer=selectedLayer(board)){return board&&layer?board.id+"/"+layer.id:"";}
     function selectionHistory(){
         const b=selectedBoard,l=selectedLayer(b),h=regionHistories[regionKey(b,l)];
@@ -159,7 +163,7 @@ QtObject{
     function redoEdit(){if(transformDraft)return cancelTransform();return replayHistoryEntry(false);}
     function historyLabel(entry,scope){
         if(scope)return entry.after?"Selection · "+entry.after.pixels+" px":"Deselect";
-        const labels={"layer-add":"Add layer","layer-duplicate":"Duplicate layer","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","halftone-recipe":"Halftone screen","layer-style":"Layer style","layer-adjustment":"Edit adjustment","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
+        const labels={"layer-add":"Add layer","layer-duplicate":"Duplicate layer","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","layer-reference":entry.on?"Reference layers on":"Reference layers off","halftone-recipe":"Halftone screen","layer-style":"Layer style","layer-adjustment":"Edit adjustment","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
         if(labels[entry.kind])return labels[entry.kind];
         const mark=entry.mark;
         if(mark?.kind==="region-fill")return mark.paint?.kind==="gradient"?"Gradient":"Fill selection";
@@ -362,7 +366,7 @@ QtObject{
     function editLayers(edit){
         const b=selectedBoard;if(!b)return false;const next=copy(boards),record=next[b.id];
         if(!record.layers){record.layers=layerList(record);record.selectedLayerId="layer-1";record.nextLayerId=2;delete record.content;}
-        if(!edit(record))return false;if(!record.layers.every(l=>Adjustment.validLayer(l))){notice="ADJUSTMENT LAYER: NO PIXELS, CLIP, LINKS OR STYLE";return false;}if(!record.layers.every(l=>Style.validLayer(l))){notice="INVALID LAYER STYLE";return false;}if(!Links.validBoard(record.layers,record.nextLinkGroupId)){notice="INVALID LAYER LINK GROUP";return false;}if(!record.layers.every(l=>Alpha.validLayer(l))){notice="PROTECT ALPHA REQUIRES A COLOR RASTER LAYER";return false;}if(!record.layers.every(l=>Coverage.validLayer(l))){notice="INVALID COVERAGE LAYER PIXELS";return false;}if(!vectorLayersValid(record.layers)){notice="VECTOR LAYER REQUIRES EDITABLE PATHS OR TEXT // USE RASTER LAYER";return false;}if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}recordTimelapseCheckpoint(record);boards=next;notice="";return true;
+        if(!edit(record))return false;if(!record.layers.every(l=>(l.referenceLayer===undefined||typeof l.referenceLayer==="boolean"&&(!l.referenceLayer||!Adjustment.isLayer(l))))){notice="INVALID REFERENCE LAYER";return false;}if(!record.layers.every(l=>Adjustment.validLayer(l))){notice="ADJUSTMENT LAYER: NO PIXELS, CLIP, LINKS OR STYLE";return false;}if(!record.layers.every(l=>Style.validLayer(l))){notice="INVALID LAYER STYLE";return false;}if(!Links.validBoard(record.layers,record.nextLinkGroupId)){notice="INVALID LAYER LINK GROUP";return false;}if(!record.layers.every(l=>Alpha.validLayer(l))){notice="PROTECT ALPHA REQUIRES A COLOR RASTER LAYER";return false;}if(!record.layers.every(l=>Coverage.validLayer(l))){notice="INVALID COVERAGE LAYER PIXELS";return false;}if(!vectorLayersValid(record.layers)){notice="VECTOR LAYER REQUIRES EDITABLE PATHS OR TEXT // USE RASTER LAYER";return false;}if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}recordTimelapseCheckpoint(record);boards=next;notice="";return true;
     }
     // Additive pointer selection shares the existing board-local merge set.
     // Keep exactly one active editing layer; never broadcast brush edits.
@@ -520,6 +524,39 @@ QtObject{
     }
     function linkedMembers(b,l){return Links.members(layerList(b),l);}
     function layerLinked(b,l){return linkedMembers(b,l).length>1;}
+    // A reference role changes sampling only, never the active editing target.
+    function referencePlan(){
+        const b=selectedBoard,l=selectedLayer(b);
+        if(!b||b.selectedFolderId||pendingStroke||pendingRaster||pendingGradient||pendingBlend||transformDraft||maskEditing)return {ok:false,reason:"FINISH ACTIVE ARTWORK EDIT"};
+        const ids=mergeSelectionIds.length?mergeSelectionIds:[l?.id].filter(v=>!!v),layers=ids.map(id=>layerList(b).find(v=>v.id===id));
+        if(!layers.length||layers.some(v=>!v||Adjustment.isLayer(v)||Folders.locked(b,v)))return {ok:false,reason:"SELECT UNLOCKED ARTWORK LAYERS"};
+        const on=layers.every(v=>v.referenceLayer===true);
+        return {ok:true,ids:ids,on:on};
+    }
+    function replayReferenceLayer(record,entry,reverse){
+        const from=reverse?entry.after:entry.before,to=reverse?entry.before:entry.after;
+        for(const v of from){const l=record.layers.find(q=>q.id===v.id);if(!l||Adjustment.isLayer(l)||Folders.locked(record,l)||(l.referenceLayer??null)!==v.flag)return false;}
+        for(const v of to){const l=record.layers.find(q=>q.id===v.id);if(v.flag===null)delete l.referenceLayer;else l.referenceLayer=v.flag;}
+        return true;
+    }
+    function toggleReferenceLayer(){
+        const b=selectedBoard,plan=referencePlan();if(!plan.ok){notice=plan.reason;return false;}
+        const entry={kind:"layer-reference",before:plan.ids.map(id=>({id:id,flag:layerList(b).find(v=>v.id===id).referenceLayer??null})),after:plan.ids.map(id=>({id:id,flag:plan.on?null:true})),on:!plan.on};
+        if(!editLayers(record=>replayReferenceLayer(record,entry,false)))return false;
+        pushArtworkHistory(b.id,entry);notice=plan.on?"REFERENCE ROLE REMOVED":"REFERENCE LAYERS SET";return true;
+    }
+    function regionSource(board,target,mode){
+        if(mode==="active")return target?{ok:true,layers:[target],groups:false}:{ok:false,reason:"CHOOSE A LAYER"};
+        if(mode==="visible")return {ok:true,layers:layerList(board),groups:true};
+        if(mode!=="reference")return {ok:false,reason:"INVALID REGION SOURCE"};
+        const marked=layerList(board).filter(l=>l.referenceLayer===true);
+        const layers=marked.filter(l=>!Adjustment.isLayer(l)&&l.draftLayer!==true&&Folders.visible(board,l)&&l.opacity!==0&&(Folders.ancestors(board,l)??[]).every(v=>v.opacity!==0));
+        if(!layers.length)return {ok:false,reason:"NO VISIBLE REFERENCE ARTWORK LAYERS"};
+        // Clipped reference artwork must have its exact designated base too;
+        // never sample an unrelated base or silently omit a clipped reference.
+        if(layers.some(l=>l.clipBaseId&&!layers.some(base=>base.id===Folders.resolvedClip(board,l))))return {ok:false,reason:"REFERENCE CLIP REQUIRES ITS VISIBLE BASE ALSO MARKED REFERENCE"};
+        return {ok:true,layers:layers,groups:true};
+    }
     function linkPlan(){
         const b=selectedBoard,l=selectedLayer(b);
         function refuse(reason){return {ok:false,reason:reason};}
@@ -1106,6 +1143,7 @@ QtObject{
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,true)))return false;}
         else if(entry.kind==="layer-mask"){if(!editLayers(record=>replayLayerMask(record,entry,true)))return false;}
         else if(entry.kind==="layer-coverage-tint"){if(!editLayers(record=>replayCoverageTint(record,entry,true)))return false;}
+        else if(entry.kind==="layer-reference"){if(!editLayers(record=>replayReferenceLayer(record,entry,true)))return false;}
         else if(entry.kind==="halftone-recipe"){if(!editLayers(record=>replayHalftoneRecipe(record,entry,true)))return false;}
         else if(entry.kind==="layer-adjustment"){if(!editLayers(record=>replayAdjustment(record,entry,true)))return false;}
         else if(entry.kind==="layer-style"){if(!editLayers(record=>replayLayerStyle(record,entry,true)))return false;}
@@ -1130,6 +1168,7 @@ QtObject{
         else if(entry.kind==="layer-clip"){if(!editLayers(record=>replayLayerClip(record,entry,false)))return false;}
         else if(entry.kind==="layer-mask"){if(!editLayers(record=>replayLayerMask(record,entry,false)))return false;}
         else if(entry.kind==="layer-coverage-tint"){if(!editLayers(record=>replayCoverageTint(record,entry,false)))return false;}
+        else if(entry.kind==="layer-reference"){if(!editLayers(record=>replayReferenceLayer(record,entry,false)))return false;}
         else if(entry.kind==="halftone-recipe"){if(!editLayers(record=>replayHalftoneRecipe(record,entry,false)))return false;}
         else if(entry.kind==="layer-adjustment"){if(!editLayers(record=>replayAdjustment(record,entry,false)))return false;}
         else if(entry.kind==="layer-style"){if(!editLayers(record=>replayLayerStyle(record,entry,false)))return false;}

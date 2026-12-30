@@ -166,7 +166,7 @@ def document(obj):
         ids=set();images=0;strokes=0;points=0;stroke_layers=0;runs=0;text_ids=set();text_chars=0
         next_text=integer(obj.get("nextTextId",1),1,1000000000)
         for layer in layers:
-            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe") if k in layer))
+            exact(layer,("id","name","visible","opacity","content")+tuple(k for k in ("locked","tagId","blendMode","folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe","referenceLayer") if k in layer))
             if "layerStyle" in layer:layer_style_record(layer["layerStyle"])
             if layer.get("storageType")=="adjustment":
                 adjustment_record(layer.get("adjustment"))
@@ -178,6 +178,7 @@ def document(obj):
             if layer.get("storageType")=="halftone":halftone_record(layer.get("halftoneRecipe"))
             else:need("halftoneRecipe" not in layer,"INVALID_HALFTONE_RECIPE")
             if "locked" in layer:need(type(layer["locked"]) is bool,"INVALID_LAYER_LOCK")
+            if "referenceLayer" in layer:need(type(layer["referenceLayer"]) is bool and (not layer["referenceLayer"] or layer.get("storageType")!="adjustment"),"INVALID_REFERENCE_LAYER")
             if "linkGroupId" in layer:need(isinstance(layer["linkGroupId"],str) and re.fullmatch(r"link-[1-9][0-9]{0,8}",layer["linkGroupId"]) and "nextLinkGroupId" in obj and int(layer["linkGroupId"][5:])<obj["nextLinkGroupId"],"INVALID_LAYER_LINK")
             if "clipBaseId" in layer:need(isinstance(layer["clipBaseId"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["clipBaseId"]) and layer["clipBaseId"]!=layer["id"] and int(layer["clipBaseId"][6:])<next_id,"INVALID_CLIP_BASE")
             if "folderId" in layer:need(isinstance(layer["folderId"],str) and layer["folderId"] in folder_ids,"INVALID_LAYER_FOLDER")

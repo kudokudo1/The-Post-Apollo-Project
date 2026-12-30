@@ -13,6 +13,19 @@ SCRIPT=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
 
 
 class CanvasArchiveTest(unittest.TestCase):
+    def test_reference_role_exact_cold_reopen(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                return json.loads(subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True).stdout)
+            layer={"id":"layer-1","name":"Lineart","visible":True,"opacity":100,"referenceLayer":True,"content":[{"kind":"stroke","tool":"pen","color":"#000000","width":1,"opacity":100,"points":[[10,10],[30,30]]}]}
+            target={"id":"layer-2","name":"Color","visible":True,"opacity":100,"content":[]}
+            board={"version":1,"name":"Reference","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer,target],"selectedLayerId":"layer-2","nextLayerId":3}
+            entry=call({"operation":"save","source":None,"document":board})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],board)
+            for bad in (1,"true",None):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(board,layers=[dict(layer,referenceLayer=bad),target])})["ok"])
+
     def test_fractional_large_brush_width_exact_cold_roundtrip(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

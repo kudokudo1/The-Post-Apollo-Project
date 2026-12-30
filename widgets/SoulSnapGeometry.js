@@ -3,10 +3,11 @@ function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
 function fixed(v){return Math.round(v*100000)/100000;}
 function angle(dx,dy){return (Math.round(Math.atan2(dy,dx)*180/Math.PI)%180+180)%180;}
 function calibrate(mode,x,y,w,h,prior){
-    if(![2,3,4].includes(mode)||![x,y,w,h].every(Number.isFinite)||w<=0||h<=0||x<0||y<0||x>w||y>h)return null;
+    if(![2,3,4,9].includes(mode)||![x,y,w,h].every(Number.isFinite)||w<=0||h<=0||x<0||y<0||x>w||y>h)return null;
     const dx=x-w/2,dy=y-h/2,d=Math.hypot(dx,dy),spacing=d<2?(prior?.spacing??32):clamp(Math.round(d/3),4,512);
     if(mode===2)return {angle:d<2?(prior?.angle??0):angle(dx,dy),spacing:spacing};
     if(mode===3)return {x:fixed(x/w),y:fixed(y/h),spacing:spacing};
+    if(mode===9)return {x:fixed(x/w),y:fixed(y/h)};
     return {x:fixed(x/w),y:fixed(y/h),step:prior?.step??30};
 }
 function calibrationPoint(x,y,w,h){
@@ -81,7 +82,7 @@ function rayLine(o,p,step,w,h){
     return line(o,d,w,h,true);
 }
 function begin(spec,p,w,h){
-    if(!spec||![2,3,4,5,7,8].includes(spec.mode)||![p[0],p[1],w,h].every(Number.isFinite)||w<=0||h<=0)return null;
+    if(!spec||![2,3,4,5,7,8,9].includes(spec.mode)||![p[0],p[1],w,h].every(Number.isFinite)||w<=0||h<=0)return null;
     if([5,7].includes(spec.mode)){
         if(!calibrationValue(spec.mode,spec.points,w,h))return null;
         let curve;
@@ -91,6 +92,10 @@ function begin(spec,p,w,h){
         }else curve=circleFit(spec.points,w,h);
         const t=nearestAngle(curve,p,curve.start??0),point=curvePoint(curve.o,curve.r,t);
         return {mode:spec.mode,w:w,h:h,curve:curve,t:t,point:point};
+    }
+    if(spec.mode===9){
+        if(!Number.isFinite(spec.x)||!Number.isFinite(spec.y)||spec.x<0||spec.x>1||spec.y<0||spec.y>1)return null;
+        return {mode:9,w:w,h:h,raw:p.slice(),point:p.slice(),vanishing:[[spec.x*w,spec.y*h]],line:null};
     }
     if(spec.mode===8){
         if(!calibrationValue(8,spec.points,w,h))return null;
@@ -115,9 +120,10 @@ function project(ctx,p){
     if(ctx.curve){
         const t=nearestAngle(ctx.curve,p,ctx.t);ctx.t=t;return curvePoint(ctx.curve.o,ctx.curve.r,t);
     }
-    if(ctx.mode===8&&!ctx.line){
+    if([8,9].includes(ctx.mode)&&!ctx.line){
         const delta=sub(p,ctx.raw),length=Math.hypot(...delta);if(length<.5)return ctx.point.slice();
         let score=-1;
+        if(ctx.mode===9){const axes=[[1,0],[0,1]];for(const d of axes){const fit=Math.abs(dot(d,delta)/length);if(fit>score){const l=line(ctx.raw,d,ctx.w,ctx.h);if(l){ctx.line=l;score=fit;}}}}
         for(const vp of ctx.vanishing){
             const v=sub(vp,ctx.raw),norm=Math.hypot(...v);if(norm<.5)continue;
             const d=v.map(n=>n/norm),fit=Math.abs(dot(d,delta)/length);
@@ -144,7 +150,7 @@ function projectPath(ctx,p){
     return out;
 }
 function guideSegments(spec,w,h,rect,zoom){
-    if(!spec||![2,3,4,5,7,8].includes(spec.mode)||!Number.isFinite(zoom)||zoom<=0)return [];
+    if(!spec||![2,3,4,5,7,8,9].includes(spec.mode)||!Number.isFinite(zoom)||zoom<=0)return [];
     const clip=[clamp(rect[0],0,w),clamp(rect[1],0,h),clamp(rect[2],0,w),clamp(rect[3],0,h)];
     if(clip[0]>=clip[2]||clip[1]>=clip[3])return [];
     const origin=anchor(spec,w,h),out=[];
@@ -153,6 +159,27 @@ function guideSegments(spec,w,h,rect,zoom){
         const count=Math.min(128,Math.max(12,Math.ceil(Math.abs(sweep)*Math.sqrt(Math.max(1,r*zoom)))));
         let last=curvePoint(o,r,start);
         for(let i=1;i<=count;i++){const q=curvePoint(o,r,start+sweep*i/count);segment(last,q);last=q;}
+    }
+    if(spec.mode===9){
+        const o=[spec.x*w,spec.y*h];
+        if(!o.every(Number.isFinite)||o[0]<0||o[0]>w||o[1]<0||o[1]>h)return [];
+        // One-point room. Horizon through the authored vanishing dot.
+        // Equal depths of a floor plane project into reciprocal spacing,
+        // densest near the horizon. Bound visible lines, never screen-fake.
+        segment([0,o[1]],[w,o[1]]);
+        const floor=h-o[1];
+        if(floor>0){
+            for(let i=0;i<=12;i++)segment(o,[w*i/12,h]);
+            for(let i=1;i<5;i++){segment(o,[0,o[1]+floor*i/5]);segment(o,[w,o[1]+floor*i/5]);}
+            let previous=h;
+            segment([0,h],[w,h]);
+            for(let n=1;n<=256;n++){
+                const y=o[1]+floor/(1+n*.25);
+                if((previous-y)*zoom<6)continue;
+                segment([0,y],[w,y]);previous=y;
+            }
+        }
+        return out;
     }
     if([5,7,8].includes(spec.mode)){
         if(!calibrationValue(spec.mode,spec.points,w,h))return [];

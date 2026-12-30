@@ -12,7 +12,7 @@ ShellRoot{
         if(!w.layoutPreferences.loaded)return;
         const bar=h.find(w.contentItem,"soulSnapRail");if(!bar)return;
         const records=[];
-        for(const n of [2,3,4,5,7,8]){
+        for(const n of [2,3,4,5,7,9,8]){
             const button=h.find(bar,"soulSnapMode_"+n),glow=h.find(button,"modePrimaryGlow"),source=button?.primaryGlowSource;
             if(!button||!glow||!source||glow.safeSource!==source||source.parent!==glow.parent){h.fail("missing mode "+n);return;}
             const p=source.mapToItem(glow.parent,0,0);

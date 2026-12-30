@@ -1,51 +1,105 @@
-// Apollo Engine shortcut vocabulary. Qt key constants are stable and Linux
-// Command means Control, never Super/Meta. The owner alone executes actions.
-// Pending commands are documented here but do not manufacture operations.
+// One Apollo Engine chord catalog and dispatcher. Linux Command = Control.
+// Local editing never registers compositor/global shortcuts or executes code.
+// Default row order is the intentional cycle order for shared tool chords.
 var Shift=0x02000000, Control=0x04000000, Alt=0x08000000
 var Delete=0x01000007
 function tool(id,label,available){return {id:id,label:label,available:available}}
-function binding(key,modifiers) {
-    if (modifiers===0) {
-        switch(key){
-        case 80:return {key:"P",kind:"tools",tools:[tool("1:1","Pencil",true)]}
-        case 66:return {key:"B",kind:"tools",tools:[tool("1:2","Brush",true),tool("1:5","Effects / Decoration",false)]}
-        case 69:return {key:"E",kind:"tools",tools:[tool("1:3","Eraser",true)]}
-        case 86:return {key:"V",kind:"tools",tools:[tool("2:2","Bucket",true)]}
-        case 71:return {key:"G",kind:"tools",tools:[tool("2:3","Gradient",true)]}
-        case 87:return {key:"W",kind:"tools",tools:[tool("2:1","Wand",true)]}
-        case 77:return {key:"M",kind:"tools",tools:[tool("2:0","Lasso",true)]}
-        case 85:return {key:"U",kind:"tools",tools:[tool("3:1","Figure / Line",true),tool("3:4","Ruler / Protractor",false)]}
-        case 84:return {key:"T",kind:"tools",tools:[tool("3:2","Text",false)]}
-        case 74:return {key:"J",kind:"pending",label:"Distort"}
-        case 75:return {key:"K",kind:"pending",label:"Move"}
-        case 82:return {key:"R",kind:"pending",label:"Rotate view"}
-        }
-    } else if(modifiers===Control) {
-        switch(key){
-        case 90:return {key:"Ctrl+Z",kind:"command",action:"undoStroke"}
-        case 89:return {key:"Ctrl+Y",kind:"command",action:"redoStroke"} // existing native alias
-        case 67:return {key:"Ctrl+C",kind:"pending",label:"Copy"}
-        case 86:return {key:"Ctrl+V",kind:"pending",label:"Paste"}
-        case 88:return {key:"Ctrl+X",kind:"pending",label:"Cut"}
-        case 84:return {key:"Ctrl+T",kind:"pending",label:"Scale / rotate"}
-        case 71:return {key:"Ctrl+G",kind:"command",action:"createFolderForSelectedLayer",label:"New folder and insert layer"}
-        case 69:return {key:"Ctrl+E",kind:"pending",label:"Merge below"}
-        }
-    } else if(modifiers===(Control|Shift)) {
-        switch(key){
-        case 90:return {key:"Ctrl+Shift+Z",kind:"command",action:"redoStroke"}
-        case 84:return {key:"Ctrl+Shift+T",kind:"pending",label:"Free transform"}
-        case 78:return {key:"Ctrl+Shift+N",kind:"pending",label:"New raster layer"}
-        case 69:return {key:"Ctrl+Shift+E",kind:"pending",label:"Merge visible"}
-        }
-    } else if(modifiers===Alt && key===90) {
-        return {key:"Alt+Z",kind:"command",action:"redoStroke"}
-    } else if(modifiers===Shift && key===Delete) {
-        return {key:"Shift+Delete",kind:"pending",label:"Delete outside selection"}
-    } else if(modifiers===(Shift|Alt) && key===69) {
-        return {key:"Shift+Alt+E",kind:"pending",label:"Merge selected"}
-    }
-    return null
+function make(id,label,key,modifiers,kind,action,available){return {id:id,label:label,key:key,modifiers:modifiers,kind:kind,action:action,available:available,locked:false}}
+function locked(id,label,key,modifiers,display){return {id:id,label:label,key:key,modifiers:modifiers,kind:"reserved",action:"",available:true,locked:true,display:display}}
+function defaults(){
+    return [
+        make("pencil","Pencil",80,0,"tool","1:1",true),
+        make("brush","Brush",66,0,"tool","1:2",true),
+        make("decoration","Effects / Decoration",66,0,"tool","1:5",false),
+        make("eraser","Eraser",69,0,"tool","1:3",true),
+        make("bucket","Bucket",86,0,"tool","2:2",true),
+        make("gradient","Gradient",71,0,"tool","2:3",true),
+        make("figure","Figure / Line",85,0,"tool","3:1",true),
+        make("ruler","Ruler / Protractor",85,0,"tool","3:4",false),
+        make("wand","Wand",87,0,"tool","2:1",true),
+        make("lasso","Lasso",77,0,"tool","2:0",true),
+        make("text","Text",84,0,"tool","3:2",false),
+        make("distort","Distort",74,0,"pending","",false),
+        make("move","Move",75,0,"pending","",false),
+        make("rotate-view","Rotate view",82,0,"pending","",false),
+        make("undo","Undo",90,Control,"command","undoStroke",true),
+        make("redo-primary","Redo",90,Control|Shift,"command","redoStroke",true),
+        make("redo-alt","Redo · alternate",90,Alt,"command","redoStroke",true),
+        make("redo-legacy","Redo · existing alias",89,Control,"command","redoStroke",true),
+        make("copy","Copy",67,Control,"pending","",false),
+        make("paste","Paste",86,Control,"pending","",false),
+        make("cut","Cut",88,Control,"pending","",false),
+        make("scale-rotate","Scale / rotate",84,Control,"pending","",false),
+        make("free-transform","Free transform",84,Control|Shift,"pending","",false),
+        make("delete-outside","Delete outside selection",Delete,Shift,"pending","",false),
+        make("raster-layer","New raster layer",78,Control|Shift,"pending","",false),
+        make("folder-layer","New folder and insert layer",71,Control,"command","createFolderForSelectedLayer",true),
+        make("merge-below","Merge below",69,Control,"pending","",false),
+        make("merge-selected","Merge selected",69,Shift|Alt,"pending","",false),
+        make("merge-visible","Merge visible",69,Control|Shift,"pending","",false),
+        locked("help","Open Help",0x01000030,0,"F1"),
+        locked("settings","Open Settings",44,Control,"Ctrl+,"),
+        locked("close-panel","Close contextual panel",0x01000000,0,"Esc"),
+        locked("zoom-in","Zoom in",43,Control,"Ctrl++"),
+        locked("zoom-equal","Zoom in · alternate",61,Control,"Ctrl+="),
+        locked("zoom-out","Zoom out",45,Control,"Ctrl+-"),
+        locked("zoom-reset","Reset zoom",48,Control,"Ctrl+0"),
+        locked("zoom-wheel","Pointer zoom",0,Control,"Ctrl+wheel")
+    ]
+}
+function chordLabel(key,modifiers){
+    var k=key===Delete?"Delete":(key>=48&&key<=57||key>=65&&key<=90)?String.fromCharCode(key):""
+    if(!k)return ""
+    var prefix=[]
+    if(modifiers&Control)prefix.push("Ctrl")
+    if(modifiers&Shift)prefix.push("Shift")
+    if(modifiers&Alt)prefix.push("Alt")
+    return prefix.concat([k]).join("+")
+}
+function safeChord(key,modifiers){
+    if(!Number.isInteger(key)||!Number.isInteger(modifiers))return false
+    if(![0,Shift,Control,Alt,Control|Shift,Shift|Alt].includes(modifiers))return false
+    if(key===Delete&&modifiers!==Shift)return false
+    if(!chordLabel(key,modifiers))return false
+    // Existing recovery and navigation bindings are protected. Ctrl+0 is
+    // reserved even though digits are otherwise allowed.
+    return !defaults().some(r=>r.locked&&r.key===key&&r.modifiers===modifiers)
+}
+function rows(overrides){
+    var all=defaults().map(function(r){
+        var v=overrides&&Object.prototype.hasOwnProperty.call(overrides,r.id)?overrides[r.id]:null
+        var custom=!r.locked&&v&&safeChord(v.key,v.modifiers)
+        var k=custom?v.key:r.key,m=custom?v.modifiers:r.modifiers
+        return Object.assign({},r,{defaultKey:r.key,defaultModifiers:r.modifiers,
+            key:k,modifiers:m,chord:r.locked?r.display:chordLabel(k,m),
+            customized:k!==r.key||m!==r.modifiers})
+    })
+    return all.map(function(r){
+        var members=all.filter(q=>!r.locked&&!q.locked&&q.key===r.key&&q.modifiers===r.modifiers).sort((a,b)=>Number(a.customized)-Number(b.customized))
+        var shared=members.filter(q=>q.id!==r.id)
+        return Object.assign({},r,{shared:shared.map(q=>q.label),cycleOrder:members.map(q=>q.label),cycle:shared.length>0&&r.kind==="tool"&&shared.every(q=>q.kind==="tool")})
+    })
+}
+function preview(id,key,modifiers,overrides){
+    var all=rows(overrides),row=all.find(r=>r.id===id)
+    if(!row||row.locked)return {ok:false,reason:"RECOVERY / NAVIGATION KEY IS FIXED"}
+    if(!safeChord(key,modifiers))return {ok:false,reason:"RESERVED OR UNSUPPORTED KEY"}
+    var peers=all.filter(r=>!r.locked&&r.id!==id&&r.key===key&&r.modifiers===modifiers)
+    if(key===row.key&&modifiers===row.modifiers)return {ok:true,share:false,unchanged:true,chord:row.chord,peers:[]}
+    if(peers.length&&(row.kind!=="tool"||!peers.every(r=>r.kind==="tool")))
+        return {ok:false,reason:"KEY ALREADY USED // "+peers.map(r=>r.label).join(", ")}
+    var next=Object.assign({},overrides??{});next[id]={key:key,modifiers:modifiers}
+    var candidate=rows(next).find(r=>r.id===id)
+    return {ok:true,share:peers.length>0,chord:chordLabel(key,modifiers),peers:peers.map(r=>r.label),cycleOrder:candidate.cycleOrder}
+}
+function binding(key,modifiers,overrides){
+    var matches=rows(overrides).filter(r=>!r.locked&&r.key===key&&r.modifiers===modifiers).sort((a,b)=>Number(a.customized)-Number(b.customized))
+    if(!matches.length)return null
+    var first=matches[0]
+    if(matches.every(r=>r.kind==="tool"))return {key:first.chord,kind:"tools",tools:matches.map(r=>tool(r.action,r.label,r.available))}
+    if(matches.length!==1)return null // never invoke ambiguous command collisions
+    if(first.kind==="command")return {key:first.chord,kind:"command",action:first.action,label:first.label}
+    return {key:first.chord,kind:"pending",label:first.label}
 }
 function nextTool(entry,lastGroup,activeTool) {
     if(!entry ||entry.kind!=="tools"||!entry.tools.length)return null
@@ -58,4 +112,4 @@ function within(item,owner) {
     while(node&&depth++<64){if(node===owner)return true;node=node.parent}
     return false
 }
-if(typeof module!=="undefined")module.exports={binding,nextTool,within,Shift,Control,Alt,Delete}
+if(typeof module!=="undefined")module.exports={binding,nextTool,within,defaults,rows,preview,safeChord,chordLabel,Shift,Control,Alt,Delete}

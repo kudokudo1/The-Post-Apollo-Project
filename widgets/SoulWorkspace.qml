@@ -29,13 +29,14 @@ Item {
             if(!root.applyingShortcutTool)root.shortcutCycleKey="";
         }
     }
+    Connections{target:root.draft.shortcutDraft;function onOverridesChanged(){root.shortcutCycleKey="";}}
     function routeToolShortcut(event){
         const focusItem=root.Window.window?.activeFocusItem;
         if(!root.visible||!canvasViewport.visible||root.editorOpen||root.artboardOpen||root.helpOpen||root.placingKind||
             !Shortcuts.within(focusItem,root)||MenuFocus.protectedFocus(focusItem)||
             artboardDraft.pendingStroke||artboardDraft.pendingLasso||artboardDraft.pendingGradient||canvasViewport.draggingBoard)
             return false;
-        const entry=Shortcuts.binding(event.key,event.modifiers);
+        const entry=Shortcuts.binding(event.key,event.modifiers,draft.shortcutDraft?.overrides??{});
         if(!entry)return false;
         // Pending operations without a real owner are deliberately unhandled;
         // named pending tools may use their existing visible unavailable UI.
@@ -246,7 +247,7 @@ Item {
                 anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4
                 width:Math.max(0,Math.min(330,parent.width-8));height:Math.max(0,Math.min(370,parent.height-8))
                 active:root.helpOpen&&!root.editorOpen;z:11
-                sourceComponent:SoulHelpPanel{onCloseRequested:root.helpRequested(false)}
+                sourceComponent:SoulHelpPanel{shortcutDraft:root.draft.shortcutDraft;onCloseRequested:root.helpRequested(false)}
             }
             Loader{
                 id:settings

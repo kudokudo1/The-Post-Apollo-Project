@@ -93,6 +93,10 @@ Rectangle {
     }
     Flickable {
         id: scroll
+        objectName:"marketQuotaReaderViewport"
+        // Mouse-left drag belongs to document selection, not scroll pan.
+        // Normal wheel, touch/trackpad and mechanical scrollbar remain.
+        acceptedButtons:Qt.NoButton
         anchors.top: title.bottom
         anchors.topMargin: 10
         anchors.left: parent.left

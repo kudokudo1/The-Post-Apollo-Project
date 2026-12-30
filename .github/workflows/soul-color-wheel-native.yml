@@ -10,6 +10,7 @@ on:
       - 'widgets/CreationStationPickerIcons.js'
       - 'components/ModeButton.qml'
       - 'tests/fixtures/SoulColorWheelNative.qml'
+      - 'tests/fixtures/SoulColorSlidersNative.qml'
       - '.github/workflows/soul-color-wheel-native.yml'
 permissions:
   contents: read
@@ -61,6 +62,12 @@ jobs:
           assert all(ImageChops.difference(a,b).convert("RGB").getbbox() for a,b in zip(frames,frames[1:])), "distinct real picker forms"
           print("SOUL_COLOR_WHEEL_VISUAL_PASS")
           PY
+          cp tests/fixtures/SoulColorSlidersNative.qml "$fixture"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/soul-color-wheel-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/sliders.log"
+          ! grep -q SOUL_COLOR_SLIDERS_FAIL "$work/sliders.log"
+          grep -q SOUL_COLOR_SLIDERS_NATIVE_PASS "$work/sliders.log"
+          test -s soul-color-wheel-previews/soul-color-sliders-wide.png
+          test -s soul-color-wheel-previews/soul-color-sliders-compact.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:

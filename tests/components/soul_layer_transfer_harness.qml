@@ -12,9 +12,24 @@ Window {
     function point(x,y){const v=walk(work,"soulWorkspaceViewport"),b=doc.selectedBoard,p=v.screenAt(b.x+x,b.y+y);return v.mapToItem(root.contentItem,p.x,p.y);}
     function mark(x,y,c){return doc.beginStroke(x,y,c,12,100,"pencil")&&doc.appendStroke(x+18,y)&&doc.commitStroke();}
     function prep(){layout.setExtent("right-inner",240);layout.setPaneExtent(6,600);return mark(22,25,"#ff0000")&&doc.addLayer()&&mark(28,25,"#0000ff")&&doc.setLayerOpacity("layer-2",50);}
-    function state(){return JSON.stringify({notice:doc.notice,tool:layout.paneOneActiveButton,hex:layout.colorDraft.selectedHex,alpha:layout.colorDraft.selectedAlpha,selected:doc.selectedBoard.selectedLayerId,layers:doc.layerList(doc.selectedBoard),folders:doc.folders(doc.selectedBoard),mergeSelection:doc.mergeSelectionIds,nextId:doc.selectedBoard.nextLayerId});}
+    function state(){return JSON.stringify({notice:doc.notice,tool:layout.paneOneActiveButton,hex:layout.colorDraft.selectedHex,alpha:layout.colorDraft.selectedAlpha,selectedFolder:doc.selectedBoard.selectedFolderId??"",selected:doc.selectedBoard.selectedLayerId,layers:doc.layerList(doc.selectedBoard),folders:doc.folders(doc.selectedBoard),mergeSelection:doc.mergeSelectionIds,nextId:doc.selectedBoard.nextLayerId});}
     function resizeLayerPane(w,h){layout.setExtent("right-inner",w);layout.setPaneExtent(6,h);}
     function manyLayers(){for(let i=0;i<18;i++)if(!doc.addLayer())return false;return true;}
+    function newFolder(){return doc.createFolder();}
+    property string rootFolder:""
+    property string nestedFolder:""
+    property string nestedLayer:""
+    function nestedFolderFixture(){
+        if(!doc.createFolder())return false;rootFolder=doc.selectedBoard.selectedFolderId;
+        if(!doc.addLayer()||!mark(72,25,"#00ff00")||!doc.createFolder())return false;
+        nestedFolder=doc.selectedBoard.selectedFolderId;
+        if(!doc.addLayer()||!mark(75,55,"#ff00ff"))return false; nestedLayer=doc.selectedBoard.selectedLayerId;
+        return doc.setLayerVisible(nestedLayer,false)&&doc.toggleFolder(nestedFolder)&&doc.selectFolder(rootFolder);
+    }
+    function folderDescendantLock(on){return doc.setLayerLocked(nestedLayer,on);}
+    function folderAncestorLock(on){return doc.setFolderLocked(rootFolder,on);}
+    function snapshot(){return JSON.stringify(doc.exportSnapshot(doc.selectedId));}
+    function reopen(entry){return doc.openArchived(JSON.parse(entry),{});}
     function lock(on){return doc.setLayerLocked("layer-2",on);}
     function select(id){return doc.selectLayer(id);}
     function addVisible(){return doc.addLayer()&&mark(70,75,"#00ff00")&&doc.createFolderForSelectedLayer()&&doc.setFolderOpacity(doc.selectedLayer(doc.selectedBoard).folderId,50);}

@@ -145,4 +145,49 @@ with tempfile.TemporaryDirectory() as d:
             click_at(button,button.width()/2,button.height()/2)
             assert len(state()["layers"])==count+1 and state()["layers"][-1]["storageType"]==kind
             click_at(delete,delete.width()/2,delete.height()/2);assert len(state()["layers"])==count
-    print("SOUL_LAYER_TRANSFER_NATIVE_PASS pinned footer/list scroll compact and tall, translucent list, dividers, actual Add and actual slots4/5, source preserved+emptied, lower exact identity/pigment, lock refusal, Undo/Redo and icons")
+    window.resizeLayerPane(240,600);QTest.qWait(160)
+    def click(name):
+        i=find(name);click_at(i,i.width()/2,i.height()/2)
+    # Empty folder deletes immediately as its own chronological step.
+    assert window.newFolder();QTest.qWait(80)
+    before=state();fid=before["selectedFolder"];assert fid
+    click("soulPane6SecondRight_8")
+    assert not any(f["id"]==fid for f in state()["folders"])
+    key(Qt.Key_Z);assert state()["folders"]==before["folders"] and state()["selectedFolder"]==fid
+    key(Qt.Key_Z,ctrl|Qt.ShiftModifier);assert not any(f["id"]==fid for f in state()["folders"])
+    # Nested hidden/collapsed content is included and cannot bypass a child lock.
+    assert window.nestedFolderFixture();QTest.qWait(100)
+    root_id=window.property("rootFolder");nested_id=window.property("nestedFolder")
+    assert window.folderDescendantLock(True);QTest.qWait(60)
+    locked=state();delete=find("soulPane6SecondRight_8")
+    assert not delete.property("available")
+    click("soulPane6SecondRight_8");assert state()["layers"]==locked["layers"] and state()["folders"]==locked["folders"]
+    assert window.folderDescendantLock(False);QTest.qWait(60)
+    assert window.folderAncestorLock(True);QTest.qWait(60)
+    assert not delete.property("available")
+    assert window.folderAncestorLock(False);QTest.qWait(60)
+    before=state();assert delete.property("available")
+    click("soulPane6SecondRight_8");assert find("soulConfirmDeleteLayer").isVisible()
+    click("soulCancelDeleteLayer");assert state()["layers"]==before["layers"] and state()["folders"]==before["folders"]
+    click("soulPane6SecondRight_8")
+    assert window.folderDescendantLock(True);QTest.qWait(60)
+    click("soulConfirmDeleteLayer")
+    assert any(f["id"]==root_id for f in state()["folders"]) and find("soulConfirmDeleteLayer").isVisible()
+    click("soulCancelDeleteLayer");assert window.folderDescendantLock(False);QTest.qWait(60)
+    click("soulPane6SecondRight_8");click("soulConfirmDeleteLayer")
+    after=state()
+    assert not any(f["id"] in (root_id,nested_id) for f in after["folders"])
+    assert len(after["layers"])==len(before["layers"])-2
+    assert after["layers"]==[l for l in before["layers"] if l.get("folderId") not in (root_id,nested_id)]
+    key(Qt.Key_Z);assert state()["layers"]==before["layers"] and state()["folders"]==before["folders"] and state()["selectedFolder"]==root_id
+    key(Qt.Key_Z,ctrl|Qt.ShiftModifier);assert state()["layers"]==after["layers"] and state()["folders"]==after["folders"]
+    import subprocess,sys
+    with tempfile.TemporaryDirectory() as data:
+        env=dict(os.environ,XDG_DATA_HOME=data);script=Path(__file__).resolve().parents[2]/"scripts/soul/canvas_archive.py"
+        def call(request):return json.loads(subprocess.run([sys.executable,"-B",str(script)],input=json.dumps(request)+"\n",text=True,capture_output=True,env=env,check=True).stdout)
+        snap=json.loads(window.snapshot())
+        entry=call({"operation":"save","source":None,"document":snap})["entry"]
+        cold=call({"operation":"open","ref":entry["ref"]})["entry"]
+        assert cold["document"]==snap and window.reopen(json.dumps(cold))
+        assert state()["layers"]==after["layers"] and state()["folders"]==after["folders"]
+    print("SOUL_LAYER_TRANSFER_NATIVE_PASS pinned footer/list scroll compact and tall, translucent list, dividers, actual Add and actual slots4/5, source preserved+emptied, lower exact identity/pigment, lock refusal, Undo/Redo and icons, empty/nested folder Delete, protected/changed confirmation refusal, exact atomic Undo/Redo and cold archive")

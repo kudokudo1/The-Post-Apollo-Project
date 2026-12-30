@@ -1,0 +1,31 @@
+name: Finance Market Red selectable quota
+on:
+  pull_request:
+    paths:
+      - 'widgets/FinanceMarketQuotaStatusPane.qml'
+      - 'components/SelectableGohuText.qml'
+      - 'components/TextInteractionMenu.qml'
+      - 'components/NeonScrollBar.qml'
+      - 'tests/finance/test_market_quota_selectable_qt.py'
+      - 'tests/fixtures/FinanceQuotaSelectableFixture.qml'
+      - '.github/workflows/finance-market-red-selectable-quota.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon0
+          python -m pip install PySide6==6.10.1
+      - run: python tests/finance/test_market_quota_selectable_qt.py

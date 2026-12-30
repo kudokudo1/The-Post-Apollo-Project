@@ -14,13 +14,34 @@ Rectangle {
     border.color: Colors.cyan
     clip: true
 
+    // Usage observations remain local-copy only. Generic explanations may
+    // be explicitly handed to unsaved/unsent drafts.
+    component QuotaValueText: SelectableGohuText {
+        id: quotaText
+        property bool inScroll: true
+        WheelHandler {
+            target: null
+            blocking: true
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            enabled: quotaText.inScroll && quotaText.surfaceEditor !== null
+            onWheel: event => quotaScrollBar.handleWheel(event)
+        }
+    }
+    component QuotaGuideText: QuotaValueText {
+        selectedTextDraftHandoff: typeof SelectedTextDraftRouter.notesDestination === "function"
+            && typeof SelectedTextDraftRouter.cherryDestination === "function"
+            ? function(destination, text) { return SelectedTextDraftRouter.request(destination, text); }
+            : null
+    }
+
     FinanceServices.FinanceMarketQuotaStatusService {
         id: localQuota
         monitoring: quotaPane.active
     }
 
-    GohuText {
+    QuotaGuideText {
         id: title
+        inScroll: false
         anchors.top: parent.top
         anchors.topMargin: 11
         anchors.left: parent.left
@@ -48,8 +69,9 @@ Rectangle {
         accentColor: Colors.magenta
         onLeftClicked: quotaPane.exitRequested()
     }
-    GohuText {
+    QuotaGuideText {
         id: footer
+        inScroll: false
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 8
         anchors.left: parent.left
@@ -81,7 +103,7 @@ Rectangle {
             id: body
             width: Math.max(0,scroll.width-20)
             spacing: 12
-            GohuText {
+            QuotaGuideText {
                 width: parent.width
                 text: "LOCAL SQLITE RESERVATIONS // NO PROVIDER REQUESTS"
                 textFormat: Text.PlainText
@@ -100,7 +122,7 @@ Rectangle {
                 available: quotaPane.active && !localQuota.loading
                 onLeftClicked: localQuota.refresh()
             }
-            GohuText {
+            QuotaValueText {
                 width: body.width
                 text: localQuota.message
                 textFormat: Text.PlainText
@@ -108,7 +130,7 @@ Rectangle {
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
             }
-            GohuText {
+            QuotaValueText {
                 width: body.width
                 text: localQuota.snapshot
                     ? ("UTC DAY "+localQuota.snapshot.utcDay
@@ -140,7 +162,7 @@ Rectangle {
                         border.width: 1
                         border.color: modelData.recordState==="known"
                             ? Colors.cyan : Colors.orange
-                        GohuText {
+                        QuotaValueText {
                             id: providerTitle
                             anchors.top: parent.top
                             anchors.topMargin: 8
@@ -154,7 +176,7 @@ Rectangle {
                             font.bold: true
                             color: Colors.cyan
                         }
-                        GohuText {
+                        QuotaValueText {
                             id: number
                             objectName: "marketQuotaReservedLabel"
                             anchors.top: providerTitle.bottom
@@ -192,7 +214,7 @@ Rectangle {
                                 color: Colors.orange
                             }
                         }
-                        GohuText {
+                        QuotaValueText {
                             anchors.top: barBackground.bottom
                             anchors.topMargin: 5
                             anchors.left: number.left
@@ -210,7 +232,7 @@ Rectangle {
                     }
                 }
             }
-            GohuText {
+            QuotaGuideText {
                 width: body.width
                 text: "ZERO LOCAL RESERVED DOES NOT MEAN ZERO PROVIDER USAGE. "
                     +"LEGACY SIX-STOCK READER, OTHER DEVICES AND OUTSIDE "
@@ -220,7 +242,7 @@ Rectangle {
                 font.pixelSize: 11
                 wrapMode: Text.WordWrap
             }
-            GohuText {
+            QuotaGuideText {
                 width: body.width
                 text: "MISSING, BUSY OR UNTRUSTED LEDGER = UNKNOWN. "
                     +"NO DATABASE CREATE, RESET OR REPAIR. REFRESH TO RECHECK."

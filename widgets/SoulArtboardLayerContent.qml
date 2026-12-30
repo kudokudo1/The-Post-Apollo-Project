@@ -106,7 +106,32 @@ Item{
                         }
                         ctx.beginPath();for(const run of m.runs){const x=run.x*scale-panX,y=run.y*scale-panY,w=run.w*scale;if(x+w<0||x>width||y+scale<0||y>height)continue;ctx.rect(x,y,w,scale);}ctx.fill();
                     }
+                    function figure(ctx,m){
+                        const q=m.figure,pts=m.points;if(!q||pts.length<2)return;
+                        const X=v=>v*scale-panX,Y=v=>v*scale-panY,first=pts[0],last=pts[pts.length-1];
+                        const ax=X(first[0]),ay=Y(first[1]),bx=X(last[0]),by=Y(last[1]);
+                        const cx=(ax+bx)/2,cy=(ay+by)/2,rx=Math.abs(bx-ax)/2,ry=Math.abs(by-ay)/2;
+                        ctx.globalCompositeOperation="source-over";ctx.lineWidth=m.width*scale;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();
+                        if(q.mode==="rectangle")ctx.rect(Math.min(ax,bx),Math.min(ay,by),rx*2,ry*2);
+                        else if(q.mode==="ellipse"){
+                            const k=.5522847498;ctx.moveTo(cx+rx,cy);ctx.bezierCurveTo(cx+rx,cy+k*ry,cx+k*rx,cy+ry,cx,cy+ry);ctx.bezierCurveTo(cx-k*rx,cy+ry,cx-rx,cy+k*ry,cx-rx,cy);ctx.bezierCurveTo(cx-rx,cy-k*ry,cx-k*rx,cy-ry,cx,cy-ry);ctx.bezierCurveTo(cx+k*rx,cy-ry,cx+rx,cy-k*ry,cx+rx,cy);ctx.closePath();
+                        }else if(q.mode==="polygon"||q.mode==="star"){
+                            const n=q.mode==="polygon"?q.sides:q.starPoints*2;
+                            for(let i=0;i<n;i++){const a=-Math.PI/2+i*Math.PI*2/n,ratio=q.mode==="star"&&i%2?q.inner/100:1,x=cx+Math.cos(a)*rx*ratio,y=cy+Math.sin(a)*ry*ratio;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.closePath();
+                        }else if(q.mode==="curve"||q.mode==="bezier"){
+                            const dx=bx-ax,dy=by-ay;ctx.moveTo(ax,ay);
+                            if(q.mode==="curve")ctx.quadraticCurveTo(cx-dy*q.bendA/100,cy+dx*q.bendA/100,bx,by);
+                            else ctx.bezierCurveTo(ax+dx/3-dy*q.bendA/100,ay+dy/3+dx*q.bendA/100,ax+dx*2/3-dy*q.bendB/100,ay+dy*2/3+dx*q.bendB/100,bx,by);
+                        }else{
+                            ctx.moveTo(ax,ay);
+                            if(q.mode==="polyline")for(let i=1;i<pts.length;i++)ctx.lineTo(X(pts[i][0]),Y(pts[i][1]));
+                            else {for(let i=1;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];ctx.quadraticCurveTo(X(a[0]),Y(a[1]),X((a[0]+b[0])/2),Y((a[1]+b[1])/2));}ctx.lineTo(bx,by);}
+                        }
+                        if(q.fill&&q.fillAlpha>0){ctx.globalAlpha=m.opacity/100*q.fillAlpha/255;ctx.fillStyle=q.fillHex;ctx.fill();}
+                        if(q.strokeAlpha>0){ctx.globalAlpha=m.opacity/100*q.strokeAlpha/255;ctx.strokeStyle=m.color;ctx.stroke();}
+                    }
                     function mark(ctx,m){
+                        if(m?.tool==="figure"){figure(ctx,m);return;}
                         if(m?.kind==="region-fill"){regionFill(ctx,m);return;}
                         if(!m?.points?.length||scale<=0)return;
                         const radius=m.width*scale/2;

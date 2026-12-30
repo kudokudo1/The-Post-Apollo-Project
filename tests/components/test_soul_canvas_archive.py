@@ -81,6 +81,21 @@ class CanvasArchiveTest(unittest.TestCase):
             for bad in (dict(doc,layers=[dict(layer,tagId="dark")]),dict(doc,layers=[dict(layer,locked=1)]),dict(doc,layers=[dict(layer,blendMode="fake")]),dict(doc,nextLayerTagId=1),dict(doc,layerTags=[{"id":"tag-1","name":"Red","hex":"#123456"}]),dict(doc,layerTags=[])):
                 self.assertFalse(call({"operation":"save","source":None,"document":bad})["ok"])
 
+    def test_figure_mark_exact_and_invalid_refusal(self):
+        with tempfile.TemporaryDirectory() as td:
+            env=dict(os.environ,XDG_DATA_HOME=td)
+            def call(req):
+                proc=subprocess.run([sys.executable,"-B",str(SCRIPT)],input=json.dumps(req)+"\n",text=True,capture_output=True,env=env,check=True)
+                return json.loads(proc.stdout)
+            figure={"mode":"star","sides":5,"starPoints":5,"inner":45,"bendA":35,"bendB":-25,"strokeAlpha":255,"fill":True,"fillHex":"#00ff00","fillAlpha":255}
+            mark={"kind":"stroke","tool":"figure","color":"#ff0000","width":5,"opacity":100,"points":[[10,10],[80,80]],"figure":figure}
+            layer={"id":"layer-1","name":"Layer 1","visible":True,"opacity":100,"content":[mark]}
+            doc={"version":1,"name":"Figure","x":20,"y":30,"size":120,"worldWidth":960,"worldHeight":720,"camera":{"x":0,"y":0,"zoom":1},"content":[],"layers":[layer],"selectedLayerId":"layer-1","nextLayerId":2}
+            entry=call({"operation":"save","source":None,"document":doc})["entry"]
+            self.assertEqual(call({"operation":"open","ref":entry["ref"]})["entry"]["document"],doc)
+            for invalid in (dict(mark,figure=dict(figure,starPoints=33)),dict(mark,figure=dict(figure,mode="curve")),dict(mark,points=[[0,0]]),dict(mark,figure=dict(figure,strokeAlpha=256))):
+                self.assertFalse(call({"operation":"save","source":None,"document":dict(doc,layers=[dict(layer,content=[invalid])])})["ok"])
+
     def test_layer_folders_exact_and_cycle_refusal(self):
         with tempfile.TemporaryDirectory() as td:
             env=dict(os.environ,XDG_DATA_HOME=td)

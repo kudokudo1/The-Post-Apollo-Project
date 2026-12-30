@@ -89,7 +89,8 @@ def shape(s,o,first):
             o.require(boolean(l["textureEnabled"]) and l["appliedTexture"] is not None,"INVALID_FORM_POSITIVE_TEXTURE")
             texture.normalize_recipe(l["appliedTexture"],o)
     for l in n:
-        o.require(o.keys(l,*NEG_KEYS) and identity(l["id"],"negative")
+        o.require((o.keys(l,*NEG_KEYS) or o.keys(l,*NEG_KEYS,"rotation"))
+            and ("rotation" not in l or int_range(l["rotation"],-180,180)) and identity(l["id"],"negative")
             and l["kind"] in ("radius","chamfer","ellipse","polygon","star")
             and int_range(l["centerX"],0,1000) and int_range(l["centerY"],0,1000)
             and int_range(l["width"],25,1000) and int_range(l["height"],25,1000)

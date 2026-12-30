@@ -104,9 +104,37 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     QTest.qWait(200)
     assert specimen.property("ready") and sample(specimen)==background
     assert sample(specimen,cornerX,cornerY).name()==red
+    # A narrow, unequal-axis opening rotates about its own actual pixel
+    # center (not its normalized permille axes), while the chassis and
+    # underlying Positive/Texture content stay stationary.
+    assert draft.setNegativeParameter("kind","radius")
+    assert draft.setNegativeParameter("radius",0)
+    assert draft.setNegativeParameter("width",600) and draft.setNegativeParameter("height",100)
+    assert records()[0]["negativeHoles"][0]["rotation"]==0
+    delta=min(specimen.width(),specimen.height())*.15
+    cx,cy=specimen.width()/2,specimen.height()/2
+    QTest.qWait(200)
+    assert sample(specimen,cx+delta,cy)==background and sample(specimen,cx,cy+delta).name()==red
+    rotation=find(negative,"creationStationNegativeSlider_rotation")
+    click(rotation,rotation.width()*.75,rotation.height()/2)
+    actual=int(records()[0]["negativeHoles"][0]["rotation"])
+    assert 70<=actual<=110,actual
+    for _ in range(abs(actual-90)):
+        QTest.keyClick(window,Qt.Key_Right if actual<90 else Qt.Key_Left)
+    QTest.qWait(250)
+    hole=records()[0]["negativeHoles"][0]
+    assert hole["rotation"]==90 and hole["centerX"]==hole["centerY"]==500
+    assert sample(specimen,cx+delta,cy).name()==red and sample(specimen,cx,cy+delta)==background
+    assert sample(specimen,cx,cy)==background
+    assert not draft.setNegativeParameter("rotation",181)
+    assert not draft.setNegativeParameter("rotation",-181)
+    assert draft.setNegativeParameter("rotation",0)
+    assert draft.setNegativeParameter("width",250) and draft.setNegativeParameter("height",250)
+    assert draft.setNegativeParameter("kind","ellipse")
+    QTest.qWait(200)
     # Legacy records retain their physical cut: rectangle ignored its stored radius.
     old=records()[0]["negativeHoles"][0]
-    legacy=dict(old,kind="rectangle",radius=500);legacy.pop("cut",None)
+    legacy=dict(old,kind="rectangle",radius=500);legacy.pop("cut",None);legacy.pop("rotation",None)
     expression=QQmlExpression(engine.rootContext(),draft,"updateSelected("+json.dumps({"negativeHoles":[legacy]})+")")
     expression.evaluate()
     assert not expression.hasError(),expression.error().toString()
@@ -128,6 +156,7 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     QTest.qWait(250)
     assert sample(specimen).name()==red
     assert sample(specimen,specimen.width()*.25,specimen.height()/2)==background
+    assert draft.setNegativeParameter("rotation",-35)
     retained=records()[0]["negativeHoles"]
     assert records()[0]["textureEnabled"]
     if os.environ.get("CREATION_STATION_NEGATIVE_CAPTURE"):
@@ -203,4 +232,4 @@ with tempfile.TemporaryDirectory(prefix="creation-canvas-") as temp:
     click(find(negative,"creationStationNegativeRemoveHole"))
     QTest.qWait(150)
     assert sample(specimen,specimen.width()*.25,specimen.height()/2).name()==red
-    print("PASS: true per-shape Negative alpha over Positive, Radius zero and positive, chamfer, ellipse, legacy normalization, Positive removal, Form alpha and Shape silhouette, relative move, independent shapes and all modes")
+    print("PASS: true per-shape Negative alpha over Positive, Radius zero and positive, chamfer, ellipse, rotation, legacy normalization, Positive removal, Form alpha and Shape silhouette, relative move, independent shapes and all modes")

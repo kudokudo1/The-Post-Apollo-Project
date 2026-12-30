@@ -656,7 +656,12 @@ function makeDomains(shapes,bounds,completeForm,polygonFn,holeBoundsFn,starFn) {
                     starPoints:hole.kind==="star"?hole.starPoints||4:0,starInner:hole.starInner||453,starCurved:hole.starCurved!==false,
                     cornerRadius:["radius","rounded"].includes(hole.kind)?b.radius:0,
                     chamferCut:hole.kind==="chamfer"?b.cut:0};
-                const poly=prepareDomain(contour(x+b.x,y+b.y,b.width,b.height,g,polygonFn,true,starFn),g);
+                let outline=contour(x+b.x,y+b.y,b.width,b.height,g,polygonFn,true,starFn);
+                if(b.angle){
+                    const cx=x+b.x+b.width/2,cy=y+b.y+b.height/2,co=Math.cos(b.angle),si=Math.sin(b.angle);
+                    outline=outline.map(p=>[cx+(p[0]-cx)*co-(p[1]-cy)*si,cy+(p[0]-cx)*si+(p[1]-cy)*co]);
+                }
+                const poly=prepareDomain(outline,g);
                 if(!poly)return null; // never paint through an unrepresentable hole
                 domain.holes.push(poly);
             }

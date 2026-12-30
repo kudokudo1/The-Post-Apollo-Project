@@ -88,3 +88,29 @@ test("deep and shallow curved contours and a high-point concave aperture remain 
     const scene=R.buildAssembly(layer,settings,[d]);assert.ok(scene,"32-point real hole");
     assert.ok(Math.abs(facetArea(scene)-(R.area(d.outer.poly)-overlap(d.outer,d.holes[0])))<1e-6);
 });
+
+test("each hole rotates its actual XY contour about its own center, preserving extent and subtraction",()=>{
+    const outer={...shape,starPoints:0};
+    for(const kind of ["radius","chamfer","ellipse","polygon","star"]){
+        const h={...N.newHole("negative-1"),kind,centerX:420,centerY:510,width:400,height:180,
+            radius:150,cut:100,polygonSides:5,starPoints:5,starInner:350,starCurved:true};
+        const d0=domains({...outer,negativeHoles:[h]})[0];
+        const d1=domains({...outer,negativeHoles:[{...h,rotation:-37}]})[0];
+        const a=d0.holes[0],b=d1.holes[0];
+        const cx=d0.x+d0.width*h.centerX/1000,cy=d0.y+d0.height*h.centerY/1000;
+        const angle=-37*Math.PI/180,co=Math.cos(angle),si=Math.sin(angle);
+        assert.ok(Math.abs(R.area(a.poly)-R.area(b.poly))<1e-8,kind);
+        assert.equal(a.poly.length,b.poly.length,kind);
+        for(let i=0;i<a.poly.length;i++){
+            const p=a.poly[i],q=b.poly[i],x=p[0]-cx,y=p[1]-cy;
+            assert.ok(Math.hypot(cx+x*co-y*si-q[0],cy+x*si+y*co-q[1])<1e-8,kind);
+        }
+        assert.ok(R.preparedContains(b,[cx,cy]),kind);
+        const pieces=R.preparedSubtract(d1.outer.poly,b);
+        assert.ok(pieces&&Math.abs(pieces.reduce((sum,p)=>sum+R.area(p),0)-(R.area(d1.outer.poly)-R.area(b.poly)))<1e-7,kind);
+    }
+    const legacy=N.newHole("negative-2");delete legacy.rotation;
+    assert.equal(N.normalize([legacy])[0].rotation,undefined);
+    assert.equal(N.normalize([{...legacy,rotation:0}])[0].rotation,0);
+    for(const rotation of [-181,181,1.5,"90",true])assert.equal(N.normalize([{...legacy,rotation}]),null);
+});

@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     for key,v in (("contour","star"),("starPoints",5),("starInner",480),("starCurved",False),("insetX",100),("insetY",100)):
         assert canvas.setPositiveParameter(key,v),key
     assert canvas.addNegativeHole()
-    for key,v in (("kind","star"),("starPoints",4),("starInner",380),("starCurved",True),("width",260),("height",260)):
+    for key,v in (("kind","star"),("starPoints",4),("starInner",380),("starCurved",True),("width",260),("height",260),("rotation",37)):
         assert canvas.setNegativeParameter(key,v),key
     click(find(frame,"creationStationMode_textures"));click(find(frame,"creationStationMagickMode_textures"))
     build=find(frame,"creationStationTextureBuild");draft=find(frame,"creationStationTextureDraft")
@@ -91,6 +91,12 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     click(find(build,"creationStationTexturePreview_form"))
     wait_until(lambda:scene() and scene().get("domains") and len(scene()["domains"][0]["holes"])==1,"concave Form actual holes")
     d=scene()["domains"][0];assert len(d["holes"][0]["poly"])==64 and len(d["positive"][0]["poly"])==10
+    import math
+    tip=d["holes"][0]["poly"][0]
+    # First star tip points upward before rotation; positive clockwise 37°
+    # in y-down coordinates places it right of its own unchanged center.
+    assert tip[0]>d["centerX"] and tip[1]<d["centerY"]
+    assert abs(math.degrees(math.atan2(tip[0]-d["centerX"],d["centerY"]-tip[1]))-37)<1e-6
     back=pixel(d["x"]+.07*d["width"],d["y"]+.07*d["height"])
     assert pixel(d["centerX"],d["centerY"])==back,"true star aperture"
     assert pixel(d["centerX"],d["y"]+.13*d["height"])!=back

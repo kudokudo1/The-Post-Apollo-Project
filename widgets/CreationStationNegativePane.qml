@@ -106,6 +106,7 @@ SectionFrame {
         }
         Repeater {
             model:[{id:"centerX",label:"X",min:0,max:1000},{id:"centerY",label:"Y",min:0,max:1000},
+                {id:"rotation",label:"Rotate",min:-180,max:180},
                 {id:"width",label:"Width",min:25,max:1000},{id:"height",label:"Height",min:25,max:1000},
                 {id:"radius",label:"Radius",min:0,max:500},{id:"cut",label:"Cut",min:0,max:500},
                 {id:"polygonSides",label:"Sides",min:3,max:Contour.maxSides},{id:"starPoints",label:"Points",min:3,max:Contour.maxStarPoints},
@@ -123,13 +124,13 @@ SectionFrame {
                     objectName:"creationStationNegativeSlider_"+row.modelData.id
                     x:49;width:Math.max(1,parent.width-86);height:parent.height
                     selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1
-                    minimumValue:row.modelData.min;maximumValue:row.modelData.max;valueStep:["polygonSides","starPoints"].includes(row.modelData.id)?1:5
+                    minimumValue:row.modelData.min;maximumValue:row.modelData.max;valueStep:["polygonSides","starPoints","rotation"].includes(row.modelData.id)?1:5
                     currentValue:row.value;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9
                     accentColor:Colors.cyan
-                    Accessible.name:row.modelData.label+" relative to shape, percent"
+                    Accessible.name:row.modelData.id==="rotation"?"Hole rotation, degrees":row.modelData.label+" relative to shape, percent"
                     onValueRequested:value=>pane.draft.setNegativeParameter(row.modelData.id,value)
                 }
-                GohuText {anchors.right:parent.right;width:35;height:parent.height;text:["polygonSides","starPoints"].includes(row.modelData.id)?String(row.value):Math.round(row.value/10)+"%";color:Colors.cyan;font.pixelSize:10;horizontalAlignment:Text.AlignRight;verticalAlignment:Text.AlignVCenter}
+                GohuText {anchors.right:parent.right;width:35;height:parent.height;text:row.modelData.id==="rotation"?row.value+"°":["polygonSides","starPoints"].includes(row.modelData.id)?String(row.value):Math.round(row.value/10)+"%";color:Colors.cyan;font.pixelSize:10;horizontalAlignment:Text.AlignRight;verticalAlignment:Text.AlignVCenter}
             }
         }
     }

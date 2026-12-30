@@ -26,6 +26,9 @@ Rectangle {
         readVisible: phonePane.visible && phonePane.selectedSection === "MESSAGES"
                      && phonePane.personalApproved && !phonePane.personalNeedsExplicitReload
                      && phonePane.personalReadStatus === "LOCAL_SNAPSHOT"
+                     && !!phoneContactList.selectedConversation
+                     && String(phoneContactList.selectedConversation.id)
+                         === phoneReadAdapter.selectedConversationId
     }
     Connections {
         target: phonePane.phoneReplyHost
@@ -690,7 +693,10 @@ Rectangle {
             if (personalApproved && !personalNeedsExplicitReload)
                 loadPersonalSnapshot();
             else
-                checkPersonalApproval(false, false);
+                // Returning from DEVICE may have cancelled the opening
+                // status check before the saved approval was delivered.
+                // Recheck and load only remembered, still-valid consent.
+                checkPersonalApproval(!personalNeedsExplicitReload, false);
         }
     }
     onStageHoleXChanged: {

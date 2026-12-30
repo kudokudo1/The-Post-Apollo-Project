@@ -31,9 +31,12 @@ QtObject {
         ? host.replyAuthorityRevision : -1
     readonly property bool canSend: readVisible && !!host && !!scope
         && authorityRevision >= 0 && !sending && !unknownHold && typeof host.canReply === "function" && host.canReply(contextKey, conversationId) === true
-    readonly property string status: unknownHold ? "OUTCOME UNKNOWN // DO NOT RESEND"
+    // Send status belongs to a selected, already-authorized read thread.
+    // Do not label disconnected/empty/loading PHONE as reply-locked.
+    readonly property string status: !readVisible || !scope ? ""
+        : unknownHold ? "OUTCOME UNKNOWN // DO NOT RESEND"
         : sending ? "SENDING // AWAITING PHONE"
-        : feedback || (!host ? "REPLY LOCKED // PHONE SEND ACCESS REQUIRED" : "")
+        : feedback || (!host ? "READ ONLY // SEND ACCESS NOT GRANTED" : "")
 
     function requestReply(conversation, body) {
         if (!canSend || conversation !== conversationId || typeof body !== "string"

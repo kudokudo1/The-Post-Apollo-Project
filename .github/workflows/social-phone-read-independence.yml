@@ -1,0 +1,28 @@
+name: Social PHONE read independence
+on:
+  pull_request:
+    paths:
+      - 'widgets/messanger/PhonePane.qml'
+      - 'services/messaging/adapters/BlueFerry*.qml'
+      - 'services/messaging/adapters/BlueFerryProjectionView.js'
+      - 'tests/phone/tst_blueferry_read_independence.qml'
+      - 'tests/messaging/test_social_contact_list_four_line_star_refresh.py'
+      - '.github/workflows/social-phone-read-independence.yml'
+permissions:
+  contents: read
+jobs:
+  native-read:
+    runs-on: ubuntu-latest
+    container: {image: 'fedora:44'}
+    timeout-minutes: 8
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False git qt6-qtbase-gui qt6-qtdeclarative qt6-qtdeclarative-devel python3
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B tests/messaging/test_social_contact_list_four_line_star_refresh.py
+      - name: Actual read projection, selected thread, and isolated reply gate
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: /usr/lib64/qt6/bin/qmltestrunner -input tests/phone/tst_blueferry_read_independence.qml

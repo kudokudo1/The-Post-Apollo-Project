@@ -358,7 +358,8 @@ ProjectorPanelFrame {
         {id: "sound", label: "Sound"},
         {id: "glow", label: "Glow"},
         {id: "glitter", label: "Glitter"},
-        {id: "wear", label: "Wear"}
+        {id: "wear", label: "Wear"},
+        {id: "interaction", label: "Interaction"}
     ]
     property string selectedEffectModeId: "animation"
     property bool effectsDraftRequested:false

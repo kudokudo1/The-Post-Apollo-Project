@@ -60,9 +60,10 @@ Item{
                                 objectName:"soulSnapMode_"+mode;width:root.side;height:width;bordered:true
                                 selected:root.selectedMode===mode;interactive:mode!==6;opacity:interactive?1:.32
                                 textOnly:true;labelFontSize:10;labelText:mode===1?"Ø":mode===6?String(mode):""
-                                customArtwork:mode>=2&&mode!==6;customPrimaryGlowSource:symbol
+                                customArtwork:mode>=2&&mode!==6;customPrimaryGlowSource:symbol;primaryGlowHost:button.customArtwork?symbolSlot:null
                                 Accessible.name:title;activeFocusOnTab:interactive&&visible;keyboardActive:activeFocus;keyboardSelected:activeFocus
                                 Controls.ToolTip.visible:hovered&&!pressed;Controls.ToolTip.text:title
+                                Item{id:symbolSlot;anchors.fill:parent
                                 Canvas{
                                     id:symbol;anchors.centerIn:parent;width:Math.max(0,button.width-5);height:width;visible:button.customArtwork;enabled:false
                                     property color ink:button.primaryColor
@@ -79,6 +80,7 @@ Item{
                                         c.stroke();
                                     }
                                 }
+                                }
                                 onTriggered:root.choose(mode)
                                 Keys.onReturnPressed:if(interactive)root.choose(mode)
                                 Keys.onSpacePressed:if(interactive)root.choose(mode)
@@ -89,11 +91,13 @@ Item{
                 }
                 ModeButton{
                     id:star;objectName:"soulSnapReservedStar";anchors.right:parent.right;anchors.rightMargin:3;anchors.verticalCenter:parent.verticalCenter;width:root.side;height:width
-                    bordered:false;textOnly:true;labelText:"";customArtwork:true;customPrimaryGlowSource:starArt
+                    bordered:false;textOnly:true;labelText:"";customArtwork:true;customPrimaryGlowSource:starArt;primaryGlowHost:starSlot
                     interactive:root.selectedMode!==1;opacity:interactive?1:.5;Accessible.name:"Reset / Recalibrate active snap guide"
                     activeFocusOnTab:interactive;Controls.ToolTip.visible:hovered;Controls.ToolTip.text:"Recalibrate guide (Escape restores prior)"
+                    Item{id:starSlot;anchors.fill:parent
                     Canvas{id:starArt;anchors.fill:parent;enabled:false;property color ink:star.primaryColor;onInkChanged:requestPaint();onWidthChanged:requestPaint();onHeightChanged:requestPaint()
                         onPaint:{const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);Icons.fillSolarStar(c,width/2,height/2,Math.max(2,width*.42),ink);}}
+                    }
                     onTriggered:root.choose(root.selectedMode)
                     Keys.onReturnPressed:if(interactive)root.choose(root.selectedMode)
                     Keys.onSpacePressed:if(interactive)root.choose(root.selectedMode)

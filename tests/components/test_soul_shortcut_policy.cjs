@@ -93,3 +93,8 @@ assert(!p.allowsRepeat(p.binding(k('I'),0)))
 assert.equal(p.binding(k('H'),0).tools[0].id,'3:6')
 assert.equal(p.binding(k('W'),0).tools[0].id,'2:1')
 assert.equal(p.binding(k('Q'),0,{hand:{key:k('Q'),modifiers:0}}).tools[0].id,'3:6')
+
+assert(!p.protectedEditorFocus({selectorProfile:"value"}))
+assert(p.protectedEditorFocus({parent:{selectorProfile:"value",dragging:true}}))
+assert(p.protectedEditorFocus({parent:{cursorPosition:0,select(){}}}))
+assert(p.protectedEditorFocus({menuKeyboardInputOwned:true}))

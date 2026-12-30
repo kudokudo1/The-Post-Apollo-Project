@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "../modules" as Modules
+import "CreationStationAnimationRecipe.js" as MotionRecipe
 import "../services/sounds/SemanticSoundPolicy.js" as SoundPolicy
 
 // Local source inspection only. Real bounded components are previewed in a
@@ -34,7 +35,7 @@ Item {
     signal animationStudioRequested()
     signal animationOpenRequested(var ref,string action)
     readonly property bool sourceAnimationActive:selectedModeId==="animation"&&(selectedSourceId.startsWith("sway-")||selectedSourceId==="weather-motion")
-    readonly property bool animationAuthoringActive:selectedModeId==="animation"&&(selectedSourceId==="studio"||selectedSourceId.startsWith("animation-asset:"))
+    readonly property bool animationAuthoringActive:selectedModeId==="animation"&&(selectedSourceId==="studio"||selectedSourceId.startsWith("animation-asset:")||selectedSourceId.startsWith("starter:"))
     readonly property bool studioActive:animationAuthoringActive||sourceAnimationActive
     readonly property var savedAnimations:archiveOwner?.snapshot?.assets?.["authoring-animation"]??[]
     readonly property var selectedAnimation:savedAnimations.find(e=>"animation-asset:"+e.id===selectedSourceId)??null
@@ -63,7 +64,7 @@ Item {
 
     readonly property var sources: selectedModeId==="animation" ? [
         {id:"studio",name:"Animation Studio",source:"Local keyframe draft",detail:"Author bounded motion tracks; not assigned to events"}
-    ].concat(savedAnimations.map(e=>({id:"animation-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Animation",detail:"Direct clean load of exact revision"}))).concat([
+    ].concat(MotionRecipe.beginnerPresets.map(p=>({id:"starter:"+p.id,name:p.title,source:"Editable beginner motion",detail:p.detail}))).concat(savedAnimations.map(e=>({id:"animation-asset:"+e.id,name:e.name+" // R"+e.ref.revision,source:"Saved Animation",detail:"Direct clean load of exact revision"}))).concat([
         {id:"sway-default",name:"SwayPX Default",source:"SwayPX animation manager / transaction",detail:"Native cubic pop-in/out or geometry motion"},
         {id:"sway-crt",name:"SwayPX CRT",source:"SwayPX transaction / Post Apollo config",detail:"Native CRT Open/Close; Move/Resize use normal geometry"},
         {id:"sway-inherit",name:"SwayPX Inherit",source:"SwayPX global default / event style",detail:"Inherit global Default; not a separate native curve"},
@@ -88,7 +89,16 @@ Item {
     readonly property string selectedSourceId:previewSelections[previewKey]??""
     readonly property var selectedSource:sources.find(row=>row.id===selectedSourceId)||null
     property string pendingDirectAnimationId:""
-    onAnimationDraftChanged:if(animationDraft&&pendingDirectAnimationId===selectedSourceId)tryDirectAnimation()
+    property string pendingStarterId:""
+    onAnimationDraftChanged:{
+        if(animationDraft&&pendingDirectAnimationId===selectedSourceId)tryDirectAnimation();
+        if(animationDraft&&pendingStarterId===selectedSourceId)tryStarter();
+    }
+    function tryStarter(){
+        const id=pendingStarterId;if(!animationDraft||!id||id!==selectedSourceId)return false;
+        pendingStarterId="";
+        return animationDraft.loadStarter(id.slice(8));
+    }
     function tryDirectAnimation(){
         const id=pendingDirectAnimationId,d=animationDraft;
         if(!id||!d||selectedSourceId!==id)return false;
@@ -115,6 +125,10 @@ Item {
     }
     function chooseSource(id) {
         if(!sources.some(row=>row.id===id))return false;
+        if(id.startsWith("starter:")&&animationDraft&&(animationDraft.dirty||animationDraft.playing)){
+            animationDraft.notice="UNSAVED ANIMATION // STARTER LOAD REFUSED";return false;
+        }
+        pendingStarterId=id.startsWith("starter:")?id:"";
         pendingDirectAnimationId=id.startsWith("animation-asset:")?id:"";
         pendingDirectEffectsId=id.startsWith("effects-asset:")?id:"";
         previewSelections=Object.assign({},previewSelections,{[previewKey]:id});
@@ -124,6 +138,7 @@ Item {
         if(pendingDirectEffectsId&&effectsDraft)return tryDirectEffects();
         if(selectedModeId==="animation"&&animationDraft)animationDraft.catalogTarget=id;
         if(pendingDirectAnimationId&&animationDraft)return tryDirectAnimation();
+        if(pendingStarterId&&animationDraft)return tryStarter();
         return true;
     }
     function studioEntry(){if(selectedModeId==="animation")return chooseSource("studio");if(selectedModeId==="wear"&&effectsStudioActive)return chooseSource("wear-study");return chooseSource("effects-studio");}
@@ -259,7 +274,7 @@ Item {
                 anchors.bottomMargin:pane.largeStudio?studioHorizontal.reservedExtent+3:0
                 Connections {target:pane;function onLargeStudioChanged(){work.contentX=0;work.contentY=0}}
                 contentWidth:Math.max(width,pane.largeStudio?840:520)
-                contentHeight:Math.max(height,pane.largeStudio?414:108)
+                contentHeight:Math.max(height,pane.largeStudio?444:108)
                 clip:true;interactive:contentWidth>width||contentHeight>height
                 boundsBehavior:Flickable.StopAtBounds
                 flickableDirection:Flickable.AutoFlickDirection

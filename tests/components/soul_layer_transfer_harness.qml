@@ -13,6 +13,8 @@ Window {
     function mark(x,y,c){return doc.beginStroke(x,y,c,12,100,"pencil")&&doc.appendStroke(x+18,y)&&doc.commitStroke();}
     function prep(){layout.setExtent("right-inner",240);layout.setPaneExtent(6,600);return mark(22,25,"#ff0000")&&doc.addLayer()&&mark(28,25,"#0000ff")&&doc.setLayerOpacity("layer-2",50);}
     function state(){return JSON.stringify({notice:doc.notice,tool:layout.paneOneActiveButton,hex:layout.colorDraft.selectedHex,alpha:layout.colorDraft.selectedAlpha,selected:doc.selectedBoard.selectedLayerId,layers:doc.layerList(doc.selectedBoard),folders:doc.folders(doc.selectedBoard),mergeSelection:doc.mergeSelectionIds,nextId:doc.selectedBoard.nextLayerId});}
+    function resizeLayerPane(w,h){layout.setExtent("right-inner",w);layout.setPaneExtent(6,h);}
+    function manyLayers(){for(let i=0;i<18;i++)if(!doc.addLayer())return false;return true;}
     function lock(on){return doc.setLayerLocked("layer-2",on);}
     function select(id){return doc.selectLayer(id);}
     function addVisible(){return doc.addLayer()&&mark(70,75,"#00ff00")&&doc.createFolderForSelectedLayer()&&doc.setFolderOpacity(doc.selectedLayer(doc.selectedBoard).folderId,50);}

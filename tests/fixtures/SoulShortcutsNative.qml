@@ -18,7 +18,6 @@ ShellRoot {
     ]
     SoulArtboardDraft{id:doc}
     SoulLayoutDraft{id:layout}
-    TestCase{id:input;when:false}
     PanelWindow{
         id:panel
         screen:Quickshell.screens[0]
@@ -28,6 +27,7 @@ ShellRoot {
         SoulWorkspace{
             id:work
             anchors.fill:parent
+            TestEvent{id:input}
             draft:layout;artboardDraft:doc;canvasArchive:null
             editorOpen:false;artboardOpen:false;helpOpen:false
             TextInput{id:inside;objectName:"insideNativeShortcutText";x:10;y:10;width:100;height:22;z:200;color:"white";text:"native"}
@@ -46,7 +46,7 @@ ShellRoot {
             if(h.phase===0){v.forceActiveFocus();h.phase++;return;}
             if(h.phase===1){
                 if(!v.activeFocus)return;
-                const entry=h.sequence[h.index];input.keyClick(entry[0],Qt.NoModifier,0);
+                const entry=h.sequence[h.index];if(!h.check(input.keyClick(entry[0],Qt.NoModifier,0),"native key event delivered to actual panel"))return;
                 if(!h.check(layout.paneOneActiveButton===entry[1],"actual keyboard tool "+entry[0]+" expected "+entry[1]+" actual "+layout.paneOneActiveButton))return;
                 if(entry[1]==="3:4"&&!h.check(v.pendingTool==="Protractor","named ruler pending, no fake operation"))return;
                 if(entry[1]==="1:5"&&!h.check(v.pendingTool==="Effects","named decoration pending, no fake operation"))return;

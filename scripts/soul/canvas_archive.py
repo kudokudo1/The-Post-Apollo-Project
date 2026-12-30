@@ -34,6 +34,10 @@ IMAGE_TYPES = ("image/png","image/jpeg","image/webp")
 ID = re.compile(r"[a-f0-9]{32}\Z")
 DIGEST = re.compile(r"[a-f0-9]{64}\Z")
 
+# Sibling module from this exact application, not a dynamically loaded profile.
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
+import cmyk_print as Print
+
 
 class Refused(ValueError):
     pass
@@ -223,6 +227,12 @@ def document(obj):
             need(sum(bool(l["visible"] and l["opacity"] and l["content"]) for l in layers)<=16,"BLEND_LAYER_LIMIT")
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
 
+    print_marks=[m for l in obj.get("layers",[]) for m in l["content"] if m.get("kind")=="image" and "cmyk" in m]
+    need(not any("cmyk" in m for m in content),"PRINT_CMYK_LAYER_REQUIRED")
+    if print_marks:
+        l=obj["layers"][0]
+        mark=print_marks[0]
+        need(obj["version"]==2 and obj["metadata"]["colorExpression"]=="CMYK" and obj["metadata"]["dpi"]==mark["cmyk"]["dpi"] and obj["metadata"]["paperColor"] is None and len(obj["layers"])==1 and len(l["content"])==1 and len(print_marks)==1 and l["visible"] and l["opacity"]==100 and l.get("blendMode","normal")=="normal" and not any(k in l for k in ("folderId","storageType","clipBaseId","mask","coverageTint","protectAlpha","linkGroupId","layerStyle","adjustment","halftoneRecipe")) and not l.get("referenceLayer") and not l.get("draftLayer") and not obj.get("layerFolders") and "timelapse" not in obj and (bw,bh)==(mark["width"],mark["height"]),"PRINT_CMYK_FLAT_SEPARATIONS_ONLY")
     if "timelapse" in obj:timelapse_record(obj["timelapse"])
     return obj
 
@@ -460,11 +470,16 @@ def region_record(value):
 
 
 def image_record(value):
-    need(isinstance(value,dict) and set(value)=={"kind","sha256","width","height"},"CONTENT_NOT_SUPPORTED")
+    need(isinstance(value,dict) and set(value) in ({"kind","sha256","width","height"},{"kind","sha256","width","height","cmyk"}),"CONTENT_NOT_SUPPORTED")
     need(value["kind"]=="image" and isinstance(value["sha256"],str) and DIGEST.fullmatch(value["sha256"]),"CONTENT_NOT_SUPPORTED")
     w=integer(value["width"],1,8192)
     h=integer(value["height"],1,8192)
     need(w*h<=MAX_IMAGE_PIXELS,"IMAGE_PIXEL_LIMIT")
+    if "cmyk" in value:
+        q=value["cmyk"];exact(q,("version","sourceSha256","profileSha256","profileName","dpi"))
+        integer(q["version"],1,1);integer(q["dpi"],1,2400)
+        need(all(isinstance(q[k],str) and DIGEST.fullmatch(q[k]) for k in ("sourceSha256","profileSha256")) and isinstance(q["profileName"],str) and 1<=len(q["profileName"])<=96 and q["profileName"].isprintable(),"PRINT_CMYK_RECEIPT")
+        Print.geometry(w,h)
     return value
 
 
@@ -549,8 +564,85 @@ def read_asset(root,record):
         with Image.open(io.BytesIO(raw),formats=("PNG",)) as probe:
             need(probe.size==(value["width"],value["height"]) and probe.format=="PNG","ASSET_GEOMETRY_MISMATCH")
             probe.verify()
+        if "cmyk" in value:
+            source=read_print_source(root,value)
+            pixels,icc=Print.decode(source,value["cmyk"]["profileSha256"])
+            with pixels,Print.proof(pixels,icc) as expected,Image.open(io.BytesIO(raw),formats=("PNG",)) as actual:
+                need(actual.mode=="RGB" and expected.tobytes()==actual.tobytes(),"PRINT_CMYK_PROOF_MISMATCH")
         return path
     finally:os.close(fd)
+
+
+def read_print_source(root,record):
+    value=image_record(record);q=value.get("cmyk")
+    need(q is not None,"PRINT_CMYK_SOURCE_REQUIRED")
+    path=asset_folder(root,False)/(q["sourceSha256"]+".tiff")
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
+    try:
+        st=os.fstat(fd)
+        need(stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid() and 0<st.st_size<=Print.MAX_BYTES,"PRINT_CMYK_SOURCE_INVALID")
+        with os.fdopen(fd,"rb",closefd=False) as source:raw=source.read(Print.MAX_BYTES+1)
+        need(len(raw)==st.st_size and Print.sha(raw)==q["sourceSha256"],"PRINT_CMYK_SOURCE_DIGEST")
+        pixels,icc=Print.decode(raw,q["profileSha256"])
+        with pixels:need(pixels.size==(value["width"],value["height"]) and Print.profile_label(icc)==q["profileName"] and pixels.info.get("dpi")==tuple([float(q["dpi"])]*2),"PRINT_CMYK_RECEIPT")
+        return raw
+    finally:os.close(fd)
+
+
+def admit_print_pair(raw,png,dpi):
+    pixels,icc=Print.decode(raw)
+    with pixels:
+        w,h=pixels.size
+        from PIL import Image
+        with Print.proof(pixels,icc) as expected,Image.open(io.BytesIO(png),formats=("PNG",)) as actual:
+            need(actual.mode=="RGB" and actual.size==expected.size and actual.tobytes()==expected.tobytes(),"PRINT_CMYK_PROOF_MISMATCH")
+    record={"kind":"image","sha256":Print.sha(png),"width":w,"height":h,"cmyk":{"version":1,"sourceSha256":Print.sha(raw),"profileSha256":Print.sha(icc),"profileName":Print.profile_label(icc),"dpi":dpi}}
+    image_record(record)
+    root=folder(True);assets=asset_folder(root,True)
+    lock=os.open(root/".lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    try:
+        st=os.fstat(lock);need(stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid(),"UNSAFE_STORAGE")
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        pending=[(assets/(record["sha256"]+".png"),png),(assets/(record["cmyk"]["sourceSha256"]+".tiff"),raw)]
+        existing=[p for p in assets.iterdir() if p.suffix in (".png",".tiff")]
+        new=[(path,data) for path,data in pending if not path.exists()]
+        need(len(existing)+len(new)<=MAX_ASSETS and sum(p.lstat().st_size for p in existing)+sum(len(data) for _,data in new)<=MAX_ASSET_TOTAL,"ASSET_LIBRARY_LIMIT")
+        for path,data in new:
+            fd,temp=tempfile.mkstemp(prefix=".asset-",dir=assets)
+            try:
+                with os.fdopen(fd,"wb") as out:out.write(data);out.flush();os.fsync(out.fileno())
+                os.link(temp,path,follow_symlinks=False)
+            finally:os.unlink(temp)
+        dirfd=os.open(assets,os.O_DIRECTORY)
+        try:os.fsync(dirfd)
+        finally:os.close(dirfd)
+        return {"ok":True,"image":record,"source":read_asset(root,record).as_uri()}
+    finally:os.close(lock)
+
+
+def choose_print_file(save=False, name="Canvas"):
+    os.environ.setdefault("GIO_USE_VFS","local")
+    sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"hologram"))
+    import creation_picture_picker as picker
+    picker.prefer_native_wayland()
+    import gi
+    gi.require_version("Gtk","3.0")
+    from gi.repository import Gtk
+    need(Gtk.init_check([])[0],"PRINT_CMYK_PICKER_UNAVAILABLE")
+    action=Gtk.FileChooserAction.SAVE if save else Gtk.FileChooserAction.OPEN
+    dialog=Gtk.FileChooserDialog(title="Export CMYK separated TIFF" if save else "Choose CMYK ICC print profile",action=action)
+    dialog.add_buttons("_Cancel",Gtk.ResponseType.CANCEL,"_Export new file" if save else "_Choose profile",Gtk.ResponseType.OK)
+    dialog.set_default_response(Gtk.ResponseType.OK);dialog.set_local_only(True)
+    if save:
+        dialog.set_do_overwrite_confirmation(True);dialog.set_current_name(re.sub(r"[^A-Za-z0-9._ -]","_",name).strip(". ")[:48]+".tiff")
+    else:
+        filt=Gtk.FileFilter();filt.set_name("ICC color profiles");filt.add_pattern("*.icc");filt.add_pattern("*.icm");filt.add_pattern("*.ICC");filt.add_pattern("*.ICM");dialog.add_filter(filt)
+    picker.show_over_deck(dialog,namespace="post-apollo-soul-cmyk")
+    try:
+        path=dialog.get_filename() if dialog.run()==Gtk.ResponseType.OK else None
+        need(path is not None,"PRINT_CMYK_SELECTION_CANCELLED")
+        return path
+    finally:dialog.destroy()
 
 
 def sources(root,doc):
@@ -633,7 +725,7 @@ def admit_picture(raw):
     record={"kind":"image","sha256":sha,"width":w,"height":h}
     path=assets/(sha+".png")
     if not path.exists():
-        existing=[p for p in assets.iterdir() if p.suffix==".png"]
+        existing=[p for p in assets.iterdir() if p.suffix in (".png",".tiff")]
         need(len(existing)<MAX_ASSETS and sum(p.lstat().st_size for p in existing)+len(png)<=MAX_ASSET_TOTAL,"ASSET_LIBRARY_LIMIT")
         fd,temp=tempfile.mkstemp(prefix=".asset-",dir=assets)
         try:
@@ -704,6 +796,26 @@ def run(req):
     if op in ("import-clipboard","import-photo"):
         exact(req,("operation",))
         return admit_picture(clipboard_bytes() if op=="import-clipboard" else chosen_photo_bytes())
+    if op=="create-print-cmyk":
+        exact(req,("operation","width","height","dpi","ink"))
+        Print.geometry(req["width"],req["height"]);Print.valid_dpi(req["dpi"]);Print.channels(req["ink"])
+        # The picker is invoked first, explicitly; no ambient profile guess.
+        path=choose_print_file()
+        from picture_palette_candidate import read_picture
+        raw_profile=read_picture(path)
+        raw,png=Print.create(req["width"],req["height"],req["dpi"],raw_profile,req["ink"])
+        return admit_print_pair(raw,png,req["dpi"])
+    if op=="patch-print-cmyk":
+        exact(req,("operation","image","rect","ink"))
+        root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED");read_asset(root,image)
+        q=image["cmyk"];raw=read_print_source(root,image)
+        out,png=Print.patch(raw,q["profileSha256"],q["dpi"],req["rect"],req["ink"])
+        return admit_print_pair(out,png,q["dpi"])
+    if op=="export-print-cmyk":
+        exact(req,("operation","image","name"));name(req["name"])
+        root=folder(False);image=image_record(req["image"]);need(root is not None and "cmyk" in image,"PRINT_CMYK_SOURCE_REQUIRED");read_asset(root,image)
+        raw=read_print_source(root,image);out=Print.write_new(choose_print_file(True,req["name"]),raw,image["cmyk"]["profileSha256"])
+        return {"ok":True,"name":out}
     need(op == "save", "UNSUPPORTED_OPERATION")
     exact(req, ("operation", "source", "document"))
     doc = document(req["document"])
@@ -742,7 +854,7 @@ if __name__ == "__main__":
         raw = sys.stdin.buffer.readline(LIMIT + 1)
         need(len(raw) <= LIMIT and raw.endswith(b"\n"))
         result = run(json.loads(raw))
-    except Refused as exc:
+    except (Refused,Print.Refused) as exc:
         result = {"ok": False, "reason": str(exc)}
     except (OSError, ValueError, UnicodeError, OverflowError, ImportError, subprocess.TimeoutExpired, Warning):
         result = {"ok": False, "reason": "UNAVAILABLE_OR_INVALID_ARCHIVE"}

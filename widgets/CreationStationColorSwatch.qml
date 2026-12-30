@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "CreationStationPickerIcons.js" as PickerIcons
+import "CreationStationSwatchStyle.js" as Style
 
 // The Weather solar core is the actual four-point ink, without rays. A
 // neutral backing is presentation only, never a modified source color.
@@ -9,20 +10,18 @@ Item {
     required property color ink
     property real maximumGlyphSize: 16
     readonly property color contrastColor: "#C7D0D2"
-    readonly property real luminance: .2126*linear(ink.r)+.7152*linear(ink.g)+.0722*linear(ink.b)
+    readonly property real luminance:Style.luminance(ink)
     // Against a near-black chassis, these colors have insufficient contrast.
-    readonly property bool contrastNeeded: ink.a>0 && luminance<.10
+    readonly property bool contrastNeeded:Style.contrastNeeded(ink)
     // The owner applies this to its actual face; no new smaller box over it.
     readonly property color faceFill:contrastNeeded?contrastColor:Colors.black
     property bool paintStandaloneFace:false
     readonly property alias glyphItem: glyph
-    function linear(channel) {
-        return channel<=.04045 ? channel/12.92 : Math.pow((channel+.055)/1.055,2.4);
-    }
     Rectangle {
         objectName:"creationStationSwatchBacking"
         anchors.fill:parent
         color:swatch.faceFill
+        border.color:swatch.ink;border.width:1
         visible:swatch.paintStandaloneFace
     }
     Image {

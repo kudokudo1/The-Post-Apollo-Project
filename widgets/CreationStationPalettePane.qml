@@ -112,7 +112,8 @@ Item {
                         required property string modelData
                         width:(swatches.width-swatches.spacing*(draft.swatchNames.length-1))/draft.swatchNames.length
                         height:swatches.height
-                        ActionButton {
+                        CreationStationSwatchButton {
+                            swatchInk:draft.colorFor(modelData)
                             objectName:"creationStationSwatch_"+modelData
                             width:parent.width;height:Math.min(19,parent.height)
                             label:"";showLabel:false

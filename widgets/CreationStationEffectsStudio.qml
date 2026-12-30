@@ -138,13 +138,14 @@ Item {
                     onTextEdited:if(/^#[0-9a-fA-F]{6}$/.test(text))studio.draft.edit(studio.draft.selectedEffect,"color",text)
                 }
             }
-            SurfaceFrame {visible:studio.colored;width:62;height:parent.height;fillColor:studio.selected.color??Colors.black;borderColor:Colors.white}
+            SurfaceFrame {visible:studio.colored;width:62;height:parent.height;fillColor:studio.selected.color??Colors.black;borderColor:studio.selected.color??Colors.black}
         }
         Row {
             visible:studio.colored;width:parent.width;height:visible?24:0;spacing:4
             Repeater {
                 model:[Colors.cyan,Colors.magenta,Colors.yellow,Colors.orange,Colors.green,Colors.white]
-                ActionButton {
+                CreationStationSwatchButton {
+                    swatchInk:modelData
                     required property var modelData
                     required property int index
                     objectName:"creationStationEffectsSwatch_"+index

@@ -191,7 +191,8 @@ Item {
                         width:parent.width;spacing:3
                         Repeater {
                             model:pane.paletteDraft?.swatchNames??[]
-                            ActionButton {
+                            CreationStationSwatchButton {
+                                swatchInk:swatchButton.swatch
                                 id:swatchButton
                                 required property string modelData
                                 objectName:"creationStationInputSwatch_"+modelData

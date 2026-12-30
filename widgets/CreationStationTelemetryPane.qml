@@ -128,13 +128,14 @@ Item {
                                 onTextEdited:if(/^#[0-9a-fA-F]{6}$/.test(text))pane.draft.set(pane.draft.selectedInk,text)
                             }
                         }
-                        SurfaceFrame {width:41;height:parent.height;fillColor:pane.draft.style[pane.draft.selectedInk];borderColor:Colors.white}
+                        SurfaceFrame {width:41;height:parent.height;fillColor:pane.draft.style[pane.draft.selectedInk];borderColor:pane.draft.style[pane.draft.selectedInk]}
                     }
                     Row {
                         width:parent.width;height:21;spacing:3
                         Repeater {
                             model:[Colors.cyan,Colors.magenta,Colors.yellow,Colors.orange,Colors.green,Colors.white]
-                            ActionButton {
+                            CreationStationSwatchButton {
+                                swatchInk:modelData
                                 required property var modelData;required property int index
                                 objectName:"creationStationTelemetrySwatch_"+index
                                 width:(parent.width-15)/6;height:parent.height;label:"◆";accentColor:modelData

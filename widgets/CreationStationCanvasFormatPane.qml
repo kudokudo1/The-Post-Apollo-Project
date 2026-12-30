@@ -116,7 +116,8 @@ SectionFrame {
                     height:colorRail.height;spacing:2
                     Repeater {
                         model:pane.swatches
-                        ActionButton {
+                        CreationStationSwatchButton {
+                            swatchInk:modelData.hex??Colors.white;swatchStyled:modelData.id!=="default"
                             required property var modelData
                             objectName:"creationStationFormatBorderColor_"+modelData.id
                             width:modelData.id==="default"?44:20;height:swatchRow.height

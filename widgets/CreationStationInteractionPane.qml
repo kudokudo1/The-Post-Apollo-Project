@@ -69,7 +69,8 @@ Item {
         Row {
             width:parent.width;height:24;spacing:3
             Repeater {model:pane.tones
-                ActionButton {required property var modelData;width:(parent.width-9)/4;height:parent.height;label:modelData.id.toUpperCase();labelPixelSize:9;accentColor:modelData.hex;selected:pane.recipe.states[pane.selectedState].color===modelData.hex
+                CreationStationSwatchButton {
+                    swatchInk:modelData.hex;required property var modelData;width:(parent.width-9)/4;height:parent.height;label:modelData.id.toUpperCase();labelPixelSize:9;accentColor:modelData.hex;selected:pane.recipe.states[pane.selectedState].color===modelData.hex
                     objectName:"interactionColor-"+modelData.id;onTriggered:pane.editState("color",modelData.hex)}
             }
         }

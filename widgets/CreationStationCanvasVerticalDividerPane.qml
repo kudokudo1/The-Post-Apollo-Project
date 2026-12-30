@@ -147,7 +147,8 @@ Item {
                 width:parent.width;spacing:3;visible:!!editor.selectedRow
                 Repeater {
                     model:editor.formatPane.swatches
-                    ActionButton {
+                    CreationStationSwatchButton {
+                        swatchInk:modelData.hex??Colors.white;swatchStyled:modelData.hex!==null
                         required property var modelData
                         objectName:"creationStationFormatVerticalColor_"+modelData.id
                         width:modelData.id==="default"?48:22;height:24

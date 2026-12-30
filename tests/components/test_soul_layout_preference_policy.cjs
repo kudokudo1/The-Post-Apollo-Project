@@ -10,7 +10,7 @@ const defaults={
  paneWeights:{1:1000,2:500,3:250,4:250,5:250,6:750},
  paneExtents:{1:480,2:null,3:null,4:null,5:null,6:null},
  paneModes:{1:1,2:1,3:1,4:1,5:1,6:1},
- scrollbarModes:{vertical:'always',horizontal:'always'},hideSingleTab:false,autoHideTabs:false,pane6ListScrollbarMode:'overflow'
+ scrollbarModes:{vertical:'always',horizontal:'always'},hideSingleTab:false,autoHideTabs:false,pane6ListScrollbarMode:'overflow',boundaryLocks:{}
 }
 const a=clone(defaults);a.extents['upper-2']=100;a.extents['left-inner']=180;a.visibility['right-outer']=false
 a.placements['upper-1']=['settings','artboard'];a.placements['right-inner']=['help','show-all'];a.placements['upper-2']=[]
@@ -52,3 +52,15 @@ assert.equal(p.decode('[]'),null)
 const hidden=clone(defaults);Object.keys(hidden.visibility).forEach(k=>hidden.visibility[k]=false)
 assert.deepEqual(p.normalize(hidden),hidden) // recovery button remains independent; do not force a rail visible
 console.log('SOUL_LAYOUT_PREFERENCE_POLICY_PASS exact bounded versioned layout, individual pane IDs/order/sizes/modes, no content, hidden rails and malformed refusal')
+
+const legacy=clone(defaults);delete legacy.boundaryLocks
+assert.deepEqual(p.normalize(legacy),defaults) // old preferences restore unlocked
+const locked=clone(a);locked.boundaryLocks={'rail:left-inner':true,'end:3':true,'split:2:3':true}
+assert.deepEqual(p.decode(p.encode(locked)).boundaryLocks,locked.boundaryLocks)
+assert.equal(p.splitterBoundaryKey(3,2),'split:2:3')
+assert.equal(p.paneEndBoundaryKey(3),'end:3')
+assert.equal(p.railBoundaryKey('right-inner'),'rail:right-inner')
+for(const value of [{'rail:unknown':true},{'end:7':true},{'split:3:2':true},{'split:2:2':true},{'end:1':false},{'end:1':1},[],null]){
+ const invalid=clone(defaults);invalid.boundaryLocks=value;assert.equal(p.normalize(invalid),null)
+}
+console.log('SOUL_LAYOUT_BOUNDARY_LOCK_POLICY_PASS legacy defaults, stable sparse locks, invalid IDs/order/type refusal')

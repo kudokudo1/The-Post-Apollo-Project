@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import "../components"
 import "SoulRailGeometry.js" as Geometry
 
@@ -22,6 +23,7 @@ Item{
     function measured(){const result={};for(let i=0;i<ids.length;i++)result[ids[i]]=lengthAt(i);return result;}
     function freeze(){return draft.freezeRailExtents(railId,measured());}
     function resizeIndependent(id,initial,delta){
+        if(draft.boundaryLocked(draft.paneEndBoundaryKey(id)))return false;
         const other=ids.filter(v=>v!==id).reduce((sum,v)=>sum+(draft.fixedPaneExtent(v)??0),0);
         const allowed=Math.max(12,Math.min(4096,Math.floor(usableLength-other)));
         return draft.setPaneExtent(id,Math.round(Math.max(12,Math.min(allowed,initial+delta))));
@@ -139,19 +141,28 @@ Item{
                 width:stack.horizontal?Math.min(5,pane.width):pane.width
                 height:stack.horizontal?pane.height:Math.min(5,pane.height)
                 z:5;activeFocusOnTab:true
-                Accessible.name:"Resize only pane "+pane.modelData
-                Rectangle{anchors.centerIn:parent;width:stack.horizontal?1:Math.max(1,parent.width-6);height:stack.horizontal?Math.max(1,parent.height-6):1;color:handle.pressed||handle.containsMouse?Colors.yellow:Colors.orange}
-                function step(delta){const initial=stack.lengthAt(pane.index);if(stack.freeze())stack.resizeIndependent(pane.modelData,initial,delta);}
+                readonly property string lockKey:stack.draft.paneEndBoundaryKey(pane.modelData)
+                readonly property bool locked:stack.draft.boundaryLocked(lockKey)
+                Accessible.name:"Resize only pane "+pane.modelData+"; "+(locked?"locked, middle-click to unlock":"middle-click to lock")
+                Controls.ToolTip.visible:handle.containsMouse&&!handle.pressed
+                Controls.ToolTip.delay:600
+                Controls.ToolTip.text:locked?"LOCKED · MIDDLE-CLICK TO UNLOCK":"MIDDLE-CLICK TO LOCK"
+                Rectangle{anchors.centerIn:parent;width:stack.horizontal?1:Math.max(1,parent.width-6);height:stack.horizontal?Math.max(1,parent.height-6):1;color:endGrip.locked?Colors.magenta:handle.pressed||handle.containsMouse?Colors.yellow:Colors.orange}
+                function step(delta){if(locked)return false;const initial=stack.lengthAt(pane.index);if(stack.freeze())return stack.resizeIndependent(pane.modelData,initial,delta);return false;}
                 Keys.onPressed:event=>{const plus=stack.horizontal?Qt.Key_Right:Qt.Key_Down,minus=stack.horizontal?Qt.Key_Left:Qt.Key_Up;if(event.key===plus||event.key===minus){endGrip.step(event.key===plus?4:-4);event.accepted=true;}}
                 MouseArea{
-                    id:handle;anchors.fill:parent;hoverEnabled:true;preventStealing:true
-                    cursorShape:stack.horizontal?Qt.SizeHorCursor:Qt.SizeVerCursor
+                    id:handle;anchors.fill:parent;hoverEnabled:true;preventStealing:true;acceptedButtons:Qt.LeftButton|Qt.MiddleButton
+                    cursorShape:endGrip.locked?Qt.ForbiddenCursor:stack.horizontal?Qt.SizeHorCursor:Qt.SizeVerCursor
+                    property bool resizing:false
                     property real origin:0
                     property real originalLength:0
                     property bool frozen:false
                     function axis(mouse){const p=mapToItem(stack,mouse.x,mouse.y);return stack.horizontal?p.x:p.y;}
-                    onPressed:mouse=>{endGrip.forceActiveFocus();origin=axis(mouse);originalLength=stack.lengthAt(pane.index);frozen=false;}
-                    onPositionChanged:mouse=>{if(!pressed)return;const delta=axis(mouse)-origin;if(!frozen&&Math.abs(delta)>=1)frozen=stack.freeze();if(frozen)stack.resizeIndependent(pane.modelData,originalLength,delta);}
+                    onPressed:mouse=>{endGrip.forceActiveFocus();resizing=mouse.button===Qt.LeftButton&&!endGrip.locked;frozen=false;if(resizing){origin=axis(mouse);originalLength=stack.lengthAt(pane.index);}mouse.accepted=true;}
+                    onPositionChanged:mouse=>{if(!resizing||!(pressedButtons&Qt.LeftButton)||endGrip.locked)return;const delta=axis(mouse)-origin;if(!frozen&&Math.abs(delta)>=1)frozen=stack.freeze();if(frozen)stack.resizeIndependent(pane.modelData,originalLength,delta);}
+                    onReleased:mouse=>{resizing=false;frozen=false;mouse.accepted=true;}
+                    onCanceled:{resizing=false;frozen=false;}
+                    onClicked:mouse=>{if(mouse.button===Qt.MiddleButton){stack.draft.toggleBoundaryLock(endGrip.lockKey);mouse.accepted=true;}}
                 }
             }
         }
@@ -170,23 +181,29 @@ Item{
             height:stack.horizontal?stack.height:stack.splitterExtent
             z:3
             readonly property bool active:grip.pressed||grip.containsMouse||activeFocus
+            readonly property string lockKey:stack.draft.splitterBoundaryKey(first,second)
+            readonly property bool locked:stack.draft.boundaryLocked(lockKey)
+            Controls.ToolTip.visible:grip.containsMouse&&!grip.pressed
+            Controls.ToolTip.delay:600
+            Controls.ToolTip.text:locked?"LOCKED · MIDDLE-CLICK TO UNLOCK":"MIDDLE-CLICK TO LOCK"
             Rectangle{
                 anchors.centerIn:parent
                 width:stack.horizontal?1:Math.max(1,parent.width-4)
                 height:stack.horizontal?Math.max(1,parent.height-4):1
-                color:divider.active?Colors.yellow:Colors.rose
+                color:divider.locked?Colors.magenta:divider.active?Colors.yellow:Colors.rose
             }
             activeFocusOnTab:true
-            Accessible.name:"Resize panes "+first+" and "+second
-            function step(delta){if(stack.fixedIds.length){const a=Math.round(stack.lengthAt(index)),b=Math.round(stack.lengthAt(index+1));if(!stack.freeze())return false;return stack.draft.resizeFixedPair(stack.railId,first,second,Math.max(12,a),Math.max(12,b),delta);}return stack.draft.resizePanePair(stack.railId,first,second,stack.draft.weight(first),stack.draft.weight(second),stack.total,delta,stack.usableLength);}
+            Accessible.name:"Resize panes "+first+" and "+second+"; "+(locked?"locked, middle-click to unlock":"middle-click to lock")
+            function step(delta){if(locked)return false;if(stack.fixedIds.length){const a=Math.round(stack.lengthAt(index)),b=Math.round(stack.lengthAt(index+1));if(!stack.freeze())return false;return stack.draft.resizeFixedPair(stack.railId,first,second,Math.max(12,a),Math.max(12,b),delta);}return stack.draft.resizePanePair(stack.railId,first,second,stack.draft.weight(first),stack.draft.weight(second),stack.total,delta,stack.usableLength);}
             Keys.onPressed:event=>{
                 const forward=stack.horizontal?Qt.Key_Right:Qt.Key_Down,back=stack.horizontal?Qt.Key_Left:Qt.Key_Up;
                 if(event.key===forward||event.key===back){divider.step(event.key===forward?4:-4);event.accepted=true;}
             }
             MouseArea{
                 id:grip
-                anchors.fill:parent;hoverEnabled:true;preventStealing:true
-                cursorShape:stack.horizontal?Qt.SizeHorCursor:Qt.SizeVerCursor
+                anchors.fill:parent;hoverEnabled:true;preventStealing:true;acceptedButtons:Qt.LeftButton|Qt.MiddleButton
+                cursorShape:divider.locked?Qt.ForbiddenCursor:stack.horizontal?Qt.SizeHorCursor:Qt.SizeVerCursor
+                property bool resizing:false
                 property real start:0
                 property int firstStart:0
                 property int secondStart:0
@@ -194,8 +211,11 @@ Item{
                 property real lengthStart:0
                 property bool fixedPair:false
                 function axis(mouse){const p=mapToItem(stack,mouse.x,mouse.y);return stack.horizontal?p.x:p.y;}
-                onPressed:mouse=>{divider.forceActiveFocus();start=axis(mouse);fixedPair=stack.fixedIds.length>0;totalStart=stack.total;lengthStart=stack.usableLength;if(fixedPair){firstStart=Math.max(12,Math.round(stack.lengthAt(divider.index)));secondStart=Math.max(12,Math.round(stack.lengthAt(divider.index+1)));stack.freeze();}else{firstStart=stack.draft.weight(divider.first);secondStart=stack.draft.weight(divider.second);}}
-                onPositionChanged:mouse=>{if(pressed){const delta=axis(mouse)-start;if(fixedPair)stack.draft.resizeFixedPair(stack.railId,divider.first,divider.second,firstStart,secondStart,delta);else stack.draft.resizePanePair(stack.railId,divider.first,divider.second,firstStart,secondStart,totalStart,delta,lengthStart);}}
+                onPressed:mouse=>{divider.forceActiveFocus();resizing=mouse.button===Qt.LeftButton&&!divider.locked;mouse.accepted=true;if(!resizing)return;start=axis(mouse);fixedPair=stack.fixedIds.length>0;totalStart=stack.total;lengthStart=stack.usableLength;if(fixedPair){firstStart=Math.max(12,Math.round(stack.lengthAt(divider.index)));secondStart=Math.max(12,Math.round(stack.lengthAt(divider.index+1)));stack.freeze();}else{firstStart=stack.draft.weight(divider.first);secondStart=stack.draft.weight(divider.second);}}
+                onPositionChanged:mouse=>{if(resizing&&(pressedButtons&Qt.LeftButton)&&!divider.locked){const delta=axis(mouse)-start;if(fixedPair)stack.draft.resizeFixedPair(stack.railId,divider.first,divider.second,firstStart,secondStart,delta);else stack.draft.resizePanePair(stack.railId,divider.first,divider.second,firstStart,secondStart,totalStart,delta,lengthStart);}}
+                onReleased:mouse=>{resizing=false;mouse.accepted=true;}
+                onCanceled:resizing=false
+                onClicked:mouse=>{if(mouse.button===Qt.MiddleButton){stack.draft.toggleBoundaryLock(divider.lockKey);mouse.accepted=true;}}
             }
         }
     }

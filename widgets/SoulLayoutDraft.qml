@@ -10,11 +10,22 @@ QtObject {
     // Only fields admitted by the exact versioned layout schema.
     readonly property string layoutSnapshotText:LayoutPolicy.encode(snapshotLayout())??""
     signal layoutResetRequested()
+    property var boundaryLocks:({})
+    function railBoundaryKey(id){return LayoutPolicy.railBoundaryKey(id);}
+    function paneEndBoundaryKey(id){return LayoutPolicy.paneEndBoundaryKey(id);}
+    function splitterBoundaryKey(first,second){return LayoutPolicy.splitterBoundaryKey(first,second);}
+    function boundaryLocked(key){return LayoutPolicy.validBoundaryKey(key)&&boundaryLocks[key]===true;}
+    function toggleBoundaryLock(key){
+        if(!LayoutPolicy.validBoundaryKey(key))return false;
+        const next=copy(boundaryLocks);
+        if(next[key]===true)delete next[key];else next[key]=true;
+        boundaryLocks=next;return true;
+    }
     function snapshotLayout(){
         return {version:1,placements:copy(placements),visibility:copy(visibility),extents:copy(extents),
             panePlacements:copy(panePlacements),paneVisibility:copy(paneVisibility),paneWeights:copy(paneWeights),
             paneExtents:copy(paneExtents),paneModes:copy(paneModes),scrollbarModes:copy(scrollbarModes),
-            hideSingleTab:hideSingleTab,autoHideTabs:autoHideTabs,pane6ListScrollbarMode:pane6ListScrollbarMode};
+            hideSingleTab:hideSingleTab,autoHideTabs:autoHideTabs,pane6ListScrollbarMode:pane6ListScrollbarMode,boundaryLocks:copy(boundaryLocks)};
     }
     function applyLayout(record){
         const v=LayoutPolicy.normalize(record);
@@ -22,7 +33,7 @@ QtObject {
         placements=v.placements;visibility=v.visibility;extents=v.extents;
         panePlacements=v.panePlacements;paneVisibility=v.paneVisibility;paneWeights=v.paneWeights;
         paneExtents=v.paneExtents;paneModes=v.paneModes;scrollbarModes=v.scrollbarModes;
-        hideSingleTab=v.hideSingleTab;autoHideTabs=v.autoHideTabs;pane6ListScrollbarMode=v.pane6ListScrollbarMode;
+        hideSingleTab=v.hideSingleTab;autoHideTabs=v.autoHideTabs;pane6ListScrollbarMode=v.pane6ListScrollbarMode;boundaryLocks=v.boundaryLocks;
         return true;
     }
     readonly property SoulShortcutDraft shortcutDraft: SoulShortcutDraft {}
@@ -92,7 +103,7 @@ QtObject {
     function fixedPaneExtent(id){const v=paneExtents[id];return validPane(id)&&Number.isInteger(v)?v:null;}
     function setPaneExtent(id,value){if(!validPane(id)||!Number.isInteger(value)||value<12||value>4096)return false;const next=copy(paneExtents);next[id]=value;paneExtents=next;return true;}
     function freezeRailExtents(railId,lengths){const ids=visiblePanes(railId);if(!ids.length||!lengths||!ids.every(id=>Number.isFinite(lengths[id])&&lengths[id]>0))return false;const next=copy(paneExtents);for(const id of ids)next[id]=Math.max(12,Math.min(4096,Math.round(lengths[id])));paneExtents=next;return true;}
-    function resizeFixedPair(railId,first,second,a,b,delta){const ids=visiblePanes(railId),i=ids.indexOf(first);if(i<0||ids[i+1]!==second||!Number.isFinite(delta)||!Number.isInteger(a)||!Number.isInteger(b)||a<12||b<12||fixedPaneExtent(first)+fixedPaneExtent(second)!==a+b)return false;const next=copy(paneExtents),value=Math.max(12,Math.min(a+b-12,a+Math.round(delta)));next[first]=value;next[second]=a+b-value;paneExtents=next;return true;}
+    function resizeFixedPair(railId,first,second,a,b,delta){if(boundaryLocked(splitterBoundaryKey(first,second)))return false;const ids=visiblePanes(railId),i=ids.indexOf(first);if(i<0||ids[i+1]!==second||!Number.isFinite(delta)||!Number.isInteger(a)||!Number.isInteger(b)||a<12||b<12||fixedPaneExtent(first)+fixedPaneExtent(second)!==a+b)return false;const next=copy(paneExtents),value=Math.max(12,Math.min(a+b-12,a+Math.round(delta)));next[first]=value;next[second]=a+b-value;paneExtents=next;return true;}
     function defaultPanePlacements(){return {"upper-1":[],"upper-2":[],"left-outer":[1],"left-inner":[2,3,4],"right-inner":[5,6],"right-outer":[]};}
     function defaultPaneVisibility(){const result={};for(const id of panes)result[id]=true;return result;}
     function defaultPaneWeights(){return {1:1000,2:500,3:250,4:250,5:250,6:750};}
@@ -112,6 +123,7 @@ QtObject {
     function placePane(id,target){return rail(target)&&movePane(id,target,panePlacements[target].filter(v=>v!==id).length);}
     function reorderPane(id,delta){const target=paneLocation(id);if(!target||![-1,1].includes(delta))return false;const list=panePlacements[target],next=list.indexOf(id)+delta;return next>=0&&next<list.length&&movePane(id,target,next);}
     function resizePanePair(railId,first,second,initialFirst,initialSecond,total,delta,length){
+        if(boundaryLocked(splitterBoundaryKey(first,second)))return false;
         const list=visiblePanes(railId),i=list.indexOf(first),pair=initialFirst+initialSecond;
         if(i<0||list[i+1]!==second||!Number.isFinite(delta)||!Number.isFinite(length)||length<=0
             ||!Number.isInteger(initialFirst)||!Number.isInteger(initialSecond)||initialFirst<1||initialSecond<1
@@ -155,5 +167,5 @@ QtObject {
         const list=toolsFor(target),next=list.indexOf(id)+delta;
         return next>=0&&next<list.length&&moveTool(id,target,next);}
     function showAll(){visibility=defaultVisibility();}
-    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();paneModes={1:1,2:1,3:1,4:1,5:1,6:1};pane6ListScrollbarMode="overflow";layoutResetRequested();}
+    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();paneModes={1:1,2:1,3:1,4:1,5:1,6:1};pane6ListScrollbarMode="overflow";boundaryLocks={};layoutResetRequested();}
 }

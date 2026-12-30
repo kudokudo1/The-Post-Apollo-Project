@@ -23,7 +23,7 @@ Item{
     readonly property bool sampleReady:blending?blendLoader.item?.ready===true:rawReady
     readonly property var blendSources:{const list=[];for(let i=0;i<layerRepeater.count;i++){const item=layerRepeater.itemAt(i),l=layers[i];if(item&&l?.visible&&l.opacity>0&&(l.content.length>0||pendingStroke?.layerId===l.id||pendingGradient?.layerId===l.id))list.push({item:item,layer:isolatedLayer?Object.assign({},l,{folderId:""}):l});}return Folders.build(compositionBoard,list)??[];}
     readonly property string blendSignature:blending?JSON.stringify([width,height,zoom,offsetX,offsetY,board?.assetSources,compositionBoard?.layerFolders,layers.map(l=>[l.id,l.visible,l.opacity,l.blendMode??"normal",l.folderId,l.content]),pendingStroke,pendingGradient]):""
-    Loader{id:blendLoader;anchors.fill:parent;active:root.blending;z:2;sourceComponent:SoulLayerBlendCompositor{sources:root.blendSources;sourcesReady:root.rawReady;signature:root.blendSignature;objectPrefix:root.objectPrefix}}
+    Loader{id:blendLoader;anchors.fill:parent;active:root.blending;z:2;sourceComponent:SoulLayerBlendCompositor{sources:root.blendSources;sourcesReady:root.rawReady;signature:root.blendSignature;objectPrefix:root.objectPrefix;sourceZoom:root.zoom;sourceOffsetX:root.offsetX;sourceOffsetY:root.offsetY}}
     Repeater{
         id:layerRepeater
         model:root.layers
@@ -62,21 +62,24 @@ Item{
                     anchors.fill:parent
                     renderTarget:Canvas.Image
                     property bool paintReady:false
-                    onPainted:paintReady=true
+                    property int paintRevision:0
+                    property int renderedRevision:-1
+                    function invalidatePaint(){paintRevision++;paintReady=false;requestPaint();}
+                    onPainted:if(renderedRevision===paintRevision)paintReady=true
                     readonly property var marks:strokePaint.marks
                     readonly property var preview:strokePaint.pending
                     readonly property var gradientPreview:strokePaint.gradient
                     readonly property real scale:root.zoom
                     readonly property real panX:root.offsetX
                     readonly property real panY:root.offsetY
-                    onMarksChanged:requestPaint()
-                    onPreviewChanged:requestPaint()
-                    onGradientPreviewChanged:requestPaint()
-                    onScaleChanged:requestPaint()
-                    onPanXChanged:requestPaint()
-                    onPanYChanged:requestPaint()
-                    onWidthChanged:requestPaint()
-                    onHeightChanged:requestPaint()
+                    onMarksChanged:invalidatePaint()
+                    onPreviewChanged:invalidatePaint()
+                    onGradientPreviewChanged:invalidatePaint()
+                    onScaleChanged:invalidatePaint()
+                    onPanXChanged:invalidatePaint()
+                    onPanYChanged:invalidatePaint()
+                    onWidthChanged:invalidatePaint()
+                    onHeightChanged:invalidatePaint()
                     // Deterministic bounded scatter in document coordinates; same recipe
                     // renders in the viewport and navigator, including after reopen.
                     function spray(ctx,m){
@@ -192,7 +195,7 @@ Item{
                         const ctx=getContext("2d");ctx.clearRect(0,0,width,height);
                         for(const m of marks)mark(ctx,m);
                         if(preview)mark(ctx,preview);if(gradientPreview)mark(ctx,gradientPreview);
-                        ctx.globalAlpha=1;
+                        ctx.globalAlpha=1;renderedRevision=paintRevision;
                     }
                 }
             }

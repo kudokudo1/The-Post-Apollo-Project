@@ -58,7 +58,7 @@ Flickable{
     readonly property bool handActive:drawingTools?.paneOneActiveButton==="3:6"
     readonly property string pendingTool:({"1:5":"Effects","1:6":"Blend","1:7":"Mesh Transform"})[drawingTools?.paneOneActiveButton]??""
     GohuText{parent:view;z:7;visible:view.pendingTool!=="";anchors.left:parent.left;anchors.top:parent.top;anchors.margins:4;text:view.pendingTool+" // NOT YET AVAILABLE";color:Colors.yellow;font.pixelSize:10}
-    function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/zoom,(host.y-host.docTop+p.y)/zoom);}
+    function strokeAt(host,p){return Qt.point((host.x-host.docLeft+p.x)/paintZoom,(host.y-host.docTop+p.y)/paintZoom);}
     function startInk(host,p){if(drawingTool!=="eraser"&&drawingTool!=="figure"&&drawingTools.colorDraft.selectedAlpha===0)return false;const q=strokeAt(host,p);cancelFlick();forceActiveFocus();return doc.beginStroke(q.x,q.y,drawingTools.colorDraft.selectedHex,drawingTools.activeStroke.thickness,drawingTools.activeStroke.opacity,drawingTool,drawingTool==="figure"?drawingTools.figureSettings():null);}
     function addInk(host,p){const q=strokeAt(host,p),mark=doc.pendingStroke?.mark;if(mark?.tool==="line"&&drawingTools.measurementDraft.angleLock){const endpoint=drawingTools.measurementDraft.constrained(mark.points[0],q.x,q.y,doc.boardWidth(host.board),doc.boardHeight(host.board));doc.appendStroke(endpoint[0],endpoint[1]);}else doc.appendStroke(q.x,q.y);}
     property bool syncingCamera:false
@@ -71,20 +71,32 @@ Flickable{
     property string draggingBoard:""
     readonly property real zoom:doc.zoom
     readonly property int viewRotation:doc.cameraRotation
-    readonly property var renderBounds:ViewGeometry.bounds(width,height,viewRotation)
+    // A zoom/restore changes scale and two scroll coordinates together. Never
+    // let the visible board loaders observe the intermediate out-of-view
+    // geometry (especially distant canvases), which would retire their image
+    // and Canvas backing stores while the logical selection stays valid.
+    property var paintCamera:({zoom:1,x:0,y:0,ox:0,oy:0,w:0,h:0,rotation:0})
+    readonly property real paintZoom:paintCamera.zoom
+    readonly property var renderBounds:ViewGeometry.bounds(paintCamera.w,paintCamera.h,paintCamera.rotation)
     readonly property real renderWidth:Math.max(0,renderBounds.width)
     readonly property real renderHeight:Math.max(0,renderBounds.height)
-    readonly property real renderLeft:(width-renderWidth)/2
-    readonly property real renderTop:(height-renderHeight)/2
+    readonly property real renderLeft:(paintCamera.w-renderWidth)/2
+    readonly property real renderTop:(paintCamera.h-renderHeight)/2
+    function publishPaintCamera(force=false){
+        if(!force&&(syncingCamera||doc.switchingCamera||resizeAnchor))return;
+        const next={zoom:zoom,x:contentX,y:contentY,ox:originScreenX,oy:originScreenY,w:width,h:height,rotation:viewRotation};
+        const prev=paintCamera;
+        if(Object.keys(next).some(k=>next[k]!==prev[k]))paintCamera=next;
+    }
     readonly property var guideStars:astro.stars
     readonly property real worldWidth:doc.documentWidth*zoom
     readonly property real worldHeight:doc.documentHeight*zoom
     readonly property real originScreenX:Math.max(0,(width-worldWidth)/2)
     readonly property real originScreenY:Math.max(0,(height-worldHeight)/2)
-    readonly property real gridStep:Math.pow(2,Math.floor(Math.log2(64/zoom)))
-    readonly property real gridPixels:gridStep*zoom
-    readonly property real firstGridX:Math.floor((contentX+renderLeft-originScreenX)/gridPixels)*gridPixels
-    readonly property real firstGridY:Math.floor((contentY+renderTop-originScreenY)/gridPixels)*gridPixels
+    readonly property real gridStep:Math.pow(2,Math.floor(Math.log2(64/paintZoom)))
+    readonly property real gridPixels:gridStep*paintZoom
+    readonly property real firstGridX:Math.floor((paintCamera.x+renderLeft-paintCamera.ox)/gridPixels)*gridPixels
+    readonly property real firstGridY:Math.floor((paintCamera.y+renderTop-paintCamera.oy)/gridPixels)*gridPixels
     contentWidth:Math.max(width,worldWidth);contentHeight:Math.max(height,worldHeight)
     flickableDirection:Flickable.HorizontalAndVerticalFlick
     boundsBehavior:Flickable.StopAtBounds;clip:true
@@ -96,12 +108,12 @@ Flickable{
     function screenAt(x,y){const p=ViewGeometry.rotateAround(x*zoom+originScreenX-contentX,y*zoom+originScreenY-contentY,width,height,viewRotation);return Qt.point(p.x,p.y);}
     function rotateView(){
         if(draggingBoard||doc.pendingStroke||doc.pendingLasso||doc.pendingGradient||rotatedPan.pressed)return false;
-        cancelFlick();doc.cameraRotation=ViewGeometry.normalized(viewRotation+30);
+        cancelFlick();doc.cameraRotation=ViewGeometry.normalized(viewRotation+30);publishPaintCamera(true);
         return true;
     }
     function setPan(x,y){
         syncingCamera=true;contentX=clamp(x*zoom,contentWidth-width);contentY=clamp(y*zoom,contentHeight-height);syncingCamera=false;
-        doc.cameraX=contentX/zoom;doc.cameraY=contentY/zoom;doc.cameraReady=true;
+        doc.cameraX=contentX/zoom;doc.cameraY=contentY/zoom;doc.cameraReady=true;publishPaintCamera(true);
     }
     function restoreCamera(){
         if(width<=0||height<=0)return;
@@ -111,12 +123,16 @@ Flickable{
     }
     function noteCamera(){if(viewportReady&&!resizeAnchor&&!syncingCamera&&!doc.switchingCamera&&doc.cameraReady){doc.cameraX=contentX/zoom;doc.cameraY=contentY/zoom;}}
     Connections{target:view.doc;function onCameraRevisionChanged(){view.viewportReady=false;view.initialCenterPending=false;settleTimer.stop();Qt.callLater(view.activateCamera);}}
-    onContentXChanged:noteCamera()
-    onContentYChanged:noteCamera()
+    onContentXChanged:{noteCamera();publishPaintCamera();}
+    onContentYChanged:{noteCamera();publishPaintCamera();}
+    onZoomChanged:publishPaintCamera()
+    onViewRotationChanged:publishPaintCamera()
+    onOriginScreenXChanged:publishPaintCamera()
+    onOriginScreenYChanged:publishPaintCamera()
     function settleInitial(){if(!initialCenterPending||width<=0||height<=0)return;centerSelected();settleTimer.restart();}
     Timer{id:settleTimer;interval:120;onTriggered:{view.initialCenterPending=false;view.viewportReady=true;}}
     function activateCamera(){if(!componentReady||!visible)return;if(!doc.cameraReady){initialCenterPending=true;settleInitial();}else if(!viewportReady&&!initialCenterPending)restoreCamera();}
-    Component.onCompleted:{observedWidth=width;observedHeight=height;componentReady=true;Qt.callLater(activateCamera);}
+    Component.onCompleted:{observedWidth=width;observedHeight=height;componentReady=true;publishPaintCamera();Qt.callLater(activateCamera);}
     Component.onDestruction:viewportReady=false
     onVisibleChanged:if(visible)Qt.callLater(activateCamera);else {doc.cancelStroke();doc.pendingLasso=null;doc.pendingGradient=null;}
     function viewportSizeChanged(){
@@ -133,8 +149,8 @@ Flickable{
         if(componentReady&&visible&&initialCenterPending)settleInitial();
         else if(componentReady&&visible&&!viewportReady)Qt.callLater(activateCamera);
     }
-    onWidthChanged:viewportSizeChanged()
-    onHeightChanged:viewportSizeChanged()
+    onWidthChanged:{viewportSizeChanged();publishPaintCamera();}
+    onHeightChanged:{viewportSizeChanged();publishPaintCamera();}
     function centerSelected(){
         const b=doc.selectedBoard, x=b?b.x+doc.boardWidth(b)/2:doc.documentWidth/2,y=b?b.y+doc.boardHeight(b)/2:doc.documentHeight/2;
         setPan(x-(width/2-originScreenX)/zoom,y-(height/2-originScreenY)/zoom);
@@ -145,7 +161,7 @@ Flickable{
         cancelFlick();const point=logicalAt(px,py),screen=inverseScreen(px,py);syncingCamera=true;doc.zoom=value;
         contentX=clamp(point.x*zoom+originScreenX-screen.x,contentWidth-width);
         contentY=clamp(point.y*zoom+originScreenY-screen.y,contentHeight-height);
-        syncingCamera=false;noteCamera();return true;
+        syncingCamera=false;noteCamera();publishPaintCamera(true);return true;
     }
     function zoomCenter(value){return zoomAt(value,width/2,height/2);}
     function fitDocument(){const b=ViewGeometry.bounds(doc.documentWidth,doc.documentHeight,viewRotation);return zoomCenter(Math.min(width/b.width,height/b.height));}
@@ -203,14 +219,14 @@ Flickable{
     Item{
         id:paintLayer
         parent:view;x:view.renderLeft;y:view.renderTop;width:view.renderWidth;height:view.renderHeight
-        rotation:view.viewRotation;transformOrigin:Item.Center;clip:true
+        rotation:view.paintCamera.rotation;transformOrigin:Item.Center;clip:true
         objectName:"soulVirtualArtboardPaint"
         Repeater{
             model:Math.min(80,Math.ceil(paintLayer.width/view.gridPixels)+3)
             Rectangle{
                 required property int index
                 readonly property real gx:view.firstGridX+index*view.gridPixels
-                x:view.originScreenX+gx-view.contentX-paintLayer.x
+                x:view.paintCamera.ox+gx-view.paintCamera.x-paintLayer.x
                 y:0
                 width:1;height:paintLayer.height
                 visible:x>=0&&x<=paintLayer.width
@@ -223,7 +239,7 @@ Flickable{
                 required property int index
                 readonly property real gy:view.firstGridY+index*view.gridPixels
                 x:0
-                y:view.originScreenY+gy-view.contentY-paintLayer.y
+                y:view.paintCamera.oy+gy-view.paintCamera.y-paintLayer.y
                 height:1;width:paintLayer.width
                 visible:y>=0&&y<=paintLayer.height
                 color:Colors.magenta;opacity:.10
@@ -235,10 +251,10 @@ Flickable{
                 id:boardHost
                 required property string modelData
                 readonly property var board:view.doc.board(modelData)
-                readonly property real docLeft:board?view.originScreenX+board.x*view.zoom-view.contentX-paintLayer.x:0
-                readonly property real docTop:board?view.originScreenY+board.y*view.zoom-view.contentY-paintLayer.y:0
-                readonly property real docRight:docLeft+view.doc.boardWidth(board)*view.zoom
-                readonly property real docBottom:docTop+view.doc.boardHeight(board)*view.zoom
+                readonly property real docLeft:board?view.paintCamera.ox+board.x*view.paintZoom-view.paintCamera.x-paintLayer.x:0
+                readonly property real docTop:board?view.paintCamera.oy+board.y*view.paintZoom-view.paintCamera.y-paintLayer.y:0
+                readonly property real docRight:docLeft+view.doc.boardWidth(board)*view.paintZoom
+                readonly property real docBottom:docTop+view.doc.boardHeight(board)*view.paintZoom
                 readonly property bool intersects:!!board&&view.doc.selectedId===modelData&&docRight>0&&docBottom>0&&docLeft<paintLayer.width&&docTop<paintLayer.height
                 readonly property bool selected:view.doc.selectedId===modelData
                 objectName:modelData==="square-1"?"soulWorkspaceSquare":"soulArtboard_"+modelData
@@ -270,8 +286,8 @@ Flickable{
                             objectName:"soulArtboardTransparencyPreview"
                             anchors.fill:parent
                             // A viewport-only display aid, not part of the document.
-                            readonly property int stride:Math.max(1,Math.pow(2,Math.ceil(Math.log2(14/(22*view.zoom)))))
-                            readonly property real tile:22*stride*view.zoom
+                            readonly property int stride:Math.max(1,Math.pow(2,Math.ceil(Math.log2(14/(22*view.paintZoom)))))
+                            readonly property real tile:22*stride*view.paintZoom
                             readonly property int seed:boardHost.board?.skySeed??0
                             onSeedChanged:requestPaint()
                             readonly property var astroGuide:boardHost.board?.skyGuide??null
@@ -286,12 +302,12 @@ Flickable{
                             onOffsetYChanged:requestPaint()
                             onWidthChanged:requestPaint()
                             onHeightChanged:requestPaint()
-                            onPaint:Guide.paint(getContext("2d"),width,height,view.zoom,seed,astroGuide,astroStars,offsetX,offsetY,boardHost.docRight-boardHost.docLeft,boardHost.docBottom-boardHost.docTop,14,guideCoverage)
+                            onPaint:Guide.paint(getContext("2d"),width,height,view.paintZoom,seed,astroGuide,astroStars,offsetX,offsetY,boardHost.docRight-boardHost.docLeft,boardHost.docBottom-boardHost.docTop,14,guideCoverage)
 
                         }
                         SoulArtboardLayerContent{
                             anchors.fill:parent;board:boardHost.board;layers:view.doc.layerList(boardHost.board);pendingStroke:view.doc.pendingStroke;pendingGradient:view.doc.pendingGradient
-                            zoom:view.zoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop
+                            zoom:view.paintZoom;offsetX:boardHost.x-boardHost.docLeft;offsetY:boardHost.y-boardHost.docTop
                         }
                         MouseArea{
                             id:grip
@@ -306,7 +322,7 @@ Flickable{
                             }
                             onPositionChanged:mouse=>{
                                 if(!pressed)return;const p=mapToItem(paintLayer,mouse.x,mouse.y);
-                                view.doc.move(boardHost.modelData,initial.x+(p.x-start.x)/view.zoom,initial.y+(p.y-start.y)/view.zoom);
+                                view.doc.move(boardHost.modelData,initial.x+(p.x-start.x)/view.paintZoom,initial.y+(p.y-start.y)/view.paintZoom);
                             }
                             onReleased:view.draggingBoard=""
                             onCanceled:view.draggingBoard=""
@@ -337,13 +353,13 @@ Flickable{
                             objectName:"soulTextEditBounds"
                             readonly property var receipt:view.textActive?view.drawingTools.textDraft.context(view.textTool):null
                             readonly property var target:receipt?.boardId===boardHost.modelData&&receipt?.layerId===view.doc.selectedLayer(boardHost.board)?.id?receipt.expected:null
-                            visible:!!target;x:target?target.x*view.zoom-(boardHost.x-boardHost.docLeft):0;y:target?target.y*view.zoom-(boardHost.y-boardHost.docTop):0
-                            width:target?target.width*view.zoom:0;height:target?target.height*view.zoom:0;color:"transparent";border.width:1;border.color:Colors.yellow;z:3
+                            visible:!!target;x:target?target.x*view.paintZoom-(boardHost.x-boardHost.docLeft):0;y:target?target.y*view.paintZoom-(boardHost.y-boardHost.docTop):0
+                            width:target?target.width*view.paintZoom:0;height:target?target.height*view.paintZoom:0;color:"transparent";border.width:1;border.color:Colors.yellow;z:3
                         }
                         TapHandler{enabled:view.textActive;acceptedButtons:Qt.LeftButton;gesturePolicy:TapHandler.WithinBounds;onTapped:eventPoint=>view.placeOrEditText(boardHost,eventPoint.position)}
                         SoulMeasurementOverlay{
                             anchors.fill:parent;z:3;points:view.measurementActive?view.drawingTools.measurementDraft.record(boardHost.modelData,view.protractorActive?"protractor":"angle"):null
-                            mode:view.protractorActive?"protractor":"angle";zoom:view.zoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop
+                            mode:view.protractorActive?"protractor":"angle";zoom:view.paintZoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop
                         }
                         TapHandler{
                             enabled:view.protractorActive;acceptedButtons:Qt.LeftButton;gesturePolicy:TapHandler.WithinBounds
@@ -361,7 +377,7 @@ Flickable{
                             selection:boardHost.selected?view.doc.activeRegion:null
                             lasso:boardHost.selected?view.doc.pendingLasso:null
                             gradient:boardHost.selected?view.doc.pendingGradient:null
-                            zoom:view.zoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop
+                            zoom:view.paintZoom;panX:boardHost.x-boardHost.docLeft;panY:boardHost.y-boardHost.docTop
                         }
                         DragHandler{
                             id:regionDrag;target:null;enabled:view.lassoActive||view.gradientActive;acceptedButtons:Qt.LeftButton;dragThreshold:0

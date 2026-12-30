@@ -7,11 +7,27 @@ SectionFrame {
     objectName:"creationStationPositiveTools"
     required property var draft
     property var paletteDraft:null
-    readonly property string currentColor:paletteDraft?paletteDraft.selectedHex:""
+    property string localColorRole:""
+    readonly property var paletteRoles:paletteDraft?.swatchNames??[]
+    readonly property string activeColorRole:paletteRoles.includes(localColorRole)?localColorRole:(paletteDraft?.selectedRole??"")
+    readonly property string currentColor:paletteDraft?.colorFor(activeColorRole)??""
+    function chooseColor(role) {
+        const hex=paletteDraft?.colorFor(role);
+        if(!draft.validLayerColor(hex))return false;
+        localColorRole=role;
+        return !draft.selectedPositiveLayer||draft.setPositiveParameter("color",hex);
+    }
     inset:6;fillColor:Colors.black;fillOpacity:.4
     borderColor:Colors.white;borderOpacity:.35;borderWidth:1
-    Column {
-        anchors.fill:parent;spacing:4
+    Flickable {
+        id:positiveScroll
+        anchors.fill:parent;anchors.rightMargin:positiveRail.reservedExtent+3
+        contentWidth:width;contentHeight:controls.implicitHeight
+        boundsBehavior:Flickable.StopAtBounds;clip:true
+        interactive:contentHeight>height
+        Column {
+        id:controls
+        width:positiveScroll.width;spacing:4
         GohuText {
             text:"POSITIVE // FILLED LAYERS"
             color:Colors.white;font.pixelSize:10
@@ -89,7 +105,7 @@ SectionFrame {
                 labelText:"Add Layer"
                 enabled:pane.draft.positiveLayers.length<pane.draft.maxPositiveLayers&&pane.draft.validLayerColor(pane.currentColor)
                 opacity:enabled?1:.35
-                Accessible.name:"Add filled layer using selected Palette color"
+                Accessible.name:"Add filled layer using selected local Palette color"
                 activeFocusOnTab:visible&&enabled
                 keyboardActive:activeFocus;keyboardSelected:activeFocus
                 Keys.onReturnPressed:pane.draft.addPositiveLayer(pane.currentColor)
@@ -141,7 +157,7 @@ SectionFrame {
             ModeButton {
                 objectName:"creationStationPositivePaletteColor"
                 width:parent.width-58;height:parent.height;textOnly:true;bordered:false;labelFontSize:10
-                labelText:"Use Palette Color"
+                labelText:"Use Selected Color"
                 enabled:pane.draft.validLayerColor(pane.currentColor)
                 activeFocusOnTab:visible&&enabled
                 keyboardActive:activeFocus;keyboardSelected:activeFocus
@@ -161,8 +177,75 @@ SectionFrame {
             }
         }
         GohuText {
+            width:parent.width;height:13;elide:Text.ElideRight
+            text:pane.draft.selectedPositiveLayer?"LAYER COLOR // CLICK A SWATCH":"NEXT LAYER COLOR // CLICK A SWATCH"
+            color:Colors.white;font.pixelSize:10
+        }
+        Item {
+            width:parent.width;height:38
+            Flickable {
+                id:paletteScroll
+                objectName:"creationStationPositivePaletteScroll"
+                anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top
+                height:30;contentWidth:Math.max(width,pane.paletteRoles.length*38+3*Math.max(0,pane.paletteRoles.length-1))
+                contentHeight:height;clip:true;interactive:contentWidth>width
+                boundsBehavior:Flickable.StopAtBounds;flickableDirection:Flickable.HorizontalFlick
+                Row {
+                    width:paletteScroll.contentWidth;height:paletteScroll.height;spacing:3
+                    Repeater {
+                        model:pane.paletteRoles
+                        Item {
+                            required property string modelData
+                            width:38;height:30
+                            ActionButton {
+                                id:swatch
+                                objectName:"creationStationPositiveSwatch_"+modelData
+                                width:parent.width;height:19
+                                label:"";showLabel:false;accentColor:Colors.white
+                                idleFillColor:art.faceFill
+                                selected:pane.activeColorRole===modelData
+                                acceptedButtons:Qt.LeftButton;keyboardActivationSignal:"leftClicked"
+                                contentGlowEnabled:false
+                                Accessible.name:pane.paletteDraft.labelFor(modelData)+" "+pane.paletteDraft.colorFor(modelData)
+                                activeFocusOnTab:visible&&enabled;keyboardSelected:activeFocus
+                                onActiveFocusChanged:if(activeFocus) {
+                                    if(parent.x<paletteScroll.contentX)paletteScroll.contentX=parent.x;
+                                    else if(parent.x+parent.width>paletteScroll.contentX+paletteScroll.width)
+                                        paletteScroll.contentX=parent.x+parent.width-paletteScroll.width;
+                                }
+                                onLeftClicked:pane.chooseColor(modelData)
+                                Keys.onReturnPressed:pane.chooseColor(modelData)
+                                Keys.onSpacePressed:pane.chooseColor(modelData)
+                                onWheel:wheel=>paletteBar.handleWheel(wheel)
+                                CreationStationColorSwatch {
+                                    id:art
+                                    anchors.fill:parent;anchors.margins:1
+                                    ink:pane.paletteDraft.colorFor(modelData)
+                                }
+                            }
+                            GohuText {
+                                anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
+                                horizontalAlignment:Text.AlignHCenter
+                                text:pane.paletteDraft.labelFor(modelData);font.pixelSize:8;elide:Text.ElideRight
+                                color:swatch.selected?Colors.magenta:Colors.white
+                            }
+                        }
+                    }
+                }
+            }
+            NeonScrollBar {
+                id:paletteBar
+                objectName:"creationStationPositivePaletteScrollbar"
+                flickable:paletteScroll;orientation:Qt.Horizontal;horizontalWheelMode:"convert"
+                geometryMode:"viewport";placement:"bottom"
+                barAreaWidth:6;barHandleWidth:5;railWidth:2
+                handleStyle:"bar";railColor:Colors.cyan;handleColor:Colors.magenta
+                visible:scrollable
+            }
+        }
+        GohuText {
             width:parent.width;wrapMode:Text.WordWrap
-            text:"Base chassis remains. Add an independent fill using the currently selected Palette color."
+            text:"Base chassis remains. Choose a swatch, then add an independent fill."
             color:Colors.white;font.pixelSize:10
             visible:!pane.draft.selectedPositiveLayer
         }
@@ -231,5 +314,13 @@ SectionFrame {
                 }
             }
         }
+        }
+    }
+    NeonScrollBar {
+        id:positiveRail
+        objectName:"creationStationPositiveToolsScrollbar"
+        flickable:positiveScroll;geometryMode:"viewport"
+        accountForContentOrigin:true;protectHandleDragFromAncestor:true
+        visible:scrollable
     }
 }

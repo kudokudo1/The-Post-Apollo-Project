@@ -49,8 +49,11 @@ Item {
         draft: catalog.draft
     }
 
-    Item {
+    SectionFrame {
         id: listSection
+        objectName:"creationStationFontCatalogSection"
+        inset:3;fillColor:Colors.black;fillOpacity:.45
+        borderColor:Colors.white;borderOpacity:.35;borderWidth:1
         anchors.left: parent.left
         anchors.top: fontControls.bottom
         anchors.topMargin: 5
@@ -62,17 +65,18 @@ Item {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            text: catalog.draft.headingOnly?"HEADING // "+catalog.targetLabel:"Fonts // "+(catalog.familyRows.length-1)+" local"
+            text: catalog.draft.headingOnly?"HEADING // "+catalog.targetLabel:"CATALOG // "+(catalog.familyRows.length-1)+" LOCAL"
             textFormat: Text.PlainText
             color: Colors.white
-            font.pixelSize: 10
+            font.pixelSize: 9
+            height:13
             elide: Text.ElideRight
         }
         ListView {
             id: familyList
             objectName: "creationStationFontList"
             anchors.top: listHeading.bottom
-            anchors.topMargin: 4
+            anchors.topMargin: 2
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.rightMargin: scrollRail.reservedExtent + 3
@@ -86,34 +90,29 @@ Item {
             keyNavigationEnabled: false
             Component.onCompleted: if (currentIndex >= 0)
                 positionViewAtIndex(currentIndex, ListView.Contain)
-            delegate: ActionButton {
+            delegate: ModeButton {
                 required property string modelData
                 required property int index
                 objectName: "creationStationFontRow_" + index
                 width: familyList.width
-                height: 23
-                label: modelData === ""
+                height: 24
+                textOnly:true;bordered:false;labelFontSize:10
+                labelText: modelData === ""
                     ? "System default" + (catalog.defaultFamily ? " // " + catalog.defaultFamily : "")
                     : modelData
-                contentPadding: 8
-                labelPixelSize: 10
-                labelHorizontalAlignment: Text.AlignLeft
                 // Local font names are data, not rich-text instructions.
                 labelTextFormatter: value => String(value).replace(/&/g, "&amp;")
                     .replace(/</g, "&lt;").replace(/>/g, "&gt;")
-                accentColor: Colors.cyan
                 selected: catalog.previewFamily === modelData
-                acceptedButtons: Qt.LeftButton
-                keyboardActivationSignal: "leftClicked"
                 activeFocusOnTab: visible && enabled
-                keyboardSelected: activeFocus
-                Accessible.name: label
+                keyboardActive:activeFocus;keyboardSelected:activeFocus
+                Accessible.name: labelText
                 onActiveFocusChanged: if (activeFocus)
                     familyList.positionViewAtIndex(index, ListView.Contain)
                 Keys.onReturnPressed: catalog.selectFamily(modelData)
                 Keys.onSpacePressed: catalog.selectFamily(modelData)
-                onLeftClicked: catalog.selectFamily(modelData)
-                // ActionButton owns its MouseArea wheel; forward it to the
+                onTriggered: catalog.selectFamily(modelData)
+                // Rows forward wheel gestures to the
                 // same NeonScrollBar policy used by the actual thumb/track.
                 onWheel: wheel => scrollRail.handleWheel(wheel)
             }
@@ -124,18 +123,17 @@ Item {
             flickable: familyList
             accountForContentOrigin: true
             geometryMode: "viewport"
-            anchors.top: familyList.top
-            anchors.bottom: familyList.bottom
-            anchors.right: parent.right
-            minimumHandleHeight: 12
-            topInset: 1
-            bottomInset: 1
-            edgeInset: 0
-            handleStyle: "bar"
+            mountingParent:catalog
+            x:listSection.x+listSection.leftInset+familyList.x+familyList.width+3
+            y:listSection.y+listSection.topInset+familyList.y
+            height:familyList.height
+            preserveDragOffset:true
+            protectHandleDragFromAncestor:true
+            handleStyle:"star"
             railColor: Colors.cyan
             handleColor: Colors.magenta
             handleBorderColor: Colors.magenta
-            visible: familyList.height > 0 && familyList.contentHeight > familyList.height
+            visible:scrollable
         }
     }
 

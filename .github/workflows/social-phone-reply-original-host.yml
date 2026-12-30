@@ -1,0 +1,24 @@
+name: Social PHONE original reply host
+on:
+  pull_request:
+    paths:
+      - 'services/phone/PhoneReplyHostFixture.py'
+      - 'services/phone/BlueFerryHostReplyPort.py'
+      - 'services/messaging/adapters/BlueFerryReplyView.qml'
+      - 'services/phone/TrustedPhoneGrantFixture.py'
+      - 'services/connections/experiments/C5*'
+      - 'tests/phone/test_phone_reply_host*.py'
+      - '.github/workflows/social-phone-reply-original-host.yml'
+permissions:
+  contents: read
+jobs:
+  original-reply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install PySide6==6.8.3
+      - run: python -B tests/phone/test_phone_reply_host_fixture.py
+      - run: QT_QPA_PLATFORM=offscreen python -B tests/phone/test_phone_reply_host_native_qt.py

@@ -92,6 +92,7 @@ def document(obj):
         # An absent legacy field remains absent; the shared viewer default is 40.
         integer(obj["guideOpacity"],0,100)
         common+=("guideOpacity",)
+    if "timelapse" in obj:common+=("timelapse",)
     if "layers" in obj:
         common+=("layers","selectedLayerId","nextLayerId")
         if "nextTextId" in obj:common+=("nextTextId",)
@@ -197,7 +198,42 @@ def document(obj):
             need(sum(bool(l["visible"] and l["opacity"] and l["content"]) for l in layers)<=16,"BLEND_LAYER_LIMIT")
         need(obj["selectedLayerId"] in ids or obj["selectedLayerId"]=="" and not ids)
 
+    if "timelapse" in obj:timelapse_record(obj["timelapse"])
     return obj
+
+
+def timelapse_record(record):
+    exact(record,("version","enabled","paused","marks","frames"))
+    need(type(record["version"]) is int and record["version"]==1 and type(record["enabled"]) is bool and type(record["paused"]) is bool,"INVALID_TIMELAPSE")
+    need(isinstance(record["marks"],list) and len(record["marks"])<=2048 and isinstance(record["frames"],list) and len(record["frames"])<=512 and len(canon(record))<=128000,"TIMELAPSE_LIMIT")
+    need(bool(record["frames"]) or record["paused"],"INVALID_TIMELAPSE_EMPTY")
+    marks=record["marks"];need(all(isinstance(m,dict) for m in marks),"INVALID_TIMELAPSE_MARK");need(len({canon(m) for m in marks})==len(marks),"DUPLICATE_TIMELAPSE_MARK")
+    used=set();prior=None
+    for frame in record["frames"]:
+        exact(frame,("width","height","paperColor","layers","folders"))
+        need(prior is None or prior!=frame,"DUPLICATE_TIMELAPSE_FRAME");prior=frame
+        w=integer(frame["width"],8,MAX_WORLD);h=integer(frame["height"],8,MAX_WORLD)
+        paper=frame["paperColor"];need(paper is None or isinstance(paper,str) and re.fullmatch(r"#[0-9a-fA-F]{6}",paper),"INVALID_TIMELAPSE_PAPER")
+        need(isinstance(frame["layers"],list) and len(frame["layers"])<=128 and isinstance(frame["folders"],list) and len(frame["folders"])<=64,"TIMELAPSE_LIMIT")
+        layers=[];folders=[];max_layer=max_folder=0;max_text=0
+        for f in frame["folders"]:
+            exact(f,("id","parentId","opacity","blendMode"));need(isinstance(f["id"],str) and re.fullmatch(r"folder-[1-9][0-9]{0,8}",f["id"]),"INVALID_TIMELAPSE_FOLDER");max_folder=max(max_folder,int(f["id"][7:]));integer(f["opacity"],1,100)
+            folders.append(dict(f,name="Folder",collapsed=False,visible=True))
+        for layer in frame["layers"]:
+            exact(layer,("id","opacity","blendMode","folderId","refs"));need(isinstance(layer["id"],str) and re.fullmatch(r"layer-[1-9][0-9]{0,8}",layer["id"]),"INVALID_TIMELAPSE_LAYER");max_layer=max(max_layer,int(layer["id"][6:]));integer(layer["opacity"],1,100)
+            need(isinstance(layer["folderId"],str) and isinstance(layer["refs"],list) and 1<=len(layer["refs"])<=MAX_STROKES+1,"TIMELAPSE_LIMIT")
+            content=[]
+            for index in layer["refs"]:
+                integer(index,0,len(marks)-1);used.add(index);m=marks[index];content.append(m)
+                if m.get("kind")=="text" and isinstance(m.get("id"),str) and re.fullmatch(r"text-[1-9][0-9]{0,8}",m["id"]):max_text=max(max_text,int(m["id"][5:]))
+            value={"id":layer["id"],"name":"Layer","visible":True,"opacity":layer["opacity"],"blendMode":layer["blendMode"],"content":content}
+            if layer["folderId"]:value["folderId"]=layer["folderId"]
+            layers.append(value)
+        sample={"version":2,"name":"Timelapse","x":0,"y":0,"width":w,"height":h,"worldWidth":max(64,w),"worldHeight":max(64,h),"camera":{"x":0,"y":0,"zoom":1},"metadata":{"dpi":96,"colorExpression":"RGB","unit":"px","project":1,"paperColor":paper},"content":[],"layers":layers,"selectedLayerId":layers[0]["id"] if layers else "","nextLayerId":max_layer+1,"nextTextId":max_text+1}
+        if folders:sample.update(layerFolders=folders,nextLayerFolderId=max_folder+1,selectedFolderId="")
+        document(sample)
+    need(used==set(range(len(marks))),"UNREFERENCED_TIMELAPSE_MARK")
+    return record
 
 
 def raster_record(value):
@@ -409,7 +445,8 @@ def read_asset(root,record):
 
 
 def sources(root,doc):
-    images=[image for layer in doc["layers"] for image in layer["content"] if image["kind"]=="image"] if "layers" in doc else doc["content"]
+    images=[image for layer in doc["layers"] for image in layer["content"] if image["kind"]=="image"] if "layers" in doc else list(doc["content"])
+    if doc.get("timelapse"):images+= [m for m in doc["timelapse"]["marks"] if m["kind"]=="image"]
     return {image["sha256"]:read_asset(root,image).as_uri() for image in images}
 
 

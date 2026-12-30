@@ -2492,7 +2492,11 @@ test("CPU++ rounded scrollbar cap is opt-in and star migration remains a separat
   assert.match(code,/maximumBarHandleHeight > 0/);
   assert.match(code,/Math\.min\(normal, Math\.max\(minimumHandleHeight, maximumBarHandleHeight\)\)/);
   assert.match(code,/function activeHandleExtent\(\)/);
-  assert.match(code,/starStyle \? starHandleSize : normalHandleHeight\(\)/);
+  // Fixed star, circle and polygon contours use one bounded extent;
+  // CPU++ retains proportional/capped bar geometry without migrating.
+  assert.match(code,/readonly property bool fixedContourSize: starStyle \|\| handleStyle === "circle" \|\| handleStyle === "polygon"/);
+  assert.match(code,/fixedContourSize \? starHandleSize : normalHandleHeight\(\)/);
+  assert.match(code,/fixedContourSize \? starHandleSize : barHandleWidth/);
   const users=[
     "widgets/cpuplus/CpuPlusFavoritesHubPane.qml",
     "widgets/cpuplus/CpuPlusSettingsLocationOverviewPane.qml",

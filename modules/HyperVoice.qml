@@ -608,6 +608,7 @@ Scope {
         requestedPosition = {output:output, x:Math.round(target.x), y:Math.round(target.y)};
         return true;
     }
+    function resetPosition(){if(!menuOpen||!geometryReady||positionLocked)return false;requestedPosition=null;return true;}
     function requestLocks(lockPosition, lockDimensions) {
         if (!menuOpen || !geometryReady || typeof lockPosition !== "boolean" || typeof lockDimensions !== "boolean") return false;
         if (lockPosition && !positionLocked) {
@@ -994,12 +995,15 @@ Scope {
             geometryOutput: root.positionOutput
             geometryArea: root.positionArea
             geometryFootprint: root.positionFootprint
+            managedTitlePosition:({left:root.effectiveLeft,bottom:root.effectiveBottom})
+            managedTitleDragObjectName:"cherryPositionDrag"
+            managedTitleDragSubmit:(operation,args)=>operation==="move"?root.requestPosition(args.output,args.x,args.y):operation==="reset"?root.resetPosition():false
             positionCustom: root.requestedPosition !== null
             positionReadout: root.manualPositionActive ? "CUSTOM" : "DOCK DEFAULT"
             lockSupported: true
             positionLocked: root.positionLocked
             onManagedPositionRequested: (output,x,y) => root.requestPosition(output,x,y)
-            onManagedPositionResetRequested: if (root.menuOpen && root.geometryReady && !root.positionLocked) root.requestedPosition = null
+            onManagedPositionResetRequested: root.resetPosition()
             onManagedLocksRequested: (lockPosition,lockDimensions) => root.requestLocks(lockPosition,lockDimensions)
             onManagedSizeRequested: level => root.requestChassisLevel(level)
             geometryReady: root.geometryReady

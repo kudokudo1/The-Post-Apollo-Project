@@ -1807,6 +1807,7 @@ PanelWindow {
 
             CpuPlusW {
                 id: cpuPlusWindow
+                geometryStore: widgetGeometryStore
                 dockClockAngles: clockDock.analogAngles
                 shellDisplaySettings: shellDisplayPreferences
                 swayDisplayControl: swayDisplaySettings

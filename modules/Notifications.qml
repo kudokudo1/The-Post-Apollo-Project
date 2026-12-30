@@ -11,6 +11,7 @@ import qs.services.diagnostics
 import "../services/diagnostics/CpuPlusDiagnosticsPolicy.js" as DiagnosticPolicy
 import "../services/notifications/NotificationFacets.js" as NotificationFacets
 import "../services/notifications/NotificationNativeIcon.js" as NotificationNativeIcon
+import "../services/notifications/NotificationGroupMedia.js" as GroupMedia
 import "../services/notifications/BrowserSiteIdentity.js" as BrowserSiteIdentity
 import "../services/notifications/NotificationPopupInteraction.js" as PopupInteraction
 import "../services/notifications/WeatherNotificationPresentation.js" as WeatherPresentation
@@ -197,6 +198,8 @@ PanelWindow {
                 required property string youtubeMediaJson
                 readonly property var youtubeMedia:YouTubeMedia.parse(youtubeMediaJson,websiteHost)
                 readonly property bool photoOnly:AttachmentPreview.imageOnly(attachmentPreviewJson,message)
+                required property string groupMediaJson
+                readonly property var groupInfo:BrowserSiteIdentity.iconKindFor(websiteHost)==="youtube"?null:GroupMedia.describe(context?.notificationScope,groupMediaJson)
                 required property bool messagePresentation
                 required property bool messageAvatarProvided
                 required property string website
@@ -452,7 +455,7 @@ PanelWindow {
                     // notification.image payload (which may be an attachment).
                     // Nonwebsite app notifications retain the original media.
                     property bool youtubeAvatarFailed:false
-                    source: notificationCard.internalIcon?"":notificationCard.youtubeMedia?.creatorAvatarPng&&!youtubeAvatarFailed?"data:image/png;base64,"+notificationCard.youtubeMedia.creatorAvatarPng
+                    source: notificationCard.internalIcon||notificationCard.groupInfo?"":notificationCard.youtubeMedia?.creatorAvatarPng&&!youtubeAvatarFailed?"data:image/png;base64,"+notificationCard.youtubeMedia.creatorAvatarPng
                         : notificationCard.website !== ""
                         ? notificationsWindow.localSiteArtwork(notificationCard.websiteHost)
                         : nativeImageSource !== "" ? nativeImageSource
@@ -507,6 +510,7 @@ PanelWindow {
                     anchors.fill:notificationIcon;role:notificationCard.iconRole;weatherSnapshot:notificationCard.weatherSnapshot
                     visible:notificationCard.visible&&notificationCard.internalIcon
                 }
+                NotificationGroupAvatar {objectName:"popupGroupAvatar";anchors.fill:notificationIcon;visible:!!notificationCard.groupInfo;groupInfo:notificationCard.groupInfo}
                 NetworkSatelliteIcon{
                     objectName:"popupMessageSignalFallback"
                     anchors.centerIn:notificationIcon
@@ -518,11 +522,11 @@ PanelWindow {
                     coreGlyphSize:18
                     markSpacing:1
                     slotSize:26
-                    visible:!notificationCard.internalIcon&&notificationCard.messagePresentation&&notificationIcon.status!==Image.Ready
+                    visible:!notificationCard.internalIcon&&!notificationCard.groupInfo&&notificationCard.messagePresentation&&notificationIcon.status!==Image.Ready
                 }
                 GohuText {
                     anchors.centerIn: notificationIcon
-                    visible: notificationCard.website !== ""
+                    visible: !notificationCard.groupInfo&&notificationCard.website !== ""
                         && notificationIcon.status !== Image.Ready
                     text: BrowserSiteIdentity.initialsFor(notificationCard.website,
                                                           notificationCard.websiteHost)
@@ -594,7 +598,7 @@ PanelWindow {
 
                         id:popupTitle
                         objectName:"notificationPopupTitle"
-                        text: YouTubeMedia.titleFor(notificationCard.youtubeMediaJson,notificationCard.websiteHost,notificationCard.title)
+                        text: GroupMedia.titleFor(notificationCard.groupInfo,YouTubeMedia.titleFor(notificationCard.youtubeMediaJson,notificationCard.websiteHost,notificationCard.title))
                         textFormat: Text.PlainText
 
                         color: Colors.orange

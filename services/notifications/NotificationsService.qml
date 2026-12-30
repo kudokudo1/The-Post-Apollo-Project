@@ -10,6 +10,7 @@ import Quickshell.Services.Notifications
 import "." as NotificationsBackend
 import "BrowserSiteIdentity.js" as BrowserSiteIdentity
 import "NotificationNativeIcon.js" as NativeIcon
+import "NotificationGroupMedia.js" as GroupMedia
 import "NotificationAttachmentPreview.js" as AttachmentPreview
 import "ApolloNotificationRoute.js" as ApolloNotificationRoute
 import "EmailNotificationActions.js" as EmailNotificationActions
@@ -1093,7 +1094,8 @@ Singleton {
             "imagePreview": internalIcon?"":NativeIcon.thumbnail(notification.imagePreview),
             "attachmentPreviewJson": AttachmentPreview.normalize(notification.attachmentPreviewJson,notification.category),
             "youtubeMediaJson":YouTubeMedia.normalize(notification.youtubeMediaJson,notification.websiteHost),
-            "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[]),
+            "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[])||!!GroupMedia.group(notification.context?.notificationScope),
+            "groupMediaJson":GroupMedia.normalize(notification.groupMediaJson,notification.context?.notificationScope),
             "messageAvatarProvided":notification.messageAvatarProvided===true,
             "inlineReplyReceipt": ["handed-to-source","outcome-unknown"].includes(notification.inlineReplyReceipt)?notification.inlineReplyReceipt:"",
 
@@ -1283,7 +1285,7 @@ Singleton {
         }
 
         pruneHistory();
-        if(entry.attachmentPreviewJson||entry.youtubeMediaJson)pruneHistoryAttachmentPreviews();
+        if(entry.attachmentPreviewJson||entry.youtubeMediaJson||entry.groupMediaJson)pruneHistoryAttachmentPreviews();
 
         // Missing/invalid policies must never accidentally admit a popup.
         // Keep the history entry, then evaluate pending deliveries once the
@@ -1336,6 +1338,8 @@ Singleton {
         for (const key in changes) {
             if(key==="youtubeMediaJson")
                 model.setProperty(index,key,YouTubeMedia.normalize(changes[key],changes.websiteHost||model.get(index).websiteHost));
+            else if(key==="groupMediaJson")
+                model.setProperty(index,key,GroupMedia.normalize(changes[key],(changes.context||model.get(index).context)?.notificationScope));
             else if(key==="attachmentPreviewJson")
                 model.setProperty(index,key,AttachmentPreview.normalize(changes[key],changes.category||model.get(index).category));
             else model.setProperty(index,key,changes[key]);
@@ -1376,7 +1380,7 @@ Singleton {
         }
 
         if (historyUpdated) {
-            if(changes.attachmentPreviewJson||changes.youtubeMediaJson)pruneHistoryAttachmentPreviews();
+            if(changes.attachmentPreviewJson||changes.youtubeMediaJson||changes.groupMediaJson)pruneHistoryAttachmentPreviews();
             markNotificationsChanged();
             scheduleHistorySave();
         }
@@ -1507,7 +1511,8 @@ Singleton {
             "imagePreview": internalIcon?"":NativeIcon.thumbnail(notification.imagePreview),
             "attachmentPreviewJson": AttachmentPreview.normalize(notification.attachmentPreviewJson,notification.category),
             "youtubeMediaJson":YouTubeMedia.normalize(notification.youtubeMediaJson,notification.websiteHost),
-            "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[]),
+            "messagePresentation":notification.messagePresentation===true||NativeIcon.isMessageDelivery(notification.category,notification.source,"",[])||!!GroupMedia.group(notification.context?.notificationScope),
+            "groupMediaJson":GroupMedia.normalize(notification.groupMediaJson,notification.context?.notificationScope),
             "messageAvatarProvided":notification.messageAvatarProvided===true,
             "inlineReplyReceipt": ["handed-to-source","outcome-unknown"].includes(notification.inlineReplyReceipt)?notification.inlineReplyReceipt:"",
 
@@ -1566,6 +1571,8 @@ Singleton {
         for(let i=notifications.count-1;i>=0;i--){
             const entry=notifications.get(i),value=String(entry.attachmentPreviewJson||""),youtube=String(entry.youtubeMediaJson||"");
             if(youtube){if(retained+youtube.length>maxHistoryAttachmentPreviewChars)notifications.setProperty(i,"youtubeMediaJson",YouTubeMedia.metadataOnly(youtube,entry.websiteHost));else retained+=youtube.length;}
+            const group=String(entry.groupMediaJson||"");
+            if(group){if(retained+group.length>maxHistoryAttachmentPreviewChars)notifications.setProperty(i,"groupMediaJson",GroupMedia.metadataOnly(group,entry.context?.notificationScope));else retained+=group.length;}
             if(!value)continue;
             if(retained+value.length>maxHistoryAttachmentPreviewChars)
                 notifications.setProperty(i,"attachmentPreviewJson",AttachmentPreview.countOnly(value,entry.category));

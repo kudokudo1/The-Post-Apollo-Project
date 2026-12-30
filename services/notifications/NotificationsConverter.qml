@@ -8,6 +8,7 @@ import "BrowserSiteIdentity.js" as BrowserSiteIdentity
 import "NotificationScopePolicy.js" as NotificationScopePolicy
 import "NotificationAttachmentPreview.js" as AttachmentPreview
 import "NotificationNativeIcon.js" as NativeIcon
+import "NotificationGroupMedia.js" as GroupMedia
 
 Singleton {
     id: root
@@ -63,7 +64,8 @@ Singleton {
             "originalMessage": notification.body,
             "appIcon": notification.appIcon,
             "image": notification.image,
-            "messagePresentation":messageDelivery,
+            "messagePresentation":messageDelivery||!!GroupMedia.group(scope),
+            "groupMediaJson":GroupMedia.normalize((notification.hints||{})["x-post-apollo-group-media-v1"],scope),
             "messageAvatarProvided":NativeIcon.blueFerryContactAvatar(source,messageDelivery,notification.hints||{},notification.image),
             // Sender must explicitly provide the typed message thumbnail
             // envelope; notification.image may be a contact avatar.

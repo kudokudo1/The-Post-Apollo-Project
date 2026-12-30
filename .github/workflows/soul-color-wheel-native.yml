@@ -11,6 +11,7 @@ on:
       - 'components/ModeButton.qml'
       - 'tests/fixtures/SoulColorWheelNative.qml'
       - 'tests/fixtures/SoulColorSlidersNative.qml'
+      - 'tests/fixtures/SoulSliderInputNative.qml'
       - '.github/workflows/soul-color-wheel-native.yml'
 permissions:
   contents: read
@@ -68,6 +69,11 @@ jobs:
           grep -q SOUL_COLOR_SLIDERS_NATIVE_PASS "$work/sliders.log"
           test -s soul-color-wheel-previews/soul-color-sliders-wide.png
           test -s soul-color-wheel-previews/soul-color-sliders-compact.png
+          cp tests/fixtures/SoulSliderInputNative.qml "$fixture"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" PA_MANIFEST_OUT="$PWD/soul-color-wheel-previews" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/slider-input.log"
+          ! grep -q SOUL_SLIDER_INPUT_FAIL "$work/slider-input.log"
+          grep -q SOUL_SLIDER_INPUT_NATIVE_PASS "$work/slider-input.log"
+          test -s soul-color-wheel-previews/soul-slider-inline-number.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -237,6 +237,7 @@ Item {
 
     Row {
         id: stockCommandRail
+        enabled: !stocks.quotaOpen
         objectName: "marketStockCommandRail"
         anchors.top: parent.top
         anchors.topMargin: 4
@@ -277,6 +278,7 @@ Item {
     }
     Row {
         id: modeControls
+        enabled: !stocks.quotaOpen
         objectName: "marketDayRangeRail"
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 2
@@ -308,6 +310,7 @@ Item {
     }
     Row {
         id: researchRail
+        enabled: !stocks.quotaOpen
         objectName: "marketResearchViewRail"
         anchors.bottom: modeControls.top
         anchors.bottomMargin: visible ? 4 : 0
@@ -340,6 +343,8 @@ Item {
     }
     Flickable {
         id: scroll
+        objectName:"marketStockUnderlyingScroll"
+        enabled: !stocks.quotaOpen
         anchors.top: stockCommandRail.bottom
         anchors.topMargin: 6
         anchors.left: parent.left
@@ -1585,8 +1590,16 @@ Item {
 
     // Finance uses the ordinary bar, not the Git/Hospital star family.
     // Mount on the visible pane host and follow the Flickable's viewport.
+    Binding {
+        target:stockHistoryScrollBar;property:"visible";value:false
+        when:stocks.quotaOpen;restoreMode:Binding.RestoreBindingOrValue
+    }
     NeonScrollBar {
         id: stockHistoryScrollBar
+        objectName:"marketStockUnderlyingRail"
+        // A reparented NeonScrollBar has z:1000. It must not paint
+        // or intercept above the quota sheet while that sheet owns input.
+        enabled:!stocks.quotaOpen
         flickable: scroll
         mountingParent: stocks
         geometryMode: "viewport"

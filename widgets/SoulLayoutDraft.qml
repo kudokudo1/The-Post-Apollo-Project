@@ -29,9 +29,9 @@ QtObject {
         boundaryLocks=next;return true;
     }
     function snapshotLayout(){
-        return {version:2,placements:copy(placements),visibility:copy(visibility),extents:copy(extents),
+        return {version:3,placements:copy(placements),visibility:copy(visibility),extents:copy(extents),
             panePlacements:copy(panePlacements),paneVisibility:copy(paneVisibility),paneWeights:copy(paneWeights),
-            paneExtents:copy(paneExtents),paneModes:copy(paneModes),scrollbarModes:copy(scrollbarModes),
+            paneExtents:copy(paneExtents),paneModes:copy(paneModes),paneGroups:copy(paneGroups),scrollbarModes:copy(scrollbarModes),
             hideSingleTab:hideSingleTab,autoHideTabs:autoHideTabs,pane6ListScrollbarMode:pane6ListScrollbarMode,boundaryLocks:copy(boundaryLocks),workspaceBackground:copy(workspaceBackground),workspaceIssEnabled:workspaceIssEnabled};
     }
     function applyLayout(record){
@@ -42,7 +42,7 @@ QtObject {
         if(!location("view")&&location("pen")){const next=copy(placements),rail=location("pen");next[rail].splice(next[rail].indexOf("pen")+1,0,"view");placements=next;}
         visibility=v.visibility;extents=v.extents;
         panePlacements=v.panePlacements;paneVisibility=v.paneVisibility;paneWeights=v.paneWeights;
-        paneExtents=v.paneExtents;paneModes=v.paneModes;scrollbarModes=v.scrollbarModes;
+        paneExtents=v.paneExtents;paneModes=v.paneModes;paneGroupMembers=v.paneGroups.map(g=>g.members);const selections={};for(const g of v.paneGroups)selections[g.members[0]]=g.active;paneGroupSelections=selections;scrollbarModes=v.scrollbarModes;
         hideSingleTab=v.hideSingleTab;autoHideTabs=v.autoHideTabs;pane6ListScrollbarMode=v.pane6ListScrollbarMode;boundaryLocks=v.boundaryLocks;workspaceBackground=v.workspaceBackground;workspaceIssEnabled=v.workspaceIssEnabled;
         return true;
     }
@@ -150,6 +150,9 @@ QtObject {
     function paneButtonOpen(section,index){return validPaneButton(section,index)&&paneOneActiveButton===section+":"+index;}
     function togglePaneButton(section,index){if(!validPaneButton(section,index))return false;const key=section+":"+index;if(temporaryEyedropper){temporaryEyedropper=false;eyedropperReturnTool="";if(key==="3:7"&&paneOneActiveButton===key)return true;}paneOneActiveButton=paneOneActiveButton===key?"":key;if(paneOneActiveButton&&paneVisible(2)&&paneMode(2)!==2&&["1:0","1:1","1:2","1:3","1:4","1:5","1:6","1:7","2:0","2:1","2:2","2:3","3:0","3:1","3:2","3:3","3:4","3:5","3:6","3:7"].includes(key))setPaneMode(2,1);return true;}
     property var panePlacements:defaultPanePlacements()
+    property var paneGroupMembers:[]
+    property var paneGroupSelections:({})
+    readonly property var paneGroups:paneGroupMembers.map(m=>({members:m.slice(),active:paneGroupSelections[m[0]]??m[0]}))
     property var paneVisibility:defaultPaneVisibility()
     property int pane4Choice:1
     property var pane6Choices:[1,1,1,1,1]
@@ -180,18 +183,61 @@ QtObject {
     function validPane(id){return Number.isInteger(id)&&panes.includes(id);}
     function paneLocation(id){if(!validPane(id))return "";for(const r of rails)if(panePlacements[r.id].includes(id))return r.id;return "";}
     function paneVisible(id){return validPane(id)&&paneVisibility[id]===true;}
-    function visiblePanes(railId){return rail(railId)?panePlacements[railId].filter(id=>paneVisible(id)):[];}
-    function setPaneVisible(id,on){if(!validPane(id)||typeof on!=="boolean")return false;const next=copy(paneVisibility);next[id]=on;paneVisibility=next;return true;}
+    function paneMembership(id){return paneGroupMembers.find(m=>m.includes(id))??null;}
+    function paneGroup(id){const m=paneMembership(id);return m?{members:m.slice(),active:paneGroupSelections[m[0]]??m[0]}:null;}
+    function paneSlotId(id){const m=paneMembership(id);return m?m[0]:id;}
+    function paneSlotMembers(id){const m=paneMembership(id);return m?m.slice():[id];}
+    function activePaneForSlot(id){const m=paneMembership(id);if(!m)return id;const active=paneGroupSelections[m[0]]??m[0];return paneVisible(active)?active:m.find(v=>paneVisible(v))??m[0];}
+    function slotVisible(id){return paneSlotMembers(id).some(v=>paneVisible(v));}
+    function paneSlots(railId){return rail(railId)?panePlacements[railId].filter(id=>paneSlotId(id)===id):[];}
+    function visiblePanes(railId){return paneSlots(railId).filter(id=>slotVisible(id));}
+    function selectGroupPane(id){
+        const group=paneGroup(id);if(!group||!paneVisible(id))return false;
+        if(group.active===id)return true;
+        const next=copy(paneGroupSelections);next[group.members[0]]=id;paneGroupSelections=next;return true;
+    }
+    function setPaneVisible(id,on){
+        if(!validPane(id)||typeof on!=="boolean")return false;
+        const next=copy(paneVisibility);next[id]=on;paneVisibility=next;
+        const group=paneGroup(id);if(group&&!on&&group.active===id){const other=group.members.find(v=>paneVisible(v));if(other!==undefined)selectGroupPane(other);}
+        return true;
+    }
     function weight(id){return validPane(id)?paneWeights[id]:0;}
     function totalWeight(railId){return visiblePanes(railId).reduce((sum,id)=>sum+weight(id),0);}
+    // Moving a stack moves its contiguous member block as a single slot.
+    // Its anchor keeps the existing allocated weight/extent/lock identities.
     function movePane(id,target,index){
         if(!validPane(id)||!rail(target)||!Number.isInteger(index))return false;
-        const next=copy(panePlacements);for(const r of rails)next[r.id]=next[r.id].filter(v=>v!==id);
-        if(index<0||index>next[target].length)return false;
-        next[target].splice(index,0,id);panePlacements=next;return true;
+        const anchor=paneSlotId(id),members=paneSlotMembers(anchor),slots=paneSlots(target).filter(v=>v!==anchor);
+        if(index<0||index>slots.length)return false;
+        const next=copy(panePlacements);for(const r of rails)next[r.id]=next[r.id].filter(v=>!members.includes(v));
+        const at=index===slots.length?next[target].length:next[target].indexOf(slots[index]);
+        next[target].splice(at,0,...members);panePlacements=next;return true;
     }
-    function placePane(id,target){return rail(target)&&movePane(id,target,panePlacements[target].filter(v=>v!==id).length);}
-    function reorderPane(id,delta){const target=paneLocation(id);if(!target||![-1,1].includes(delta))return false;const list=panePlacements[target],next=list.indexOf(id)+delta;return next>=0&&next<list.length&&movePane(id,target,next);}
+    function placePane(id,target){return rail(target)&&movePane(id,target,paneSlots(target).filter(v=>v!==paneSlotId(id)).length);}
+    function reorderPane(id,delta){const target=paneLocation(id);if(!target||![-1,1].includes(delta))return false;const list=paneSlots(target),next=list.indexOf(paneSlotId(id))+delta;return next>=0&&next<list.length&&movePane(id,target,next);}
+    function stackPane(source,target){
+        if(!validPane(source)||!validPane(target))return false;
+        const a=paneSlotId(source),b=paneSlotId(target);if(a===b||!slotVisible(a)||!slotVisible(b))return false;
+        const left=paneSlotMembers(a),right=paneSlotMembers(b),members=right.concat(left),active=activePaneForSlot(a),destination=paneLocation(b);
+        if(!destination)return false;
+        const next=copy(panePlacements);for(const r of rails)next[r.id]=next[r.id].filter(v=>!left.includes(v));
+        const offset=next[destination].indexOf(b);if(offset<0)return false;
+        next[destination].splice(offset+right.length,0,...left);
+        panePlacements=next;
+        paneGroupMembers=paneGroupMembers.filter(m=>m[0]!==a&&m[0]!==b).concat([members]);
+        const chosen=copy(paneGroupSelections);delete chosen[a];chosen[b]=active;paneGroupSelections=chosen;
+        return true;
+    }
+    function unstackPane(id){
+        const group=paneGroup(id);if(!group)return false;
+        const railId=paneLocation(id),remaining=group.members.filter(v=>v!==id),next=copy(panePlacements),offset=next[railId].indexOf(group.members[0]);
+        next[railId].splice(offset,group.members.length,...remaining,id);panePlacements=next;
+        const groups=paneGroupMembers.filter(m=>m[0]!==group.members[0]),chosen=copy(paneGroupSelections);
+        delete chosen[group.members[0]];
+        if(remaining.length>1){groups.push(remaining);chosen[remaining[0]]=remaining.includes(group.active)?group.active:remaining.find(v=>paneVisible(v))??remaining[0];}
+        paneGroupMembers=groups;paneGroupSelections=chosen;return true;
+    }
     function resizePanePair(railId,first,second,initialFirst,initialSecond,total,delta,length){
         if(boundaryLocked(splitterBoundaryKey(first,second)))return false;
         const list=visiblePanes(railId),i=list.indexOf(first),pair=initialFirst+initialSecond;
@@ -244,5 +290,5 @@ QtObject {
         const list=toolsFor(target),next=list.indexOf(id)+delta;
         return next>=0&&next<list.length&&moveTool(id,target,next);}
     function showAll(){const next={};for(const r of rails)next[r.id]=true;visibility=next;}
-    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();paneModes={1:1,2:1,3:1,4:1,5:1,6:1,7:1};pane6ListScrollbarMode="overflow";boundaryLocks={};workspaceBackground={mode:"grid"};workspaceIssEnabled=false;layoutResetRequested();}
+    function reset(){placements=defaultPlacements();visibility=defaultVisibility();extents=defaultExtents();scrollbarModes={vertical:"always",horizontal:"always"};hideSingleTab=false;autoHideTabs=false;panePlacements=defaultPanePlacements();paneGroupMembers=[];paneGroupSelections={};paneVisibility=defaultPaneVisibility();paneWeights=defaultPaneWeights();paneExtents=defaultPaneExtents();paneModes={1:1,2:1,3:1,4:1,5:1,6:1,7:1};pane6ListScrollbarMode="overflow";boundaryLocks={};workspaceBackground={mode:"grid"};workspaceIssEnabled=false;layoutResetRequested();}
 }

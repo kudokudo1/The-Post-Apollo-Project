@@ -1,6 +1,6 @@
 // Versioned Soul WORKSPACE preferences only. No artwork, text, document,
 // tool actions, hotkeys, or operating-system geometry in this schema.
-var VERSION=2
+var VERSION=3
 var MAX_TEXT=16384
 var rails=["upper-1","upper-2","left-outer","left-inner","right-inner","right-outer"]
 var legacyPanes=["1","2","3","4","5","6"]
@@ -65,12 +65,24 @@ function background(value){
     if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,19)!==value.utc)return null
     return {mode:"fixed",observer:"cpu",lat:value.lat,lon:value.lon,utc:value.utc}
 }
+function groups(value,placements){
+    if(!Array.isArray(value)||value.length>3)return null;
+    var used=[],out=[];
+    for(var group of value){
+        if(!exact(group,["members","active"])||!Array.isArray(group.members)||group.members.length<2||group.members.length>panes.length||!group.members.includes(group.active))return null;
+        if(group.members.some(id=>!int(id,1,7)||used.includes(id))||new Set(group.members).size!==group.members.length)return null;
+        var rail=rails.find(r=>placements[r].includes(group.members[0])),start=rail?placements[rail].indexOf(group.members[0]):-1;
+        if(!rail||start<0||group.members.some((id,i)=>placements[rail][start+i]!==id))return null;
+        used=used.concat(group.members);out.push({members:group.members.slice(),active:group.active});
+    }
+    return out;
+}
 function normalize(value){
     // Earlier v1 records predate lock flags. Absence means all unlocked.
     // Earlier v1 records also predate workspace backgrounds. Admit only
     // the two documented optional fields, with their own strict schemas.
     var variants=[keys];for(var optional of ["boundaryLocks","workspaceBackground","workspaceIssEnabled"])variants=variants.concat(variants.map(k=>k.concat([optional])))
-    if(!value||![1,VERSION].includes(value.version)||!variants.some(k=>exact(value,k)))return null
+    if(!value||![1,2,VERSION].includes(value.version)||!(value.version===VERSION?variants.map(k=>k.concat(["paneGroups"])):variants).some(k=>exact(value,k)))return null
     var legacy=value.version===1, inventory=legacy?legacyPanes:panes
     var workspaceIssEnabled=Object.prototype.hasOwnProperty.call(value,"workspaceIssEnabled")?value.workspaceIssEnabled:false
     if(typeof workspaceIssEnabled!=="boolean")return null
@@ -109,8 +121,9 @@ function normalize(value){
         left.splice(insertion,0,7);
         paneVisibility[7]=unchanged;paneWeights[7]=pane7Weight;paneExtents[7]=null;paneModes[7]=1;
     }
+    var paneGroups=groups(value.version===VERSION?value.paneGroups:[],panePlacements);if(!paneGroups)return null;
     if(typeof value.hideSingleTab!=="boolean"||typeof value.autoHideTabs!=="boolean"||!["always","fade","overflow"].includes(value.pane6ListScrollbarMode))return null
-    return {version:VERSION,placements:placements,visibility:visibility,extents:extents,panePlacements:panePlacements,paneVisibility:paneVisibility,paneWeights:paneWeights,paneExtents:paneExtents,paneModes:paneModes,scrollbarModes:scrollbarModes,hideSingleTab:value.hideSingleTab,autoHideTabs:value.autoHideTabs,pane6ListScrollbarMode:value.pane6ListScrollbarMode,boundaryLocks:boundaryLocks,workspaceBackground:workspaceBackground,workspaceIssEnabled:workspaceIssEnabled}
+    return {version:VERSION,placements:placements,visibility:visibility,extents:extents,panePlacements:panePlacements,paneVisibility:paneVisibility,paneWeights:paneWeights,paneExtents:paneExtents,paneModes:paneModes,paneGroups:paneGroups,scrollbarModes:scrollbarModes,hideSingleTab:value.hideSingleTab,autoHideTabs:value.autoHideTabs,pane6ListScrollbarMode:value.pane6ListScrollbarMode,boundaryLocks:boundaryLocks,workspaceBackground:workspaceBackground,workspaceIssEnabled:workspaceIssEnabled}
 }
 function encode(value){
     var normalized=normalize(value)

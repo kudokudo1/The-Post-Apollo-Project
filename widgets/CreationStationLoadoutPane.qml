@@ -149,8 +149,8 @@ Item {
             }
             ModeButton {
                 objectName:"creationStationLoadoutFonts";width:54;height:parent.height
-                textOnly:true;labelText:"Fonts";labelFontSize:10;enabled:!!session.loadoutTarget
-                onTriggered:session.selectWorkshopMode("textures")
+                textOnly:true;labelText:"Fonts";labelFontSize:10;enabled:!!session.loadoutTarget?.fontEditable
+                onTriggered:{session.selectedMagickModeId="fonts";session.selectWorkshopMode("textures")}
             }
             ModeButton {
                 objectName:"creationStationLoadoutDiscard";width:56;height:parent.height
@@ -186,7 +186,7 @@ Item {
                     }
                     for(const m of d.modules)lines.push(m.id+" module // "+m.status.toUpperCase()
                         +(m.recipe?" / idle fill "+m.recipe.paint[0].fill+" border "+m.recipe.paint[0].border+" / spectral "+m.recipe.rearStrength+" / "+m.recipe.frontStrength:""));
-                    if(session.loadoutActive)lines.push("EDITABLE // SHARED PALETTE, SELECTED MANAGED HEADING. ALL OTHER CAPTURED RECORDS READ ONLY.");
+                    if(session.loadoutActive)lines.push("EDITABLE // SHARED PALETTE, SELECTED MANAGED HEADING. FRAME PAINT AND GLOW VIA CANVAS/FX. UNMAPPED RECORDS READ ONLY.");
                     lines.push("OMISSIONS // "+d.omissions.join(" · "));
                     return lines.join("\n");
                 }

@@ -53,7 +53,7 @@ ShellRoot {
                 if(!pane)return;
                 if(h.reopening){
                     if(!h.check(rows.length===1&&rows[0].id===h.presetId&&rows[0].ref.revision===1,"saved entry after restart"))return;
-                    if(h.check(h.click(h.find(pane,"creationStationTypographyLoad")),"actual Load pointer"))h.step=7;
+                    if(h.check(h.click(h.find(pane,"creationStationTypographyEntry_"+rows[0].id)),"single saved row pointer"))h.step=7;
                     return;
                 }
                 if(!h.check(rows.length===0&&h.name(pane,h.title),"human title"))return;

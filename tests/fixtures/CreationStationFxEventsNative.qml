@@ -148,7 +148,7 @@ ShellRoot {
             }
             case 22:{
                 const es=h.find(surface,"creationStationMagickEffectsSections");
-                if(!h.check(es.sources.length===4&&es.selectedSourceId===""&&h.click("creationStationFxSource_prism-border"),"actual Prism source row"))return;
+                if(!h.check(es.sources.length===5&&es.selectedSourceId===""&&h.click("creationStationFxSource_prism-border"),"actual Prism source row"))return;
                 break;
             }
             case 23:{

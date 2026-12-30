@@ -206,7 +206,6 @@ with tempfile.TemporaryDirectory(prefix="creation-archive-") as temp:
         else:raise AssertionError(("catalog row not visible after real wheel",key))
         click(row)
         assert draft.property("catalogTargetKey")==key
-        click(find(frame,"creationStationPaletteCatalogLoad"))
         assert draft.property("selectedCatalogKey")==key
     open_catalog("user:custom-set")
     assert variant(draft.property("customSwatches"))==saved["swatches"]

@@ -109,6 +109,41 @@ Item {
                             }
                         }
                     }
+                    ModeButton {
+                        objectName:"creationStationWearSimulationToggle"
+                        width:rows.width;height:24;textOnly:true
+                        labelText:pane.draft.simulationActive?"TIME STUDY // ON":"TIME STUDY // OFF"
+                        selected:pane.draft.simulationActive
+                        onTriggered:pane.draft.setSimulation(!pane.draft.simulationActive)
+                    }
+                    Row {
+                        width:rows.width;height:25;spacing:3;visible:pane.draft.simulationActive
+                        GohuText {width:70;height:parent.height;text:"Exposure";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                        SelectorSlider {
+                            objectName:"creationStationWearExposureSteps"
+                            width:Math.max(1,parent.width-110);height:parent.height
+                            selectorProfile:"step";horizontalLayout:true;minimumValue:0;maximumValue:30;valueStep:1
+                            currentValue:pane.draft.exposureSteps;accentColor:Colors.cyan
+                            onValueRequested:v=>pane.draft.setExposureSteps(Math.round(v))
+                        }
+                        GohuText {width:34;height:parent.height;text:pane.draft.exposureSteps;color:Colors.cyan;font.pixelSize:10}
+                    }
+                    Row {
+                        width:rows.width;height:25;spacing:3;visible:pane.draft.simulationActive
+                        GohuText {width:70;height:parent.height;text:"Time steps";color:Colors.white;font.pixelSize:10;verticalAlignment:Text.AlignVCenter}
+                        SelectorSlider {
+                            objectName:"creationStationWearSimulationTime"
+                            width:Math.max(1,parent.width-110);height:parent.height
+                            selectorProfile:"step";horizontalLayout:true;minimumValue:0;maximumValue:60;valueStep:1
+                            currentValue:pane.draft.simulationStep;accentColor:Colors.cyan
+                            onValueRequested:v=>pane.draft.scrubSimulation(Math.round(v))
+                        }
+                        GohuText {width:34;height:parent.height;text:pane.draft.simulationStep;color:Colors.cyan;font.pixelSize:10}
+                    }
+                    GohuText {
+                        width:rows.width;visible:pane.draft.simulationActive;wrapMode:Text.Wrap;font.pixelSize:9;color:Colors.cyan
+                        text:"SIMULATED "+(pane.draft.simulationStep<=pane.draft.exposureSteps?"EXPOSURE":"RECOVERY")+" // scrub only, manual specimen retained."
+                    }
                     GohuText {
                         width:rows.width;wrapMode:Text.Wrap;textFormat:Text.PlainText;font.pixelSize:10;color:Colors.white
                         text:pane.draft.selectedMaterial==="plastic"?"Press / rub to locally scratch and alter the existing plastic. Repeat to deepen.":"Press / rub to remove and shorten local procedural fibers. Repeat to thin."

@@ -103,7 +103,7 @@ ShellRoot {
                 console.info("FORM_NATIVE_SAVE_PASS");Qt.quit();return;
             case 10:
                 if(!pane)return;
-                if(!h.require(h.click(h.find(pane,"creationStationFormLoad")),"explicit selected catalog Load"))return;
+                if(!h.require(h.click(h.find(pane,"creationStationFormEntry_"+h.firstRef.id)),"single row pointer Load"))return;
                 h.step++;return;
             case 11:
                 if(!h.require(c.formSourceRef?.sha256===h.firstRef.sha256&&!c.formDirty&&c.shapes.length===2
@@ -126,7 +126,7 @@ ShellRoot {
                 return;
             case 14:
                 if(!pane)return;
-                if(h.require(h.click(h.find(pane,"creationStationFormCombine")),"actual Combine pointer"))h.step++;
+                if(h.require(h.click(h.find(pane,"creationStationFormCombine"))&&h.click(h.find(pane,"creationStationFormEntry_"+h.firstRef.id)),"actual Combine arm and row pointer"))h.step++;
                 return;
             case 15:{
                 const old=h.firstSnapshot.assembly.shapes;

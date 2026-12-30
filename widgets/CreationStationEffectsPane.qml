@@ -10,6 +10,10 @@ Item {
     objectName: "creationStationMagickEffectsSections"
     property var wearDraft:null
     property var animationDraft:null
+    property var effectsDraft:null
+    signal effectsStudioRequested()
+    readonly property bool effectsStudioActive:(selectedModeId==="glow"||selectedModeId==="glitter")&&selectedSourceId==="effects-studio"
+    readonly property bool largeStudio:studioActive||effectsStudioActive
     property var archiveOwner:null
     signal animationStudioRequested()
     signal animationOpenRequested(var ref,string action)
@@ -53,20 +57,40 @@ Item {
         {id:"chassis",name:"Chassis halo",source:"WindowPanelFrame / VisualLanguage",detail:"Steady close + wide chassis lighting"},
         {id:"hash",name:"Text hash",source:"TextHashGlow / VisualLanguage",detail:"Intentional undersampled glyph glow"},
         {id:"prism-border",name:"Prism border",source:"PrismBorderGlow",detail:"Shared spectral perimeter"},
-        {id:"prism-text",name:"Prism text",source:"PrismTextGlow",detail:"Shared spectral glyph halo"}
+        {id:"prism-text",name:"Prism text",source:"PrismTextGlow",detail:"Shared spectral glyph halo"},
+        {id:"effects-studio",name:"Effects Studio",source:"Local composed effects",detail:"Author glow, flash and glints with local or linked animation preview"}
     ] : selectedModeId==="glitter" ? [
-        {id:"hub-glint",name:"Apollo Hub glint",source:"ApolloHub H6",detail:"Actual Open ornament pulse // 110 + 300 ms"}
+        {id:"hub-glint",name:"Apollo Hub glint",source:"ApolloHub H6",detail:"Actual Open ornament pulse // 110 + 300 ms"},
+        {id:"effects-studio",name:"Effects Studio",source:"Local composed effects",detail:"Same composed effects draft; independent local preview"}
     ] : []
     property var previewSelections:({})
     readonly property string previewKey:selectedModeId+"/"+selectedEffectEventId
     onPreviewKeyChanged:if(sampleLoader.item?.resetPreview)sampleLoader.item.resetPreview()
     readonly property string selectedSourceId:previewSelections[previewKey]??""
     readonly property var selectedSource:sources.find(row=>row.id===selectedSourceId)||null
+    property string pendingDirectAnimationId:""
+    onAnimationDraftChanged:if(animationDraft&&pendingDirectAnimationId===selectedSourceId)tryDirectAnimation()
+    function tryDirectAnimation(){
+        const id=pendingDirectAnimationId,d=animationDraft;
+        if(!id||!d||selectedSourceId!==id)return false;
+        pendingDirectAnimationId="";
+        const entry=savedAnimations.find(e=>"animation-asset:"+e.id===id);
+        if(!entry||!archiveReady)return false;
+        d.catalogTarget=id;
+        if(d.dirty||d.playing||d.displayName!==d.sourceName){
+            d.notice="UNSAVED DRAFT // LOAD REFUSED";return false;
+        }
+        if(d.sourceRef?.sha256!==entry.ref.sha256)animationOpenRequested(entry.ref,"load");
+        return true;
+    }
     function chooseSource(id) {
         if(!sources.some(row=>row.id===id))return false;
-        if(id==="studio"||id.startsWith("animation-asset:"))animationStudioRequested();
-        if(selectedModeId==="animation"&&animationDraft)animationDraft.catalogTarget=id;
+        pendingDirectAnimationId=id.startsWith("animation-asset:")?id:"";
         previewSelections=Object.assign({},previewSelections,{[previewKey]:id});
+        if(id==="studio"||id.startsWith("animation-asset:"))animationStudioRequested();
+        if(id==="effects-studio")effectsStudioRequested();
+        if(selectedModeId==="animation"&&animationDraft)animationDraft.catalogTarget=id;
+        if(pendingDirectAnimationId&&animationDraft)return tryDirectAnimation();
         return true;
     }
     readonly property string importNotice:selectedModeId==="sound"
@@ -154,11 +178,11 @@ Item {
                 id:work
                 objectName:"creationStationFxWorkspace"
                 anchors.fill:parent
-                anchors.rightMargin:pane.studioActive?studioVertical.reservedExtent+3:0
-                anchors.bottomMargin:pane.studioActive?studioHorizontal.reservedExtent+3:0
-                Connections {target:pane;function onStudioActiveChanged(){work.contentX=0;work.contentY=0}}
-                contentWidth:Math.max(width,pane.studioActive?840:520)
-                contentHeight:Math.max(height,pane.studioActive?414:108)
+                anchors.rightMargin:pane.largeStudio?studioVertical.reservedExtent+3:0
+                anchors.bottomMargin:pane.largeStudio?studioHorizontal.reservedExtent+3:0
+                Connections {target:pane;function onLargeStudioChanged(){work.contentX=0;work.contentY=0}}
+                contentWidth:Math.max(width,pane.largeStudio?840:520)
+                contentHeight:Math.max(height,pane.largeStudio?414:108)
                 clip:true;interactive:contentWidth>width||contentHeight>height
                 boundsBehavior:Flickable.StopAtBounds
                 flickableDirection:Flickable.AutoFlickDirection
@@ -249,11 +273,11 @@ Item {
                             discardCaption:"Discard & Load"
                             newAvailable:!!pane.animationDraft&&!pane.archiveOwner?.busy
                             addAvailable:false
-                            discardAvailable:pane.archiveReady&&!!pane.selectedAnimation&&!!pane.animationDraft?.dirty&&!pane.animationDraft?.playing
-                            loadAvailable:pane.archiveReady&&!!pane.selectedAnimation&&!pane.animationDraft?.dirty&&!pane.animationDraft?.playing
+                            discardAvailable:pane.archiveReady&&!!pane.selectedAnimation&&(pane.animationDraft?.dirty||pane.animationDraft?.displayName!==pane.animationDraft?.sourceName)&&!pane.animationDraft?.playing
+                            loadAvailable:pane.archiveReady&&!!pane.selectedAnimation&&!pane.animationDraft?.dirty&&!pane.animationDraft?.playing&&pane.animationDraft?.displayName===pane.animationDraft?.sourceName
                             onNewRequested:{pane.animationDraft.newDraft();pane.chooseSource("studio")}
                             onDiscardRequested:pane.animationOpenRequested(pane.selectedAnimation.ref,"discard-load")
-                            onLoadRequested:pane.animationOpenRequested(pane.selectedAnimation.ref,"load")
+                            onLoadRequested:pane.chooseSource("animation-asset:"+pane.selectedAnimation.id)
                         }
                         GohuText {
                             id:animationStatus
@@ -286,16 +310,21 @@ Item {
                             active:pane.studioActive&&!!pane.animationDraft
                             sourceComponent:CreationStationAnimationStudio {draft:pane.animationDraft}
                         }
+                        Loader {
+                            anchors.fill:parent
+                            active:pane.effectsStudioActive&&!!pane.effectsDraft
+                            sourceComponent:CreationStationEffectsStudio {draft:pane.effectsDraft;eventId:pane.selectedEffectEventId}
+                        }
                         GohuText {
                             id:previewTitle
-                            visible:!pane.studioActive
+                            visible:!pane.largeStudio
                             width:parent.width;height:13
                             text:"SOURCE PREVIEW // "+pane.selectedEffectEventId.toUpperCase()
                             font.pixelSize:9;color:Colors.white;elide:Text.ElideRight
                         }
                         GohuText {
                             id:sourceName
-                            visible:!pane.studioActive
+                            visible:!pane.largeStudio
                             anchors.top:previewTitle.bottom;anchors.topMargin:1
                             width:parent.width;height:12
                             text:pane.selectedSource?.source??"CHOOSE A VERIFIED SOURCE"
@@ -303,7 +332,7 @@ Item {
                         }
                         Item {
                             id:specimen
-                            visible:!pane.studioActive
+                            visible:!pane.largeStudio
                             anchors.top:sourceName.bottom;anchors.bottom:caption.top
                             anchors.left:parent.left;anchors.right:parent.right
                             Loader {
@@ -460,7 +489,7 @@ Item {
                         }
                         GohuText {
                             id:caption
-                            visible:!pane.studioActive
+                            visible:!pane.largeStudio
                             anchors.bottom:parent.bottom
                             width:parent.width;height:23
                             wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight
@@ -483,7 +512,7 @@ Item {
                             objectName:"creationStationFxImportStatus"
                             anchors.top:importTitle.bottom;anchors.topMargin:3
                             anchors.left:parent.left;anchors.right:parent.right
-                            text:pane.studioActive?"CUSTOM ANIMATION // named Save/Load only; Combine requires explicit timeline semantics. "+pane.importNotice:pane.importNotice
+                            text:pane.effectsStudioActive?"LOCAL COMPOSITION // Animation clock optional. Sound and Wear assignment not admitted. "+pane.importNotice:pane.studioActive?"CUSTOM ANIMATION // named Save/Load only; Combine requires explicit timeline semantics. "+pane.importNotice:pane.importNotice
                             color:Colors.cyan;font.pixelSize:10;wrapMode:Text.WordWrap
                         }
                     }
@@ -495,7 +524,7 @@ Item {
                 objectName:"creationStationAnimationVerticalScrollbar"
                 flickable:work;geometryMode:"viewport"
                 x:work.x+work.width+3;y:work.y;height:work.height
-                visible:pane.studioActive&&scrollable
+                visible:pane.largeStudio&&scrollable
                 preserveDragOffset:true;protectHandleDragFromAncestor:true
                 accountForContentOrigin:true;handleStyle:"star"
             }
@@ -504,7 +533,7 @@ Item {
                 objectName:"creationStationAnimationHorizontalScrollbar"
                 flickable:work;orientation:Qt.Horizontal;geometryMode:"viewport"
                 x:work.x;y:work.y+work.height+3;width:work.width
-                visible:pane.studioActive&&scrollable
+                visible:pane.largeStudio&&scrollable
                 preserveDragOffset:true;protectHandleDragFromAncestor:true
                 accountForContentOrigin:true;handleStyle:"bar"
             }

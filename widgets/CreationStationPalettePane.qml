@@ -202,9 +202,10 @@ Item {
                     objectName:"creationStationCatalogStatus"
                     anchors.bottom:parent.bottom
                     width:parent.width;height:12
-                    text:draft.catalogNotice.length ? draft.catalogNotice : draft.catalogReadState==="loading" ? "READING CATALOG…" : draft.catalogReadState==="unavailable"&&!draft.draftDirty ? "CATALOG UNAVAILABLE // ORIGINAL" : draft.catalogStateLabel
+                    text:catalogSection.addingSource?"CHOOSE SOURCE TO ADD":draft.catalogNotice.length ? draft.catalogNotice : draft.catalogReadState==="loading" ? "READING CATALOG…" : draft.catalogReadState==="unavailable"&&!draft.draftDirty ? "CATALOG UNAVAILABLE // ORIGINAL" : draft.catalogStateLabel
                     color:draft.draftDirty?Colors.orange:Colors.cyan;font.pixelSize:8;elide:Text.ElideRight
                 }
+                property bool addingSource:false
                 ListView {
                     id: catalogList
                     objectName:"creationStationCatalogList"
@@ -248,7 +249,11 @@ Item {
                         Accessible.name:modelData.name+" // "+modelData.kind
                         onActiveFocusChanged:if(activeFocus) catalogList.positionViewAtIndex(index,ListView.Contain)
                         function choose() {
-                            draft.chooseCatalogEntry(modelData.key);
+                            if(!draft.chooseCatalogEntry(modelData.key))return;
+                            if(catalogSection.addingSource){
+                                catalogSection.addingSource=false;
+                                if(draft.addCatalogTarget())swatchReveal.restart();
+                            } else if(draft.catalogTargetIsSource&&draft.loadCatalogTarget())swatchReveal.restart();
                         }
                         Keys.onReturnPressed:choose()
                         Keys.onSpacePressed:choose()
@@ -264,13 +269,14 @@ Item {
                     actionPrefix:"creationStationPaletteCatalog"
                     compact:catalogSection.height<125
                     newAvailable:!draft.loadoutBound&&!draft.draftDirty&&draft.gestureBefore===null
+                    addCaption:catalogSection.addingSource?"Cancel":"Add"
                     addAvailable:!draft.loadoutBound&&draft.catalogTargetIsSource&&draft.gestureBefore===null
                     discardAvailable:draft.draftDirty&&draft.gestureBefore===null
                     loadAvailable:!draft.loadoutBound&&draft.catalogTargetIsSource&&!draft.draftDirty&&draft.gestureBefore===null
-                    onNewRequested:if(draft.newPaletteDraft())swatchReveal.restart()
-                    onAddRequested:if(draft.addCatalogTarget())swatchReveal.restart()
-                    onDiscardRequested:if(draft.discardCatalogDraft())swatchReveal.restart()
-                    onLoadRequested:if(draft.loadCatalogTarget())swatchReveal.restart()
+                    onNewRequested:{catalogSection.addingSource=false;if(draft.newPaletteDraft())swatchReveal.restart()}
+                    onAddRequested:{if(catalogSection.addingSource)catalogSection.addingSource=false;else if(draft.draftDirty&&draft.catalogTargetKey!==draft.selectedCatalogKey){if(draft.addCatalogTarget())swatchReveal.restart()}else catalogSection.addingSource=true}
+                    onDiscardRequested:{catalogSection.addingSource=false;if(draft.discardCatalogDraft())swatchReveal.restart()}
+                    onLoadRequested:{catalogSection.addingSource=false;if(draft.loadCatalogTarget())swatchReveal.restart()}
                 }
                 NeonScrollBar {
                     id: catalogRail

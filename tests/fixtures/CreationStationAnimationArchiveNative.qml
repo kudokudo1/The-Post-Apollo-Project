@@ -56,7 +56,8 @@ ShellRoot {
             case 3:
                 if(!d)return;
                 if(h.reopen){
-                    if(!h.check(!d.sourceRef&&d.recipe.durationMs===1000&&h.click("creationStationAnimationCatalogLoad"),"selection alone has no load; explicit Load"))return;
+                    if(owner.busy)return;
+                    if(!h.check(d.sourceRef?.id===assets[0].id&&d.recipe.durationMs===3200,"single catalog row loads exact animation"))return;
                 }else{
                     if(!h.check(d.setDuration(3200)&&d.selectTrack("rotation")&&d.scrub(530)&&d.addKey()&&d.setKeyValue(118)&&d.setEasing("hold"),"author exact recipe"))return;
                     const name=h.item("creationStationAnimationName");

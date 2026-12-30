@@ -104,7 +104,7 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
         listing.positionViewAtIndex(index,4);QTest.qWait(70)
         click(required(pane,"creationStationCatalogEntry_"+key))
         assert draft.property("catalogTargetKey")==key
-        if load:click(required(pane,"creationStationPaletteCatalogLoad"))
+        if load:assert draft.property("selectedCatalogKey")==key
     assert [e["key"] for e in val(draft,"catalogEntries")]==["original"]+["bundled:"+i for i in expected_ids]+["user:test-user-preset"], [e["key"] for e in val(draft,"catalogEntries")]
     select_entry("bundled:dracula-oss")
     assert draft.property("selectedCatalogKey")=="bundled:dracula-oss"
@@ -181,7 +181,7 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     assert draft.property("catalogTargetKey")==selected_before and draft.property("selectedCatalogKey")==source_before
     last=required(pane,"creationStationCatalogEntry_user:test-user-preset")
     click(last,last.width()-4,last.height()/2)
-    assert draft.property("catalogTargetKey")=="user:test-user-preset" and draft.property("selectedCatalogKey")==source_before
+    assert draft.property("catalogTargetKey")=="user:test-user-preset" and draft.property("selectedCatalogKey")=="user:test-user-preset"
     # PySide cannot convert the QQuickLoader* alias directly; the actual
     # handle is the unique direct visual Loader of this shared rail.
     handles=[item for item in catalog_bar.childItems() if item.inherits("QQuickLoader")]
@@ -209,10 +209,10 @@ with tempfile.TemporaryDirectory(prefix="creation-catalog-") as temp:
     assert draft.property("selectedRole")=="red" and draft.property("selectedHex")=="#123456"
     assert val(draft,"sourceReceipt")==state["published"]
     # Explicit Add does not load the chosen catalog row or map semantic colors.
-    original=val(draft,"document"); select_entry("bundled:dracula-oss",False)
+    original=val(draft,"document"); click(required(pane,"creationStationPaletteCatalogAdd"))
+    select_entry("bundled:dracula-oss",False)
     assert val(draft,"document")==original and draft.property("selectedCatalogKey")=="user:test-user-preset"
     assert not draft.property("hasSessionCatalogDraft") and all(e["kind"]!="draft" for e in val(draft,"catalogEntries"))
-    click(required(pane,"creationStationPaletteCatalogAdd"))
     added=val(draft,"customSwatches")
     assert len(added)==12 and [a["hex"] for a in added]==[s["hex"] for s in fixture["bundled"][0]["swatches"]]
     assert added[0]["origin"]["entrySha256"]==fixture["bundled"][0]["entrySha256"]

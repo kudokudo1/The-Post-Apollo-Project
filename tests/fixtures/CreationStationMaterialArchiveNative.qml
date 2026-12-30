@@ -78,7 +78,7 @@ ShellRoot {
                     &&reader.snapshot.assets["authoring-material"][0].name===h.title,"owner readback "+reader.notice))return;
                 console.info("MATERIAL_ARCHIVE_SAVE_PASS");Qt.quit();return;
             case 10:
-                if(h.require(h.click(h.find(catalog,"creationStationMaterialLoad")),"explicit cold Load pointer"))h.step++;
+                if(h.require(d.materialSourceRef?.revision===1,"single row pointer cold Load"))h.step++;
                 return;
             case 11:
                 if(!h.require(d.materialSourceRef?.revision===1&&!d.materialDirty&&d.oxidation===537&&d.pixelArt&&d.pattern==="copper","exact reopened recipe"))return;

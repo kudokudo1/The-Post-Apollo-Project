@@ -169,6 +169,42 @@ with tempfile.TemporaryDirectory(prefix="creation-machine-") as temp:
     assert contents.property("contentY")>old_y
     click(u("Dimension_minus"));assert bar.property("barHandleWidth")==13
     click(u("Reset"));assert bar.property("barHandleWidth")==7
+    # Universal Trash is the actual shared DockButton visual, not the
+    # filesystem owner. Its far-right selector must be reachable when narrow.
+    window.setProperty("workshopWidth",600);window.setProperty("workshopHeight",320);QTest.qWait(140)
+    family=u("Family_trash");family.forceActiveFocus();QTest.qWait(70)
+    rail=u("FamilyRail")
+    assert family.mapToItem(rail,QPointF(0,0)).x()>=-.1
+    assert family.mapToItem(rail,QPointF(family.width(),0)).x()<=rail.width()+.1
+    click(family)
+    assert universal.property("selectedFamily")=="trash"
+    layout_witness()
+    window.setProperty("workshopWidth",1120);window.setProperty("workshopHeight",740);QTest.qWait(140)
+    trash=u("TrashSpecimen");glyph=u("TrashGlyph")
+    assert trash.width()==trash.height()==50 and glyph.property("text")=="♻︎"
+    assert trash.property("normalForegroundColor")==QColor(draft.colorFor("white"))
+    assert trash.property("normalContentGlowColor")==QColor(draft.colorFor("omnitrix"))
+    assert trash.property("normalDockGlowColor")==QColor(draft.colorFor("green"))
+    assert trash.property("contentGlowSource")==glyph
+    assert len(universal.property("planes").toVariant())==5
+    click(u("Dimension_plus"));assert trash.width()==trash.height()==51
+    click(u("Reset"));assert trash.width()==50
+    click(u("State_idle"));click(u("Plane_fill"));choose_ink("blue")
+    assert trash.property("color")==QColor(draft.colorFor("blue"))
+    click(u("State_hover"));click(u("Plane_border"));choose_ink("cyan")
+    point=trash.mapToScene(QPointF(trash.width()/2,trash.height()/2))
+    QTest.mouseMove(window,QPoint(round(point.x()),round(point.y())));QTest.qWait(100)
+    assert trash.property("hovered") and trash.property("activeBorderColor")==QColor(draft.colorFor("cyan"))
+    click(u("State_press"));click(u("Plane_icon"));choose_ink("orange")
+    QTest.mousePress(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(point.x()),round(point.y())));QTest.qWait(90)
+    assert trash.property("pressed") and glyph.property("color")==QColor(draft.colorFor("orange"))
+    QTest.mouseRelease(window,Qt.LeftButton,Qt.NoModifier,QPoint(round(point.x()),round(point.y())))
+    QTest.qWait(100)
+    assert trash.property("open") and universal.property("trashRequests")==1 and window.property("creationOpen")
+    assert trash.property("color")==QColor(draft.colorFor("yellow"))
+    assert glyph.property("color")==trash.property("contentGlowColor")==trash.property("dockGlowColor")==QColor(draft.colorFor("magenta"))
+    click(trash);assert not trash.property("open") and universal.property("trashRequests")==2
+    click(u("ResetStates"));assert not frame.property("universalStateDirty")
     click(u("Family_close"))
     window.resize(1340,380);window.setProperty("workshopWidth",860);window.setProperty("workshopHeight",240);QTest.qWait(160)
     print("PASS: Universal Parts-first/color-below/bottom-state geometry, real larger +/- and pointer idle/hover/press paint, four sizes, nested/outer rail actual scroll and maximum handle gutter")

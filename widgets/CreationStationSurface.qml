@@ -228,6 +228,14 @@ ProjectorPanelFrame {
     readonly property var lookPalette: lookBaseline && paletteDraftLoader.item?.document ? paletteDraftLoader.item.document.palette : null
     readonly property var currentLookDocument: universalStateDirty ? null : LookPolicy.derive(lookBaseline, paletteDraftLoader.item?.document,
         canvasDraftLoader.item, fontDraftLoader.item, selectedFontFamily)
+    property string cleanLookFingerprint:""
+    function lookEditFingerprint(){
+        return JSON.stringify({look:currentLookDocument,form:canvasDraftLoader.item?.currentFormDocument,
+            material:textureDraftLoader.item?.currentMaterialDocument,typography:typographySessionLoader.item?.editStamp()});
+    }
+    readonly property bool directLookDirty:!!lookBaseline?lookEditFingerprint()!==cleanLookFingerprint:
+        !!(paletteDraftLoader.item?.draftDirty||paletteDraftLoader.item?.gestureBefore!==null
+            ||canvasDraftLoader.item?.formDirty||textureDraftLoader.item?.materialDirty||typographySessionLoader.item?.dirty||universalStateDirty)
     function clearLookTexture(canvas) {
         if (typeof canvas.clearTextureSnapshot==="function") return canvas.clearTextureSnapshot();
         if (typeof canvas.updateSelected==="function") return canvas.updateSelected({appliedTexture:null,textureEnabled:false})!==false;
@@ -256,6 +264,7 @@ ProjectorPanelFrame {
         font.endImportedPreview();font.bold=typography.bold;font.italic=typography.italic;selectedFontFamily=typography.family;
         universalStateDraft=({});
         lookBaseline=seed;lookSourceRef=null;lookSourceName="";
+        cleanLookFingerprint=lookEditFingerprint();
         lookNotice="ORIGINAL LOADED // COMPOSED DRAFT NOT ARCHIVED";
         return true;
     }
@@ -286,6 +295,7 @@ ProjectorPanelFrame {
         universalStateDraft=({});
         lookBaseline=LookPolicy.original();
         lookSourceRef=entry.ref;lookSourceName=entry.name;
+        cleanLookFingerprint=lookEditFingerprint();
         lookNotice="LOADED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
         return true;
     }
@@ -300,6 +310,7 @@ ProjectorPanelFrame {
         if (!LookPolicy.validSaved(entry) || !paletteDraftLoader.item.loadLookPalette(
                 entry.colorRef,entry.palette,entry.name,true)) return false;
         lookSourceRef=entry.ref;lookSourceName=entry.name;
+        cleanLookFingerprint=lookEditFingerprint();
         lookNotice="SAVED // "+entry.name+" R"+entry.ref.revision+" // NOT ACTIVE";
         return true;
     }
@@ -350,6 +361,11 @@ ProjectorPanelFrame {
         {id: "wear", label: "Wear"}
     ]
     property string selectedEffectModeId: "animation"
+    property bool effectsDraftRequested:false
+    property Loader effectsDraftLoader:Loader {
+        active:surface.modeRailEnabled&&surface.effectsDraftRequested
+        sourceComponent:CreationStationEffectsDraft {animationClock:surface.animationDraftLoader.item}
+    }
     property bool animationDraftRequested:false
     property Loader animationDraftLoader:Loader {
         active:surface.modeRailEnabled&&surface.animationDraftRequested
@@ -389,17 +405,24 @@ ProjectorPanelFrame {
         {id: "action", label: "Action"},
         {id: "special", label: "Special"},
         {id: "actuators", label: "Actuators"},
-        {id: "input", label: "Input"}
+        {id: "input", label: "Input"},
+        {id: "telemetry", label: "Telemetry"}
     ]
     property Loader inputDraftLoader:Loader {
         active:surface.modeRailEnabled
         sourceComponent:CreationStationInputDraft {}
     }
     property string selectedMachineModeId: "universal"
+    property bool telemetryDraftRequested:false
+    property Loader telemetryDraftLoader:Loader {
+        active:surface.modeRailEnabled&&surface.telemetryDraftRequested
+        sourceComponent:CreationStationTelemetryDraft {}
+    }
     function selectMachineMode(modeId) {
         if (!modeRailEnabled || selectedModeId !== "actions"
                 || !machineModes.some(mode => mode.id === modeId))
             return false;
+        if(modeId==="telemetry")telemetryDraftRequested=true;
         selectedMachineModeId=modeId;
         return true;
     }
@@ -887,6 +910,11 @@ ProjectorPanelFrame {
                         magickFontFamily:surface.selectedFontFamily
                     }
                 }
+                Loader {
+                    anchors.fill:parent
+                    active:surface.menuOpen&&surface.selectedMachineModeId==="telemetry"&&!!surface.telemetryDraftLoader.item
+                    sourceComponent:CreationStationTelemetryPane {draft:surface.telemetryDraftLoader.item;paletteDraft:surface.paletteDraftLoader.item}
+                }
             }
         }
     }
@@ -1037,6 +1065,7 @@ ProjectorPanelFrame {
                                 owner:surface.archiveOwner;draft:surface.currentLookDocument
                                 sourceRef:surface.lookSourceRef;sourceName:surface.lookSourceName
                                 blockedReason:surface.lookSaveBlock
+                                dirty:surface.directLookDirty
                                 notice:surface.lookNotice
                                 onLoadRequested:entry=>surface.loadSavedLook(entry)
                             }
@@ -1182,6 +1211,8 @@ ProjectorPanelFrame {
                             anchors.left:parent.left;anchors.right:parent.right
                             wearDraft:surface.wearDraftLoader.item
                             animationDraft:surface.animationDraftLoader.item
+                            effectsDraft:surface.effectsDraftLoader.item
+                            onEffectsStudioRequested:{surface.animationDraftRequested=true;surface.effectsDraftRequested=true}
                             archiveOwner:surface.archiveOwner
                             onAnimationStudioRequested:surface.animationDraftRequested=true
                             onAnimationOpenRequested:(ref,action)=>surface.requestAnimation(ref,action)

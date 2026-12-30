@@ -5,6 +5,7 @@ import "SoulCoverageLayerPolicy.js" as Coverage
 import QtQuick
 import "SoulLayerStylePolicy.js" as Style
 import "SoulAdjustmentPolicy.js" as Adjustment
+import "SoulPrintDocumentPolicy.js" as PrintDoc
 import "../components"
 import "SoulRegionPolicy.js" as Region
 import "SoulSparseRegionPolicy.js" as Sparse
@@ -164,7 +165,7 @@ QtObject{
     function redoEdit(){if(transformDraft)return cancelTransform();return replayHistoryEntry(false);}
     function historyLabel(entry,scope){
         if(scope)return entry.after?"Selection · "+entry.after.pixels+" px":"Deselect";
-        const labels={"layer-add":"Add layer","layer-duplicate":"Duplicate layer","layer-properties":"Layer properties","folder-properties":"Folder properties","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","layer-reference":entry.on?"Reference layers on":"Reference layers off","halftone-recipe":"Halftone screen","layer-style":"Layer style","layer-adjustment":"Edit adjustment","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
+        const labels={"layer-add":"Add layer","layer-duplicate":"Duplicate layer","layer-properties":"Layer properties","folder-properties":"Folder properties","layer-delete":"Delete layer","folder-delete":"Delete folder and contents","layer-move":"Move layer","layer-clip":entry.to?"Clip to layer":"Remove clipping","layer-mask":"Edit layer mask","layer-merge":"Merge / transfer layers","layer-coverage-tint":"Coverage color","layer-reference":entry.on?"Reference layers on":"Reference layers off","halftone-recipe":"Halftone screen","layer-style":"Layer style","layer-adjustment":"Edit adjustment","print-cmyk-edit":"CMYK separation edit","protect-alpha":entry.to?"Protect Alpha on":"Protect Alpha off","layer-link":entry.unlink?"Unlink layers":"Link layers","linked-move":"Move linked layers","text-edit":"Edit text","selection-transform":"Transform selection","raster-edit":"Raster edit"};
         if(labels[entry.kind])return labels[entry.kind];
         const mark=entry.mark;
         if(mark?.kind==="region-fill")return mark.paint?.kind==="gradient"?"Gradient":"Fill selection";
@@ -359,15 +360,18 @@ QtObject{
         const record=Timelapse.capture(render,b.timelapse);if(record===b.timelapse)return false;const next=Object.assign({},boards);next[b.id]=Object.assign({},b,{timelapse:record});boards=next;return true;
     }
     function setTimelapseEnabled(on){
-        const b=selectedBoard;if(!b||typeof on!=="boolean")return false;const next=copy(boards),r=next[b.id];
+        const b=selectedBoard;if(printMark(b)){notice="PRINT CMYK // TIMELAPSE NOT YET SUPPORTED";return false;}if(!b||typeof on!=="boolean")return false;const next=copy(boards),r=next[b.id];
         if(on&&r.timelapse?.paused){notice="TIMELAPSE LIMIT // PREVIOUS CHECKPOINTS RETAINED";return false;}
         if(!on&&!r.timelapse)return true;
         r.timelapse=Object.assign({},r.timelapse??Timelapse.start(),{enabled:on});if(on)recordTimelapseCheckpoint(r);boards=next;notice=on?(r.timelapse.paused?"TIMELAPSE LIMIT":"TIMELAPSE RECORDING ARTWORK"):"TIMELAPSE STOPPED // CHECKPOINTS RETAINED";return true;
     }
-    function editLayers(edit){
+    function printMark(b=selectedBoard){return PrintDoc.mark(b);}
+    function printEditable(b=selectedBoard){return !!printMark(b)&&PrintDoc.valid(b)&&!Folders.locked(b,selectedLayer(b))&&!pendingStroke&&!pendingRaster&&!pendingGradient&&!pendingBlend&&!transformDraft;}
+    function editLayers(edit,printTransition=false){
         const b=selectedBoard;if(!b)return false;const next=copy(boards),record=next[b.id];
         if(!record.layers){record.layers=layerList(record);record.selectedLayerId="layer-1";record.nextLayerId=2;delete record.content;}
-        if(!edit(record))return false;if(!record.layers.every(l=>!("draftLayer" in l)||typeof l.draftLayer==="boolean")){notice="INVALID DRAFT LAYER FLAG";return false;}if(!record.layers.every(l=>(l.referenceLayer===undefined||typeof l.referenceLayer==="boolean"&&(!l.referenceLayer||!Adjustment.isLayer(l))))){notice="INVALID REFERENCE LAYER";return false;}if(!record.layers.every(l=>Adjustment.validLayer(l))){notice="ADJUSTMENT LAYER: NO PIXELS, CLIP, LINKS OR STYLE";return false;}if(!record.layers.every(l=>Style.validLayer(l))){notice="INVALID LAYER STYLE";return false;}if(!Links.validBoard(record.layers,record.nextLinkGroupId)){notice="INVALID LAYER LINK GROUP";return false;}if(!record.layers.every(l=>Alpha.validLayer(l))){notice="PROTECT ALPHA REQUIRES A COLOR RASTER LAYER";return false;}if(!record.layers.every(l=>Coverage.validLayer(l))){notice="INVALID COVERAGE LAYER PIXELS";return false;}if(!vectorLayersValid(record.layers)){notice="VECTOR LAYER REQUIRES EDITABLE PATHS OR TEXT // USE RASTER LAYER";return false;}if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}recordTimelapseCheckpoint(record);boards=next;notice="";return true;
+        if(!edit(record))return false;
+        if(!PrintDoc.valid(record)||printMark(b)&&(!printMark(record)||!printTransition&&JSON.stringify(printMark(b))!==JSON.stringify(printMark(record)))){notice="PROFILED CMYK // USE PRINT CHANNEL FILL";return false;}if(!record.layers.every(l=>!("draftLayer" in l)||typeof l.draftLayer==="boolean")){notice="INVALID DRAFT LAYER FLAG";return false;}if(!record.layers.every(l=>(l.referenceLayer===undefined||typeof l.referenceLayer==="boolean"&&(!l.referenceLayer||!Adjustment.isLayer(l))))){notice="INVALID REFERENCE LAYER";return false;}if(!record.layers.every(l=>Adjustment.validLayer(l))){notice="ADJUSTMENT LAYER: NO PIXELS, CLIP, LINKS OR STYLE";return false;}if(!record.layers.every(l=>Style.validLayer(l))){notice="INVALID LAYER STYLE";return false;}if(!Links.validBoard(record.layers,record.nextLinkGroupId)){notice="INVALID LAYER LINK GROUP";return false;}if(!record.layers.every(l=>Alpha.validLayer(l))){notice="PROTECT ALPHA REQUIRES A COLOR RASTER LAYER";return false;}if(!record.layers.every(l=>Coverage.validLayer(l))){notice="INVALID COVERAGE LAYER PIXELS";return false;}if(!vectorLayersValid(record.layers)){notice="VECTOR LAYER REQUIRES EDITABLE PATHS OR TEXT // USE RASTER LAYER";return false;}if(!blendAllowed(record)){notice="BLENDED LAYER LIMIT // 16";return false;}recordTimelapseCheckpoint(record);boards=next;notice="";return true;
     }
     // Additive pointer selection shares the existing board-local merge set.
     // Keep exactly one active editing layer; never broadcast brush edits.
@@ -650,7 +654,7 @@ QtObject{
         if(!editLayers(record=>replayHalftoneRecipe(record,entry,false)))return false;pushArtworkHistory(b.id,entry);return true;
     }
     function rasterLayer(layer){const m=layer?.content??[];return coverageLayer(layer)||layer?.storageType==="raster"||m.length>0&&m.every(v=>["raster-patch","raster-cut","raster-keep"].includes(v.kind));}
-    function layerType(layer){if(Adjustment.isLayer(layer))return "Adjustment";if(coverageLayer(layer))return layer.storageType==="halftone"?"Halftone":layer.storageType==="coverage8"?"8-bit":"1-bit";if(vectorLayer(layer))return "Vector";if(layer?.storageType==="raster")return "Raster";const marks=layer?.content??[];if(marks.length&&marks.every(m=>m.kind==="raster-patch"||m.kind==="raster-cut"||m.kind==="raster-keep"))return "Raster";if(marks.length&&marks.every(m=>m.kind==="text"))return "Text";if(!marks.length)return "Empty";if(marks.every(m=>m.kind==="image"))return "Image";if(marks.every(m=>m.kind==="stroke"))return "Vector";if(marks.every(m=>m.kind==="region-fill"))return "Fill";return "Artwork";}
+    function layerType(layer){if(layer?.content?.[0]?.cmyk)return "CMYK Print";if(Adjustment.isLayer(layer))return "Adjustment";if(coverageLayer(layer))return layer.storageType==="halftone"?"Halftone":layer.storageType==="coverage8"?"8-bit":"1-bit";if(vectorLayer(layer))return "Vector";if(layer?.storageType==="raster")return "Raster";const marks=layer?.content??[];if(marks.length&&marks.every(m=>m.kind==="raster-patch"||m.kind==="raster-cut"||m.kind==="raster-keep"))return "Raster";if(marks.length&&marks.every(m=>m.kind==="text"))return "Text";if(!marks.length)return "Empty";if(marks.every(m=>m.kind==="image"))return "Image";if(marks.every(m=>m.kind==="stroke"))return "Vector";if(marks.every(m=>m.kind==="region-fill"))return "Fill";return "Artwork";}
     function setLayerVisible(id,value){return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||typeof value!=="boolean")return false;layer.visible=value;return true;});}
     function setLayerOpacity(id,value){return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||Folders.locked(b,layer)||!Number.isFinite(value))return false;layer.opacity=Math.max(0,Math.min(100,Math.round(value)));return true;});}
     function renameLayer(id,value){if(!validName(value))return false;return editLayers(b=>{const layer=b.layers.find(l=>l.id===id);if(!layer||Folders.locked(b,layer))return false;layer.name=value.trim();return true;});}
@@ -716,12 +720,12 @@ QtObject{
         if(!editLayers(record=>replayFolderProperties(record,entry,false)))return false;pushArtworkHistory(b.id,entry);return true;
     }
     function canCreateArtworkLayer(){
-        const b=selectedBoard;if(!b||pendingRaster||pendingStroke||pendingGradient||pendingBlend||transformDraft)return false;
+        const b=selectedBoard;if(printMark(b))return false;if(!b||pendingRaster||pendingStroke||pendingGradient||pendingBlend||transformDraft)return false;
         const folder=b.selectedFolderId||(selectedLayer(b)?.folderId??"");
         return !Folders.folderLocked(b,folder)&&layerList(b).length<128&&b.nextLayerId<1000000000;
     }
     function canCreateArtworkFolder(){
-        const b=selectedBoard;if(!b)return false;
+        const b=selectedBoard;if(printMark(b))return false;if(!b)return false;
         const parent=b.selectedFolderId||(selectedLayer(b)?.folderId??"");
         return folders(b).length<64&&(b.nextLayerFolderId??1)<1000000000&&folderDepth(b,parent)<8&&!Folders.folderLocked(b,parent);
     }
@@ -1154,7 +1158,7 @@ QtObject{
     function validStrokeWidth(tool,width){return Number.isFinite(width)&&width>=1&&(tool==="pixel"?Number.isInteger(width)&&width<=3:["line","figure"].includes(tool)?Number.isInteger(width)&&width<=200:Number.isInteger(width*2)&&width<=1000);}
     function beginStroke(x,y,color,width,opacity,tool="pencil",figure=null,stamp=null,erase=false,brush=null,straight=false,antialias=true){
         if(pendingRaster||typeof antialias!=="boolean")return false;
-        const b=selectedBoard,l=selectedLayer(b);
+        const b=selectedBoard,l=selectedLayer(b);if(printMark(b)){notice="PROFILED CMYK // USE PRINT CHANNEL FILL";return false;}
         if(l&&Folders.locked(b,l)){notice="LAYER OR FOLDER LOCKED";return false;}if(Adjustment.isLayer(l)&&!maskEditing){notice="SELECT A PAINTABLE LAYER OR EDIT MASK";return false;}if(pendingStroke||!b||!l||!Folders.visible(b,l)||!/^#[0-9a-fA-F]{6}$/.test(color)||!validStrokeWidth(tool,width)||!Number.isInteger(opacity)||opacity<1||opacity>100)return false;
         if(!["pen","pencil","brush","eraser","spray","line","figure","stamp","pixel"].includes(tool)||tool==="pixel"&&width>3)return false;
         if(!maskEditing&&vectorLayer(l)&&(tool==="pixel"||(erase||tool==="eraser")&&activeRegion)){notice="PIXEL BRUSH OR RASTER SELECTION MASK REQUIRES RASTER OR ARTWORK LAYER";return false;}
@@ -1214,6 +1218,7 @@ QtObject{
         else if(entry.kind==="layer-coverage-tint"){if(!editLayers(record=>replayCoverageTint(record,entry,true)))return false;}
         else if(entry.kind==="layer-reference"){if(!editLayers(record=>replayReferenceLayer(record,entry,true)))return false;}
         else if(entry.kind==="halftone-recipe"){if(!editLayers(record=>replayHalftoneRecipe(record,entry,true)))return false;}
+        else if(entry.kind==="print-cmyk-edit"){if(!editLayers(record=>replayPrintEdit(record,entry,true),true))return false;}
         else if(entry.kind==="layer-adjustment"){if(!editLayers(record=>replayAdjustment(record,entry,true)))return false;}
         else if(entry.kind==="layer-style"){if(!editLayers(record=>replayLayerStyle(record,entry,true)))return false;}
         else if(entry.kind==="protect-alpha"){if(!editLayers(record=>replayProtectAlpha(record,entry,true)))return false;}
@@ -1241,6 +1246,7 @@ QtObject{
         else if(entry.kind==="layer-coverage-tint"){if(!editLayers(record=>replayCoverageTint(record,entry,false)))return false;}
         else if(entry.kind==="layer-reference"){if(!editLayers(record=>replayReferenceLayer(record,entry,false)))return false;}
         else if(entry.kind==="halftone-recipe"){if(!editLayers(record=>replayHalftoneRecipe(record,entry,false)))return false;}
+        else if(entry.kind==="print-cmyk-edit"){if(!editLayers(record=>replayPrintEdit(record,entry,false),true))return false;}
         else if(entry.kind==="layer-adjustment"){if(!editLayers(record=>replayAdjustment(record,entry,false)))return false;}
         else if(entry.kind==="layer-style"){if(!editLayers(record=>replayLayerStyle(record,entry,false)))return false;}
         else if(entry.kind==="protect-alpha"){if(!editLayers(record=>replayProtectAlpha(record,entry,false)))return false;}
@@ -1335,7 +1341,7 @@ QtObject{
     function openArchived(entry,assetSources={}){
         if(!entry?.ref||!entry?.document)return false;
         const b=entry.document;
-        if(!vectorLayersValid(b.layers)||b.layers&&(!Links.validBoard(b.layers,b.nextLinkGroupId)||!b.layers.every(l=>Style.validLayer(l)&&Adjustment.validLayer(l)&&(!("draftLayer" in l)||typeof l.draftLayer==="boolean"))))return false;
+        if(!PrintDoc.valid(b)||!vectorLayersValid(b.layers)||b.layers&&(!Links.validBoard(b.layers,b.nextLinkGroupId)||!b.layers.every(l=>Style.validLayer(l)&&Adjustment.validLayer(l)&&(!("draftLayer" in l)||typeof l.draftLayer==="boolean"))))return false;
         const existing=boardIds.find(id=>board(id)?.archiveRef?.id===entry.ref.id);
         if(existing){if(closedIds.includes(existing))reopenTab(existing);else select(existing);notice="ALREADY OPEN // LOCAL EDITS RETAINED";return true;}
         const width=boardWidth(b),height=boardHeight(b);
@@ -1389,14 +1395,31 @@ QtObject{
         if(recordTimelapse){next[id].timelapse=Timelapse.start();recordTimelapseCheckpoint(next[id]);}
         assignCanvasName(next[id],name);boards=next;boardIds=boardIds.concat([id]);select(id);notice="";return true;
     }
+    function createPrintCanvas(record,source,cx,cy,metadata,name){
+        if(!PrintDoc.receipt(record)||typeof source!=="string"||!source.startsWith("file:")||metadata?.colorExpression!=="CMYK"||metadata?.dpi!==record.cmyk.dpi||metadata?.paperColor!==null)return false;
+        if(!spawnCanvas(cx,cy,record.width,record.height,metadata,name))return false;
+        const id=selectedId,next=copy(boards);next[id].layers=[newLayer(1,[record])];next[id].layers[0].name="CMYK separations";next[id].assetSources={};next[id].assetSources[record.sha256]=source;boards=next;notice="ICC PRINT CANVAS // OPAQUE SEPARATIONS";return true;
+    }
+    function replayPrintEdit(record,entry,reverse){
+        const expected=reverse?entry.to:entry.from,value=reverse?entry.from:entry.to,source=reverse?entry.fromSource:entry.toSource;
+        if(!PrintDoc.compatible(expected,value)||!PrintDoc.valid(record)||JSON.stringify(printMark(record))!==JSON.stringify(expected)||Folders.locked(record,record.layers[0])||typeof source!=="string"||!source.startsWith("file:"))return false;
+        record.layers[0].content=[copy(value)];
+        record.assetSources={};record.assetSources[value.sha256]=source;return true;
+    }
+    function applyPrintEdit(boardId,expected,value,source){
+        const b=selectedBoard;if(b?.id!==boardId||!printEditable(b)||JSON.stringify(printMark(b))!==JSON.stringify(expected)||!PrintDoc.compatible(expected,value)||typeof source!=="string"||!source.startsWith("file:")){notice="PRINT SOURCE CHANGED OR LOCKED";return false;}
+        if(JSON.stringify(expected)===JSON.stringify(value))return true;
+        const entry={kind:"print-cmyk-edit",layerId:b.layers[0].id,from:copy(expected),to:copy(value),fromSource:b.assetSources[expected.sha256],toSource:source};
+        if(!editLayers(record=>replayPrintEdit(record,entry,false),true))return false;pushArtworkHistory(b.id,entry);notice="CMYK SEPARATIONS UPDATED";return true;
+    }
     function importImage(record,source,cx,cy,labelPrefix){
-        if(record?.kind!=="image"||typeof source!=="string"||!source.startsWith("file:")||!/^[a-f0-9]{64}$/.test(record.sha256)||!Number.isInteger(record.width)||!Number.isInteger(record.height)||record.width<1||record.height<1)return false;
+        if(record?.kind!=="image"||record.cmyk||typeof source!=="string"||!source.startsWith("file:")||!/^[a-f0-9]{64}$/.test(record.sha256)||!Number.isInteger(record.width)||!Number.isInteger(record.height)||record.width<1||record.height<1)return false;
         const metadata={dpi:96,colorExpression:"RGB",unit:"px",project:1,paperColor:null};
         if(!spawnCanvas(cx,cy,Math.max(8,record.width),Math.max(8,record.height),metadata,labelPrefix+" "+nextId))return false;
         const id=selectedId,next=copy(boards);next[id].layers=[newLayer(1,[record])];next[id].selectedLayerId="layer-1";next[id].nextLayerId=2;next[id].assetSources={};next[id].assetSources[record.sha256]=source;boards=next;notice="IMAGE IMPORTED";return true;
     }
     function resizeSelectedDimensions(width,height){
-        const b=selectedBoard;if(!b||!validSize(width)||!validSize(height))return false;
+        const b=selectedBoard;if(!b||printMark(b)||!validSize(width)||!validSize(height))return false;
         const x=Math.min(maxWorld-width,Math.max(0,Math.round(b.x+(boardWidth(b)-width)/2))),y=Math.min(maxWorld-height,Math.max(0,Math.round(b.y+(boardHeight(b)-height)/2)));
         if(!growFor(x,y,width,height))return false;
         const next=copy(boards);next[b.id]=Object.assign({},b,{x:x,y:y,width:width,height:height});

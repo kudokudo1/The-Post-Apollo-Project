@@ -1,0 +1,72 @@
+name: Apollo startup report notification
+on:
+  pull_request:
+    paths:
+      - 'scripts/startup_overlay.py'
+      - 'scripts/startup_notification_receipts.py'
+      - 'services/notifications/StartupNotification*'
+      - 'services/notifications/NotificationsService.qml'
+      - 'widgets/notifications/NotificationsHubW.qml'
+      - 'shell.qml'
+      - 'tests/startup/**'
+      - 'tests/fixtures/StartupNotificationNative.qml'
+      - 'tests/fixtures/StartupOverlayWitnessNative.qml'
+      - '.github/workflows/startup-notification-native.yml'
+permissions:
+  contents: read
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/startup/test_startup_overlay_protocol.py
+      - run: python3 -B tests/startup/test_startup_notification_receipts.py
+      - run: node tests/startup/test_startup_notification_policy.cjs
+  native:
+    runs-on: ubuntu-latest
+    container: fedora:44
+    timeout-minutes: 8
+    steps:
+      - run: |
+          dnf install -y --setopt=install_weak_deps=False dnf5-plugins
+          dnf copr enable -y errornointernet/quickshell
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-gobject python3-cairo gtk3 gtk-layer-shell git
+      - uses: actions/checkout@v4
+      - name: Native private receipt import, Manager controls, central expiry and cold history
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          fixture="$PWD/ci-startup-notification-native.qml"
+          sway_pid=""
+          trap 'if [ -n "$sway_pid" ]; then kill "$sway_pid" 2>/dev/null || true; fi; rm -f "$fixture"; rm -rf "$work"' EXIT
+          chmod 755 "$work"
+          mkdir -p "$work/home" "$work/runtime" "$work/data" "$work/config" "$work/cache" "$work/state"
+          chmod 700 "$work/runtime"
+          cp tests/fixtures/StartupNotificationNative.qml "$fixture"
+          printf '%s\n' 'xwayland disable' 'output HEADLESS-1 mode --custom 1920x1080' > "$work/sway.conf"
+          chown -R nobody "$work/home" "$work/runtime"
+          install -m 755 "$(command -v sway)" "$work/sway-headless"
+          runuser -u nobody -- env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman "$work/sway-headless" --config "$work/sway.conf" > "$work/sway.log" 2>&1 &
+          sway_pid="$!"
+          socket=""
+          for i in {1..60}; do
+            socket="$(find "$work/runtime" -type s -name 'wayland-*' -print -quit)"
+            [ -z "$socket" ] || break
+            sleep .25
+          done
+          [ -n "$socket" ] || { cat "$work/sway.log";exit 1; }
+          # Independently exercise the real GTK bootstrap and actual native
+          # rail frame-swapped witness; no desktop shell or real user data.
+          mkdir -p "$work/measure/components" "$work/measured-state"
+          cp tests/fixtures/StartupOverlayWitnessNative.qml "$work/measure/shell.qml"
+          cp components/StartupReadinessWitness.qml "$work/measure/components/"
+          env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/measured-state" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 30s dbus-run-session python3 -B scripts/startup_overlay.py --path "$work/measure" |& tee "$work/measured-log"
+          XDG_STATE_HOME="$work/measured-state" python3 -B scripts/startup_notification_receipts.py scan | python3 -c 'import json,sys; r=json.load(sys.stdin); assert len(r)==1 and r[0]["outcome"]=="ready" and r[0]["elapsedMs"]>0 and all(x["status"]=="ready" and x["percent"]==100 for x in r[0]["rows"]); print("STARTUP_ACTUAL_RAIL_WITNESS_PASS")'
+          XDG_STATE_HOME="$work/state" python3 -B tests/startup/create_startup_notification_fixture.py
+          for phase in write read; do
+            env PA_STARTUP_FIXTURE_PHASE="$phase" HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/state" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY="$socket" DISPLAY= timeout 75s dbus-run-session quickshell --no-color -p "$fixture" |& tee "$work/log-$phase"
+          done
+          grep -q STARTUP_NATIVE_PASS "$work/log-write"
+          grep -q STARTUP_NATIVE_COLD_PASS "$work/log-read"
+          [ "$(XDG_STATE_HOME="$work/state" python3 -B scripts/startup_notification_receipts.py scan)" = '[]' ]

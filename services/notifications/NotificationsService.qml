@@ -11,6 +11,7 @@ import "NotificationAttachmentPreview.js" as AttachmentPreview
 import "ApolloNotificationRoute.js" as ApolloNotificationRoute
 import "EmailNotificationActions.js" as EmailNotificationActions
 import "NotificationScopePolicy.js" as NotificationScopePolicy
+import "StartupNotificationPolicy.js" as StartupPolicy
 import "mail/ProtonNativeDeliveryAudit.js" as ProtonNativeDeliveryAudit
 
 Singleton {
@@ -48,6 +49,11 @@ Singleton {
 
     property int normalTimeoutMs: 5000
     property int extendedTimeoutMs: 10000
+    property int startupPopupSeconds: 60
+    function setStartupPopupSeconds(value) {
+        if(!policyReady||["parse-error","load-error"].includes(policyStatus)||StartupPolicy.timeout(value)!==value)return false;
+        if(startupPopupSeconds===value)return true;startupPopupSeconds=value;policyRevision++;schedulePolicySave();return true;
+    }
     // Only the actually displayed transient popup can hold expiration.
     // Its deadline is runtime-only, never part of saved notification history.
     property var popupExpirationHold:null
@@ -1106,6 +1112,7 @@ Singleton {
     // ===== LIFETIME =============================================
 
     function timeoutFor(notification) {
+        if(StartupPolicy.isStartup(notification))return StartupPolicy.timeout(startupPopupSeconds)*1000;
         const severity = String(notification.severity || "normal").toLowerCase();
 
         const tags = notification.tags || [];
@@ -1625,9 +1632,9 @@ Singleton {
             const historyWasTrimmed = root.loadHistory();
 
             root.historyReady = true;
-            root.historyStatus = "ready";
+            if(root.historyStatus!=="parse-error")root.historyStatus = "ready";
 
-            if (historyWasTrimmed && root.historyEnabled)
+            if (historyWasTrimmed && root.historyEnabled && root.historyStatus!=="parse-error")
                 root.saveHistory();
         }
 
@@ -1780,6 +1787,7 @@ Singleton {
             "version": policyVersion,
             "savedAt": Date.now(),
             "defaultSnoozeDurationMs": Number(defaultSnoozeDurationMs),
+            "startupPopupSeconds": StartupPolicy.timeout(startupPopupSeconds),
             "policies": policies
         };
     }
@@ -1818,6 +1826,7 @@ Singleton {
             return false;
         }
 
+        startupPopupSeconds=StartupPolicy.timeout(document.startupPopupSeconds);
         const loadedDuration = Number(document.defaultSnoozeDurationMs || 24 * 60 * 60 * 1000);
         defaultSnoozeDurationMs = Math.max(60 * 1000, Math.min(30 * 24 * 60 * 60 * 1000, loadedDuration));
 

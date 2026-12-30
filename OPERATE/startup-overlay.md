@@ -16,9 +16,7 @@ The upper-right overlay uses the Notifications toast chassis and the Omnitrix
 EnergyProgressFace look. The main bar follows measured progress only:
 Quickshell started (10%), configuration initialized (30%), then each rail's
 own percent (30% each). It reaches 100% only when the Top Bar and the Bottom
-Dock both report 100% on the same output. There is no timeout: the bar keeps
-following the load however long Quickshell takes. The card stays up after
-loading; click **༒** to close it. Its stopwatch stops when loading ends.
+Dock both report 100% on the same output. The readiness watchdog records an incomplete report after 10 minutes; it is not a notification popup timer. The bootstrap card closes at the measured terminal state. The resulting **APOLLO // STARTUP** notification is retained in Notification Hub (Apollo/System); its central popup lifetime defaults to 60 seconds and can be configured in Notification Manager → APOLLO / RELOAD POPUP DURATION. Click **༒** to hide the bootstrap without canceling measurement or opening another popup when the result arrives. Its stopwatch stops when loading ends.
 This is a rendered-buffer boundary, not proof of physical monitor scanout,
 network completion, or lazy widgets being open.
 
@@ -64,11 +62,10 @@ If the overlay does not paint within 1 s, Quickshell starts without it.
 The witness sends snapshots (configured flag plus both rail percents) through
 a one-shot helper. A snapshot that the overlay does not acknowledge within
 2 s, for instance because the desktop is busy, is sent again with backoff.
-Once the overlay is closed, the helper reports it gone and the witness stops.
+Manually closing the bootstrap hides it while the same witness keeps measuring. The terminal receipt is written only once, before the wrapper closes; the helper stops when the measurement terminates.
 The private readiness socket is per launch. The helper must be a direct child
 of the exact Quickshell process, in the same PID namespace, with that launch's
 token. The ordinary shell does not load the witness.
 
 The compact card only takes clicks on DETAILS and ༒, and the expanded card
-does not take input outside its bounds. No diagnostic report is saved to
-disk.
+does not take input outside its bounds. Terminal receipts are temporarily held in a bounded owner-only startup state spool (including failures when no shell is available); the regular Notification service imports them by generation and acknowledges the exact persisted history record. The spool is deleted after acknowledgement or explicit source BLOCK/history-disabled policy. No ordinary unmeasured startup is reported as ready.

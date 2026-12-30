@@ -43,7 +43,9 @@ let now = 100000;
 class Clock extends Date { static now() { return now; } }
 const Site = {String};
 vm.runInNewContext(['token','hostnameFor'].map(n=>extract(identity,n)).join('\n'),Site);
-const S = {
+const StartupPolicy={};
+vm.runInNewContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'StartupNotificationPolicy.js'),'utf8').replace('.pragma library',''),StartupPolicy);
+const S = { StartupPolicy,startupPopupSeconds:60,
   String, Number, Math, encodeURIComponent, Date: Clock,
   BrowserSiteIdentity: {hostnameFor: Site.hostnameFor},
   NotificationScopePolicy: {scopeOptionsFor: () => []},

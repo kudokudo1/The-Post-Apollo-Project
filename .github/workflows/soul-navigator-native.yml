@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'widgets/Soul*.qml'
+      - 'widgets/SoulTransparencyPaint.js'
+      - 'scripts/soul/astroterm_preview.py'
       - 'components/NeonScrollBar.qml'
       - 'components/SoulButton.qml'
       - 'tests/fixtures/SoulNavigatorNative.qml'
@@ -18,7 +20,7 @@ jobs:
       - run: |
           dnf install -y --setopt=install_weak_deps=False dnf5-plugins
           dnf copr enable -y errornointernet/quickshell
-          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git
+          dnf install -y --setopt=install_weak_deps=False quickshell qt6-qtbase-gui qt6-qtdeclarative qt6-qtmultimedia qt6-qt5compat qt6-qtsvg qt6-qtwayland sway util-linux mesa-dri-drivers dbus-daemon python3 python3-pillow git astroterm
       - uses: actions/checkout@v4
       - name: Exercise actual rail tools, native Help and pane controls
         shell: bash
@@ -54,6 +56,11 @@ jobs:
           initial,resized=[Image.open(root/(name+".png")).convert("RGBA") for name in ("soul-navigator-partial","soul-navigator-fit")]
           assert initial.size==resized.size==(1120,790)
           assert ImageChops.difference(initial,resized).convert("RGB").getbbox()
+          guides=[Image.open(root/("soul-navigator-"+name+"-guide.png")).convert("RGBA") for name in ("random","checker","fixed","live")]
+          assert all(im.width>0 and im.height>0 and len(im.getcolors(100000))>2 for im in guides)
+          assert guides[0].tobytes()!=guides[1].tobytes() and guides[1].tobytes()!=guides[2].tobytes()
+          white=Image.open(root/"soul-navigator-white-paper.png").convert("RGB")
+          assert white.getpixel((white.width//2,white.height//2))==(255,255,255)
           print("SOUL_NAVIGATOR_VISUAL_PASS")
           PY
       - uses: actions/upload-artifact@v4

@@ -67,6 +67,8 @@ jobs:
           assert initial.size==resized.size==(64,48)
           assert initial.tobytes()==resized.tobytes()
           assert initial.getpixel((10,10))[:3]==(255,0,0) and initial.getpixel((50,10))[:3]==(0,0,255)
+          nav=Image.open(root/"soul-navigator-real-image.png").convert("RGB")
+          assert nav.getpixel((nav.width//4,nav.height//2))==(255,0,0) and nav.getpixel((3*nav.width//4,nav.height//2))==(0,0,255)
           print("SOUL_IMAGE_VISUAL_PASS")
           PY
           env HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" WAYLAND_DISPLAY="$socket" GDK_BACKEND=wayland GIO_USE_VFS=local NO_AT_BRIDGE=1 GSETTINGS_BACKEND=memory DISPLAY= SOUL_TEST_PHOTO="$work/fixture.png" timeout 20s dbus-run-session python3 tests/components/soul_photo_chooser_native.py |& tee "$work/photo-log"

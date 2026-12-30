@@ -46,6 +46,13 @@ class CanvasArchiveTest(unittest.TestCase):
                 reopened=owner.run({"operation":"open","ref":typed["ref"]});self.assertEqual(reopened["entry"]["document"],layered);self.assertEqual(reopened["assetSources"][rec["sha256"]],imported["source"])
                 for bad in (dict(layered,nextLayerId=3),dict(layered,selectedLayerId="layer-2"),dict(layered,content=[rec]),dict(layered,layers=[layered["layers"][0]]*2)):
                     with self.assertRaises(owner.Refused):owner.run({"operation":"save","source":None,"document":bad})
+                erase={"kind":"stroke","tool":"eraser","color":"#ffffff","width":8,"opacity":100,"points":[[10,10]]}
+                cut={"kind":"raster-cut","width":64,"height":48,"runs":[{"x":20,"y":20,"w":4}]}
+                patch={"kind":"raster-patch","x":20,"y":20,"width":4,"height":1,"runs":[[0,0,4,12,34,56,128]]}
+                keep={"kind":"raster-keep","width":64,"height":48,"runs":[{"x":20,"y":20,"w":4}]}
+                edited=dict(layered,layers=[dict(layered["layers"][0],content=[rec,erase,cut,patch,keep]),layered["layers"][1]])
+                edit_entry=owner.run({"operation":"save","source":None,"document":edited})["entry"]
+                edited_open=owner.run({"operation":"open","ref":edit_entry["ref"]});self.assertEqual(edited_open["entry"]["document"],edited);self.assertEqual(edited_open["assetSources"][rec["sha256"]],imported["source"])
                 path=owner.read_asset(owner.folder(False),rec)
                 with Image.open(path) as img:self.assertEqual(img.getpixel((4,4)),(12,34,56,128))
                 with self.assertRaises(owner.Refused):owner.read_asset(owner.folder(False),dict(rec,width=65))

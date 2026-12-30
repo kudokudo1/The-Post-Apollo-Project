@@ -175,11 +175,11 @@ def document(obj):
                     need(obj["version"]==2 and image_count==0 and not has_stroke,"CONTENT_NOT_SUPPORTED")
                     image_record(mark);images+=1;image_count+=1
                 elif mark.get("kind")=="stroke":
-                    stroke_record(mark,bw,bh);need(not image_count or mark.get("tool")!="eraser","IMAGE_ERASER_NOT_SUPPORTED");strokes+=1;points+=len(mark["points"]);has_stroke=True
+                    stroke_record(mark,bw,bh);strokes+=1;points+=len(mark["points"]);has_stroke=True
                 elif mark.get("kind")=="region-fill":
                     region_record(mark);runs+=len(mark["runs"]);strokes+=1;has_stroke=True
                 elif mark.get("kind") in ("raster-patch","raster-cut","raster-keep"):
-                    raster_record(mark);need(mark["kind"]=="raster-patch" or not image_count,"IMAGE_CUT_NOT_SUPPORTED");runs+=len(mark["runs"]);strokes+=1;has_stroke=True
+                    raster_record(mark);runs+=len(mark["runs"]);strokes+=1;has_stroke=True
                 elif mark.get("kind")=="text":
                     text_record(mark);need(mark["id"] not in text_ids and int(mark["id"][5:])<next_text,"INVALID_TEXT_ID");text_ids.add(mark["id"]);text_chars+=len(mark["text"].encode("utf-16-le"))//2;strokes+=1;has_stroke=True
                 else:raise Refused("CONTENT_NOT_SUPPORTED")

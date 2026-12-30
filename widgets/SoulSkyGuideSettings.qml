@@ -2,6 +2,7 @@ import QtQuick
 import "../components"
 import qs.services.location
 import "SoulAstroObserver.js" as Observer
+import "SoulTransparencyPaint.js" as Guide
 
 Column{
     id:panel
@@ -55,6 +56,11 @@ Column{
     Connections{target:panel.doc;function onSelectedIdChanged(){if(panel.draftOnly)return;panel.mode=panel.current?.mode??"random";panel.observer=panel.current?.observer==="cpu"?"cpu":"manual";panel.cpuRequested=false;lat.text=String(panel.current?.lat??0);lon.text=String(panel.current?.lon??0);utcField.text=panel.current?.utc??new Date().toISOString().slice(0,19);panel.notice="";}}
     component GuideLabel:GohuText{id:ink;PrismTextGlow{labelItem:ink;solidColorEnabled:true;solidColor:Colors.white;strength:panel.draftOnly ? .55 : 0;visible:panel.draftOnly;z:-1}}
     GuideLabel{width:parent.width;text:panel.draftOnly?"TRANSPARENCY SKY":"TRANSPARENCY SKY // ACTIVE CANVAS";font.pixelSize:10;color:Colors.yellow;elide:Text.ElideRight}
+    Row{
+        objectName:panel.objectPrefix+"DensityRow";width:parent.width;height:24;spacing:3;visible:!panel.draftOnly
+        GuideLabel{id:densityLabel;width:Math.min(105,parent.width*.48);height:parent.height;text:"GUIDE DENSITY · "+Guide.coverage(panel.doc?.selectedBoard?.guideOpacity)+"%";font.pixelSize:9;color:Colors.cyan;verticalAlignment:Text.AlignVCenter;elide:Text.ElideRight}
+        SelectorSlider{objectName:panel.objectPrefix+"Density";width:Math.max(0,parent.width-densityLabel.width-3);height:22;selectorProfile:"step";horizontalLayout:true;horizontalTrackInset:1;horizontalHandlePaintWidthScale:.45;showIndexReadout:false;responsiveHardware:true;responsiveThumbMinLength:9;accentColor:Colors.cyan;enabledSlider:!!panel.doc?.selectedBoard;minimumValue:0;maximumValue:100;valueStep:1;currentValue:Guide.coverage(panel.doc?.selectedBoard?.guideOpacity);Accessible.name:"Transparency guide density, preview only";onValueRequested:value=>panel.doc.setGuideOpacity(Math.round(value))}
+    }
     Grid{
         id:guideModes;width:parent.width;height:implicitHeight;spacing:2
         columns:panel.draftOnly&&width<280?2:4

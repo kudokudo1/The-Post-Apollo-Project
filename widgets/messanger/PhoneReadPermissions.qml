@@ -1,6 +1,7 @@
 import QtQuick
 import "../../components"
 import "PhoneReadPermissionView.js" as ReadPermission
+import "../../services/connections/ConnectionsBrokerPolicy.js" as BrokerPolicy
 
 Column {
     id: devicePermissions
@@ -9,6 +10,10 @@ Column {
     property bool stageBlocked: false
     property string statusDetail: ""
     signal toggleRequested(string capability)
+    readonly property var sendRequirement: BrokerPolicy.requirement("blueferry-phone")
+    readonly property var sendDecision: BrokerPolicy.decision({
+        provider: "blueferry-phone", consumer: "social-phone", operation: "messages.send"
+    })
     spacing: 5
     Text {
         width: parent.width
@@ -51,13 +56,16 @@ Column {
     Text {
         width: parent.width
         text: "SEND // NOT CONNECTED YET"
+              + (devicePermissions.sendRequirement.known
+                 && devicePermissions.sendDecision.reason === "TRUSTED_BROKER_NOT_ACTIVATED"
+                 ? " — UNIVERSAL CONNECTIONS GRANT CLOSED" : "")
         color: Colors.orange
         font.pixelSize: 10
         wrapMode: Text.WordWrap
     }
     Text {
         width: parent.width
-        text: "Read access does not grant sending or organization access."
+        text: "Send requires Universal Sign-In, a verified phone line, and separate consent. Read access does not grant sending or organization access."
         color: Colors.white
         font.pixelSize: 10
         wrapMode: Text.WordWrap

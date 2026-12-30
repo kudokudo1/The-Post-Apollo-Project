@@ -21,7 +21,7 @@ Item{
             }
             Repeater{
                 model:[
-                    {label:"WORKSPACE",body:"Drag empty workspace to pan. Scroll either axis, or Ctrl + wheel to zoom at the pointer. Ctrl + Plus/Minus/0 changes zoom."},
+                    {label:"WORKSPACE",body:"Drag empty workspace to pan, or drag either scrollbar. Wheel over the artwork zooms at the pointer; Ctrl + wheel does the same. Ctrl + Plus/Minus/0 changes zoom."},
                     {label:"SQUARE MANAGER",body:"Use □ to create an empty square, resize the selected square, set world bounds, jump to coordinates, delete only the selected board, or restore the last deletion. Each Square tab has its own retained view."},
                     {label:"SETTINGS",body:"Use ⚙ to hide, show and resize rails, move tools or numbered panes, control scrollbars, and choose when the artboard tab strip appears."},
                     {label:"PANES",body:"Drag rail boundaries for width/height. Drag between adjacent panes to redistribute their lengths; drag an individual end handle to leave free space. Pane modes retain their own local choice."},

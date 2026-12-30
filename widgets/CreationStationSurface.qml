@@ -375,7 +375,8 @@ ProjectorPanelFrame {
         {id: "glow", label: "Glow"},
         {id: "glitter", label: "Glitter"},
         {id: "wear", label: "Wear"},
-        {id: "interaction", label: "Interaction"}
+        {id: "interaction", label: "Interaction"},
+        {id: "light", label: "Light"}
     ]
     property string selectedEffectModeId: "animation"
     property bool effectsDraftRequested:false
@@ -388,6 +389,11 @@ ProjectorPanelFrame {
         active:surface.modeRailEnabled&&surface.animationDraftRequested
         sourceComponent:CreationStationAnimationDraft {}
     }
+    property bool lightDraftRequested:false
+    property Loader lightDraftLoader:Loader {
+        active:surface.modeRailEnabled&&surface.lightDraftRequested
+        sourceComponent:CreationStationLightDraft { paletteDraft:surface.paletteDraftLoader.item }
+    }
     property bool wearDraftRequested:false
     property Loader wearDraftLoader:Loader {
         active:surface.modeRailEnabled&&surface.wearDraftRequested
@@ -399,6 +405,7 @@ ProjectorPanelFrame {
                 || !effectModes.some(mode => mode.id === modeId))
             return false;
         if(modeId==="wear")wearDraftRequested=true;
+        if(modeId==="light")lightDraftRequested=true;
         selectedEffectModeId = modeId;
         return true;
     }
@@ -1369,6 +1376,9 @@ ProjectorPanelFrame {
                             anchors.top:fxLookReceipt.bottom;anchors.bottom:parent.bottom
                             anchors.left:parent.left;anchors.right:parent.right
                             wearDraft:surface.wearDraftLoader.item
+                            lightDraft:surface.lightDraftLoader.item
+                            materialDraft:surface.textureDraftLoader.item
+                            canvasDraft:surface.canvasDraftLoader.item
                             animationDraft:surface.animationDraftLoader.item
                             effectsDraft:surface.effectsDraftLoader.item
                             onEffectsStudioRequested:{surface.animationDraftRequested=true;surface.effectsDraftRequested=true}

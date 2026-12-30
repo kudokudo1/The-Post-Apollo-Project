@@ -9,6 +9,9 @@ Item {
     id: pane
     objectName: "creationStationMagickEffectsSections"
     property var wearDraft:null
+    property var lightDraft:null
+    property var materialDraft:null
+    property var canvasDraft:null
     property var animationDraft:null
     property var effectsDraft:null
     signal effectsStudioRequested()
@@ -179,7 +182,7 @@ Item {
         }
     }
     ModeButton {
-        id:studioButton;objectName:"creationStationFxStudioEntry";visible:pane.selectedModeId!=="interaction"
+        id:studioButton;objectName:"creationStationFxStudioEntry";visible:pane.selectedModeId!=="interaction"&&pane.selectedModeId!=="light"
         anchors.top:parent.top;anchors.right:parent.right;width:62;height:rail.height
         textOnly:true;labelFontSize:10;labelText:pane.selectedModeId==="wear"&&pane.effectsStudioActive?"STUDY":"STUDIO"
         selected:pane.largeStudio;onTriggered:pane.studioEntry()
@@ -187,7 +190,7 @@ Item {
     CreationStationEffectEventsRail {
         id:eventRail
         anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
-        visible:pane.selectedModeId!=="interaction"
+        visible:pane.selectedModeId!=="interaction"&&pane.selectedModeId!=="light"
         height:visible?Math.min(22,Math.max(0,pane.height-rail.height-12)):0
         events:pane.effectEvents
         selectedEventId:pane.selectedEffectEventId
@@ -209,6 +212,13 @@ Item {
             anchors.fill:parent
             readonly property string modeId:pane.selectedModeId
             readonly property string eventId:pane.selectedEffectEventId
+            Loader {
+                anchors.fill:parent
+                active:pane.selectedModeId==="light"&&!!pane.lightDraft
+                sourceComponent:CreationStationLightPane {
+                    draft:pane.lightDraft;materialDraft:pane.materialDraft;canvasDraft:pane.canvasDraft
+                }
+            }
             Loader {
                 anchors.fill:parent
                 active:pane.selectedModeId==="wear"&&!pane.effectsStudioActive&&!!pane.wearDraft
@@ -241,7 +251,7 @@ Item {
                 }
             }
             Flickable {
-                visible:pane.selectedModeId!=="interaction"&&(pane.selectedModeId!=="wear"||pane.effectsStudioActive)
+                visible:pane.selectedModeId!=="interaction"&&pane.selectedModeId!=="light"&&(pane.selectedModeId!=="wear"||pane.effectsStudioActive)
                 id:work
                 objectName:"creationStationFxWorkspace"
                 anchors.fill:parent

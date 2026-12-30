@@ -364,8 +364,14 @@ PanelWindow {
         height: root.frameHeight
         visible: root.menuOpen
         focus: root.menuOpen
+        // Creator Soul has no editable fields; keys not consumed by an
+        // actual control can reach its document scope from the chassis.
+        Keys.onPressed: event => creatorDocumentSelection.handleKey(event)
         Keys.onEscapePressed: function(event) {
             if (!root.menuOpen) return;
+            if (creatorDocumentSelection.active && creatorDocumentSelection.selectedText.length) {
+                creatorDocumentSelection.clear(); event.accepted=true; return;
+            }
             if (!prismFrame.dismissMenus() && !prismHelpContent.closeDescendant())
                 root.requestClose(false);
             event.accepted = true;
@@ -562,6 +568,17 @@ PanelWindow {
             width: parent ? prismFrame.contentItem.width : 0
             height: parent ? Math.max(0, prismFrame.contentItem.height - prismFrame.managedBodyTop) : 0
             z: 0
+        DocumentSelectionScope {
+            id: creatorDocumentSelection
+            anchors.fill: parent
+            sessionEnabled: root.menuOpen && !root.indexOpen && root.helpPage === "soul"
+                && root.soulSubPage === "creator" && !root.tesseractOpen
+                && (prismHelpContent.item?.soulDocumentSelectable ?? false)
+            selectedTextDraftHandoff: typeof SelectedTextDraftRouter.notesDestination === "function"
+                && typeof SelectedTextDraftRouter.cherryDestination === "function"
+                ? function(destination,text) { return SelectedTextDraftRouter.request(destination,text); }
+                : null
+        }
         // Ordinary main-mode buttons; no Prism overrides on controls.
         Row {
             id: prismMainModes
@@ -576,7 +593,16 @@ PanelWindow {
             Repeater {
                 model: root.helpModes
                 ModeButton {
+                    id: mainMode
+                    required property int index
                     required property var modelData
+                    DocumentSelectionFragment {
+                        parent: mainMode
+                        owner: creatorDocumentSelection
+                        source: mainMode.documentLabelItem
+                        value: mainMode.labelText
+                        sequence: mainMode.index
+                    }
                     width: Math.max(0, (prismMainModes.width - prismMainModes.spacing * (root.helpModes.length - 1))
                                            / root.helpModes.length)
                     height: prismMainModes.height
@@ -654,7 +680,16 @@ PanelWindow {
             Repeater {
                 model: [{id: "creator", label: "CREATOR SOUL"}, {id: "user", label: "USER SOUL"}]
                 ModeButton {
+                    id: soulMode
+                    required property int index
                     required property var modelData
+                    DocumentSelectionFragment {
+                        parent: soulMode
+                        owner: creatorDocumentSelection
+                        source: soulMode.documentLabelItem
+                        value: soulMode.labelText
+                        sequence: 10+soulMode.index
+                    }
                     width: Math.max(0, (soulSubModes.width - soulSubModes.spacing) / 2)
                     height: soulSubModes.height
                     textOnly: true
@@ -701,6 +736,7 @@ PanelWindow {
                     return item?.openKnowledgeReference(value,rules) === true;
                 }
                 onLoaded: {
+                    item.documentSelectionOwner = creatorDocumentSelection;
                     item.page = Qt.binding(() => root.helpPage === "soul" ? "soul" : root.prismHelpPage);
                     item.structuralColor = Qt.binding(() => root.projectorBorderColor);
                     item.widgetRegistry = Qt.binding(() => root.widgetRegistry);

@@ -7,10 +7,12 @@ import QtQml.Models
 Item {
     id: root
     property var textTarget: null
+    property bool pointerMenuEnabled: true
     property bool allowCopyWhole: false
     // A proved plain-source spaced editor uses a rich document only for
     // native line metrics. Copy through its exact plain companion.
     property var copySelection: null
+    property var selectAllAction: null
     // The source owner supplies a destination callback only after admission.
     // No clipboard, service import, save, send, or global route is owned here.
     property var selectedTextDraftHandoff: null
@@ -59,7 +61,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
-        enabled: !!root.textTarget && !root.targetProtected && root.enabled
+        enabled: root.pointerMenuEnabled && !!root.textTarget && !root.targetProtected && root.enabled
         onPressed: root.openingMenu = true
         onReleased: if (!containsMouse && !menu.visible) root.openingMenu = false
         onCanceled: root.openingMenu = false
@@ -134,8 +136,11 @@ Item {
             text: "SELECT ALL"
             enabled: root.hasText && !root.allowCopyWhole
             onTriggered: if (root.textTarget) {
-                root.textTarget.forceActiveFocus();
-                root.textTarget.selectAll();
+                if (typeof root.selectAllAction === "function") root.selectAllAction();
+                else {
+                    root.textTarget.forceActiveFocus();
+                    root.textTarget.selectAll();
+                }
             }
         }
         // For elided surface labels, there is no truthful visible hit-map for

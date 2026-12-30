@@ -1,0 +1,188 @@
+import QtQuick
+
+// One explicitly admitted visible text source. Drag recognition is passive
+// until the system drag threshold; the original action receives a normal
+// click. No component-level editable or pointer-capturing text replacement.
+Item {
+    id: fragment
+    property var owner: null
+    property Item source: null
+    property string value: source ? source.text : ""
+    property int sequence: 0
+    readonly property bool safeElision: !!source && source.truncated
+        && source.fontSizeMode===Text.FixedSize && source.lineCount===1
+        && source.text===value && value.indexOf("<")<0 && source.elide!==Text.ElideNone
+    readonly property string renderedValue: safeElision ? elision.elidedText : value
+    TextMetrics {
+        id:elision
+        text:fragment.safeElision ? fragment.value : ""
+        font:fragment.source ? fragment.source.font : Qt.font({})
+        elide:fragment.source ? fragment.source.elide : Text.ElideNone
+        elideWidth:fragment.source ? fragment.source.width : 0
+    }
+    property var registeredOwner: null
+    property bool selected: false
+    property string selectedText: ""
+    readonly property bool admitted: !!owner && owner.active && !!source
+        && source.visible && source.enabled && source.width>0 && source.height>0
+        && (!source.truncated || safeElision) && source.contentWidth<=source.width+1
+        && source.contentHeight<=source.height+1 && renderedValue.length>0
+        && (source.textFormat===Text.PlainText || value.indexOf("<")<0)
+    readonly property bool hitVisible: admitted && visibleRect().height>0 && visibleRect().width>0
+    // Clip against the actual active viewport. Partially visible paragraphs
+    // can still be selected; Ctrl+A includes logical offscreen document
+    // fragments, never inactive/hidden or truncated controls.
+    function visibleRect() {
+        if (!owner || !source) return Qt.rect(0,0,0,0);
+        const epoch=owner.geometryEpoch;
+        const p=source.mapToItem(owner,0,0);
+        let l=p.x,t=p.y,r=l+source.width,b=t+source.height;
+        let item=source.parent;
+        while(item && item!==owner.parent) {
+            if (!item.visible || !item.enabled) return Qt.rect(0,0,0,0);
+            if (item.clip) {
+                const q=item.mapToItem(owner,0,0);
+                l=Math.max(l,q.x);t=Math.max(t,q.y);
+                r=Math.min(r,q.x+item.width);b=Math.min(b,q.y+item.height);
+            }
+            item=item.parent;
+        }
+        if (item!==owner.parent) return Qt.rect(0,0,0,0);
+        return Qt.rect(l,t,Math.max(0,r-l),Math.max(0,b-t));
+    }
+    function scopeRect() { return visibleRect(); }
+    function register() {
+        if (registeredOwner===owner) return;
+        if (registeredOwner) registeredOwner.remove(fragment);
+        registeredOwner=owner;
+        if (owner) owner.add(fragment);
+    }
+    onOwnerChanged: register()
+    Component.onCompleted: register()
+    Component.onDestruction: if (registeredOwner) registeredOwner.remove(fragment)
+    onRenderedValueChanged: if (selected && owner) owner.clear()
+    onAdmittedChanged: if (!admitted && selected && owner) owner.clear()
+    // Resizing a selected renderer invalidates the caret geometry. Scroll
+    // changes are separately reported by the actual viewport owner.
+    Connections {
+        target:fragment.source
+        function onWidthChanged() { if(fragment.selected && fragment.owner) fragment.owner.geometryChanged(); }
+        function onHeightChanged() { if(fragment.selected && fragment.owner) fragment.owner.geometryChanged(); }
+    }
+    // Use a genuine geometry match for partial endpoints; labels rendered
+    // with fit/style or unproven spacing use whole visible fragment only.
+    readonly property bool precise: !!metric.item && metric.item.proven
+    readonly property var preciseEditor: precise ? metric.item.editor : null
+    function offsetAt(p) {
+        const local=source.mapFromItem(owner,p.x,p.y);
+        if (precise) {
+            const q=metric.item.editor.mapFromItem(owner,p.x,p.y);
+            return metric.item.editor.positionAt(q.x,q.y);
+        }
+        return local.x<source.width/2 ? 0 : renderedValue.length;
+    }
+    function reset() {
+        selected=false; selectedText="";
+        if (metric.item) metric.item.editor.deselect();
+    }
+    function setRange(first,last) {
+        if (first===last) { reset(); return; }
+        if (!precise) { first=0; last=renderedValue.length; }
+        selectedText=renderedValue.substring(first,last);
+        selected=selectedText.length>0;
+        if (precise) metric.item.editor.select(first,last);
+    }
+    // This fragment stays in the original content tree (including its
+    // clipping and scrolling). A selection never paints hidden descendants.
+    // The host admits only text-only navigation buttons with no drag
+    // actions; their original click remains owned by the button.
+    anchors.fill: parent
+    visible: !!owner && owner.active
+    Loader {
+        id: metric
+        parent: fragment.source ?? fragment
+        anchors.fill: parent
+        active: fragment.visible && !!fragment.source
+            && !fragment.source.truncated && fragment.source.fontSizeMode===Text.FixedSize
+            && fragment.source.text===fragment.value
+            && fragment.source.textFormat!==Text.RichText && fragment.value.indexOf("<")<0
+        sourceComponent: fragment.source && fragment.source.lineHeight===1.25 ? spaced : plain
+    }
+    Component {
+        id: spaced
+        SpacedReadonlyText {
+            surface: fragment.source
+            editor.selectByMouse: false
+            editor.activeFocusOnPress: false
+            editor.persistentSelection: true
+        }
+    }
+    Component {
+        id: plain
+        Item {
+            readonly property alias editor: edit
+            readonly property bool proven: fragment.source.lineHeight===1
+                && edit.lineCount===fragment.source.lineCount
+                && Math.abs(edit.contentWidth-fragment.source.contentWidth)<0.5
+                && Math.abs(edit.contentHeight-fragment.source.contentHeight)<0.5
+            TextEdit {
+                id: edit
+                anchors.fill: parent
+                readOnly:true
+                persistentSelection:true
+                selectByMouse:false
+                activeFocusOnPress:false
+                activeFocusOnTab:false
+                text:fragment.value
+                textFormat:TextEdit.PlainText
+                font:fragment.source.font
+                color:"transparent"
+                opacity: selectedText.length ? 1 : 0
+                selectionColor:Colors.magenta
+                selectedTextColor:Colors.black
+                horizontalAlignment:fragment.source.horizontalAlignment
+                verticalAlignment:fragment.source.verticalAlignment
+                wrapMode:fragment.source.wrapMode
+            }
+        }
+    }
+    Rectangle {
+        parent: fragment.source ?? fragment
+        anchors.fill: parent
+        color:"#70ff00ff"
+        visible:fragment.selected && !fragment.precise && fragment.selectedText===fragment.renderedValue
+    }
+    DragHandler {
+        id: drag
+        enabled:fragment.hitVisible
+        target:null
+        acceptedButtons:Qt.LeftButton
+        acceptedDevices:PointerDevice.Mouse
+        grabPermissions:PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
+        onActiveChanged: {
+            if (!active) return;
+            const a=fragment.mapToItem(fragment.owner,centroid.pressPosition.x,centroid.pressPosition.y);
+            if (fragment.owner.begin(fragment,a))
+                fragment.owner.extend(fragment.mapToItem(fragment.owner,centroid.position.x,centroid.position.y));
+        }
+        onCentroidChanged: if (active && fragment.owner)
+            fragment.owner.extend(fragment.mapToItem(fragment.owner,centroid.position.x,centroid.position.y))
+    }
+    TapHandler {
+        enabled:fragment.hitVisible && fragment.selected
+        acceptedButtons:Qt.RightButton
+        acceptedDevices:PointerDevice.Mouse
+        gesturePolicy:TapHandler.DragThreshold
+        onTapped: eventPoint => fragment.owner.openMenu(fragment.mapToItem(fragment.owner,eventPoint.position.x,eventPoint.position.y))
+    }
+    TapHandler {
+        enabled:fragment.hitVisible
+        acceptedButtons:Qt.LeftButton
+        acceptedDevices:PointerDevice.Mouse
+        gesturePolicy:TapHandler.DragThreshold
+        onTapped: {
+            fragment.owner.clear();
+            if (fragment.source===fragment.parent) fragment.owner.forceActiveFocus(Qt.MouseFocusReason);
+        }
+    }
+}

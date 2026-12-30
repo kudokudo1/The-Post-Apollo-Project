@@ -6,6 +6,26 @@ import "../services/prism/SoulOrigins.js" as Origins
 Item {
     id: reader
     objectName: "prismSoulReader"
+    property var documentSelectionOwner: null
+    onSubjectIdChanged: if(documentSelectionOwner) documentSelectionOwner.clear()
+    onChapterIdChanged: if(documentSelectionOwner) documentSelectionOwner.clear()
+    onSelfHelpChanged: if(documentSelectionOwner) documentSelectionOwner.clear()
+    onExpandedChanged: if(documentSelectionOwner) documentSelectionOwner.clear()
+    onVisibleChanged: if (!visible) tesseractOpen = false
+    Connections {
+        target:reader
+        function onVisibleChanged() { if(!reader.visible && reader.documentSelectionOwner) reader.documentSelectionOwner.clear(); }
+        function onTesseractOpenChanged() { if(reader.documentSelectionOwner) reader.documentSelectionOwner.clear(); }
+    }
+    component SoulDocumentText: GohuText {
+        id: documentText
+        property int documentSequence: 0
+        DocumentSelectionFragment {
+            owner:reader.documentSelectionOwner
+            source:documentText
+            sequence:documentText.documentSequence
+        }
+    }
     signal knowledgeRequested()
     property string subjectId: "orange"
     property string previousArtifactSubject: "orange"
@@ -33,7 +53,7 @@ Item {
         if (!sizeMenu.closeDescendant()) tesseractOpen = false;
         return true;
     }
-    onVisibleChanged: if (!visible) tesseractOpen = false
+
     property string chapterId: "favorites"
     readonly property var currentChapter: Origins.chapter(entry, chapterId)
     readonly property bool projectorExhibitActive: expanded && !selfHelp && subjectId === "artifact"
@@ -115,7 +135,8 @@ Item {
         z: 1
         clip: true
 
-        GohuText {
+        SoulDocumentText {
+            documentSequence: 900
             id: status
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 2
@@ -148,12 +169,17 @@ Item {
                 width: reader.railWidth
                 contentExtent: chapters.implicitHeight
                 contentGutter: 16
+                Connections {
+                    target:navigation.flickable
+                    function onContentYChanged() { if(reader.documentSelectionOwner) reader.documentSelectionOwner.geometryChanged(); }
+                }
                 Column {
                     id: chapters
                     width: Math.max(0, navigation.width -
                         (navigation.contentExtent > navigation.height ? navigation.contentGutter : 0))
                     spacing: 6
-                    GohuText {
+                    SoulDocumentText {
+                        documentSequence: 100
                         width: chapters.width
                         text: reader.entry.title
                         color: reader.subjectColor
@@ -163,7 +189,16 @@ Item {
                     Repeater {
                         model: reader.entry.chapters
                         delegate: ActionButton {
+                            id: chapterButton
+                            required property int index
                             required property var modelData
+                            DocumentSelectionFragment {
+                                parent:chapterButton
+                                owner:reader.documentSelectionOwner
+                                source:chapterButton.labelItem
+                                value:chapterButton.label
+                                sequence:101+chapterButton.index
+                            }
                             width: chapters.width
                             height: 36
                             label: modelData.label
@@ -183,6 +218,14 @@ Item {
                         }
                     }
                     ActionButton {
+                        id: documentsButton
+                        DocumentSelectionFragment {
+                            parent:documentsButton
+                            owner:reader.documentSelectionOwner
+                            source:documentsButton.labelItem
+                            value:documentsButton.label
+                            sequence:180
+                        }
                         width: chapters.width
                         height: 36
                         label: "DOCUMENTS"
@@ -192,6 +235,14 @@ Item {
                         onLeftClicked: reader.knowledgeRequested()
                     }
                     ActionButton {
+                        id: helpButton
+                        DocumentSelectionFragment {
+                            parent:helpButton
+                            owner:reader.documentSelectionOwner
+                            source:helpButton.labelItem
+                            value:helpButton.label
+                            sequence:181
+                        }
                         width: chapters.width
                         height: 36
                         label: "SOUL // HELP"
@@ -229,7 +280,8 @@ Item {
                     anchors.right: parent.right
                     height: 34
                     spacing: 6
-                    GohuText {
+                    SoulDocumentText {
+                        documentSequence: 200
                         width: Math.max(0, heading.width - soulControl.width - cube.width - 2 * heading.spacing)
                         height: heading.height
                         text: reader.selfHelp ? "ABOUT SOUL" : reader.currentChapter ? reader.currentChapter.title : reader.entry.title
@@ -296,6 +348,10 @@ Item {
                     Keys.onUpPressed: reading.flickable.contentY = Math.max(0, reading.flickable.contentY - 40)
                     Keys.onDownPressed: reading.flickable.contentY = Math.min(
                         Math.max(0, reading.contentExtent - reading.height), reading.flickable.contentY + 40)
+                    Connections {
+                        target:reading.flickable
+                        function onContentYChanged() { if(reader.documentSelectionOwner) reader.documentSelectionOwner.geometryChanged(); }
+                    }
                     Column {
                         id: prose
                         width: Math.max(0, reading.width - reading.contentGutter)
@@ -312,6 +368,8 @@ Item {
                             Repeater {
                                 model: swatchGrid.samples
                                 delegate: Column {
+                                    id: swatchColumn
+                                    required property int index
                                     required property var modelData
                                     width: Math.max(0, (swatchGrid.width - (swatchGrid.columns - 1) * swatchGrid.spacing) / swatchGrid.columns)
                                     spacing: 3
@@ -320,14 +378,16 @@ Item {
                                         height: 38
                                         color: modelData[1]
                                     }
-                                    GohuText {
+                                    SoulDocumentText {
+                                        documentSequence: 300 + swatchColumn.index * 2
                                         width: parent.width
                                         text: modelData[0]
                                         color: Colors.white
                                         font.pixelSize: 10
                                         wrapMode: Text.Wrap
                                     }
-                                    GohuText {
+                                    SoulDocumentText {
+                                        documentSequence: 301 + swatchColumn.index * 2
                                         width: parent.width
                                         text: modelData[1]
                                         color: Colors.white
@@ -337,7 +397,8 @@ Item {
                                 }
                             }
                         }
-                        GohuText {
+                        SoulDocumentText {
+                            documentSequence: 350
                             width: parent.width
                             text: reader.selfHelp ? "CONTEXTUAL HELP // SYSTEM INFORMATION" : reader.expanded && reader.currentChapter
                                 ? reader.currentChapter.note : reader.subjectId === "orange" ? "Original Post Apollo color variants." : ""
@@ -366,7 +427,15 @@ Item {
                                 ? "Soul contains creator commentary and design relationships. The header Soul button switches between the excerpt and full commentary. Tesseract expands only this reading surface. Middle-click or hold the cube for dimension management."
                                 : reader.expanded && reader.currentChapter ? reader.currentChapter.text : reader.entry.excerpt)
                             delegate: SelectableGohuText {
+                                id: paragraph
+                                required property int index
                                 required property var modelData
+                                surfaceSelectable: !reader.documentSelectionOwner
+                                DocumentSelectionFragment {
+                                    owner:reader.documentSelectionOwner
+                                    source:paragraph
+                                    sequence:400+paragraph.index
+                                }
                                 width: prose.width
                                 textFormat: Text.PlainText
                                 selectedTextDraftHandoff: typeof SelectedTextDraftRouter.notesDestination === "function"

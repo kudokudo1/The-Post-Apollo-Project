@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     click(find(frame,"creationStationMode_textures"));click(find(frame,"creationStationMagickMode_textures"))
     build=find(frame,"creationStationTextureBuild");draft=find(frame,"creationStationTextureDraft")
     specimen=find(build,"creationStationTextureSpecimen")
-    click(find(build,"creationStationTexturePreset_honeycomb"));click(find(build,"creationStationTexturePreview_relief"))
+    click(find(frame,"creationStationTexturePreset_honeycomb"));click(find(build,"creationStationTexturePreview_relief"))
     actual=find(specimen,"creationStationMaterialRelief")
     def scene():
         value=actual.property("scene")
@@ -103,7 +103,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         window.grabWindow().copy(round(p.x()),round(p.y()),int(specimen.width())-4,int(specimen.height())-4).save(os.environ["STAR_RELIEF_CAPTURE"])
     # Actual raised strands are clipped by the concave outer and hole
     # contours before projection; their endpoints cannot cross cutouts.
-    click(find(build,"creationStationTexturePreset_fur"))
+    click(find(frame,"creationStationTexturePreset_fur"))
     height=find(build,"creationStationReliefSlider_height");click(height,height.width()*.82,height.height()/2)
     wait_until(lambda:scene() and scene().get("strands") and len(scene()["strands"])>100,"actual clipped 3D fibres")
     d=scene()["domains"][0]
@@ -115,7 +115,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     assert canvas.setStarPoints(32) and canvas.setStarCurved(True)
     click(find(frame,"creationStationMode_textures"))
     build=find(frame,"creationStationTextureBuild");specimen=find(build,"creationStationTextureSpecimen")
-    click(find(build,"creationStationTexturePreset_honeycomb"))
+    click(find(frame,"creationStationTexturePreset_honeycomb"))
     actual=find(specimen,"creationStationMaterialRelief")
     click(find(build,"creationStationTexturePreview_shape"))
     wait_until(lambda:scene() and scene().get("domains") and len(scene()["domains"][0]["outer"]["poly"])==512,"32-point curved 3D geometry")

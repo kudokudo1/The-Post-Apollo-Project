@@ -6,11 +6,6 @@ Item {
     objectName: "creationStationTextureBuild"
     required property var draft
     required property var canvasDraft
-    // The side import panel reduces the Build viewport, not the user's
-    // workshop size class. Keep the established left catalog at desktop
-    // widths, and let the existing viewport scroll if controls need room.
-    property real fullWorkshopWidth:width
-    readonly property bool useLeftCatalog:fullWorkshopWidth>=720
     property string previewTarget:""
     readonly property bool opticalSelected:draft.pattern==="caustics"
     readonly property bool paintSelected:draft.pattern==="paint"
@@ -43,7 +38,7 @@ Item {
         // The star track belongs to the stable workshop box; reserve its
         // actual geometry (not a guessed center margin) outside the viewport.
         anchors.rightMargin:workScrollRail.reservedExtent+3
-        contentWidth: Math.max(width, pane.useLeftCatalog?610:500)
+        contentWidth: Math.max(width,500)
         contentHeight: Math.max(height,245,controlsColumn.implicitHeight+12)
         clip: true
         interactive: contentWidth>width || contentHeight>height
@@ -52,36 +47,19 @@ Item {
         Row {
             id:workRow
             objectName:"creationStationTextureWorkRow"
-            readonly property bool wideCatalog:pane.useLeftCatalog
-            readonly property real paneWidth:(width-(wideCatalog?catalogLoader.width+spacing:0)-spacing)/2
+            readonly property real paneWidth:(width-spacing)/2
             width: Math.min(workspace.contentWidth-20,1000)
             height: workspace.contentHeight
             x:(workspace.contentWidth-width)/2
             spacing: 8
-            Loader {
-                id:catalogLoader
-                width:workRow.wideCatalog?136:0
-                height:Math.max(245,workspace.height)
-                active:workRow.wideCatalog
-                visible:active
-                sourceComponent:CreationStationMaterialCatalog { draft:pane.draft; verticalCatalog:true }
-            }
             SectionFrame {
                 width: workRow.paneWidth
                 height: Math.max(245,workspace.height)
                 inset: 6; fillColor: Colors.black; fillOpacity: .4
                 borderColor: Colors.white; borderOpacity: .35; borderWidth: 1
-                Loader {
-                    id:narrowCatalog
-                    anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right
-                    height:active?(item?.implicitHeight??75):0
-                    active:!workRow.wideCatalog
-                    visible:active
-                    sourceComponent:CreationStationMaterialCatalog { draft:pane.draft; verticalCatalog:false }
-                }
                 Row {
                     id: previewModeRow
-                    anchors.top:narrowCatalog.bottom;anchors.topMargin:narrowCatalog.active?4:0
+                    anchors.top:parent.top
                     anchors.left:parent.left;anchors.right:parent.right
                     height:24;spacing:4
                     Repeater {

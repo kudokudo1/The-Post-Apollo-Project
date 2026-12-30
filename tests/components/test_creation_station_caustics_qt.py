@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     click(dock);click(find(frame,"creationStationMode_textures"));click(find(frame,"creationStationMagickMode_textures"))
     build=find(frame,"creationStationTextureBuild");draft=find(frame,"creationStationTextureDraft")
     specimen=find(build,"creationStationTextureSpecimen")
-    click(find(build,"creationStationTexturePreset_shallow-water"))
+    click(find(frame,"creationStationTexturePreset_shallow-water"))
     recipe=draft.property("recipe").toVariant()
     assert recipe["layers"][0]["pattern"]=="caustics"
     def phase():return draft.property("causticPhase")

@@ -145,13 +145,13 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     specimen=find(build,"creationStationTextureSpecimen")
     preset_images=[]
     for preset in ("plastic","fur","sand","metal","water","honeycomb"):
-        click(find(build,"creationStationTexturePreset_"+preset))
+        click(find(frame,"creationStationTexturePreset_"+preset))
         assert texture.property("selectedPresetId")==preset
         image=pixels()
         for other,prior in preset_images:
             assert difference(prior,image)>50,(preset,other)
         preset_images.append((preset,image))
-    click(find(build,"creationStationTexturePreset_fur"))
+    click(find(frame,"creationStationTexturePreset_fur"))
     assert len(recipe()["layers"])==2
     untouched=recipe()["layers"][1]
     click(find(build,"creationStationTextureDetails"))
@@ -180,7 +180,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
     click(find(frame,"creationStationMode_textures"))
     assert recipe()==advanced and texture.property("detailsOpen")
     build=find(frame,"creationStationTextureBuild")
-    click(find(build,"creationStationTexturePreset_plastic"))
+    click(find(frame,"creationStationTexturePreset_plastic"))
     assert recipe()["layers"][0]["pattern"]=="grain" and len(recipe()["layers"])==1
     assert texture.property("density")==75
     # Every rail lives in a genuinely reserved box-side gutter, rather
@@ -201,7 +201,7 @@ with tempfile.TemporaryDirectory(prefix="creation-material-lab-") as temp:
         window.setProperty("workshopWidth",width);window.setProperty("workshopHeight",height);QTest.qWait(160)
         view=find(build,"creationStationTextureBuildScroll")
         outer=find(build,"creationStationTextureBuildScrollbar")
-        material=find(build,"creationStationMaterialCatalog")
+        material=find(frame,"creationStationMaterialCatalog")
         listing=find(material,"creationStationMaterialCatalogScroll")
         catalog_rail=find(material,"creationStationMaterialCatalogScrollbar")
         pattern=find(build,"creationStationTexturePatternScroll")

@@ -78,11 +78,27 @@ function ordered(v){
     return v;
 }
 function fingerprint(v){return JSON.stringify(ordered(v));}
+function sourceInfo(id,event){
+    if(!["sway-default","sway-crt","sway-inherit","weather-motion"].includes(id)||!["open","close","move","resize"].includes(event))return null;
+    if(id==="weather-motion")return {id,event,durationMs:300,title:"Weather module motion",description:"Thermometer level: In/Out Quad; liquid color: 300ms native ColorAnimation. Local data event, not window motion.",copyable:false,scrubbable:false};
+    const crt=id==="sway-crt"&&(event==="open"||event==="close");
+    return {id,event,durationMs:250,title:id==="sway-crt"?"SwayPX CRT":id==="sway-inherit"?"SwayPX Inherit → Default":"SwayPX Default",description:crt?"Native CRT height-only expansion / collapse and final line hold; independent dimensions not representable by uniform Scale.":event==="move"?"Native cubic position along local normalized example; no window movement.":"Native cubic opacity/uniform pop-scale and local geometry; pop factor 0.8.",copyable:!crt,scrubbable:true};
+}
+function originValid(o){return exact(o,["id","event","sourceRevision","configRevision"])&&["sway-default","sway-crt","sway-inherit"].includes(o.id)&&["open","close","move","resize"].includes(o.event)&&!(o.id==="sway-crt"&&["open","close"].includes(o.event))&&o.sourceRevision==="6592ad5f"&&o.configRevision==="2a6e0bf4";}
+function factory(id,event){
+    const meta=sourceInfo(id,event);if(!meta?.copyable)return null;
+    const r=initial();r.durationMs=meta.durationMs;
+    const pair=(a,b,e="linear")=>[key(0,a,"linear"),key(1000,b,e)];
+    r.tracks.opacity=event==="open"?pair(0,1000,"out-cubic"):event==="close"?pair(1000,0,"out-cubic"):pair(1000,1000);
+    r.tracks.scale=event==="open"||event==="resize"?pair(800,1000,"out-cubic"):event==="close"?pair(1000,800,"out-cubic"):pair(1000,1000);
+    r.tracks.x=event==="move"?pair(-1000,1000,"out-cubic"):pair(0,0);
+    return {recipe:r,origin:{id,event,sourceRevision:"6592ad5f",configRevision:"2a6e0bf4"}};
+}
 function admitted(entry){
     const d=entry?.document,r=entry?.ref;
-    return !!entry&&typeof entry.name==="string"&&entry.name.length>0&&exact(d,["kind","version","id","revision","recipe"])
-        &&d.kind==="hologram-animation"&&d.version===1&&valid(d.recipe)&&
-        exact(r,["domain","id","version","revision","sha256"])&&r.domain==="authoring-animation"&&r.version===1
+    return !!entry&&typeof entry.name==="string"&&entry.name.length>0&&((d?.version===1&&exact(d,["kind","version","id","revision","recipe"]))||(d?.version===2&&exact(d,["kind","version","id","revision","recipe","origin"])&&originValid(d.origin)))
+        &&d.kind==="hologram-animation"&&valid(d.recipe)&&
+        exact(r,["domain","id","version","revision","sha256"])&&r.domain==="authoring-animation"&&r.version===d.version
         &&typeof r.id==="string"&&/^[a-z][a-z0-9-]{0,63}$/.test(r.id)&&r.id===d.id&&r.revision===d.revision&&integer(r.revision,1,Number.MAX_SAFE_INTEGER)
         &&typeof r.sha256==="string"&&/^[0-9a-f]{64}$/.test(r.sha256);
 }

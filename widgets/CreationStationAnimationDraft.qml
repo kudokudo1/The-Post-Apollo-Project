@@ -10,9 +10,10 @@ QtObject {
     property string displayName:sourceName
     property string catalogTarget:"studio"
     readonly property string domain:"authoring-animation"
+    property var factoryOrigin:null
     property string baseline:Recipe.fingerprint(Recipe.initial())
     readonly property bool dirty:Recipe.fingerprint(recipe)!==baseline||displayName!==sourceName
-    readonly property var currentDocument:Recipe.valid(recipe)?{kind:"hologram-animation",version:1,id:"animation-draft",revision:0,recipe:Recipe.clone(recipe)}:null
+    readonly property var currentDocument:Recipe.valid(recipe)?(factoryOrigin?{kind:"hologram-animation",version:2,id:"animation-draft",revision:0,recipe:Recipe.clone(recipe),origin:Recipe.clone(factoryOrigin)}:{kind:"hologram-animation",version:1,id:"animation-draft",revision:0,recipe:Recipe.clone(recipe)}):null
     readonly property var trackIds:Recipe.tracks
     readonly property var easingIds:Recipe.easings
     readonly property int maxKeys:Recipe.maxKeys
@@ -73,11 +74,13 @@ QtObject {
     }
     function setKeyValue(v){return commit(Recipe.change(recipe,selectedTrack,"value",selectedTime,v));}
     function setEasing(e){return commit(Recipe.change(recipe,selectedTrack,"easing",selectedTime,e));}
-    function newDraft(){pause();recipe=Recipe.initial();selectedTrack="opacity";selectedTime=0;playhead=0;sourceRef=null;sourceName="New Animation";displayName=sourceName;catalogTarget="studio";baseline=Recipe.fingerprint(recipe);notice="LOCAL DRAFT // NO EVENT ASSIGNMENT";return true;}
+    function copyFactory(id,event){if(dirty||playing){notice="UNSAVED DRAFT // COPY REFUSED";return false;}const f=Recipe.factory(id,event);if(!f)return false;
+        pause();sourceRef=null;sourceName="New Animation";displayName=Recipe.sourceInfo(id,event).title+" "+event+" copy";factoryOrigin=f.origin;recipe=f.recipe;selectedTrack="opacity";selectedTime=0;playhead=0;catalogTarget="studio";notice="DERIVED // "+id+" "+event;return true;}
+    function newDraft(){pause();factoryOrigin=null;recipe=Recipe.initial();selectedTrack="opacity";selectedTime=0;playhead=0;sourceRef=null;sourceName="New Animation";displayName=sourceName;catalogTarget="studio";baseline=Recipe.fingerprint(recipe);notice="LOCAL DRAFT // NO EVENT ASSIGNMENT";return true;}
     function loadAsset(entry,action){
         if(dirty&&action!=="discard-load"){notice="UNSAVED ANIMATION // LOAD REFUSED";return false;}
         if(!Recipe.admitted(entry)){notice="INVALID ANIMATION RECEIPT";return false;}
-        pause();recipe=Recipe.clone(entry.document.recipe);sourceRef=Recipe.clone(entry.ref);sourceName=entry.name;displayName=sourceName;
+        pause();factoryOrigin=entry.document.origin?Recipe.clone(entry.document.origin):null;recipe=Recipe.clone(entry.document.recipe);sourceRef=Recipe.clone(entry.ref);sourceName=entry.name;displayName=sourceName;
         baseline=Recipe.fingerprint(recipe);catalogTarget="animation-asset:"+entry.ref.id;selectedTrack="opacity";selectedTime=0;playhead=0;notice="LOADED // R"+entry.ref.revision;return true;
     }
     function snapshotToken(){return Recipe.fingerprint({document:currentDocument,source:sourceRef,name:displayName,target:catalogTarget});}

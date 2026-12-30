@@ -1,11 +1,36 @@
 import QtQuick
 import "../components"
+import "CreationStationAnimationRecipe.js" as Recipe
 
 Item {
     id:studio
     objectName:"creationStationAnimationStudio"
     required property var draft
-    Component.onDestruction:if(draft)draft.pause()
+    property string sourceId:""
+    property string eventId:"open"
+    signal copyRequested()
+    readonly property var sourceInfo:Recipe.sourceInfo(sourceId,eventId)
+    readonly property bool sourceMode:!!sourceInfo
+    property real sourcePlayhead:0
+    readonly property int durationMs:sourceMode?sourceInfo.durationMs:draft.recipe.durationMs
+    readonly property real playhead:sourceMode?sourcePlayhead:draft.playhead
+    readonly property bool playing:sourceMode?sourceMotion.running:draft.playing
+    NumberAnimation {id:sourceMotion;target:studio;property:"sourcePlayhead";to:1000;easing.type:Easing.Linear}
+    function resetSource(){sourceMotion.stop();sourcePlayhead=0;if(weatherPreview?.item)weatherPreview.item.reset();}
+    onSourceIdChanged:resetSource()
+    onEventIdChanged:resetSource()
+    Component.onDestruction:{sourceMotion.stop();if(draft)draft.pause();}
+    function scrub(t){
+        if(!sourceMode)return draft.scrub(t);if(!sourceInfo.scrubbable)return false;
+        sourceMotion.stop();sourcePlayhead=Math.max(0,Math.min(1000,t));return true;
+    }
+    function play(){
+        if(!sourceMode)return draft.toggle();
+        if(playing){if(sourceInfo.scrubbable){sourceMotion.stop();return true;}return false;}
+        if(!sourceInfo.scrubbable){sourcePlayhead=0;weatherPreview.item?.replay();}
+        else if(sourcePlayhead>=1000)sourcePlayhead=0;
+        sourceMotion.from=sourcePlayhead;sourceMotion.duration=Math.max(1,Math.round(durationMs*(1000-sourcePlayhead)/1000));sourceMotion.start();return true;
+    }
     readonly property var labels:({opacity:"Opacity",scale:"Scale",x:"Move X",y:"Move Y",rotation:"Rotation"})
     function readValue(v){
         if(draft.selectedTrack==="rotation")return Math.round(v)+"°";
@@ -15,7 +40,7 @@ Item {
         anchors.fill:parent;spacing:4
         GohuText {
             width:parent.width;height:14
-            text:"ANIMATION STUDIO // LOCAL DRAFT"
+            text:studio.sourceMode?"ANIMATION STUDIO // "+studio.sourceInfo.title:"ANIMATION STUDIO // LOCAL DRAFT"
             color:Colors.white;font.pixelSize:10;elide:Text.ElideRight
         }
         SectionFrame {
@@ -28,6 +53,7 @@ Item {
                 SurfaceFrame {
                     id:actor
                     objectName:"creationStationAnimationActor"
+                    visible:!studio.sourceMode
                     width:Math.min(116,field.width*.32);height:46
                     // Translation units are permille of the available local
                     // stage travel. Nothing writes native window geometry.
@@ -41,25 +67,32 @@ Item {
                         anchors.centerIn:parent;text:"PX //";color:Colors.white;font.pixelSize:13
                     }
                 }
+                Loader {
+                    anchors.fill:parent;active:studio.sourceMode&&studio.sourceId.startsWith("sway-")
+                    sourceComponent:CreationStationFxMotionPreview {style:studio.sourceId.slice(5);eventId:studio.eventId;externalClock:true;externalRunning:studio.playing;progress:studio.sourcePlayhead/1000}
+                }
+                Loader {id:weatherPreview;anchors.fill:parent;active:studio.sourceMode&&studio.sourceId==="weather-motion";sourceComponent:CreationStationAnimationWeatherPreview {}}
             }
             GohuText {
                 anchors.right:parent.right;anchors.bottom:parent.bottom
-                text:studio.draft.elapsedMs+" / "+studio.draft.recipe.durationMs+" ms"
+                text:Math.round(studio.playhead*studio.durationMs/1000)+" / "+studio.durationMs+" ms"
                 color:Colors.cyan;font.pixelSize:9
             }
         }
         Row {
             width:parent.width;height:26;spacing:4
             ActionButton {
-                objectName:"creationStationAnimationPlay"
-                width:64;height:parent.height;label:studio.draft.playing?"PAUSE":"PLAY"
-                selected:studio.draft.playing;accentColor:Colors.cyan
-                onTriggered:studio.draft.toggle()
+                objectName:studio.sourceMode?(studio.sourceId==="weather-motion"?"creationStationFxWeatherPlay":"creationStationFxMotionPlay"):"creationStationAnimationPlay"
+                width:64;height:parent.height;label:studio.playing?(studio.sourceMode&&!studio.sourceInfo.scrubbable?"PLAYING":"PAUSE"):"PLAY"
+                selected:studio.playing;accentColor:Colors.cyan
+                available:!studio.sourceMode||studio.sourceInfo.scrubbable||!studio.playing;enabled:available
+                onTriggered:studio.play()
             }
             ActionButton {
                 objectName:"creationStationAnimationStop"
                 width:44;height:parent.height;label:"START";labelPixelSize:9
-                onTriggered:studio.draft.scrub(0)
+                available:!studio.sourceMode||studio.sourceInfo.scrubbable;enabled:available
+                onTriggered:if(studio.sourceMode)studio.resetSource();else studio.draft.scrub(0)
             }
             GohuText {
                 width:55;height:parent.height;text:"Duration";font.pixelSize:10;color:Colors.white
@@ -69,13 +102,13 @@ Item {
                 objectName:"creationStationAnimationDuration"
                 width:Math.max(1,parent.width-64-44-55-52-4*parent.spacing);height:parent.height
                 selectorProfile:"step";horizontalLayout:true;minimumValue:100;maximumValue:5000
-                valueStep:25;currentValue:studio.draft.recipe.durationMs;showIndexReadout:false
+                valueStep:25;currentValue:studio.durationMs;showIndexReadout:false;enabled:!studio.sourceMode
                 accentColor:Colors.cyan;responsiveHardware:true
                 Accessible.name:"Animation duration in milliseconds"
                 onValueRequested:v=>studio.draft.setDuration(Math.round(v))
             }
             GohuText {
-                width:52;height:parent.height;text:studio.draft.recipe.durationMs+"ms";font.pixelSize:10;color:Colors.cyan
+                width:52;height:parent.height;text:studio.durationMs+"ms";font.pixelSize:10;color:Colors.cyan
                 verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignRight
             }
         }
@@ -88,7 +121,7 @@ Item {
                 x:3;y:0;width:Math.max(0,parent.width-6);height:2;color:Colors.white;opacity:.35
             }
             Repeater {
-                model:studio.draft.keys
+                model:studio.sourceMode?[{time:0},{time:1000}]:studio.draft.keys
                 Rectangle {
                     required property var modelData
                     width:2;height:7;y:0
@@ -101,15 +134,26 @@ Item {
                 objectName:"creationStationAnimationScrub"
                 y:8;width:parent.width;height:24
                 selectorProfile:"step";horizontalLayout:true;minimumValue:0;maximumValue:1000;valueStep:1
-                currentValue:Math.round(studio.draft.playhead);showIndexReadout:false
+                currentValue:Math.round(studio.playhead);showIndexReadout:false;enabled:!studio.sourceMode||studio.sourceInfo.scrubbable
                 accentColor:Colors.cyan;responsiveHardware:true
                 Accessible.name:"Animation playhead"
-                onValueRequested:v=>studio.draft.scrub(v)
+                onValueRequested:v=>studio.scrub(v)
             }
+        }
+        Column {
+            width:parent.width;height:visible?implicitHeight:0;visible:studio.sourceMode;spacing:5
+            GohuText {width:parent.width;wrapMode:Text.Wrap;color:Colors.cyan;font.pixelSize:10;text:studio.sourceInfo?.description??""}
+            GohuText {width:parent.width;wrapMode:Text.Wrap;color:Colors.white;font.pixelSize:9;text:studio.sourceInfo?.scrubbable?"READ-ONLY SOURCE // pinned 6592ad5f / config 2a6e0bf4":"READ-ONLY SOURCE // actual module transition; seek/pause unavailable"}
+            ActionButton {
+                objectName:"creationStationAnimationCopySource";width:180;height:24;label:"COPY TO EDIT";available:!!studio.sourceInfo?.copyable&&!studio.draft.dirty&&!studio.playing;enabled:available
+                onTriggered:studio.copyRequested()
+            }
+            GohuText {width:parent.width;wrapMode:Text.Wrap;color:Colors.cyan;font.pixelSize:9;text:studio.draft.dirty?"UNSAVED LOCAL DRAFT RETAINED":studio.sourceInfo?.copyable?"Copy normalized motion to editable tracks. Native source remains unchanged.":"Source needs additional track types; no approximate conversion."}
         }
         Row {
             id:trackRail
-            width:parent.width;height:24;spacing:3
+            visible:!studio.sourceMode
+            width:parent.width;height:visible?24:0;spacing:3
             Repeater {
                 model:studio.draft.trackIds
                 ModeButton {
@@ -127,7 +171,7 @@ Item {
             }
         }
         Item {
-            width:parent.width;height:31
+            visible:!studio.sourceMode;width:parent.width;height:visible?31:0
             Flickable {
                 id:keys
                 objectName:"creationStationAnimationKeyRail"
@@ -166,7 +210,7 @@ Item {
             }
         }
         Row {
-            width:parent.width;height:24;spacing:4
+            visible:!studio.sourceMode;width:parent.width;height:visible?24:0;spacing:4
             ActionButton {
                 objectName:"creationStationAnimationAddKey"
                 width:(parent.width-8)/3;height:parent.height;label:"ADD KEY";labelPixelSize:10
@@ -186,7 +230,7 @@ Item {
             }
         }
         Row {
-            width:parent.width;height:25;spacing:4
+            visible:!studio.sourceMode;width:parent.width;height:visible?25:0;spacing:4
             GohuText {width:64;height:parent.height;text:"Key time";font.pixelSize:10;color:Colors.white;verticalAlignment:Text.AlignVCenter}
             SelectorSlider {
                 objectName:"creationStationAnimationKeyTime"
@@ -200,7 +244,7 @@ Item {
             GohuText {width:50;height:parent.height;text:Math.round(studio.draft.selectedTime*studio.draft.recipe.durationMs/1000)+"ms";font.pixelSize:10;color:Colors.cyan;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignRight}
         }
         Row {
-            width:parent.width;height:25;spacing:4
+            visible:!studio.sourceMode;width:parent.width;height:visible?25:0;spacing:4
             GohuText {width:64;height:parent.height;text:studio.labels[studio.draft.selectedTrack];font.pixelSize:10;color:Colors.white;verticalAlignment:Text.AlignVCenter}
             SelectorSlider {
                 objectName:"creationStationAnimationKeyValue"
@@ -216,7 +260,7 @@ Item {
         }
         Row {
             id:easingRail
-            width:parent.width;height:24;spacing:3
+            visible:!studio.sourceMode;width:parent.width;height:visible?24:0;spacing:3
             Repeater {
                 model:[{id:"linear",label:"Linear"},{id:"in-quad",label:"In Quad"},{id:"out-cubic",label:"Out Cubic"},{id:"in-out-quad",label:"In/Out"},{id:"hold",label:"Hold"}]
                 ModeButton {
@@ -234,8 +278,8 @@ Item {
             }
         }
         GohuText {
-            width:parent.width;height:16
-            text:studio.draft.notice+" // EASING INTO SELECTED KEY"
+            visible:!studio.sourceMode;width:parent.width;height:visible?16:0
+            text:studio.draft.notice+(studio.draft.factoryOrigin?" // FROM "+studio.draft.factoryOrigin.id+" "+studio.draft.factoryOrigin.event:"")+" // EASING INTO SELECTED KEY"
             font.pixelSize:9;color:Colors.cyan;elide:Text.ElideRight
         }
     }

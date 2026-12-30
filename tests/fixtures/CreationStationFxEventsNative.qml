@@ -7,7 +7,7 @@ ShellRoot {
     id:h
     TestEvent {id:pointer}
     Window {
-        visible:true;width:1340;height:620
+        visible:true;width:1340;height:900
         CreationStationSurface {id:surface;x:30;y:105;width:860;height:240;menuOpen:true}
     }
     function find(item,name) {
@@ -89,7 +89,7 @@ ShellRoot {
             case 10:
                 if(!h.check(h.bodyCorrect("glitter","resize")&&!surface.selectEffectEvent("invalid"),"independent persisted selection; invalid refuses"))return;
                 // Taller local specimen: real source preview controls.
-                surface.height=400;h.geometry=h.geometryState();
+                surface.height=650;surface.width=1120;h.geometry=h.geometryState();
                 if(!h.check(h.click("creationStationEffectMode_animation")&&h.click("creationStationEffectEvent_open"),"animation source selection"))return;
                 break;
             case 11: {
@@ -135,7 +135,7 @@ ShellRoot {
             }
             case 19:{
                 const es=h.find(surface,"creationStationMagickEffectsSections");
-                if(!h.check(es.sources.length===2&&es.selectedSourceId===""&&h.click("creationStationFxSource_sound-hover"),"actual original H7 hover asset"))return;
+                if(!h.check(es.sources.length===3&&es.selectedSourceId===""&&h.click("creationStationFxSource_sound-hover"),"actual original H7 hover asset"))return;
                 break;
             }
             case 20:

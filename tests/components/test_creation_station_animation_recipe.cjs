@@ -34,3 +34,19 @@ test("strict data-only recipe validation, no executable or unknown keys",()=>{
     const b=plain(d);b.tracks.y[1].time=0;assert.equal(q.valid(b),false);
     assert.equal(q.sample(d,NaN),null);
 });
+
+test("factory geometry exact local transform and honest unsupported source",()=>{
+ for(const id of ["sway-default","sway-inherit","sway-crt"]){
+  for(const event of ["open","close","move","resize"]){
+   const f=q.factory(id,event);
+   if(id==="sway-crt"&&["open","close"].includes(event)){assert.equal(f,null);continue;}
+   assert.ok(q.originValid(f.origin)&&q.valid(f.recipe));assert.equal(f.recipe.durationMs,250);
+   const m=q.sample(f.recipe,500);
+   if(event==="open"){assert.equal(m.scale,975);assert.equal(m.opacity,875);}
+   if(event==="close"){assert.equal(m.scale,825);assert.equal(m.opacity,125);}
+   if(event==="move")assert.equal(m.x,750);
+   if(event==="resize"){assert.equal(m.scale,975);assert.equal(m.opacity,1000);}
+  }
+ }
+ assert.equal(q.factory("weather-motion","open"),null);assert.equal(q.sourceInfo("weather-motion","open").scrubbable,false);
+});

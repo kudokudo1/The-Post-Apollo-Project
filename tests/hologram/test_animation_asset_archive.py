@@ -46,4 +46,13 @@ with tempfile.TemporaryDirectory(prefix="animation-owner-") as folder:
     assert third["published"]["id"]!=ref["id"]
     result=owner.run(str(path),{"operation":"state"})
     assert result["state"]["activeAppearance"]==active and result["state"]["generation"]==3
+    derived=copy.deepcopy(original);derived["version"]=2
+    derived["origin"]={"id":"sway-default","event":"open","sourceRevision":"6592ad5f","configRevision":"2a6e0bf4"}
+    bad=copy.deepcopy(derived);bad["origin"]["id"]="sway-crt"
+    rejected(lambda:save("Bad origin",bad,third["snapshot"]["archiveReceipt"]),"INVALID_ANIMATION_ORIGIN")
+    fourth=save("Native derived",derived,third["snapshot"]["archiveReceipt"],None)
+    assert fourth["published"]["version"]==2
+    exact=archive.run({"operation":"open-asset","ref":fourth["published"]})["entry"]["document"]
+    assert exact["origin"]==derived["origin"] and exact["recipe"]==derived["recipe"]
+    assert owner.run(str(path),{"operation":"open","ref":ref})["document"]==read
 print("ANIMATION_ASSET_OWNER_PASS")

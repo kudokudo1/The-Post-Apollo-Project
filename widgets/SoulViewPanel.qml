@@ -62,7 +62,7 @@ Item{
                 }
                 Column{
                     width:parent.width;spacing:3;visible:panel.gridSettings
-                    GohuText{width:parent.width;wrapMode:Text.Wrap;text:"GRID SETTINGS // RULER UNAVAILABLE. Pixel grid: exact 1 px cells at 600%+. Logical grid: selected spacing at ≥4 screen px.";color:Colors.white;font.pixelSize:10}
+                    GohuText{width:parent.width;wrapMode:Text.Wrap;text:"GRID SETTINGS // RULER UNAVAILABLE. Current spacing: "+panel.viewport.gridDisplayPitch+" document px. Dense zoom uses integer major divisions.";color:Colors.white;font.pixelSize:10}
                     ModeButton{objectName:"soulView_gridPixel";width:parent.width;height:26;textOnly:true;labelText:"PIXEL GRID";selected:panel.viewport.pixelGrid;onTriggered:panel.viewport.pixelGrid=true}
                     ModeButton{objectName:"soulView_gridLogical";width:parent.width;height:26;textOnly:true;labelText:"LOGICAL GRID";selected:!panel.viewport.pixelGrid;onTriggered:panel.viewport.pixelGrid=false}
                     Repeater{

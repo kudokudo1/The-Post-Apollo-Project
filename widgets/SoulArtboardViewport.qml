@@ -328,6 +328,15 @@ Flickable{
     property bool displayGrid:false
     property int gridSpacing:16
     property bool pixelGrid:true
+    // Keep every line registered to an integer document-pixel boundary.
+    // At dense zoom levels, display power-of-two major divisions instead
+    // of hiding the grid or replacing it with screen-space decoration.
+    readonly property int gridDisplayPitch:{
+        const base=pixelGrid?1:Math.max(1,gridSpacing);
+        const z=paintZoom, minimum=pixelGrid?6:4;
+        if(!Number.isFinite(z)||z<=0)return base;
+        return base*Math.pow(2,Math.max(0,Math.ceil(Math.log2(minimum/(base*z)))));
+    }
     property bool selectionBorderVisible:true
     property bool canvasBorderVisible:true
     readonly property real zoom:doc.zoom
@@ -705,20 +714,22 @@ Flickable{
                         Canvas{
                             objectName:"soulCanvasViewGrid";anchors.fill:parent;z:5
                             visible:view.displayGrid;enabled:false;renderTarget:Canvas.Image
-                            readonly property real step:(view.pixelGrid?1:view.gridSpacing)*view.paintZoom
+                            readonly property real step:view.gridDisplayPitch*view.paintZoom
                             readonly property real panX:boardHost.x-boardHost.docLeft
                             readonly property real panY:boardHost.y-boardHost.docTop
                             onStepChanged:requestPaint();onPanXChanged:requestPaint();onPanYChanged:requestPaint()
                             onWidthChanged:requestPaint();onHeightChanged:requestPaint();onVisibleChanged:if(visible)requestPaint()
                             onPaint:{
                                 const c=getContext("2d");c.reset();c.clearRect(0,0,width,height);
-                                // Exact logical-grid spacing. Never substitute misleading
-                                // lines; below legible zoom leave the grid hidden.
-                                if(!visible||step<(view.pixelGrid?6:4)||!Number.isFinite(step))return;
-                                c.strokeStyle="rgba(255,255,255,.38)";c.lineWidth=1;c.beginPath();
+                                // Adaptive integer-major lines remain legible at low zoom.
+                                // Dark/light alternating stroke contrasts with both paper
+                                // and dark artwork, without changing either.
+                                if(!visible||step<4||!Number.isFinite(step))return;
+                                c.strokeStyle="rgba(0,0,0,.48)";c.lineWidth=1;c.beginPath();
                                 for(let x=Math.ceil(panX/step)*step-panX;x<=width;x+=step){c.moveTo(x,0);c.lineTo(x,height);}
                                 for(let y=Math.ceil(panY/step)*step-panY;y<=height;y+=step){c.moveTo(0,y);c.lineTo(width,y);}
                                 c.stroke();
+                                c.strokeStyle="rgba(255,255,255,.65)";c.setLineDash([3,3]);c.stroke();
                             }
                         }
                         DragHandler{

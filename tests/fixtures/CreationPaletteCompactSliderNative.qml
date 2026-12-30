@@ -9,7 +9,10 @@ ShellRoot {
     property int phase:0
     Window {
         visible:true;width:1340;height:380
-        CreationStationSurface {id:surface;x:30;y:105;width:860;height:240;menuOpen:true}
+        CreationStationSurface {
+            id:surface;x:30;y:105;width:860;height:240;menuOpen:true
+            catalogSnapshot:({ok:true,bundled:Array.from({length:8},(_,i)=>({id:"fixture-"+i,kind:"bundled",name:"Fixture "+i})),user:[]})
+        }
     }
     function find(item,name) {
         if (!item) return null;
@@ -37,6 +40,12 @@ ShellRoot {
                 const listing=h.find(pane,"creationStationCatalogList");
                 const actions=h.find(pane,"creationStationPaletteCatalogActions");
                 const status=h.find(pane,"creationStationCatalogStatus");
+                const catalogRail=h.find(pane,"creationStationPaletteCatalogScrollbar");
+                const listEdge=listing.mapToItem(catalog,listing.width,listing.height);
+                const railStart=catalogRail.mapToItem(catalog,0,0),railEnd=catalogRail.mapToItem(catalog,catalogRail.width,catalogRail.height);
+                if(!h.check(catalogRail.visible&&railStart.x-listEdge.x>=2.9
+                    &&Math.abs(railStart.y-listing.mapToItem(catalog,0,0).y)<.5&&Math.abs(railEnd.y-listEdge.y)<.5
+                    &&railEnd.x<=catalog.width,"compact full independent catalog track footprint"))return;
                 const top=actions.mapToItem(catalog,0,0).y;
                 if(!h.check(listing.height>20 && listing.mapToItem(catalog,0,listing.height).y<=top
                     && actions.mapToItem(catalog,0,actions.height).y<=status.mapToItem(catalog,0,0).y,

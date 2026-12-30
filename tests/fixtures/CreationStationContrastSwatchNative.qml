@@ -21,7 +21,7 @@ ShellRoot {
                 Array.from({length:24},(_,i)=>({id:"extra-"+i,kind:"bundled",name:"Extra "+i,entrySha256:"c".repeat(64),provenance:{},swatches:[{name:"Color",hex:"#123456"}]})))})
         }
     }
-    property int phase:-9
+    property int phase:-11
     property string customId:""
     property string customHex:""
     property bool waiting:false
@@ -58,6 +58,23 @@ ShellRoot {
             if(h.waiting){driver.restart();return;}
             const draft=surface.paletteDraftLoader.item;
             switch(h.phase++) {
+            case -11:
+                const catalog=h.find(surface,"creationStationCatalog");
+                const list=h.find(surface,"creationStationCatalogList");
+                const rail=h.find(surface,"creationStationPaletteCatalogScrollbar");
+                const listEnd=list.mapToItem(catalog,list.width,list.height);
+                const railStart=rail.mapToItem(catalog,0,0),railEnd=rail.mapToItem(catalog,rail.width,rail.height);
+                if(!h.check(rail.visible&&railStart.x-listEnd.x>=2.9&&Math.abs(railStart.y-list.mapToItem(catalog,0,0).y)<.5
+                    &&Math.abs(railEnd.y-listEnd.y)<.5&&railEnd.x<=catalog.width
+                    &&p.mouseClick(rail,rail.width/2,rail.height-1,Qt.LeftButton,Qt.NoModifier,0),"wide real track separate from row full footprint"))return;
+                break;
+            case -10:
+                const bottom=h.find(surface,"creationStationCatalogEntry_bundled:extra-23");
+                const list2=h.find(surface,"creationStationCatalogList");
+                if(!h.check(!!bottom&&list2.contentY>0&&draft.catalogTargetKey==="original"
+                    &&p.mouseClick(bottom,bottom.width-4,bottom.height/2,Qt.LeftButton,Qt.NoModifier,0)
+                    &&draft.catalogTargetKey==="bundled:extra-23"&&draft.selectedCatalogKey==="original","actual final row right edge beside reserved track, no implicit load"))return;
+                break;
             case -9:
                 if(!h.check(h.click("creationStationPaletteCatalogNew")&&draft.draftDirty&&draft.sourceName==="New Palette", "actual New creates independent clean canonical draft"))return;
                 break;

@@ -211,7 +211,9 @@ Item {
                     anchors.top:catalogTitle.bottom;anchors.topMargin:2
                     anchors.bottom:catalogActions.top;anchors.bottomMargin:2
                     anchors.left:parent.left;anchors.right:parent.right
-                    anchors.rightMargin:catalogRail.visible?catalogRail.reservedExtent:0
+                    // Reserve physical track hit width plus an explicit
+                    // sibling gap; it is never an overlay on row controls.
+                    anchors.rightMargin:catalogRail.reservedExtent+3
                     model:draft.catalogEntries
                     function revealTarget() {
                         const index=draft.catalogEntries.findIndex(entry=>entry.key===draft.catalogTargetKey);
@@ -272,10 +274,17 @@ Item {
                 }
                 NeonScrollBar {
                     id: catalogRail
+                    objectName:"creationStationPaletteCatalogScrollbar"
                     flickable:catalogList
                     accountForContentOrigin:true
                     protectHandleDragFromAncestor:true
                     geometryMode:"viewport"
+                    // Viewport mode normally paints INSIDE the ListView.
+                    // This catalog owns a distinct sibling gutter instead.
+                    x:catalogList.x+catalogList.width+3
+                    y:catalogList.y
+                    height:catalogList.height
+                    preserveDragOffset:true
                     handleStyle:"star"
                     railColor:Colors.cyan
                     handleColor:Colors.magenta

@@ -55,7 +55,7 @@ ShellRoot{
       if(h.click(h.get("soulRailTool_artboard")))h.step++;return;}
    if(h.step===6){h.step=60;h.capture(h.get("soulWidgetFrame"),"soul-canvas-command-menu");return;}
    if(h.step===61){
-      const input=h.get("soulArtboardNewName"),menu=h.get("soulCanvasDocumentMenu");if(!h.require(input&&menu&&menu.rows.length===19&&h.get("soulCanvasCommand_new").interactive&&!h.get("soulCanvasCommand_save").interactive&&h.get("soulCanvasSubmenuArrow_recent").text==="⮞"&&h.click(input),"actual Canvas menu order, existing directional glyph, unavailable command and New name input"))return;
+      const input=h.get("soulArtboardNewName"),menu=h.get("soulCanvasDocumentMenu");if(!h.require(input&&menu&&menu.rows.length===19&&h.get("soulCanvasCommand_new").interactive&&h.get("soulCanvasCommand_save").interactive&&!h.get("soulCanvasCommand_export").interactive&&h.get("soulCanvasSubmenuArrow_recent").text==="⮞"&&h.click(input),"actual Canvas menu order, existing directional glyph, unavailable command and New name input"))return;
       input.insert(0,"Night Sky");if(h.click(h.get("soulCanvasCommand_new")))h.step=7;return;}
    if(h.step===7){
       if(!h.require(a.selectedId==="square-2"&&a.label("square-2")==="Night Sky"&&a.board("square-1").id!==a.board("square-2").id,"duplicate label preserves distinct stable IDs"))return;

@@ -63,7 +63,7 @@ ShellRoot{
       const solitary=h.get("soulPane6SecondLeft");if(!h.require(solitary&&solitary.visible,"separate second row left button"))return;
       for(let i=1;i<=8;i++)if(!h.require(h.get("soulPane6SecondRight_"+i)?.visible,"second row right button "+i))return;
       if(!h.require(h.get("soulPane6SecondRight_1").mapToItem(work,0,0).x>solitary.mapToItem(work,solitary.width,0).x,"right cluster separated from flush left"))return;
-      h.oldTop=(a.selectedBoard?.guideOpacity??100);if(h.click(m(6,3)))h.step++;return;
+      h.oldTop=(a.selectedBoard?.guideOpacity??100);for(let i=0;i<12;i++)a.addLayer();if(h.click(m(6,3)))h.step++;return;
    }
    if(h.step===4){if(!h.require(!h.get("soulPane6ModeOne")&&d.paneMode(6)===3,"controls are scoped to actual Mode1"))return;if(h.click(m(6,1)))h.step++;return;}
    if(h.step===5){h.originalPaneHeight=pane(6).height;d.setPaneExtent(6,Math.floor(h.originalPaneHeight)-60);h.step=50;return;}
@@ -74,8 +74,8 @@ ShellRoot{
       h.snapshot=h.get("soulPane6Choice_1").mapToItem(work,0,0).y;
       if(!h.require(h.click(bar,bar.width/2,bar.height-1)&&list.contentY>0,"native list scrollbar endpoint"))return;h.step=6;return;}
    if(h.step===6){
-      const row=h.get("soulPane6ListItem_10");if(!h.require(row&&h.click(row)&&d.pane6SelectedItem===10&&h.get("soulPane6Choice_1").mapToItem(work,0,0).y===h.snapshot,"actual list row selected; pinned header does not scroll"))return;
-      d.setExtent("right-inner",220);d.setPaneExtent(6,Math.floor(h.originalPaneHeight));h.step++;return;}
+      const row=h.get("soulLayerEntry_layer-13");if(!h.require(row&&h.click(row)&&a.selectedLayer(a.selectedBoard).id==="layer-13"&&h.get("soulPane6Choice_1").mapToItem(work,0,0).y===h.snapshot,"actual list row selected; pinned header does not scroll"))return;
+      for(const l of a.layerList(a.selectedBoard).slice(1))a.deleteEmptyLayer(l.id);d.setExtent("right-inner",220);d.setPaneExtent(6,Math.floor(h.originalPaneHeight));h.step++;return;}
    if(h.step===7){
       const host=h.get("soulPane6ListHost"),list=h.get("soulPane6List");
       if(!h.require(!host.overflow&&!host.reserve&&list.width===host.width,"overflow-only mode reclaims real width when fit"))return;

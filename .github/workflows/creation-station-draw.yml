@@ -1,0 +1,34 @@
+name: Creation Station Canvas Draw native
+on:
+  pull_request:
+    paths:
+      - 'widgets/CreationStationDraw*'
+      - 'widgets/CreationStationCanvas*.qml'
+      - 'widgets/CreationStationVectorContour*'
+      - 'widgets/CreationStationSurface.qml'
+      - 'scripts/hologram/vector_contour_contract.py'
+      - 'tests/components/test_creation_station_draw_qt.py'
+      - '.github/workflows/creation-station-draw.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libopengl0 libgl1 libxkbcommon0 libdbus-1-3
+          python -m pip install PySide6==6.10.1
+      - run: |
+          python -B tests/components/test_creation_station_draw_qt.py
+          python -B tests/components/test_creation_station_canvas_qt.py
+          python -B tests/components/test_creation_station_svg_import_qt.py
+          python -B tests/hologram/test_svg_form_candidate.py
+          python -B tests/hologram/test_canvas_form_archive.py

@@ -7,7 +7,7 @@ ShellRoot {
     id:h
     TestEvent {id:pointer}
     Window {
-        visible:true;width:1340;height:380
+        visible:true;width:1340;height:620
         CreationStationSurface {id:surface;x:30;y:105;width:860;height:240;menuOpen:true}
     }
     function find(item,name) {
@@ -32,7 +32,8 @@ ShellRoot {
     function bodyCorrect(mode,event) {
         const editor=find(surface,"creationStationEffectContent_"+mode);
         return !!editor && editor.modeId===mode && editor.eventId===event
-            && editor.children.length===0 && paletteState()===palette && geometryState()===geometry;
+            && !!find(editor,"creationStationFxCatalog") && !!find(editor,"creationStationFxPreview")
+            && !!find(editor,"creationStationFxImport") && paletteState()===palette && geometryState()===geometry;
     }
     Timer {
         id:driver;interval:180;repeat:false;running:true
@@ -50,7 +51,7 @@ ShellRoot {
                 const lower=h.find(surface,"creationStationEffectEventRail");
                 const magick=h.find(surface,"creationStationMagickSubModeRail");
                 const body=h.find(surface,"creationStationEffectContent_animation");
-                if(!h.check(top&&lower&&magick&&body&&h.bodyCorrect("animation","open"),"default Animation Open; blank editor"))return;
+                if(!h.check(top&&lower&&magick&&body&&h.bodyCorrect("animation","open"),"default Animation Open; actual catalog/preview/import"))return;
                 const topEnd=top.mapToItem(surface,0,top.height).y;
                 const lowerStart=lower.mapToItem(surface,0,0).y;
                 const lowerEnd=lower.mapToItem(surface,0,lower.height).y;
@@ -86,16 +87,103 @@ ShellRoot {
                 break;
             case 10:
                 if(!h.check(h.bodyCorrect("glitter","resize")&&!surface.selectEffectEvent("invalid"),"independent persisted selection; invalid refuses"))return;
+                // Taller local specimen: real source preview controls.
+                surface.height=400;h.geometry=h.geometryState();
+                if(!h.check(h.click("creationStationEffectMode_animation")&&h.click("creationStationEffectEvent_open"),"animation source selection"))return;
+                break;
+            case 11: {
+                const es=h.find(surface,"creationStationMagickEffectsSections");
+                if(!h.check(es.sources.length===4&&!es.importAvailable&&h.click("creationStationFxSource_sway-crt"),"actual SwayPX CRT source row"))return;
+                break;
+            }
+            case 12:{
+                const motion=h.find(surface,"creationStationFxMotionSpecimen"),box=h.find(surface,"creationStationFxMotionRectangle");
+                if(!h.check(motion&&motion.durationMs===250&&box&&box.height===1&&h.click("creationStationFxMotionPlay"),"actual local CRT open 1px line and Play"))return;
+                break;
+            }
+            case 13:{
+                const motion=h.find(surface,"creationStationFxMotionSpecimen");
+                const box=h.find(surface,"creationStationFxMotionRectangle");
+                if(!h.check(motion.progress>0&&box.height>1&&h.bodyCorrect("animation","open"),"cubic motion advances local specimen only"))return;
+                break;
+            }
+            case 14:{
+                const motion=h.find(surface,"creationStationFxMotionSpecimen");
+                if(!h.check(!motion.running&&motion.progress===1&&h.click("creationStationEffectEvent_close"),"finite native source projection settles; Close context separate"))return;
+                break;
+            }
+            case 15:{
+                const es=h.find(surface,"creationStationMagickEffectsSections");
+                if(!h.check(es.selectedSourceId===""&&h.click("creationStationEffectEvent_open"),"Close context did not inherit local Open choice"))return;
+                break;
+            }
+            case 16:{
+                const es=h.find(surface,"creationStationMagickEffectsSections");
+                if(!h.check(es.selectedSourceId==="sway-crt"&&h.click("creationStationFxSource_weather-motion"),"Open choice restored; actual module data-motion source"))return;
+                break;
+            }
+            case 17:{
+                const weather=h.find(surface,"creationStationFxWeatherSpecimen");
+                if(!h.check(weather&&weather.weatherService.tempF==="48"&&h.click("creationStationFxWeatherPlay"),"actual isolated Weather module test input"))return;
+                break;
+            }
+            case 18:{
+                const weather=h.find(surface,"creationStationFxWeatherSpecimen");
+                if(!h.check(weather.weatherService.tempF==="82"&&h.bodyCorrect("animation","open")&&h.click("creationStationEffectMode_sound"),"module updates only local test reading; Sound separate"))return;
+                break;
+            }
+            case 19:{
+                const es=h.find(surface,"creationStationMagickEffectsSections");
+                if(!h.check(es.sources.length===2&&es.selectedSourceId===""&&h.click("creationStationFxSource_sound-hover"),"actual original H7 hover asset"))return;
+                break;
+            }
+            case 20:
+                if(!h.check(!h.find(surface,"creationStationFxSoundAudition")&&h.click("creationStationFxSoundPlay"),"sound selection does not autoplay, explicit audition in disconnected fixture"))return;
+                break;
+            case 21:{
+                const sound=h.find(surface,"creationStationFxSoundAudition");
+                if(!h.check(sound&&sound.requestId.length>0&&!sound.feedbackEnabled&&h.click("creationStationEffectMode_glow"),"H7 exact preview receipt without enabling feedback"))return;
+                break;
+            }
+            case 22:{
+                const es=h.find(surface,"creationStationMagickEffectsSections");
+                if(!h.check(es.sources.length===4&&es.selectedSourceId===""&&h.click("creationStationFxSource_prism-border"),"actual Prism source row"))return;
+                break;
+            }
+            case 23:{
+                const p=h.find(surface,"creationStationFxPrismBorderSpecimen");
+                if(!h.check(p&&p.palette.length===7&&p.width>0&&h.click("creationStationEffectMode_glitter"),"actual Prism perimeter with shared spectrum"))return;
+                break;
+            }
+            case 24:
+                if(!h.check(h.click("creationStationFxSource_hub-glint"),"actual module ornament source"))return;
+                break;
+            case 25:{
+                const hub=h.find(surface,"creationStationFxHubSpecimen");
+                if(!h.check(hub&&h.click("creationStationFxHubSpecimen")&&hub.menuOpen&&hub.ornamentGlintRunning,"actual finite unconnected module glint"))return;
+                break;
+            }
+            case 26:
+                break;
+            case 27:
+                break;
+            case 28:{
+                const hub=h.find(surface,"creationStationFxHubSpecimen");
+                if(!h.check(!hub.ornamentGlintRunning&&hub.ornamentGlint===0&&h.bodyCorrect("glitter","open"),"module pulse settles with unchanged geometry/palette"))return;
                 surface.width=300;
                 break;
-            case 11:
+            }
+            case 29:{
                 const narrow=h.find(surface,"creationStationEffectEventRail");
                 const resize=h.find(surface,"creationStationEffectEvent_resize");
+                const work=h.find(surface,"creationStationFxWorkspace");
+                const cat=h.find(surface,"creationStationFxCatalog"),pre=h.find(surface,"creationStationFxPreview"),imp=h.find(surface,"creationStationFxImport");
                 resize.forceActiveFocus();
-                if(!h.check(!!narrow && resize.activeFocus && resize.selected,"narrow keyboard focus remains on Resize"))return;
-                console.info("FX_EVENTS_NATIVE_PASS");
-                Qt.callLater(()=>Qt.exit(0));
-                return;
+                if(!h.check(!!narrow&&resize.activeFocus&&work.contentWidth>work.width
+                    &&pre.x>=cat.x+cat.width+9&&imp.x>=pre.x+pre.width+9,"narrow horizontal reflow groups and event keyboard"))return;
+                console.info("FX_EVENTS_NATIVE_PASS motion=1 sound_preview=1 glow=1 glitter=1 context=1 reflow=1");
+                Qt.callLater(()=>Qt.exit(0));return;
+            }
             }
             driver.restart();
         }

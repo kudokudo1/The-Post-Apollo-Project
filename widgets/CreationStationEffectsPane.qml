@@ -1,8 +1,10 @@
 import QtQuick
 import "../components"
+import "../modules" as Modules
+import "../services/sounds/SemanticSoundPolicy.js" as SoundPolicy
 
-// FX navigation only. The caller owns selected category, and each category
-// is a separate blank editor slot. No animation, sound, shader or theme action.
+// Local source inspection only. Real bounded components are previewed in a
+// private specimen; choosing an event does not attach an effect to an owner.
 Item {
     id: pane
     objectName: "creationStationMagickEffectsSections"
@@ -12,6 +14,37 @@ Item {
     required property var effectEvents
     required property string selectedEffectEventId
     signal effectEventRequested(string eventId)
+
+    readonly property var sources: selectedModeId==="animation" ? [
+        {id:"sway-default",name:"SwayPX Default",source:"SwayPX animation manager / transaction",detail:"Native cubic pop-in/out or geometry motion"},
+        {id:"sway-crt",name:"SwayPX CRT",source:"SwayPX transaction / Post Apollo config",detail:"Native CRT Open/Close; Move/Resize use normal geometry"},
+        {id:"sway-inherit",name:"SwayPX Inherit",source:"SwayPX global default / event style",detail:"Inherit global Default; not a separate native curve"},
+        {id:"weather-motion",name:"Weather module motion",source:"Weather.qml",detail:"Actual 300ms thermometer transition; data event, not window event"}
+    ] : selectedModeId==="sound" ? [
+        {id:"sound-hover",name:"Interface Hover",source:"H7 interface-hover.wav",detail:"Original local PCM 40ms // Hover only; no event assignment"},
+        {id:"sound-press",name:"Interface Press",source:"H7 interface-press.wav",detail:"Original local PCM 72ms // Press only; no event assignment"}
+    ] : selectedModeId==="glow" ? [
+        {id:"chassis",name:"Chassis halo",source:"WindowPanelFrame / VisualLanguage",detail:"Steady close + wide chassis lighting"},
+        {id:"hash",name:"Text hash",source:"TextHashGlow / VisualLanguage",detail:"Intentional undersampled glyph glow"},
+        {id:"prism-border",name:"Prism border",source:"PrismBorderGlow",detail:"Shared spectral perimeter"},
+        {id:"prism-text",name:"Prism text",source:"PrismTextGlow",detail:"Shared spectral glyph halo"}
+    ] : selectedModeId==="glitter" ? [
+        {id:"hub-glint",name:"Apollo Hub glint",source:"ApolloHub H6",detail:"Actual Open ornament pulse // 110 + 300 ms"}
+    ] : []
+    property var previewSelections:({})
+    readonly property string previewKey:selectedModeId+"/"+selectedEffectEventId
+    onPreviewKeyChanged:if(sampleLoader.item?.resetPreview)sampleLoader.item.resetPreview()
+    readonly property string selectedSourceId:previewSelections[previewKey]??""
+    readonly property var selectedSource:sources.find(row=>row.id===selectedSourceId)||null
+    function chooseSource(id) {
+        if(!sources.some(row=>row.id===id))return false;
+        previewSelections=Object.assign({},previewSelections,{[previewKey]:id});
+        return true;
+    }
+    readonly property string importNotice:selectedModeId==="sound"
+        ?"H7 bundled tones only. No custom local audio import reader."
+        :"Declarative effect-profile reader not admitted. No executable QML import."
+    readonly property bool importAvailable:false
 
     Flickable {
         id: rail
@@ -75,13 +108,287 @@ Item {
         anchors.right: parent.right
         anchors.bottom: eventRail.top
         anchors.bottomMargin:Math.min(4,Math.max(0,pane.height-rail.height-eventRail.height-anchors.topMargin))
-        // The pair identifies a future local editor. It does not instantiate
-        // an effect, open/close/move a window, or modify current geometry.
         Item {
-            objectName: "creationStationEffectContent_" + pane.selectedModeId
-            anchors.fill: parent
-            readonly property string modeId: pane.selectedModeId
+            id:editor
+            objectName:"creationStationEffectContent_"+pane.selectedModeId
+            anchors.fill:parent
+            readonly property string modeId:pane.selectedModeId
             readonly property string eventId:pane.selectedEffectEventId
+            Flickable {
+                id:work
+                objectName:"creationStationFxWorkspace"
+                anchors.fill:parent
+                contentWidth:Math.max(width,520)
+                contentHeight:Math.max(height,108)
+                clip:true;interactive:contentWidth>width||contentHeight>height
+                boundsBehavior:Flickable.StopAtBounds
+                flickableDirection:Flickable.AutoFlickDirection
+                Row {
+                    width:work.contentWidth;height:work.contentHeight;spacing:10
+                    SectionFrame {
+                        id:sourceCatalog
+                        objectName:"creationStationFxCatalog"
+                        width:Math.min(205,Math.max(155,Math.floor(parent.width*.25)))
+                        height:parent.height;inset:3
+                        fillColor:Colors.black;fillOpacity:.45
+                        borderColor:Colors.white;borderOpacity:.35;borderWidth:1
+                        GohuText {
+                            id:sourceTitle
+                            width:parent.width;height:13
+                            text:"CATALOG // "+pane.sources.length
+                            font.pixelSize:9;color:Colors.white
+                        }
+                        GohuText {
+                            anchors.top:sourceTitle.bottom;anchors.topMargin:2
+                            anchors.left:parent.left;anchors.right:parent.right
+                            visible:pane.sources.length===0
+                            text:"NO VERIFIED REUSABLE "+pane.selectedModeId.toUpperCase()+" SOURCE YET"
+                            color:Colors.cyan;font.pixelSize:9;wrapMode:Text.WordWrap
+                        }
+                        ListView {
+                            id:sourceList
+                            objectName:"creationStationFxCatalogList"
+                            anchors.top:sourceTitle.bottom;anchors.topMargin:2
+                            anchors.left:parent.left;anchors.right:parent.right
+                            anchors.rightMargin:sourceRail.reservedExtent+3
+                            anchors.bottom:parent.bottom
+                            model:pane.sources;clip:true;spacing:2
+                            boundsBehavior:Flickable.StopAtBounds
+                            delegate:ModeButton {
+                                required property var modelData
+                                required property int index
+                                objectName:"creationStationFxSource_"+modelData.id
+                                width:sourceList.width;height:24
+                                textOnly:true;bordered:false;labelFontSize:10
+                                labelText:modelData.name
+                                selected:pane.selectedSourceId===modelData.id
+                                Accessible.name:modelData.name
+                                activeFocusOnTab:visible&&enabled
+                                keyboardActive:activeFocus;keyboardSelected:activeFocus
+                                onActiveFocusChanged:if(activeFocus)sourceList.positionViewAtIndex(index,ListView.Contain)
+                                onTriggered:pane.chooseSource(modelData.id)
+                                Keys.onReturnPressed:pane.chooseSource(modelData.id)
+                                Keys.onSpacePressed:pane.chooseSource(modelData.id)
+                                onWheel:wheel=>sourceRail.handleWheel(wheel)
+                            }
+                        }
+                        NeonScrollBar {
+                            id:sourceRail
+                            objectName:"creationStationFxCatalogScrollbar"
+                            flickable:sourceList;geometryMode:"viewport"
+                            mountingParent:sourceCatalog
+                            x:sourceCatalog.leftInset+sourceList.x+sourceList.width+3
+                            y:sourceCatalog.topInset+sourceList.y;height:sourceList.height
+                            preserveDragOffset:true;accountForContentOrigin:true;protectHandleDragFromAncestor:true
+                            handleStyle:"star";railColor:Colors.cyan;handleColor:Colors.magenta
+                            visible:scrollable
+                        }
+                    }
+                    SectionFrame {
+                        id:previewSection
+                        objectName:"creationStationFxPreview"
+                        width:parent.width-sourceCatalog.width-importSection.width-2*parent.spacing
+                        height:parent.height;inset:5
+                        fillColor:Colors.black;fillOpacity:.4;borderColor:Colors.white;borderOpacity:.35
+                        GohuText {
+                            id:previewTitle
+                            width:parent.width;height:13
+                            text:"SOURCE PREVIEW // "+pane.selectedEffectEventId.toUpperCase()
+                            font.pixelSize:9;color:Colors.white;elide:Text.ElideRight
+                        }
+                        GohuText {
+                            id:sourceName
+                            anchors.top:previewTitle.bottom;anchors.topMargin:1
+                            width:parent.width;height:12
+                            text:pane.selectedSource?.source??"CHOOSE A VERIFIED SOURCE"
+                            color:Colors.cyan;font.pixelSize:9;elide:Text.ElideRight
+                        }
+                        Item {
+                            id:specimen
+                            anchors.top:sourceName.bottom;anchors.bottom:caption.top
+                            anchors.left:parent.left;anchors.right:parent.right
+                            Loader {
+                                id:sampleLoader
+                                anchors.fill:parent
+                                sourceComponent:pane.selectedSourceId.startsWith("sway-")?swaySample:
+                                    pane.selectedSourceId==="weather-motion"?weatherSample:
+                                    pane.selectedSourceId.startsWith("sound-")?soundSample:
+                                    pane.selectedSourceId==="chassis"?chassisSample:
+                                    pane.selectedSourceId==="hash"?hashSample:
+                                    pane.selectedSourceId==="prism-border"?prismBorderSample:
+                                    pane.selectedSourceId==="prism-text"?prismTextSample:
+                                    pane.selectedSourceId==="hub-glint"?hubSample:null
+                            }
+                            Component {
+                                id:swaySample
+                                CreationStationFxMotionPreview {
+                                    style:pane.selectedSourceId.slice(5)
+                                    eventId:pane.selectedEffectEventId
+                                }
+                            }
+                            Component {
+                                id:weatherSample
+                                Item {
+                                    function resetPreview(){sampleReading.tempF="48"}
+                                    QtObject {
+                                        id:sampleReading
+                                        property bool ready:true
+                                        property string errorText:""
+                                        property date lastUpdated:new Date()
+                                        property date aqiLastUpdated:new Date()
+                                        property string weatherCode:"0"
+                                        property string condition:"Clear"
+                                        property string windMph:"0"
+                                        property int uvIndex:0
+                                        property bool aqiReady:false
+                                        property string aqiErrorText:""
+                                        property int aqi:-1
+                                        property string localObservationDateTime:""
+                                        property real localObservationAnchorMs:0
+                                        property var dailyForecast:[]
+                                        property string tempF:"48"
+                                    }
+                                    Modules.Weather {
+                                        objectName:"creationStationFxWeatherSpecimen"
+                                        anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter
+                                        width:implicitWidth;height:implicitHeight
+                                        scale:Math.max(0,Math.min(1,(parent.width-48)/Math.max(1,width),parent.height/height))
+                                        transformOrigin:Item.Left
+                                        weatherService:sampleReading
+                                    }
+                                    ActionButton {
+                                        objectName:"creationStationFxWeatherPlay"
+                                        anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
+                                        width:46;height:22;label:"TEST";labelPixelSize:9
+                                        onTriggered:sampleReading.tempF=sampleReading.tempF==="48"?"82":"48"
+                                    }
+                                }
+                            }
+                            Component {
+                                id:soundSample
+                                Item {
+                                    readonly property string tone:pane.selectedSourceId==="sound-hover"?"hover":"press"
+                                    readonly property var nativePolicy:SoundPolicy.events[tone]
+                                    function resetPreview(){audition.active=false}
+                                    Loader {
+                                        id:audition;active:false;source:"CreationStationFxSoundPreview.qml"
+                                        property string requestedTone:""
+                                        onLoaded:if(requestedTone){item.audition(requestedTone);requestedTone=""}
+                                    }
+                                    GohuText {
+                                        anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter
+                                        width:Math.max(0,parent.width-play.width-4)
+                                        text:audition.item?.outcome??("H7 // "+(parent.tone==="hover"?"40":"72")+"ms")
+                                        font.pixelSize:9;color:Colors.white;elide:Text.ElideRight
+                                    }
+                                    ActionButton {
+                                        id:play
+                                        objectName:"creationStationFxSoundPlay"
+                                        anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
+                                        width:60;height:22;label:"AUDITION";labelPixelSize:8
+                                        onTriggered:{
+                                            if(audition.item)audition.item.audition(parent.tone);
+                                            else {audition.requestedTone=parent.tone;audition.active=true;}
+                                        }
+                                    }
+                                }
+                            }
+                            Component {
+                                id:chassisSample
+                                Item {
+                                    WindowPanelFrame {
+                                        objectName:"creationStationFxChassisSpecimen"
+                                        anchors.centerIn:parent
+                                        width:Math.min(110,Math.max(0,parent.width-28));height:Math.min(35,Math.max(0,parent.height-12))
+                                        fillColor:Colors.black;borderColor:Colors.cyan
+                                        closeGlowSpread:VisualLanguage.chassisCloseSpread;closeGlowOpacity:VisualLanguage.chassisCloseOpacity
+                                        wideGlowSpread:VisualLanguage.chassisWideSpread;wideGlowOpacity:VisualLanguage.chassisWideOpacity
+                                    }
+                                }
+                            }
+                            Component {
+                                id:hashSample
+                                Item {
+                                    GohuText {
+                                        id:hashLabel
+                                        anchors.centerIn:parent
+                                        text:"APOLLO //";color:Colors.white;font.pixelSize:16
+                                    }
+                                    TextHashGlow {
+                                        objectName:"creationStationFxHashSpecimen"
+                                        safeSource:hashLabel
+                                        foregroundColor:hashLabel.color
+                                    }
+                                }
+                            }
+                            Component {
+                                id:prismBorderSample
+                                Item {
+                                    Rectangle {
+                                        anchors.centerIn:parent
+                                        width:Math.min(110,Math.max(0,parent.width-28));height:Math.min(35,Math.max(0,parent.height-12))
+                                        color:Colors.black;border.color:Colors.white
+                                        PrismBorderGlow {objectName:"creationStationFxPrismBorderSpecimen";anchors.fill:parent}
+                                    }
+                                }
+                            }
+                            Component {
+                                id:prismTextSample
+                                Item {
+                                    GohuText {
+                                        id:prismLabel
+                                        anchors.centerIn:parent
+                                        text:"PRISM //";color:Colors.white;font.pixelSize:16
+                                    }
+                                    PrismTextGlow {objectName:"creationStationFxPrismTextSpecimen";labelItem:prismLabel}
+                                }
+                            }
+                            Component {
+                                id:hubSample
+                                Item {
+                                    function resetPreview(){localHub.menuOpen=false;localHub.stopOrnamentGlint()}
+                                    Modules.ApolloHub {
+                                        id:localHub
+                                        objectName:"creationStationFxHubSpecimen"
+                                        anchors.centerIn:parent
+                                        width:implicitWidth;height:implicitHeight
+                                        scale:Math.max(0,Math.min(1,parent.width/width,parent.height/height))
+                                        // This unconnected specimen owns only its local menu flag.
+                                        onToggleRequested:menuOpen=!menuOpen
+                                    }
+                                }
+                            }
+                        }
+                        GohuText {
+                            id:caption
+                            anchors.bottom:parent.bottom
+                            width:parent.width;height:23
+                            wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight
+                            text:(pane.selectedSource?.detail??"NO EFFECT ASSIGNMENT")+" // PREVIEW ONLY"
+                            font.pixelSize:9;color:Colors.cyan
+                        }
+                    }
+                    SectionFrame {
+                        id:importSection
+                        objectName:"creationStationFxImport"
+                        width:155;height:parent.height;inset:5
+                        fillColor:Colors.black;fillOpacity:.4;borderColor:Colors.white;borderOpacity:.35
+                        GohuText {
+                            id:importTitle
+                            width:parent.width;height:13
+                            text:"IMPORT // "+pane.selectedModeId.toUpperCase()
+                            font.pixelSize:9;color:Colors.white;elide:Text.ElideRight
+                        }
+                        GohuText {
+                            objectName:"creationStationFxImportStatus"
+                            anchors.top:importTitle.bottom;anchors.topMargin:3
+                            anchors.left:parent.left;anchors.right:parent.right
+                            text:pane.importNotice
+                            color:Colors.cyan;font.pixelSize:10;wrapMode:Text.WordWrap
+                        }
+                    }
+                }
+            }
         }
     }
 }
